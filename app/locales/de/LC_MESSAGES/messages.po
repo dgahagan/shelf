@@ -568,6 +568,14 @@ msgstr "Preisalarme"
 msgid "Watch wishlist list prices nightly and send a drop digest."
 msgstr "Listenpreise der Wunschliste jede Nacht prüfen und eine Übersicht der Preissenkungen senden."
 
+#: app/features.py:223 app/templates/fragments/settings/buy_links.html:7
+msgid "Buy links"
+msgstr ""
+
+#: app/features.py:224
+msgid "Bookshop.org and Amazon links on wishlisted books and missing series volumes, carrying your own affiliate tags."
+msgstr ""
+
 #: app/features.py:230 app/nav.py:46 app/templates/music.html:2
 #: app/templates/music.html:8 app/templates/music_item.html:2
 msgid "Music"
@@ -1591,6 +1599,22 @@ msgstr "Die Schwelle für Preissenkungen muss eine ganze Zahl von 1 bis %(max)s 
 #, python-format
 msgid "Books per night must be a whole number from 1 to %(max)s"
 msgstr "Bücher pro Nacht müssen eine ganze Zahl von 1 bis %(max)s sein"
+
+#: app/routers/settings.py:268
+msgid "Bookshop.org affiliate id is digits only, up to 12"
+msgstr ""
+
+#: app/routers/settings.py:270
+msgid "Amazon tag may use letters, digits and hyphens, up to 40 characters"
+msgstr ""
+
+#: app/routers/settings.py:272
+msgid "Unknown Bookshop.org site"
+msgstr ""
+
+#: app/routers/settings.py:274
+msgid "Unknown Amazon marketplace"
+msgstr ""
 
 #: app/routers/settings.py:300
 #, python-format
@@ -3703,6 +3727,18 @@ msgstr "Stand %(date)s"
 msgid "was %(price)s on %(date)s"
 msgstr "am %(date)s: %(price)s"
 
+#: app/templates/item_detail.html:68
+msgid "Buy:"
+msgstr ""
+
+#: app/templates/item_detail.html:69 app/templates/series.html:276
+msgid "Affiliate links carrying your own tags (Settings &rarr; Library &rarr; Buy links)."
+msgstr ""
+
+#: app/templates/item_detail.html:69 app/templates/series.html:277
+msgid "Bookshop.org supports independent bookstores."
+msgstr ""
+
 #: app/templates/item_detail.html:72
 msgid "Original title:"
 msgstr "Originaltitel:"
@@ -4199,6 +4235,7 @@ msgstr "Mindestalter"
 
 #: app/templates/fragments/account_menu.html:132
 #: app/templates/fragments/item_copy_edit.html:99
+#: app/templates/fragments/settings/buy_links.html:46
 #: app/templates/fragments/settings/discogs.html:22
 #: app/templates/fragments/settings/integrations.html:95
 #: app/templates/fragments/settings/integrations.html:160
@@ -6570,6 +6607,26 @@ msgstr[1] "%(num)s Einträge liegen länger im Papierkorb als deine Aufbewahrung
 #: app/templates/fragments/trash_nag.html:13
 msgid "Review expired items"
 msgstr "Abgelaufene Einträge prüfen"
+
+#: app/templates/fragments/settings/buy_links.html:9
+msgid "These links pay you, through your own affiliate accounts. Shelf earns nothing. A Bookshop.org link without an ISBN is a plain search and pays nobody."
+msgstr ""
+
+#: app/templates/fragments/settings/buy_links.html:15
+msgid "Bookshop.org affiliate id (blank turns it off)"
+msgstr ""
+
+#: app/templates/fragments/settings/buy_links.html:21
+msgid "Bookshop.org site"
+msgstr ""
+
+#: app/templates/fragments/settings/buy_links.html:30
+msgid "Amazon Associates tag (blank turns it off)"
+msgstr ""
+
+#: app/templates/fragments/settings/buy_links.html:36
+msgid "Amazon marketplace"
+msgstr ""
 
 #: app/templates/fragments/settings/data.html:12
 msgid "Maintenance"
