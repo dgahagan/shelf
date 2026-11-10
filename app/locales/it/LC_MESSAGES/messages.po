@@ -2421,7 +2421,7 @@ msgstr "Manuale"
 
 #: app/services/browse_counts.py:31
 msgid "Audible import"
-msgstr ""
+msgstr "Importazione Audible"
 
 #: app/services/browse_counts.py:33
 msgid "Store Queue"
@@ -6778,6 +6778,14 @@ msgstr ", saltati:"
 #: app/templates/fragments/settings/data.html:205
 msgid ", Restored:"
 msgstr ", ripristinati:"
+
+#: app/templates/fragments/settings/data.html:208
+msgid ", Matched to"
+msgstr ", abbinati a"
+
+#: app/templates/fragments/settings/data.html:208
+msgid "existing audiobooks"
+msgstr "audiolibri esistenti"
 
 #: app/templates/fragments/settings/data.html:211
 msgid ", To Trash:"
