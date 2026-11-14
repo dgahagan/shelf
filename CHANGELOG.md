@@ -6,6 +6,13 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Metadata lookup for Spain-issued ISBNs.** Shelf checks the Biblioteca
+  Nacional de España first for 978-84 and 979-13 ISBNs, without an API key.
+  If BNE has no matching edition or is unavailable, the usual sources are
+  tried.
+
 ## [0.95.0] - 2026-11-28
 
 A share link now reaches your whole library. It used to stop at the first 500

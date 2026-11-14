@@ -65,6 +65,7 @@ PROVIDER_LABELS = {
     "google": "Google Books",
     "bnf": "BnF",
     "bn": "BN Poland",
+    "bne": "BNE",
     "neodb": "NeoDB",
     "dnb": "DNB",
     "oszk": "OSZK NEKTÁR",

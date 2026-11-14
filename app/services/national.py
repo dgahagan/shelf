@@ -22,7 +22,7 @@ from types import ModuleType
 from app.i18n import N_
 from app.services.bib_normalize import MARC_TO_ISO639_1, to_iso639_1  # noqa: F401
 
-from app.services import bn, bnf, dnb, kb, neodb, oszk, porbase, sbn
+from app.services import bn, bne, bnf, dnb, kb, neodb, oszk, porbase, sbn
 
 # ISBN-13 prefix (unhyphenated, longest-match wins) -> provider module.
 #
@@ -41,6 +41,8 @@ PREFIX_PROVIDERS: dict[str, ModuleType] = {
     "97883": bn,  # 978-83: Poland (Biblioteka Narodowa)
     "97888": sbn,  # 978-88: Italian registration group
     "97912": sbn,  # 979-12: Italian registration group (no ISBN-10 equivalent)
+    "97884": bne,  # 978-84: Spain
+    "97913": bne,  # 979-13: Spain (no ISBN-10 equivalent)
     "97890": kb,  # 978-90: Netherlands
     "97894": kb,  # 978-94: Netherlands
     "978972": porbase,  # 978-972: Portugal (older group)

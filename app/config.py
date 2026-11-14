@@ -305,6 +305,7 @@ HOST_RATE_LIMITS: dict[str, float] = {
     "data.bn.org.pl": 1.0,  # BN Poland; no published numeric quota, conservative one-request/second interval
     "neodb.social": 1.0,  # NeoDB catalogue search (Chinese ISBNs) and its cover images; publishes no limit
     "urn.porbase.org": 1.0,  # PORBASE (Biblioteca Nacional de Portugal) URN resolver; publishes no limit
+    "catalogo.bne.es": 1.0,  # BNE SRU; Shelf policy, not a published limit
     "rnod.bnportugal.gov.pt": 1.0,  # PORBASE cover scans, same library; publishes no limit
     "api.hardcover.app": 1.0,  # 60/min API limit
     # Audnexus (hosted API) answered with x-ratelimit-limit: 300 per 60 s;
