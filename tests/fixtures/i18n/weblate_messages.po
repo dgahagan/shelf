@@ -1,0 +1,43 @@
+# German translations for Shelf.
+# Copyright (C) 2026 Shelf contributors
+# This file is distributed under the same license as the Shelf project.
+# Anna Example <anna@example.org>, 2026.
+#
+msgid ""
+msgstr ""
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"PO-Revision-Date: 2026-11-28 12:00+0000\n"
+"Last-Translator: Anna Example <anna@example.org>\n"
+"Language-Team: German <https://hosted.weblate.org/projects/example/messages/de/>\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Generator: Weblate 5.15\n"
+
+#: app/browse_columns.py:62 app/templates/intake.html:181
+#: app/templates/item_edit.html:103 app/templates/valuation_report.html:79
+msgid "Title"
+msgstr "Titel des Werks"
+
+#: app/routers/items_scan_modes.py:74
+#, python-format
+msgid "Primary copy only — %(num)s other copy stayed where it is. Scan a copy's own label to move it."
+msgid_plural "Primary copy only — %(num)s other copies stayed where they are. Scan a copy's own label to move it."
+msgstr[0] "Nur das Hauptexemplar — %(num)s weiteres Exemplar ist am alten Ort geblieben. Scannen Sie das Etikett eines Exemplars, um genau dieses zu verschieben. Danke."
+msgstr[1] "Nur das Hauptexemplar — %(num)s weitere Exemplare sind am alten Ort geblieben. Scannen Sie das Etikett eines Exemplars, um genau dieses zu verschieben. Danke."
+
+#. Translators: a shelf position, not a book's page.
+#: app/templates/shelf_fill.html:12
+msgid "Position"
+msgstr "Position"
+
+#: app/templates/item_detail.html:40
+msgctxt "verb"
+msgid "Lend"
+msgstr "Verleihen"
+
+#: app/templates/scan.html:178
+msgid "Untranslated so far"
+msgstr ""

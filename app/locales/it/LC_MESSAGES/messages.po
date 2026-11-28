@@ -6889,4 +6889,3 @@ msgstr "Password (minimo 8 caratteri)"
 #: app/templates/fragments/settings/users.html:77
 msgid "No API tokens yet."
 msgstr "Ancora nessun token API."
-

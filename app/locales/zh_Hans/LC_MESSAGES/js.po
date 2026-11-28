@@ -1079,4 +1079,3 @@ msgstr ""
 #: static/js/wrapup.js:250
 msgid "This browser could not export the image."
 msgstr ""
-

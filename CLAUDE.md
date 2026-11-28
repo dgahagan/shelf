@@ -28,6 +28,8 @@ make check-base-path       # lint: every emitted URL carries SHELF_BASE_PATH —
 make check-deleted         # lint: reads of items/item_copies must go through items_live/copies_live
 make check-alpine          # lint: templates stay compatible with Alpine CSP build
 make check-sw-version      # lint: SW_VERSION matches the precache digest (generated, never hand-edited)
+make i18n                  # extract marked strings into every .po and compile the .mo (commit both here; a GitHub PR carries the .po only)
+make check-i18n            # lint: every marked string is in each .po, no bare %, .mo current (stale .mo advisory on a PR build)
 make badges                # restamp README's test-count badges (generated — run after adding/deleting tests)
 make check-badges          # lint: README test-count badges match what pytest collects
 make check-tests           # lint: test conventions — app.main import isolation, CSP-safe waits, page guards, no networkidle wait after a click
@@ -122,7 +124,7 @@ Paths live in `app/config.py` (`DATA_DIR`, `DATABASE_PATH`, `COVERS_DIR`). `from
 - **Alpine is the CSP build**: expressions must be simple/parseable; nested or bracketed `x-model` bindings silently drop input — keep bindings flat (`make check-alpine` enforces).
 - **Never emit a root-relative URL** (Shelf may run under `SHELF_BASE_PATH`): `{{ base_path }}/…` in templates, `shelfUrl('/…')` in JS; `make check-base-path` enforces. Server path variables stay prefix-free and the template prepends `{{ base_path }}`.
 - **Raw `fetch()` must send the `X-CSRF-Token` header** (`make check-csrf` enforces; HTMX is configured globally in base.html).
-- Tailwind output (`static/css/app.css`) is built locally and committed — run `make css` after changing templates or classes. It also restamps `static/sw.js`'s `SW_VERSION` from the precache digest, so commit both; never hand-edit that constant. **Committing the build is correct on a monorepo branch and refused on a GitHub pull request** — the `generated-output` job rejects a PR carrying `app.css`, the `SW_VERSION` value or a README badge count, because those collide across a batch of PRs. Work here produces no `pull_request` build, so nothing changes for plan tasks, the absorb branch or a release.
+- Tailwind output (`static/css/app.css`) is built locally and committed — run `make css` after changing templates or classes. It also restamps `static/sw.js`'s `SW_VERSION` from the precache digest, so commit both; never hand-edit that constant. **Committing the build is correct on a monorepo branch and refused on a GitHub pull request** — the `generated-output` job rejects a PR carrying `app.css`, the `SW_VERSION` value, a README badge count or a compiled catalog (`app/locales/**/*.mo`), because those collide across a batch of PRs. The same holds for `make i18n`: commit its `.po` and `.mo` output here, while a GitHub PR carries the `.po` only and CI's `restamp` job compiles the `.mo` on `main`. Work here produces no `pull_request` build, so nothing changes for plan tasks, the absorb branch or a release.
 
 ## Testing conventions
 

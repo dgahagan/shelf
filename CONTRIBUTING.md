@@ -111,31 +111,39 @@ Notes:
 - `MIGRATIONS` in `app/database.py` is append-only — never edit or reorder an
   existing entry.
 - No CDN references — all JS and CSS is vendored in `static/`.
-- **Three things are generated, and a pull request must not carry any of
+- **Four things are generated, and a pull request must not carry any of
   them:** `static/css/app.css` (the Tailwind build), the `SW_VERSION` constant
-  in `static/sw.js`, and the two test-count badges in `README.md`. Run
-  `make css` and `make badges` as much as you like to see your work — just
-  leave the result out of the commit. CI regenerates all three automatically,
+  in `static/sw.js`, the two test-count badges in `README.md`, and the compiled
+  translation catalogs `app/locales/*/LC_MESSAGES/*.mo`. Run `make css`,
+  `make badges` and `make i18n` as much as you like to see your work — just
+  leave the result out of the commit. CI regenerates all four automatically,
   on the push to `main` that merges your PR — no maintainer step runs by hand
   in between.
 
   This is not tidiness. `app.css` is one minified line and `SW_VERSION` is one
   token, so any two pull requests that touch a template regenerate the same
   line from the same base and then conflict with each other — under every
-  merge method, and through no fault of either author.
+  merge method, and through no fault of either author. The `.mo` files are
+  the same problem in binary: every translation regenerates them, and two
+  binary diffs cannot be merged or read.
 
   The `generated-output` check enforces it, and its message names each
   offending artefact and how to back it out: a `git checkout` command for
-  `app.css`, and the value to restore for the other two, so the rest of your
+  `app.css` or a `.mo` (`git rm --cached` for a new one), and the value to
+  restore for the other two, so the rest of your
   changes to those files are untouched. You may still edit `sw.js` and
   `README.md` freely — the rule is about those specific generated values, not
   about the files.
 - UI text is translated with gettext (`docs/architecture.md`, Frontend). Mark 
   new text with `{{ _('...') }}` in templates, `i18n.gettext(...)` in Python and
-  `t('...')` in JS, then run `make i18n` and commit the updated `.po` and `.mo` files 
-  (`make check-i18n` fails otherwise). Leaving the untranslated `msgstr` empty 
-  is fine; the English shows until someone translates it. To add a language, add 
-  its code to `SUPPORTED` and `LANGUAGE_NAMES` in `app/i18n.py` and to `LANGUAGES` 
+  `t('...')` in JS, then run `make i18n` and commit the updated **`.po`** files,
+  never the `.mo` (`make check-i18n` fails on a `.po` missing a marked string;
+  CI compiles the `.mo` on `main`). Leaving the untranslated `msgstr` empty
+  is fine; the English shows until someone translates it. Translating in the
+  browser through Weblate is coming, with no git needed; until then, a
+  translation is a pull request that edits the `.po`. Adding a language stays a
+  change in this repository, not in Weblate, because a language Shelf does not
+  list is never served. To add one, add its code to `SUPPORTED` and `LANGUAGE_NAMES` in `app/i18n.py` and to `LANGUAGES` 
   in `scripts/i18n.py`, then run `make i18n`. A language with variants takes its 
   script or region in gettext's form (`zh_Hans`, `pt_BR`); a region that stands 
   for a script goes in `ALIASES`.

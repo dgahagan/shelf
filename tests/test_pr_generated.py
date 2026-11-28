@@ -166,6 +166,59 @@ class TestComparisonContracts:
         assert check_pr_generated.stamp_test_badges._badge_re.__module__ == "stamp_test_badges"
 
 
+MO = "app/locales/de/LC_MESSAGES/messages.mo"
+MO_JS = "app/locales/it/LC_MESSAGES/js.mo"
+
+
+class TestCompiledCatalogContracts:
+    """`app/locales/**/*.mo` is generated output: any change is refused."""
+
+    def test_a_modified_mo_is_refused_and_named(self):
+        base, head = _blobs(), _blobs()
+        base[MO], head[MO] = b"\x00old", b"\x00new"
+        differences = check_pr_generated.compare(base, head)
+        assert _artefacts(differences) == [MO]
+        assert differences[0].whole_file is True
+        assert f"git checkout abc12345 -- {MO}" in differences[0].describe("abc12345")
+
+    def test_an_added_mo_is_refused_with_a_rm_cached_instruction(self):
+        base, head = _blobs(), _blobs()
+        base[MO], head[MO] = None, b"\x00new"
+        differences = check_pr_generated.compare(base, head)
+        assert _artefacts(differences) == [MO]
+        text = differences[0].describe("abc12345")
+        assert f"git rm --cached {MO}" in text
+        assert "git checkout" not in text
+
+    def test_a_deleted_mo_is_refused_with_a_checkout(self):
+        base, head = _blobs(), _blobs()
+        base[MO], head[MO] = b"\x00old", None
+        differences = check_pr_generated.compare(base, head)
+        assert _artefacts(differences) == [MO]
+        assert f"git checkout abc12345 -- {MO}" in differences[0].describe("abc12345")
+
+    def test_a_key_present_on_one_side_only_is_still_seen(self):
+        """The union of keys: the head has a `.mo` the base mapping never listed."""
+        base, head = _blobs(), _blobs()
+        head[MO_JS] = b"\x00new"
+        assert _artefacts(check_pr_generated.compare(base, head)) == [MO_JS]
+
+    def test_identical_mo_bytes_are_not_a_difference(self):
+        """A `.po` edit alone is the contribution; the `.mo` bytes did not move."""
+        base, head = _blobs(), _blobs()
+        base[MO] = head[MO] = b"\x00same"
+        base["app/locales/de/LC_MESSAGES/messages.po"] = b"msgid old"
+        head["app/locales/de/LC_MESSAGES/messages.po"] = b"msgid new"
+        assert check_pr_generated.compare(base, head) == []
+
+    def test_the_report_closing_paragraph_names_make_i18n(self, capsys):
+        diff = check_pr_generated.Difference(MO, whole_file=True)
+        assert check_pr_generated.report([diff], "abc12345") == 1
+        err = capsys.readouterr().err
+        assert "make i18n" in err
+        assert "never the .mo" in err
+
+
 def _git(repo, *args, **kwargs):
     return subprocess.run(
         ["git", *args], cwd=repo, capture_output=True, text=True, check=True, **kwargs
@@ -322,3 +375,68 @@ class TestAgainstARealRepo:
 
         assert check_pr_generated.main([]) == 1
         assert "SW_VERSION" in capsys.readouterr().err
+
+
+def _write_mo(repo, data, prefix=""):
+    path = repo / prefix / "app" / "locales" / "de" / "LC_MESSAGES"
+    path.mkdir(parents=True, exist_ok=True)
+    (path / "messages.mo").write_bytes(data)
+
+
+class TestCompiledCatalogsAgainstARealRepo:
+    def test_a_changed_mo_is_refused_by_default_revisions(self, repo, capsys):
+        _write(repo)
+        _write_mo(repo, b"\x00old")
+        base = _commit(repo, "base")
+        _write_mo(repo, b"\x00new")
+        _commit(repo, "a translation PR that committed the compiled catalog")
+
+        assert check_pr_generated.main([]) == 1
+        err = capsys.readouterr().err
+        assert f"git checkout {base} -- {MO}" in err
+
+    def test_an_added_mo_is_refused_with_rm_cached(self, repo, capsys):
+        _write(repo)
+        _commit(repo, "base")
+        _write_mo(repo, b"\x00new")
+        _commit(repo, "adds a compiled catalog")
+
+        assert check_pr_generated.main([]) == 1
+        assert f"git rm --cached {MO}" in capsys.readouterr().err
+
+    def test_a_branch_merely_behind_a_restamped_mo_is_not_refused(self, repo):
+        _write(repo)
+        _write_mo(repo, b"\x00old")
+        _commit(repo, "base")
+        _git(repo, "checkout", "-q", "-b", "feature")
+        (repo / "app.py").write_text("# the PR's actual change\n")
+        _commit(repo, "the PR's work, touching no generated file")
+
+        _git(repo, "checkout", "-q", "main")
+        _write_mo(repo, b"\x00recompiled")
+        _commit(repo, "main recompiles the catalog after the branch was cut")
+
+        _git(repo, "merge", "-q", "--no-ff", "feature", "-m", "merge ref")
+
+        assert check_pr_generated.main([]) == 0
+
+    def test_the_mo_path_matches_from_a_subdirectory_layout(
+        self, repo, monkeypatch, capsys
+    ):
+        """The monorepo layout: files under `shelf/`, cwd inside it.
+
+        `ls-tree` prints cwd-relative paths, and `read_blobs` reads
+        `<rev>:./<path>` — the two must agree or the `.mo` would read as absent
+        on both sides and the check would pass for the wrong reason.
+        """
+        prefix = repo / "shelf"
+        _write(prefix)
+        _write_mo(repo, b"\x00old", prefix="shelf")
+        base = _commit(repo, "base")
+        _write_mo(repo, b"\x00new", prefix="shelf")
+        _commit(repo, "changes the compiled catalog")
+        monkeypatch.chdir(prefix)
+
+        assert check_pr_generated.read_blobs("HEAD")[MO] == b"\x00new"
+        assert check_pr_generated.main([]) == 1
+        assert f"git checkout {base} -- {MO}" in capsys.readouterr().err

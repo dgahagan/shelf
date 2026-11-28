@@ -1425,6 +1425,14 @@ python -c "from app.services.openlibrary import USER_AGENT as U; assert 'http' i
   folder, and **G83** is the rule they were proving.
 - **Verify:** judgement, not a grep — this one cannot be linted. When
   reviewing such a test, ask what implementation change would make it fail.
+- **Anchor the expected value outside the code under test.** A pin that
+  compares a file against the file's own earlier state passes on a writer that
+  rewrote it in an earlier step of the same test. `test_compile_writes_only_the_mo`
+  (weblate T1, `25fe62d`, 2026-11-28) first read its "before" bytes after a
+  `compile_all()` that, on the old writer, had already rewritten the `.po`;
+  the second rewrite matched because `PO-Revision-Date` has minute granularity,
+  so the pin passed on the broken shape. Building the expected bytes from the
+  committed fixture made it fail there.
 - **Status:** documented. Not a lint candidate.
 
 ## G32 — When putting a Jinja expression inside an `hx-*` attribute

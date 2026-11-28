@@ -6,6 +6,42 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.91.0] - 2026-11-28
+
+Translating Shelf has meant opening a pull request that edits a gettext `.po`
+file and also carries the recompiled binary `.mo`. That shuts out anyone who
+knows German and not git, and it made any two translation pull requests
+conflict with each other. This release prepares the repository for community
+translation through [Weblate](https://weblate.org/): a translator edits in the
+browser, and Weblate proposes the change as an ordinary pull request. The
+Weblate project itself is connected after this release; until then, nothing
+changes for someone running Shelf. The release also brings the Settings
+Integrations tab and the Komga, RomM and Discogs cards into Italian, from
+[@vjandrea](https://github.com/vjandrea).
+
+### Added
+
+- **Italian Settings: providers, Photo Intake, Komga, RomM and Discogs.** The
+  rest of the Settings Integrations tab, with its setup guides and connection
+  messages, plus the Komga, RomM and Discogs cards, are translated into
+  Italian. Other apps' menu paths and field names stay as those apps show
+  them, so you can still find them there. German and Chinese show these cards
+  in English until they are translated. Contributed by
+  [@vjandrea](https://github.com/vjandrea) in
+  [#228](https://github.com/dgahagan/shelf/pull/228).
+
+### Changed
+
+- **For translators and contributors: commit the `.po`, never the `.mo`.** The
+  compiled catalogs are now generated output, like the stylesheet: a pull
+  request that changes one is refused, with the command to back it out, and
+  CI recompiles them on `main` after the merge. `make i18n` still compiles
+  them locally so you can see your work.
+- **Translation files keep what their translator wrote.** Updating the
+  catalogs no longer rewrites a file's header or re-dates it, so an edit made
+  in Weblate survives the next update byte for byte. Each `.po` file loses
+  its trailing blank line once.
+
 ## [0.90.0] - 2026-11-28
 
 Shelf's interface has spoken German, Italian and Simplified Chinese for a
@@ -6405,6 +6441,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.91.0]: https://github.com/dgahagan/shelf/releases/tag/v0.91.0
 [0.90.0]: https://github.com/dgahagan/shelf/releases/tag/v0.90.0
 [0.89.0]: https://github.com/dgahagan/shelf/releases/tag/v0.89.0
 [0.88.0]: https://github.com/dgahagan/shelf/releases/tag/v0.88.0

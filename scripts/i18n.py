@@ -2,21 +2,30 @@
 """UI catalogs: extract, merge, compile, and the check-i18n tripwire.
 
     python scripts/i18n.py update    # extract strings, merge into every .po
-    python scripts/i18n.py compile   # .po -> committed .mo; stamps the .po's
-                                     # PO-Revision-Date if a translation changed
+    python scripts/i18n.py compile   # .po -> .mo; writes only the .mo files
     python scripts/i18n.py --check   # fail if a .po misses an extracted string,
-                                     # a .mo is stale against its .po, or a
-                                     # template string has a bare %
+                                     # a .mo is stale against its .po (advisory
+                                     # on a pull-request build), or a template
+                                     # string has a bare %
 
 Two domains: `messages` (app/ Python and templates, keywords `_`, `gettext`,
 `ngettext`, `pgettext`, `N_`) and `js` (static/js, keyword `t`). The .mo files
 are committed so the image needs no Babel, which makes a stale one a real
-bug: the .po says Italian, the app still serves English. No .pot is kept;
+bug: the .po says Italian, the app still serves English. On a pull-request
+CI build the check only reports a stale or missing .mo (the restamp job on
+main recompiles it); everywhere else it fails. No .pot is kept;
 extraction runs fresh every time, so there is nothing to drift.
+
+Weblate also writes these .po files, so this writer must not rewrite a line
+Weblate authored, or every `make i18n` after a Weblate PR conflicts with
+Weblate's next rebase. An existing catalog's header entry is therefore written
+back exactly as read (Babel drops headers it doesn't know, such as
+X-Generator, and reorders the rest), the file ends without the trailing blank
+line Babel adds (translate-toolkit, Weblate's PO library, writes none), and
+`compile` never touches a .po: PO-Revision-Date belongs to whoever translated.
 """
 
 import io
-from datetime import datetime
 import re
 import sys
 from pathlib import Path
@@ -25,6 +34,11 @@ from babel.messages.catalog import Catalog
 from babel.messages.extract import extract_from_dir
 from babel.messages.mofile import write_mo
 from babel.messages.pofile import read_po, write_po
+
+# scripts/ is not a package, and tests load this file by path, which skips
+# sys.path[0]; put the script's own directory on the path (as stamp_sw_version does).
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ci_context import staleness_is_enforceable  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCALES = ROOT / "app" / "locales"
@@ -78,9 +92,33 @@ def _mo_bytes(catalog: Catalog) -> bytes:
     return buf.getvalue()
 
 
+def _header_block(text: bytes) -> bytes | None:
+    """The header entry as written: everything before the first blank line.
+
+    That is the leading comments, `msgid ""` and the header `msgstr`. None if
+    the text doesn't open with a header entry, so the caller falls back to
+    Babel's own.
+    """
+    head, sep, _ = text.partition(b"\n\n")
+    return head if sep and b'msgid ""' in head else None
+
+
+def _po_bytes(catalog: Catalog, header: bytes | None = None) -> bytes:
+    buf = io.BytesIO()
+    write_po(buf, catalog, width=0, omit_header=False, ignore_obsolete=True)
+    out = buf.getvalue()
+    if header is not None:
+        generated = _header_block(out)
+        if generated is not None:
+            out = header + out[len(generated):]
+    if out.endswith(b"\n\n"):
+        out = out[:-1]
+    return out
+
+
 def _write_po(path: Path, catalog: Catalog) -> None:
-    with open(path, "wb") as f:
-        write_po(f, catalog, width=0, omit_header=False, ignore_obsolete=True)
+    header = _header_block(path.read_bytes()) if path.exists() else None
+    path.write_bytes(_po_bytes(catalog, header))
 
 
 def update() -> None:
@@ -106,11 +144,6 @@ def compile_all() -> None:
             path = _po_path(lang, domain)
             catalog = _read(path)
             mo = path.with_suffix(".mo")
-            # A .mo holds only translated strings, so a different one means the
-            # translations changed: stamp the .po. New empty msgids don't count.
-            if not mo.exists() or mo.read_bytes() != _mo_bytes(catalog):
-                catalog.revision_date = datetime.now().astimezone()
-                _write_po(path, catalog)
             mo.write_bytes(_mo_bytes(catalog))
             print(f"compiled {mo.relative_to(ROOT)}")
 
@@ -121,6 +154,8 @@ def _bare_percent(text: str) -> bool:
 
 def check() -> int:
     problems = []
+    advisories = []
+    enforce_mo = staleness_is_enforceable()
     for domain in DOMAINS:
         extracted = _extract(domain)
         wanted = {(m.id, m.context) for m in extracted if m.id}
@@ -152,8 +187,12 @@ def check() -> int:
                 problems.append(f"{path.relative_to(ROOT)}: not extracted: {msgid!r}")
             mo = path.with_suffix(".mo")
             if not mo.exists() or mo.read_bytes() != _mo_bytes(catalog):
-                problems.append(f"{mo.relative_to(ROOT)} is stale")
-    for p in problems:
+                if enforce_mo:
+                    problems.append(f"{mo.relative_to(ROOT)} is stale")
+                else:
+                    advisories.append(f"advisory: {mo.relative_to(ROOT)} is stale "
+                                      "(CI recompiles it on main)")
+    for p in advisories + problems:
         print(p)
     if problems:
         print("Run `make i18n` (update + compile), translate, then `make i18n` again.")

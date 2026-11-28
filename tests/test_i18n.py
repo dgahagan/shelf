@@ -192,7 +192,7 @@ def test_item_page_is_translated(admin_client, db):
 
 
 def test_catalogs_are_complete_and_compiled():
-    """Same check as `make check-i18n`, so a stale .mo fails the suite too."""
+    """Same check as `make check-i18n`, so a stale .mo fails the suite too (everywhere but a pull-request build)."""
     r = subprocess.run([sys.executable, "scripts/i18n.py", "--check"],
                        cwd=ROOT, capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr

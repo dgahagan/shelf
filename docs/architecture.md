@@ -1372,9 +1372,14 @@ rendered elsewhere with `N_()`, translating them at the render site
 reads the `js` domain from base.html's `#i18n-catalog` JSON block, the same
 CSP-safe pattern as Browse's filter config. Catalogs live in
 `app/locales/<lang>/LC_MESSAGES/{messages,js}.po`; the compiled `.mo` files
-are committed so the image needs no Babel. `make i18n` extracts and compiles,
-and `make check-i18n` fails when a marked string is missing from a `.po` or a
-`.mo` is stale. Each user picks a language in the Account dialog (any role);
+are committed so the image needs no Babel. They are **generated output**: CI's
+`restamp` job recompiles them on `main`, and a pull request that carries one is
+refused, like `app.css`. `make i18n` extracts and compiles. `make check-i18n`
+fails when a marked string is missing from a `.po`, and when a `.mo` is stale,
+except on a pull-request build, where a stale `.mo` is only reported. The `.po`
+files are also written by Weblate, which proposes community translations as
+pull requests, so the writer keeps a catalog's header as found and never
+rewrites a `.po` on compile. Each user picks a language in the Account dialog (any role);
 "Automatic" stores NULL and follows the browser, and a browser that names
 no language Shelf has falls to `SHELF_DEFAULT_LANGUAGE` (else English).
 

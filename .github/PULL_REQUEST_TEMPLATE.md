@@ -22,8 +22,9 @@ invest time — see CONTRIBUTING.md.
 - [ ] `make test-e2e` passes
 - [ ] `make checks-fast check-lock check-lock-selftest check-deps check-licenses` passes
 - [ ] No generated output in this PR — `static/css/app.css`, `static/sw.js`'s
-      `SW_VERSION`, and README's test-count badges are regenerated on `main`
-      by CI
+      `SW_VERSION`, README's test-count badges and the compiled catalogs
+      `app/locales/*/LC_MESSAGES/*.mo` are regenerated on `main` by CI
+      (commit the `.po`, never the `.mo`)
 
 ## Notes for review
 

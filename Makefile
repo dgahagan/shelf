@@ -250,7 +250,8 @@ check-tests:
 check-ruff:
 	python -m ruff check app tests scripts
 
-# Every marked UI string is in each .po, and each committed .mo matches its .po.
+# Every marked UI string is in each .po, and each committed .mo matches its .po
+# (a stale .mo is only advisory on a pull-request build; main's restamp job recompiles it).
 check-i18n:
 	python scripts/i18n.py --check
 

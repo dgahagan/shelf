@@ -11,7 +11,9 @@ digest — `scripts/stamp_sw_version.py --check`, its pin in
 `.github/workflows/test.yml` — and need the same downgrade on the same
 trigger. So the predicate lives here once instead of being re-spelled, and
 inevitably drifting, at each call site: it had already been copied to
-`tests/test_badge_stamp.py`'s skipif before this module existed.
+`tests/test_badge_stamp.py`'s skipif before this module existed. A fifth
+consumer is `scripts/i18n.py --check`, whose `.mo`-staleness half is advisory
+on a pull request (the restamp job on main recompiles the catalogs).
 
     python scripts/ci_context.py    # exit 0 if enforceable, 1 if advisory-only
 

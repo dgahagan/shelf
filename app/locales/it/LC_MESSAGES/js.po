@@ -1076,4 +1076,3 @@ msgstr "Ultimi {shown} di {total}"
 #: static/js/wrapup.js:250
 msgid "This browser could not export the image."
 msgstr "Questo browser non è riuscito a esportare l'immagine."
-
