@@ -996,7 +996,7 @@ msgstr "Ungültige ISBN"
 msgid "Network error during lookup — check connectivity"
 msgstr "Netzwerkfehler bei der Suche – prüfe die Verbindung"
 
-#: app/routers/items.py:589 app/routers/items_board_games.py:289
+#: app/routers/items.py:589 app/routers/items_board_games.py:290
 #: app/routers/items_common.py:563 app/routers/items_common.py:755
 msgid "Not found — add manually below"
 msgstr "Nicht gefunden – unten von Hand eintragen"
@@ -1047,28 +1047,28 @@ msgstr "Einträge, die beide verliehen sind, können nicht zusammengeführt werd
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "„%(title)s“ (#%(id)s) kann nicht zusammengeführt werden: %(reason)s"
 
-#: app/routers/items_board_games.py:108
+#: app/routers/items_board_games.py:109
 msgid "No title for this game"
 msgstr "Kein Titel für dieses Spiel"
 
-#: app/routers/items_board_games.py:358 app/routers/items_board_games.py:427
+#: app/routers/items_board_games.py:359 app/routers/items_board_games.py:428
 msgid "Failed to fetch game details from BoardGameGeek"
 msgstr "Spieldaten konnten nicht von BoardGameGeek geladen werden"
 
-#: app/routers/items_board_games.py:407
+#: app/routers/items_board_games.py:408
 msgid "Add a BoardGameGeek token in Settings first"
 msgstr "Hinterlege zuerst in den Einstellungen ein BoardGameGeek-Token"
 
-#: app/routers/items_board_games.py:421
+#: app/routers/items_board_games.py:422
 #, python-format
 msgid "BoardGameGeek has no single game called “%(title)s” — use Find cover, or correct the title"
 msgstr "Bei BoardGameGeek gibt es kein eindeutiges Spiel namens „%(title)s“ – nutze „Cover suchen“ oder korrigiere den Titel"
 
-#: app/routers/items_board_games.py:425
+#: app/routers/items_board_games.py:426
 msgid "Could not reach BoardGameGeek — check connectivity and try again."
 msgstr "BoardGameGeek war nicht erreichbar – prüfe die Verbindung und versuch es noch einmal."
 
-#: app/routers/items_board_games.py:450
+#: app/routers/items_board_games.py:451
 msgid "Updated from BoardGameGeek"
 msgstr "Von BoardGameGeek aktualisiert"
 

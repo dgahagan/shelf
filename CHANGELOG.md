@@ -6,6 +6,63 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.92.0] - 2026-11-28
+
+Shelf catalogues board games. Scan a game's barcode or search BoardGameGeek by
+title, and the game is filed with its players, play time, minimum age,
+designers and box art, with its BGG categories as tags and two new Browse
+filters. In a German, Italian or Chinese library a game takes the title on its
+local box, and the original name stays searchable. All three parts are from
+[@samuel-hartenstein](https://github.com/samuel-hartenstein), who also
+translated the new screens into German. The release also connects the Weblate
+project prepared in 0.91.0, so the interface can now be translated in the
+browser.
+
+### Added
+
+- **Board games, as a media type.** Scan a board game's barcode and
+  [GameUPC](https://gameupc.com) matches it to its
+  [BoardGameGeek](https://boardgamegeek.com) entry; a clear match is filed with
+  BGG's details, otherwise a card lists the candidates. Games without a barcode
+  are found by title search. The item page shows players, play time, minimum
+  age and a link back to BGG; the cover picker offers each printing's box art;
+  **Update from BGG** fills empty fields and a missing cover without overwriting
+  anything you set. Needs a free BGG API token (Settings → Integrations, or
+  `BGG_API_TOKEN`). A GameUPC key is optional: with one, **Auto** mode
+  recognises board-game barcodes on its own; without one, Auto makes no extra
+  request and a scan with **Board Game** selected still works.
+  Contributed by [@samuel-hartenstein](https://github.com/samuel-hartenstein) in [#203](https://github.com/dgahagan/shelf/pull/203), closing
+  [#167](https://github.com/dgahagan/shelf/issues/167).
+- **Board game categories as tags, and Players and Play time filters.** A game's
+  BGG categories, and the mechanics people choose games by (Cooperative, Solo,
+  Deck Building, …), are filed as ordinary tags in the library's language, once:
+  **Update from BGG** never re-adds a tag you removed. Browse gains **Players**
+  ("3 players" matches every game whose range includes 3) and **Play time**
+  filters, shown once the library holds a board game.
+  Contributed by [@samuel-hartenstein](https://github.com/samuel-hartenstein) in [#205](https://github.com/dgahagan/shelf/pull/205).
+- **Board game titles in the library's language.** A game is filed under the
+  title its local printings carry — Ticket to Ride becomes "Zug um Zug" in a
+  German library — and BGG's own name is kept as the item's **Original title**,
+  which Browse search matches and the edit form can change. Starter tag
+  suggestions are offered in the library's language too.
+  Contributed by [@samuel-hartenstein](https://github.com/samuel-hartenstein) in [#227](https://github.com/dgahagan/shelf/pull/227).
+- **Translate Shelf on Weblate.** Shelf's interface can now be translated in
+  the browser at [Hosted Weblate](https://hosted.weblate.org/engage/shelf-library/),
+  with no git needed. The README carries a translation-status badge and a
+  *Help translate* link.
+
+### Changed
+
+- **CI compiles the UI catalogs before running tests.** Since 0.91.0 a pull
+  request carries no `.mo` files, so its tests read `main`'s stale catalogs and
+  a test of a newly translated string failed. Contributors need do nothing.
+
+### Upgrading
+
+Migrations 58–63 add the board game columns (`bgg_id`, `min_players`,
+`max_players`, `min_age`, `original_title`) and an index. They run on start and
+change no existing row. Take a backup first, as for any release with migrations.
+
 ## [0.91.0] - 2026-11-28
 
 Translating Shelf has meant opening a pull request that edits a gettext `.po`
@@ -6441,6 +6498,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.92.0]: https://github.com/dgahagan/shelf/releases/tag/v0.92.0
 [0.91.0]: https://github.com/dgahagan/shelf/releases/tag/v0.91.0
 [0.90.0]: https://github.com/dgahagan/shelf/releases/tag/v0.90.0
 [0.89.0]: https://github.com/dgahagan/shelf/releases/tag/v0.89.0

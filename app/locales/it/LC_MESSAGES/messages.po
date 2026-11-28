@@ -993,7 +993,7 @@ msgstr "ISBN non valido"
 msgid "Network error during lookup — check connectivity"
 msgstr "Errore di rete durante la ricerca: controlla la connessione"
 
-#: app/routers/items.py:589 app/routers/items_board_games.py:289
+#: app/routers/items.py:589 app/routers/items_board_games.py:290
 #: app/routers/items_common.py:563 app/routers/items_common.py:755
 msgid "Not found — add manually below"
 msgstr "Non trovato: aggiungilo a mano qui sotto"
@@ -1044,28 +1044,28 @@ msgstr "Non puoi unire elementi se entrambi sono in prestito: %(titles)s. Prima 
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "Impossibile unire \"%(title)s\" (#%(id)s): %(reason)s"
 
-#: app/routers/items_board_games.py:108
+#: app/routers/items_board_games.py:109
 msgid "No title for this game"
 msgstr ""
 
-#: app/routers/items_board_games.py:358 app/routers/items_board_games.py:427
+#: app/routers/items_board_games.py:359 app/routers/items_board_games.py:428
 msgid "Failed to fetch game details from BoardGameGeek"
 msgstr ""
 
-#: app/routers/items_board_games.py:407
+#: app/routers/items_board_games.py:408
 msgid "Add a BoardGameGeek token in Settings first"
 msgstr ""
 
-#: app/routers/items_board_games.py:421
+#: app/routers/items_board_games.py:422
 #, python-format
 msgid "BoardGameGeek has no single game called “%(title)s” — use Find cover, or correct the title"
 msgstr ""
 
-#: app/routers/items_board_games.py:425
+#: app/routers/items_board_games.py:426
 msgid "Could not reach BoardGameGeek — check connectivity and try again."
 msgstr ""
 
-#: app/routers/items_board_games.py:450
+#: app/routers/items_board_games.py:451
 msgid "Updated from BoardGameGeek"
 msgstr ""
 

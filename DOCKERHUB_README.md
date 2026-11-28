@@ -112,9 +112,9 @@ key material.
 - **Camera barcode scanning** on mobile — tap to scan ISBNs and UPCs, on iPhone and iPad as well as Android (EAN-13, EAN-8, UPC-A, UPC-E, and Code 128 copy labels). Also available from an item's edit form, for correcting a single wrong ISBN
 - **USB/Bluetooth scanner support** — works with any scanner that sends Enter after the barcode
 - **Photo intake** — bulk-add from a photo of your shelves; a vision model (Anthropic API, any OpenAI-compatible endpoint, or fully local Ollama) reads the spines and you confirm before import. Rows typed DVD or Video Game are looked up on TMDb or IGDB at confirm, on an exact title match
-- **Title search** — search Open Library, TMDb, or IGDB by title when you don't have a barcode
+- **Title search** — search Open Library, TMDb, IGDB, or BoardGameGeek by title when you don't have a barcode
 - **Add by hand** — a title is the only field required, for anything no lookup can find: a self-published book, a burned CD, a niche import, something you made yourself. Every media type, no barcode needed, and reachable from Home, from an empty title search, from a mistyped barcode, and from any item's page
-- **Cascading metadata lookup** — Open Library, Hardcover, Google Books, and more; audiobook covers and details by ASIN from Audnexus
+- **Cascading metadata lookup** — Open Library, Hardcover, Google Books, and more, with national libraries consulted first for German, French, Italian, Dutch, Portuguese, Polish, Hungarian and Chinese-language ISBNs; audiobook covers and details by ASIN from Audnexus
 - **Cover art pipeline** — automatically fetches covers from multiple sources, with manual upload or a pasted image URL as a fallback, plus a cover review queue for everything the automatic sweep cannot reach (discs, games, music) with a remembered "not available" verdict
 - **Store Mode (offline PWA)** — scan in a bookstore with no signal and get an instant Owned / On wishlist / Not in library verdict; unknown books queue on-device and land on your wishlist when back online
 
@@ -132,11 +132,12 @@ key material.
 | **Quick Rate** | Scan to mark items read, watched or played |
 
 ### Media Types
-- Books, audiobooks, eBooks, magazines, DVDs, Blu-rays, vinyl, cassettes, CDs, digital music, comics, manga, and video games
+- Books, audiobooks, eBooks, magazines, DVDs, Blu-rays, vinyl, cassettes, CDs, digital music, comics, manga, video games, and board games
 - **Music by release, not by title** — search MusicBrainz by title, artist, barcode or catalogue number and catalogue the exact pressing: country, date, label, catalogue number, packaging, and real track lists across multiple discs. Two pressings of one album stay distinct and link to each other. Artwork is shown square and uncropped
 - **Periodicals as publication plus issue** — a magazine run is one publication with many issues; a 977 barcode resolves it from its ISSN
 - Link physical and digital formats together, and connect a novel to its audiobook or its film adaptation as a related-media group — the whole group shows on every item in it, and you build it by hand rather than having Shelf guess
 - Video game support with IGDB metadata and 30+ platforms (Atari 2600 to PS5)
+- Board game support — scan a barcode (matched through GameUPC) or search BoardGameGeek by title; players, play time, minimum age, designers and box art per printing
 
 ### Collection Management
 - Choose your features — pick Minimal, Standard or Everything in the setup wizard, then turn any optional part (Lending, Sharing, Valuation, Price alerts, Release radar, Collector tools, the integrations, …) on or off in Settings → Features; data is kept while a feature is off
@@ -164,7 +165,7 @@ key material.
 - CSV import/export, plus a portable archive — export the whole collection as one zip **including physical copies and cover art** and merge it into any Shelf instance without refetching a cover
 
 ### Multi-User
-- **Translated interface** — English, German, Italian and Simplified Chinese, following the browser or each user's choice
+- **Translated interface** — English, German, Italian and Simplified Chinese, following the browser or each user's choice. [Help translate on Weblate](https://hosted.weblate.org/engage/shelf-library/)
 - **Admin** — full control: settings, users, locations, tag rename/scope/delete, sync, bulk ops, logs, delete permanently / empty Trash
 - **Editor** — add/edit items, delete to Trash and restore, scan, manage covers, apply tags, checkout/checkin
 - **Viewer** — browse, search, set status (read, watched, played), export, view stats
@@ -180,6 +181,8 @@ Shelf works fully out of the box with no API keys. These optional integrations a
 | [IGDB](https://dev.twitch.tv/console) (Twitch) | Video game metadata, cover art, platform info — on UPC scan, title search, and Photo Intake confirm | Yes |
 | [RomM](https://romm.app) | Sync a self-hosted RomM server's digital game library | Yes |
 | [Komga](https://komga.org) | Sync a self-hosted Komga server's digital comics and manga | Yes |
+| [BoardGameGeek](https://boardgamegeek.com) | Board game metadata and box art — on barcode scan (with [GameUPC](https://gameupc.com)), title search and cover search | Yes |
+| [Discogs](https://www.discogs.com/settings/developers) | Pick the exact pressing of a Music item | Yes |
 | [TMDb](https://www.themoviedb.org) | DVD/Blu-ray metadata — from UPC barcodes, title search, and Photo Intake confirm | Yes |
 | [ISBNdb](https://isbndb.com) | Collection valuation with market prices; wishlist price alerts | Paid |
 | [Anthropic](https://console.anthropic.com) | Photo Intake spine recognition (best accuracy) | Pay-per-use |
@@ -202,6 +205,8 @@ docker run -d --name shelf -p 18888:18888 -v ./shelf-data:/data:z dangahagan/she
 ```
 
 Your data in the `/data` volume is preserved across updates.
+
+The image declares a Docker health check against `/health`, so `docker ps` shows the container as `healthy` or `unhealthy`, and Compose `depends_on: condition: service_healthy` can wait for it.
 
 ## Tags
 

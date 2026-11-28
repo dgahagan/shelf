@@ -996,7 +996,7 @@ msgstr "无效的 ISBN"
 msgid "Network error during lookup — check connectivity"
 msgstr "查询时网络出错 — 请检查网络连接"
 
-#: app/routers/items.py:589 app/routers/items_board_games.py:289
+#: app/routers/items.py:589 app/routers/items_board_games.py:290
 #: app/routers/items_common.py:563 app/routers/items_common.py:755
 msgid "Not found — add manually below"
 msgstr "未找到 — 请在下方手动添加"
@@ -1047,28 +1047,28 @@ msgstr ""
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr ""
 
-#: app/routers/items_board_games.py:108
+#: app/routers/items_board_games.py:109
 msgid "No title for this game"
 msgstr ""
 
-#: app/routers/items_board_games.py:358 app/routers/items_board_games.py:427
+#: app/routers/items_board_games.py:359 app/routers/items_board_games.py:428
 msgid "Failed to fetch game details from BoardGameGeek"
 msgstr ""
 
-#: app/routers/items_board_games.py:407
+#: app/routers/items_board_games.py:408
 msgid "Add a BoardGameGeek token in Settings first"
 msgstr ""
 
-#: app/routers/items_board_games.py:421
+#: app/routers/items_board_games.py:422
 #, python-format
 msgid "BoardGameGeek has no single game called “%(title)s” — use Find cover, or correct the title"
 msgstr ""
 
-#: app/routers/items_board_games.py:425
+#: app/routers/items_board_games.py:426
 msgid "Could not reach BoardGameGeek — check connectivity and try again."
 msgstr ""
 
-#: app/routers/items_board_games.py:450
+#: app/routers/items_board_games.py:451
 msgid "Updated from BoardGameGeek"
 msgstr ""
 
