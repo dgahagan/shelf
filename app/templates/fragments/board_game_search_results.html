@@ -30,7 +30,7 @@
             </p>
             {% if game.publisher %}<p class="text-xs text-shelf-muted/70 truncate">{{ game.publisher }}</p>{% endif %}
         </div>
-        <form hx-post="/api/board-games/add" hx-target="{{ 'closest [data-board-game-results]' if from_scan else '#scan-results' }}"
+        <form hx-post="{{ base_path }}/api/board-games/add" hx-target="{{ 'closest [data-board-game-results]' if from_scan else '#scan-results' }}"
               hx-swap="{{ 'outerHTML' if from_scan else 'afterbegin' }}"
               {% if not from_scan %}data-after-request="clear-title-search"{% endif %}>
             <input type="hidden" name="bgg_id" value="{{ game.bgg_id }}">

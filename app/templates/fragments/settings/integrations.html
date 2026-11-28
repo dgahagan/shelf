@@ -916,7 +916,7 @@
     <h2 class="text-lg font-semibold">BoardGameGeek (Board Games)</h2>
     <p class="text-sm text-shelf-muted mt-2">Board game details, covers, player counts and play times come from BoardGameGeek. Barcodes are matched to games through GameUPC.</p>
     <p class="text-xs text-shelf-muted mt-2">Register a free application at <a href="https://boardgamegeek.com/applications" target="_blank" rel="noopener noreferrer" class="text-shelf-accent">boardgamegeek.com/applications</a> and paste its token here. A GameUPC key is optional; without one, Shelf uses GameUPC's public test service.</p>
-    <form action="/api/settings" method="post" class="space-y-3 mt-3">
+    <form action="{{ base_path }}/api/settings" method="post" class="space-y-3 mt-3">
         <label for="bgg_api_token" class="block text-sm font-medium">BGG API token</label>
         <input type="password" id="bgg_api_token" name="bgg_api_token" autocomplete="new-password"
                placeholder="{% if secrets_saved['bgg_api_token'] %}Saved &ndash; leave blank to keep{% elif secrets_present['bgg_api_token'] %}Set by BGG_API_TOKEN{% else %}Your BGG application token{% endif %}"

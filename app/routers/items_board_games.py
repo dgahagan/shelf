@@ -29,6 +29,7 @@ from fastapi.responses import HTMLResponse
 
 from app import i18n
 from app.auth import require_role
+from app import config as app_config
 from app.config import HTTP_TIMEOUT
 from app.database import get_db, get_setting
 from app.routers import items_common
@@ -294,7 +295,7 @@ async def search_board_games(
     if not bgg_token:
         return HTMLResponse(
             '<p class="text-sm text-shelf-error">BoardGameGeek token not configured. '
-            'Add it in <a href="/settings" class="text-shelf-accent2 underline">Settings</a>.</p>'
+            'Add it in <a href="' + app_config.BASE_PATH + '/settings" class="text-shelf-accent2 underline">Settings</a>.</p>'
         )
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         result = await bgg.search_games(query, bgg_token, client, limit=10)

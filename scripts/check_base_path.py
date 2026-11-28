@@ -49,6 +49,7 @@ ALLOWLIST: set[tuple[str, str]] = {
     ("app/templates/fragments/book_search_results.html", "book.cover_url"),
     ("app/templates/fragments/dvd_search_results.html", "movie.cover_url"),
     ("app/templates/fragments/game_search_results.html", "game.cover_url"),
+    ("app/templates/fragments/board_game_search_results.html", "thumb"),
     ("app/templates/fragments/periodical_assisted_results.html", "candidate.cover_url"),
     ("app/templates/fragments/hardcover_search_results.html", "book.cover_url"),
     ("app/templates/fragments/cover_search.html", "c.thumbnail"),
