@@ -169,6 +169,12 @@ jobs:
       - name: Prove the lock check catches a bad hash
         run: make check-lock-selftest
 
+      # .mo files are generated output (refused in a PR, compiled by `restamp`
+      # on main), so a PR's checkout carries main's stale ones. Compile here, as
+      # the e2e job rebuilds app.css, or a test of a new translation fails.
+      - name: Compile the UI catalogs the tests will read
+        run: python scripts/i18n.py compile
+
       - name: Run unit and integration tests
         run: make test
 
@@ -321,5 +327,8 @@ jobs:
         run: make css
 
       # Spins up its own uvicorn per session — no dev server needed.
+      - name: Compile the UI catalogs the tests will read
+        run: python scripts/i18n.py compile
+
       - name: Run E2E tests
         run: make test-e2e
