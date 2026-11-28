@@ -53,7 +53,7 @@ class TestTagsFromBgg:
         assert bgg_tags.tag_names(meta) == ["Knobelspiel", "Partyspiel", "Spielbuch", "Drafting"]
 
     def test_the_ui_flag_off_keeps_english_tags(self, monkeypatch):
-        monkeypatch.delenv("SHELF_I18N", raising=False)
+        monkeypatch.setenv("SHELF_I18N", "off")
         monkeypatch.setenv("SHELF_DEFAULT_LANGUAGE", "de")
         assert bgg_tags.tag_names({"categories": ["Puzzle"]}) == ["Puzzle"]
 

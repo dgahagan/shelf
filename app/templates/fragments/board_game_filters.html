@@ -5,7 +5,7 @@
    is in use). #}
 {% if has_player_filter or active_players %}
 <select id="players-filter" name="players" data-testid="players-filter" {% if oob %}hx-swap-oob="true"{% endif %}
-        hx-get="/api/search" hx-trigger="change" hx-target="#item-grid"
+        hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid"
         hx-include="{{ filter_includes('players') }}"
         class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
     <option value="" {{ 'selected' if not active_players else '' }}>{{ _('Any number of players') }}</option>
@@ -19,7 +19,7 @@
 {% endif %}
 {% if has_play_time_filter or active_play_time %}
 <select id="play-time-filter" name="play_time" data-testid="play-time-filter" {% if oob %}hx-swap-oob="true"{% endif %}
-        hx-get="/api/search" hx-trigger="change" hx-target="#item-grid"
+        hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid"
         hx-include="{{ filter_includes('play_time') }}"
         class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
     <option value="" {{ 'selected' if not active_play_time else '' }}>{{ _('Any play time') }}</option>
