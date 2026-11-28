@@ -117,11 +117,11 @@ msgstr "Tag"
 
 #: app/browse_filters.py:280
 msgid "Players"
-msgstr ""
+msgstr "Giocatori"
 
 #: app/browse_filters.py:281
 msgid "Play time"
-msgstr ""
+msgstr "Durata"
 
 #: app/config.py:16
 msgid "Book"
@@ -174,7 +174,7 @@ msgstr "Videogioco"
 
 #: app/config.py:28
 msgid "Board Game"
-msgstr ""
+msgstr "Gioco da tavolo"
 
 #: app/config.py:56 app/templates/fragments/settings/integrations.html:290
 msgid "Want to Read"
@@ -251,7 +251,7 @@ msgstr "Sviluppatore"
 
 #: app/config.py:130
 msgid "Designer"
-msgstr ""
+msgstr "Autore"
 
 #: app/config.py:131
 msgid "Director"
@@ -265,172 +265,172 @@ msgstr "Artista"
 #: app/config.py:170
 msgctxt "tag"
 msgid "Rock"
-msgstr ""
+msgstr "Rock"
 
 #: app/config.py:170
 msgctxt "tag"
 msgid "Pop"
-msgstr ""
+msgstr "Pop"
 
 #: app/config.py:170
 msgctxt "tag"
 msgid "Jazz"
-msgstr ""
+msgstr "Jazz"
 
 #: app/config.py:170
 msgctxt "tag"
 msgid "Classical"
-msgstr ""
+msgstr "Classica"
 
 #: app/config.py:170
 msgctxt "tag"
 msgid "Hip-hop"
-msgstr ""
+msgstr "Hip-hop"
 
 #: app/config.py:170
 msgctxt "tag"
 msgid "Country"
-msgstr ""
+msgstr "Country"
 
 #: app/config.py:171
 msgctxt "tag"
 msgid "Electronic"
-msgstr ""
+msgstr "Elettronica"
 
 #: app/config.py:171
 msgctxt "tag"
 msgid "Folk"
-msgstr ""
+msgstr "Folk"
 
 #: app/config.py:171
 msgctxt "tag"
 msgid "Soundtrack"
-msgstr ""
+msgstr "Colonna sonora"
 
 #: app/config.py:171 app/config.py:174 app/config.py:176 app/config.py:177
 msgctxt "tag"
 msgid "Kids"
-msgstr ""
+msgstr "Bambini"
 
 #: app/config.py:174
 msgctxt "tag"
 msgid "Fiction"
-msgstr ""
+msgstr "Narrativa"
 
 #: app/config.py:174
 msgctxt "tag"
 msgid "Non-fiction"
-msgstr ""
+msgstr "Saggistica"
 
 #: app/config.py:174
 msgctxt "tag"
 msgid "Cookbook"
-msgstr ""
+msgstr "Ricettario"
 
 #: app/config.py:174
 msgctxt "tag"
 msgid "Reference"
-msgstr ""
+msgstr "Consultazione"
 
 #: app/config.py:175
 msgctxt "tag"
 msgid "Signed"
-msgstr ""
+msgstr "Autografato"
 
 #: app/config.py:175
 msgctxt "tag"
 msgid "First edition"
-msgstr ""
+msgstr "Prima edizione"
 
 #: app/config.py:175
 msgctxt "tag"
 msgid "Book club"
-msgstr ""
+msgstr "Gruppo di lettura"
 
 #: app/config.py:176
 msgctxt "tag"
 msgid "Movie"
-msgstr ""
+msgstr "Film"
 
 #: app/config.py:176
 msgctxt "tag"
 msgid "TV series"
-msgstr ""
+msgstr "Serie TV"
 
 #: app/config.py:176
 msgctxt "tag"
 msgid "Documentary"
-msgstr ""
+msgstr "Documentario"
 
 #: app/config.py:176
 msgctxt "tag"
 msgid "Blu-ray"
-msgstr ""
+msgstr "Blu-ray"
 
 #: app/config.py:176
 msgctxt "tag"
 msgid "4K"
-msgstr ""
+msgstr "4K"
 
 #: app/config.py:177
 msgctxt "tag"
 msgid "Multiplayer"
-msgstr ""
+msgstr "Multigiocatore"
 
 #: app/config.py:177
 msgctxt "tag"
 msgid "Co-op"
-msgstr ""
+msgstr "Cooperativo"
 
 #: app/config.py:177
 msgctxt "tag"
 msgid "Collector's edition"
-msgstr ""
+msgstr "Edizione da collezione"
 
 #: app/config.py:177
 msgctxt "tag"
 msgid "Sealed"
-msgstr ""
+msgstr "Sigillato"
 
 #: app/config.py:178
 msgctxt "tag"
 msgid "Family"
-msgstr ""
+msgstr "Famiglia"
 
 #: app/config.py:178
 msgctxt "tag"
 msgid "Strategy"
-msgstr ""
+msgstr "Strategia"
 
 #: app/config.py:178
 msgctxt "tag"
 msgid "Party Game"
-msgstr ""
+msgstr "Party game"
 
 #: app/config.py:178
 msgctxt "tag"
 msgid "Puzzle"
-msgstr ""
+msgstr "Puzzle"
 
 #: app/config.py:179
 msgctxt "tag"
 msgid "Cooperative"
-msgstr ""
+msgstr "Cooperativo"
 
 #: app/config.py:179
 msgctxt "tag"
 msgid "Children's Game"
-msgstr ""
+msgstr "Gioco per bambini"
 
 #: app/config.py:180
 msgctxt "tag"
 msgid "Two-player"
-msgstr ""
+msgstr "Due giocatori"
 
 #: app/config.py:180
 msgctxt "tag"
 msgid "Expansion"
-msgstr ""
+msgstr "Espansione"
 
 #: app/currency.py:35
 msgid "US Dollar"
@@ -1142,28 +1142,28 @@ msgstr "Servono sia il Client ID sia il Client Secret"
 
 #: app/routers/items_board_games.py:109
 msgid "No title for this game"
-msgstr ""
+msgstr "Questo gioco non ha un titolo"
 
 #: app/routers/items_board_games.py:359 app/routers/items_board_games.py:428
 msgid "Failed to fetch game details from BoardGameGeek"
-msgstr ""
+msgstr "Impossibile recuperare i dettagli del gioco da BoardGameGeek"
 
 #: app/routers/items_board_games.py:408
 msgid "Add a BoardGameGeek token in Settings first"
-msgstr ""
+msgstr "Aggiungi prima un token BoardGameGeek nelle Impostazioni"
 
 #: app/routers/items_board_games.py:422
 #, python-format
 msgid "BoardGameGeek has no single game called “%(title)s” — use Find cover, or correct the title"
-msgstr ""
+msgstr "BoardGameGeek non ha un unico gioco chiamato “%(title)s”: usa Trova copertina o correggi il titolo"
 
 #: app/routers/items_board_games.py:426
 msgid "Could not reach BoardGameGeek — check connectivity and try again."
-msgstr ""
+msgstr "Impossibile raggiungere BoardGameGeek: controlla la connessione e riprova."
 
 #: app/routers/items_board_games.py:451
 msgid "Updated from BoardGameGeek"
-msgstr ""
+msgstr "Aggiornato da BoardGameGeek"
 
 #: app/routers/items_catalog.py:93
 msgid "Unrecognised game platform — pick one and try again"
@@ -1229,7 +1229,7 @@ msgstr "Nessuna copertina trovata"
 
 #: app/routers/items_covers.py:105
 msgid "Board game cover search needs a BoardGameGeek token — add one in Settings → Integrations."
-msgstr ""
+msgstr "Per cercare le copertine dei giochi da tavolo serve un token BoardGameGeek: aggiungilo in Impostazioni → Integrazioni."
 
 #: app/routers/items_covers.py:474
 msgid "Cover retry failed — check server logs"
@@ -1942,478 +1942,478 @@ msgstr "Numero nella serie"
 #: app/services/bgg_tags.py:32
 msgctxt "bgg"
 msgid "Abstract Strategy"
-msgstr ""
+msgstr "Strategia astratta"
 
 #: app/services/bgg_tags.py:33
 msgctxt "bgg"
 msgid "Dexterity"
-msgstr ""
+msgstr "Destrezza"
 
 #: app/services/bgg_tags.py:34
 msgctxt "bgg"
 msgid "Adventure"
-msgstr ""
+msgstr "Avventura"
 
 #: app/services/bgg_tags.py:35
 msgctxt "bgg"
 msgid "Age of Reason"
-msgstr ""
+msgstr "Età dei Lumi"
 
 #: app/services/bgg_tags.py:36
 msgctxt "bgg"
 msgid "American Civil War"
-msgstr ""
+msgstr "Guerra di secessione americana"
 
 #: app/services/bgg_tags.py:37
 msgctxt "bgg"
 msgid "American Indian Wars"
-msgstr ""
+msgstr "Guerre indiane"
 
 #: app/services/bgg_tags.py:38
 msgctxt "bgg"
 msgid "American Revolutionary War"
-msgstr ""
+msgstr "Guerra d'indipendenza americana"
 
 #: app/services/bgg_tags.py:39
 msgctxt "bgg"
 msgid "Wild West"
-msgstr ""
+msgstr "Far West"
 
 #: app/services/bgg_tags.py:40
 msgctxt "bgg"
 msgid "Ancient"
-msgstr ""
+msgstr "Antichità"
 
 #: app/services/bgg_tags.py:41
 msgctxt "bgg"
 msgid "Animals"
-msgstr ""
+msgstr "Animali"
 
 #: app/services/bgg_tags.py:42
 msgctxt "bgg"
 msgid "Arabian"
-msgstr ""
+msgstr "Mondo arabo"
 
 #: app/services/bgg_tags.py:43
 msgctxt "bgg"
 msgid "Aviation"
-msgstr ""
+msgstr "Aviazione"
 
 #: app/services/bgg_tags.py:44
 msgctxt "bgg"
 msgid "Bluffing"
-msgstr ""
+msgstr "Bluff"
 
 #: app/services/bgg_tags.py:45
 msgctxt "bgg"
 msgid "Gamebook"
-msgstr ""
+msgstr "Librogame"
 
 #: app/services/bgg_tags.py:46
 msgctxt "bgg"
 msgid "Card Game"
-msgstr ""
+msgstr "Gioco di carte"
 
 #: app/services/bgg_tags.py:47
 msgctxt "bgg"
 msgid "Children's Game"
-msgstr ""
+msgstr "Gioco per bambini"
 
 #: app/services/bgg_tags.py:48
 msgctxt "bgg"
 msgid "City Building"
-msgstr ""
+msgstr "Costruzione di città"
 
 #: app/services/bgg_tags.py:49
 msgctxt "bgg"
 msgid "Civil War"
-msgstr ""
+msgstr "Guerra civile"
 
 #: app/services/bgg_tags.py:50
 msgctxt "bgg"
 msgid "Civilization"
-msgstr ""
+msgstr "Civiltà"
 
 #: app/services/bgg_tags.py:51
 msgctxt "bgg"
 msgid "Collectible"
-msgstr ""
+msgstr "Collezionabile"
 
 #: app/services/bgg_tags.py:52
 msgctxt "bgg"
 msgid "Comics"
-msgstr ""
+msgstr "Fumetti"
 
 #: app/services/bgg_tags.py:53
 msgctxt "bgg"
 msgid "Deduction"
-msgstr ""
+msgstr "Deduzione"
 
 #: app/services/bgg_tags.py:54
 msgctxt "bgg"
 msgid "Dice Game"
-msgstr ""
+msgstr "Gioco di dadi"
 
 #: app/services/bgg_tags.py:55
 msgctxt "bgg"
 msgid "Economic"
-msgstr ""
+msgstr "Economia"
 
 #: app/services/bgg_tags.py:56
 msgctxt "bgg"
 msgid "Educational"
-msgstr ""
+msgstr "Educativo"
 
 #: app/services/bgg_tags.py:57
 msgctxt "bgg"
 msgid "Electronic"
-msgstr ""
+msgstr "Elettronico"
 
 #: app/services/bgg_tags.py:58
 msgctxt "bgg"
 msgid "Environmental"
-msgstr ""
+msgstr "Ambiente"
 
 #: app/services/bgg_tags.py:59 app/services/bgg_tags.py:61
 #: app/services/bgg_tags.py:136
 msgctxt "bgg"
 msgid "Expansion"
-msgstr ""
+msgstr "Espansione"
 
 #: app/services/bgg_tags.py:60
 msgctxt "bgg"
 msgid "Exploration"
-msgstr ""
+msgstr "Esplorazione"
 
 #: app/services/bgg_tags.py:62
 msgctxt "bgg"
 msgid "Fantasy"
-msgstr ""
+msgstr "Fantasy"
 
 #: app/services/bgg_tags.py:63
 msgctxt "bgg"
 msgid "Farming"
-msgstr ""
+msgstr "Agricoltura"
 
 #: app/services/bgg_tags.py:64
 msgctxt "bgg"
 msgid "Fighting"
-msgstr ""
+msgstr "Combattimento"
 
 #: app/services/bgg_tags.py:65
 msgctxt "bgg"
 msgid "Game System"
-msgstr ""
+msgstr "Sistema di gioco"
 
 #: app/services/bgg_tags.py:66
 msgctxt "bgg"
 msgid "Horror"
-msgstr ""
+msgstr "Horror"
 
 #: app/services/bgg_tags.py:67
 msgctxt "bgg"
 msgid "Humor"
-msgstr ""
+msgstr "Umorismo"
 
 #: app/services/bgg_tags.py:68
 msgctxt "bgg"
 msgid "Industry"
-msgstr ""
+msgstr "Industria"
 
 #: app/services/bgg_tags.py:69
 msgctxt "bgg"
 msgid "Korean War"
-msgstr ""
+msgstr "Guerra di Corea"
 
 #: app/services/bgg_tags.py:70
 msgctxt "bgg"
 msgid "Mafia"
-msgstr ""
+msgstr "Mafia"
 
 #: app/services/bgg_tags.py:71
 msgctxt "bgg"
 msgid "Math"
-msgstr ""
+msgstr "Matematica"
 
 #: app/services/bgg_tags.py:72
 msgctxt "bgg"
 msgid "Adults Only"
-msgstr ""
+msgstr "Solo adulti"
 
 #: app/services/bgg_tags.py:73
 msgctxt "bgg"
 msgid "Maze"
-msgstr ""
+msgstr "Labirinto"
 
 #: app/services/bgg_tags.py:74
 msgctxt "bgg"
 msgid "Medical"
-msgstr ""
+msgstr "Medicina"
 
 #: app/services/bgg_tags.py:75
 msgctxt "bgg"
 msgid "Medieval"
-msgstr ""
+msgstr "Medioevo"
 
 #: app/services/bgg_tags.py:76 app/services/bgg_tags.py:131
 msgctxt "bgg"
 msgid "Memory"
-msgstr ""
+msgstr "Memoria"
 
 #: app/services/bgg_tags.py:77
 msgctxt "bgg"
 msgid "Miniatures"
-msgstr ""
+msgstr "Miniature"
 
 #: app/services/bgg_tags.py:78
 msgctxt "bgg"
 msgid "Modern Warfare"
-msgstr ""
+msgstr "Guerra moderna"
 
 #: app/services/bgg_tags.py:79
 msgctxt "bgg"
 msgid "Movies & TV"
-msgstr ""
+msgstr "Cinema e TV"
 
 #: app/services/bgg_tags.py:80
 msgctxt "bgg"
 msgid "Mystery"
-msgstr ""
+msgstr "Giallo"
 
 #: app/services/bgg_tags.py:81
 msgctxt "bgg"
 msgid "Music"
-msgstr ""
+msgstr "Musica"
 
 #: app/services/bgg_tags.py:82
 msgctxt "bgg"
 msgid "Mythology"
-msgstr ""
+msgstr "Mitologia"
 
 #: app/services/bgg_tags.py:83
 msgctxt "bgg"
 msgid "Napoleonic"
-msgstr ""
+msgstr "Età napoleonica"
 
 #: app/services/bgg_tags.py:84
 msgctxt "bgg"
 msgid "Nautical"
-msgstr ""
+msgstr "Navale"
 
 #: app/services/bgg_tags.py:85
 msgctxt "bgg"
 msgid "Negotiation"
-msgstr ""
+msgstr "Trattativa"
 
 #: app/services/bgg_tags.py:86
 msgctxt "bgg"
 msgid "Based on a Novel"
-msgstr ""
+msgstr "Tratto da un romanzo"
 
 #: app/services/bgg_tags.py:87
 msgctxt "bgg"
 msgid "Numbers"
-msgstr ""
+msgstr "Numeri"
 
 #: app/services/bgg_tags.py:88
 msgctxt "bgg"
 msgid "Party Game"
-msgstr ""
+msgstr "Party game"
 
 #: app/services/bgg_tags.py:89
 msgctxt "bgg"
 msgid "Pike and Shot"
-msgstr ""
+msgstr "Picche e moschetti"
 
 #: app/services/bgg_tags.py:90
 msgctxt "bgg"
 msgid "Pirates"
-msgstr ""
+msgstr "Pirati"
 
 #: app/services/bgg_tags.py:91
 msgctxt "bgg"
 msgid "Political"
-msgstr ""
+msgstr "Politica"
 
 #: app/services/bgg_tags.py:92
 msgctxt "bgg"
 msgid "Post-Napoleonic"
-msgstr ""
+msgstr "Età post-napoleonica"
 
 #: app/services/bgg_tags.py:93
 msgctxt "bgg"
 msgid "Prehistoric"
-msgstr ""
+msgstr "Preistoria"
 
 #: app/services/bgg_tags.py:94
 msgctxt "bgg"
 msgid "Print & Play"
-msgstr ""
+msgstr "Print & Play"
 
 #: app/services/bgg_tags.py:95
 msgctxt "bgg"
 msgid "Puzzle"
-msgstr ""
+msgstr "Puzzle"
 
 #: app/services/bgg_tags.py:96
 msgctxt "bgg"
 msgid "Racing"
-msgstr ""
+msgstr "Corse"
 
 #: app/services/bgg_tags.py:97
 msgctxt "bgg"
 msgid "Real-time"
-msgstr ""
+msgstr "Tempo reale"
 
 #: app/services/bgg_tags.py:98
 msgctxt "bgg"
 msgid "Religious"
-msgstr ""
+msgstr "Religione"
 
 #: app/services/bgg_tags.py:99
 msgctxt "bgg"
 msgid "Renaissance"
-msgstr ""
+msgstr "Rinascimento"
 
 #: app/services/bgg_tags.py:100
 msgctxt "bgg"
 msgid "Science Fiction"
-msgstr ""
+msgstr "Fantascienza"
 
 #: app/services/bgg_tags.py:101
 msgctxt "bgg"
 msgid "Space"
-msgstr ""
+msgstr "Spazio"
 
 #: app/services/bgg_tags.py:102
 msgctxt "bgg"
 msgid "Spies"
-msgstr ""
+msgstr "Spionaggio"
 
 #: app/services/bgg_tags.py:103
 msgctxt "bgg"
 msgid "Sports"
-msgstr ""
+msgstr "Sport"
 
 #: app/services/bgg_tags.py:104
 msgctxt "bgg"
 msgid "Territory Building"
-msgstr ""
+msgstr "Costruzione di territori"
 
 #: app/services/bgg_tags.py:105
 msgctxt "bgg"
 msgid "Trains"
-msgstr ""
+msgstr "Treni"
 
 #: app/services/bgg_tags.py:106
 msgctxt "bgg"
 msgid "Transportation"
-msgstr ""
+msgstr "Trasporti"
 
 #: app/services/bgg_tags.py:107
 msgctxt "bgg"
 msgid "Travel"
-msgstr ""
+msgstr "Viaggi"
 
 #: app/services/bgg_tags.py:108
 msgctxt "bgg"
 msgid "Trivia"
-msgstr ""
+msgstr "Quiz"
 
 #: app/services/bgg_tags.py:109
 msgctxt "bgg"
 msgid "Video Game Theme"
-msgstr ""
+msgstr "Tema videoludico"
 
 #: app/services/bgg_tags.py:110
 msgctxt "bgg"
 msgid "Vietnam War"
-msgstr ""
+msgstr "Guerra del Vietnam"
 
 #: app/services/bgg_tags.py:111
 msgctxt "bgg"
 msgid "Wargame"
-msgstr ""
+msgstr "Wargame"
 
 #: app/services/bgg_tags.py:112
 msgctxt "bgg"
 msgid "Word Game"
-msgstr ""
+msgstr "Gioco di parole"
 
 #: app/services/bgg_tags.py:113
 msgctxt "bgg"
 msgid "World War I"
-msgstr ""
+msgstr "Prima guerra mondiale"
 
 #: app/services/bgg_tags.py:114
 msgctxt "bgg"
 msgid "World War II"
-msgstr ""
+msgstr "Seconda guerra mondiale"
 
 #: app/services/bgg_tags.py:115
 msgctxt "bgg"
 msgid "Zombies"
-msgstr ""
+msgstr "Zombi"
 
 #: app/services/bgg_tags.py:120
 msgctxt "bgg"
 msgid "Cooperative"
-msgstr ""
+msgstr "Cooperativo"
 
 #: app/services/bgg_tags.py:121
 msgctxt "bgg"
 msgid "Solo"
-msgstr ""
+msgstr "Solitario"
 
 #: app/services/bgg_tags.py:122
 msgctxt "bgg"
 msgid "Teams"
-msgstr ""
+msgstr "A squadre"
 
 #: app/services/bgg_tags.py:123
 msgctxt "bgg"
 msgid "Deck Building"
-msgstr ""
+msgstr "Deck building"
 
 #: app/services/bgg_tags.py:124
 msgctxt "bgg"
 msgid "Worker Placement"
-msgstr ""
+msgstr "Piazzamento lavoratori"
 
 #: app/services/bgg_tags.py:125
 msgctxt "bgg"
 msgid "Tile Placement"
-msgstr ""
+msgstr "Piazzamento tessere"
 
 #: app/services/bgg_tags.py:126
 msgctxt "bgg"
 msgid "Roll and Move"
-msgstr ""
+msgstr "Tira e muovi"
 
 #: app/services/bgg_tags.py:127
 msgctxt "bgg"
 msgid "Trick-taking"
-msgstr ""
+msgstr "Gioco di prese"
 
 #: app/services/bgg_tags.py:128
 msgctxt "bgg"
 msgid "Hidden Roles"
-msgstr ""
+msgstr "Ruoli nascosti"
 
 #: app/services/bgg_tags.py:129
 msgctxt "bgg"
 msgid "Legacy"
-msgstr ""
+msgstr "Legacy"
 
 #: app/services/bgg_tags.py:130
 msgctxt "bgg"
 msgid "Push Your Luck"
-msgstr ""
+msgstr "Push your luck"
 
 #: app/services/bgg_tags.py:132 app/services/bgg_tags.py:133
 msgctxt "bgg"
 msgid "Drafting"
-msgstr ""
+msgstr "Draft"
 
 #: app/services/browse_counts.py:16
 msgid "Manual"
@@ -2433,59 +2433,59 @@ msgstr "Importazione CSV"
 
 #: app/services/browse_counts.py:41
 msgid "Solo"
-msgstr ""
+msgstr "In solitario"
 
 #: app/services/browse_counts.py:42
 msgid "2 players"
-msgstr ""
+msgstr "2 giocatori"
 
 #: app/services/browse_counts.py:43
 msgid "3 players"
-msgstr ""
+msgstr "3 giocatori"
 
 #: app/services/browse_counts.py:44
 msgid "4 players"
-msgstr ""
+msgstr "4 giocatori"
 
 #: app/services/browse_counts.py:45
 msgid "5 players"
-msgstr ""
+msgstr "5 giocatori"
 
 #: app/services/browse_counts.py:46
 msgid "6 players"
-msgstr ""
+msgstr "6 giocatori"
 
 #: app/services/browse_counts.py:47
 msgid "7 players"
-msgstr ""
+msgstr "7 giocatori"
 
 #: app/services/browse_counts.py:48
 msgid "8 players"
-msgstr ""
+msgstr "8 giocatori"
 
 #: app/services/browse_counts.py:49
 msgid "9 players"
-msgstr ""
+msgstr "9 giocatori"
 
 #: app/services/browse_counts.py:50
 msgid "10 or more players"
-msgstr ""
+msgstr "10 o più giocatori"
 
 #: app/services/browse_counts.py:56
 msgid "Up to 30 min"
-msgstr ""
+msgstr "Fino a 30 min"
 
 #: app/services/browse_counts.py:57
 msgid "31–60 min"
-msgstr ""
+msgstr "31–60 min"
 
 #: app/services/browse_counts.py:58
 msgid "61–120 min"
-msgstr ""
+msgstr "61–120 min"
 
 #: app/services/browse_counts.py:59
 msgid "Over 2 hours"
-msgstr ""
+msgstr "Oltre 2 ore"
 
 #: app/services/discogs_selection.py:25 app/services/discogs_selection.py:27
 msgid "Discogs release id must be a positive integer"
@@ -3707,7 +3707,7 @@ msgstr "Trova copertina"
 
 #: app/templates/item_detail.html:55
 msgid "Update from BGG"
-msgstr ""
+msgstr "Aggiorna da BGG"
 
 #: app/templates/item_detail.html:66
 #, python-format
@@ -3738,7 +3738,7 @@ msgstr "Bookshop.org sostiene le librerie indipendenti."
 
 #: app/templates/item_detail.html:72
 msgid "Original title:"
-msgstr ""
+msgstr "Titolo originale:"
 
 #: app/templates/item_detail.html:85
 msgid "Type:"
@@ -3788,23 +3788,23 @@ msgstr "Voce narrante:"
 
 #: app/templates/item_detail.html:123
 msgid "Players:"
-msgstr ""
+msgstr "Giocatori:"
 
 #: app/templates/item_detail.html:126
 msgid "Play time:"
-msgstr ""
+msgstr "Durata:"
 
 #: app/templates/item_detail.html:129
 msgid "Age:"
-msgstr ""
+msgstr "Età:"
 
 #: app/templates/item_detail.html:132
 msgid "View on BoardGameGeek"
-msgstr ""
+msgstr "Vedi su BoardGameGeek"
 
 #: app/templates/item_detail.html:132
 msgid "Powered by BGG"
-msgstr ""
+msgstr "Dati di BGG"
 
 #: app/templates/item_detail.html:135
 msgid "Duration:"
@@ -4074,7 +4074,7 @@ msgstr "Dati principali del catalogo e della lettura."
 
 #: app/templates/item_edit.html:105
 msgid "Original title"
-msgstr ""
+msgstr "Titolo originale"
 
 #: app/templates/fragments/manual_add_form.html:40
 #: app/templates/item_edit.html:109 app/templates/scan.html:113
@@ -4220,15 +4220,15 @@ msgstr "Durata (min)"
 
 #: app/templates/item_edit.html:375
 msgid "Min. players"
-msgstr ""
+msgstr "Giocatori min."
 
 #: app/templates/item_edit.html:376
 msgid "Max. players"
-msgstr ""
+msgstr "Giocatori max."
 
 #: app/templates/item_edit.html:377
 msgid "Minimum age"
-msgstr ""
+msgstr "Età minima"
 
 #: app/templates/fragments/account_menu.html:132
 #: app/templates/fragments/item_copy_edit.html:99
@@ -4733,7 +4733,7 @@ msgstr "Cerca film su TMDb per titolo."
 
 #: app/templates/scan.html:238
 msgid "Search BoardGameGeek for board games by title."
-msgstr ""
+msgstr "Cerca giochi da tavolo su BoardGameGeek per titolo."
 
 #: app/templates/scan.html:241
 msgid "Search Open Library for books by title, author, or keyword."
@@ -5572,36 +5572,36 @@ msgstr "Ricarica per vederli"
 
 #: app/templates/fragments/board_game_filters.html:11
 msgid "Any number of players"
-msgstr ""
+msgstr "Qualsiasi numero di giocatori"
 
 #: app/templates/fragments/board_game_filters.html:25
 msgid "Any play time"
-msgstr ""
+msgstr "Qualsiasi durata"
 
 #: app/templates/fragments/board_game_search_results.html:12
 msgid "Choose the matching game below"
-msgstr ""
+msgstr "Scegli il gioco corrispondente qui sotto"
 
 #: app/templates/fragments/board_game_search_results.html:13
 #, python-format
 msgid "Which game is barcode %(upc)s?"
-msgstr ""
+msgstr "Quale gioco ha il codice a barre %(upc)s?"
 
 #: app/templates/fragments/board_game_search_results.html:27
 msgid "players"
-msgstr ""
+msgstr "giocatori"
 
 #: app/templates/fragments/board_game_search_results.html:29
 msgid "Expansion"
-msgstr ""
+msgstr "Espansione"
 
 #: app/templates/fragments/board_game_search_results.html:53
 msgid "Powered by"
-msgstr ""
+msgstr "Dati di"
 
 #: app/templates/fragments/board_game_search_results.html:58
 msgid "No board games found. Try a different title."
-msgstr ""
+msgstr "Nessun gioco da tavolo trovato. Prova un altro titolo."
 
 #: app/templates/fragments/board_game_search_results.html:63
 #: app/templates/fragments/book_search_results.html:48

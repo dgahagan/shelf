@@ -955,7 +955,7 @@ msgstr "Prima scegli una posizione"
 
 #: static/js/scan.js:488
 msgid "Choose the matching game below"
-msgstr ""
+msgstr "Scegli il gioco corrispondente qui sotto"
 
 #: static/js/scan.js:489
 msgid "Choose the matching book below"
@@ -967,7 +967,7 @@ msgstr "Scrivi le cinque cifre qui sotto"
 
 #: static/js/scan.js:497
 msgid "done"
-msgstr ""
+msgstr "fatto"
 
 #: static/js/scan.js:508 static/js/shelf-fill.js:135
 msgid "error"
