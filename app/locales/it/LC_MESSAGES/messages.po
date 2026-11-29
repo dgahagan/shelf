@@ -4995,7 +4995,7 @@ msgstr "Sarà l'account amministratore, con accesso completo alla tua biblioteca
 #: app/templates/share.html:14
 #, python-format
 msgid "Page %(page)s of %(pages)s"
-msgstr ""
+msgstr "Pagina %(page)s di %(pages)s"
 
 #: app/templates/share.html:24
 #, python-format
@@ -6703,11 +6703,11 @@ msgstr "Esporta CSV"
 
 #: app/templates/fragments/settings/data.html:154
 msgid "Import items from a CSV file (columns: title, authors, isbn, media_type, publisher, publish_year, page_count, series_name, series_position, language, manual_value, platform)"
-msgstr ""
+msgstr "Importa elementi da un file CSV (colonne: title, authors, isbn, media_type, publisher, publish_year, page_count, series_name, series_position, language, manual_value, platform)"
 
 #: app/templates/fragments/settings/data.html:155
 msgid "Series numbers are kept as typed — 44a and 3.10 stay as they are. The series_number, series_# and series_index headers also work."
-msgstr ""
+msgstr "I numeri nella serie restano come li hai scritti: 44a e 3.10 non cambiano. Funzionano anche le intestazioni series_number, series_# e series_index."
 
 #: app/templates/fragments/settings/data.html:156
 msgid "<strong class=\"text-shelf-text\">Goodreads</strong>, <strong class=\"text-shelf-text\">StoryGraph</strong>, <strong class=\"text-shelf-text\">LibraryThing</strong> and <strong class=\"text-shelf-text\">Libib</strong> library exports, and <strong class=\"text-shelf-text\">Audible (audible-cli or Libation)</strong> exports, are detected automatically — reading status, dates, and owned/wishlist flags are mapped for you."
