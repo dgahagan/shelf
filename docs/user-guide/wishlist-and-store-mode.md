@@ -142,7 +142,9 @@ tab; the queue lives in the browser.
 A barcode the scanner misreads is kept too. If a queued code fails its check
 digit it can't be looked up, so instead of dropping it Shelf saves a wishlist
 row titled **Unreadable barcode — <code>** with no ISBN, and the sync line
-says how many couldn't be read. Open that row later and type the right ISBN
+says how many couldn't be read. Store Mode looks up books only: a game's or a
+toy's barcode is read perfectly well but is no ISBN, so its row is titled
+**Not a book barcode (ISBN) — <code>** instead. Open that row later and type the right ISBN
 into **Edit**. Scanning the same bad barcode again matches the row it already
 made rather than queueing a second one.
 
