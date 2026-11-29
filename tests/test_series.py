@@ -52,6 +52,28 @@ class TestSeriesPage:
         # Largest series first
         assert html.index("Dune Saga") < html.index("Middle Earth")
 
+    def test_members_sort_naturally(self, admin_client, db):
+        # (title, position, label) as series_number.parse would store them
+        rows = [
+            ("M-three-ten", 3.1, "3.10"),
+            ("M-forty-five", 45.0, None),
+            ("M-null", None, None),
+            ("M-forty-four-a", 44.0, "44a"),
+            ("M-three-nine", 3.9, "3.9"),
+            ("M-forty-four", 44.0, None),
+            ("M-three-two", 3.2, "3.2"),
+        ]
+        for n, (title, pos, label) in enumerate(rows):
+            _insert_item(db, title=title, isbn=f"97890000200{n:02d}",
+                         series_name="Natural", series_position=pos,
+                         series_label=label)
+        db.execute("COMMIT")
+        html = admin_client.get("/series").text
+        order = ["M-three-two", "M-three-nine", "M-three-ten", "M-forty-four",
+                 "M-forty-four-a", "M-forty-five", "M-null"]
+        idx = [html.index(t) for t in order]
+        assert idx == sorted(idx)
+
     def test_gap_callout(self, admin_client, db):
         self._seed(db)
         html = admin_client.get("/series").text

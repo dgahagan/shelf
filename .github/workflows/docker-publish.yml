@@ -130,4 +130,4 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
           repository: dangahagan/shelf
           readme-filepath: ./DOCKERHUB_README.md
-          short-description: "Self-hosted home library catalog — books, music, films & games; barcode & shelf-photo scan, lending"
+          short-description: "Self-hosted home library catalog: books, music, films & games; barcode & shelf-photo scan, lending"

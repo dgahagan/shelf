@@ -82,6 +82,8 @@ _ITEM_COLUMNS = (
     "bgg_id", "min_players", "max_players", "min_age",
     # Migration 63; absent in older archives, so NULL on import.
     "original_title",
+    # Migration 64; absent in older archives, so NULL on import.
+    "series_label",
     "created_at", "updated_at",
 )
 

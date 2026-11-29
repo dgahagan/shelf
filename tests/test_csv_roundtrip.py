@@ -819,6 +819,62 @@ class TestRoundTripUpdateMode:
         assert _item(db, "Guards! Guards!")["series_position"] == 8.0
 
 
+class TestSeriesLabelRoundTrip:
+    """#206: the number as typed survives export -> import, and update mode."""
+
+    @staticmethod
+    def _pair(db, title):
+        row = _item(db, title)
+        return row["series_position"], row["series_label"]
+
+    def test_export_then_import_keeps_the_typed_number(self, admin_client, db):
+        for title, pos, label in (("A", 3.1, "3.10"), ("B", 44.0, "44a"), ("C", 3.0, None)):
+            _insert_item(db, title=title, isbn=None, authors="Z", series_name="S",
+                         series_position=pos)
+            db.execute("UPDATE items SET series_label = ? WHERE title = ?", (label, title))
+        db.execute("COMMIT")
+        exported = _export(admin_client)
+        cells = {r["title"]: r["series_position"] for r in csv.DictReader(io.StringIO(exported))}
+        assert cells == {"A": "3.10", "B": "44a", "C": "3"}
+        _wipe_library(db)
+        result = _import(admin_client, exported)
+        assert (result["imported"], result["errors"]) == (3, [])
+        assert self._pair(db, "A") == (3.1, "3.10")
+        assert self._pair(db, "B") == (44.0, "44a")
+        assert self._pair(db, "C") == (3.0, None)
+
+    def test_update_with_plain_number_clears_the_label(self, admin_client, db):
+        _insert_item(db, title="Upd", isbn=None, authors="Z", series_position=3.1)
+        db.execute("UPDATE items SET series_label = '3.10' WHERE title = 'Upd'")
+        db.execute("COMMIT")
+        result = _import(admin_client, _csv(
+            {"title": "Upd", "authors": "Z", "series_position": "3"}), mode="update")
+        assert (result["imported"], result["errors"]) == (1, [])
+        assert self._pair(db, "Upd") == (3.0, None)
+
+    def test_update_with_the_cell_blank_leaves_both_alone(self, admin_client, db):
+        _insert_item(db, title="Keep", isbn=None, authors="Z", series_position=3.1)
+        db.execute("UPDATE items SET series_label = '3.10' WHERE title = 'Keep'")
+        db.execute("COMMIT")
+        result = _import(admin_client, _csv({"title": "Keep", "authors": "Z"}), mode="update")
+        assert result["errors"] == []
+        assert self._pair(db, "Keep") == (3.1, "3.10")
+
+    def test_update_with_the_column_absent_leaves_both_alone(self, admin_client, db):
+        _insert_item(db, title="Keep2", isbn=None, authors="Z", series_position=44.0)
+        db.execute("UPDATE items SET series_label = '44a' WHERE title = 'Keep2'")
+        db.execute("COMMIT")
+        result = _import(admin_client, "title,authors\nKeep2,Z\n", mode="update")
+        assert result["errors"] == []
+        assert self._pair(db, "Keep2") == (44.0, "44a")
+
+    def test_alias_header_imports_and_bare_hash_is_dropped(self, admin_client, db):
+        result = _import(admin_client, "title,authors,Series Number,#\nAl,Z,44a,9\n")
+        assert (result["imported"], result["errors"]) == (1, [])
+        assert self._pair(db, "Al") == (44.0, "44a")
+        assert {"column": "#", "reason": "unmapped"} in result["dropped"]
+
+
 class TestRoundTripRowErrors:
     """A bad cell is a row error, and the row writes nothing — no item, no
     location (G85). Asserted on the database, not the response alone."""

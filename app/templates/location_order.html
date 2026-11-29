@@ -50,7 +50,7 @@
                 <a href="{{ base_path }}/item/{{ copy.item_id }}" class="font-medium hover:text-shelf-accent2">{{ copy.title }}</a>
                 <div class="text-sm text-shelf-muted truncate">
                     {% if copy.authors %}{{ copy.authors }}{% endif %}
-                    {% if copy.series_name %} · {{ copy.series_name }}{% if copy.series_position is not none %} #{{ copy.series_position|int if copy.series_position == copy.series_position|int else copy.series_position }}{% endif %}{% endif %}
+                    {% if copy.series_name %} · {{ copy.series_name }}{% if copy.series_position is not none %} #{{ copy|series_number }}{% endif %}{% endif %}
                 </div>
                 <div class="text-xs text-shelf-muted mt-1">{{ _('Copy %(n)s', n=copy.copy_number) }}{% if copy.copy_barcode %} · {{ copy.copy_barcode }}{% endif %}</div>
             </div>

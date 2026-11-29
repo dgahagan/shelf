@@ -35,7 +35,7 @@
         <div class="min-w-0 flex-1">
             <div class="font-medium break-words" data-testid="upcoming-row-title">{{ r.title }}</div>
             {% if r.authors %}<div class="text-sm break-words">{{ r.authors }}</div>{% endif %}
-            <div class="text-sm text-shelf-muted break-words">{{ r.series_name }}{% if r.series_position is not none %} #{{ r.series_position|int if r.series_position == r.series_position|int else r.series_position }}{% endif %}</div>
+            <div class="text-sm text-shelf-muted break-words">{{ r.series_name }}{% if r.series_position is not none %} #{{ r|series_number }}{% endif %}</div>
             <div class="text-sm mt-1" data-testid="upcoming-row-date">{% if r.release_date %}{{ r.release_date }}{% else %}{{ _('announced — date TBA') }}{% endif %}</div>
             {% if can_edit %}
             <div class="flex flex-wrap gap-2 mt-3">

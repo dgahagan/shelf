@@ -16,7 +16,7 @@ from app.features import feature_enabled, require_feature
 from app.config import BOOK_MEDIA_TYPES
 from app.database import gc_orphaned_series_meta, get_db, get_setting
 from app.routers import items_common
-from app.services import lists
+from app.services import lists, series_number
 from app.services import buy_links, hardcover
 
 logger = logging.getLogger(__name__)
@@ -60,7 +60,7 @@ async def series_page(request: Request, _=Depends(require_role("viewer")),
     with get_db() as db:
         rows = db.execute(
             "SELECT i.id, i.title, i.authors, i.cover_path, i.series_name, "
-            "i.series_position, i.owned, i.reading_status, "
+            "i.series_position, i.series_label, i.owned, i.reading_status, "
             f"{lists.WISHLISTED_SQL} AS wishlisted "
             "FROM items_live i WHERE i.series_name IS NOT NULL "
             "AND TRIM(i.series_name) != '' "
@@ -89,7 +89,7 @@ async def series_page(request: Request, _=Depends(require_role("viewer")),
         ).fetchone()[0]
         unassigned_items = [dict(r) for r in db.execute(
             "SELECT id, title, authors, cover_path, series_name, series_position, "
-            f"owned, reading_status, {lists.WISHLISTED_SQL} AS wishlisted "
+            f"series_label, owned, reading_status, {lists.WISHLISTED_SQL} AS wishlisted "
             f"FROM items_live i WHERE {_unassigned_where} "
             "ORDER BY title COLLATE NOCASE LIMIT ?",
             (*UNASSIGNED_MEDIA_TYPES, UNASSIGNED_STRIP_CAP),
@@ -117,6 +117,13 @@ async def series_page(request: Request, _=Depends(require_role("viewer")),
 
     # series_meta.name is COLLATE NOCASE, so match case-insensitively here too
     meta_ci = {name.casefold(): meta for name, meta in meta_rows.items()}
+
+    for entry in series.values():
+        # Natural order (3.9 < 3.10, 44 < 44a); stable, so the SQL title order
+        # survives within equal keys.
+        entry["items"].sort(
+            key=lambda i: series_number.sort_key(i["series_position"], i.get("series_label"))
+        )
 
     for entry in series.values():
         entry["owned_count"] = sum(1 for i in entry["items"] if i["owned"])

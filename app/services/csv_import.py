@@ -127,9 +127,12 @@ def update_from_row(db, item_id: int, row: dict, *, generic: bool = False,
                 updates.setdefault(key, val)
     if generic:
         # Already parsed by normalize_generic — never through .strip() above.
-        for key in ("language", "series_position", "manual_value", "platform"):
+        for key in ("language", "manual_value", "platform"):
             if row.get(key) is not None:
                 updates[key] = row[key]
+        if row.get("series_position") is not None:
+            updates["series_position"] = row["series_position"]
+            updates["series_label"] = row.get("series_label")
         if location_id is not None:
             updates["location_id"] = location_id
     if updates:

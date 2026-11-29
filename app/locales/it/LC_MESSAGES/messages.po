@@ -540,7 +540,7 @@ msgstr "Modalità negozio"
 msgid "An offline page for checking what you own while out shopping."
 msgstr "Una pagina offline per controllare cosa possiedi quando sei in negozio."
 
-#: app/features.py:195 app/templates/fragments/settings/data.html:263
+#: app/features.py:195 app/templates/fragments/settings/data.html:264
 msgid "Sharing"
 msgstr "Condivisione"
 
@@ -968,78 +968,78 @@ msgstr "Impossibile aggiungere la copia."
 msgid "Could not save that copy."
 msgstr "Impossibile salvare la copia."
 
-#: app/routers/items.py:194
+#: app/routers/items.py:195
 msgid "Older book barcode matches more than one book — scan the printed ISBN"
 msgstr "Il codice a barre del libro vecchio corrisponde a più libri: scansiona l'ISBN stampato"
 
-#: app/routers/items.py:197
+#: app/routers/items.py:198
 msgid "Couldn’t safely verify this older book barcode right now — try again later or scan the printed ISBN"
 msgstr "Al momento non è possibile verificare con certezza il codice a barre di questo libro vecchio: riprova più tardi o scansiona l'ISBN stampato"
 
-#: app/routers/items.py:201
+#: app/routers/items.py:202
 msgid "Older book barcode recognized, but no unique book match was found — scan the printed ISBN instead"
 msgstr "Codice a barre del libro vecchio riconosciuto, ma non corrisponde a un solo libro: scansiona invece l'ISBN stampato"
 
-#: app/routers/items.py:386 app/routers/items_scan_modes.py:242
+#: app/routers/items.py:387 app/routers/items_scan_modes.py:242
 msgid "Not in your collection"
 msgstr "Non è nella tua collezione"
 
-#: app/routers/items.py:476 app/routers/items.py:702
+#: app/routers/items.py:477 app/routers/items.py:703
 #: app/routers/items_catalog.py:279
 msgid "Invalid ISBN"
 msgstr "ISBN non valido"
 
-#: app/routers/items.py:572
+#: app/routers/items.py:573
 msgid "Network error during lookup — check connectivity"
 msgstr "Errore di rete durante la ricerca: controlla la connessione"
 
-#: app/routers/items.py:589 app/routers/items_board_games.py:290
+#: app/routers/items.py:590 app/routers/items_board_games.py:290
 #: app/routers/items_common.py:563 app/routers/items_common.py:755
 msgid "Not found — add manually below"
 msgstr "Non trovato: aggiungilo a mano qui sotto"
 
-#: app/routers/items.py:673 app/routers/items_catalog.py:443
+#: app/routers/items.py:674 app/routers/items_catalog.py:443
 msgid "Title is required"
 msgstr "Il titolo è obbligatorio"
 
-#: app/routers/items.py:713 app/routers/items_catalog.py:451
+#: app/routers/items.py:714 app/routers/items_catalog.py:451
 msgid "Invalid publish year"
 msgstr "Anno di pubblicazione non valido"
 
-#: app/routers/items.py:1001
+#: app/routers/items.py:1002
 msgid "No items or updates specified"
 msgstr "Nessun elemento o modifica specificati"
 
-#: app/routers/items.py:1006 app/routers/tags.py:71 app/routers/tags.py:76
+#: app/routers/items.py:1007 app/routers/tags.py:71 app/routers/tags.py:76
 msgid "Invalid item IDs"
 msgstr "ID elemento non validi"
 
-#: app/routers/items.py:1011
+#: app/routers/items.py:1012
 msgid "No valid fields to update"
 msgstr "Nessun campo valido da aggiornare"
 
-#: app/routers/items.py:1017
+#: app/routers/items.py:1018
 msgid "Series name cannot be empty"
 msgstr "Il nome della serie non può essere vuoto"
 
-#: app/routers/items.py:1069
+#: app/routers/items.py:1070
 msgid "Specify keep_id and merge_ids"
 msgstr "Indica keep_id e merge_ids"
 
-#: app/routers/items.py:1076
+#: app/routers/items.py:1077
 msgid "Cannot merge an item into itself"
 msgstr "Non puoi unire un elemento con se stesso"
 
-#: app/routers/items.py:1081
+#: app/routers/items.py:1082
 msgid "Primary item not found"
 msgstr "Elemento principale non trovato"
 
-#: app/routers/items.py:1097
+#: app/routers/items.py:1098
 #, python-format
 msgid "Cannot merge items that are both on loan: %(titles)s. Check one in first."
 msgstr "Non puoi unire elementi se entrambi sono in prestito: %(titles)s. Prima registra la restituzione di uno dei due."
 
-#: app/routers/items.py:1129
+#: app/routers/items.py:1130
 #, python-format
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "Impossibile unire \"%(title)s\" (#%(id)s): %(reason)s"
@@ -1135,20 +1135,20 @@ msgstr "Nessuna copertina trovata"
 msgid "Board game cover search needs a BoardGameGeek token — add one in Settings → Integrations."
 msgstr ""
 
-#: app/routers/items_csv.py:102
+#: app/routers/items_csv.py:103
 #, python-format
 msgid "Unknown import mode '%(mode)s' (use skip or update)"
 msgstr "Modalità di importazione sconosciuta '%(mode)s' (usa skip o update)"
 
-#: app/routers/items_csv.py:111 app/routers/settings.py:492
+#: app/routers/items_csv.py:112 app/routers/settings.py:492
 msgid "No file uploaded"
 msgstr "Nessun file caricato"
 
-#: app/routers/items_csv.py:115
+#: app/routers/items_csv.py:116
 msgid "File too large (max 50 MB)"
 msgstr "File troppo grande (massimo 50 MB)"
 
-#: app/routers/items_csv.py:124
+#: app/routers/items_csv.py:125
 msgid "The file is not UTF-8 text. Re-export it as UTF-8 (in a spreadsheet app: Save As → CSV UTF-8) and upload it again."
 msgstr "Il file non è testo UTF-8. Esportalo di nuovo in UTF-8 (in un foglio di calcolo: Salva con nome → CSV UTF-8) e caricalo ancora."
 
@@ -1396,53 +1396,53 @@ msgstr "era in %(old)s, spostato in %(new)s"
 msgid "Was at %(old)s, updated to %(new)s"
 msgstr "Era in %(old)s, spostato in %(new)s"
 
-#: app/routers/series.py:174 app/routers/series.py:381
-#: app/routers/series.py:436 app/routers/series.py:531
-#: app/routers/series.py:627 app/routers/series.py:658
+#: app/routers/series.py:181 app/routers/series.py:388
+#: app/routers/series.py:443 app/routers/series.py:538
+#: app/routers/series.py:634 app/routers/series.py:665
 msgid "Series name required"
 msgstr "Il nome della serie è obbligatorio"
 
-#: app/routers/series.py:179 app/routers/series.py:663
+#: app/routers/series.py:186 app/routers/series.py:670
 msgid "Hardcover integration not configured"
 msgstr "L'integrazione con Hardcover non è configurata"
 
-#: app/routers/series.py:191
+#: app/routers/series.py:198
 msgid "Series not found on Hardcover (or lookup failed)"
 msgstr "Serie non trovata su Hardcover (o ricerca non riuscita)"
 
-#: app/routers/series.py:440
+#: app/routers/series.py:447
 msgid "complete must be '0' or '1'"
 msgstr "complete deve essere '0' o '1'"
 
-#: app/routers/series.py:449 app/routers/series.py:548
-#: app/routers/series.py:636
+#: app/routers/series.py:456 app/routers/series.py:555
+#: app/routers/series.py:643
 msgid "Series not found"
 msgstr "Serie non trovata"
 
-#: app/routers/series.py:504
+#: app/routers/series.py:511
 #, python-format
 msgid "Watching %(name)s"
 msgstr "Segui %(name)s"
 
-#: app/routers/series.py:504
+#: app/routers/series.py:511
 #, python-format
 msgid "Stopped watching %(name)s"
 msgstr "Non segui più %(name)s"
 
-#: app/routers/series.py:533
+#: app/routers/series.py:540
 msgid "New series name required"
 msgstr "Il nuovo nome della serie è obbligatorio"
 
-#: app/routers/series.py:536
+#: app/routers/series.py:543
 #, python-format
 msgid "Series name too long (max %(max)s chars)"
 msgstr "Nome della serie troppo lungo (massimo %(max)s caratteri)"
 
-#: app/routers/series.py:540
+#: app/routers/series.py:547
 msgid "That is already the series name"
 msgstr "La serie si chiama già così"
 
-#: app/routers/series.py:671
+#: app/routers/series.py:678
 msgid "Hardcover has no synopsis for this series — add one below"
 msgstr "Hardcover non ha una sinossi per questa serie: aggiungila qui sotto"
 
@@ -2602,7 +2602,7 @@ msgstr "Rimuovi tag"
 msgid "Delete Selected"
 msgstr "Elimina selezionati"
 
-#: app/templates/browse.html:111 app/templates/fragments/settings/data.html:298
+#: app/templates/browse.html:111 app/templates/fragments/settings/data.html:299
 #: app/templates/fragments/settings/library.html:11
 msgid "Collection"
 msgstr "Collezione"
@@ -2669,7 +2669,7 @@ msgstr "Posseduti"
 #: app/templates/fragments/filter_counts_oob.html:28
 #: app/templates/fragments/item_card.html:7
 #: app/templates/fragments/item_row.html:51
-#: app/templates/fragments/settings/data.html:297 app/templates/home.html:36
+#: app/templates/fragments/settings/data.html:298 app/templates/home.html:36
 #: app/templates/home.html:118 app/templates/item_detail.html:65
 #: app/templates/series.html:226 app/templates/series.html:304
 #: app/templates/stats.html:20
@@ -2867,7 +2867,7 @@ msgstr "e"
 
 #: app/templates/duplicates.html:89
 #: app/templates/fragments/scan_result.html:216
-#: app/templates/fragments/settings/data.html:334
+#: app/templates/fragments/settings/data.html:335
 #: app/templates/fragments/trash_list.html:83
 #: app/templates/fragments/trash_list.html:130
 msgid "Restore"
@@ -4938,7 +4938,7 @@ msgid "last used"
 msgstr "ultimo uso"
 
 #: app/templates/fragments/account_menu.html:204
-#: app/templates/fragments/settings/data.html:285
+#: app/templates/fragments/settings/data.html:286
 #: app/templates/fragments/settings/users.html:90
 msgid "Revoke"
 msgstr "Revoca"
@@ -6161,267 +6161,271 @@ msgid "Export CSV"
 msgstr "Esporta CSV"
 
 #: app/templates/fragments/settings/data.html:154
-msgid "Import items from a CSV file (columns: title, authors, isbn, media_type, publisher, publish_year, page_count, series_name)"
-msgstr "Importa elementi da un file CSV (colonne: title, authors, isbn, media_type, publisher, publish_year, page_count, series_name)"
+msgid "Import items from a CSV file (columns: title, authors, isbn, media_type, publisher, publish_year, page_count, series_name, series_position, language, manual_value, platform)"
+msgstr ""
 
 #: app/templates/fragments/settings/data.html:155
+msgid "Series numbers are kept as typed — 44a and 3.10 stay as they are. The series_number, series_# and series_index headers also work."
+msgstr ""
+
+#: app/templates/fragments/settings/data.html:156
 msgid "<strong class=\"text-shelf-text\">Goodreads</strong>, <strong class=\"text-shelf-text\">StoryGraph</strong>, <strong class=\"text-shelf-text\">LibraryThing</strong> and <strong class=\"text-shelf-text\">Libib</strong> library exports, and <strong class=\"text-shelf-text\">Audible (audible-cli or Libation)</strong> exports, are detected automatically — reading status, dates, and owned/wishlist flags are mapped for you."
 msgstr "Le esportazioni di <strong class=\"text-shelf-text\">Goodreads</strong>, <strong class=\"text-shelf-text\">StoryGraph</strong>, <strong class=\"text-shelf-text\">LibraryThing</strong> e <strong class=\"text-shelf-text\">Libib</strong>, e quelle di <strong class=\"text-shelf-text\">Audible (audible-cli o Libation)</strong>, vengono riconosciute automaticamente: stato di lettura, date e indicatori posseduto/lista desideri vengono convertiti per te."
 
-#: app/templates/fragments/settings/data.html:160
-#: app/templates/fragments/settings/data.html:370
+#: app/templates/fragments/settings/data.html:161
+#: app/templates/fragments/settings/data.html:371
 msgid "Skip duplicates"
 msgstr "Salta i duplicati"
 
-#: app/templates/fragments/settings/data.html:161
-#: app/templates/fragments/settings/data.html:371
+#: app/templates/fragments/settings/data.html:162
+#: app/templates/fragments/settings/data.html:372
 msgid "Update duplicates"
 msgstr "Aggiorna i duplicati"
 
-#: app/templates/fragments/settings/data.html:165
+#: app/templates/fragments/settings/data.html:166
 msgid "Import"
 msgstr "Importa"
 
-#: app/templates/fragments/settings/data.html:166
-#: app/templates/fragments/settings/data.html:443
+#: app/templates/fragments/settings/data.html:167
+#: app/templates/fragments/settings/data.html:444
 #: app/templates/fragments/settings/integrations.html:320
 msgid "Importing..."
 msgstr "Importazione in corso..."
 
-#: app/templates/fragments/settings/data.html:172
+#: app/templates/fragments/settings/data.html:173
 msgid "Fetch covers after import"
 msgstr "Recupera le copertine dopo l'importazione"
 
-#: app/templates/fragments/settings/data.html:176
+#: app/templates/fragments/settings/data.html:177
 msgid "Import \"to read\" books as wishlist"
 msgstr "Importa i libri \"da leggere\" nella lista desideri"
 
-#: app/templates/fragments/settings/data.html:188
-#: app/templates/fragments/settings/data.html:191
-#: app/templates/fragments/settings/data.html:194
-#: app/templates/fragments/settings/data.html:197
+#: app/templates/fragments/settings/data.html:189
+#: app/templates/fragments/settings/data.html:192
+#: app/templates/fragments/settings/data.html:195
+#: app/templates/fragments/settings/data.html:198
 msgid "Detected"
 msgstr "Riconosciuta esportazione"
 
-#: app/templates/fragments/settings/data.html:188
-#: app/templates/fragments/settings/data.html:191
-#: app/templates/fragments/settings/data.html:194
-#: app/templates/fragments/settings/data.html:197
+#: app/templates/fragments/settings/data.html:189
+#: app/templates/fragments/settings/data.html:192
+#: app/templates/fragments/settings/data.html:195
+#: app/templates/fragments/settings/data.html:198
 msgid "export ·"
 msgstr "·"
 
-#: app/templates/fragments/settings/data.html:200
+#: app/templates/fragments/settings/data.html:201
 msgid "Beta"
 msgstr "Beta"
 
-#: app/templates/fragments/settings/data.html:200
+#: app/templates/fragments/settings/data.html:201
 msgid "— built from the documented export format — if a row imports wrongly, <a href=\"https://github.com/dgahagan/shelf/issues/new/choose\" target=\"_blank\" rel=\"noopener\" class=\"text-shelf-accent2 hover:underline\">open an issue</a> with your file's header row. ·"
 msgstr "(costruita sul formato di esportazione documentato: se una riga viene importata male, <a href=\"https://github.com/dgahagan/shelf/issues/new/choose\" target=\"_blank\" rel=\"noopener\" class=\"text-shelf-accent2 hover:underline\">apri una segnalazione</a> con la riga di intestazione del tuo file) ·"
 
-#: app/templates/fragments/settings/data.html:202
-#: app/templates/fragments/settings/data.html:460
+#: app/templates/fragments/settings/data.html:203
+#: app/templates/fragments/settings/data.html:461
 msgid "Imported:"
 msgstr "Importati:"
 
-#: app/templates/fragments/settings/data.html:202
-#: app/templates/fragments/settings/data.html:460
+#: app/templates/fragments/settings/data.html:203
+#: app/templates/fragments/settings/data.html:461
 #: app/templates/fragments/settings/integrations.html:129
 #: app/templates/fragments/settings/integrations.html:347
 msgid ", Skipped:"
 msgstr ", saltati:"
 
-#: app/templates/fragments/settings/data.html:204
+#: app/templates/fragments/settings/data.html:205
 msgid ", Restored:"
 msgstr ", ripristinati:"
 
-#: app/templates/fragments/settings/data.html:210
+#: app/templates/fragments/settings/data.html:211
 msgid ", To Trash:"
 msgstr ", nel cestino:"
 
-#: app/templates/fragments/settings/data.html:213
+#: app/templates/fragments/settings/data.html:214
 msgid "· Fetching"
 msgstr "· Recupero di"
 
-#: app/templates/fragments/settings/data.html:213
+#: app/templates/fragments/settings/data.html:214
 msgid "covers in background"
 msgstr "copertine in background"
 
-#: app/templates/fragments/settings/data.html:216
-#: app/templates/fragments/settings/data.html:474
+#: app/templates/fragments/settings/data.html:217
+#: app/templates/fragments/settings/data.html:475
 #: app/templates/fragments/settings/integrations.html:352
 #: app/templates/fragments/settings/integrations.html:430
 msgid "· Errors:"
 msgstr "· Errori:"
 
-#: app/templates/fragments/settings/data.html:229
+#: app/templates/fragments/settings/data.html:230
 msgid "Created locations:"
 msgstr "Posizioni create:"
 
-#: app/templates/fragments/settings/data.html:246
+#: app/templates/fragments/settings/data.html:247
 msgid "Not imported:"
 msgstr "Non importati:"
 
-#: app/templates/fragments/settings/data.html:249
+#: app/templates/fragments/settings/data.html:250
 msgid "(items already in Shelf)"
 msgstr "(elementi già in Shelf)"
 
-#: app/templates/fragments/settings/data.html:249
+#: app/templates/fragments/settings/data.html:250
 msgid "(game platform)"
 msgstr "(piattaforma di gioco)"
 
-#: app/templates/fragments/settings/data.html:265
+#: app/templates/fragments/settings/data.html:266
 msgid "Public read-only links to your wishlist (for gift ideas) or collection. Anyone with the link can view titles, authors, and covers — never locations, loans, or values. Revoke a link at any time."
 msgstr "Link pubblici in sola lettura alla lista desideri (per idee regalo) o alla collezione. Chiunque abbia il link vede titoli, autori e copertine, mai posizioni, prestiti o valutazioni. Puoi revocare un link in qualsiasi momento."
 
-#: app/templates/fragments/settings/data.html:272
+#: app/templates/fragments/settings/data.html:273
 msgid "Untitled link"
 msgstr "Link senza nome"
 
-#: app/templates/fragments/settings/data.html:279
+#: app/templates/fragments/settings/data.html:280
 msgid "Copy link"
 msgstr "Copia il link"
 
-#: app/templates/fragments/settings/data.html:280
+#: app/templates/fragments/settings/data.html:281
 msgid "Copied!"
 msgstr "Copiato!"
 
-#: app/templates/fragments/settings/data.html:283
+#: app/templates/fragments/settings/data.html:284
 msgid "Open"
 msgstr "Apri"
 
-#: app/templates/fragments/settings/data.html:303
+#: app/templates/fragments/settings/data.html:304
 msgid "Create Link"
 msgstr "Crea un link"
 
-#: app/templates/fragments/settings/data.html:311
+#: app/templates/fragments/settings/data.html:312
 msgid "Backup &amp; Restore"
 msgstr "Backup e ripristino"
 
-#: app/templates/fragments/settings/data.html:316
+#: app/templates/fragments/settings/data.html:317
 msgid "Passphrase (optional — encrypts the backup)"
 msgstr "Passphrase (facoltativa, cifra il backup)"
 
-#: app/templates/fragments/settings/data.html:319
+#: app/templates/fragments/settings/data.html:320
 msgid "Download Backup"
 msgstr "Scarica il backup"
 
-#: app/templates/fragments/settings/data.html:322
+#: app/templates/fragments/settings/data.html:323
 msgid "Downloads a copy of the SQLite database. With a passphrase, the file is AES-encrypted (.db.enc) — safe to store off-site, but unrecoverable without the passphrase."
 msgstr "Scarica una copia del database SQLite. Con una passphrase il file è cifrato AES (.db.enc): sicuro da conservare altrove, ma irrecuperabile senza la passphrase."
 
-#: app/templates/fragments/settings/data.html:323
+#: app/templates/fragments/settings/data.html:324
 msgid "Without a passphrase the file is your database as-is: items, users’ password hashes, encrypted credentials and the recent application log — but no key material, so stored credentials stay unreadable without <code>encryption.key</code>."
 msgstr "Senza passphrase il file è il database così com'è: elementi, hash delle password degli utenti, credenziali cifrate e il log recente dell'applicazione, ma nessuna chiave, quindi le credenziali salvate restano illeggibili senza <code>encryption.key</code>."
 
-#: app/templates/fragments/settings/data.html:330
+#: app/templates/fragments/settings/data.html:331
 msgid "Passphrase (if encrypted)"
 msgstr "Passphrase (se cifrato)"
 
-#: app/templates/fragments/settings/data.html:335
+#: app/templates/fragments/settings/data.html:336
 msgid "Restoring..."
 msgstr "Ripristino in corso..."
 
-#: app/templates/fragments/settings/data.html:353
+#: app/templates/fragments/settings/data.html:354
 msgid "Portable archive"
 msgstr "Archivio portabile"
 
-#: app/templates/fragments/settings/data.html:354
+#: app/templates/fragments/settings/data.html:355
 msgid "For moving between instances or apps; no credentials included."
 msgstr "Per spostarsi tra istanze o app; nessuna credenziale inclusa."
 
-#: app/templates/fragments/settings/data.html:358
+#: app/templates/fragments/settings/data.html:359
 msgid "Export Archive"
 msgstr "Esporta l'archivio"
 
-#: app/templates/fragments/settings/data.html:363
+#: app/templates/fragments/settings/data.html:364
 msgid "Import a portable archive (.zip) exported from another Shelf instance, including covers. Nothing is written until you confirm the preview."
 msgstr "Importa un archivio portabile (.zip) esportato da un'altra istanza di Shelf, copertine comprese. Non viene scritto nulla finché non confermi l'anteprima."
 
-#: app/templates/fragments/settings/data.html:375
+#: app/templates/fragments/settings/data.html:376
 msgid "Preview import"
 msgstr "Anteprima dell'importazione"
 
-#: app/templates/fragments/settings/data.html:376
+#: app/templates/fragments/settings/data.html:377
 msgid "Reading archive..."
 msgstr "Lettura dell'archivio..."
 
-#: app/templates/fragments/settings/data.html:389
+#: app/templates/fragments/settings/data.html:390
 msgid "This archive holds"
 msgstr "Questo archivio contiene"
 
-#: app/templates/fragments/settings/data.html:389
+#: app/templates/fragments/settings/data.html:390
 msgid "items —"
 msgstr "elementi:"
 
-#: app/templates/fragments/settings/data.html:393
+#: app/templates/fragments/settings/data.html:394
 msgid "Duplicate matching:"
 msgstr "Confronto dei duplicati:"
 
-#: app/templates/fragments/settings/data.html:393
+#: app/templates/fragments/settings/data.html:394
 msgid ". Title/author matches are a heuristic."
 msgstr ". Le corrispondenze per titolo/autore sono una stima."
 
-#: app/templates/fragments/settings/data.html:397
+#: app/templates/fragments/settings/data.html:398
 msgid "item(s) can't be imported and will be skipped."
 msgstr "elementi non si possono importare e verranno saltati."
 
-#: app/templates/fragments/settings/data.html:402
+#: app/templates/fragments/settings/data.html:403
 msgid "Include"
 msgstr "Includi"
 
-#: app/templates/fragments/settings/data.html:409
+#: app/templates/fragments/settings/data.html:410
 msgid "Update"
 msgstr "Aggiorna"
 
-#: app/templates/fragments/settings/data.html:409
+#: app/templates/fragments/settings/data.html:410
 msgid "matched items"
 msgstr "elementi corrispondenti"
 
-#: app/templates/fragments/settings/data.html:413
+#: app/templates/fragments/settings/data.html:414
 msgid "covers (only for items without one)"
 msgstr "copertine (solo per elementi che non ne hanno)"
 
-#: app/templates/fragments/settings/data.html:421
+#: app/templates/fragments/settings/data.html:422
 msgid "reading-log entries"
 msgstr "voci del registro di lettura"
 
-#: app/templates/fragments/settings/data.html:425
+#: app/templates/fragments/settings/data.html:426
 msgid "loans"
 msgstr "prestiti"
 
-#: app/templates/fragments/settings/data.html:432
+#: app/templates/fragments/settings/data.html:433
 msgid "items already in your library are skipped either way."
 msgstr "elementi già nella tua biblioteca vengono saltati in ogni caso."
 
-#: app/templates/fragments/settings/data.html:435
+#: app/templates/fragments/settings/data.html:436
 msgid "items in your Trash will be restored — they keep their own details, copies and history."
 msgstr "elementi nel cestino verranno ripristinati, con i loro dettagli, copie e storico."
 
-#: app/templates/fragments/settings/data.html:447
-#: app/templates/fragments/settings/data.html:493
+#: app/templates/fragments/settings/data.html:448
+#: app/templates/fragments/settings/data.html:494
 msgid "Start over"
 msgstr "Ricomincia"
 
-#: app/templates/fragments/settings/data.html:460
+#: app/templates/fragments/settings/data.html:461
 #: app/templates/fragments/settings/integrations.html:129
 #: app/templates/fragments/settings/integrations.html:347
 #: app/templates/fragments/settings/integrations.html:428
 msgid ", Updated:"
 msgstr ", aggiornati:"
 
-#: app/templates/fragments/settings/data.html:462
+#: app/templates/fragments/settings/data.html:463
 msgid "· Restored:"
 msgstr "· Ripristinati:"
 
-#: app/templates/fragments/settings/data.html:465
+#: app/templates/fragments/settings/data.html:466
 msgid "· To Trash:"
 msgstr "· Nel cestino:"
 
-#: app/templates/fragments/settings/data.html:468
+#: app/templates/fragments/settings/data.html:469
 msgid "· Covers installed:"
 msgstr "· Copertine installate:"
 
-#: app/templates/fragments/settings/data.html:471
+#: app/templates/fragments/settings/data.html:472
 msgid "· Covers replaced:"
 msgstr "· Copertine sostituite:"
 

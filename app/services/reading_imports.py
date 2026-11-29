@@ -17,6 +17,7 @@ Each normalizer returns the shelf-native shape consumed by the CSV import:
         "page_count": str | None,
         "series_name": str | None,
         "series_position": float | None,
+        "series_label": str | None,   # generic only — the number as typed (#206)
         "reading_status": str | None,   # read / reading / want_to_read
         "date_finished": str | None,    # ISO date
         "owned": bool | None,        # generic: None when absent/blank
@@ -48,6 +49,7 @@ import unicodedata
 from app import config
 from app.services import bib_normalize
 from app.services import isbn as isbn_svc
+from app.services import series_number
 from app.services import tags as tags_svc
 from app.services import upc as upc_svc
 from app.services.national import SEARCH_LANGS
@@ -259,22 +261,19 @@ def normalize_storygraph(row: dict) -> dict:
     }
 
 
-_SERIES_POSITION_RE = re.compile(r"^-?\d+(\.\d+)?$")
 _LANG_BY_NAME = {name.casefold(): code for code, name in SEARCH_LANGS.items()}
 
 
-def _generic_series_position(row: dict) -> float | None:
-    raw = (row.get("series_position") or "").strip()
-    if not raw:
-        return None
-    if _SERIES_POSITION_RE.match(raw):
-        try:
-            f = float(raw)
-        except ValueError:
-            f = math.nan
-        if math.isfinite(f):
-            return f
-    raise ValueError(f'series_position "{raw}" is not a number')
+def _generic_series_number(row: dict) -> tuple[float | None, str | None]:
+    """(position, label) from the series-number cell and its header aliases (#206)."""
+    raw = (
+        row.get("series_position") or row.get("series_number")
+        or row.get("series_#") or row.get("series_index") or ""
+    ).strip()
+    try:
+        return series_number.parse(raw)
+    except ValueError:
+        raise ValueError(f'series_position "{raw}" is not a number') from None
 
 
 def _generic_price(row: dict, column: str) -> float | None:
@@ -309,7 +308,7 @@ def normalize_generic(row: dict) -> dict:
         if not any(t.casefold() == "kids" for t in tags):
             tags.append("Kids")
     # Every parse happens here, before any write (G85).
-    series_position = _generic_series_position(row)
+    series_position, series_label = _generic_series_number(row)
     manual_value = _generic_price(row, "manual_value")
     estimated_value = _generic_price(row, "estimated_value")
     language = _generic_language(row)
@@ -327,6 +326,7 @@ def normalize_generic(row: dict) -> dict:
         # G87's state-flag rule). A file written before these columns existed
         # therefore imports exactly as it always did (G101's old-file rule).
         "series_position": series_position,
+        "series_label": series_label,
         "manual_value": manual_value,
         "estimated_value": estimated_value,
         "language": language,
@@ -814,8 +814,8 @@ CONSUMED_COLUMNS: dict[str, frozenset[str]] = {
         "title", "authors", "author", "isbn", "media_type", "publisher",
         "publish_year", "year", "page_count", "pages", "series_name",
         "series", "owned", "wishlisted", "deleted", "tags",
-        "series_position", "manual_value", "estimated_value", "language",
-        "platform", "location",
+        "series_position", "series_number", "series_#", "series_index",
+        "manual_value", "estimated_value", "language", "platform", "location",
     }),
     GOODREADS: frozenset({
         "title", "author", "additional_authors", "exclusive_shelf", "isbn13",

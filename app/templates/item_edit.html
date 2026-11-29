@@ -220,7 +220,7 @@
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {{ field("series_name", _("Series"), item.series_name) }}
-                {{ field("series_position", _("Series #"), item.series_position, type="number", step="any") }}
+                {{ field("series_position", _("Series #"), item|series_number, type="text") }}
                 {{ field("page_count", _("Pages"), item.page_count, type="number") }}
             </div>
         </section>

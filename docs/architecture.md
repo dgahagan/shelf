@@ -224,7 +224,7 @@ tuple for upgrades, tracked in `schema_version`. Migrations are idempotent
 so an interrupted upgrade replays safely.
 
 Main tables: `items` (everything — books, discs, games; ~38 columns incl.
-`media_type`, `owned`, `reading_status`, `series_name`/`position`,
+`media_type`, `owned`, `reading_status`, `series_name`/`position`/`label`,
 `location_id`, value columns, language, external ids), `item_copies`,
 `locations`, `borrowers` + `checkouts`, `tags` (`name` unique NOCASE, plus a
 nullable `media_type` **scope**) + `item_tags`, `authors` + `item_authors`
@@ -246,6 +246,16 @@ radar, under *Background tasks*), `api_tokens` (below), and `duplicate_dismissal
 the user called *not duplicates*, stored `(min id, max id)` under a `CHECK`;
 both ids `ON DELETE CASCADE`, so a purge removes the rows and a trash keeps
 them).
+
+**The series number is two columns.** `series_position` (REAL) is the key
+every reader computes with: gap finding, the Hardcover position fallback,
+series progress. `series_label` (TEXT) holds what the user typed (`3.10`,
+`44a`) only when it differs from the number's own rendering. The invariant:
+a label is shown only while its leading number still equals
+`series_position`, so a provider that overwrites the number never has to
+clear the label — the display falls back to the number. Members sort
+naturally over the displayed text (3.9 < 3.10). `app/services/series_number.py`
+owns the rule; templates use its `series_number` filter.
 
 **`items.asin` is an inline edition identifier, nullable and deliberately
 not unique.** It holds Audible's product id, upper-cased and checked for

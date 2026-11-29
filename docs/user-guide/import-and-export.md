@@ -67,7 +67,11 @@ records where an item came from and is always set to the import itself. A
 library rebuilt from its own export gets its platforms, languages, series
 numbers, locations and values back.
 
-- **`series_position`** — a plain number, such as `3` or `3.5`.
+- **`series_position`** — the series number as you want it shown, such as
+  `3`, `3.5`, `3.10`, `44a` or `3.6-8`. It must start with a number, and it
+  is kept as typed: `3.10` stays `3.10`. The export writes it the same way,
+  so it round-trips. Headers named `series_number`, `Series #` or
+  `series_index` (Calibre's name) are read as this column too.
 - **`manual_value`** and **`estimated_value`** — a price. A currency symbol
   and a three-letter code are allowed (`$12.50`, `12.50 USD`); anything else
   in the cell is not.

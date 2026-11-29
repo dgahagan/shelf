@@ -105,6 +105,25 @@ def test_auto_order_series_uses_position_then_title(db):
     assert location_order.auto_order_copies(db, location_id, "series") == [one, two, three]
 
 
+def test_auto_order_series_is_natural_over_labels(db):
+    location_id = _location(db)
+    spec = [
+        ("ten", 3.1, "3.10"), ("fortyfive", 45.0, None), ("none", None, None),
+        ("fortyfour_a", 44.0, "44a"), ("nine", 3.9, "3.9"),
+        ("fortyfour", 44.0, None), ("two", 3.2, "3.2"),
+    ]
+    ids = {}
+    for title, pos, label in spec:
+        ids[title] = _copy(db, location_id, title, series="Series", position=pos)
+        db.execute(
+            "UPDATE items SET series_label = ? WHERE id = "
+            "(SELECT item_id FROM item_copies WHERE id = ?)",
+            (label, ids[title]),
+        )
+    want = [ids[t] for t in ("two", "nine", "ten", "fortyfour", "fortyfour_a", "fortyfive", "none")]
+    assert location_order.auto_order_copies(db, location_id, "series") == want
+
+
 def test_issue_order_uses_periodical_metadata_when_available(db):
     location_id = _location(db)
     later = _copy(db, location_id, "Magazine later", year=2026)

@@ -1603,7 +1603,17 @@ grep -rn 'step="' app/templates/ | grep -v 'step="any"' | grep -v 'min=' \
   | grep -vE 'macro field|\{\{ step \}\}'
 ```
 
-- **Status:** documented.
+- **Sibling trap — `inputmode` on a field that takes letters.** The series
+  number left `type="number"` for `type="text"` in #206 (`44a`, `3.6-8`).
+  Giving it `inputmode="decimal"` or `"numeric"` would bring up a phone
+  keypad with no letters and no hyphen, so the values the field exists to
+  accept could not be typed. Playwright's `fill()` bypasses the keyboard, so
+  no test sees it. A numeric `inputmode` belongs only on a digits-only field
+  (`store.html`, `intake.html`, `music.html`, `scan_result.html`). Evidence:
+  plan-triage codex-R1, `abc14b63` (2026-11-28).
+- **Status:** documented. Since `abc14b63` no `series_position` input is
+  `type="number"`; the `manual_value` and `lending_overdue_days` pins above
+  still apply.
 
 ## G36 — When a test asserts a form field round-trips
 

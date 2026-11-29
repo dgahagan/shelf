@@ -283,3 +283,25 @@ def test_series_unassigned_block_hidden_by_completeness_chips(live_server, authe
     authed_page.get_by_test_id("filter-all").click()
     expect(block).to_be_visible()
     expect(real_card).to_be_visible()
+
+
+@pytest.mark.parametrize("width", [390, 768, 1280])
+def test_a_long_series_label_stays_inside_its_tile(live_server, authed_page, width):
+    """#206 diff review codex-B1: the badge is absolutely positioned on an
+    80 px tile, and a label up to the 32-character cap has no break
+    opportunity. It must wrap inside the tile, not paint over the next one."""
+    label = "1" + "x" * 31
+    item_id = insert_item(live_server["data_dir"], title="Long Label Vol",
+                          isbn=None, series_name="E2E Long Labels",
+                          series_position=1)
+    with sqlite3.connect(live_server["data_dir"] / "shelf.db") as conn:
+        conn.execute("UPDATE items SET series_label = ? WHERE id = ?", (label, item_id))
+
+    authed_page.set_viewport_size({"width": width, "height": 900})
+    authed_page.goto(f"{live_server['url']}/series")
+    badge = authed_page.locator(
+        f'a[href*="/item/{item_id}?"] [data-testid="series-number-badge"]')
+    expect(badge).to_have_text(f"#{label}")
+    owner = badge.locator("xpath=..")
+    b, o = badge.bounding_box(), owner.bounding_box()
+    assert b["x"] >= o["x"] and b["x"] + b["width"] <= o["x"] + o["width"] + 0.5, (b, o)

@@ -51,7 +51,8 @@ bookcase or shelf. Editors can drag copies into their real left-to-right (or
 top-to-bottom) order and save it.
 
 Shelf can also auto-order that location by title, creator, series position,
-release date/year or periodical issue. When optional Periodicals or Music
+release date/year or periodical issue. Series position uses the same natural
+order as the Series page: 3.9 before 3.10, 44 before 44a. When optional Periodicals or Music
 metadata is installed, the richer issue/release dates are used automatically;
 otherwise the core catalogue fields provide the fallback order.
 

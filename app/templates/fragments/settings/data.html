@@ -151,7 +151,8 @@
             </div>
 
             <div class="border-t border-shelf-border pt-4">
-                <p class="text-sm text-shelf-muted mb-2">{{ _('Import items from a CSV file (columns: title, authors, isbn, media_type, publisher, publish_year, page_count, series_name)') }}</p>
+                <p class="text-sm text-shelf-muted mb-2">{{ _('Import items from a CSV file (columns: title, authors, isbn, media_type, publisher, publish_year, page_count, series_name, series_position, language, manual_value, platform)') }}</p>
+                <p class="text-sm text-shelf-muted mb-2">{{ _('Series numbers are kept as typed — 44a and 3.10 stay as they are. The series_number, series_# and series_index headers also work.') }}</p>
                 <p class="text-sm text-shelf-muted mb-2">{{ _('<strong class="text-shelf-text">Goodreads</strong>, <strong class="text-shelf-text">StoryGraph</strong>, <strong class="text-shelf-text">LibraryThing</strong> and <strong class="text-shelf-text">Libib</strong> library exports, and <strong class="text-shelf-text">Audible (audible-cli or Libation)</strong> exports, are detected automatically — reading status, dates, and owned/wishlist flags are mapped for you.') }}</p>
                 <form @submit.prevent="doImport">
                     <div class="flex flex-wrap gap-2 items-end">

@@ -124,8 +124,8 @@ class TestConsumedColumnsPins:
             "title", "authors", "author", "isbn", "media_type", "publisher",
             "publish_year", "year", "page_count", "pages", "series_name",
             "series", "owned", "wishlisted", "deleted", "tags",
-            "series_position", "manual_value", "estimated_value", "language",
-            "platform", "location",
+            "series_position", "series_number", "series_#", "series_index",
+            "manual_value", "estimated_value", "language", "platform", "location",
         })
         row = {
             "title": "Dune",

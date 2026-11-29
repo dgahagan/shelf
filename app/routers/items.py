@@ -23,6 +23,7 @@ from app.routers import items_scan_modes, scan_inventory
 from app.routers import periodicals as periodicals_router
 from app.routers.items_common import SORT_OPTIONS  # re-exported for pages.py
 from app.services import isbn as isbn_svc
+from app.services import series_number
 from app.services import browse_counts
 from app.services import lists
 from app.services.item_write import (IdentifierInTrash, ItemValueError,
@@ -1180,12 +1181,15 @@ async def update_item(request: Request, item_id: int, _=Depends(require_role("ed
                     if val not in ("0", "1"):
                         return _refused("invalid_wishlisted")
                     fields[key] = val == "1"
+                elif key == "series_position":
+                    # Blank clears the number and its label together (#206).
+                    fields["series_position"], fields["series_label"] = series_number.parse(val)
                 elif val == "" and key != "owned":
                     fields[key] = None
                 elif key in ("publish_year", "page_count", "duration_mins", "location_id",
                              "min_players", "max_players", "min_age"):
                     fields[key] = int(val) if val else None
-                elif key in ("series_position", "manual_value"):
+                elif key == "manual_value":
                     fields[key] = float(val) if val else None
                 elif key == "owned":
                     fields[key] = int(val) if val else 0

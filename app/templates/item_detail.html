@@ -105,9 +105,9 @@
                     {% if item.series_name %}
                     <div><span class="text-shelf-muted">{{ _('Series:') }}</span>
                         {% if feature_on('series') %}
-                        <a href="{{ base_path }}/series" class="text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ item.series_name }}</a>{% if item.series_position is not none %} #{{ item.series_position|int if item.series_position == item.series_position|int else item.series_position }}{% endif %}
+                        <a href="{{ base_path }}/series" class="text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ item.series_name }}</a>{% if item.series_position is not none %} #{{ item|series_number }}{% endif %}
                         {% else %}
-                        <span data-testid="series-name">{{ item.series_name }}</span>{% if item.series_position is not none %} #{{ item.series_position|int if item.series_position == item.series_position|int else item.series_position }}{% endif %}
+                        <span data-testid="series-name">{{ item.series_name }}</span>{% if item.series_position is not none %} #{{ item|series_number }}{% endif %}
                         {% endif %}
                         {% if series_progress and feature_on('series') %}<span class="text-xs text-shelf-muted" data-testid="series-progress">
                             {%- if series_progress.top and (series_progress.count >= 2 or series_progress.gaps) %} · {{ _('you own %(owned)s of 1–%(top)s', owned=series_progress.owned, top=series_progress.top) }}{% if series_progress.gaps %}, {{ _('missing') }} {% for g in series_progress.gaps[:8] %}#{{ g }}{% if not loop.last %}, {% endif %}{% endfor %}{% if series_progress.gaps|length > 8 %}…{% endif %}{% endif %}{% endif %}

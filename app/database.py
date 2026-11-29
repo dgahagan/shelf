@@ -418,6 +418,9 @@ MIGRATIONS: Sequence[tuple[int, str, str]] = (
     # under another: BGG's English name for a game filed under its German box
     # title. Browse search matches it. Migration-only, like 56.
     (63, "Add items original title", "ALTER TABLE items ADD COLUMN original_title TEXT"),
+    # The series number as typed (`3.10`, `44a`), only when it differs from
+    # `series_position`'s own rendering (#206). Migration-only, like 56.
+    (64, "Add items series label", "ALTER TABLE items ADD COLUMN series_label TEXT"),
 )
 
 MIGRATION_TABLES = """

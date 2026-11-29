@@ -37,7 +37,7 @@
                 <p class="text-sm font-medium mt-2 leading-snug">{{ item.title }}</p>
                 <p class="text-xs text-shelf-muted truncate">{{ item.authors or '' }}{% if item.publish_year %} · {{ item.publish_year }}{% endif %}</p>
                 {% if item.series_name %}
-                <p class="text-xs text-shelf-muted/70 truncate">{{ item.series_name }}{% if item.series_position is not none %} #{{ item.series_position|int if item.series_position == item.series_position|int else item.series_position }}{% endif %}</p>
+                <p class="text-xs text-shelf-muted/70 truncate">{{ item.series_name }}{% if item.series_position is not none %} #{{ item|series_number }}{% endif %}</p>
                 {% endif %}
             </div>
             {% endfor %}

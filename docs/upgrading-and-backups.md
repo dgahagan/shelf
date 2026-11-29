@@ -33,6 +33,13 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.93.0
+
+**One migration runs.** It adds a column that keeps the series number as you
+typed it (`44a`, `3.10`). Existing series numbers display as before, and no
+action is needed. Archives now carry the typed number; an archive written by
+an older version still imports.
+
 ### After upgrading to 0.90.0
 
 **The interface now follows each browser's language.** A user who has not

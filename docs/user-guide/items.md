@@ -49,6 +49,11 @@ its home.
   a description from Open Library, Google Books or Hardcover if one wasn't
   captured on add.
 
+  **Series #** keeps what you type: `44a`, `3.10` and `3.6-8` stay exactly
+  as written. It must start with a number, which Shelf uses to find gaps
+  and to match Hardcover's volumes (`44a` counts as 44, `3.10` as 3.1).
+  Clear the field to remove it.
+
   **Fill details from Audible** appears on an audiobook that has an ASIN, for
   editors and admins. It asks the Audible catalogue for that ASIN and fills
   only the fields that are empty — subtitle, authors, narrator, publisher,

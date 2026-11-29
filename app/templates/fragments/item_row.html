@@ -85,7 +85,7 @@
         {%- set value = item.manual_value if item.manual_value is not none else item.estimated_value %}
         {{- value|money if value is not none else '—' }}
         {%- elif col.name == 'series' %}
-        {%- if item.series_name %}{{ item.series_name }}{% if item.series_position is not none %} #{{ item.series_position|int if item.series_position == item.series_position|int else item.series_position }}{% endif %}
+        {%- if item.series_name %}{{ item.series_name }}{% if item.series_position is not none %} #{{ item|series_number }}{% endif %}
         {%- else %}—{% endif %}
         {%- elif col.name == 'publisher' %}{{ item.publisher or '—' }}
         {%- elif col.name == 'year' %}{{ item.publish_year or '—' }}

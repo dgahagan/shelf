@@ -11,9 +11,12 @@ shortcut goes too.
 
 ## What it shows
 
-- **Series name**, count, and the covers you own in position order.
+- **Series name**, count, and the covers you own in position order. The
+  order is natural, as you would shelve them: 3.9 before 3.10, 44 before
+  44a before 44b, and 1.5 between 1 and 2.
 - **Gaps** — positions with no item are flagged when the numbering has holes
-  (you have #1, #2 and #4).
+  (you have #1, #2 and #4). Only whole numbers count: `44a` fills 44, and
+  `2.5` or `3.10` fill no whole position.
 - **Complete** — mark a series finished so it stops nagging about gaps; the
   badge shows on the card.
 - **Synopsis** — write one inline, or **Fetch from Hardcover**.

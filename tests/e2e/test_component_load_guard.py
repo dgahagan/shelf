@@ -261,6 +261,10 @@ def _render_hc_results(**overrides):
     env = Environment(loader=FileSystemLoader("app/templates"), autoescape=True,
                       extensions=["jinja2.ext.i18n"])
     env.install_null_translations(newstyle=True)  # the fragment marks its text with _()
+    # The app's filters too (G92): the fragment renders `book|series_number`.
+    from app.main import templates
+    env.filters.update(templates.env.filters)
+    env.globals.update(templates.env.globals)
     return env.get_template("fragments/hardcover_search_results.html").render(**ctx)
 
 

@@ -220,7 +220,7 @@
                     </div>
                     {% endif %}
                     {% if item.series_position is not none %}
-                    <span class="absolute top-1 left-1 bg-black/70 text-white text-[10px] px-1 rounded-sm">#{{ item.series_position|int if item.series_position == item.series_position|int else item.series_position }}</span>
+                    <span data-testid="series-number-badge" class="absolute top-1 left-1 max-w-[calc(100%-0.5rem)] break-all bg-black/70 text-white text-[10px] px-1 rounded-sm">#{{ item|series_number }}</span>
                     {% endif %}
                     {% if item.wishlisted %}
                     <span class="absolute bottom-1 left-1 bg-shelf-warning/90 text-black text-[9px] px-1 rounded-sm font-medium">{{ _('Wishlist') }}</span>

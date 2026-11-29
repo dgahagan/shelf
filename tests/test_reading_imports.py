@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from app.services.reading_imports import (
+    CONSUMED_COLUMNS,
     GENERIC,
     GOODREADS,
     STORYGRAPH,
@@ -984,11 +985,25 @@ class TestGenericRoundTripColumns:
     def test_series_position_numbers(self, cell, expected):
         assert normalize_generic({"title": "X", "series_position": cell})["series_position"] == expected
 
-    @pytest.mark.parametrize("cell", ["vol. 3", "nan", "1e3", "inf"])
+    @pytest.mark.parametrize("cell", ["vol. 3", "nan", "inf"])
     def test_series_position_rejects(self, cell):
         with pytest.raises(ValueError) as exc:
             normalize_generic({"title": "X", "series_position": cell})
         assert "series_position" in str(exc.value) and cell in str(exc.value)
+
+    def test_series_position_keeps_leading_number_text(self):
+        # "1e3" is a leading number plus text now (#206), not a float literal.
+        row = normalize_generic({"title": "X", "series_position": "1e3"})
+        assert (row["series_position"], row["series_label"]) == (1.0, "1e3")
+
+    @pytest.mark.parametrize("header", ["series_position", "series_number", "series_#", "series_index"])
+    def test_series_number_header_aliases(self, header):
+        row = normalize_generic({"title": "X", header: "44a"})
+        assert (row["series_position"], row["series_label"]) == (44.0, "44a")
+
+    def test_bare_hash_column_is_dropped(self):
+        assert "#" not in CONSUMED_COLUMNS[GENERIC]
+        assert {"series_number", "series_#", "series_index"} <= CONSUMED_COLUMNS[GENERIC]
 
     @pytest.mark.parametrize("column", ["manual_value", "estimated_value"])
     @pytest.mark.parametrize("cell", ["$12.50", "12.50 USD"])

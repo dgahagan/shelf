@@ -883,6 +883,58 @@ class TestRoundTripDuplicateDedupeKeys:
         ).fetchone()
         assert tuple(restored) == (13, 3, 4, 10, "CATAN")
 
+    def test_round_trip_preserves_the_series_label(self, db):
+        """#206: the typed series number survives export -> wipe -> import."""
+        _insert_item(db, title="Tenth of Three", media_type="book",
+                     series_name="S", series_position=3.1, series_label="3.10")
+        db.execute("COMMIT")
+
+        path = build_archive(db)
+        with zipfile.ZipFile(path) as zf:
+            exported = json.loads(zf.read("library.json"))["items"][0]
+        assert (exported["series_position"], exported["series_label"]) == (3.1, "3.10")
+
+        _wipe_library(db)
+        with read_archive(path) as reader:
+            report = merge_archive(db, reader, mode="skip")
+        db.execute("COMMIT")
+        assert report["errors"] == []
+
+        restored = db.execute(
+            "SELECT series_position, series_label FROM items WHERE title = 'Tenth of Three'"
+        ).fetchone()
+        assert tuple(restored) == (3.1, "3.10")
+
+    def test_an_archive_predating_the_series_label_still_imports(self, db):
+        """An archive written before migration 64 has no series_label key (G87)."""
+        _insert_item(db, title="Before The Label", media_type="book",
+                     series_name="S", series_position=2.5)
+        db.execute("COMMIT")
+        path = build_archive(db)
+
+        with zipfile.ZipFile(path) as zf:
+            names = zf.namelist()
+            blobs = {n: zf.read(n) for n in names}
+        library = json.loads(blobs["library.json"])
+        for item in library["items"]:
+            item.pop("series_label", None)
+        blobs["library.json"] = json.dumps(library).encode()
+        with zipfile.ZipFile(path, "w") as zf:
+            for n in names:
+                zf.writestr(n, blobs[n])
+
+        _wipe_library(db)
+        with read_archive(path) as reader:
+            report = merge_archive(db, reader, mode="skip")
+        db.execute("COMMIT")
+
+        assert report["errors"] == []
+        assert report["imported"] == 1
+        restored = db.execute(
+            "SELECT series_position, series_label FROM items WHERE title = 'Before The Label'"
+        ).fetchone()
+        assert tuple(restored) == (2.5, None)
+
     def test_an_archive_predating_the_dismissal_column_still_imports(self, db):
         """Every archive written before migration 32 lacks the key entirely.
 

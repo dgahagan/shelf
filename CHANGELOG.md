@@ -6,6 +6,47 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.93.0] - 2026-11-28
+
+A series number is now kept exactly as you type it. Shelf used to store it as a
+plain number, so `3.10` — the tenth book of sub-series 3 — was saved as `3.1`
+without a word, and numbers like `44a`, `3.5b` or `3.6-8` could not be stored at
+all. Now they display as typed, sort where a reader would shelve them, and
+survive CSV export and re-import. Reported by
+[@morcousw](https://github.com/morcousw) in
+[#206](https://github.com/dgahagan/shelf/issues/206).
+
+### Added
+
+- **Series numbers with letters and ranges.** The **Series #** field accepts
+  `44a`, `44b`, `3.5c` and `3.6-8`, and shows them exactly as typed on the item
+  page, the Series page, Browse, location arrange and public share pages. A
+  series number must still start with a number: Shelf uses that number to find
+  gaps and to match Hardcover's volumes, so `44a` counts as 44.
+  Text with no leading number (`Prequel`) is refused, and nothing is saved.
+- **CSV import reads more series-number headers.** Besides `series_position`,
+  a column named `series_number`, `Series #` or `series_index` (Calibre's name)
+  is read as the series number. A bare `#` column is not, because it is as
+  likely an inventory number. The Import panel now lists every column it reads.
+
+### Changed
+
+- **`3.10` stays `3.10`.** It used to be saved as `3.1`. Existing series numbers
+  are unchanged and display as before; nothing is rewritten on upgrade.
+- **Series members sort in natural order** on the Series page and in location
+  auto-order: 3.9 before 3.10, 44 before 44a before 44b, and 1.5 still between
+  1 and 2. One consequence: a decimal like `2.25` now sorts after `2.5`.
+- **Shelf's CSV export writes the series number as typed**, so `3.10` and `44a`
+  come back unchanged when the file is imported again. The archive carries it
+  too; an archive made by an older version still imports.
+- **The Series # field on the edit page is a text field.** On a phone it opens
+  the full keyboard, so letters and hyphens can be typed.
+
+### Upgrading
+
+One database migration runs on first start. It adds a column and changes no
+existing data.
+
 ## [0.92.0] - 2026-11-28
 
 Shelf catalogues board games. Scan a game's barcode or search BoardGameGeek by
@@ -6498,6 +6539,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.93.0]: https://github.com/dgahagan/shelf/releases/tag/v0.93.0
 [0.92.0]: https://github.com/dgahagan/shelf/releases/tag/v0.92.0
 [0.91.0]: https://github.com/dgahagan/shelf/releases/tag/v0.91.0
 [0.90.0]: https://github.com/dgahagan/shelf/releases/tag/v0.90.0

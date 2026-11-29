@@ -60,6 +60,7 @@ from app.config import (
     status_labels,
 )
 from app.currency import CURRENCIES, format_money, get_currency
+from app.services import series_number
 from app.features import feature_enabled
 from app.nav import nav_row
 from app.services.national import SEARCH_LANGS
@@ -745,6 +746,7 @@ templates.env.globals["i18n_enabled"] = i18n.enabled
 
 templates.env.filters["strip_html"] = strip_html
 templates.env.filters["money"] = format_money
+templates.env.filters["series_number"] = series_number.for_row
 templates.env.globals["currency"] = get_currency
 templates.env.globals["currencies"] = CURRENCIES
 templates.env.globals["search_langs"] = SEARCH_LANGS

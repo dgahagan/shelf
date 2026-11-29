@@ -1434,9 +1434,10 @@ class TestSeriesPositionEditField:
         resp = editor_client.get(f"/item/{item_id}/edit")
         assert resp.status_code == 200
         assert (
-            '<input type="number" id="series_position" name="series_position" '
-            'value="2.5" placeholder="" step="any"'
+            '<input type="text" id="series_position" name="series_position" '
+            'value="2.5" placeholder=""'
         ) in resp.text
+        assert 'inputmode' not in re.search(r'<input[^>]*id="series_position"[^>]*>', resp.text).group(0)
 
     def test_edit_form_round_trips_series_position(self, editor_client, db):
         item_id = _insert_item(db, title="Series Position Round Trip", isbn="9780900001109")
@@ -1469,8 +1470,8 @@ class TestSeriesPositionEditField:
         resp = editor_client.get(f"/item/{item_id}/edit")
         assert resp.status_code == 200
         assert (
-            '<input type="number" id="series_position" name="series_position" '
-            'value="0.0" placeholder="" step="any"'
+            '<input type="text" id="series_position" name="series_position" '
+            'value="0" placeholder=""'
         ) in resp.text
 
         # Replay what the rendered form actually submits. Posting only `title`
@@ -1492,6 +1493,59 @@ class TestSeriesPositionEditField:
                 "SELECT series_position FROM items WHERE id = ?", (item_id,)
             ).fetchone()
         assert row["series_position"] == 0.0
+
+    def _row(self, item_id):
+        with get_db() as check_db:
+            r = check_db.execute(
+                "SELECT series_position, series_label FROM items WHERE id = ?", (item_id,)
+            ).fetchone()
+        return (r["series_position"], r["series_label"])
+
+    def test_typed_decimal_label_is_kept(self, editor_client, db):
+        item_id = _insert_item(db, title="Label Keep", isbn="9789000011201")
+        db.commit()
+        resp = editor_client.post(f"/api/items/{item_id}", data={"series_position": "3.10"})
+        assert resp.status_code == 200
+        assert self._row(item_id) == (3.1, "3.10")
+        # The detail page does not read the label until T5; the edit input does.
+        resp = editor_client.get(f"/item/{item_id}/edit")
+        assert 'name="series_position" value="3.10"' in resp.text
+
+    def test_letter_suffix_label_is_kept(self, editor_client, db):
+        item_id = _insert_item(db, title="Label Letter", isbn="9789000011218")
+        db.commit()
+        editor_client.post(f"/api/items/{item_id}", data={"series_position": "44a"})
+        assert self._row(item_id) == (44.0, "44a")
+
+    def test_plain_number_clears_stored_label(self, editor_client, db):
+        item_id = _insert_item(
+            db, title="Label Clear", isbn="9789000011225", series_position=3.1,
+        )
+        db.execute("UPDATE items SET series_label = '3.10' WHERE id = ?", (item_id,))
+        db.commit()
+        editor_client.post(f"/api/items/{item_id}", data={"series_position": "3"})
+        assert self._row(item_id) == (3.0, None)
+
+    def test_non_numeric_series_number_is_refused(self, editor_client, db):
+        item_id = _insert_item(
+            db, title="Label Refuse", isbn="9789000011232", series_position=2,
+        )
+        db.commit()
+        resp = editor_client.post(
+            f"/api/items/{item_id}", data={"series_position": "Prequel"}, follow_redirects=False,
+        )
+        assert resp.status_code == 303
+        assert "error=invalid_number" in resp.headers["location"]
+        assert self._row(item_id) == (2.0, None)
+
+    def test_blank_series_number_clears_both(self, editor_client, db):
+        item_id = _insert_item(
+            db, title="Label Blank", isbn="9789000011249", series_position=3.1,
+        )
+        db.execute("UPDATE items SET series_label = '3.10' WHERE id = ?", (item_id,))
+        db.commit()
+        editor_client.post(f"/api/items/{item_id}", data={"series_position": ""})
+        assert self._row(item_id) == (None, None)
 
 
 class TestLanguageFilter:

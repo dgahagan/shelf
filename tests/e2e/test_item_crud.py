@@ -427,15 +427,10 @@ def test_reading_history_survives_status_toggle(live_server, authed_page):
 
 
 def test_fractional_series_position_round_trips_in_browser(live_server, authed_page):
-    """A stored non-half position must be editable in a real browser.
+    """A typed series number round-trips as typed (#206): 3.10 stays 3.10, 44a stays 44a.
 
-    Under step="0.5" this fails, but not for the obvious reason: an input's
-    step base defaults to its `value` content attribute when `min` is absent,
-    so the stored 2.25 is itself valid on load and only values off the
-    2.25 + 0.5k grid are rejected. Correcting the novella to 2.5 — the exact
-    half-step the original step="0.5" was reaching for — is such a value, and
-    the browser then blocks submission of the *whole* form with no server-side
-    signal. step="any" (design 6 rev 3) accepts it."""
+    The input is type="text" with no step: a number input would reject `44a`
+    in the browser and block the whole form with no server-side signal."""
     item_id = insert_item(
         live_server["data_dir"],
         title="Novella At Two And A Quarter",
@@ -445,15 +440,20 @@ def test_fractional_series_position_round_trips_in_browser(live_server, authed_p
         series_position=2.25,
     )
 
-    authed_page.goto(f"{live_server['url']}/item/{item_id}/edit")
+    edit_url = f"{live_server['url']}/item/{item_id}/edit"
+    authed_page.goto(edit_url)
     authed_page.wait_for_load_state("networkidle")
 
     position = authed_page.locator("#series_position")
     expect(position).to_have_value("2.25")
-    position.fill("2.5")
-    authed_page.locator("[data-testid=save-btn]").click()
-
-    expect(authed_page.locator("body")).to_contain_text("#2.5")
+    for typed in ("3.10", "44a"):
+        position.fill(typed)
+        authed_page.locator("[data-testid=save-btn]").click()
+        expect(authed_page.locator("[data-testid=save-btn]")).to_be_hidden()
+        authed_page.goto(edit_url)
+        authed_page.wait_for_load_state("networkidle")
+        position = authed_page.locator("#series_position")
+        expect(position).to_have_value(typed)
 
 
 def test_cover_picker_opens_on_item_that_already_has_a_cover(live_server, authed_page):

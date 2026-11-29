@@ -19,7 +19,7 @@ from app.routers import items_common
 from app.services import audiobookshelf, cover_queue, csv_import
 from app.services import isbn as isbn_svc
 from app.services import item_copies, item_write
-from app.services import lists
+from app.services import lists, series_number
 from app.services import tags as tags_svc
 from app.services.item_write import ItemValueError, insert_item, update_item_fields
 
@@ -70,7 +70,8 @@ async def export_csv(user=Depends(require_role("viewer"))):
         writer.writerow([
             row["title"], row["authors"], row["isbn"], row["media_type"],
             row["platform"], row["publisher"], row["publish_year"], row["page_count"],
-            row["language"], row["series_name"], row["series_position"],
+            row["language"], row["series_name"],
+            series_number.display(row["series_position"], row["series_label"]),
             row["location_name"], row["source"],
             row["estimated_value"], row["manual_value"],
             row["owned"], 1 if row["wishlisted"] else 0,
@@ -439,6 +440,7 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
                     page_count=int(page_count) if page_count and str(page_count).isdigit() else None,
                     series_name=norm["series_name"],
                     series_position=norm.get("series_position"),
+                    series_label=norm.get("series_label"),
                     reading_status=norm["reading_status"],
                     date_finished=norm["date_finished"],
                     owned=int(owned),
