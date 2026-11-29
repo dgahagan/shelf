@@ -18,6 +18,8 @@ from app.services.national import SEARCH_LANGS
 
 router = APIRouter(prefix="/api/settings", dependencies=[Depends(require_role("admin"))])
 
+MAX_RESTORE_SIZE = 500 * 1024 * 1024  # 500 MB
+
 _INTEGRATION_KEYS = (
     "abs_url",
     "abs_public_url",
@@ -491,9 +493,8 @@ async def restore_backup(request: Request):
     if not db_file or not hasattr(db_file, "read"):
         return {"ok": False, "message": i18n.gettext("No file uploaded")}
 
-    content = await db_file.read()
-    max_db_size = 500 * 1024 * 1024  # 500 MB
-    if len(content) > max_db_size:
+    content = await db_file.read(MAX_RESTORE_SIZE + 1)
+    if len(content) > MAX_RESTORE_SIZE:
         return {"ok": False, "message": i18n.gettext("File too large (max 500 MB)")}
 
     from app.crypto import is_encrypted_backup, decrypt_backup

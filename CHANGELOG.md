@@ -6,6 +6,90 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.96.0] - 2026-11-29
+
+Shelf now checks where a request came from, not only what it carries. A
+browser treats another app on the same host, on another port or another
+subdomain, as the *same site*, so it sent Shelf's session cookie with that app's
+requests, and Shelf's anti-forgery token could be read or planted from there.
+A compromised neighbour could act as you. Shelf also accepted a request body of
+any size, so one anonymous sign-in attempt could exhaust its memory. This
+release closes both gaps. It also brings two contributions: the last of the
+Italian translation from [@vjandrea](https://github.com/vjandrea), and scanning
+improvements from [@samuel-hartenstein](https://github.com/samuel-hartenstein).
+
+### Security
+
+- **Requests started by another site, subdomain or port are refused.** Shelf
+  reads the browser's own report of where a request came from (the
+  `Sec-Fetch-Site` header, or `Origin` on browsers without it). Any change, any
+  call under `/api/`, and signing in, setting up or signing out is refused
+  with `403 Cross-site request refused` unless Shelf's own pages started it.
+  That includes the background jobs that run from a link, such as a valuation
+  run or a sync. Scripts and dashboards that call `/api/v1/` with an API token
+  are not affected: they send no browser headers.
+- **Oversized requests are refused before Shelf reads them.** Each upload has
+  the limit it already advertised (500 MB for a database restore or archive
+  import, 300 MB for one Photo Intake, 50 MB for a CSV, 10 MB for a cover), and
+  everything else is capped at a few megabytes. A larger request gets
+  `413 Request body too large`, and an upload in the app shows that as an
+  error message. If Shelf sits behind a reverse proxy, the proxy's own body
+  limit must allow 500 MB, or restores fail at the proxy first.
+- **Signing in has its own rate limit:** 10 attempts a minute per network
+  (per address on IPv4, per /64 on IPv6). Browsing no longer uses up your
+  sign-in attempts, and an IPv6 client can no longer get a fresh limit by
+  changing address within its network.
+- **A failed sign-in can no longer grow the database.** The submitted username
+  is logged truncated and escaped, and the log keeps at most its newest 50,000
+  entries.
+
+### Changed
+
+- **Over plain HTTP without a proxy, protection is partial.** Browsers send
+  the headers above only over HTTPS. Plain HTTP falls back to the `Origin`
+  check, which still stops a form posted from another site, but cannot stop a
+  link that starts a background job. Use HTTPS if other web apps share the
+  host. [HTTPS and reverse proxies](https://github.com/dgahagan/shelf/blob/main/docs/https-and-reverse-proxy.md) says how.
+- **The sign-in log line quotes the username**, so it reads
+  `username='alice'`. A tool that parses Shelf's log for failed sign-ins needs
+  the quotes in its pattern.
+
+### Added
+
+- **Save anyway** on the scan page's *Not found* card. It files the barcode as
+  an item titled with the code and tagged **Unresolved**, at the scan page's
+  location, so a book no source knows is not lost. Find these later with the
+  tag filter on Browse. Contributed by
+  [@samuel-hartenstein](https://github.com/samuel-hartenstein) in
+  [#229](https://github.com/dgahagan/shelf/pull/229).
+- **+ Another copy** on the scan page's *already in your library* card. It adds
+  a physical copy at the scan page's location. Scanning a duplicate on its own
+  still changes nothing, so a second pass over a shelf never doubles the
+  library. Contributed by
+  [@samuel-hartenstein](https://github.com/samuel-hartenstein) in
+  [#229](https://github.com/dgahagan/shelf/pull/229).
+- **Search finds games and discs by their barcode** (UPC), as it already found
+  books by ISBN. Contributed by
+  [@samuel-hartenstein](https://github.com/samuel-hartenstein) in
+  [#229](https://github.com/dgahagan/shelf/pull/229).
+- **The whole interface is in Italian.** The remaining messages are translated:
+  user administration, archive, tags, labels, periodicals, cover review, Store
+  Mode, the recent-scan statuses, buy links, Audible import and board games.
+  German and Chinese show the newest strings in English until they are
+  translated. Contributed by [@vjandrea](https://github.com/vjandrea) in
+  [#230](https://github.com/dgahagan/shelf/pull/230), completing the
+  translation series in
+  [#161](https://github.com/dgahagan/shelf/issues/161).
+
+### Fixed
+
+- **Store Mode no longer calls a game's barcode "Unreadable".** A valid
+  barcode that is not an ISBN, such as a game or a puzzle, is now labelled
+  "Not a book barcode (ISBN)". A misread ISBN is still "Unreadable barcode".
+  Contributed by
+  [@samuel-hartenstein](https://github.com/samuel-hartenstein) in
+  [#229](https://github.com/dgahagan/shelf/pull/229).
+
 ## [0.95.0] - 2026-11-28
 
 A share link now reaches your whole library. It used to stop at the first 500
@@ -6585,6 +6669,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.96.0]: https://github.com/dgahagan/shelf/releases/tag/v0.96.0
 [0.95.0]: https://github.com/dgahagan/shelf/releases/tag/v0.95.0
 [0.94.0]: https://github.com/dgahagan/shelf/releases/tag/v0.94.0
 [0.93.0]: https://github.com/dgahagan/shelf/releases/tag/v0.93.0

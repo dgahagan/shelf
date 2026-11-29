@@ -19,7 +19,7 @@ def _read_login_warning(data_dir, username: str) -> str:
             "SELECT message FROM log_entries "
             "WHERE level = 'WARNING' AND message LIKE ? "
             "ORDER BY id DESC LIMIT 1",
-            (f"Failed login attempt for username={username}%",),
+            (f"Failed login attempt for username='{username}'%",),
         ).fetchone()
     finally:
         conn.close()

@@ -828,7 +828,7 @@ msgid "Invalid import mode"
 msgstr ""
 
 #: app/routers/archive.py:101 app/routers/archive.py:139
-#: app/routers/items_csv.py:112 app/routers/settings.py:492
+#: app/routers/items_csv.py:112 app/routers/settings.py:494
 msgid "No file uploaded"
 msgstr ""
 
@@ -840,91 +840,91 @@ msgstr ""
 msgid "Audit not found"
 msgstr ""
 
-#: app/routers/auth_routes.py:56 app/routers/auth_routes.py:63
+#: app/routers/auth_routes.py:66 app/routers/auth_routes.py:73
 msgid "Invalid username or password"
 msgstr "Benutzername oder Passwort ist falsch"
 
-#: app/routers/auth_routes.py:121 app/routers/auth_routes.py:180
-#: app/routers/auth_routes.py:238
+#: app/routers/auth_routes.py:131 app/routers/auth_routes.py:190
+#: app/routers/auth_routes.py:248
 msgid "Password must be at least 8 characters"
 msgstr "Das Passwort muss mindestens 8 Zeichen haben"
 
-#: app/routers/auth_routes.py:123 app/templates/fragments/account_menu.html:153
+#: app/routers/auth_routes.py:133 app/templates/fragments/account_menu.html:153
 #: app/templates/setup.html:55
 msgid "Passwords do not match"
 msgstr "Die Passwörter stimmen nicht überein"
 
-#: app/routers/auth_routes.py:125 app/routers/auth_routes.py:182
+#: app/routers/auth_routes.py:135 app/routers/auth_routes.py:192
 msgid "Username must be at least 2 characters"
 msgstr "Der Benutzername muss mindestens 2 Zeichen haben"
 
-#: app/routers/auth_routes.py:127
+#: app/routers/auth_routes.py:137
 msgid "Choose how much of Shelf to start with"
 msgstr "Wähle, mit welchem Umfang du Shelf startest"
 
-#: app/routers/auth_routes.py:178 app/routers/auth_routes.py:207
+#: app/routers/auth_routes.py:188 app/routers/auth_routes.py:217
 msgid "Invalid role"
 msgstr ""
 
-#: app/routers/auth_routes.py:193
+#: app/routers/auth_routes.py:203
 msgid "Username already exists"
 msgstr ""
 
-#: app/routers/auth_routes.py:196
+#: app/routers/auth_routes.py:206
 #, python-format
 msgid "User '%(name)s' created"
 msgstr ""
 
-#: app/routers/auth_routes.py:213 app/routers/auth_routes.py:244
-#: app/routers/auth_routes.py:348
+#: app/routers/auth_routes.py:223 app/routers/auth_routes.py:254
+#: app/routers/auth_routes.py:358
 msgid "User not found"
 msgstr ""
 
-#: app/routers/auth_routes.py:219
+#: app/routers/auth_routes.py:229
 msgid "Cannot demote the last admin"
 msgstr ""
 
-#: app/routers/auth_routes.py:227
+#: app/routers/auth_routes.py:237
 msgid "Role updated — user's sessions have been invalidated"
 msgstr ""
 
-#: app/routers/auth_routes.py:251
+#: app/routers/auth_routes.py:261
 msgid "Password updated — user's sessions have been invalidated"
 msgstr ""
 
-#: app/routers/auth_routes.py:264
+#: app/routers/auth_routes.py:274
 msgid "New password must be at least 8 characters"
 msgstr "Das neue Passwort muss mindestens 8 Zeichen haben"
 
-#: app/routers/auth_routes.py:270 app/routers/auth_routes.py:285
+#: app/routers/auth_routes.py:280 app/routers/auth_routes.py:295
 msgid "Current password is incorrect"
 msgstr "Das aktuelle Passwort ist falsch"
 
-#: app/routers/auth_routes.py:291
+#: app/routers/auth_routes.py:301
 msgid "Password changed"
 msgstr "Passwort geändert"
 
-#: app/routers/auth_routes.py:306
+#: app/routers/auth_routes.py:316
 msgid "Display name cannot be empty"
 msgstr "Der Anzeigename darf nicht leer sein"
 
-#: app/routers/auth_routes.py:317
+#: app/routers/auth_routes.py:327
 msgid "Display name updated"
 msgstr "Anzeigename gespeichert"
 
-#: app/routers/auth_routes.py:330
+#: app/routers/auth_routes.py:340
 msgid "Unknown language"
 msgstr "Unbekannte Sprache"
 
-#: app/routers/auth_routes.py:343
+#: app/routers/auth_routes.py:353
 msgid "Cannot delete your own account"
 msgstr ""
 
-#: app/routers/auth_routes.py:353
+#: app/routers/auth_routes.py:363
 msgid "Cannot delete the last admin"
 msgstr ""
 
-#: app/routers/auth_routes.py:364
+#: app/routers/auth_routes.py:374
 msgid "User deleted"
 msgstr ""
 
@@ -1357,9 +1357,9 @@ msgstr "Als „%(status)s“ markiert"
 #: app/routers/komga.py:50 app/routers/komga.py:52 app/routers/komga.py:71
 #: app/routers/komga.py:73 app/routers/komga.py:97 app/routers/romm.py:50
 #: app/routers/romm.py:52 app/routers/romm.py:71 app/routers/romm.py:73
-#: app/routers/romm.py:97 app/routers/settings.py:92 app/routers/settings.py:94
-#: app/routers/settings.py:98 app/routers/settings.py:426
-#: app/routers/settings.py:428 app/routers/settings.py:436
+#: app/routers/romm.py:97 app/routers/settings.py:94 app/routers/settings.py:96
+#: app/routers/settings.py:100 app/routers/settings.py:428
+#: app/routers/settings.py:430 app/routers/settings.py:438
 msgid "Invalid request"
 msgstr "Ungültige Anfrage"
 
@@ -1576,116 +1576,116 @@ msgstr "So heißt die Reihe schon"
 msgid "Hardcover has no synopsis for this series — add one below"
 msgstr "Hardcover hat keine Zusammenfassung für diese Reihe – füge unten eine hinzu"
 
-#: app/routers/settings.py:104
+#: app/routers/settings.py:106
 msgid "No API key configured"
 msgstr "Kein API-Schlüssel eingerichtet"
 
-#: app/routers/settings.py:129
+#: app/routers/settings.py:131
 msgid "Unknown vision provider"
 msgstr "Unbekannter Bilderkennungsdienst"
 
-#: app/routers/settings.py:132
+#: app/routers/settings.py:134
 msgid "Ollama image size must be a whole number of pixels"
 msgstr "Die Ollama-Bildgröße muss eine ganze Pixelzahl sein"
 
-#: app/routers/settings.py:135
+#: app/routers/settings.py:137
 msgid "OpenAI image size must be a whole number of pixels"
 msgstr "Die OpenAI-Bildgröße muss eine ganze Pixelzahl sein"
 
-#: app/routers/settings.py:174
+#: app/routers/settings.py:176
 msgid "Overdue days must be a whole number"
 msgstr "Die Tage bis zur Überfälligkeit müssen eine ganze Zahl sein"
 
-#: app/routers/settings.py:177
+#: app/routers/settings.py:179
 msgid "Unknown notification format"
 msgstr "Unbekanntes Benachrichtigungsformat"
 
-#: app/routers/settings.py:206
+#: app/routers/settings.py:208
 msgid "Retention days must be a whole number"
 msgstr "Die Aufbewahrungsdauer in Tagen muss eine ganze Zahl sein"
 
-#: app/routers/settings.py:238
+#: app/routers/settings.py:240
 #, python-format
 msgid "Drop threshold must be a whole number from 1 to %(max)s"
 msgstr "Die Schwelle für Preissenkungen muss eine ganze Zahl von 1 bis %(max)s sein"
 
-#: app/routers/settings.py:240
+#: app/routers/settings.py:242
 #, python-format
 msgid "Books per night must be a whole number from 1 to %(max)s"
 msgstr "Bücher pro Nacht müssen eine ganze Zahl von 1 bis %(max)s sein"
 
-#: app/routers/settings.py:268
+#: app/routers/settings.py:270
 msgid "Bookshop.org affiliate id is digits only, up to 12"
 msgstr ""
 
-#: app/routers/settings.py:270
+#: app/routers/settings.py:272
 msgid "Amazon tag may use letters, digits and hyphens, up to 40 characters"
 msgstr ""
 
-#: app/routers/settings.py:272
+#: app/routers/settings.py:274
 msgid "Unknown Bookshop.org site"
 msgstr ""
 
-#: app/routers/settings.py:274
+#: app/routers/settings.py:276
 msgid "Unknown Amazon marketplace"
 msgstr ""
 
-#: app/routers/settings.py:300
+#: app/routers/settings.py:302
 #, python-format
 msgid "Series per day must be a whole number from 1 to %(max)s"
 msgstr "Reihen pro Tag müssen eine ganze Zahl von 1 bis %(max)s sein"
 
-#: app/routers/settings.py:445
+#: app/routers/settings.py:447
 msgid "No URL provided"
 msgstr "Keine URL angegeben"
 
-#: app/routers/settings.py:448
+#: app/routers/settings.py:450
 msgid "Test notification sent"
 msgstr "Testbenachrichtigung gesendet"
 
-#: app/routers/settings.py:448
+#: app/routers/settings.py:450
 msgid "Send failed — check the URL and server logs"
 msgstr "Senden fehlgeschlagen – prüfe die URL und die Server-Protokolle"
 
-#: app/routers/settings.py:497
+#: app/routers/settings.py:498
 msgid "File too large (max 500 MB)"
 msgstr ""
 
-#: app/routers/settings.py:503
+#: app/routers/settings.py:504
 msgid "This backup is encrypted — enter its passphrase"
 msgstr ""
 
-#: app/routers/settings.py:530
+#: app/routers/settings.py:531
 msgid "Database contains triggers — not allowed"
 msgstr ""
 
-#: app/routers/settings.py:539
+#: app/routers/settings.py:540
 msgid "Database contains views — not allowed"
 msgstr ""
 
-#: app/routers/settings.py:549
+#: app/routers/settings.py:550
 msgid "Database contains virtual tables — not allowed"
 msgstr ""
 
-#: app/routers/settings.py:556
+#: app/routers/settings.py:557
 msgid "Database has attached databases — not allowed"
 msgstr ""
 
-#: app/routers/settings.py:571
+#: app/routers/settings.py:572
 #, python-format
 msgid "Not a valid Shelf database (missing tables: %(tables)s)"
 msgstr ""
 
-#: app/routers/settings.py:586
+#: app/routers/settings.py:587
 #, python-format
 msgid "Incompatible schema: '%(table)s' table is missing columns: %(columns)s"
 msgstr ""
 
-#: app/routers/settings.py:592
+#: app/routers/settings.py:593
 msgid "Invalid database file — must be a valid Shelf SQLite database"
 msgstr ""
 
-#: app/routers/settings.py:646
+#: app/routers/settings.py:647
 msgid "Database restored. All sessions invalidated. Restart the container to apply."
 msgstr ""
 

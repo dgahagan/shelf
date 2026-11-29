@@ -827,7 +827,7 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
     try:
         cover_file = form.get("cover")
         if cover_file and hasattr(cover_file, "read"):
-            content = await cover_file.read()
+            content = await cover_file.read(covers.MAX_COVER_SIZE + 1)
             if content and len(content) > 100:
                 cover_path = covers.save_uploaded_cover(item_id, content)
 

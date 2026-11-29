@@ -7,6 +7,9 @@ from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 
 LOG_RETENTION_DAYS = 30
+LOG_MAX_ROWS = 50_000
+_PRUNE_EVERY_EMITS = 1000  # also prune after this many emits, so a flood cannot outrun the hourly check
+_emits_since_prune = 0
 _last_prune = 0.0
 _PRUNE_INTERVAL = 3600  # check once per hour
 
@@ -34,17 +37,25 @@ class SQLiteHandler(logging.Handler):
 
     def _maybe_prune(self) -> None:
         """Periodically delete old log entries."""
-        global _last_prune
+        global _last_prune, _emits_since_prune
+        _emits_since_prune += 1
         now = time.monotonic()
-        if now - _last_prune < _PRUNE_INTERVAL:
+        if now - _last_prune < _PRUNE_INTERVAL and _emits_since_prune < _PRUNE_EVERY_EMITS:
             return
         _last_prune = now
+        _emits_since_prune = 0
         try:
             from app.database import get_db
             with get_db() as db:
                 db.execute(
                     "DELETE FROM log_entries WHERE timestamp < datetime('now', ?)",
                     (f"-{LOG_RETENTION_DAYS} days",),
+                )
+                # Keep the newest LOG_MAX_ROWS rows by id.
+                db.execute(
+                    "DELETE FROM log_entries WHERE id <= "
+                    "(SELECT id FROM log_entries ORDER BY id DESC LIMIT 1 OFFSET ?)",
+                    (LOG_MAX_ROWS,),
                 )
         except Exception:
             pass

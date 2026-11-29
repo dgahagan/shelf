@@ -38,6 +38,16 @@ async def login_page(request: Request):
     return templates.TemplateResponse(request, "login.html", {"error": None})
 
 
+def _log_name(username: str) -> str:
+    """A submitted username, made safe to write to the log.
+
+    Capped at 64 characters and passed through repr(), which escapes CR/LF and
+    other control characters and supplies the quotes.
+    """
+    out = repr(username[:64])
+    return out + " (truncated)" if len(username) > 64 else out
+
+
 @router.post("/login")
 async def login(request: Request, username: str = Form(...), password: str = Form(...)):
     templates = request.app.state.templates
@@ -50,14 +60,14 @@ async def login(request: Request, username: str = Form(...), password: str = For
     if not user:
         # One bcrypt verification on both known and unknown username paths.
         await run_in_threadpool(verify_password, "dummy", _DUMMY_PASSWORD_HASH)
-        logger.warning("Failed login attempt for username=%s from %s", username, get_client_ip(request))
+        logger.warning("Failed login attempt for username=%s from %s", _log_name(username), get_client_ip(request))
         return templates.TemplateResponse(
             request, "login.html",
             {"error": i18n.gettext("Invalid username or password")},
             status_code=401,
         )
     if not await run_in_threadpool(verify_password, password, user["password"]):
-        logger.warning("Failed login attempt for username=%s from %s", username, get_client_ip(request))
+        logger.warning("Failed login attempt for username=%s from %s", _log_name(username), get_client_ip(request))
         return templates.TemplateResponse(
             request, "login.html",
             {"error": i18n.gettext("Invalid username or password")},
@@ -67,7 +77,7 @@ async def login(request: Request, username: str = Form(...), password: str = For
     token = create_token(user["id"], user["username"], user["role"], user["display_name"], user["token_version"])
     response = RedirectResponse(url="/", status_code=303)
     set_auth_cookie(request, response, token)
-    logger.info("User '%s' logged in from %s", username, get_client_ip(request))
+    logger.info("User %s logged in from %s", _log_name(username), get_client_ip(request))
     return response
 
 
@@ -147,7 +157,7 @@ async def setup(
     token = create_token(user["id"], user["username"], user["role"], user["display_name"], user["token_version"])
     response = RedirectResponse(url="/", status_code=303)
     set_auth_cookie(request, response, token)
-    logger.info("Setup completed: admin user '%s' created", username)
+    logger.info("Setup completed: admin user %s created", _log_name(username))
     return response
 
 

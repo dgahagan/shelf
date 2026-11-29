@@ -21,11 +21,29 @@ Middleware, outermost first (`app/main.py`):
    unbuffered. The session cookies are scoped to the sub-path, and
    `auth.read_cookie` reads the scoped one when the host also holds a
    same-name cookie at `/`.
-1. **SecurityHeaders** — strict CSP (no `unsafe-inline`/`unsafe-eval`, no
+1. **BodyLimit** (`app/body_limit.py`) — refuses an oversized request body
+   with `413` before any stage reads it. Each request gets one ceiling: an
+   upload route's comes from the constant the route itself enforces plus
+   multipart overhead (archive import and database restore 500 MB, intake
+   300 MB in total, CSV 50 MB, covers 10 MB); `POST /login` and `/setup` get
+   64 KiB; everything else 6 MiB. A declared `Content-Length` over the ceiling
+   is answered without calling the app; a chunked body is counted as it is
+   read and cut off at the chunk that crosses the ceiling. The ceilings live in
+   one table that imports the route constants, and
+   `tests/test_body_limit_table.py` holds it to the routes in both directions,
+   so an upload route without a row fails closed rather than unnoticed. Pure
+   ASGI, like BasePathHeaders: it never buffers or reads the body itself and
+   never touches a response, so event streams pass unbuffered. It sits outside
+   RateLimit, so a refused body is charged to no bucket. An htmx request's
+   `413` carries an error toast.
+2. **SecurityHeaders** — strict CSP (no `unsafe-inline`/`unsafe-eval`, no
    third-party origins), frame/denial headers, and HSTS only when
    `request.url.scheme` is `https`.
-2. **RateLimit** — per-IP sliding window on `/api/`, `/share/`, `/login`,
-   `/setup`. The client IP is the socket peer, and the one header the limiter
+3. **RateLimit** — per-IP sliding window on `/api/`, `/share/`, `/login`,
+   `/setup`. **Sign-in has its own bucket:** `POST /login` and `POST /setup`
+   charge a `login:` bucket of 10 a minute keyed on the client's IPv4 address
+   or IPv6 /64, and not the per-IP bucket, so browsing cannot lock a user out
+   of signing in and an IPv6 client cannot rotate addresses inside its /64. The client IP is the socket peer, and the one header the limiter
    reads is `Authorization`, on `/api/v1/` only: a bearer credential there
    draws on its own bucket, keyed on a hash of the credential as the auth
    branch parses it (60 a minute), while the IP bucket is checked but not
@@ -35,7 +53,7 @@ Middleware, outermost first (`app/main.py`):
    listed in `SHELF_TRUST_PROXY` (handed to it as `FORWARDED_ALLOW_IPS` by
    `entrypoint.sh`), walking `X-Forwarded-For` right to left and skipping
    every trusted hop.
-3. **Auth** — under `/api/v1/` a request carrying an `Authorization` header
+4. **Auth** — under `/api/v1/` a request carrying an `Authorization` header
    takes the **bearer branch** first: only `GET`/`HEAD` with a valid
    `Bearer` token passes (`api_tokens.resolve`), as its user capped at
    viewer, and the cookie is ignored. Anything else there — another method, a
@@ -62,7 +80,8 @@ Middleware, outermost first (`app/main.py`):
    same-origin with the cookie; `/login` itself included. Never on `/api/`:
    the GET event streams there (Hardcover export and import, synopsis
    backfill, cover bulk retry, Komga / RomM / Audiobookshelf sync, valuation)
-   do real work, and CSRF does not check GETs.
+   do real work, and the CSRF stage refuses a foreign `/api/` request of every
+   method.
    Auth also sets the request's **UI locale** (`app/i18n.py`): the user's
    `users.language` if set, else the best supported `Accept-Language` tag,
    else English. It lives in a contextvar set before `call_next`, so the
@@ -71,8 +90,21 @@ Middleware, outermost first (`app/main.py`):
    which skip Auth, still follow it. All of this runs unless `SHELF_I18N`
    is an off-word (`i18n.enabled()`); then every request stays English and the
    Account dialog hides the picker.
-4. **CSRF** — double-submit cookie; accepts an `X-CSRF-Token` header (HTMX,
-   fetch) or `_csrf` form field on mutating requests.
+5. **CSRF** — first a **fetch-metadata gate**, then the double-submit token.
+   The gate refuses (`403 Cross-site request refused`) a request that a page
+   on another site, subdomain or port started, when it mutates (any path,
+   `/login`, `/setup` and `/logout` included) or is under `/api/` (any method,
+   which covers the GET event streams). The browser's own `Sec-Fetch-Site`
+   decides when present: only `same-origin` and `none` pass. Without it, the
+   `Origin` host and port must equal `Host` (scheme ignored, since a TLS proxy
+   changes it; `null` is refused). With neither header — a script, `curl`, an
+   `/api/v1` bearer client — the token check alone applies. `SameSite=Strict`
+   does not do this job: a sibling subdomain or another port on the same host
+   is the *same site*, sends the session cookie, and can read or plant
+   `csrf_token`. The gate sits inside Auth, so an anonymous request to a
+   protected path still gets Auth's redirect first. Then the token: an
+   `X-CSRF-Token` header (HTMX, fetch) or `_csrf` form field must match the
+   `csrf_token` cookie on mutating requests outside the skip paths.
 
 **The browser's scheme is `request.url.scheme`, and only that.** uvicorn sets
 it from `X-Forwarded-Proto`, but only for peers listed in `SHELF_TRUST_PROXY`
@@ -117,7 +149,7 @@ be turned off.
   transaction as the first admin's insert: no install holds an admin and half
   a profile.
 - **The gate is a route dependency, not a middleware.**
-  `require_feature(key)` runs after the four middlewares above and is declared
+  `require_feature(key)` runs after the middlewares above and is declared
   **after** the route's `require_role`, so a user without the role gets the
   role refusal and never learns from the disabled page what a route is for.
   While the feature is off it answers an `EventSource` request with one SSE
@@ -2116,10 +2148,11 @@ not wait for it.
 
 ## Security posture
 
-Non-root container, HTTPS from first boot by default (`SHELF_TLS=off` hands TLS to a proxy), strict CSP, CSRF everywhere,
+Non-root container, HTTPS from first boot by default (`SHELF_TLS=off` hands TLS to a proxy), strict CSP, CSRF everywhere
+(a fetch-metadata gate plus a double-submit token), a request-body cap at the edge,
 bcrypt with a constant-cost login path (an unknown username costs the same
 as a wrong password, so timing does not enumerate accounts), short-lived
-sliding JWTs, per-IP rate limiting (and per-token on `/api/v1`), encrypted secrets,
+sliding JWTs, per-IP rate limiting (per-token on `/api/v1`, per-network on sign-in), encrypted secrets,
 write-only credential fields, allow-listed image hosts for cover downloads,
 `noindex` + unguessable tokens on share links.
 
@@ -2131,6 +2164,18 @@ alphabet cannot break out of any of them. A prefix taken from a header such as
 `X-Forwarded-Prefix` would hand that lever to anyone who can reach the
 container. The session and CSRF cookies are scoped to the prefix, and logout
 also clears a pair left at `/` from before the setting was turned on.
+
+**Plain HTTP without a proxy keeps one CSRF gap.** Browsers send fetch
+metadata only to HTTPS (and `localhost`) origins, so on a plain-HTTP install
+the gate falls back to the `Origin` check, which covers form posts but not a
+GET. A page on another port or subdomain of the same host can then still start
+one of the `/api/` GET event streams with the user's cookie. Every HTTPS
+install, direct or behind a proxy, is covered.
+
+**What an anonymous login can write is bounded.** The submitted username is
+logged as `repr(username[:64])`, marked when truncated, so neither its length
+nor a control character reaches `log_entries`, and the table keeps at most its
+newest 50,000 rows (pruned hourly or every 1,000 records).
 
 **bcrypt never runs on the event loop.** Every hash and verify in a route goes
 through the thread pool, and never while a write transaction is open, so a

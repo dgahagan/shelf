@@ -147,6 +147,14 @@ nginx and Home Assistant ingress setups.
 
 ### 3. VPN home
 
+**Let the proxy pass large uploads.** Shelf refuses an oversized request body
+itself, with `413 Request body too large`, at the ceiling each route enforces
+(the largest are a database restore and an archive import, 500 MB). A proxy
+with a smaller body limit refuses those uploads first, before Shelf sees them:
+raise nginx's `client_max_body_size` (Nginx Proxy Manager: the advanced
+config), Caddy's `request_body` `max_size`, or Traefik's buffering limit to at
+least 500 MB for Shelf's host.
+
 With WireGuard, Tailscale or similar you still see the self-signed warning,
 but Store Mode's offline cache only needs the connection when syncing, so the
 warning is a one-time nuisance rather than a daily one.
@@ -166,6 +174,14 @@ Typed and USB-scanner entry, Photo Intake's **Take photo** button on a phone,
 and online Store Mode all keep working. Over plain HTTP the login cookie is
 sent without `Secure` and there is no HSTS, since both describe a connection
 that is not encrypted.
+
+Cross-site request protection is weaker too. Browsers send their fetch-metadata
+headers only over HTTPS, so on plain HTTP Shelf falls back to checking the
+`Origin` header. That still stops a form post from another site or port. It
+cannot stop a GET, so a page on another port or subdomain of the same host,
+opened in a signed-in browser, could still start one of Shelf's background
+jobs, such as a valuation run. Use HTTPS (either option above) if you run other
+web apps on the same host.
 
 ## Exposing Shelf to the internet
 

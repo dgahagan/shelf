@@ -465,10 +465,36 @@ you report the problem, along with anything the network tab shows for that
 file. Without it there is nothing to go on: the page cannot tell the difference
 between a script that never arrived and one that arrived too late.
 
+## "Cross-site request refused" (HTTP 403)
+
+Shelf refused a request that a page on another site, subdomain or port of the
+same host started. The browser reports where a request came from, and Shelf
+accepts a change, or any `/api/` call, only from its own pages. Usual causes:
+
+- A page or app on another port or subdomain (a dashboard widget, another
+  self-hosted app) posting to Shelf or calling its API from the browser. Call
+  `/api/v1/` with an [API token](homelab-integration.md#api-tokens) from a server-side
+  script instead; a request without browser headers is not affected.
+- A reverse proxy that rewrites the `Host` header, with an old browser that
+  sends no fetch-metadata headers. Pass the original `Host` through
+  (nginx: `proxy_set_header Host $host;`), or update the browser.
+
+## "Request body too large" (HTTP 413)
+
+The request was bigger than Shelf accepts for that page: 500 MB for a database
+restore or archive import, 300 MB for one Photo Intake, 50 MB for a CSV
+import, 10 MB for a cover image, and much less for everything else. Check the
+file you chose. If an upload under those sizes fails, a reverse proxy in front
+of Shelf is probably applying a smaller limit of its own; see
+[HTTPS and reverse proxies](https-and-reverse-proxy.md#2-reverse-proxy-with-a-real-certificate).
+
 ## Rate-limited (HTTP 429) in the UI
 
 This one is Shelf's own inbound limit, not a provider's. Per-IP limits
-protect `/api/`, `/share/`, `/login` and `/setup`. A request to `/api/v1/`
+protect `/api/`, `/share/` and the `/login` and `/setup` pages. Signing in
+(and the first-run setup form) has its own, stricter limit of 10 attempts a
+minute per network — per address on IPv4, per /64 on IPv6 — so browsing never
+uses it up. A request to `/api/v1/`
 with an API token counts against that token's own limit instead (60 a
 minute), so a dashboard that polls too fast slows only itself. Behind a reverse proxy,
 every client looks like the proxy's IP and shares one bucket unless

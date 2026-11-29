@@ -104,7 +104,7 @@ async def analyze_photo(photos: list[UploadFile] = File(...)):
         mime = (photo.content_type or "").lower()
         if mime not in vision.ALLOWED_MIME:
             return {"ok": False, "message": i18n.gettext("Please upload a JPEG, PNG, or WebP photo")}
-        image_bytes = await photo.read()
+        image_bytes = await photo.read(vision.MAX_IMAGE_BYTES + 1)
         if len(image_bytes) > vision.MAX_IMAGE_BYTES:
             return {"ok": False, "message": i18n.gettext("Photo is too large (max 10 MB)")}
         if not image_bytes:
