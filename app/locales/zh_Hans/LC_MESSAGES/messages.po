@@ -78,7 +78,7 @@ msgid "Pages"
 msgstr "页数"
 
 #: app/browse_columns.py:72 app/browse_filters.py:278
-#: app/templates/browse.html:65 app/templates/fragments/account_menu.html:116
+#: app/templates/browse.html:65 app/templates/fragments/account_menu.html:122
 #: app/templates/item_edit.html:124
 msgid "Language"
 msgstr "语言"
@@ -665,7 +665,7 @@ msgstr ""
 msgid "Watch series for newly announced volumes and send a daily digest."
 msgstr ""
 
-#: app/features.py:362 app/templates/fragments/account_menu.html:94
+#: app/features.py:362 app/templates/fragments/account_menu.html:100
 #: app/templates/fragments/settings/users.html:70
 msgid "API tokens"
 msgstr "API 令牌"
@@ -849,7 +849,7 @@ msgstr "用户名或密码错误"
 msgid "Password must be at least 8 characters"
 msgstr "密码至少需要 8 个字符"
 
-#: app/routers/auth_routes.py:133 app/templates/fragments/account_menu.html:153
+#: app/routers/auth_routes.py:133 app/templates/fragments/account_menu.html:159
 #: app/templates/setup.html:55
 msgid "Passwords do not match"
 msgstr "两次输入的密码不一致"
@@ -2999,7 +2999,7 @@ msgstr "主菜单"
 msgid "Keyboard shortcuts (?)"
 msgstr "键盘快捷键 (?)"
 
-#: app/templates/base.html:150
+#: app/templates/base.html:150 app/templates/fragments/account_menu.html:35
 msgid "Keyboard Shortcuts"
 msgstr "键盘快捷键"
 
@@ -4253,7 +4253,7 @@ msgstr ""
 msgid "Minimum age"
 msgstr ""
 
-#: app/templates/fragments/account_menu.html:132
+#: app/templates/fragments/account_menu.html:138
 #: app/templates/fragments/item_copy_edit.html:99
 #: app/templates/fragments/settings/buy_links.html:46
 #: app/templates/fragments/settings/discogs.html:22
@@ -4421,13 +4421,13 @@ msgstr "登录"
 msgid "Sign in to your library"
 msgstr "登录你的书库"
 
-#: app/templates/fragments/account_menu.html:100
+#: app/templates/fragments/account_menu.html:106
 #: app/templates/fragments/settings/users.html:44 app/templates/login.html:24
 #: app/templates/setup.html:29
 msgid "Username"
 msgstr "用户名"
 
-#: app/templates/fragments/account_menu.html:91 app/templates/login.html:30
+#: app/templates/fragments/account_menu.html:97 app/templates/login.html:30
 #: app/templates/setup.html:42
 msgid "Password"
 msgstr "密码"
@@ -4968,7 +4968,7 @@ msgstr "欢迎使用 Shelf"
 msgid "Create your admin account to get started."
 msgstr "创建管理员账号即可开始使用。"
 
-#: app/templates/fragments/account_menu.html:105 app/templates/setup.html:35
+#: app/templates/fragments/account_menu.html:111 app/templates/setup.html:35
 msgid "Display Name"
 msgstr "显示名称"
 
@@ -4982,7 +4982,7 @@ msgstr "（可选）"
 msgid "How your name appears in the app"
 msgstr "你的名字在应用中的显示方式"
 
-#: app/templates/fragments/account_menu.html:146 app/templates/setup.html:46
+#: app/templates/fragments/account_menu.html:152 app/templates/setup.html:46
 msgid "Must be at least 8 characters"
 msgstr "至少 8 个字符"
 
@@ -5381,7 +5381,7 @@ msgid "Account menu"
 msgstr "账号菜单"
 
 #: app/templates/fragments/account_menu.html:27
-#: app/templates/fragments/account_menu.html:79
+#: app/templates/fragments/account_menu.html:85
 msgid "Account"
 msgstr "账号"
 
@@ -5389,80 +5389,80 @@ msgstr "账号"
 msgid "Profile and password"
 msgstr "个人资料与密码"
 
-#: app/templates/fragments/account_menu.html:65
+#: app/templates/fragments/account_menu.html:71
 msgid "Sign out"
 msgstr "退出登录"
 
-#: app/templates/fragments/account_menu.html:80
+#: app/templates/fragments/account_menu.html:86
 msgid "Manage your profile and sign-in details"
 msgstr "管理个人资料和登录信息"
 
-#: app/templates/fragments/account_menu.html:82
+#: app/templates/fragments/account_menu.html:88
 msgid "Close account dialog"
 msgstr "关闭账号窗口"
 
-#: app/templates/fragments/account_menu.html:89
+#: app/templates/fragments/account_menu.html:95
 msgid "Profile"
 msgstr "个人资料"
 
-#: app/templates/fragments/account_menu.html:110
+#: app/templates/fragments/account_menu.html:116
 msgid "Role"
 msgstr "角色"
 
-#: app/templates/fragments/account_menu.html:120
+#: app/templates/fragments/account_menu.html:126
 msgid "Automatic (browser language)"
 msgstr "自动（跟随浏览器语言）"
 
-#: app/templates/fragments/account_menu.html:138
+#: app/templates/fragments/account_menu.html:144
 msgid "Current Password"
 msgstr "当前密码"
 
-#: app/templates/fragments/account_menu.html:143
+#: app/templates/fragments/account_menu.html:149
 msgid "New Password"
 msgstr "新密码"
 
-#: app/templates/fragments/account_menu.html:149
+#: app/templates/fragments/account_menu.html:155
 msgid "Confirm New Password"
 msgstr "确认新密码"
 
-#: app/templates/fragments/account_menu.html:160
+#: app/templates/fragments/account_menu.html:166
 msgid "Change Password"
 msgstr "修改密码"
 
-#: app/templates/fragments/account_menu.html:166
+#: app/templates/fragments/account_menu.html:172
 msgid "Read-only tokens for dashboards and scripts. A token reads <code>/api/v1</code> only, and never more than a viewer can see."
 msgstr "供仪表盘和脚本使用的只读令牌。令牌只能读取 <code>/api/v1</code>，能看到的内容不会超出「查看者」角色。"
 
-#: app/templates/fragments/account_menu.html:168
+#: app/templates/fragments/account_menu.html:174
 msgid "Token name, e.g. homepage"
 msgstr "令牌名称，例如 homepage"
 
-#: app/templates/fragments/account_menu.html:172
+#: app/templates/fragments/account_menu.html:178
 msgid "Create"
 msgstr "创建"
 
-#: app/templates/fragments/account_menu.html:180
+#: app/templates/fragments/account_menu.html:186
 msgid "This is the only time the token is shown."
 msgstr "令牌只显示这一次，请立即复制保存。"
 
-#: app/templates/fragments/account_menu.html:186
+#: app/templates/fragments/account_menu.html:192
 #: app/templates/fragments/settings/integrations.html:686
 msgid "Copy"
 msgstr "复制"
 
-#: app/templates/fragments/account_menu.html:190
+#: app/templates/fragments/account_menu.html:196
 msgid "No tokens yet."
 msgstr "还没有令牌。"
 
-#: app/templates/fragments/account_menu.html:198
+#: app/templates/fragments/account_menu.html:204
 msgid "created"
 msgstr "创建于"
 
-#: app/templates/fragments/account_menu.html:199
+#: app/templates/fragments/account_menu.html:205
 msgid "last used"
 msgstr "最近使用"
 
-#: app/templates/fragments/account_menu.html:204
+#: app/templates/fragments/account_menu.html:210
 #: app/templates/fragments/settings/data.html:286
 #: app/templates/fragments/settings/users.html:90
 msgid "Revoke"

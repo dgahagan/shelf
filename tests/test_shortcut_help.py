@@ -23,3 +23,21 @@ def test_shortcut_controls_carry_ids(admin_client):
 def test_trigger_keeps_english_title(admin_client):
     html = admin_client.get("/browse").text
     assert 'title="Keyboard shortcuts (?)"' in html
+
+
+@pytest.mark.parametrize("client_name", ["admin_client", "editor_client", "viewer_client"])
+def test_account_menu_offers_the_existing_help_to_every_role(request, client_name):
+    html = request.getfixturevalue(client_name).get("/browse").text
+    assert html.count(' id="account-menu-shortcuts"') == 1
+    action = html.split('id="account-menu-shortcuts"', 1)[1].split("</button>", 1)[0]
+    assert '@click="close()"' in action
+    assert 'role="menuitem"' in action
+    assert 'aria-controls="shortcut-modal"' in action
+    assert "Keyboard Shortcuts" in action
+    assert html.count('id="shortcut-modal"') == 1
+    assert 'id="shortcut-help-trigger"' in html
+
+
+def test_help_action_is_absent_when_signed_out(client):
+    html = client.get("/login").text
+    assert 'id="account-menu-shortcuts"' not in html

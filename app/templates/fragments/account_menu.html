@@ -28,6 +28,12 @@
                     <span class="block text-xs text-shelf-muted">{{ _('Profile and password') }}</span>
                 </span>
             </button>
+            <button type="button" id="account-menu-shortcuts" @click="close()"
+                    data-testid="account-menu-shortcuts" role="menuitem" aria-controls="shortcut-modal"
+                    class="w-full flex items-center gap-3 px-4 py-2.5 text-left text-sm text-shelf-muted hover:text-white hover:bg-shelf-hover transition-colors">
+                <span aria-hidden="true" class="w-4 h-4 shrink-0 text-center font-semibold">?</span>
+                <span>{{ _('Keyboard Shortcuts') }}</span>
+            </button>
         </div>
 
         {# Tabs the registry routes here rather than to the tab row — see
