@@ -2,15 +2,18 @@
 # Distributed under the same license as Shelf (AGPL-3.0).
 msgid ""
 msgstr ""
+"Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: andrea@bergamasco.me\n"
-"PO-Revision-Date: 2026-11-28 14:16+0100\n"
+"POT-Creation-Date: 2026-11-29 12:24-0500\n"
+"PO-Revision-Date: 2026-11-28 14:17+0100\n"
 "Last-Translator: Andrea Bergamasco\n"
 "Language: it\n"
 "Language-Team: Italian\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
-"Content-Transfer-Encoding: 8bit"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
 
 #: app/browse_columns.py:62 app/templates/intake.html:181
 #: app/templates/item_edit.html:103 app/templates/valuation_report.html:79
@@ -117,11 +120,11 @@ msgstr "Tag"
 
 #: app/browse_filters.py:280
 msgid "Players"
-msgstr ""
+msgstr "Giocatori"
 
 #: app/browse_filters.py:281
 msgid "Play time"
-msgstr ""
+msgstr "Durata"
 
 #: app/config.py:16
 msgid "Book"
@@ -174,7 +177,7 @@ msgstr "Videogioco"
 
 #: app/config.py:28
 msgid "Board Game"
-msgstr ""
+msgstr "Gioco da tavolo"
 
 #: app/config.py:56 app/templates/fragments/settings/integrations.html:290
 msgid "Want to Read"
@@ -251,7 +254,7 @@ msgstr "Sviluppatore"
 
 #: app/config.py:130
 msgid "Designer"
-msgstr ""
+msgstr "Autore"
 
 #: app/config.py:131
 msgid "Director"
@@ -265,172 +268,172 @@ msgstr "Artista"
 #: app/config.py:170
 msgctxt "tag"
 msgid "Rock"
-msgstr ""
+msgstr "Rock"
 
 #: app/config.py:170
 msgctxt "tag"
 msgid "Pop"
-msgstr ""
+msgstr "Pop"
 
 #: app/config.py:170
 msgctxt "tag"
 msgid "Jazz"
-msgstr ""
+msgstr "Jazz"
 
 #: app/config.py:170
 msgctxt "tag"
 msgid "Classical"
-msgstr ""
+msgstr "Classica"
 
 #: app/config.py:170
 msgctxt "tag"
 msgid "Hip-hop"
-msgstr ""
+msgstr "Hip-hop"
 
 #: app/config.py:170
 msgctxt "tag"
 msgid "Country"
-msgstr ""
+msgstr "Country"
 
 #: app/config.py:171
 msgctxt "tag"
 msgid "Electronic"
-msgstr ""
+msgstr "Elettronica"
 
 #: app/config.py:171
 msgctxt "tag"
 msgid "Folk"
-msgstr ""
+msgstr "Folk"
 
 #: app/config.py:171
 msgctxt "tag"
 msgid "Soundtrack"
-msgstr ""
+msgstr "Colonna sonora"
 
 #: app/config.py:171 app/config.py:174 app/config.py:176 app/config.py:177
 msgctxt "tag"
 msgid "Kids"
-msgstr ""
+msgstr "Bambini"
 
 #: app/config.py:174
 msgctxt "tag"
 msgid "Fiction"
-msgstr ""
+msgstr "Narrativa"
 
 #: app/config.py:174
 msgctxt "tag"
 msgid "Non-fiction"
-msgstr ""
+msgstr "Saggistica"
 
 #: app/config.py:174
 msgctxt "tag"
 msgid "Cookbook"
-msgstr ""
+msgstr "Ricettario"
 
 #: app/config.py:174
 msgctxt "tag"
 msgid "Reference"
-msgstr ""
+msgstr "Consultazione"
 
 #: app/config.py:175
 msgctxt "tag"
 msgid "Signed"
-msgstr ""
+msgstr "Autografato"
 
 #: app/config.py:175
 msgctxt "tag"
 msgid "First edition"
-msgstr ""
+msgstr "Prima edizione"
 
 #: app/config.py:175
 msgctxt "tag"
 msgid "Book club"
-msgstr ""
+msgstr "Gruppo di lettura"
 
 #: app/config.py:176
 msgctxt "tag"
 msgid "Movie"
-msgstr ""
+msgstr "Film"
 
 #: app/config.py:176
 msgctxt "tag"
 msgid "TV series"
-msgstr ""
+msgstr "Serie TV"
 
 #: app/config.py:176
 msgctxt "tag"
 msgid "Documentary"
-msgstr ""
+msgstr "Documentario"
 
 #: app/config.py:176
 msgctxt "tag"
 msgid "Blu-ray"
-msgstr ""
+msgstr "Blu-ray"
 
 #: app/config.py:176
 msgctxt "tag"
 msgid "4K"
-msgstr ""
+msgstr "4K"
 
 #: app/config.py:177
 msgctxt "tag"
 msgid "Multiplayer"
-msgstr ""
+msgstr "Multigiocatore"
 
 #: app/config.py:177
 msgctxt "tag"
 msgid "Co-op"
-msgstr ""
+msgstr "Cooperativo"
 
 #: app/config.py:177
 msgctxt "tag"
 msgid "Collector's edition"
-msgstr ""
+msgstr "Edizione da collezione"
 
 #: app/config.py:177
 msgctxt "tag"
 msgid "Sealed"
-msgstr ""
+msgstr "Sigillato"
 
 #: app/config.py:178
 msgctxt "tag"
 msgid "Family"
-msgstr ""
+msgstr "Famiglia"
 
 #: app/config.py:178
 msgctxt "tag"
 msgid "Strategy"
-msgstr ""
+msgstr "Strategia"
 
 #: app/config.py:178
 msgctxt "tag"
 msgid "Party Game"
-msgstr ""
+msgstr "Party game"
 
 #: app/config.py:178
 msgctxt "tag"
 msgid "Puzzle"
-msgstr ""
+msgstr "Puzzle"
 
 #: app/config.py:179
 msgctxt "tag"
 msgid "Cooperative"
-msgstr ""
+msgstr "Cooperativo"
 
 #: app/config.py:179
 msgctxt "tag"
 msgid "Children's Game"
-msgstr ""
+msgstr "Gioco per bambini"
 
 #: app/config.py:180
 msgctxt "tag"
 msgid "Two-player"
-msgstr ""
+msgstr "Due giocatori"
 
 #: app/config.py:180
 msgctxt "tag"
 msgid "Expansion"
-msgstr ""
+msgstr "Espansione"
 
 #: app/currency.py:35
 msgid "US Dollar"
@@ -564,6 +567,14 @@ msgstr "Avvisi di prezzo"
 #: app/features.py:216
 msgid "Watch wishlist list prices nightly and send a drop digest."
 msgstr "Controlla ogni notte i prezzi della lista desideri e invia un riepilogo dei ribassi."
+
+#: app/features.py:223 app/templates/fragments/settings/buy_links.html:7
+msgid "Buy links"
+msgstr "Link di acquisto"
+
+#: app/features.py:224
+msgid "Bookshop.org and Amazon links on wishlisted books and missing series volumes, carrying your own affiliate tags."
+msgstr "Link a Bookshop.org e Amazon sui libri in lista desideri e sui volumi mancanti delle serie, con i tuoi tag di affiliazione."
 
 #: app/features.py:230 app/nav.py:46 app/templates/music.html:2
 #: app/templates/music.html:8 app/templates/music_item.html:2
@@ -808,11 +819,30 @@ msgstr "Hai già %(max)s token: revocane uno prima"
 msgid "Token not found"
 msgstr "Token non trovato"
 
+#: app/routers/archive.py:96 app/routers/archive.py:135
+#: app/routers/archive.py:184
+msgid "Invalid import mode"
+msgstr "Modalità di importazione non valida"
+
+#: app/routers/archive.py:101 app/routers/archive.py:139
+#: app/routers/items_csv.py:112 app/routers/settings.py:492
+msgid "No file uploaded"
+msgstr "Nessun file caricato"
+
+#: app/routers/archive.py:198
+msgid "This plan was reviewed under a different mode — preview it again."
+msgstr "Questo piano è stato controllato con un'altra modalità: rifai l'anteprima."
+
+#: app/routers/audits.py:286
+msgid "Audit not found"
+msgstr "Inventario non trovato"
+
 #: app/routers/auth_routes.py:56 app/routers/auth_routes.py:63
 msgid "Invalid username or password"
 msgstr "Nome utente o password non validi"
 
-#: app/routers/auth_routes.py:121
+#: app/routers/auth_routes.py:121 app/routers/auth_routes.py:180
+#: app/routers/auth_routes.py:238
 msgid "Password must be at least 8 characters"
 msgstr "La password deve contenere almeno 8 caratteri"
 
@@ -821,13 +851,43 @@ msgstr "La password deve contenere almeno 8 caratteri"
 msgid "Passwords do not match"
 msgstr "Le password non coincidono"
 
-#: app/routers/auth_routes.py:125
+#: app/routers/auth_routes.py:125 app/routers/auth_routes.py:182
 msgid "Username must be at least 2 characters"
 msgstr "Il nome utente deve contenere almeno 2 caratteri"
 
 #: app/routers/auth_routes.py:127
 msgid "Choose how much of Shelf to start with"
 msgstr "Scegli la configurazione iniziale di Shelf"
+
+#: app/routers/auth_routes.py:178 app/routers/auth_routes.py:207
+msgid "Invalid role"
+msgstr "Ruolo non valido"
+
+#: app/routers/auth_routes.py:193
+msgid "Username already exists"
+msgstr "Il nome utente esiste già"
+
+#: app/routers/auth_routes.py:196
+#, python-format
+msgid "User '%(name)s' created"
+msgstr "Utente '%(name)s' creato"
+
+#: app/routers/auth_routes.py:213 app/routers/auth_routes.py:244
+#: app/routers/auth_routes.py:348
+msgid "User not found"
+msgstr "Utente non trovato"
+
+#: app/routers/auth_routes.py:219
+msgid "Cannot demote the last admin"
+msgstr "Non puoi togliere il ruolo all'ultimo amministratore"
+
+#: app/routers/auth_routes.py:227
+msgid "Role updated — user's sessions have been invalidated"
+msgstr "Ruolo aggiornato: le sessioni dell'utente sono state invalidate"
+
+#: app/routers/auth_routes.py:251
+msgid "Password updated — user's sessions have been invalidated"
+msgstr "Password aggiornata: le sessioni dell'utente sono state invalidate"
 
 #: app/routers/auth_routes.py:264
 msgid "New password must be at least 8 characters"
@@ -853,15 +913,30 @@ msgstr "Nome visualizzato aggiornato"
 msgid "Unknown language"
 msgstr "Lingua sconosciuta"
 
+#: app/routers/auth_routes.py:343
+msgid "Cannot delete your own account"
+msgstr "Non puoi eliminare il tuo account"
+
+#: app/routers/auth_routes.py:353
+msgid "Cannot delete the last admin"
+msgstr "Non puoi eliminare l'ultimo amministratore"
+
+#: app/routers/auth_routes.py:364
+msgid "User deleted"
+msgstr "Utente eliminato"
+
 #: app/routers/checkouts.py:126
 msgid "Due date is out of range"
 msgstr "La data di scadenza non è valida"
 
 #: app/routers/checkouts.py:137 app/routers/hardcover.py:250
 #: app/routers/item_copies.py:174 app/routers/item_copies.py:231
-#: app/routers/items_catalog.py:547 app/routers/related_media.py:44
-#: app/routers/related_media.py:80 app/routers/related_media.py:103
-#: app/routers/related_media.py:120 app/routers/scan_copy.py:55
+#: app/routers/items.py:1426 app/routers/items_catalog.py:547
+#: app/routers/related_media.py:44 app/routers/related_media.py:80
+#: app/routers/related_media.py:103 app/routers/related_media.py:120
+#: app/routers/scan_copy.py:55 app/routers/tags.py:120 app/routers/tags.py:136
+#: app/services/item_copies.py:324 app/services/item_copies.py:414
+#: app/services/periodical_records.py:96
 msgid "Item not found"
 msgstr "Elemento non trovato"
 
@@ -876,6 +951,16 @@ msgstr "Prestito non trovato"
 #: app/routers/checkouts.py:170 app/routers/checkouts.py:179
 msgid "Checkout already checked in"
 msgstr "Prestito già chiuso"
+
+#: app/routers/cover_review.py:254 app/routers/cover_review_actions.py:70
+#: app/routers/cover_review_actions.py:129
+#: app/routers/cover_review_actions.py:235 app/routers/items.py:917
+#: app/routers/items.py:1234 app/routers/items.py:1332
+#: app/routers/items_covers.py:180 app/routers/items_covers.py:241
+#: app/routers/items_covers.py:279 app/routers/items_covers.py:314
+#: app/routers/items_covers.py:366 app/routers/share.py:53
+msgid "Not found"
+msgstr "Non trovato"
 
 #: app/routers/hardcover.py:46
 msgid "No token provided"
@@ -1016,7 +1101,8 @@ msgstr "Anno di pubblicazione non valido"
 msgid "No items or updates specified"
 msgstr "Nessun elemento o modifica specificati"
 
-#: app/routers/items.py:1019 app/routers/tags.py:71 app/routers/tags.py:76
+#: app/routers/items.py:1019 app/routers/items.py:1079 app/routers/tags.py:71
+#: app/routers/tags.py:76
 msgid "Invalid item IDs"
 msgstr "ID elemento non validi"
 
@@ -1050,30 +1136,42 @@ msgstr "Non puoi unire elementi se entrambi sono in prestito: %(titles)s. Prima 
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "Impossibile unire \"%(title)s\" (#%(id)s): %(reason)s"
 
+#: app/routers/items.py:1440
+msgid "No synopsis found"
+msgstr "Nessuna sinossi trovata"
+
+#: app/routers/items.py:1496
+msgid "Synopsis backfill failed — check server logs"
+msgstr "Recupero delle sinossi non riuscito: controlla i log del server"
+
+#: app/routers/items.py:1559
+msgid "Both Client ID and Client Secret are required"
+msgstr "Servono sia il Client ID sia il Client Secret"
+
 #: app/routers/items_board_games.py:109
 msgid "No title for this game"
-msgstr ""
+msgstr "Questo gioco non ha un titolo"
 
 #: app/routers/items_board_games.py:359 app/routers/items_board_games.py:428
 msgid "Failed to fetch game details from BoardGameGeek"
-msgstr ""
+msgstr "Impossibile recuperare i dettagli del gioco da BoardGameGeek"
 
 #: app/routers/items_board_games.py:408
 msgid "Add a BoardGameGeek token in Settings first"
-msgstr ""
+msgstr "Aggiungi prima un token BoardGameGeek nelle Impostazioni"
 
 #: app/routers/items_board_games.py:422
 #, python-format
 msgid "BoardGameGeek has no single game called “%(title)s” — use Find cover, or correct the title"
-msgstr ""
+msgstr "BoardGameGeek non ha un unico gioco chiamato “%(title)s”: usa Trova copertina o correggi il titolo"
 
 #: app/routers/items_board_games.py:426
 msgid "Could not reach BoardGameGeek — check connectivity and try again."
-msgstr ""
+msgstr "Impossibile raggiungere BoardGameGeek: controlla la connessione e riprova."
 
 #: app/routers/items_board_games.py:451
 msgid "Updated from BoardGameGeek"
-msgstr ""
+msgstr "Aggiornato da BoardGameGeek"
 
 #: app/routers/items_catalog.py:93
 msgid "Unrecognised game platform — pick one and try again"
@@ -1093,36 +1191,36 @@ msgstr "Impossibile recuperare i dati per questo ISBN"
 
 #: app/routers/items_catalog.py:556
 msgid "This item has no ASIN to look up."
-msgstr ""
+msgstr "Questo elemento non ha un ASIN da cercare."
 
 #: app/routers/items_catalog.py:564
 #, python-format
 msgid "Not in the Audible catalogue for the %(region)s marketplace. Check Settings → Library → Audible marketplace."
-msgstr ""
+msgstr "Non è nel catalogo Audible del marketplace %(region)s. Controlla Impostazioni → Biblioteca → Marketplace Audible."
 
 #: app/routers/items_catalog.py:569
 msgid "The Audible catalogue is rate-limiting requests. Try again in a minute."
-msgstr ""
+msgstr "Il catalogo Audible sta limitando le richieste. Riprova tra un minuto."
 
 #: app/routers/items_catalog.py:572
 msgid "Could not reach the Audible catalogue (Audnexus)."
-msgstr ""
+msgstr "Impossibile raggiungere il catalogo Audible (Audnexus)."
 
 #: app/routers/items_catalog.py:577
 msgid "Nothing to fill — every detail Audible has is already set."
-msgstr ""
+msgstr "Niente da compilare: tutti i dettagli che Audible conosce sono già impostati."
 
 #: app/routers/items_catalog.py:583
 #, python-format
 msgid "Audible's details could not be saved: %(error)s"
-msgstr ""
+msgstr "Impossibile salvare i dettagli di Audible: %(error)s"
 
 #: app/routers/items_catalog.py:585
 #, python-format
 msgid "Filled %(count)s field from Audible: %(fields)s."
 msgid_plural "Filled %(count)s fields from Audible: %(fields)s."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Compilato %(count)s campo da Audible: %(fields)s."
+msgstr[1] "Compilati %(count)s campi da Audible: %(fields)s."
 
 #: app/routers/items_common.py:411
 msgid "Metadata lookup failed — check connectivity"
@@ -1139,16 +1237,16 @@ msgstr "Nessuna copertina trovata"
 
 #: app/routers/items_covers.py:105
 msgid "Board game cover search needs a BoardGameGeek token — add one in Settings → Integrations."
-msgstr ""
+msgstr "Per cercare le copertine dei giochi da tavolo serve un token BoardGameGeek: aggiungilo in Impostazioni → Integrazioni."
+
+#: app/routers/items_covers.py:474
+msgid "Cover retry failed — check server logs"
+msgstr "Nuovo tentativo sulle copertine non riuscito: controlla i log del server"
 
 #: app/routers/items_csv.py:103
 #, python-format
 msgid "Unknown import mode '%(mode)s' (use skip or update)"
 msgstr "Modalità di importazione sconosciuta '%(mode)s' (usa skip o update)"
-
-#: app/routers/items_csv.py:112 app/routers/settings.py:492
-msgid "No file uploaded"
-msgstr "Nessun file caricato"
 
 #: app/routers/items_csv.py:116
 msgid "File too large (max 50 MB)"
@@ -1266,7 +1364,7 @@ msgstr "Richiesta non valida"
 msgid "Komga settings saved"
 msgstr "Impostazioni di Komga salvate"
 
-#: app/routers/komga.py:79
+#: app/routers/komga.py:79 app/services/komga_libraries.py:102
 msgid "Could not connect to Komga"
 msgstr "Impossibile connettersi a Komga"
 
@@ -1283,11 +1381,20 @@ msgstr "Selezione delle librerie Komga salvata"
 msgid "Komga sync failed — check server logs"
 msgstr "Sincronizzazione Komga non riuscita: controlla i log del server"
 
+#: app/routers/labels.py:45
+msgid "Unknown scope"
+msgstr "Ambito sconosciuto"
+
+#: app/routers/labels.py:97
+msgid "Choose a location"
+msgstr "Scegli una posizione"
+
 #: app/routers/location_order.py:66
 msgid "Invalid copy order"
 msgstr "Ordine delle copie non valido"
 
 #: app/routers/location_order.py:69 app/routers/location_order.py:92
+#: app/services/item_copies.py:309 app/services/locations.py:46
 msgid "Location not found"
 msgstr "Posizione non trovata"
 
@@ -1328,9 +1435,17 @@ msgstr "ID dell'uscita Discogs non valido"
 msgid "Discogs did not return a concrete release"
 msgstr "Discogs non ha restituito un'uscita precisa"
 
+#: app/routers/periodicals.py:107
+msgid "Not a valid periodical barcode"
+msgstr "Non è un codice a barre di un periodico valido"
+
 #: app/routers/periodicals.py:120
 msgid "This periodical issue is already in the collection"
 msgstr "Questo numero del periodico è già nella collezione"
+
+#: app/routers/periodicals.py:261
+msgid "A valid periodical barcode and publication title are required"
+msgstr "Servono un codice a barre di periodico valido e il titolo della pubblicazione"
 
 #: app/routers/related_media.py:99
 msgid "An item cannot be related to itself"
@@ -1344,7 +1459,7 @@ msgstr "Collegamento non trovato"
 msgid "RomM settings saved"
 msgstr "Impostazioni di RomM salvate"
 
-#: app/routers/romm.py:79
+#: app/routers/romm.py:79 app/services/romm_client.py:145
 msgid "Could not connect to RomM"
 msgstr "Impossibile connettersi a RomM"
 
@@ -1496,6 +1611,22 @@ msgstr "La soglia di ribasso deve essere un numero intero da 1 a %(max)s"
 msgid "Books per night must be a whole number from 1 to %(max)s"
 msgstr "I libri per notte devono essere un numero intero da 1 a %(max)s"
 
+#: app/routers/settings.py:268
+msgid "Bookshop.org affiliate id is digits only, up to 12"
+msgstr "L'ID di affiliazione Bookshop.org contiene solo cifre, al massimo 12"
+
+#: app/routers/settings.py:270
+msgid "Amazon tag may use letters, digits and hyphens, up to 40 characters"
+msgstr "Il tag Amazon può contenere lettere, cifre e trattini, al massimo 40 caratteri"
+
+#: app/routers/settings.py:272
+msgid "Unknown Bookshop.org site"
+msgstr "Sito Bookshop.org sconosciuto"
+
+#: app/routers/settings.py:274
+msgid "Unknown Amazon marketplace"
+msgstr "Marketplace Amazon sconosciuto"
+
 #: app/routers/settings.py:300
 #, python-format
 msgid "Series per day must be a whole number from 1 to %(max)s"
@@ -1555,10 +1686,6 @@ msgstr "File di database non valido: deve essere un database SQLite di Shelf val
 msgid "Database restored. All sessions invalidated. Restart the container to apply."
 msgstr "Database ripristinato. Tutte le sessioni sono state invalidate. Riavvia il container per applicarlo."
 
-#: app/routers/share.py:53
-msgid "Not found"
-msgstr "Non trovato"
-
 #: app/routers/share.py:104
 msgid "Invalid share scope"
 msgstr "Ambito di condivisione non valido"
@@ -1588,6 +1715,10 @@ msgstr ""
 msgctxt "item"
 msgid "Not a book barcode (ISBN)"
 msgstr ""
+
+#: app/routers/store.py:166
+msgid "Invalid JSON body"
+msgstr "Corpo JSON non valido"
 
 #: app/routers/sync.py:40 app/routers/sync.py:46 app/routers/sync.py:117
 #: app/routers/sync.py:121 app/routers/valuation.py:36
@@ -1656,6 +1787,14 @@ msgstr "Tag aggiunto (%(tags)s). Elementi: %(count)s"
 msgid "Removed %(tags)s from %(count)s item(s)"
 msgstr "Tag rimosso (%(tags)s). Elementi: %(count)s"
 
+#: app/routers/tags.py:110
+msgid "Tag name required"
+msgstr "Il nome del tag è obbligatorio"
+
+#: app/routers/tags.py:140
+msgid "Tag not found on item"
+msgstr "Tag non trovato sull'elemento"
+
 #: app/routers/trash.py:113
 msgid "That item no longer exists"
 msgstr "L'elemento non esiste più"
@@ -1683,6 +1822,56 @@ msgstr "Chiave API di ISBNdb non configurata"
 #: app/routers/valuation.py:128
 msgid "No price found"
 msgstr "Nessun prezzo trovato"
+
+#: app/routers/valuation.py:247
+msgid "Valuation failed — check server logs"
+msgstr "Valutazione non riuscita: controlla i log del server"
+
+#: app/services/archive.py:658
+msgid "The uploaded file could not be read."
+msgstr "Impossibile leggere il file caricato."
+
+#: app/services/archive.py:660
+msgid "Archive is too large (max 500 MB)."
+msgstr "L'archivio è troppo grande (massimo 500 MB)."
+
+#: app/services/archive.py:665
+msgid "That file is not a zip archive."
+msgstr "Questo file non è un archivio zip."
+
+#: app/services/archive.py:703
+#, python-format
+msgid "Archive contains an %(reason)s — refusing to read it."
+msgstr "L'archivio contiene un %(reason)s: non viene letto."
+
+#: app/services/archive.py:705
+msgid "Archive contains a directory entry — refusing to read it."
+msgstr "L'archivio contiene una voce di cartella: non viene letto."
+
+#: app/services/archive.py:709
+msgid "Archive contains a symlink — refusing to read it."
+msgstr "L'archivio contiene un collegamento simbolico: non viene letto."
+
+#: app/services/archive.py:711
+msgid "Archive contains duplicate entries — refusing to read it."
+msgstr "L'archivio contiene voci duplicate: non viene letto."
+
+#: app/services/archive.py:718 app/services/archive.py:752
+msgid "Archive is too large when uncompressed."
+msgstr "L'archivio decompresso è troppo grande."
+
+#: app/services/archive.py:727
+#, python-brace-format
+msgid "That zip is not a Shelf archive (no {} inside)."
+msgstr "Questo zip non è un archivio di Shelf (non contiene {})."
+
+#: app/services/archive.py:733
+msgid "That zip is not a Shelf portable archive."
+msgstr "Questo zip non è un archivio portabile di Shelf."
+
+#: app/services/archive.py:736
+msgid "Archive has an unrecognized format version."
+msgstr "L'archivio ha una versione di formato non riconosciuta."
 
 #: app/services/audits.py:68
 #, python-format
@@ -1712,43 +1901,43 @@ msgstr "Questo inventario riguarda %(place)s: torna a quella posizione, oppure c
 
 #: app/services/audnexus.py:53
 msgid "Australia"
-msgstr ""
+msgstr "Australia"
 
 #: app/services/audnexus.py:54
 msgid "Canada"
-msgstr ""
+msgstr "Canada"
 
 #: app/services/audnexus.py:55
 msgid "Germany"
-msgstr ""
+msgstr "Germania"
 
 #: app/services/audnexus.py:56
 msgid "Spain"
-msgstr ""
+msgstr "Spagna"
 
 #: app/services/audnexus.py:57
 msgid "France"
-msgstr ""
+msgstr "Francia"
 
 #: app/services/audnexus.py:58
 msgid "India"
-msgstr ""
+msgstr "India"
 
 #: app/services/audnexus.py:59
 msgid "Italy"
-msgstr ""
+msgstr "Italia"
 
 #: app/services/audnexus.py:60
 msgid "Japan"
-msgstr ""
+msgstr "Giappone"
 
 #: app/services/audnexus.py:61
 msgid "United Kingdom"
-msgstr ""
+msgstr "Regno Unito"
 
 #: app/services/audnexus.py:62
 msgid "United States"
-msgstr ""
+msgstr "Stati Uniti"
 
 #: app/services/audnexus.py:203 app/templates/item_edit.html:104
 msgid "Subtitle"
@@ -1756,7 +1945,7 @@ msgstr "Sottotitolo"
 
 #: app/services/audnexus.py:204
 msgid "Authors"
-msgstr ""
+msgstr "Autori"
 
 #: app/services/audnexus.py:205 app/templates/item_edit.html:367
 msgid "Narrator"
@@ -1764,7 +1953,7 @@ msgstr "Voce narrante"
 
 #: app/services/audnexus.py:208
 msgid "Duration"
-msgstr ""
+msgstr "Durata"
 
 #: app/services/audnexus.py:209 app/templates/item_detail.html:147
 msgid "Synopsis"
@@ -1772,483 +1961,483 @@ msgstr "Sinossi"
 
 #: app/services/audnexus.py:211
 msgid "Series number"
-msgstr ""
+msgstr "Numero nella serie"
 
 #: app/services/bgg_tags.py:32
 msgctxt "bgg"
 msgid "Abstract Strategy"
-msgstr ""
+msgstr "Strategia astratta"
 
 #: app/services/bgg_tags.py:33
 msgctxt "bgg"
 msgid "Dexterity"
-msgstr ""
+msgstr "Destrezza"
 
 #: app/services/bgg_tags.py:34
 msgctxt "bgg"
 msgid "Adventure"
-msgstr ""
+msgstr "Avventura"
 
 #: app/services/bgg_tags.py:35
 msgctxt "bgg"
 msgid "Age of Reason"
-msgstr ""
+msgstr "Età dei Lumi"
 
 #: app/services/bgg_tags.py:36
 msgctxt "bgg"
 msgid "American Civil War"
-msgstr ""
+msgstr "Guerra di secessione americana"
 
 #: app/services/bgg_tags.py:37
 msgctxt "bgg"
 msgid "American Indian Wars"
-msgstr ""
+msgstr "Guerre indiane"
 
 #: app/services/bgg_tags.py:38
 msgctxt "bgg"
 msgid "American Revolutionary War"
-msgstr ""
+msgstr "Guerra d'indipendenza americana"
 
 #: app/services/bgg_tags.py:39
 msgctxt "bgg"
 msgid "Wild West"
-msgstr ""
+msgstr "Far West"
 
 #: app/services/bgg_tags.py:40
 msgctxt "bgg"
 msgid "Ancient"
-msgstr ""
+msgstr "Antichità"
 
 #: app/services/bgg_tags.py:41
 msgctxt "bgg"
 msgid "Animals"
-msgstr ""
+msgstr "Animali"
 
 #: app/services/bgg_tags.py:42
 msgctxt "bgg"
 msgid "Arabian"
-msgstr ""
+msgstr "Mondo arabo"
 
 #: app/services/bgg_tags.py:43
 msgctxt "bgg"
 msgid "Aviation"
-msgstr ""
+msgstr "Aviazione"
 
 #: app/services/bgg_tags.py:44
 msgctxt "bgg"
 msgid "Bluffing"
-msgstr ""
+msgstr "Bluff"
 
 #: app/services/bgg_tags.py:45
 msgctxt "bgg"
 msgid "Gamebook"
-msgstr ""
+msgstr "Librogame"
 
 #: app/services/bgg_tags.py:46
 msgctxt "bgg"
 msgid "Card Game"
-msgstr ""
+msgstr "Gioco di carte"
 
 #: app/services/bgg_tags.py:47
 msgctxt "bgg"
 msgid "Children's Game"
-msgstr ""
+msgstr "Gioco per bambini"
 
 #: app/services/bgg_tags.py:48
 msgctxt "bgg"
 msgid "City Building"
-msgstr ""
+msgstr "Costruzione di città"
 
 #: app/services/bgg_tags.py:49
 msgctxt "bgg"
 msgid "Civil War"
-msgstr ""
+msgstr "Guerra civile"
 
 #: app/services/bgg_tags.py:50
 msgctxt "bgg"
 msgid "Civilization"
-msgstr ""
+msgstr "Civiltà"
 
 #: app/services/bgg_tags.py:51
 msgctxt "bgg"
 msgid "Collectible"
-msgstr ""
+msgstr "Collezionabile"
 
 #: app/services/bgg_tags.py:52
 msgctxt "bgg"
 msgid "Comics"
-msgstr ""
+msgstr "Fumetti"
 
 #: app/services/bgg_tags.py:53
 msgctxt "bgg"
 msgid "Deduction"
-msgstr ""
+msgstr "Deduzione"
 
 #: app/services/bgg_tags.py:54
 msgctxt "bgg"
 msgid "Dice Game"
-msgstr ""
+msgstr "Gioco di dadi"
 
 #: app/services/bgg_tags.py:55
 msgctxt "bgg"
 msgid "Economic"
-msgstr ""
+msgstr "Economia"
 
 #: app/services/bgg_tags.py:56
 msgctxt "bgg"
 msgid "Educational"
-msgstr ""
+msgstr "Educativo"
 
 #: app/services/bgg_tags.py:57
 msgctxt "bgg"
 msgid "Electronic"
-msgstr ""
+msgstr "Elettronico"
 
 #: app/services/bgg_tags.py:58
 msgctxt "bgg"
 msgid "Environmental"
-msgstr ""
+msgstr "Ambiente"
 
 #: app/services/bgg_tags.py:59 app/services/bgg_tags.py:61
 #: app/services/bgg_tags.py:136
 msgctxt "bgg"
 msgid "Expansion"
-msgstr ""
+msgstr "Espansione"
 
 #: app/services/bgg_tags.py:60
 msgctxt "bgg"
 msgid "Exploration"
-msgstr ""
+msgstr "Esplorazione"
 
 #: app/services/bgg_tags.py:62
 msgctxt "bgg"
 msgid "Fantasy"
-msgstr ""
+msgstr "Fantasy"
 
 #: app/services/bgg_tags.py:63
 msgctxt "bgg"
 msgid "Farming"
-msgstr ""
+msgstr "Agricoltura"
 
 #: app/services/bgg_tags.py:64
 msgctxt "bgg"
 msgid "Fighting"
-msgstr ""
+msgstr "Combattimento"
 
 #: app/services/bgg_tags.py:65
 msgctxt "bgg"
 msgid "Game System"
-msgstr ""
+msgstr "Sistema di gioco"
 
 #: app/services/bgg_tags.py:66
 msgctxt "bgg"
 msgid "Horror"
-msgstr ""
+msgstr "Horror"
 
 #: app/services/bgg_tags.py:67
 msgctxt "bgg"
 msgid "Humor"
-msgstr ""
+msgstr "Umorismo"
 
 #: app/services/bgg_tags.py:68
 msgctxt "bgg"
 msgid "Industry"
-msgstr ""
+msgstr "Industria"
 
 #: app/services/bgg_tags.py:69
 msgctxt "bgg"
 msgid "Korean War"
-msgstr ""
+msgstr "Guerra di Corea"
 
 #: app/services/bgg_tags.py:70
 msgctxt "bgg"
 msgid "Mafia"
-msgstr ""
+msgstr "Mafia"
 
 #: app/services/bgg_tags.py:71
 msgctxt "bgg"
 msgid "Math"
-msgstr ""
+msgstr "Matematica"
 
 #: app/services/bgg_tags.py:72
 msgctxt "bgg"
 msgid "Adults Only"
-msgstr ""
+msgstr "Solo adulti"
 
 #: app/services/bgg_tags.py:73
 msgctxt "bgg"
 msgid "Maze"
-msgstr ""
+msgstr "Labirinto"
 
 #: app/services/bgg_tags.py:74
 msgctxt "bgg"
 msgid "Medical"
-msgstr ""
+msgstr "Medicina"
 
 #: app/services/bgg_tags.py:75
 msgctxt "bgg"
 msgid "Medieval"
-msgstr ""
+msgstr "Medioevo"
 
 #: app/services/bgg_tags.py:76 app/services/bgg_tags.py:131
 msgctxt "bgg"
 msgid "Memory"
-msgstr ""
+msgstr "Memoria"
 
 #: app/services/bgg_tags.py:77
 msgctxt "bgg"
 msgid "Miniatures"
-msgstr ""
+msgstr "Miniature"
 
 #: app/services/bgg_tags.py:78
 msgctxt "bgg"
 msgid "Modern Warfare"
-msgstr ""
+msgstr "Guerra moderna"
 
 #: app/services/bgg_tags.py:79
 msgctxt "bgg"
 msgid "Movies & TV"
-msgstr ""
+msgstr "Cinema e TV"
 
 #: app/services/bgg_tags.py:80
 msgctxt "bgg"
 msgid "Mystery"
-msgstr ""
+msgstr "Giallo"
 
 #: app/services/bgg_tags.py:81
 msgctxt "bgg"
 msgid "Music"
-msgstr ""
+msgstr "Musica"
 
 #: app/services/bgg_tags.py:82
 msgctxt "bgg"
 msgid "Mythology"
-msgstr ""
+msgstr "Mitologia"
 
 #: app/services/bgg_tags.py:83
 msgctxt "bgg"
 msgid "Napoleonic"
-msgstr ""
+msgstr "Età napoleonica"
 
 #: app/services/bgg_tags.py:84
 msgctxt "bgg"
 msgid "Nautical"
-msgstr ""
+msgstr "Navale"
 
 #: app/services/bgg_tags.py:85
 msgctxt "bgg"
 msgid "Negotiation"
-msgstr ""
+msgstr "Trattativa"
 
 #: app/services/bgg_tags.py:86
 msgctxt "bgg"
 msgid "Based on a Novel"
-msgstr ""
+msgstr "Tratto da un romanzo"
 
 #: app/services/bgg_tags.py:87
 msgctxt "bgg"
 msgid "Numbers"
-msgstr ""
+msgstr "Numeri"
 
 #: app/services/bgg_tags.py:88
 msgctxt "bgg"
 msgid "Party Game"
-msgstr ""
+msgstr "Party game"
 
 #: app/services/bgg_tags.py:89
 msgctxt "bgg"
 msgid "Pike and Shot"
-msgstr ""
+msgstr "Picche e moschetti"
 
 #: app/services/bgg_tags.py:90
 msgctxt "bgg"
 msgid "Pirates"
-msgstr ""
+msgstr "Pirati"
 
 #: app/services/bgg_tags.py:91
 msgctxt "bgg"
 msgid "Political"
-msgstr ""
+msgstr "Politica"
 
 #: app/services/bgg_tags.py:92
 msgctxt "bgg"
 msgid "Post-Napoleonic"
-msgstr ""
+msgstr "Età post-napoleonica"
 
 #: app/services/bgg_tags.py:93
 msgctxt "bgg"
 msgid "Prehistoric"
-msgstr ""
+msgstr "Preistoria"
 
 #: app/services/bgg_tags.py:94
 msgctxt "bgg"
 msgid "Print & Play"
-msgstr ""
+msgstr "Print & Play"
 
 #: app/services/bgg_tags.py:95
 msgctxt "bgg"
 msgid "Puzzle"
-msgstr ""
+msgstr "Puzzle"
 
 #: app/services/bgg_tags.py:96
 msgctxt "bgg"
 msgid "Racing"
-msgstr ""
+msgstr "Corse"
 
 #: app/services/bgg_tags.py:97
 msgctxt "bgg"
 msgid "Real-time"
-msgstr ""
+msgstr "Tempo reale"
 
 #: app/services/bgg_tags.py:98
 msgctxt "bgg"
 msgid "Religious"
-msgstr ""
+msgstr "Religione"
 
 #: app/services/bgg_tags.py:99
 msgctxt "bgg"
 msgid "Renaissance"
-msgstr ""
+msgstr "Rinascimento"
 
 #: app/services/bgg_tags.py:100
 msgctxt "bgg"
 msgid "Science Fiction"
-msgstr ""
+msgstr "Fantascienza"
 
 #: app/services/bgg_tags.py:101
 msgctxt "bgg"
 msgid "Space"
-msgstr ""
+msgstr "Spazio"
 
 #: app/services/bgg_tags.py:102
 msgctxt "bgg"
 msgid "Spies"
-msgstr ""
+msgstr "Spionaggio"
 
 #: app/services/bgg_tags.py:103
 msgctxt "bgg"
 msgid "Sports"
-msgstr ""
+msgstr "Sport"
 
 #: app/services/bgg_tags.py:104
 msgctxt "bgg"
 msgid "Territory Building"
-msgstr ""
+msgstr "Costruzione di territori"
 
 #: app/services/bgg_tags.py:105
 msgctxt "bgg"
 msgid "Trains"
-msgstr ""
+msgstr "Treni"
 
 #: app/services/bgg_tags.py:106
 msgctxt "bgg"
 msgid "Transportation"
-msgstr ""
+msgstr "Trasporti"
 
 #: app/services/bgg_tags.py:107
 msgctxt "bgg"
 msgid "Travel"
-msgstr ""
+msgstr "Viaggi"
 
 #: app/services/bgg_tags.py:108
 msgctxt "bgg"
 msgid "Trivia"
-msgstr ""
+msgstr "Quiz"
 
 #: app/services/bgg_tags.py:109
 msgctxt "bgg"
 msgid "Video Game Theme"
-msgstr ""
+msgstr "Tema videoludico"
 
 #: app/services/bgg_tags.py:110
 msgctxt "bgg"
 msgid "Vietnam War"
-msgstr ""
+msgstr "Guerra del Vietnam"
 
 #: app/services/bgg_tags.py:111
 msgctxt "bgg"
 msgid "Wargame"
-msgstr ""
+msgstr "Wargame"
 
 #: app/services/bgg_tags.py:112
 msgctxt "bgg"
 msgid "Word Game"
-msgstr ""
+msgstr "Gioco di parole"
 
 #: app/services/bgg_tags.py:113
 msgctxt "bgg"
 msgid "World War I"
-msgstr ""
+msgstr "Prima guerra mondiale"
 
 #: app/services/bgg_tags.py:114
 msgctxt "bgg"
 msgid "World War II"
-msgstr ""
+msgstr "Seconda guerra mondiale"
 
 #: app/services/bgg_tags.py:115
 msgctxt "bgg"
 msgid "Zombies"
-msgstr ""
+msgstr "Zombi"
 
 #: app/services/bgg_tags.py:120
 msgctxt "bgg"
 msgid "Cooperative"
-msgstr ""
+msgstr "Cooperativo"
 
 #: app/services/bgg_tags.py:121
 msgctxt "bgg"
 msgid "Solo"
-msgstr ""
+msgstr "Solitario"
 
 #: app/services/bgg_tags.py:122
 msgctxt "bgg"
 msgid "Teams"
-msgstr ""
+msgstr "A squadre"
 
 #: app/services/bgg_tags.py:123
 msgctxt "bgg"
 msgid "Deck Building"
-msgstr ""
+msgstr "Deck building"
 
 #: app/services/bgg_tags.py:124
 msgctxt "bgg"
 msgid "Worker Placement"
-msgstr ""
+msgstr "Piazzamento lavoratori"
 
 #: app/services/bgg_tags.py:125
 msgctxt "bgg"
 msgid "Tile Placement"
-msgstr ""
+msgstr "Piazzamento tessere"
 
 #: app/services/bgg_tags.py:126
 msgctxt "bgg"
 msgid "Roll and Move"
-msgstr ""
+msgstr "Tira e muovi"
 
 #: app/services/bgg_tags.py:127
 msgctxt "bgg"
 msgid "Trick-taking"
-msgstr ""
+msgstr "Gioco di prese"
 
 #: app/services/bgg_tags.py:128
 msgctxt "bgg"
 msgid "Hidden Roles"
-msgstr ""
+msgstr "Ruoli nascosti"
 
 #: app/services/bgg_tags.py:129
 msgctxt "bgg"
 msgid "Legacy"
-msgstr ""
+msgstr "Legacy"
 
 #: app/services/bgg_tags.py:130
 msgctxt "bgg"
 msgid "Push Your Luck"
-msgstr ""
+msgstr "Push your luck"
 
 #: app/services/bgg_tags.py:132 app/services/bgg_tags.py:133
 msgctxt "bgg"
 msgid "Drafting"
-msgstr ""
+msgstr "Draft"
 
 #: app/services/browse_counts.py:16
 msgid "Manual"
@@ -2256,7 +2445,7 @@ msgstr "Manuale"
 
 #: app/services/browse_counts.py:31
 msgid "Audible import"
-msgstr ""
+msgstr "Importazione Audible"
 
 #: app/services/browse_counts.py:33
 msgid "Store Queue"
@@ -2268,59 +2457,222 @@ msgstr "Importazione CSV"
 
 #: app/services/browse_counts.py:41
 msgid "Solo"
-msgstr ""
+msgstr "In solitario"
 
 #: app/services/browse_counts.py:42
 msgid "2 players"
-msgstr ""
+msgstr "2 giocatori"
 
 #: app/services/browse_counts.py:43
 msgid "3 players"
-msgstr ""
+msgstr "3 giocatori"
 
 #: app/services/browse_counts.py:44
 msgid "4 players"
-msgstr ""
+msgstr "4 giocatori"
 
 #: app/services/browse_counts.py:45
 msgid "5 players"
-msgstr ""
+msgstr "5 giocatori"
 
 #: app/services/browse_counts.py:46
 msgid "6 players"
-msgstr ""
+msgstr "6 giocatori"
 
 #: app/services/browse_counts.py:47
 msgid "7 players"
-msgstr ""
+msgstr "7 giocatori"
 
 #: app/services/browse_counts.py:48
 msgid "8 players"
-msgstr ""
+msgstr "8 giocatori"
 
 #: app/services/browse_counts.py:49
 msgid "9 players"
-msgstr ""
+msgstr "9 giocatori"
 
 #: app/services/browse_counts.py:50
 msgid "10 or more players"
-msgstr ""
+msgstr "10 o più giocatori"
 
 #: app/services/browse_counts.py:56
 msgid "Up to 30 min"
-msgstr ""
+msgstr "Fino a 30 min"
 
 #: app/services/browse_counts.py:57
 msgid "31–60 min"
-msgstr ""
+msgstr "31–60 min"
 
 #: app/services/browse_counts.py:58
 msgid "61–120 min"
-msgstr ""
+msgstr "61–120 min"
 
 #: app/services/browse_counts.py:59
 msgid "Over 2 hours"
-msgstr ""
+msgstr "Oltre 2 ore"
+
+#: app/services/discogs_selection.py:25 app/services/discogs_selection.py:27
+msgid "Discogs release id must be a positive integer"
+msgstr "L'ID dell'uscita Discogs deve essere un intero positivo"
+
+#: app/services/discogs_selection.py:62
+msgid "Discogs selection requires an existing music release"
+msgstr "La scelta Discogs richiede un'uscita musicale esistente"
+
+#: app/services/item_write.py:227
+#, python-format
+msgid "Invalid ISBN: %(value)s"
+msgstr "ISBN non valido: %(value)s"
+
+#: app/services/item_write.py:239
+#, python-format
+msgid "Unknown media type: %(value)r"
+msgstr "Tipo di media sconosciuto: %(value)r"
+
+#: app/services/item_write.py:261
+#, python-format
+msgid "Unknown game platform: %(value)r"
+msgstr "Piattaforma di gioco sconosciuta: %(value)r"
+
+#: app/services/item_write.py:296
+msgid "Owned must be 0 or 1"
+msgstr "\"Posseduto\" deve essere 0 o 1"
+
+#: app/services/item_write.py:314
+msgid "Wishlisted must be true or false"
+msgstr "\"In lista desideri\" deve essere vero o falso"
+
+#: app/services/item_write.py:340 app/services/item_write.py:345
+#: app/services/item_write.py:354
+msgid "An owned item cannot be on the wishlist"
+msgstr "Un elemento posseduto non può essere nella lista desideri"
+
+#: app/services/item_write.py:588
+#, python-format
+msgid "“%(title)s” is in Trash and already uses this %(field)s. Restore it from Trash, or delete it permanently, before adding this item."
+msgstr "“%(title)s” è nel cestino e usa già questo %(field)s. Ripristinalo dal cestino o eliminalo definitivamente prima di aggiungere questo elemento."
+
+#: app/services/item_write.py:753
+#, python-format
+msgid "“%(title)s” is in Trash and already uses this ISBN. Restore it from Trash, or delete it permanently, before using this ISBN here."
+msgstr "“%(title)s” è nel cestino e usa già questo ISBN. Ripristinalo dal cestino o eliminalo definitivamente prima di usare qui questo ISBN."
+
+#: app/services/item_write.py:769
+#, python-format
+msgid "“%(title)s” is in Trash and already uses this UPC. Restore it from Trash, or delete it permanently, before using this UPC here."
+msgstr "“%(title)s” è nel cestino e usa già questo UPC. Ripristinalo dal cestino o eliminalo definitivamente prima di usare qui questo UPC."
+
+#: app/services/komga_books.py:127 app/services/komga_libraries.py:92
+msgid "Komga URL is required"
+msgstr "Serve l'URL di Komga"
+
+#: app/services/komga_books.py:129 app/services/komga_libraries.py:94
+msgid "Komga API key is required"
+msgstr "Serve la chiave API di Komga"
+
+#: app/services/komga_books.py:131
+msgid "Komga library ID is required"
+msgstr "Serve l'ID della libreria Komga"
+
+#: app/services/komga_books.py:154
+msgid "Could not fetch Komga books"
+msgstr "Impossibile recuperare i libri da Komga"
+
+#: app/services/komga_books.py:156
+#, python-format
+msgid "Komga returned HTTP %(code)s while fetching books"
+msgstr "Komga ha risposto HTTP %(code)s durante il recupero dei libri"
+
+#: app/services/komga_books.py:160
+msgid "Komga returned invalid book JSON"
+msgstr "Komga ha restituito un JSON dei libri non valido"
+
+#: app/services/komga_books.py:162
+msgid "Komga returned an invalid book page"
+msgstr "Komga ha restituito una pagina di libri non valida"
+
+#: app/services/komga_books.py:165
+msgid "Komga returned an invalid book list"
+msgstr "Komga ha restituito un elenco di libri non valido"
+
+#: app/services/komga_libraries.py:104
+#, python-format
+msgid "Komga returned HTTP %(code)s"
+msgstr "Komga ha risposto HTTP %(code)s"
+
+#: app/services/komga_libraries.py:108
+msgid "Komga returned invalid JSON"
+msgstr "Komga ha restituito un JSON non valido"
+
+#: app/services/komga_libraries.py:110
+msgid "Komga returned an invalid library list"
+msgstr "Komga ha restituito un elenco di librerie non valido"
+
+#: app/services/komga_libraries.py:138
+msgid "Komga browser URL is required"
+msgstr "Serve l'URL di Komga per il browser"
+
+#: app/services/komga_libraries.py:141
+msgid "Komga book ID is required"
+msgstr "Serve l'ID del libro Komga"
+
+#: app/services/komga_records.py:49
+msgid "Komga library must be classified as Comic or Manga"
+msgstr "La libreria Komga va classificata come fumetti o manga"
+
+#: app/services/komga_records.py:121
+msgid "Shelf item not found"
+msgstr "Elemento di Shelf non trovato"
+
+#: app/services/komga_records.py:153
+msgid "This Komga holding is attached to a manually catalogued item; change its Comic/Manga type explicitly in Shelf before re-syncing"
+msgstr "Questo elemento di Komga è collegato a un elemento catalogato a mano; cambia esplicitamente in Shelf il tipo fumetto/manga prima di sincronizzare di nuovo"
+
+#: app/services/komga_records.py:162
+msgid "Changing this Komga library between Comic and Manga would collide with an existing Shelf edition"
+msgstr "Passare questa libreria Komga da fumetti a manga, o viceversa, entrerebbe in conflitto con un'edizione già presente in Shelf"
+
+#: app/services/komga_records.py:193
+msgid "Komga candidate is missing id, library or title"
+msgstr "Al risultato di Komga mancano l'ID, la libreria o il titolo"
+
+#: app/services/komga_records.py:213
+msgid "Refreshing this Komga holding would give it an ISBN an item in Trash already holds"
+msgstr "Aggiornare questo elemento di Komga gli darebbe un ISBN che appartiene già a un elemento nel cestino"
+
+#: app/services/location_order.py:84
+msgid "Copy order must contain every copy in this location exactly once"
+msgstr "L'ordine deve contenere ogni copia di questa posizione esattamente una volta"
+
+#: app/services/location_order.py:138
+msgid "Unknown sort order"
+msgstr "Ordinamento sconosciuto"
+
+#: app/services/locations.py:79
+msgid "A location cannot be its own parent"
+msgstr "Una posizione non può contenere se stessa"
+
+#: app/services/locations.py:90
+msgid "A location cannot be moved inside itself"
+msgstr "Una posizione non può essere spostata dentro se stessa"
+
+#: app/services/locations.py:98 app/services/locations.py:138
+#: app/services/locations.py:169
+msgid "Location name cannot be blank"
+msgstr "Il nome della posizione non può essere vuoto"
+
+#: app/services/locations.py:102 app/services/locations.py:111
+#: app/services/locations.py:175 app/services/locations.py:185
+msgid "A location with that name already exists here"
+msgstr "Qui esiste già una posizione con questo nome"
+
+#: app/services/locations.py:194
+msgid "Move or remove child locations first"
+msgstr "Prima sposta o rimuovi le sotto-posizioni"
+
+#: app/services/media_groups.py:32
+msgid "Unknown related-media link type"
+msgstr "Tipo di collegamento tra media sconosciuto"
 
 #: app/services/national.py:90
 msgid "English"
@@ -2385,6 +2737,145 @@ msgstr "Cinese"
 #: app/services/national.py:105
 msgid "Korean"
 msgstr "Coreano"
+
+#: app/services/periodical_records.py:61
+msgid "Periodical title is required"
+msgstr "Il titolo del periodico è obbligatorio"
+
+#: app/services/periodical_records.py:100
+msgid "Publication not found"
+msgstr "Pubblicazione non trovata"
+
+#: app/services/periodical_scan.py:78
+msgid "Periodical publication title is required"
+msgstr "Il titolo della pubblicazione è obbligatorio"
+
+#: app/services/romm_client.py:71
+msgid "RomM URL must be an HTTP or HTTPS URL"
+msgstr "L'URL di RomM deve essere un URL HTTP o HTTPS"
+
+#: app/services/romm_client.py:73
+msgid "RomM URL is invalid"
+msgstr "L'URL di RomM non è valido"
+
+#: app/services/romm_client.py:80
+msgid "RomM API token is required"
+msgstr "Serve il token API di RomM"
+
+#: app/services/romm_client.py:109
+msgid "RomM platform has no usable identity"
+msgstr "La piattaforma RomM non ha un identificativo utilizzabile"
+
+#: app/services/romm_client.py:151
+msgid "RomM returned invalid JSON"
+msgstr "RomM ha restituito un JSON non valido"
+
+#: app/services/romm_client.py:153
+msgid "RomM returned an invalid platform list"
+msgstr "RomM ha restituito un elenco di piattaforme non valido"
+
+#: app/services/romm_client.py:247
+msgid "RomM ROM listing remained unavailable"
+msgstr "L'elenco delle ROM di RomM è rimasto non disponibile"
+
+#: app/services/romm_client.py:260
+msgid "RomM ROM listing failed"
+msgstr "Elenco delle ROM di RomM non riuscito"
+
+#: app/services/romm_client.py:264
+msgid "RomM returned invalid ROM JSON"
+msgstr "RomM ha restituito un JSON delle ROM non valido"
+
+#: app/services/romm_client.py:273 app/services/romm_client.py:275
+msgid "RomM returned an invalid ROM page"
+msgstr "RomM ha restituito una pagina di ROM non valida"
+
+#: app/services/romm_client.py:295
+msgid "RomM platform has no id"
+msgstr "La piattaforma RomM non ha un ID"
+
+#: app/services/romm_client.py:324
+msgid "RomM pagination made no progress"
+msgstr "La paginazione di RomM non avanza"
+
+#: app/services/romm_client.py:337
+msgid "RomM ROM id is required"
+msgstr "Serve l'ID della ROM di RomM"
+
+#: app/services/tags.py:154
+#, python-format
+msgid "%(n)s selected item(s) no longer exist"
+msgstr "Elementi selezionati che non esistono più: %(n)s"
+
+#: app/services/vision.py:298
+msgid "No vision provider configured — set one up in Settings → Integrations"
+msgstr "Nessun servizio di visione configurato: impostalo in Impostazioni → Integrazioni"
+
+#: app/services/vision.py:310
+msgid "Anthropic API key is not configured"
+msgstr "La chiave API Anthropic non è configurata"
+
+#: app/services/vision.py:337
+msgid "Anthropic API key was rejected — check it in Settings"
+msgstr "La chiave API Anthropic è stata rifiutata: controllala nelle Impostazioni"
+
+#: app/services/vision.py:343
+#, python-format
+msgid "Anthropic rejected the request (HTTP %(code)s): %(detail)s"
+msgstr "Anthropic ha rifiutato la richiesta (HTTP %(code)s): %(detail)s"
+
+#: app/services/vision.py:344
+#, python-format
+msgid "Anthropic API error (HTTP %(code)s) — try again"
+msgstr "Errore dell'API Anthropic (HTTP %(code)s): riprova"
+
+#: app/services/vision.py:346
+msgid "Could not reach the Anthropic API — check your connection"
+msgstr "Impossibile raggiungere l'API Anthropic: controlla la connessione"
+
+#: app/services/vision.py:351
+msgid "The model declined to process this image"
+msgstr "Il modello si è rifiutato di elaborare quest'immagine"
+
+#: app/services/vision.py:357 app/services/vision.py:421
+msgid "The model returned an unreadable response — try again"
+msgstr "Il modello ha dato una risposta illeggibile: riprova"
+
+#: app/services/vision.py:371
+msgid "OpenAI API key is not configured"
+msgstr "La chiave API OpenAI non è configurata"
+
+#: app/services/vision.py:397
+#, python-format
+msgid "Could not reach the OpenAI API at %(url)s"
+msgstr "Impossibile raggiungere l'API OpenAI su %(url)s"
+
+#: app/services/vision.py:399
+msgid "OpenAI API key was rejected — check it in Settings"
+msgstr "La chiave API OpenAI è stata rifiutata: controllala nelle Impostazioni"
+
+#: app/services/vision.py:416
+msgid "The OpenAI API returned an unexpected response — try again"
+msgstr "L'API OpenAI ha dato una risposta inattesa: riprova"
+
+#: app/services/vision.py:442
+#, python-format
+msgid "Could not reach Ollama at %(url)s"
+msgstr "Impossibile raggiungere Ollama su %(url)s"
+
+#: app/services/vision.py:444
+#, python-format
+msgid "Ollama model %(quoted)s not found — pull it with: ollama pull %(model)s"
+msgstr "Modello Ollama %(quoted)s non trovato: scaricalo con: ollama pull %(model)s"
+
+#: app/services/vision.py:447
+#, python-format
+msgid "Ollama error (HTTP %(code)s)"
+msgstr "Errore di Ollama (HTTP %(code)s)"
+
+#: app/services/vision.py:454
+msgid "The model returned an unreadable response — try a different model"
+msgstr "Il modello ha dato una risposta illeggibile: prova un modello diverso"
 
 #: app/services/wrapups.py:35
 msgid "January"
@@ -3232,7 +3723,7 @@ msgstr "Riprova con ISBN"
 
 #: app/templates/item_detail.html:38
 msgid "Retry ASIN"
-msgstr ""
+msgstr "Riprova con ASIN"
 
 #: app/templates/item_detail.html:49
 msgid "Find cover"
@@ -3240,7 +3731,7 @@ msgstr "Trova copertina"
 
 #: app/templates/item_detail.html:55
 msgid "Update from BGG"
-msgstr ""
+msgstr "Aggiorna da BGG"
 
 #: app/templates/item_detail.html:66
 #, python-format
@@ -3257,9 +3748,21 @@ msgstr "al %(date)s"
 msgid "was %(price)s on %(date)s"
 msgstr "era %(price)s il %(date)s"
 
+#: app/templates/item_detail.html:68
+msgid "Buy:"
+msgstr "Acquista:"
+
+#: app/templates/item_detail.html:69 app/templates/series.html:276
+msgid "Affiliate links carrying your own tags (Settings &rarr; Library &rarr; Buy links)."
+msgstr "Link di affiliazione con i tuoi tag (Impostazioni &rarr; Biblioteca &rarr; Link di acquisto)."
+
+#: app/templates/item_detail.html:69 app/templates/series.html:277
+msgid "Bookshop.org supports independent bookstores."
+msgstr "Bookshop.org sostiene le librerie indipendenti."
+
 #: app/templates/item_detail.html:72
 msgid "Original title:"
-msgstr ""
+msgstr "Titolo originale:"
 
 #: app/templates/item_detail.html:85
 msgid "Type:"
@@ -3309,23 +3812,23 @@ msgstr "Voce narrante:"
 
 #: app/templates/item_detail.html:123
 msgid "Players:"
-msgstr ""
+msgstr "Giocatori:"
 
 #: app/templates/item_detail.html:126
 msgid "Play time:"
-msgstr ""
+msgstr "Durata:"
 
 #: app/templates/item_detail.html:129
 msgid "Age:"
-msgstr ""
+msgstr "Età:"
 
 #: app/templates/item_detail.html:132
 msgid "View on BoardGameGeek"
-msgstr ""
+msgstr "Vedi su BoardGameGeek"
 
 #: app/templates/item_detail.html:132
 msgid "Powered by BGG"
-msgstr ""
+msgstr "Dati di BGG"
 
 #: app/templates/item_detail.html:135
 msgid "Duration:"
@@ -3365,7 +3868,7 @@ msgstr "Nessuna sinossi trovata su Open Library o Google Books."
 
 #: app/templates/item_detail.html:176
 msgid "Fill details from Audible"
-msgstr ""
+msgstr "Compila i dettagli da Audible"
 
 #: app/templates/item_detail.html:188
 msgid "Loading related media…"
@@ -3595,7 +4098,7 @@ msgstr "Dati principali del catalogo e della lettura."
 
 #: app/templates/item_edit.html:105
 msgid "Original title"
-msgstr ""
+msgstr "Titolo originale"
 
 #: app/templates/fragments/manual_add_form.html:40
 #: app/templates/item_edit.html:109 app/templates/scan.html:113
@@ -3741,18 +4244,19 @@ msgstr "Durata (min)"
 
 #: app/templates/item_edit.html:375
 msgid "Min. players"
-msgstr ""
+msgstr "Giocatori min."
 
 #: app/templates/item_edit.html:376
 msgid "Max. players"
-msgstr ""
+msgstr "Giocatori max."
 
 #: app/templates/item_edit.html:377
 msgid "Minimum age"
-msgstr ""
+msgstr "Età minima"
 
 #: app/templates/fragments/account_menu.html:132
 #: app/templates/fragments/item_copy_edit.html:99
+#: app/templates/fragments/settings/buy_links.html:46
 #: app/templates/fragments/settings/discogs.html:22
 #: app/templates/fragments/settings/integrations.html:95
 #: app/templates/fragments/settings/integrations.html:160
@@ -4253,7 +4757,7 @@ msgstr "Cerca film su TMDb per titolo."
 
 #: app/templates/scan.html:238
 msgid "Search BoardGameGeek for board games by title."
-msgstr ""
+msgstr "Cerca giochi da tavolo su BoardGameGeek per titolo."
 
 #: app/templates/scan.html:241
 msgid "Search Open Library for books by title, author, or keyword."
@@ -4515,7 +5019,7 @@ msgstr "Sarà l'account amministratore, con accesso completo alla tua biblioteca
 #: app/templates/share.html:14
 #, python-format
 msgid "Page %(page)s of %(pages)s"
-msgstr ""
+msgstr "Pagina %(page)s di %(pages)s"
 
 #: app/templates/share.html:24
 #, python-format
@@ -5088,40 +5592,40 @@ msgstr "%(n)s scansionati"
 
 #: app/templates/fragments/audnexus_fill_result.html:1
 msgid "Reload to see them"
-msgstr ""
+msgstr "Ricarica per vederli"
 
 #: app/templates/fragments/board_game_filters.html:11
 msgid "Any number of players"
-msgstr ""
+msgstr "Qualsiasi numero di giocatori"
 
 #: app/templates/fragments/board_game_filters.html:25
 msgid "Any play time"
-msgstr ""
+msgstr "Qualsiasi durata"
 
 #: app/templates/fragments/board_game_search_results.html:12
 msgid "Choose the matching game below"
-msgstr ""
+msgstr "Scegli il gioco corrispondente qui sotto"
 
 #: app/templates/fragments/board_game_search_results.html:13
 #, python-format
 msgid "Which game is barcode %(upc)s?"
-msgstr ""
+msgstr "Quale gioco ha il codice a barre %(upc)s?"
 
 #: app/templates/fragments/board_game_search_results.html:27
 msgid "players"
-msgstr ""
+msgstr "giocatori"
 
 #: app/templates/fragments/board_game_search_results.html:29
 msgid "Expansion"
-msgstr ""
+msgstr "Espansione"
 
 #: app/templates/fragments/board_game_search_results.html:53
 msgid "Powered by"
-msgstr ""
+msgstr "Dati di"
 
 #: app/templates/fragments/board_game_search_results.html:58
 msgid "No board games found. Try a different title."
-msgstr ""
+msgstr "Nessun gioco da tavolo trovato. Prova un altro titolo."
 
 #: app/templates/fragments/board_game_search_results.html:63
 #: app/templates/fragments/book_search_results.html:48
@@ -5205,7 +5709,7 @@ msgstr "Non riuscito"
 
 #: app/templates/fragments/cover_search.html:80
 msgid "Type in the search box to look for covers."
-msgstr ""
+msgstr "Scrivi nella casella di ricerca per cercare copertine."
 
 #: app/templates/fragments/cover_search.html:82
 msgid "No covers found for this title."
@@ -5426,8 +5930,20 @@ msgid "Print these labels"
 msgstr "Stampa queste etichette"
 
 #: app/templates/fragments/labels_assigned.html:6
+#: app/templates/fragments/labels_count.html:1
 msgid "Nothing to assign &mdash; every copy here has a barcode."
 msgstr "Niente da assegnare: ogni copia qui ha già un codice a barre."
+
+#: app/templates/fragments/labels_count.html:1
+msgid "Choose a location."
+msgstr "Scegli una posizione."
+
+#: app/templates/fragments/labels_count.html:1
+#, python-format
+msgid "%(num)s copy would get a code."
+msgid_plural "%(num)s copies would get a code."
+msgstr[0] "%(num)s copia riceverebbe un codice."
+msgstr[1] "%(num)s copie riceverebbero un codice."
 
 #: app/templates/fragments/labels_scope.html:5
 msgid "Which copies"
@@ -5680,7 +6196,7 @@ msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
 msgid "promoted"
-msgstr ""
+msgstr "ora posseduto"
 
 #: app/templates/fragments/recent_scans.html:2
 #: app/templates/fragments/scan_result.html:341
@@ -5689,7 +6205,7 @@ msgstr "ripristinato"
 
 #: app/templates/fragments/recent_scans.html:2
 msgid "checked_out"
-msgstr ""
+msgstr "prestato"
 
 #: app/templates/fragments/recent_scans.html:2
 #: app/templates/fragments/scan_result.html:345
@@ -5723,27 +6239,27 @@ msgstr "altrove"
 
 #: app/templates/fragments/recent_scans.html:2
 msgid "marked_read"
-msgstr ""
+msgstr "segnato come finito"
 
 #: app/templates/fragments/recent_scans.html:2
 msgid "not_found"
-msgstr ""
+msgstr "non trovato"
 
 #: app/templates/fragments/recent_scans.html:2
 msgid "not_owned"
-msgstr ""
+msgstr "non posseduto"
 
 #: app/templates/fragments/recent_scans.html:2
 msgid "already_checked_out"
-msgstr ""
+msgstr "già prestato"
 
 #: app/templates/fragments/recent_scans.html:2
 msgid "not_checked_out"
-msgstr ""
+msgstr "non prestato"
 
 #: app/templates/fragments/recent_scans.html:2
 msgid "in_trash"
-msgstr ""
+msgstr "nel cestino"
 
 #: app/templates/fragments/recent_scans.html:2
 #: app/templates/fragments/scan_result.html:359
@@ -5752,7 +6268,7 @@ msgstr "errore"
 
 #: app/templates/fragments/recent_scans.html:2
 msgid "periodical_confirm"
-msgstr ""
+msgstr "periodico da confermare"
 
 #: app/templates/fragments/recent_scans.html:32
 msgid "No recent activity for this mode."
@@ -6130,6 +6646,26 @@ msgstr[1] "%(num)s elementi sono nel cestino da più del periodo di conservazion
 msgid "Review expired items"
 msgstr "Rivedi gli elementi scaduti"
 
+#: app/templates/fragments/settings/buy_links.html:9
+msgid "These links pay you, through your own affiliate accounts. Shelf earns nothing. A Bookshop.org link without an ISBN is a plain search and pays nobody."
+msgstr "Questi link pagano te, tramite i tuoi account di affiliazione. Shelf non guadagna nulla. Un link a Bookshop.org senza ISBN è una semplice ricerca e non paga nessuno."
+
+#: app/templates/fragments/settings/buy_links.html:15
+msgid "Bookshop.org affiliate id (blank turns it off)"
+msgstr "ID di affiliazione Bookshop.org (vuoto lo disattiva)"
+
+#: app/templates/fragments/settings/buy_links.html:21
+msgid "Bookshop.org site"
+msgstr "Sito Bookshop.org"
+
+#: app/templates/fragments/settings/buy_links.html:30
+msgid "Amazon Associates tag (blank turns it off)"
+msgstr "Tag Amazon Associates (vuoto lo disattiva)"
+
+#: app/templates/fragments/settings/buy_links.html:36
+msgid "Amazon marketplace"
+msgstr "Marketplace Amazon"
+
 #: app/templates/fragments/settings/data.html:12
 msgid "Maintenance"
 msgstr "Manutenzione"
@@ -6208,11 +6744,11 @@ msgstr "Esporta CSV"
 
 #: app/templates/fragments/settings/data.html:154
 msgid "Import items from a CSV file (columns: title, authors, isbn, media_type, publisher, publish_year, page_count, series_name, series_position, language, manual_value, platform)"
-msgstr ""
+msgstr "Importa elementi da un file CSV (colonne: title, authors, isbn, media_type, publisher, publish_year, page_count, series_name, series_position, language, manual_value, platform)"
 
 #: app/templates/fragments/settings/data.html:155
 msgid "Series numbers are kept as typed — 44a and 3.10 stay as they are. The series_number, series_# and series_index headers also work."
-msgstr ""
+msgstr "I numeri nella serie restano come li hai scritti: 44a e 3.10 non cambiano. Funzionano anche le intestazioni series_number, series_# e series_index."
 
 #: app/templates/fragments/settings/data.html:156
 msgid "<strong class=\"text-shelf-text\">Goodreads</strong>, <strong class=\"text-shelf-text\">StoryGraph</strong>, <strong class=\"text-shelf-text\">LibraryThing</strong> and <strong class=\"text-shelf-text\">Libib</strong> library exports, and <strong class=\"text-shelf-text\">Audible (audible-cli or Libation)</strong> exports, are detected automatically — reading status, dates, and owned/wishlist flags are mapped for you."
@@ -6283,6 +6819,14 @@ msgstr ", saltati:"
 #: app/templates/fragments/settings/data.html:205
 msgid ", Restored:"
 msgstr ", ripristinati:"
+
+#: app/templates/fragments/settings/data.html:208
+msgid ", Matched to"
+msgstr ", abbinati a"
+
+#: app/templates/fragments/settings/data.html:208
+msgid "existing audiobooks"
+msgstr "audiolibri esistenti"
 
 #: app/templates/fragments/settings/data.html:211
 msgid ", To Trash:"
@@ -7366,6 +7910,14 @@ msgstr "Lingua di ricerca dei dati"
 #: app/templates/fragments/settings/library.html:40
 msgid "Preferred language for Open Library title searches — browse search, CSV-import ISBN recovery, and shelf-photo intake."
 msgstr "Lingua preferita per le ricerche per titolo su Open Library: ricerca in Sfoglia, recupero degli ISBN nell'importazione CSV e acquisizione da foto."
+
+#: app/templates/fragments/settings/library.html:43
+msgid "Audible marketplace"
+msgstr "Marketplace Audible"
+
+#: app/templates/fragments/settings/library.html:51
+msgid "Used to look up audiobook covers and details by ASIN. A title your marketplace does not sell is reported as not in the catalogue."
+msgstr "Serve a cercare copertine e dettagli degli audiolibri tramite ASIN. Un titolo che il tuo marketplace non vende risulta assente dal catalogo."
 
 #: app/templates/fragments/settings/library.html:61
 msgid "Navigation"
