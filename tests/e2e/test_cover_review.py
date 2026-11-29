@@ -142,3 +142,72 @@ def test_walk_the_queue_dismiss_one_cover_another_leaves_the_third(
         assert_page_clean(page)
     finally:
         ctx.close()
+
+
+VIEWPORTS = {
+    "desktop": {"width": 1280, "height": 800},
+    "mobile": {"width": 390, "height": 844},
+}
+
+
+@pytest.mark.parametrize("viewport", VIEWPORTS.values(), ids=VIEWPORTS.keys())
+def test_a_refused_url_paste_keeps_the_reviewer_on_the_item(
+    server_factory, browser, viewport,
+):
+    """#210: the queue's URL field is visible at both viewports, and its
+    answer lands in the card without leaving the page. A loopback URL is
+    refused by `manual_cover` as private with no network call (E2E makes no
+    live third-party calls), so this drives the refusal path; the success
+    path is pinned at unit level with the download monkeypatched."""
+    server = server_factory()
+    base = server["url"]
+    credentials = _run_setup_wizard(browser, base)
+    first = insert_item(server["data_dir"], title="E2E Paste First", media_type="book",
+                        isbn=None, cover_path=None, updated_at="2020-01-02 00:00:00")
+    second = insert_item(server["data_dir"], title="E2E Paste Second", media_type="dvd",
+                         isbn=None, cover_path=None, updated_at="2020-01-01 00:00:00")
+
+    ctx = browser.new_context(viewport=viewport)
+    try:
+        page = attach_page_guard(ctx.new_page())
+        console_errors, server_errors = [], []
+        page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
+        page.on("response", lambda r: server_errors.append((r.url, r.status)) if r.status >= 500 else None)
+        page.goto(f"{base}/login")
+        page.fill("input[name=username]", credentials["username"])
+        page.fill("input[name=password]", credentials["password"])
+        page.click("button[type=submit]")
+        page.wait_for_url(f"{base}/", timeout=10_000)
+
+        page.goto(f"{base}/cover-review")
+        title = page.get_by_test_id("cover-review-title")
+        counter = page.get_by_test_id("cover-review-counter")
+        expect(title).to_have_text("E2E Paste First")
+        expect(counter).to_have_text("1 of 2")
+
+        form = page.get_by_test_id("cover-url")
+        url_input = form.locator("input[name=url]")
+        expect(url_input).to_be_visible()
+        expect(form.locator("button[type=submit]")).to_be_visible()
+
+        url_input.fill("https://127.0.0.1/cover.jpg")
+        form.locator("button[type=submit]").click()
+
+        expect(page.get_by_text("Could not use that cover URL").first).to_be_visible()
+        expect(title).to_have_text("E2E Paste First")
+        expect(counter).to_have_text("1 of 2")
+        # The answer replaced the card: a fresh field, not the typed one. With
+        # item detail's hx-swap="none" the typed URL would still be there.
+        expect(page.get_by_test_id("cover-url").locator("input[name=url]")).to_have_value("")
+        assert page.url.endswith("/cover-review")
+
+        with sqlite3.connect(server["data_dir"] / "shelf.db") as conn:
+            rows = conn.execute(
+                "SELECT cover_path FROM items WHERE id IN (?, ?)", (first, second)
+            ).fetchall()
+        assert [r[0] for r in rows] == [None, None]
+        assert console_errors == []
+        assert server_errors == []
+        assert_page_clean(page)
+    finally:
+        ctx.close()

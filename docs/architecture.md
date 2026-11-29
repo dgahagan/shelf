@@ -940,11 +940,12 @@ one declaration of which media type reaches which service and what credential
 it needs; the routes derive their "provider not configured" message from
 `required_credentials()` rather than keeping a second list.
 
-**A pasted cover URL is the one outbound fetch that does not go through
-`outbound.py`, deliberately** (`services/manual_cover.py`, added 0.35.0). The
-host is user-supplied, so there is no published rate limit to pace against and
-no allow-list entry to match; what it needs instead is SSRF containment, which
-the paced clients have no reason to carry. It resolves the hostname itself off
+**A pasted cover URL skips the provider allow-list, deliberately**
+(`services/manual_cover.py`, added 0.35.0). The host is user-supplied, so there
+is no allow-list entry to match; what it needs instead is SSRF containment,
+which the provider clients have no reason to carry. It still calls
+`outbound.acquire` per hop, which returns at once for a host with no configured
+interval, so a paste is paced only when it happens to hit a paced provider host. It resolves the hostname itself off
 the event loop, requires **every** returned address to be globally routable —
 a mixed public/private answer is rejected outright rather than filtered, which
 is what closes DNS rebinding — then pins the validated IP for the connection
@@ -1207,7 +1208,10 @@ widening it is the mistake this invariant exists to prevent; the disc and game
 covers are fetched straight through `covers._download_to_item` instead.
 
 **The terminal stage: the cover review queue** (`app/routers/cover_review.py`
-for the page and the reads, `cover_review_actions.py` for the three writes).
+for the page and the reads, `cover_review_actions.py` for the four writes:
+pick, upload, paste a URL, dismiss). Each answers with the next card, never a
+redirect. A pasted URL goes through `manual_cover`, not the provider allow-list
+a pick uses — the allow-list would refuse every host a person pastes (#210).
 Everything the automatic stages cannot or must not touch ends here, and this is
 the one stage whose predicate is **unfiltered by media type**:
 

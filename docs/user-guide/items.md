@@ -242,7 +242,9 @@ That leaves everything the sweep cannot reach, which is exactly the media the
 automatic chain is worst at. **Settings → Data → Maintenance → Review covers
 needing attention** opens a queue that walks **every** cover-less item — discs,
 games and music included — one at a time, with the full cover picker inline so
-you can search, pick or upload without leaving it. Each pick advances to the
+you can search, pick, upload or paste an image URL without leaving it. A pasted
+link must be a public HTTPS image (JPEG, PNG, GIF or WebP, under 10 MB); one
+Shelf cannot use keeps you on the same item with a message. Each pick advances to the
 next item. A card does not search when it opens, because every Skip would
 then cost a provider request: type in its search box to see candidates. For
 an audiobook with an ASIN, the Audible cover comes first.

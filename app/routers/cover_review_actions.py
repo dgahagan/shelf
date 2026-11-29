@@ -1,4 +1,4 @@
-"""The cover review queue's three write verbs: pick, upload, dismiss.
+"""The cover review queue's four write verbs: pick, upload, paste a URL, dismiss.
 
 Split out of `cover_review.py` when that module crossed its 400-line cap. The
 guard's own remedy text named this split ("split the queue's actions from its
@@ -14,6 +14,10 @@ after every single action.
 The G29 hard rule stated in `cover_review.py` binds here too — nothing in this
 module may reach `resolve_missing_cover` or `_search_isbn_for_item`, and
 nothing may write an `isbn` the item did not already have.
+
+A pasted URL goes through `manual_cover.download` (public HTTPS only, DNS
+pinned, every redirect re-validated), not the provider allowlist a pick uses:
+the allowlist would refuse every host a person actually pastes (#210).
 """
 import logging
 
@@ -31,7 +35,7 @@ from app.routers.cover_review import (
     render_card,
     seek_key,
 )
-from app.services import covers
+from app.services import covers, manual_cover
 
 logger = logging.getLogger(__name__)
 
@@ -145,6 +149,53 @@ async def cover_review_upload(
             resp = render_card(request, db, same, pos, total)
         resp.headers["HX-Trigger"] = items_common._toast_header(
             "Cover upload failed — needs a JPEG, PNG, GIF or WebP under 10 MB",
+            "error")
+        return resp
+
+    with get_db() as db:
+        db.execute(
+            "UPDATE items SET cover_path = ?, cover_edition_isbn = NULL, cover_edition_language = NULL, updated_at = datetime('now') WHERE id = ?",
+            (cover_path, item_id),
+        )
+        nxt = next_from_key(db, key)
+        resp = render_card(request, db, nxt, pos + 1, total)
+    resp.headers["HX-Trigger"] = items_common._toast_header("Cover updated")
+    return resp
+
+
+@router.post("/api/covers/review/{item_id}/cover-url")
+async def cover_review_url(
+    request: Request,
+    item_id: int,
+    url: str = Form(...),
+    pos: int = Form(1),
+    total: int = Form(0),
+    _=Depends(require_role("editor")),
+):
+    """Use a pasted public HTTPS image as the cover, then advance (#210).
+
+    The download goes through `manual_cover`, never `covers._download_to_item`
+    (G11 binds provider picks to the allowlist; a pasted URL has its own
+    boundary). Like every verb here it answers with a card, never HX-Redirect.
+    """
+    with get_db() as db:
+        item = db.execute("SELECT id FROM items_live WHERE id = ?", (item_id,)).fetchone()
+        if not item:
+            return HTMLResponse("Not found", status_code=404)
+        # Before the write: setting a cover bumps updated_at.
+        key = seek_key(db, item_id)
+
+    cover_path = await manual_cover.download(item_id, url)
+
+    if not cover_path:
+        # 200, not 4xx: htmx never swaps a 4xx body (G145). Stay on the item.
+        with get_db() as db:
+            same = db.execute(
+                f"SELECT {_QUEUE_COLUMNS} FROM items_live i WHERE i.id = ?", (item_id,)
+            ).fetchone()
+            resp = render_card(request, db, same, pos, total)
+        resp.headers["HX-Trigger"] = items_common._toast_header(
+            "Could not use that cover URL — use a public HTTPS JPEG, PNG, GIF or WebP under 10 MB",
             "error")
         return resp
 

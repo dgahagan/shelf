@@ -280,7 +280,8 @@ async def cover_review_search(
             # a later edit re-adds. See the note in cover_review_item.html.
             "search_target": f"#cover-picker-{item_id}",
             "search_swap": "outerHTML",
-            "show_url_form": False,
+            # The search response re-renders the picker; without this the URL field vanishes on the first keystroke.
+            "show_url_form": True,
             "pos": pos,
             "total": total,
         },

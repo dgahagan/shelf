@@ -5143,12 +5143,12 @@ msgstr "%(pos)s von %(total)s"
 msgid "No cover"
 msgstr "Kein Cover"
 
-#: app/templates/fragments/cover_review_item.html:100
+#: app/templates/fragments/cover_review_item.html:101
 #: app/templates/fragments/manual_add_form.html:188
 msgid "Skip"
 msgstr "Überspringen"
 
-#: app/templates/fragments/cover_review_item.html:107
+#: app/templates/fragments/cover_review_item.html:108
 msgid "Not available"
 msgstr "Nicht verfügbar"
 
@@ -5189,23 +5189,23 @@ msgstr "Keine Cover zu diesem Titel gefunden."
 msgid "Use image from URL"
 msgstr "Bild von URL verwenden"
 
-#: app/templates/fragments/cover_search.html:99
+#: app/templates/fragments/cover_search.html:107
 msgid "Use image"
 msgstr "Bild verwenden"
 
-#: app/templates/fragments/cover_search.html:102
+#: app/templates/fragments/cover_search.html:110
 msgid "Public HTTPS image links only. Shelf saves its own local copy."
 msgstr "Nur öffentliche HTTPS-Bildlinks. Shelf speichert eine eigene Kopie."
 
-#: app/templates/fragments/cover_search.html:107
+#: app/templates/fragments/cover_search.html:115
 msgid "Upload from this device"
 msgstr "Von diesem Gerät hochladen"
 
-#: app/templates/fragments/cover_search.html:127
+#: app/templates/fragments/cover_search.html:135
 msgid "Upload"
 msgstr "Hochladen"
 
-#: app/templates/fragments/cover_search.html:135
+#: app/templates/fragments/cover_search.html:143
 msgid "Remove cover"
 msgstr "Cover entfernen"
 

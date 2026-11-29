@@ -87,13 +87,21 @@
         {% if show_url_form %}
         <div>
             <p class="text-xs font-medium text-shelf-muted mb-1">{{ _('Use image from URL') }}</p>
-            <form hx-post="{{ base_path }}{{ action_prefix }}/cover-url" hx-swap="none"
+            <form hx-post="{{ base_path }}{{ action_prefix }}/cover-url"
+                  hx-swap="{{ upload_swap | default('none', true) }}"
+                  {% if upload_target %}hx-target="{{ upload_target }}"{% endif %}
                   data-testid="cover-url"
-                  hx-disabled-elt="find input, find button"
-                  class="flex items-center gap-2">
+                  hx-disabled-elt="find input[name=url], find button"
+                  class="flex flex-wrap items-center gap-2">
+                {# Counted host (the review queue): same pos/total carry as the
+                   upload form. Item detail defines neither, so it emits neither. #}
+                {% if pos is defined and pos %}
+                <input type="hidden" name="pos" value="{{ pos }}">
+                <input type="hidden" name="total" value="{{ total }}">
+                {% endif %}
                 <input type="url" name="url" required inputmode="url" autocomplete="url"
                        placeholder="https://example.com/cover.jpg"
-                       class="min-w-0 flex-1 bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1.5 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden placeholder-shelf-muted/50">
+                       class="min-w-48 flex-1 bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1.5 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden placeholder-shelf-muted/50">
                 <button type="submit"
                         class="px-3 py-1.5 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors whitespace-nowrap">
                     {{ _('Use image') }}

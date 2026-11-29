@@ -227,13 +227,13 @@ class TestTheStructureTheSwapDependsOn:
         assert f"/api/covers/review/{item_id}/cover-search" in r.text
         assert f"/api/items/{item_id}/cover-search" not in r.text
 
-    def test_the_manual_url_form_is_suppressed_in_the_queue(self, admin_client, db):
-        """Design decision: strict allowlist throughout — the queue's verbs are
-        select, upload, dismiss and skip. No arbitrary URL paste."""
-        _seed(db, title="Anything")
+    def test_the_queue_offers_the_manual_url_form(self, admin_client, db):
+        """Issue #210: the queue offers "Use image from URL", pointed at the
+        queue's own endpoint and swapping its answer into the card."""
+        item_id = _seed(db, title="Anything")
         db.commit()
         r = admin_client.get("/cover-review")
-        assert 'data-testid="cover-url"' not in r.text
+        _assert_url_form_points_at_queue(r.text, item_id)
 
     def test_the_upload_form_swaps_its_response_in_the_queue(self, admin_client, db):
         """It ships as hx-swap="none", which discards the body. The queue's
@@ -244,6 +244,17 @@ class TestTheStructureTheSwapDependsOn:
         assert 'hx-post="/api/covers/review/' in r.text
         upload = r.text[r.text.index('data-testid="cover-upload"') - 400:]
         assert 'hx-swap="none"' not in upload[:400]
+
+
+def _assert_url_form_points_at_queue(html, item_id):
+    mark = html.index('data-testid="cover-url"')
+    form = html[html.rindex("<form", 0, mark):html.index("</form>", mark)]
+    assert f'hx-post="/api/covers/review/{item_id}/cover-url"' in form
+    assert 'hx-target="#cover-review"' in form
+    assert 'hx-swap="outerHTML"' in form
+    assert 'hx-disabled-elt="find input[name=url], find button"' in form
+    assert 'name="pos"' in form
+    assert 'name="total"' in form
 
 
 class TestTheSearchRouteExists:
@@ -268,6 +279,7 @@ class TestTheSearchRouteExists:
         r = admin_client.get(f"/api/covers/review/{item_id}/cover-search?query=x")
         assert r.status_code == 200
         assert "Open Library" in r.text
+        _assert_url_form_points_at_queue(r.text, item_id)
 
     def test_the_search_route_404s_for_an_unknown_item(self, admin_client, db):
         r = admin_client.get("/api/covers/review/999999/cover-search")
@@ -818,3 +830,98 @@ class TestTheCounterSurvivesAPick:
             data={"pos": "1", "total": "2"},
         )
         assert "2 of 2" in r.text, "the counter must advance, not reset to 'of 0'"
+
+
+class TestPastingACoverUrl:
+    """#210: the queue's own URL verb advances like a pick, and a refused URL
+    keeps the reviewer on the same item. `manual_cover.download` is always
+    monkeypatched — never a live fetch."""
+
+    def _three(self, db):
+        a = _seed(db, title="Aaa", isbn=None)
+        b = _seed(db, title="Bbb", isbn=None)
+        c = _seed(db, title="Ccc", isbn=None, media_type="dvd")
+        db.execute("UPDATE items SET updated_at = '2020-01-03' WHERE id = ?", (a,))
+        db.execute("UPDATE items SET updated_at = '2020-01-02' WHERE id = ?", (b,))
+        db.execute("UPDATE items SET updated_at = '2020-01-01' WHERE id = ?", (c,))
+        db.commit()  # G48
+        return a, b, c
+
+    def test_a_good_url_advances_to_the_next_item(self, admin_client, db, monkeypatch):
+        from unittest.mock import AsyncMock
+        from app.services import manual_cover
+        a, b, c = self._three(db)
+        monkeypatch.setattr(manual_cover, "download", AsyncMock(return_value=f"covers/{a}.jpg"))
+        r = admin_client.post(f"/api/covers/review/{a}/cover-url",
+                              data={"url": "https://example.com/c.jpg", "pos": "1", "total": "3"})
+        assert r.status_code == 200
+        assert f'data-item-id="{b}"' in r.text
+        assert "2 of 3" in r.text
+        assert "HX-Redirect" not in r.headers
+        assert "Cover updated" in r.headers["HX-Trigger"]
+        row = db.execute("SELECT cover_path FROM items WHERE id = ?", (a,)).fetchone()
+        assert row["cover_path"] == f"covers/{a}.jpg"
+
+    def test_the_seek_uses_the_key_from_before_the_write(self, admin_client, db, monkeypatch):
+        """Paste on the second item: the answer is the third, not the first
+        (the write bumps updated_at, moving the row to the front)."""
+        from unittest.mock import AsyncMock
+        from app.services import manual_cover
+        a, b, c = self._three(db)
+        monkeypatch.setattr(manual_cover, "download", AsyncMock(return_value=f"covers/{b}.jpg"))
+        r = admin_client.post(f"/api/covers/review/{b}/cover-url",
+                              data={"url": "https://example.com/c.jpg", "pos": "2", "total": "3"})
+        assert f'data-item-id="{c}"' in r.text
+        assert f'data-item-id="{a}"' not in r.text
+
+    def test_a_refused_url_stays_on_the_same_item(self, admin_client, db, monkeypatch):
+        from unittest.mock import AsyncMock
+        from app.services import manual_cover
+        a, b, c = self._three(db)
+        monkeypatch.setattr(manual_cover, "download", AsyncMock(return_value=None))
+        r = admin_client.post(f"/api/covers/review/{a}/cover-url",
+                              data={"url": "http://example.com/c.jpg", "pos": "1", "total": "3"})
+        assert r.status_code == 200
+        assert f'data-item-id="{a}"' in r.text
+        assert "1 of 3" in r.text
+        trigger = json_loads(r.headers["HX-Trigger"])
+        assert trigger["showToast"]["message"] == (
+            "Could not use that cover URL — use a public HTTPS JPEG, PNG, GIF or WebP under 10 MB")
+        assert trigger["showToast"]["type"] == "error"
+        row = db.execute("SELECT cover_path FROM items WHERE id = ?", (a,)).fetchone()
+        assert row["cover_path"] is None
+
+    def test_a_paste_leaves_the_isbn_alone(self, admin_client, db, monkeypatch):
+        from unittest.mock import AsyncMock
+        from app.services import manual_cover
+        a, b, c = self._three(db)
+        monkeypatch.setattr(manual_cover, "download", AsyncMock(return_value=f"covers/{c}.jpg"))
+        admin_client.post(f"/api/covers/review/{c}/cover-url",
+                          data={"url": "https://example.com/c.jpg", "pos": "3", "total": "3"})
+        row = db.execute("SELECT isbn, cover_path FROM items WHERE id = ?", (c,)).fetchone()
+        assert row["isbn"] is None and row["cover_path"] == f"covers/{c}.jpg"
+
+    def test_a_viewer_is_refused_and_nothing_downloads(self, viewer_client, db, monkeypatch):
+        from unittest.mock import AsyncMock
+        from app.services import manual_cover
+        a, _, _ = self._three(db)
+        mock = AsyncMock(return_value="covers/x.jpg")
+        monkeypatch.setattr(manual_cover, "download", mock)
+        r = viewer_client.post(f"/api/covers/review/{a}/cover-url",
+                               data={"url": "https://example.com/c.jpg"})
+        assert r.status_code == 403
+        mock.assert_not_called()
+
+    def test_a_missing_item_is_404_and_nothing_downloads(self, admin_client, monkeypatch):
+        from unittest.mock import AsyncMock
+        from app.services import manual_cover
+        mock = AsyncMock(return_value="covers/x.jpg")
+        monkeypatch.setattr(manual_cover, "download", mock)
+        r = admin_client.post("/api/covers/review/999999/cover-url",
+                              data={"url": "https://example.com/c.jpg"})
+        assert r.status_code == 404
+        mock.assert_not_called()
+
+def json_loads(text):
+    import json
+    return json.loads(text)

@@ -70,16 +70,17 @@
             </div>
             <div class="min-w-0 flex-1">
                 {# Set the picker's host parameters HERE, not in each caller: this card is
-                   rendered from the page route, from skip, and from all three actions, and
+                   rendered from the page route, from skip, and from all four actions, and
                    a caller that forgot one would silently hand the reviewer item detail's
-                   endpoints. show_url_form=false per the design's strict-allowlist rule. #}
+                   endpoints. show_url_form=true: the URL form is bounded by manual_cover's
+                   public-HTTPS rule (issue #210). #}
                 {% set item_id = item.id %}
                 {% set action_prefix = '/api/covers/review/' ~ item.id %}{# base-path: ok — action_prefix stays prefix-free; every attribute that uses it prepends base_path #}
                 {% set result_target = '#cover-review' %}
                 {% set result_swap = 'outerHTML' %}
                 {% set upload_target = '#cover-review' %}
                 {% set upload_swap = 'outerHTML' %}
-                {% set show_url_form = false %}
+                {% set show_url_form = true %}
                 {# The search box replaces the picker it lives in. This card renders
                    the picker INLINE, so item detail's arrangement — an empty
                    #cover-candidates that the box refills — would nest a second

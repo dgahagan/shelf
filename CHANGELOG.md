@@ -6,6 +6,31 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.94.0] - 2026-11-28
+
+The cover review queue can now take a cover from a link. The queue walks every
+item that has no cover, and until now it offered only a provider search and an
+upload, so a book the search could not find meant saving the image to your
+device first and uploading it. Paste the image's address instead, and the queue
+moves on to the next item. Requested by
+[@morcousw](https://github.com/morcousw) in
+[#210](https://github.com/dgahagan/shelf/issues/210).
+
+### Added
+
+- **Use image from URL in the cover review queue.** Paste a link to a public
+  HTTPS image (JPEG, PNG, GIF or WebP, under 10 MB) and Shelf saves its own
+  copy as the item's cover, then shows the next item — the same as a pick or
+  an upload. A link Shelf cannot use keeps you on the same item with a
+  message, so a typo is not skipped past. It uses the same safety checks as
+  the URL field on the item page: no `http://` links, no addresses inside
+  your own network, and every redirect is checked again.
+
+### Changed
+
+- **On a phone, the cover URL field wraps below its button** instead of
+  shrinking to a few characters, so you can see what you pasted.
+
 ## [0.93.0] - 2026-11-28
 
 A series number is now kept exactly as you type it. Shelf used to store it as a
@@ -6539,6 +6564,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.94.0]: https://github.com/dgahagan/shelf/releases/tag/v0.94.0
 [0.93.0]: https://github.com/dgahagan/shelf/releases/tag/v0.93.0
 [0.92.0]: https://github.com/dgahagan/shelf/releases/tag/v0.92.0
 [0.91.0]: https://github.com/dgahagan/shelf/releases/tag/v0.91.0

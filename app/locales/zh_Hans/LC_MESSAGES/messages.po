@@ -5130,12 +5130,12 @@ msgstr "%(pos)s / %(total)s"
 msgid "No cover"
 msgstr "无封面"
 
-#: app/templates/fragments/cover_review_item.html:100
+#: app/templates/fragments/cover_review_item.html:101
 #: app/templates/fragments/manual_add_form.html:188
 msgid "Skip"
 msgstr "跳过"
 
-#: app/templates/fragments/cover_review_item.html:107
+#: app/templates/fragments/cover_review_item.html:108
 msgid "Not available"
 msgstr "无可用封面"
 
@@ -5176,23 +5176,23 @@ msgstr "未找到该标题的封面。"
 msgid "Use image from URL"
 msgstr "使用 URL 中的图片"
 
-#: app/templates/fragments/cover_search.html:99
+#: app/templates/fragments/cover_search.html:107
 msgid "Use image"
 msgstr "使用图片"
 
-#: app/templates/fragments/cover_search.html:102
+#: app/templates/fragments/cover_search.html:110
 msgid "Public HTTPS image links only. Shelf saves its own local copy."
 msgstr "仅限公开的 HTTPS 图片链接。Shelf 会另存一份本地副本。"
 
-#: app/templates/fragments/cover_search.html:107
+#: app/templates/fragments/cover_search.html:115
 msgid "Upload from this device"
 msgstr "从此设备上传"
 
-#: app/templates/fragments/cover_search.html:127
+#: app/templates/fragments/cover_search.html:135
 msgid "Upload"
 msgstr "上传"
 
-#: app/templates/fragments/cover_search.html:135
+#: app/templates/fragments/cover_search.html:143
 msgid "Remove cover"
 msgstr "移除封面"
 

@@ -6841,6 +6841,22 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Status:** active. Lint candidate (a template containing `_(` whose `<html`
   line lacks `current_locale()|replace` is mechanical).
 
+## G168 — When an E2E test claims "no console error, no CSP violation, no 5xx"
+
+- **Rule:** `attach_page_guard` + `assert_page_clean` (`tests/e2e/conftest.py`)
+  fail only on **uncaught page errors** (`pageerror`). A CSP violation and a
+  `console.error` are console messages, and a 5xx is a response — none of them
+  reaches that list. A test that needs those channels collects them itself:
+  `page.on("console", …)` for `type == "error"` and `page.on("response", …)` for
+  `status >= 500`, then asserts both lists empty (pattern:
+  `tests/e2e/test_scan.py:243-257`, `tests/e2e/test_cover_review.py`'s refused-paste test).
+- **Why:** the helper's name reads like a whole-page health check, so plans and
+  tests over-claim it. The #210 impl plan's T3 did exactly that; the plan
+  review caught it before the run.
+- **Evidence:** plan-triage codex-R2, `ad426fc3` (2026-11-28).
+- **Status:** documented. Lint candidate: a test whose docstring says "CSP" or
+  "console" and calls only `assert_page_clean`.
+
 ## Graveyard
 
 Retired entries land here with a one-line reason (refactored away, lint

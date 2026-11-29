@@ -95,11 +95,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.93.0](https://github.com/dgahagan/shelf/releases/tag/v0.93.0) | **Series numbers kept as typed.** `44a`, `3.6-8` and `3.10` are stored and shown as written, sort naturally (3.9 before 3.10), and survive CSV export and re-import; CSV import also reads `Series #`, `series_number` and `series_index` headers. Reported by @morcousw. |
 | [0.92.0](https://github.com/dgahagan/shelf/releases/tag/v0.92.0) | **Board games.** Scan a game's barcode or search BoardGameGeek by title; players, play time, minimum age and box art per printing, categories as tags, Players and Play time filters on Browse, and the title on the local box with the original name kept searchable. From @samuel-hartenstein. The interface can also be translated on Weblate now. |
 | [0.91.0](https://github.com/dgahagan/shelf/releases/tag/v0.91.0) | **Italian Settings, and the groundwork for translating in Weblate.** The rest of the Settings Integrations tab and the Komga, RomM and Discogs cards read in Italian. A translation pull request now carries the `.po` only; CI compiles the rest. |
 | [0.90.0](https://github.com/dgahagan/shelf/releases/tag/v0.90.0) | **The translated interface is on by default.** Shelf follows each browser's language — German, Italian or Simplified Chinese, else English — and the Account dialog's **Language** field overrides it per user. `SHELF_I18N=off` keeps a whole server in English. |
 | [0.89.0](https://github.com/dgahagan/shelf/releases/tag/v0.89.0) | **Move and Shelf Fill say when other copies stayed behind.** Scanning an item's ISBN or UPC moves only its primary copy; when the item has more copies, the card now says how many stayed where they were, and that a copy's own label moves that copy. |
-| [0.87.0](https://github.com/dgahagan/shelf/releases/tag/v0.87.0) | **The navigation bar groups its tabs.** Series, Music, Periodicals and Stats sit under **Explore**, Photo Intake and Shelf Fill under **Tools**, so the bar fits at every desktop width in every language Shelf ships. This completes *Choose your features*, which began with the Features page and setup profiles in 0.55.0. |
 ---
 
 ## Suggesting something

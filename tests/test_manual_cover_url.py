@@ -29,6 +29,26 @@ def test_cover_picker_exposes_manual_url(editor_client, db, monkeypatch):
     assert "Public HTTPS image links only" in resp.text
 
 
+def test_item_detail_url_form_keeps_its_own_swap(editor_client, db, monkeypatch):
+    """The queue's swap/target/pos wiring must not leak into item detail."""
+    from app.services import covers
+
+    item_id = _insert_item(db, title="Manual cover", isbn="9780900011003")
+    db.commit()
+    monkeypatch.setattr(
+        covers,
+        "search_covers",
+        AsyncMock(return_value=provider_result.found("openlibrary", [])),
+    )
+
+    html = editor_client.get(f"/api/items/{item_id}/cover-search").text
+    mark = html.index('data-testid="cover-url"')
+    form = html[html.rindex("<form", 0, mark):html.index("</form>", mark)]
+    assert 'hx-swap="none"' in form
+    assert "hx-target" not in form
+    assert 'name="pos"' not in form
+
+
 def test_manual_url_updates_cover(editor_client, db, monkeypatch):
     from app.services import manual_cover
 
