@@ -446,3 +446,44 @@ def test_settings_komga_romm_and_discogs_are_translated(admin_client):
     page = admin_client.get("/settings").text
     for text in ("Prova la connessione", "Token di accesso personale"):
         assert text in page, text
+
+
+def test_user_admin_messages_are_translated(admin_client):
+    admin_client.post("/api/account/language", data={"language": "it"})
+
+    short = admin_client.post("/api/users", data={"username": "x", "password": "12345678", "role": "viewer"}).json()
+    assert short["message"] == "Il nome utente deve contenere almeno 2 caratteri"
+
+
+def test_identifier_in_trash_message_is_translated(db):
+    from app.services import item_write
+    from app.services.item_write import IdentifierInTrash
+
+    item_id = _insert_item(db, title="Cestinato", isbn="9780000000118")
+    item_write.trash_item(db, item_id)
+    db.commit()
+    token = i18n.current_locale.set("it")
+    try:
+        with pytest.raises(IdentifierInTrash) as exc:
+            item_write.insert_item(db, {"title": "Doppione", "isbn": "9780000000118"}, restore_trashed=False)
+    finally:
+        i18n.current_locale.reset(token)
+    assert str(exc.value) == ("“Cestinato” è nel cestino e usa già questo ISBN. Ripristinalo dal cestino "
+                              "o eliminalo definitivamente prima di aggiungere questo elemento.")
+
+
+def test_buy_links_card_is_translated(admin_client):
+    admin_client.post("/api/account/language", data={"language": "it"})
+
+    page = admin_client.get("/settings").text
+    assert "Link di acquisto" in page and "Marketplace Amazon" in page
+    refused = admin_client.post("/api/settings/buy-links", data={"buy_links_bookshop_id": "abc"})
+    assert refused.json()["message"] == "L'ID di affiliazione Bookshop.org contiene solo cifre, al massimo 12"
+
+
+def test_recent_scan_words_are_translated_into_italian(admin_client, db):
+    db.execute("INSERT INTO scan_log (isbn, media_type, result) VALUES ('9780000000088', 'book', 'in_trash')")
+    db.commit()
+    admin_client.post("/api/account/language", data={"language": "it"})
+    page = admin_client.get("/api/recent-scans").text
+    assert "nel cestino" in page and "in_trash" not in page

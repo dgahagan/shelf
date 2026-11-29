@@ -151,7 +151,7 @@ class UnknownItems(ValueError):
     trashed). `count` is how many."""
 
     def __init__(self, count: int):
-        super().__init__(f"{count} selected item(s) no longer exist")
+        super().__init__(i18n.gettext("%(n)s selected item(s) no longer exist") % {"n": count})
         self.count = count
 
 
