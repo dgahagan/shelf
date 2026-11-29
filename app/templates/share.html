@@ -7,12 +7,21 @@
     <title>{{ link.label or ('Wishlist' if scope == 'wishlist' else 'Library') }} - Shelf</title>
     <link rel="stylesheet" href="{{ base_path }}/static/css/app.css">
 </head>
+{% macro pager() %}
+{% if pages > 1 %}
+<nav aria-label="{{ _('Pages') }}" data-testid="share-pager" class="flex flex-wrap items-center justify-between gap-3 my-4">
+    <span>{% if prev_url %}<a href="{{ base_path }}{{ prev_url }}" data-testid="share-pager-prev" class="px-3 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">&larr; {{ _('Previous') }}</a>{% endif %}</span>
+    <span data-testid="share-pager-status" class="text-sm text-shelf-muted">{{ _('Page %(page)s of %(pages)s', page=page, pages=pages) }}</span>
+    <span>{% if next_url %}<a href="{{ base_path }}{{ next_url }}" data-testid="share-pager-next" class="px-3 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">{{ _('Next') }} &rarr;</a>{% endif %}</span>
+</nav>
+{% endif %}
+{% endmacro %}
 <body class="min-h-screen">
     <header class="bg-shelf-card border-b border-shelf-border">
         <div class="max-w-6xl mx-auto px-4 py-5">
             <h1 class="text-2xl font-bold">{{ link.label or ('Wishlist' if scope == 'wishlist' else 'Library') }}</h1>
             <p class="text-sm text-shelf-muted mt-1">
-                {% if scope == 'wishlist' %}{{ ngettext('%(num)s book on this wishlist', '%(num)s books on this wishlist', items|length) }}{% else %}{{ ngettext('%(num)s item in this collection', '%(num)s items in this collection', items|length) }}{% endif %}
+                {% if scope == 'wishlist' %}{{ ngettext('%(num)s book on this wishlist', '%(num)s books on this wishlist', total) }}{% else %}{{ ngettext('%(num)s item in this collection', '%(num)s items in this collection', total) }}{% endif %}
                 · {{ _('shared read-only via') }} <span class="text-shelf-accent2 font-medium">Shelf</span>
             </p>
         </div>
@@ -22,6 +31,7 @@
         {% if not items %}
         <p class="text-center text-shelf-muted py-16">{{ _('Nothing here yet.') }}</p>
         {% endif %}
+        {{ pager() }}
         <div class="cover-grid">
             {% for item in items %}
             <div>
@@ -42,6 +52,7 @@
             </div>
             {% endfor %}
         </div>
+        {{ pager() }}
     </main>
 </body>
 </html>

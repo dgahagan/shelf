@@ -6,6 +6,27 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.95.0] - 2026-11-28
+
+A share link now reaches your whole library. It used to stop at the first 500
+items, with nothing on the page saying the rest existed, and its header counted
+only the items it showed. Reported by
+[@morcousw](https://github.com/morcousw) in
+[#209](https://github.com/dgahagan/shelf/issues/209).
+
+### Changed
+
+- **Long share links are split into pages of 500.** **Previous** and **Next**
+  links above and below the covers reach every item, from the same link you
+  already sent. A list of 500 or fewer looks exactly as before. The limit stays
+  a page size rather than becoming a setting: a share link is the one page
+  anyone can open without signing in, and keeping each page bounded keeps every
+  one of those requests small.
+- **The share page counts the whole list**, not just the covers on the current
+  page, and shows "Page 2 of 3" while you move through it.
+- **A page number past the end shows the last page**, so a link to a later page
+  keeps working as the list shrinks.
+
 ## [0.94.0] - 2026-11-28
 
 The cover review queue can now take a cover from a link. The queue walks every
@@ -6564,6 +6585,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.95.0]: https://github.com/dgahagan/shelf/releases/tag/v0.95.0
 [0.94.0]: https://github.com/dgahagan/shelf/releases/tag/v0.94.0
 [0.93.0]: https://github.com/dgahagan/shelf/releases/tag/v0.93.0
 [0.92.0]: https://github.com/dgahagan/shelf/releases/tag/v0.92.0

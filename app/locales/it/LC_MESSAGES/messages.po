@@ -67,6 +67,7 @@ msgid "Year"
 msgstr "Anno"
 
 #: app/browse_columns.py:71 app/templates/item_edit.html:224
+#: app/templates/share.html:12
 msgid "Pages"
 msgstr "Pagine"
 
@@ -1543,15 +1544,15 @@ msgstr "File di database non valido: deve essere un database SQLite di Shelf val
 msgid "Database restored. All sessions invalidated. Restart the container to apply."
 msgstr "Database ripristinato. Tutte le sessioni sono state invalidate. Riavvia il container per applicarlo."
 
-#: app/routers/share.py:36
+#: app/routers/share.py:53
 msgid "Not found"
 msgstr "Non trovato"
 
-#: app/routers/share.py:71
+#: app/routers/share.py:104
 msgid "Invalid share scope"
 msgstr "Ambito di condivisione non valido"
 
-#: app/routers/share.py:89
+#: app/routers/share.py:122
 msgid "Share link not found"
 msgstr "Link di condivisione non trovato"
 
@@ -3810,10 +3811,12 @@ msgid "Labels %(first)s&ndash;%(last)s"
 msgstr "Etichette %(first)s&ndash;%(last)s"
 
 #: app/templates/labels_sheet.html:45 app/templates/logs.html:108
+#: app/templates/share.html:13
 msgid "Previous"
 msgstr "Precedente"
 
 #: app/templates/labels_sheet.html:46 app/templates/logs.html:114
+#: app/templates/share.html:15
 msgid "Next"
 msgstr "Successivo"
 
@@ -4488,25 +4491,30 @@ msgstr "Crea account"
 msgid "This will be the admin account with full access to your library."
 msgstr "Sarà l'account amministratore, con accesso completo alla tua biblioteca."
 
-#: app/templates/share.html:15
+#: app/templates/share.html:14
+#, python-format
+msgid "Page %(page)s of %(pages)s"
+msgstr ""
+
+#: app/templates/share.html:24
 #, python-format
 msgid "%(num)s book on this wishlist"
 msgid_plural "%(num)s books on this wishlist"
 msgstr[0] "%(num)s libro in questa lista desideri"
 msgstr[1] "%(num)s libri in questa lista desideri"
 
-#: app/templates/share.html:15
+#: app/templates/share.html:24
 #, python-format
 msgid "%(num)s item in this collection"
 msgid_plural "%(num)s items in this collection"
 msgstr[0] "%(num)s elemento in questa collezione"
 msgstr[1] "%(num)s elementi in questa collezione"
 
-#: app/templates/share.html:16
+#: app/templates/share.html:25
 msgid "shared read-only via"
 msgstr "condiviso in sola lettura tramite"
 
-#: app/templates/share.html:23
+#: app/templates/share.html:32
 msgid "Nothing here yet."
 msgstr "Ancora niente qui."
 

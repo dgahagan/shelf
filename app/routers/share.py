@@ -18,11 +18,28 @@ from app.services import lists
 router = APIRouter()
 
 SCOPES = ("wishlist", "collection")
-SHARE_ITEM_CAP = 500
+# Items per share page, not a cap on the list: every item stays reachable by
+# Previous/Next. It bounds the size of each anonymous response, which is why it
+# is not a setting (#209) — a setting would make that size a function of the
+# collection. Read at call time, so a test may shrink it.
+SHARE_PAGE_SIZE = 500
+
+
+def _page_number(raw: str, pages: int) -> int:
+    """The 1-based page a `?page=` value asks for, clamped into 1..pages.
+
+    Never raises: junk, zero and negatives mean page 1, and a value past the
+    end means the last page, so a page link stays live as the list shrinks.
+    """
+    try:
+        page = int(raw.strip())
+    except ValueError:  # also Python's refusal of an over-long digit string
+        return 1
+    return min(max(page, 1), pages)
 
 
 @router.get("/share/{token}")
-async def share_page(request: Request, token: str):
+async def share_page(request: Request, token: str, page: str = ""):
     templates = request.app.state.templates
     # With Sharing turned off, every token takes the unknown-token path
     # below: the same statement, so the same bytes. An anonymous visitor
@@ -38,22 +55,38 @@ async def share_page(request: Request, token: str):
 
         # The scope is a WHERE string, not a bound parameter: "wishlist" now
         # means list membership (#125), which is an EXISTS subquery, while
-        # "collection" is still possession. Neither binds a value, so the cap
-        # stays the only parameter.
+        # "collection" is still possession. Neither binds a value, so the page
+        # size and offset stay the only parameters.
         scope_where = (
             lists.WISHLISTED_SQL if link["scope"] == "wishlist" else "i.owned = 1"
         )
-        # Minimal field set on purpose — see the plan doc's exposure rules
+        total = db.execute(
+            f"SELECT COUNT(*) FROM items_live i WHERE {scope_where}"
+        ).fetchone()[0]
+        size = SHARE_PAGE_SIZE
+        pages = max(1, -(-total // size))
+        current = _page_number(page, pages)
+        # Minimal field set on purpose — see the plan doc's exposure rules.
+        # `i.id` breaks title ties so a page seam never shows a row twice or
+        # drops it; it is ordered on, never selected.
         items = db.execute(
             "SELECT title, authors, cover_path, media_type, publish_year, "
             f"series_name, series_position, series_label FROM items_live i WHERE {scope_where} "
-            "ORDER BY title COLLATE NOCASE LIMIT ?",
-            (SHARE_ITEM_CAP,),
+            "ORDER BY title COLLATE NOCASE, i.id LIMIT ? OFFSET ?",
+            (size, (current - 1) * size),
         ).fetchall()
+
+    def _page_url(n: int) -> str:
+        # Prefix-free; the template prepends base_path.
+        base = f"/share/{link['token']}"
+        return base if n == 1 else f"{base}?page={n}"
 
     resp = templates.TemplateResponse(
         request, "share.html",
-        {"link": link, "items": items, "scope": link["scope"]},
+        {"link": link, "items": items, "scope": link["scope"],
+         "total": total, "page": current, "pages": pages,
+         "prev_url": _page_url(current - 1) if current > 1 else None,
+         "next_url": _page_url(current + 1) if current < pages else None},
     )
     resp.headers["X-Robots-Tag"] = "noindex"
     return resp

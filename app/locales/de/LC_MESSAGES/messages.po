@@ -70,6 +70,7 @@ msgid "Year"
 msgstr "Jahr"
 
 #: app/browse_columns.py:71 app/templates/item_edit.html:224
+#: app/templates/share.html:12
 msgid "Pages"
 msgstr "Seiten"
 
@@ -1546,15 +1547,15 @@ msgstr ""
 msgid "Database restored. All sessions invalidated. Restart the container to apply."
 msgstr ""
 
-#: app/routers/share.py:36
+#: app/routers/share.py:53
 msgid "Not found"
 msgstr "Nicht gefunden"
 
-#: app/routers/share.py:71
+#: app/routers/share.py:104
 msgid "Invalid share scope"
 msgstr "Ungültiger Freigabeumfang"
 
-#: app/routers/share.py:89
+#: app/routers/share.py:122
 msgid "Share link not found"
 msgstr "Freigabelink nicht gefunden"
 
@@ -3813,10 +3814,12 @@ msgid "Labels %(first)s&ndash;%(last)s"
 msgstr "Etiketten %(first)s&ndash;%(last)s"
 
 #: app/templates/labels_sheet.html:45 app/templates/logs.html:108
+#: app/templates/share.html:13
 msgid "Previous"
 msgstr "Zurück"
 
 #: app/templates/labels_sheet.html:46 app/templates/logs.html:114
+#: app/templates/share.html:15
 msgid "Next"
 msgstr "Weiter"
 
@@ -4491,25 +4494,30 @@ msgstr "Konto anlegen"
 msgid "This will be the admin account with full access to your library."
 msgstr "Das wird das Admin-Konto mit vollem Zugriff auf deine Bibliothek."
 
-#: app/templates/share.html:15
+#: app/templates/share.html:14
+#, python-format
+msgid "Page %(page)s of %(pages)s"
+msgstr ""
+
+#: app/templates/share.html:24
 #, python-format
 msgid "%(num)s book on this wishlist"
 msgid_plural "%(num)s books on this wishlist"
 msgstr[0] "%(num)s Buch auf dieser Wunschliste"
 msgstr[1] "%(num)s Bücher auf dieser Wunschliste"
 
-#: app/templates/share.html:15
+#: app/templates/share.html:24
 #, python-format
 msgid "%(num)s item in this collection"
 msgid_plural "%(num)s items in this collection"
 msgstr[0] "%(num)s Eintrag in dieser Sammlung"
 msgstr[1] "%(num)s Einträge in dieser Sammlung"
 
-#: app/templates/share.html:16
+#: app/templates/share.html:25
 msgid "shared read-only via"
 msgstr "nur lesend geteilt über"
 
-#: app/templates/share.html:23
+#: app/templates/share.html:32
 msgid "Nothing here yet."
 msgstr "Hier ist noch nichts."
 

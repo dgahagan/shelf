@@ -5301,7 +5301,12 @@ python -m pytest tests/test_copies_live_contract.py -q
     pins passed. Pin that the counts **partition** the input, per mode.
   - *An unordered `LIMIT 1` that happens to be right.* A live-wins pin passes
     against a missing `ORDER BY` if the live row has the lower rowid. Seed the
-    losing row first.
+    losing row first. The same rowid luck hides a dropped **tie-break**: with
+    `ORDER BY title COLLATE NOCASE, i.id`, deleting `, i.id` stays green,
+    because SQLite walks `idx_items_title`, whose entries already tie on
+    rowid. No seed order makes that removal red. Mutate the tie-break to
+    `random()` or `i.id DESC` instead, and keep `i.id` as the stated
+    contract (`a5312d4f`, 2026-11-28, share paging, #209).
   - *A mock whose premise is wrong.* A "provider must not be called" stub on a
     re-add path failed loudly because the guards correctly miss a trashed row
     and the lookup does run; stub it with a *different* value instead, so

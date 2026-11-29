@@ -70,6 +70,7 @@ msgid "Year"
 msgstr "年份"
 
 #: app/browse_columns.py:71 app/templates/item_edit.html:224
+#: app/templates/share.html:12
 msgid "Pages"
 msgstr "页数"
 
@@ -1544,15 +1545,15 @@ msgstr ""
 msgid "Database restored. All sessions invalidated. Restart the container to apply."
 msgstr ""
 
-#: app/routers/share.py:36
+#: app/routers/share.py:53
 msgid "Not found"
 msgstr ""
 
-#: app/routers/share.py:71
+#: app/routers/share.py:104
 msgid "Invalid share scope"
 msgstr ""
 
-#: app/routers/share.py:89
+#: app/routers/share.py:122
 msgid "Share link not found"
 msgstr ""
 
@@ -3809,10 +3810,12 @@ msgid "Labels %(first)s&ndash;%(last)s"
 msgstr ""
 
 #: app/templates/labels_sheet.html:45 app/templates/logs.html:108
+#: app/templates/share.html:13
 msgid "Previous"
 msgstr ""
 
 #: app/templates/labels_sheet.html:46 app/templates/logs.html:114
+#: app/templates/share.html:15
 msgid "Next"
 msgstr ""
 
@@ -4483,23 +4486,28 @@ msgstr "创建账号"
 msgid "This will be the admin account with full access to your library."
 msgstr "这将是管理员账号，拥有书库的全部权限。"
 
-#: app/templates/share.html:15
+#: app/templates/share.html:14
+#, python-format
+msgid "Page %(page)s of %(pages)s"
+msgstr ""
+
+#: app/templates/share.html:24
 #, python-format
 msgid "%(num)s book on this wishlist"
 msgid_plural "%(num)s books on this wishlist"
 msgstr[0] ""
 
-#: app/templates/share.html:15
+#: app/templates/share.html:24
 #, python-format
 msgid "%(num)s item in this collection"
 msgid_plural "%(num)s items in this collection"
 msgstr[0] ""
 
-#: app/templates/share.html:16
+#: app/templates/share.html:25
 msgid "shared read-only via"
 msgstr ""
 
-#: app/templates/share.html:23
+#: app/templates/share.html:32
 msgid "Nothing here yet."
 msgstr ""
 

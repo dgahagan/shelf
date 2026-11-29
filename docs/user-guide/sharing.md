@@ -19,6 +19,11 @@ reading status, or anything about users. It's a cover wall with titles.
   new one whenever you like.
 - Links are live: the page reflects your library at view time, so a
   wishlist link you sent in November is still right in December.
+- A long list is split into pages of 500, with **Previous** and **Next**
+  links above and below the covers. Every item is reachable from the one
+  link, and the count at the top is the whole list, not the page. A page
+  number past the end shows the last page, so a link to a later page keeps
+  working as the list shrinks.
 - With Sharing turned off in Settings → **Features**, every link answers
   "Not found" until you turn it back on. The links are kept, and they work
   again as soon as Sharing is on. Meanwhile the **Sharing** card still lists
