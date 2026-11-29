@@ -79,7 +79,9 @@ def test_prune_keeps_newest_rows_by_id(db, monkeypatch):
     from app import log_handler
     _fill(db, 12)
     monkeypatch.setattr(log_handler, "LOG_MAX_ROWS", 5)
-    monkeypatch.setattr(log_handler, "_last_prune", 0.0)
+    # An hour ago on the monotonic clock, which counts from host boot: 0.0
+    # is not "long ago" on a runner up for under an hour.
+    monkeypatch.setattr(log_handler, "_last_prune", time.monotonic() - log_handler._PRUNE_INTERVAL - 1)
     monkeypatch.setattr(log_handler, "_emits_since_prune", 0)
     log_handler.SQLiteHandler()._maybe_prune()
     rows = db.execute("SELECT message FROM log_entries ORDER BY id").fetchall()
@@ -108,7 +110,9 @@ def test_age_prune_still_runs(db, monkeypatch):
                "VALUES ('2000-01-01 00:00:00', 'INFO', 'ancient')")
     db.execute("INSERT INTO log_entries (level, message) VALUES ('INFO', 'fresh')")
     db.commit()
-    monkeypatch.setattr(log_handler, "_last_prune", 0.0)
+    # An hour ago on the monotonic clock, which counts from host boot: 0.0
+    # is not "long ago" on a runner up for under an hour.
+    monkeypatch.setattr(log_handler, "_last_prune", time.monotonic() - log_handler._PRUNE_INTERVAL - 1)
     log_handler.SQLiteHandler()._maybe_prune()
     msgs = [r["message"] for r in db.execute("SELECT message FROM log_entries")]
     assert msgs == ["fresh"]

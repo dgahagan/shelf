@@ -6898,6 +6898,21 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   still matches.
 - **Status:** active.
 
+## G171 — When a test forces an interval check by zeroing a `time.monotonic()` timestamp
+
+- **Rule:** to make "the interval has passed" true, set the stored timestamp to
+  `time.monotonic() - INTERVAL - 1`, never to `0.0`.
+- **Why:** `time.monotonic()` counts from an arbitrary point, which on Linux
+  is host boot. `0.0` means "long ago" only on a machine up for longer than
+  the interval. A workstation up for days passes; a fresh CI runner, up for
+  minutes, fails. The test is green locally and red only in CI.
+- **Evidence:** 0.96.0 release, 2026-11-29: two `tests/test_login_log_bounds.py`
+  prune tests set `log_handler._last_prune = 0.0` against a one-hour interval
+  and failed on the public `test` job after the sync push, before the tag.
+  Reproduced locally by pinning `time.monotonic` to 100.0.
+- **Verify:** `grep -rn '_last_prune", 0.0' tests/` prints nothing.
+- **Status:** active. Lint candidate (the grep above).
+
 ## Graveyard
 
 Retired entries land here with a one-line reason (refactored away, lint
