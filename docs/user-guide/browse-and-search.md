@@ -61,7 +61,7 @@ Filter chips along the top, all combinable:
 
 | Filter | Values |
 |---|---|
-| **Search** | Free text over title, author, ISBN, series, publisher |
+| **Search** | Free text over title, author, ISBN or barcode, series, publisher |
 | **Type** | Book, audiobook, eBook, DVD / Blu-ray, CD, comic, Manga, video game |
 | **Location** | Any location, or "no location" |
 | **Status** | Follows the Type filter: Want to read / Reading / Read for books, Want to watch / Watching / Watched for DVDs, Want to play / Playing / Played for video games. With no type chosen it shows Want to / In progress / Finished, and one Finished choice spans every type |
@@ -152,5 +152,5 @@ the filter to operate on a whole set.
 ## Search tips
 
 - Search is substring, case-insensitive: `tolk` finds Tolkien.
-- Type an ISBN to jump straight to that item.
+- Type an ISBN, or the barcode of a game or disc, to jump straight to that item.
 - Series filter lives on the [Series](series.md) page rather than here.

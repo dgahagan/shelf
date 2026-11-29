@@ -445,6 +445,22 @@ When a provider answered with a server error, the **Not found** card keeps its
 add-by-hand form and says the miss may not be genuine. Its badge reads **try
 again**, and the camera overlay shows that same text.
 
+Some things no database knows: a school workbook, a flip book, a local print.
+Instead of typing it in now, tap **Save anyway** on the **Not found** card. Shelf
+files the barcode itself as the title, at the location chosen on the scan page,
+tagged **Unresolved** (in the library's language), and keeps the Amazon
+preview cover when the card showed one. Filter Browse by that tag later to
+complete them.
+
+### Owning two
+
+Scanning something you already have reports **duplicate** and changes nothing,
+so a second pass over a shelf never doubles the library. When you really own
+two, tap **+ Another copy** on the duplicate card: Shelf adds a physical copy at
+the location chosen on the scan page, and the card turns into **copy added**
+with the copy's number and place. An item filed without a location first gets
+a copy for the one already there, so it ends up with two.
+
 ## Tips
 
 - A barcode that looks up wrong? Open the item, hit **Edit**, fix it, and use

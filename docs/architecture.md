@@ -1574,7 +1574,9 @@ that **a queued scan is never lost**: the client removes a flushed code from
 its queue on the response, so a bare refusal would destroy the scan. A code
 that fails the value stage is therefore saved the same way a failed metadata
 lookup is — a bare wishlist row with `isbn` NULL and the raw code (bounded to
-32 characters) in the title — and returned as `unreadable` for the page to
+32 characters) in the title, under "Unreadable barcode", or "Not a book
+barcode (ISBN)" when the code is a valid non-ISBN EAN/UPC (both in the
+library's language) — and returned as `unreadable` for the page to
 count. The other half of the contract is what the client may do with an
 answer. Every result, on every branch, echoes the string the client sent as
 `code` and carries the row's real `owned` as a boolean; the page indexes each
