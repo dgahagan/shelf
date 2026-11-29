@@ -100,6 +100,68 @@ def test_two_copy_item_shows_add_and_per_row_edit_controls(live_server, authed_p
     assert_page_clean(authed_page)
 
 
+@pytest.mark.parametrize("width", [1280, 390], ids=["desktop", "phone"])
+@pytest.mark.parametrize("line_ending", ["\n", "\r\n", "\r"], ids=["lf", "crlf", "cr"])
+def test_copy_notes_assign_save_cancel_and_clear(live_server, authed_page, width, line_ending):
+    from app.services.item_copies import insert_copy
+
+    data_dir = live_server["data_dir"]
+    item_id = insert_item(data_dir, title=f"Copy notes {width}", media_type="book", isbn=None)
+    stored_note = line_ending + "Stored note" + line_ending
+    conn = sqlite3.connect(str(data_dir / "shelf.db"))
+    try:
+        first = insert_copy(conn, {"item_id": item_id, "copy_number": 1, "is_primary": 1,
+                                   "notes": "Other copy's inscription"})
+        second = insert_copy(conn, {"item_id": item_id, "copy_number": 2,
+                                    "notes": stored_note, "condition": "My own grade"})
+        conn.commit()
+    finally:
+        conn.close()
+
+    page = authed_page
+    page.set_viewport_size({"width": width, "height": 844})
+    page.goto(f"{live_server['url']}/item/{item_id}")
+    page.get_by_test_id(f"edit-copy-{second}").click()
+    notes = page.get_by_label("Notes", exact=True)
+    expect(notes).to_have_value("\nStored note\n")
+    page.get_by_label("Condition", exact=True).fill("Changed condition only")
+    with page.expect_response(lambda r: r.url.endswith(f"/copies/{second}") and r.request.method == "POST"):
+        page.get_by_test_id("save-copy").click()
+    assert _copy_row(data_dir, second)["notes"] == stored_note
+    page.get_by_test_id(f"edit-copy-{second}").click()
+    notes = page.get_by_label("Notes", exact=True)
+    expect(notes).to_have_value("\nStored note\n")
+    typed = "Signed copy\n<script>window.copyNoteRan = true</script> & a loose page"
+    notes.fill(typed)
+    with page.expect_response(lambda r: r.url.endswith(f"/copies/{second}/assign-code")):
+        page.get_by_test_id("assign-copy-code").click()
+    expect(page.get_by_label("Notes", exact=True)).to_have_value(typed)
+    assert _copy_row(data_dir, second)["notes"] == stored_note
+    assert _copy_row(data_dir, second)["copy_barcode"].startswith("SHF-")
+
+    with page.expect_response(lambda r: r.url.endswith(f"/copies/{second}") and r.request.method == "POST"):
+        page.get_by_test_id("save-copy").click()
+    assert _copy_row(data_dir, second)["notes"] == typed
+    assert _copy_row(data_dir, second)["condition"] == "Changed condition only"
+    expect(page.locator("#item-copies .whitespace-pre-wrap").filter(has_text="Signed copy")).to_be_visible()
+    assert page.evaluate("typeof window.copyNoteRan") == "undefined"
+
+    page.get_by_test_id(f"edit-copy-{second}").click()
+    expect(page.get_by_label("Notes", exact=True)).to_have_value(typed)
+    page.get_by_label("Notes", exact=True).fill("Discard this draft")
+    with page.expect_response(lambda r: r.url.endswith(f"/items/{item_id}/copies")):
+        page.get_by_test_id("cancel-copy").click()
+    assert _copy_row(data_dir, second)["notes"] == typed
+
+    page.get_by_test_id(f"edit-copy-{second}").click()
+    page.get_by_label("Notes", exact=True).fill("")
+    with page.expect_response(lambda r: r.url.endswith(f"/copies/{second}") and r.request.method == "POST"):
+        page.get_by_test_id("save-copy").click()
+    assert _copy_row(data_dir, second)["notes"] is None
+    assert _copy_row(data_dir, first)["notes"] == "Other copy's inscription"
+    assert_page_clean(page)
+
+
 def test_add_copy_creates_secondary_and_leaves_primary_and_seam_unchanged(
     live_server, authed_page
 ):

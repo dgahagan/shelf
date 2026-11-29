@@ -6,6 +6,12 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Edit notes on an individual physical copy.** The existing copy panel now
+  offers multiline Notes, separate from the shared item notes. Assign code keeps
+  unsaved notes in the panel; Save, Cancel and explicit clearing work as expected.
+
 ## [0.96.0] - 2026-11-29
 
 Shelf now checks where a request came from, not only what it carries. A
