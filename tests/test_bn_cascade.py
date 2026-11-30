@@ -8,7 +8,7 @@ import httpx
 import pytest
 import respx
 
-from app.services import bn, googlebooks, hardcover, openlibrary, provider_result
+from app.services import bn, bne, googlebooks, hardcover, openlibrary, provider_result
 
 ISBN = "9788375780635"
 FIXTURE = Path(__file__).parent / "fixtures" / f"bn_{ISBN}.json"
@@ -185,6 +185,8 @@ async def test_non_polish_groups_never_call_bn(isbn, fallbacks, monkeypatch):
 
     national = AsyncMock()
     monkeypatch.setattr(bn, "lookup", national)
+    # The Spain neighbour now has its own national leg. Keep the test offline.
+    monkeypatch.setattr(bne, "lookup", AsyncMock(return_value=provider_result.no_match("bne")))
     ol, _, _ = fallbacks
     ol.return_value = provider_result.found("openlibrary", {"title": "Unchanged fallback"})
     metadata, source, _, _ = await items_common._lookup_metadata(isbn, None, None)

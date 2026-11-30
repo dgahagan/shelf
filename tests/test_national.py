@@ -1,7 +1,7 @@
 """Tests for app.services.national — prefix-provider registry and the shared
 MARC <-> ISO 639-1 language mapper. Pure logic, no app/db needed (see G14)."""
 
-from app.services import bn, bnf, dnb, kb, neodb, oszk, porbase, sbn
+from app.services import bn, bne, bnf, dnb, kb, neodb, oszk, porbase, sbn
 from app.services.national import (
     PREFIX_PROVIDERS,
     SEARCH_LANGS,
@@ -51,7 +51,7 @@ class TestProviderFor:
 
     def test_polish_group_does_not_swallow_neighbours(self):
         assert provider_for("9788200000000") is None
-        assert provider_for("9788408175940") is None
+        assert provider_for("9788408175940") is bne
 
     def test_italian_group_978_88_returns_sbn(self):
         assert provider_for("9788842092995") is sbn
@@ -73,11 +73,14 @@ class TestProviderFor:
         assert provider_for("9788535914849") is None  # 978-85 Brazil
         assert provider_for("9789730000000") is None  # 978-973 Romania
 
-    def test_spanish_group_is_not_routed_to_sbn(self):
-        # 978-84 (Spain) must NOT match. A 4-digit "9788" key would pass this
-        # test's sibling positives above but wrongly swallow Spain, Brazil and
-        # Czech/Slovak — the 5-digit "97888" key is what keeps it out.
-        assert provider_for("9788400000000") is None
+    def test_spain_groups_return_bne(self):
+        assert provider_for("9788496689091") is bne  # 978-84
+        assert provider_for("9791370090036") is bne  # 979-13
+
+    def test_spain_groups_do_not_swallow_neighbours(self):
+        assert provider_for("9788375780635") is bn  # 978-83 Poland
+        assert provider_for("9788535914849") is None  # 978-85 Brazil
+        assert provider_for("9791221200454") is sbn  # 979-12 Italy
 
     def test_brazilian_group_is_not_routed_to_sbn(self):
         # 978-85 (Brazil) — same 4-vs-5-digit trap as the Spain case above.

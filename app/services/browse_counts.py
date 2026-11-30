@@ -25,6 +25,7 @@ SOURCE_LABELS = {
     "openlibrary": "Open Library",
     "oszk": "OSZK NEKTÁR",
     "porbase": "PORBASE",
+    "bne": "BNE",
     "bnf": "BnF",
     "neodb": "NeoDB",
     "google": "Google Books",

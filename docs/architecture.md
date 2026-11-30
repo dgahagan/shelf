@@ -662,14 +662,16 @@ the next boot re-indexes everything.
 The national leg is a registry, `services/national.py`: unhyphenated ISBN-13
 registration-group prefixes mapped to provider modules, resolved by
 **longest** prefix match, so a narrow key can coexist with a broader one. It
-currently serves eight providers — **BnF** (`services/bnf.py`, UNIMARC over SRU at
+currently serves nine providers — **BnF** (`services/bnf.py`, UNIMARC over SRU at
 `catalogue.bnf.fr`) for the French-language 978-2 group and 979-10, **DNB** (`services/dnb.py`, MARC21 over SRU)
 for 978-3, **OSZK NEKTÁR** (`services/oszk.py`, HUNMARC over Z39.50 at
 `tagetes2.oszk.hu:1616/ANY`) for the Hungarian 978-615 and 978-963 groups,
 **BN** (`services/bn.py`, MARC JSON from the public, keyless CC0 catalogue at
 `data.bn.org.pl`) for the Polish 978-83 group,
 **SBN** (`services/sbn.py`, flat JSON over ICCU's OPAC endpoint) for the Italian
-978-88 and 979-12, **KB** (`services/kb.py`, SPARQL over the Nederlandse
+978-88 and 979-12, **BNE** (`services/bne.py`, MARC21 over the public SRU endpoint
+at `catalogo.bne.es`) for Spain-issued 978-84 and 979-13, **KB**
+(`services/kb.py`, SPARQL over the Nederlandse
 Bibliografie Totaal) for the Dutch 978-90 and 978-94 groups, **PORBASE**
 (`services/porbase.py`, Dublin Core XML from the `urn.porbase.org` resolver) for
 the Portuguese 978-972 and 978-989 groups, and **NeoDB** (`services/neodb.py`,
@@ -681,6 +683,13 @@ and an `<error>` body, marks non-sorting articles with literal `?` or `<>`, and
 mixes real series with "Fora de colecção" in `dc:relation`, so the client strips
 the markers and reads no series. Keys are as wide as the group: the Italian `97888` and `97912` and Dutch `97890` and `97894` use
 five digits so neighbouring registration groups are not captured.
+The BNE SRU lookup is free, requires no credentials, and its catalogue metadata
+is licensed under CC0. It supplies bibliographic fields only; it is not a cover,
+description or series source. Its one-second host pacing is Shelf policy, not a
+published BNE limit. **Hardcover enrichment and the existing cover cascade are
+unchanged**; Hardcover matching remains ISBN-based. These registration groups
+are Spain-issued ISBNs, not a promise of coverage for every Spanish-language
+book worldwide.
 All providers build stored bibliographic strings through
 `services/bib_normalize.py`, so text is NFC and comparable.
 An ISBN in no registered group skips the leg entirely and costs no request.
@@ -701,7 +710,7 @@ NEKTÁR uses `yaz-client` and `pymarc`; it paces each query against
 the requested edition. Its five-second query timeout and provider diagnostics
 stay server-side, while the scan surface receives only the normal provider
 outcome and `oszk` identifier.
-**The covers cascade and picker below are unchanged by this**: BN, BnF, OSZK, SBN and KB
+**The covers cascade and picker below are unchanged by this**: BN, BnF, OSZK, SBN, BNE and KB
 contribute no cover source, and the DNB cover rung is a separate hand-written
 prefix test in `services/covers.py`, not a read of this registry. NeoDB returns a
 `cover_url` the way Google Books does, so its image is tried at the existing

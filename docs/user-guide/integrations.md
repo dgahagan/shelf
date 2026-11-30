@@ -159,7 +159,8 @@ You will notice this only where Google Books is actually reached, which is
 less often than it sounds. It is the **last** book source tried on an ISBN
 scan — behind the national bibliographies (the Deutsche Nationalbibliothek for
 978-3 ISBNs, the Servizio Bibliotecario Nazionale for Italian 978-88 and
-979-12 ones), Open Library, and Hardcover — so it answers for the books the
+979-12 ones, and the Biblioteca Nacional de España for Spain-issued 978-84
+and 979-13 ISBNs), Open Library, and Hardcover — so it answers for the books the
 others missed. It also backs
 synopsis lookups and book cover search. If Open Library is answering your
 scans, a key will change nothing you can see; if you regularly scan books
@@ -225,11 +226,24 @@ wishlist price-drop digest and the release-radar digest. See
 
 Open Library, Google Books (anonymous by default), Amazon cover images, UPC Item DB,
 the Deutsche Nationalbibliothek for German ISBNs, the Bibliothèque nationale
-de France for French ones, and the Servizio Bibliotecario Nazionale for Italian
-ones, and the Biblioteka Narodowa for Polish ones. Apart from credentials you
-explicitly configure, lookups send only the ISBN or UPC — never your account,
-collection or personal data. Requests to every provider are paced to its
-published rate limit. UPC Item DB's free tier is
+de France for French ones, the Servizio Bibliotecario Nazionale for Italian
+ones, the Biblioteka Narodowa for Polish ones, and the Biblioteca Nacional de
+España (BNE) for Spain-issued 978-84 and 979-13 ISBNs.
+
+BNE lookup uses its public SRU catalogue endpoint
+([service information](https://www.bne.es/es/perfiles/bibliotecarios/suministro-registros/descarga-sru));
+it is free and needs no credentials. BNE catalogue metadata is offered under
+[CC0](https://www.bne.es/es/aviso-legal). These ISBN groups indicate publications
+registered for Spain, not all books written in Spanish or all Spanish-language
+editions worldwide. Shelf uses BNE for bibliographic metadata only; do not
+expect covers, descriptions or series. Existing Hardcover enrichment and cover
+lookup remain unchanged, and Hardcover matching remains ISBN-based. Shelf's
+conservative one-second outbound pacing is its own policy, not a BNE-published
+rate limit.
+
+Apart from credentials you explicitly configure, lookups send only the ISBN
+or UPC — never your account, collection or personal data. Requests to every provider are paced using
+published limits or conservative Shelf defaults. UPC Item DB's free tier is
 the tightest of them at six lookups a minute, so Shelf leaves ten seconds
 between consecutive barcode lookups: scanning a stack of discs or games is
 deliberately unhurried. One scan on its own never waits, and ISBNs are not

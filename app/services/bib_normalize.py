@@ -178,6 +178,10 @@ MARC_TO_ISO639_1: dict[str, str] = {
     "ces": "cs",
     "nor": "no",
     "hun": "hu",
+    "cat": "ca",
+    "glg": "gl",
+    "eus": "eu",
+    "baq": "eu",
 }
 
 

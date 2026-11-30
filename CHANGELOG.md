@@ -14,6 +14,10 @@ All notable changes to Shelf are documented here. The format follows
 - **Edit notes on an individual physical copy.** The existing copy panel now
   offers multiline Notes, separate from the shared item notes. Assign code keeps
   unsaved notes in the panel; Save, Cancel and explicit clearing work as expected.
+- **Metadata lookup for Spain-issued ISBNs.** Shelf checks the Biblioteca
+  Nacional de España first for 978-84 and 979-13 ISBNs, without an API key.
+  If BNE has no matching edition or is unavailable, the usual sources are
+  tried.
 
 ## [0.96.0] - 2026-11-29
 
