@@ -5025,6 +5025,12 @@ EOF
 
 ## G105 — When writing a query that reads `items` or `item_copies`
 
+- **Widened by Households 1a (2026-11-30):** the same lint now maps *every*
+  tenant table to a household-scoped `*_live` view and adds two write rules
+  (an `INSERT` into a household table names `household_id`; an `UPDATE` or
+  `DELETE` on one carries the household predicate). Every allowlist entry
+  names its household class. Read the counts from the script, never from here.
+
 - **Rule:** read through the relation's view, never the physical table. Both
   views are created per connection in `get_db()`:
   - `items_live` — `items` where `deleted_at IS NULL`.
@@ -6936,27 +6942,6 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Verify:** `grep -rn '_last_prune", 0.0' tests/` prints nothing.
 - **Status:** active. Lint candidate (the grep above).
 
-## G172 — When a unit test asserts the bytes the `/covers` mount serves
-
-- **Rule:** point the mount at the test's own `COVERS_DIR` first. The
-  `/covers` `StaticFiles` mount resolves its directory once, at the first
-  import of `app.main`, so in a pytest worker that imported the app during an
-  earlier test it serves *that* test's tmp directory, not this one's. Patch
-  the mounted instance (`next(r for r in app.routes if r.name == "covers").app`)
-  with `monkeypatch.setattr(mount, "directory", covers.COVERS_DIR)` and the
-  same for `all_directories = [covers.COVERS_DIR]`, as
-  `tests/test_covers_gate.py::_mount_serves_this_tests_dir` does.
-- **Why:** the test passes alone and 404s under `make test`'s parallel
-  workers, depending on which file imported the app first — the CLAUDE.md
-  "Config import trap" in a form conftest's stale-constant sweep cannot reach,
-  because the frozen value lives on a Starlette object, not a module global.
-- **Evidence:** SR-covers T7 (`fb314d44`, 2026-11-29): the signed-in cases in
-  `tests/test_covers_gate.py` passed in isolation and failed 4-of-4 in the
-  full suite. `tests/test_static_caching.py::_covers_mount_directory` meets
-  the same trap by writing into the mount's directory instead.
-- **Verify:** `grep -n "all_directories" tests/test_covers_gate.py` (expect a hit).
-- **Status:** active.
-
 ## G173 — When one test needs both an admin session and an anonymous request
 
 - **Rule:** create everything the admin must create **first**, then call
@@ -6975,10 +6960,89 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Verify:** `grep -n "def _anon" tests/test_share_cover.py`.
 - **Status:** active.
 
+## G174 — When code opens a connection and then enters `household_scope()`
+
+- **Rule:** the household scope is fixed when a connection opens. `get_db()`
+  copies the `current_household` contextvar into the connection's TEMP
+  `_scope` once, at open, so `with household_scope(hid):` must *enclose* the
+  `get_db()` it means to scope. A loop over households reads
+  `household.all_household_ids(db)` on one connection, closes it, and opens a
+  new connection per household inside the scope. The only writer that
+  changes a connection's scope mid-transaction is the boot connection's
+  `household.set_scope`.
+- **Why:** a scope entered after the connection opened changes the
+  contextvar and nothing else: every view on that connection still reads the
+  old household (or none, and an empty library). It fails quietly, as an
+  empty page, not as an error.
+- **Evidence:** Households 1a T2 (`f0558015`, 2026-11-30):
+  `tests/test_household_scope.py::test_the_scope_is_fixed_when_the_connection_opens`.
+  T3's share route resolves the link on one connection and reads the page on
+  a second, scoped one, for this reason.
+- **Verify:** `python -m pytest tests/test_household_scope.py -q`.
+- **Status:** active.
+
+## G175 — When a test or seed helper calls an app service on a bare `sqlite3.connect`
+
+- **Rule:** give the connection a household scope first. A service that reads
+  through a `*_live` view, or carries the household predicate, sees nothing on
+  a connection with no TEMP `_scope`, and fails with `no such table:
+  temp._scope` where it reads `_scope` directly. In E2E use
+  `tests/e2e/conftest.py::scoped_connect(db_path)`; in a unit test use
+  `get_db()` inside `household.household_scope(1)` (the suite's ambient
+  household is 1 already).
+- **Why:** raw-SQL seeding *into* tables is fine (columns default to household
+  1); it is calling *app code* on the raw connection that breaks.
+- **Evidence:** Households 1a, the T13 phase-boundary E2E run (2026-11-30):
+  8 failures in `test_author_filter`, `test_card_creator_links` and
+  `test_creator_caption_prefix`, all seeding through
+  `author_index.reindex_item` on `sqlite3.connect`. Fixed in `be7e82a7`.
+- **Verify:** `grep -rn "sqlite3.connect" tests/e2e/*.py | grep -v conftest` —
+  read each hit that is followed by an `app.services` call.
+- **Status:** active.
+
+## G176 — When a lost-race handler re-reads the winning row while the uniques are global
+
+- **Rule:** under 13a the identifier uniques (ISBN/UPC slots, names, copy
+  barcodes) span every household, but every read is scoped. An `except
+  sqlite3.IntegrityError:` that re-reads the winner through a view finds
+  nothing when another household won, and its `if existing is None: raise`
+  becomes a 500. Refuse first instead: the funnels raise
+  `IdentifierHeldElsewhere` (an `ItemValueError`) before the first write, and
+  every add path already answers an `ItemValueError`. A new add path must
+  catch it, or let its existing `ItemValueError` arm do so.
+- **Why:** design decision 14 said "let the INSERT raise and the caller's
+  lost-race handler answers". Every handler re-read through the scoped view,
+  so none could answer.
+- **Evidence:** Households 1a T12 (`fbd19831`, 2026-11-30):
+  `tests/test_household_collisions.py` found scan add, manual add, the Store
+  queue and the ABS sync all ending in 500 before the funnel refusal.
+- **Verify:** `python -m pytest tests/test_household_collisions.py -q`.
+- **Status:** active until 13b makes the uniques per household; then retire.
+
+## G177 — When adding an entry to an allowlist dict literal in `scripts/check_items_live.py`
+
+- **Rule:** search the dict for the path key before adding one. A second
+  `"app/…/x.py": {…}` key in the same literal silently replaces the first —
+  Python keeps the last — and the shadowed entries vanish without a mismatch
+  (the lint only checks entries it can see).
+- **Why:** the shadowed reads then show up as violations far from the edit, or
+  not at all if the new entry happens to span them.
+- **Evidence:** Households 1a T14 (2026-11-30): a new
+  `"app/services/romm_records.py"` key shadowed the existing one; caught by
+  the violation it uncovered, then merged.
+- **Verify:** `python3 -c "import ast;t=ast.parse(open('scripts/check_items_live.py').read());print([k.value for n in ast.walk(t) if isinstance(n,ast.Dict) for k in n.keys if isinstance(k,ast.Constant) and [x.value for x in n.keys if isinstance(x,ast.Constant)].count(k.value)>1])"` (expect `[]`).
+- **Status:** active. **Lint candidate:** fold that duplicate-key check into
+  `scripts/check_items_live.py` itself.
+
 ## Graveyard
 
 Retired entries land here with a one-line reason (refactored away, lint
 fully covers it, etc.) so future sessions don't re-learn stale rules.
+
+- **G172 — a unit test asserting the bytes the `/covers` mount serves had to
+  repoint the mount's frozen directory** (retired 2026-11-30, Households 1a
+  T13). There is no mount any more: `/covers/{name}` is a route that resolves
+  `covers.COVERS_DIR` per call, so the per-test directory is the one served.
 
 - **G94 — running the full E2E suite many times in one session exhausts a
   third-party trial quota** (retired 2026-09-10 by issue #123). The E2E suite

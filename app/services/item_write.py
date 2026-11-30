@@ -77,7 +77,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any, Iterable, Mapping
 
-from app import i18n
+from app import household, i18n
 from app.config import MEDIA_TYPES, STATUS_MEDIA_TYPES, canonical_media_type
 from app.database import get_game_platforms
 from app.services import author_index
@@ -87,6 +87,7 @@ from app.services import lists
 from app.services import tags
 from app.services import trash
 from app.services.write_targets import (  # noqa: F401 — re-exported
+    IdentifierHeldElsewhere,
     IdentifierInTrash,
     ItemValueError,
     UnknownLocationError,
@@ -135,9 +136,9 @@ class InvalidWishlisted(ItemValueError):
 #: of behaviour rather than only of the spelling a source pin can grep for:
 #: without it, `update_item_fields(db, id, {"deleted_at": ...})` would reach
 #: the column through the ordinary update path.
-_MANAGED = frozenset({"id", "deleted_at"})
+_MANAGED = frozenset({"id", "deleted_at", "household_id"})
 #: On update, `created_at` joins the list: it is set once, by SQLite.
-_MANAGED_ON_UPDATE = frozenset({"id", "created_at", "deleted_at"})
+_MANAGED_ON_UPDATE = frozenset({"id", "created_at", "deleted_at", "household_id"})
 
 # Cached column set for the `items` table. Read from the live schema rather
 # than hardcoded, so this cannot drift from SCHEMA/MIGRATIONS the way a
@@ -410,6 +411,28 @@ def was_restored(item_id) -> bool:
     return isinstance(item_id, ItemId) and item_id.restored
 
 
+def _refuse_held_elsewhere(db, isbn, upc, media_type, exclude_id=None) -> None:
+    """Raise `IdentifierHeldElsewhere` when another household's row holds the
+    `(isbn, media_type)` or `(upc, media_type)` slot this write claims.
+
+    The uniques are global in 13a, so without this the write reaches the
+    database, raises `IntegrityError`, and every caller's lost-race re-read
+    (through the scoped views) finds nothing and re-raises a 500. Physical
+    reads: they predict the global constraint, and answer only yes or no, so
+    nothing about the holder leaves this function (decision 14, G107).
+    """
+    media_type = media_type or "book"
+    for field, value in (("isbn", isbn), ("upc", upc)):
+        if value is None or (field == "isbn" and not value):
+            continue
+        if db.execute(
+            f"SELECT 1 FROM items WHERE {field} = ? AND media_type = ? "
+            f"AND household_id != (SELECT household_id FROM temp._scope) AND id IS NOT ? LIMIT 1",
+            (value, media_type, exclude_id),
+        ).fetchone():
+            raise IdentifierHeldElsewhere(field, value)
+
+
 def _trashed_twin(db, values: Mapping[str, Any]):
     """The trashed row holding a slot this insert is about to claim, or None.
 
@@ -432,6 +455,11 @@ def _trashed_twin(db, values: Mapping[str, Any]):
     while NULL claims none.
 
     No identifier in the write means no lookup and no cost.
+
+    **Only the current household's rows** (Households 1a, decision 14). The
+    constraint is still global in 13a, so another household's trashed twin
+    is not found, the `INSERT` raises `IntegrityError`, and the caller's
+    existing lost-race answer applies. Nothing restores or names that row.
     """
     media_type = values.get("media_type") or "book"
 
@@ -440,7 +468,7 @@ def _trashed_twin(db, values: Mapping[str, Any]):
         row = db.execute(
             "SELECT id, title FROM items "
             "WHERE isbn = ? AND media_type = ? AND deleted_at IS NOT NULL "
-            "LIMIT 1",
+            "AND household_id = (SELECT household_id FROM temp._scope) LIMIT 1",
             (isbn, media_type),
         ).fetchone()
         if row is not None:
@@ -451,7 +479,7 @@ def _trashed_twin(db, values: Mapping[str, Any]):
         row = db.execute(
             "SELECT id, title FROM items "
             "WHERE upc = ? AND media_type = ? AND deleted_at IS NOT NULL "
-            "LIMIT 1",
+            "AND household_id = (SELECT household_id FROM temp._scope) LIMIT 1",
             (upc, media_type),
         ).fetchone()
         if row is not None:
@@ -559,6 +587,12 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
     """
     values: dict[str, Any] = dict(fields or {})
     values.update(kwargs)
+    # The household the row belongs to: the connection's scope, never the
+    # caller's (`household_id` is managed). No scope raises before the first
+    # write (G85), as `HouseholdScopeMissing`, not an IntegrityError.
+    household_id = household.scope_id(db)
+    # Default tags another household owns refuse the add before any write.
+    tags.require_pending_available(db)
     wishlisted = _pop_wishlisted(values)
 
     if not values.get("title"):
@@ -579,6 +613,8 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
     # The collision-with-Trash rule. It runs after validation — so the slot is
     # looked up with the canonical ISBN, not the caller's spelling — and
     # **before the first write**, so a refusal leaves nothing behind (G85).
+    _refuse_held_elsewhere(db, values.get("isbn"), values.get("upc"),
+                           values.get("media_type"))
     hit = _trashed_twin(db, values)
     if hit is not None:
         row, field = hit
@@ -604,11 +640,11 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
         # this is reachable (G18). Fall through to the INSERT and let the
         # constraint answer, rather than returning an id we did not restore.
 
-    names = list(values)
+    names = [*values, "household_id"]
     placeholders = ", ".join("?" for _ in names)
     cursor = db.execute(
         f"INSERT INTO items ({', '.join(names)}) VALUES ({placeholders})",
-        [values[n] for n in names],
+        [*(values[n] for n in values), household_id],
     )
     item_id = ItemId(cursor.lastrowid)
     if "location_id" in values:
@@ -691,7 +727,8 @@ def trashed_title(db, item_id: int) -> str | None:
     in the template (G58).
     """
     row = db.execute(
-        "SELECT title FROM items WHERE id = ? AND deleted_at IS NOT NULL",
+        "SELECT title FROM items WHERE id = ? AND deleted_at IS NOT NULL "
+        "AND household_id = (SELECT household_id FROM temp._scope)",
         (item_id,),
     ).fetchone()
     return row["title"] if row else None
@@ -740,11 +777,13 @@ def refuse_trash_collision(db, where: str, where_params: list[Any],
         media_type = (
             values["media_type"] if "media_type" in values else row["media_type"]
         ) or "book"
+        _refuse_held_elsewhere(db, isbn, upc, media_type, exclude_id=row["id"])
 
         if isbn:
             hit = db.execute(
                 "SELECT id, title FROM items WHERE isbn = ? AND media_type = ? "
-                "AND deleted_at IS NOT NULL AND id != ?",
+                "AND deleted_at IS NOT NULL AND id != ? "
+                "AND household_id = (SELECT household_id FROM temp._scope)",
                 (isbn, media_type, row["id"]),
             ).fetchone()
             if hit is not None:
@@ -760,7 +799,8 @@ def refuse_trash_collision(db, where: str, where_params: list[Any],
         if upc is not None:
             hit = db.execute(
                 "SELECT id, title FROM items WHERE upc = ? AND media_type = ? "
-                "AND deleted_at IS NOT NULL AND id != ?",
+                "AND deleted_at IS NOT NULL AND id != ? "
+                "AND household_id = (SELECT household_id FROM temp._scope)",
                 (upc, media_type, row["id"]),
             ).fetchone()
             if hit is not None:
@@ -796,7 +836,8 @@ def _execute_update(db, fields: Mapping[str, Any], where: str,
     assignments = [f"{n} = ?" for n in values]
     assignments.append("updated_at = datetime('now')")
     db.execute(
-        f"UPDATE items SET {', '.join(assignments)} WHERE {where}",
+        f"UPDATE items SET {', '.join(assignments)} "
+        f"WHERE ({where}) AND household_id = {household.SCOPE_SQL}",
         [*(values[n] for n in values), *where_params],
     )
     return values
@@ -907,7 +948,7 @@ def trash_item(db, item_id: int, *, at: str | None = None) -> bool:
     cursor = db.execute(
         "UPDATE items SET deleted_at = COALESCE(?, datetime('now')), "
         "updated_at = datetime('now') "
-        "WHERE id = ? AND deleted_at IS NULL",
+        "WHERE id = ? AND deleted_at IS NULL AND household_id = (SELECT household_id FROM temp._scope)",
         (at, item_id),
     )
     trash.invalidate(db)
@@ -935,7 +976,7 @@ def restore_item(db, item_id: int) -> bool:
     """
     cursor = db.execute(
         "UPDATE items SET deleted_at = NULL, updated_at = datetime('now') "
-        "WHERE id = ? AND deleted_at IS NOT NULL",
+        "WHERE id = ? AND deleted_at IS NOT NULL AND household_id = (SELECT household_id FROM temp._scope)",
         (item_id,),
     )
     restored = cursor.rowcount > 0

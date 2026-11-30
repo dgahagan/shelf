@@ -111,7 +111,7 @@ class TestDismiss:
         db.commit()
         admin_client.post("/api/trash/nag/dismiss")
         # A second process, or a restart: nothing in memory, the row remains.
-        trash._cache = None
+        trash._cache = {}
         assert BANNER not in _page(admin_client)
 
     def test_the_banner_returns_after_a_purge_lowered_the_count(self, admin_client, db):

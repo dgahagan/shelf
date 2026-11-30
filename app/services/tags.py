@@ -22,7 +22,8 @@ import sqlite3
 from contextlib import contextmanager
 from contextvars import ContextVar
 
-from app import config, i18n
+from app import config, household, i18n
+from app.services.write_targets import ItemValueError
 
 MAX_TAG_LENGTH = 40
 
@@ -35,7 +36,7 @@ def normalize_tag(name: str) -> str:
 
 def get_item_tags(db, item_id: int) -> list:
     return db.execute(
-        "SELECT t.id, t.name FROM item_tags it JOIN tags t ON it.tag_id = t.id "
+        "SELECT t.id, t.name FROM item_tags it JOIN tags_live t ON it.tag_id = t.id "
         "WHERE it.item_id = ? ORDER BY t.name COLLATE NOCASE",
         (item_id,),
     ).fetchall()
@@ -52,13 +53,13 @@ def get_all_tags(db, media_type=None) -> list:
     """
     if media_type is None:
         return db.execute(
-            "SELECT t.id, t.name, COUNT(il.id) AS count FROM tags t "
+            "SELECT t.id, t.name, COUNT(il.id) AS count FROM tags_live t "
             "LEFT JOIN item_tags it ON it.tag_id = t.id "
             "LEFT JOIN items_live il ON il.id = it.item_id "
             "GROUP BY t.id ORDER BY t.name COLLATE NOCASE"
         ).fetchall()
     return db.execute(
-        "SELECT t.id, t.name, t.media_type, COUNT(il.id) AS count FROM tags t "
+        "SELECT t.id, t.name, t.media_type, COUNT(il.id) AS count FROM tags_live t "
         "LEFT JOIN item_tags it ON it.tag_id = t.id "
         "LEFT JOIN items_live il ON il.id = it.item_id "
         "WHERE t.media_type IS NULL OR t.media_type = ? "
@@ -92,16 +93,33 @@ def get_or_create_tag(db, name: str, media_type=None) -> int:
     its scope is never updated, even if this call asked for a different
     one."""
     db.execute(
-        "INSERT OR IGNORE INTO tags (name, media_type) VALUES (?, ?)",
-        (name, media_type),
+        "INSERT OR IGNORE INTO tags (name, media_type, household_id) VALUES (?, ?, ?)",
+        (name, media_type, household.scope_id(db)),
     )
-    row = db.execute("SELECT id FROM tags WHERE name = ?", (name,)).fetchone()
+    row = db.execute("SELECT id FROM tags_live WHERE name = ?", (name,)).fetchone()
+    if row is None:
+        # The insert was ignored and the scoped lookup sees nothing: another
+        # household owns the name, and the name stays globally unique.
+        raise TagNameTaken(name)
     return row["id"]
+
+
+def require_available(db, names) -> None:
+    """Raise `TagNameTaken` if any of `names` belongs to another household.
+    Writes nothing, so a caller runs it before the record's first write."""
+    for name in names:
+        if db.execute("SELECT 1 FROM tags_live WHERE name = ?", (name,)).fetchone():
+            continue
+        if db.execute("SELECT 1 FROM tags WHERE name = ?", (name,)).fetchone():
+            raise TagNameTaken(name)
 
 
 def attach_tags(db, item_id: int, names) -> None:
     """Additively associate each name in `names` with `item_id`, creating
-    any tag that does not exist yet (global scope)."""
+    any tag that does not exist yet (global scope). A name another household
+    owns raises `TagNameTaken` before any tag is written."""
+    names = list(names)
+    require_available(db, names)
     for name in names:
         tag_id = get_or_create_tag(db, name)
         db.execute(
@@ -129,6 +147,7 @@ def gc_orphans(db, tag_ids) -> None:
     for tag_id in tag_ids:
         db.execute(
             "DELETE FROM tags WHERE id = ? "
+            f"AND household_id = {household.SCOPE_SQL} "
             "AND NOT EXISTS (SELECT 1 FROM item_tags WHERE tag_id = ?)",
             (tag_id, tag_id),
         )
@@ -140,7 +159,7 @@ def tag_ids_for_names(db, names) -> list:
     not a tag must not make it one."""
     out = []
     for name in names:
-        row = db.execute("SELECT id FROM tags WHERE name = ?", (name,)).fetchone()
+        row = db.execute("SELECT id FROM tags_live WHERE name = ?", (name,)).fetchone()
         if row:
             out.append(row["id"])
     return out
@@ -180,6 +199,7 @@ def bulk_tag(db, item_ids, add, remove) -> int:
     if missing:
         raise UnknownItems(missing)
 
+    require_available(db, add)
     add_ids = [get_or_create_tag(db, name) for name in add]
     remove_ids = tag_ids_for_names(db, remove)
     changed = set()
@@ -209,6 +229,21 @@ class DuplicateTag(TagError):
     pass
 
 
+class TagNameTaken(ItemValueError, TagError):
+    """The name is another household's tag. Tag names stay globally unique,
+    so this household cannot take it. An `ItemValueError`, so every add path
+    that already answers a bad value answers this too."""
+
+    code = "tag_name_taken"
+    field = "tags"
+
+    def __init__(self, name: str):
+        super().__init__(
+            i18n.gettext("The tag “%(name)s” is already in use and cannot be added") % {"name": name},
+            value=name,
+        )
+
+
 class TagNotFound(TagError):
     pass
 
@@ -232,7 +267,8 @@ def update_tag(db, tag_id: int, name: str, media_type) -> None:
         raise InvalidScope()
     try:
         cursor = db.execute(
-            "UPDATE tags SET name = ?, media_type = ? WHERE id = ?",
+            "UPDATE tags SET name = ?, media_type = ? WHERE id = ? "
+            f"AND household_id = {household.SCOPE_SQL}",
             (name, media_type, tag_id),
         )
     except sqlite3.IntegrityError:
@@ -245,8 +281,14 @@ def delete_tag(db, tag_id: int) -> None:
     """Delete one tag and every association it has, including those on
     trashed items. `item_tags` would go by ON DELETE CASCADE too; deleting
     them explicitly keeps this independent of the foreign_keys pragma."""
+    if db.execute("SELECT 1 FROM tags_live WHERE id = ?", (tag_id,)).fetchone() is None:
+        raise TagNotFound()
     db.execute("DELETE FROM item_tags WHERE tag_id = ?", (tag_id,))
-    cursor = db.execute("DELETE FROM tags WHERE id = ?", (tag_id,))
+    cursor = db.execute(
+        "DELETE FROM tags WHERE id = ? "
+        f"AND household_id = {household.SCOPE_SQL}",
+        (tag_id,),
+    )
     if cursor.rowcount == 0:
         raise TagNotFound()
 
@@ -265,7 +307,7 @@ def tags_for_items(db, ids) -> dict:
         placeholders = ",".join("?" for _ in chunk)
         rows = db.execute(
             "SELECT item_tags.item_id AS item_id, tags.name AS name "
-            "FROM item_tags JOIN tags ON tags.id = item_tags.tag_id "
+            "FROM item_tags JOIN tags_live AS tags ON tags.id = item_tags.tag_id "
             f"WHERE item_tags.item_id IN ({placeholders}) "
             "ORDER BY item_tags.item_id, tags.name COLLATE NOCASE",
             chunk,
@@ -288,7 +330,7 @@ def list_tags_with_counts(db) -> list:
         "COUNT(il.id) AS count, "
         "SUM(CASE WHEN t.media_type IS NOT NULL AND il.media_type IS NOT NULL "
         "AND il.media_type != t.media_type THEN 1 ELSE 0 END) AS out_of_scope_count "
-        "FROM tags t "
+        "FROM tags_live t "
         "LEFT JOIN item_tags it ON it.tag_id = t.id "
         "LEFT JOIN items_live il ON il.id = it.item_id "
         "GROUP BY t.id ORDER BY t.name COLLATE NOCASE"
@@ -333,7 +375,7 @@ def suggestion_payload(db) -> list:
     out = [
         {"name": row["name"], "media_type": row["media_type"], "starter": False}
         for row in db.execute(
-            "SELECT name, media_type FROM tags ORDER BY name COLLATE NOCASE"
+            "SELECT name, media_type FROM tags_live ORDER BY name COLLATE NOCASE"
         ).fetchall()
     ]
     for media_type in config.TAG_SUGGESTIONS:
@@ -362,6 +404,14 @@ def default_tags(raw):
     finally:
         holder["names"] = []
         _pending.reset(token)
+
+
+def require_pending_available(db) -> None:
+    """Refuse, before an insert's first write, default tags another household
+    owns. A no-op outside a `default_tags` block."""
+    holder = _pending.get()
+    if holder and holder["names"]:
+        require_available(db, holder["names"])
 
 
 def attach_pending(db, item_id: int) -> None:

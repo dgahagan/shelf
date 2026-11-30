@@ -99,7 +99,10 @@ Notes:
   Shelf keeps working under a URL sub-path.
 - Reads of `items` go through the `items_live` view and reads of `item_copies`
   through `copies_live`, never the physical tables (`make check-deleted`
-  enforces both, matching `JOIN` as well as `FROM`). Writes stay on the physical
+  enforces both, matching `JOIN` as well as `FROM`). The same holds for every
+  tenant table (`locations_live`, `tags_live`, …), and a write to a table with a
+  `household_id` column names it or carries the household predicate — see
+  `docs/architecture.md`, *Households*. Writes stay on the physical
   tables, and so do the few reads that exist to predict a UNIQUE violation —
   a trashed row still holds its unique slot (`GOTCHAS.md` G107).
 - Templates must stay compatible with the Alpine.js CSP build

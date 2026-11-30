@@ -3765,6 +3765,8 @@ class TestApiTokensStayOut:
             "INSERT INTO users (username, password, display_name, role)"
             " VALUES ('tok', 'x', 'Tok', 'admin')"
         ).lastrowid
+        from tests.conftest import _add_member
+        _add_member(db, user_id)
         db.execute(
             "INSERT INTO api_tokens (user_id, name, token_hash, prefix)"
             " VALUES (?, 'Archive Probe Token', 'hash-probe-1', 'shf_probe')",

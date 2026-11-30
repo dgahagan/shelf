@@ -19,6 +19,9 @@ class SQLiteHandler(logging.Handler):
 
     Uses its own connection per emit() call to avoid threading/async issues
     with shared connections. Only captures INFO+ by default.
+
+    `log_entries` is instance data, not tenant data, so it needs no
+    household scope.
     """
 
     def emit(self, record: logging.LogRecord) -> None:

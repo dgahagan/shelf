@@ -35,7 +35,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
 
-from app import i18n
+from app import household, i18n
 from app import config
 from app.services import isbn as isbn_svc
 from app.services import item_copies
@@ -94,7 +94,7 @@ def _tags_by_item(db) -> dict[int, list[str]]:
     """Map real item id -> list of tag names, NOCASE-sorted."""
     rows = db.execute(
         "SELECT item_tags.item_id AS item_id, tags.name AS name "
-        "FROM item_tags JOIN tags ON tags.id = item_tags.tag_id "
+        "FROM item_tags JOIN tags_live tags ON tags.id = item_tags.tag_id "
         "ORDER BY item_tags.item_id, tags.name COLLATE NOCASE"
     ).fetchall()
     out: dict[int, list[str]] = {}
@@ -153,7 +153,9 @@ def _copies_by_item(db) -> dict[int, list[dict]]:
         "c.notes AS notes, "
         "c.copy_barcode AS copy_barcode, "
         "c.deleted_at AS deleted_at "
-        "FROM item_copies c LEFT JOIN locations "
+        "FROM item_copies c JOIN items i ON i.id = c.item_id "
+        "AND i.household_id = (SELECT household_id FROM temp._scope) "
+        "LEFT JOIN locations_live locations "
         "ON locations.id = c.location_id "
         "ORDER BY c.item_id, c.copy_number, c.id"
     ).fetchall()
@@ -366,14 +368,20 @@ def _import_copies(db, real_id: int, copies: list[dict] | None, get_location_id,
         barcode = (copy.get("copy_barcode") or "").strip() or None
         if barcode:
             clash = db.execute(
-                "SELECT item_id FROM item_copies WHERE copy_barcode = ?",
+                # The global UNIQUE on copy_barcode; another household's
+                # holder is not named (Households 1a).
+                "SELECT c.item_id AS item_id, "
+                "(SELECT household_id FROM items WHERE id = c.item_id) = (SELECT household_id FROM temp._scope) AS ours "
+                "FROM item_copies c WHERE c.copy_barcode = ?",
                 (barcode,),
             ).fetchone()
             if clash:
+                holder = (f"item {clash['item_id']}" if clash["ours"]
+                          else "another library on this server")
                 errors.append(
                     f"Archive item {archive_id} ({title!r}): copy "
                     f"{copy['copy_number']} imported without barcode "
-                    f"{barcode!r} — already used by item {clash['item_id']}"
+                    f"{barcode!r} — already used by {holder}"
                 )
                 barcode = None
         fields["copy_barcode"] = barcode
@@ -411,7 +419,8 @@ def _build_items(db) -> tuple[list[dict], dict[int, int], list[tuple[str, Path]]
     rows = db.execute(
         "SELECT i.*, locations.name AS location_name, "
         f"{lists.WISHLISTED_SQL} AS wishlisted "
-        "FROM items i LEFT JOIN locations ON locations.id = i.location_id "
+        "FROM items i LEFT JOIN locations_live locations ON locations.id = i.location_id "
+        "WHERE i.household_id = (SELECT household_id FROM temp._scope) "
         "ORDER BY i.id"
     ).fetchall()
     tags_map = _tags_by_item(db)
@@ -457,7 +466,7 @@ def _build_items(db) -> tuple[list[dict], dict[int, int], list[tuple[str, Path]]
 
 def _fetch_locations(db) -> list[dict]:
     rows = db.execute(
-        "SELECT name, sort_order FROM locations ORDER BY sort_order, name COLLATE NOCASE"
+        "SELECT name, sort_order FROM locations_live ORDER BY sort_order, name COLLATE NOCASE"
     ).fetchall()
     return [{"name": r["name"], "sort_order": r["sort_order"]} for r in rows]
 
@@ -468,28 +477,32 @@ def _fetch_tags(db) -> list[dict]:
     # the same answer and always will be. FORMAT_VERSION stays 1: the key is
     # additive and an older Shelf ignores it.
     rows = db.execute(
-        "SELECT name, media_type FROM tags ORDER BY name COLLATE NOCASE"
+        "SELECT name, media_type FROM tags_live ORDER BY name COLLATE NOCASE"
     ).fetchall()
     return [{"name": r["name"], "media_type": r["media_type"]} for r in rows]
 
 
 def _fetch_borrowers(db) -> list[dict]:
-    rows = db.execute("SELECT name FROM borrowers ORDER BY name COLLATE NOCASE").fetchall()
+    rows = db.execute("SELECT name FROM borrowers_live ORDER BY name COLLATE NOCASE").fetchall()
     return [{"name": r["name"]} for r in rows]
 
 
 def _fetch_series(db) -> list[dict]:
     rows = db.execute(
         "SELECT name, description, source, complete, hc_total, hc_missing, "
-        "hc_checked_at, updated_at FROM series_meta ORDER BY name COLLATE NOCASE"
+        "hc_checked_at, updated_at FROM series_meta_live ORDER BY name COLLATE NOCASE"
     ).fetchall()
     return [dict(r) for r in rows]
 
 
 def _fetch_reading_log(db, id_map: dict[int, int]) -> list[dict]:
     rows = db.execute(
-        "SELECT item_id, status, date_started, date_finished, notes, created_at "
-        "FROM reading_log ORDER BY id"
+        "SELECT r.item_id AS item_id, r.status AS status, r.date_started AS date_started, "
+        "r.date_finished AS date_finished, r.notes AS notes, r.created_at AS created_at "
+        # The physical items, scoped: a trashed item's reading log rides
+        # with it, as the archive carries Trash.
+        "FROM reading_log r JOIN items i ON i.id = r.item_id "
+        "WHERE i.household_id = (SELECT household_id FROM temp._scope) ORDER BY r.id"
     ).fetchall()
     out = []
     for r in rows:
@@ -512,7 +525,8 @@ def _fetch_checkouts(db, id_map: dict[int, int]) -> list[dict]:
         "SELECT checkouts.item_id AS item_id, borrowers.name AS borrower, "
         "checkouts.checked_out, checkouts.due_date, checkouts.checked_in, "
         "checkouts.notes, checkouts.created_at "
-        "FROM checkouts JOIN borrowers ON borrowers.id = checkouts.borrower_id "
+        "FROM checkouts_live checkouts JOIN borrowers_live borrowers "
+        "ON borrowers.id = checkouts.borrower_id "
         "ORDER BY checkouts.id"
     ).fetchall()
     out = []
@@ -534,7 +548,7 @@ def _fetch_checkouts(db, id_map: dict[int, int]) -> list[dict]:
 
 def _fetch_valuation_history(db) -> list[dict]:
     rows = db.execute(
-        "SELECT total_value, priced_count, created_at FROM valuation_history ORDER BY id"
+        "SELECT total_value, priced_count, created_at FROM valuation_history_live ORDER BY id"
     ).fetchall()
     return [dict(r) for r in rows]
 
@@ -872,16 +886,58 @@ def _get_or_create_by_name(db, table: str, name: str | None, extra: dict | None 
     name = (name or "").strip()
     if not name:
         return None
-    row = db.execute(f"SELECT id FROM {table} WHERE name = ? COLLATE NOCASE", (name,)).fetchone()
+    # This household's row only (Households 1a). A name another household
+    # owns is refused before the first write by `_refuse_foreign_names`.
+    row = db.execute(
+        f"SELECT id FROM {table} WHERE name = ? COLLATE NOCASE "
+        f"AND household_id = {household.SCOPE_SQL}",
+        (name,),
+    ).fetchone()
     if row:
         return row["id"]
-    cols = ["name"] + list((extra or {}).keys())
-    values = [name] + list((extra or {}).values())
+    cols = ["name", "household_id"] + list((extra or {}).keys())
+    values = [name, household.scope_id(db)] + list((extra or {}).values())
     placeholders = ", ".join("?" for _ in cols)
     cursor = db.execute(
         f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({placeholders})", values
     )
     return cursor.lastrowid
+
+
+def _foreign_names(db) -> dict[str, set[str]]:
+    """Casefolded names another household owns, per name-keyed table.
+
+    The name uniques are still global in 13a, so a name another household
+    owns cannot be created here: the INSERT would raise mid-import. These
+    sets let `apply_plan` refuse such a name before its first write (G85).
+    One query per table. 13b's per-household uniques retire the need.
+    """
+    out: dict[str, set[str]] = {}
+    for table in ("locations", "tags", "borrowers", "series_meta"):
+        rows = db.execute(
+            f"SELECT name FROM {table} WHERE household_id != {household.SCOPE_SQL}"
+        ).fetchall()
+        out[table] = {(r["name"] or "").strip().casefold() for r in rows}
+    return out
+
+
+def _item_foreign_name(item: dict, foreign: dict[str, set[str]]) -> str | None:
+    """The first name this archive item reaches that another household owns."""
+    def owned(table, name):
+        key = (name or "").strip().casefold() if isinstance(name, str) else ""
+        return name if key and key in foreign[table] else None
+
+    hit = owned("locations", item.get("location"))
+    if hit:
+        return hit
+    _media, tag_names = _item_media_and_tags(item)
+    for tag in tag_names:
+        if owned("tags", tag):
+            return tag
+    for copy in item.get("copies") or []:
+        if isinstance(copy, dict) and owned("locations", copy.get("location")):
+            return copy.get("location")
+    return None
 
 
 def _merge_series(db, series_list: list[dict]) -> None:
@@ -893,18 +949,18 @@ def _merge_series(db, series_list: list[dict]) -> None:
         if not name:
             continue
         existing = db.execute(
-            "SELECT name FROM series_meta WHERE name = ? COLLATE NOCASE", (name,)
+            "SELECT name FROM series_meta_live WHERE name = ? COLLATE NOCASE", (name,)
         ).fetchone()
         if existing:
             continue
         db.execute(
             "INSERT INTO series_meta (name, description, source, complete, "
-            "hc_total, hc_missing, hc_checked_at, updated_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "hc_total, hc_missing, hc_checked_at, updated_at, household_id) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 name, s.get("description"), s.get("source"), s.get("complete"),
                 s.get("hc_total"), s.get("hc_missing"), s.get("hc_checked_at"),
-                s.get("updated_at"),
+                s.get("updated_at"), household.scope_id(db),
             ),
         )
 
@@ -1012,7 +1068,9 @@ def _existing_names(db, kind: str) -> set[str]:
     read-only equivalent, and it costs one query per table instead of one per
     candidate name."""
     table = _NAME_LOOKUP_TABLES[kind]
-    rows = db.execute(f"SELECT name FROM {table}").fetchall()
+    rows = db.execute(
+        f"SELECT name FROM {table} WHERE household_id = {household.SCOPE_SQL}"
+    ).fetchall()
     return {(r["name"] or "").strip().casefold() for r in rows}
 
 
@@ -1062,7 +1120,8 @@ def _trashed_twin_lookup(db, *, title: str, isbn_val: str | None,
     if isbn_val:
         row = db.execute(
             "SELECT id, cover_path FROM items WHERE isbn = ? AND media_type = ? "
-            "AND deleted_at IS NOT NULL AND id <= ? ORDER BY id LIMIT 1",
+            "AND deleted_at IS NOT NULL AND id <= ? AND household_id = (SELECT household_id FROM temp._scope) "
+            "ORDER BY id LIMIT 1",
             (isbn_val, media, max_id),
         ).fetchone()
         if row is not None:
@@ -1070,7 +1129,8 @@ def _trashed_twin_lookup(db, *, title: str, isbn_val: str | None,
     if upc is not None:
         row = db.execute(
             "SELECT id, cover_path FROM items WHERE upc = ? AND media_type = ? "
-            "AND deleted_at IS NOT NULL AND id <= ? ORDER BY id LIMIT 1",
+            "AND deleted_at IS NOT NULL AND id <= ? AND household_id = (SELECT household_id FROM temp._scope) "
+            "ORDER BY id LIMIT 1",
             (upc, media, max_id),
         ).fetchone()
         if row is not None:
@@ -1080,7 +1140,8 @@ def _trashed_twin_lookup(db, *, title: str, isbn_val: str | None,
             "SELECT id, cover_path FROM items WHERE (isbn IS NULL OR isbn = '') "
             "AND media_type = ? AND title = ? COLLATE NOCASE "
             "AND COALESCE(authors, '') = ? COLLATE NOCASE "
-            "AND deleted_at IS NOT NULL AND id <= ? ORDER BY id LIMIT 1",
+            "AND deleted_at IS NOT NULL AND id <= ? AND household_id = (SELECT household_id FROM temp._scope) "
+            "ORDER BY id LIMIT 1",
             (media, title, authors or "", max_id),
         ).fetchone()
         if row is not None:
@@ -1421,7 +1482,7 @@ def plan_archive(db, reader: ArchiveReader, mode: str = "skip") -> dict:
             note_name("borrowers", r.get("borrower"))
 
     vh_rows = library.get("valuation_history") or []
-    vh_local = db.execute("SELECT COUNT(*) AS c FROM valuation_history").fetchone()["c"]
+    vh_local = db.execute("SELECT COUNT(*) AS c FROM valuation_history_live").fetchone()["c"]
 
     return {
         "mode": mode,
@@ -1592,6 +1653,33 @@ def apply_plan(db, reader: ArchiveReader, plan: dict, selection: dict | None = N
     # name) even if no item happens to reference it first — but only when the
     # selection actually applies item work. With both creates and updates
     # switched off, apply must leave the database exactly as it found it.
+    # Names another household owns (Households 1a). A top-level name, or a
+    # loan's borrower, refuses the whole import here, before anything is
+    # written. A name only one item reaches fails that item, at the top of its
+    # loop below, before its first write (G85).
+    # Only the sections this apply will write (diff review DR5): a name in a
+    # deselected section is never claimed, so it cannot block the rest.
+    foreign = _foreign_names(db)
+    item_work = sel["include_creates"] or sel["include_updates"]
+
+    def _names(section, key):
+        return [(x or {}).get(key) for x in library.get(section) or [] if isinstance(x, dict)]
+
+    top_level = []
+    if item_work:
+        top_level += [("locations", n) for n in _names("locations", "name")]
+        top_level += [("tags", n) for n in _names("tags", "name")]
+        top_level += [("borrowers", n) for n in _names("borrowers", "name")]
+        top_level += [("series_meta", n) for n in _names("series", "name")]
+    if sel["checkouts"]:
+        top_level += [("borrowers", n) for n in _names("checkouts", "borrower")]
+    for table, name in top_level:
+        if isinstance(name, str) and name.strip().casefold() in foreign[table]:
+            raise ArchiveError(
+                i18n.gettext("This archive names “%(name)s”, which another library on this server already uses.")
+                % {"name": name.strip()}
+            )
+
     if sel["include_creates"] or sel["include_updates"]:
         for loc in library.get("locations") or []:
             get_location_id(loc.get("name"))
@@ -1626,6 +1714,13 @@ def apply_plan(db, reader: ArchiveReader, plan: dict, selection: dict | None = N
             if _ref_key(archive_id) in refused_refs:
                 errors.append(
                     f"Archive item {archive_id}: {refused_refs[_ref_key(archive_id)]}"
+                )
+                continue
+
+            clash = _item_foreign_name(item, foreign) if item_work else None
+            if clash:
+                errors.append(
+                    f"Archive item {archive_id}: “{clash}” is used by another library on this server"
                 )
                 continue
 
@@ -1981,6 +2076,17 @@ def apply_plan(db, reader: ArchiveReader, plan: dict, selection: dict | None = N
             if borrower_id is None:
                 errors.append(f"Checkout for archive item {row.get('item_id')}: missing borrower name")
                 continue
+            # `checkouts` has no household column: the loan belongs to its
+            # item's. Confirm both ends are this household's, in this
+            # transaction. The physical items, scoped, because a trashed
+            # item's loan is exported and so must import.
+            if not db.execute(
+                "SELECT 1 FROM items WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)", (new_id,)
+            ).fetchone() or not db.execute(
+                "SELECT 1 FROM borrowers_live WHERE id = ?", (borrower_id,)
+            ).fetchone():
+                errors.append(f"Checkout for archive item {row.get('item_id')}: not in this library")
+                continue
             db.execute(
                 "INSERT INTO checkouts (item_id, borrower_id, checked_out, due_date, "
                 "checked_in, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -2000,15 +2106,16 @@ def apply_plan(db, reader: ArchiveReader, plan: dict, selection: dict | None = N
     if vh_rows and not sel["valuation_history"]:
         deselected["valuation_history"] += len(vh_rows)
     elif vh_rows:
-        existing_count = db.execute("SELECT COUNT(*) AS c FROM valuation_history").fetchone()["c"]
+        existing_count = db.execute("SELECT COUNT(*) AS c FROM valuation_history_live").fetchone()["c"]
         if existing_count == 0:
             for row in vh_rows:
                 db.execute(
-                    "INSERT INTO valuation_history (total_value, priced_count, created_at) "
-                    "VALUES (?, ?, ?)",
+                    "INSERT INTO valuation_history (total_value, priced_count, created_at, "
+                    "household_id) VALUES (?, ?, ?, ?)",
                     (
                         row.get("total_value"), row.get("priced_count"),
                         row.get("created_at") if _present(row.get("created_at")) else _sql_now(db),
+                        household.scope_id(db),
                     ),
                 )
         else:

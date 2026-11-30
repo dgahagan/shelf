@@ -103,6 +103,19 @@ def _setup_page(request: Request, error: str | None, profile: str = "standard"):
     })
 
 
+
+# users.role → household_members.role (Households 1a). Nothing reads the
+# membership role until 14; it is written so 14 inherits the right value.
+_MEMBER_ROLE = {"admin": "owner", "editor": "member", "viewer": "viewer"}
+
+
+def _add_membership(db, user_id: int, household_id: int, role: str) -> None:
+    db.execute(
+        "INSERT INTO household_members (household_id, user_id, role) VALUES (?, ?, ?)",
+        (household_id, user_id, _MEMBER_ROLE[role]),
+    )
+
+
 @router.get("/setup")
 async def setup_page(request: Request):
     if get_user_count() > 0:
@@ -145,10 +158,12 @@ async def setup(
         db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT 1 FROM users LIMIT 1").fetchone():
             return RedirectResponse(url="/login", status_code=303)
-        db.execute(
+        cur = db.execute(
             "INSERT INTO users (username, password, display_name, role) VALUES (?, ?, ?, 'admin')",
             (username, hashed, display_name),
         )
+        # The first user owns the first library, in the same transaction.
+        _add_membership(db, cur.lastrowid, 1, "admin")
         # Same transaction as the admin row: no install holds an admin and
         # half a profile (G118). No logging in here (G3).
         features.apply_profile(db, profile)
@@ -194,10 +209,12 @@ async def create_user(
     hashed = await run_in_threadpool(hash_password, password)
     try:
         with get_db() as db:
-            db.execute(
+            cur = db.execute(
                 "INSERT INTO users (username, password, display_name, role) VALUES (?, ?, ?, ?)",
                 (username, hashed, display_name, role),
             )
+            # Into the creating admin's library (Households 1a).
+            _add_membership(db, cur.lastrowid, request.state.user["household_id"], role)
     except sqlite3.IntegrityError:
         logger.warning("Failed to create user '%s': username already exists", username)
         return {"ok": False, "message": i18n.gettext("Username already exists")}
@@ -231,6 +248,11 @@ async def update_user_role(
         db.execute(
             "UPDATE users SET role = ?, token_version = token_version + 1, updated_at = datetime('now') WHERE id = ?",
             (role, user_id),
+        )
+        # The two roles stay in step until 14 splits them (decision 17).
+        db.execute(
+            "UPDATE household_members SET role = ? WHERE user_id = ?",
+            (_MEMBER_ROLE[role], user_id),
         )
 
     logger.info("User id=%d role changed to '%s' by user '%s'", user_id, role, current_user["username"])

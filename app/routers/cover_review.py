@@ -62,10 +62,10 @@ _QUEUE_COLUMNS = """
     i.publish_year, i.platform, i.isbn, i.cover_edition_language, i.bgg_id,
     COALESCE(
         (SELECT l.name FROM copies_live c
-           JOIN locations l ON l.id = c.location_id
+           JOIN locations_live l ON l.id = c.location_id
           WHERE c.item_id = i.id AND c.location_id IS NOT NULL
           ORDER BY c.id LIMIT 1),
-        (SELECT l.name FROM locations l
+        (SELECT l.name FROM locations_live l
           WHERE l.id = i.location_id
             AND NOT EXISTS (SELECT 1 FROM copies_live c2 WHERE c2.item_id = i.id))
     ) AS location_name

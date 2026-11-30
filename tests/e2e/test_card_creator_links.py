@@ -1,4 +1,3 @@
-import sqlite3
 
 import pytest
 from playwright.sync_api import expect
@@ -13,7 +12,9 @@ def _seed(server, suffix):
 
     raw = 'Creator <safe> & Name, Other Person - translator'
     item = insert_item(server['data_dir'], title='Caption ' + suffix, authors=raw)
-    conn = sqlite3.connect(str(server['data_dir'] / 'shelf.db'))
+    from tests.e2e.conftest import scoped_connect
+
+    conn = scoped_connect(server['data_dir'] / 'shelf.db')
     try:
         author_index.reindex_item(conn, item, raw)
         conn.commit()

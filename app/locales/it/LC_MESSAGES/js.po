@@ -997,84 +997,93 @@ msgstr "La modalità negozio è disattivata su questo Shelf. Le scansioni in cod
 msgid "Sign in to Shelf to sync your queued scans."
 msgstr "Accedi a Shelf per sincronizzare le scansioni in coda."
 
-#: static/js/store.js:201
+#: static/js/store.js:202
 msgid "1 barcode didn't scan cleanly — saved to your wishlist to fix later."
 msgstr "1 codice a barre non è stato letto bene: è nella lista desideri, da sistemare dopo."
 
-#: static/js/store.js:202
+#: static/js/store.js:203
 #, python-brace-format
 msgid "{count} barcodes didn't scan cleanly — saved to your wishlist to fix later."
 msgstr "{count} codici a barre non sono stati letti bene: sono nella lista desideri, da sistemare dopo."
 
-#: static/js/store.js:206
+#: static/js/store.js:207
 msgid "1 restored from Trash."
 msgstr "1 ripristinato dal cestino."
 
-#: static/js/store.js:207
+#: static/js/store.js:208
 #, python-brace-format
 msgid "{count} restored from Trash."
 msgstr "{count} ripristinati dal cestino."
 
-#: static/js/store.js:237
+#: static/js/store.js:215
+msgid "1 book was not saved: another library on this server already has it."
+msgstr ""
+
+#: static/js/store.js:216
+#, python-brace-format
+msgid "{count} books were not saved: another library on this server already has them."
+msgstr ""
+
+#: static/js/store.js:246
 msgid "Already queued for your wishlist."
 msgstr "Già in coda nella lista desideri."
 
-#: static/js/store.js:241
+#: static/js/store.js:250
 msgid "Added to sync queue — syncing now…"
 msgstr "Aggiunto alla coda di sincronizzazione: sincronizzazione in corso…"
 
-#: static/js/store.js:242
+#: static/js/store.js:251
 msgid "Queued — will be added to your wishlist when back online."
 msgstr "In coda: verrà aggiunto alla lista desideri quando torni online."
 
-#: static/js/store.js:266
+#: static/js/store.js:275
 msgid "OWNED"
 msgstr "POSSEDUTO"
 
-#: static/js/store.js:272
+#: static/js/store.js:281
 msgid "ON WISHLIST"
 msgstr "IN LISTA DESIDERI"
 
-#: static/js/store.js:278
+#: static/js/store.js:287
 msgid "NOT IN LIBRARY"
 msgstr "NON IN BIBLIOTECA"
 
-#: static/js/store.js:279
+#: static/js/store.js:288
 #, python-brace-format
 msgid "ISBN {code}"
 msgstr "ISBN {code}"
 
-#: static/js/store.js:295 static/js/store.js:317
+#: static/js/store.js:304 static/js/store.js:326
 msgid "Scan with Camera"
 msgstr "Scansiona con la fotocamera"
 
-#: static/js/store.js:313
+#: static/js/store.js:322
 msgid "Stop Camera"
 msgstr "Ferma la fotocamera"
 
-#: static/js/store.js:323
+#: static/js/store.js:332
 msgid "Camera unavailable — use manual entry."
 msgstr "Fotocamera non disponibile: inserisci il codice a mano."
 
-#: static/js/store.js:363
+#: static/js/store.js:372
 #, python-brace-format
 msgid "{count} titles cached"
 msgstr "{count} titoli in memoria"
 
-#: static/js/store.js:363
+#: static/js/store.js:372
 msgid "No library data cached yet"
 msgstr "Ancora nessun dato della biblioteca in memoria"
 
-#: static/js/store.js:365
+#: static/js/store.js:374
 #, python-brace-format
 msgid "synced {when}"
 msgstr "sincronizzato il {when}"
 
-#: static/js/store.js:367
+#: static/js/store.js:376
 msgid "online"
 msgstr "online"
 
-#: static/js/store.js:367
+#: static/js/store.js:376
 msgid "offline"
 msgstr "offline"
 

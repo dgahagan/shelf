@@ -57,14 +57,14 @@ class TestSaveTrashSettings:
     def test_invalidates_the_cached_count(self, admin_client, db):
         # Prime the cache so trash._cache is populated before the save.
         assert trash.expired_count() == 0
-        assert trash._cache is not None
+        assert 1 in trash._cache
 
         admin_client.post(
             "/api/settings/trash",
             data={"trash_retention_days": "90"},
             follow_redirects=False,
         )
-        assert trash._cache is None
+        assert trash._cache == {}
 
     def test_saving_a_shorter_window_moves_the_count_at_once(self, admin_client, db):
         item_id = _item(db)
@@ -73,7 +73,7 @@ class TestSaveTrashSettings:
         # At the default 180-day window, a row backdated 100 days isn't
         # expired yet — prime the cache on that answer.
         assert trash.expired_count() == 0
-        assert trash._cache is not None
+        assert 1 in trash._cache
 
         response = admin_client.post(
             "/api/settings/trash",

@@ -93,7 +93,13 @@ Middleware, outermost first (`app/main.py`):
    which skip Auth, still follow it. **Auth skips only `/static/` and
    `/share/`** (`_SKIP_AUTH_PREFIXES`). `/covers/` is not among them: a
    cover file needs a session of any role, and is served `Cache-Control:
-   private, no-cache` so no shared cache keeps a copy. The CSRF stage reads
+   private, no-cache` so no shared cache keeps a copy.
+   Auth also opens the request's **household scope** (see *Households*
+   below): its first statement clears the `current_household` contextvar,
+   and once the user resolves it sets the user's household. A signed-in user
+   with no membership gets a plain 403 (`No library membership`) everywhere
+   but the auth paths, so they can still sign out; a bearer with none gets
+   the `/api/v1` 401. The CSRF stage reads
    its own list, `_SKIP_CSRF_PREFIXES`; the two hold the same prefixes today,
    and are separate constants so that editing one is a decision about one. All of this runs unless `SHELF_I18N`
    is an off-word (`i18n.enabled()`); then every request stays English and the
@@ -284,6 +290,66 @@ router-level dependency, so the editor/admin split is visible at each
 decorator. The API is rate-limited and CSRF-checked like any `/api/` route.
 Every mutating Trash route takes `BEGIN IMMEDIATE` before the read that decides
 what to act on.
+
+## Households (the tenancy seam)
+
+Every tenant row belongs to one household. Shelf ships with one,
+`households` row 1 (`Library`), and an upgrade puts every existing row and
+user in it. `household_members` maps users to households with a role
+(`owner`/`member`/`viewer`, kept in step with `users.role`). Nothing in the
+UI creates a second household yet: that and the per-household roles arrive
+with the multi-user release.
+
+**The invariant: every tenant read goes through a scoped `*_live` view; an
+unscoped connection reads nothing.**
+
+- **The scope is per connection.** `get_db()` creates a TEMP table `_scope`
+  on every connection and copies the `current_household` contextvar into it
+  (`app/household.py`), once, when the connection opens. Every scoped view
+  filters on `household_id = (SELECT household_id FROM temp._scope)`, so a
+  connection opened with no household sees an empty library. That is why
+  `household_scope(hid)` must *enclose* the `get_db()` it means to scope: a
+  scope entered after a connection opened does not reach it. The one named
+  exception is the boot connection, which sets each row's household in turn
+  with `household.set_scope` while it merges legacy `kids_book` rows.
+- **Where the scope comes from.** A cookie or bearer request: Auth sets the
+  user's household (`household_id` rides in the user dict, read from the
+  database on every request, never a cookie claim). A share link: the token
+  is resolved on a connection of its own, then the page's reads run inside
+  the link's household. A background pass: it reads every household id,
+  then runs its body once per household inside `household_scope(hid)`; its
+  cadence check, stamp and summary stay instance-wide, outside the loop. A
+  queued cover job carries the household it was queued under. The boot
+  steps (migrations, `author_index.rebuild_all`) cover every household on
+  purpose.
+- **The views.** `items_live` and `copies_live` add the household to their
+  existing trash predicate. Every other tenant table has a view that
+  filters on household only, never on `deleted_at`: `locations_live`,
+  `tags_live`, `borrowers_live`, `series_meta_live`, `share_links_live`,
+  `release_watches_live`, `audit_sessions_live`, `valuation_history_live`,
+  `scan_log_live`, `checkouts_live` (a loan belongs to its item's
+  household, trashed item or not), and `authors_live` and
+  `periodical_publications_live` (global rows, visible where one of this
+  household's items uses them).
+- **Writes.** `insert_item` stamps the connection's household (no caller
+  can pass one), and an `INSERT` into any other direct table names
+  `household_id`. Every `UPDATE` and `DELETE` on a direct table carries the
+  household predicate, even after a scoped read of the same row, so an
+  unscoped connection changes nothing. An upsert's `DO UPDATE` carries
+  `WHERE <table>.household_id = excluded.household_id`.
+- **Unique identifiers stay global, for now.** ISBN/UPC slots, location,
+  tag, borrower and series names, and copy barcodes are still unique across
+  the whole database. A write that would claim a slot another household
+  holds is refused before its first write (`IdentifierHeldElsewhere`, a
+  `TagNameTaken` for a tag name), and the refusal names nothing about the
+  holder. A later release makes these unique per household.
+- **The guard.** `make check-deleted` (`scripts/check_items_live.py`) maps
+  every tenant table to its view and enforces three rules over `app/`: a
+  read goes through the view; an `INSERT` into a direct table names
+  `household_id`; an `UPDATE` or `DELETE` on one carries the household
+  predicate. Every allowlisted physical read states its household class.
+  `tests/test_household_isolation.py` walks every registered route as a
+  second household and fails on a route it cannot classify.
 
 ## Data
 
@@ -1344,7 +1410,8 @@ the queue and walk the reviewer backwards.
 ## Background tasks
 
 Started in the app lifespan, each polling every 5 minutes and reading its
-schedule from `settings`: Audiobookshelf sync, Hardcover reading-status
+schedule from `settings`, and each running its body once per household (see
+*Households*): Audiobookshelf sync, Hardcover reading-status
 sync, overdue-loan reminder digest (ntfy / webhook via `services/notify.py`),
 the wishlist price-alert pass (`services/price_alerts.py`), the release-radar
 pass (`services/release_radar.py`), plus the cover queue worker. All are plain `asyncio` tasks in the one
@@ -2111,7 +2178,9 @@ native navigation and work without JavaScript.
 
 The mirror of the write funnel: **every read of `items` in `app/` goes through
 the `items_live` view, and every read of `item_copies` goes through
-`copies_live`** — never the physical table. `make check-deleted`
+`copies_live`** — never the physical table. Both views are also scoped to the
+connection's household, and the same lint now covers every tenant table (see
+*Households*). `make check-deleted`
 (`scripts/check_items_live.py`, in `checks-fast`) enforces both, and
 `tests/test_items_live_lint.py` runs the same checks inside `make test`, so a
 new direct read fails the suite as well as the lint.
@@ -2269,9 +2338,19 @@ sliding JWTs, per-IP rate limiting (per-token on `/api/v1`, per-network on sign-
 write-only credential fields, allow-listed image hosts for cover downloads,
 `noindex` + unguessable tokens on share links.
 
-**Covers are private to signed-in users.** `/covers/` needs a session, so the
-sequential `<item id>.jpg` names enumerate nothing for an anonymous caller,
-and neither does a `preview_<isbn13>.jpg` left by an unsaved scan. A share
+**Covers are private to signed-in users, and to their household.** `/covers/`
+needs a session, so the sequential `<item id>.jpg` names enumerate nothing for
+an anonymous caller, and neither does a `preview_<isbn13>.jpg` left by an
+unsaved scan. `/covers/{name}` is a route, not a static mount
+(`app/routers/cover_files.py`): `<id>.jpg` is served only when the item is the
+requester's household's and its stored `cover_path` names that file, after a
+real-path check that the file sits inside the covers directory. The lookup
+reads the physical items table with the household predicate rather than
+`items_live`, because the Trash page shows trashed items' covers. The route
+serves through the static handler's `file_response`, so it keeps the ETag
+and answers `If-None-Match` with 304; a plain file response would re-send every
+cover on every Browse page. A preview is served to any session until the
+multi-user release. A share
 visitor reaches only the link's own scope, through
 `/share/{token}/cover/{id}`: the route looks the item up in `items_live` under
 the link's scope, serves the file the row names (never a path built from the

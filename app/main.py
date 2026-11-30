@@ -47,9 +47,9 @@ from fastapi.templating import Jinja2Templates
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
-from starlette.responses import JSONResponse, Response, RedirectResponse
+from starlette.responses import JSONResponse, PlainTextResponse, Response, RedirectResponse
 
-from app import browse_columns, browse_filters, i18n
+from app import browse_columns, browse_filters, household, i18n
 from app import config as app_config
 from app.base_path import BasePathHeadersMiddleware
 from app.body_limit import BodyLimitMiddleware
@@ -274,7 +274,10 @@ async def _bearer_dispatch(request: Request, call_next, header: str) -> Response
     user = api_tokens.resolve(raw) if raw else None
     if not user:
         return _v1_unauthorized("Invalid or revoked API token")
+    if user.get("household_id") is None:
+        return _v1_unauthorized("Invalid or revoked API token")
     request.state.user = user
+    household.current_household.set(user["household_id"])
     return await call_next(request)
 
 
@@ -283,6 +286,12 @@ class AuthMiddleware(BaseHTTPMiddleware):
         from app.auth import get_current_user, should_refresh_token, set_auth_cookie, get_user_count, read_cookie
 
         path = request.url.path
+
+        # The household scope (Households 1a). Cleared first, so no value from
+        # an outer context (the unit suite's ambient household, a reused task)
+        # reaches a route; set below once the user resolves. Every get_db()
+        # the route opens copies it (app/household.py).
+        household.current_household.set(None)
 
         # The UI locale (app/i18n.py), set before call_next so the route and its
         # templates run in this context and read it. The browser's choice first,
@@ -311,6 +320,12 @@ class AuthMiddleware(BaseHTTPMiddleware):
             user = get_current_user(request)
         # Inject user into request state
         request.state.user = user
+        if user:
+            if user.get("household_id") is None and path not in _SKIP_AUTH_PATHS:
+                # A session with no library (decision 6). Not a redirect to
+                # /login, which would loop; /logout stays reachable above.
+                return PlainTextResponse("No library membership", status_code=403)
+            household.current_household.set(user.get("household_id"))
         if i18n_on and user and user.get("language"):
             i18n.current_locale.set(i18n.resolve(user["language"], accept_language))
 
@@ -456,6 +471,21 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         return True
 
 
+def _household_ids() -> list[int]:
+    """Every household, read on a connection of its own and closed.
+
+    A background pass then opens a new connection per household inside
+    `household_scope(hid)`: the scope is fixed when a connection opens
+    (Households 1a, decision 2). One iteration on every install today.
+
+    Each pass checks its cadence once, before this loop, and writes its stamp
+    and summary once, after it. The stamps are instance-wide; inside the loop
+    body the first household's stamp would skip the second.
+    """
+    with get_db() as db:
+        return household.all_household_ids(db)
+
+
 async def _abs_sync_pass() -> bool:
     """One ABS-sync check-and-maybe-run. Returns True when it synced."""
     from app.services import audiobookshelf
@@ -484,7 +514,18 @@ async def _abs_sync_pass() -> bool:
         abs_token_val = get_setting(db, "abs_token")
 
     if abs_url_val and abs_token_val:
-        await audiobookshelf.sync(abs_url_val, abs_token_val)
+        succeeded = 0
+        for hid in _household_ids():
+            try:
+                with household.household_scope(hid):
+                    await audiobookshelf.sync(abs_url_val, abs_token_val)
+                succeeded += 1
+            except Exception:
+                logger.exception("Periodic Audiobookshelf sync failed for household %d", hid)
+        if not succeeded:
+            # Nothing completed: leave the stamp alone so the next poll retries,
+            # as an exception reaching the scheduler did before households.
+            return False
         with get_db() as db:
             db.execute(
                 "INSERT INTO settings (key, value) VALUES ('abs_last_sync', ?) "
@@ -533,7 +574,16 @@ async def _hardcover_sync_pass() -> bool:
 
     token = token or None
     if token:
-        await hc_svc.sync_reading_statuses(token)
+        succeeded = 0
+        for hid in _household_ids():
+            try:
+                with household.household_scope(hid):
+                    await hc_svc.sync_reading_statuses(token)
+                succeeded += 1
+            except Exception:
+                logger.exception("Periodic Hardcover sync failed for household %d", hid)
+        if not succeeded:
+            return False  # retried on the next poll; see the ABS pass
         with get_db() as db:
             db.execute(
                 "INSERT INTO settings (key, value) VALUES ('hc_last_sync', ?) "
@@ -580,7 +630,16 @@ async def check_loan_reminders() -> bool:
         now = time.time()
         if last and last["value"] and now - float(last["value"]) < _LOAN_REMINDER_INTERVAL:
             return False
-        overdue = get_overdue_loans(db)
+
+    # The throttle above is instance-wide; the overdue read is per household,
+    # each on its own scoped connection, gathered into one digest.
+    overdue = []
+    for hid in _household_ids():
+        try:
+            with household.household_scope(hid), get_db() as db:
+                overdue.extend(get_overdue_loans(db))
+        except Exception:
+            logger.exception("Loan reminder read failed for household %d", hid)
 
     if not overdue:
         return False
@@ -647,10 +706,26 @@ async def check_price_alerts() -> bool:
         threshold = price_alerts.get_threshold_pct(db)
         cap = price_alerts.get_nightly_cap(db)
 
-    result = await price_alerts.run_pass(
-        api_key, threshold=threshold, cap=cap,
-        notify_url=notify_url, notify_format=notify_format,
-    )
+    result = {"looked_up": 0, "failed": 0, "failed_status": None, "drops": 0, "sent": False}
+    succeeded = 0
+    for hid in _household_ids():
+        try:
+            with household.household_scope(hid):
+                one = await price_alerts.run_pass(
+                    api_key, threshold=threshold, cap=cap,
+                    notify_url=notify_url, notify_format=notify_format,
+                )
+        except Exception:
+            logger.exception("Price-alert pass failed for household %d", hid)
+            continue
+        succeeded += 1
+        for key in ("looked_up", "failed", "drops"):
+            result[key] += one[key]
+        result["sent"] = result["sent"] or one["sent"]
+        if one["failed_status"] is not None:
+            result["failed_status"] = one["failed_status"]
+    if not succeeded:
+        return False  # no household's pass finished: no stamp, so the next poll retries
     with get_db() as db:
         set_setting(db, "price_alert_last_run", str(now))
         set_setting(db, "price_alert_last_summary", json.dumps({
@@ -716,9 +791,26 @@ async def check_release_radar() -> bool:
         notify_format = get_setting(db, "notify_format") or "ntfy"
         cap = release_radar.get_cap(db)
 
-    result = await release_radar.run_pass(
-        token, cap=cap, notify_url=notify_url, notify_format=notify_format,
-    )
+    result = {"checked": 0, "not_found": 0, "failed": 0, "outcome": "complete",
+              "new": 0, "reminded": 0, "sent": False}
+    succeeded = 0
+    for hid in _household_ids():
+        try:
+            with household.household_scope(hid):
+                one = await release_radar.run_pass(
+                    token, cap=cap, notify_url=notify_url, notify_format=notify_format,
+                )
+        except Exception:
+            logger.exception("Release-radar pass failed for household %d", hid)
+            continue
+        succeeded += 1
+        for key in ("checked", "not_found", "failed", "new", "reminded"):
+            result[key] += one[key]
+        result["sent"] = result["sent"] or one["sent"]
+        if result["outcome"] == "complete":
+            result["outcome"] = one["outcome"]
+    if not succeeded:
+        return False  # no household's pass finished: no stamp, so the next poll retries
     with get_db() as db:
         set_setting(db, "release_radar_last_run", str(now))
         set_setting(db, "release_radar_last_summary", json.dumps(result))
@@ -940,7 +1032,8 @@ app.mount("/static", CacheControlStaticFiles(directory=str(static_dir)), name="s
 class PrivateStaticFiles(CacheControlStaticFiles):
     """`private, no-cache`: revalidated every load, and never kept by a shared cache.
 
-    For the /covers mount only. Covers sit behind a session now (SR-covers), so
+    For covers only: app/routers/cover_files.py serves through its
+    `file_response`, unmounted. Covers sit behind a session now (SR-covers), so
     a proxy must not keep a copy to hand to the next visitor; /static stays
     plain `no-cache`.
     """
@@ -955,7 +1048,10 @@ class PrivateStaticFiles(CacheControlStaticFiles):
 # overwritten in place at a stable path, so they need revalidation too).
 # Behind AuthMiddleware: /covers/ is not in _SKIP_AUTH_PREFIXES.
 COVERS_DIR.mkdir(parents=True, exist_ok=True)
-app.mount("/covers", PrivateStaticFiles(directory=str(COVERS_DIR)), name="covers")
+# Households 1a: a household-scoped route, not a StaticFiles mount, included
+# here, ahead of every other router (G119). app/routers/cover_files.py.
+from app.routers import cover_files  # noqa: E402
+app.include_router(cover_files.router)
 
 # Health check (unauthenticated, for container orchestration)
 @app.get("/health")

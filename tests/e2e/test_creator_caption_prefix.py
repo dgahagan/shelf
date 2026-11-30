@@ -1,4 +1,3 @@
-import sqlite3
 
 import pytest
 from playwright.sync_api import expect
@@ -13,7 +12,9 @@ def test_creator_caption_under_mount(server, browser):
     from app.services import author_index
 
     item = insert_item(server['data_dir'], title='Mounted creator item', authors='Mounted Person')
-    conn = sqlite3.connect(str(server['data_dir'] / 'shelf.db'))
+    from tests.e2e.conftest import scoped_connect
+
+    conn = scoped_connect(server['data_dir'] / 'shelf.db')
     try:
         author_index.reindex_item(conn, item, 'Mounted Person')
         conn.commit()

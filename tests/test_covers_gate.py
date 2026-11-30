@@ -12,23 +12,6 @@ JPEG = b"\xff\xd8\xff\xe0" + b"\x02" * 3000
 MAGIC = (b"\xff\xd8\xff", b"\x89PNG", b"GIF8", b"RIFF")
 
 
-@pytest.fixture(autouse=True)
-def _mount_serves_this_tests_dir(monkeypatch):
-    """Point the /covers mount at this test's COVERS_DIR.
-
-    The mount freezes its directory at the first import of app.main (the
-    "Config import trap" in CLAUDE.md; tests/test_static_caching.py resolves
-    it the same way), so without this the files `_seed` writes are not the
-    ones served once another test file has imported the app first.
-    """
-    from app.main import app
-    from app.services import covers
-
-    mount = next(r for r in app.routes if getattr(r, "name", None) == "covers").app
-    monkeypatch.setattr(mount, "directory", covers.COVERS_DIR)
-    monkeypatch.setattr(mount, "all_directories", [covers.COVERS_DIR])
-
-
 def _seed(db):
     """An item cover, a trashed item's cover and a scan preview, all on disk."""
     from app.services import covers, item_write

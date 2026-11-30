@@ -227,7 +227,7 @@ async def cover_review_dismiss(
         key = seek_key(db, item_id)
         db.execute(
             "UPDATE items SET cover_review_dismissed = 1, "
-            "updated_at = datetime('now') WHERE id = ?",
+            "updated_at = datetime('now') WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)",
             (item_id,),
         )
         nxt = next_from_key(db, key)

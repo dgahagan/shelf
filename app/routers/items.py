@@ -599,6 +599,8 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
         try:
             item_id = items_common._save_item(metadata, isbn13, media_type, location_id,
                                               source, hc_ids, owned=mode != "wishlist")
+        except item_write.ItemValueError as e:  # e.g. a slot or tag another household holds (Households 1a)
+            return templates.TemplateResponse(request, "fragments/scan_result.html", {"status": "error", "isbn": isbn13, "message": str(e)})
         except sqlite3.IntegrityError:
             # A second scan of the same ISBN — a double submit, or two
             # devices — can win the insert during this request's own
@@ -1124,7 +1126,7 @@ async def merge_items(request: Request, _=Depends(require_role("admin"))):
             # happen before the DELETE or the cascade takes the merged row's
             # loans, tags, links and physical copies with it (#86).
             item_merge.reparent_children(db, keep_id, mid)
-            db.execute("DELETE FROM items WHERE id = ?", (mid,))
+            db.execute("DELETE FROM items WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)", (mid,))
             merged += 1
             if fill:
                 update_item_fields(db, keep_id, fill)
@@ -1337,7 +1339,7 @@ async def set_reading_status(request: Request, item_id: int, status: str = Form(
 
         item = db.execute(
             "SELECT i.*, l.name as location_name FROM items_live i "
-            "LEFT JOIN locations l ON i.location_id = l.id WHERE i.id = ?",
+            "LEFT JOIN locations_live l ON i.location_id = l.id WHERE i.id = ?",
             (item_id,),
         ).fetchone()
 
@@ -1361,7 +1363,8 @@ async def set_reading_status(request: Request, item_id: int, status: str = Form(
 
 
 async def _push_status_to_hardcover(item_id: int, status: str):
-    """Background task: push reading status change to Hardcover."""
+    """Background task: push reading status change to Hardcover. Inherits the
+    starting request's household scope (asyncio.create_task copies context)."""
     try:
         with get_db() as db:
             token = get_setting(db, "hardcover_token") or None
@@ -1410,7 +1413,7 @@ async def fetch_synopsis(item_id: int, _=Depends(require_role("editor"))):
     if desc:
         with get_db() as db:
             db.execute(
-                "UPDATE items SET description = ?, updated_at = datetime('now') WHERE id = ?",
+                "UPDATE items SET description = ?, updated_at = datetime('now') WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)",
                 (desc, item_id),
             )
         return {"ok": True}
@@ -1453,7 +1456,7 @@ async def backfill_synopses_stream(request: Request, _=Depends(require_role("adm
                     if desc:
                         with get_db() as db:
                             db.execute(
-                                "UPDATE items SET description = ?, updated_at = datetime('now') WHERE id = ?",
+                                "UPDATE items SET description = ?, updated_at = datetime('now') WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)",
                                 (desc, item["id"]),
                             )
                         results["success"] += 1
@@ -1512,7 +1515,7 @@ async def recent_scans(
     with get_db() as db:
         scans = db.execute(
             "SELECT sl.*, i.id AS live_item_id, i.title, i.authors, i.cover_path "
-            "FROM scan_log sl LEFT JOIN items_live i ON sl.item_id = i.id "
+            "FROM scan_log_live sl LEFT JOIN items_live i ON sl.item_id = i.id "
             "WHERE sl.mode = ? ORDER BY sl.created_at DESC LIMIT 20",
             (mode,),
         ).fetchall()

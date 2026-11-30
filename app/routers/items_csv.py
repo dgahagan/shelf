@@ -53,14 +53,15 @@ async def export_csv(user=Depends(require_role("viewer"))):
             rows = db.execute(
                 f"SELECT i.*, l.name as location_name, {lists.WISHLISTED_SQL} AS wishlisted "
                 "FROM items i "
-                "LEFT JOIN locations l ON i.location_id = l.id "
+                "LEFT JOIN locations_live l ON i.location_id = l.id "
+                "WHERE i.household_id = (SELECT household_id FROM temp._scope) "
                 "ORDER BY i.title"
             ).fetchall()
         else:
             rows = db.execute(
                 f"SELECT i.*, l.name as location_name, {lists.WISHLISTED_SQL} AS wishlisted "
                 "FROM items_live i "
-                "LEFT JOIN locations l ON i.location_id = l.id "
+                "LEFT JOIN locations_live l ON i.location_id = l.id "
                 "ORDER BY i.title"
             ).fetchall()
         # One grouped query for the whole result set — never a per-row query.
@@ -265,6 +266,10 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
                 # SQLite's unordered LIMIT 1 hands back. ORDER BY puts a live
                 # row first when one exists; a trashed row is only acted on
                 # when no live row matches (claude-R4, "live wins").
+                # A tag name another household owns refuses the row before its
+                # first write; the ItemValueError handler below reports it.
+                if norm.get("tags"):
+                    tags_svc.require_available(db, norm["tags"])
                 authors_val = norm["authors"] or ""
                 isbn_pair = isbn_svc.canonical_isbn_pair(isbn_val) if isbn_val else None
                 asin = norm.get("asin")
@@ -281,7 +286,7 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
                     existing = db.execute(
                         "SELECT id, deleted_at FROM items WHERE media_type = ? "
                         "AND isbn IN (?, ?) "
-                        "ORDER BY deleted_at IS NOT NULL, id LIMIT 1",
+                        "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1",
                         (media, isbn13, isbn10),
                     ).fetchone()
                 elif isbn_val:
@@ -304,7 +309,7 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
                     file_key = ("upc", upc, media)
                     existing = db.execute(
                         "SELECT id, deleted_at FROM items WHERE upc = ? AND media_type = ? "
-                        "ORDER BY deleted_at IS NOT NULL, id LIMIT 1",
+                        "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1",
                         (upc, media),
                     ).fetchone()
                 else:
@@ -314,7 +319,7 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
                         "TRIM(title) = TRIM(?) COLLATE NOCASE AND "
                         "TRIM(COALESCE(authors, '')) = TRIM(?) COLLATE NOCASE AND "
                         "media_type = ? AND (isbn IS NULL OR isbn = '') "
-                        "ORDER BY deleted_at IS NOT NULL, id LIMIT 1",
+                        "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1",
                         (title, authors_val, media),
                     ).fetchone()
 

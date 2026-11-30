@@ -47,7 +47,11 @@ async def dismiss_release(
     ___=Depends(require_feature("hardcover")),
 ):
     with get_db() as db:
-        cur = db.execute("UPDATE upcoming_releases SET dismissed = 1 WHERE id = ?", (release_id,))
+        cur = db.execute(
+            "UPDATE upcoming_releases SET dismissed = 1 WHERE id = ? "
+            "AND watch_id IN (SELECT id FROM release_watches_live)",
+            (release_id,),
+        )
         found = cur.rowcount == 1
     if not found:
         return Response(status_code=404, headers={

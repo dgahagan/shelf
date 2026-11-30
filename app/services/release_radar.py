@@ -47,7 +47,7 @@ def select_watches(db, cap: int) -> list:
     """Watches whose series still has a live item: never-checked first, then
     oldest check, ties by id. That order is the round-robin."""
     return db.execute(
-        "SELECT w.id, w.series_name FROM release_watches w "
+        "SELECT w.id, w.series_name FROM release_watches_live w "
         "WHERE EXISTS (SELECT 1 FROM items_live i "
         "WHERE i.series_name = w.series_name COLLATE NOCASE) "
         "ORDER BY w.checked_at IS NOT NULL, w.checked_at ASC, w.id ASC "
@@ -133,7 +133,7 @@ def mark_watch(db, watch_id: int, state: str) -> None:
     """Record an answered check: `ok` or `not_found`, stamped now."""
     db.execute(
         "UPDATE release_watches SET check_state = ?, checked_at = datetime('now') "
-        "WHERE id = ?",
+        "WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)",
         (state, watch_id),
     )
 
@@ -155,7 +155,7 @@ _ROW_SELECT = (
     "SELECT u.id, u.watch_id, u.hc_book_id, u.title, u.authors, u.cover_url, "
     "u.series_position, u.release_date, u.notified_at, u.reminded_at, "
     "w.series_name FROM upcoming_releases u "
-    "JOIN release_watches w ON w.id = u.watch_id "
+    "JOIN release_watches_live w ON w.id = u.watch_id "
     "WHERE u.dismissed = 0 "
 )
 
@@ -222,7 +222,8 @@ def prune(db, today: date) -> int:
     hidden anyway and cannot re-qualify, so its deletion loses nothing."""
     cur = db.execute(
         "DELETE FROM upcoming_releases "
-        "WHERE release_date < date(?, ?) AND dismissed = 0",
+        "WHERE release_date < date(?, ?) AND dismissed = 0 "
+        "AND watch_id IN (SELECT id FROM release_watches_live)",
         (today.isoformat(), f"-{PRUNE_DAYS} days"),
     )
     return cur.rowcount

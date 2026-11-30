@@ -77,7 +77,8 @@ def _existing_record(db, komga_id: str):
     """
     return db.execute(
         "SELECT kr.*, i.source, i.media_type, i.deleted_at FROM komga_records kr "
-        "JOIN items i ON i.id = kr.item_id WHERE kr.komga_id = ?",
+        "JOIN items i ON i.id = kr.item_id WHERE kr.komga_id = ? "
+        "AND i.household_id = (SELECT household_id FROM temp._scope)",
         (komga_id,),
     ).fetchone()
 
@@ -285,7 +286,9 @@ def records_for_item(db, item_id: int) -> list[dict[str, Any]]:
     """Return every Komga holding attached to an item."""
     rows = db.execute(
         "SELECT komga_id, library_id, series_id, kind FROM komga_records "
-        "WHERE item_id = ? ORDER BY library_id, komga_id",
+        # Through its item's household, trashed or not (Households 1a).
+        "WHERE item_id = ? AND item_id IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope)) "
+        "ORDER BY library_id, komga_id",
         (item_id,),
     ).fetchall()
     return [dict(row) for row in rows]
@@ -293,4 +296,7 @@ def records_for_item(db, item_id: int) -> list[dict[str, Any]]:
 
 def detach_record(db, komga_id: str) -> None:
     """Forget a Komga holding without deleting the catalogue item itself."""
-    db.execute("DELETE FROM komga_records WHERE komga_id = ?", (str(komga_id),))
+    db.execute(
+        "DELETE FROM komga_records WHERE komga_id = ? AND item_id IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope))",
+        (str(komga_id),),
+    )

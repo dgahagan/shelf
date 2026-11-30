@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 
 from app import i18n
 from app import features
+from app import household
 from app.auth import require_role
 from app.database import get_db
 from app.services import covers, lists
@@ -66,14 +67,25 @@ def _scope_where(link) -> str:
     return lists.WISHLISTED_SQL if link["scope"] == "wishlist" else "i.owned = 1"
 
 
+def _resolve(token: str):
+    """The link for `token`, read on a connection of its own.
+
+    The token lookup runs before any household exists: an anonymous visitor
+    has none until the link names it. The page's reads then open a new
+    connection inside `household_scope(link["household_id"])`, because the
+    scope is fixed when a connection opens (Households 1a, decision 2).
+    """
+    with get_db() as db:
+        return _link(db, token)
+
+
 @router.get("/share/{token}")
 async def share_page(request: Request, token: str, page: str = ""):
     templates = request.app.state.templates
-    with get_db() as db:
-        link = _link(db, token)
-        if not link:
-            return _not_found()
-
+    link = _resolve(token)
+    if not link:
+        return _not_found()
+    with household.household_scope(link["household_id"]), get_db() as db:
         scope_where = _scope_where(link)
         total = db.execute(
             f"SELECT COUNT(*) FROM items_live i WHERE {scope_where}"
@@ -122,10 +134,10 @@ async def share_cover(token: str, item_id: int):
     page lazily loads up to SHARE_PAGE_SIZE covers, and the token is the
     defence.
     """
-    with get_db() as db:
-        link = _link(db, token)
-        if not link:
-            return _not_found()
+    link = _resolve(token)
+    if not link:
+        return _not_found()
+    with household.household_scope(link["household_id"]), get_db() as db:
         row = db.execute(
             f"SELECT cover_path FROM items_live i WHERE i.id = ? AND ({_scope_where(link)})",
             (item_id,),
@@ -153,8 +165,8 @@ async def create_share_link(
     token = secrets.token_urlsafe(16)
     with get_db() as db:
         db.execute(
-            "INSERT INTO share_links (token, scope, label) VALUES (?, ?, ?)",
-            (token, scope, label.strip()[:100] or None),
+            "INSERT INTO share_links (token, scope, label, household_id) VALUES (?, ?, ?, ?)",
+            (token, scope, label.strip()[:100] or None, household.scope_id(db)),
         )
     return RedirectResponse(url="/settings", status_code=303)
 
@@ -163,7 +175,10 @@ async def create_share_link(
 async def revoke_share_link(link_id: int, _=Depends(require_role("admin")),
                             __=Depends(features.require_feature("share"))):
     with get_db() as db:
-        cursor = db.execute("DELETE FROM share_links WHERE id = ?", (link_id,))
+        cursor = db.execute(
+            "DELETE FROM share_links WHERE id = ? AND household_id = " + household.SCOPE_SQL,
+            (link_id,),
+        )
         if cursor.rowcount != 1:
             return JSONResponse(
                 {"ok": False, "message": i18n.gettext("Share link not found")}, status_code=404

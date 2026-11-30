@@ -3,7 +3,7 @@ from datetime import date, timedelta
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from app import i18n
+from app import household, i18n
 from app.auth import require_role
 from app.database import get_db, get_setting
 from app.features import require_feature
@@ -39,9 +39,9 @@ def get_overdue_loans(db) -> list[dict]:
     rows = db.execute(
         "SELECT c.*, i.title, i.cover_path, b.name as borrower_name, "
         "CAST(julianday('now') - julianday(c.checked_out) AS INTEGER) as days_out "
-        "FROM checkouts c "
+        "FROM checkouts_live c "
         "JOIN items_live i ON c.item_id = i.id "
-        "JOIN borrowers b ON c.borrower_id = b.id "
+        "JOIN borrowers_live b ON c.borrower_id = b.id "
         f"WHERE {OVERDUE_CONDITION} "
         "ORDER BY c.checked_out ASC",
         (get_overdue_days(db),),
@@ -60,9 +60,9 @@ def get_open_loans(db) -> list[dict]:
         "SELECT c.id, c.item_id, i.title, b.name AS borrower_name, "
         "c.checked_out, c.due_date, "
         f"({OVERDUE_CONDITION}) AS overdue "
-        "FROM checkouts c "
+        "FROM checkouts_live c "
         "JOIN items_live i ON c.item_id = i.id "
-        "JOIN borrowers b ON c.borrower_id = b.id "
+        "JOIN borrowers_live b ON c.borrower_id = b.id "
         "WHERE c.checked_in IS NULL "
         "ORDER BY c.checked_out ASC, c.id ASC",
         (get_overdue_days(db),),
@@ -73,7 +73,7 @@ def get_open_loans(db) -> list[dict]:
 def count_overdue(db) -> int:
     """How many checkouts are overdue — the same predicate as get_overdue_loans."""
     return db.execute(
-        "SELECT COUNT(*) AS c FROM checkouts c "
+        "SELECT COUNT(*) AS c FROM checkouts_live c "
         "JOIN items_live i ON c.item_id = i.id "
         f"WHERE {OVERDUE_CONDITION}",
         (get_overdue_days(db),),
@@ -89,7 +89,10 @@ async def create_borrower(
     __=Depends(require_feature("lending")),
 ):
     with get_db() as db:
-        db.execute("INSERT OR IGNORE INTO borrowers (name) VALUES (?)", (name.strip(),))
+        db.execute(
+            "INSERT OR IGNORE INTO borrowers (name, household_id) VALUES (?, ?)",
+            (name.strip(), household.scope_id(db)),
+        )
     return RedirectResponse(url="/settings", status_code=303)
 
 
@@ -115,14 +118,27 @@ async def delete_borrower(
         # cascade removes that accidental protection, so the lock replaces
         # it. Read, decide, and write are now one serialized unit.
         db.execute("BEGIN IMMEDIATE")
+        # Another household's borrower is not ours to delete or to count.
+        if db.execute(
+            "SELECT 1 FROM borrowers_live WHERE id = ?", (borrower_id,)
+        ).fetchone() is None:
+            return RedirectResponse(url="/settings", status_code=303)
         active = db.execute(
-            "SELECT COUNT(*) as c FROM checkouts WHERE borrower_id = ? AND checked_in IS NULL",
+            "SELECT COUNT(*) as c FROM checkouts_live WHERE borrower_id = ? AND checked_in IS NULL",
             (borrower_id,),
         ).fetchone()["c"]
         if active > 0:
             return RedirectResponse(url="/settings?borrower_error=active", status_code=303)
-        db.execute("DELETE FROM checkouts WHERE borrower_id = ?", (borrower_id,))
-        db.execute("DELETE FROM borrowers WHERE id = ?", (borrower_id,))
+        db.execute(
+            "DELETE FROM checkouts WHERE borrower_id = ? "
+            "AND id IN (SELECT id FROM checkouts_live)",
+            (borrower_id,),
+        )
+        db.execute(
+            "DELETE FROM borrowers WHERE id = ? "
+            "AND household_id = (SELECT household_id FROM temp._scope)",
+            (borrower_id,),
+        )
     return RedirectResponse(url="/settings", status_code=303)
 
 
@@ -158,10 +174,18 @@ async def checkout_item(
             return JSONResponse({"ok": False, "message": i18n.gettext("Item not found")}, status_code=404)
         # Check not already checked out
         active = db.execute(
-            "SELECT id FROM checkouts WHERE item_id = ? AND checked_in IS NULL", (item_id,)
+            "SELECT id FROM checkouts_live WHERE item_id = ? AND checked_in IS NULL", (item_id,)
         ).fetchone()
         if active:
             return {"ok": False, "message": i18n.gettext("Already checked out")}
+        # A loan has no household column: it belongs to its item's, so the
+        # borrower must be this household's too.
+        if db.execute(
+            "SELECT 1 FROM borrowers_live WHERE id = ?", (borrower_id,)
+        ).fetchone() is None:
+            return JSONResponse(
+                {"ok": False, "message": i18n.gettext("Borrower not found")}, status_code=404
+            )
 
         db.execute(
             "INSERT INTO checkouts (item_id, borrower_id, due_date, notes) VALUES (?, ?, ?, ?)",
@@ -180,7 +204,7 @@ async def checkin_item(
     """Check in an active item loan exactly once."""
     with get_db() as db:
         checkout = db.execute(
-            "SELECT item_id, checked_in FROM checkouts WHERE id = ?", (checkout_id,)
+            "SELECT item_id, checked_in FROM checkouts_live WHERE id = ?", (checkout_id,)
         ).fetchone()
         if not checkout:
             return JSONResponse(
@@ -192,7 +216,8 @@ async def checkin_item(
             )
         cursor = db.execute(
             "UPDATE checkouts SET checked_in = datetime('now') "
-            "WHERE id = ? AND checked_in IS NULL",
+            "WHERE id = ? AND checked_in IS NULL "
+            "AND id IN (SELECT id FROM checkouts_live)",
             (checkout_id,),
         )
         if cursor.rowcount != 1:

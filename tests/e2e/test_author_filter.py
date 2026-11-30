@@ -5,14 +5,13 @@ already run. Seeded rows are indexed here through `author_index.reindex_item`
 itself — the same code the write funnel calls — on the E2E database.
 """
 import re
-import sqlite3
 import uuid
 
 import pytest
 from playwright.sync_api import expect
 
 from app.services import author_index
-from tests.e2e.conftest import insert_item
+from tests.e2e.conftest import insert_item, scoped_connect
 
 pytestmark = pytest.mark.e2e
 
@@ -23,7 +22,7 @@ VIEWPORTS = {
 
 
 def _index(data_dir, item_id, authors, trashed=False):
-    conn = sqlite3.connect(str(data_dir / "shelf.db"))
+    conn = scoped_connect(data_dir / "shelf.db")
     conn.execute("PRAGMA foreign_keys=ON")
     try:
         author_index.reindex_item(conn, item_id, authors)

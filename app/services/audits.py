@@ -30,7 +30,7 @@ Nothing in this module logs (G3).
 from dataclasses import dataclass, field
 from typing import Any
 
-from app import i18n
+from app import household, i18n
 from app.database import get_db
 
 SCOPES = ("location", "library")
@@ -50,10 +50,10 @@ class AuditError(ValueError):
 # ── Sessions ────────────────────────────────────────────────────────────────
 
 _SESSION_SELECT = (
-    "SELECT s.id, s.location_id, s.started_at, s.finished_at, s.notes, "
+    "SELECT s.id, l.id AS location_id, s.started_at, s.finished_at, s.notes, "
     "       s.scope, s.location_name, "
     "       (SELECT COUNT(*) FROM audit_entries e WHERE e.session_id = s.id) AS scans "
-    "FROM audit_sessions s "
+    "FROM audit_sessions_live s LEFT JOIN locations_live l ON l.id = s.location_id "
 )
 
 
@@ -85,7 +85,7 @@ def create_session(db, *, scope: str, location_id: int | None) -> int:
         row = None
         if location_id is not None and location_id > 0:
             row = db.execute(
-                "SELECT name FROM locations WHERE id = ?", (location_id,)
+                "SELECT name FROM locations_live WHERE id = ?", (location_id,)
             ).fetchone()
         if row is None:
             raise AuditError(i18n.gettext("Pick a location to audit, or start a whole-library audit"))
@@ -93,8 +93,9 @@ def create_session(db, *, scope: str, location_id: int | None) -> int:
     else:
         raise AuditError(i18n.gettext("Pick a location to audit, or start a whole-library audit"))
     cursor = db.execute(
-        "INSERT INTO audit_sessions (scope, location_id, location_name) VALUES (?, ?, ?)",
-        (scope, location_id, name),
+        "INSERT INTO audit_sessions (scope, location_id, location_name, household_id) "
+        "VALUES (?, ?, ?, ?)",
+        (scope, location_id, name, household.scope_id(db)),
     )
     return cursor.lastrowid
 
@@ -119,11 +120,12 @@ def open_sessions(db) -> list[dict[str, Any]]:
 def list_sessions(db, limit: int = 100) -> list[dict[str, Any]]:
     """The `/audits` list: newest first, capped. No expected-set work per row."""
     rows = db.execute(
-        "SELECT s.id, s.location_id, s.started_at, s.finished_at, s.notes, "
+        "SELECT s.id, l.id AS location_id, s.started_at, s.finished_at, s.notes, "
         "       s.scope, s.location_name, COUNT(e.id) AS scans, "
         "       CAST(ROUND((julianday(COALESCE(s.finished_at, datetime('now')))"
         "                   - julianday(s.started_at)) * 1440) AS INTEGER) AS minutes "
-        "FROM audit_sessions s LEFT JOIN audit_entries e ON e.session_id = s.id "
+        "FROM audit_sessions_live s LEFT JOIN locations_live l ON l.id = s.location_id "
+        "LEFT JOIN audit_entries e ON e.session_id = s.id "
         "GROUP BY s.id ORDER BY s.started_at DESC, s.id DESC LIMIT ?",
         (limit,),
     ).fetchall()
@@ -134,7 +136,8 @@ def finish_session(db, audit_id: int) -> bool:
     """Stamp `finished_at` on an open session. False when absent or already finished."""
     return db.execute(
         "UPDATE audit_sessions SET finished_at = datetime('now') "
-        "WHERE id = ? AND finished_at IS NULL",
+        "WHERE id = ? AND finished_at IS NULL "
+        "AND household_id = (SELECT household_id FROM temp._scope)",
         (audit_id,),
     ).rowcount > 0
 
@@ -142,7 +145,9 @@ def finish_session(db, audit_id: int) -> bool:
 def set_notes(db, audit_id: int, notes: str | None) -> bool:
     """Replace a session's notes. False when the session does not exist."""
     return db.execute(
-        "UPDATE audit_sessions SET notes = ? WHERE id = ?", (notes or None, audit_id)
+        "UPDATE audit_sessions SET notes = ? WHERE id = ? "
+        "AND household_id = (SELECT household_id FROM temp._scope)",
+        (notes or None, audit_id),
     ).rowcount > 0
 
 
@@ -152,7 +157,9 @@ def delete_session(db, audit_id: int) -> bool:
     Missing marks the audit set stay: they are copy state, not audit state.
     """
     return db.execute(
-        "DELETE FROM audit_sessions WHERE id = ?", (audit_id,)
+        "DELETE FROM audit_sessions WHERE id = ? "
+        "AND household_id = (SELECT household_id FROM temp._scope)",
+        (audit_id,),
     ).rowcount > 0
 
 
@@ -277,7 +284,7 @@ def expected_rows(db, location_id: int | None) -> list[dict[str, Any]]:
         "       l.name AS location_name "
         "FROM items_live i LEFT JOIN copies_live c "
         f"  ON c.item_id = i.id AND {copy_on} "
-        "LEFT JOIN locations l ON l.id = COALESCE(c.location_id, i.location_id) "
+        "LEFT JOIN locations_live l ON l.id = COALESCE(c.location_id, i.location_id) "
         "WHERE c.id IS NOT NULL "
         f"   OR ({seam} "
         "       AND NOT EXISTS (SELECT 1 FROM copies_live c2 WHERE c2.item_id = i.id)) "
@@ -410,13 +417,13 @@ def build_report(db, session: dict[str, Any]) -> Report:
         "FROM audit_entries e "
         "LEFT JOIN items_live i ON i.id = e.item_id "
         "LEFT JOIN copies_live c ON c.id = e.copy_id "
-        "LEFT JOIN locations l ON l.id = e.location_id "
+        "LEFT JOIN locations_live l ON l.id = e.location_id "
         "WHERE e.session_id = ? ORDER BY e.id",
         (session["id"],),
     ).fetchall()]
     report.scans = len(entries)
     on_loan = {r["item_id"] for r in db.execute(
-        "SELECT DISTINCT item_id FROM checkouts WHERE checked_in IS NULL"
+        "SELECT DISTINCT item_id FROM checkouts_live WHERE checked_in IS NULL"
     ).fetchall()}
 
     # Which expected rows each kind of evidence accounts for.
@@ -505,7 +512,7 @@ def build_report(db, session: dict[str, Any]) -> Report:
             line["item_copies"] = [dict(r) for r in db.execute(
                 "SELECT c.id AS copy_id, c.copy_number, c.copy_barcode, c.is_primary, "
                 "       c.location_id, l.name AS location_name "
-                "FROM copies_live c LEFT JOIN locations l ON l.id = c.location_id "
+                "FROM copies_live c LEFT JOIN locations_live l ON l.id = c.location_id "
                 "WHERE c.item_id = ? ORDER BY c.copy_number, c.id",
                 (line["item_id"],),
             ).fetchall()]

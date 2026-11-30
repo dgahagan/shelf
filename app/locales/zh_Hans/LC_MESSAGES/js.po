@@ -1000,84 +1000,93 @@ msgstr "此 Shelf 已关闭书店模式。排队中的扫码记录会保留。"
 msgid "Sign in to Shelf to sync your queued scans."
 msgstr "登录 Shelf 以同步排队中的扫码记录。"
 
-#: static/js/store.js:201
+#: static/js/store.js:202
 msgid "1 barcode didn't scan cleanly — saved to your wishlist to fix later."
 msgstr "1 个条码未能清晰识别 — 已存入心愿单，稍后再修正。"
 
-#: static/js/store.js:202
+#: static/js/store.js:203
 #, python-brace-format
 msgid "{count} barcodes didn't scan cleanly — saved to your wishlist to fix later."
 msgstr "{count} 个条码未能正确识别——已存入心愿单，稍后修正。"
 
-#: static/js/store.js:206
+#: static/js/store.js:207
 msgid "1 restored from Trash."
 msgstr "1 个已从回收站恢复。"
 
-#: static/js/store.js:207
+#: static/js/store.js:208
 #, python-brace-format
 msgid "{count} restored from Trash."
 msgstr "已从回收站恢复 {count} 个。"
 
-#: static/js/store.js:237
+#: static/js/store.js:215
+msgid "1 book was not saved: another library on this server already has it."
+msgstr ""
+
+#: static/js/store.js:216
+#, python-brace-format
+msgid "{count} books were not saved: another library on this server already has them."
+msgstr ""
+
+#: static/js/store.js:246
 msgid "Already queued for your wishlist."
 msgstr "已在心愿单队列中。"
 
-#: static/js/store.js:241
+#: static/js/store.js:250
 msgid "Added to sync queue — syncing now…"
 msgstr "已加入同步队列 — 正在同步…"
 
-#: static/js/store.js:242
+#: static/js/store.js:251
 msgid "Queued — will be added to your wishlist when back online."
 msgstr "已排队 — 恢复联网后将加入心愿单。"
 
-#: static/js/store.js:266
+#: static/js/store.js:275
 msgid "OWNED"
 msgstr "已拥有"
 
-#: static/js/store.js:272
+#: static/js/store.js:281
 msgid "ON WISHLIST"
 msgstr "已在心愿单"
 
-#: static/js/store.js:278
+#: static/js/store.js:287
 msgid "NOT IN LIBRARY"
 msgstr "书库中没有"
 
-#: static/js/store.js:279
+#: static/js/store.js:288
 #, python-brace-format
 msgid "ISBN {code}"
 msgstr "ISBN {code}"
 
-#: static/js/store.js:295 static/js/store.js:317
+#: static/js/store.js:304 static/js/store.js:326
 msgid "Scan with Camera"
 msgstr "用摄像头扫码"
 
-#: static/js/store.js:313
+#: static/js/store.js:322
 msgid "Stop Camera"
 msgstr "关闭摄像头"
 
-#: static/js/store.js:323
+#: static/js/store.js:332
 msgid "Camera unavailable — use manual entry."
 msgstr "摄像头不可用 — 请手动输入。"
 
-#: static/js/store.js:363
+#: static/js/store.js:372
 #, python-brace-format
 msgid "{count} titles cached"
 msgstr "已缓存 {count} 个书名"
 
-#: static/js/store.js:363
+#: static/js/store.js:372
 msgid "No library data cached yet"
 msgstr "尚未缓存书库数据"
 
-#: static/js/store.js:365
+#: static/js/store.js:374
 #, python-brace-format
 msgid "synced {when}"
 msgstr "同步于 {when}"
 
-#: static/js/store.js:367
+#: static/js/store.js:376
 msgid "online"
 msgstr "在线"
 
-#: static/js/store.js:367
+#: static/js/store.js:376
 msgid "offline"
 msgstr "离线"
 

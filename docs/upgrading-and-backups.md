@@ -33,6 +33,15 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.100.0
+
+**This upgrade is not reversible in place. Take a backup first.** It adds a household to
+every row of your library and puts every user in it, all in household 1.
+Nothing changes in what you see. An older image cannot read the upgraded
+schema, so the way back is the database backup taken before the upgrade, not
+a downgrade and not an archive export. A portable archive carries no
+household: it imports into the library of whoever imports it.
+
 ### After upgrading to 0.98.0
 
 **FastAPI's `/docs`, `/redoc` and `/openapi.json` are gone.** A tool that

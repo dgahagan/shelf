@@ -16,7 +16,7 @@ router = APIRouter()
 
 def _location(db, location_id: int):
     row = db.execute(
-        "SELECT id, name FROM locations WHERE id = ?", (location_id,)
+        "SELECT id, name FROM locations_live WHERE id = ?", (location_id,)
     ).fetchone()
     if not row:
         raise ValueError(i18n.gettext("Shelf location no longer exists"))

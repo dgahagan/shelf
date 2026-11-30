@@ -4,6 +4,7 @@ import sqlite3
 from contextlib import contextmanager
 from typing import Sequence
 
+from app import household
 from app.config import DATABASE_PATH, COVERS_DIR
 
 logger = logging.getLogger(__name__)
@@ -421,9 +422,91 @@ MIGRATIONS: Sequence[tuple[int, str, str]] = (
     # The series number as typed (`3.10`, `44a`), only when it differs from
     # `series_position`'s own rendering (#206). Migration-only, like 56.
     (64, "Add items series label", "ALTER TABLE items ADD COLUMN series_label TEXT"),
+    # Households 1a (the tenancy seam). Every tenant row belongs to one
+    # household; an upgrade puts every existing row and user in household 1.
+    #
+    # 65 and 66 are numbered entries *as well as* MIGRATION_TABLES copies, for
+    # the reason given above 33: the seeds in 67 and 68 run in this loop,
+    # before executescript(MIGRATION_TABLES), and a CREATE that lived only
+    # there would let them be recorded as applied without running. Every
+    # upgraded user would then have no membership.
+    (65, "Add households",
+     """CREATE TABLE IF NOT EXISTS households (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    name       TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+)"""),
+    (66, "Add household members",
+     """CREATE TABLE IF NOT EXISTS household_members (
+    household_id INTEGER NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role         TEXT NOT NULL CHECK (role IN ('owner', 'member', 'viewer')),
+    created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (household_id, user_id)
+)"""),
+    (67, "Seed the first household",
+     "INSERT OR IGNORE INTO households (id, name) VALUES (1, 'Library')"),
+    # On a fresh install `users` does not exist yet during `_backfill_versions`,
+    # so this raises `no such table: users`, which is benign (`users` is a
+    # MIGRATION_TABLES table). That is correct: a fresh install has no users,
+    # and /setup adds the first membership.
+    (68, "Put every user in the first household",
+     """INSERT OR IGNORE INTO household_members (household_id, user_id, role)
+        SELECT 1, id, CASE role WHEN 'admin' THEN 'owner'
+                                WHEN 'editor' THEN 'member'
+                                ELSE 'viewer' END
+        FROM users"""),
+    # 69-78: one column per direct tenant table, NOT NULL DEFAULT 1 so every
+    # existing row lands in household 1. No REFERENCES: SQLite cannot add a
+    # foreign key with a non-NULL default by ALTER. The column is in SCHEMA
+    # for none of them (the fresh path replays these ALTERs, and a copy would
+    # raise `duplicate column name` above v21). It is in the MIGRATION_TABLES
+    # CREATE of tags, borrowers, series_meta, share_links and
+    # valuation_history only — the tables a fresh install creates there, where
+    # the ALTER is forgiven as `no such table` (G1). release_watches and
+    # audit_sessions are created by numbered entries 49 and 45 on both paths,
+    # so their ALTER always runs and their MIGRATION_TABLES copy stays as is,
+    # like item_copies.position_order.
+    (69, "Add items household",
+     "ALTER TABLE items ADD COLUMN household_id INTEGER NOT NULL DEFAULT 1"),
+    (70, "Add locations household",
+     "ALTER TABLE locations ADD COLUMN household_id INTEGER NOT NULL DEFAULT 1"),
+    (71, "Add scan_log household",
+     "ALTER TABLE scan_log ADD COLUMN household_id INTEGER NOT NULL DEFAULT 1"),
+    (72, "Add tags household",
+     "ALTER TABLE tags ADD COLUMN household_id INTEGER NOT NULL DEFAULT 1"),
+    (73, "Add borrowers household",
+     "ALTER TABLE borrowers ADD COLUMN household_id INTEGER NOT NULL DEFAULT 1"),
+    (74, "Add series_meta household",
+     "ALTER TABLE series_meta ADD COLUMN household_id INTEGER NOT NULL DEFAULT 1"),
+    (75, "Add share_links household",
+     "ALTER TABLE share_links ADD COLUMN household_id INTEGER NOT NULL DEFAULT 1"),
+    (76, "Add valuation_history household",
+     "ALTER TABLE valuation_history ADD COLUMN household_id INTEGER NOT NULL DEFAULT 1"),
+    (77, "Add release_watches household",
+     "ALTER TABLE release_watches ADD COLUMN household_id INTEGER NOT NULL DEFAULT 1"),
+    (78, "Add audit_sessions household",
+     "ALTER TABLE audit_sessions ADD COLUMN household_id INTEGER NOT NULL DEFAULT 1"),
 )
 
 MIGRATION_TABLES = """
+-- Households 1a. Also created by migrations 65 and 66 for upgrades.
+CREATE TABLE IF NOT EXISTS households (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    name       TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS household_members (
+    household_id INTEGER NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role         TEXT NOT NULL CHECK (role IN ('owner', 'member', 'viewer')),
+    created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (household_id, user_id)
+);
+
 CREATE TABLE IF NOT EXISTS reading_log (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     item_id       INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
@@ -441,6 +524,7 @@ CREATE TABLE IF NOT EXISTS share_links (
     token      TEXT NOT NULL UNIQUE,
     scope      TEXT NOT NULL DEFAULT 'wishlist',
     label      TEXT,
+    household_id INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -448,6 +532,7 @@ CREATE TABLE IF NOT EXISTS valuation_history (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     total_value  REAL NOT NULL,
     priced_count INTEGER NOT NULL,
+    household_id INTEGER NOT NULL DEFAULT 1,
     created_at   TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -463,6 +548,7 @@ CREATE INDEX IF NOT EXISTS idx_price_history_item ON price_history(item_id, obse
 CREATE TABLE IF NOT EXISTS borrowers (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     name       TEXT NOT NULL UNIQUE,
+    household_id INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -590,6 +676,7 @@ CREATE TABLE IF NOT EXISTS tags (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     name       TEXT NOT NULL UNIQUE COLLATE NOCASE,
     media_type TEXT DEFAULT NULL,
+    household_id INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -628,6 +715,7 @@ CREATE INDEX IF NOT EXISTS idx_item_authors_author ON item_authors(author_id);
 -- ALTERs run before this script creates the table, so they're no-ops here.
 CREATE TABLE IF NOT EXISTS series_meta (
     name          TEXT PRIMARY KEY COLLATE NOCASE,
+    household_id INTEGER NOT NULL DEFAULT 1,
     description   TEXT,
     source        TEXT,
     updated_at    TEXT,
@@ -1033,22 +1121,32 @@ def _retire_kids_book(db: sqlite3.Connection) -> str | None:
 
     # Re-read under the lock: the short-circuit above ran without it (G18).
     rows = db.execute(
-        "SELECT id, isbn, upc, owned FROM items "
+        "SELECT id, isbn, upc, owned, household_id FROM items "
         "WHERE media_type = 'kids_book' ORDER BY id"
     ).fetchall()
-
-    db.execute("INSERT OR IGNORE INTO tags (name) VALUES ('Kids')")
-    # tags.name is UNIQUE COLLATE NOCASE, so an existing `kids` row is the
-    # one found here and is reused. Its scope is never touched.
-    tag_id = db.execute(
-        "SELECT id FROM tags WHERE name = 'Kids'"
-    ).fetchone()["id"]
+    # This boot connection has no household of its own, but `reparent_children`
+    # reads `copies_live` and `items_live`. So each row's household is set as
+    # the scope, inside this transaction, before its merge: the one named
+    # exception to "the scope is fixed when the connection opens"
+    # (Households 1a, triage R1 / conflict C1). Restored after the loop.
+    saved_scope = db.execute("SELECT household_id FROM temp._scope").fetchone()
 
     from app.services import item_merge  # deferred: it imports item_copies
 
     rewritten = 0
     merged = 0
     for row in rows:
+        household.set_scope(db, row["household_id"])
+        # The tag is resolved per household. tags.name is UNIQUE COLLATE
+        # NOCASE across households, so a `kids` row of this household is
+        # reused (its scope is never touched), and a name another household
+        # holds leaves `tag_id` None: the row is rewritten without the tag.
+        db.execute(
+            "INSERT OR IGNORE INTO tags (name, household_id) VALUES ('Kids', ?)",
+            (row["household_id"],),
+        )
+        tag_row = db.execute("SELECT id FROM tags_live WHERE name = 'Kids'").fetchone()
+        tag_id = tag_row["id"] if tag_row else None
         # Bind NULL as '' so a blank identifier cannot match another blank
         # one. UNIQUE(isbn, media_type) allows a single '' row per type, so
         # read literally an empty-ISBN kids book and an unrelated empty-ISBN
@@ -1056,10 +1154,10 @@ def _retire_kids_book(db: sqlite3.Connection) -> str | None:
         isbn = row["isbn"] or ""
         upc = row["upc"] or ""
         twin = db.execute(
-            "SELECT id FROM items WHERE media_type = 'book' AND "
+            "SELECT id FROM items WHERE media_type = 'book' AND household_id = ? AND "
             "((? <> '' AND isbn = ?) OR (? <> '' AND upc = ?)) "
             "ORDER BY id LIMIT 1",
-            (isbn, isbn, upc, upc),
+            (row["household_id"], isbn, isbn, upc, upc),
         ).fetchone()
 
         if twin:
@@ -1070,10 +1168,10 @@ def _retire_kids_book(db: sqlite3.Connection) -> str | None:
                 # about to move. Raw UPDATE rather than the write funnel: a
                 # trashed twin is invisible to the funnel's view (G96).
                 db.execute(
-                    "UPDATE items SET owned = 1 WHERE id = ?", (target,)
+                    "UPDATE items SET owned = 1 WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)", (target,)
                 )
             item_merge.reparent_children(db, target, row["id"])
-            db.execute("DELETE FROM items WHERE id = ?", (row["id"],))
+            db.execute("DELETE FROM items WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)", (row["id"],))
             merged += 1
         else:
             target = row["id"]
@@ -1081,16 +1179,18 @@ def _retire_kids_book(db: sqlite3.Connection) -> str | None:
             # so the row stops occupying the one '' slot its type allows.
             db.execute(
                 "UPDATE items SET media_type = 'book', "
-                "isbn = NULLIF(isbn, ''), upc = NULLIF(upc, '') WHERE id = ?",
+                "isbn = NULLIF(isbn, ''), upc = NULLIF(upc, '') WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)",
                 (row["id"],),
             )
             rewritten += 1
 
-        db.execute(
-            "INSERT OR IGNORE INTO item_tags (item_id, tag_id) VALUES (?, ?)",
-            (target, tag_id),
-        )
+        if tag_id is not None:
+            db.execute(
+                "INSERT OR IGNORE INTO item_tags (item_id, tag_id) VALUES (?, ?)",
+                (target, tag_id),
+            )
 
+    household.set_scope(db, saved_scope[0] if saved_scope else None)
     db.commit()
     return (
         f"Retired kids_book: {rewritten} rewritten, "
@@ -1199,8 +1299,10 @@ def gc_orphaned_series_meta(db, *names: str | None) -> None:
         seen.add(key)
         db.execute(
             "DELETE FROM series_meta WHERE name = ? COLLATE NOCASE "
+            "AND household_id = (SELECT household_id FROM temp._scope) "
             "AND NOT EXISTS ("
-            "SELECT 1 FROM items WHERE series_name = ? COLLATE NOCASE"
+            "SELECT 1 FROM items WHERE series_name = ? COLLATE NOCASE "
+            "AND household_id = (SELECT household_id FROM temp._scope)"
             ")",
             (name, name),
         )
@@ -1254,6 +1356,14 @@ def after_commit(conn, callback) -> None:
         hooks.append(callback)
 
 
+# Direct tenant tables other than items: each carries `household_id` and gets
+# a `<table>_live` view in get_db() (Households 1a, T6).
+_DIRECT_TENANT_TABLES = (
+    "locations", "tags", "borrowers", "series_meta", "share_links",
+    "release_watches", "audit_sessions", "valuation_history", "scan_log",
+)
+
+
 @contextmanager
 def get_db():
     conn = sqlite3.connect(str(DATABASE_PATH), factory=_Connection)
@@ -1279,7 +1389,8 @@ def get_db():
     # 3.46.1, the python:3.12-slim version the container ships).
     conn.execute(
         "CREATE TEMP VIEW IF NOT EXISTS items_live AS "
-        "SELECT * FROM items WHERE deleted_at IS NULL"
+        "SELECT * FROM items WHERE deleted_at IS NULL "
+        f"AND household_id = {household.SCOPE_SQL}"
     )
     # The same seam for physical copies. A copy is live only if it is not
     # trashed AND its item is not trashed, which is why this one joins the
@@ -1297,8 +1408,45 @@ def get_db():
     conn.execute(
         "CREATE TEMP VIEW IF NOT EXISTS copies_live AS "
         "SELECT c.* FROM item_copies c JOIN items i ON i.id = c.item_id "
-        "WHERE c.deleted_at IS NULL AND i.deleted_at IS NULL"
+        "WHERE c.deleted_at IS NULL AND i.deleted_at IS NULL "
+        f"AND i.household_id = {household.SCOPE_SQL}"
     )
+    # The tenant views (Households 1a). One per tenant table, each scoped to
+    # this connection's household through `temp._scope`, so a connection with
+    # no household reads nothing. TEMP for the same reason as the two above,
+    # and resolved at use. They filter on household only, never on
+    # `deleted_at` (decision 10): a trashed item's loans, tags and history are
+    # still its household's. scripts/check_items_live.py maps each table to
+    # its view and refuses a physical read.
+    for table in _DIRECT_TENANT_TABLES:
+        conn.execute(
+            f"CREATE TEMP VIEW IF NOT EXISTS {table}_live AS "
+            f"SELECT * FROM {table} WHERE household_id = {household.SCOPE_SQL}"
+        )
+    # Inherited: a loan belongs to its item's household, trashed item or not.
+    conn.execute(
+        "CREATE TEMP VIEW IF NOT EXISTS checkouts_live AS "
+        "SELECT c.* FROM checkouts c JOIN items i ON i.id = c.item_id "
+        f"WHERE i.household_id = {household.SCOPE_SQL}"
+    )
+    # Global rows, visible where at least one of this household's items uses
+    # them. 13b decides whether they become direct.
+    conn.execute(
+        "CREATE TEMP VIEW IF NOT EXISTS authors_live AS "
+        "SELECT a.* FROM authors a WHERE EXISTS ("
+        "SELECT 1 FROM item_authors ia JOIN items i ON i.id = ia.item_id "
+        f"WHERE ia.author_id = a.id AND i.household_id = {household.SCOPE_SQL})"
+    )
+    conn.execute(
+        "CREATE TEMP VIEW IF NOT EXISTS periodical_publications_live AS "
+        "SELECT p.* FROM periodical_publications p WHERE EXISTS ("
+        "SELECT 1 FROM periodical_issues pi JOIN items i ON i.id = pi.item_id "
+        f"WHERE pi.publication_id = p.id AND i.household_id = {household.SCOPE_SQL})"
+    )
+    # The household scope (Households 1a): the ambient household, copied into
+    # this connection's TEMP `_scope` once, now. A `household_scope()` entered
+    # later does not reach this connection (app/household.py).
+    household.open_scope(conn)
     try:
         yield conn
         conn.commit()

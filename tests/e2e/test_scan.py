@@ -457,7 +457,9 @@ def test_scan_cover_poll_swaps_in_cover_when_it_lands(live_server, authed_page):
 
     covers_dir = data_dir / "covers"
     covers_dir.mkdir(parents=True, exist_ok=True)
-    (covers_dir / "poll-lands.jpg").write_bytes(_TINY_JPEG)
+    # The item's own name: /covers/ serves only `<id>.jpg` for the row whose
+    # cover_path names it (Households 1a, T13).
+    (covers_dir / f"{item_id}.jpg").write_bytes(_TINY_JPEG)
 
     # The card as a fresh scan would render it: pending, first poller armed.
     fragment = authed_page.request.get(
@@ -466,14 +468,14 @@ def test_scan_cover_poll_swaps_in_cover_when_it_lands(live_server, authed_page):
     assert "data-cover-pending" in fragment
 
     # The cover lands while the card is on screen.
-    _set_cover_path(data_dir, item_id, "covers/poll-lands.jpg")
+    _set_cover_path(data_dir, item_id, f"covers/{item_id}.jpg")
 
     authed_page.goto(f"{url}/scan")
     authed_page.wait_for_load_state("networkidle")
     authed_page.evaluate(_INJECT, fragment)
 
     expect(
-        authed_page.locator("#scan-results img[src='/covers/poll-lands.jpg']")
+        authed_page.locator(f"#scan-results img[src='/covers/{item_id}.jpg']")
     ).to_have_count(1, timeout=10_000)
 
 

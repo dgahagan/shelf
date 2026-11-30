@@ -126,13 +126,13 @@ def _owned(value):
 def _lent_out(value):
     if value != "1":
         return None
-    return "i.id IN (SELECT item_id FROM checkouts WHERE checked_in IS NULL)", []
+    return "i.id IN (SELECT item_id FROM checkouts_live WHERE checked_in IS NULL)", []
 
 
 def _tag(value):
     return (
         "i.id IN (SELECT it.item_id FROM item_tags it "
-        "JOIN tags t ON it.tag_id = t.id WHERE t.name = ?)",
+        "JOIN tags_live t ON it.tag_id = t.id WHERE t.name = ?)",
         [value],
     )
 

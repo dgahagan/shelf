@@ -104,7 +104,7 @@
         if (!getQueue().length || !navigator.onLine) return Promise.resolve();
         $('sync-hint').classList.add('hidden');
 
-        var totals = { unreadable: 0, restored: 0, rounds: 0 };
+        var totals = { unreadable: 0, restored: 0, unavailable: 0, rounds: 0 };
         var settle;
         inflight = new Promise(function (resolve) { settle = resolve; });
 
@@ -113,7 +113,7 @@
             // event never sees a settled promise still parked in `inflight`.
             inflight = null;
             if (totals.rounds) {
-                showSyncResult(totals.unreadable, totals.restored);
+                showSyncResult(totals.unreadable, totals.restored, totals.unavailable);
                 updateStatus();
             } else {
                 renderQueue();
@@ -165,6 +165,7 @@
             (data.results || []).forEach(function (res) {
                 if (res.status === 'unreadable') totals.unreadable++;
                 if (res.status === 'restored') totals.restored++;
+                if (res.status === 'unavailable') totals.unavailable++;
                 var key = normalizeCode(res.code || res.isbn);
                 var entry = {
                     title: res.title || ('ISBN ' + res.isbn),
@@ -192,7 +193,7 @@
     // A barcode that failed its check digit is still saved, as a titled
     // wishlist row with no ISBN. Say so: the queue block that would otherwise
     // carry the news hides itself the moment the flush empties it.
-    function showSyncResult(unreadable, restored) {
+    function showSyncResult(unreadable, restored, unavailable) {
         var el = $('sync-result');
         if (!el) return;
         var parts = [];
@@ -205,6 +206,14 @@
             parts.push(restored === 1
                 ? t('1 restored from Trash.')
                 : t('{count} restored from Trash.').replace('{count}', restored));
+        }
+        // Another library on this server holds the ISBN, so it was not saved
+        // here. Said out loud: the queue drops it, and the code is gone from
+        // this device once the flush answers (G73).
+        if (unavailable) {
+            parts.push(unavailable === 1
+                ? t('1 book was not saved: another library on this server already has it.')
+                : t('{count} books were not saved: another library on this server already has them.').replace('{count}', unavailable));
         }
         if (!parts.length) { el.classList.add('hidden'); el.textContent = ''; return; }
         el.textContent = parts.join(' ');

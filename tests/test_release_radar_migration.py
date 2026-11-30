@@ -110,6 +110,7 @@ def test_a_second_run_changes_nothing(tmp_path):
 def test_a_fresh_database_has_the_designed_columns(db):
     assert _columns(db, "release_watches") == {
         "id", "series_name", "checked_at", "check_state", "created_at",
+        "household_id",  # migration 77 (Households 1a)
     }
     assert _columns(db, "upcoming_releases") == {
         "id", "watch_id", "hc_book_id", "title", "authors", "cover_url",

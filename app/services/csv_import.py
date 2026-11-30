@@ -70,7 +70,7 @@ def match_audiobook(db, asin: str, title: str, authors: str | None):
     """
     hit = db.execute(
         "SELECT id, deleted_at FROM items WHERE asin = ? AND media_type = 'audiobook' "
-        "ORDER BY deleted_at IS NOT NULL, id LIMIT 1",
+        "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1",
         (asin,),
     ).fetchone()
     if hit:
@@ -80,7 +80,7 @@ def match_audiobook(db, asin: str, title: str, authors: str | None):
         "TRIM(title) = TRIM(?) COLLATE NOCASE AND "
         "TRIM(COALESCE(authors, '')) = TRIM(?) COLLATE NOCASE AND "
         "media_type = 'audiobook' AND asin IS NULL "
-        "ORDER BY deleted_at IS NOT NULL, id LIMIT 1",
+        "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1",
         (title, authors or ""),
     ).fetchone()
     return (hit, "title") if hit else (None, None)

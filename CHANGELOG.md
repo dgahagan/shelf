@@ -6,9 +6,50 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
-### Added
-- Periodical scans can use exact-ISSN Crossref journal metadata after a genuine ISSN Portal miss, without guessing issue identity or hiding provider failures.
+## [0.100.0] - 2026-11-30
 
+Shelf has always assumed one library per server, and the step toward
+households, several libraries on one server, each private to the people in
+it, had to start underneath everything else. This release is that foundation.
+Every book, copy, location, tag, loan, series and share link now belongs to a
+library, and Shelf only ever reads and writes the one you are signed in to. It
+looks exactly as it did: your collection becomes the server's first library,
+and every account is a member of it. Inviting people and adding a second
+library come in a later release. A periodical scan can also now find a
+magazine's title through Crossref, from
+[@sudo-rpaisley](https://github.com/sudo-rpaisley).
+
+**This upgrade cannot be undone in place. Take a backup before you upgrade.**
+An older Shelf cannot read the upgraded database; the way back is that backup.
+
+### Added
+
+- **Crossref fallback for periodical scans.** When the ISSN Portal has no
+  record for a magazine's ISSN, Shelf asks Crossref for the publication's title
+  and publisher. It fills only those two fields and leaves the issue details to
+  the confirmation step; it never guesses which issue you scanned, and a
+  provider error or rate limit is still shown rather than hidden. Crossref does
+  not cover every magazine. Contributed by
+  [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#239](https://github.com/dgahagan/shelf/pull/239), closing
+  [#221](https://github.com/dgahagan/shelf/issues/221).
+
+### Changed
+
+- **Your collection now belongs to a library.** The upgrade adds a library to
+  every row of your collection and makes every account a member of it, with
+  admins as its owners. Nothing you see changes. A signed-in account with no
+  library, which nothing in Shelf can create today, is refused rather than
+  shown an empty collection.
+- **Covers are served from your library only.** A cover image loads only for a
+  signed-in member of the library that owns the item. Cover URLs, the 304
+  revalidation and the Trash thumbnails all work as before.
+- **A book, barcode or name another library on the server already uses is
+  refused with a plain message**, before anything is saved, and the message
+  names nothing about the other library. ISBNs, barcodes, and location, tag,
+  borrower and series names are still unique across the whole server for now;
+  a later release makes them unique per library. With one library, as today,
+  you will never see this message.
 ## [0.99.0] - 2026-11-30
 
 Finding things in Shelf took more steps than it should. A card on Browse named
@@ -6852,6 +6893,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.100.0]: https://github.com/dgahagan/shelf/releases/tag/v0.100.0
 [0.99.0]: https://github.com/dgahagan/shelf/releases/tag/v0.99.0
 [0.98.0]: https://github.com/dgahagan/shelf/releases/tag/v0.98.0
 [0.97.0]: https://github.com/dgahagan/shelf/releases/tag/v0.97.0

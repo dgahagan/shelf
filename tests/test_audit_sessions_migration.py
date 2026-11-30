@@ -66,6 +66,7 @@ def _fks(conn, table):
 
 SESSION_COLS = {
     "id", "location_id", "started_at", "finished_at", "notes", "scope", "location_name",
+    "household_id",  # migration 78 (Households 1a)
 }
 ENTRY_COLS = {
     "id", "session_id", "item_id", "copy_id", "location_id", "raw_code", "result",

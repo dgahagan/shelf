@@ -19,7 +19,7 @@ msgstr ""
 "Generated-By: Babel 2.18.0\n"
 
 #: app/browse_columns.py:62 app/templates/intake.html:181
-#: app/templates/item_edit.html:103 app/templates/valuation_report.html:79
+#: app/templates/item_edit.html:107 app/templates/valuation_report.html:79
 msgid "Title"
 msgstr "Titel"
 
@@ -37,13 +37,13 @@ msgstr "Typ"
 #: app/templates/fragments/item_copy_edit.html:37
 #: app/templates/fragments/labels_scope.html:12
 #: app/templates/fragments/manual_add_form.html:160
-#: app/templates/intake.html:202 app/templates/item_edit.html:81
-#: app/templates/item_edit.html:302 app/templates/item_edit.html:307
+#: app/templates/intake.html:202 app/templates/item_edit.html:85
+#: app/templates/item_edit.html:306 app/templates/item_edit.html:311
 msgid "Location"
 msgstr "Ort"
 
 #: app/browse_columns.py:66 app/browse_filters.py:280
-#: app/templates/item_detail.html:253 app/templates/item_edit.html:139
+#: app/templates/item_detail.html:253 app/templates/item_edit.html:143
 msgid "Status"
 msgstr "Status"
 
@@ -54,32 +54,32 @@ msgstr "Wert"
 #: app/browse_columns.py:68 app/features.py:170 app/nav.py:45
 #: app/services/audnexus.py:210 app/templates/browse.html:61
 #: app/templates/fragments/manual_add_form.html:155 app/templates/home.html:89
-#: app/templates/item_edit.html:79 app/templates/item_edit.html:218
-#: app/templates/item_edit.html:222 app/templates/series.html:2
+#: app/templates/item_edit.html:83 app/templates/item_edit.html:222
+#: app/templates/item_edit.html:226 app/templates/series.html:2
 #: app/templates/series.html:7 app/templates/upcoming.html:6
 msgid "Series"
 msgstr "Reihe"
 
 #: app/browse_columns.py:69 app/services/audnexus.py:206
 #: app/templates/fragments/manual_add_form.html:96
-#: app/templates/item_edit.html:119
+#: app/templates/item_edit.html:123
 msgid "Publisher"
 msgstr "Verlag"
 
 #: app/browse_columns.py:70 app/services/audnexus.py:207
 #: app/templates/fragments/manual_add_form.html:99
-#: app/templates/item_edit.html:120
+#: app/templates/item_edit.html:124
 msgid "Year"
 msgstr "Jahr"
 
 #: app/browse_columns.py:71 app/templates/fragments/page_launcher.html:10
-#: app/templates/item_edit.html:224 app/templates/share.html:12
+#: app/templates/item_edit.html:228 app/templates/share.html:12
 msgid "Pages"
 msgstr "Seiten"
 
 #: app/browse_columns.py:72 app/browse_filters.py:288
 #: app/templates/browse.html:77 app/templates/fragments/account_menu.html:122
-#: app/templates/item_edit.html:124
+#: app/templates/item_edit.html:128
 msgid "Language"
 msgstr "Sprache"
 
@@ -88,7 +88,7 @@ msgstr "Sprache"
 msgid "Added"
 msgstr "Hinzugefügt"
 
-#: app/browse_columns.py:74 app/templates/item_edit.html:356
+#: app/browse_columns.py:74 app/templates/item_edit.html:360
 #: app/templates/scan.html:148
 msgid "Platform"
 msgstr "Plattform"
@@ -98,8 +98,8 @@ msgid "ISBN/UPC"
 msgstr "ISBN/EAN"
 
 #: app/browse_columns.py:76 app/templates/fragments/item_tags.html:3
-#: app/templates/fragments/settings/tags.html:6 app/templates/item_edit.html:83
-#: app/templates/item_edit.html:399
+#: app/templates/fragments/settings/tags.html:6 app/templates/item_edit.html:87
+#: app/templates/item_edit.html:403
 msgid "Tags"
 msgstr "Schlagwörter"
 
@@ -179,7 +179,7 @@ msgid "Manga"
 msgstr "Manga"
 
 #: app/config.py:27 app/routers/items_catalog.py:186
-#: app/routers/items_common.py:862
+#: app/routers/items_common.py:868
 msgid "Video Game"
 msgstr "Videospiel"
 
@@ -834,7 +834,7 @@ msgid "Invalid import mode"
 msgstr ""
 
 #: app/routers/archive.py:101 app/routers/archive.py:139
-#: app/routers/items_csv.py:112 app/routers/settings.py:494
+#: app/routers/items_csv.py:113 app/routers/settings.py:494
 msgid "No file uploaded"
 msgstr ""
 
@@ -850,124 +850,129 @@ msgstr ""
 msgid "Invalid username or password"
 msgstr "Benutzername oder Passwort ist falsch"
 
-#: app/routers/auth_routes.py:131 app/routers/auth_routes.py:190
-#: app/routers/auth_routes.py:248
+#: app/routers/auth_routes.py:144 app/routers/auth_routes.py:205
+#: app/routers/auth_routes.py:270
 msgid "Password must be at least 8 characters"
 msgstr "Das Passwort muss mindestens 8 Zeichen haben"
 
-#: app/routers/auth_routes.py:133 app/templates/fragments/account_menu.html:159
+#: app/routers/auth_routes.py:146 app/templates/fragments/account_menu.html:159
 #: app/templates/setup.html:55
 msgid "Passwords do not match"
 msgstr "Die Passwörter stimmen nicht überein"
 
-#: app/routers/auth_routes.py:135 app/routers/auth_routes.py:192
+#: app/routers/auth_routes.py:148 app/routers/auth_routes.py:207
 msgid "Username must be at least 2 characters"
 msgstr "Der Benutzername muss mindestens 2 Zeichen haben"
 
-#: app/routers/auth_routes.py:137
+#: app/routers/auth_routes.py:150
 msgid "Choose how much of Shelf to start with"
 msgstr "Wähle, mit welchem Umfang du Shelf startest"
 
-#: app/routers/auth_routes.py:188 app/routers/auth_routes.py:217
+#: app/routers/auth_routes.py:203 app/routers/auth_routes.py:234
 msgid "Invalid role"
 msgstr ""
 
-#: app/routers/auth_routes.py:203
+#: app/routers/auth_routes.py:220
 msgid "Username already exists"
 msgstr ""
 
-#: app/routers/auth_routes.py:206
+#: app/routers/auth_routes.py:223
 #, python-format
 msgid "User '%(name)s' created"
 msgstr ""
 
-#: app/routers/auth_routes.py:223 app/routers/auth_routes.py:254
-#: app/routers/auth_routes.py:358
+#: app/routers/auth_routes.py:240 app/routers/auth_routes.py:276
+#: app/routers/auth_routes.py:380
 msgid "User not found"
 msgstr ""
 
-#: app/routers/auth_routes.py:229
+#: app/routers/auth_routes.py:246
 msgid "Cannot demote the last admin"
 msgstr ""
 
-#: app/routers/auth_routes.py:237
+#: app/routers/auth_routes.py:259
 msgid "Role updated — user's sessions have been invalidated"
 msgstr ""
 
-#: app/routers/auth_routes.py:261
+#: app/routers/auth_routes.py:283
 msgid "Password updated — user's sessions have been invalidated"
 msgstr ""
 
-#: app/routers/auth_routes.py:274
+#: app/routers/auth_routes.py:296
 msgid "New password must be at least 8 characters"
 msgstr "Das neue Passwort muss mindestens 8 Zeichen haben"
 
-#: app/routers/auth_routes.py:280 app/routers/auth_routes.py:295
+#: app/routers/auth_routes.py:302 app/routers/auth_routes.py:317
 msgid "Current password is incorrect"
 msgstr "Das aktuelle Passwort ist falsch"
 
-#: app/routers/auth_routes.py:301
+#: app/routers/auth_routes.py:323
 msgid "Password changed"
 msgstr "Passwort geändert"
 
-#: app/routers/auth_routes.py:316
+#: app/routers/auth_routes.py:338
 msgid "Display name cannot be empty"
 msgstr "Der Anzeigename darf nicht leer sein"
 
-#: app/routers/auth_routes.py:327
+#: app/routers/auth_routes.py:349
 msgid "Display name updated"
 msgstr "Anzeigename gespeichert"
 
-#: app/routers/auth_routes.py:340
+#: app/routers/auth_routes.py:362
 msgid "Unknown language"
 msgstr "Unbekannte Sprache"
 
-#: app/routers/auth_routes.py:353
+#: app/routers/auth_routes.py:375
 msgid "Cannot delete your own account"
 msgstr ""
 
-#: app/routers/auth_routes.py:363
+#: app/routers/auth_routes.py:385
 msgid "Cannot delete the last admin"
 msgstr ""
 
-#: app/routers/auth_routes.py:374
+#: app/routers/auth_routes.py:396
 msgid "User deleted"
 msgstr ""
 
-#: app/routers/checkouts.py:147
+#: app/routers/checkouts.py:163
 msgid "Due date is out of range"
 msgstr "Das Rückgabedatum liegt außerhalb des gültigen Bereichs"
 
-#: app/routers/checkouts.py:158 app/routers/hardcover.py:250
-#: app/routers/item_copies.py:174 app/routers/item_copies.py:231
-#: app/routers/items.py:1403 app/routers/items_catalog.py:547
-#: app/routers/related_media.py:44 app/routers/related_media.py:80
-#: app/routers/related_media.py:103 app/routers/related_media.py:120
-#: app/routers/scan_copy.py:55 app/routers/tags.py:120 app/routers/tags.py:136
+#: app/routers/checkouts.py:174 app/routers/hardcover.py:250
+#: app/routers/item_copies.py:176 app/routers/item_copies.py:233
+#: app/routers/items.py:1406 app/routers/items_catalog.py:547
+#: app/routers/items_scan_modes.py:103 app/routers/related_media.py:44
+#: app/routers/related_media.py:80 app/routers/related_media.py:103
+#: app/routers/related_media.py:120 app/routers/scan_copy.py:55
+#: app/routers/tags.py:120 app/routers/tags.py:139
 #: app/services/item_copies.py:324 app/services/item_copies.py:414
 #: app/services/periodical_records.py:96
 msgid "Item not found"
 msgstr "Eintrag nicht gefunden"
 
-#: app/routers/checkouts.py:164
+#: app/routers/checkouts.py:180
 msgid "Already checked out"
 msgstr "Bereits verliehen"
 
-#: app/routers/checkouts.py:187
+#: app/routers/checkouts.py:187 app/routers/items_scan_modes.py:133
+msgid "Borrower not found"
+msgstr "Person nicht gefunden"
+
+#: app/routers/checkouts.py:211
 msgid "Checkout not found"
 msgstr "Ausleihe nicht gefunden"
 
-#: app/routers/checkouts.py:191 app/routers/checkouts.py:200
+#: app/routers/checkouts.py:215 app/routers/checkouts.py:225
 msgid "Checkout already checked in"
 msgstr "Ausleihe wurde schon zurückgegeben"
 
 #: app/routers/cover_review.py:253 app/routers/cover_review_actions.py:70
 #: app/routers/cover_review_actions.py:125
-#: app/routers/cover_review_actions.py:225 app/routers/items.py:912
-#: app/routers/items.py:1211 app/routers/items.py:1309
+#: app/routers/cover_review_actions.py:225 app/routers/items.py:914
+#: app/routers/items.py:1213 app/routers/items.py:1311
 #: app/routers/items_covers.py:180 app/routers/items_covers.py:241
 #: app/routers/items_covers.py:279 app/routers/items_covers.py:311
-#: app/routers/items_covers.py:360 app/routers/share.py:43
+#: app/routers/items_covers.py:360 app/routers/share.py:44
 msgid "Not found"
 msgstr "Nicht gefunden"
 
@@ -1045,26 +1050,30 @@ msgstr "schon in der Bibliothek"
 msgid "ISBN already in library"
 msgstr "ISBN schon in der Bibliothek"
 
-#: app/routers/item_copies.py:157
+#: app/routers/item_copies.py:158
+msgid "Barcode already in use."
+msgstr ""
+
+#: app/routers/item_copies.py:159
 #, python-format
 msgid "Barcode already used by “%(title)s” (item %(id)s)."
 msgstr "Der Barcode gehört schon zu „%(title)s“ (Eintrag %(id)s)."
 
-#: app/routers/item_copies.py:189 app/routers/item_copies.py:295
-#: app/routers/item_copies.py:369 app/routers/item_copies.py:388
+#: app/routers/item_copies.py:191 app/routers/item_copies.py:297
+#: app/routers/item_copies.py:371 app/routers/item_copies.py:390
 #: app/routers/location_order.py:22
 msgid "Copy not found"
 msgstr "Exemplar nicht gefunden"
 
-#: app/routers/item_copies.py:247 app/routers/scan_copy.py:64
+#: app/routers/item_copies.py:249 app/routers/scan_copy.py:64
 msgid "Could not add that copy."
 msgstr "Das Exemplar konnte nicht hinzugefügt werden."
 
-#: app/routers/item_copies.py:310
+#: app/routers/item_copies.py:312
 msgid "Copy notes must be 10,000 characters or fewer."
 msgstr ""
 
-#: app/routers/item_copies.py:334
+#: app/routers/item_copies.py:336
 msgid "Could not save that copy."
 msgstr "Das Exemplar konnte nicht gespeichert werden."
 
@@ -1080,11 +1089,11 @@ msgstr "Der ältere Buch-Barcode lässt sich gerade nicht sicher prüfen – ver
 msgid "Older book barcode recognized, but no unique book match was found — scan the printed ISBN instead"
 msgstr "Älterer Buch-Barcode erkannt, aber kein eindeutiges Buch gefunden – scanne stattdessen die gedruckte ISBN"
 
-#: app/routers/items.py:388 app/routers/items_scan_modes.py:242
+#: app/routers/items.py:388 app/routers/items_scan_modes.py:258
 msgid "Not in your collection"
 msgstr "Nicht in deiner Sammlung"
 
-#: app/routers/items.py:478 app/routers/items.py:715
+#: app/routers/items.py:478 app/routers/items.py:717
 #: app/routers/items_catalog.py:279
 msgid "Invalid ISBN"
 msgstr "Ungültige ISBN"
@@ -1093,72 +1102,72 @@ msgstr "Ungültige ISBN"
 msgid "Network error during lookup — check connectivity"
 msgstr "Netzwerkfehler bei der Suche – prüfe die Verbindung"
 
-#: app/routers/items.py:591 app/routers/items_board_games.py:286
-#: app/routers/items_common.py:546 app/routers/items_common.py:738
+#: app/routers/items.py:591 app/routers/items_board_games.py:287
+#: app/routers/items_common.py:552 app/routers/items_common.py:744
 msgid "Not found — add manually below"
 msgstr "Nicht gefunden – unten von Hand eintragen"
 
-#: app/routers/items.py:666
+#: app/routers/items.py:668
 msgctxt "tag"
 msgid "Unresolved"
 msgstr "Ungeklärt"
 
-#: app/routers/items.py:686 app/routers/items_catalog.py:443
+#: app/routers/items.py:688 app/routers/items_catalog.py:443
 msgid "Title is required"
 msgstr "Ein Titel ist nötig"
 
-#: app/routers/items.py:726 app/routers/items_catalog.py:451
+#: app/routers/items.py:728 app/routers/items_catalog.py:451
 msgid "Invalid publish year"
 msgstr "Ungültiges Erscheinungsjahr"
 
-#: app/routers/items.py:991
+#: app/routers/items.py:993
 msgid "No items or updates specified"
 msgstr "Keine Einträge oder Änderungen angegeben"
 
-#: app/routers/items.py:996 app/routers/items.py:1056 app/routers/tags.py:71
+#: app/routers/items.py:998 app/routers/items.py:1058 app/routers/tags.py:71
 #: app/routers/tags.py:76
 msgid "Invalid item IDs"
 msgstr "Ungültige Eintrags-IDs"
 
-#: app/routers/items.py:1001
+#: app/routers/items.py:1003
 msgid "No valid fields to update"
 msgstr "Keine gültigen Felder zum Ändern"
 
-#: app/routers/items.py:1007
+#: app/routers/items.py:1009
 msgid "Series name cannot be empty"
 msgstr "Der Name der Reihe darf nicht leer sein"
 
-#: app/routers/items.py:1059
+#: app/routers/items.py:1061
 msgid "Specify keep_id and merge_ids"
 msgstr "keep_id und merge_ids angeben"
 
-#: app/routers/items.py:1066
+#: app/routers/items.py:1068
 msgid "Cannot merge an item into itself"
 msgstr "Ein Eintrag kann nicht mit sich selbst zusammengeführt werden"
 
-#: app/routers/items.py:1071
+#: app/routers/items.py:1073
 msgid "Primary item not found"
 msgstr "Haupteintrag nicht gefunden"
 
-#: app/routers/items.py:1087
+#: app/routers/items.py:1089
 #, python-format
 msgid "Cannot merge items that are both on loan: %(titles)s. Check one in first."
 msgstr "Einträge, die beide verliehen sind, können nicht zusammengeführt werden: %(titles)s. Nimm zuerst einen zurück."
 
-#: app/routers/items.py:1119
+#: app/routers/items.py:1121
 #, python-format
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "„%(title)s“ (#%(id)s) kann nicht zusammengeführt werden: %(reason)s"
 
-#: app/routers/items.py:1417
+#: app/routers/items.py:1420
 msgid "No synopsis found"
 msgstr ""
 
-#: app/routers/items.py:1473
+#: app/routers/items.py:1476
 msgid "Synopsis backfill failed — check server logs"
 msgstr ""
 
-#: app/routers/items.py:1536
+#: app/routers/items.py:1539
 msgid "Both Client ID and Client Secret are required"
 msgstr ""
 
@@ -1166,24 +1175,24 @@ msgstr ""
 msgid "No title for this game"
 msgstr "Kein Titel für dieses Spiel"
 
-#: app/routers/items_board_games.py:355 app/routers/items_board_games.py:424
+#: app/routers/items_board_games.py:356 app/routers/items_board_games.py:425
 msgid "Failed to fetch game details from BoardGameGeek"
 msgstr "Spieldaten konnten nicht von BoardGameGeek geladen werden"
 
-#: app/routers/items_board_games.py:404
+#: app/routers/items_board_games.py:405
 msgid "Add a BoardGameGeek token in Settings first"
 msgstr "Hinterlege zuerst in den Einstellungen ein BoardGameGeek-Token"
 
-#: app/routers/items_board_games.py:418
+#: app/routers/items_board_games.py:419
 #, python-format
 msgid "BoardGameGeek has no single game called “%(title)s” — use Find cover, or correct the title"
 msgstr "Bei BoardGameGeek gibt es kein eindeutiges Spiel namens „%(title)s“ – nutze „Cover suchen“ oder korrigiere den Titel"
 
-#: app/routers/items_board_games.py:422
+#: app/routers/items_board_games.py:423
 msgid "Could not reach BoardGameGeek — check connectivity and try again."
 msgstr "BoardGameGeek war nicht erreichbar – prüfe die Verbindung und versuch es noch einmal."
 
-#: app/routers/items_board_games.py:443
+#: app/routers/items_board_games.py:444
 msgid "Updated from BoardGameGeek"
 msgstr "Von BoardGameGeek aktualisiert"
 
@@ -1236,7 +1245,7 @@ msgid_plural "Filled %(count)s fields from Audible: %(fields)s."
 msgstr[0] "%(count)s Feld von Audible ergänzt: %(fields)s."
 msgstr[1] "%(count)s Felder von Audible ergänzt: %(fields)s."
 
-#: app/routers/items_common.py:394
+#: app/routers/items_common.py:400
 msgid "Metadata lookup failed — check connectivity"
 msgstr "Datensuche fehlgeschlagen – prüfe die Verbindung"
 
@@ -1257,21 +1266,21 @@ msgstr "Die Cover-Suche für Brettspiele braucht ein BoardGameGeek-Token – tra
 msgid "Cover retry failed — check server logs"
 msgstr ""
 
-#: app/routers/items_csv.py:103
+#: app/routers/items_csv.py:104
 #, python-format
 msgid "Unknown import mode '%(mode)s' (use skip or update)"
 msgstr ""
 
-#: app/routers/items_csv.py:116
+#: app/routers/items_csv.py:117
 msgid "File too large (max 50 MB)"
 msgstr ""
 
-#: app/routers/items_csv.py:125
+#: app/routers/items_csv.py:126
 msgid "The file is not UTF-8 text. Re-export it as UTF-8 (in a spreadsheet app: Save As → CSV UTF-8) and upload it again."
 msgstr ""
 
-#: app/routers/items_scan_modes.py:47 app/routers/items_scan_modes.py:179
-#: app/routers/items_scan_modes.py:254 app/routers/scan_copy.py:85
+#: app/routers/items_scan_modes.py:47 app/routers/items_scan_modes.py:195
+#: app/routers/items_scan_modes.py:270 app/routers/scan_copy.py:85
 #: app/routers/scan_inventory.py:208
 #: app/templates/fragments/audit_report.html:81
 msgid "no location"
@@ -1284,7 +1293,7 @@ msgid_plural "Primary copy only — %(num)s other copies stayed where they are. 
 msgstr[0] "Nur das Hauptexemplar — %(num)s weiteres Exemplar ist am alten Ort geblieben. Scannen Sie das Etikett eines Exemplars, um genau dieses zu verschieben."
 msgstr[1] "Nur das Hauptexemplar — %(num)s weitere Exemplare sind am alten Ort geblieben. Scannen Sie das Etikett eines Exemplars, um genau dieses zu verschieben."
 
-#: app/routers/items_scan_modes.py:85 app/routers/items_scan_modes.py:137
+#: app/routers/items_scan_modes.py:85 app/routers/items_scan_modes.py:152
 msgid "Lending is turned off on this Shelf."
 msgstr "Das Verleihen ist in diesem Shelf ausgeschaltet."
 
@@ -1292,34 +1301,30 @@ msgstr "Das Verleihen ist in diesem Shelf ausgeschaltet."
 msgid "No borrower selected"
 msgstr "Keine Person ausgewählt"
 
-#: app/routers/items_scan_modes.py:106
+#: app/routers/items_scan_modes.py:128
 #, python-format
 msgid "Already lent to %(name)s"
 msgstr "Schon an %(name)s verliehen"
 
-#: app/routers/items_scan_modes.py:113
-msgid "Borrower not found"
-msgstr "Person nicht gefunden"
-
-#: app/routers/items_scan_modes.py:127
+#: app/routers/items_scan_modes.py:142
 #, python-format
 msgid "Lent to %(name)s"
 msgstr "An %(name)s verliehen"
 
-#: app/routers/items_scan_modes.py:151
+#: app/routers/items_scan_modes.py:166
 msgid "Not currently checked out"
 msgstr "Ist gerade nicht verliehen"
 
-#: app/routers/items_scan_modes.py:164
+#: app/routers/items_scan_modes.py:180
 #, python-format
 msgid "Returned from %(name)s"
 msgstr "Von %(name)s zurück"
 
-#: app/routers/items_scan_modes.py:174
+#: app/routers/items_scan_modes.py:190
 msgid "No target location selected"
 msgstr "Kein Zielort ausgewählt"
 
-#: app/routers/items_scan_modes.py:181 app/routers/scan_inventory.py:211
+#: app/routers/items_scan_modes.py:197 app/routers/scan_inventory.py:211
 #: app/templates/browse.html:233
 #: app/templates/fragments/filter_counts_oob.html:40
 #: app/templates/fragments/item_copies.html:91
@@ -1331,36 +1336,36 @@ msgstr "Kein Zielort ausgewählt"
 msgid "No location"
 msgstr "Ohne Ort"
 
-#: app/routers/items_scan_modes.py:204
+#: app/routers/items_scan_modes.py:220
 #, python-format
 msgid "Copy %(n)s is no longer in the collection"
 msgstr "Exemplar %(n)s ist nicht mehr in der Sammlung"
 
-#: app/routers/items_scan_modes.py:219 app/routers/scan_inventory.py:181
-#: app/templates/item_edit.html:127
+#: app/routers/items_scan_modes.py:235 app/routers/scan_inventory.py:181
+#: app/templates/item_edit.html:131
 msgid "Unknown"
 msgstr "Unbekannt"
 
-#: app/routers/items_scan_modes.py:222
+#: app/routers/items_scan_modes.py:238
 #, python-format
 msgid "Copy %(n)s: %(detail)s"
 msgstr "Exemplar %(n)s: %(detail)s"
 
-#: app/routers/items_scan_modes.py:255
+#: app/routers/items_scan_modes.py:271
 #, python-format
 msgid "Copy %(n)s · %(place)s"
 msgstr "Exemplar %(n)s · %(place)s"
 
-#: app/routers/items_scan_modes.py:260
+#: app/routers/items_scan_modes.py:276
 msgid "No location set"
 msgstr "Kein Ort gesetzt"
 
-#: app/routers/items_scan_modes.py:262
+#: app/routers/items_scan_modes.py:278
 #, python-format
 msgid "Location: %(place)s"
 msgstr "Ort: %(place)s"
 
-#: app/routers/items_scan_modes.py:288
+#: app/routers/items_scan_modes.py:304
 #, python-format
 msgid "Marked as %(status)s"
 msgstr "Als „%(status)s“ markiert"
@@ -1416,36 +1421,40 @@ msgstr "Ort nicht gefunden"
 msgid "Invalid sort order"
 msgstr "Ungültige Sortierung"
 
-#: app/routers/music.py:225
+#: app/routers/music.py:203
+msgid "This release is already in another library on this server."
+msgstr ""
+
+#: app/routers/music.py:245
 msgid "Choose a music format before adding this release"
 msgstr ""
 
-#: app/routers/music.py:256
+#: app/routers/music.py:276
 msgid "Selected location no longer exists"
 msgstr ""
 
-#: app/routers/music.py:323 app/routers/music.py:376 app/routers/music.py:455
-#: app/routers/music.py:492
+#: app/routers/music.py:344 app/routers/music.py:397 app/routers/music.py:476
+#: app/routers/music.py:513
 msgid "Music release not found"
 msgstr ""
 
-#: app/routers/music.py:327
+#: app/routers/music.py:348
 msgid "MusicBrainz release ID is missing"
 msgstr ""
 
-#: app/routers/music.py:384
+#: app/routers/music.py:405
 msgid "Editor role required"
 msgstr ""
 
-#: app/routers/music.py:457
+#: app/routers/music.py:478
 msgid "Discogs is not configured"
 msgstr ""
 
-#: app/routers/music.py:462 app/routers/music.py:464
+#: app/routers/music.py:483 app/routers/music.py:485
 msgid "Invalid Discogs release id"
 msgstr ""
 
-#: app/routers/music.py:473
+#: app/routers/music.py:494
 msgid "Discogs did not return a concrete release"
 msgstr ""
 
@@ -1537,13 +1546,13 @@ msgstr "war in %(old)s, geändert zu %(new)s"
 msgid "Was at %(old)s, updated to %(new)s"
 msgstr "War in %(old)s, geändert zu %(new)s"
 
-#: app/routers/series.py:98 app/routers/series.py:305 app/routers/series.py:360
-#: app/routers/series.py:455 app/routers/series.py:551
-#: app/routers/series.py:582
+#: app/routers/series.py:98 app/routers/series.py:309 app/routers/series.py:366
+#: app/routers/series.py:468 app/routers/series.py:585
+#: app/routers/series.py:620
 msgid "Series name required"
 msgstr "Name der Reihe erforderlich"
 
-#: app/routers/series.py:103 app/routers/series.py:587
+#: app/routers/series.py:103 app/routers/series.py:625
 msgid "Hardcover integration not configured"
 msgstr "Hardcover-Anbindung nicht eingerichtet"
 
@@ -1551,39 +1560,43 @@ msgstr "Hardcover-Anbindung nicht eingerichtet"
 msgid "Series not found on Hardcover (or lookup failed)"
 msgstr "Reihe auf Hardcover nicht gefunden (oder Abfrage fehlgeschlagen)"
 
-#: app/routers/series.py:364
+#: app/routers/series.py:370
 msgid "complete must be '0' or '1'"
 msgstr "complete muss '0' oder '1' sein"
 
-#: app/routers/series.py:373 app/routers/series.py:472
-#: app/routers/series.py:560
+#: app/routers/series.py:379 app/routers/series.py:487
+#: app/routers/series.py:594
 msgid "Series not found"
 msgstr "Reihe nicht gefunden"
 
-#: app/routers/series.py:428
+#: app/routers/series.py:441
 #, python-format
 msgid "Watching %(name)s"
 msgstr "%(name)s wird beobachtet"
 
-#: app/routers/series.py:428
+#: app/routers/series.py:441
 #, python-format
 msgid "Stopped watching %(name)s"
 msgstr "%(name)s wird nicht mehr beobachtet"
 
-#: app/routers/series.py:457
+#: app/routers/series.py:470
 msgid "New series name required"
 msgstr "Neuer Name der Reihe erforderlich"
 
-#: app/routers/series.py:460
+#: app/routers/series.py:473
 #, python-format
 msgid "Series name too long (max %(max)s chars)"
 msgstr "Name der Reihe zu lang (max. %(max)s Zeichen)"
 
-#: app/routers/series.py:464
+#: app/routers/series.py:477
 msgid "That is already the series name"
 msgstr "So heißt die Reihe schon"
 
-#: app/routers/series.py:595
+#: app/routers/series.py:501
+msgid "Another library on this server already uses that series name"
+msgstr ""
+
+#: app/routers/series.py:633
 msgid "Hardcover has no synopsis for this series — add one below"
 msgstr "Hardcover hat keine Zusammenfassung für diese Reihe – füge unten eine hinzu"
 
@@ -1700,11 +1713,11 @@ msgstr ""
 msgid "Database restored. All sessions invalidated. Restart the container to apply."
 msgstr ""
 
-#: app/routers/share.py:151
+#: app/routers/share.py:163
 msgid "Invalid share scope"
 msgstr "Ungültiger Freigabeumfang"
 
-#: app/routers/share.py:169
+#: app/routers/share.py:184
 msgid "Share link not found"
 msgstr "Freigabelink nicht gefunden"
 
@@ -1720,17 +1733,17 @@ msgstr "Der Eintrag existiert nicht mehr"
 msgid "Enter or scan a barcode"
 msgstr "Barcode eingeben oder scannen"
 
-#: app/routers/store.py:44
+#: app/routers/store.py:45
 msgctxt "item"
 msgid "Unreadable barcode"
 msgstr "Unlesbarer Barcode"
 
-#: app/routers/store.py:45
+#: app/routers/store.py:46
 msgctxt "item"
 msgid "Not a book barcode (ISBN)"
 msgstr "Kein Buch-Barcode (ISBN)"
 
-#: app/routers/store.py:166
+#: app/routers/store.py:167
 msgid "Invalid JSON body"
 msgstr ""
 
@@ -1805,7 +1818,7 @@ msgstr "%(tags)s von %(count)s Eintrag/Einträgen entfernt"
 msgid "Tag name required"
 msgstr ""
 
-#: app/routers/tags.py:140
+#: app/routers/tags.py:143
 msgid "Tag not found on item"
 msgstr ""
 
@@ -1829,7 +1842,7 @@ msgstr "Ungültiger oder abgelaufener Schlüssel"
 msgid "Connection failed — check network"
 msgstr "Verbindung fehlgeschlagen – prüfe das Netzwerk"
 
-#: app/routers/valuation.py:113 app/routers/valuation.py:163
+#: app/routers/valuation.py:113 app/routers/valuation.py:164
 msgid "ISBNdb API key not configured"
 msgstr "ISBNdb-API-Schlüssel nicht eingerichtet"
 
@@ -1837,54 +1850,59 @@ msgstr "ISBNdb-API-Schlüssel nicht eingerichtet"
 msgid "No price found"
 msgstr "Kein Preis gefunden"
 
-#: app/routers/valuation.py:247
+#: app/routers/valuation.py:248
 msgid "Valuation failed — check server logs"
 msgstr ""
 
-#: app/services/archive.py:659
+#: app/services/archive.py:673
 msgid "The uploaded file could not be read."
 msgstr ""
 
-#: app/services/archive.py:661
+#: app/services/archive.py:675
 msgid "Archive is too large (max 500 MB)."
 msgstr ""
 
-#: app/services/archive.py:666
+#: app/services/archive.py:680
 msgid "That file is not a zip archive."
 msgstr ""
 
-#: app/services/archive.py:704
+#: app/services/archive.py:718
 #, python-format
 msgid "Archive contains an %(reason)s — refusing to read it."
 msgstr ""
 
-#: app/services/archive.py:706
+#: app/services/archive.py:720
 msgid "Archive contains a directory entry — refusing to read it."
 msgstr ""
 
-#: app/services/archive.py:710
+#: app/services/archive.py:724
 msgid "Archive contains a symlink — refusing to read it."
 msgstr ""
 
-#: app/services/archive.py:712
+#: app/services/archive.py:726
 msgid "Archive contains duplicate entries — refusing to read it."
 msgstr ""
 
-#: app/services/archive.py:719 app/services/archive.py:753
+#: app/services/archive.py:733 app/services/archive.py:767
 msgid "Archive is too large when uncompressed."
 msgstr ""
 
-#: app/services/archive.py:728
+#: app/services/archive.py:742
 #, python-brace-format
 msgid "That zip is not a Shelf archive (no {} inside)."
 msgstr ""
 
-#: app/services/archive.py:734
+#: app/services/archive.py:748
 msgid "That zip is not a Shelf portable archive."
 msgstr ""
 
-#: app/services/archive.py:737
+#: app/services/archive.py:751
 msgid "Archive has an unrecognized format version."
+msgstr ""
+
+#: app/services/archive.py:1679
+#, python-format
+msgid "This archive names “%(name)s”, which another library on this server already uses."
 msgstr ""
 
 #: app/services/audits.py:68
@@ -1896,19 +1914,19 @@ msgstr "%(name)s (gelöscht)"
 msgid "Pick a location to audit, or start a whole-library audit"
 msgstr "Wähle einen Ort für die Inventur oder starte eine Inventur der ganzen Bibliothek"
 
-#: app/services/audits.py:174
+#: app/services/audits.py:181
 msgid "That audit was deleted — start a new one"
 msgstr "Diese Inventur wurde gelöscht – starte eine neue"
 
-#: app/services/audits.py:175
+#: app/services/audits.py:182
 msgid "That audit is finished — start a new one"
 msgstr "Diese Inventur ist abgeschlossen – starte eine neue"
 
-#: app/services/audits.py:188
+#: app/services/audits.py:195
 msgid "That audit's location was deleted — start a new one"
 msgstr "Der Ort dieser Inventur wurde gelöscht – starte eine neue"
 
-#: app/services/audits.py:191
+#: app/services/audits.py:198
 #, python-format
 msgid "This audit is for %(place)s — switch the location back, or finish it and start a new one"
 msgstr "Diese Inventur gilt für %(place)s – stelle den Ort zurück oder schließe sie ab und starte eine neue"
@@ -1953,7 +1971,7 @@ msgstr "Vereinigtes Königreich"
 msgid "United States"
 msgstr "Vereinigte Staaten"
 
-#: app/services/audnexus.py:203 app/templates/item_edit.html:104
+#: app/services/audnexus.py:203 app/templates/item_edit.html:108
 msgid "Subtitle"
 msgstr "Untertitel"
 
@@ -1961,7 +1979,7 @@ msgstr "Untertitel"
 msgid "Authors"
 msgstr "Autoren"
 
-#: app/services/audnexus.py:205 app/templates/item_edit.html:367
+#: app/services/audnexus.py:205 app/templates/item_edit.html:371
 msgid "Narrator"
 msgstr "Sprecher"
 
@@ -2533,45 +2551,45 @@ msgstr ""
 msgid "Discogs selection requires an existing music release"
 msgstr ""
 
-#: app/services/item_write.py:227
+#: app/services/item_write.py:228
 #, python-format
 msgid "Invalid ISBN: %(value)s"
 msgstr ""
 
-#: app/services/item_write.py:239
+#: app/services/item_write.py:240
 #, python-format
 msgid "Unknown media type: %(value)r"
 msgstr ""
 
-#: app/services/item_write.py:261
+#: app/services/item_write.py:262
 #, python-format
 msgid "Unknown game platform: %(value)r"
 msgstr ""
 
-#: app/services/item_write.py:296
+#: app/services/item_write.py:297
 msgid "Owned must be 0 or 1"
 msgstr ""
 
-#: app/services/item_write.py:314
+#: app/services/item_write.py:315
 msgid "Wishlisted must be true or false"
 msgstr ""
 
-#: app/services/item_write.py:340 app/services/item_write.py:345
-#: app/services/item_write.py:354
+#: app/services/item_write.py:341 app/services/item_write.py:346
+#: app/services/item_write.py:355
 msgid "An owned item cannot be on the wishlist"
 msgstr ""
 
-#: app/services/item_write.py:588
+#: app/services/item_write.py:624
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this %(field)s. Restore it from Trash, or delete it permanently, before adding this item."
 msgstr ""
 
-#: app/services/item_write.py:753
+#: app/services/item_write.py:792
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this ISBN. Restore it from Trash, or delete it permanently, before using this ISBN here."
 msgstr ""
 
-#: app/services/item_write.py:769
+#: app/services/item_write.py:809
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this UPC. Restore it from Trash, or delete it permanently, before using this UPC here."
 msgstr ""
@@ -2634,23 +2652,23 @@ msgstr ""
 msgid "Komga library must be classified as Comic or Manga"
 msgstr ""
 
-#: app/services/komga_records.py:121
+#: app/services/komga_records.py:122
 msgid "Shelf item not found"
 msgstr ""
 
-#: app/services/komga_records.py:153
+#: app/services/komga_records.py:154
 msgid "This Komga holding is attached to a manually catalogued item; change its Comic/Manga type explicitly in Shelf before re-syncing"
 msgstr ""
 
-#: app/services/komga_records.py:162
+#: app/services/komga_records.py:163
 msgid "Changing this Komga library between Comic and Manga would collide with an existing Shelf edition"
 msgstr ""
 
-#: app/services/komga_records.py:193
+#: app/services/komga_records.py:194
 msgid "Komga candidate is missing id, library or title"
 msgstr ""
 
-#: app/services/komga_records.py:213
+#: app/services/komga_records.py:214
 msgid "Refreshing this Komga holding would give it an ISBN an item in Trash already holds"
 msgstr ""
 
@@ -2670,17 +2688,17 @@ msgstr ""
 msgid "A location cannot be moved inside itself"
 msgstr ""
 
-#: app/services/locations.py:98 app/services/locations.py:138
-#: app/services/locations.py:169
+#: app/services/locations.py:98 app/services/locations.py:139
+#: app/services/locations.py:171
 msgid "Location name cannot be blank"
 msgstr ""
 
-#: app/services/locations.py:102 app/services/locations.py:111
-#: app/services/locations.py:175 app/services/locations.py:185
+#: app/services/locations.py:102 app/services/locations.py:112
+#: app/services/locations.py:177 app/services/locations.py:187
 msgid "A location with that name already exists here"
 msgstr ""
 
-#: app/services/locations.py:194
+#: app/services/locations.py:196
 msgid "Move or remove child locations first"
 msgstr ""
 
@@ -2816,9 +2834,14 @@ msgstr ""
 msgid "RomM ROM id is required"
 msgstr ""
 
-#: app/services/tags.py:154
+#: app/services/tags.py:173
 #, python-format
 msgid "%(n)s selected item(s) no longer exist"
+msgstr ""
+
+#: app/services/tags.py:242
+#, python-format
+msgid "The tag “%(name)s” is already in use and cannot be added"
 msgstr ""
 
 #: app/services/vision.py:298
@@ -2938,6 +2961,11 @@ msgstr "November"
 #: app/services/wrapups.py:36
 msgid "December"
 msgstr "Dezember"
+
+#: app/services/write_targets.py:93
+#, python-format
+msgid "This %(field)s is already used by another library on this server."
+msgstr ""
 
 #: app/templates/audit.html:2 app/templates/audit.html:7
 #, python-format
@@ -3623,7 +3651,7 @@ msgid "Capture"
 msgstr "Aufnehmen"
 
 #: app/templates/fragments/item_copy_edit.html:109 app/templates/intake.html:49
-#: app/templates/item_edit.html:386 app/templates/series.html:150
+#: app/templates/item_edit.html:390 app/templates/series.html:150
 #: app/templates/series.html:164 app/templates/series.html:203
 msgid "Cancel"
 msgstr "Abbrechen"
@@ -4137,218 +4165,222 @@ msgid "That identifier belongs to an item in Trash. Restore that item, or delete
 msgstr "Diese Kennung gehört zu einem Eintrag im Papierkorb. Stelle ihn wieder her oder lösche ihn endgültig, bevor du sie hier verwendest. Es wurde nichts gespeichert."
 
 #: app/templates/item_edit.html:44
+msgid "That identifier is already used by another library on this server. Nothing was saved."
+msgstr ""
+
+#: app/templates/item_edit.html:48
 msgid "That UPC / EAN is already assigned to another item of this media type. Nothing was saved."
 msgstr "Diese UPC / EAN gehört schon zu einem anderen Eintrag dieses Medientyps. Es wurde nichts gespeichert."
 
-#: app/templates/item_edit.html:48
+#: app/templates/item_edit.html:52
 msgid "That media type isn't one Shelf knows — pick one from the list. Nothing was saved."
 msgstr "Diesen Medientyp kennt Shelf nicht – wähle einen aus der Liste. Es wurde nichts gespeichert."
 
-#: app/templates/item_edit.html:52
+#: app/templates/item_edit.html:56
 msgid "That location no longer exists — pick another, or none. Nothing was saved."
 msgstr "Diesen Ort gibt es nicht mehr – wähle einen anderen oder keinen. Es wurde nichts gespeichert."
 
-#: app/templates/item_edit.html:56
+#: app/templates/item_edit.html:60
 msgid "That game platform isn't in your platform list — pick one, or add it under Settings first. Nothing was saved."
 msgstr "Diese Plattform steht nicht in deiner Liste – wähle eine aus oder lege sie zuerst in den Einstellungen an. Es wurde nichts gespeichert."
 
-#: app/templates/item_edit.html:60
+#: app/templates/item_edit.html:64
 msgid "That status isn't one Shelf recognises. Nothing was saved."
 msgstr "Diesen Status kennt Shelf nicht. Es wurde nichts gespeichert."
 
-#: app/templates/item_edit.html:64
+#: app/templates/item_edit.html:68
 msgid "Owned must be on or off. Nothing was saved."
 msgstr "„Im Besitz“ muss an oder aus sein. Es wurde nichts gespeichert."
 
-#: app/templates/item_edit.html:68
+#: app/templates/item_edit.html:72
 msgid "An item you own can't also be on your wishlist. Nothing was saved."
 msgstr "Ein Eintrag im Besitz kann nicht gleichzeitig auf der Wunschliste stehen. Es wurde nichts gespeichert."
 
-#: app/templates/item_edit.html:72
+#: app/templates/item_edit.html:76
 msgid "A number field (year, pages, minutes, series #, value) had something that isn't a number. Nothing was saved."
 msgstr "In einem Zahlenfeld (Jahr, Seiten, Minuten, Reihen-Nr., Wert) steht etwas, das keine Zahl ist. Es wurde nichts gespeichert."
 
-#: app/templates/item_edit.html:76
+#: app/templates/item_edit.html:80
 msgid "Edit sections"
 msgstr "Bereiche"
 
-#: app/templates/item_edit.html:77 app/templates/item_edit.html:99
+#: app/templates/item_edit.html:81 app/templates/item_edit.html:103
 msgid "General"
 msgstr "Allgemein"
 
-#: app/templates/item_edit.html:78 app/templates/item_edit.html:169
+#: app/templates/item_edit.html:82 app/templates/item_edit.html:173
 msgid "Artwork"
 msgstr "Cover"
 
-#: app/templates/item_edit.html:80 app/templates/item_edit.html:230
+#: app/templates/item_edit.html:84 app/templates/item_edit.html:234
 msgid "Identifiers"
 msgstr "Kennungen"
 
-#: app/templates/item_edit.html:82 app/templates/item_edit.html:351
+#: app/templates/item_edit.html:86 app/templates/item_edit.html:355
 msgid "Media Details"
 msgstr "Mediendetails"
 
-#: app/templates/item_edit.html:100
+#: app/templates/item_edit.html:104
 msgid "Core catalogue metadata and reading details."
 msgstr "Grunddaten des Eintrags und Lesestatus."
 
-#: app/templates/item_edit.html:105
+#: app/templates/item_edit.html:109
 msgid "Original title"
 msgstr "Originaltitel"
 
 #: app/templates/fragments/manual_add_form.html:40
-#: app/templates/item_edit.html:109 app/templates/scan.html:113
+#: app/templates/item_edit.html:113 app/templates/scan.html:113
 msgid "Media Type"
 msgstr "Medientyp"
 
-#: app/templates/item_edit.html:143 app/templates/item_edit.html:179
-#: app/templates/item_edit.html:310 app/templates/item_edit.html:359
+#: app/templates/item_edit.html:147 app/templates/item_edit.html:183
+#: app/templates/item_edit.html:314 app/templates/item_edit.html:363
 #: app/templates/scan.html:134 app/templates/scan.html:217
 msgid "None"
 msgstr "Keine"
 
-#: app/templates/item_edit.html:150
+#: app/templates/item_edit.html:154
 msgid "Date Started"
 msgstr "Begonnen am"
 
-#: app/templates/item_edit.html:151
+#: app/templates/item_edit.html:155
 msgid "Date Finished"
 msgstr "Beendet am"
 
-#: app/templates/item_edit.html:156
+#: app/templates/item_edit.html:160
 msgid "Description"
 msgstr "Beschreibung"
 
 #: app/templates/fragments/audit_notes.html:4
 #: app/templates/fragments/item_copy_edit.html:98
-#: app/templates/item_edit.html:162
+#: app/templates/item_edit.html:166
 msgid "Notes"
 msgstr "Notizen"
 
-#: app/templates/item_edit.html:170
+#: app/templates/item_edit.html:174
 msgid "Preview the current cover, upload a replacement, or use a public image URL."
 msgstr "Aktuelles Cover ansehen, ein neues hochladen oder eine öffentliche Bild-URL verwenden."
 
 #: app/templates/fragments/cover_search.html:40
-#: app/templates/item_edit.html:176
+#: app/templates/item_edit.html:180
 msgid "Current cover"
 msgstr "Aktuelles Cover"
 
-#: app/templates/item_edit.html:178
+#: app/templates/item_edit.html:182
 msgid "Cover preview"
 msgstr "Cover-Vorschau"
 
-#: app/templates/item_edit.html:189
+#: app/templates/item_edit.html:193
 msgid "Drop an image here or click to browse"
 msgstr "Bild hierher ziehen oder zum Auswählen klicken"
 
-#: app/templates/item_edit.html:191
+#: app/templates/item_edit.html:195
 msgid "The replacement is applied when you save the item."
 msgstr "Das neue Cover wird beim Speichern übernommen."
 
-#: app/templates/item_edit.html:197
+#: app/templates/item_edit.html:201
 msgid "Cover image URL"
 msgstr "Bild-URL des Covers"
 
-#: app/templates/item_edit.html:209
+#: app/templates/item_edit.html:213
 msgid "Use URL"
 msgstr "URL übernehmen"
 
-#: app/templates/item_edit.html:212
+#: app/templates/item_edit.html:216
 msgid "Public HTTPS image links only. Use URL applies the cover immediately; your other edits are still saved with Save Changes."
 msgstr "Nur öffentliche HTTPS-Bildlinks. „URL übernehmen“ setzt das Cover sofort; deine anderen Änderungen werden weiterhin erst beim Speichern übernommen."
 
-#: app/templates/item_edit.html:219
+#: app/templates/item_edit.html:223
 msgid "Series membership, position and page count."
 msgstr "Reihe, Position und Seitenzahl."
 
-#: app/templates/item_edit.html:223
+#: app/templates/item_edit.html:227
 msgid "Series #"
 msgstr "Reihen-Nr."
 
-#: app/templates/item_edit.html:231
+#: app/templates/item_edit.html:235
 msgid "Identifiers printed on this edition."
 msgstr "Kennungen, die auf dieser Ausgabe stehen."
 
-#: app/templates/item_edit.html:234
+#: app/templates/item_edit.html:238
 msgid "ISBN"
 msgstr "ISBN"
 
-#: app/templates/item_edit.html:238
+#: app/templates/item_edit.html:242
 msgid "The stored ISBN fails its check digit. It is kept as-is unless you change it here — correcting or clearing it is checked as usual."
 msgstr "Die gespeicherte ISBN hat eine falsche Prüfziffer. Sie bleibt so, bis du sie hier änderst – Korrekturen werden wie üblich geprüft."
 
-#: app/templates/item_edit.html:243 app/templates/item_edit.html:250
+#: app/templates/item_edit.html:247 app/templates/item_edit.html:254
 msgid "Scan ISBN"
 msgstr "ISBN scannen"
 
-#: app/templates/item_edit.html:251 app/templates/item_edit.html:284
+#: app/templates/item_edit.html:255 app/templates/item_edit.html:288
 msgid "Close scanner"
 msgstr "Scanner schließen"
 
-#: app/templates/item_edit.html:267 app/templates/music.html:27
+#: app/templates/item_edit.html:271 app/templates/music.html:27
 msgid "UPC / EAN"
 msgstr "UPC / EAN"
 
-#: app/templates/item_edit.html:267
+#: app/templates/item_edit.html:271
 msgid "UPC-A or EAN-13"
 msgstr "UPC-A oder EAN-13"
 
-#: app/templates/item_edit.html:271
+#: app/templates/item_edit.html:275
 msgid "The stored UPC / EAN fails its check digit. It is kept as-is unless you change it here — correcting or clearing it is checked as usual."
 msgstr "Die gespeicherte UPC / EAN hat eine falsche Prüfziffer. Sie bleibt so, bis du sie hier änderst – Korrekturen werden wie üblich geprüft."
 
-#: app/templates/item_edit.html:276 app/templates/item_edit.html:283
+#: app/templates/item_edit.html:280 app/templates/item_edit.html:287
 msgid "Scan UPC / EAN"
 msgstr "UPC / EAN scannen"
 
-#: app/templates/item_edit.html:303
+#: app/templates/item_edit.html:307
 msgid "Ownership, physical location and collection value."
 msgstr "Besitz, Standort und Wert."
 
-#: app/templates/item_edit.html:324
+#: app/templates/item_edit.html:328
 msgid "I own this item"
 msgstr "Ich besitze diesen Eintrag"
 
-#: app/templates/item_edit.html:335
+#: app/templates/item_edit.html:339
 msgid "On my wishlist"
 msgstr "Auf meiner Wunschliste"
 
-#: app/templates/item_edit.html:337
+#: app/templates/item_edit.html:341
 msgid "Uncheck both for a book you read but don't own — reading history stays."
 msgstr "Beides abwählen für ein Buch, das du gelesen hast, aber nicht besitzt – der Leseverlauf bleibt erhalten."
 
-#: app/templates/item_edit.html:342
+#: app/templates/item_edit.html:346
 #, python-format
 msgid "Value (%(symbol)s)"
 msgstr "Wert (%(symbol)s)"
 
-#: app/templates/item_edit.html:345
+#: app/templates/item_edit.html:349
 msgid "Overrides the ISBNdb estimate everywhere it's shown"
 msgstr "Ersetzt überall die Schätzung von ISBNdb"
 
-#: app/templates/item_edit.html:345
+#: app/templates/item_edit.html:349
 #, python-format
 msgid "ISBNdb estimate: %(value)s"
 msgstr "Schätzung von ISBNdb: %(value)s"
 
-#: app/templates/item_edit.html:352
+#: app/templates/item_edit.html:356
 msgid "Fields specific to the selected media type."
 msgstr "Felder für den gewählten Medientyp."
 
-#: app/templates/item_edit.html:368
+#: app/templates/item_edit.html:372
 msgid "Duration (min)"
 msgstr "Dauer (Min.)"
 
-#: app/templates/item_edit.html:375
+#: app/templates/item_edit.html:379
 msgid "Min. players"
 msgstr "Min. Spieler"
 
-#: app/templates/item_edit.html:376
+#: app/templates/item_edit.html:380
 msgid "Max. players"
 msgstr "Max. Spieler"
 
-#: app/templates/item_edit.html:377
+#: app/templates/item_edit.html:381
 msgid "Minimum age"
 msgstr "Mindestalter"
 
@@ -4373,11 +4405,11 @@ msgstr "Mindestalter"
 #: app/templates/fragments/settings/price_alerts.html:35
 #: app/templates/fragments/settings/release_radar.html:27
 #: app/templates/fragments/settings/romm.html:32
-#: app/templates/item_edit.html:383 app/templates/series.html:199
+#: app/templates/item_edit.html:387 app/templates/series.html:199
 msgid "Save"
 msgstr "Speichern"
 
-#: app/templates/item_edit.html:400
+#: app/templates/item_edit.html:404
 msgid "Tags save as you add or remove them."
 msgstr "Schlagwörter werden sofort gespeichert."
 

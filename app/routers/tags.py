@@ -88,7 +88,7 @@ async def bulk_tags(request: Request, _=Depends(require_role("editor"))):
         db.execute("BEGIN IMMEDIATE")
         try:
             updated = tags_svc.bulk_tag(db, raw_ids, add, remove)
-        except tags_svc.UnknownItems as e:
+        except (tags_svc.UnknownItems, tags_svc.TagNameTaken) as e:
             db.rollback()
             missing = e
     if missing is not None:
@@ -118,7 +118,10 @@ async def add_tag(request: Request, item_id: int, name: str = Form(...),
         ).fetchone()
         if not item:
             return HTMLResponse(i18n.gettext("Item not found"), status_code=404)
-        tags_svc.attach_tags(db, item_id, [tag_name])
+        try:
+            tags_svc.attach_tags(db, item_id, [tag_name])
+        except tags_svc.TagNameTaken as e:
+            return HTMLResponse(str(e), status_code=400)
         return _render_fragment(request, db, item_id, item["media_type"])
 
 

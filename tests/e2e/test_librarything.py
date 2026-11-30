@@ -37,8 +37,8 @@ def test_english_cover_provenance_rendered(live_server, authed_page):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
     pixels = (b"\x00" + b"\x60\x55\xcc" * 200) * 300
     image = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 200, 300, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b"")
-    (live_server['data_dir'] / "covers" / "example.jpg").write_bytes(image)
+    (live_server['data_dir'] / "covers" / f"{item_id}.jpg").write_bytes(image)
     with sqlite3.connect(live_server['data_dir'] / 'shelf.db') as db:
-        db.execute("UPDATE items SET cover_path = ?, cover_edition_isbn = ?, cover_edition_language = ? WHERE id = ?", ("covers/example.jpg", "9780735211292", "en", item_id))
+        db.execute("UPDATE items SET cover_path = ?, cover_edition_isbn = ?, cover_edition_language = ? WHERE id = ?", (f"covers/{item_id}.jpg", "9780735211292", "en", item_id))
     authed_page.goto(f"{live_server['url']}/item/{item_id}")
     expect(authed_page.get_by_text("English cover from another edition", exact=True)).to_be_visible()

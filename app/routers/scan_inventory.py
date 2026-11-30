@@ -176,7 +176,7 @@ def _scan_mode_inventory(
             db.rollback()
         else:
             loc = db.execute(
-                "SELECT name FROM locations WHERE id = ?", (location_id,)
+                "SELECT name FROM locations_live WHERE id = ?", (location_id,)
             ).fetchone()
             loc_name = loc["name"] if loc else i18n.gettext("Unknown")
             outcome = _decide(db, item, location_id)

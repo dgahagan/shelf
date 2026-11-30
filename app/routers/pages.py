@@ -93,7 +93,7 @@ async def browse(
         # Deliberately still global (design §5): none of these appears in
         # `fragments/filter_counts_oob.html`, so none can diverge.
         lent_out_count = db.execute(
-            "SELECT COUNT(DISTINCT c.item_id) as c FROM checkouts c "
+            "SELECT COUNT(DISTINCT c.item_id) as c FROM checkouts_live c "
             "JOIN items_live i ON i.id = c.item_id WHERE c.checked_in IS NULL"
         ).fetchone()["c"]
 
@@ -191,11 +191,11 @@ async def scan(
 
     with get_db() as db:
         locations = db.execute(
-            "SELECT * FROM locations ORDER BY sort_order, name"
+            "SELECT * FROM locations_live ORDER BY sort_order, name"
         ).fetchall()
         game_platforms = get_game_platforms(db)
         borrowers = db.execute(
-            "SELECT * FROM borrowers ORDER BY name"
+            "SELECT * FROM borrowers_live ORDER BY name"
         ).fetchall()
         # The same field set the copy-template endpoint serves the in-form
         # picker, read through the one helper both share.
@@ -241,7 +241,7 @@ async def intake(request: Request, _=Depends(require_role("editor")),
     from app.database import get_all_settings
     with get_db() as db:
         locations = db.execute(
-            "SELECT * FROM locations ORDER BY sort_order, name"
+            "SELECT * FROM locations_live ORDER BY sort_order, name"
         ).fetchall()
         app_settings = get_all_settings(db)
     provider = app_settings.get("vision_provider") or ""
@@ -266,7 +266,7 @@ async def item_detail(
             f"SELECT i.*, l.name as location_name, "
             f"{lists.WISHLISTED_SQL} AS wishlisted "
             "FROM items_live i "
-            "LEFT JOIN locations l ON i.location_id = l.id "
+            "LEFT JOIN locations_live l ON i.location_id = l.id "
             "WHERE i.id = ?",
             (item_id,),
         ).fetchone()
@@ -275,18 +275,18 @@ async def item_detail(
 
         # Checkout info
         current_checkout = db.execute(
-            "SELECT c.*, b.name as borrower_name FROM checkouts c "
-            "JOIN borrowers b ON c.borrower_id = b.id "
+            "SELECT c.*, b.name as borrower_name FROM checkouts_live c "
+            "JOIN borrowers_live b ON c.borrower_id = b.id "
             "WHERE c.item_id = ? AND c.checked_in IS NULL",
             (item_id,),
         ).fetchone()
         checkout_history = db.execute(
-            "SELECT c.*, b.name as borrower_name FROM checkouts c "
-            "JOIN borrowers b ON c.borrower_id = b.id "
+            "SELECT c.*, b.name as borrower_name FROM checkouts_live c "
+            "JOIN borrowers_live b ON c.borrower_id = b.id "
             "WHERE c.item_id = ? ORDER BY c.created_at DESC LIMIT 10",
             (item_id,),
         ).fetchall()
-        borrowers = db.execute("SELECT * FROM borrowers ORDER BY name").fetchall()
+        borrowers = db.execute("SELECT * FROM borrowers_live ORDER BY name").fetchall()
 
         # Linked items (different formats of the same work). Scoped to
         # link_type='format' because the template renders these as "Also
@@ -336,7 +336,7 @@ async def item_detail(
         # a fragment re-rendered without it loses every picker. There is no
         # shared all_locations() helper — four routes inline this same query.
         locations = db.execute(
-            "SELECT * FROM locations ORDER BY sort_order, name"
+            "SELECT * FROM locations_live ORDER BY sort_order, name"
         ).fetchall()
 
         from app.services.tags import get_item_tags, get_all_tags
@@ -362,7 +362,7 @@ async def item_detail(
             whole = [int(p) for p in positions
                      if p is not None and float(p).is_integer() and float(p) >= 1]
             meta = db.execute(
-                "SELECT hc_total, hc_missing, hc_checked_at FROM series_meta "
+                "SELECT hc_total, hc_missing, hc_checked_at FROM series_meta_live "
                 "WHERE name = ? COLLATE NOCASE",
                 (item["series_name"],),
             ).fetchone()
@@ -436,7 +436,7 @@ async def item_edit(
         if trashed is not None:
             trashed_title = item_write.trashed_title(db, trashed)
         locations = db.execute(
-            "SELECT * FROM locations ORDER BY sort_order, name"
+            "SELECT * FROM locations_live ORDER BY sort_order, name"
         ).fetchall()
         game_platforms = get_game_platforms(db)
         item_tags = tags_svc.get_item_tags(db, item_id)
@@ -471,7 +471,7 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
         ).fetchall()
         by_location = db.execute(
             "SELECT COALESCE(l.name, 'Unassigned') as name, COUNT(*) as c "
-            "FROM items_live i LEFT JOIN locations l ON i.location_id = l.id "
+            "FROM items_live i LEFT JOIN locations_live l ON i.location_id = l.id "
             "GROUP BY l.name ORDER BY c DESC"
         ).fetchall()
         total = db.execute("SELECT COUNT(*) as c FROM items_live").fetchone()["c"]
@@ -489,7 +489,7 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
         ).fetchone()["c"]
         recent = db.execute(
             "SELECT i.*, l.name as location_name FROM items_live i "
-            "LEFT JOIN locations l ON i.location_id = l.id "
+            "LEFT JOIN locations_live l ON i.location_id = l.id "
             "WHERE i.created_at >= datetime('now', '-30 days') "
             "ORDER BY i.created_at DESC LIMIT 20"
         ).fetchall()
@@ -509,7 +509,7 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
             "WHERE authors IS NOT NULL AND TRIM(authors) != '' GROUP BY authors"
         ).fetchall()
         valuation_rows = db.execute(
-            "SELECT substr(created_at, 1, 10) as d, total_value FROM valuation_history "
+            "SELECT substr(created_at, 1, 10) as d, total_value FROM valuation_history_live "
             "ORDER BY created_at"
         ).fetchall()
         # The valuation concerns what you own (#125) — owned = 1.
@@ -704,15 +704,15 @@ async def settings(request: Request, _=Depends(require_role("admin"))):
             "SELECT b.*, "
             "COALESCE(SUM(CASE WHEN c.checked_in IS NOT NULL THEN 1 ELSE 0 END), 0) "
             "AS returned_loan_count "
-            "FROM borrowers b "
-            "LEFT JOIN checkouts c ON c.borrower_id = b.id "
+            "FROM borrowers_live b "
+            "LEFT JOIN checkouts_live c ON c.borrower_id = b.id "
             "GROUP BY b.id ORDER BY b.name"
         ).fetchall()
         game_platforms_list = db.execute(
             "SELECT * FROM game_platforms ORDER BY sort_order, name"
         ).fetchall()
         share_links = db.execute(
-            "SELECT * FROM share_links ORDER BY created_at DESC"
+            "SELECT * FROM share_links_live ORDER BY created_at DESC"
         ).fetchall()
         tags = tags_svc.list_tags_with_counts(db)
     # Iterate the env map, not `settings`: `get_all_settings` carries only keys

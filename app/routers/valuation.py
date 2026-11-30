@@ -6,7 +6,7 @@ import httpx
 from fastapi import APIRouter, Depends, Request
 from starlette.responses import StreamingResponse
 
-from app import i18n
+from app import household, i18n
 from app.auth import require_role
 from app.features import require_feature
 from app.config import HTTP_TIMEOUT, MEDIA_TYPES
@@ -121,7 +121,7 @@ async def valuate_item(item_id: int, _=Depends(require_role("admin")),
     if price:
         with get_db() as db:
             db.execute(
-                "UPDATE items SET estimated_value = ?, value_updated_at = datetime('now') WHERE id = ?",
+                "UPDATE items SET estimated_value = ?, value_updated_at = datetime('now') WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)",
                 (price, item_id),
             )
         return {"ok": True, "value": price}
@@ -144,8 +144,9 @@ def _snapshot_valuation() -> None:
         ).fetchone()
         if row["c"] > 0:
             db.execute(
-                "INSERT INTO valuation_history (total_value, priced_count) VALUES (?, ?)",
-                (row["total"], row["c"]),
+                "INSERT INTO valuation_history (total_value, priced_count, household_id) "
+                "VALUES (?, ?, ?)",
+                (row["total"], row["c"], household.scope_id(db)),
             )
 
 
@@ -172,7 +173,7 @@ async def valuate_all(_=Depends(require_role("admin")),
             if price:
                 with get_db() as db:
                     db.execute(
-                        "UPDATE items SET estimated_value = ?, value_updated_at = datetime('now') WHERE id = ?",
+                        "UPDATE items SET estimated_value = ?, value_updated_at = datetime('now') WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)",
                         (price, item["id"]),
                     )
                 results["priced"] += 1
@@ -217,7 +218,7 @@ async def valuate_all_stream(request: Request, _=Depends(require_role("admin")),
                     if price:
                         with get_db() as db:
                             db.execute(
-                                "UPDATE items SET estimated_value = ?, value_updated_at = datetime('now') WHERE id = ?",
+                                "UPDATE items SET estimated_value = ?, value_updated_at = datetime('now') WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)",
                                 (price, item["id"]),
                             )
                         results["priced"] += 1
@@ -274,7 +275,7 @@ async def valuation_report(request: Request, _=Depends(require_role("viewer")),
             "SELECT i.*, l.name as location_name, "
             "COALESCE(i.manual_value, i.estimated_value) AS effective_value "
             "FROM items_live i "
-            "LEFT JOIN locations l ON i.location_id = l.id "
+            "LEFT JOIN locations_live l ON i.location_id = l.id "
             "WHERE i.owned = 1 "
             "ORDER BY (l.name IS NULL), l.name COLLATE NOCASE, "
             "(COALESCE(i.manual_value, i.estimated_value) IS NULL), "

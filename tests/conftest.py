@@ -98,6 +98,10 @@ def _isolated_db(tmp_path, monkeypatch):
     # integration config (and hidden-tab set) into the next test's nav.
     import app.nav as nav_mod
     monkeypatch.setattr(nav_mod, "_cached_settings", None)
+    # The scan-log prune timer is per household; one test's prune must not
+    # hold off the next test's.
+    import app.routers.items_common as items_common_mod
+    monkeypatch.setattr(items_common_mod, "_scan_log_pruned_at", {})
 
     # Reset the feature-flag cache (G13) — one test's disabled feature would
     # otherwise stay disabled in the next test's routes, nav and jobs.
@@ -120,7 +124,7 @@ def _isolated_db(tmp_path, monkeypatch):
     # Reset the Trash expired-count cache — one test's trashed rows and
     # retention setting would otherwise answer the next test's count (G13).
     import app.services.trash as trash_mod
-    monkeypatch.setattr(trash_mod, "_cache", None)
+    monkeypatch.setattr(trash_mod, "_cache", {})
 
     # Reset the LibraryThing related-ISBN cache (G13) — it is keyed by ISBN
     # and reset only when the token changes, so two tests using the same
@@ -158,6 +162,16 @@ def _isolated_db(tmp_path, monkeypatch):
     # second connection while a test's db fixture connection is already open.
     from app.auth import get_secret_key
     get_secret_key()
+
+    # Households 1a, decision 7: the suite runs with an ambient household 1,
+    # so the direct get_db() uses across the unit tests keep their meaning.
+    # AuthMiddleware resets the scope as its first statement, so this value
+    # never reaches a route. Reset by token at teardown (G13). Tests that
+    # prove isolation clear or replace it themselves.
+    from app import household
+    token = household.current_household.set(1)
+    yield
+    household.current_household.reset(token)
 
 
 @pytest.fixture
@@ -200,6 +214,23 @@ def client(monkeypatch):
     return c
 
 
+_MEMBER_ROLE = {"admin": "owner", "editor": "member", "viewer": "viewer"}
+
+
+def _add_member(db, user_id, household_id=1, role="owner"):
+    """Give a raw-inserted user a household membership (Households 1a).
+
+    A user with no membership is refused on every authenticated request, so
+    any test that inserts a user with raw SQL and then sends a request as that
+    user needs this.
+    """
+    db.execute(
+        "INSERT OR IGNORE INTO household_members (household_id, user_id, role) "
+        "VALUES (?, ?, ?)",
+        (household_id, user_id, role),
+    )
+
+
 def _create_user(username, password, display_name, role):
     """Create a user using its own committed connection."""
     from app.auth import hash_password
@@ -209,6 +240,10 @@ def _create_user(username, password, display_name, role):
             "INSERT INTO users (username, password, display_name, role) VALUES (?, ?, ?, ?)",
             (username, hash_password(password), display_name, role),
         )
+        user_id = conn.execute(
+            "SELECT id FROM users WHERE username = ?", (username,)
+        ).fetchone()["id"]
+        _add_member(conn, user_id, role=_MEMBER_ROLE.get(role, "viewer"))
         row = conn.execute(
             "SELECT id, username, role, display_name FROM users WHERE username = ?",
             (username,),
@@ -400,3 +435,115 @@ def bootstrap_sql_before(up_to: int) -> str:
         )
         sql = sql[: create.start(2)] + body + sql[create.end(2) :]
     return sql
+
+
+#: Every marker string the `two_households` fixture writes into household 1.
+#: A household-2 response carrying any of them is a leak.
+H1_MARKERS = (
+    "MARKH1ITEM", "MARKH1LOC", "MARKH1TAG", "MARKH1BOR", "MARKH1SERIES",
+    "MARKH1AUTHOR", "MARKH1PUB", "MARKH1NOTE", "MARKH1LINK", "MARKH1AUDIT",
+    "MARKH1KOMGA", "MARKH1ROMM", "MARKH1MBID",
+)
+
+
+@pytest.fixture
+def two_households(client):
+    """Household 2 with an admin of its own, and one row of every tenant kind
+    in each household (Households 1a, T14).
+
+    Distinct ISBNs, UPCs and names throughout: the uniques are global in 13a.
+    Everything is committed before the first request (G48), and created before
+    any cookie is cleared: the client fixtures share one TestClient (G173).
+    Returns `{"client": <household-2 admin client>, "h1": {kind: id}, "h2": ...}`.
+    """
+    from app import household as household_mod
+    from app.auth import create_token
+    from app.database import get_db
+    from app.services import covers as covers_mod
+
+    ids = {}
+    with household_mod.household_scope(None), get_db() as db:
+        db.execute("INSERT INTO households (id, name) VALUES (2, 'Second')")
+        for hid, tag in ((1, "H1"), (2, "H2")):
+            n = hid * 10
+            k = {}
+            k["location"] = db.execute(
+                "INSERT INTO locations (name, label, household_id) VALUES (?, ?, ?) RETURNING id",
+                (f"MARK{tag}LOC", f"MARK{tag}LOC", hid)).fetchone()[0]
+            k["item"] = db.execute(
+                "INSERT INTO items (title, isbn, authors, series_name, notes, location_id, "
+                "media_type, household_id) VALUES (?, ?, ?, ?, ?, ?, 'book', ?) RETURNING id",
+                (f"MARK{tag}ITEM", f"97890007000{n:02d}", f"MARK{tag}AUTHOR", f"MARK{tag}SERIES",
+                 f"MARK{tag}NOTE", k["location"], hid)).fetchone()[0]
+            k["other_item"] = db.execute(
+                "INSERT INTO items (title, upc, household_id) VALUES (?, ?, ?) RETURNING id",
+                (f"MARK{tag}LINK", f"0000007000{n:02d}", hid)).fetchone()[0]
+            k["copy"] = db.execute(
+                "INSERT INTO item_copies (item_id, copy_number, is_primary, location_id, copy_barcode) "
+                "VALUES (?, 1, 1, ?, ?) RETURNING id",
+                (k["item"], k["location"], f"MARK{tag}BC")).fetchone()[0]
+            k["tag"] = db.execute(
+                "INSERT INTO tags (name, household_id) VALUES (?, ?) RETURNING id",
+                (f"MARK{tag}TAG", hid)).fetchone()[0]
+            db.execute("INSERT INTO item_tags (item_id, tag_id) VALUES (?, ?)", (k["item"], k["tag"]))
+            k["borrower"] = db.execute(
+                "INSERT INTO borrowers (name, household_id) VALUES (?, ?) RETURNING id",
+                (f"MARK{tag}BOR", hid)).fetchone()[0]
+            k["checkout"] = db.execute(
+                "INSERT INTO checkouts (item_id, borrower_id, due_date) "
+                "VALUES (?, ?, date('now', '-60 days')) RETURNING id",
+                (k["item"], k["borrower"])).fetchone()[0]
+            db.execute("INSERT INTO series_meta (name, description, household_id) VALUES (?, ?, ?)",
+                       (f"MARK{tag}SERIES", f"MARK{tag}NOTE", hid))
+            k["watch"] = db.execute(
+                "INSERT INTO release_watches (series_name, household_id) VALUES (?, ?) RETURNING id",
+                (f"MARK{tag}SERIES", hid)).fetchone()[0]
+            k["release"] = db.execute(
+                "INSERT INTO upcoming_releases (watch_id, hc_book_id, title) VALUES (?, ?, ?) RETURNING id",
+                (k["watch"], 9000 + n, f"MARK{tag}ITEM upcoming")).fetchone()[0]
+            k["audit"] = db.execute(
+                "INSERT INTO audit_sessions (scope, location_name, notes, location_id, household_id) "
+                "VALUES ('location', ?, ?, ?, ?) RETURNING id",
+                (f"MARK{tag}LOC", f"MARK{tag}AUDIT", k["location"], hid)).fetchone()[0]
+            db.execute("INSERT INTO valuation_history (total_value, priced_count, household_id) "
+                       "VALUES (?, 1, ?)", (7000 + n, hid))
+            db.execute("INSERT INTO scan_log (isbn, result, item_id, household_id) VALUES (?, 'added', ?, ?)",
+                       (f"97890007000{n:02d}", k["item"], hid))
+            k["link"] = db.execute(
+                "INSERT INTO share_links (token, scope, label, household_id) VALUES (?, 'collection', ?, ?) RETURNING id",
+                (f"tok-{tag}", f"MARK{tag}NOTE", hid)).fetchone()[0]
+            author = db.execute("INSERT INTO authors (name, name_key) VALUES (?, ?) RETURNING id",
+                                (f"MARK{tag}AUTHOR", f"mark{tag.lower()}author")).fetchone()[0]
+            db.execute("INSERT INTO item_authors (item_id, author_id, position) VALUES (?, ?, 0)",
+                       (k["item"], author))
+            k["publication"] = db.execute(
+                "INSERT INTO periodical_publications (title) VALUES (?) RETURNING id",
+                (f"MARK{tag}PUB",)).fetchone()[0]
+            mag = db.execute(
+                "INSERT INTO items (title, media_type, household_id) VALUES (?, 'magazine', ?) RETURNING id",
+                (f"MARK{tag}PUB issue", hid)).fetchone()[0]
+            db.execute("INSERT INTO periodical_issues (item_id, publication_id) VALUES (?, ?)",
+                       (mag, k["publication"]))
+            db.execute("INSERT INTO reading_log (item_id, status, notes) VALUES (?, 'reading', ?)",
+                       (k["item"], f"MARK{tag}NOTE"))
+            # Integrations configured, so their handlers reach the holding
+            # rather than short-circuiting on "not set up" (diff review M2).
+            path = covers_mod.store_cover(f"{k['item']}.jpg", b"\xff\xd8\xff\xe0" + b"\x02" * 3000)
+            db.execute("UPDATE items SET cover_path = ? WHERE id = ?", (path, k["item"]))
+            db.execute("INSERT INTO komga_records (komga_id, item_id, library_id, kind) "
+                       "VALUES (?, ?, 'lib', 'comic')", (f"MARK{tag}KOMGA", k["item"]))
+            db.execute("INSERT INTO romm_records (romm_id, item_id, platform_id) VALUES (?, ?, 'snes')",
+                       (f"MARK{tag}ROMM", k["item"]))
+            db.execute("INSERT INTO music_releases (item_id, musicbrainz_release_id) VALUES (?, ?)",
+                       (k["item"], f"MARK{tag}MBID"))
+            ids[hid] = k
+        for key, value in (("komga_url", "https://komga.example"), ("romm_url", "https://romm.example")):
+            db.execute("INSERT INTO settings (key, value) VALUES (?, ?) "
+                       "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, value))
+    admin = _create_user("h1admin", "password123", "H1 Admin", "admin")
+    second = _create_user("h2admin", "password123", "H2 Admin", "admin")
+    with get_db() as db:
+        db.execute("UPDATE household_members SET household_id = 2 WHERE user_id = ?", (second["id"],))
+    client.cookies.set("access_token", create_token(
+        second["id"], second["username"], second["role"], second["display_name"]))
+    return {"client": client, "h1": ids[1], "h2": ids[2], "h1_admin": admin}

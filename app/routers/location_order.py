@@ -33,13 +33,13 @@ async def arrange_location(
 ):
     with get_db() as db:
         location = db.execute(
-            "SELECT id, name, label, parent_id FROM locations WHERE id = ?",
+            "SELECT id, name, label, parent_id FROM locations_live WHERE id = ?",
             (location_id,),
         ).fetchone()
         if not location:
             return RedirectResponse(url="/settings?location_error=missing", status_code=303)
         children = db.execute(
-            "SELECT id, name, label FROM locations WHERE parent_id = ? "
+            "SELECT id, name, label FROM locations_live WHERE parent_id = ? "
             "ORDER BY sort_order, lower(COALESCE(label, name)), id",
             (location_id,),
         ).fetchall()
@@ -79,7 +79,7 @@ async def save_location_order(
     if copy_ids is None:
         return JSONResponse({"ok": False, "message": i18n.gettext("Invalid copy order")}, status_code=400)
     with get_db() as db:
-        if not db.execute("SELECT 1 FROM locations WHERE id = ?", (location_id,)).fetchone():
+        if not db.execute("SELECT 1 FROM locations_live WHERE id = ?", (location_id,)).fetchone():
             return JSONResponse({"ok": False, "message": i18n.gettext("Location not found")}, status_code=404)
         try:
             order_svc.apply_copy_order(db, location_id, copy_ids)
@@ -102,7 +102,7 @@ async def auto_location_order(
     if not isinstance(sort_key, str):
         return JSONResponse({"ok": False, "message": i18n.gettext("Invalid sort order")}, status_code=400)
     with get_db() as db:
-        if not db.execute("SELECT 1 FROM locations WHERE id = ?", (location_id,)).fetchone():
+        if not db.execute("SELECT 1 FROM locations_live WHERE id = ?", (location_id,)).fetchone():
             return JSONResponse({"ok": False, "message": i18n.gettext("Location not found")}, status_code=404)
         try:
             ids = order_svc.auto_order_copies(db, location_id, sort_key)

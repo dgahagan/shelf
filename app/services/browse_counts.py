@@ -163,7 +163,7 @@ def filter_counts(db, values: dict, total: int) -> dict:
         romm_labels[active_romm] = f"RomM · {active_romm}"
 
     locations = db.execute(
-        "SELECT * FROM locations ORDER BY sort_order, name"
+        "SELECT * FROM locations_live ORDER BY sort_order, name"
     ).fetchall()
 
     # Whether the board game selects render at all: decided over the whole

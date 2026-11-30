@@ -27,7 +27,7 @@ def context(db, item_id: int, copy_id: int) -> dict | None:
             break
         seen.add(location_id)
         node = db.execute(
-            "SELECT id, name, label, parent_id FROM locations WHERE id = ?",
+            "SELECT id, name, label, parent_id FROM locations_live WHERE id = ?",
             (location_id,),
         ).fetchone()
         if node is None:

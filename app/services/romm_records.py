@@ -55,7 +55,8 @@ def _existing_record(db, romm_id: str):
     """
     return db.execute(
         "SELECT rr.*, i.source, i.deleted_at FROM romm_records rr "
-        "JOIN items i ON i.id = rr.item_id WHERE rr.romm_id = ?",
+        "JOIN items i ON i.id = rr.item_id WHERE rr.romm_id = ? "
+        "AND i.household_id = (SELECT household_id FROM temp._scope)",
         (romm_id,),
     ).fetchone()
 
@@ -144,7 +145,8 @@ def records_for_item(db, item_id: int) -> list[dict[str, Any]]:
     """Return RomM digital holdings attached to one catalogue item."""
     rows = db.execute(
         "SELECT romm_id, platform_id FROM romm_records "
-        "WHERE item_id = ? ORDER BY romm_id",
+        "WHERE item_id = ? AND item_id IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope)) "
+        "ORDER BY romm_id",
         (item_id,),
     ).fetchall()
     return [dict(row) for row in rows]
@@ -152,4 +154,8 @@ def records_for_item(db, item_id: int) -> list[dict[str, Any]]:
 
 def detach_record(db, romm_id: str) -> None:
     """Forget the RomM holding without deleting the catalogue item."""
-    db.execute("DELETE FROM romm_records WHERE romm_id = ?", (str(romm_id),))
+    db.execute(
+        "DELETE FROM romm_records WHERE romm_id = ? "
+        "AND item_id IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope))",
+        (str(romm_id),),
+    )

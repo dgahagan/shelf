@@ -234,6 +234,9 @@ check-csrf:
 # Catches both FROM items/item_copies and JOIN items/item_copies; the latter
 # has no FROM items anywhere in some files (app/routers/checkouts.py), so a
 # lint that only looked for FROM would miss it silently.
+# Households 1a widened it to every tenant table in its map: a read goes
+# through the table's scoped *_live view, an INSERT into a direct table names
+# household_id, and an UPDATE or DELETE on one carries the household predicate.
 check-deleted:
 	python scripts/check_items_live.py
 

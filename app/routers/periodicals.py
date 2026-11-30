@@ -86,7 +86,7 @@ def find_periodical_item(raw: str) -> dict | None:
             """SELECT i.*, l.name AS location_name
                FROM periodical_issues pi
                JOIN items_live i ON i.id = pi.item_id
-               LEFT JOIN locations l ON l.id = i.location_id
+               LEFT JOIN locations_live l ON l.id = i.location_id
                WHERE pi.barcode_ean = ? AND pi.barcode_supplement = ?
                ORDER BY i.id LIMIT 2""",
             (serial.ean13, serial.supplement),
@@ -353,7 +353,7 @@ async def periodicals_page(request: Request, _=Depends(require_role("viewer")),
     with get_db() as db:
         publications = db.execute(
             """SELECT p.*, COUNT(il.id) AS issue_count
-               FROM periodical_publications p
+               FROM periodical_publications_live p
                LEFT JOIN periodical_issues pi ON pi.publication_id = p.id
                LEFT JOIN items_live il ON il.id = pi.item_id
                GROUP BY p.id
@@ -373,7 +373,7 @@ async def publication_page(
 ):
     with get_db() as db:
         publication = db.execute(
-            "SELECT * FROM periodical_publications WHERE id = ?", (publication_id,)
+            "SELECT * FROM periodical_publications_live WHERE id = ?", (publication_id,)
         ).fetchone()
         if not publication:
             return RedirectResponse("/periodicals", status_code=303)

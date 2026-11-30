@@ -84,7 +84,7 @@ async def delete_location(location_id: int):
                 ).fetchall()
             ]
             db.execute(
-                "UPDATE items SET location_id = NULL WHERE location_id = ?",
+                "UPDATE items SET location_id = NULL WHERE location_id = ? AND household_id = (SELECT household_id FROM temp._scope)",
                 (location_id,),
             )
             for item_id in item_ids:

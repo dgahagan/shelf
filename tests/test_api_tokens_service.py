@@ -13,6 +13,8 @@ def _user(db, name="alice", role="viewer"):
         "INSERT INTO users (username, password, display_name, role) VALUES (?, 'x', ?, ?)",
         (name, name.title(), role),
     )
+    from tests.conftest import _add_member
+    _add_member(db, cur.lastrowid)
     return cur.lastrowid
 
 

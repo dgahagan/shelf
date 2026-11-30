@@ -29,6 +29,7 @@ from dataclasses import dataclass, field, replace
 import httpx
 
 from app.config import HTTP_TIMEOUT
+from app import household
 from app.database import get_db
 from app.services.synopsis import SYNOPSIS_MEDIA_TYPES
 
@@ -51,6 +52,9 @@ COVER_REQUEUE_MEDIA_TYPES = SYNOPSIS_MEDIA_TYPES + ("comic", "manga")
 @dataclass
 class Job:
     item_id: int
+    # The household the job was queued under (Households 1a, decision 15).
+    # The worker runs it inside that scope; it has no request of its own.
+    household_id: int
     attempts: int = 0
     # The scan path's own cover inputs, carried so that moving the download
     # to the worker does not change *which* sources are tried.
@@ -99,8 +103,15 @@ def enqueue(item_id: int, hints: dict | None = None) -> None:
     at the existing import/intake call sites. A job with no worker simply
     sits, which is what the unit TestClient (no lifespan) and the E2E server
     (worker disabled) both want.
+
+    Captures the caller's household scope, and refuses to queue without one:
+    a job with no household would resolve its item through a view that reads
+    nothing.
     """
-    _get_queue().put_nowait(Job(item_id=item_id, hints=hints))
+    household_id = household.current_household.get()
+    if household_id is None:
+        raise household.HouseholdScopeMissing("cover job queued with no household scope")
+    _get_queue().put_nowait(Job(item_id=item_id, household_id=household_id, hints=hints))
 
 
 def enqueue_many(item_ids: list[int]) -> int:
@@ -208,9 +219,10 @@ async def process_one(client: httpx.AsyncClient) -> bool:
     try:
         from app.routers import items_common
 
-        cover_path = await items_common.resolve_missing_cover(
-            job.item_id, client, hints=job.hints
-        )
+        with household.household_scope(job.household_id):
+            cover_path = await items_common.resolve_missing_cover(
+                job.item_id, client, hints=job.hints
+            )
         return cover_path is not None
     except Exception:
         attempts = job.attempts + 1
@@ -265,14 +277,21 @@ def requeue_recent_missing(window_hours: int = REQUEUE_WINDOW_HOURS) -> int:
     """
     placeholders = ", ".join("?" for _ in COVER_REQUEUE_MEDIA_TYPES)
     with get_db() as db:
-        rows = db.execute(
-            f"SELECT id FROM items_live WHERE cover_path IS NULL "
-            f"AND cover_review_dismissed = 0 "
-            f"AND media_type IN ({placeholders}) "
-            f"AND created_at >= datetime('now', ?)",
-            (*COVER_REQUEUE_MEDIA_TYPES, f"-{window_hours} hours"),
-        ).fetchall()
-    return enqueue_many([row["id"] for row in rows])
+        household_ids = household.all_household_ids(db)
+    queued = 0
+    # Once per household, each inside its own scope, so every job carries the
+    # household its item belongs to (Households 1a).
+    for hid in household_ids:
+        with household.household_scope(hid), get_db() as db:
+            rows = db.execute(
+                f"SELECT id FROM items_live WHERE cover_path IS NULL "
+                f"AND cover_review_dismissed = 0 "
+                f"AND media_type IN ({placeholders}) "
+                f"AND created_at >= datetime('now', ?)",
+                (*COVER_REQUEUE_MEDIA_TYPES, f"-{window_hours} hours"),
+            ).fetchall()
+            queued += enqueue_many([row["id"] for row in rows])
+    return queued
 
 
 def start(app_state=None) -> asyncio.Task | None:

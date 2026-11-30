@@ -226,6 +226,7 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
                                   media_type, abs_id, abs_library_id, cover_path,
                                   asin, deleted_at
                            FROM items WHERE abs_id = ?
+                           AND household_id = (SELECT household_id FROM temp._scope)
                            ORDER BY deleted_at IS NOT NULL, id LIMIT 1""",
                         (abs_id,),
                     ).fetchone()

@@ -15,7 +15,7 @@ Scanners that read the 2- or 5-digit add-on as part of the code (15 or 18 digits
 
 The other scan modes (lend, return, move, inventory, lookup, quick rate) do not yet recognise a magazine by its barcode.
 
-Shelf decodes the ISSN from the977 carrier and asks the ISSN Portal for the publication title and publisher. After a genuine miss it can try Crossref's journal metadata, accepting only an exact, checksum-valid ISSN. This is publication metadata, not proof of a particular issue or print edition; many magazines are not indexed by Crossref. A2- or5-digit barcode add-on is preserved separately.
+Shelf decodes the ISSN from the 977 carrier and asks the ISSN Portal for the publication title and publisher. After a genuine miss it can try Crossref's journal metadata, accepting only an exact, checksum-valid ISSN. This is publication metadata, not proof of a particular issue or print edition; many magazines are not indexed by Crossref. A 2- or 5-digit barcode add-on is preserved separately.
 
 The add-on is **not automatically treated as an issue number**. Publishers use serial variants and supplements differently, so Shelf asks you to confirm whichever issue information is actually printed on the copy:
 

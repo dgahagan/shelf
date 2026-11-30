@@ -29,6 +29,7 @@ a refill that began before an invalidation is not stored.
 
 import time
 
+from app import household
 from app.database import after_commit, get_db, get_setting, set_setting
 
 DEFAULT_TRASH_RETENTION_DAYS = 180
@@ -41,10 +42,13 @@ MAX_TRASH_RETENTION_DAYS = 36500
 #: writer announces, so an hour of lag on it is the whole cost.
 CACHE_TTL_SECONDS = 3600
 
-#: {"count": int, "dismissed": int, "at": float (time.monotonic)} or None.
-#: The admin banner's dismissal marker rides in the same entry as the count,
-#: so one reset (conftest, G13) and one invalidation cover both.
-_cache: dict | None = None
+#: household id -> {"count": int, "dismissed": int, "at": float
+#: (time.monotonic)}. The admin banner's dismissal marker rides in the same
+#: entry as the count, so one reset (conftest, G13) and one invalidation cover
+#: both. Keyed by household (Households 1a): each household's Trash is its own,
+#: so one process answers each from its own entry. An invalidation drops every
+#: household's entry; that costs one recount each and is never wrong.
+_cache: dict = {}
 
 #: Bumped by every invalidation. A refill stores its entry only if no
 #: invalidation happened while it was reading.
@@ -65,7 +69,7 @@ def invalidate(db=None) -> None:
     It touches module state and registers a callback — no query, no log (G3).
     """
     global _cache, _generation
-    _cache = None
+    _cache = {}
     _generation += 1
     if db is not None:
         after_commit(db, invalidate)
@@ -128,9 +132,11 @@ def _count(db, days: int) -> int:
     # hide (allowlisted in scripts/check_items_live.py).
     row = db.execute(
         "SELECT "
-        f"(SELECT COUNT(*) FROM items i WHERE {item_sql}) + "
+        # Households 1a: this household's rows only, on both halves.
+        f"(SELECT COUNT(*) FROM items i WHERE {item_sql} AND i.household_id = (SELECT household_id FROM temp._scope)) + "
         "(SELECT COUNT(*) FROM item_copies c JOIN items i "
-        f"ON i.id = c.item_id AND i.deleted_at IS NULL WHERE {copy_sql}) AS n",
+        f"ON i.id = c.item_id AND i.deleted_at IS NULL WHERE {copy_sql} "
+        f"AND i.household_id = (SELECT household_id FROM temp._scope)) AS n",
         item_params + copy_params,
     ).fetchone()
     return row["n"]
@@ -149,14 +155,14 @@ def expired_ids(db, days: int) -> tuple[list[int], list[int]]:
     copy_sql, copy_params = expired_clause(days, "c")
     item_ids = [
         r["id"] for r in db.execute(
-            f"SELECT i.id FROM items i WHERE {item_sql} ORDER BY i.id",
+            f"SELECT i.id FROM items i WHERE {item_sql} AND i.household_id = (SELECT household_id FROM temp._scope) ORDER BY i.id",
             item_params,
         )
     ]
     copy_ids = [
         r["id"] for r in db.execute(
             "SELECT c.id FROM item_copies c JOIN items i ON i.id = c.item_id "
-            f"AND i.deleted_at IS NULL WHERE {copy_sql} ORDER BY c.id",
+            f"AND i.deleted_at IS NULL WHERE {copy_sql} AND i.household_id = (SELECT household_id FROM temp._scope) ORDER BY c.id",
             copy_params,
         )
     ]
@@ -174,7 +180,8 @@ def copy_state(db, copy_id: int) -> str | None:
     """
     row = db.execute(
         "SELECT c.deleted_at AS copy_deleted, i.deleted_at AS item_deleted "
-        "FROM item_copies c JOIN items i ON i.id = c.item_id WHERE c.id = ?",
+        "FROM item_copies c JOIN items i ON i.id = c.item_id WHERE c.id = ? "
+        "AND i.household_id = (SELECT household_id FROM temp._scope)",
         (copy_id,),
     ).fetchone()
     if row is None:
@@ -208,12 +215,17 @@ def purge_item(db, item_id: int) -> bool:
     """
     # The physical table: this read exists to find the row items_live hides.
     if db.execute(
-        "SELECT id FROM items WHERE id = ? AND deleted_at IS NOT NULL",
+        "SELECT id FROM items WHERE id = ? AND deleted_at IS NOT NULL "
+        "AND household_id = (SELECT household_id FROM temp._scope)",
         (item_id,),
     ).fetchone() is None:
         return False
-    db.execute("UPDATE scan_log SET item_id = NULL WHERE item_id = ?", (item_id,))
-    db.execute("DELETE FROM items WHERE id = ?", (item_id,))
+    db.execute(
+        "UPDATE scan_log SET item_id = NULL WHERE item_id = ? "
+        "AND household_id = (SELECT household_id FROM temp._scope)",
+        (item_id,),
+    )
+    db.execute("DELETE FROM items WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)", (item_id,))
     settle_marker(db)
     invalidate(db)
     return True
@@ -239,9 +251,10 @@ def listing(db, *, expired_only: bool, days: int) -> dict:
     items = db.execute(
         "SELECT i.*, "
         f"({item_cond}) AS expired, "
-        "EXISTS(SELECT 1 FROM checkouts ck WHERE ck.item_id = i.id "
+        "EXISTS(SELECT 1 FROM checkouts_live ck WHERE ck.item_id = i.id "
         "AND ck.checked_in IS NULL) AS has_open_loan "
         "FROM items i WHERE i.deleted_at IS NOT NULL "
+        "AND i.household_id = (SELECT household_id FROM temp._scope) "
         "ORDER BY i.deleted_at DESC",
         item_params,
     ).fetchall()
@@ -253,8 +266,9 @@ def listing(db, *, expired_only: bool, days: int) -> dict:
         f"(i.deleted_at IS NULL AND ({copy_cond})) AS expired, "
         "l.name AS location_name "
         "FROM item_copies c JOIN items i ON i.id = c.item_id "
-        "LEFT JOIN locations l ON l.id = c.location_id "
+        "LEFT JOIN locations_live l ON l.id = c.location_id "
         "WHERE c.deleted_at IS NOT NULL "
+        "AND i.household_id = (SELECT household_id FROM temp._scope) "
         "ORDER BY i.id, c.copy_number, c.id",
         copy_params,
     ).fetchall()
@@ -286,10 +300,11 @@ def _dismissed(db) -> int:
 
 def _cached_entry() -> dict:
     """The cache entry, refreshed on a miss from one connection of its own."""
-    global _cache
     now = time.monotonic()
-    if _cache is not None and now - _cache["at"] < CACHE_TTL_SECONDS:
-        return _cache
+    key = household.current_household.get()
+    cached = _cache.get(key)
+    if cached is not None and now - cached["at"] < CACHE_TTL_SECONDS:
+        return cached
     generation = _generation
     with get_db() as own:
         entry = {
@@ -298,7 +313,7 @@ def _cached_entry() -> dict:
             "at": now,
         }
     if generation == _generation:
-        _cache = entry
+        _cache[key] = entry
     return entry
 
 

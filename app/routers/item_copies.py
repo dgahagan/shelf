@@ -62,7 +62,7 @@ def _item_with_location(db, item_id: int):
     """
     return db.execute(
         "SELECT i.*, l.name as location_name FROM items_live i "
-        "LEFT JOIN locations l ON i.location_id = l.id "
+        "LEFT JOIN locations_live l ON i.location_id = l.id "
         "WHERE i.id = ?",
         (item_id,),
     ).fetchone()
@@ -70,7 +70,7 @@ def _item_with_location(db, item_id: int):
 
 def _all_locations(db):
     """Every location, in the order the rest of the app offers them."""
-    return db.execute("SELECT * FROM locations ORDER BY sort_order, name").fetchall()
+    return db.execute("SELECT * FROM locations_live ORDER BY sort_order, name").fetchall()
 
 
 def _render_block(request: Request, db, item_id: int):
@@ -110,7 +110,7 @@ def _barcode_conflict(db, barcode: str, copy_id: int | None):
     # trashed item's copy — else the insert would hit the raw UNIQUE and
     # 500 instead of returning this conflict response.
     row = db.execute(
-        "SELECT c.id AS copy_id, c.item_id, i.title FROM item_copies c "
+        "SELECT c.id AS copy_id, c.item_id, CASE WHEN i.household_id = (SELECT household_id FROM temp._scope) THEN i.title END AS title FROM item_copies c "
         "JOIN items i ON i.id = c.item_id WHERE c.copy_barcode = ? LIMIT 1",
         (barcode,),
     ).fetchone()
@@ -154,6 +154,8 @@ def _refuse(failure: tuple[str, int], warning: tuple | None) -> HTMLResponse:
 
 
 def _barcode_taken_message(row) -> str:
+    if row["title"] is None:  # another household's copy: name nothing (Households 1a)
+        return i18n.gettext("Barcode already in use.")
     return i18n.gettext("Barcode already used by “%(title)s” (item %(id)s).") % {"title": row["title"], "id": row["item_id"]}
 
 

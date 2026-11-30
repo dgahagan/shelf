@@ -51,7 +51,7 @@ def active_loan_ids(db, item_ids) -> set[int]:
         return set()
     marks = ",".join("?" for _ in ids)
     rows = db.execute(
-        f"SELECT DISTINCT item_id FROM checkouts "
+        f"SELECT DISTINCT item_id FROM checkouts_live "
         f"WHERE checked_in IS NULL AND item_id IN ({marks})",
         ids,
     ).fetchall()
@@ -152,7 +152,11 @@ def reparent_children(db, keep_id: int, other_id: int) -> None:
     rule forbids; ``_reparent_copies`` selects from the physical table for
     that reason.
     """
-    db.execute("UPDATE scan_log SET item_id = ? WHERE item_id = ?", (keep_id, other_id))
+    db.execute(
+        "UPDATE scan_log SET item_id = ? WHERE item_id = ? "
+        "AND household_id = (SELECT household_id FROM temp._scope)",
+        (keep_id, other_id),
+    )
     db.execute("UPDATE audit_entries SET item_id = ? WHERE item_id = ?", (keep_id, other_id))
     db.execute("UPDATE reading_log SET item_id = ? WHERE item_id = ?", (keep_id, other_id))
     db.execute("UPDATE checkouts SET item_id = ? WHERE item_id = ?", (keep_id, other_id))

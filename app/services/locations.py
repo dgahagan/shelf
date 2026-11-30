@@ -9,7 +9,7 @@ without every caller needing to understand the tree at once.
 
 import sqlite3
 
-from app import i18n
+from app import household, i18n
 
 
 class LocationError(ValueError):
@@ -39,7 +39,7 @@ def _node_label(row) -> str:
 
 def _row(db, location_id: int):
     row = db.execute(
-        "SELECT id, name, label, parent_id, sort_order FROM locations WHERE id = ?",
+        "SELECT id, name, label, parent_id, sort_order FROM locations_live WHERE id = ?",
         (location_id,),
     ).fetchone()
     if not row:
@@ -60,7 +60,7 @@ def _full_name(parent, label: str) -> str:
 def _duplicate_exists(db, label: str, parent_id: int | None,
                       *, exclude_id: int | None = None) -> bool:
     sql = (
-        "SELECT 1 FROM locations "
+        "SELECT 1 FROM locations_live "
         "WHERE parent_id IS ? "
         "AND lower(COALESCE(label, name)) = lower(?)"
     )
@@ -80,9 +80,9 @@ def _assert_parent_not_in_subtree(db, location_id: int,
 
     in_subtree = db.execute(
         "WITH RECURSIVE subtree(id) AS ("
-        "  SELECT id FROM locations WHERE id = ? "
+        "  SELECT id FROM locations_live WHERE id = ? "
         "  UNION ALL "
-        "  SELECT l.id FROM locations l JOIN subtree s ON l.parent_id = s.id"
+        "  SELECT l.id FROM locations_live l JOIN subtree s ON l.parent_id = s.id"
         ") SELECT 1 FROM subtree WHERE id = ?",
         (location_id, parent_id),
     ).fetchone()
@@ -103,9 +103,10 @@ def create_location(db, label: str, *, parent_id: int | None = None,
 
     try:
         cursor = db.execute(
-            "INSERT INTO locations (name, label, parent_id, sort_order) "
-            "VALUES (?, ?, ?, ?)",
-            (_full_name(parent, label), label, parent_id, sort_order),
+            "INSERT INTO locations (name, label, parent_id, sort_order, household_id) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (_full_name(parent, label), label, parent_id, sort_order,
+             household.scope_id(db)),
         )
     except sqlite3.IntegrityError as exc:
         raise DuplicateLocation(i18n.gettext("A location with that name already exists here")) from exc
@@ -119,7 +120,7 @@ def find_by_path(db, name: str) -> int | None:
     match is on that full path, case-insensitively, after stripping `name`.
     """
     row = db.execute(
-        "SELECT id FROM locations WHERE name = ? COLLATE NOCASE",
+        "SELECT id FROM locations_live WHERE name = ? COLLATE NOCASE",
         (name.strip(),),
     ).fetchone()
     return row["id"] if row else None
@@ -148,14 +149,15 @@ def _rewrite_descendant_paths(db, parent_id: int) -> None:
     """Rebuild denormalised names below a renamed or moved node."""
     parent = _row(db, parent_id)
     children = db.execute(
-        "SELECT id, name, label, parent_id, sort_order FROM locations "
+        "SELECT id, name, label, parent_id, sort_order FROM locations_live "
         "WHERE parent_id = ? ORDER BY sort_order, lower(COALESCE(label, name)), id",
         (parent_id,),
     ).fetchall()
     for child in children:
         label = _node_label(child)
         db.execute(
-            "UPDATE locations SET name = ?, label = ? WHERE id = ?",
+            "UPDATE locations SET name = ?, label = ? WHERE id = ? "
+            "AND household_id = (SELECT household_id FROM temp._scope)",
             (_full_name(parent, label), label, child["id"]),
         )
         _rewrite_descendant_paths(db, child["id"])
@@ -177,7 +179,7 @@ def update_location(db, location_id: int, label: str, *,
     try:
         db.execute(
             "UPDATE locations SET name = ?, label = ?, parent_id = ?, sort_order = ? "
-            "WHERE id = ?",
+            "WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)",
             (_full_name(parent, label), label, parent_id, sort_order, location_id),
         )
         _rewrite_descendant_paths(db, location_id)
@@ -189,7 +191,7 @@ def delete_location(db, location_id: int) -> None:
     """Delete a leaf location; parents must be emptied/moved deliberately."""
     _row(db, location_id)
     if db.execute(
-        "SELECT 1 FROM locations WHERE parent_id = ? LIMIT 1", (location_id,)
+        "SELECT 1 FROM locations_live WHERE parent_id = ? LIMIT 1", (location_id,)
     ).fetchone():
         raise LocationHasChildren(i18n.gettext("Move or remove child locations first"))
 
@@ -206,13 +208,17 @@ def delete_location(db, location_id: int) -> None:
         from app.services.item_write import update_items_fields
         update_items_fields(db, item_ids, {"location_id": None})
 
-    db.execute("DELETE FROM locations WHERE id = ?", (location_id,))
+    db.execute(
+        "DELETE FROM locations WHERE id = ? "
+        "AND household_id = (SELECT household_id FROM temp._scope)",
+        (location_id,),
+    )
 
 
 def location_tree(db):
     """Return all nodes in stable depth-first order with a computed depth."""
     rows = db.execute(
-        "SELECT id, name, label, parent_id, sort_order FROM locations"
+        "SELECT id, name, label, parent_id, sort_order FROM locations_live"
     ).fetchall()
     by_parent: dict[int | None, list] = {}
     for row in rows:

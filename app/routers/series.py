@@ -10,7 +10,7 @@ from dataclasses import asdict
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import Response
 
-from app import i18n
+from app import household, i18n
 from app.auth import require_role
 from app.features import feature_enabled, require_feature
 from app.config import BOOK_MEDIA_TYPES
@@ -200,14 +200,15 @@ async def watch_all_complete_series(_=Depends(require_role("editor")),
     `hx-swap="none"`, G54), a toast, and a refresh when anything was added.
     """
     candidates = (
-        "FROM series_meta m WHERE m.hc_missing = 0 "
+        "FROM series_meta_live m WHERE m.hc_missing = 0 "
         "AND EXISTS (SELECT 1 FROM items_live i "
         "WHERE i.series_name = m.name COLLATE NOCASE)"
     )
     with get_db() as db:
         eligible = db.execute("SELECT COUNT(*) " + candidates).fetchone()[0]
         cur = db.execute(
-            "INSERT OR IGNORE INTO release_watches (series_name) SELECT m.name " + candidates
+            "INSERT OR IGNORE INTO release_watches (series_name, household_id) "
+            "SELECT m.name, m.household_id " + candidates
         )
         added = cur.rowcount
     if not added:
@@ -243,13 +244,14 @@ def _upsert_series_check_row(db, name: str, hc_total, hc_missing, checked_at) ->
     so the card keeps saying when the series was really checked.
     """
     db.execute(
-        "INSERT INTO series_meta (name, hc_total, hc_missing, hc_checked_at) "
-        "VALUES (?, ?, ?, COALESCE(?, datetime('now'))) "
+        "INSERT INTO series_meta (name, hc_total, hc_missing, hc_checked_at, household_id) "
+        "VALUES (?, ?, ?, COALESCE(?, datetime('now')), ?) "
         "ON CONFLICT(name) DO UPDATE SET "
         "hc_total = excluded.hc_total, "
         "hc_missing = excluded.hc_missing, "
-        "hc_checked_at = excluded.hc_checked_at",
-        (name, hc_total, hc_missing, checked_at),
+        "hc_checked_at = excluded.hc_checked_at "
+        "WHERE series_meta.household_id = excluded.household_id",
+        (name, hc_total, hc_missing, checked_at, household.scope_id(db)),
     )
 
 
@@ -263,6 +265,7 @@ def _gc_empty_series_meta(db, name: str) -> None:
     """
     db.execute(
         "DELETE FROM series_meta WHERE name = ? COLLATE NOCASE "
+        "AND household_id = (SELECT household_id FROM temp._scope) "
         "AND description IS NULL AND complete IS NULL "
         "AND hc_total IS NULL AND hc_missing IS NULL AND hc_checked_at IS NULL",
         (name,),
@@ -272,13 +275,14 @@ def _gc_empty_series_meta(db, name: str) -> None:
 def _upsert_series_description(db, name: str, description: str, source: str) -> None:
     """Shared upsert used by both the manual-edit and Hardcover-fetch endpoints."""
     db.execute(
-        "INSERT INTO series_meta (name, description, source, updated_at) "
-        "VALUES (?, ?, ?, datetime('now')) "
+        "INSERT INTO series_meta (name, description, source, updated_at, household_id) "
+        "VALUES (?, ?, ?, datetime('now'), ?) "
         "ON CONFLICT(name) DO UPDATE SET "
         "description = excluded.description, "
         "source = excluded.source, "
-        "updated_at = excluded.updated_at",
-        (name, description, source),
+        "updated_at = excluded.updated_at "
+        "WHERE series_meta.household_id = excluded.household_id",
+        (name, description, source, household.scope_id(db)),
     )
 
 
@@ -312,7 +316,8 @@ async def set_series_description(name: str, description: str = Form(""),
         else:
             db.execute(
                 "UPDATE series_meta SET description = NULL, source = NULL, "
-                "updated_at = datetime('now') WHERE name = ? COLLATE NOCASE",
+                "updated_at = datetime('now') WHERE name = ? COLLATE NOCASE "
+                "AND household_id = (SELECT household_id FROM temp._scope)",
                 (name,),
             )
             _gc_empty_series_meta(db, name)
@@ -326,10 +331,11 @@ def _upsert_series_complete(db, name: str, complete: int | None) -> None:
     sets ONLY the complete column, never description/source/hc_*.
     """
     db.execute(
-        "INSERT INTO series_meta (name, complete) "
-        "VALUES (?, ?) "
-        "ON CONFLICT(name) DO UPDATE SET complete = excluded.complete",
-        (name, complete),
+        "INSERT INTO series_meta (name, complete, household_id) "
+        "VALUES (?, ?, ?) "
+        "ON CONFLICT(name) DO UPDATE SET complete = excluded.complete "
+        "WHERE series_meta.household_id = excluded.household_id",
+        (name, complete, household.scope_id(db)),
     )
 
 
@@ -416,12 +422,19 @@ async def set_series_watch(request: Request, name: str, watch: str = Form(...),
             if not count:
                 db.rollback()
                 return refuse("Series not found")
-            db.execute("INSERT OR IGNORE INTO release_watches (series_name) VALUES (?)", (name,))
+            db.execute(
+                "INSERT OR IGNORE INTO release_watches (series_name, household_id) VALUES (?, ?)",
+                (name, household.scope_id(db)),
+            )
             db.commit()
         else:
             # No live-series guard: an item edit can empty a watched series,
             # and /upcoming still shows its rows, so Stop watching must work.
-            db.execute("DELETE FROM release_watches WHERE series_name = ? COLLATE NOCASE", (name,))
+            db.execute(
+                "DELETE FROM release_watches WHERE series_name = ? COLLATE NOCASE "
+                "AND household_id = (SELECT household_id FROM temp._scope)",
+                (name,),
+            )
 
     watched = watch == "1"
     if is_htmx:
@@ -464,12 +477,28 @@ async def rename_series(name: str, new_name: str = Form(""),
         return {"ok": False, "message": i18n.gettext("That is already the series name")}
 
     with get_db() as db:
+        # One write lock over the guards and the writes (G18).
+        db.execute("BEGIN IMMEDIATE")
         count = db.execute(
             "SELECT COUNT(*) AS c FROM items_live WHERE series_name = ? COLLATE NOCASE",
             (name,),
         ).fetchone()["c"]
         if not count:
             return {"ok": False, "message": i18n.gettext("Series not found")}
+        # Series names are unique across every household in 13a. A
+        # destination another household holds would make the guarded upserts
+        # and the watch move no-ops, and the cleanup below would then delete
+        # this household's own watch and its announcements. Refuse first,
+        # naming nothing of the holder (diff review DR4).
+        if db.execute(
+            "SELECT 1 FROM series_meta WHERE name = ? COLLATE NOCASE "
+            "AND household_id != (SELECT household_id FROM temp._scope) "
+            "UNION ALL SELECT 1 FROM release_watches WHERE series_name = ? COLLATE NOCASE "
+            "AND household_id != (SELECT household_id FROM temp._scope) LIMIT 1",
+            (new_name, new_name),
+        ).fetchone():
+            return {"ok": False,
+                    "message": i18n.gettext("Another library on this server already uses that series name")}
 
         # Both reads happen before the UPDATE, while the two names still
         # describe distinct sets of items.
@@ -479,17 +508,17 @@ async def rename_series(name: str, new_name: str = Form(""),
         ).fetchone())
         src_meta = db.execute(
             "SELECT description, source, complete, hc_total, hc_missing, hc_checked_at "
-            "FROM series_meta WHERE name = ? COLLATE NOCASE",
+            "FROM series_meta_live WHERE name = ? COLLATE NOCASE",
             (name,),
         ).fetchone()
         dst_meta = db.execute(
             "SELECT description, complete, hc_total, hc_missing, hc_checked_at "
-            "FROM series_meta WHERE name = ? COLLATE NOCASE",
+            "FROM series_meta_live WHERE name = ? COLLATE NOCASE",
             (new_name,),
         ).fetchone()
 
         db.execute(
-            "UPDATE items SET series_name = ? WHERE series_name = ? COLLATE NOCASE",
+            "UPDATE items SET series_name = ? WHERE series_name = ? COLLATE NOCASE AND household_id = (SELECT household_id FROM temp._scope)",
             (new_name, name),
         )
 
@@ -527,10 +556,15 @@ async def rename_series(name: str, new_name: str = Form(""),
         # cascade), so the target's snapshot survives.
         db.execute(
             "UPDATE OR IGNORE release_watches SET series_name = ? "
-            "WHERE series_name = ? COLLATE NOCASE",
+            "WHERE series_name = ? COLLATE NOCASE "
+            "AND household_id = (SELECT household_id FROM temp._scope)",
             (new_name, name),
         )
-        db.execute("DELETE FROM release_watches WHERE series_name = ? COLLATE NOCASE", (name,))
+        db.execute(
+            "DELETE FROM release_watches WHERE series_name = ? COLLATE NOCASE "
+            "AND household_id = (SELECT household_id FROM temp._scope)",
+            (name,),
+        )
 
         gc_orphaned_series_meta(db, name)
 
@@ -552,7 +586,7 @@ async def remove_all_from_series(name: str, _=Depends(require_role("editor")),
 
     with get_db() as db:
         cur = db.execute(
-            "UPDATE items SET series_name = NULL WHERE series_name = ? COLLATE NOCASE",
+            "UPDATE items SET series_name = NULL WHERE series_name = ? COLLATE NOCASE AND household_id = (SELECT household_id FROM temp._scope)",
             (name,),
         )
         count = cur.rowcount
@@ -563,7 +597,11 @@ async def remove_all_from_series(name: str, _=Depends(require_role("editor")),
         # any more, so its series_meta row (if any) is garbage, and so is its
         # watch (its announced rows cascade).
         gc_orphaned_series_meta(db, name)
-        db.execute("DELETE FROM release_watches WHERE series_name = ? COLLATE NOCASE", (name,))
+        db.execute(
+            "DELETE FROM release_watches WHERE series_name = ? COLLATE NOCASE "
+            "AND household_id = (SELECT household_id FROM temp._scope)",
+            (name,),
+        )
 
         return {"ok": True, "count": count}
 

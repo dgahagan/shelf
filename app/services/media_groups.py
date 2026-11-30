@@ -52,7 +52,9 @@ def unlink_items(db, item_a_id: int, item_b_id: int) -> bool:
         return False
     a_id, b_id = sorted((item_a_id, item_b_id))
     cursor = db.execute(
-        "DELETE FROM item_links WHERE item_a_id = ? AND item_b_id = ?",
+        "DELETE FROM item_links WHERE item_a_id = ? AND item_b_id = ? "
+        # Both ends this household's (Households 1a), as duplicates.restore.
+        "AND item_a_id IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope)) AND item_b_id IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope))",
         (a_id, b_id),
     )
     return bool(cursor.rowcount)

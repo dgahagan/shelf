@@ -119,6 +119,8 @@ def resolve(raw: str) -> dict | None:
         row = db.execute(
             "SELECT t.id AS token_id, t.user_id, u.username, u.role, "
             "u.display_name, u.token_version, "
+            "(SELECT household_id FROM household_members m WHERE m.user_id = u.id "
+            "ORDER BY household_id LIMIT 1) AS household_id, "
             "(t.last_used_at IS NULL OR t.last_used_at < datetime('now', ?)) AS touch_due "
             "FROM api_tokens t JOIN users u ON u.id = t.user_id "
             "WHERE t.token_hash = ?",
@@ -145,4 +147,5 @@ def resolve(raw: str) -> dict | None:
         "display_name": row["display_name"] or row["username"],
         "token_version": row["token_version"],
         "api_token_id": row["token_id"],
+        "household_id": row["household_id"],
     }

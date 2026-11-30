@@ -111,8 +111,10 @@ def _link_release_group_siblings(db, item_id: int, release_group_id: str | None)
     if not release_group_id:
         return
     siblings = db.execute(
-        "SELECT item_id FROM music_releases "
-        "WHERE musicbrainz_release_group_id = ? AND item_id != ?",
+        "SELECT r.item_id FROM music_releases r JOIN items i ON i.id = r.item_id "
+        "WHERE r.musicbrainz_release_group_id = ? AND r.item_id != ? "
+        # A sibling in another household is not this one's to link (T14).
+        "AND i.household_id = (SELECT household_id FROM temp._scope)",
         (release_group_id, item_id),
     ).fetchall()
     for row in siblings:

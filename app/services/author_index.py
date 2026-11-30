@@ -77,7 +77,7 @@ def reindex_items(db, item_ids: Iterable[int], authors: str | None) -> None:
     # hides (G107's "find the row the view hides" class).
     present = [
         r[0] for r in db.execute(
-            f"SELECT id FROM items WHERE id IN ({marks})", ids
+            f"SELECT id FROM items WHERE id IN ({marks}) AND household_id = (SELECT household_id FROM temp._scope)", ids
         ).fetchall()
     ]
     if not present:
@@ -112,7 +112,7 @@ def name_for(db, author_id) -> str | None:
         return None
     if not -(2 ** 63) <= author_id < 2 ** 63:
         return None
-    row = db.execute("SELECT name FROM authors WHERE id = ?", (author_id,)).fetchone()
+    row = db.execute("SELECT name FROM authors_live WHERE id = ?", (author_id,)).fetchone()
     return row[0] if row else None
 
 
@@ -126,7 +126,7 @@ def authors_for(db, item_id) -> list[tuple[int, str, str | None]]:
         (r["author_id"], r["name"], r["role"])
         for r in db.execute(
             "SELECT ia.author_id AS author_id, a.name AS name, ia.role AS role "
-            "FROM item_authors ia JOIN authors a ON a.id = ia.author_id "
+            "FROM item_authors ia JOIN authors_live a ON a.id = ia.author_id "
             "WHERE ia.item_id = ? ORDER BY ia.position",
             (item_id,),
         ).fetchall()
@@ -160,6 +160,9 @@ def _recorded_version(db) -> str | None:
 
 def rebuild_all(db) -> str | None:
     """The boot step: build the whole index when the parse rule has changed.
+
+    Runs on the unscoped boot connection over every household's rows on
+    purpose: it reads physical tables, and `authors` is global in 13a.
 
     When the recorded version is absent or differs from `PARSER_VERSION` —
     the first boot after upgrading, a restored older backup, a rule change —

@@ -219,6 +219,8 @@ class TestDisplayNameTokenVersion:
             "VALUES (?, ?, ?, ?, ?)",
             ("tvuser", hash_password("pass123"), "TV User", "viewer", 3),
         )
+        from tests.conftest import _add_member
+        _add_member(db, db.execute("SELECT id FROM users WHERE username = 'tvuser'").fetchone()[0])
         db.commit()
 
         row = db.execute("SELECT id, username, role FROM users WHERE username = 'tvuser'").fetchone()
@@ -247,6 +249,8 @@ class TestDisplayNameTokenVersion:
             "VALUES (?, ?, ?, ?)",
             ("defaultver", hash_password("pass123"), "Default", "viewer"),
         )
+        from tests.conftest import _add_member
+        _add_member(db, db.execute("SELECT id FROM users WHERE username = 'defaultver'").fetchone()[0])
         db.commit()
 
         row = db.execute("SELECT id, username, role FROM users WHERE username = 'defaultver'").fetchone()
@@ -626,6 +630,8 @@ class TestRestoreOutranksEveryPriorSession:
                 (hash_password("password123"),),
             )
             bob_id = db.execute("SELECT id FROM users WHERE username = 'bob'").fetchone()[0]
+            from tests.conftest import _add_member
+            _add_member(db, bob_id, role="member")
         backup = admin_client.get("/api/settings/backup")
         assert backup.status_code == 200
 

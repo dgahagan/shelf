@@ -24,7 +24,7 @@ import httpx
 
 from fastapi import Request
 
-from app import i18n
+from app import household, i18n
 from app.config import HTTP_TIMEOUT, MEDIA_TYPES
 from app.database import get_db, get_setting
 from app.services import audnexus, covers, detect, googlebooks, hardcover, national, openlibrary, provider_result
@@ -297,6 +297,7 @@ async def resolve_missing_cover(
 
 async def _enrich_import_covers(item_ids: list[int]) -> None:
     """Background task: hand off freshly imported items to the cover queue.
+    Started by a request, so it inherits that request's household scope.
 
     Kept as an async function behind `asyncio.create_task` at both call
     sites even though it no longer awaits any network I/O itself — the
@@ -321,21 +322,26 @@ _SCAN_LOG_RETENTION_DAYS = 90
 
 _SCAN_LOG_PRUNE_INTERVAL = 3600  # seconds between prune checks
 
-_scan_log_last_prune: float = float("-inf")  # -inf triggers prune on first call
+# A household that has not pruned yet starts from this value (-inf: prune on
+# its first call); each household's own time lives in the dict (G13).
+_scan_log_last_prune: float = float("-inf")
+_scan_log_pruned_at: dict[int, float] = {}
 
 def _log_scan(isbn: str, media_type: str, result: str, item_id: int | None = None, mode: str = "add"):
     import time
-    global _scan_log_last_prune
     with get_db() as db:
+        hid = household.scope_id(db)
         db.execute(
-            "INSERT INTO scan_log (isbn, media_type, result, item_id, mode) VALUES (?, ?, ?, ?, ?)",
-            (isbn, media_type, result, item_id, mode),
+            "INSERT INTO scan_log (isbn, media_type, result, item_id, mode, household_id) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (isbn, media_type, result, item_id, mode, hid),
         )
         now = time.monotonic()
-        if now - _scan_log_last_prune >= _SCAN_LOG_PRUNE_INTERVAL:
-            _scan_log_last_prune = now
+        if now - _scan_log_pruned_at.get(hid, _scan_log_last_prune) >= _SCAN_LOG_PRUNE_INTERVAL:
+            _scan_log_pruned_at[hid] = now
             db.execute(
-                "DELETE FROM scan_log WHERE created_at < datetime('now', ?)",
+                "DELETE FROM scan_log WHERE created_at < datetime('now', ?) "
+                "AND household_id = (SELECT household_id FROM temp._scope)",
                 (f"-{_SCAN_LOG_RETENTION_DAYS} days",),
             )
 
@@ -876,5 +882,5 @@ def _manual_form_locations():
     shows a status card with no form.
     """
     with get_db() as db:
-        return db.execute("SELECT id, name FROM locations ORDER BY sort_order, name").fetchall()
+        return db.execute("SELECT id, name FROM locations_live ORDER BY sort_order, name").fetchall()
 

@@ -17,7 +17,7 @@ from app.services import covers, discogs, discogs_selection, music_catalog, musi
 from app.services import upc as upc_svc
 from app.services import item_write
 from app.services.item_write import insert_item, update_item_fields
-from app.services.write_targets import UnknownLocationError, validated_location_id
+from app.services.write_targets import ItemValueError, UnknownLocationError, validated_location_id
 
 router = APIRouter()
 
@@ -136,7 +136,7 @@ async def music_page(
             music_types,
         ).fetchall()
         locations = db.execute(
-            "SELECT id, name FROM locations ORDER BY sort_order, name"
+            "SELECT id, name FROM locations_live ORDER BY sort_order, name"
         ).fetchall()
 
     results: list[dict] = []
@@ -183,6 +183,27 @@ async def music_page(
     )
 
 
+
+
+def _release_holder(db, release_id: str):
+    """The item holding this MusicBrainz release, with `ours` saying whether
+    it is this household's. `musicbrainz_release_id` is unique across every
+    household in 13a, so the read sees all of them, and the caller names
+    nothing about a holder that is not ours (Households 1a, diff review B3)."""
+    return db.execute(
+        "SELECT r.item_id AS item_id, i.household_id = (SELECT household_id FROM temp._scope) AS ours "
+        "FROM music_releases r JOIN items i ON i.id = r.item_id "
+        "WHERE r.musicbrainz_release_id = ?",
+        (release_id,),
+    ).fetchone()
+
+
+def _held_elsewhere() -> HTMLResponse:
+    return HTMLResponse(
+        i18n.gettext("This release is already in another library on this server."),
+        status_code=400,
+    )
+
 @router.post("/api/music/add")
 async def add_music_release(
     release_id: str = Form(...),
@@ -203,10 +224,9 @@ async def add_music_release(
     # ever reached. The restore goes here, at the earliest guard (G100), and
     # again in the IntegrityError catch below.
     with get_db() as db:
-        existing = db.execute(
-            "SELECT item_id FROM music_releases WHERE musicbrainz_release_id = ?",
-            (release_id,),
-        ).fetchone()
+        existing = _release_holder(db, release_id)
+        if existing is not None and not existing["ours"]:
+            return _held_elsewhere()
         restored = bool(existing) and item_write.restore_item(db, existing["item_id"])
     if existing:
         flag = "?restored=1" if restored else ""
@@ -254,12 +274,13 @@ async def add_music_release(
                 music_catalog.save_release(db, item_id, release)
     except UnknownLocationError:
         return HTMLResponse(i18n.gettext("Selected location no longer exists"), status_code=400)
+    except ItemValueError as e:  # e.g. a barcode another household holds (Households 1a)
+        return HTMLResponse(str(e), status_code=400)
     except sqlite3.IntegrityError:
         with get_db() as db:
-            existing = db.execute(
-                "SELECT item_id FROM music_releases WHERE musicbrainz_release_id = ?",
-                (release_id,),
-            ).fetchone()
+            existing = _release_holder(db, release_id)
+            if existing is not None and not existing["ours"]:
+                return _held_elsewhere()
             if not existing and provider_barcode:
                 existing = db.execute(
                     "SELECT id AS item_id FROM items_live WHERE upc = ? AND media_type = ?",

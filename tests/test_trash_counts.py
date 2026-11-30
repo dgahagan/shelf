@@ -181,7 +181,11 @@ class TestPeriodicalIssueCount:
         pub = self._publication(db, "Zine Weekly")
         self._issue(db, pub, "Zine Weekly #1")
         second = self._issue(db, pub, "Zine Weekly #2")
-        self._publication(db, "Empty Quarterly")
+        # A publication lists only where one of this household's items uses
+        # it, trashed or not (Households 1a, periodical_publications_live).
+        # Its one issue in Trash is what leaves it at 0 live issues.
+        empty = self._publication(db, "Empty Quarterly")
+        trash_item(db, self._issue(db, empty, "Empty Quarterly #1"))
         db.commit()
         html = admin_client.get("/periodicals").text
         assert "2 issues" in html and "0 issues" in html

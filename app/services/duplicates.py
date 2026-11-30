@@ -140,7 +140,7 @@ def _card_facts(db, ids: set[int]) -> tuple[dict, dict, dict, set]:
     rooms: dict[int, list[str]] = {}
     for row in db.execute(
         "SELECT DISTINCT c.item_id, l.name FROM copies_live c "
-        "JOIN locations l ON l.id = c.location_id "
+        "JOIN locations_live l ON l.id = c.location_id "
         "WHERE c.item_id IN (SELECT value FROM json_each(?)) "
         "ORDER BY c.item_id, l.name COLLATE NOCASE",
         (param,),
@@ -299,6 +299,9 @@ def dismiss(db, item_ids: list[int]) -> str | None:
 def restore(db, a: int, b: int) -> None:
     """Remove one dismissed pair. Runs inside the caller's ``BEGIN IMMEDIATE``."""
     db.execute(
-        "DELETE FROM duplicate_dismissals WHERE item_a_id = ? AND item_b_id = ?",
+        "DELETE FROM duplicate_dismissals WHERE item_a_id = ? AND item_b_id = ? "
+        # Both ends this household's (Households 1a, T14).
+        "AND item_a_id IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope)) "
+        "AND item_b_id IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope))",
         (min(a, b), max(a, b)),
     )

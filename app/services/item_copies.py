@@ -304,7 +304,7 @@ def sync_primary_location(db, item_id: int, location_id: int | None) -> int | No
     Returns the primary copy id, or ``None`` when no copy exists or is needed.
     """
     if location_id is not None and not db.execute(
-        "SELECT 1 FROM locations WHERE id = ?", (location_id,)
+        "SELECT 1 FROM locations_live WHERE id = ?", (location_id,)
     ).fetchone():
         raise ValueError(i18n.gettext("Location not found"))
 
@@ -353,7 +353,7 @@ def copies_for_item(db, item_id: int):
     """Return physical copies in stable user-facing order."""
     return db.execute(
         "SELECT c.*, l.name AS location_name FROM copies_live c "
-        "LEFT JOIN locations l ON l.id = c.location_id "
+        "LEFT JOIN locations_live l ON l.id = c.location_id "
         "WHERE c.item_id = ? ORDER BY c.copy_number, c.id",
         (item_id,),
     ).fetchall()
@@ -588,7 +588,8 @@ def restore_copy(db, copy_id: int) -> dict[str, Any] | None:
     # predicting a UNIQUE violation — allowlisted with that reason.
     copy = db.execute(
         "SELECT id, item_id, location_id FROM item_copies "
-        "WHERE id = ? AND deleted_at IS NOT NULL",
+        "WHERE id = ? AND deleted_at IS NOT NULL "
+        "AND item_id IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope))",
         (copy_id,),
     ).fetchone()
     if copy is None:
@@ -652,7 +653,8 @@ def purge_copy(db, copy_id: int) -> bool:
     # The physical table, deliberately: this read exists to find the row
     # `copies_live` hides — a purge starts from a trashed copy.
     if db.execute(
-        "SELECT id FROM item_copies WHERE id = ? AND deleted_at IS NOT NULL",
+        "SELECT id FROM item_copies WHERE id = ? AND deleted_at IS NOT NULL "
+        "AND item_id IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope))",
         (copy_id,),
     ).fetchone() is None:
         return False

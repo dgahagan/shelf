@@ -90,32 +90,47 @@ def _scan_mode_lend(request, templates, item: dict, borrower_id: int | None, raw
             {"status": "error", "isbn": raw, "message": i18n.gettext("No borrower selected")},
         )
 
+    already = None
+    borrower = None
     with get_db() as db:
-        # Check if already checked out
-        active = db.execute(
-            "SELECT c.id, b.name FROM checkouts c JOIN borrowers b ON c.borrower_id = b.id "
+        # Lock first, then guard and insert in one transaction (G18). A loan
+        # has no household column, so the item and the borrower are both
+        # confirmed through this household's views before it is written.
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("SELECT 1 FROM items_live WHERE id = ?", (item["id"],)).fetchone() is None:
+            return templates.TemplateResponse(
+                request, "fragments/scan_result.html",
+                {"status": "error", "isbn": raw, "message": i18n.gettext("Item not found")},
+            )
+        already = db.execute(
+            "SELECT c.id, b.name FROM checkouts_live c JOIN borrowers_live b ON c.borrower_id = b.id "
             "WHERE c.item_id = ? AND c.checked_in IS NULL", (item["id"],)
         ).fetchone()
-        if active:
-            items_common._log_scan(raw, item.get("media_type", ""), "already_checked_out", item["id"], "lend")
-            return templates.TemplateResponse(
-                request, "fragments/scan_result.html",
-                {"status": "already_checked_out", "isbn": raw, "title": item["title"],
-                 "item_id": item["id"], "cover_path": item.get("cover_path"),
-                 "media_type": item.get("media_type"),
-                 "message": i18n.gettext("Already lent to %(name)s") % {"name": active["name"]}},
-            )
+        if not already:
+            borrower = db.execute(
+                "SELECT name FROM borrowers_live WHERE id = ?", (borrower_id,)
+            ).fetchone()
+            if borrower:
+                db.execute(
+                    "INSERT INTO checkouts (item_id, borrower_id, checked_out) VALUES (?, ?, datetime('now'))",
+                    (item["id"], borrower_id),
+                )
 
-        borrower = db.execute("SELECT name FROM borrowers WHERE id = ?", (borrower_id,)).fetchone()
-        if not borrower:
-            return templates.TemplateResponse(
-                request, "fragments/scan_result.html",
-                {"status": "error", "isbn": raw, "message": i18n.gettext("Borrower not found")},
-            )
-
-        db.execute(
-            "INSERT INTO checkouts (item_id, borrower_id, checked_out) VALUES (?, ?, datetime('now'))",
-            (item["id"], borrower_id),
+    # Logged after the block: _log_scan opens its own connection, which would
+    # hit "database is locked" while this one holds the write lock (G3).
+    if already:
+        items_common._log_scan(raw, item.get("media_type", ""), "already_checked_out", item["id"], "lend")
+        return templates.TemplateResponse(
+            request, "fragments/scan_result.html",
+            {"status": "already_checked_out", "isbn": raw, "title": item["title"],
+             "item_id": item["id"], "cover_path": item.get("cover_path"),
+             "media_type": item.get("media_type"),
+             "message": i18n.gettext("Already lent to %(name)s") % {"name": already["name"]}},
+        )
+    if not borrower:
+        return templates.TemplateResponse(
+            request, "fragments/scan_result.html",
+            {"status": "error", "isbn": raw, "message": i18n.gettext("Borrower not found")},
         )
 
     items_common._log_scan(raw, item.get("media_type", ""), "checked_out", item["id"], "lend")
@@ -138,7 +153,7 @@ def _scan_mode_return(request, templates, item: dict, raw: str):
         )
     with get_db() as db:
         active = db.execute(
-            "SELECT c.id, b.name, c.checked_out FROM checkouts c JOIN borrowers b ON c.borrower_id = b.id "
+            "SELECT c.id, b.name, c.checked_out FROM checkouts_live c JOIN borrowers_live b ON c.borrower_id = b.id "
             "WHERE c.item_id = ? AND c.checked_in IS NULL", (item["id"],)
         ).fetchone()
         if not active:
@@ -152,7 +167,8 @@ def _scan_mode_return(request, templates, item: dict, raw: str):
             )
 
         db.execute(
-            "UPDATE checkouts SET checked_in = datetime('now') WHERE id = ?", (active["id"],)
+            "UPDATE checkouts SET checked_in = datetime('now') "
+            "WHERE id = ? AND id IN (SELECT id FROM checkouts_live)", (active["id"],)
         )
 
     items_common._log_scan(raw, item.get("media_type", ""), "returned", item["id"], "return")
@@ -208,7 +224,7 @@ def _scan_mode_move(request, templates, item: dict, location_id: int | None, raw
                 item_copies.clear_missing(db, copy["id"])
         except ItemValueError as e:
             value_error = str(e)
-        new_loc = db.execute("SELECT name FROM locations WHERE id = ?", (location_id,)).fetchone()
+        new_loc = db.execute("SELECT name FROM locations_live WHERE id = ?", (location_id,)).fetchone()
     if value_error:
         items_common._log_scan(raw, item.get("media_type", ""), "error", item["id"], "move")
         return templates.TemplateResponse(

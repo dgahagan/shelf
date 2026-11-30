@@ -57,7 +57,7 @@ DATA_DIR=./data-dev uvicorn app.main:app --reload
 | `make test-contract` | Live UPC Item DB contract check — spends one trial lookup; run at release, never on a gate |
 | `python -m pytest tests/test_items.py::test_x -v` | One unit test |
 | `python -m pytest tests/e2e/test_scan.py -v -m e2e` | One E2E file |
-| `make checks-fast` | Offline lints: secrets, CSRF, base-path URLs, `items_live`/`copies_live` read seams, Alpine CSP, service-worker version, test conventions, Python lint (ruff: unused imports and variables, redefinitions, syntax errors), README test-count badges, workflow action pins |
+| `make checks-fast` | Offline lints: secrets, CSRF, base-path URLs, the household-scoped `*_live` read and write seams, Alpine CSP, service-worker version, test conventions, Python lint (ruff: unused imports and variables, redefinitions, syntax errors), README test-count badges, workflow action pins |
 | `make badges` | Restamp README's two test-count badges from `pytest --co` — CI runs this on the push to `main` (the `restamp` job below); run it locally to see your work, but **never commit the result in a pull request** |
 | `make checks` | All checks incl. `check-lock`, `check-lock-selftest`, `pip-audit`, licenses, `check-base-image` and `check-actions` (network) |
 | `make lock` | Regenerate the hashed `requirements*.txt` locks from the `.in` files |
@@ -280,8 +280,13 @@ it posted from.
   `app/services/item_write.py`. Call it inside an existing `with get_db()`
   block. Adding a column to `items` no longer means auditing a dozen insert
   sites.
-- **Items and copies are each read through a view** — `items_live` and
-  `copies_live`, both created per connection by `get_db()`. `items_live`
+- **Every tenant table is read through a household-scoped view** — `items_live`,
+  `copies_live`, `locations_live`, `tags_live` and the rest, all created per
+  connection by `get_db()` and filtered on the connection's household
+  (`docs/architecture.md`, *Households*). An `INSERT` into a table that carries
+  `household_id` names it, and an `UPDATE` or `DELETE` on one carries
+  `AND household_id = (SELECT household_id FROM temp._scope)`; `make
+  check-deleted` enforces all three. Items and copies, in particular: `items_live`
   filters `deleted_at IS NULL`; `copies_live` joins the items relation, so a
   copy is live only if it and its item are untrashed. Write `FROM items_live` /
   `JOIN copies_live`, never the bare tables; `make check-deleted` enforces both

@@ -360,7 +360,7 @@ async def cover_remove(item_id: int, _=Depends(require_role("editor"))):
             return HTMLResponse(i18n.gettext("Not found"), status_code=404)
         db.execute(
             "UPDATE items SET cover_path = NULL, cover_edition_isbn = NULL, cover_edition_language = NULL, cover_review_dismissed = 0, "
-            "updated_at = datetime('now') WHERE id = ?",
+            "updated_at = datetime('now') WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)",
             (item_id,),
         )
 

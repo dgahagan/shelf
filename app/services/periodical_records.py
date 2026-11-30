@@ -158,7 +158,10 @@ def find_duplicate_issue(
     issue_date = (issue_date or "").strip() or None
 
     for live_only in (True, False):
-        join = " JOIN items_live i ON i.id = pi.item_id" if live_only else ""
+        # The fallback joins the physical items, scoped: a trashed issue is a
+        # candidate to restore only within this household (Households 1a).
+        join = (" JOIN items_live i ON i.id = pi.item_id" if live_only else
+                " JOIN items i ON i.id = pi.item_id AND i.household_id = (SELECT household_id FROM temp._scope)")
         if ean and supplement:
             row = db.execute(
                 f"SELECT pi.item_id FROM periodical_issues pi{join} "

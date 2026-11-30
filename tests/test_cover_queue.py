@@ -201,7 +201,7 @@ def test_deferred_head_job_does_not_delay_a_ready_job(monkeypatch, fake_clock):
         monkeypatch.setattr(items_common, "resolve_missing_cover", resolve)
         queue = cover_queue._get_queue()
         queue.put_nowait(
-            cover_queue.Job(item_id=1, attempts=1, not_before=clock[0] + 20)
+            cover_queue.Job(item_id=1, household_id=1, attempts=1, not_before=clock[0] + 20)
         )
         cover_queue.enqueue(2)  # fresh scan, ready now
         await cover_queue.process_one(None)
@@ -225,8 +225,8 @@ def test_all_deferred_sleeps_instead_of_spinning(monkeypatch, fake_clock):
 
         monkeypatch.setattr(items_common, "resolve_missing_cover", resolve)
         queue = cover_queue._get_queue()
-        queue.put_nowait(cover_queue.Job(item_id=1, not_before=clock[0] + 20))
-        queue.put_nowait(cover_queue.Job(item_id=2, not_before=clock[0] + 5))
+        queue.put_nowait(cover_queue.Job(item_id=1, household_id=1, not_before=clock[0] + 20))
+        queue.put_nowait(cover_queue.Job(item_id=2, household_id=1, not_before=clock[0] + 5))
         await cover_queue.process_one(None)
 
     asyncio.run(scenario())
@@ -244,7 +244,7 @@ def test_sole_deferred_job_is_waited_out(monkeypatch, fake_clock):
 
         monkeypatch.setattr(items_common, "resolve_missing_cover", resolve)
         cover_queue._get_queue().put_nowait(
-            cover_queue.Job(item_id=1, not_before=clock[0] + 5)
+            cover_queue.Job(item_id=1, household_id=1, not_before=clock[0] + 5)
         )
         await cover_queue.process_one(None)
 

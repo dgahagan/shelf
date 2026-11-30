@@ -837,6 +837,21 @@ def insert_item(data_dir: Path, wishlisted: bool = False, **kwargs) -> int:
         conn.close()
 
 
+def scoped_connect(db_path, household_id: int = 1):
+    """A raw connection to the server's database, scoped to one household.
+
+    For seed helpers that call an app service directly (author_index), which
+    reads through the household scope like the routes do (Households 1a).
+    `get_db()` gives every app connection a TEMP `_scope`; a bare
+    `sqlite3.connect` has none, so the service would see nothing.
+    """
+    conn = sqlite3.connect(str(db_path))
+    conn.execute("CREATE TEMP TABLE IF NOT EXISTS _scope(household_id INTEGER)")
+    conn.execute("INSERT INTO temp._scope (household_id) VALUES (?)", (household_id,))
+    conn.commit()
+    return conn
+
+
 # Mirrors app.nav.HIDEABLE_KEYS — kept literal here so a change to that set
 # is a visible diff in this test rather than a silent behavior change.
 HIDEABLE_KEYS = (

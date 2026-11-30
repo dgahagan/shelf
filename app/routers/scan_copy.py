@@ -67,7 +67,7 @@ async def scan_add_copy(
                                     (copy_id,)).fetchone()["copy_number"]
                 place = None
                 if location is not None:
-                    row = db.execute("SELECT name FROM locations WHERE id = ?", (location,)).fetchone()
+                    row = db.execute("SELECT name FROM locations_live WHERE id = ?", (location,)).fetchone()
                     place = row["name"] if row else None
     if error:
         return templates.TemplateResponse(

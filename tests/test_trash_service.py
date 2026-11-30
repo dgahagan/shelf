@@ -137,7 +137,7 @@ class TestExpiredCount:
         assert trash.expired_count() == 0
         assert not [s for s in statements if "item_copies" in s or "COUNT" in s]
         # And the zero is cached like any other answer.
-        assert trash._cache is not None and trash._cache["count"] == 0
+        assert 1 in trash._cache and trash._cache[1]["count"] == 0
 
     def test_cached_for_an_hour(self, db, monkeypatch):
         clock = [1000.0]
@@ -171,7 +171,7 @@ class TestExpiredCount:
             "UPDATE items SET deleted_at = NULL WHERE id = ?", (item_id,)
         )
         assert trash.expired_count(db) == 0
-        assert trash._cache["count"] == 1
+        assert trash._cache[1]["count"] == 1
 
 
 class TestFunnelInvalidates:
@@ -179,14 +179,14 @@ class TestFunnelInvalidates:
 
     def _prime(self):
         trash.expired_count()
-        assert trash._cache is not None
+        assert 1 in trash._cache
 
     def test_trash_item_invalidates(self, db):
         item_id = _item(db, "Inv Trash")
         db.commit()
         self._prime()
         assert item_write.trash_item(db, item_id)
-        assert trash._cache is None
+        assert trash._cache == {}
 
     def test_restore_item_invalidates_and_the_count_moves_at_once(self, db):
         item_id = _item(db, "Inv Restore")
@@ -204,7 +204,7 @@ class TestFunnelInvalidates:
         db.commit()
         self._prime()
         assert item_copies.trash_copy(db, secondary) is not None
-        assert trash._cache is None
+        assert trash._cache == {}
 
     def test_restore_copy_invalidates(self, db):
         _item_id, secondary = _two_copy_item(db, "Inv Copy Restore")
@@ -212,7 +212,7 @@ class TestFunnelInvalidates:
         db.commit()
         self._prime()
         assert item_copies.restore_copy(db, secondary) is not None
-        assert trash._cache is None
+        assert trash._cache == {}
 
     def test_a_no_op_call_still_leaves_the_count_correct(self, db):
         item_id = _item(db, "Inv Noop")
@@ -246,7 +246,7 @@ class TestSetSetting:
 @pytest.fixture(autouse=True)
 def _cache_starts_empty():
     # conftest's _isolated_db resets it; this makes the precondition explicit.
-    assert trash._cache is None
+    assert trash._cache == {}
     yield
 
 
@@ -311,7 +311,7 @@ class TestInvalidateAfterCommit:
 
         monkeypatch.setattr(trash, "_count", count_then_invalidate)
         assert trash.expired_count() == 1
-        assert trash._cache is None
+        assert trash._cache == {}
 
     @pytest.mark.parametrize("route", ["item", "copy"])
     def test_a_purge_through_the_route_moves_the_cached_count(self, admin_client, db, route):

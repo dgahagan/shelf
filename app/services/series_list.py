@@ -35,12 +35,12 @@ def series_list(db) -> list[dict]:
         r["name"]: dict(r)
         for r in db.execute(
             "SELECT name, description, complete, hc_total, hc_missing, hc_checked_at "
-            "FROM series_meta"
+            "FROM series_meta_live"
         ).fetchall()
     }
     watches = {
         r["series_name"].casefold(): r["check_state"]
-        for r in db.execute("SELECT series_name, check_state FROM release_watches").fetchall()
+        for r in db.execute("SELECT series_name, check_state FROM release_watches_live").fetchall()
     }
 
     # Group by NOCASE identity, not raw spelling: series_meta.name, the rename

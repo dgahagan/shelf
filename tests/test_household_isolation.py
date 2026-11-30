@@ -1,0 +1,324 @@
+"""Household isolation across every route (Households 1a, T14).
+
+One walk over `app.routes`, modelled on `tests/test_features.py::_route_census`,
+requested as household 2's admin against a database holding one row of every
+tenant kind in each household (`two_households`):
+
+- every GET with no path parameter: no household-1 marker in the body;
+- every route with a path parameter, for every method, given household 1's
+  id of the matching kind, answers exactly what it answers for an id that
+  does not exist, and household 1's rows are unchanged;
+- a route the walk cannot classify fails, so a route added later must be
+  placed here.
+
+Outbound HTTP is refused under respx: nothing a census request triggers may
+leave the test.
+"""
+
+import re
+
+import pytest
+import respx
+
+from app import household
+from app.database import get_db
+from tests.conftest import H1_MARKERS
+
+#: Routes that answer for the instance, not a household, until 14 splits the
+#: server admin from the household owner (Decision R6). Not walked.
+INSTANCE_WIDE = {
+    "/api/users", "/api/users/{user_id}/role", "/api/users/{user_id}/password",
+    "/api/users/{user_id}", "/api/platforms/{platform_id}/delete",
+    "/api/settings/features/{key}", "/api/settings/features/{key}/enable",
+    "/api/settings/backup", "/logs", "/api/tokens/all", "/api/tokens/{token_id}",
+}
+#: Public or framework routes: no session, or no tenant data at all.
+PUBLIC = {
+    "/health", "/login", "/setup", "/sw.js", "/api/v1/openapi.json",
+    "/share/{token}", "/share/{token}/cover/{item_id}",
+}
+#: Long-running streams and whole-library exports. Each is scoped by the
+#: connection it opens (T4 proves the streams inherit the request's scope;
+#: T7 proves the archive; test_household_items proves the CSV export's read).
+NOT_WALKED = {
+    "/api/synopses/backfill/stream", "/api/covers/bulk-retry/stream",
+    "/api/sync/audiobookshelf/stream", "/api/valuate/stream",
+    "/api/hardcover/export/stream", "/api/hardcover/import/stream",
+    "/api/romm/sync/stream", "/api/komga/sync/stream", "/api/export/archive",
+}
+
+#: path parameter -> the `two_households` kind whose id fills it.
+PARAM_KIND = {
+    "item_id": "item", "copy_id": "copy", "location_id": "location", "tag_id": "tag",
+    "borrower_id": "borrower", "checkout_id": "checkout", "audit_id": "audit",
+    "release_id": "release", "link_id": "link", "publication_id": "publication",
+    "other_item_id": "other_item", "name": "series",
+}
+MISSING = {"series": "NoSuchSeriesAnywhere"}
+
+#: A superset of the form fields the mutating routes read. Extra keys are
+#: ignored, and with them a request reaches the handler rather than stopping
+#: at validation, which is what the census needs to exercise.
+FORM = {
+    "title": "Census", "name": "Census", "label": "Census", "status": "read",
+    "notes": "x", "description": "x", "new_name": "Census Renamed",
+    "media_type": "book", "condition": "", "copy_barcode": "", "isbn": "",
+    "url": "http://example.invalid/x.jpg", "tag": "Census", "tags": "Census",
+    "due_date": "", "reading_status": "read", "complete": "1", "code": "",
+}
+
+
+def _routes():
+    from app.main import app
+
+    for route in app.routes:
+        if getattr(route, "endpoint", None) is None:
+            continue
+        for method in sorted(route.methods or ()):
+            if method != "HEAD":
+                yield method, route.path
+
+
+def _fill(path, ids):
+    def one(match):
+        param = match.group(1).split(":")[0]
+        if path.startswith("/covers/"):
+            return f"{ids['item']}.jpg" if ids else "999999.jpg"
+        kind = PARAM_KIND[param]
+        if not ids:
+            return MISSING.get(kind, "999999")
+        return "MARKH1SERIES" if kind == "series" else str(ids[kind])
+    return re.sub(r"\{([^}]+)\}", one, path)
+
+
+def _h1_snapshot():
+    out = {}
+    with household.household_scope(None), get_db() as db:
+        for table in ("items", "locations", "tags", "borrowers", "series_meta",
+                      "release_watches", "audit_sessions", "valuation_history",
+                      "scan_log", "share_links"):
+            out[table] = [tuple(r) for r in db.execute(
+                f"SELECT * FROM {table} WHERE household_id = 1 ORDER BY rowid")]
+        for child, key in (("item_copies", "item_id"), ("checkouts", "item_id"),
+                           ("item_tags", "item_id"), ("reading_log", "item_id"),
+                           ("item_links", "item_a_id")):
+            out[child] = [tuple(r) for r in db.execute(
+                f"SELECT c.* FROM {child} c JOIN items i ON i.id = c.{key} "
+                "WHERE i.household_id = 1 ORDER BY c.rowid")]
+        out["upcoming"] = [tuple(r) for r in db.execute(
+            "SELECT u.* FROM upcoming_releases u JOIN release_watches w ON w.id = u.watch_id "
+            "WHERE w.household_id = 1 ORDER BY u.id")]
+    return out
+
+
+#: Routes whose handler reads a JSON body, with a body that reaches the guard.
+JSON_BODY = {
+    "/api/locations/{location_id}/order": {"copy_ids": []},
+    "/api/locations/{location_id}/auto-order": {"sort_key": "title"},
+}
+#: Parameterless GETs that need a query to reach their handler.
+QUERY = {
+    "/api/periodicals/assist/search": "?raw_barcode=9771234567003",
+    "/api/periodicals/assist/select": "?volume_id=census&raw_barcode=9771234567003",
+}
+
+
+def _form(h2):
+    """FORM plus the body ids a handler needs, all household 2's own, so the
+    only foreign thing in a census request is the path id."""
+    return {**FORM, "borrower_id": str(h2["borrower"]), "watch": "1", "release_id": "census",
+            "other_item_id": str(h2["other_item"]), "copy_id": str(h2["copy"])}
+
+
+def _request(client, method, path, *, template=None, form=None):
+    kwargs = {"follow_redirects": False}
+    if method in ("POST", "PUT", "PATCH"):
+        if template in JSON_BODY:
+            kwargs["json"] = JSON_BODY[template]
+        else:
+            kwargs["data"] = form or FORM
+    with respx.mock(assert_all_called=False) as mock:
+        mock.route().respond(503)
+        return client.request(method, path, **kwargs)
+
+
+def _leaks(text):
+    return [m for m in H1_MARKERS if m in text]
+
+
+def test_every_route_is_classified():
+    unknown = []
+    for method, path in _routes():
+        if path in INSTANCE_WIDE | PUBLIC | NOT_WALKED:
+            continue
+        for param in re.findall(r"\{([^}:]+)", path):
+            if param not in PARAM_KIND and not path.startswith("/covers/"):
+                unknown.append(f"{method} {path} ({param})")
+    assert not unknown, "unclassified routes:\n" + "\n".join(unknown)
+
+
+def test_no_parameterless_get_shows_another_household(two_households):
+    client = two_households["client"]
+    problems = []
+    for method, path in _routes():
+        if method != "GET" or "{" in path or path in INSTANCE_WIDE | PUBLIC | NOT_WALKED:
+            continue
+        resp = _request(client, method, path + QUERY.get(path, ""))
+        if resp.status_code == 422:
+            problems.append(f"GET {path} -> 422: the census never reached the handler")
+        leaked = _leaks(resp.text)
+        if leaked:
+            problems.append(f"GET {path} -> {resp.status_code} shows {leaked}")
+    assert not problems, "\n".join(problems)
+
+
+def test_another_households_id_answers_as_a_missing_one(two_households):
+    client, h1 = two_households["client"], two_households["h1"]
+    form = _form(two_households["h2"])
+    before = _h1_snapshot()
+    problems = []
+    for method, path in _routes():
+        if "{" not in path or path in INSTANCE_WIDE | PUBLIC | NOT_WALKED:
+            continue
+        foreign = _request(client, method, _fill(path, h1), template=path, form=form)
+        missing = _request(client, method, _fill(path, None), template=path, form=form)
+        if foreign.status_code == 422:
+            problems.append(f"{method} {path}: 422, the census never reached the handler")
+        if foreign.status_code != missing.status_code:
+            problems.append(f"{method} {path}: foreign {foreign.status_code} vs missing {missing.status_code}")
+        if foreign.status_code == 403:
+            problems.append(f"{method} {path}: 403 names the row as forbidden")
+        # A marker the request itself carried (a series name in the path) is
+        # the caller's own input echoed back, not household 1's data.
+        sent = str(foreign.request.url)
+        leaked = [m for m in _leaks(foreign.text) if m not in sent]
+        if leaked:
+            problems.append(f"{method} {path} shows {leaked}")
+    assert not problems, "\n".join(problems)
+    assert _h1_snapshot() == before
+
+
+def test_an_anonymous_api_request_is_redirected(client, admin_user):
+    resp = client.get("/api/items/suggest?q=x", follow_redirects=False)
+    assert resp.status_code == 303
+
+
+# --- body-supplied ids (outside a path census) -------------------------------
+
+def test_body_supplied_ids_from_another_household_change_nothing(two_households):
+    client, h1, h2 = two_households["client"], two_households["h1"], two_households["h2"]
+    before = _h1_snapshot()
+    responses = [
+        client.post(f"/api/items/{h2['item']}", data={
+            "title": "Mine", "media_type": "book", "location_id": str(h1["location"])},
+            follow_redirects=False),
+        client.post("/api/items/bulk-update", json={
+            "item_ids": [h2["item"]], "updates": {"location_id": h1["location"]}}),
+        client.post("/api/items/bulk-update", json={
+            "item_ids": [h1["item"], h1["other_item"]], "updates": {"series_name": "Stolen"}}),
+        # h2's other_item is not on loan, so the borrower guard is reached.
+        client.post(f"/api/items/{h2['other_item']}/checkout", data={"borrower_id": str(h1["borrower"])},
+                    follow_redirects=False),
+        client.post("/api/locations", data={"name": "Child", "parent_id": str(h1["location"])},
+                    follow_redirects=False),
+        client.post("/api/items/bulk-tags", json={"item_ids": [h1["item"]], "add": ["Census"], "remove": ["MARKH1TAG"]}),
+        client.post(f"/api/items/{h2['item']}/copies/{h1['copy']}", data={"condition": "x"},
+                    follow_redirects=False),
+    ]
+    for resp in responses:
+        assert resp.status_code < 500, (resp.request.url.path, resp.status_code)
+        # Each request reached its handler: a 404 route or a 422 body would
+        # pass this test without testing anything (diff review M2).
+        assert resp.status_code != 422, (resp.request.url.path, resp.text[:200])
+        assert '"detail":"Not Found"' not in resp.text, resp.request.url.path
+        assert not _leaks(resp.text), resp.request.url.path
+    assert _h1_snapshot() == before
+    # A loan to another household's borrower lands on this household's item,
+    # so household 1's snapshot cannot see it: assert it directly.
+    with household.household_scope(None), get_db() as db:
+        assert db.execute(
+            "SELECT COUNT(*) FROM checkouts WHERE item_id = ? AND borrower_id = ?",
+            (h2["other_item"], h1["borrower"]),
+        ).fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("path", ["/api/store/data", "/stats", "/stats/wrapup", "/api/valuation/report"])
+def test_named_aggregates_show_only_this_household(two_households, path):
+    resp = two_households["client"].get(path)
+    assert resp.status_code == 200, path
+    assert not _leaks(resp.text)
+    assert "7010" not in resp.text  # household 1's valuation total
+
+
+# --- the child-table audit's fixes (triage gemini-R6b) -----------------------
+
+def _pair(db, hid, a_title, b_title):
+    ids = [db.execute(
+        "INSERT INTO items (title, household_id) VALUES (?, ?) RETURNING id", (t, hid)
+    ).fetchone()[0] for t in (a_title, b_title)]
+    return sorted(ids)
+
+
+def test_a_dismissed_pair_in_another_household_is_not_restored(two_households):
+    from app.services import duplicates
+
+    with household.household_scope(None), get_db() as db:
+        a, b = _pair(db, 1, "Dup A", "Dup B")
+        db.execute("INSERT INTO duplicate_dismissals (item_a_id, item_b_id) VALUES (?, ?)", (a, b))
+    with household.household_scope(2), get_db() as db:
+        duplicates.restore(db, a, b)
+    with household.household_scope(None), get_db() as db:
+        assert db.execute("SELECT COUNT(*) FROM duplicate_dismissals").fetchone()[0] == 1
+
+
+def test_release_group_siblings_link_only_within_a_household(two_households):
+    from app.services import music_catalog
+
+    with household.household_scope(None), get_db() as db:
+        theirs = db.execute(
+            "INSERT INTO items (title, media_type, household_id) VALUES ('LP', 'vinyl', 1) RETURNING id"
+        ).fetchone()[0]
+        mine = db.execute(
+            "INSERT INTO items (title, media_type, household_id) VALUES ('CD', 'cd', 2) RETURNING id"
+        ).fetchone()[0]
+        for item, rel in ((theirs, "rel-1"), (mine, "rel-2")):
+            db.execute(
+                "INSERT INTO music_releases (item_id, musicbrainz_release_id, "
+                "musicbrainz_release_group_id) VALUES (?, ?, 'group-1')", (item, rel))
+    with household.household_scope(2), get_db() as db:
+        music_catalog._link_release_group_siblings(db, mine, "group-1")
+    with household.household_scope(None), get_db() as db:
+        assert db.execute("SELECT COUNT(*) FROM item_links").fetchone()[0] == 0
+
+
+def test_a_romm_holding_is_seen_and_detached_only_in_its_household(two_households):
+    from app.services import romm_records
+
+    h1 = two_households["h1"]
+    with household.household_scope(None), get_db() as db:
+        db.execute(
+            "INSERT INTO romm_records (romm_id, item_id, platform_id) VALUES ('r-1', ?, 'snes')",
+            (h1["other_item"],))
+    with household.household_scope(2), get_db() as db:
+        assert romm_records.records_for_item(db, h1["other_item"]) == []
+        romm_records.detach_record(db, "r-1")
+    with household.household_scope(1), get_db() as db:
+        assert "r-1" in {r["romm_id"] for r in romm_records.records_for_item(db, h1["other_item"])}
+
+
+def test_a_trashed_issue_in_another_household_is_no_duplicate(two_households):
+    from app.services import periodical_records
+
+    h1 = two_households["h1"]
+    with household.household_scope(None), get_db() as db:
+        issue = db.execute(
+            "INSERT INTO items (title, media_type, household_id, deleted_at) "
+            "VALUES ('Old issue', 'magazine', 1, datetime('now')) RETURNING id").fetchone()[0]
+        db.execute(
+            "INSERT INTO periodical_issues (item_id, publication_id, barcode_ean, barcode_supplement) "
+            "VALUES (?, ?, '9771234567003', '05')", (issue, h1["publication"]))
+    kwargs = {"barcode_ean": "9771234567003", "barcode_supplement": "05"}
+    with household.household_scope(2), get_db() as db:
+        assert periodical_records.find_duplicate_issue(db, h1["publication"], **kwargs) is None
+    with household.household_scope(1), get_db() as db:
+        assert periodical_records.find_duplicate_issue(db, h1["publication"], **kwargs) == issue

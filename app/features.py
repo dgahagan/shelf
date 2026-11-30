@@ -99,7 +99,7 @@ def _probe_open_loans() -> tuple[int, str]:
     from app.database import get_db
     with get_db() as db:
         loans, borrowers = db.execute(
-            "SELECT COUNT(*), COUNT(DISTINCT c.borrower_id) FROM checkouts c "
+            "SELECT COUNT(*), COUNT(DISTINCT c.borrower_id) FROM checkouts_live c "
             "JOIN items_live i ON c.item_id = i.id WHERE c.checked_in IS NULL"
         ).fetchone()
     verb = "stays" if loans == 1 else "stay"

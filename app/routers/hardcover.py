@@ -256,7 +256,7 @@ async def push_to_hardcover(item_id: int, _=Depends(require_role("editor")),
         # Store Hardcover IDs back on the item
         with get_db() as db:
             db.execute(
-                "UPDATE items SET hardcover_book_id = ?, hardcover_user_book_id = ?, updated_at = datetime('now') WHERE id = ?",
+                "UPDATE items SET hardcover_book_id = ?, hardcover_user_book_id = ?, updated_at = datetime('now') WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)",
                 (result.get("hardcover_book_id"), result.get("hardcover_user_book_id"), item_id),
             )
 
@@ -306,7 +306,7 @@ async def export_hardcover_stream(request: Request, _=Depends(require_role("edit
                             # Store IDs
                             with get_db() as db:
                                 db.execute(
-                                    "UPDATE items SET hardcover_book_id = ?, hardcover_user_book_id = ?, updated_at = datetime('now') WHERE id = ?",
+                                    "UPDATE items SET hardcover_book_id = ?, hardcover_user_book_id = ?, updated_at = datetime('now') WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)",
                                     (result.get("hardcover_book_id"), result.get("hardcover_user_book_id"), item["id"]),
                                 )
                         else:
@@ -506,7 +506,7 @@ def _trashed_by_hardcover_id(db, hc_book_id) -> int | None:
     """
     row = db.execute(
         "SELECT id FROM items WHERE hardcover_book_id = ? "
-        "AND deleted_at IS NOT NULL LIMIT 1",
+        "AND deleted_at IS NOT NULL AND household_id = (SELECT household_id FROM temp._scope) LIMIT 1",
         (hc_book_id,),
     ).fetchone()
     return row["id"] if row else None

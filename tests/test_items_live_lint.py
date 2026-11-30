@@ -20,6 +20,8 @@ restored runs before re-testing.
 """
 
 import importlib.util
+
+import pytest
 from pathlib import Path
 
 _SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "check_items_live.py"
@@ -798,3 +800,126 @@ def test_main_reports_a_copy_allowlist_mismatch_and_exits_non_zero(
     )
     assert check_items_live.main() == 1
     assert sentinel in capsys.readouterr().out
+
+
+# --- Households 1a: the tenant-table map and the two write rules ----------
+
+
+def test_tenant_reads_and_writes_are_clean_on_the_real_tree():
+    assert check_items_live.find_tenant_violations() == []
+    assert check_items_live.tenant_allowlist_mismatches() == []
+    assert check_items_live.find_write_violations() == []
+    assert check_items_live.write_allowlist_mismatches() == []
+
+
+@pytest.mark.parametrize("source", [
+    'db.execute("SELECT * FROM share_links")\n',
+    'db.execute("SELECT * " "FROM share_links")\n',
+    'db.execute(f"SELECT * FROM share_links WHERE id = {x}")\n',
+    'db.execute("select * from share_links")\n',
+    'db.execute(rb"SELECT * FROM share_links")\n',
+    'db.execute("SELECT l.id FROM x JOIN share_links l ON 1")\n',
+])
+def test_a_physical_read_of_a_mapped_table_fails(tmp_path, source):
+    _write_tree(tmp_path, {"app/probe.py": "def f(db, x):\n    " + source})
+    assert len(check_items_live.find_tenant_violations(tmp_path)) == 1
+
+
+def test_the_view_passes(tmp_path):
+    _write_tree(tmp_path, {"app/probe.py": 'def f(db):\n    db.execute("SELECT * FROM share_links_live")\n'})
+    assert check_items_live.find_tenant_violations(tmp_path) == []
+
+
+@pytest.mark.parametrize("source, n", [
+    ('db.execute("INSERT INTO share_links (token, scope) VALUES (?, ?)")', 1),
+    ('db.execute("INSERT INTO share_links (token, " "scope) VALUES (?, ?)")', 1),
+    ('db.execute("insert or ignore into share_links (token) values (?)")', 1),
+    ('db.execute("INSERT INTO share_links SELECT * FROM x")', 1),
+    ('db.execute("INSERT INTO share_links (token, household_id) VALUES (?, ?)")', 0),
+    ('db.execute("INSERT INTO items (title) VALUES (?)")', 0),  # items is exempt
+    ('db.execute("INSERT INTO share_links (token, household_id) VALUES (?, ?) '
+     'ON CONFLICT(token) DO UPDATE SET scope = excluded.scope")', 1),
+    ('db.execute("INSERT INTO share_links (token, household_id) VALUES (?, ?) '
+     'ON CONFLICT(token) DO UPDATE SET scope = excluded.scope '
+     'WHERE share_links.household_id = excluded.household_id")', 0),
+])
+def test_the_insert_rule(tmp_path, source, n):
+    _write_tree(tmp_path, {"app/probe.py": "def f(db):\n    " + source + "\n"})
+    assert len(check_items_live.find_write_violations(tmp_path)) == n
+
+
+@pytest.mark.parametrize("source, n", [
+    ('db.execute("UPDATE share_links SET label = ? WHERE id = ?")', 1),
+    ('db.execute("DELETE FROM share_links WHERE id = ?")', 1),
+    ('db.execute("UPDATE items SET title = ? WHERE id = ?")', 1),
+    ('db.execute("delete from items where id = ?")', 1),
+    ('db.execute(f"UPDATE items SET {cols} WHERE {where}")', 1),
+    ('db.execute("UPDATE items SET title = ? " "WHERE id = ? AND household_id = '
+     '(SELECT household_id FROM temp._scope)")', 0),
+    ('db.execute("DELETE FROM share_links WHERE id = ? AND household_id = " + household.SCOPE_SQL)', 0),
+    ('db.execute(f"UPDATE items SET x = 1 WHERE ({w}) AND household_id = {household.SCOPE_SQL}")', 0),
+    ('db.execute("UPDATE item_tags SET tag_id = ?")', 0),  # not a direct table
+])
+def test_the_update_and_delete_rule(tmp_path, source, n):
+    _write_tree(tmp_path, {"app/probe.py": "def f(db, cols, where, w):\n    " + source + "\n"})
+    assert len(check_items_live.find_write_violations(tmp_path)) == n
+
+
+def test_a_docstring_is_not_a_statement(tmp_path):
+    _write_tree(tmp_path, {"app/probe.py": 'def f():\n    """UPDATE items SET x = 1 here."""\n'})
+    assert check_items_live.find_write_violations(tmp_path) == []
+
+
+def test_a_write_allowlist_entry_under_one_path_does_not_excuse_another(tmp_path):
+    """G88: keyed by repo-relative path, never by basename."""
+    _write_tree(tmp_path, {
+        "app/services/platforms.py": (
+            'def f(db):\n'
+            '    db.execute("UPDATE items SET platform = NULL WHERE platform = ?")\n'
+        ),
+    })
+    assert len(check_items_live.find_write_violations(tmp_path)) == 1
+
+
+def test_a_stale_or_over_counted_write_allowlist_entry_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr(check_items_live, "WRITE_ALLOWLIST", {
+        "app/probe.py": {"UPDATE items SET gone = 1": 1, "UPDATE items SET twice": 1},
+    })
+    _write_tree(tmp_path, {"app/probe.py": (
+        'def f(db):\n'
+        '    db.execute("UPDATE items SET twice = 1")\n'
+        '    db.execute("UPDATE items SET twice = 2")\n'
+    )})
+    mismatches = check_items_live.write_allowlist_mismatches(tmp_path)
+    assert len(mismatches) == 2
+
+
+def test_main_fails_on_a_write_violation(capsys, monkeypatch):
+    monkeypatch.setattr(check_items_live, "find_write_violations", lambda *a, **k: ["SENTINEL write"])
+    assert check_items_live.main() == 1
+    assert "SENTINEL write" in capsys.readouterr().out
+
+
+def test_main_fails_on_a_tenant_read_violation(capsys, monkeypatch):
+    monkeypatch.setattr(check_items_live, "find_tenant_violations", lambda *a, **k: ["SENTINEL read"])
+    assert check_items_live.main() == 1
+    assert "SENTINEL read" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("source, n", [
+    # diff review M3 / DR6
+    ('db.execute("UPDATE OR IGNORE share_links SET label = ? WHERE id = ?")', 1),
+    ('db.execute("UPDATE OR REPLACE items SET title = ? WHERE id = ?")', 1),
+    ('db.execute("REPLACE INTO share_links (token, scope) VALUES (?, ?)")', 1),
+    ('db.execute("UPDATE items SET household_id = 2 WHERE id = ?")', 1),
+    ('db.execute("DELETE FROM share_links")', 1),
+    ('db.execute("INSERT INTO share_links (token, household_id_old) VALUES (?, ?)")', 1),
+    ('db.execute("INSERT INTO share_links (token, household_id) VALUES (?, ?) '
+     'ON CONFLICT(token) DO UPDATE SET household_id = excluded.household_id")', 1),
+    ('db.execute("UPDATE OR IGNORE share_links SET label = ? WHERE id = ? '
+     'AND household_id = (SELECT household_id FROM temp._scope)")', 0),
+    ('db.execute("REPLACE INTO share_links (token, household_id) VALUES (?, ?)")', 0),
+])
+def test_the_write_rules_close_the_reviewed_bypasses(tmp_path, source, n):
+    _write_tree(tmp_path, {"app/probe.py": "def f(db):\n    " + source + "\n"})
+    assert len(check_items_live.find_write_violations(tmp_path)) == n

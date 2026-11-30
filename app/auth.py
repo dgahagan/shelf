@@ -275,7 +275,12 @@ def get_current_user(request: Request) -> dict | None:
     user_id = int(payload["sub"])
     with get_db() as db:
         row = db.execute(
-            "SELECT username, role, display_name, token_version, language FROM users WHERE id = ?",
+            "SELECT username, role, display_name, token_version, language, "
+            # The household comes from the database on every request, never
+            # from a cookie claim (Households 1a, decision 5).
+            "(SELECT household_id FROM household_members m WHERE m.user_id = users.id "
+            "ORDER BY household_id LIMIT 1) AS household_id "
+            "FROM users WHERE id = ?",
             (user_id,),
         ).fetchone()
     if not row or row["token_version"] != payload.get("tv", 1):
@@ -290,6 +295,7 @@ def get_current_user(request: Request) -> dict | None:
         "display_name": row["display_name"] or row["username"],
         "token_version": row["token_version"],
         "language": row["language"],
+        "household_id": row["household_id"],
     }
 
 

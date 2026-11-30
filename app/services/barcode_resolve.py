@@ -59,7 +59,7 @@ def current_item(db, match: Match, copy_row) -> Match:
         return match
     item = db.execute(
         "SELECT i.*, l.name AS location_name FROM items_live i "
-        "LEFT JOIN locations l ON i.location_id = l.id WHERE i.id = ?",
+        "LEFT JOIN locations_live l ON i.location_id = l.id WHERE i.id = ?",
         (copy_row["item_id"],),
     ).fetchone()
     if item is None:
@@ -81,9 +81,9 @@ def resolve(raw: str) -> Match | None:
             "COALESCE(i.deleted_at, c.deleted_at) AS trash_stamp, "
             "(i.deleted_at IS NULL AND c.deleted_at IS NOT NULL) AS copy_trashed "
             "FROM item_copies c JOIN items i ON i.id = c.item_id "
-            "LEFT JOIN locations l ON i.location_id = l.id "
-            "LEFT JOIN locations cl ON c.location_id = cl.id "
-            "WHERE c.copy_barcode = ? "
+            "LEFT JOIN locations_live l ON i.location_id = l.id "
+            "LEFT JOIN locations_live cl ON c.location_id = cl.id "
+            "WHERE c.copy_barcode = ? AND i.household_id = (SELECT household_id FROM temp._scope) "
             "ORDER BY i.deleted_at IS NOT NULL, c.deleted_at IS NOT NULL, c.id",
             (raw,),
         ).fetchone()
@@ -104,8 +104,8 @@ def resolve(raw: str) -> Match | None:
         if isbn13:
             item = db.execute(
                 "SELECT i.*, l.name as location_name FROM items i "
-                "LEFT JOIN locations l ON i.location_id = l.id WHERE i.isbn = ? "
-                "ORDER BY i.deleted_at IS NOT NULL, i.id",  # live wins over Trash
+                "LEFT JOIN locations_live l ON i.location_id = l.id WHERE i.isbn = ? "
+                "AND i.household_id = (SELECT household_id FROM temp._scope) ORDER BY i.deleted_at IS NOT NULL, i.id",  # live wins over Trash
                 (isbn13,),
             ).fetchone()
             if item:
@@ -113,8 +113,8 @@ def resolve(raw: str) -> Match | None:
         if upc_norm:
             item = db.execute(
                 "SELECT i.*, l.name as location_name FROM items i "
-                "LEFT JOIN locations l ON i.location_id = l.id WHERE i.upc = ? "
-                "ORDER BY i.deleted_at IS NOT NULL, i.id",  # live wins over Trash
+                "LEFT JOIN locations_live l ON i.location_id = l.id WHERE i.upc = ? "
+                "AND i.household_id = (SELECT household_id FROM temp._scope) ORDER BY i.deleted_at IS NOT NULL, i.id",  # live wins over Trash
                 (upc_norm,),
             ).fetchone()
             if item:

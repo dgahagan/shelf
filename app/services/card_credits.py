@@ -22,7 +22,7 @@ def for_items(db, items) -> dict[int, dict]:
         row["item_id"]: row
         for row in db.execute(
             "SELECT ia.item_id, ia.author_id, a.name_key, ia.role "
-            "FROM item_authors ia JOIN authors a ON a.id = ia.author_id "
+            "FROM item_authors ia JOIN authors_live a ON a.id = ia.author_id "
             "JOIN items_live i ON i.id = ia.item_id "
             f"WHERE ia.position = 0 AND ia.item_id IN ({marks})",
             [item["id"] for item in items],
