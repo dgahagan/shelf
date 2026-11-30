@@ -6,6 +6,7 @@ visits.
 ## Views
 
 - **Grid** — cover tiles, best on phones and for "what do I have?"
+- [Creator captions](creator-captions.md) link the first indexed creator separately from the item; the initial page also provides native item/creator links without JavaScript.
 - **List** — a table with a **Columns** picker (see below).
 
 ### Choosing columns (List view)

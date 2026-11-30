@@ -1610,6 +1610,18 @@ UI; the rest derives. The templates' `hx-include` lists come from a
 declare no filter parameters of their own; and `browse.js` reads the same
 declaration out of a `type="application/json"` block.
 
+Browse grid captions use the read-only `card_credits.for_items` projection to batch-resolve one visible
+creator link per displayed item, outside the title/cover anchor. The item keeps
+its own credit spelling and full original text; absent/stale identities remain
+plain text. This HTML-only context is shared by initial and HTMX rendering,
+not added to the versioned API's item DTO or the author parsing rules.
+The reader does not import `author_index`: its write-funnel import boundary and
+the tests enforcing it remain unchanged.
+The initial page has a `noscript` native-link fallback outside Alpine's inert
+grid templates. Its no-JS-only stylesheet hides the interactive controls so
+uninitialized dropdowns cannot cover those links. HTMX fragments contain no
+duplicate fallback or hidden focusable creator links.
+
 **The creator field's label is declared the same way**, in `app/config.py`:
 `CREATOR_LABELS` maps a media type to what its `items.authors` column is
 called on screen — Developer for a video game, Director for a disc, Artist for

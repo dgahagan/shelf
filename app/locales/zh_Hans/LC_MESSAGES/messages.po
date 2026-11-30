@@ -52,7 +52,7 @@ msgid "Value"
 msgstr "价值"
 
 #: app/browse_columns.py:68 app/features.py:170 app/nav.py:45
-#: app/services/audnexus.py:210 app/templates/browse.html:49
+#: app/services/audnexus.py:210 app/templates/browse.html:58
 #: app/templates/fragments/manual_add_form.html:155 app/templates/home.html:89
 #: app/templates/item_edit.html:79 app/templates/item_edit.html:218
 #: app/templates/item_edit.html:222 app/templates/series.html:2
@@ -78,7 +78,7 @@ msgid "Pages"
 msgstr "页数"
 
 #: app/browse_columns.py:72 app/browse_filters.py:288
-#: app/templates/browse.html:65 app/templates/fragments/account_menu.html:122
+#: app/templates/browse.html:74 app/templates/fragments/account_menu.html:122
 #: app/templates/item_edit.html:124
 msgid "Language"
 msgstr "语言"
@@ -122,7 +122,7 @@ msgstr ""
 msgid "Sort"
 msgstr "排序"
 
-#: app/browse_filters.py:283 app/templates/browse.html:83
+#: app/browse_filters.py:283 app/templates/browse.html:92
 msgid "Tag"
 msgstr "标签"
 
@@ -725,7 +725,8 @@ msgstr "探索"
 msgid "Tools"
 msgstr "工具"
 
-#: app/nav.py:43 app/templates/browse.html:2 app/templates/home.html:84
+#: app/nav.py:43 app/templates/browse.html:2 app/templates/browse.html:6
+#: app/templates/home.html:84
 msgid "Browse"
 msgstr "浏览"
 
@@ -939,7 +940,7 @@ msgstr "应还日期超出范围"
 
 #: app/routers/checkouts.py:158 app/routers/hardcover.py:250
 #: app/routers/item_copies.py:174 app/routers/item_copies.py:231
-#: app/routers/items.py:1400 app/routers/items_catalog.py:547
+#: app/routers/items.py:1403 app/routers/items_catalog.py:547
 #: app/routers/related_media.py:44 app/routers/related_media.py:80
 #: app/routers/related_media.py:103 app/routers/related_media.py:120
 #: app/routers/scan_copy.py:55 app/routers/tags.py:120 app/routers/tags.py:136
@@ -962,8 +963,8 @@ msgstr "该借出记录已归还"
 
 #: app/routers/cover_review.py:253 app/routers/cover_review_actions.py:70
 #: app/routers/cover_review_actions.py:125
-#: app/routers/cover_review_actions.py:225 app/routers/items.py:911
-#: app/routers/items.py:1208 app/routers/items.py:1306
+#: app/routers/cover_review_actions.py:225 app/routers/items.py:912
+#: app/routers/items.py:1211 app/routers/items.py:1309
 #: app/routers/items_covers.py:180 app/routers/items_covers.py:241
 #: app/routers/items_covers.py:279 app/routers/items_covers.py:311
 #: app/routers/items_covers.py:360 app/routers/share.py:43
@@ -1067,97 +1068,97 @@ msgstr "该册备注不能超过 10,000 个字符。"
 msgid "Could not save that copy."
 msgstr "无法保存这一册。"
 
-#: app/routers/items.py:195
+#: app/routers/items.py:196
 msgid "Older book barcode matches more than one book — scan the printed ISBN"
 msgstr "旧版图书条码对应多本书——请扫描印刷的 ISBN"
 
-#: app/routers/items.py:198
+#: app/routers/items.py:199
 msgid "Couldn’t safely verify this older book barcode right now — try again later or scan the printed ISBN"
 msgstr "暂时无法可靠核验这个旧版图书条码——请稍后重试，或扫描印刷的 ISBN"
 
-#: app/routers/items.py:202
+#: app/routers/items.py:203
 msgid "Older book barcode recognized, but no unique book match was found — scan the printed ISBN instead"
 msgstr "已识别旧版图书条码，但没有找到唯一匹配的书——请改扫印刷的 ISBN"
 
-#: app/routers/items.py:387 app/routers/items_scan_modes.py:242
+#: app/routers/items.py:388 app/routers/items_scan_modes.py:242
 msgid "Not in your collection"
 msgstr "不在你的藏品中"
 
-#: app/routers/items.py:477 app/routers/items.py:714
+#: app/routers/items.py:478 app/routers/items.py:715
 #: app/routers/items_catalog.py:279
 msgid "Invalid ISBN"
 msgstr "无效的 ISBN"
 
-#: app/routers/items.py:573
+#: app/routers/items.py:574
 msgid "Network error during lookup — check connectivity"
 msgstr "查询时网络出错 — 请检查网络连接"
 
-#: app/routers/items.py:590 app/routers/items_board_games.py:286
+#: app/routers/items.py:591 app/routers/items_board_games.py:286
 #: app/routers/items_common.py:546 app/routers/items_common.py:738
 msgid "Not found — add manually below"
 msgstr "未找到 — 请在下方手动添加"
 
-#: app/routers/items.py:665
+#: app/routers/items.py:666
 msgctxt "tag"
 msgid "Unresolved"
 msgstr "待处理"
 
-#: app/routers/items.py:685 app/routers/items_catalog.py:443
+#: app/routers/items.py:686 app/routers/items_catalog.py:443
 msgid "Title is required"
 msgstr "标题为必填项"
 
-#: app/routers/items.py:725 app/routers/items_catalog.py:451
+#: app/routers/items.py:726 app/routers/items_catalog.py:451
 msgid "Invalid publish year"
 msgstr "无效的出版年份"
 
-#: app/routers/items.py:988
+#: app/routers/items.py:991
 msgid "No items or updates specified"
 msgstr "未指定条目或更新内容"
 
-#: app/routers/items.py:993 app/routers/items.py:1053 app/routers/tags.py:71
+#: app/routers/items.py:996 app/routers/items.py:1056 app/routers/tags.py:71
 #: app/routers/tags.py:76
 msgid "Invalid item IDs"
 msgstr "无效的条目 ID"
 
-#: app/routers/items.py:998
+#: app/routers/items.py:1001
 msgid "No valid fields to update"
 msgstr "没有可更新的有效字段"
 
-#: app/routers/items.py:1004
+#: app/routers/items.py:1007
 msgid "Series name cannot be empty"
 msgstr "系列名称不能为空"
 
-#: app/routers/items.py:1056
+#: app/routers/items.py:1059
 msgid "Specify keep_id and merge_ids"
 msgstr "请指定 keep_id 和 merge_ids"
 
-#: app/routers/items.py:1063
+#: app/routers/items.py:1066
 msgid "Cannot merge an item into itself"
 msgstr "不能将条目合并到其自身"
 
-#: app/routers/items.py:1068
+#: app/routers/items.py:1071
 msgid "Primary item not found"
 msgstr "未找到主条目"
 
-#: app/routers/items.py:1084
+#: app/routers/items.py:1087
 #, python-format
 msgid "Cannot merge items that are both on loan: %(titles)s. Check one in first."
 msgstr "无法合并都在借出中的条目：%(titles)s。请先归还其中一个。"
 
-#: app/routers/items.py:1116
+#: app/routers/items.py:1119
 #, python-format
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "无法合并“%(title)s”（#%(id)s）：%(reason)s"
 
-#: app/routers/items.py:1414
+#: app/routers/items.py:1417
 msgid "No synopsis found"
 msgstr "未找到简介"
 
-#: app/routers/items.py:1470
+#: app/routers/items.py:1473
 msgid "Synopsis backfill failed — check server logs"
 msgstr "简介补全失败——请查看服务器日志"
 
-#: app/routers/items.py:1533
+#: app/routers/items.py:1536
 msgid "Both Client ID and Client Secret are required"
 msgstr "Client ID 和 Client Secret 均为必填项"
 
@@ -1317,7 +1318,7 @@ msgid "No target location selected"
 msgstr "未选择目标位置"
 
 #: app/routers/items_scan_modes.py:181 app/routers/scan_inventory.py:211
-#: app/templates/browse.html:221
+#: app/templates/browse.html:230
 #: app/templates/fragments/filter_counts_oob.html:40
 #: app/templates/fragments/item_copies.html:91
 #: app/templates/fragments/item_copies.html:96
@@ -3069,133 +3070,133 @@ msgstr "退出选择 / 离开搜索框"
 msgid "Shortcuts are disabled when typing in inputs"
 msgstr "在输入框中打字时快捷键不生效"
 
-#: app/templates/browse.html:13
+#: app/templates/browse.html:22
 msgid "Move to location..."
 msgstr "移动到位置…"
 
-#: app/templates/browse.html:19 app/templates/browse.html:27
-#: app/templates/browse.html:37 app/templates/browse.html:44
-#: app/templates/browse.html:59 app/templates/browse.html:74
+#: app/templates/browse.html:28 app/templates/browse.html:36
+#: app/templates/browse.html:46 app/templates/browse.html:53
+#: app/templates/browse.html:68 app/templates/browse.html:83
 msgid "Apply"
 msgstr "应用"
 
-#: app/templates/browse.html:21
+#: app/templates/browse.html:30
 msgid "Change type..."
 msgstr "更改类型…"
 
-#: app/templates/browse.html:30
+#: app/templates/browse.html:39
 msgid "Set status..."
 msgstr "设置状态…"
 
-#: app/templates/browse.html:34
+#: app/templates/browse.html:43
 msgid "Clear Status"
 msgstr "清除状态"
 
-#: app/templates/browse.html:39
+#: app/templates/browse.html:48
 msgid "Wishlist..."
 msgstr "心愿单…"
 
-#: app/templates/browse.html:40
+#: app/templates/browse.html:49
 msgid "Add to wishlist"
 msgstr "加入心愿单"
 
-#: app/templates/browse.html:41
+#: app/templates/browse.html:50
 msgid "Remove from wishlist"
 msgstr "移出心愿单"
 
-#: app/templates/browse.html:51
+#: app/templates/browse.html:60
 msgid "Type or pick a series..."
 msgstr "输入或选择系列…"
 
-#: app/templates/browse.html:61 app/templates/browse.html:76
+#: app/templates/browse.html:70 app/templates/browse.html:85
 #: app/templates/logs.html:63 app/templates/music.html:36
 msgid "Clear"
 msgstr "清除"
 
-#: app/templates/browse.html:68
+#: app/templates/browse.html:77
 msgid "Choose…"
 msgstr "选择…"
 
-#: app/templates/browse.html:85
+#: app/templates/browse.html:94
 msgid "Type or pick a tag..."
 msgstr "输入或选择标签…"
 
-#: app/templates/browse.html:94
+#: app/templates/browse.html:103
 msgid "Add tag"
 msgstr "添加标签"
 
-#: app/templates/browse.html:96 app/templates/fragments/item_tags.html:11
+#: app/templates/browse.html:105 app/templates/fragments/item_tags.html:11
 msgid "Remove tag"
 msgstr "移除标签"
 
-#: app/templates/browse.html:99
+#: app/templates/browse.html:108
 msgid "Delete Selected"
 msgstr "删除所选"
 
-#: app/templates/browse.html:111 app/templates/fragments/settings/data.html:299
+#: app/templates/browse.html:120 app/templates/fragments/settings/data.html:299
 #: app/templates/fragments/settings/library.html:11
 msgid "Collection"
 msgstr "藏品"
 
-#: app/templates/browse.html:115
+#: app/templates/browse.html:124
 msgid "Grid view"
 msgstr "网格视图"
 
-#: app/templates/browse.html:119
+#: app/templates/browse.html:128
 msgid "List view"
 msgstr "列表视图"
 
-#: app/templates/browse.html:135
+#: app/templates/browse.html:144
 msgid "Tap items to select them for bulk actions such as moving, type/status/series changes, tagging, or deleting."
 msgstr "点选条目即可批量操作：移动、修改类型/状态/系列、打标签或删除。"
 
-#: app/templates/browse.html:140
+#: app/templates/browse.html:149
 msgid "Select All"
 msgstr "全选"
 
-#: app/templates/browse.html:141
+#: app/templates/browse.html:150
 msgid "Deselect All"
 msgstr "取消全选"
 
-#: app/templates/browse.html:151
+#: app/templates/browse.html:160
 msgid "Columns"
 msgstr "列"
 
-#: app/templates/browse.html:170
+#: app/templates/browse.html:179
 msgid "Reset to defaults"
 msgstr "恢复默认"
 
-#: app/templates/browse.html:180
+#: app/templates/browse.html:189
 msgid "Filters"
 msgstr "筛选"
 
-#: app/templates/browse.html:184 app/templates/browse.html:192
+#: app/templates/browse.html:193 app/templates/browse.html:201
 msgid "Search..."
 msgstr "搜索…"
 
-#: app/templates/browse.html:205
+#: app/templates/browse.html:214
 #: app/templates/fragments/filter_counts_oob.html:14
 msgid "All Types"
 msgstr "全部类型"
 
-#: app/templates/browse.html:219
+#: app/templates/browse.html:228
 #: app/templates/fragments/filter_counts_oob.html:38
 msgid "All Locations"
 msgstr "全部位置"
 
-#: app/templates/browse.html:234
+#: app/templates/browse.html:243
 #: app/templates/fragments/filter_counts_oob.html:27
 #: app/templates/series.html:33
 msgid "All"
 msgstr "全部"
 
-#: app/templates/browse.html:235
+#: app/templates/browse.html:244
 #: app/templates/fragments/filter_counts_oob.html:28 app/templates/home.html:32
 #: app/templates/stats.html:16
 msgid "Owned"
 msgstr "已拥有"
 
-#: app/templates/browse.html:236
+#: app/templates/browse.html:245
 #: app/templates/fragments/filter_counts_oob.html:29
 #: app/templates/fragments/item_card.html:7
 #: app/templates/fragments/item_row.html:51
@@ -3206,62 +3207,62 @@ msgstr "已拥有"
 msgid "Wishlist"
 msgstr "心愿单"
 
-#: app/templates/browse.html:237
+#: app/templates/browse.html:246
 #: app/templates/fragments/filter_counts_oob.html:30
 msgid "Not owned or wishlisted"
 msgstr "未拥有且不在心愿单"
 
-#: app/templates/browse.html:246
+#: app/templates/browse.html:255
 msgid "All Items"
 msgstr "全部条目"
 
-#: app/templates/browse.html:247
+#: app/templates/browse.html:256
 msgid "Lent Out"
 msgstr "已借出"
 
-#: app/templates/browse.html:257
+#: app/templates/browse.html:266
 #: app/templates/fragments/filter_counts_oob.html:76
 msgid "All Statuses"
 msgstr "全部状态"
 
-#: app/templates/browse.html:270
+#: app/templates/browse.html:279
 msgid "All Tags"
 msgstr "全部标签"
 
-#: app/templates/browse.html:283
+#: app/templates/browse.html:292
 msgid "All Languages"
 msgstr "全部语言"
 
-#: app/templates/browse.html:298
+#: app/templates/browse.html:307
 #: app/templates/fragments/filter_counts_oob.html:54
 msgid "All Sources"
 msgstr "全部来源"
 
-#: app/templates/browse.html:313
+#: app/templates/browse.html:322
 msgid "Most Recent"
 msgstr "最新在前"
 
-#: app/templates/browse.html:314
+#: app/templates/browse.html:323
 msgid "Oldest First"
 msgstr "最早在前"
 
-#: app/templates/browse.html:315
+#: app/templates/browse.html:324
 msgid "Title A–Z"
 msgstr "标题 A–Z"
 
-#: app/templates/browse.html:316
+#: app/templates/browse.html:325
 msgid "Title Z–A"
 msgstr "标题 Z–A"
 
-#: app/templates/browse.html:319
+#: app/templates/browse.html:328
 msgid "Year (Newest)"
 msgstr "年份（从新到旧）"
 
-#: app/templates/browse.html:320
+#: app/templates/browse.html:329
 msgid "Year (Oldest)"
 msgstr "年份（从旧到新）"
 
-#: app/templates/browse.html:333
+#: app/templates/browse.html:342
 msgid "Clear all"
 msgstr "全部清除"
 
@@ -5715,6 +5716,11 @@ msgstr "手动添加"
 msgid "No books found for \"%(query)s\". Try a different search."
 msgstr "没有找到“%(query)s”相关的图书，请换个关键词。"
 
+#: app/templates/fragments/card_credit.html:6
+#, python-format
+msgid "Full credit: %(credit)s"
+msgstr ""
+
 #: app/templates/fragments/cover_review_item.html:18
 msgid "That's the end of this pass"
 msgstr "本轮已结束"
@@ -5874,7 +5880,7 @@ msgstr "借给：%(name)s"
 msgid "New"
 msgstr "新"
 
-#: app/templates/fragments/item_card.html:53
+#: app/templates/fragments/item_card.html:54
 msgid "Open in RomM"
 msgstr "在 RomM 中打开"
 

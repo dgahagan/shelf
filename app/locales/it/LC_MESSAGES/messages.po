@@ -49,7 +49,7 @@ msgid "Value"
 msgstr "Valore"
 
 #: app/browse_columns.py:68 app/features.py:170 app/nav.py:45
-#: app/services/audnexus.py:210 app/templates/browse.html:49
+#: app/services/audnexus.py:210 app/templates/browse.html:58
 #: app/templates/fragments/manual_add_form.html:155 app/templates/home.html:89
 #: app/templates/item_edit.html:79 app/templates/item_edit.html:218
 #: app/templates/item_edit.html:222 app/templates/series.html:2
@@ -75,7 +75,7 @@ msgid "Pages"
 msgstr "Pagine"
 
 #: app/browse_columns.py:72 app/browse_filters.py:288
-#: app/templates/browse.html:65 app/templates/fragments/account_menu.html:122
+#: app/templates/browse.html:74 app/templates/fragments/account_menu.html:122
 #: app/templates/item_edit.html:124
 msgid "Language"
 msgstr "Lingua"
@@ -119,7 +119,7 @@ msgstr ""
 msgid "Sort"
 msgstr "Ordinamento"
 
-#: app/browse_filters.py:283 app/templates/browse.html:83
+#: app/browse_filters.py:283 app/templates/browse.html:92
 msgid "Tag"
 msgstr "Tag"
 
@@ -722,7 +722,8 @@ msgstr "Esplora"
 msgid "Tools"
 msgstr "Strumenti"
 
-#: app/nav.py:43 app/templates/browse.html:2 app/templates/home.html:84
+#: app/nav.py:43 app/templates/browse.html:2 app/templates/browse.html:6
+#: app/templates/home.html:84
 msgid "Browse"
 msgstr "Sfoglia"
 
@@ -936,7 +937,7 @@ msgstr "La data di scadenza non è valida"
 
 #: app/routers/checkouts.py:158 app/routers/hardcover.py:250
 #: app/routers/item_copies.py:174 app/routers/item_copies.py:231
-#: app/routers/items.py:1400 app/routers/items_catalog.py:547
+#: app/routers/items.py:1403 app/routers/items_catalog.py:547
 #: app/routers/related_media.py:44 app/routers/related_media.py:80
 #: app/routers/related_media.py:103 app/routers/related_media.py:120
 #: app/routers/scan_copy.py:55 app/routers/tags.py:120 app/routers/tags.py:136
@@ -959,8 +960,8 @@ msgstr "Prestito già chiuso"
 
 #: app/routers/cover_review.py:253 app/routers/cover_review_actions.py:70
 #: app/routers/cover_review_actions.py:125
-#: app/routers/cover_review_actions.py:225 app/routers/items.py:911
-#: app/routers/items.py:1208 app/routers/items.py:1306
+#: app/routers/cover_review_actions.py:225 app/routers/items.py:912
+#: app/routers/items.py:1211 app/routers/items.py:1309
 #: app/routers/items_covers.py:180 app/routers/items_covers.py:241
 #: app/routers/items_covers.py:279 app/routers/items_covers.py:311
 #: app/routers/items_covers.py:360 app/routers/share.py:43
@@ -1064,97 +1065,97 @@ msgstr ""
 msgid "Could not save that copy."
 msgstr "Impossibile salvare la copia."
 
-#: app/routers/items.py:195
+#: app/routers/items.py:196
 msgid "Older book barcode matches more than one book — scan the printed ISBN"
 msgstr "Il codice a barre del libro vecchio corrisponde a più libri: scansiona l'ISBN stampato"
 
-#: app/routers/items.py:198
+#: app/routers/items.py:199
 msgid "Couldn’t safely verify this older book barcode right now — try again later or scan the printed ISBN"
 msgstr "Al momento non è possibile verificare con certezza il codice a barre di questo libro vecchio: riprova più tardi o scansiona l'ISBN stampato"
 
-#: app/routers/items.py:202
+#: app/routers/items.py:203
 msgid "Older book barcode recognized, but no unique book match was found — scan the printed ISBN instead"
 msgstr "Codice a barre del libro vecchio riconosciuto, ma non corrisponde a un solo libro: scansiona invece l'ISBN stampato"
 
-#: app/routers/items.py:387 app/routers/items_scan_modes.py:242
+#: app/routers/items.py:388 app/routers/items_scan_modes.py:242
 msgid "Not in your collection"
 msgstr "Non è nella tua collezione"
 
-#: app/routers/items.py:477 app/routers/items.py:714
+#: app/routers/items.py:478 app/routers/items.py:715
 #: app/routers/items_catalog.py:279
 msgid "Invalid ISBN"
 msgstr "ISBN non valido"
 
-#: app/routers/items.py:573
+#: app/routers/items.py:574
 msgid "Network error during lookup — check connectivity"
 msgstr "Errore di rete durante la ricerca: controlla la connessione"
 
-#: app/routers/items.py:590 app/routers/items_board_games.py:286
+#: app/routers/items.py:591 app/routers/items_board_games.py:286
 #: app/routers/items_common.py:546 app/routers/items_common.py:738
 msgid "Not found — add manually below"
 msgstr "Non trovato: aggiungilo a mano qui sotto"
 
-#: app/routers/items.py:665
+#: app/routers/items.py:666
 msgctxt "tag"
 msgid "Unresolved"
 msgstr ""
 
-#: app/routers/items.py:685 app/routers/items_catalog.py:443
+#: app/routers/items.py:686 app/routers/items_catalog.py:443
 msgid "Title is required"
 msgstr "Il titolo è obbligatorio"
 
-#: app/routers/items.py:725 app/routers/items_catalog.py:451
+#: app/routers/items.py:726 app/routers/items_catalog.py:451
 msgid "Invalid publish year"
 msgstr "Anno di pubblicazione non valido"
 
-#: app/routers/items.py:988
+#: app/routers/items.py:991
 msgid "No items or updates specified"
 msgstr "Nessun elemento o modifica specificati"
 
-#: app/routers/items.py:993 app/routers/items.py:1053 app/routers/tags.py:71
+#: app/routers/items.py:996 app/routers/items.py:1056 app/routers/tags.py:71
 #: app/routers/tags.py:76
 msgid "Invalid item IDs"
 msgstr "ID elemento non validi"
 
-#: app/routers/items.py:998
+#: app/routers/items.py:1001
 msgid "No valid fields to update"
 msgstr "Nessun campo valido da aggiornare"
 
-#: app/routers/items.py:1004
+#: app/routers/items.py:1007
 msgid "Series name cannot be empty"
 msgstr "Il nome della serie non può essere vuoto"
 
-#: app/routers/items.py:1056
+#: app/routers/items.py:1059
 msgid "Specify keep_id and merge_ids"
 msgstr "Indica keep_id e merge_ids"
 
-#: app/routers/items.py:1063
+#: app/routers/items.py:1066
 msgid "Cannot merge an item into itself"
 msgstr "Non puoi unire un elemento con se stesso"
 
-#: app/routers/items.py:1068
+#: app/routers/items.py:1071
 msgid "Primary item not found"
 msgstr "Elemento principale non trovato"
 
-#: app/routers/items.py:1084
+#: app/routers/items.py:1087
 #, python-format
 msgid "Cannot merge items that are both on loan: %(titles)s. Check one in first."
 msgstr "Non puoi unire elementi se entrambi sono in prestito: %(titles)s. Prima registra la restituzione di uno dei due."
 
-#: app/routers/items.py:1116
+#: app/routers/items.py:1119
 #, python-format
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "Impossibile unire \"%(title)s\" (#%(id)s): %(reason)s"
 
-#: app/routers/items.py:1414
+#: app/routers/items.py:1417
 msgid "No synopsis found"
 msgstr "Nessuna sinossi trovata"
 
-#: app/routers/items.py:1470
+#: app/routers/items.py:1473
 msgid "Synopsis backfill failed — check server logs"
 msgstr "Recupero delle sinossi non riuscito: controlla i log del server"
 
-#: app/routers/items.py:1533
+#: app/routers/items.py:1536
 msgid "Both Client ID and Client Secret are required"
 msgstr "Servono sia il Client ID sia il Client Secret"
 
@@ -1316,7 +1317,7 @@ msgid "No target location selected"
 msgstr "Nessuna posizione di destinazione selezionata"
 
 #: app/routers/items_scan_modes.py:181 app/routers/scan_inventory.py:211
-#: app/templates/browse.html:221
+#: app/templates/browse.html:230
 #: app/templates/fragments/filter_counts_oob.html:40
 #: app/templates/fragments/item_copies.html:91
 #: app/templates/fragments/item_copies.html:96
@@ -3070,133 +3071,133 @@ msgstr "Esci dalla selezione / dalla ricerca"
 msgid "Shortcuts are disabled when typing in inputs"
 msgstr "Le scorciatoie sono disattivate mentre scrivi in un campo"
 
-#: app/templates/browse.html:13
+#: app/templates/browse.html:22
 msgid "Move to location..."
 msgstr "Sposta in..."
 
-#: app/templates/browse.html:19 app/templates/browse.html:27
-#: app/templates/browse.html:37 app/templates/browse.html:44
-#: app/templates/browse.html:59 app/templates/browse.html:74
+#: app/templates/browse.html:28 app/templates/browse.html:36
+#: app/templates/browse.html:46 app/templates/browse.html:53
+#: app/templates/browse.html:68 app/templates/browse.html:83
 msgid "Apply"
 msgstr "Applica"
 
-#: app/templates/browse.html:21
+#: app/templates/browse.html:30
 msgid "Change type..."
 msgstr "Cambia tipo..."
 
-#: app/templates/browse.html:30
+#: app/templates/browse.html:39
 msgid "Set status..."
 msgstr "Imposta stato..."
 
-#: app/templates/browse.html:34
+#: app/templates/browse.html:43
 msgid "Clear Status"
 msgstr "Rimuovi stato"
 
-#: app/templates/browse.html:39
+#: app/templates/browse.html:48
 msgid "Wishlist..."
 msgstr "Lista desideri..."
 
-#: app/templates/browse.html:40
+#: app/templates/browse.html:49
 msgid "Add to wishlist"
 msgstr "Aggiungi alla lista desideri"
 
-#: app/templates/browse.html:41
+#: app/templates/browse.html:50
 msgid "Remove from wishlist"
 msgstr "Rimuovi dalla lista desideri"
 
-#: app/templates/browse.html:51
+#: app/templates/browse.html:60
 msgid "Type or pick a series..."
 msgstr "Scrivi o scegli una serie..."
 
-#: app/templates/browse.html:61 app/templates/browse.html:76
+#: app/templates/browse.html:70 app/templates/browse.html:85
 #: app/templates/logs.html:63 app/templates/music.html:36
 msgid "Clear"
 msgstr "Rimuovi"
 
-#: app/templates/browse.html:68
+#: app/templates/browse.html:77
 msgid "Choose…"
 msgstr "Scegli…"
 
-#: app/templates/browse.html:85
+#: app/templates/browse.html:94
 msgid "Type or pick a tag..."
 msgstr "Scrivi o scegli un tag..."
 
-#: app/templates/browse.html:94
+#: app/templates/browse.html:103
 msgid "Add tag"
 msgstr "Aggiungi tag"
 
-#: app/templates/browse.html:96 app/templates/fragments/item_tags.html:11
+#: app/templates/browse.html:105 app/templates/fragments/item_tags.html:11
 msgid "Remove tag"
 msgstr "Rimuovi tag"
 
-#: app/templates/browse.html:99
+#: app/templates/browse.html:108
 msgid "Delete Selected"
 msgstr "Elimina selezionati"
 
-#: app/templates/browse.html:111 app/templates/fragments/settings/data.html:299
+#: app/templates/browse.html:120 app/templates/fragments/settings/data.html:299
 #: app/templates/fragments/settings/library.html:11
 msgid "Collection"
 msgstr "Collezione"
 
-#: app/templates/browse.html:115
+#: app/templates/browse.html:124
 msgid "Grid view"
 msgstr "Vista griglia"
 
-#: app/templates/browse.html:119
+#: app/templates/browse.html:128
 msgid "List view"
 msgstr "Vista elenco"
 
-#: app/templates/browse.html:135
+#: app/templates/browse.html:144
 msgid "Tap items to select them for bulk actions such as moving, type/status/series changes, tagging, or deleting."
 msgstr "Tocca gli elementi per selezionarli e agire su più elementi insieme: spostarli, cambiarne tipo, stato o serie, assegnare tag o eliminarli."
 
-#: app/templates/browse.html:140
+#: app/templates/browse.html:149
 msgid "Select All"
 msgstr "Seleziona tutto"
 
-#: app/templates/browse.html:141
+#: app/templates/browse.html:150
 msgid "Deselect All"
 msgstr "Deseleziona tutto"
 
-#: app/templates/browse.html:151
+#: app/templates/browse.html:160
 msgid "Columns"
 msgstr "Colonne"
 
-#: app/templates/browse.html:170
+#: app/templates/browse.html:179
 msgid "Reset to defaults"
 msgstr "Ripristina predefiniti"
 
-#: app/templates/browse.html:180
+#: app/templates/browse.html:189
 msgid "Filters"
 msgstr "Filtri"
 
-#: app/templates/browse.html:184 app/templates/browse.html:192
+#: app/templates/browse.html:193 app/templates/browse.html:201
 msgid "Search..."
 msgstr "Cerca..."
 
-#: app/templates/browse.html:205
+#: app/templates/browse.html:214
 #: app/templates/fragments/filter_counts_oob.html:14
 msgid "All Types"
 msgstr "Tutti i tipi"
 
-#: app/templates/browse.html:219
+#: app/templates/browse.html:228
 #: app/templates/fragments/filter_counts_oob.html:38
 msgid "All Locations"
 msgstr "Tutte le posizioni"
 
-#: app/templates/browse.html:234
+#: app/templates/browse.html:243
 #: app/templates/fragments/filter_counts_oob.html:27
 #: app/templates/series.html:33
 msgid "All"
 msgstr "Tutti"
 
-#: app/templates/browse.html:235
+#: app/templates/browse.html:244
 #: app/templates/fragments/filter_counts_oob.html:28 app/templates/home.html:32
 #: app/templates/stats.html:16
 msgid "Owned"
 msgstr "Posseduti"
 
-#: app/templates/browse.html:236
+#: app/templates/browse.html:245
 #: app/templates/fragments/filter_counts_oob.html:29
 #: app/templates/fragments/item_card.html:7
 #: app/templates/fragments/item_row.html:51
@@ -3207,62 +3208,62 @@ msgstr "Posseduti"
 msgid "Wishlist"
 msgstr "Lista desideri"
 
-#: app/templates/browse.html:237
+#: app/templates/browse.html:246
 #: app/templates/fragments/filter_counts_oob.html:30
 msgid "Not owned or wishlisted"
 msgstr "Né posseduti né in lista desideri"
 
-#: app/templates/browse.html:246
+#: app/templates/browse.html:255
 msgid "All Items"
 msgstr "Tutti gli elementi"
 
-#: app/templates/browse.html:247
+#: app/templates/browse.html:256
 msgid "Lent Out"
 msgstr "In prestito"
 
-#: app/templates/browse.html:257
+#: app/templates/browse.html:266
 #: app/templates/fragments/filter_counts_oob.html:76
 msgid "All Statuses"
 msgstr "Tutti gli stati"
 
-#: app/templates/browse.html:270
+#: app/templates/browse.html:279
 msgid "All Tags"
 msgstr "Tutti i tag"
 
-#: app/templates/browse.html:283
+#: app/templates/browse.html:292
 msgid "All Languages"
 msgstr "Tutte le lingue"
 
-#: app/templates/browse.html:298
+#: app/templates/browse.html:307
 #: app/templates/fragments/filter_counts_oob.html:54
 msgid "All Sources"
 msgstr "Tutte le origini"
 
-#: app/templates/browse.html:313
+#: app/templates/browse.html:322
 msgid "Most Recent"
 msgstr "Più recenti"
 
-#: app/templates/browse.html:314
+#: app/templates/browse.html:323
 msgid "Oldest First"
 msgstr "Meno recenti"
 
-#: app/templates/browse.html:315
+#: app/templates/browse.html:324
 msgid "Title A–Z"
 msgstr "Titolo A–Z"
 
-#: app/templates/browse.html:316
+#: app/templates/browse.html:325
 msgid "Title Z–A"
 msgstr "Titolo Z–A"
 
-#: app/templates/browse.html:319
+#: app/templates/browse.html:328
 msgid "Year (Newest)"
 msgstr "Anno (dal più recente)"
 
-#: app/templates/browse.html:320
+#: app/templates/browse.html:329
 msgid "Year (Oldest)"
 msgstr "Anno (dal meno recente)"
 
-#: app/templates/browse.html:333
+#: app/templates/browse.html:342
 msgid "Clear all"
 msgstr "Azzera tutto"
 
@@ -5724,6 +5725,11 @@ msgstr "Aggiungilo a mano"
 msgid "No books found for \"%(query)s\". Try a different search."
 msgstr "Nessun libro trovato per \"%(query)s\". Prova una ricerca diversa."
 
+#: app/templates/fragments/card_credit.html:6
+#, python-format
+msgid "Full credit: %(credit)s"
+msgstr ""
+
 #: app/templates/fragments/cover_review_item.html:18
 msgid "That's the end of this pass"
 msgstr "Il giro è finito"
@@ -5884,7 +5890,7 @@ msgstr "A: %(name)s"
 msgid "New"
 msgstr "Nuovo"
 
-#: app/templates/fragments/item_card.html:53
+#: app/templates/fragments/item_card.html:54
 msgid "Open in RomM"
 msgstr "Apri in RomM"
 

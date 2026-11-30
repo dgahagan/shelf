@@ -1,0 +1,3 @@
+/* Loaded only by Browse's noscript fallback. Alpine's unopened dropdowns
+   otherwise cover the native links, while its x-if grids remain inert. */
+[x-data="browsePage"] { display: none; }
