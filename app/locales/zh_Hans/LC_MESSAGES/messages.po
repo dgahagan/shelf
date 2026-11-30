@@ -23,17 +23,17 @@ msgstr ""
 msgid "Title"
 msgstr "标题"
 
-#: app/browse_columns.py:63 app/browse_filters.py:277 app/config.py:159
+#: app/browse_columns.py:63 app/browse_filters.py:287 app/config.py:159
 #: app/templates/valuation_report.html:80
 msgid "Author"
 msgstr "作者"
 
-#: app/browse_columns.py:64 app/browse_filters.py:266
+#: app/browse_columns.py:64 app/browse_filters.py:275
 #: app/templates/valuation_report.html:82
 msgid "Type"
 msgstr "类型"
 
-#: app/browse_columns.py:65 app/browse_filters.py:268
+#: app/browse_columns.py:65 app/browse_filters.py:278
 #: app/templates/fragments/item_copy_edit.html:37
 #: app/templates/fragments/labels_scope.html:12
 #: app/templates/fragments/manual_add_form.html:160
@@ -42,7 +42,7 @@ msgstr "类型"
 msgid "Location"
 msgstr "位置"
 
-#: app/browse_columns.py:66 app/browse_filters.py:270
+#: app/browse_columns.py:66 app/browse_filters.py:280
 #: app/templates/item_detail.html:253 app/templates/item_edit.html:139
 msgid "Status"
 msgstr "状态"
@@ -77,7 +77,7 @@ msgstr "年份"
 msgid "Pages"
 msgstr "页数"
 
-#: app/browse_columns.py:72 app/browse_filters.py:278
+#: app/browse_columns.py:72 app/browse_filters.py:288
 #: app/templates/browse.html:65 app/templates/fragments/account_menu.html:122
 #: app/templates/item_edit.html:124
 msgid "Language"
@@ -103,29 +103,34 @@ msgstr "ISBN/UPC"
 msgid "Tags"
 msgstr "标签"
 
-#: app/browse_filters.py:265
+#: app/browse_filters.py:274
 #: app/templates/fragments/periodical_scan_result.html:29
 #: app/templates/logs.html:32
 msgid "Search"
 msgstr "搜索"
 
-#: app/browse_filters.py:267 app/templates/fragments/item_copy_edit.html:67
+#: app/browse_filters.py:276 app/templates/fragments/item_copy_edit.html:67
 msgid "Source"
 msgstr "来源"
 
-#: app/browse_filters.py:269
+#: app/browse_filters.py:277
+#: app/templates/fragments/romm_platform_filter.html:3
+msgid "RomM platform"
+msgstr ""
+
+#: app/browse_filters.py:279
 msgid "Sort"
 msgstr "排序"
 
-#: app/browse_filters.py:273 app/templates/browse.html:83
+#: app/browse_filters.py:283 app/templates/browse.html:83
 msgid "Tag"
 msgstr "标签"
 
-#: app/browse_filters.py:280
+#: app/browse_filters.py:290
 msgid "Players"
 msgstr "玩家人数"
 
-#: app/browse_filters.py:281
+#: app/browse_filters.py:291
 msgid "Play time"
 msgstr "游戏时长"
 
@@ -1312,8 +1317,8 @@ msgid "No target location selected"
 msgstr "未选择目标位置"
 
 #: app/routers/items_scan_modes.py:181 app/routers/scan_inventory.py:211
-#: app/templates/browse.html:220
-#: app/templates/fragments/filter_counts_oob.html:39
+#: app/templates/browse.html:221
+#: app/templates/fragments/filter_counts_oob.html:40
 #: app/templates/fragments/item_copies.html:91
 #: app/templates/fragments/item_copies.html:96
 #: app/templates/fragments/item_copies.html:112
@@ -3168,30 +3173,30 @@ msgstr "筛选"
 msgid "Search..."
 msgstr "搜索…"
 
-#: app/templates/browse.html:204
-#: app/templates/fragments/filter_counts_oob.html:13
+#: app/templates/browse.html:205
+#: app/templates/fragments/filter_counts_oob.html:14
 msgid "All Types"
 msgstr "全部类型"
 
-#: app/templates/browse.html:218
-#: app/templates/fragments/filter_counts_oob.html:37
+#: app/templates/browse.html:219
+#: app/templates/fragments/filter_counts_oob.html:38
 msgid "All Locations"
 msgstr "全部位置"
 
-#: app/templates/browse.html:233
-#: app/templates/fragments/filter_counts_oob.html:26
+#: app/templates/browse.html:234
+#: app/templates/fragments/filter_counts_oob.html:27
 #: app/templates/series.html:33
 msgid "All"
 msgstr "全部"
 
-#: app/templates/browse.html:234
-#: app/templates/fragments/filter_counts_oob.html:27 app/templates/home.html:32
+#: app/templates/browse.html:235
+#: app/templates/fragments/filter_counts_oob.html:28 app/templates/home.html:32
 #: app/templates/stats.html:16
 msgid "Owned"
 msgstr "已拥有"
 
-#: app/templates/browse.html:235
-#: app/templates/fragments/filter_counts_oob.html:28
+#: app/templates/browse.html:236
+#: app/templates/fragments/filter_counts_oob.html:29
 #: app/templates/fragments/item_card.html:7
 #: app/templates/fragments/item_row.html:51
 #: app/templates/fragments/settings/data.html:298 app/templates/home.html:36
@@ -3201,62 +3206,62 @@ msgstr "已拥有"
 msgid "Wishlist"
 msgstr "心愿单"
 
-#: app/templates/browse.html:236
-#: app/templates/fragments/filter_counts_oob.html:29
+#: app/templates/browse.html:237
+#: app/templates/fragments/filter_counts_oob.html:30
 msgid "Not owned or wishlisted"
 msgstr "未拥有且不在心愿单"
 
-#: app/templates/browse.html:245
+#: app/templates/browse.html:246
 msgid "All Items"
 msgstr "全部条目"
 
-#: app/templates/browse.html:246
+#: app/templates/browse.html:247
 msgid "Lent Out"
 msgstr "已借出"
 
-#: app/templates/browse.html:256
-#: app/templates/fragments/filter_counts_oob.html:75
+#: app/templates/browse.html:257
+#: app/templates/fragments/filter_counts_oob.html:76
 msgid "All Statuses"
 msgstr "全部状态"
 
-#: app/templates/browse.html:269
+#: app/templates/browse.html:270
 msgid "All Tags"
 msgstr "全部标签"
 
-#: app/templates/browse.html:282
+#: app/templates/browse.html:283
 msgid "All Languages"
 msgstr "全部语言"
 
-#: app/templates/browse.html:297
-#: app/templates/fragments/filter_counts_oob.html:53
+#: app/templates/browse.html:298
+#: app/templates/fragments/filter_counts_oob.html:54
 msgid "All Sources"
 msgstr "全部来源"
 
-#: app/templates/browse.html:312
+#: app/templates/browse.html:313
 msgid "Most Recent"
 msgstr "最新在前"
 
-#: app/templates/browse.html:313
+#: app/templates/browse.html:314
 msgid "Oldest First"
 msgstr "最早在前"
 
-#: app/templates/browse.html:314
+#: app/templates/browse.html:315
 msgid "Title A–Z"
 msgstr "标题 A–Z"
 
-#: app/templates/browse.html:315
+#: app/templates/browse.html:316
 msgid "Title Z–A"
 msgstr "标题 Z–A"
 
-#: app/templates/browse.html:318
+#: app/templates/browse.html:319
 msgid "Year (Newest)"
 msgstr "年份（从新到旧）"
 
-#: app/templates/browse.html:319
+#: app/templates/browse.html:320
 msgid "Year (Oldest)"
 msgstr "年份（从旧到新）"
 
-#: app/templates/browse.html:332
+#: app/templates/browse.html:333
 msgid "Clear all"
 msgstr "全部清除"
 
@@ -6390,6 +6395,10 @@ msgstr "改编"
 #: app/templates/fragments/related_media_search.html:19
 msgid "Link"
 msgstr "关联"
+
+#: app/templates/fragments/romm_platform_filter.html:7
+msgid "All RomM platforms"
+msgstr ""
 
 #: app/templates/fragments/scan_result.html:6
 msgid "Which book is this?"

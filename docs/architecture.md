@@ -1590,7 +1590,17 @@ failure is per-navigation. It is deliberately its own file: a guard inside
 `components.js` could not report the loss of `components.js`, which on
 `setup.html` is the entire page.
 
-**Browse's filter set is declared in `app/browse_filters.py`.** Each filter
+**Browse's filter set is declared in `app/browse_filters.py`.** The saved
+`romm_platform` provider-ID facet uses an `EXISTS`
+attachment check; option counts use distinct live catalogue items, not ROM
+files. Local platform names are always qualified by provider ID. The control
+appears when live attachments exist or a selection is active (and RomM is
+enabled); stale IDs remain selected with zero results. Disabling the feature
+hides the control but does not broaden an explicitly supplied filter. The
+registry also exposes this scalar filter to `/api/v1/items`. It performs no
+provider request or connection-setting lookup and claims no remote availability.
+
+Each filter
 states its SQL condition, its querystring behaviour and how it presents in the
 UI; the rest derives. The templates' `hx-include` lists come from a
 `filter_includes()` Jinja global; **both** routes that render the filters —
