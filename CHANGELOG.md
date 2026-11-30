@@ -6,6 +6,9 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Go to page filters the current permitted navigation locally, with a labeled button and an unobtrusive Ctrl/Cmd+K shortcut.
+
 ## [0.98.0] - 2026-11-29
 
 A script or dashboard could read Shelf's counts through `/api/v1/stats`, and

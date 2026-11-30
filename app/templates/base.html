@@ -119,7 +119,11 @@
                     </div>
                 </div>
                 {% if user %}
+                <div class="flex items-center gap-1">
+                <button id="page-launcher-trigger" type="button" hidden aria-controls="page-launcher" aria-haspopup="dialog"
+                        title="{{ _('Go to page (Ctrl/Cmd+K)') }}" class="px-2 py-2 text-xs text-shelf-muted hover:text-white">{{ _('Go to page') }}</button>
                 {% include "fragments/account_menu.html" %}
+                </div>
                 {% endif %}
             </div>
         </div>
@@ -136,6 +140,7 @@
     </main>
 
     <!-- Toast container -->
+    {% if user %}{% include "fragments/page_launcher.html" %}{% endif %}
     <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
 
     <!-- Keyboard shortcut help button -->
@@ -183,5 +188,6 @@
        pattern as browse.html's filter config. Empty in English. #}
     <script type="application/json" id="i18n-catalog">{{ js_catalog() | tojson }}</script>
     <script src="{{ base_path }}/static/js/app.js"></script>
+    <script src="{{ base_path }}/static/js/page-launcher.js"></script>
 </body>
 </html>

@@ -1,0 +1,12 @@
+<dialog id="page-launcher" aria-labelledby="page-launcher-title"
+        class="m-auto w-full max-w-lg max-h-[80dvh] overflow-y-auto bg-shelf-card text-shelf-text border border-shelf-border rounded-xl p-4 backdrop:bg-black/60">
+    <div class="flex items-center justify-between gap-4 mb-3">
+        <h2 id="page-launcher-title" class="text-lg font-bold">{{ _('Go to page') }}</h2>
+        <button id="page-launcher-close" type="button" class="text-shelf-muted hover:text-white">{{ _('Close') }}</button>
+    </div>
+    <label for="page-launcher-query" class="sr-only">{{ _('Filter page names') }}</label>
+    <input id="page-launcher-query" type="search" autocomplete="off" spellcheck="false"
+           class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 mb-3">
+    <ul id="page-launcher-results" aria-label="{{ _('Pages') }}"></ul>
+    <p id="page-launcher-empty" role="status" hidden class="text-shelf-muted p-3">{{ _('No matching pages') }}</p>
+</dialog>
