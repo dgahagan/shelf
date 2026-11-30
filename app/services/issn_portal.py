@@ -78,20 +78,28 @@ def _identifier_matches(node: dict, target: str) -> bool:
 def _record_from_jsonld(data, canonical: str) -> dict | None:
     target = _normalise_issn(canonical)
     if isinstance(data, dict):
-        graph = data.get("@graph")
-        nodes = graph if isinstance(graph, list) else [data]
+        if "@graph" in data:
+            nodes = data["@graph"]
+            if not isinstance(nodes, list):
+                raise ValueError("Malformed ISSN graph")
+        else:
+            nodes = [data]
     elif isinstance(data, list):
         nodes = data
     else:
-        return None
+        raise ValueError("Malformed ISSN payload")
 
     for node in nodes:
-        if not isinstance(node, dict) or not _identifier_matches(node, target):
+        if not isinstance(node, dict) or not any(
+            key in node for key in ("@id", "identifier", "@type", "mainTitle", "name", "label")
+        ):
+            raise ValueError("Malformed ISSN node")
+        if not _identifier_matches(node, target):
             continue
 
         title = _text(node.get("mainTitle")) or _text(node.get("name"))
         if not title:
-            continue
+            raise ValueError("ISSN record has no publication title")
 
         return {
             "title": title,
@@ -141,7 +149,7 @@ async def lookup(
             canonical,
             exc_info=True,
         )
-        return provider_result.no_match("issn_portal", status=resp.status_code)
+        return provider_result.transport_failed("issn_portal", status=resp.status_code)
 
     if metadata is None:
         return provider_result.no_match("issn_portal", status=resp.status_code)

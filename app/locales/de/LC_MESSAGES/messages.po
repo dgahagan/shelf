@@ -2760,7 +2760,7 @@ msgstr ""
 msgid "Publication not found"
 msgstr ""
 
-#: app/services/periodical_scan.py:78
+#: app/services/periodical_scan.py:82
 msgid "Periodical publication title is required"
 msgstr ""
 

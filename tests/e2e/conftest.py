@@ -243,6 +243,9 @@ def _boot_server(
         # The same stub answers 404 for any non-/lookup path, which the ISSN
         # client classifies no_match, so E2E never reaches portal.issn.org.
         "SHELF_ISSN_PORTAL_URL": f"{upc_stub_url}/issn/{{issn}}",
+        # A genuine Portal404 now asks Crossref. Keep that fallback local too;
+        # this fixed block applies to every server, including prefix walks.
+        "SHELF_CROSSREF_JOURNAL_URL": f"{upc_stub_url}/crossref/{{issn}}",
         "SHELF_AUDNEXUS_URL": f"{upc_stub_url}/audnexus",
     })
     env.update(env_extra or {})

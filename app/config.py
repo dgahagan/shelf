@@ -332,6 +332,7 @@ HOST_RATE_LIMITS: dict[str, float] = {
     # not latency critical, so pace them conservatively too.
     "coverartarchive.org": 1.0,
     "api.discogs.com": 1.0,  # 60/min for authenticated requests
+    "api.crossref.org": 1.0,  # conservative Shelf pacing, not a provider quota
     # EXPLORER (the keyless trial tier this client uses) allows 6 lookups per
     # minute and 100 per day; faster than the burst rate is declined with 429
     # (https://www.upcitemdb.com/wp/docs/main/development/api-rate-limits/).
@@ -364,6 +365,14 @@ def issn_portal_url() -> str:
     For the test suite only: the E2E server points it at a local stub.
     """
     return os.environ.get("SHELF_ISSN_PORTAL_URL") or ISSN_PORTAL_URL_DEFAULT
+
+
+CROSSREF_JOURNAL_URL_DEFAULT = "https://api.crossref.org/journals/{issn}"
+
+
+def crossref_journal_url() -> str:
+    """Fixed journal endpoint; override only for the isolated local test stub."""
+    return os.environ.get("SHELF_CROSSREF_JOURNAL_URL") or CROSSREF_JOURNAL_URL_DEFAULT
 
 
 AUDNEXUS_URL_DEFAULT = "https://api.audnex.us"

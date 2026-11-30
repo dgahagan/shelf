@@ -2758,7 +2758,7 @@ msgstr "必须填写期刊名称"
 msgid "Publication not found"
 msgstr "未找到刊物"
 
-#: app/services/periodical_scan.py:78
+#: app/services/periodical_scan.py:82
 msgid "Periodical publication title is required"
 msgstr "必须填写期刊刊名"
 

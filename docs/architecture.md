@@ -771,9 +771,17 @@ a retail UPC and neither produces a plain `items` row:
   to a publication. `services/periodical_scan.py` reads the EAN and its
   supplement digits, and **the supplement is deliberately not trusted** to fill
   the issue number or date — it is not reliable enough to write unattended, so
-  the user confirms those. A portal that refuses or answers nothing is handled as
-  a clean `found=False`, not an error: a datacenter IP blocked at the portal must
-  degrade to "look it up yourself", not to a failed scan.
+  the user confirms those. After a genuine Portal miss (HTTP404 or a well-formed
+  HTTP 200 with no exact publication), `services/crossref_journals.py` asks the
+  fixed Crossref `/journals/{issn}` endpoint once. It requires a checksum-valid
+  exact returned ISSN, caps the streamed body at 256 KiB and normalized text at 300
+  characters, and uses conservative one-second host pacing and a ten-second
+  request timeout. It follows neither redirects nor response links and supplies
+  no artwork, description, issue identity or writes. A wrong valid ISSN is a
+  miss; malformed JSON/envelopes/records are failures. Portal errors, refusals
+  and throttling never invoke Crossref; Crossref404,429 and failures remain
+  distinct provider outcomes. The confirmation card always retains the barcode
+  and manual-entry path, even when either provider fails.
   When the portal's answer is wrong or missing, the confirmation card offers an
   **assisted search** (`services/periodical_google.py`): a Google Books query by
   magazine title, paced through `outbound.fetch` on the existing Google Books
@@ -2230,10 +2238,13 @@ stdlib HTTP server that replays responses recorded under `tests/fixtures/`, and
 server gets — so no test opts in, and an inherited `SHELF_UPC_LOOKUP_URL` from
 the developer's shell cannot displace it. The stub host is deliberately absent
 from `HOST_RATE_LIMITS`. The same stub fronts the ISSN portal: `_boot_server`
-also points `SHELF_ISSN_PORTAL_URL` (`config.issn_portal_url()`, read at call
-time) at it. The stub answers 404 for every path except `/lookup`, so a 977
-scan in E2E degrades to the manual-title card rather than reaching
-`portal.issn.org`. TMDb and IGDB need no equivalent: they are
+  also points `SHELF_ISSN_PORTAL_URL` (`config.issn_portal_url()`, read at call
+time) at it. `SHELF_CROSSREF_JOURNAL_URL` is also in that fixed block: the
+Portal miss asks the same local stub for Crossref, not the live provider.
+Both serial paths answer404, so a977 scan in E2E degrades to the manual-title
+card rather than reaching either provider. Dedicated tests use synthetic local
+journal envelopes for success and verify dispatch under a URL prefix too.
+TMDb and IGDB need no equivalent: they are
 credential-gated and skip cleanly when no key is configured.
 
 **The `live` marker and `tests/contract/`.** A test that really does call a

@@ -2757,7 +2757,7 @@ msgstr "Il titolo del periodico è obbligatorio"
 msgid "Publication not found"
 msgstr "Pubblicazione non trovata"
 
-#: app/services/periodical_scan.py:78
+#: app/services/periodical_scan.py:82
 msgid "Periodical publication title is required"
 msgstr "Il titolo della pubblicazione è obbligatorio"
 
