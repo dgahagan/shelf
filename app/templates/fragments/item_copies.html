@@ -80,7 +80,7 @@
 {% set listed = copies|length > 1 %}
 {% set legacy = not copies and item.location_name %}
 {% set may_edit = user and user.role in ('admin', 'editor') %}
-<div id="item-copies"{% if listed %} class="col-span-2"{% elif not placed and not detailed and not legacy and not may_edit %} class="hidden"{% endif %}>
+<div id="item-copies"{% if listed %} class="col-span-2"{% elif not copies and not legacy and not may_edit %} class="hidden"{% endif %}>
     {%- if legacy %}
     <span class="text-shelf-muted">{{ _('Location:') }}</span> <a href="{{ base_path }}/browse?location_filter={{ item.location_id }}" class="hover:text-shelf-accent transition-colors">{{ item.location_name }}</a>
     {%- elif placed %}
@@ -100,6 +100,9 @@
     {%- if may_edit and copies and feature_on('collector') %}
     <p class="mt-1"><a href="{{ base_path }}/labels/sheet?item_id={{ item_id }}" data-testid="print-copy-labels" class="text-xs text-shelf-accent hover:text-shelf-accent2 transition-colors">{{ _('Print labels for this item') }}</a></p>
     {%- endif %}
+    {% for copy in copies %}
+    <p id="copy-{{ copy.id }}" class="mt-1"><a href="{{ base_path }}/item/{{ item_id }}/copies/{{ copy.id }}/locate" data-testid="locate-copy-{{ copy.id }}" class="text-xs text-shelf-accent hover:underline">{{ _('Find this copy') }} — #{{ copy.copy_number }}</a></p>
+    {% endfor %}
     {%- if may_edit %}
     <form hx-post="{{ base_path }}/api/items/{{ item_id }}/copies"
           hx-target="#item-copies" hx-swap="outerHTML"

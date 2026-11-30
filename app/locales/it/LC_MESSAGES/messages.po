@@ -1043,6 +1043,7 @@ msgstr "Codice a barre già usato da “%(title)s” (elemento %(id)s)."
 
 #: app/routers/item_copies.py:189 app/routers/item_copies.py:295
 #: app/routers/item_copies.py:369 app/routers/item_copies.py:388
+#: app/routers/location_order.py:22
 msgid "Copy not found"
 msgstr "Copia non trovata"
 
@@ -1314,7 +1315,7 @@ msgstr "Nessuna posizione di destinazione selezionata"
 #: app/templates/fragments/filter_counts_oob.html:39
 #: app/templates/fragments/item_copies.html:91
 #: app/templates/fragments/item_copies.html:96
-#: app/templates/fragments/item_copies.html:109
+#: app/templates/fragments/item_copies.html:112
 #: app/templates/fragments/item_copy_edit.html:40
 #: app/templates/fragments/trash_list.html:123 app/templates/intake.html:56
 #: app/templates/intake.html:203 app/templates/music.html:75
@@ -1393,16 +1394,16 @@ msgstr "Ambito sconosciuto"
 msgid "Choose a location"
 msgstr "Scegli una posizione"
 
-#: app/routers/location_order.py:66
+#: app/routers/location_order.py:80
 msgid "Invalid copy order"
 msgstr "Ordine delle copie non valido"
 
-#: app/routers/location_order.py:69 app/routers/location_order.py:92
+#: app/routers/location_order.py:83 app/routers/location_order.py:106
 #: app/services/item_copies.py:309 app/services/locations.py:46
 msgid "Location not found"
 msgstr "Posizione non trovata"
 
-#: app/routers/location_order.py:89
+#: app/routers/location_order.py:103
 msgid "Invalid sort order"
 msgstr "Ordinamento non valido"
 
@@ -3260,6 +3261,79 @@ msgstr "Anno (dal meno recente)"
 msgid "Clear all"
 msgstr "Azzera tutto"
 
+#: app/templates/copy_locator.html:2 app/templates/copy_locator.html:6
+#: app/templates/fragments/item_copies.html:104
+msgid "Find this copy"
+msgstr ""
+
+#: app/templates/copy_locator.html:5 app/templates/item_edit.html:9
+msgid "Back to item"
+msgstr "Torna all'elemento"
+
+#: app/templates/copy_locator.html:8
+msgid "This is a recorded catalogue location, not confirmation that the physical copy is there."
+msgstr ""
+
+#: app/templates/copy_locator.html:10
+#: app/templates/fragments/item_copies.html:85
+#: app/templates/fragments/item_copies.html:88
+msgid "Location:"
+msgstr "Posizione:"
+
+#: app/templates/copy_locator.html:10
+msgid "No recorded location"
+msgstr ""
+
+#: app/templates/copy_locator.html:11
+#: app/templates/fragments/item_copy_edit.html:79
+msgid "Copy barcode"
+msgstr "Codice a barre della copia"
+
+#: app/templates/copy_locator.html:12 app/templates/copy_locator.html:32
+msgid "Recorded position"
+msgstr ""
+
+#: app/templates/copy_locator.html:12 app/templates/copy_locator.html:32
+msgid "Not recorded"
+msgstr ""
+
+#: app/templates/copy_locator.html:13 app/templates/copy_locator.html:33
+#: app/templates/fragments/audit_report.html:31
+#: app/templates/fragments/item_copies.html:75
+#, python-format
+msgid "missing since %(date)s"
+msgstr "mancante dal %(date)s"
+
+#: app/templates/copy_locator.html:15
+msgid "The location hierarchy is incomplete, cyclic or too deep to display in full."
+msgstr ""
+
+#: app/templates/copy_locator.html:17
+msgid "Recorded location hierarchy"
+msgstr ""
+
+#: app/templates/copy_locator.html:23
+msgid "Browse this location"
+msgstr ""
+
+#: app/templates/copy_locator.html:24
+#: app/templates/fragments/settings/library.html:125
+#: app/templates/fragments/shelf_fill_summary.html:16
+msgid "Arrange"
+msgstr "Disponi"
+
+#: app/templates/copy_locator.html:26
+msgid "Recorded shelf order"
+msgstr ""
+
+#: app/templates/copy_locator.html:27
+msgid "Up to three directly colocated copies on either side, in Arrange display order. Missing or tied positions do not establish physical neighbors. Child locations are excluded."
+msgstr ""
+
+#: app/templates/copy_locator.html:32
+msgid "Tied position"
+msgstr ""
+
 #: app/templates/cover_review.html:2
 msgid "Cover review"
 msgstr "Revisione copertine"
@@ -4022,10 +4096,6 @@ msgstr "ID integrazioni"
 #, python-format
 msgid "Edit %(title)s"
 msgstr "Modifica %(title)s"
-
-#: app/templates/item_edit.html:9
-msgid "Back to item"
-msgstr "Torna all'elemento"
 
 #: app/templates/item_edit.html:13
 msgid "Edit item"
@@ -5502,12 +5572,6 @@ msgstr "Salva le note"
 msgid "a record since deleted"
 msgstr "una scheda poi eliminata"
 
-#: app/templates/fragments/audit_report.html:31
-#: app/templates/fragments/item_copies.html:75
-#, python-format
-msgid "missing since %(date)s"
-msgstr "mancante dal %(date)s"
-
 #: app/templates/fragments/audit_report.html:59
 msgid "This audit's location was deleted, so nothing is expected here any more. Its scans are still listed."
 msgstr "La posizione di questo inventario è stata eliminata, quindi qui non è più atteso nulla. Le sue scansioni restano elencate."
@@ -5819,11 +5883,6 @@ msgstr "Nuovo"
 msgid "Open in RomM"
 msgstr "Apri in RomM"
 
-#: app/templates/fragments/item_copies.html:85
-#: app/templates/fragments/item_copies.html:88
-msgid "Location:"
-msgstr "Posizione:"
-
 #: app/templates/fragments/item_copies.html:88
 #: app/templates/fragments/item_copies.html:96
 #, python-format
@@ -5838,11 +5897,11 @@ msgstr "Copie"
 msgid "Print labels for this item"
 msgstr "Stampa etichette per questo elemento"
 
-#: app/templates/fragments/item_copies.html:107
+#: app/templates/fragments/item_copies.html:110
 msgid "Location for the new copy"
 msgstr "Posizione della nuova copia"
 
-#: app/templates/fragments/item_copies.html:115
+#: app/templates/fragments/item_copies.html:118
 msgid "+ Add copy"
 msgstr "+ Aggiungi copia"
 
@@ -5888,10 +5947,6 @@ msgstr "Acquisito il"
 #, python-format
 msgid "Price (%(symbol)s)"
 msgstr "Prezzo (%(symbol)s)"
-
-#: app/templates/fragments/item_copy_edit.html:79
-msgid "Copy barcode"
-msgstr "Codice a barre della copia"
 
 #: app/templates/fragments/item_copy_edit.html:87
 msgid "Assign code"
@@ -6598,11 +6653,6 @@ msgstr "la prossima scansione va in posizione <strong class=\"text-shelf-text\">
 #, python-format
 msgid "%(n)s not yet ordered"
 msgstr "%(n)s ancora da ordinare"
-
-#: app/templates/fragments/settings/library.html:125
-#: app/templates/fragments/shelf_fill_summary.html:16
-msgid "Arrange"
-msgstr "Disponi"
 
 #: app/templates/fragments/trash_list.html:15
 msgid "Show all"

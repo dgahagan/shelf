@@ -1,14 +1,28 @@
 """Browse and arrange physical copies stored at one location."""
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from app import i18n
 from app.auth import require_role
 from app.database import get_db
 from app.services import location_order as order_svc
+from app.services import copy_locator
 
 router = APIRouter()
+
+
+@router.get("/item/{item_id}/copies/{copy_id}/locate")
+async def locate_copy(request: Request, item_id: int, copy_id: int,
+                      _=Depends(require_role("viewer"))):
+    with get_db() as db:
+        db.execute("BEGIN")
+        context = copy_locator.context(db, item_id, copy_id)
+    if context is None:
+        return HTMLResponse(i18n.gettext("Copy not found"), status_code=404)
+    return request.app.state.templates.TemplateResponse(
+        request, "copy_locator.html", context,
+    )
 
 
 @router.get("/locations/{location_id}/arrange")

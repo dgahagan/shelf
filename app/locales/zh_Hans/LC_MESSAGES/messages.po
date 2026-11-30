@@ -1046,6 +1046,7 @@ msgstr "条码已被“%(title)s”（条目 %(id)s）使用。"
 
 #: app/routers/item_copies.py:189 app/routers/item_copies.py:295
 #: app/routers/item_copies.py:369 app/routers/item_copies.py:388
+#: app/routers/location_order.py:22
 msgid "Copy not found"
 msgstr "找不到该册"
 
@@ -1315,7 +1316,7 @@ msgstr "未选择目标位置"
 #: app/templates/fragments/filter_counts_oob.html:39
 #: app/templates/fragments/item_copies.html:91
 #: app/templates/fragments/item_copies.html:96
-#: app/templates/fragments/item_copies.html:109
+#: app/templates/fragments/item_copies.html:112
 #: app/templates/fragments/item_copy_edit.html:40
 #: app/templates/fragments/trash_list.html:123 app/templates/intake.html:56
 #: app/templates/intake.html:203 app/templates/music.html:75
@@ -1394,16 +1395,16 @@ msgstr "未知的范围"
 msgid "Choose a location"
 msgstr "请选择位置"
 
-#: app/routers/location_order.py:66
+#: app/routers/location_order.py:80
 msgid "Invalid copy order"
 msgstr "无效的册排序"
 
-#: app/routers/location_order.py:69 app/routers/location_order.py:92
+#: app/routers/location_order.py:83 app/routers/location_order.py:106
 #: app/services/item_copies.py:309 app/services/locations.py:46
 msgid "Location not found"
 msgstr "未找到位置"
 
-#: app/routers/location_order.py:89
+#: app/routers/location_order.py:103
 msgid "Invalid sort order"
 msgstr "无效的排序"
 
@@ -3259,6 +3260,79 @@ msgstr "年份（从旧到新）"
 msgid "Clear all"
 msgstr "全部清除"
 
+#: app/templates/copy_locator.html:2 app/templates/copy_locator.html:6
+#: app/templates/fragments/item_copies.html:104
+msgid "Find this copy"
+msgstr ""
+
+#: app/templates/copy_locator.html:5 app/templates/item_edit.html:9
+msgid "Back to item"
+msgstr "返回条目"
+
+#: app/templates/copy_locator.html:8
+msgid "This is a recorded catalogue location, not confirmation that the physical copy is there."
+msgstr ""
+
+#: app/templates/copy_locator.html:10
+#: app/templates/fragments/item_copies.html:85
+#: app/templates/fragments/item_copies.html:88
+msgid "Location:"
+msgstr "位置："
+
+#: app/templates/copy_locator.html:10
+msgid "No recorded location"
+msgstr ""
+
+#: app/templates/copy_locator.html:11
+#: app/templates/fragments/item_copy_edit.html:79
+msgid "Copy barcode"
+msgstr "本册条码"
+
+#: app/templates/copy_locator.html:12 app/templates/copy_locator.html:32
+msgid "Recorded position"
+msgstr ""
+
+#: app/templates/copy_locator.html:12 app/templates/copy_locator.html:32
+msgid "Not recorded"
+msgstr ""
+
+#: app/templates/copy_locator.html:13 app/templates/copy_locator.html:33
+#: app/templates/fragments/audit_report.html:31
+#: app/templates/fragments/item_copies.html:75
+#, python-format
+msgid "missing since %(date)s"
+msgstr "自 %(date)s 起缺失"
+
+#: app/templates/copy_locator.html:15
+msgid "The location hierarchy is incomplete, cyclic or too deep to display in full."
+msgstr ""
+
+#: app/templates/copy_locator.html:17
+msgid "Recorded location hierarchy"
+msgstr ""
+
+#: app/templates/copy_locator.html:23
+msgid "Browse this location"
+msgstr ""
+
+#: app/templates/copy_locator.html:24
+#: app/templates/fragments/settings/library.html:125
+#: app/templates/fragments/shelf_fill_summary.html:16
+msgid "Arrange"
+msgstr "排架"
+
+#: app/templates/copy_locator.html:26
+msgid "Recorded shelf order"
+msgstr ""
+
+#: app/templates/copy_locator.html:27
+msgid "Up to three directly colocated copies on either side, in Arrange display order. Missing or tied positions do not establish physical neighbors. Child locations are excluded."
+msgstr ""
+
+#: app/templates/copy_locator.html:32
+msgid "Tied position"
+msgstr ""
+
 #: app/templates/cover_review.html:2
 msgid "Cover review"
 msgstr "封面审核"
@@ -4021,10 +4095,6 @@ msgstr "集成 ID"
 #, python-format
 msgid "Edit %(title)s"
 msgstr "编辑 %(title)s"
-
-#: app/templates/item_edit.html:9
-msgid "Back to item"
-msgstr "返回条目"
 
 #: app/templates/item_edit.html:13
 msgid "Edit item"
@@ -5494,12 +5564,6 @@ msgstr "保存备注"
 msgid "a record since deleted"
 msgstr "一条已删除的记录"
 
-#: app/templates/fragments/audit_report.html:31
-#: app/templates/fragments/item_copies.html:75
-#, python-format
-msgid "missing since %(date)s"
-msgstr "自 %(date)s 起缺失"
-
 #: app/templates/fragments/audit_report.html:59
 msgid "This audit's location was deleted, so nothing is expected here any more. Its scans are still listed."
 msgstr "此盘点的位置已被删除，因此这里不再有应在的条目。其扫码记录仍会列出。"
@@ -5809,11 +5873,6 @@ msgstr "新"
 msgid "Open in RomM"
 msgstr "在 RomM 中打开"
 
-#: app/templates/fragments/item_copies.html:85
-#: app/templates/fragments/item_copies.html:88
-msgid "Location:"
-msgstr "位置："
-
 #: app/templates/fragments/item_copies.html:88
 #: app/templates/fragments/item_copies.html:96
 #, python-format
@@ -5828,11 +5887,11 @@ msgstr "册"
 msgid "Print labels for this item"
 msgstr "打印此条目的条码标签"
 
-#: app/templates/fragments/item_copies.html:107
+#: app/templates/fragments/item_copies.html:110
 msgid "Location for the new copy"
 msgstr "新册的位置"
 
-#: app/templates/fragments/item_copies.html:115
+#: app/templates/fragments/item_copies.html:118
 msgid "+ Add copy"
 msgstr "+ 添加一册"
 
@@ -5878,10 +5937,6 @@ msgstr "购入"
 #, python-format
 msgid "Price (%(symbol)s)"
 msgstr "价格（%(symbol)s）"
-
-#: app/templates/fragments/item_copy_edit.html:79
-msgid "Copy barcode"
-msgstr "本册条码"
 
 #: app/templates/fragments/item_copy_edit.html:87
 msgid "Assign code"
@@ -6584,11 +6639,6 @@ msgstr "下一次扫码放在第 <strong class=\"text-shelf-text\">%(n)s</strong
 #, python-format
 msgid "%(n)s not yet ordered"
 msgstr "%(n)s 个尚未排序"
-
-#: app/templates/fragments/settings/library.html:125
-#: app/templates/fragments/shelf_fill_summary.html:16
-msgid "Arrange"
-msgstr "排架"
 
 #: app/templates/fragments/trash_list.html:15
 msgid "Show all"

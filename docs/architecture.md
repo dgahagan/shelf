@@ -2068,6 +2068,17 @@ does a stale allowlist entry.
 
 ### Reading items and copies
 
+`GET /item/{item_id}/copies/{copy_id}/locate` is viewer-readable exact-copy
+context. `copy_locator.context` reads the live pair, real parent IDs (at most
+32 nodes) and at most three direct copies on either side in one explicit
+read transaction. It never substitutes the primary copy/item location or uses
+a caller-supplied location hint. Missing/trashed/mismatched pairs get the same
+404; missing/cyclic/deep hierarchy and null/tied/missing positions stay explicit.
+The SQL window matches Arrange's display order and bounds returned rows, not
+database work. Nothing writes, repairs order, clears a mark or calls a provider;
+recorded location/order is not proof of physical presence. Links are ordinary
+native navigation and work without JavaScript.
+
 The mirror of the write funnel: **every read of `items` in `app/` goes through
 the `items_live` view, and every read of `item_copies` goes through
 `copies_live`** — never the physical table. `make check-deleted`
