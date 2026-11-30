@@ -6,6 +6,12 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Keyboard Shortcuts in the account menu.** Opens the existing help, closes
+  the dropdown and returns focus to the menu button on dismissal. The floating
+  **?** button and **?** key remain available.
+
 ## [0.96.0] - 2026-11-29
 
 Shelf now checks where a request came from, not only what it carries. A
