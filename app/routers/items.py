@@ -26,6 +26,7 @@ from app.services import isbn as isbn_svc
 from app.services import series_number
 from app.services import browse_counts
 from app.services import browse_query
+from app.services import card_credits
 from app.services.item_write import (IdentifierInTrash, ItemValueError,
                                      insert_item, update_item_fields,
                                      update_items_fields, validate_item_fields,
@@ -937,6 +938,7 @@ async def search_items(
     with get_db() as db:
         result = browse_query.page(db, values, page=page, per_page=per_page)
         items, total, tags_by_item = result.rows, result.total, result.tags_by_item
+        credits_by_item = card_credits.for_items(db, items)
 
         # Cross-filter counts for dropdowns (page 1 only). Each group is the
         # same where-clause with its own filter excluded, so the number beside
@@ -961,6 +963,7 @@ async def search_items(
     from datetime import datetime, timedelta
     ctx = {
         "items": items,
+        "card_credits": credits_by_item,
         "tags_by_item": tags_by_item,
         "media_types": MEDIA_TYPES,
         "has_more": has_more,
@@ -1533,5 +1536,3 @@ async def test_igdb_key(request: Request, _=Depends(require_role("admin"))):
         return {"ok": False, "message": i18n.gettext("Both Client ID and Client Secret are required")}
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         return await igdb.test_credentials(client_id, client_secret, client)
-
-

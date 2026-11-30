@@ -45,6 +45,7 @@
         </div>
     </div>
 </a>
+{% include "fragments/card_credit.html" %}
 {% if item.source == 'romm' %}
 {% if feature_on('romm') %}
 <a href="{{ base_path }}/api/romm/items/{{ item.id }}/open" target="_blank" rel="noopener"

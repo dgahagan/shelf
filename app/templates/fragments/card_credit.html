@@ -1,0 +1,9 @@
+{% if item.authors %}
+{% set credit = card_credits.get(item.id) if card_credits is defined else none %}
+<p class="mt-1 text-xs text-shelf-muted wrap-anywhere" data-card-credit title="{{ item.authors }}">
+    {% if credit %}
+    <a href="{{ base_path }}/browse?author_filter={{ credit.id }}" class="hover:text-shelf-accent2 underline" data-creator-link>{{ credit.name }}{% if credit.role %} — {{ credit.role }}{% endif %}</a>{% if credit.more %} <span aria-hidden="true">…</span>{% endif %}
+    <span class="sr-only">{{ _('Full credit: %(credit)s', credit=item.authors) }}</span>
+    {% else %}{{ item.authors }}{% endif %}
+</p>
+{% endif %}

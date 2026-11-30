@@ -10,6 +10,8 @@ All notable changes to Shelf are documented here. The format follows
 - Go to page filters the current permitted navigation locally, with a labeled button and an unobtrusive Ctrl/Cmd+K shortcut.
 - Find this copy shows an exact physical copy's recorded location, parent hierarchy and a small read-only window of Arrange order.
 - Browse can filter saved RomM attachments by provider platform ID, without duplicating items with multiple ROM files.
+- Browse grid cards link their first indexed creator to the existing author filter, with the full original credit still available.
+- The initial Browse page provides native item/creator links when JavaScript is unavailable.
 
 ## [0.98.0] - 2026-11-29
 

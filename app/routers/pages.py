@@ -13,6 +13,7 @@ from app.config import (
 from app.services.synopsis import SYNOPSIS_MEDIA_TYPES
 from app.currency import get_currency
 from app.services import author_index
+from app.services import card_credits
 from app.services import collection_value
 from app.services import browse_counts
 from app.services import browse_query
@@ -72,6 +73,7 @@ async def browse(
         # the parity tests patch it here.
         result = browse_query.page(db, values, page=1, per_page=DEFAULT_PAGE_SIZE)
         items, tags_by_item = result.rows, result.tags_by_item
+        credits_by_item = card_credits.for_items(db, items)
         total_filtered = result.total
 
         series_names = [
@@ -122,6 +124,7 @@ async def browse(
 
     ctx = {
         "items": items,
+        "card_credits": credits_by_item,
         "tags_by_item": tags_by_item,
         "media_types": MEDIA_TYPES,
         "series_names": series_names,

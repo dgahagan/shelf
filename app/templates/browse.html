@@ -1,6 +1,15 @@
 {% extends "base.html" %}
 {% block title %}{{ _('Browse') }} — Shelf{% endblock %}
 {% block content %}
+<noscript>
+    <link rel="stylesheet" href="{{ base_path }}/static/css/browse-nojs.css">
+    <h1 class="text-2xl font-bold mb-4">{{ _('Browse') }}</h1>
+    <ul class="space-y-3">
+        {% for item in items %}
+        <li data-nojs-item-id="{{ item.id }}"><a class="text-shelf-accent hover:underline" href="{{ base_path }}/item/{{ item.id }}">{{ item.title }}</a>{% include "fragments/card_credit.html" %}</li>
+        {% endfor %}
+    </ul>
+</noscript>
 <div x-data="browsePage" data-initial-query="{{ initial_query or '' }}" class="flex flex-col">
     <!-- Bulk Action Bar. order-last + sticky, not fixed: it takes its own height in the
          flow below the grid, so the last row can always scroll clear of it. The bar wraps,
