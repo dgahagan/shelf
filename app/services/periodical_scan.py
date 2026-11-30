@@ -11,7 +11,7 @@ from __future__ import annotations
 import httpx
 
 from app import i18n
-from app.services import issn_portal, periodical_records, periodicals, provider_result
+from app.services import crossref_journals, issn_portal, periodical_records, periodicals, provider_result
 
 
 def _scan_payload(serial: periodicals.PeriodicalBarcode, metadata: dict | None = None) -> dict:
@@ -50,6 +50,10 @@ async def resolve_barcode(
         return provider_result.no_match("periodical_barcode")
 
     result = await issn_portal.lookup(serial.issn, client)
+    # Only a real HTTP404 or well-formed200 miss may ask another provider.
+    # Invalid input, refused HTTP responses and provider failures never cascade.
+    if result.outcome == "no_match" and result.status in (200, 404):
+        result = await crossref_journals.lookup(serial.issn, client)
     if result.found:
         metadata = result.payload if isinstance(result.payload, dict) else {}
         return result.with_payload(_scan_payload(serial, metadata))

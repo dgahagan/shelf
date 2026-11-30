@@ -6,6 +6,9 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Periodical scans can use exact-ISSN Crossref journal metadata after a genuine ISSN Portal miss, without guessing issue identity or hiding provider failures.
+
 ## [0.99.0] - 2026-11-30
 
 Finding things in Shelf took more steps than it should. A card on Browse named
