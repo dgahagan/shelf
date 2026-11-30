@@ -196,6 +196,7 @@
                    class="hidden sm:block bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden placeholder-shelf-muted/50 w-48">
 
             {% set f = initial_filters or {} %}
+            {% include "fragments/romm_platform_filter.html" %}
             <!-- Media Type Filter -->
             <select id="type-filter" name="media_type_filter"
                     hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid"

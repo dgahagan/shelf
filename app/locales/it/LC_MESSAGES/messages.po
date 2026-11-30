@@ -20,17 +20,17 @@ msgstr ""
 msgid "Title"
 msgstr "Titolo"
 
-#: app/browse_columns.py:63 app/browse_filters.py:277 app/config.py:159
+#: app/browse_columns.py:63 app/browse_filters.py:287 app/config.py:159
 #: app/templates/valuation_report.html:80
 msgid "Author"
 msgstr "Autore"
 
-#: app/browse_columns.py:64 app/browse_filters.py:266
+#: app/browse_columns.py:64 app/browse_filters.py:275
 #: app/templates/valuation_report.html:82
 msgid "Type"
 msgstr "Tipo"
 
-#: app/browse_columns.py:65 app/browse_filters.py:268
+#: app/browse_columns.py:65 app/browse_filters.py:278
 #: app/templates/fragments/item_copy_edit.html:37
 #: app/templates/fragments/labels_scope.html:12
 #: app/templates/fragments/manual_add_form.html:160
@@ -39,7 +39,7 @@ msgstr "Tipo"
 msgid "Location"
 msgstr "Posizione"
 
-#: app/browse_columns.py:66 app/browse_filters.py:270
+#: app/browse_columns.py:66 app/browse_filters.py:280
 #: app/templates/item_detail.html:253 app/templates/item_edit.html:139
 msgid "Status"
 msgstr "Stato"
@@ -74,7 +74,7 @@ msgstr "Anno"
 msgid "Pages"
 msgstr "Pagine"
 
-#: app/browse_columns.py:72 app/browse_filters.py:278
+#: app/browse_columns.py:72 app/browse_filters.py:288
 #: app/templates/browse.html:65 app/templates/fragments/account_menu.html:122
 #: app/templates/item_edit.html:124
 msgid "Language"
@@ -100,29 +100,34 @@ msgstr "ISBN/UPC"
 msgid "Tags"
 msgstr "Tag"
 
-#: app/browse_filters.py:265
+#: app/browse_filters.py:274
 #: app/templates/fragments/periodical_scan_result.html:29
 #: app/templates/logs.html:32
 msgid "Search"
 msgstr "Ricerca"
 
-#: app/browse_filters.py:267 app/templates/fragments/item_copy_edit.html:67
+#: app/browse_filters.py:276 app/templates/fragments/item_copy_edit.html:67
 msgid "Source"
 msgstr "Origine"
 
-#: app/browse_filters.py:269
+#: app/browse_filters.py:277
+#: app/templates/fragments/romm_platform_filter.html:3
+msgid "RomM platform"
+msgstr ""
+
+#: app/browse_filters.py:279
 msgid "Sort"
 msgstr "Ordinamento"
 
-#: app/browse_filters.py:273 app/templates/browse.html:83
+#: app/browse_filters.py:283 app/templates/browse.html:83
 msgid "Tag"
 msgstr "Tag"
 
-#: app/browse_filters.py:280
+#: app/browse_filters.py:290
 msgid "Players"
 msgstr "Giocatori"
 
-#: app/browse_filters.py:281
+#: app/browse_filters.py:291
 msgid "Play time"
 msgstr "Durata"
 
@@ -1311,8 +1316,8 @@ msgid "No target location selected"
 msgstr "Nessuna posizione di destinazione selezionata"
 
 #: app/routers/items_scan_modes.py:181 app/routers/scan_inventory.py:211
-#: app/templates/browse.html:220
-#: app/templates/fragments/filter_counts_oob.html:39
+#: app/templates/browse.html:221
+#: app/templates/fragments/filter_counts_oob.html:40
 #: app/templates/fragments/item_copies.html:91
 #: app/templates/fragments/item_copies.html:96
 #: app/templates/fragments/item_copies.html:112
@@ -3169,30 +3174,30 @@ msgstr "Filtri"
 msgid "Search..."
 msgstr "Cerca..."
 
-#: app/templates/browse.html:204
-#: app/templates/fragments/filter_counts_oob.html:13
+#: app/templates/browse.html:205
+#: app/templates/fragments/filter_counts_oob.html:14
 msgid "All Types"
 msgstr "Tutti i tipi"
 
-#: app/templates/browse.html:218
-#: app/templates/fragments/filter_counts_oob.html:37
+#: app/templates/browse.html:219
+#: app/templates/fragments/filter_counts_oob.html:38
 msgid "All Locations"
 msgstr "Tutte le posizioni"
 
-#: app/templates/browse.html:233
-#: app/templates/fragments/filter_counts_oob.html:26
+#: app/templates/browse.html:234
+#: app/templates/fragments/filter_counts_oob.html:27
 #: app/templates/series.html:33
 msgid "All"
 msgstr "Tutti"
 
-#: app/templates/browse.html:234
-#: app/templates/fragments/filter_counts_oob.html:27 app/templates/home.html:32
+#: app/templates/browse.html:235
+#: app/templates/fragments/filter_counts_oob.html:28 app/templates/home.html:32
 #: app/templates/stats.html:16
 msgid "Owned"
 msgstr "Posseduti"
 
-#: app/templates/browse.html:235
-#: app/templates/fragments/filter_counts_oob.html:28
+#: app/templates/browse.html:236
+#: app/templates/fragments/filter_counts_oob.html:29
 #: app/templates/fragments/item_card.html:7
 #: app/templates/fragments/item_row.html:51
 #: app/templates/fragments/settings/data.html:298 app/templates/home.html:36
@@ -3202,62 +3207,62 @@ msgstr "Posseduti"
 msgid "Wishlist"
 msgstr "Lista desideri"
 
-#: app/templates/browse.html:236
-#: app/templates/fragments/filter_counts_oob.html:29
+#: app/templates/browse.html:237
+#: app/templates/fragments/filter_counts_oob.html:30
 msgid "Not owned or wishlisted"
 msgstr "Né posseduti né in lista desideri"
 
-#: app/templates/browse.html:245
+#: app/templates/browse.html:246
 msgid "All Items"
 msgstr "Tutti gli elementi"
 
-#: app/templates/browse.html:246
+#: app/templates/browse.html:247
 msgid "Lent Out"
 msgstr "In prestito"
 
-#: app/templates/browse.html:256
-#: app/templates/fragments/filter_counts_oob.html:75
+#: app/templates/browse.html:257
+#: app/templates/fragments/filter_counts_oob.html:76
 msgid "All Statuses"
 msgstr "Tutti gli stati"
 
-#: app/templates/browse.html:269
+#: app/templates/browse.html:270
 msgid "All Tags"
 msgstr "Tutti i tag"
 
-#: app/templates/browse.html:282
+#: app/templates/browse.html:283
 msgid "All Languages"
 msgstr "Tutte le lingue"
 
-#: app/templates/browse.html:297
-#: app/templates/fragments/filter_counts_oob.html:53
+#: app/templates/browse.html:298
+#: app/templates/fragments/filter_counts_oob.html:54
 msgid "All Sources"
 msgstr "Tutte le origini"
 
-#: app/templates/browse.html:312
+#: app/templates/browse.html:313
 msgid "Most Recent"
 msgstr "Più recenti"
 
-#: app/templates/browse.html:313
+#: app/templates/browse.html:314
 msgid "Oldest First"
 msgstr "Meno recenti"
 
-#: app/templates/browse.html:314
+#: app/templates/browse.html:315
 msgid "Title A–Z"
 msgstr "Titolo A–Z"
 
-#: app/templates/browse.html:315
+#: app/templates/browse.html:316
 msgid "Title Z–A"
 msgstr "Titolo Z–A"
 
-#: app/templates/browse.html:318
+#: app/templates/browse.html:319
 msgid "Year (Newest)"
 msgstr "Anno (dal più recente)"
 
-#: app/templates/browse.html:319
+#: app/templates/browse.html:320
 msgid "Year (Oldest)"
 msgstr "Anno (dal meno recente)"
 
-#: app/templates/browse.html:332
+#: app/templates/browse.html:333
 msgid "Clear all"
 msgstr "Azzera tutto"
 
@@ -6403,6 +6408,10 @@ msgstr "Adattamento"
 #: app/templates/fragments/related_media_search.html:19
 msgid "Link"
 msgstr "Collega"
+
+#: app/templates/fragments/romm_platform_filter.html:7
+msgid "All RomM platforms"
+msgstr ""
 
 #: app/templates/fragments/scan_result.html:6
 msgid "Which book is this?"

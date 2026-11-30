@@ -1,0 +1,16 @@
+<span id="romm-platform-control"{% if romm_oob %} hx-swap-oob="true"{% endif %}>
+{% if feature_on('romm') and (romm_platform_labels or active_romm_platform) %}
+    <select id="romm-platform-filter" name="romm_platform" aria-label="{{ _('RomM platform') }}"
+            hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid"
+            hx-include="{{ filter_includes('romm_platform') }}"
+            class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+        <option value="" {{ 'selected' if not active_romm_platform else '' }}>{{ _('All RomM platforms') }}</option>
+        {% for key, label in romm_platform_labels.items() %}
+        <option value="{{ key }}" {{ 'selected' if active_romm_platform == key else '' }}>{{ label }} ({{ romm_platform_counts.get(key, 0) }})</option>
+        {% endfor %}
+    </select>
+{% elif active_romm_platform %}
+    {# Feature-off is not permission to silently drop a bookmarked filter. #}
+    <input type="hidden" name="romm_platform" value="{{ active_romm_platform }}">
+{% endif %}
+</span>

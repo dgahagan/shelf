@@ -14,6 +14,9 @@ Use **Test Connection** before loading platforms.
 
 ## Platforms
 
+After syncing, use [Browse's RomM platform filter](user-guide/romm-platform-filter.md)
+to select a saved provider platform ID without another server request.
+
 Choose **Manage Platforms** after saving a working connection. Every RomM platform can be included or excluded from Shelf.
 
 Known IGDB platform identities are mapped onto Shelf's existing platform slugs. Unknown RomM platforms receive a deterministic Shelf-compatible slug and are registered when an item from that platform is imported.

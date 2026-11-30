@@ -136,6 +136,32 @@ def filter_counts(db, values: dict, total: int) -> dict:
         ).fetchall()
     }
 
+    # Labels come only from saved, live attachments. Always include the provider
+    # ID: distinct IDs may share the same normalized Shelf platform/name.
+    romm_labels = {
+        row["platform_id"]: f'{row["name"]} · {row["platform_id"]}'
+        for row in db.execute(
+            "SELECT rr.platform_id, MIN(COALESCE(NULLIF(gp.name, ''), "
+            "NULLIF(i.platform, ''), 'RomM')) AS name "
+            "FROM romm_records rr JOIN items_live i ON i.id = rr.item_id "
+            "LEFT JOIN game_platforms gp ON gp.slug = i.platform "
+            "WHERE rr.platform_id IS NOT NULL AND rr.platform_id != '' "
+            "GROUP BY rr.platform_id ORDER BY name COLLATE NOCASE, rr.platform_id"
+        )
+    }
+    romm_where, romm_params = _count_where("romm_platform")
+    romm_counts = {
+        row["platform_id"]: row["c"]
+        for row in db.execute(
+            "SELECT rr.platform_id, COUNT(DISTINCT i.id) AS c "
+            "FROM romm_records rr JOIN items_live i ON i.id = rr.item_id "
+            f"{romm_where} GROUP BY rr.platform_id", romm_params,
+        )
+    }
+    active_romm = values.get("romm_platform", "")
+    if active_romm and active_romm not in romm_labels:
+        romm_labels[active_romm] = f"RomM · {active_romm}"
+
     locations = db.execute(
         "SELECT * FROM locations ORDER BY sort_order, name"
     ).fetchall()
@@ -161,6 +187,9 @@ def filter_counts(db, values: dict, total: int) -> dict:
         "no_location_count": no_location_count,
         "reading_status_counts": reading_status_counts,
         "source_counts": source_counts,
+        "romm_platform_labels": romm_labels,
+        "romm_platform_counts": romm_counts,
+        "active_romm_platform": active_romm,
         # Translated here, not with _() in the template: its fallback there is a
         # query-string value, and _() would %-format and mark it safe.
         "source_labels": {key: i18n.gettext(label) for key, label in SOURCE_LABELS.items()},

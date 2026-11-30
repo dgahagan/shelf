@@ -56,6 +56,8 @@ def library(db):
     borrower = _insert_borrower(db, "Pat")
     db.execute("INSERT INTO checkouts (item_id, borrower_id) VALUES (?, ?)", (signed, borrower))
     update_item_fields(db, signed, {"authors": "Ann Author"})
+    db.execute("INSERT INTO romm_records (romm_id, item_id, platform_id) VALUES (?, ?, ?)",
+               ("api-parity-record", dvd, "api-parity-platform"))
     db.commit()
     author_id = db.execute("SELECT id FROM authors WHERE name = 'Ann Author'").fetchone()["id"]
     return {
@@ -70,6 +72,7 @@ def _samples(lib) -> dict[str, str]:
         "q": "Signed",
         "media_type_filter": "dvd",
         "source_filter": "other",
+        "romm_platform": "api-parity-platform",
         "location_filter": str(lib["loc_a"]),
         "reading_status": "read",
         "owned": "0",

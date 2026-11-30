@@ -1,4 +1,5 @@
 {% if render_oob_counts %}
+{% with romm_oob=true %}{% include "fragments/romm_platform_filter.html" %}{% endwith %}
 {# The author sort option follows the Type filter. Swap the <option>, never its
    <select>: browse.js binds the sort select's change listener once at load,
    and replacing the element would silently drop it. #}

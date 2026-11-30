@@ -152,6 +152,15 @@ def _author(value):
     )
 
 
+def _romm_platform(value):
+    # EXISTS, not a join: several ROM files can belong to one catalogue item.
+    # IDs are provider text, not Shelf's normalized game-platform slugs.
+    return (
+        "EXISTS (SELECT 1 FROM romm_records rr "
+        "WHERE rr.item_id = i.id AND rr.platform_id = ?)", [value],
+    )
+
+
 #: The largest player count the Players filter offers as its own option.
 #: A game "for 2-99" would otherwise add a hundred options.
 MAX_PLAYERS_OPTION = 10
@@ -265,6 +274,7 @@ FILTERS: tuple[BrowseFilter, ...] = (
     BrowseFilter("q", prefix=N_("Search"), condition=_search),
     BrowseFilter("media_type_filter", prefix=N_("Type"), condition=_column("i.media_type")),
     BrowseFilter("source_filter", prefix=N_("Source"), condition=_column("i.source")),
+    BrowseFilter("romm_platform", prefix=N_("RomM platform"), condition=_romm_platform, quote_in_qs=True),
     BrowseFilter("location_filter", prefix=N_("Location"), condition=_location),
     BrowseFilter("sort", prefix=N_("Sort"), default="newest", clear_to="newest"),
     BrowseFilter("reading_status", prefix=N_("Status"), condition=_column("i.reading_status")),
