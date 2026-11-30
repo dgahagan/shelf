@@ -1,5 +1,8 @@
 # Physical copies
 
+Use [Find this copy](user-guide/finding-a-copy.md) on the item page for read-only
+context about one exact copy's recorded location and nearby Arrange order.
+
 Shelf distinguishes the shared catalogue description from individual physical
 objects through `item_copies`.
 

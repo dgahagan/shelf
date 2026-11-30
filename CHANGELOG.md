@@ -8,6 +8,7 @@ All notable changes to Shelf are documented here. The format follows
 
 ### Added
 - Go to page filters the current permitted navigation locally, with a labeled button and an unobtrusive Ctrl/Cmd+K shortcut.
+- Find this copy shows an exact physical copy's recorded location, parent hierarchy and a small read-only window of Arrange order.
 
 ## [0.98.0] - 2026-11-29
 
