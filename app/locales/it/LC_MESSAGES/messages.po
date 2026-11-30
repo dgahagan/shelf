@@ -75,7 +75,7 @@ msgid "Pages"
 msgstr "Pagine"
 
 #: app/browse_columns.py:72 app/browse_filters.py:278
-#: app/templates/browse.html:65 app/templates/fragments/account_menu.html:116
+#: app/templates/browse.html:65 app/templates/fragments/account_menu.html:122
 #: app/templates/item_edit.html:124
 msgid "Language"
 msgstr "Lingua"
@@ -662,7 +662,7 @@ msgstr "Radar delle uscite"
 msgid "Watch series for newly announced volumes and send a daily digest."
 msgstr "Segui le serie per i nuovi volumi annunciati e invia un riepilogo giornaliero."
 
-#: app/features.py:362 app/templates/fragments/account_menu.html:94
+#: app/features.py:362 app/templates/fragments/account_menu.html:100
 #: app/templates/fragments/settings/users.html:70
 msgid "API tokens"
 msgstr "Token API"
@@ -846,7 +846,7 @@ msgstr "Nome utente o password non validi"
 msgid "Password must be at least 8 characters"
 msgstr "La password deve contenere almeno 8 caratteri"
 
-#: app/routers/auth_routes.py:133 app/templates/fragments/account_menu.html:153
+#: app/routers/auth_routes.py:133 app/templates/fragments/account_menu.html:159
 #: app/templates/setup.html:55
 msgid "Passwords do not match"
 msgstr "Le password non coincidono"
@@ -3004,7 +3004,7 @@ msgstr "Menu principale"
 msgid "Keyboard shortcuts (?)"
 msgstr "Scorciatoie da tastiera (?)"
 
-#: app/templates/base.html:150
+#: app/templates/base.html:150 app/templates/fragments/account_menu.html:35
 msgid "Keyboard Shortcuts"
 msgstr "Scorciatoie da tastiera"
 
@@ -4260,7 +4260,7 @@ msgstr "Giocatori max."
 msgid "Minimum age"
 msgstr "Età minima"
 
-#: app/templates/fragments/account_menu.html:132
+#: app/templates/fragments/account_menu.html:138
 #: app/templates/fragments/item_copy_edit.html:105
 #: app/templates/fragments/settings/buy_links.html:46
 #: app/templates/fragments/settings/discogs.html:22
@@ -4429,13 +4429,13 @@ msgstr "Accedi"
 msgid "Sign in to your library"
 msgstr "Accedi alla tua biblioteca"
 
-#: app/templates/fragments/account_menu.html:100
+#: app/templates/fragments/account_menu.html:106
 #: app/templates/fragments/settings/users.html:44 app/templates/login.html:24
 #: app/templates/setup.html:29
 msgid "Username"
 msgstr "Nome utente"
 
-#: app/templates/fragments/account_menu.html:91 app/templates/login.html:30
+#: app/templates/fragments/account_menu.html:97 app/templates/login.html:30
 #: app/templates/setup.html:42
 msgid "Password"
 msgstr "Password"
@@ -4979,7 +4979,7 @@ msgstr "Ti diamo il benvenuto in Shelf"
 msgid "Create your admin account to get started."
 msgstr "Crea il tuo account amministratore per iniziare."
 
-#: app/templates/fragments/account_menu.html:105 app/templates/setup.html:35
+#: app/templates/fragments/account_menu.html:111 app/templates/setup.html:35
 msgid "Display Name"
 msgstr "Nome visualizzato"
 
@@ -4993,7 +4993,7 @@ msgstr "(facoltativo)"
 msgid "How your name appears in the app"
 msgstr "Come appare il tuo nome nell'app"
 
-#: app/templates/fragments/account_menu.html:146 app/templates/setup.html:46
+#: app/templates/fragments/account_menu.html:152 app/templates/setup.html:46
 msgid "Must be at least 8 characters"
 msgstr "Almeno 8 caratteri"
 
@@ -5395,7 +5395,7 @@ msgid "Account menu"
 msgstr "Menu account"
 
 #: app/templates/fragments/account_menu.html:27
-#: app/templates/fragments/account_menu.html:79
+#: app/templates/fragments/account_menu.html:85
 msgid "Account"
 msgstr "Account"
 
@@ -5403,80 +5403,80 @@ msgstr "Account"
 msgid "Profile and password"
 msgstr "Profilo e password"
 
-#: app/templates/fragments/account_menu.html:65
+#: app/templates/fragments/account_menu.html:71
 msgid "Sign out"
 msgstr "Esci"
 
-#: app/templates/fragments/account_menu.html:80
+#: app/templates/fragments/account_menu.html:86
 msgid "Manage your profile and sign-in details"
 msgstr "Gestisci il profilo e i dati di accesso"
 
-#: app/templates/fragments/account_menu.html:82
+#: app/templates/fragments/account_menu.html:88
 msgid "Close account dialog"
 msgstr "Chiudi la finestra account"
 
-#: app/templates/fragments/account_menu.html:89
+#: app/templates/fragments/account_menu.html:95
 msgid "Profile"
 msgstr "Profilo"
 
-#: app/templates/fragments/account_menu.html:110
+#: app/templates/fragments/account_menu.html:116
 msgid "Role"
 msgstr "Ruolo"
 
-#: app/templates/fragments/account_menu.html:120
+#: app/templates/fragments/account_menu.html:126
 msgid "Automatic (browser language)"
 msgstr "Automatica (lingua del browser)"
 
-#: app/templates/fragments/account_menu.html:138
+#: app/templates/fragments/account_menu.html:144
 msgid "Current Password"
 msgstr "Password attuale"
 
-#: app/templates/fragments/account_menu.html:143
+#: app/templates/fragments/account_menu.html:149
 msgid "New Password"
 msgstr "Nuova password"
 
-#: app/templates/fragments/account_menu.html:149
+#: app/templates/fragments/account_menu.html:155
 msgid "Confirm New Password"
 msgstr "Conferma nuova password"
 
-#: app/templates/fragments/account_menu.html:160
+#: app/templates/fragments/account_menu.html:166
 msgid "Change Password"
 msgstr "Cambia password"
 
-#: app/templates/fragments/account_menu.html:166
+#: app/templates/fragments/account_menu.html:172
 msgid "Read-only tokens for dashboards and scripts. A token reads <code>/api/v1</code> only, and never more than a viewer can see."
 msgstr "Token di sola lettura per dashboard e script. Un token legge solo <code>/api/v1</code> e non vede mai più di un visualizzatore."
 
-#: app/templates/fragments/account_menu.html:168
+#: app/templates/fragments/account_menu.html:174
 msgid "Token name, e.g. homepage"
 msgstr "Nome del token, es. homepage"
 
-#: app/templates/fragments/account_menu.html:172
+#: app/templates/fragments/account_menu.html:178
 msgid "Create"
 msgstr "Crea"
 
-#: app/templates/fragments/account_menu.html:180
+#: app/templates/fragments/account_menu.html:186
 msgid "This is the only time the token is shown."
 msgstr "Il token viene mostrato solo questa volta."
 
-#: app/templates/fragments/account_menu.html:186
+#: app/templates/fragments/account_menu.html:192
 #: app/templates/fragments/settings/integrations.html:686
 msgid "Copy"
 msgstr "Copia"
 
-#: app/templates/fragments/account_menu.html:190
+#: app/templates/fragments/account_menu.html:196
 msgid "No tokens yet."
 msgstr "Ancora nessun token."
 
-#: app/templates/fragments/account_menu.html:198
+#: app/templates/fragments/account_menu.html:204
 msgid "created"
 msgstr "creato"
 
-#: app/templates/fragments/account_menu.html:199
+#: app/templates/fragments/account_menu.html:205
 msgid "last used"
 msgstr "ultimo uso"
 
-#: app/templates/fragments/account_menu.html:204
+#: app/templates/fragments/account_menu.html:210
 #: app/templates/fragments/settings/data.html:286
 #: app/templates/fragments/settings/users.html:90
 msgid "Revoke"

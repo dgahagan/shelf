@@ -226,3 +226,64 @@ def test_shortcut_help_card_is_centred_and_on_screen(authed_page, live_server, s
     assert abs(box["top"] - (box["vh"] - box["bottom"])) <= 1, box
     page.locator("#shortcut-modal-close").click()
     expect(modal).to_be_hidden()
+
+
+@pytest.mark.parametrize("size", [(1280, 800), (390, 844)], ids=["desktop", "phone"])
+@pytest.mark.parametrize("dismiss", ["escape", "close", "backdrop"])
+def test_account_menu_help_keyboard_and_focus(authed_page, live_server, size, dismiss):
+    page = authed_page
+    page.set_viewport_size({"width": size[0], "height": size[1]})
+    page.goto(f"{live_server['url']}/browse")
+    opener = page.get_by_test_id("account-menu-button")
+    opener.click()
+    action = page.get_by_test_id("account-menu-shortcuts")
+    expect(action).to_be_visible()
+    action.focus()
+    action.press("Enter")
+    modal = page.locator("#shortcut-modal")
+    expect(modal).to_be_visible()
+    expect(page.get_by_test_id("account-menu-panel")).to_be_hidden()
+    expect(page.locator("#shortcut-modal-close")).to_be_focused()
+    if dismiss == "escape":
+        page.keyboard.press("Escape")
+    elif dismiss == "close":
+        page.locator("#shortcut-modal-close").click()
+    else:
+        modal.click(position={"x": 5, "y": 5})
+    expect(modal).to_be_hidden()
+    expect(opener).to_be_focused()
+    # Both old entry points still reach that same dialog after a menu dismissal.
+    page.locator("#shortcut-help-trigger").click()
+    expect(modal).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(modal).to_be_hidden()
+    page.keyboard.press("?")
+    expect(modal).to_be_visible()
+    page.locator("#shortcut-modal-close").click()
+    expect(modal).to_be_hidden()
+
+
+@pytest.mark.parametrize("locale,html_lang", [("it-IT", "it"), ("zh-CN", "zh-Hans")])
+def test_account_menu_help_reuses_translated_dialog(live_server, browser, setup_admin, locale, html_lang):
+    ctx = browser.new_context(locale=locale)
+    try:
+        page = attach_page_guard(ctx.new_page())
+        page.add_init_script(_VIOLATION_PROBE)
+        page.goto(f"{live_server['url']}/login")
+        page.fill("input[name=username]", setup_admin["username"])
+        page.fill("input[name=password]", setup_admin["password"])
+        page.click("button[type=submit]")
+        page.wait_for_url(f"{live_server['url']}/", timeout=10_000)
+        expect(page.locator("html")).to_have_attribute("lang", html_lang)
+        page.get_by_test_id("account-menu-button").click()
+        action = page.get_by_test_id("account-menu-shortcuts")
+        assert action.inner_text() != "Keyboard Shortcuts"
+        action.click()
+        expect(page.locator("#shortcut-modal")).to_be_visible()
+        expect(page.get_by_test_id("account-menu-panel")).to_be_hidden()
+        page.keyboard.press("Escape")
+        expect(page.get_by_test_id("account-menu-button")).to_be_focused()
+        assert page.evaluate("window.__cspViolations") == []
+        assert_page_clean(page)
+    finally:
+        ctx.close()

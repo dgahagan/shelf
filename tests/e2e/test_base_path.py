@@ -87,6 +87,24 @@ def test_redirect_and_refresh_headers(server):
     assert resp.headers["refresh"] == f"0;url={PREFIX}/browse?q=a"
 
 
+def test_account_menu_shortcut_help_under_the_prefix(server, browser):
+    ctx = browser.new_context(locale="en-US")
+    try:
+        pg = _login(ctx, server)
+        pg.goto(f"{server['url']}/browse")
+        opener = pg.get_by_test_id("account-menu-button")
+        opener.click()
+        pg.get_by_test_id("account-menu-shortcuts").click()
+        expect(pg.locator("#shortcut-modal")).to_be_visible()
+        expect(pg.get_by_test_id("account-menu-panel")).to_be_hidden()
+        pg.keyboard.press("Escape")
+        expect(pg.locator("#shortcut-modal")).to_be_hidden()
+        expect(opener).to_be_focused()
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+
+
 def test_translated_interface_is_on_under_the_prefix(server):
     """The fixture clears SHELF_I18N, so a shell exporting `off` cannot hide
     the Language picker from this walk (diff review codex M1)."""
