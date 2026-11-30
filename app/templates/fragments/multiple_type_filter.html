@@ -1,0 +1,13 @@
+<select id="{{ 'nojs-type-filter' if multi_nojs else 'multi-type-filter' }}" name="media_types_filter"
+        multiple size="5" aria-label="{{ _('Select multiple types') }}"
+        {% if multi_oob %}hx-swap-oob="true"{% endif %}
+        {% if not multi_nojs %}
+        data-clears-filter="media_type_filter"
+        hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid"
+        hx-include="{{ filter_includes('media_types_filter') }}"
+        {% endif %}
+        class="w-full bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+    {% for key, label in media_types.items() %}
+    <option value="{{ key }}" {{ 'selected' if key in active_types or (multi_nojs and active_single_type == key) else '' }}>{{ _(label) }} ({{ type_counts.get(key, 0) }})</option>
+    {% endfor %}
+</select>

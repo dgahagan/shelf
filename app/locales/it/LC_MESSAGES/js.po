@@ -26,29 +26,29 @@ msgstr "Selezionati: {count}"
 msgid "Select"
 msgstr "Seleziona"
 
-#: static/js/browse.js:84
+#: static/js/browse.js:92
 msgid "Press ? for keyboard shortcuts"
 msgstr "Premi ? per le scorciatoie da tastiera"
 
-#: static/js/browse.js:484
+#: static/js/browse.js:513
 #, python-brace-format
 msgid "Updated {count} items"
 msgstr "Elementi aggiornati: {count}"
 
-#: static/js/browse.js:488 static/js/browse.js:491
+#: static/js/browse.js:517 static/js/browse.js:520
 msgid "Update failed"
 msgstr "Aggiornamento non riuscito"
 
-#: static/js/browse.js:525 static/js/browse.js:528
+#: static/js/browse.js:554 static/js/browse.js:557
 msgid "Tag update failed"
 msgstr "Aggiornamento dei tag non riuscito"
 
-#: static/js/browse.js:533
+#: static/js/browse.js:562
 #, python-brace-format
 msgid "Move {count} items to Trash?"
 msgstr "Elementi da spostare nel cestino: {count}. Confermi?"
 
-#: static/js/browse.js:537
+#: static/js/browse.js:566
 #, python-brace-format
 msgid "Moved {count} items to Trash"
 msgstr "Elementi spostati nel cestino: {count}"

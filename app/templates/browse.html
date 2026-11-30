@@ -1,18 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ _('Browse') }} — Shelf{% endblock %}
 {% block content %}
-<noscript>
-    <link rel="stylesheet" href="{{ base_path }}/static/css/browse-nojs.css">
-    <h1 class="text-2xl font-bold mb-4">{{ _('Browse') }}</h1>
-    <ul class="space-y-3">
-        {% for item in items %}
-        <li data-nojs-item-id="{{ item.id }}"><a class="text-shelf-accent hover:underline" href="{{ base_path }}/item/{{ item.id }}">{{ item.title }}</a>{% include "fragments/card_credit.html" %}</li>
-        {% endfor %}
-    </ul>
-    {% if filtered_total > items|length %}
-    <p class="mt-4 text-sm text-shelf-muted">{{ _('Showing the first %(shown)s of %(total)s items. Search, filters and the rest of the collection need JavaScript.', shown=items|length, total=filtered_total) }}</p>
-    {% endif %}
-</noscript>
 <div x-data="browsePage" data-initial-query="{{ initial_query or '' }}" class="flex flex-col">
     <!-- Bulk Action Bar. order-last + sticky, not fixed: it takes its own height in the
          flow below the grid, so the last row can always scroll clear of it. The bar wraps,
@@ -210,7 +198,7 @@
             {% set f = initial_filters or {} %}
             {% include "fragments/romm_platform_filter.html" %}
             <!-- Media Type Filter -->
-            <select id="type-filter" name="media_type_filter"
+            <select id="type-filter" name="media_type_filter" data-clears-filter="media_types_filter"
                     hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid"
                     hx-include="{{ filter_includes('media_type_filter') }}"
                     class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
@@ -222,6 +210,15 @@
                 {% endif %}
                 {% endfor %}
             </select>
+
+            <!-- Multiple media types (an alternative to the single Type control) -->
+            <details class="relative">
+                <summary class="cursor-pointer text-sm text-shelf-muted">{{ _('Select multiple types') }}</summary>
+                <div class="w-64 max-w-full p-2 bg-shelf-card border border-shelf-border rounded-lg">
+                    <p class="text-xs text-shelf-muted mb-2">{{ _('No selection means all types. Multiple types replace the single Type filter.') }}</p>
+                    {% include "fragments/multiple_type_filter.html" %}
+                </div>
+            </details>
 
             <!-- Location Filter -->
             <select id="location-filter" name="location_filter"
@@ -363,6 +360,33 @@
         {% include "fragments/item_grid.html" %}
     </div>
 </div>
+
+{# Keep the primary controls first for HTML consumers: native form copies must
+   not shadow the author label or a feature-off RomM control's request wiring.
+   Only active values need preserving; empty hidden controls would reintroduce
+   surfaces a disabled feature deliberately omits. #}
+<noscript>
+    <link rel="stylesheet" href="{{ base_path }}/static/css/browse-nojs.css">
+    <h1 class="text-2xl font-bold mb-4">{{ _('Browse') }}</h1>
+    <form method="GET" action="{{ base_path }}/browse" class="space-y-2 mb-4">
+        {% for name, value in initial_filters.items() %}
+        {% if value and name not in ('media_type_filter', 'media_types_filter', 'q') %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}
+        {% endfor %}
+        <label for="nojs-search">{{ _('Search') }}</label>
+        <input id="nojs-search" name="q" value="{{ initial_query or '' }}" class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2">
+        <label for="nojs-type-filter">{{ _('Select multiple types') }}</label>
+        {% with multi_nojs=true %}{% include "fragments/multiple_type_filter.html" %}{% endwith %}
+        <button type="submit" class="bg-shelf-accent rounded-lg px-3 py-2">{{ _('Apply filters') }}</button>
+    </form>
+    <ul class="space-y-3">
+        {% for item in items %}
+        <li data-nojs-item-id="{{ item.id }}"><a class="text-shelf-accent hover:underline" href="{{ base_path }}/item/{{ item.id }}">{{ item.title }}</a>{% include "fragments/card_credit.html" %}</li>
+        {% endfor %}
+    </ul>
+    {% if filtered_total > items|length %}
+    <p class="mt-4 text-sm text-shelf-muted">{{ _('Showing the first %(shown)s of %(total)s items. Use the filters above to narrow the list; loading more items needs JavaScript.', shown=items|length, total=filtered_total) }}</p>
+    {% endif %}
+</noscript>
 
 {# The filter set, declared once in app/browse_filters.py and shipped to
    browse.js as data. A type="application/json" block is inert under the CSP

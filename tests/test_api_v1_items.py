@@ -71,6 +71,7 @@ def _samples(lib) -> dict[str, str]:
     return {
         "q": "Signed",
         "media_type_filter": "dvd",
+        "media_types_filter": "dvd,board_game",
         "source_filter": "other",
         "romm_platform": "api-parity-platform",
         "location_filter": str(lib["loc_a"]),

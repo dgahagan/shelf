@@ -27,6 +27,7 @@ from typing import Callable, Mapping, Sequence
 
 from app import i18n
 from app.i18n import N_
+from app.config import MEDIA_TYPES
 from app.services import lists
 from urllib.parse import quote
 
@@ -50,6 +51,42 @@ _SQLITE_INT_MIN, _SQLITE_INT_MAX = -(2 ** 63), 2 ** 63 - 1
 
 #: A condition that matches no row, for a filter value that cannot address one.
 _NEVER: "tuple[str, list]" = ("1 = 0", [])
+
+MULTI_TYPE_FILTER = "media_types_filter"
+TYPE_SELECTION_ERROR = N_("Choose distinct known media types, without combining single and multiple type filters.")
+
+
+def selected_types(value: str) -> tuple[str, ...] | None:
+    """Strict bounded CSV; None is invalid, () is the existing mixed catalogue."""
+    if not value:
+        return ()
+    if len(value) > 512:
+        return None
+    values = value.split(",")
+    if len(values) > len(MEDIA_TYPES) or len(values) != len(set(values)):
+        return None
+    if any(key not in MEDIA_TYPES for key in values):
+        return None
+    return tuple(key for key in MEDIA_TYPES if key in values)
+
+
+def type_selection_error(values) -> str | None:
+    multiple = values.get(MULTI_TYPE_FILTER, "")
+    if selected_types(multiple) is None or (multiple and values.get("media_type_filter")):
+        return TYPE_SELECTION_ERROR
+    return None
+
+
+def effective_type(values) -> str:
+    types = selected_types(values.get(MULTI_TYPE_FILTER, ""))
+    return types[0] if types and len(types) == 1 else values.get("media_type_filter", "")
+
+
+def _media_types(value):
+    types = selected_types(value)
+    if not types:
+        return _NEVER  # defensive: public readers reject invalid selections
+    return "i.media_type IN (" + ",".join("?" for _ in types) + ")", list(types)
 
 
 def _column(column: str, cast: Callable[[str], object] = str) -> ConditionBuilder:
@@ -273,6 +310,7 @@ class BrowseFilter:
 FILTERS: tuple[BrowseFilter, ...] = (
     BrowseFilter("q", prefix=N_("Search"), condition=_search),
     BrowseFilter("media_type_filter", prefix=N_("Type"), condition=_column("i.media_type")),
+    BrowseFilter(MULTI_TYPE_FILTER, prefix=N_("Types"), condition=_media_types, quote_in_qs=True),
     BrowseFilter("source_filter", prefix=N_("Source"), condition=_column("i.source")),
     BrowseFilter("romm_platform", prefix=N_("RomM platform"), condition=_romm_platform, quote_in_qs=True),
     BrowseFilter("location_filter", prefix=N_("Location"), condition=_location),
@@ -365,7 +403,24 @@ def values_from(query_params: Mapping[str, str]) -> dict:
     without `.get()` and a new filter needs no route-signature change. Values
     stay raw strings — parsing belongs to each filter's condition builder.
     """
-    return {f.name: query_params.get(f.name, f.default) or f.default for f in FILTERS}
+    values = {f.name: query_params.get(f.name, f.default) or f.default for f in FILTERS}
+    # Native <select multiple> forms submit repeated values. Only this new
+    # HTML control accepts that shape; v1 still refuses every repeated key.
+    getlist = getattr(query_params, "getlist", None)
+    raw = getlist(MULTI_TYPE_FILTER) if getlist else [values.get(MULTI_TYPE_FILTER, "")]
+    if len(raw) > 1:
+        if len(raw) > len(MEDIA_TYPES) or any(key not in MEDIA_TYPES for key in raw):
+            values[MULTI_TYPE_FILTER] = "!"  # invalid, never repair to a wider set
+        else:
+            values[MULTI_TYPE_FILTER] = ",".join(raw)
+    elif raw == [""] and MULTI_TYPE_FILTER in query_params:
+        values[MULTI_TYPE_FILTER] = "!"  # an explicit empty CSV is not a selection
+    if values[MULTI_TYPE_FILTER] and getlist and any(getlist("media_type_filter")):
+        values[MULTI_TYPE_FILTER] = "!"  # do not hide a conflicting earlier duplicate
+    types = selected_types(values.get(MULTI_TYPE_FILTER, ""))
+    if types is not None:
+        values[MULTI_TYPE_FILTER] = ",".join(types)
+    return values
 
 
 def has_active_filters(values: Mapping[str, str]) -> bool:

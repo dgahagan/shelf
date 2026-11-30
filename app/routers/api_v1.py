@@ -334,6 +334,9 @@ def _validate(query_params) -> JSONResponse | tuple[int, int]:
         per_page = _bounded_int(query_params["per_page"], 1, MAX_PAGE_SIZE)
         if per_page is None:
             return _invalid("per_page", f"per_page must be an integer from 1 to {MAX_PAGE_SIZE}")
+    type_error = browse_filters.type_selection_error(browse_filters.values_from(query_params))
+    if type_error:
+        return _invalid("media_types_filter", type_error)
     return page, per_page
 
 
@@ -345,7 +348,8 @@ def _list_parameters() -> list[dict]:
             "in": "query",
             "required": False,
             "schema": {"type": "string"},
-            "description": f"Browse filter: {f.prefix or f.name}",
+            "description": ("Strict comma-separated canonical media IDs; do not combine with media_type_filter."
+                            if f.name == "media_types_filter" else f"Browse filter: {f.prefix or f.name}"),
         }
         for f in browse_filters.FILTERS
         if f.condition is not None

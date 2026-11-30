@@ -45,6 +45,14 @@ function browsePage() {
             // (sessionStorage is per-tab, so a new tab always lands here).
             if (!this.restoreFilters()) this.restoreSort();
             this.syncFilters();
+            // Capture before htmx serializes either type control. Explicitly
+            // choosing one transport replaces the other; URLs containing both
+            // are refused server-side rather than silently repaired.
+            this._exclusiveFilterHandler = (event) => {
+                var other = event.target.dataset ? event.target.dataset.clearsFilter : '';
+                if (other) this.setControlValue(other, '');
+            };
+            document.addEventListener('change', this._exclusiveFilterHandler, true);
             // Sync filter pills and URL after every HTMX swap.
             // afterSwap, not afterSettle: htmx fires afterSettle on a 20ms
             // timer, so navigating away right after changing a filter cancels
@@ -113,6 +121,7 @@ function browsePage() {
         },
 
         destroy() {
+            if (this._exclusiveFilterHandler) document.removeEventListener('change', this._exclusiveFilterHandler, true);
             if (this._keyHandler) document.removeEventListener('keydown', this._keyHandler);
             if (this._gridObserver) this._gridObserver.disconnect();
         },
@@ -258,8 +267,15 @@ function browsePage() {
         // synchronously on `change`, before Alpine flushes its DOM effects.
         setControlValue(name, value) {
             document.querySelectorAll('[name="' + name + '"]').forEach(function(el) {
-                el.value = value;
+                if (el.multiple) {
+                    var selected = (value || '').split(',');
+                    Array.from(el.options).forEach(function(option) { option.selected = selected.includes(option.value); });
+                } else el.value = value;
             });
+        },
+
+        controlValue(el) {
+            return el.multiple ? Array.from(el.selectedOptions).map(function(option) { return option.value; }).join(',') : el.value;
         },
 
         // Issue #13: the sort-only fallback set the select's value but fired the
@@ -275,7 +291,9 @@ function browsePage() {
             var sortEl = document.querySelector('[name="sort"]');
             if (!sortEl || !sortEl.querySelector('option[value="' + saved + '"]')) return;
             this.setControlValue('sort', saved);
-            this.runSearch(new URLSearchParams({sort: saved}));
+            var params = new URLSearchParams(window.location.search);
+            params.set('sort', saved);
+            this.runSearch(params);
         },
 
         // Shared by restoreSort() and restoreFilters(). `view` is mandatory:
@@ -323,7 +341,10 @@ function browsePage() {
                 // Skip stale values whose option no longer exists (deleted tag,
                 // removed location) — otherwise the select silently blanks.
                 if (el.tagName === 'SELECT') {
-                    var match = Array.prototype.some.call(el.options, function(o) { return o.value === val; });
+                    var choices = el.multiple ? val.split(',') : [val];
+                    var match = choices.every(function(choice) {
+                        return Array.prototype.some.call(el.options, function(o) { return o.value === choice; });
+                    });
                     if (!match) return;
                 }
                 self.setControlValue(name, val);
@@ -345,20 +366,26 @@ function browsePage() {
             this.viewMode = mode;
             localStorage.setItem('shelf-view', mode);
             // Re-trigger search to get correct template
-            var trigger = document.querySelector('[name="media_type_filter"]') || document.querySelector('[name="q"]');
-            if (trigger) htmx.trigger(trigger, 'change');
+            var params = new URLSearchParams();
+            this.urlFilterNames().forEach((name) => {
+                var el = document.querySelector('[name="' + name + '"]');
+                if (el && this.controlValue(el)) params.set(name, this.controlValue(el));
+            });
+            this.runSearch(params);
         },
 
         syncFilters() {
             var pills = [];
+            var self = this;
             this.filterDefs().forEach(function(def) {
                 if (!def.chip) return;
                 var el = document.querySelector('[name="' + def.name + '"]');
-                if (!el || !el.value || el.value === (def.default || '')) return;
+                if (!el || !self.controlValue(el) || self.controlValue(el) === (def.default || '')) return;
                 var label;
                 if (el.tagName === 'SELECT') {
-                    var opt = el.options[el.selectedIndex];
-                    label = opt ? opt.text.replace(/ \(\d+\)$/, '') : el.value;
+                    label = Array.from(el.selectedOptions).map(function(opt) {
+                        return opt.text.replace(/ \(\d+\)$/, '');
+                    }).join(', ');
                 } else {
                     // A hidden control may carry a display label (the author
                     // filter's name) in place of its raw value.
@@ -380,11 +407,13 @@ function browsePage() {
 
         updateUrl() {
             var params = new URLSearchParams();
+            var self = this;
             this.urlFilterNames().forEach(function(name) {
                 var el = document.querySelector('[name="' + name + '"]');
                 if (!el) return;
                 if (name === 'sort' && el.value === 'newest') return;
-                if (el.value) params.set(name, el.value);
+                var value = self.controlValue(el);
+                if (value) params.set(name, value);
             });
             var qs = params.toString();
             var url = window.location.pathname + (qs ? '?' + qs : '');

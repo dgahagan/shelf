@@ -64,6 +64,7 @@ Filter chips along the top, all combinable:
 |---|---|
 | **Search** | Free text over title, author, ISBN or barcode, series, publisher |
 | **Type** | Book, audiobook, eBook, DVD / Blu-ray, CD, comic, Manga, video game |
+| **Select multiple types** | An alternative to Type: show any of the selected canonical types, combined with all other filters |
 | **Location** | Any location, or "no location" |
 | **Status** | Follows the Type filter: Want to read / Reading / Read for books, Want to watch / Watching / Watched for DVDs, Want to play / Playing / Played for video games. With no type chosen it shows Want to / In progress / Finished, and one Finished choice spans every type |
 | **Owned** | All / Owned / Wishlist / Not owned or wishlisted |
@@ -81,6 +82,21 @@ music, and so on). It combines with every other filter, so "this author's
 books on the living-room shelf" is two clicks. It matches one person, where
 **Search** matches text: searching `Ken Liu` still finds every item whose
 author text contains those words.
+
+Expand **Select multiple types** to use the native multiple-selection list
+(Ctrl/Cmd-click or the platform's keyboard selection controls). No selection
+means all types. Choosing this list clears the single **Type** choice and
+vice versa. Its **Types** chip removes the selection; Clear all and the `x`
+shortcut reset it too. It survives sorting, grid/list switching, pagination,
+reloads and the existing session filter restore. With exactly one type, creator
+and status labels follow that type; mixed selections use the generic labels.
+Without JavaScript, the initial page has a native **Apply filters** form that
+keeps the other active filters and sort.
+
+The URL uses one strict `media_types_filter=book,dvd` CSV. Unknown types,
+duplicate or empty entries, whitespace and URLs combining both type modes are
+rejected with422 rather than silently showing a broader collection. Omit the
+parameter for all types; older single-type URLs keep working.
 
 Counts next to each value update as you narrow down, and they tell you what
 you would get if you picked that value — counted against your other active

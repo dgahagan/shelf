@@ -1866,6 +1866,19 @@ range-checked as well as exception-guarded, an id too large for SQLite's signed
 64-bit INTEGER is caught here rather than surfacing from the driver two layers
 out, where a Python int's arbitrary precision means the cast itself succeeds.
 
+**Multiple media types** use the separate registry entry `media_types_filter`.
+It accepts at most512 characters of distinct canonical CSV IDs, in configured
+order, ORs those IDs with bound SQL parameters, then ANDs every other filter.
+Malformed, duplicate, unknown, empty or simultaneous single/multiple selections
+are refused by initial/HTMX/v1 readers. Only HTML readers normalize native
+multiple-select repeated keys; v1's existing repeated-key refusal runs first.
+The alternative controls clear each other before HTMX serialization. Both type
+filters are excluded together from type counts; other counts retain the union
+and count distinct items. An effective single type drives creator/status labels
+separately from the legacy control's state. OOB swaps, chips, history, restore,
+pagination and a native no-JS form use the same registry values. No schema,
+taxonomy, account-persistence or API authentication change is involved.
+
 **Browse's list-view columns are declared the same way, in
 `app/browse_columns.py`.** It is the filter registry's sibling and exists for
 the same reason: the `<thead>` in `fragments/item_grid.html`, the `<td>` cells

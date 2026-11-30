@@ -933,6 +933,12 @@ async def search_items(
     templates = request.app.state.templates
 
     values = browse_query.read_values(request.query_params)
+    type_error = browse_filters.type_selection_error(values)
+    if type_error:
+        message = i18n.gettext(type_error)
+        return HTMLResponse(message, status_code=422, headers={
+            "HX-Trigger": items_common._toast_header(message, "error"),
+        })
     sort = values["sort"]
     view = values["view"]
     offset = (max(page, 1) - 1) * per_page
