@@ -3,6 +3,9 @@
 This walks you from a fresh install to a cataloged shelf. Install first:
 [Installation](../installation.md).
 
+Once signed in, [Go to page](page-launcher.md) offers a local filter over the
+navigation already available to you, without searching the catalogue.
+
 ## 1. The setup wizard
 
 The first visit to `https://<server>:18888` redirects to `/setup`. Create the

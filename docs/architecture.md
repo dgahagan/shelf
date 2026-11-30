@@ -1447,6 +1447,16 @@ stated rather than incidental:
 
 ## Frontend
 
+`static/js/page-launcher.js` enhances the signed-in shell with a native modal
+page launcher. It reads only rendered navigation markers and validates each
+key against an exact same-origin, mount-prefixed page allowlist. It never
+rebuilds visibility policy or admits actions/API/token/logout destinations.
+Filtering is local text-only, with no requests, storage or typed-URL execution.
+Native links/Tab/Escape and guarded arrows/Enter preserve keyboard navigation;
+closing returns focus. Editable fields, composition, handled events and modified
+browser shortcuts are left alone. Without JavaScript the launcher button is
+hidden and ordinary navigation is unchanged.
+
 **Every URL Shelf emits carries the base path; every path it receives is
 prefix-free.** With `SHELF_BASE_PATH` unset the prefix is the empty string and
 output is unchanged. Three emitters, one rule each: templates write
