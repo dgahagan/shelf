@@ -1044,8 +1044,8 @@ msgstr "该 ISBN 已在书库中"
 msgid "Barcode already used by “%(title)s” (item %(id)s)."
 msgstr "条码已被“%(title)s”（条目 %(id)s）使用。"
 
-#: app/routers/item_copies.py:189 app/routers/item_copies.py:292
-#: app/routers/item_copies.py:355 app/routers/item_copies.py:374
+#: app/routers/item_copies.py:189 app/routers/item_copies.py:295
+#: app/routers/item_copies.py:369 app/routers/item_copies.py:388
 msgid "Copy not found"
 msgstr "找不到该册"
 
@@ -1053,7 +1053,11 @@ msgstr "找不到该册"
 msgid "Could not add that copy."
 msgstr "无法添加这一册。"
 
-#: app/routers/item_copies.py:320
+#: app/routers/item_copies.py:310
+msgid "Copy notes must be 10,000 characters or fewer."
+msgstr ""
+
+#: app/routers/item_copies.py:334
 msgid "Could not save that copy."
 msgstr "无法保存这一册。"
 
@@ -1309,9 +1313,9 @@ msgstr "未选择目标位置"
 #: app/routers/items_scan_modes.py:181 app/routers/scan_inventory.py:211
 #: app/templates/browse.html:220
 #: app/templates/fragments/filter_counts_oob.html:39
-#: app/templates/fragments/item_copies.html:90
-#: app/templates/fragments/item_copies.html:95
-#: app/templates/fragments/item_copies.html:108
+#: app/templates/fragments/item_copies.html:91
+#: app/templates/fragments/item_copies.html:96
+#: app/templates/fragments/item_copies.html:109
 #: app/templates/fragments/item_copy_edit.html:40
 #: app/templates/fragments/trash_list.html:123 app/templates/intake.html:56
 #: app/templates/intake.html:203 app/templates/music.html:75
@@ -3521,7 +3525,7 @@ msgstr "读取中…"
 msgid "Capture"
 msgstr "拍摄"
 
-#: app/templates/fragments/item_copy_edit.html:103 app/templates/intake.html:49
+#: app/templates/fragments/item_copy_edit.html:109 app/templates/intake.html:49
 #: app/templates/item_edit.html:386 app/templates/series.html:150
 #: app/templates/series.html:164 app/templates/series.html:203
 msgid "Cancel"
@@ -3622,7 +3626,7 @@ msgid "Looking up metadata for each selected book &mdash; a few seconds per book
 msgstr "正在为每本选中的书查找资料 &mdash; 每本需要几秒。"
 
 #: app/templates/fragments/audit_strip.html:27
-#: app/templates/fragments/item_copies.html:74 app/templates/intake.html:147
+#: app/templates/fragments/item_copies.html:75 app/templates/intake.html:147
 msgid "Found"
 msgstr "已找到"
 
@@ -3967,9 +3971,9 @@ msgstr "%(date)s 归还"
 msgid "out"
 msgstr "未归还"
 
-#: app/templates/fragments/item_copies.html:87
-#: app/templates/fragments/item_copies.html:90
-#: app/templates/fragments/item_copies.html:95
+#: app/templates/fragments/item_copies.html:88
+#: app/templates/fragments/item_copies.html:91
+#: app/templates/fragments/item_copies.html:96
 #: app/templates/fragments/settings/library.html:134
 #: app/templates/fragments/settings/tags.html:29
 #: app/templates/item_detail.html:330
@@ -4122,7 +4126,9 @@ msgstr "完成日期"
 msgid "Description"
 msgstr "简介"
 
-#: app/templates/fragments/audit_notes.html:4 app/templates/item_edit.html:162
+#: app/templates/fragments/audit_notes.html:4
+#: app/templates/fragments/item_copy_edit.html:98
+#: app/templates/item_edit.html:162
 msgid "Notes"
 msgstr "备注"
 
@@ -4254,7 +4260,7 @@ msgid "Minimum age"
 msgstr ""
 
 #: app/templates/fragments/account_menu.html:138
-#: app/templates/fragments/item_copy_edit.html:99
+#: app/templates/fragments/item_copy_edit.html:105
 #: app/templates/fragments/settings/buy_links.html:46
 #: app/templates/fragments/settings/discogs.html:22
 #: app/templates/fragments/settings/integrations.html:95
@@ -5481,7 +5487,7 @@ msgid "a record since deleted"
 msgstr ""
 
 #: app/templates/fragments/audit_report.html:31
-#: app/templates/fragments/item_copies.html:74
+#: app/templates/fragments/item_copies.html:75
 #, python-format
 msgid "missing since %(date)s"
 msgstr "自 %(date)s 起缺失"
@@ -5795,30 +5801,30 @@ msgstr "新"
 msgid "Open in RomM"
 msgstr "在 RomM 中打开"
 
-#: app/templates/fragments/item_copies.html:84
-#: app/templates/fragments/item_copies.html:87
+#: app/templates/fragments/item_copies.html:85
+#: app/templates/fragments/item_copies.html:88
 msgid "Location:"
 msgstr "位置："
 
-#: app/templates/fragments/item_copies.html:87
-#: app/templates/fragments/item_copies.html:95
+#: app/templates/fragments/item_copies.html:88
+#: app/templates/fragments/item_copies.html:96
 #, python-format
 msgid "position %(n)s"
 msgstr "第 %(n)s 位"
 
-#: app/templates/fragments/item_copies.html:92
+#: app/templates/fragments/item_copies.html:93
 msgid "Copies"
 msgstr "册"
 
-#: app/templates/fragments/item_copies.html:100
+#: app/templates/fragments/item_copies.html:101
 msgid "Print labels for this item"
 msgstr "打印此条目的条码标签"
 
-#: app/templates/fragments/item_copies.html:106
+#: app/templates/fragments/item_copies.html:107
 msgid "Location for the new copy"
 msgstr "新册的位置"
 
-#: app/templates/fragments/item_copies.html:114
+#: app/templates/fragments/item_copies.html:115
 msgid "+ Add copy"
 msgstr "+ 添加一册"
 
@@ -5881,7 +5887,7 @@ msgstr "定位上架和所有扫码模式扫到它时，都会精确作用于这
 msgid "Provenance"
 msgstr "来源记录"
 
-#: app/templates/fragments/item_copy_edit.html:108
+#: app/templates/fragments/item_copy_edit.html:114
 msgid "Remove copy"
 msgstr "移除此册"
 

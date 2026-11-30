@@ -11,6 +11,9 @@ All notable changes to Shelf are documented here. The format follows
 - **Keyboard Shortcuts in the account menu.** Opens the existing help, closes
   the dropdown and returns focus to the menu button on dismissal. The floating
   **?** button and **?** key remain available.
+- **Edit notes on an individual physical copy.** The existing copy panel now
+  offers multiline Notes, separate from the shared item notes. Assign code keeps
+  unsaved notes in the panel; Save, Cancel and explicit clearing work as expected.
 
 ## [0.96.0] - 2026-11-29
 

@@ -47,7 +47,7 @@ router = APIRouter(prefix="/api")
 #: it is the one field that can move the legacy seam.
 _EDITABLE = (
     "condition", "acquired_date", "acquisition_source", "acquisition_price",
-    "provenance", "copy_barcode",
+    "provenance", "copy_barcode", "notes",
 )
 
 
@@ -267,6 +267,7 @@ async def update_copy(
     acquisition_price: float | None = Form(None),
     provenance: str | None = Form(None),
     copy_barcode: str | None = Form(None),
+    notes: str | None = Form(None),
     _=Depends(require_role("editor")),
 ):
     """Update one copy. Moving the **primary** copy also re-points
@@ -278,13 +279,15 @@ async def update_copy(
         "acquisition_source": acquisition_source,
         "acquisition_price": acquisition_price, "provenance": provenance,
         "copy_barcode": copy_barcode,
+        "notes": notes,
     }
+    form = await request.form()
     failure: tuple[str, int] | None = None
     warning: tuple | None = None
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
         copy = db.execute(
-            "SELECT id, item_id, is_primary FROM copies_live WHERE id = ? AND item_id = ?",
+            "SELECT id, item_id, is_primary, notes FROM copies_live WHERE id = ? AND item_id = ?",
             (copy_id, item_id),
         ).fetchone()
         if copy is None:
@@ -294,6 +297,17 @@ async def update_copy(
         fields = {"location_id": location_id}
         for name in _EDITABLE:
             value = submitted[name]
+            if name == "notes":
+                # Browsers normalize textarea line endings. Compare that form
+                # value, but leave unchanged legacy bytes (and long notes) alone.
+                stored = copy["notes"] or ""
+                normalized = stored.replace("\r\n", "\n").replace("\r", "\n")
+                received = (value or "").replace("\r\n", "\n").replace("\r", "\n")
+                if name not in form or received == normalized:
+                    continue
+                if value and len(value) > 10000:
+                    db.rollback()
+                    return _refusal(i18n.gettext("Copy notes must be 10,000 characters or fewer."), 400)
             fields[name] = value if name == "acquisition_price" else _clean(value)
 
         if fields["copy_barcode"]:
