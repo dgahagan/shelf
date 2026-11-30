@@ -11,6 +11,9 @@
     </select>
 {% elif active_romm_platform %}
     {# Feature-off is not permission to silently drop a bookmarked filter. #}
-    <input type="hidden" name="romm_platform" value="{{ active_romm_platform }}">
+    {# It still answers the chip's clear: browse.js blanks it and fires change. #}
+    <input type="hidden" name="romm_platform" value="{{ active_romm_platform }}"
+           hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid"
+           hx-include="{{ filter_includes('romm_platform') }}">
 {% endif %}
 </span>

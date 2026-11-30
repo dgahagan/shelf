@@ -2,8 +2,11 @@
 {% set credit = card_credits.get(item.id) if card_credits is defined else none %}
 <p class="mt-1 text-xs text-shelf-muted wrap-anywhere" data-card-credit title="{{ item.authors }}">
     {% if credit %}
-    <a href="{{ base_path }}/browse?author_filter={{ credit.id }}" class="hover:text-shelf-accent2 underline" data-creator-link>{{ credit.name }}{% if credit.role %} — {{ credit.role }}{% endif %}</a>{% if credit.more %} <span aria-hidden="true">…</span>{% endif %}
-    <span class="sr-only">{{ _('Full credit: %(credit)s', credit=item.authors) }}</span>
+    {#- In bulk selection a tap on the caption must not navigate away and drop the
+        selection, so the link gives way to plain text there, as the card's RomM
+        action does. x-cloak keeps the plain copy hidden in the no-JS list. -#}
+    <a href="{{ base_path }}/browse?author_filter={{ credit.id }}" x-show="!selectMode" class="hover:text-shelf-accent2 underline" data-creator-link>{{ credit.name }}{% if credit.role %} — {{ credit.role }}{% endif %}</a><span x-show="selectMode" x-cloak data-creator-text>{{ credit.name }}{% if credit.role %} — {{ credit.role }}{% endif %}</span>{% if credit.more %} <span aria-hidden="true">…</span>
+    <span class="sr-only">{{ _('Full credit: %(credit)s', credit=item.authors) }}</span>{% endif %}
     {% else %}{{ item.authors }}{% endif %}
 </p>
 {% endif %}

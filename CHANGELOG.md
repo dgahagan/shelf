@@ -6,12 +6,64 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.99.0] - 2026-11-30
+
+Finding things in Shelf took more steps than it should. A card on Browse named
+its author but could not take you to the author's other books. A copy's place
+on the shelf was only visible from the Arrange page of its location. Getting to
+a page meant opening the menu and scanning it. This release adds a direct route
+for each, plus a filter for RomM games by platform and a complete Simplified
+Chinese translation. Four of the five changes are from
+[@sudo-rpaisley](https://github.com/sudo-rpaisley), and the translation is from
+[@litong5969](https://github.com/litong5969).
+
 ### Added
-- Go to page filters the current permitted navigation locally, with a labeled button and an unobtrusive Ctrl/Cmd+K shortcut.
-- Find this copy shows an exact physical copy's recorded location, parent hierarchy and a small read-only window of Arrange order.
-- Browse can filter saved RomM attachments by provider platform ID, without duplicating items with multiple ROM files.
-- Browse grid cards link their first indexed creator to the existing author filter, with the full original credit still available.
-- The initial Browse page provides native item/creator links when JavaScript is unavailable.
+
+- **Creator links on Browse cards.** Each card in grid view shows its first
+  creator as a link under the cover, which opens Browse filtered to that
+  author. The cover and title still open the item. An ellipsis means there are
+  more credits; the full credit is in the tooltip and on the item page. A
+  credit Shelf has not indexed stays plain text, and so does every caption
+  while bulk selection is on, so a tap cannot lose your selection. Contributed
+  by [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#238](https://github.com/dgahagan/shelf/pull/238), closing
+  [#225](https://github.com/dgahagan/shelf/issues/225).
+- **Find this copy.** Each copy on an item page has a **Find this copy — #n**
+  link. It opens a page with that copy's recorded location and the locations
+  above it, its barcode and position, and up to three copies on either side of
+  it in Arrange order. It shows what is recorded, not proof that the copy is
+  there. Contributed by [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#235](https://github.com/dgahagan/shelf/pull/235), closing
+  [#215](https://github.com/dgahagan/shelf/issues/215).
+- **Filter Browse by RomM platform.** With RomM on, Browse has a **RomM
+  platform** filter. It matches the platform id each game was saved under in
+  RomM, and counts a game with several ROM files once. The same filter is
+  `romm_platform` on `/api/v1/items`. Contributed by
+  [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#236](https://github.com/dgahagan/shelf/pull/236), closing
+  [#216](https://github.com/dgahagan/shelf/issues/216).
+- **Go to page.** A **Go to page** button, and Ctrl+K (⌘K on a Mac), open a
+  small launcher. Type to narrow the pages in your menu, then choose one. It
+  lists only pages your account can already open, and it does not search the
+  catalogue. Ctrl/⌘K works only when you are not typing in a field. Contributed
+  by [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#237](https://github.com/dgahagan/shelf/pull/237), closing
+  [#218](https://github.com/dgahagan/shelf/issues/218).
+- **Shelf is fully translated into Simplified Chinese.** The 1,329 strings
+  still in English are translated, among them Home, Stats, Series, Upcoming,
+  Discover, Music, Periodicals, Duplicates, Logs, labels, audits, Trash, the
+  valuation report, board games and every Settings tab. Contributed by
+  [@litong5969](https://github.com/litong5969) in
+  [#234](https://github.com/dgahagan/shelf/pull/234).
+
+### Changed
+
+- **Browse without JavaScript lists items with links.** If JavaScript is off,
+  Browse now shows a plain list of the first 60 items, each with a link to its
+  item page and creator. It says when there are more. Search and filters still
+  need JavaScript. Contributed by
+  [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#238](https://github.com/dgahagan/shelf/pull/238).
 
 ## [0.98.0] - 2026-11-29
 
@@ -6797,6 +6849,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.99.0]: https://github.com/dgahagan/shelf/releases/tag/v0.99.0
 [0.98.0]: https://github.com/dgahagan/shelf/releases/tag/v0.98.0
 [0.97.0]: https://github.com/dgahagan/shelf/releases/tag/v0.97.0
 [0.96.0]: https://github.com/dgahagan/shelf/releases/tag/v0.96.0

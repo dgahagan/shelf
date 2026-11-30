@@ -45,7 +45,11 @@ def test_creator_caption_keyboard_modifier_selection_and_fragment(live_server, a
     page.locator(f'a[data-item-id="{item}"]').click()
     assert page.url.endswith('/browse?q=Caption')
     expect(page.locator(f'a[data-item-id="{item}"] .ring-2')).to_have_count(1)
-    # An ordinary creator link still navigates rather than toggling selection.
+    # In select mode the caption is plain text, so a tap cannot drop the selection.
+    expect(credit).to_be_hidden()
+    expect(page.locator(f'a[data-item-id="{item}"]').locator('..').locator('[data-creator-text]')).to_be_visible()
+    page.keyboard.press('Escape')
+    expect(credit).to_be_visible()
     credit.click()
     page.wait_for_url('**/browse?author_filter=*')
     search = page.locator('[name="q"]:visible').first

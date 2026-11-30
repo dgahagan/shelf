@@ -60,6 +60,7 @@ parameters with the same names, plus `sort`, `page` and `per_page`.
 | `language` | A language code |
 | `players` | Board games for this many players (`10` means 10 or more) |
 | `play_time` | Board games by length: `short`, `medium`, `long`, `epic` |
+| `romm_platform` | Items with a RomM attachment saved under this RomM platform id |
 | `sort` | `newest` (default), `oldest`, `title_asc`, `title_desc`, `author`, `year_desc`, `year_asc` |
 | `page` | Page number, from `1` (default `1`) |
 | `per_page` | Items a page, `1` to `200` (default `60`) |

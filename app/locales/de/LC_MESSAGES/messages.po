@@ -52,7 +52,7 @@ msgid "Value"
 msgstr "Wert"
 
 #: app/browse_columns.py:68 app/features.py:170 app/nav.py:45
-#: app/services/audnexus.py:210 app/templates/browse.html:58
+#: app/services/audnexus.py:210 app/templates/browse.html:61
 #: app/templates/fragments/manual_add_form.html:155 app/templates/home.html:89
 #: app/templates/item_edit.html:79 app/templates/item_edit.html:218
 #: app/templates/item_edit.html:222 app/templates/series.html:2
@@ -78,7 +78,7 @@ msgid "Pages"
 msgstr "Seiten"
 
 #: app/browse_columns.py:72 app/browse_filters.py:288
-#: app/templates/browse.html:74 app/templates/fragments/account_menu.html:122
+#: app/templates/browse.html:77 app/templates/fragments/account_menu.html:122
 #: app/templates/item_edit.html:124
 msgid "Language"
 msgstr "Sprache"
@@ -122,7 +122,7 @@ msgstr ""
 msgid "Sort"
 msgstr "Sortierung"
 
-#: app/browse_filters.py:283 app/templates/browse.html:92
+#: app/browse_filters.py:283 app/templates/browse.html:95
 msgid "Tag"
 msgstr "Schlagwort"
 
@@ -1320,7 +1320,7 @@ msgid "No target location selected"
 msgstr "Kein Zielort ausgewählt"
 
 #: app/routers/items_scan_modes.py:181 app/routers/scan_inventory.py:211
-#: app/templates/browse.html:230
+#: app/templates/browse.html:233
 #: app/templates/fragments/filter_counts_oob.html:40
 #: app/templates/fragments/item_copies.html:91
 #: app/templates/fragments/item_copies.html:96
@@ -3014,7 +3014,8 @@ msgstr "Hauptmenü"
 msgid "Go to page (Ctrl/Cmd+K)"
 msgstr ""
 
-#: app/templates/base.html:124 app/templates/fragments/page_launcher.html:4
+#: app/templates/base.html:124 app/templates/base.html:167
+#: app/templates/fragments/page_launcher.html:4
 msgid "Go to page"
 msgstr ""
 
@@ -3042,165 +3043,170 @@ msgstr "Zu Scannen"
 msgid "Go to Browse"
 msgstr "Zur Sammlung"
 
-#: app/templates/base.html:167
+#: app/templates/base.html:168
 msgid "Show shortcuts"
 msgstr "Tastenkürzel anzeigen"
 
-#: app/templates/base.html:171
+#: app/templates/base.html:172
 msgid "Browse Page"
 msgstr "Sammlungsseite"
 
-#: app/templates/base.html:173
+#: app/templates/base.html:174
 msgid "Toggle grid / list view"
 msgstr "Raster- / Listenansicht umschalten"
 
-#: app/templates/base.html:174
+#: app/templates/base.html:175
 msgid "Toggle select mode"
 msgstr "Auswahlmodus umschalten"
 
-#: app/templates/base.html:175
+#: app/templates/base.html:176
 msgid "Toggle filters (mobile)"
 msgstr "Filter ein-/ausblenden (Handy)"
 
-#: app/templates/base.html:176 app/templates/fragments/item_grid.html:61
+#: app/templates/base.html:177 app/templates/fragments/item_grid.html:61
 msgid "Clear all filters"
 msgstr "Alle Filter zurücksetzen"
 
-#: app/templates/base.html:177
+#: app/templates/base.html:178
 msgid "Exit select / blur search"
 msgstr "Auswahl beenden / Suche verlassen"
 
-#: app/templates/base.html:182
+#: app/templates/base.html:183
 msgid "Shortcuts are disabled when typing in inputs"
 msgstr "Beim Tippen in Eingabefeldern sind Tastenkürzel aus"
 
-#: app/templates/browse.html:22
+#: app/templates/browse.html:13
+#, python-format
+msgid "Showing the first %(shown)s of %(total)s items. Search, filters and the rest of the collection need JavaScript."
+msgstr ""
+
+#: app/templates/browse.html:25
 msgid "Move to location..."
 msgstr "An Ort verschieben …"
 
-#: app/templates/browse.html:28 app/templates/browse.html:36
-#: app/templates/browse.html:46 app/templates/browse.html:53
-#: app/templates/browse.html:68 app/templates/browse.html:83
+#: app/templates/browse.html:31 app/templates/browse.html:39
+#: app/templates/browse.html:49 app/templates/browse.html:56
+#: app/templates/browse.html:71 app/templates/browse.html:86
 msgid "Apply"
 msgstr "Anwenden"
 
-#: app/templates/browse.html:30
+#: app/templates/browse.html:33
 msgid "Change type..."
 msgstr "Typ ändern …"
 
-#: app/templates/browse.html:39
+#: app/templates/browse.html:42
 msgid "Set status..."
 msgstr "Status setzen …"
 
-#: app/templates/browse.html:43
+#: app/templates/browse.html:46
 msgid "Clear Status"
 msgstr "Status entfernen"
 
-#: app/templates/browse.html:48
+#: app/templates/browse.html:51
 msgid "Wishlist..."
 msgstr "Wunschliste …"
 
-#: app/templates/browse.html:49
+#: app/templates/browse.html:52
 msgid "Add to wishlist"
 msgstr "Auf die Wunschliste"
 
-#: app/templates/browse.html:50
+#: app/templates/browse.html:53
 msgid "Remove from wishlist"
 msgstr "Von der Wunschliste nehmen"
 
-#: app/templates/browse.html:60
+#: app/templates/browse.html:63
 msgid "Type or pick a series..."
 msgstr "Reihe eingeben oder auswählen …"
 
-#: app/templates/browse.html:70 app/templates/browse.html:85
+#: app/templates/browse.html:73 app/templates/browse.html:88
 #: app/templates/logs.html:63 app/templates/music.html:36
 msgid "Clear"
 msgstr "Leeren"
 
-#: app/templates/browse.html:77
+#: app/templates/browse.html:80
 msgid "Choose…"
 msgstr "Auswählen …"
 
-#: app/templates/browse.html:94
+#: app/templates/browse.html:97
 msgid "Type or pick a tag..."
 msgstr "Schlagwort eingeben oder auswählen …"
 
-#: app/templates/browse.html:103
+#: app/templates/browse.html:106
 msgid "Add tag"
 msgstr "Schlagwort hinzufügen"
 
-#: app/templates/browse.html:105 app/templates/fragments/item_tags.html:11
+#: app/templates/browse.html:108 app/templates/fragments/item_tags.html:11
 msgid "Remove tag"
 msgstr "Schlagwort entfernen"
 
-#: app/templates/browse.html:108
+#: app/templates/browse.html:111
 msgid "Delete Selected"
 msgstr "Auswahl löschen"
 
-#: app/templates/browse.html:120 app/templates/fragments/settings/data.html:299
+#: app/templates/browse.html:123 app/templates/fragments/settings/data.html:299
 #: app/templates/fragments/settings/library.html:11
 msgid "Collection"
 msgstr "Sammlung"
 
-#: app/templates/browse.html:124
+#: app/templates/browse.html:127
 msgid "Grid view"
 msgstr "Rasteransicht"
 
-#: app/templates/browse.html:128
+#: app/templates/browse.html:131
 msgid "List view"
 msgstr "Listenansicht"
 
-#: app/templates/browse.html:144
+#: app/templates/browse.html:147
 msgid "Tap items to select them for bulk actions such as moving, type/status/series changes, tagging, or deleting."
 msgstr "Tippe Einträge an, um sie gemeinsam zu bearbeiten: verschieben, Typ, Status oder Reihe ändern, verschlagworten oder löschen."
 
-#: app/templates/browse.html:149
+#: app/templates/browse.html:152
 msgid "Select All"
 msgstr "Alle auswählen"
 
-#: app/templates/browse.html:150
+#: app/templates/browse.html:153
 msgid "Deselect All"
 msgstr "Auswahl aufheben"
 
-#: app/templates/browse.html:160
+#: app/templates/browse.html:163
 msgid "Columns"
 msgstr "Spalten"
 
-#: app/templates/browse.html:179
+#: app/templates/browse.html:182
 msgid "Reset to defaults"
 msgstr "Zurücksetzen"
 
-#: app/templates/browse.html:189
+#: app/templates/browse.html:192
 msgid "Filters"
 msgstr "Filter"
 
-#: app/templates/browse.html:193 app/templates/browse.html:201
+#: app/templates/browse.html:196 app/templates/browse.html:204
 msgid "Search..."
 msgstr "Suchen …"
 
-#: app/templates/browse.html:214
+#: app/templates/browse.html:217
 #: app/templates/fragments/filter_counts_oob.html:14
 msgid "All Types"
 msgstr "Alle Typen"
 
-#: app/templates/browse.html:228
+#: app/templates/browse.html:231
 #: app/templates/fragments/filter_counts_oob.html:38
 msgid "All Locations"
 msgstr "Alle Orte"
 
-#: app/templates/browse.html:243
+#: app/templates/browse.html:246
 #: app/templates/fragments/filter_counts_oob.html:27
 #: app/templates/series.html:33
 msgid "All"
 msgstr "Alle"
 
-#: app/templates/browse.html:244
+#: app/templates/browse.html:247
 #: app/templates/fragments/filter_counts_oob.html:28 app/templates/home.html:32
 #: app/templates/stats.html:16
 msgid "Owned"
 msgstr "Im Besitz"
 
-#: app/templates/browse.html:245
+#: app/templates/browse.html:248
 #: app/templates/fragments/filter_counts_oob.html:29
 #: app/templates/fragments/item_card.html:7
 #: app/templates/fragments/item_row.html:51
@@ -3211,67 +3217,66 @@ msgstr "Im Besitz"
 msgid "Wishlist"
 msgstr "Wunschliste"
 
-#: app/templates/browse.html:246
+#: app/templates/browse.html:249
 #: app/templates/fragments/filter_counts_oob.html:30
 msgid "Not owned or wishlisted"
 msgstr "Weder im Besitz noch auf der Wunschliste"
 
-#: app/templates/browse.html:255
+#: app/templates/browse.html:258
 msgid "All Items"
 msgstr "Alle Einträge"
 
-#: app/templates/browse.html:256
+#: app/templates/browse.html:259
 msgid "Lent Out"
 msgstr "Verliehen"
 
-#: app/templates/browse.html:266
+#: app/templates/browse.html:269
 #: app/templates/fragments/filter_counts_oob.html:76
 msgid "All Statuses"
 msgstr "Alle Status"
 
-#: app/templates/browse.html:279
+#: app/templates/browse.html:282
 msgid "All Tags"
 msgstr "Alle Schlagwörter"
 
-#: app/templates/browse.html:292
+#: app/templates/browse.html:295
 msgid "All Languages"
 msgstr "Alle Sprachen"
 
-#: app/templates/browse.html:307
+#: app/templates/browse.html:310
 #: app/templates/fragments/filter_counts_oob.html:54
 msgid "All Sources"
 msgstr "Alle Quellen"
 
-#: app/templates/browse.html:322
+#: app/templates/browse.html:325
 msgid "Most Recent"
 msgstr "Neueste zuerst"
 
-#: app/templates/browse.html:323
+#: app/templates/browse.html:326
 msgid "Oldest First"
 msgstr "Älteste zuerst"
 
-#: app/templates/browse.html:324
+#: app/templates/browse.html:327
 msgid "Title A–Z"
 msgstr "Titel A–Z"
 
-#: app/templates/browse.html:325
+#: app/templates/browse.html:328
 msgid "Title Z–A"
 msgstr "Titel Z–A"
 
-#: app/templates/browse.html:328
+#: app/templates/browse.html:331
 msgid "Year (Newest)"
 msgstr "Jahr (neueste)"
 
-#: app/templates/browse.html:329
+#: app/templates/browse.html:332
 msgid "Year (Oldest)"
 msgstr "Jahr (älteste)"
 
-#: app/templates/browse.html:342
+#: app/templates/browse.html:345
 msgid "Clear all"
 msgstr "Alles zurücksetzen"
 
 #: app/templates/copy_locator.html:2 app/templates/copy_locator.html:6
-#: app/templates/fragments/item_copies.html:104
 msgid "Find this copy"
 msgstr ""
 
@@ -5728,7 +5733,7 @@ msgstr "Von Hand hinzufügen"
 msgid "No books found for \"%(query)s\". Try a different search."
 msgstr "Keine Bücher für „%(query)s“ gefunden. Versuch eine andere Suche."
 
-#: app/templates/fragments/card_credit.html:6
+#: app/templates/fragments/card_credit.html:9
 #, python-format
 msgid "Full credit: %(credit)s"
 msgstr ""
@@ -5910,6 +5915,11 @@ msgstr "Exemplare"
 #: app/templates/fragments/item_copies.html:101
 msgid "Print labels for this item"
 msgstr "Etiketten für diesen Eintrag drucken"
+
+#: app/templates/fragments/item_copies.html:104
+#, python-format
+msgid "Find this copy — #%(n)s"
+msgstr ""
 
 #: app/templates/fragments/item_copies.html:110
 msgid "Location for the new copy"

@@ -52,7 +52,7 @@ msgid "Value"
 msgstr "价值"
 
 #: app/browse_columns.py:68 app/features.py:170 app/nav.py:45
-#: app/services/audnexus.py:210 app/templates/browse.html:58
+#: app/services/audnexus.py:210 app/templates/browse.html:61
 #: app/templates/fragments/manual_add_form.html:155 app/templates/home.html:89
 #: app/templates/item_edit.html:79 app/templates/item_edit.html:218
 #: app/templates/item_edit.html:222 app/templates/series.html:2
@@ -78,7 +78,7 @@ msgid "Pages"
 msgstr "页数"
 
 #: app/browse_columns.py:72 app/browse_filters.py:288
-#: app/templates/browse.html:74 app/templates/fragments/account_menu.html:122
+#: app/templates/browse.html:77 app/templates/fragments/account_menu.html:122
 #: app/templates/item_edit.html:124
 msgid "Language"
 msgstr "语言"
@@ -122,7 +122,7 @@ msgstr ""
 msgid "Sort"
 msgstr "排序"
 
-#: app/browse_filters.py:283 app/templates/browse.html:92
+#: app/browse_filters.py:283 app/templates/browse.html:95
 msgid "Tag"
 msgstr "标签"
 
@@ -1318,7 +1318,7 @@ msgid "No target location selected"
 msgstr "未选择目标位置"
 
 #: app/routers/items_scan_modes.py:181 app/routers/scan_inventory.py:211
-#: app/templates/browse.html:230
+#: app/templates/browse.html:233
 #: app/templates/fragments/filter_counts_oob.html:40
 #: app/templates/fragments/item_copies.html:91
 #: app/templates/fragments/item_copies.html:96
@@ -3010,7 +3010,8 @@ msgstr "主菜单"
 msgid "Go to page (Ctrl/Cmd+K)"
 msgstr ""
 
-#: app/templates/base.html:124 app/templates/fragments/page_launcher.html:4
+#: app/templates/base.html:124 app/templates/base.html:167
+#: app/templates/fragments/page_launcher.html:4
 msgid "Go to page"
 msgstr ""
 
@@ -3038,165 +3039,170 @@ msgstr "前往扫码"
 msgid "Go to Browse"
 msgstr "前往浏览"
 
-#: app/templates/base.html:167
+#: app/templates/base.html:168
 msgid "Show shortcuts"
 msgstr "显示快捷键"
 
-#: app/templates/base.html:171
+#: app/templates/base.html:172
 msgid "Browse Page"
 msgstr "浏览页"
 
-#: app/templates/base.html:173
+#: app/templates/base.html:174
 msgid "Toggle grid / list view"
 msgstr "切换网格 / 列表视图"
 
-#: app/templates/base.html:174
+#: app/templates/base.html:175
 msgid "Toggle select mode"
 msgstr "开关选择模式"
 
-#: app/templates/base.html:175
+#: app/templates/base.html:176
 msgid "Toggle filters (mobile)"
 msgstr "显示/隐藏筛选（移动端）"
 
-#: app/templates/base.html:176 app/templates/fragments/item_grid.html:61
+#: app/templates/base.html:177 app/templates/fragments/item_grid.html:61
 msgid "Clear all filters"
 msgstr "清除全部筛选"
 
-#: app/templates/base.html:177
+#: app/templates/base.html:178
 msgid "Exit select / blur search"
 msgstr "退出选择 / 离开搜索框"
 
-#: app/templates/base.html:182
+#: app/templates/base.html:183
 msgid "Shortcuts are disabled when typing in inputs"
 msgstr "在输入框中打字时快捷键不生效"
 
-#: app/templates/browse.html:22
+#: app/templates/browse.html:13
+#, python-format
+msgid "Showing the first %(shown)s of %(total)s items. Search, filters and the rest of the collection need JavaScript."
+msgstr ""
+
+#: app/templates/browse.html:25
 msgid "Move to location..."
 msgstr "移动到位置…"
 
-#: app/templates/browse.html:28 app/templates/browse.html:36
-#: app/templates/browse.html:46 app/templates/browse.html:53
-#: app/templates/browse.html:68 app/templates/browse.html:83
+#: app/templates/browse.html:31 app/templates/browse.html:39
+#: app/templates/browse.html:49 app/templates/browse.html:56
+#: app/templates/browse.html:71 app/templates/browse.html:86
 msgid "Apply"
 msgstr "应用"
 
-#: app/templates/browse.html:30
+#: app/templates/browse.html:33
 msgid "Change type..."
 msgstr "更改类型…"
 
-#: app/templates/browse.html:39
+#: app/templates/browse.html:42
 msgid "Set status..."
 msgstr "设置状态…"
 
-#: app/templates/browse.html:43
+#: app/templates/browse.html:46
 msgid "Clear Status"
 msgstr "清除状态"
 
-#: app/templates/browse.html:48
+#: app/templates/browse.html:51
 msgid "Wishlist..."
 msgstr "心愿单…"
 
-#: app/templates/browse.html:49
+#: app/templates/browse.html:52
 msgid "Add to wishlist"
 msgstr "加入心愿单"
 
-#: app/templates/browse.html:50
+#: app/templates/browse.html:53
 msgid "Remove from wishlist"
 msgstr "移出心愿单"
 
-#: app/templates/browse.html:60
+#: app/templates/browse.html:63
 msgid "Type or pick a series..."
 msgstr "输入或选择系列…"
 
-#: app/templates/browse.html:70 app/templates/browse.html:85
+#: app/templates/browse.html:73 app/templates/browse.html:88
 #: app/templates/logs.html:63 app/templates/music.html:36
 msgid "Clear"
 msgstr "清除"
 
-#: app/templates/browse.html:77
+#: app/templates/browse.html:80
 msgid "Choose…"
 msgstr "选择…"
 
-#: app/templates/browse.html:94
+#: app/templates/browse.html:97
 msgid "Type or pick a tag..."
 msgstr "输入或选择标签…"
 
-#: app/templates/browse.html:103
+#: app/templates/browse.html:106
 msgid "Add tag"
 msgstr "添加标签"
 
-#: app/templates/browse.html:105 app/templates/fragments/item_tags.html:11
+#: app/templates/browse.html:108 app/templates/fragments/item_tags.html:11
 msgid "Remove tag"
 msgstr "移除标签"
 
-#: app/templates/browse.html:108
+#: app/templates/browse.html:111
 msgid "Delete Selected"
 msgstr "删除所选"
 
-#: app/templates/browse.html:120 app/templates/fragments/settings/data.html:299
+#: app/templates/browse.html:123 app/templates/fragments/settings/data.html:299
 #: app/templates/fragments/settings/library.html:11
 msgid "Collection"
 msgstr "藏品"
 
-#: app/templates/browse.html:124
+#: app/templates/browse.html:127
 msgid "Grid view"
 msgstr "网格视图"
 
-#: app/templates/browse.html:128
+#: app/templates/browse.html:131
 msgid "List view"
 msgstr "列表视图"
 
-#: app/templates/browse.html:144
+#: app/templates/browse.html:147
 msgid "Tap items to select them for bulk actions such as moving, type/status/series changes, tagging, or deleting."
 msgstr "点选条目即可批量操作：移动、修改类型/状态/系列、打标签或删除。"
 
-#: app/templates/browse.html:149
+#: app/templates/browse.html:152
 msgid "Select All"
 msgstr "全选"
 
-#: app/templates/browse.html:150
+#: app/templates/browse.html:153
 msgid "Deselect All"
 msgstr "取消全选"
 
-#: app/templates/browse.html:160
+#: app/templates/browse.html:163
 msgid "Columns"
 msgstr "列"
 
-#: app/templates/browse.html:179
+#: app/templates/browse.html:182
 msgid "Reset to defaults"
 msgstr "恢复默认"
 
-#: app/templates/browse.html:189
+#: app/templates/browse.html:192
 msgid "Filters"
 msgstr "筛选"
 
-#: app/templates/browse.html:193 app/templates/browse.html:201
+#: app/templates/browse.html:196 app/templates/browse.html:204
 msgid "Search..."
 msgstr "搜索…"
 
-#: app/templates/browse.html:214
+#: app/templates/browse.html:217
 #: app/templates/fragments/filter_counts_oob.html:14
 msgid "All Types"
 msgstr "全部类型"
 
-#: app/templates/browse.html:228
+#: app/templates/browse.html:231
 #: app/templates/fragments/filter_counts_oob.html:38
 msgid "All Locations"
 msgstr "全部位置"
 
-#: app/templates/browse.html:243
+#: app/templates/browse.html:246
 #: app/templates/fragments/filter_counts_oob.html:27
 #: app/templates/series.html:33
 msgid "All"
 msgstr "全部"
 
-#: app/templates/browse.html:244
+#: app/templates/browse.html:247
 #: app/templates/fragments/filter_counts_oob.html:28 app/templates/home.html:32
 #: app/templates/stats.html:16
 msgid "Owned"
 msgstr "已拥有"
 
-#: app/templates/browse.html:245
+#: app/templates/browse.html:248
 #: app/templates/fragments/filter_counts_oob.html:29
 #: app/templates/fragments/item_card.html:7
 #: app/templates/fragments/item_row.html:51
@@ -3207,67 +3213,66 @@ msgstr "已拥有"
 msgid "Wishlist"
 msgstr "心愿单"
 
-#: app/templates/browse.html:246
+#: app/templates/browse.html:249
 #: app/templates/fragments/filter_counts_oob.html:30
 msgid "Not owned or wishlisted"
 msgstr "未拥有且不在心愿单"
 
-#: app/templates/browse.html:255
+#: app/templates/browse.html:258
 msgid "All Items"
 msgstr "全部条目"
 
-#: app/templates/browse.html:256
+#: app/templates/browse.html:259
 msgid "Lent Out"
 msgstr "已借出"
 
-#: app/templates/browse.html:266
+#: app/templates/browse.html:269
 #: app/templates/fragments/filter_counts_oob.html:76
 msgid "All Statuses"
 msgstr "全部状态"
 
-#: app/templates/browse.html:279
+#: app/templates/browse.html:282
 msgid "All Tags"
 msgstr "全部标签"
 
-#: app/templates/browse.html:292
+#: app/templates/browse.html:295
 msgid "All Languages"
 msgstr "全部语言"
 
-#: app/templates/browse.html:307
+#: app/templates/browse.html:310
 #: app/templates/fragments/filter_counts_oob.html:54
 msgid "All Sources"
 msgstr "全部来源"
 
-#: app/templates/browse.html:322
+#: app/templates/browse.html:325
 msgid "Most Recent"
 msgstr "最新在前"
 
-#: app/templates/browse.html:323
+#: app/templates/browse.html:326
 msgid "Oldest First"
 msgstr "最早在前"
 
-#: app/templates/browse.html:324
+#: app/templates/browse.html:327
 msgid "Title A–Z"
 msgstr "标题 A–Z"
 
-#: app/templates/browse.html:325
+#: app/templates/browse.html:328
 msgid "Title Z–A"
 msgstr "标题 Z–A"
 
-#: app/templates/browse.html:328
+#: app/templates/browse.html:331
 msgid "Year (Newest)"
 msgstr "年份（从新到旧）"
 
-#: app/templates/browse.html:329
+#: app/templates/browse.html:332
 msgid "Year (Oldest)"
 msgstr "年份（从旧到新）"
 
-#: app/templates/browse.html:342
+#: app/templates/browse.html:345
 msgid "Clear all"
 msgstr "全部清除"
 
 #: app/templates/copy_locator.html:2 app/templates/copy_locator.html:6
-#: app/templates/fragments/item_copies.html:104
 msgid "Find this copy"
 msgstr ""
 
@@ -5716,7 +5721,7 @@ msgstr "手动添加"
 msgid "No books found for \"%(query)s\". Try a different search."
 msgstr "没有找到“%(query)s”相关的图书，请换个关键词。"
 
-#: app/templates/fragments/card_credit.html:6
+#: app/templates/fragments/card_credit.html:9
 #, python-format
 msgid "Full credit: %(credit)s"
 msgstr ""
@@ -5897,6 +5902,11 @@ msgstr "册"
 #: app/templates/fragments/item_copies.html:101
 msgid "Print labels for this item"
 msgstr "打印此条目的条码标签"
+
+#: app/templates/fragments/item_copies.html:104
+#, python-format
+msgid "Find this copy — #%(n)s"
+msgstr ""
 
 #: app/templates/fragments/item_copies.html:110
 msgid "Location for the new copy"

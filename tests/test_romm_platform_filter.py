@@ -87,3 +87,15 @@ def test_subpath_filter_link_contract(db, viewer_client, platforms, with_base_pa
     response = viewer_client.get('/browse?romm_platform=11')
     assert _ids(response.text) == [platforms[0]]
     assert f'hx-get="{with_base_path}/api/search"' in response.text
+
+
+def test_feature_off_selection_can_still_be_cleared(viewer_client, platforms):
+    """The chip's x blanks the hidden input and fires change; with RomM off the
+    input must still carry the request, or the filter can only be cleared by
+    "Clear all" (diff review of #236)."""
+    off("romm")
+    html = viewer_client.get("/browse?romm_platform=11").text
+    hidden = re.search(r'<input type="hidden" name="romm_platform"[^>]*>', html)
+    assert hidden, "feature-off selection should render as a hidden input"
+    assert 'hx-trigger="change"' in hidden.group(0)
+    assert "/api/search" in hidden.group(0)

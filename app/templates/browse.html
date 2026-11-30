@@ -9,6 +9,9 @@
         <li data-nojs-item-id="{{ item.id }}"><a class="text-shelf-accent hover:underline" href="{{ base_path }}/item/{{ item.id }}">{{ item.title }}</a>{% include "fragments/card_credit.html" %}</li>
         {% endfor %}
     </ul>
+    {% if filtered_total > items|length %}
+    <p class="mt-4 text-sm text-shelf-muted">{{ _('Showing the first %(shown)s of %(total)s items. Search, filters and the rest of the collection need JavaScript.', shown=items|length, total=filtered_total) }}</p>
+    {% endif %}
 </noscript>
 <div x-data="browsePage" data-initial-query="{{ initial_query or '' }}" class="flex flex-col">
     <!-- Bulk Action Bar. order-last + sticky, not fixed: it takes its own height in the

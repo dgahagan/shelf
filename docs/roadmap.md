@@ -17,15 +17,15 @@ building it. *Exploring* means the idea is accepted but the shape is not.
 
 ## Homelab integration
 
-**Planned.** Shelf should behave like the rest of your stack. The first part shipped in 0.74.0.
+**Planned.** Shelf should behave like the rest of your stack. Tokens shipped in 0.74.0 and the read API in 0.98.0; single sign-on is what remains.
 
 - **API tokens and a dashboard document — shipped in 0.74.0.** Read-only
   tokens you make from your account menu, `GET /api/v1/stats`, and tested
   recipes for Homepage and Home Assistant. See
   [Homelab integration](homelab-integration.md).
-- **The rest of the read API** — items, loans, wishlist, series and upcoming
-  releases under the same tokens, with a published schema. A stable
-  read-mostly surface that will not move under you.
+- **The rest of the read API — shipped in 0.98.0.** Items, loans, the
+  wishlist, series and upcoming releases under the same tokens, with a
+  published schema and a promise that v1 only grows. See [API](API.md).
 - **SSO via OIDC** ([#89](https://github.com/dgahagan/shelf/issues/89)) — sign in
   with the identity provider you already run instead of Shelf keeping its own
   user list. This one builds on the account rework in *Multi-user & households*,
@@ -95,11 +95,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.98.0](https://github.com/dgahagan/shelf/releases/tag/v0.98.0) | **A read-only JSON API for your collection.** Scripts and dashboards can list and filter items (the wishlist is `?owned=0`), read one item with its copies and cover, and list open loans, series gaps and upcoming releases, with an OpenAPI schema to load into Postman or Bruno. Answers @sudo-rpaisley's #224. |
 | [0.97.0](https://github.com/dgahagan/shelf/releases/tag/v0.97.0) | **Copy notes, a Keyboard Shortcuts menu entry, and Spanish ISBN lookup.** Each physical copy has its own multiline notes, the account menu opens the shortcut help, and 978-84 / 979-13 ISBNs look up the Biblioteca Nacional de España first. From @sudo-rpaisley and @KoxAlen. Cover images now need a signed-in session, and a share link serves covers only for its own items. |
 | [0.96.0](https://github.com/dgahagan/shelf/releases/tag/v0.96.0) | **Scan: Save anyway and + Another copy; the whole interface in Italian.** An unknown barcode can be filed as an Unresolved item, a duplicate scan can add a copy, search finds games and discs by barcode, and the last Italian strings are translated. Shelf also now refuses requests started by other sites, subdomains or ports, and oversized uploads. Contributed by @samuel-hartenstein and @vjandrea. |
 | [0.95.0](https://github.com/dgahagan/shelf/releases/tag/v0.95.0) | **Share links reach your whole library.** A long list is split into pages of 500 with Previous and Next links, and the header counts the whole list. Reported by @morcousw. |
 | [0.94.0](https://github.com/dgahagan/shelf/releases/tag/v0.94.0) | **Paste a cover URL in the cover review queue.** A link to a public HTTPS image becomes the cover and the queue moves to the next item, like a pick or an upload; on a phone the URL field now wraps so you can see what you pasted. Requested by @morcousw. |
-| [0.93.0](https://github.com/dgahagan/shelf/releases/tag/v0.93.0) | **Series numbers kept as typed.** `44a`, `3.6-8` and `3.10` are stored and shown as written, sort naturally (3.9 before 3.10), and survive CSV export and re-import; CSV import also reads `Series #`, `series_number` and `series_index` headers. Reported by @morcousw. |
 ---
 
 ## Suggesting something

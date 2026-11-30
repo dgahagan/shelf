@@ -22,15 +22,19 @@ New here? Start with **[Installation](installation.md)**, then
 | Doc | What it covers |
 |---|---|
 | [Getting started](user-guide/getting-started.md) | Setup wizard, your first scan, the main screens |
+| [Go to page](user-guide/page-launcher.md) | The page launcher: the Go to page button and Ctrl/Cmd+K |
 | [Home](user-guide/home.md) | The collection overview Shelf opens on, and how it differs from Browse |
 | [Scanning](user-guide/scanning.md) | Camera and USB/Bluetooth scanners, the 8 scan modes, media-type detection and Auto, title search, Add by hand |
 | [Editing barcodes](user-guide/editing-barcodes.md) | Scanning or typing a retail UPC/EAN on the item edit page |
 | [Photo Intake](user-guide/photo-intake.md) | Bulk-add from a shelf photo: vision backends, tiling, cost, reviewing results |
 | [Browse & search](user-guide/browse-and-search.md) | Filters, views, sorting, tags, bulk editing |
+| [Creator links](user-guide/creator-captions.md) | The creator link under each Browse card, and when it stays plain text |
+| [RomM platform filter](user-guide/romm-platform-filter.md) | Filtering Browse by the RomM platform an item is saved under |
 | [Items](user-guide/items.md) | The item page, editing, covers, synopses, status (read, watched, played), locations, merging |
 | [Music](user-guide/music.md) | Cataloguing exact releases from MusicBrainz: formats, track lists, multi-disc, identifiers |
 | [Periodicals](user-guide/periodicals.md) | Magazines as publication plus issue, and what a 977 barcode resolves to |
 | [Locations](user-guide/locations.md) | Nested locations: creating, moving, renaming and deleting them, and what a full path means |
+| [Finding a copy](user-guide/finding-a-copy.md) | Find this copy: one copy's recorded location, its parents and its neighbours in Arrange order |
 | [Shelf Fill](user-guide/shelf-fill.md) | Rapid placement: keep a shelf selected and scan items onto it one after another |
 | [Copy labels](user-guide/labels.md) | Barcodes for individual copies: assigning codes, printing Avery label sheets, what each Scan mode does with one |
 | [Audits](user-guide/audits.md) | Shelf and whole-library audits from Scan → Inventory: the report, marking copies missing, what clears a mark |

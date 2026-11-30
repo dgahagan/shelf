@@ -237,6 +237,8 @@ document.body.addEventListener('showToast', function(e) {
         var tag = document.activeElement.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
         // Leave Ctrl/Cmd/Alt combos to the browser (Ctrl+S, Ctrl+B, Ctrl+/ ...).
+        // One deliberate exception lives in page-launcher.js: Ctrl/Cmd+K opens
+        // Go to page, the launcher convention, and only outside edit fields.
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         if (e.key === '/' ) { e.preventDefault(); var q = document.querySelector('[name="q"]'); if (q) q.focus(); }
         else if (e.key === 's') { window.location.href = shelfUrl('/scan'); }
