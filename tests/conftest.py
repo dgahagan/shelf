@@ -125,6 +125,11 @@ def _isolated_db(tmp_path, monkeypatch):
     import app.services.librarything as librarything_mod
     librarything_mod.reset_cache()
 
+    # Reset the body-limit ceiling table (G13). It holds module constants, so
+    # it only leaks to a test that patches one of them after the table built.
+    import app.body_limit as body_limit_mod
+    body_limit_mod.reset_cache()
+
     # Reset the IGDB token cache — otherwise one test's cached OAuth token
     # leaks into the next test's credential pair.
     import app.services.igdb as igdb_mod

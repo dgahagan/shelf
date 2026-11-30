@@ -113,8 +113,12 @@ its home.
   had.
 
   **Edit** on a row opens that copy in place, where you can set its location,
-  condition, acquired date, source, price, provenance and its own copy
-  barcode. Condition is free text with a list of suggestions (New, Fine, Good,
+  condition, acquired date, source, price, provenance, its own copy barcode
+  and **Notes** for that particular copy (an inscription or damage, for example).
+  Notes can contain several lines, and clearing the box clears that copy's note.
+  They are separate from the shared item's notes and stay unsaved when you use
+  **Assign code**; **Save** applies them and **Cancel** leaves the stored note alone.
+  Condition is free text with a list of suggestions (New, Fine, Good,
   Fair, Poor, Ex-library) — type anything else if you grade your own way.
   Moving a copy to a different shelf clears the position it had on the old one.
   A copy barcode belongs to one copy across your whole collection: reusing one

@@ -10,6 +10,7 @@ from starlette.responses import StreamingResponse
 
 from app import browse_filters
 from app import i18n
+from app.i18n import NC_
 from app import nav
 from app.auth import require_role
 
@@ -661,6 +662,10 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
 
 
 
+#: The tag "Save anyway" files an unidentified scan under (library language).
+UNRESOLVED_TAG = NC_("tag", "Unresolved")
+
+
 @router.post("/items/manual")
 async def manual_add(request: Request, _=Depends(require_role("editor"))):
     """Manually add an item with optional cover upload. Returns HTMX fragment."""
@@ -668,6 +673,13 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
     form = await request.form()
 
     title = form.get("title", "").strip()
+    # "Save anyway" on a not_found card: file the bare code now, tagged so it
+    # can be found and completed later, rather than lose the scan.
+    unresolved = form.get("unresolved") == "1"
+    tags_raw = form.get("tags") or ""
+    if unresolved:
+        title = title or form.get("isbn", "").strip()
+        tags_raw = ";".join(t for t in (tags_raw, i18n.library_pgettext("tag", UNRESOLVED_TAG)) if t)
     if not title:
         return templates.TemplateResponse(
             request, "fragments/scan_result.html",
@@ -748,7 +760,7 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
             # replaced also sat outside the lock above.
             wishlist = {"owned": 0, "wishlisted": True} if mode == "wishlist" else {}
             try:
-                with tags_svc.default_tags(form.get("tags") or ""), \
+                with tags_svc.default_tags(tags_raw), \
                         item_write.default_reading_status(form.get("reading_status") or ""):
                     item_id = insert_item(
                         db,
@@ -815,7 +827,7 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
     try:
         cover_file = form.get("cover")
         if cover_file and hasattr(cover_file, "read"):
-            content = await cover_file.read()
+            content = await cover_file.read(covers.MAX_COVER_SIZE + 1)
             if content and len(content) > 100:
                 cover_path = covers.save_uploaded_cover(item_id, content)
 
@@ -902,7 +914,7 @@ async def copy_template(item_id: int, _=Depends(require_role("editor"))):
     with get_db() as db:
         fields = item_template.copyable_fields(db, item_id)
     if fields is None:
-        return JSONResponse({"error": "Not found"}, status_code=404)
+        return JSONResponse({"error": i18n.gettext("Not found")}, status_code=404)
     return JSONResponse(fields)
 
 
@@ -1064,7 +1076,7 @@ async def merge_items(request: Request, _=Depends(require_role("admin"))):
         keep_id = int(data.get("keep_id", 0))
         merge_ids = [int(i) for i in data.get("merge_ids", [])]
     except (ValueError, TypeError):
-        return {"ok": False, "message": "Invalid item IDs"}
+        return {"ok": False, "message": i18n.gettext("Invalid item IDs")}
 
     if not keep_id or not merge_ids:
         return {"ok": False, "message": i18n.gettext("Specify keep_id and merge_ids")}
@@ -1219,7 +1231,7 @@ async def update_item(request: Request, item_id: int, _=Depends(require_role("ed
         ).fetchone()
         # Missing or in Trash — a stale edit form must not write to either.
         if row is None:
-            return HTMLResponse("Not found", status_code=404)
+            return HTMLResponse(i18n.gettext("Not found"), status_code=404)
         old_series_name = row["series_name"]
 
         # #87: the edit form re-posts every named control on every save,
@@ -1317,7 +1329,7 @@ async def set_reading_status(request: Request, item_id: int, status: str = Form(
     with get_db() as db:
         old = db.execute("SELECT reading_status, date_started FROM items_live WHERE id = ?", (item_id,)).fetchone()
         if not old:
-            return HTMLResponse("Not found", status_code=404)
+            return HTMLResponse(i18n.gettext("Not found"), status_code=404)
 
         updates = {"reading_status": reading_status}
 
@@ -1411,7 +1423,7 @@ async def fetch_synopsis(item_id: int, _=Depends(require_role("editor"))):
         hc_token = get_setting(db, "hardcover_token")
         google_api_key = get_setting(db, "google_books_api_key")
     if not item:
-        return {"ok": False, "message": "Item not found"}
+        return {"ok": False, "message": i18n.gettext("Item not found")}
 
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         desc = await synopsis_svc.fetch_description(
@@ -1425,7 +1437,7 @@ async def fetch_synopsis(item_id: int, _=Depends(require_role("editor"))):
                 (desc, item_id),
             )
         return {"ok": True}
-    return {"ok": False, "message": "No synopsis found"}
+    return {"ok": False, "message": i18n.gettext("No synopsis found")}
 
 
 @router.get("/synopses/backfill/stream")
@@ -1481,7 +1493,7 @@ async def backfill_synopses_stream(request: Request, _=Depends(require_role("adm
             await queue.put({"type": "done", **results})
         except Exception:
             logger.exception("Synopsis backfill failed")
-            await queue.put({"type": "error", "message": "Synopsis backfill failed — check server logs"})
+            await queue.put({"type": "error", "message": i18n.gettext("Synopsis backfill failed — check server logs")})
 
     async def event_stream():
         task = asyncio.create_task(run_backfill())
@@ -1544,7 +1556,7 @@ async def test_igdb_key(request: Request, _=Depends(require_role("admin"))):
             client_id = client_id or get_setting(db, "igdb_client_id")
             client_secret = client_secret or get_setting(db, "igdb_client_secret")
     if not client_id or not client_secret:
-        return {"ok": False, "message": "Both Client ID and Client Secret are required"}
+        return {"ok": False, "message": i18n.gettext("Both Client ID and Client Secret are required")}
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         return await igdb.test_credentials(client_id, client_secret, client)
 

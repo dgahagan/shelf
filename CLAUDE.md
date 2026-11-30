@@ -96,9 +96,9 @@ What follows here is only the spine you need without a read.
 Middleware, outermost first — this order is load-bearing arithmetic for every new
 or changed route:
 
-`SecurityHeadersMiddleware` → `RateLimitMiddleware` → `AuthMiddleware` → `CSRFMiddleware`
+`BodyLimitMiddleware` → `SecurityHeadersMiddleware` → `RateLimitMiddleware` → `AuthMiddleware` → `CSRFMiddleware`
 
-With `SHELF_BASE_PATH` set, `BasePathHeadersMiddleware` (`app/base_path.py`) sits outside all four and prefixes redirect headers; it is not installed at the default.
+`BodyLimitMiddleware` (`app/body_limit.py`, pure ASGI) answers 413 before any stage reads a body; a new upload route needs a row in its ceiling table (`tests/test_body_limit_table.py` fails without one). `CSRFMiddleware` refuses a foreign request by fetch metadata (`Sec-Fetch-Site`, else `Origin`) before its token check — a test that sends neither header sees only the token check. With `SHELF_BASE_PATH` set, `BasePathHeadersMiddleware` (`app/base_path.py`) sits outside all five and prefixes redirect headers; it is not installed at the default.
 
 Rate limiting is disabled by `SHELF_DISABLE_RATE_LIMIT` (the test fixtures rely on
 it). `templates.TemplateResponse` is wrapped in main.py to auto-inject `user` and

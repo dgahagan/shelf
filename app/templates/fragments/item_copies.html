@@ -65,8 +65,9 @@
 {%- set details = [] %}
 {%- for value in [copy.condition, copy.acquired_date, copy.acquisition_source] %}{% if value %}{{ details.append(value) or '' }}{% endif %}{% endfor %}
 {%- if copy.acquisition_price is not none %}{{ details.append(copy.acquisition_price|money) or '' }}{% endif %}
-{%- for value in [copy.provenance, copy.notes] %}{% if value %}{{ details.append(value) or '' }}{% endif %}{% endfor %}
+{%- if copy.provenance %}{{ details.append(copy.provenance) or '' }}{% endif %}
 {%- for detail in details %} · {{ detail }}{% endfor %}
+{%- if copy.notes %} · <span class="whitespace-pre-wrap wrap-anywhere">{{ copy.notes }}</span>{% endif %}
 {%- endmacro %}
 {#- The missing mark (decision 17: core, not behind a module) and, for an
     editor, the Found control that clears it. Rendered in all three branches. -#}

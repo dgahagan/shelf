@@ -94,6 +94,12 @@
                    value="{{ copy.provenance or '' }}" maxlength="200"
                    class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text focus:ring-1 focus:ring-shelf-accent outline-hidden">
         </div>
+        <div class="sm:col-span-2">
+            <label for="copy-notes-{{ copy.id }}" class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Notes') }}</label>
+            <textarea id="copy-notes-{{ copy.id }}" name="notes" rows="3" maxlength="10000"
+                      class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text focus:ring-1 focus:ring-shelf-accent outline-hidden">
+{{ copy.notes or '' }}</textarea>
+        </div>
         <div class="sm:col-span-2 flex flex-wrap items-center gap-2">
             <button type="submit" data-testid="save-copy"
                     class="px-3 py-1 bg-shelf-accent/20 text-shelf-accent2 rounded-lg text-xs hover:bg-shelf-accent/30 transition-colors">{{ _('Save') }}</button>

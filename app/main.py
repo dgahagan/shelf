@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+import ipaddress
 import json
 import logging
 import os
@@ -8,6 +9,7 @@ import time
 from collections import OrderedDict
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI
 
@@ -50,6 +52,7 @@ from starlette.responses import JSONResponse, Response, RedirectResponse
 from app import browse_columns, browse_filters, i18n
 from app import config as app_config
 from app.base_path import BasePathHeadersMiddleware
+from app.body_limit import BodyLimitMiddleware
 from app.config import (
     COVERS_DIR,
     CREATOR_LABELS,
@@ -67,7 +70,7 @@ from app.services.national import SEARCH_LANGS
 from app.services import audnexus
 from app.services.browse_counts import source_label
 from app.database import init_db, get_db
-from app.routers import pages, items, item_copies, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_board_games, locations, location_order, platforms, settings, sync, checkouts, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1
+from app.routers import pages, items, item_copies, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_board_games, scan_copy, locations, location_order, platforms, settings, sync, checkouts, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1
 from app.routers import auth_routes
 # Aliased: `api_tokens` inside the middlewares is the service module.
 from app.routers import api_tokens as api_token_routes
@@ -116,7 +119,9 @@ def _cross_site_bounce(request: Request) -> Response | None:
     The session cookie is SameSite=Strict, so a browser withholds it on any
     navigation that starts on another site (a dashboard, a chat link). A
     same-origin `Refresh` makes the browser ask again with the cookie (#149).
-    Never on /api/: its GET event streams do real work and CSRF skips GETs.
+    Never on /api/: the CSRF stage refuses a foreign /api/ request of every
+    method (its GET event streams do real work), so a bounce there would only
+    re-request something that is refused anyway.
     """
     if request.method != "GET":
         return None
@@ -143,18 +148,56 @@ def _cross_site_bounce(request: Request) -> Response | None:
 
 # Methods that mutate state and must carry a CSRF token
 _CSRF_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+_DEFAULT_PORTS = {"https": 443, "http": 80}
+
+
+def _foreign_request(request: Request) -> bool:
+    """Did a page other than Shelf's own origin start this request?
+
+    `Sec-Fetch-Site` is set by the browser and cannot be forged by a page, so
+    it decides when present. Without it (an older browser, or plain HTTP, where
+    browsers omit fetch metadata) `Origin` host:port must equal `Host`; the
+    scheme is ignored because a TLS-terminating proxy changes it. With neither
+    header the request is a script or test client and keeps the token check.
+    Reads no cookie (G163).
+    """
+    site = request.headers.get("sec-fetch-site")
+    if site is not None:
+        return site not in ("same-origin", "none")
+    origin = request.headers.get("origin")
+    if origin is None:
+        return False
+    if origin == "null":
+        return True
+    try:
+        o = urlsplit(origin)
+        h = urlsplit("//" + request.headers.get("host", ""))
+        default = _DEFAULT_PORTS.get(o.scheme)
+        o_port, h_port = o.port or default, h.port or default
+    except ValueError:
+        return True
+    if not o.hostname or not h.hostname or o_port is None:
+        return True
+    return (o.hostname.lower(), o_port) != (h.hostname.lower(), h_port)
 
 
 class CSRFMiddleware(BaseHTTPMiddleware):
-    """Double-submit cookie CSRF protection for all state-mutating requests.
+    """Fetch-metadata gate, then double-submit cookie CSRF protection.
 
-    HTMX sends the X-CSRF-Token header (configured in base.html).  Standard
-    browser form submissions are also blocked unless the hidden _csrf field or
-    header matches the csrf_token cookie.
+    First, a request another site or port started (`_foreign_request`) is
+    refused when it mutates (any path, /login, /setup and /logout included)
+    or targets /api/ (any method: the GET event streams do real work).
+    Then HTMX sends the X-CSRF-Token header (configured in base.html), and
+    standard browser form submissions are blocked unless the hidden _csrf
+    field or header matches the csrf_token cookie.
     """
 
     async def dispatch(self, request: Request, call_next) -> Response:
         path = request.url.path
+
+        gated = request.method in _CSRF_METHODS or path == "/api" or path.startswith("/api/")
+        if gated and _foreign_request(request):
+            return Response("Cross-site request refused", status_code=403)
 
         # Only validate state-mutating methods on authenticated paths
         if request.method not in _CSRF_METHODS:
@@ -293,6 +336,19 @@ class AuthMiddleware(BaseHTTPMiddleware):
         return response
 
 
+def _network(ip: str) -> str:
+    """The bucket identity of a client address: IPv6 by /64, IPv4 in full."""
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    if addr.version == 6:
+        if addr.ipv4_mapped:
+            return str(addr.ipv4_mapped)
+        return str(ipaddress.ip_network((addr.packed, 64), strict=False))  # packed: drops any %zone
+    return str(addr)
+
+
 class RateLimitMiddleware(BaseHTTPMiddleware):
     """Simple in-memory per-IP rate limiter for API endpoints.
 
@@ -301,6 +357,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     """
 
     MAX_IPS = 1000
+    LOGIN_RPM = 10
 
     def __init__(self, app, requests_per_minute: int = 60):
         super().__init__(app)
@@ -319,6 +376,13 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
         ip = get_client_ip(request)
         now = time.time()
+
+        # Sign-in has its own bucket, keyed by network: browsing cannot lock a
+        # user out of signing in, and IPv6 hands each client a whole /64.
+        if request.method == "POST" and path in ("/login", "/setup"):
+            if not self._charge("login:" + _network(ip), now, self.LOGIN_RPM):
+                return Response("Rate limit exceeded", status_code=429)
+            return await call_next(request)
 
         # A bearer on /api/v1 draws on its own bucket, so a dashboard behind
         # the browser's proxy starves itself, not the UI. A refused bearer is
@@ -359,10 +423,10 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         window = now - 60
         return [t for t in self._hits.get(key, []) if t > window]
 
-    def _charge(self, key: str, now: float) -> bool:
+    def _charge(self, key: str, now: float, limit: int | None = None) -> bool:
         """Record one hit on `key`; False (and nothing recorded) when it is full."""
         hits = self._recent(key, now)
-        if len(hits) >= self.rpm:
+        if len(hits) >= (self.rpm if limit is None else limit):
             return False
         hits.append(now)
 
@@ -698,9 +762,14 @@ app.add_middleware(CSRFMiddleware)
 app.add_middleware(AuthMiddleware)
 app.add_middleware(RateLimitMiddleware, requests_per_minute=60)
 app.add_middleware(SecurityHeadersMiddleware)
+# Outside every stage that can read a body: refuses an oversized one with 413
+# first (app/body_limit.py). Pure ASGI, so it never buffers.
+app.add_middleware(BodyLimitMiddleware)
 # Outermost, and only when a sub-path is set (#165): prefixes the URL in every
 # Location / HX-Redirect / HX-Location / Refresh header, including the ones the
 # stages above return themselves. add_middleware prepends, so this line wins.
+# Request order, outermost first: [BasePathHeaders] -> BodyLimit ->
+# SecurityHeaders -> RateLimit -> Auth -> CSRF.
 if app_config.BASE_PATH:
     app.add_middleware(BasePathHeadersMiddleware, base_path=app_config.BASE_PATH)
 
@@ -895,6 +964,7 @@ app.include_router(api_v1.router)
 app.include_router(api_token_routes.router)
 app.include_router(share.router)
 app.include_router(item_copies.router)
+app.include_router(scan_copy.router)
 app.include_router(intake.router)
 app.include_router(archive.router)
 app.include_router(music.router)

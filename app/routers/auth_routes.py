@@ -38,6 +38,16 @@ async def login_page(request: Request):
     return templates.TemplateResponse(request, "login.html", {"error": None})
 
 
+def _log_name(username: str) -> str:
+    """A submitted username, made safe to write to the log.
+
+    Capped at 64 characters and passed through repr(), which escapes CR/LF and
+    other control characters and supplies the quotes.
+    """
+    out = repr(username[:64])
+    return out + " (truncated)" if len(username) > 64 else out
+
+
 @router.post("/login")
 async def login(request: Request, username: str = Form(...), password: str = Form(...)):
     templates = request.app.state.templates
@@ -50,14 +60,14 @@ async def login(request: Request, username: str = Form(...), password: str = For
     if not user:
         # One bcrypt verification on both known and unknown username paths.
         await run_in_threadpool(verify_password, "dummy", _DUMMY_PASSWORD_HASH)
-        logger.warning("Failed login attempt for username=%s from %s", username, get_client_ip(request))
+        logger.warning("Failed login attempt for username=%s from %s", _log_name(username), get_client_ip(request))
         return templates.TemplateResponse(
             request, "login.html",
             {"error": i18n.gettext("Invalid username or password")},
             status_code=401,
         )
     if not await run_in_threadpool(verify_password, password, user["password"]):
-        logger.warning("Failed login attempt for username=%s from %s", username, get_client_ip(request))
+        logger.warning("Failed login attempt for username=%s from %s", _log_name(username), get_client_ip(request))
         return templates.TemplateResponse(
             request, "login.html",
             {"error": i18n.gettext("Invalid username or password")},
@@ -67,7 +77,7 @@ async def login(request: Request, username: str = Form(...), password: str = For
     token = create_token(user["id"], user["username"], user["role"], user["display_name"], user["token_version"])
     response = RedirectResponse(url="/", status_code=303)
     set_auth_cookie(request, response, token)
-    logger.info("User '%s' logged in from %s", username, get_client_ip(request))
+    logger.info("User %s logged in from %s", _log_name(username), get_client_ip(request))
     return response
 
 
@@ -147,7 +157,7 @@ async def setup(
     token = create_token(user["id"], user["username"], user["role"], user["display_name"], user["token_version"])
     response = RedirectResponse(url="/", status_code=303)
     set_auth_cookie(request, response, token)
-    logger.info("Setup completed: admin user '%s' created", username)
+    logger.info("Setup completed: admin user %s created", _log_name(username))
     return response
 
 
@@ -175,11 +185,11 @@ async def create_user(
     username = username.strip()
     display_name = display_name.strip() or username
     if role not in ("admin", "editor", "viewer"):
-        return {"ok": False, "message": "Invalid role"}
+        return {"ok": False, "message": i18n.gettext("Invalid role")}
     if len(password) < 8:
-        return {"ok": False, "message": "Password must be at least 8 characters"}
+        return {"ok": False, "message": i18n.gettext("Password must be at least 8 characters")}
     if not username or len(username) < 2:
-        return {"ok": False, "message": "Username must be at least 2 characters"}
+        return {"ok": False, "message": i18n.gettext("Username must be at least 2 characters")}
 
     hashed = await run_in_threadpool(hash_password, password)
     try:
@@ -190,10 +200,10 @@ async def create_user(
             )
     except sqlite3.IntegrityError:
         logger.warning("Failed to create user '%s': username already exists", username)
-        return {"ok": False, "message": "Username already exists"}
+        return {"ok": False, "message": i18n.gettext("Username already exists")}
 
     logger.info("User '%s' created with role '%s'", username, role)
-    return {"ok": True, "message": f"User '{username}' created"}
+    return {"ok": True, "message": i18n.gettext("User '%(name)s' created") % {"name": username}}
 
 
 @router.post("/api/users/{user_id}/role")
@@ -204,19 +214,19 @@ async def update_user_role(
     _=Depends(require_role("admin")),
 ):
     if role not in ("admin", "editor", "viewer"):
-        return {"ok": False, "message": "Invalid role"}
+        return {"ok": False, "message": i18n.gettext("Invalid role")}
 
     current_user = request.state.user
     with get_db() as db:
         target = db.execute("SELECT id, role FROM users WHERE id = ?", (user_id,)).fetchone()
         if not target:
-            return {"ok": False, "message": "User not found"}
+            return {"ok": False, "message": i18n.gettext("User not found")}
 
         # Prevent demoting the last admin
         if target["role"] == "admin" and role != "admin":
             admin_count = db.execute("SELECT COUNT(*) as cnt FROM users WHERE role = 'admin'").fetchone()["cnt"]
             if admin_count <= 1:
-                return {"ok": False, "message": "Cannot demote the last admin"}
+                return {"ok": False, "message": i18n.gettext("Cannot demote the last admin")}
 
         db.execute(
             "UPDATE users SET role = ?, token_version = token_version + 1, updated_at = datetime('now') WHERE id = ?",
@@ -224,7 +234,7 @@ async def update_user_role(
         )
 
     logger.info("User id=%d role changed to '%s' by user '%s'", user_id, role, current_user["username"])
-    return {"ok": True, "message": "Role updated — user's sessions have been invalidated"}
+    return {"ok": True, "message": i18n.gettext("Role updated — user's sessions have been invalidated")}
 
 
 @router.post("/api/users/{user_id}/password")
@@ -235,20 +245,20 @@ async def reset_user_password(
     _=Depends(require_role("admin")),
 ):
     if len(password) < 8:
-        return {"ok": False, "message": "Password must be at least 8 characters"}
+        return {"ok": False, "message": i18n.gettext("Password must be at least 8 characters")}
 
     hashed = await run_in_threadpool(hash_password, password)
     with get_db() as db:
         target = db.execute("SELECT id FROM users WHERE id = ?", (user_id,)).fetchone()
         if not target:
-            return {"ok": False, "message": "User not found"}
+            return {"ok": False, "message": i18n.gettext("User not found")}
         db.execute(
             "UPDATE users SET password = ?, token_version = token_version + 1, updated_at = datetime('now') WHERE id = ?",
             (hashed, user_id),
         )
 
     logger.info("Password reset for user id=%d by admin", user_id)
-    return {"ok": True, "message": "Password updated — user's sessions have been invalidated"}
+    return {"ok": True, "message": i18n.gettext("Password updated — user's sessions have been invalidated")}
 
 
 @router.post("/api/account/password")
@@ -340,17 +350,17 @@ async def change_language(
 async def delete_user(request: Request, user_id: int, _=Depends(require_role("admin"))):
     current_user = request.state.user
     if current_user["id"] == user_id:
-        return {"ok": False, "message": "Cannot delete your own account"}
+        return {"ok": False, "message": i18n.gettext("Cannot delete your own account")}
 
     with get_db() as db:
         target = db.execute("SELECT id, role, token_version FROM users WHERE id = ?", (user_id,)).fetchone()
         if not target:
-            return {"ok": False, "message": "User not found"}
+            return {"ok": False, "message": i18n.gettext("User not found")}
 
         if target["role"] == "admin":
             admin_count = db.execute("SELECT COUNT(*) as cnt FROM users WHERE role = 'admin'").fetchone()["cnt"]
             if admin_count <= 1:
-                return {"ok": False, "message": "Cannot delete the last admin"}
+                return {"ok": False, "message": i18n.gettext("Cannot delete the last admin")}
 
         # A restore must outrank this user's sessions too, after the row is gone.
         db.execute(
@@ -361,4 +371,4 @@ async def delete_user(request: Request, user_id: int, _=Depends(require_role("ad
         db.execute("DELETE FROM users WHERE id = ?", (user_id,))
 
     logger.info("User id=%d deleted by admin '%s'", user_id, current_user["username"])
-    return {"ok": True, "message": "User deleted"}
+    return {"ok": True, "message": i18n.gettext("User deleted")}

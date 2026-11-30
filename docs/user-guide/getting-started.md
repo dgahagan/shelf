@@ -61,8 +61,9 @@ Shelf opens on **Home** — a read-only overview of your collection. Click
 
 Tabs you do not want can be hidden under **Settings → Library**.
 
-Press **?** on any page (or the **?** button, bottom left) for the keyboard
-shortcut list; **Escape** closes it.
+Open **Account menu → Keyboard Shortcuts**, press **?** on any page, or use the
+**?** button at the bottom left for the same shortcut list; **Escape** closes it.
+When opened from the account menu, closing the list returns focus to the menu button.
 
 Shelf follows your browser's language: German, Italian or Simplified Chinese,
 else English. **Account → Language** overrides that for your user, and

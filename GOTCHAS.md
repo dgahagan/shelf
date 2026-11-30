@@ -2523,21 +2523,16 @@ print('\n'.join(bad) or 'OK: every swap destination is explicit')
   `content = await cover_file.read(covers.MAX_COVER_SIZE + 1)`, with
   `save_uploaded_cover`'s existing `> MAX_COVER_SIZE` branch unchanged
   (`app/services/covers.py:100`).
-- **Three call sites still carry the unbounded shape, and this entry was
-  written knowing it** — the manual-add cover upload at `app/routers/items.py:820`, the **photo-intake upload at `intake.py:101`** (the largest payload
-  of the set, and the one a first pass at this entry missed), and the DB
-  restore at `settings.py:325` (lines as of 2026-10-01; the edit-save cover read
-  was bounded by plan `issue-127-refused-save-cover`, `c19f934`). The archive imports
-  were bounded by plan-soft-delete-export, and the CSV import before it. All were out of `feat/cover-picker`'s scope. **This is
-  G29's lesson repeating in advance: documenting a rule is not the same as
-  enforcing it**, and G29 shipped with two live violations of its own rule
-  still in the tree. If you are editing any of those three paths for another
-  reason, bound the read while you are there; do not leave this entry
-  describing a tree that mostly violates it. (Note the ceiling differs per
-  path — a CSV or archive import has no `MAX_COVER_SIZE` to reuse and needs
-  one chosen deliberately.)
-- **Verify:** the count of unbounded reads must go **down**, never up. Three
-  as of 2026-10-01:
+- **The last three call sites were bounded on 2026-11-29** (`4cb75a28`, plan
+  `request-edge-hardening`): the manual-add cover upload (`items.py`), the
+  photo-intake upload (`intake.py`) and the DB restore (`settings.py`, now
+  `MAX_RESTORE_SIZE`). This entry was written in 2026-08 knowing those three
+  violated it, and they stayed that way for three months — G29's lesson,
+  documenting a rule is not enforcing it. A per-route bound still runs only
+  after Starlette has parsed the form; the edge cap is `app/body_limit.py`,
+  and a new upload route needs a row there as well as `MAX + 1` here.
+- **Verify:** the count of unbounded reads must stay **zero** (zero as of
+  2026-11-29):
 
 ```bash
 grep -rn 'await [a-z_]*\.read()' app/routers/ | grep -vc 'read([^)]'
@@ -6861,6 +6856,62 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Evidence:** plan-triage codex-R2, `ad426fc3` (2026-11-28).
 - **Status:** documented. Lint candidate: a test whose docstring says "CSP" or
   "console" and calls only `assert_page_clean`.
+
+## G169 — When a pure-ASGI stage wants to stop the app mid-body by raising from `receive`
+
+- **Rule:** don't raise from a wrapped `receive` to abort a request. Send the
+  response yourself, hand the app `{"type": "http.disconnect"}` from then on,
+  drop every `send` the app makes afterwards, and suppress the exception the
+  app raises in reply — only once you have cut the body off.
+- **Why:** two layers rewrite the exception before it gets back to you.
+  `BaseHTTPMiddleware` pulls `receive` inside anyio task groups, so an
+  exception raised there comes back as a nested `ExceptionGroup`, which a plain
+  `except YourError` does not match. And FastAPI turns any exception other than
+  `HTTPException` raised while it parses a form or JSON body into a
+  `400 There was an error parsing the body` (`fastapi/routing.py`, the
+  `except Exception` around body parsing). So the same raise ends as a 500 on
+  one route and a 400 on another, and neither is the status you meant.
+- **Evidence:** plan `request-edge-hardening` T3, 2026-11-29 (`2d4b38e4`):
+  `BodyLimitMiddleware`'s first shape raised `_BodyTooLarge` from
+  `counting_receive`, and the chunked-body tests got an `ExceptionGroup`
+  traceback. Pinned by
+  `tests/test_body_limit.py::test_a_chunked_login_form_over_the_ceiling_is_413_not_400`
+  and `::test_a_chunked_body_over_the_ceiling_is_refused_inside_a_route`.
+- **Verify:** `grep -n "http.disconnect" app/body_limit.py` still matches.
+- **Status:** active.
+
+## G170 — When a unit test asserts an INFO row in `log_entries`
+
+- **Rule:** raise the `app` logger to INFO for that test
+  (`caplog.set_level(logging.INFO, logger="app")`) before the request, or the
+  row is never written and an assertion that it is *absent* or *bounded* passes
+  vacuously.
+- **Why:** under pytest the `app` logger's effective level is above INFO, so
+  `SQLiteHandler` receives WARNING records but never INFO ones. A test that
+  reads WARNING rows works, and the INFO sibling written beside it in the same
+  shape quietly reads an empty table.
+- **Evidence:** plan `request-edge-hardening` T6, 2026-11-29 (`264d6c81`):
+  the success-login and setup log lines are INFO.
+  `tests/test_login_log_bounds.py` uses an `info_logging` fixture for those
+  two cases.
+- **Verify:** `grep -n 'set_level(logging.INFO, logger="app")' tests/test_login_log_bounds.py`
+  still matches.
+- **Status:** active.
+
+## G171 — When a test forces an interval check by zeroing a `time.monotonic()` timestamp
+
+- **Rule:** to make "the interval has passed" true, set the stored timestamp to
+  `time.monotonic() - INTERVAL - 1`, never to `0.0`.
+- **Why:** `time.monotonic()` counts from an arbitrary point, which on Linux
+  is host boot. `0.0` means "long ago" only on a machine up for longer than
+  the interval. A workstation up for days passes; a fresh CI runner, up for
+  minutes, fails. The test is green locally and red only in CI.
+- **Evidence:** 0.96.0 release, 2026-11-29: two `tests/test_login_log_bounds.py`
+  prune tests set `log_handler._last_prune = 0.0` against a one-hour interval
+  and failed on the public `test` job after the sync push, before the tag.
+  Reproduced locally by pinning `time.monotonic` to 100.0.
+- **Verify:** `grep -rn '_last_prune", 0.0' tests/` prints nothing.
+- **Status:** active. Lint candidate (the grep above).
 
 ## Graveyard
 

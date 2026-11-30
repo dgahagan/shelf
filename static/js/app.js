@@ -205,25 +205,6 @@ document.body.addEventListener('showToast', function(e) {
 })();
 
 // --- Keyboard shortcuts ---
-document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') {
-        var shortcutModal = document.getElementById('shortcut-modal');
-        if (shortcutModal && !shortcutModal.classList.contains('hidden')) {
-            shortcutModal.classList.add('hidden');
-            return;
-        }
-    }
-
-    var tag = document.activeElement.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-    // Leave Ctrl/Cmd/Alt combos to the browser (Ctrl+S, Ctrl+B, Ctrl+/ ...).
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === '/' ) { e.preventDefault(); var q = document.querySelector('[name="q"]'); if (q) q.focus(); }
-    else if (e.key === 's') { window.location.href = shelfUrl('/scan'); }
-    else if (e.key === 'b') { window.location.href = shelfUrl('/browse'); }
-    else if (e.key === '?') { document.getElementById('shortcut-modal').classList.toggle('hidden'); }
-});
-
 // The shortcut-help controls are bound here by id. Shelf's script-src 'self'
 // CSP refuses inline onclick handlers, so they cannot live in the template. The
 // trigger's title is translated, so it is not a stable selector. Each surface
@@ -232,23 +213,59 @@ document.addEventListener('keydown', function(e) {
     var modal = document.getElementById('shortcut-modal');
     var trigger = document.getElementById('shortcut-help-trigger');
     var close = document.getElementById('shortcut-modal-close');
+    var menuTrigger = document.getElementById('account-menu-shortcuts');
+    var returnFocus = null;
+
+    function closeHelp() {
+        modal.classList.add('hidden');
+        if (returnFocus && returnFocus.isConnected) returnFocus.focus();
+        returnFocus = null;
+    }
+
+    function toggleHelp() {
+        if (!modal) return;
+        if (modal.classList.contains('hidden')) modal.classList.remove('hidden');
+        else closeHelp();
+    }
+
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
+            closeHelp();
+            return;
+        }
+
+        var tag = document.activeElement.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        // Leave Ctrl/Cmd/Alt combos to the browser (Ctrl+S, Ctrl+B, Ctrl+/ ...).
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === '/' ) { e.preventDefault(); var q = document.querySelector('[name="q"]'); if (q) q.focus(); }
+        else if (e.key === 's') { window.location.href = shelfUrl('/scan'); }
+        else if (e.key === 'b') { window.location.href = shelfUrl('/browse'); }
+        else if (e.key === '?') { toggleHelp(); }
+    });
 
     if (modal && trigger) {
-        trigger.addEventListener('click', function() {
-            modal.classList.toggle('hidden');
+        trigger.addEventListener('click', toggleHelp);
+    }
+
+    if (modal && menuTrigger) {
+        menuTrigger.addEventListener('click', function() {
+            // The menu action closes its dropdown. Return to its visible opener,
+            // not to the now-hidden menu item, whichever dismissal is used.
+            returnFocus = document.querySelector('[data-testid="account-menu-button"]');
+            modal.classList.remove('hidden');
+            if (close) close.focus();
         });
     }
 
     if (modal) {
         modal.addEventListener('click', function(e) {
-            if (e.target === modal) modal.classList.add('hidden');
+            if (e.target === modal) closeHelp();
         });
     }
 
     if (modal && close) {
-        close.addEventListener('click', function() {
-            modal.classList.add('hidden');
-        });
+        close.addEventListener('click', closeHelp);
     }
 })();
 
