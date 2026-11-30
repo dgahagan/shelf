@@ -83,7 +83,7 @@ async def retry_cover(item_id: int, _=Depends(require_role("editor"))):
             cover_path = await covers.download_cover(item_id, item["isbn"], None, None, client)
             if cover_path:
                 with get_db() as db:
-                    db.execute("UPDATE items SET cover_path = ? WHERE id = ?", (cover_path, item_id))
+                    covers.set_item_cover(db, item_id, cover_path, touch=True)
     if cover_path:
         return {"ok": True, "cover_path": cover_path}
     return {"ok": False, "message": i18n.gettext("No cover found")}
@@ -218,7 +218,7 @@ async def cover_select(
         from app.services.librarything import selected_provenance
         provenance = selected_provenance(edition_isbn, edition_language)
         with get_db() as db:
-            db.execute("UPDATE items SET cover_path = ?, cover_edition_isbn = NULL, cover_edition_language = NULL, updated_at = datetime('now') WHERE id = ?", (cover_path, item_id))
+            covers.set_item_cover(db, item_id, cover_path, touch=True)
             if provenance:
                 items_common.update_item_fields(db, item_id, {"cover_edition_isbn": provenance[0],
                                                            "cover_edition_language": provenance[1]})
@@ -288,10 +288,7 @@ async def cover_from_url(
         return resp
 
     with get_db() as db:
-        db.execute(
-            "UPDATE items SET cover_path = ?, cover_edition_isbn = NULL, cover_edition_language = NULL, updated_at = datetime('now') WHERE id = ?",
-            (cover_path, item_id),
-        )
+        covers.set_item_cover(db, item_id, cover_path, touch=True)
     resp = HTMLResponse("")
     resp.headers["HX-Trigger"] = items_common._toast_header("Cover updated")
     if return_to != "edit":
@@ -333,10 +330,7 @@ async def cover_upload(request: Request, item_id: int, _=Depends(require_role("e
         return resp
 
     with get_db() as db:
-        db.execute(
-            "UPDATE items SET cover_path = ?, cover_edition_isbn = NULL, cover_edition_language = NULL, updated_at = datetime('now') WHERE id = ?",
-            (cover_path, item_id),
-        )
+        covers.set_item_cover(db, item_id, cover_path, touch=True)
     resp = HTMLResponse("")
     resp.headers["HX-Trigger"] = items_common._toast_header("Cover updated")
     resp.headers["HX-Redirect"] = f"/item/{item_id}"

@@ -46,36 +46,42 @@ def _no_retry_timeouts(call):
     return call.kwargs.get("retry_timeouts", False) is False
 
 
+@pytest.fixture
+def fake_fetch_capped():
+    """Cover downloads read through `outbound.fetch_capped` (SR-covers T3)."""
+    with patch("app.services.outbound.fetch_capped", new=AsyncMock()) as m:
+        yield m
+
+
 class TestCoversDownload:
     """covers._download — the one site in this task that opts in (R3 pin)."""
 
-    async def test_routes_through_fetch_with_retry_timeouts(self, tmp_path, fake_fetch):
+    async def test_routes_through_fetch_with_retry_timeouts(self, fake_fetch_capped):
         jpeg = b"\xff\xd8\xff" + b"\x00" * 2000
         url = "https://covers.openlibrary.org/b/id/1-L.jpg"
-        fake_fetch.return_value = StubResponse(200, url=url, content=jpeg)
+        fake_fetch_capped.return_value = (StubResponse(200, url=url), jpeg)
         client = object()
-        dest = tmp_path / "1.jpg"
 
-        ok = await covers._download(url, dest, client)
+        ok = await covers._download(url, "1.jpg", client)
 
         assert ok is True
-        assert dest.read_bytes() == jpeg
-        call = fake_fetch.await_args
-        assert call.args == (client, "GET", url)
+        assert (covers.COVERS_DIR / "1.jpg").read_bytes() == jpeg
+        call = fake_fetch_capped.await_args
+        assert call.args == (client, url)
+        assert call.kwargs.get("max_bytes") == covers.MAX_COVER_SIZE
         assert call.kwargs.get("follow_redirects") is True
         assert call.kwargs.get("retry_timeouts") is True
 
-    async def test_g11_rejects_untrusted_final_url(self, tmp_path, fake_fetch):
+    async def test_g11_rejects_untrusted_final_url(self, fake_fetch_capped):
         """Regression pin: a 200 that lands on an unlisted host is rejected."""
         jpeg = b"\xff\xd8\xff" + b"\x00" * 2000
-        fake_fetch.return_value = StubResponse(200, url="https://evil.example/x.jpg", content=jpeg)
+        fake_fetch_capped.return_value = (StubResponse(200, url="https://evil.example/x.jpg"), jpeg)
         client = object()
-        dest = tmp_path / "1.jpg"
 
-        ok = await covers._download("https://covers.openlibrary.org/b/id/1-L.jpg", dest, client)
+        ok = await covers._download("https://covers.openlibrary.org/b/id/1-L.jpg", "1.jpg", client)
 
         assert ok is False
-        assert not dest.exists()
+        assert not (covers.COVERS_DIR / "1.jpg").exists()
 
 
 class TestCoversSearchByTitle:
@@ -208,16 +214,16 @@ class TestTmdb:
 
 
 class TestFetchPreviewCover:
-    async def test_routes_without_retry_timeouts(self, tmp_path, monkeypatch, fake_fetch):
-        monkeypatch.setattr(items_common.covers, "COVERS_DIR", tmp_path)
+    async def test_routes_without_retry_timeouts(self, fake_fetch_capped):
         content = b"\xff\xd8\xff" + b"\x00" * 2000
-        fake_fetch.return_value = StubResponse(200, content=content)
+        url = "https://images-na.ssl-images-amazon.com/images/P/0441172717.01._SCLZZZZZZZ_SX500_.jpg"
+        fake_fetch_capped.return_value = (StubResponse(200, url=url), content)
         client = object()
 
         result = await items_common._fetch_preview_cover("9780441172719", client)
 
         assert result == "covers/preview_9780441172719.jpg"
-        call = fake_fetch.await_args
-        assert call.args[:2] == (client, "GET")
+        call = fake_fetch_capped.await_args
+        assert call.args[0] is client
         assert call.kwargs.get("follow_redirects") is True
         assert _no_retry_timeouts(call)

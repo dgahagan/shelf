@@ -39,6 +39,7 @@ from app import i18n
 from app import config
 from app.services import isbn as isbn_svc
 from app.services import item_copies
+from app.services import covers
 from app.services import lists
 from app.services.covers import MAX_COVER_SIZE, MIN_COVER_SIZE, _looks_like_image
 from app.services import item_write
@@ -979,9 +980,7 @@ def _install_cover(reader: ArchiveReader, item_id: int, arcname: str) -> bool:
     data = reader.read_cover(arcname)
     if data is None:
         return False
-    config.COVERS_DIR.mkdir(parents=True, exist_ok=True)
-    (config.COVERS_DIR / f"{item_id}.jpg").write_bytes(data)
-    return True
+    return covers.store_cover(f"{item_id}.jpg", data) is not None
 
 
 def _sql_now(db) -> str:
@@ -1760,10 +1759,7 @@ def apply_plan(db, reader: ArchiveReader, plan: dict, selection: dict | None = N
                     elif twin["cover_path"]:
                         pass  # the user's own cover survives the re-import
                     elif _install_cover(reader, twin_id, cover_arcname):
-                        db.execute(
-                            "UPDATE items SET cover_path = ?, cover_edition_isbn = NULL, cover_edition_language = NULL WHERE id = ?",
-                            (f"covers/{twin_id}.jpg", twin_id),
-                        )
+                        covers.set_item_cover(db, twin_id, f"covers/{twin_id}.jpg", touch=False)
                         covers_installed += 1
                 continue
 
@@ -1809,10 +1805,7 @@ def apply_plan(db, reader: ArchiveReader, plan: dict, selection: dict | None = N
                         if not replacing:
                             deselected["covers"] += 1
                     elif _install_cover(reader, real_id, cover_arcname):
-                        db.execute(
-                            "UPDATE items SET cover_path = ?, cover_edition_isbn = NULL, cover_edition_language = NULL WHERE id = ?",
-                            (f"covers/{real_id}.jpg", real_id),
-                        )
+                        covers.set_item_cover(db, real_id, f"covers/{real_id}.jpg", touch=False)
                         if replacing:
                             covers_replaced += 1
                         else:
@@ -1949,10 +1942,7 @@ def apply_plan(db, reader: ArchiveReader, plan: dict, selection: dict | None = N
                         # the row as still trashed, and would answer False.
                         pass
                     elif _install_cover(reader, real_id, cover_arcname):
-                        db.execute(
-                            "UPDATE items SET cover_path = ?, cover_edition_isbn = NULL, cover_edition_language = NULL WHERE id = ?",
-                            (f"covers/{real_id}.jpg", real_id),
-                        )
+                        covers.set_item_cover(db, real_id, f"covers/{real_id}.jpg", touch=False)
                         covers_installed += 1
         except Exception as e:
             errors.append(f"Archive item {archive_id} ({item.get('title', '?')!r}): {e}")

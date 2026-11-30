@@ -37,7 +37,7 @@
             <div>
                 <div class="cover-card bg-shelf-card rounded-lg overflow-hidden border border-shelf-border shadow-lg" data-cover-shape="{{ cover_shape(item.media_type) }}">
                     {% if item.cover_path %}
-                    <img src="{{ base_path }}/{{ item.cover_path }}" alt="" loading="lazy">
+                    <img src="{{ base_path }}/share/{{ link.token }}/cover/{{ item.id }}" alt="" loading="lazy">
                     {% else %}
                     <div class="w-full h-full flex items-center justify-center p-3">
                         <span class="text-sm text-shelf-muted text-center leading-snug">{{ item.title }}</span>

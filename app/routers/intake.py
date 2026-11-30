@@ -469,8 +469,7 @@ async def _confirm_one(
         cover_path = await covers._download_to_item(item_id, cover_url, client)
         if cover_path:
             with get_db() as db:
-                db.execute(
-                    "UPDATE items SET cover_path = ?, cover_edition_isbn = NULL, cover_edition_language = NULL WHERE id = ?", (cover_path, item_id))
+                covers.set_item_cover(db, item_id, cover_path, touch=False)
 
     if meta:
         lookup = "matched"

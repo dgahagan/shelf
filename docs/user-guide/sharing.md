@@ -15,6 +15,12 @@ reading status, or anything about users. It's a cover wall with titles.
 
 - URLs carry an unguessable 128-bit token (`/share/<token>`).
 - Pages are `noindex` so search engines skip them, and rate-limited per IP.
+- Covers on a shared page come through the link itself
+  (`/share/<token>/cover/<id>`), and only for items the link shows. A link
+  cannot fetch the cover of anything outside its list, an item in Trash, or
+  any other cover in your library — those stay behind sign-in. The cover
+  requests do not count against the page's rate limit, so a long page loads
+  every cover.
 - **Revoke** any link from the same card; the URL dies immediately. Create a
   new one whenever you like.
 - Links are live: the page reflects your library at view time, so a

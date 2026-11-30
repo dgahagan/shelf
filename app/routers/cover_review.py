@@ -177,10 +177,9 @@ def render_card(request, db, item, pos: int, total: int, **extra):
 
 @router.get("/cover-review")
 async def cover_review_page(request: Request, _=Depends(require_role("editor"))):
-    """The queue page. Not under any `_SKIP_AUTH_PREFIXES` entry — which is the
-    whole reason this route is `/cover-review` and not `/covers/review`:
-    `main.py:86` skips auth and CSRF under `/covers/`, and `main.py:477` mounts
-    it as StaticFiles ahead of every router."""
+    """The queue page. `/cover-review`, not `/covers/review`: `/covers` is
+    mounted as StaticFiles (main.py) ahead of every router, so a page under it
+    would be shadowed by the static handler and never reach this route."""
     templates = request.app.state.templates
     with get_db() as db:
         total = queue_total(db)

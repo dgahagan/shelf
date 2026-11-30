@@ -375,27 +375,18 @@ class TestTheSearchRouteExists:
 
 class TestAuthorization:
     def test_the_page_is_not_reachable_unauthenticated(self, client, db):
-        """The regression test for the /covers/ skip-prefix trap.
+        """The queue page is a route, not a file under the /covers mount.
 
-        `main.py:86` lists /covers/ in _SKIP_AUTH_PREFIXES and `:477` mounts it
-        as StaticFiles ahead of every router, so a page at /covers/review would
-        have bypassed AuthMiddleware entirely AND been shadowed by the static
-        handler. The proof is the CONTRAST, asserted by request rather than by
-        reading main.py: our route is intercepted by the auth middleware, while
-        a genuinely skip-prefixed path is not.
+        `/covers` is mounted as StaticFiles ahead of every router, so a page
+        at /covers/review would be shadowed by the static handler. (Until
+        SR-covers it would also have skipped auth; /covers/ now needs a
+        session.) Asserted by request: unauthenticated, the route is intercepted
+        by the auth middleware and shows nothing of the queue.
         """
         ours = client.get("/cover-review", follow_redirects=False)
         assert ours.status_code == 303, "auth middleware must intercept this route"
         assert ours.headers["location"] in ("/login", "/setup")
         assert "Covers needing attention" not in ours.text
-
-        # A path that IS under the skip prefix never reaches the auth middleware,
-        # so it is answered by the static mount instead of being redirected.
-        skipped = client.get("/covers/nothing-here.jpg", follow_redirects=False)
-        assert skipped.status_code != 303, (
-            "/covers/ is auth-skipped and statically mounted — this is exactly "
-            "why the queue's page must not live under it"
-        )
 
     def test_the_api_is_not_reachable_unauthenticated(self, client, db):
         """Also intercepted before the route. The status differs by install

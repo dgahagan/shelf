@@ -159,11 +159,7 @@ async def _file_game(
             cover_path = await covers._download_to_item(item_id, cover_url, client)
         if cover_path:
             with get_db() as db:
-                db.execute(
-                    "UPDATE items SET cover_path = ?, cover_edition_isbn = NULL, "
-                    "cover_edition_language = NULL WHERE id = ?",
-                    (cover_path, item_id),
-                )
+                covers.set_item_cover(db, item_id, cover_path, touch=False)
 
     status = restore_report.restored_status(item_id, "wishlisted" if mode == "wishlist" else "added")
     items_common._log_scan(log_key, MEDIA_TYPE, status, item_id, mode)
@@ -443,9 +439,5 @@ async def refresh_board_game(item_id: int, _=Depends(require_role("editor"))):
             cover_path = await covers._download_to_item(item_id, cover_url, client)
             if cover_path:
                 with get_db() as db:
-                    db.execute(
-                        "UPDATE items SET cover_path = ?, cover_edition_isbn = NULL, "
-                        "cover_edition_language = NULL WHERE id = ?",
-                        (cover_path, item_id),
-                    )
+                    covers.set_item_cover(db, item_id, cover_path, touch=False)
     return _refresh_reply(i18n.gettext("Updated from BoardGameGeek"), True, item_id)

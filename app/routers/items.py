@@ -834,19 +834,14 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
         # If no upload, check for preview cover from scan, then try Amazon —
         # unless this restored a row that keeps its stored cover.
         if not cover_path and isbn13 and not restore_report.keeps_stored_cover(item_id):
-            preview_path = covers.COVERS_DIR / f"preview_{isbn13}.jpg"
-            if preview_path.exists():
-                # Rename preview to permanent cover
-                dest = covers.COVERS_DIR / f"{item_id}.jpg"
-                preview_path.rename(dest)
-                cover_path = f"covers/{item_id}.jpg"
-            else:
+            cover_path = covers.promote_preview(isbn13, item_id)
+            if not cover_path:
                 async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
                     cover_path = await covers.download_cover(item_id, isbn13, None, None, client)
 
         if cover_path:
             with get_db() as db:
-                db.execute("UPDATE items SET cover_path = ?, cover_edition_isbn = NULL, cover_edition_language = NULL WHERE id = ?", (cover_path, item_id))
+                covers.set_item_cover(db, item_id, cover_path, touch=False)
     except Exception:
         logger.warning(
             "manual add %s: cover could not be saved", item_id, exc_info=True

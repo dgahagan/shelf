@@ -166,22 +166,18 @@ def _save_item(metadata: dict, isbn13: str, media_type: str, location_id: int | 
         )
 
 async def _fetch_preview_cover(isbn13: str, client: httpx.AsyncClient) -> str | None:
-    """Try to grab an Amazon cover preview for manual-add fallback."""
-    from app.services import outbound
+    """Try to grab an Amazon cover preview for manual-add fallback.
 
+    Through the shared downloader (G11: final-URL check, capped read, image
+    check). Timeout retries stay off: this runs on the scan request (#27).
+    """
     isbn10 = isbn_svc.isbn13_to_isbn10(isbn13)
     if not isbn10:
         return None
     preview_url = f"https://images-na.ssl-images-amazon.com/images/P/{isbn10}.01._SCLZZZZZZZ_SX500_.jpg"
-    try:
-        resp = await outbound.fetch(client, "GET", preview_url, follow_redirects=True)
-        if resp.status_code == 200 and len(resp.content) > 1000:
-            tmp_path = covers.COVERS_DIR / f"preview_{isbn13}.jpg"
-            covers.COVERS_DIR.mkdir(parents=True, exist_ok=True)
-            tmp_path.write_bytes(resp.content)
-            return f"covers/preview_{isbn13}.jpg"
-    except Exception:
-        pass
+    name = f"preview_{isbn13}.jpg"
+    if await covers._download(preview_url, name, client, retry_timeouts=False):
+        return f"covers/{name}"
     return None
 
 async def _search_isbn_for_item(title: str, authors: str | None, client) -> tuple[str | None, str | None]:
@@ -303,10 +299,7 @@ async def resolve_missing_cover(
 
     if cover_path:
         with get_db() as db:
-            db.execute(
-                "UPDATE items SET cover_path = ?, cover_edition_isbn = NULL, cover_edition_language = NULL, updated_at = datetime('now') WHERE id = ?",
-                (cover_path, item_id),
-            )
+            covers.set_item_cover(db, item_id, cover_path, touch=True)
             if edition:
                 update_item_fields(db, item_id, {"cover_edition_isbn": edition["edition_isbn"],
                                                  "cover_edition_language": edition["edition_language"]})
@@ -671,7 +664,7 @@ async def _scan_upc(request: Request, templates, upc_code: str, media_type: str,
             cover_path = await covers._download_to_item(item_id, metadata["cover_url"], client)
         if cover_path:
             with get_db() as db:
-                db.execute("UPDATE items SET cover_path = ?, cover_edition_isbn = NULL, cover_edition_language = NULL WHERE id = ?", (cover_path, item_id))
+                covers.set_item_cover(db, item_id, cover_path, touch=False)
 
     status = restore_report.restored_status(item_id, "wishlisted" if mode == "wishlist" else "added")
     _log_scan(upc_norm, media_type, status, item_id, mode)
@@ -862,7 +855,7 @@ async def _scan_upc_game(request: Request, templates, upc_norm: str, product: di
             cover_path = await covers._download_to_item(item_id, cover_url, client)
         if cover_path:
             with get_db() as db:
-                db.execute("UPDATE items SET cover_path = ?, cover_edition_isbn = NULL, cover_edition_language = NULL WHERE id = ?", (cover_path, item_id))
+                covers.set_item_cover(db, item_id, cover_path, touch=False)
 
     status = restore_report.restored_status(item_id, "wishlisted" if mode == "wishlist" else "added")
     _log_scan(upc_norm, "video_game", status, item_id, mode)

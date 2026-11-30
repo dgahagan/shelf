@@ -1,4 +1,7 @@
 import logging
+import os
+import re
+import tempfile
 from urllib.parse import urlparse
 
 import httpx
@@ -36,24 +39,23 @@ ALLOWED_COVER_SUFFIXES = (".us.archive.org",)
 
 async def download_cover(item_id: int, isbn: str | None, cover_url: str | None, cover_id: int | None, client: httpx.AsyncClient, hardcover_cover_url: str | None = None) -> str | None:
     """Download a cover image and return the relative path, or None on failure."""
-    COVERS_DIR.mkdir(parents=True, exist_ok=True)
-    dest = COVERS_DIR / f"{item_id}.jpg"
+    name = f"{item_id}.jpg"
 
     # Try Open Library cover by cover ID first (best quality)
     if cover_id:
         url = f"https://covers.openlibrary.org/b/id/{cover_id}-L.jpg"
-        if await _download(url, dest, client):
+        if await _download(url, name, client):
             return f"covers/{item_id}.jpg"
 
     # Try Open Library cover by ISBN
     if isbn:
         url = f"https://covers.openlibrary.org/b/isbn/{isbn}-L.jpg"
-        if await _download(url, dest, client):
+        if await _download(url, name, client):
             return f"covers/{item_id}.jpg"
 
     # Try Hardcover cover image
     if hardcover_cover_url and is_allowed_cover_url(hardcover_cover_url):
-        if await _download(hardcover_cover_url, dest, client):
+        if await _download(hardcover_cover_url, name, client):
             return f"covers/{item_id}.jpg"
 
     # Try the DNB/MVB cover service for German-group ISBNs (probe 2026-08-20:
@@ -61,7 +63,7 @@ async def download_cover(item_id: int, isbn: str | None, cover_url: str | None, 
     # non-German ISBNs never pay the extra call
     if isbn and isbn.startswith("9783"):
         url = f"https://portal.dnb.de/opac/mvb/cover?isbn={isbn}"
-        if await _download(url, dest, client):
+        if await _download(url, name, client):
             return f"covers/{item_id}.jpg"
 
     # Try Amazon product image (reliable for most books, but only for 978-prefix ISBNs)
@@ -69,12 +71,12 @@ async def download_cover(item_id: int, isbn: str | None, cover_url: str | None, 
         isbn10 = _isbn13_to_isbn10_for_amazon(isbn)
         if isbn10 != isbn:  # only if conversion succeeded
             url = f"https://images-na.ssl-images-amazon.com/images/P/{isbn10}.01._SCLZZZZZZZ_SX500_.jpg"
-            if await _download(url, dest, client):
+            if await _download(url, name, client):
                 return f"covers/{item_id}.jpg"
 
     # Try provided cover URL (e.g., from Google Books)
     if cover_url and is_allowed_cover_url(cover_url):
-        if await _download(cover_url, dest, client):
+        if await _download(cover_url, name, client):
             return f"covers/{item_id}.jpg"
 
     # Last resort for Portuguese-group ISBNs: the National Library's own scan
@@ -84,7 +86,7 @@ async def download_cover(item_id: int, isbn: str | None, cover_url: str | None, 
     # place.
     if isbn and national.provider_for(isbn) is porbase:
         url = await porbase.cover_url(isbn, client)
-        if url and await _download(url, dest, client):
+        if url and await _download(url, name, client):
             return f"covers/{item_id}.jpg"
 
     return None
@@ -118,22 +120,120 @@ def validate_uploaded_cover(content: bytes) -> bool:
     return _looks_like_image(content)
 
 
+# The only file names a cover may have: an item's cover, or a scan preview
+# keyed by its ISBN-13. Anything else — a traversal, another extension, a temp
+# file — is refused before a byte is written.
+_COVER_NAME = re.compile(r"(\d+|preview_\d{13})\.jpg")
+
+
+def store_cover(name: str, content: bytes, *, min_size: int = MIN_COVER_SIZE) -> str | None:
+    """Validate `content` and write it as `COVERS_DIR/<name>`. The one cover writer.
+
+    Every byte that lands in the covers directory comes through here (a test
+    pins it). Refuses — returns None and writes nothing — a name outside
+    `_COVER_NAME`, a body under `min_size` or over `MAX_COVER_SIZE`, and a
+    body without image magic bytes. On accept, writes a temp file in the same
+    directory and `os.replace`s it onto the target, so a reader (a `/covers/`
+    revalidation mid-download) never sees half a file, and a failed write
+    leaves the previous cover intact. Returns `covers/<name>`.
+
+    Logs at DEBUG only (G3): the archive import calls this inside
+    `apply_plan`'s write transaction, where an INFO+ record would stall on
+    the log handler's second connection.
+    """
+    if not _COVER_NAME.fullmatch(name):
+        logger.debug("Cover write refused: bad name %r", name)
+        return None
+    if len(content) < min_size or len(content) > MAX_COVER_SIZE or not _looks_like_image(content):
+        logger.debug("Cover write refused for %s: size=%d bytes or not an image", name, len(content))
+        return None
+    COVERS_DIR.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=COVERS_DIR, prefix=".", suffix=".part")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(content)
+        # mkstemp creates 0600; the files it replaces were written 0644.
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, COVERS_DIR / name)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+    return f"covers/{name}"
+
+
+def cover_file(cover_path: str):
+    """The file a stored `cover_path` names, or None.
+
+    Accepts only `covers/<name>` with a name `store_cover` could have written,
+    and only when that file exists — so a route serving a stored path never
+    serves anything outside the covers directory.
+    """
+    prefix = "covers/"
+    if not cover_path.startswith(prefix):
+        return None
+    name = cover_path[len(prefix):]
+    if not _COVER_NAME.fullmatch(name):
+        return None
+    path = COVERS_DIR / name
+    return path if path.is_file() else None
+
+
+def promote_preview(isbn13: str, item_id: int) -> str | None:
+    """Move a scan's preview cover onto the item's cover. Returns the path, or None.
+
+    The preview's bytes were validated when `store_cover` wrote them, so this
+    is a rename within the directory, not a second write.
+    """
+    preview = COVERS_DIR / f"preview_{isbn13}.jpg"
+    if not _COVER_NAME.fullmatch(preview.name) or not preview.is_file():
+        return None
+    os.replace(preview, COVERS_DIR / f"{item_id}.jpg")
+    return f"covers/{item_id}.jpg"
+
+
+def set_item_cover(db, item_id: int, cover_path: str, *, touch: bool) -> None:
+    """The one writer of `items.cover_path` (the remove route aside).
+
+    Points the item at `cover_path` and clears the edition provenance columns,
+    which described the old cover. `touch` also stamps `updated_at`, which
+    Cover Review orders by. Runs on the caller's `db`: it opens no connection
+    (the archive import calls it inside one transaction) and logs nothing.
+    Two literal statements so the raw-UPDATE guard in tests can read them.
+    """
+    if touch:
+        db.execute(
+            "UPDATE items SET cover_path = ?, cover_edition_isbn = NULL, cover_edition_language = NULL, "
+            "updated_at = datetime('now') WHERE id = ?",
+            (cover_path, item_id),
+        )
+    else:
+        db.execute(
+            "UPDATE items SET cover_path = ?, cover_edition_isbn = NULL, cover_edition_language = NULL WHERE id = ?",
+            (cover_path, item_id),
+        )
+
+
 def write_uploaded_cover(item_id: int, content: bytes) -> str:
     """Write already-validated cover bytes to `{item_id}.jpg`. Returns the relative path.
 
-    Does no validation: the caller must have passed `content` through
-    `validate_uploaded_cover` first. The two are separate so a route that may
-    still refuse the save (#127) can validate early and write last, leaving
-    the existing cover untouched when it refuses.
+    The caller has passed `content` through `validate_uploaded_cover` first.
+    The two are separate so a route that may still refuse the save (#127) can
+    validate early and write last, leaving the existing cover untouched when
+    it refuses. `store_cover` validates again; a refusal here means the
+    caller skipped that step, so it raises rather than return None.
     """
-    COVERS_DIR.mkdir(parents=True, exist_ok=True)
-    (COVERS_DIR / f"{item_id}.jpg").write_bytes(content)
-    return f"covers/{item_id}.jpg"
+    path = store_cover(f"{item_id}.jpg", content)
+    if path is None:
+        raise ValueError("cover refused")
+    return path
 
 
 def save_uploaded_cover(item_id: int, content: bytes) -> str | None:
     """Save an uploaded cover image. Returns relative path or None."""
-    return write_uploaded_cover(item_id, content) if validate_uploaded_cover(content) else None
+    return store_cover(f"{item_id}.jpg", content)
 
 
 async def search_book_covers(
@@ -532,17 +632,36 @@ async def _download_to_item(item_id: int, url: str, client: httpx.AsyncClient) -
     """Download a URL as the cover for an item. Returns relative path or None."""
     if not is_allowed_cover_url(url):
         return None
-    COVERS_DIR.mkdir(parents=True, exist_ok=True)
-    dest = COVERS_DIR / f"{item_id}.jpg"
-    if await _download(url, dest, client):
+    if await _download(url, f"{item_id}.jpg", client):
         return f"covers/{item_id}.jpg"
     return None
 
 
-async def _download(url: str, dest, client: httpx.AsyncClient) -> bool:
-    """Download an image URL to dest. Returns True on success."""
+# Open Library answers a missing cover with a 1x1 pixel, so a provider
+# download needs a real floor; an upload keeps the lower MIN_COVER_SIZE.
+_DOWNLOAD_MIN_SIZE = 1000
+
+
+async def _download(
+    url: str,
+    name: str,
+    client: httpx.AsyncClient,
+    *,
+    min_size: int = _DOWNLOAD_MIN_SIZE,
+    retry_timeouts: bool = True,
+) -> bool:
+    """Download an image URL as `COVERS_DIR/<name>`. Returns True on success.
+
+    The body is read with a running cap (`outbound.fetch_capped`), so nothing
+    past `MAX_COVER_SIZE` is buffered, and written through `store_cover`,
+    which refuses a non-image (an allow-listed host's HTML error page) and
+    writes atomically.
+    """
     try:
-        resp = await outbound.fetch(client, "GET", url, follow_redirects=True, retry_timeouts=True)
+        resp, content = await outbound.fetch_capped(
+            client, url, max_bytes=MAX_COVER_SIZE,
+            follow_redirects=True, retry_timeouts=retry_timeouts,
+        )
         if resp.status_code != 200:
             logger.debug("Cover download failed for %s: HTTP %d", url, resp.status_code)
             return False
@@ -551,13 +670,10 @@ async def _download(url: str, dest, client: httpx.AsyncClient) -> bool:
         if not is_allowed_cover_url(final_url):
             logger.warning("Cover redirect to untrusted domain: %s -> %s", url, final_url)
             return False
-        content = resp.content
-        # Open Library returns a 1x1 pixel for missing covers
-        if len(content) < 1000 or len(content) > MAX_COVER_SIZE:
-            logger.debug("Cover download rejected for %s: size=%d bytes", url, len(content))
+        if content is None:
+            logger.debug("Cover download rejected for %s: over %d bytes", url, MAX_COVER_SIZE)
             return False
-        dest.write_bytes(content)
-        return True
+        return store_cover(name, content, min_size=min_size) is not None
     except Exception:
         logger.debug("Cover download error for %s", url, exc_info=True)
         return False

@@ -110,7 +110,14 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 
 
 _SKIP_AUTH_PATHS = frozenset({"/login", "/setup", "/logout", "/health", "/sw.js"})
-_SKIP_AUTH_PREFIXES = ("/static/", "/covers/", "/share/")
+# Two lists, two decisions — edit one and the other does not move with it.
+# Auth skips the vendored assets and the public share pages. /covers/ is not
+# here: covers need a session of any role (SR-covers), and a share page's
+# covers come through /share/{token}/cover/{id}, scoped to its link.
+_SKIP_AUTH_PREFIXES = ("/static/", "/share/")
+# CSRF's token check skips the same two. Nothing under /covers/ mutates
+# (StaticFiles answers a POST with 405), so it needs no exemption here either.
+_SKIP_CSRF_PREFIXES = ("/static/", "/share/")
 
 
 def _cross_site_bounce(request: Request) -> Response | None:
@@ -202,7 +209,7 @@ class CSRFMiddleware(BaseHTTPMiddleware):
         # Only validate state-mutating methods on authenticated paths
         if request.method not in _CSRF_METHODS:
             return await call_next(request)
-        if path in _SKIP_AUTH_PATHS or path.startswith(_SKIP_AUTH_PREFIXES):
+        if path in _SKIP_AUTH_PATHS or path.startswith(_SKIP_CSRF_PREFIXES):
             return await call_next(request)
 
         from app.auth import read_cookie
@@ -349,6 +356,9 @@ def _network(ip: str) -> str:
     return str(addr)
 
 
+_SHARE_COVER_PATH = re.compile(r"/share/[^/]+/cover/\d+")
+
+
 class RateLimitMiddleware(BaseHTTPMiddleware):
     """Simple in-memory per-IP rate limiter for API endpoints.
 
@@ -371,6 +381,12 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
         # Only rate-limit API and auth endpoints
         path = request.url.path
+        # A share page's covers are not charged (SR-covers): one page lazily
+        # loads up to SHARE_PAGE_SIZE (500) of them against 60/min, so charging
+        # them breaks the page. The share link's 128-bit token is the defence;
+        # the page itself, /share/{token}, is still charged below.
+        if _SHARE_COVER_PATH.fullmatch(path):
+            return await call_next(request)
         if not (path.startswith(("/api/", "/share/")) or path in ("/login", "/setup")):
             return await call_next(request)
 
@@ -918,10 +934,25 @@ class CacheControlStaticFiles(StaticFiles):
 static_dir = Path(__file__).parent.parent / "static"
 app.mount("/static", CacheControlStaticFiles(directory=str(static_dir)), name="static")
 
+class PrivateStaticFiles(CacheControlStaticFiles):
+    """`private, no-cache`: revalidated every load, and never kept by a shared cache.
+
+    For the /covers mount only. Covers sit behind a session now (SR-covers), so
+    a proxy must not keep a copy to hand to the next visitor; /static stays
+    plain `no-cache`.
+    """
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "private, no-cache"
+        return response
+
+
 # Serve cached covers from data volume (same staleness bug: covers are
-# overwritten in place at a stable path, so they need revalidation too)
+# overwritten in place at a stable path, so they need revalidation too).
+# Behind AuthMiddleware: /covers/ is not in _SKIP_AUTH_PREFIXES.
 COVERS_DIR.mkdir(parents=True, exist_ok=True)
-app.mount("/covers", CacheControlStaticFiles(directory=str(COVERS_DIR)), name="covers")
+app.mount("/covers", PrivateStaticFiles(directory=str(COVERS_DIR)), name="covers")
 
 # Health check (unauthenticated, for container orchestration)
 @app.get("/health")

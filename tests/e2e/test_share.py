@@ -8,8 +8,11 @@ pytestmark = pytest.mark.e2e
 
 
 def test_share_link_full_lifecycle(live_server, browser, authed_page):
-    insert_item(live_server["data_dir"], title="Share Me", isbn="9789050000192", owned=0,
-                wishlisted=True)
+    item = insert_item(live_server["data_dir"], title="Share Me", isbn="9789050000192", owned=0,
+                       wishlisted=True)
+    # A decodable image (codex-R1: not test_archive's _JPEG, which does not decode).
+    from tests.e2e.test_base_path import _seed_cover
+    _seed_cover(live_server["data_dir"], item)
 
     # Create a wishlist link on the settings Data tab
     authed_page.goto(f"{live_server['url']}/settings")
@@ -31,6 +34,10 @@ def test_share_link_full_lifecycle(live_server, browser, authed_page):
     ctx = browser.new_context()
     try:
         page = attach_page_guard(ctx.new_page())
+        # G168: assert_page_clean sees page errors only, so collect these here.
+        responses, console_errors = [], []
+        page.on("response", lambda r: responses.append((r.url, r.status)))
+        page.on("console", lambda m: m.type == "error" and console_errors.append(m.text))
         page.add_init_script(
             "window.__cspViolations = [];"
             "document.addEventListener('securitypolicyviolation', function(e) {"
@@ -42,6 +49,22 @@ def test_share_link_full_lifecycle(live_server, browser, authed_page):
         expect(page.locator("body")).to_contain_text("E2E Gift List")
         expect(page.locator("body")).to_contain_text("Share Me")
         assert page.evaluate("window.__cspViolations") == []
+
+        # SR-covers: the page's own <img> (G164) loads the cover through the
+        # link-scoped route, not /covers/.
+        cover = page.locator(f'img[src$="/share/{token}/cover/{item}"]')
+        expect(cover).to_be_visible(timeout=10_000)
+        # G21: evaluate, not wait_for_function — decode() settles once the bytes arrive.
+        assert cover.evaluate("(img) => img.decode().then(() => img.naturalWidth)") > 0
+        cover_hits = [s for u, s in responses if u.endswith(f"/share/{token}/cover/{item}")]
+        assert cover_hits and all(s == 200 for s in cover_hits)
+        assert not [u for u, s in responses if s >= 500]
+        assert not [u for u, _ in responses if "/covers/" in u]
+        assert console_errors == []
+
+        # The raw file stays behind a session (SR-covers T7).
+        raw = page.request.get(f"{live_server['url']}/covers/{item}.jpg", max_redirects=0)
+        assert raw.status == 303
 
         # Revoke in the admin session; public access dies
         with authed_page.expect_navigation():

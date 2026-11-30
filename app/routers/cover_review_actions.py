@@ -85,11 +85,7 @@ async def cover_review_select(
         from app.services.librarything import selected_provenance
         provenance = selected_provenance(edition_isbn, edition_language)
         with get_db() as db:
-            db.execute(
-                "UPDATE items SET cover_path = ?, cover_edition_isbn = NULL, cover_edition_language = NULL, updated_at = datetime('now') "
-                "WHERE id = ?",
-                (cover_path, item_id),
-            )
+            covers.set_item_cover(db, item_id, cover_path, touch=True)
             if provenance:
                 items_common.update_item_fields(db, item_id, {"cover_edition_isbn": provenance[0],
                                                            "cover_edition_language": provenance[1]})
@@ -154,10 +150,7 @@ async def cover_review_upload(
         return resp
 
     with get_db() as db:
-        db.execute(
-            "UPDATE items SET cover_path = ?, cover_edition_isbn = NULL, cover_edition_language = NULL, updated_at = datetime('now') WHERE id = ?",
-            (cover_path, item_id),
-        )
+        covers.set_item_cover(db, item_id, cover_path, touch=True)
         nxt = next_from_key(db, key)
         resp = render_card(request, db, nxt, pos + 1, total)
     resp.headers["HX-Trigger"] = items_common._toast_header("Cover updated")
@@ -201,10 +194,7 @@ async def cover_review_url(
         return resp
 
     with get_db() as db:
-        db.execute(
-            "UPDATE items SET cover_path = ?, cover_edition_isbn = NULL, cover_edition_language = NULL, updated_at = datetime('now') WHERE id = ?",
-            (cover_path, item_id),
-        )
+        covers.set_item_cover(db, item_id, cover_path, touch=True)
         nxt = next_from_key(db, key)
         resp = render_card(request, db, nxt, pos + 1, total)
     resp.headers["HX-Trigger"] = items_common._toast_header("Cover updated")

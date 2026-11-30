@@ -7,13 +7,13 @@ field set — never locations, loans, valuations, notes, or ISBNs.
 import secrets
 
 from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
 from app import i18n
 from app import features
 from app.auth import require_role
 from app.database import get_db
-from app.services import lists
+from app.services import covers, lists
 
 router = APIRouter()
 
@@ -38,28 +38,43 @@ def _page_number(raw: str, pages: int) -> int:
     return min(max(page, 1), pages)
 
 
+def _not_found() -> HTMLResponse:
+    """The one refusal both anonymous routes give, so their misses are the same bytes."""
+    return HTMLResponse(i18n.gettext("Not found"), status_code=404,
+                        headers={"X-Robots-Tag": "noindex"})
+
+
+def _link(db, token: str):
+    """The share link for `token`, or None — also None while Sharing is off.
+
+    With Sharing turned off, every token takes the unknown-token path: the
+    same statement, so the same bytes. An anonymous visitor must not learn
+    that sharing exists and is off (the design's decision f).
+    """
+    if not features.feature_enabled("share"):
+        return None
+    return db.execute("SELECT * FROM share_links WHERE token = ?", (token,)).fetchone()
+
+
+def _scope_where(link) -> str:
+    """The link's scope as a WHERE fragment over `items_live i`.
+
+    A WHERE string, not a bound parameter: "wishlist" means list membership
+    (#125), which is an EXISTS subquery, while "collection" is still
+    possession. Neither binds a value.
+    """
+    return lists.WISHLISTED_SQL if link["scope"] == "wishlist" else "i.owned = 1"
+
+
 @router.get("/share/{token}")
 async def share_page(request: Request, token: str, page: str = ""):
     templates = request.app.state.templates
-    # With Sharing turned off, every token takes the unknown-token path
-    # below: the same statement, so the same bytes. An anonymous visitor
-    # must not learn that sharing exists and is off (the design's decision f).
-    enabled = features.feature_enabled("share")
     with get_db() as db:
-        link = db.execute(
-            "SELECT * FROM share_links WHERE token = ?", (token,)
-        ).fetchone() if enabled else None
+        link = _link(db, token)
         if not link:
-            return HTMLResponse(i18n.gettext("Not found"), status_code=404,
-                                headers={"X-Robots-Tag": "noindex"})
+            return _not_found()
 
-        # The scope is a WHERE string, not a bound parameter: "wishlist" now
-        # means list membership (#125), which is an EXISTS subquery, while
-        # "collection" is still possession. Neither binds a value, so the page
-        # size and offset stay the only parameters.
-        scope_where = (
-            lists.WISHLISTED_SQL if link["scope"] == "wishlist" else "i.owned = 1"
-        )
+        scope_where = _scope_where(link)
         total = db.execute(
             f"SELECT COUNT(*) FROM items_live i WHERE {scope_where}"
         ).fetchone()[0]
@@ -68,9 +83,11 @@ async def share_page(request: Request, token: str, page: str = ""):
         current = _page_number(page, pages)
         # Minimal field set on purpose — see the plan doc's exposure rules.
         # `i.id` breaks title ties so a page seam never shows a row twice or
-        # drops it; it is ordered on, never selected.
+        # drops it, and names the cover in its scoped URL (SR-covers): the
+        # cover route checks the id against this link's scope, so an id shows
+        # nothing the page does not.
         items = db.execute(
-            "SELECT title, authors, cover_path, media_type, publish_year, "
+            "SELECT i.id, title, authors, cover_path, media_type, publish_year, "
             f"series_name, series_position, series_label FROM items_live i WHERE {scope_where} "
             "ORDER BY title COLLATE NOCASE, i.id LIMIT ? OFFSET ?",
             (size, (current - 1) * size),
@@ -90,6 +107,36 @@ async def share_page(request: Request, token: str, page: str = ""):
     )
     resp.headers["X-Robots-Tag"] = "noindex"
     return resp
+
+
+# GET and HEAD, as the /covers/ StaticFiles mount answered both (codex-R2).
+@router.api_route("/share/{token}/cover/{item_id}", methods=["GET", "HEAD"])
+async def share_cover(token: str, item_id: int):
+    """One cover from a share page, only if the item is in this link's scope.
+
+    Every miss — unknown token, Sharing off, out of scope, in Trash, no cover,
+    a stored path `covers.cover_file` refuses, a missing file — is
+    `_not_found()`, the share page's own refusal, so a visitor cannot tell
+    them apart. The file comes from the row's `cover_path`, never from the URL.
+    The limiter does not charge this path (main.py, RateLimitMiddleware): a
+    page lazily loads up to SHARE_PAGE_SIZE covers, and the token is the
+    defence.
+    """
+    with get_db() as db:
+        link = _link(db, token)
+        if not link:
+            return _not_found()
+        row = db.execute(
+            f"SELECT cover_path FROM items_live i WHERE i.id = ? AND ({_scope_where(link)})",
+            (item_id,),
+        ).fetchone()
+    path = covers.cover_file(row["cover_path"]) if row and row["cover_path"] else None
+    if path is None:
+        return _not_found()
+    return FileResponse(
+        path, media_type="image/jpeg",
+        headers={"X-Robots-Tag": "noindex", "Cache-Control": "private, no-cache"},
+    )
 
 
 @router.post("/api/share")

@@ -3,7 +3,7 @@
 [![Release](https://img.shields.io/github/v/release/dgahagan/shelf)](https://github.com/dgahagan/shelf/releases)
 [![Docker Pulls](https://img.shields.io/docker/pulls/dangahagan/shelf)](https://hub.docker.com/r/dangahagan/shelf)
 [![CI](https://github.com/dgahagan/shelf/actions/workflows/test.yml/badge.svg)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
-[![Unit tests](https://img.shields.io/badge/unit%20tests-7299%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
+[![Unit tests](https://img.shields.io/badge/unit%20tests-7372%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
 [![E2E tests](https://img.shields.io/badge/e2e%20tests-444%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
 [![License: AGPL-3.0](https://img.shields.io/github/license/dgahagan/shelf)](LICENSE)
 [![Translation status](https://hosted.weblate.org/widget/shelf-library/svg-badge.svg)](https://hosted.weblate.org/engage/shelf-library/)
@@ -276,8 +276,9 @@ for local development.
 Create public read-only links under Settings → Data → Sharing — a **wishlist
 link** for gift ideas or a **collection link** for browsing. Anyone with the
 URL sees titles, authors, covers, and series only (never locations, loans,
-values, notes, or ISBNs). Links are unguessable 128-bit tokens, rate-limited,
-marked `noindex`, and revocable at any time.
+values, notes, or ISBNs), and a link serves covers only for its own items.
+Links are unguessable 128-bit tokens, rate-limited, marked `noindex`, and
+revocable at any time.
 
 ### Administration
 - **Role-based access** — admin, editor, and viewer roles
@@ -430,6 +431,17 @@ Report targets default to `claude-sonnet-4-6`. Override with `MODEL=` for a deep
 ```bash
 make reports MODEL=claude-opus-4-6
 ```
+
+## Supporting Shelf
+
+Shelf is free, and it takes no donations. Bug reports, ideas and a star on
+GitHub are the thanks — they are also what make it better.
+
+If you would still like to give something, please give it to the
+[Internet Archive](https://archive.org/donate). It runs
+[Open Library](https://openlibrary.org), where most of Shelf's book data and
+cover images come from, so every scan leans on its servers. Your local library
+is an equally good choice.
 
 ## License
 

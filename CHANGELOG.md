@@ -6,18 +6,72 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.97.0] - 2026-11-29
+
+Shelf served every cover image to anyone who could reach it, signed in or not.
+Cover files are named by item number, so a stranger on your network could walk
+`/covers/1.jpg`, `/covers/2.jpg` and so on and see every item you own, including
+items in Trash and items no share link shows. They could also probe the
+previews of barcodes you scanned but never saved. Cover images now need a
+signed-in session, and a share link serves covers only for the items it shows.
+This release also brings two additions from
+[@sudo-rpaisley](https://github.com/sudo-rpaisley) and Spanish ISBN lookup from
+[@KoxAlen](https://github.com/KoxAlen).
+
+### Security
+
+- **Cover images need a signed-in session.** Any role can see them, as before.
+  Without a session, a cover request redirects to the sign-in page, and no image
+  is sent.
+- **A share link serves covers only for its own items.** A shared page now
+  loads each cover through the link itself. A link cannot fetch the cover of an
+  item outside its list, an item in Trash, or a scan preview. A revoked link, an
+  unknown link and an out-of-scope cover all get the same "not found" answer, so
+  the answer does not tell anyone which items exist. Cover requests do not count
+  against the share page's rate limit, so a long shared page still loads every
+  cover.
+- **Cover downloads are capped while they download.** Before, Shelf read a
+  whole download into memory and then checked its size. Now a cover from a
+  metadata source or Audiobookshelf stops at the size limit. Every saved cover
+  is checked to be an image and is written in one step, so an interrupted save
+  never leaves half a file.
+
+### Changed
+
+- **A direct link to a cover no longer works outside Shelf.** A dashboard,
+  another app or a bookmark that loaded `/covers/<id>.jpg` now gets the
+  sign-in page instead of the image. Inside Shelf nothing changes. See
+  [Upgrading](https://github.com/dgahagan/shelf/blob/main/docs/upgrading-and-backups.md).
+- **Browsers and proxies may no longer keep a shared copy of a cover.** Covers
+  are sent as private. Your own browser still caches them and checks for
+  changes, so pages load as fast as before.
+
 ### Added
 
+- **The README says how to support Shelf.** Shelf takes no donations. If you
+  want to give something, the new section and the repository's Sponsor button
+  point at the [Internet Archive](https://archive.org/donate), which runs Open
+  Library — where most of Shelf's book data and cover images come from. Prompted
+  by [@morcousw](https://github.com/morcousw) in
+  [#206](https://github.com/dgahagan/shelf/issues/206).
 - **Keyboard Shortcuts in the account menu.** Opens the existing help, closes
   the dropdown and returns focus to the menu button on dismissal. The floating
-  **?** button and **?** key remain available.
+  **?** button and **?** key remain available. Contributed by
+  [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#232](https://github.com/dgahagan/shelf/pull/232).
 - **Edit notes on an individual physical copy.** The existing copy panel now
   offers multiline Notes, separate from the shared item notes. Assign code keeps
   unsaved notes in the panel; Save, Cancel and explicit clearing work as expected.
+  Contributed by [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#233](https://github.com/dgahagan/shelf/pull/233).
 - **Metadata lookup for Spain-issued ISBNs.** Shelf checks the Biblioteca
-  Nacional de España first for 978-84 and 979-13 ISBNs, without an API key.
-  If BNE has no matching edition or is unavailable, the usual sources are
-  tried.
+  Nacional de España (BNE) first for 978-84 and 979-13 ISBNs. It needs no API
+  key. If BNE has no matching edition or does not answer, the usual sources are
+  tried. BNE supplies title, subtitle, authors, publisher, year, pages and
+  language; it has no covers or synopses. BNE also appears in the Browse
+  **Source** filter. Contributed by [@KoxAlen](https://github.com/KoxAlen) in
+  [#231](https://github.com/dgahagan/shelf/pull/231), closing
+  [#188](https://github.com/dgahagan/shelf/issues/188).
 
 ## [0.96.0] - 2026-11-29
 
@@ -6682,6 +6736,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.97.0]: https://github.com/dgahagan/shelf/releases/tag/v0.97.0
 [0.96.0]: https://github.com/dgahagan/shelf/releases/tag/v0.96.0
 [0.95.0]: https://github.com/dgahagan/shelf/releases/tag/v0.95.0
 [0.94.0]: https://github.com/dgahagan/shelf/releases/tag/v0.94.0

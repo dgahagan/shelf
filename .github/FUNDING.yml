@@ -1,0 +1,4 @@
+# Shelf takes no donations. This points the repository's Sponsor button at the
+# Internet Archive, which runs Open Library — where most of Shelf's book data
+# and cover images come from. See "Supporting Shelf" in README.md.
+custom: ["https://archive.org/donate"]

@@ -40,7 +40,10 @@ Middleware, outermost first (`app/main.py`):
    third-party origins), frame/denial headers, and HSTS only when
    `request.url.scheme` is `https`.
 3. **RateLimit** — per-IP sliding window on `/api/`, `/share/`, `/login`,
-   `/setup`. **Sign-in has its own bucket:** `POST /login` and `POST /setup`
+   `/setup`. **A share page's covers are not charged:** `/share/{token}/cover/{id}`
+   passes straight through, because one share page lazily loads up to 500
+   covers against 60 a minute; the link's 128-bit token is the defence, and
+   the page itself, `/share/{token}`, is still charged. **Sign-in has its own bucket:** `POST /login` and `POST /setup`
    charge a `login:` bucket of 10 a minute keyed on the client's IPv4 address
    or IPv6 /64, and not the per-IP bucket, so browsing cannot lock a user out
    of signing in and an IPv6 client cannot rotate addresses inside its /64. The client IP is the socket peer, and the one header the limiter
@@ -87,7 +90,12 @@ Middleware, outermost first (`app/main.py`):
    else English. It lives in a contextvar set before `call_next`, so the
    route, its templates and the JS catalog all read the same value. The
    browser's tag is set before the skip-prefix return, so `/share/` pages,
-   which skip Auth, still follow it. All of this runs unless `SHELF_I18N`
+   which skip Auth, still follow it. **Auth skips only `/static/` and
+   `/share/`** (`_SKIP_AUTH_PREFIXES`). `/covers/` is not among them: a
+   cover file needs a session of any role, and is served `Cache-Control:
+   private, no-cache` so no shared cache keeps a copy. The CSRF stage reads
+   its own list, `_SKIP_CSRF_PREFIXES`; the two hold the same prefixes today,
+   and are separate constants so that editing one is a decision about one. All of this runs unless `SHELF_I18N`
    is an off-word (`i18n.enabled()`); then every request stays English and the
    Account dialog hides the picker.
 5. **CSRF** — first a **fetch-metadata gate**, then the double-submit token.
@@ -165,7 +173,8 @@ be turned off.
 - **The share page is gated inline.** `/share/{token}` has no user, so a
   disabled Sharing feature takes the same statement as an unknown token and
   answers byte for byte like one: an anonymous visitor cannot tell that
-  sharing exists and is off. The `lend` and `return` scan modes refuse inside
+  sharing exists and is off. Its cover route, `/share/{token}/cover/{id}`, is
+  gated the same way and answers every miss with those same bytes. The `lend` and `return` scan modes refuse inside
   `items_scan_modes.py` through the scan card's existing error arm.
 - **The registry lint** (`tests/test_features.py`) walks `app.routes` like the
   nav census: every route in a feature's module is gated by it or listed in
@@ -945,7 +954,18 @@ Amazon → Google Books → PORBASE (Portuguese ISBNs only, last resort) → IGD
 (`services/manual_cover.py`) and a search picker. Game
 and film artwork does not run the cascade — IGDB and TMDb each supply one URL
 with the metadata, downloaded directly through the same allow-list and
-post-redirect re-check. Misses are retried by a background **cover queue**
+post-redirect re-check. **Every cover byte is written by `covers.store_cover`**:
+it refuses a name other than `<item id>.jpg` or `preview_<isbn13>.jpg`, a body
+under the floor or over `MAX_COVER_SIZE`, and anything without image magic
+bytes, and writes through a temp file and `os.replace`, so a half-written
+file is never served. Every download — the provider cascade, the scan
+preview and the Audiobookshelf sync — reads through `outbound.fetch_capped`,
+which stops the read once the body passes the cap instead of buffering it
+first. Every `cover_path` write goes through `covers.set_item_cover`, except
+the remove route; its required `touch` says whether the write stamps
+`updated_at` — a user's cover verb does, a sync or add flow does not — and
+Cover Review's queue order depends on that. (`tests/test_cover_single_writer.py`
+and `tests/test_item_write.py` pin both funnels.) Misses are retried by a background **cover queue**
 (`services/cover_queue.py`). For an **audiobook with an ASIN**,
 `resolve_missing_cover` asks Audnexus for the Audible edition's cover after
 any caller hint and **before** the ISBN chain, so the queue, the startup
@@ -1483,7 +1503,8 @@ from `app/services/wrapups.py`, and the script draws them at 1080 × 1350 and
 hands the `toBlob` PNG to a download link and, where `navigator.canShare`
 accepts files, the Web Share API. It is a plain script, not an Alpine component,
 and it makes no request beyond the font and the covers. **The canvas must stay
-untainted**: covers are same-origin `/covers/` files, and the script skips any
+untainted**: covers are same-origin `/covers/` files (sent with the session
+cookie, as `/covers/` needs one), and the script skips any
 cover whose URL is not same-origin, because one foreign image makes `toBlob`
 throw. A cover that fails to load becomes a titled placeholder tile rather than
 a failed export. The wrap-up also brings **the only vendored font**, Inter 4.1
@@ -2164,6 +2185,19 @@ as a wrong password, so timing does not enumerate accounts), short-lived
 sliding JWTs, per-IP rate limiting (per-token on `/api/v1`, per-network on sign-in), encrypted secrets,
 write-only credential fields, allow-listed image hosts for cover downloads,
 `noindex` + unguessable tokens on share links.
+
+**Covers are private to signed-in users.** `/covers/` needs a session, so the
+sequential `<item id>.jpg` names enumerate nothing for an anonymous caller,
+and neither does a `preview_<isbn13>.jpg` left by an unsaved scan. A share
+visitor reaches only the link's own scope, through
+`/share/{token}/cover/{id}`: the route looks the item up in `items_live` under
+the link's scope, serves the file the row names (never a path built from the
+URL), and answers every miss — out of scope, in Trash, no cover, unknown or
+revoked token, Sharing off — with the unknown-token bytes. It is exempt from
+the share limiter because a page holds up to 500 covers; the 128-bit token is
+the defence. A capability-name scheme (unguessable file names, no session)
+was rejected: it needs a schema change and an on-disk rename migration, and it
+leaves a leaked URL working until its token rotates.
 
 **The URL sub-path is configuration, never request data.** `SHELF_BASE_PATH`
 is read once at startup and refused unless it is built from `A–Z a–z 0–9 . _

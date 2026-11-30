@@ -174,7 +174,7 @@ msgid "Manga"
 msgstr "日漫"
 
 #: app/config.py:27 app/routers/items_catalog.py:186
-#: app/routers/items_common.py:879
+#: app/routers/items_common.py:872
 msgid "Video Game"
 msgstr "电子游戏"
 
@@ -555,159 +555,159 @@ msgstr ""
 msgid "Public read-only links to your collection."
 msgstr ""
 
-#: app/features.py:205
+#: app/features.py:206
 msgid "Valuation"
 msgstr ""
 
-#: app/features.py:206
+#: app/features.py:207
 msgid "Price lookups and the insurance valuation report."
 msgstr ""
 
-#: app/features.py:215 app/templates/fragments/settings/price_alerts.html:7
+#: app/features.py:216 app/templates/fragments/settings/price_alerts.html:7
 msgid "Price alerts"
 msgstr ""
 
-#: app/features.py:216
+#: app/features.py:217
 msgid "Watch wishlist list prices nightly and send a drop digest."
 msgstr ""
 
-#: app/features.py:223 app/templates/fragments/settings/buy_links.html:7
+#: app/features.py:224 app/templates/fragments/settings/buy_links.html:7
 msgid "Buy links"
 msgstr ""
 
-#: app/features.py:224
+#: app/features.py:225
 msgid "Bookshop.org and Amazon links on wishlisted books and missing series volumes, carrying your own affiliate tags."
 msgstr ""
 
-#: app/features.py:230 app/nav.py:46 app/templates/music.html:2
+#: app/features.py:231 app/nav.py:46 app/templates/music.html:2
 #: app/templates/music.html:8 app/templates/music_item.html:2
 msgid "Music"
 msgstr "音乐"
 
-#: app/features.py:231
+#: app/features.py:232
 msgid "Music releases with Discogs details."
 msgstr ""
 
-#: app/features.py:238 app/nav.py:47
+#: app/features.py:239 app/nav.py:47
 #: app/templates/periodical_publication.html:2 app/templates/periodicals.html:2
 #: app/templates/periodicals.html:8
 msgid "Periodicals"
 msgstr "期刊"
 
-#: app/features.py:239
+#: app/features.py:240
 msgid "Magazines and other periodicals, grouped by publication."
 msgstr ""
 
-#: app/features.py:251 app/nav.py:52 app/templates/shelf_fill.html:2
+#: app/features.py:252 app/nav.py:52 app/templates/shelf_fill.html:2
 #: app/templates/shelf_fill.html:9
 msgid "Shelf Fill"
 msgstr "定位上架"
 
-#: app/features.py:252
+#: app/features.py:253
 msgid "Place items on shelves and see how full each location is."
 msgstr ""
 
-#: app/features.py:259 app/services/browse_counts.py:32
+#: app/features.py:260 app/services/browse_counts.py:33
 #: app/templates/intake.html:2 app/templates/intake.html:5
 #: app/templates/intake.html:11
 msgid "Photo Intake"
 msgstr "拍照入库"
 
-#: app/features.py:260
+#: app/features.py:261
 msgid "Add many books at once from a photo of a shelf."
 msgstr ""
 
-#: app/features.py:269
+#: app/features.py:270
 msgid "Hardcover"
 msgstr ""
 
-#: app/features.py:270
+#: app/features.py:271
 msgid "Discover, reading-status sync and transfers with Hardcover."
 msgstr ""
 
-#: app/features.py:292
+#: app/features.py:293
 msgid "Audiobookshelf sync"
 msgstr ""
 
-#: app/features.py:293
+#: app/features.py:294
 msgid "Import and link items from Audiobookshelf libraries."
 msgstr ""
 
-#: app/features.py:306
+#: app/features.py:307
 msgid "Komga"
 msgstr ""
 
-#: app/features.py:307
+#: app/features.py:308
 msgid "Link comics and manga to a Komga server."
 msgstr ""
 
-#: app/features.py:321
+#: app/features.py:322
 msgid "RomM"
 msgstr ""
 
-#: app/features.py:322
+#: app/features.py:323
 msgid "Link video games to a RomM server."
 msgstr ""
 
-#: app/features.py:336
+#: app/features.py:337
 msgid "Collector tools"
 msgstr ""
 
-#: app/features.py:337
+#: app/features.py:338
 msgid "Copy barcode labels, shelf audits and the duplicate finder."
 msgstr ""
 
-#: app/features.py:349 app/templates/fragments/settings/release_radar.html:8
+#: app/features.py:350 app/templates/fragments/settings/release_radar.html:8
 msgid "Release radar"
 msgstr ""
 
-#: app/features.py:350
+#: app/features.py:351
 msgid "Watch series for newly announced volumes and send a daily digest."
 msgstr ""
 
-#: app/features.py:362 app/templates/fragments/account_menu.html:100
+#: app/features.py:363 app/templates/fragments/account_menu.html:100
 #: app/templates/fragments/settings/users.html:70
 msgid "API tokens"
 msgstr "API 令牌"
 
-#: app/features.py:363
+#: app/features.py:364
 msgid "Read-only API tokens for dashboards and scripts, and the /api/v1 endpoints they read."
 msgstr ""
 
-#: app/features.py:374
+#: app/features.py:375
 msgid "Minimal"
 msgstr ""
 
-#: app/features.py:374
+#: app/features.py:375
 msgid "Scan, catalogue and browse. Nothing optional."
 msgstr ""
 
-#: app/features.py:375
+#: app/features.py:376
 msgid "Standard"
 msgstr ""
 
-#: app/features.py:375
+#: app/features.py:376
 msgid "The everyday extras for a home library."
 msgstr ""
 
-#: app/features.py:377
+#: app/features.py:378
 msgid "Everything"
 msgstr ""
 
-#: app/features.py:378
+#: app/features.py:379
 msgid "Every feature, including sharing, valuation, photo intake and the integrations."
 msgstr ""
 
-#: app/features.py:521 app/features.py:550
+#: app/features.py:522 app/features.py:551
 msgid "Turn it off anyway?"
 msgstr ""
 
-#: app/features.py:577
+#: app/features.py:578
 #, python-format
 msgid "Apply %(profile)s anyway?"
 msgstr ""
 
-#: app/features.py:583 app/templates/feature_disabled.html:7
+#: app/features.py:584 app/templates/feature_disabled.html:7
 #, python-format
 msgid "%(feature)s is turned off on this Shelf."
 msgstr ""
@@ -934,7 +934,7 @@ msgstr "应还日期超出范围"
 
 #: app/routers/checkouts.py:137 app/routers/hardcover.py:250
 #: app/routers/item_copies.py:174 app/routers/item_copies.py:231
-#: app/routers/items.py:1426 app/routers/items_catalog.py:547
+#: app/routers/items.py:1421 app/routers/items_catalog.py:547
 #: app/routers/related_media.py:44 app/routers/related_media.py:80
 #: app/routers/related_media.py:103 app/routers/related_media.py:120
 #: app/routers/scan_copy.py:55 app/routers/tags.py:120 app/routers/tags.py:136
@@ -955,13 +955,13 @@ msgstr "未找到借出记录"
 msgid "Checkout already checked in"
 msgstr "该借出记录已归还"
 
-#: app/routers/cover_review.py:254 app/routers/cover_review_actions.py:70
-#: app/routers/cover_review_actions.py:129
-#: app/routers/cover_review_actions.py:235 app/routers/items.py:917
-#: app/routers/items.py:1234 app/routers/items.py:1332
+#: app/routers/cover_review.py:253 app/routers/cover_review_actions.py:70
+#: app/routers/cover_review_actions.py:125
+#: app/routers/cover_review_actions.py:225 app/routers/items.py:912
+#: app/routers/items.py:1229 app/routers/items.py:1327
 #: app/routers/items_covers.py:180 app/routers/items_covers.py:241
-#: app/routers/items_covers.py:279 app/routers/items_covers.py:314
-#: app/routers/items_covers.py:366 app/routers/share.py:53
+#: app/routers/items_covers.py:279 app/routers/items_covers.py:311
+#: app/routers/items_covers.py:360 app/routers/share.py:43
 msgid "Not found"
 msgstr ""
 
@@ -1086,8 +1086,8 @@ msgstr "无效的 ISBN"
 msgid "Network error during lookup — check connectivity"
 msgstr "查询时网络出错 — 请检查网络连接"
 
-#: app/routers/items.py:591 app/routers/items_board_games.py:290
-#: app/routers/items_common.py:563 app/routers/items_common.py:755
+#: app/routers/items.py:591 app/routers/items_board_games.py:286
+#: app/routers/items_common.py:556 app/routers/items_common.py:748
 msgid "Not found — add manually below"
 msgstr "未找到 — 请在下方手动添加"
 
@@ -1104,54 +1104,54 @@ msgstr "标题为必填项"
 msgid "Invalid publish year"
 msgstr "无效的出版年份"
 
-#: app/routers/items.py:1014
+#: app/routers/items.py:1009
 msgid "No items or updates specified"
 msgstr "未指定条目或更新内容"
 
-#: app/routers/items.py:1019 app/routers/items.py:1079 app/routers/tags.py:71
+#: app/routers/items.py:1014 app/routers/items.py:1074 app/routers/tags.py:71
 #: app/routers/tags.py:76
 msgid "Invalid item IDs"
 msgstr "无效的条目 ID"
 
-#: app/routers/items.py:1024
+#: app/routers/items.py:1019
 msgid "No valid fields to update"
 msgstr "没有可更新的有效字段"
 
-#: app/routers/items.py:1030
+#: app/routers/items.py:1025
 msgid "Series name cannot be empty"
 msgstr "系列名称不能为空"
 
-#: app/routers/items.py:1082
+#: app/routers/items.py:1077
 msgid "Specify keep_id and merge_ids"
 msgstr ""
 
-#: app/routers/items.py:1089
+#: app/routers/items.py:1084
 msgid "Cannot merge an item into itself"
 msgstr ""
 
-#: app/routers/items.py:1094
+#: app/routers/items.py:1089
 msgid "Primary item not found"
 msgstr ""
 
-#: app/routers/items.py:1110
+#: app/routers/items.py:1105
 #, python-format
 msgid "Cannot merge items that are both on loan: %(titles)s. Check one in first."
 msgstr ""
 
-#: app/routers/items.py:1142
+#: app/routers/items.py:1137
 #, python-format
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr ""
 
-#: app/routers/items.py:1440
+#: app/routers/items.py:1435
 msgid "No synopsis found"
 msgstr ""
 
-#: app/routers/items.py:1496
+#: app/routers/items.py:1491
 msgid "Synopsis backfill failed — check server logs"
 msgstr ""
 
-#: app/routers/items.py:1559
+#: app/routers/items.py:1554
 msgid "Both Client ID and Client Secret are required"
 msgstr ""
 
@@ -1159,24 +1159,24 @@ msgstr ""
 msgid "No title for this game"
 msgstr ""
 
-#: app/routers/items_board_games.py:359 app/routers/items_board_games.py:428
+#: app/routers/items_board_games.py:355 app/routers/items_board_games.py:424
 msgid "Failed to fetch game details from BoardGameGeek"
 msgstr ""
 
-#: app/routers/items_board_games.py:408
+#: app/routers/items_board_games.py:404
 msgid "Add a BoardGameGeek token in Settings first"
 msgstr ""
 
-#: app/routers/items_board_games.py:422
+#: app/routers/items_board_games.py:418
 #, python-format
 msgid "BoardGameGeek has no single game called “%(title)s” — use Find cover, or correct the title"
 msgstr ""
 
-#: app/routers/items_board_games.py:426
+#: app/routers/items_board_games.py:422
 msgid "Could not reach BoardGameGeek — check connectivity and try again."
 msgstr ""
 
-#: app/routers/items_board_games.py:451
+#: app/routers/items_board_games.py:443
 msgid "Updated from BoardGameGeek"
 msgstr ""
 
@@ -1228,7 +1228,7 @@ msgid "Filled %(count)s field from Audible: %(fields)s."
 msgid_plural "Filled %(count)s fields from Audible: %(fields)s."
 msgstr[0] "已从 Audible 补全 %(count)s 个字段：%(fields)s。"
 
-#: app/routers/items_common.py:411
+#: app/routers/items_common.py:404
 msgid "Metadata lookup failed — check connectivity"
 msgstr "元数据查询失败 — 请检查网络连接"
 
@@ -1245,7 +1245,7 @@ msgstr "未找到封面"
 msgid "Board game cover search needs a BoardGameGeek token — add one in Settings → Integrations."
 msgstr ""
 
-#: app/routers/items_covers.py:474
+#: app/routers/items_covers.py:468
 msgid "Cover retry failed — check server logs"
 msgstr ""
 
@@ -1691,11 +1691,11 @@ msgstr ""
 msgid "Database restored. All sessions invalidated. Restart the container to apply."
 msgstr ""
 
-#: app/routers/share.py:104
+#: app/routers/share.py:151
 msgid "Invalid share scope"
 msgstr ""
 
-#: app/routers/share.py:122
+#: app/routers/share.py:169
 msgid "Share link not found"
 msgstr ""
 
@@ -1832,49 +1832,49 @@ msgstr ""
 msgid "Valuation failed — check server logs"
 msgstr ""
 
-#: app/services/archive.py:658
+#: app/services/archive.py:659
 msgid "The uploaded file could not be read."
 msgstr ""
 
-#: app/services/archive.py:660
+#: app/services/archive.py:661
 msgid "Archive is too large (max 500 MB)."
 msgstr ""
 
-#: app/services/archive.py:665
+#: app/services/archive.py:666
 msgid "That file is not a zip archive."
 msgstr ""
 
-#: app/services/archive.py:703
+#: app/services/archive.py:704
 #, python-format
 msgid "Archive contains an %(reason)s — refusing to read it."
 msgstr ""
 
-#: app/services/archive.py:705
+#: app/services/archive.py:706
 msgid "Archive contains a directory entry — refusing to read it."
 msgstr ""
 
-#: app/services/archive.py:709
+#: app/services/archive.py:710
 msgid "Archive contains a symlink — refusing to read it."
 msgstr ""
 
-#: app/services/archive.py:711
+#: app/services/archive.py:712
 msgid "Archive contains duplicate entries — refusing to read it."
 msgstr ""
 
-#: app/services/archive.py:718 app/services/archive.py:752
+#: app/services/archive.py:719 app/services/archive.py:753
 msgid "Archive is too large when uncompressed."
 msgstr ""
 
-#: app/services/archive.py:727
+#: app/services/archive.py:728
 #, python-brace-format
 msgid "That zip is not a Shelf archive (no {} inside)."
 msgstr ""
 
-#: app/services/archive.py:733
+#: app/services/archive.py:734
 msgid "That zip is not a Shelf portable archive."
 msgstr ""
 
-#: app/services/archive.py:736
+#: app/services/archive.py:737
 msgid "Archive has an unrecognized format version."
 msgstr ""
 
@@ -2448,71 +2448,71 @@ msgstr ""
 msgid "Manual"
 msgstr "手动添加"
 
-#: app/services/browse_counts.py:31
+#: app/services/browse_counts.py:32
 msgid "Audible import"
 msgstr "Audible 导入"
 
-#: app/services/browse_counts.py:33
+#: app/services/browse_counts.py:34
 msgid "Store Queue"
 msgstr "书店模式队列"
 
-#: app/services/browse_counts.py:34
+#: app/services/browse_counts.py:35
 msgid "CSV Import"
 msgstr "CSV 导入"
 
-#: app/services/browse_counts.py:41
+#: app/services/browse_counts.py:42
 msgid "Solo"
 msgstr ""
 
-#: app/services/browse_counts.py:42
+#: app/services/browse_counts.py:43
 msgid "2 players"
 msgstr ""
 
-#: app/services/browse_counts.py:43
+#: app/services/browse_counts.py:44
 msgid "3 players"
 msgstr ""
 
-#: app/services/browse_counts.py:44
+#: app/services/browse_counts.py:45
 msgid "4 players"
 msgstr ""
 
-#: app/services/browse_counts.py:45
+#: app/services/browse_counts.py:46
 msgid "5 players"
 msgstr ""
 
-#: app/services/browse_counts.py:46
+#: app/services/browse_counts.py:47
 msgid "6 players"
 msgstr ""
 
-#: app/services/browse_counts.py:47
+#: app/services/browse_counts.py:48
 msgid "7 players"
 msgstr ""
 
-#: app/services/browse_counts.py:48
+#: app/services/browse_counts.py:49
 msgid "8 players"
 msgstr ""
 
-#: app/services/browse_counts.py:49
+#: app/services/browse_counts.py:50
 msgid "9 players"
 msgstr ""
 
-#: app/services/browse_counts.py:50
+#: app/services/browse_counts.py:51
 msgid "10 or more players"
 msgstr ""
 
-#: app/services/browse_counts.py:56
+#: app/services/browse_counts.py:57
 msgid "Up to 30 min"
 msgstr ""
 
-#: app/services/browse_counts.py:57
+#: app/services/browse_counts.py:58
 msgid "31–60 min"
 msgstr ""
 
-#: app/services/browse_counts.py:58
+#: app/services/browse_counts.py:59
 msgid "61–120 min"
 msgstr ""
 
-#: app/services/browse_counts.py:59
+#: app/services/browse_counts.py:60
 msgid "Over 2 hours"
 msgstr ""
 
@@ -2679,67 +2679,67 @@ msgstr ""
 msgid "Unknown related-media link type"
 msgstr ""
 
-#: app/services/national.py:90
+#: app/services/national.py:92
 msgid "English"
 msgstr "英语"
 
-#: app/services/national.py:91
+#: app/services/national.py:93
 msgid "German"
 msgstr "德语"
 
-#: app/services/national.py:92
+#: app/services/national.py:94
 msgid "French"
 msgstr "法语"
 
-#: app/services/national.py:93
+#: app/services/national.py:95
 msgid "Spanish"
 msgstr "西班牙语"
 
-#: app/services/national.py:94
+#: app/services/national.py:96
 msgid "Italian"
 msgstr "意大利语"
 
-#: app/services/national.py:95
+#: app/services/national.py:97
 msgid "Dutch"
 msgstr "荷兰语"
 
-#: app/services/national.py:96
+#: app/services/national.py:98
 msgid "Portuguese"
 msgstr "葡萄牙语"
 
-#: app/services/national.py:97
+#: app/services/national.py:99
 msgid "Swedish"
 msgstr "瑞典语"
 
-#: app/services/national.py:98
+#: app/services/national.py:100
 msgid "Danish"
 msgstr "丹麦语"
 
-#: app/services/national.py:99
+#: app/services/national.py:101
 msgid "Norwegian"
 msgstr "挪威语"
 
-#: app/services/national.py:100
+#: app/services/national.py:102
 msgid "Polish"
 msgstr "波兰语"
 
-#: app/services/national.py:101
+#: app/services/national.py:103
 msgid "Czech"
 msgstr "捷克语"
 
-#: app/services/national.py:102
+#: app/services/national.py:104
 msgid "Japanese"
 msgstr "日语"
 
-#: app/services/national.py:103
+#: app/services/national.py:105
 msgid "Russian"
 msgstr "俄语"
 
-#: app/services/national.py:104
+#: app/services/national.py:106
 msgid "Chinese"
 msgstr "中文"
 
-#: app/services/national.py:105
+#: app/services/national.py:107
 msgid "Korean"
 msgstr "韩语"
 

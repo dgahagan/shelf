@@ -115,6 +115,52 @@ def _backoff(attempt: int) -> float:
     return delay * (1 + random.uniform(-JITTER, JITTER))
 
 
+def _retry_delay(
+    resp: httpx.Response,
+    attempt: int,
+    last: bool,
+    host: str,
+    method: str,
+    label: str,
+) -> float | None:
+    """Seconds to wait before another attempt, or None to return `resp` as is.
+
+    The one retry decision for `fetch` and `fetch_capped`, so the two cannot
+    drift: a `RETRY_STATUSES` response is retried unless this is the last
+    attempt or its `Retry-After` is beyond `RETRY_AFTER_MAX` (a spent quota,
+    returned at once and logged at WARNING).
+    """
+    if resp.status_code not in RETRY_STATUSES:
+        return None
+    retry_after = _retry_after_seconds(resp)
+    if retry_after is not None and retry_after > RETRY_AFTER_MAX:
+        # The server has said how long the wait is, and it is longer
+        # than we are willing to serve. That is a statement that a
+        # retry is pointless (a spent daily quota), not a transient —
+        # return the response now instead of sleeping the cap and
+        # asking again. Same reasoning as 403's absence above.
+        logger.warning(
+            "outbound: %s returned HTTP %d asking for a %.0fs wait, "
+            "beyond the %.0fs ceiling — not retrying",
+            host,
+            resp.status_code,
+            retry_after,
+            RETRY_AFTER_MAX,
+        )
+        return None
+    if last:
+        return None
+    delay = retry_after if retry_after is not None else _backoff(attempt)
+    logger.debug(
+        "outbound: %s %s returned %d, retrying in %.2fs",
+        method,
+        label,
+        resp.status_code,
+        delay,
+    )
+    return delay
+
+
 async def fetch(
     client: httpx.AsyncClient,
     method: str,
@@ -175,38 +221,90 @@ async def fetch(
             await _sleep(delay)
             continue
 
-        if resp.status_code in RETRY_STATUSES:
-            retry_after = _retry_after_seconds(resp)
-            if retry_after is not None and retry_after > RETRY_AFTER_MAX:
-                # The server has said how long the wait is, and it is longer
-                # than we are willing to serve. That is a statement that a
-                # retry is pointless (a spent daily quota), not a transient —
-                # return the response now instead of sleeping the cap and
-                # asking again. Same reasoning as 403's absence above.
-                logger.warning(
-                    "outbound: %s returned HTTP %d asking for a %.0fs wait, "
-                    "beyond the %.0fs ceiling — not retrying",
-                    host,
-                    resp.status_code,
-                    retry_after,
-                    RETRY_AFTER_MAX,
-                )
-                return resp
-            if not last:
-                delay = retry_after if retry_after is not None else _backoff(attempt)
-                logger.debug(
-                    "outbound: %s %s returned %d, retrying in %.2fs",
-                    method,
-                    log_url or url,
-                    resp.status_code,
-                    delay,
-                )
-                await _sleep(delay)
-                continue
+        delay = _retry_delay(resp, attempt, last, host, method, log_url or url)
+        if delay is not None:
+            await _sleep(delay)
+            continue
 
         return resp
 
     raise AssertionError("unreachable")  # pragma: no cover
+
+
+async def fetch_capped(
+    client: httpx.AsyncClient,
+    url: str,
+    *,
+    max_bytes: int,
+    log_url: str | None = None,
+    retries: int = 2,
+    retry_timeouts: bool = False,
+    **kwargs,
+) -> tuple[httpx.Response, bytes | None]:
+    """GET with the same pacing and retry policy as `fetch`, body capped at `max_bytes`.
+
+    Returns `(resp, body)`. `body` is the full bytes for a 200 within the cap,
+    `b""` for any other final status (never read), and `None` when a 200
+    exceeds the cap: by `Content-Length`, without reading, or by the running
+    total while streaming, which stops the read. Nothing past `max_bytes` is
+    buffered. The response is always closed before return, so `resp` carries
+    status and headers only.
+
+    `follow_redirects` is split from the `build_request` keywords (`headers`,
+    `params`) and handed to `send`. Retry semantics match `fetch`.
+    """
+    host = httpx.URL(url).host
+    follow = kwargs.pop("follow_redirects", httpx.USE_CLIENT_DEFAULT)
+    transient_excs: tuple[type[Exception], ...] = (httpx.ConnectError,)
+    if retry_timeouts:
+        transient_excs += (httpx.TimeoutException,)
+
+    for attempt in range(retries + 1):
+        last = attempt == retries
+        await acquire(host)
+        try:
+            request = client.build_request("GET", url, **kwargs)
+            resp = await client.send(request, stream=True, follow_redirects=follow)
+        except transient_excs as exc:
+            if last:
+                raise
+            delay = _backoff(attempt)
+            logger.debug(
+                "outbound: GET %s failed (%s), retrying in %.2fs",
+                log_url or url,
+                type(exc).__name__,
+                delay,
+            )
+            await _sleep(delay)
+            continue
+
+        try:
+            delay = _retry_delay(resp, attempt, last, host, "GET", log_url or url)
+            if delay is None:
+                return resp, await _read_capped(resp, max_bytes)
+        finally:
+            await resp.aclose()
+        await _sleep(delay)
+
+    raise AssertionError("unreachable")  # pragma: no cover
+
+
+async def _read_capped(resp: httpx.Response, max_bytes: int) -> bytes | None:
+    if resp.status_code != 200:
+        return b""
+    raw_length = resp.headers.get("content-length")
+    if raw_length:
+        try:
+            if int(raw_length) > max_bytes:
+                return None
+        except ValueError:
+            pass
+    content = bytearray()
+    async for chunk in resp.aiter_bytes():
+        if len(content) + len(chunk) > max_bytes:
+            return None
+        content.extend(chunk)
+    return bytes(content)
 
 
 # Statuses that mean "we asked too often", as distinct from RETRY_STATUSES,

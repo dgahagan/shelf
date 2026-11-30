@@ -95,11 +95,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.96.0](https://github.com/dgahagan/shelf/releases/tag/v0.96.0) | **Scan: Save anyway and + Another copy; the whole interface in Italian.** An unknown barcode can be filed as an Unresolved item, a duplicate scan can add a copy, search finds games and discs by barcode, and the last Italian strings are translated. Shelf also now refuses requests started by other sites, subdomains or ports, and oversized uploads. Contributed by @samuel-hartenstein and @vjandrea. |
 | [0.95.0](https://github.com/dgahagan/shelf/releases/tag/v0.95.0) | **Share links reach your whole library.** A long list is split into pages of 500 with Previous and Next links, and the header counts the whole list. Reported by @morcousw. |
 | [0.94.0](https://github.com/dgahagan/shelf/releases/tag/v0.94.0) | **Paste a cover URL in the cover review queue.** A link to a public HTTPS image becomes the cover and the queue moves to the next item, like a pick or an upload; on a phone the URL field now wraps so you can see what you pasted. Requested by @morcousw. |
 | [0.93.0](https://github.com/dgahagan/shelf/releases/tag/v0.93.0) | **Series numbers kept as typed.** `44a`, `3.6-8` and `3.10` are stored and shown as written, sort naturally (3.9 before 3.10), and survive CSV export and re-import; CSV import also reads `Series #`, `series_number` and `series_index` headers. Reported by @morcousw. |
 | [0.92.0](https://github.com/dgahagan/shelf/releases/tag/v0.92.0) | **Board games.** Scan a game's barcode or search BoardGameGeek by title; players, play time, minimum age and box art per printing, categories as tags, Players and Play time filters on Browse, and the title on the local box with the original name kept searchable. From @samuel-hartenstein. The interface can also be translated on Weblate now. |
-| [0.91.0](https://github.com/dgahagan/shelf/releases/tag/v0.91.0) | **Italian Settings, and the groundwork for translating in Weblate.** The rest of the Settings Integrations tab and the Komga, RomM and Discogs cards read in Italian. A translation pull request now carries the `.po` only; CI compiles the rest. |
 ---
 
 ## Suggesting something

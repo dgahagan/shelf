@@ -15,7 +15,7 @@ from urllib.parse import urljoin, urlparse
 
 import httpx
 
-from app.config import COVERS_DIR, HTTP_TIMEOUT
+from app.config import HTTP_TIMEOUT
 from app.services import covers, outbound
 
 logger = logging.getLogger(__name__)
@@ -146,10 +146,5 @@ async def download(item_id: int, url: str) -> str | None:
             continue
         if status != 200 or content is None:
             return None
-        if len(content) < covers.MIN_COVER_SIZE or not covers._looks_like_image(content):
-            return None
-
-        COVERS_DIR.mkdir(parents=True, exist_ok=True)
-        (COVERS_DIR / f"{item_id}.jpg").write_bytes(content)
-        return f"covers/{item_id}.jpg"
+        return covers.store_cover(f"{item_id}.jpg", content)
     return None

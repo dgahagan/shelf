@@ -199,6 +199,7 @@ FEATURES: dict[str, Feature] = {
         modules=("app.routers.share",),
         inline={
             ("GET", "/share/{token}"): "anonymous: answers exactly like an unknown token",
+            ("GET", "/share/{token}/cover/{item_id}"): "anonymous: answers exactly like an unknown token",
         },
     ),
     "valuation": Feature(

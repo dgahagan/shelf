@@ -46,43 +46,29 @@ APP_DIR = REPO_ROOT / "app"
 #: `f"UPDATE items SET {...}"` matches nothing here and is therefore always a
 #: violation.
 RAW_UPDATE_ALLOWLIST: dict[str, set[str]] = {
-    # Cover pipeline (download/upload/remove/sync fallback) — cover_path is
-    # never typed by a user, only fetched or uploaded as an image.
+    # The one writer of cover_path: every fetched-or-uploaded cover goes
+    # through it (the remove route below is the other statement).
+    "app/services/covers.py": {"cover_path = ?, cover_edition_isbn = NULL, cover_edition_language = NULL"},
+    # Cover removal — cover_path is never typed by a user.
     "app/routers/items_covers.py": {
-        "cover_path = ?",
         # Removing a cover also clears any "not available" verdict, so the item
         # returns to the review queue — a flag set by a button, never typed.
         "cover_path = NULL, cover_edition_isbn = NULL, cover_edition_language = NULL, cover_review_dismissed = 0, ",
     },
-    "app/routers/items_common.py": {"cover_path = ?"},
-    # Board game scan/add: the BGG cover download, same as items_common.
-    "app/routers/items_board_games.py": {"cover_path = ?"},
-    # The cover review queue's select/upload verbs — the same fetched-or-
-    # uploaded image path as every other entry here, never a typed value.
     "app/routers/cover_review_actions.py": {
-        "cover_path = ?",
         # The "not available" verdict: a flag set by a button, not a value a
         # user types into a field.
         "cover_review_dismissed = 1, ",
     },
     "app/routers/items.py": {
-        "cover_path = ?",
         # Synopsis fetch: backfills a missing description from a provider
         # lookup, not a user edit — user edits go through item_write.
         "description = ?, updated_at",
     },
-    "app/routers/store.py": {"cover_path = ?"},
-    "app/routers/items_catalog.py": {"cover_path = ?"},
-    # Photo-intake confirm downloads a disc/game cover directly rather than
-    # through the cover queue, which stays book-only (G29).
-    "app/routers/intake.py": {"cover_path = ?"},
     "app/routers/hardcover.py": {
-        "cover_path = ?",
         # IDs Hardcover assigns after a sync match, not user input.
         "hardcover_book_id = ?, hardcover_user_book_id = ?",
     },
-    "app/services/audiobookshelf.py": {"cover_path = ?"},
-    "app/services/archive.py": {"cover_path = ?"},
     # ISBNdb price lookup for the insurance valuation report — a computed
     # estimate, not a user-entered value.
     "app/routers/valuation.py": {"estimated_value = ?, value_updated_at"},
@@ -292,6 +278,20 @@ class TestSingleWritePath:
             "app/services/item_write.py holds the one user-value update "
             "path:\n  " + "\n  ".join(offenders)
         )
+
+    def test_only_set_item_cover_writes_cover_path(self):
+        """With the per-file guards: no `UPDATE items SET cover_path` exists
+        except `covers.set_item_cover` and the remove route."""
+        setters = [
+            rel for rel, subs in RAW_UPDATE_ALLOWLIST.items()
+            if any(sub.startswith("cover_path = ?") for sub in subs)
+        ]
+        assert setters == ["app/services/covers.py"]
+        nullers = [
+            rel for rel, subs in RAW_UPDATE_ALLOWLIST.items()
+            if any("cover_path = NULL" in sub for sub in subs)
+        ]
+        assert nullers == ["app/routers/items_covers.py"]
 
     def test_raw_update_allowlist_has_no_stale_entries(self):
         """Every allowlist entry must still match at least one real hit — an

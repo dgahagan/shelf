@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 import httpx
 
 from app.database import get_db
-from app.services import covers
+from app.services import covers, outbound
 from app.services.item_write import IdentifierInTrash, insert_item
 from app.services.item_write import ItemValueError, update_item_fields
 from app.services import isbn as isbn_svc
@@ -392,20 +392,25 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
                 if not fetch_cover:
                     continue
                 try:
-                    cover_resp = await client.get(
+                    # Capped while streaming and validated by store_cover. No
+                    # allowlist: the ABS host is admin-configured and LAN is
+                    # normal (G12). One attempt, as before (retries=0).
+                    cover_resp, body = await outbound.fetch_capped(
+                        client,
                         f"{abs_url}/api/items/{abs_id}/cover",
+                        max_bytes=covers.MAX_COVER_SIZE,
+                        retries=0,
                         headers=headers,
                         params={"width": 400},
                     )
-                    if cover_resp.status_code == 200 and len(cover_resp.content) > 1000:
-                        cover_dest = covers.COVERS_DIR / f"{item_id}.jpg"
-                        covers.COVERS_DIR.mkdir(parents=True, exist_ok=True)
-                        cover_dest.write_bytes(cover_resp.content)
+                    stored = None
+                    if cover_resp.status_code == 200 and body is not None:
+                        stored = covers.store_cover(
+                            f"{item_id}.jpg", body, min_size=covers._DOWNLOAD_MIN_SIZE
+                        )
+                    if stored:
                         with get_db() as db:
-                            db.execute(
-                                "UPDATE items SET cover_path = ?, cover_edition_isbn = NULL, cover_edition_language = NULL WHERE id = ?",
-                                (f"covers/{item_id}.jpg", item_id),
-                            )
+                            covers.set_item_cover(db, item_id, f"covers/{item_id}.jpg", touch=False)
                 except Exception:
                     logger.debug("Failed to download cover for ABS item %s", abs_id, exc_info=True)
 

@@ -33,6 +33,14 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.97.0
+
+**Cover images now need a signed-in session.** Inside Shelf nothing
+changes. Anything outside Shelf that loaded `/covers/<id>.jpg` directly —
+a dashboard, another app, a bookmark — now gets a redirect to the sign-in
+page instead of the image. Share links are unaffected: their pages load
+covers through the link, and only for the items the link shows.
+
 ### After upgrading to 0.93.0
 
 **One migration runs.** It adds a column that keeps the series number as you

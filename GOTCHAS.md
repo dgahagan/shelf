@@ -299,9 +299,16 @@ grep -n "htmx.process" static/js/browse.js                  # expect >= 1, in th
   `grep -n "str(resp.url)" app/services/covers.py` (expect ≥ 1, inside
   `_download`).
 - **Status:** documented.
+- **Since SR-covers (2026-11-29, `650bef4a`)** `_download` reads through
+  `outbound.fetch_capped` (the body is capped while streaming) and writes
+  through `covers.store_cover`, which refuses a non-image — an allow-listed
+  host's HTML error page no longer becomes a cover. The scan preview and the
+  Audiobookshelf cover now go through the same pair. A new source still
+  fetches through `_download`; `tests/test_cover_single_writer.py` refuses
+  any other writer into `COVERS_DIR`.
 - **Watch — provider placeholder images (open, 2026-09-22).** `_download`
-  rejects only files under `MIN_COVER_SIZE` (100 bytes) and Open Library's
-  1×1 pixel. Google Books serves a generic "image not available" picture for
+  rejects files under its 1,000-byte floor (Open Library's 1×1 pixel) and
+  anything without image magic bytes, but not a real placeholder JPEG. Google Books serves a generic "image not available" picture for
   some volumes, and it is large enough to be saved as a real cover. The book
   path (`googlebooks.py`) has always had this gap. #144 extends it
   to magazine issues through the assisted periodical flow. No bad cover has
@@ -2531,6 +2538,11 @@ print('\n'.join(bad) or 'OK: every swap destination is explicit')
   documenting a rule is not enforcing it. A per-route bound still runs only
   after Starlette has parsed the form; the edge cap is `app/body_limit.py`,
   and a new upload route needs a row there as well as `MAX + 1` here.
+- **Its download twin is `outbound.fetch_capped`** (SR-covers, `650bef4a`):
+  the same rule for a response body. `outbound.fetch` buffers `resp.content`
+  whole; `fetch_capped(..., max_bytes=)` streams, rejects an over-cap
+  `Content-Length` without reading, and stops the read at the cap. Use it for
+  any outbound fetch whose body size a remote party controls.
 - **Verify:** the count of unbounded reads must stay **zero** (zero as of
   2026-11-29):
 
@@ -6912,6 +6924,45 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   Reproduced locally by pinning `time.monotonic` to 100.0.
 - **Verify:** `grep -rn '_last_prune", 0.0' tests/` prints nothing.
 - **Status:** active. Lint candidate (the grep above).
+
+## G172 — When a unit test asserts the bytes the `/covers` mount serves
+
+- **Rule:** point the mount at the test's own `COVERS_DIR` first. The
+  `/covers` `StaticFiles` mount resolves its directory once, at the first
+  import of `app.main`, so in a pytest worker that imported the app during an
+  earlier test it serves *that* test's tmp directory, not this one's. Patch
+  the mounted instance (`next(r for r in app.routes if r.name == "covers").app`)
+  with `monkeypatch.setattr(mount, "directory", covers.COVERS_DIR)` and the
+  same for `all_directories = [covers.COVERS_DIR]`, as
+  `tests/test_covers_gate.py::_mount_serves_this_tests_dir` does.
+- **Why:** the test passes alone and 404s under `make test`'s parallel
+  workers, depending on which file imported the app first — the CLAUDE.md
+  "Config import trap" in a form conftest's stale-constant sweep cannot reach,
+  because the frozen value lives on a Starlette object, not a module global.
+- **Evidence:** SR-covers T7 (`fb314d44`, 2026-11-29): the signed-in cases in
+  `tests/test_covers_gate.py` passed in isolation and failed 4-of-4 in the
+  full suite. `tests/test_static_caching.py::_covers_mount_directory` meets
+  the same trap by writing into the mount's directory instead.
+- **Verify:** `grep -n "all_directories" tests/test_covers_gate.py` (expect a hit).
+- **Status:** active.
+
+## G173 — When one test needs both an admin session and an anonymous request
+
+- **Rule:** create everything the admin must create **first**, then call
+  `client.cookies.clear()`. `admin_client`, `editor_client`, `viewer_client`
+  and `client` are one `TestClient` object (`tests/conftest.py`: each sets a
+  cookie on `client` and returns it), so clearing cookies "on the anonymous
+  client" signs the admin out too.
+- **Why:** the admin's next request (`POST /api/share`, say) gets Auth's 303
+  to `/login`, which a `status_code == 303` assertion reads as success; the
+  failure surfaces later as a missing row (`fetchone()` → `None`).
+- **Evidence:** SR-covers T6 (`e676ea90`, 2026-11-29): an `anon` fixture that
+  cleared cookies at setup broke every link creation in
+  `tests/test_share_cover.py`; fixed with an `_anon(admin_client)` helper
+  called after the admin requests, as `tests/test_share_links.py` already
+  does inline.
+- **Verify:** `grep -n "def _anon" tests/test_share_cover.py`.
+- **Status:** active.
 
 ## Graveyard
 

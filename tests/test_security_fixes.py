@@ -11,7 +11,7 @@ Covers:
 """
 
 import io
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -52,50 +52,37 @@ class TestABSURLValidation:
 
 
 class TestCoverRedirectValidation:
+    @staticmethod
+    def _client(final_host: str, body: bytes):
+        """A real httpx client whose transport redirects once, to `final_host`."""
+        import httpx
+
+        def handler(request):
+            if request.url.host == "covers.openlibrary.org" and request.url.path.endswith("-L.jpg"):
+                return httpx.Response(302, headers={"location": f"https://{final_host}/b/id/123-M.jpg"})
+            return httpx.Response(200, content=body)
+
+        return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
     @pytest.mark.anyio
-    async def test_rejects_redirect_to_untrusted_domain(self, tmp_path):
+    async def test_rejects_redirect_to_untrusted_domain(self):
         """If a redirect lands on a domain not in ALLOWED_COVER_DOMAINS, download fails."""
-        from app.services.covers import _download
+        from app.services import covers
 
-        dest = tmp_path / "cover.jpg"
-        trusted_url = "https://covers.openlibrary.org/b/id/123-L.jpg"
-        untrusted_redirect = "https://evil.example.com/steal.jpg"
-
-        # Build a mock response that reports a different final URL
-        mock_resp = MagicMock()
-        mock_resp.status_code = 200
-        mock_resp.url = untrusted_redirect
-        mock_resp.content = b"\xff\xd8\xff" + b"x" * 2000  # valid-looking JPEG
-
-        mock_client = AsyncMock()
-        mock_client.request = AsyncMock(return_value=mock_resp)
-
-        result = await _download(trusted_url, dest, mock_client)
+        async with self._client("evil.example.com", b"\xff\xd8\xff" + b"x" * 2000) as client:
+            result = await covers._download("https://covers.openlibrary.org/b/id/123-L.jpg", "1.jpg", client)
         assert result is False
-        assert not dest.exists()
+        assert not (covers.COVERS_DIR / "1.jpg").exists()
 
     @pytest.mark.anyio
-    async def test_accepts_redirect_within_allowlist(self, tmp_path):
+    async def test_accepts_redirect_within_allowlist(self):
         """Redirect that stays within a trusted domain should succeed."""
-        from app.services.covers import _download
+        from app.services import covers
 
-        dest = tmp_path / "cover.jpg"
-        jpeg_content = b"\xff\xd8\xff" + b"x" * 2000
-
-        mock_resp = MagicMock()
-        mock_resp.status_code = 200
-        # Redirect to a different path on the same trusted domain
-        mock_resp.url = "https://covers.openlibrary.org/b/id/123-M.jpg"
-        mock_resp.content = jpeg_content
-
-        mock_client = AsyncMock()
-        mock_client.request = AsyncMock(return_value=mock_resp)
-
-        result = await _download(
-            "https://covers.openlibrary.org/b/id/123-L.jpg", dest, mock_client
-        )
+        async with self._client("covers.openlibrary.org", b"\xff\xd8\xff" + b"x" * 2000) as client:
+            result = await covers._download("https://covers.openlibrary.org/b/id/123-L.jpg", "1.jpg", client)
         assert result is True
-        assert dest.exists()
+        assert (covers.COVERS_DIR / "1.jpg").exists()
 
     def test_google_books_cdn_in_allowlist(self):
         """lh3.googleusercontent.com is a common Google Books redirect target."""
