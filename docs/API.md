@@ -1,0 +1,196 @@
+# The `/api/v1` API
+
+Shelf has a small, read-only JSON API for scripts and dashboards. It lists
+and reads items, open loans, series and upcoming releases. Everything under
+`/api/v1/` is a versioned contract. No other `/api/` route is: those serve
+the web UI and can change in any release.
+
+## Authentication
+
+Send an **API token** in the `Authorization` header:
+
+```bash
+curl -k -H "Authorization: Bearer shelf_…" https://shelf.lan:18888/api/v1/items
+```
+
+[Homelab integration → API tokens](homelab-integration.md#api-tokens) says how
+to turn the feature on and make a token. A token reads only: it is accepted on
+`GET` and `HEAD` under `/api/v1/`, and it always acts with the **viewer** role.
+A signed-in browser can also open any `/api/v1/` address with its session.
+
+`-k` accepts Shelf's self-signed certificate. See
+[Self-signed certificates](homelab-integration.md#self-signed-certificates).
+
+If Shelf runs under a sub-path (`SHELF_BASE_PATH`), every address below
+starts with that path, and so does every `cover_url` Shelf returns.
+
+## Routes
+
+Every route answers `GET` and `HEAD`, and sends `Cache-Control: no-store`.
+
+| route | returns | needs the feature |
+|---|---|---|
+| `GET /api/v1/stats` | Counts for dashboards (see [Homelab integration](homelab-integration.md#get-apiv1stats)) | API tokens |
+| `GET /api/v1/items` | A page of items, filtered and sorted | API tokens |
+| `GET /api/v1/items/{id}` | One item, with its copies | API tokens |
+| `GET /api/v1/items/{id}/cover` | The item's cover image | API tokens |
+| `GET /api/v1/loans` | Open loans | API tokens, Lending |
+| `GET /api/v1/series` | Series, with their gaps | API tokens, Series |
+| `GET /api/v1/upcoming` | The rows the Upcoming page shows | API tokens, Release radar, Hardcover |
+| `GET /api/v1/openapi.json` | The OpenAPI schema for all of the above | API tokens |
+
+Items in Trash never appear. An item in Trash answers `404` by id.
+
+## Listing items
+
+`GET /api/v1/items` takes every filter the Browse page has, as query
+parameters with the same names, plus `sort`, `page` and `per_page`.
+
+| parameter | meaning |
+|---|---|
+| `q` | Text search: title, authors, ISBN, UPC, ASIN, narrator, original title |
+| `media_type_filter` | One stored media type: `book`, `dvd`, `video_game`, `cd`, `board_game`, … |
+| `source_filter` | Where the record came from, as a stored value — the same values Browse's Source filter offers |
+| `location_filter` | A location id, or `none` for items with no location |
+| `reading_status` | `want_to_read`, `reading` or `read` (the same three for watched and played media) |
+| `owned` | `1` owned, `0` the wishlist, `none` neither |
+| `lent_out` | `1` for items lent out now |
+| `tag` | One tag name |
+| `author_filter` | One author id |
+| `language` | A language code |
+| `players` | Board games for this many players (`10` means 10 or more) |
+| `play_time` | Board games by length: `short`, `medium`, `long`, `epic` |
+| `sort` | `newest` (default), `oldest`, `title_asc`, `title_desc`, `author`, `year_desc`, `year_asc` |
+| `page` | Page number, from `1` (default `1`) |
+| `per_page` | Items a page, `1` to `200` (default `60`) |
+
+The schema at `/api/v1/openapi.json` lists the same parameters, taken from the
+same source, so it is always current.
+
+**The wishlist is `GET /api/v1/items?owned=0`.** There is no separate wishlist
+route.
+
+**A parameter Shelf does not know is an error, not ignored.** An unknown name,
+a name given twice, a `sort` that is not in the list, or a `page` or
+`per_page` out of range answers `422`:
+
+```json
+{"error": "invalid_parameter", "parameter": "colour", "ok": false,
+ "message": "Unknown parameter: colour"}
+```
+
+So a script written for a later Shelf, with a filter this one lacks, gets an
+error instead of a list wider than it asked for. A filter *value* that matches
+nothing (`location_filter=999`) is not an error: it gives an empty list.
+
+**Pagination.** The response carries the page and the total:
+
+```json
+{
+  "items": [ … ],
+  "total": 1240,
+  "page": 2,
+  "per_page": 60,
+  "has_more": true
+}
+```
+
+Ask for the next page while `has_more` is `true`. A page past the end answers
+`200` with an empty `items` list. Every sort ends on the item id, so items
+that tie (two added in the same second) keep one order from page to page.
+
+### The item fields
+
+| field | meaning |
+|---|---|
+| `id` | The item id |
+| `title`, `subtitle`, `authors` | As on the item page. `authors` is one string |
+| `media_type` | The stored media type |
+| `isbn`, `isbn10`, `upc`, `asin` | Identifiers, or `null` |
+| `publisher`, `publish_year`, `language` | Or `null`. `publish_year` is a whole year: where Shelf has stored a full date, it is that date's year |
+| `series_name`, `series_position`, `series_label` | `series_position` is a number for sorting; `series_label` is the text shown, when it differs |
+| `owned`, `wishlisted` | `true` or `false` |
+| `reading_status` | The stored status, or `null` |
+| `location` | `{"id": 3, "name": "Shelf A"}`, or `null` |
+| `tags` | Tag names |
+| `cover_url` | Where to read the cover, or `null` if the item has none |
+| `created_at`, `updated_at` | Timestamps as stored |
+| `value` | `{"estimated", "manual", "effective", "currency", "updated_at"}`, or `null` |
+
+**`value` is `null` when Valuation is off, and is never missing.** When it is
+on, `effective` is the manual value if one is set, else the estimate — the
+same rule as the Stats page.
+
+`GET /api/v1/items/{id}` adds `description`, `page_count`, `narrator`,
+`duration_mins`, `platform`, `original_title`, `min_players`, `max_players`,
+`min_age`, `date_started`, `date_finished`, and `copies`: each copy's `id`,
+`copy_number`, `location`, `condition` and `is_primary`, in copy-number order.
+
+Notes, sync record ids, copy provenance and acquisition prices are not part
+of the API.
+
+A number field whose stored value is not a number (an import can leave text
+there) is `null`, never an error.
+
+### Covers
+
+`cover_url` is `/api/v1/items/{id}/cover`. Read it with the same token. Each
+cover fetch counts as one request against the token's limit (60 a minute), so
+a script that saves every cover in a large library should pace itself.
+
+## Loans, series, upcoming
+
+- `GET /api/v1/loans` → `{"loans": [...], "total": N}`. Each loan has `id`,
+  `item_id`, `item_title`, `borrower`, `checked_out`, `due_date` and
+  `overdue`. Oldest loan first. `overdue` uses the same rule as the overdue
+  count in `/api/v1/stats`.
+- `GET /api/v1/series` → `{"series": [...], "total": N}`. Each series has
+  `name`, `media_types`, `item_count`, `owned_count`, `wishlist_count`,
+  `owned_positions`, `gaps` (whole-number positions you do not have, up to the
+  highest you do), `complete` (from a Hardcover check, or `null`), and
+  `items`. Largest series first.
+- `GET /api/v1/upcoming` → `{"upcoming": [...], "total": N}`. Each row has
+  `id`, `title`, `authors`, `series_name`, `series_position`, `release_date`
+  and `cover_url` (Hardcover's own image address).
+
+## Errors
+
+| status | body `error` | when |
+|---|---|---|
+| `401` | `unauthorized` | No credential, or a token that is wrong or revoked |
+| `403` | `feature_disabled` | The route's feature is off. A browser opening the address gets the "turned off" page instead |
+| `404` | `not_found` | No item has this id, it is in Trash, or (for a cover) it has no cover |
+| `422` | `invalid_parameter` | A query parameter is unknown, repeated or out of range |
+| `429` | — | Over the token's 60 requests a minute. The body is plain text |
+
+Every JSON error body also has `"ok": false` and a `message`.
+
+## The schema
+
+`GET /api/v1/openapi.json` is an OpenAPI 3 document for `/api/v1` and nothing
+else. It needs the same token. Load it into a client to browse the routes and
+try them:
+
+- **Swagger Editor or Bruno:** save the file first, then import it:
+  ```bash
+  curl -k -H "Authorization: Bearer shelf_…" \
+    https://shelf.lan:18888/api/v1/openapi.json -o shelf-api.json
+  ```
+  The document declares a bearer scheme; give the client your token as its
+  bearer token.
+- **Postman:** Import → Link, with the URL above, and add the
+  `Authorization: Bearer shelf_…` header. Turn off SSL certificate
+  verification in Settings for a self-signed Shelf.
+
+Shelf has no in-app API browser. FastAPI's own `/docs`, `/redoc` and
+`/openapi.json` pages are turned off.
+
+## Versioning
+
+Within v1, changes are **additive only**: a later release may add routes,
+fields and optional parameters. Removing or renaming a field, or changing
+its type or meaning, would be a new version, `/api/v2`, and `/api/v1` would
+keep working beside it. A test in Shelf's suite pins every v1 field, so a
+removal cannot ship by accident.
+
+Write scripts to ignore fields they do not know.

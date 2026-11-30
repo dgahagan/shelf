@@ -33,6 +33,14 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.98.0
+
+**FastAPI's `/docs`, `/redoc` and `/openapi.json` are gone.** A tool that
+fetched `/openapi.json` should fetch `/api/v1/openapi.json` with an API token
+instead. That document lists only the versioned API; see [API](API.md).
+A dashboard that lost its covers in 0.97.0 can show them again: with a token,
+read each item's `cover_url` from `/api/v1/items`.
+
 ### After upgrading to 0.97.0
 
 **Cover images now need a signed-in session.** Inside Shelf nothing

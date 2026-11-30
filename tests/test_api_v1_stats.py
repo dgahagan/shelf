@@ -185,13 +185,22 @@ def test_stats_off_leaves_the_route_answering(viewer_client):
     assert viewer_client.get("/api/v1/stats").status_code == 200
 
 
-def _v1_routes_without_a_response_model():
+# The cover route answers image bytes, not a JSON document, so it has no model.
+EXEMPT = {"/api/v1/items/{item_id}/cover"}
+
+
+def _v1_routes_without_a_response_model(exempt=EXEMPT):
     from app.main import app
     return [
         route.path for route in app.routes
         if isinstance(route, APIRoute) and route.path.startswith("/api/v1")
-        and route.response_model is None
+        and route.response_model is None and route.path not in exempt
     ]
+
+
+def test_the_cover_route_is_the_only_exemption():
+    """An exemption is a hole in the walk; this pins that there is exactly one."""
+    assert set(_v1_routes_without_a_response_model(exempt=set())) == EXEMPT
 
 
 def test_every_v1_route_declares_a_response_model():

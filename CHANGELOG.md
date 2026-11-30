@@ -6,6 +6,60 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.98.0] - 2026-11-29
+
+A script or dashboard could read Shelf's counts through `/api/v1/stats`, and
+nothing else. To list your books, see what is lent out or find the gaps in a
+series, it had to scrape web pages that change from release to release. This
+release adds a documented, read-only JSON API for the collection itself, with a
+schema you can load into an API client. It answers the request
+[@sudo-rpaisley](https://github.com/sudo-rpaisley) made in
+[#224](https://github.com/dgahagan/shelf/issues/224).
+
+### Added
+
+- **List and filter your items over the API.** `GET /api/v1/items` takes every
+  filter the Browse page has, as query parameters with the same names, plus
+  `sort`, `page` and `per_page` (up to 200). It answers with `total` and
+  `has_more`. A filter added to Browse later reaches the API with no other
+  change. The wishlist is `GET /api/v1/items?owned=0`, not a separate route.
+- **Read one item, its copies and its cover.** `GET /api/v1/items/{id}` adds the
+  description, page count, narrator, platform and player counts, and each
+  physical copy with its location. Each item carries a `cover_url` that the same
+  token can open, so a script can show covers. Cover images stay behind a
+  signed-in session everywhere else.
+- **Open loans, series and upcoming releases.** `GET /api/v1/loans` lists open
+  loans with an overdue flag that matches the overdue count in
+  `/api/v1/stats`. `GET /api/v1/series` lists each series with its missing
+  positions. `GET /api/v1/upcoming` lists what the Upcoming page shows. Each
+  route answers only while its feature (Lending, Series, Release radar) is on.
+- **A schema for the API.** `GET /api/v1/openapi.json` is an OpenAPI document
+  for `/api/v1` alone. Load it into Postman, Bruno or Swagger Editor with your
+  token. The new [API](https://github.com/dgahagan/shelf/blob/main/docs/API.md)
+  page covers authentication, every parameter, errors and how to import the
+  schema.
+- **A promise about change.** Within v1 the API only grows: new routes, fields
+  and optional parameters. Removing or renaming a field would be a new version,
+  and a test now stops a removal from shipping by accident.
+
+### Changed
+
+- **An unknown query parameter is an error.** `/api/v1/items` answers `422`,
+  naming the parameter, when a name is unknown, given twice or out of range.
+  A script written for a later Shelf, with a filter this one lacks, gets an
+  error rather than a list wider than it asked for. This follows #224's
+  proposal. A filter value that matches nothing still gives an empty list.
+- **FastAPI's `/docs`, `/redoc` and `/openapi.json` pages are gone.** They
+  listed every internal route, which is no contract, and the two viewer pages
+  never rendered under Shelf's content security policy. `/api/v1/openapi.json`
+  replaces them. Shelf has no in-app API browser, by decision.
+- **Items that tie in Browse order keep one order from page to page.** Items
+  added in the same second now break the tie by item number, so loading more
+  never repeats or skips one.
+
+The API reads only. It accepts `GET` and `HEAD`, and a token always acts as a
+viewer. Adding, editing, scanning and lending stay in the web interface.
+
 ## [0.97.0] - 2026-11-29
 
 Shelf served every cover image to anyone who could reach it, signed in or not.
@@ -6736,6 +6790,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.98.0]: https://github.com/dgahagan/shelf/releases/tag/v0.98.0
 [0.97.0]: https://github.com/dgahagan/shelf/releases/tag/v0.97.0
 [0.96.0]: https://github.com/dgahagan/shelf/releases/tag/v0.96.0
 [0.95.0]: https://github.com/dgahagan/shelf/releases/tag/v0.95.0

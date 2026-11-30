@@ -49,6 +49,27 @@ def get_overdue_loans(db) -> list[dict]:
     return [dict(row) for row in rows]
 
 
+def get_open_loans(db) -> list[dict]:
+    """Every open loan (`checked_in IS NULL`) with an `overdue` flag.
+
+    Shares OVERDUE_CONDITION and get_overdue_days with get_overdue_loans — one
+    predicate, two readers — so the flag and the overdue list cannot disagree.
+    `/api/v1/loans` reads this.
+    """
+    rows = db.execute(
+        "SELECT c.id, c.item_id, i.title, b.name AS borrower_name, "
+        "c.checked_out, c.due_date, "
+        f"({OVERDUE_CONDITION}) AS overdue "
+        "FROM checkouts c "
+        "JOIN items_live i ON c.item_id = i.id "
+        "JOIN borrowers b ON c.borrower_id = b.id "
+        "WHERE c.checked_in IS NULL "
+        "ORDER BY c.checked_out ASC, c.id ASC",
+        (get_overdue_days(db),),
+    ).fetchall()
+    return [{**dict(row), "overdue": bool(row["overdue"])} for row in rows]
+
+
 def count_overdue(db) -> int:
     """How many checkouts are overdue — the same predicate as get_overdue_loans."""
     return db.execute(

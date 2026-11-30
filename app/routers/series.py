@@ -16,8 +16,9 @@ from app.features import feature_enabled, require_feature
 from app.config import BOOK_MEDIA_TYPES
 from app.database import gc_orphaned_series_meta, get_db, get_setting
 from app.routers import items_common
-from app.services import lists, series_number
+from app.services import lists
 from app.services import buy_links, hardcover
+from app.services.series_list import find_gaps, series_list  # noqa: F401  find_gaps re-exported: pages.py:28, tests/test_series.py:8
 
 logger = logging.getLogger(__name__)
 
@@ -35,54 +36,17 @@ UNASSIGNED_MEDIA_TYPES = tuple(sorted(BOOK_MEDIA_TYPES))
 UNASSIGNED_STRIP_CAP = 12
 
 
-def find_gaps(positions: list) -> list[int]:
-    """Missing integer positions between 1 and the highest whole-numbered
-    position. Fractional positions (novellas: 2.5) are ignored for gap math."""
-    ints = set()
-    for p in positions:
-        if p is None:
-            continue
-        try:
-            f = float(p)
-        except (TypeError, ValueError):
-            continue
-        if f.is_integer() and f >= 1:
-            ints.add(int(f))
-    if not ints:
-        return []
-    return [n for n in range(1, max(ints) + 1) if n not in ints]
-
-
 @router.get("/series")
 async def series_page(request: Request, _=Depends(require_role("viewer")),
                       __=Depends(require_feature("series"))):
     templates = request.app.state.templates
     with get_db() as db:
-        rows = db.execute(
-            "SELECT i.id, i.title, i.authors, i.cover_path, i.series_name, "
-            "i.series_position, i.series_label, i.owned, i.reading_status, "
-            f"{lists.WISHLISTED_SQL} AS wishlisted "
-            "FROM items_live i WHERE i.series_name IS NOT NULL "
-            "AND TRIM(i.series_name) != '' "
-            "ORDER BY i.series_name COLLATE NOCASE, "
-            "i.series_position IS NULL, i.series_position, i.title COLLATE NOCASE"
-        ).fetchall()
+        series = series_list(db)
         has_hardcover = bool(get_setting(db, "hardcover_token"))
-        meta_rows = {
-            r["name"]: dict(r)
-            for r in db.execute(
-                "SELECT name, description, complete, hc_total, hc_missing, hc_checked_at "
-                "FROM series_meta"
-            ).fetchall()
-        }
         _unassigned_where = (
             "(series_name IS NULL OR TRIM(series_name) = '') "
             f"AND media_type IN ({','.join('?' * len(UNASSIGNED_MEDIA_TYPES))})"
         )
-        watches = {
-            r["series_name"].casefold(): r["check_state"]
-            for r in db.execute("SELECT series_name, check_state FROM release_watches").fetchall()
-        }
         unassigned_total = db.execute(
             f"SELECT COUNT(*) FROM items_live WHERE {_unassigned_where}",
             UNASSIGNED_MEDIA_TYPES,
@@ -95,57 +59,10 @@ async def series_page(request: Request, _=Depends(require_role("viewer")),
             (*UNASSIGNED_MEDIA_TYPES, UNASSIGNED_STRIP_CAP),
         ).fetchall()]
 
-    # Group by NOCASE identity, not raw spelling: series_meta.name, the rename
-    # and disband endpoints, /api/series/check and the item detail page's
-    # progress line are all case-insensitive, so grouping by raw spelling here
-    # was the odd one out — it split "Dune Saga" / "dune saga" into two cards
-    # that every other surface treats as one series.
-    series: dict[str, dict] = {}
-    for r in rows:
-        entry = series.setdefault(
-            r["series_name"].casefold(),
-            {"name": r["series_name"], "items": [], "_spellings": {}},
-        )
-        entry["_spellings"][r["series_name"]] = entry["_spellings"].get(r["series_name"], 0) + 1
-        entry["items"].append(dict(r))
-
-    for entry in series.values():
-        # Display spelling: the most common variant, ties broken by binary sort
-        # order so the choice is deterministic across runs.
-        spellings = entry.pop("_spellings")
-        entry["name"] = min(spellings.items(), key=lambda kv: (-kv[1], kv[0]))[0]
-
-    # series_meta.name is COLLATE NOCASE, so match case-insensitively here too
-    meta_ci = {name.casefold(): meta for name, meta in meta_rows.items()}
-
-    for entry in series.values():
-        # Natural order (3.9 < 3.10, 44 < 44a); stable, so the SQL title order
-        # survives within equal keys.
-        entry["items"].sort(
-            key=lambda i: series_number.sort_key(i["series_position"], i.get("series_label"))
-        )
-
-    for entry in series.values():
-        entry["owned_count"] = sum(1 for i in entry["items"] if i["owned"])
-        entry["wishlist_count"] = sum(1 for i in entry["items"] if i["wishlisted"])
-        entry["gaps"] = find_gaps([i["series_position"] for i in entry["items"]])
-        meta = meta_ci.get(entry["name"].casefold())
-        entry["description"] = meta["description"] if meta else None
-        entry["complete"] = meta["complete"] if meta else None
-        entry["hc_total"] = meta["hc_total"] if meta else None
-        entry["hc_missing"] = meta["hc_missing"] if meta else None
-        entry["hc_checked_at"] = meta["hc_checked_at"] if meta else None
-        key = entry["name"].casefold()
-        entry["watched"] = key in watches
-        entry["watch_state"] = watches.get(key) or ""
-
-    # Largest series first; ties alphabetical
-    series_list = sorted(series.values(), key=lambda s: (-len(s["items"]), s["name"].casefold()))
-
     return templates.TemplateResponse(
         request, "series.html",
         {
-            "series_list": series_list,
+            "series_list": series,
             "has_hardcover": has_hardcover,
             # The radar needs both flags; every watch control hides otherwise.
             "radar_on": feature_enabled("release_radar") and feature_enabled("hardcover"),

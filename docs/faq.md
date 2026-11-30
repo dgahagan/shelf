@@ -110,11 +110,12 @@ selling.
 Yes, Settings → Library → Collection. Formatting only; no conversion.
 
 **Is there an API?**
-A small one. Read-only API tokens and `GET /api/v1/stats` — item counts,
-loans, collection value and upcoming releases — feed dashboards such as
-Homepage and Home Assistant; see [Homelab integration](homelab-integration.md).
-The rest of `/api/v1` (items, loans, wishlist, series) is on the roadmap.
-Every other route serves the UI and needs the session cookie.
+Yes, a read-only one. With an API token, `/api/v1` lists and reads items
+(the wishlist is `?owned=0`), open loans, series and upcoming releases, and
+`GET /api/v1/stats` feeds dashboards such as Homepage and Home Assistant. It
+publishes its own OpenAPI schema. See [API](API.md) and
+[Homelab integration](homelab-integration.md). Every other route serves the
+UI, needs the session cookie, and may change in any release.
 
 **Kobo / Kindle / OPDS / reading ebooks in the browser?**
 Out of scope. Shelf catalogs physical media (and links to your

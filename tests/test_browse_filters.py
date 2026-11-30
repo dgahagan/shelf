@@ -192,7 +192,8 @@ class TestValuesFrom:
 
     @pytest.mark.parametrize(
         "route_path",
-        ["app.routers.items.search_items", "app.routers.pages.browse"],
+        ["app.routers.items.search_items", "app.routers.pages.browse",
+         "app.routers.api_v1.list_items"],
     )
     def test_route_signature_declares_no_filter_params(self, route_path):
         """The filter set must not be re-declared as route parameters — that

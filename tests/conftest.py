@@ -87,6 +87,9 @@ def _isolated_db(tmp_path, monkeypatch):
     # Reset cached encryption key — each test's key file lives in its own tmp dir
     import app.crypto as crypto_mod
     monkeypatch.setattr(crypto_mod, "_cached_encryption_key", None)
+    # The /api/v1 schema is built once per process; BASE_PATH can differ per test.
+    import app.routers.api_v1 as api_v1_mod
+    monkeypatch.setattr(api_v1_mod, "_SCHEMA", None)
     # decrypt_value warns once per setting key per process; without this reset
     # the first test to see an undecryptable value silences every later one.
     monkeypatch.setattr(crypto_mod, "_warned_undecryptable", set())

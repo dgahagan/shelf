@@ -295,13 +295,15 @@ def test_new_filter_needs_no_route_edit(admin_client, seeded_library, monkeypatc
 
     assert admin_client.get("/browse").status_code == 200
     assert admin_client.get("/api/search").status_code == 200
+    assert admin_client.get("/api/v1/items").status_code == 200
 
     import inspect
 
+    from app.routers.api_v1 import list_items
     from app.routers.items import search_items
     from app.routers.pages import browse as browse_route
 
-    for route in (search_items, browse_route):
+    for route in (search_items, browse_route, list_items):
         params = set(inspect.signature(route).parameters)
         assert not params & set(bf.FILTER_NAMES)
 

@@ -1,0 +1,104 @@
+"""The Browse item query, declared once.
+
+Three readers page through the same filtered item set: the Collection page's
+first paint (`pages.browse`), its load-more and filter swaps (`/api/search`),
+and the versioned JSON list (`/api/v1/items`). They share this module so a
+filter, a sort or a column added here reaches all three — a copy per route is
+how the API would silently ignore the next `BrowseFilter`.
+
+The WHERE clause comes from the registry (`app/browse_filters.py`); this module
+owns the column list, the sort keys and the pagination.
+"""
+
+from dataclasses import dataclass
+
+from app import browse_filters
+from app.services import lists
+from app.services import tags as tags_svc
+
+SORT_OPTIONS = {
+    "newest": ("Most Recent", "i.created_at DESC"),
+    "oldest": ("Oldest First", "i.created_at ASC"),
+    "title_asc": ("Title A–Z", "i.title COLLATE NOCASE ASC"),
+    "title_desc": ("Title Z–A", "i.title COLLATE NOCASE DESC"),
+    "author": ("Author", "i.authors COLLATE NOCASE ASC, i.title COLLATE NOCASE ASC"),
+    "year_desc": ("Year (Newest)", "(i.publish_year IS NULL), i.publish_year DESC, i.title COLLATE NOCASE ASC"),
+    "year_asc": ("Year (Oldest)", "(i.publish_year IS NULL), i.publish_year ASC, i.title COLLATE NOCASE ASC"),
+}
+
+# A search string longer than this is cut, so a pasted essay cannot become a
+# slow LIKE scan.
+MAX_QUERY_LENGTH = 200
+
+# One `?` (the overdue-days fallback, bound first) sits in the lent_overdue
+# subquery; the caller's WHERE params follow it.
+_ROW_SELECT = (
+    "SELECT i.*, l.name as location_name, "
+    "(SELECT b.name FROM checkouts c JOIN borrowers b ON c.borrower_id = b.id "
+    " WHERE c.item_id = i.id AND c.checked_in IS NULL LIMIT 1) AS lent_to, "
+    "(SELECT 1 FROM checkouts c WHERE c.item_id = i.id AND {overdue} LIMIT 1) AS lent_overdue, "
+    "{wishlisted} AS wishlisted "
+    "FROM items_live i "
+    "LEFT JOIN locations l ON i.location_id = l.id "
+)
+
+
+@dataclass(frozen=True)
+class BrowsePage:
+    rows: list
+    total: int
+    tags_by_item: dict
+
+
+def read_values(query_params) -> dict:
+    """The registry's filter values from a query string, `q` length-capped."""
+    values = browse_filters.values_from(query_params)
+    values["q"] = values["q"][:MAX_QUERY_LENGTH]
+    return values
+
+
+def order_clause(sort: str) -> str:
+    """The ORDER BY body for a sort key; unknown keys fall back to newest.
+
+    Every sort ends on `i.id`, so rows that tie on the sort key (two items
+    added in the same second) keep one order across pages.
+    """
+    return SORT_OPTIONS.get(sort, SORT_OPTIONS["newest"])[1] + ", i.id ASC"
+
+
+def _row_select() -> str:
+    # Function-local: checkouts is a router module, and importing it at
+    # module level here would put routers in a service's import graph.
+    from app.routers.checkouts import OVERDUE_CONDITION
+    return _ROW_SELECT.format(overdue=OVERDUE_CONDITION, wishlisted=lists.WISHLISTED_SQL)
+
+
+def page(db, values: dict, *, page: int, per_page: int) -> BrowsePage:
+    """One page of the filtered item set, with its total and tags.
+
+    Count and rows are read on the caller's connection, so they describe the
+    same snapshot.
+    """
+    from app.routers.checkouts import get_overdue_days
+
+    where, params = browse_filters.build_where(values)
+    offset = (max(page, 1) - 1) * per_page
+    total = db.execute(
+        f"SELECT COUNT(*) as c FROM items_live i {where}", params
+    ).fetchone()["c"]
+    rows = db.execute(
+        f"{_row_select()}{where} ORDER BY {order_clause(values.get('sort', ''))} LIMIT ? OFFSET ?",
+        [get_overdue_days(db)] + params + [per_page, offset],
+    ).fetchall()
+    # Through the module: tests count the calls to prove one query per page.
+    tags_by_item = tags_svc.tags_for_items(db, [row["id"] for row in rows])
+    return BrowsePage(rows=rows, total=total, tags_by_item=tags_by_item)
+
+
+def row_by_id(db, item_id: int):
+    """One live item with the same columns a page row carries, or None."""
+    from app.routers.checkouts import get_overdue_days
+
+    return db.execute(
+        f"{_row_select()}WHERE i.id = ?", [get_overdue_days(db), item_id]
+    ).fetchone()

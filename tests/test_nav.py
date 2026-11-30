@@ -742,10 +742,6 @@ def test_every_top_level_page_is_reachable_from_the_nav():
         "/setup": "pre-auth, first run only",
         "/health": "machine endpoint, not a page",
         "/sw.js": "service worker asset",
-        "/docs": "FastAPI's own docs UI",
-        "/docs/oauth2-redirect": "FastAPI's own docs UI",
-        "/redoc": "FastAPI's own docs UI",
-        "/openapi.json": "schema, not a page",
         "/labels/sheet": (
             "reached from the Print sheet form and the Assign result on /labels, "
             "and from the item page's Print-labels link — a print view of a "

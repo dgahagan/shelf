@@ -60,7 +60,8 @@ class Feature:
     # that stay on. The rendered HTML never contains the URLs its JS fetches,
     # so the render census (tests/test_feature_sweep.py) reads this instead.
     client: tuple[str, ...] = ()
-    # Gated routes that live in core modules (pages.py).
+    # Gated routes that live in core modules (pages.py) or in another
+    # feature's module (the /api/v1 routes).
     routes: tuple[Route, ...] = ()
     # Routes in `modules` that stay reachable while off, and why.
     ungated: dict[Route, str] = field(default_factory=dict)
@@ -163,6 +164,7 @@ FEATURES: dict[str, Feature] = {
         job="loan_reminders",
         probes=(_probe_open_loans,),
         modules=("app.routers.checkouts",),
+        routes=(("GET", "/api/v1/loans"),),
     ),
     "series": Feature(
         label=N_("Series"),
@@ -171,6 +173,7 @@ FEATURES: dict[str, Feature] = {
         nav_tabs=("series",),
         entry_path="/series",
         modules=("app.routers.series",),
+        routes=(("GET", "/api/v1/series"),),
     ),
     "stats": Feature(
         label=N_("Statistics"),
@@ -280,6 +283,7 @@ FEATURES: dict[str, Feature] = {
             ("POST", "/api/series/{name:path}/watch"),
             ("POST", "/api/series/watch-all"),
             ("GET", "/upcoming"),
+            ("GET", "/api/v1/upcoming"),
             ("POST", "/api/upcoming/{release_id}/dismiss"),
         ),
         configured=_hardcover_configured,
@@ -356,6 +360,7 @@ FEATURES: dict[str, Feature] = {
         routes=(
             ("POST", "/api/series/{name:path}/watch"),
             ("POST", "/api/series/watch-all"),
+            ("GET", "/api/v1/upcoming"),
         ),
         configured=_hardcover_configured,
     ),

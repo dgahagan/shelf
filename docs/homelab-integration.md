@@ -3,7 +3,8 @@
 Shelf can feed a dashboard. You make a **read-only API token**, and a tool such
 as [Homepage](https://gethomepage.dev), Homarr or
 [Home Assistant](https://www.home-assistant.io) reads one JSON document,
-`GET /api/v1/stats`, with it.
+`GET /api/v1/stats`, with it. The same token reads the rest of `/api/v1` —
+items, loans, series and upcoming releases; see [API](API.md).
 
 ## API tokens
 
@@ -57,6 +58,9 @@ tokens**, and can revoke any of them. Use this to stop a leaked token when
 its owner is not available.
 
 ## `GET /api/v1/stats`
+
+This section covers the stats document. For every other route, the query
+parameters, pagination and the schema, see [API](API.md).
 
 Send the token in the `Authorization` header:
 

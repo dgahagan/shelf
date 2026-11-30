@@ -132,6 +132,35 @@ one-hour module cache. A failed read means no banner for that render, never a
 failed page; `base.html` guards on `{% if trash_nag %}`, so a hand-built
 environment without the key still renders.
 
+### The `/api/v1` surface
+
+**Only `/api/v1` is a contract; other `/api/` routes may change in any
+release.** They are the UI's HTMX endpoints and answer HTML fragments.
+`app/routers/api_v1.py` holds the versioned JSON routes — `stats`, `items`,
+`items/{id}`, `items/{id}/cover`, `loans`, `series`, `upcoming` and
+`openapi.json` — all `GET`+`HEAD`, all `no-store`, each gated by role, then
+`api`, then the feature that owns its data (listed in that feature's
+`routes`, so the registry lints see it). The bearer branch of `AuthMiddleware`
+reads a token on this prefix and nowhere else (G117). Every route declares a
+`response_model`, except the cover route, which serves bytes and is the one
+pinned exemption; `tests/test_api_v1_contract.py` pins every model's field set
+to the additive-only promise in `docs/API.md`.
+
+**One query per fact.** A v1 route never carries its own SQL for something a
+page already reads. `app/services/browse_query.py` pages the Browse item set
+for `/browse`, `/api/search` and `/api/v1/items` alike — so a new
+`BrowseFilter` reaches all three, and the v1 list refuses (`422`) any query
+key the registry does not name. `app/services/series_list.py` serves `/series`
+and `/api/v1/series`; `checkouts.get_open_loans` shares `OVERDUE_CONDITION`
+with the overdue list and the stats count.
+
+**The schema.** FastAPI's own `/docs`, `/redoc` and `/openapi.json` are off
+(`docs_url=None`, `redoc_url=None`, `openapi_url=None`): the default schema
+listed every internal route, and both UIs load CDN scripts the CSP refuses.
+`/api/v1/openapi.json` is built once per process from the v1 router alone,
+with a bearer security scheme, `SHELF_BASE_PATH` as its server, and the HEAD
+operations left out (FastAPI gives them the GET's operationId).
+
 ### Feature flags
 
 **Flags gate surfaces and schedulers, never schema and never data.** Optional
@@ -2197,7 +2226,10 @@ revoked token, Sharing off — with the unknown-token bytes. It is exempt from
 the share limiter because a page holds up to 500 covers; the 128-bit token is
 the defence. A capability-name scheme (unguessable file names, no session)
 was rejected: it needs a schema change and an on-disk rename migration, and it
-leaves a leaked URL working until its token rotates.
+leaves a leaked URL working until its token rotates. An API token reads covers
+through `/api/v1/items/{id}/cover`, which looks the item up in `items_live`
+and serves only what `covers.cover_file` validates; the bearer is never read on
+`/covers/` itself.
 
 **The URL sub-path is configuration, never request data.** `SHELF_BASE_PATH`
 is read once at startup and refused unless it is built from `A–Z a–z 0–9 . _

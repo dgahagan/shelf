@@ -7,9 +7,9 @@ between them. It is now four modules: this one plus `items_covers.py`,
 
 What lives here is what more than one of them needs — metadata lookup, the
 save path, cover resolution, the scan log — plus the pieces other packages
-already reached into `items.py` for (`SORT_OPTIONS` for `pages.py`,
-`resolve_missing_cover` for `services/cover_queue.py`, `_log_scan` and
-`_save_item` for `store.py` and `intake.py`).
+already reached into `items.py` for (`resolve_missing_cover` for
+`services/cover_queue.py`, `_log_scan` and `_save_item` for `store.py` and
+`intake.py`). `SORT_OPTIONS` moved to `app/services/browse_query.py`.
 
 Import the *module* and call through it (`resolve_missing_cover(...)`)
 rather than `from ... import resolve_missing_cover`. Tests patch these by
@@ -38,16 +38,6 @@ from app.services import item_write  # promote_wishlisted (scan) — call throug
 from app.services import restore_report
 
 logger = logging.getLogger(__name__)
-
-SORT_OPTIONS = {
-    "newest": ("Most Recent", "i.created_at DESC"),
-    "oldest": ("Oldest First", "i.created_at ASC"),
-    "title_asc": ("Title A\u2013Z", "i.title COLLATE NOCASE ASC"),
-    "title_desc": ("Title Z\u2013A", "i.title COLLATE NOCASE DESC"),
-    "author": ("Author", "i.authors COLLATE NOCASE ASC, i.title COLLATE NOCASE ASC"),
-    "year_desc": ("Year (Newest)", "(i.publish_year IS NULL), i.publish_year DESC, i.title COLLATE NOCASE ASC"),
-    "year_asc": ("Year (Oldest)", "(i.publish_year IS NULL), i.publish_year ASC, i.title COLLATE NOCASE ASC"),
-}
 
 def _toast_header(message: str, toast_type: str = "success") -> str:
     return json.dumps({"showToast": {"message": message, "type": toast_type}})

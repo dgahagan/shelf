@@ -15,6 +15,7 @@ from app.currency import get_currency
 from app.services import author_index
 from app.services import collection_value
 from app.services import browse_counts
+from app.services import browse_query
 from app.services import lists
 from app.services import isbn as isbn_svc
 from app.services import upc as upc_svc
@@ -24,7 +25,6 @@ from app.services import buy_links as buy_links_svc
 from app.services import release_radar
 from app.services import wrapups
 from app.database import get_db, get_setting, get_game_platforms, get_reading_history
-from app.routers.items_common import SORT_OPTIONS
 from app.routers.series import find_gaps
 from app.services import item_copies, item_template, item_write
 from app.services import locations as location_svc
@@ -65,31 +65,14 @@ async def browse(
     counts come from the same `browse_counts.filter_counts` helper `/api/search`
     uses, so the first paint and the first OOB swap cannot disagree.
     """
-    values = browse_filters.values_from(request.query_params)
-    # Truncate search query to prevent slow LIKE scans (parity with /api/search)
-    values["q"] = values["q"][:200]
-    where, params = browse_filters.build_where(values)
+    values = browse_query.read_values(request.query_params)
 
     with get_db() as db:
-        _, order_clause = SORT_OPTIONS.get(values["sort"], SORT_OPTIONS["newest"])
-
-        from app.routers.checkouts import OVERDUE_CONDITION, get_overdue_days
-        items = db.execute(
-            f"SELECT i.*, l.name as location_name, "
-            f"(SELECT b.name FROM checkouts c JOIN borrowers b ON c.borrower_id = b.id "
-            f" WHERE c.item_id = i.id AND c.checked_in IS NULL LIMIT 1) AS lent_to, "
-            f"(SELECT 1 FROM checkouts c WHERE c.item_id = i.id AND {OVERDUE_CONDITION} LIMIT 1) AS lent_overdue, "
-            f"{lists.WISHLISTED_SQL} AS wishlisted "
-            f"FROM items_live i "
-            f"LEFT JOIN locations l ON i.location_id = l.id "
-            f"{where} ORDER BY {order_clause} LIMIT ?",
-            [get_overdue_days(db)] + params + [DEFAULT_PAGE_SIZE],
-        ).fetchall()
-        tags_by_item = tags_svc.tags_for_items(db, [row["id"] for row in items])
-
-        total_filtered = db.execute(
-            f"SELECT COUNT(*) as c FROM items_live i {where}", params
-        ).fetchone()["c"]
+        # DEFAULT_PAGE_SIZE is this module's attribute, read at call time —
+        # the parity tests patch it here.
+        result = browse_query.page(db, values, page=1, per_page=DEFAULT_PAGE_SIZE)
+        items, tags_by_item = result.rows, result.tags_by_item
+        total_filtered = result.total
 
         series_names = [
             row["series_name"]

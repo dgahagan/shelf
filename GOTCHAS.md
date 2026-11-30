@@ -248,6 +248,11 @@ grep -n "htmx.process" static/js/browse.js                  # expect >= 1, in th
 - **Evidence:** `4e6228b` (2026-08-16, community-plan T4 correction).
 - **Verify:** still true on the installed Starlette:
   `python -c "from starlette.datastructures import QueryParams; assert QueryParams('q=first&q=last').get('q') == 'last', 'behavior changed — update G8'"`
+- **Also:** `QueryParams.keys()` is de-duplicated, so a loop over `keys()`
+  cannot see a repeated key either. To detect or refuse a repeat, walk
+  `multi_items()`. `/api/v1/items` refuses a repeat this way
+  (`api-v1-surface` T4, `f9c3ff99`, 2026-11-29: the `tag=a&tag=b` test passed
+  as a 200 until the loop moved off `keys()`).
 - **Status:** documented.
 
 ## G9 — When middleware needs to read the request body
@@ -6495,6 +6500,12 @@ python -m pytest tests/test_audits_service.py -q -k "Deleted or Purged"
   `HEAD`, so the registry lints are unaffected.
 - **Verify:** `python -m pytest tests/test_api_v1_stats.py -k head -q` passes,
   and `grep -rn "methods=\[\"GET\", \"HEAD\"\]" app/routers/` finds the route.
+- **Also — the schema:** a `GET`+`HEAD` `api_route` becomes two OpenAPI
+  operations with **one** `operationId`, and `get_openapi` warns
+  `Duplicate Operation ID`. Client generators refuse the duplicate. A schema
+  that publishes such routes drops the `head` operations (HEAD is implicit for
+  every GET), as `api_v1._schema()` does; `tests/test_api_v1_openapi.py`
+  pins unique ids (`api-v1-surface` T7, `48b603c1`, 2026-11-29).
 - **Status:** documented.
 
 ## G151 — When a test needs the live instance of a middleware

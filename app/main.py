@@ -773,7 +773,10 @@ async def lifespan(app: FastAPI):
         cover_task.cancel()
 
 
-app = FastAPI(title="Shelf", lifespan=lifespan)
+# FastAPI's /docs, /redoc and /openapi.json are off: the default schema listed
+# every internal /api route, which is no contract, and the two UIs load CDN
+# scripts the CSP refuses. /api/v1/openapi.json is the one schema.
+app = FastAPI(title="Shelf", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(CSRFMiddleware)
 app.add_middleware(AuthMiddleware)
 app.add_middleware(RateLimitMiddleware, requests_per_minute=60)

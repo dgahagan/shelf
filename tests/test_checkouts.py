@@ -283,3 +283,105 @@ class TestOverdue:
         assert len(data) == 1
         assert data[0]["title"] == "Overdue Book"
         assert data[0]["borrower_name"] == "Hank"
+
+
+class TestOpenLoans:
+    @staticmethod
+    def _loan(db, item_id, bid, out="-1 days", due=None, checked_in=None):
+        return db.execute(
+            "INSERT INTO checkouts (item_id, borrower_id, checked_out, due_date, checked_in) "
+            f"VALUES (?, ?, datetime('now', '{out}'), "
+            + ("date('now', ?)" if due else "NULL")
+            + ", "
+            + ("datetime('now')" if checked_in else "NULL")
+            + ")",
+            (item_id, bid) + ((due,) if due else ()),
+        ).lastrowid
+
+    def test_only_open_loans(self, db):
+        from app.routers.checkouts import get_open_loans
+
+        bid = _insert_borrower(db, "Ida")
+        a = _insert_item(db, title="A", isbn="9780000002001")
+        b = _insert_item(db, title="B", isbn="9780000002002")
+        open_id = self._loan(db, a, bid)
+        self._loan(db, b, bid, checked_in=True)
+        db.commit()
+        rows = get_open_loans(db)
+        assert [r["id"] for r in rows] == [open_id]
+        assert rows[0]["title"] == "A"
+        assert rows[0]["borrower_name"] == "Ida"
+        assert rows[0]["item_id"] == a
+
+    def test_overdue_flag(self, db):
+        from app.routers.checkouts import get_open_loans
+
+        bid = _insert_borrower(db, "Jo")
+        ids = {}
+        for n, (key, out, due) in enumerate([
+            ("past_due", "-30 days", "-1 days"),
+            ("future_due", "-30 days", "+5 days"),
+            ("old_nodue", "-60 days", None),
+            ("new_nodue", "-1 days", None),
+        ]):
+            it = _insert_item(db, title=key, isbn=f"978000000210{n}")
+            ids[key] = self._loan(db, it, bid, out=out, due=due)
+        db.commit()
+        flags = {r["id"]: r["overdue"] for r in get_open_loans(db)}
+        assert flags[ids["past_due"]] is True
+        assert flags[ids["future_due"]] is False
+        assert flags[ids["old_nodue"]] is True
+        assert flags[ids["new_nodue"]] is False
+
+    def test_setting_zero_disables_no_due_fallback(self, db):
+        from app.routers.checkouts import get_open_loans
+
+        bid = _insert_borrower(db, "Kim")
+        it = _insert_item(db, title="Old", isbn="9780000002201")
+        lid = self._loan(db, it, bid, out="-400 days")
+        db.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('lending_overdue_days', '0')")
+        db.commit()
+        assert {r["id"]: r["overdue"] for r in get_open_loans(db)}[lid] is False
+
+    def test_overdue_subset_matches_overdue_loans(self, db):
+        from app.routers.checkouts import get_open_loans, get_overdue_loans
+
+        bid = _insert_borrower(db, "Lee")
+        for n, (out, due) in enumerate([
+            ("-30 days", "-1 days"), ("-30 days", "+5 days"),
+            ("-60 days", None), ("-1 days", None),
+        ]):
+            it = _insert_item(db, title=f"T{n}", isbn=f"978000000230{n}")
+            self._loan(db, it, bid, out=out, due=due)
+        db.commit()
+        subset = {r["id"] for r in get_open_loans(db) if r["overdue"]}
+        assert subset
+        assert subset == {r["id"] for r in get_overdue_loans(db)}
+
+    def test_trashed_item_absent(self, db):
+        from app.routers.checkouts import get_open_loans
+        from app.services.item_write import trash_item
+
+        bid = _insert_borrower(db, "Mo")
+        keep = _insert_item(db, title="Keep", isbn="9780000002401")
+        gone = _insert_item(db, title="Gone", isbn="9780000002402")
+        keep_loan = self._loan(db, keep, bid)
+        self._loan(db, gone, bid)
+        trash_item(db, gone)
+        db.commit()
+        assert [r["id"] for r in get_open_loans(db)] == [keep_loan]
+
+    def test_order_is_checked_out_then_id(self, db):
+        from app.routers.checkouts import get_open_loans
+
+        bid = _insert_borrower(db, "Ned")
+        a = _insert_item(db, title="A", isbn="9780000002501")
+        b = _insert_item(db, title="B", isbn="9780000002502")
+        c = _insert_item(db, title="C", isbn="9780000002503")
+        db.execute("INSERT INTO checkouts (item_id, borrower_id, checked_out) VALUES (?, ?, '2024-03-01 00:00:00')", (a, bid))
+        db.execute("INSERT INTO checkouts (item_id, borrower_id, checked_out) VALUES (?, ?, '2024-01-01 00:00:00')", (b, bid))
+        db.execute("INSERT INTO checkouts (item_id, borrower_id, checked_out) VALUES (?, ?, '2024-01-01 00:00:00')", (c, bid))
+        db.commit()
+        rows = get_open_loans(db)
+        assert [r["title"] for r in rows] == ["B", "C", "A"]
+        assert rows[0]["id"] < rows[1]["id"]

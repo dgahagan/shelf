@@ -22,11 +22,10 @@ from app.routers.series import MAX_SERIES_NAME
 from app.routers import items_common
 from app.routers import items_scan_modes, scan_inventory
 from app.routers import periodicals as periodicals_router
-from app.routers.items_common import SORT_OPTIONS  # re-exported for pages.py
 from app.services import isbn as isbn_svc
 from app.services import series_number
 from app.services import browse_counts
-from app.services import lists
+from app.services import browse_query
 from app.services.item_write import (IdentifierInTrash, ItemValueError,
                                      insert_item, update_item_fields,
                                      update_items_fields, validate_item_fields,
@@ -930,34 +929,14 @@ async def search_items(
     """
     templates = request.app.state.templates
 
-    values = browse_filters.values_from(request.query_params)
-    # Truncate search query to prevent slow LIKE scans
-    values["q"] = values["q"][:200]
+    values = browse_query.read_values(request.query_params)
     sort = values["sort"]
     view = values["view"]
-
-    where, params = browse_filters.build_where(values)
-    _, order_clause = SORT_OPTIONS.get(sort, SORT_OPTIONS["newest"])
     offset = (max(page, 1) - 1) * per_page
 
     with get_db() as db:
-        total = db.execute(
-            f"SELECT COUNT(*) as c FROM items_live i {where}", params
-        ).fetchone()["c"]
-
-        from app.routers.checkouts import OVERDUE_CONDITION, get_overdue_days
-        items = db.execute(
-            f"SELECT i.*, l.name as location_name, "
-            f"(SELECT b.name FROM checkouts c JOIN borrowers b ON c.borrower_id = b.id "
-            f" WHERE c.item_id = i.id AND c.checked_in IS NULL LIMIT 1) AS lent_to, "
-            f"(SELECT 1 FROM checkouts c WHERE c.item_id = i.id AND {OVERDUE_CONDITION} LIMIT 1) AS lent_overdue, "
-            f"{lists.WISHLISTED_SQL} AS wishlisted "
-            f"FROM items_live i "
-            f"LEFT JOIN locations l ON i.location_id = l.id "
-            f"{where} ORDER BY {order_clause} LIMIT ? OFFSET ?",
-            [get_overdue_days(db)] + params + [per_page, offset],
-        ).fetchall()
-        tags_by_item = tags_svc.tags_for_items(db, [row["id"] for row in items])
+        result = browse_query.page(db, values, page=page, per_page=per_page)
+        items, total, tags_by_item = result.rows, result.total, result.tags_by_item
 
         # Cross-filter counts for dropdowns (page 1 only). Each group is the
         # same where-clause with its own filter excluded, so the number beside
