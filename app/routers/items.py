@@ -599,7 +599,7 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
         try:
             item_id = items_common._save_item(metadata, isbn13, media_type, location_id,
                                               source, hc_ids, owned=mode != "wishlist")
-        except item_write.ItemValueError as e:  # e.g. a slot or tag another household holds (Households 1a)
+        except item_write.ItemValueError as e:  # a stale location (#54): deleted during the lookup
             return templates.TemplateResponse(request, "fragments/scan_result.html", {"status": "error", "isbn": isbn13, "message": str(e)})
         except sqlite3.IntegrityError:
             # A second scan of the same ISBN — a double submit, or two

@@ -23,7 +23,6 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 
 from app import config, household, i18n
-from app.services.write_targets import ItemValueError
 
 MAX_TAG_LENGTH = 40
 
@@ -97,29 +96,13 @@ def get_or_create_tag(db, name: str, media_type=None) -> int:
         (name, media_type, household.scope_id(db)),
     )
     row = db.execute("SELECT id FROM tags_live WHERE name = ?", (name,)).fetchone()
-    if row is None:
-        # The insert was ignored and the scoped lookup sees nothing: another
-        # household owns the name, and the name stays globally unique.
-        raise TagNameTaken(name)
     return row["id"]
-
-
-def require_available(db, names) -> None:
-    """Raise `TagNameTaken` if any of `names` belongs to another household.
-    Writes nothing, so a caller runs it before the record's first write."""
-    for name in names:
-        if db.execute("SELECT 1 FROM tags_live WHERE name = ?", (name,)).fetchone():
-            continue
-        if db.execute("SELECT 1 FROM tags WHERE name = ?", (name,)).fetchone():
-            raise TagNameTaken(name)
 
 
 def attach_tags(db, item_id: int, names) -> None:
     """Additively associate each name in `names` with `item_id`, creating
-    any tag that does not exist yet (global scope). A name another household
-    owns raises `TagNameTaken` before any tag is written."""
-    names = list(names)
-    require_available(db, names)
+    any tag that does not exist yet (global scope). Tag names are unique per
+    household, so a name another household uses is this household's own tag."""
     for name in names:
         tag_id = get_or_create_tag(db, name)
         db.execute(
@@ -199,7 +182,6 @@ def bulk_tag(db, item_ids, add, remove) -> int:
     if missing:
         raise UnknownItems(missing)
 
-    require_available(db, add)
     add_ids = [get_or_create_tag(db, name) for name in add]
     remove_ids = tag_ids_for_names(db, remove)
     changed = set()
@@ -227,21 +209,6 @@ class BlankTag(TagError):
 
 class DuplicateTag(TagError):
     pass
-
-
-class TagNameTaken(ItemValueError, TagError):
-    """The name is another household's tag. Tag names stay globally unique,
-    so this household cannot take it. An `ItemValueError`, so every add path
-    that already answers a bad value answers this too."""
-
-    code = "tag_name_taken"
-    field = "tags"
-
-    def __init__(self, name: str):
-        super().__init__(
-            i18n.gettext("The tag “%(name)s” is already in use and cannot be added") % {"name": name},
-            value=name,
-        )
 
 
 class TagNotFound(TagError):
@@ -404,14 +371,6 @@ def default_tags(raw):
     finally:
         holder["names"] = []
         _pending.reset(token)
-
-
-def require_pending_available(db) -> None:
-    """Refuse, before an insert's first write, default tags another household
-    owns. A no-op outside a `default_tags` block."""
-    holder = _pending.get()
-    if holder and holder["names"]:
-        require_available(db, holder["names"])
 
 
 def attach_pending(db, item_id: int) -> None:

@@ -577,7 +577,7 @@ class TestStoreQueueContract:
     CASES = [
         "unreadable", "existing_neither", "existing_owned",
         "existing_wishlisted", "fresh", "fresh_restored", "bare",
-        "bare_restored", "foreign_holder",
+        "bare_restored",
     ]
     EXPECTED = {
         "unreadable": "unreadable",
@@ -588,9 +588,6 @@ class TestStoreQueueContract:
         "fresh_restored": "restored",
         "bare": "added_bare",
         "bare_restored": "restored",
-        # Households 1a: another household holds the ISBN under 13a's global
-        # unique, so the save loses to it and this household sees no row.
-        "foreign_holder": "unavailable",
     }
 
     @pytest.mark.parametrize("case", CASES)
@@ -615,10 +612,6 @@ class TestStoreQueueContract:
         elif case == "bare_restored":
             self._trashed(db, owned=False)
             lookup = self._missing()
-        elif case == "foreign_holder":
-            db.execute("INSERT INTO households (id, name) VALUES (2, 'Other')")
-            _insert_item(db, title="Theirs", isbn=self.ISBN, owned=1, household_id=2)
-            db.execute("COMMIT")
 
         result = self._post(admin_client, code, lookup)
 

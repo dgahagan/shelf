@@ -886,8 +886,9 @@ def _get_or_create_by_name(db, table: str, name: str | None, extra: dict | None 
     name = (name or "").strip()
     if not name:
         return None
-    # This household's row only (Households 1a). A name another household
-    # owns is refused before the first write by `_refuse_foreign_names`.
+    # This household's row only. The lookup and the insert are both this
+    # household's, and the name key is per household (Households 1b), so a
+    # name another household owns is no collision.
     row = db.execute(
         f"SELECT id FROM {table} WHERE name = ? COLLATE NOCASE "
         f"AND household_id = {household.SCOPE_SQL}",
@@ -902,42 +903,6 @@ def _get_or_create_by_name(db, table: str, name: str | None, extra: dict | None 
         f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({placeholders})", values
     )
     return cursor.lastrowid
-
-
-def _foreign_names(db) -> dict[str, set[str]]:
-    """Casefolded names another household owns, per name-keyed table.
-
-    The name uniques are still global in 13a, so a name another household
-    owns cannot be created here: the INSERT would raise mid-import. These
-    sets let `apply_plan` refuse such a name before its first write (G85).
-    One query per table. 13b's per-household uniques retire the need.
-    """
-    out: dict[str, set[str]] = {}
-    for table in ("locations", "tags", "borrowers", "series_meta"):
-        rows = db.execute(
-            f"SELECT name FROM {table} WHERE household_id != {household.SCOPE_SQL}"
-        ).fetchall()
-        out[table] = {(r["name"] or "").strip().casefold() for r in rows}
-    return out
-
-
-def _item_foreign_name(item: dict, foreign: dict[str, set[str]]) -> str | None:
-    """The first name this archive item reaches that another household owns."""
-    def owned(table, name):
-        key = (name or "").strip().casefold() if isinstance(name, str) else ""
-        return name if key and key in foreign[table] else None
-
-    hit = owned("locations", item.get("location"))
-    if hit:
-        return hit
-    _media, tag_names = _item_media_and_tags(item)
-    for tag in tag_names:
-        if owned("tags", tag):
-            return tag
-    for copy in item.get("copies") or []:
-        if isinstance(copy, dict) and owned("locations", copy.get("location")):
-            return copy.get("location")
-    return None
 
 
 def _merge_series(db, series_list: list[dict]) -> None:
@@ -1653,33 +1618,9 @@ def apply_plan(db, reader: ArchiveReader, plan: dict, selection: dict | None = N
     # name) even if no item happens to reference it first — but only when the
     # selection actually applies item work. With both creates and updates
     # switched off, apply must leave the database exactly as it found it.
-    # Names another household owns (Households 1a). A top-level name, or a
-    # loan's borrower, refuses the whole import here, before anything is
-    # written. A name only one item reaches fails that item, at the top of its
-    # loop below, before its first write (G85).
-    # Only the sections this apply will write (diff review DR5): a name in a
-    # deselected section is never claimed, so it cannot block the rest.
-    foreign = _foreign_names(db)
-    item_work = sel["include_creates"] or sel["include_updates"]
-
-    def _names(section, key):
-        return [(x or {}).get(key) for x in library.get(section) or [] if isinstance(x, dict)]
-
-    top_level = []
-    if item_work:
-        top_level += [("locations", n) for n in _names("locations", "name")]
-        top_level += [("tags", n) for n in _names("tags", "name")]
-        top_level += [("borrowers", n) for n in _names("borrowers", "name")]
-        top_level += [("series_meta", n) for n in _names("series", "name")]
-    if sel["checkouts"]:
-        top_level += [("borrowers", n) for n in _names("checkouts", "borrower")]
-    for table, name in top_level:
-        if isinstance(name, str) and name.strip().casefold() in foreign[table]:
-            raise ArchiveError(
-                i18n.gettext("This archive names “%(name)s”, which another library on this server already uses.")
-                % {"name": name.strip()}
-            )
-
+    # Every name below is read and created in this household only, and the
+    # name keys are per household (Households 1b), so no name can raise
+    # mid-record (G85).
     if sel["include_creates"] or sel["include_updates"]:
         for loc in library.get("locations") or []:
             get_location_id(loc.get("name"))
@@ -1714,13 +1655,6 @@ def apply_plan(db, reader: ArchiveReader, plan: dict, selection: dict | None = N
             if _ref_key(archive_id) in refused_refs:
                 errors.append(
                     f"Archive item {archive_id}: {refused_refs[_ref_key(archive_id)]}"
-                )
-                continue
-
-            clash = _item_foreign_name(item, foreign) if item_work else None
-            if clash:
-                errors.append(
-                    f"Archive item {archive_id}: “{clash}” is used by another library on this server"
                 )
                 continue
 

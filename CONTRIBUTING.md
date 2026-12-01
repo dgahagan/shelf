@@ -112,7 +112,9 @@ Notes:
 - E2E tests fail if a page leaves an uncaught browser error behind, even when
   the test's own assertions pass.
 - `MIGRATIONS` in `app/database.py` is append-only — never edit or reorder an
-  existing entry.
+  existing entry. An entry may be a Python step; a table rebuild goes through
+  the rebuild helper (`KeySpec` / `_rebuild_key`), never a hand-written
+  `CREATE TABLE`.
 - No CDN references — all JS and CSS is vendored in `static/`.
 - **Four things are generated, and a pull request must not carry any of
   them:** `static/css/app.css` (the Tailwind build), the `SW_VERSION` constant

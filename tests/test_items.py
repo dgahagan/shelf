@@ -22,6 +22,7 @@ from app.database import (
 from app.routers import items_common
 from app.services import provider_result
 from tests.conftest import (
+    replay_entry,
     _insert_item,
     _insert_borrower,
     _insert_location,
@@ -512,7 +513,7 @@ class TestManualValueMigration:
             if version == 15:
                 continue
             try:
-                conn.execute(sql)
+                replay_entry(conn, sql)
             except sqlite3.OperationalError:
                 pass
             conn.execute(
@@ -896,7 +897,7 @@ class TestMigrationDefectsPropagate:
         conn.executescript(SCHEMA)
         for version, description, sql in MIGRATIONS:
             try:
-                conn.execute(sql)
+                replay_entry(conn, sql)
             except sqlite3.OperationalError:
                 pass
             conn.execute(

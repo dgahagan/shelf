@@ -327,7 +327,8 @@ Three things to know about how copies come back:
   import.
 - **A copy barcode already in use is imported without the barcode**, and the
   import's errors list names both items so you can sort it out. Copy barcodes
-  are unique across your whole collection.
+  are unique across the whole server, not only your library: when another
+  library holds the barcode, the error says so without naming its item.
 
 And two about tags:
 

@@ -6,6 +6,44 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.101.0] - 2026-11-30
+
+Last release put every book, copy, location, tag, loan and series into a
+library, but it left their identifiers shared across the whole server: two
+libraries could not both own the same ISBN, barcode, tag name or location
+name, and Shelf refused the second one with a message. This release finishes
+the first phase of households. Each library now has its own ISBNs, barcodes
+and names, so two libraries on one server can each own the same book under
+the same tag. With one library, which is every server today, nothing you see
+changes.
+
+**This upgrade cannot be undone in place. Take a backup before you upgrade.**
+The first start rebuilds several tables (about a second for a library of a few
+hundred items). An older Shelf cannot run on the upgraded database; the way
+back is that backup, restored under the older version.
+
+### Changed
+
+- **ISBNs, barcodes and names are unique within a library, not across the
+  server.** An item's ISBN and UPC, and the names of locations, tags,
+  borrowers, series, release watches and periodicals, are now each library's
+  own. Within one library a duplicate is still a duplicate and gets the same
+  answer as before: a rescan shows the existing item, and a location name you
+  already use is refused.
+- **The "already used by another library on this server" refusals are gone**
+  for everything above, including an archive import that names a location,
+  tag, borrower or series another library uses: it now imports into your own.
+  Two identifiers stay unique across the whole server, so they keep that
+  refusal: a copy's own barcode label, and a MusicBrainz release.
+- **Periodicals belong to a library.** Each magazine you track is your
+  library's own, with its own ISSN, rather than one shared row every library
+  saw once it owned an issue. On upgrade each magazine joins the library that
+  owns its issues.
+
+Nothing shows or sets which items are visible to whom yet. The upgrade adds
+the place to record it, and every item starts as visible to its own library
+only, exactly as today.
+
 ## [0.100.0] - 2026-11-30
 
 Shelf has always assumed one library per server, and the step toward
@@ -6893,6 +6931,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.101.0]: https://github.com/dgahagan/shelf/releases/tag/v0.101.0
 [0.100.0]: https://github.com/dgahagan/shelf/releases/tag/v0.100.0
 [0.99.0]: https://github.com/dgahagan/shelf/releases/tag/v0.99.0
 [0.98.0]: https://github.com/dgahagan/shelf/releases/tag/v0.98.0

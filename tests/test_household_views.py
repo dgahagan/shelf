@@ -12,6 +12,7 @@ from app.database import get_db
 DIRECT = (
     "locations", "tags", "borrowers", "series_meta", "share_links",
     "release_watches", "audit_sessions", "valuation_history", "scan_log",
+    "periodical_publications",
 )
 
 
@@ -79,7 +80,7 @@ def test_checkouts_follow_their_items_household_including_trashed():
         assert [r[0] for r in conn.execute("SELECT item_id FROM checkouts_live")] == [b]
 
 
-def test_authors_and_publications_follow_the_items_that_use_them():
+def test_authors_follow_the_items_that_use_them():
     with household.household_scope(None), get_db() as conn:
         conn.execute("INSERT INTO households (id, name) VALUES (2, 'Second')")
         a = _item(conn, 1, "One", "9789000400032")

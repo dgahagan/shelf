@@ -266,10 +266,6 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
                 # SQLite's unordered LIMIT 1 hands back. ORDER BY puts a live
                 # row first when one exists; a trashed row is only acted on
                 # when no live row matches (claude-R4, "live wins").
-                # A tag name another household owns refuses the row before its
-                # first write; the ItemValueError handler below reports it.
-                if norm.get("tags"):
-                    tags_svc.require_available(db, norm["tags"])
                 authors_val = norm["authors"] or ""
                 isbn_pair = isbn_svc.canonical_isbn_pair(isbn_val) if isbn_val else None
                 asin = norm.get("asin")

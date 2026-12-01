@@ -368,6 +368,20 @@ def _insert_location(db, name="Test Location"):
 _ALTER_COLUMN = re.compile(r"ALTER TABLE (\w+) ADD COLUMN (\w+)", re.I)
 
 
+def replay_entry(conn, sql) -> None:
+    """Replay one MIGRATIONS entry on a raw fixture connection.
+
+    An entry is SQL or, since Households 1b, a Python step taking the
+    connection. A raw `sqlite3.connect` has foreign keys off and no TEMP
+    views, so a rebuild step runs on it as it would inside the migration
+    envelope. Callers keep their own `except sqlite3.OperationalError`.
+    """
+    if callable(sql):
+        sql(conn)
+    else:
+        conn.execute(sql)
+
+
 def bootstrap_sql_before(up_to: int) -> str:
     """`MIGRATION_TABLES` as it stood *before* migration ``up_to + 1`` (G98).
 
@@ -390,12 +404,33 @@ def bootstrap_sql_before(up_to: int) -> str:
     derived from `MIGRATIONS` rather than listed by hand: migration 40 strips
     itself and no fixture has to be revisited.
     """
-    from app.database import MIGRATION_TABLES, MIGRATIONS
+    from app.database import KEY_SPECS, MIGRATION_TABLES, MIGRATIONS
 
     sql = MIGRATION_TABLES
+    # Households 1b: a Python step above `up_to` may have edited a
+    # MIGRATION_TABLES copy (a per-household key). Reverse those first, while
+    # the copy still names every column, then strip the columns below. Read
+    # from the steps themselves, never a hand-kept list (decision 6).
+    for version, _description, statement in MIGRATIONS:
+        if version <= up_to or isinstance(statement, str):
+            continue
+        edit = getattr(statement, "copy_edit", None)
+        table = getattr(statement, "table", None)
+        if edit is None and table is not None and KEY_SPECS[table].copy_new:
+            edit = (KEY_SPECS[table].copy_old, KEY_SPECS[table].copy_new)
+        if edit is None:
+            continue
+        old, new = edit
+        assert new in sql, (
+            f"bootstrap_sql_before({up_to}): migration {version}'s copy edit is "
+            f"not in MIGRATION_TABLES, so the fixture would keep the new key (G98)."
+        )
+        sql = sql.replace(new, old)
     for version, _description, statement in MIGRATIONS:
         if version <= up_to:
             continue
+        if not isinstance(statement, str):
+            continue  # a Python step (a key rebuild); its reversal is below
         match = _ALTER_COLUMN.search(statement or "")
         if not match:
             continue
@@ -451,7 +486,7 @@ def two_households(client):
     """Household 2 with an admin of its own, and one row of every tenant kind
     in each household (Households 1a, T14).
 
-    Distinct ISBNs, UPCs and names throughout: the uniques are global in 13a.
+    Distinct ISBNs, UPCs and names throughout, so each assertion reads one row.
     Everything is committed before the first request (G48), and created before
     any cookie is cleared: the client fixtures share one TestClient (G173).
     Returns `{"client": <household-2 admin client>, "h1": {kind: id}, "h2": ...}`.
@@ -517,8 +552,8 @@ def two_households(client):
             db.execute("INSERT INTO item_authors (item_id, author_id, position) VALUES (?, ?, 0)",
                        (k["item"], author))
             k["publication"] = db.execute(
-                "INSERT INTO periodical_publications (title) VALUES (?) RETURNING id",
-                (f"MARK{tag}PUB",)).fetchone()[0]
+                "INSERT INTO periodical_publications (title, household_id) VALUES (?, ?) RETURNING id",
+                (f"MARK{tag}PUB", hid)).fetchone()[0]
             mag = db.execute(
                 "INSERT INTO items (title, media_type, household_id) VALUES (?, 'magazine', ?) RETURNING id",
                 (f"MARK{tag}PUB issue", hid)).fetchone()[0]
@@ -547,3 +582,77 @@ def two_households(client):
     client.cookies.set("access_token", create_token(
         second["id"], second["username"], second["role"], second["display_name"]))
     return {"client": client, "h1": ids[1], "h2": ids[2], "h1_admin": admin}
+
+
+#: What household 1 holds in the `shared_keys` fixture: one of each keyed thing.
+SHARED = {
+    "isbn": "9789000800018",
+    "upc": "012345678905",
+    "location": "SharedShelf",
+    "tag": "SharedTag",
+    "borrower": "Shared Pat",
+    "series": "Shared Saga",
+    "watch": "Shared Watch Saga",
+    "periodical": "977016173700805",
+    "copy_barcode": "SHARED-COPY-1",
+    "mbid": "shared-mb-release-1",
+    "secret": "SharedSecretTitle",
+}
+
+
+@pytest.fixture
+def shared_keys(client):
+    """Household 2 with an admin of its own, and household 1 holding one of
+    each keyed thing (Households 1b, T11): an ISBN, a UPC, a location, a tag,
+    a borrower, a series with metadata, a release watch and a periodical ISSN,
+    plus a copy barcode and a MusicBrainz release (both still global).
+
+    Household 2 owns a plain item, a book in each watched/described series and
+    nothing else. Everything is committed before the first request (G48) and
+    created before any cookie is cleared (G173). Returns the SHARED values plus
+    `client` (household 2's admin) and `h2_item` (its plain item id).
+    """
+    from app import household as household_mod
+    from app.auth import create_token
+    from app.database import get_db
+    from app.services import periodicals as periodicals_svc
+    from app.services import upc as upc_svc
+
+    s = SHARED
+    serial = periodicals_svc.parse_barcode(s["periodical"])
+    with household_mod.household_scope(None), get_db() as db:
+        db.execute("INSERT INTO households (id, name) VALUES (2, 'Second')")
+        db.execute(
+            "INSERT INTO items (title, isbn, media_type, household_id) VALUES (?, ?, 'book', 1)",
+            (s["secret"] + " isbn", s["isbn"]))
+        db.execute(
+            "INSERT INTO items (title, upc, media_type, household_id) VALUES (?, ?, 'dvd', 1)",
+            (s["secret"] + " upc", upc_svc.normalize_upc(s["upc"])))
+        db.execute("INSERT INTO locations (name, label, household_id) VALUES (?, ?, 1)",
+                   (s["location"], s["location"]))
+        db.execute("INSERT INTO tags (name, household_id) VALUES (?, 1)", (s["tag"],))
+        db.execute("INSERT INTO borrowers (name, household_id) VALUES (?, 1)", (s["borrower"],))
+        db.execute("INSERT INTO series_meta (name, description, household_id) VALUES (?, ?, 1)",
+                   (s["series"], s["secret"] + " description"))
+        db.execute("INSERT INTO release_watches (series_name, household_id) VALUES (?, 1)",
+                   (s["watch"],))
+        db.execute("INSERT INTO periodical_publications (title, issn, household_id) VALUES (?, ?, 1)",
+                   (s["secret"] + " pub", serial.issn))
+        holder = db.execute(
+            "INSERT INTO items (title, household_id) VALUES (?, 1) RETURNING id",
+            (s["secret"] + " holder",)).fetchone()[0]
+        db.execute("INSERT INTO item_copies (item_id, copy_number, is_primary, copy_barcode) "
+                   "VALUES (?, 1, 1, ?)", (holder, s["copy_barcode"]))
+        db.execute("INSERT INTO music_releases (item_id, musicbrainz_release_id) VALUES (?, ?)",
+                   (holder, s["mbid"]))
+        h2_item = db.execute(
+            "INSERT INTO items (title, household_id) VALUES ('H2 plain', 2) RETURNING id").fetchone()[0]
+        for series in (s["series"], s["watch"]):
+            db.execute("INSERT INTO items (title, series_name, household_id) VALUES (?, ?, 2)",
+                       (f"H2 {series}", series))
+    second = _create_user("sharedadmin2", "password123", "H2 Admin", "admin")
+    with get_db() as db:
+        db.execute("UPDATE household_members SET household_id = 2 WHERE user_id = ?", (second["id"],))
+    client.cookies.set("access_token", create_token(
+        second["id"], second["username"], second["role"], second["display_name"]))
+    return {**s, "client": client, "h2_item": h2_item, "holder": holder}

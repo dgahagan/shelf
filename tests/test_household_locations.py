@@ -166,6 +166,10 @@ def test_deleting_in_household_two_leaves_household_one_items_alone(db, h2):
 def test_a_name_held_by_another_household_is_the_duplicate_path(db, h2):
     _loc(db, 1, "Office")
     db.commit()
+    # Households 1b: the name is unique per household, so household 2 makes
+    # its own "Office"; the same name twice in one household is still a duplicate.
+    with household.household_scope(2), get_db() as conn:
+        location_svc.create_location(conn, "Office")
     with household.household_scope(2), get_db() as conn:
         with pytest.raises(location_svc.DuplicateLocation):
             location_svc.create_location(conn, "Office")

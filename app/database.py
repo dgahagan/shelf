@@ -2,7 +2,8 @@ import logging
 import re
 import sqlite3
 from contextlib import contextmanager
-from typing import Sequence
+from dataclasses import dataclass
+from typing import Callable, Sequence
 
 from app import household
 from app.config import DATABASE_PATH, COVERS_DIR
@@ -77,7 +78,49 @@ CREATE TABLE IF NOT EXISTS schema_version (
 
 # Versioned migrations: (version, description, sql)
 # Append new migrations to the end. Never modify or reorder existing entries.
-MIGRATIONS: Sequence[tuple[int, str, str]] = (
+def _key_step(table: str) -> Callable[[sqlite3.Connection], None]:
+    """A MIGRATIONS step that rebuilds `table` with its Households 1b key.
+
+    `copy_edit` carries the table's `MIGRATION_TABLES` copy (old, new), so a
+    legacy test fixture can reverse the copy edit (tests/conftest.py,
+    `bootstrap_sql_before`). Resolved at call time: `KEY_SPECS` is defined
+    below this point in the module.
+    """
+    def step(db: sqlite3.Connection) -> None:
+        _rebuild_key(db, KEY_SPECS[table])
+
+    step.table = table  # type: ignore[attr-defined]
+    return step
+
+
+#: The UPC key is a partial unique index, not part of the CREATE, so it is a
+#: drop and create rather than a rebuild. Old and new definitions, as
+#: MIGRATION_TABLES spells them.
+UPC_INDEX_OLD = "CREATE UNIQUE INDEX IF NOT EXISTS idx_items_upc_type ON items(upc, media_type) WHERE upc IS NOT NULL;"
+UPC_INDEX_NEW = "CREATE UNIQUE INDEX IF NOT EXISTS idx_items_upc_type ON items(household_id, upc, media_type) WHERE upc IS NOT NULL;"
+
+
+def _upc_index_step(db: sqlite3.Connection) -> None:
+    """Re-create `idx_items_upc_type` led by `household_id` (Households 1b).
+
+    On the fresh path the index does not exist yet (MIGRATION_TABLES creates
+    it after the migrations loop), so an absent index is created here, and
+    the later `IF NOT EXISTS` line is a no-op. Returns without writing when
+    the stored index already names `household_id`.
+    """
+    row = db.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'idx_items_upc_type'"
+    ).fetchone()
+    if row is not None and "household_id" in row[0]:
+        return
+    db.execute("DROP INDEX IF EXISTS idx_items_upc_type")
+    db.execute(UPC_INDEX_NEW.rstrip(";"))
+
+
+_upc_index_step.copy_edit = (UPC_INDEX_OLD, UPC_INDEX_NEW)  # type: ignore[attr-defined]
+
+
+MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]] = (
     (1,  "Add reading_status column",         "ALTER TABLE items ADD COLUMN reading_status TEXT DEFAULT NULL"),
     (2,  "Add date_started column",           "ALTER TABLE items ADD COLUMN date_started TEXT DEFAULT NULL"),
     (3,  "Add date_finished column",          "ALTER TABLE items ADD COLUMN date_finished TEXT DEFAULT NULL"),
@@ -488,6 +531,40 @@ MIGRATIONS: Sequence[tuple[int, str, str]] = (
      "ALTER TABLE release_watches ADD COLUMN household_id INTEGER NOT NULL DEFAULT 1"),
     (78, "Add audit_sessions household",
      "ALTER TABLE audit_sessions ADD COLUMN household_id INTEGER NOT NULL DEFAULT 1"),
+    # Households 1b: the identifier keys become unique per household. Each is
+    # a Python step run by `_apply_callable` (one transaction, foreign keys
+    # off, legacy_alter_table on); `_rebuild_key` keeps every other byte of
+    # the table. KEY_SPECS holds the clauses.
+    (79, "Make the ISBN key unique per household", _key_step("items")),
+    (80, "Make the UPC key unique per household", _upc_index_step),
+    (81, "Make location names unique per household", _key_step("locations")),
+    (82, "Make tag names unique per household", _key_step("tags")),
+    (83, "Make borrower names unique per household", _key_step("borrowers")),
+    (84, "Make series names unique per household", _key_step("series_meta")),
+    (85, "Make release-watch names unique per household", _key_step("release_watches")),
+    # periodical_publications becomes a direct tenant table: a column (G1: the
+    # MIGRATION_TABLES copy carries it too; on a fresh install this ALTER is
+    # `no such table`, benign for a MIGRATION_TABLES table), a backfill, then
+    # its per-household key.
+    (86, "Add periodical_publications household",
+     "ALTER TABLE periodical_publications ADD COLUMN household_id INTEGER NOT NULL DEFAULT 1"),
+    # Each publication takes the lowest household among its issues' items, or
+    # household 1 when it has none. One shared by two households is not split:
+    # that state needs a second household, which nothing could create.
+    (87, "Give each periodical publication its household",
+     """UPDATE periodical_publications SET household_id = COALESCE(
+            (SELECT MIN(i.household_id) FROM periodical_issues pi
+             JOIN items i ON i.id = pi.item_id
+             WHERE pi.publication_id = periodical_publications.id), 1)"""),
+    (88, "Make periodical ISSNs unique per household", _key_step("periodical_publications")),
+    # Households 1b (design decision 9): the column only. Nothing reads or
+    # writes it yet; every existing and every new row is 'household'.
+    # Migration-only like `asin`, so a fresh install gets it here too. It
+    # stays out of archive._ITEM_COLUMNS (G89): an omitted column takes its
+    # default, and only a whitelisted one can arrive as an explicit None.
+    (89, "Add items visibility",
+     "ALTER TABLE items ADD COLUMN visibility TEXT NOT NULL DEFAULT 'household' "
+     "CHECK (visibility IN ('public', 'household', 'private'))"),
 )
 
 MIGRATION_TABLES = """
@@ -547,9 +624,10 @@ CREATE INDEX IF NOT EXISTS idx_price_history_item ON price_history(item_id, obse
 
 CREATE TABLE IF NOT EXISTS borrowers (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    name       TEXT NOT NULL UNIQUE,
+    name       TEXT NOT NULL,
     household_id INTEGER NOT NULL DEFAULT 1,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(household_id, name)
 );
 
 CREATE TABLE IF NOT EXISTS checkouts (
@@ -619,7 +697,7 @@ CREATE TABLE IF NOT EXISTS duplicate_dismissals (
 );
 
 CREATE INDEX IF NOT EXISTS idx_items_upc ON items(upc);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_items_upc_type ON items(upc, media_type) WHERE upc IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_items_upc_type ON items(household_id, upc, media_type) WHERE upc IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS item_links (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -674,10 +752,11 @@ CREATE TABLE IF NOT EXISTS game_platforms (
 -- association.
 CREATE TABLE IF NOT EXISTS tags (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    name       TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    name       TEXT NOT NULL COLLATE NOCASE,
     media_type TEXT DEFAULT NULL,
     household_id INTEGER NOT NULL DEFAULT 1,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(household_id, name COLLATE NOCASE)
 );
 
 CREATE TABLE IF NOT EXISTS item_tags (
@@ -714,7 +793,7 @@ CREATE INDEX IF NOT EXISTS idx_item_authors_author ON item_authors(author_id);
 -- brand-new database gets them immediately — on first boot the MIGRATIONS
 -- ALTERs run before this script creates the table, so they're no-ops here.
 CREATE TABLE IF NOT EXISTS series_meta (
-    name          TEXT PRIMARY KEY COLLATE NOCASE,
+    name          TEXT COLLATE NOCASE,
     household_id INTEGER NOT NULL DEFAULT 1,
     description   TEXT,
     source        TEXT,
@@ -722,7 +801,8 @@ CREATE TABLE IF NOT EXISTS series_meta (
     complete      INTEGER DEFAULT NULL,
     hc_total      INTEGER DEFAULT NULL,
     hc_missing    INTEGER DEFAULT NULL,
-    hc_checked_at TEXT DEFAULT NULL
+    hc_checked_at TEXT DEFAULT NULL,
+    PRIMARY KEY (household_id, name)
 );
 
 -- The table is also created by migration 24 for upgrades. Keeping its
@@ -769,11 +849,13 @@ CREATE INDEX IF NOT EXISTS idx_komga_records_library
 CREATE TABLE IF NOT EXISTS periodical_publications (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     title       TEXT NOT NULL,
-    issn        TEXT UNIQUE COLLATE NOCASE,
+    issn        TEXT COLLATE NOCASE,
     publisher   TEXT,
     language    TEXT,
+    household_id INTEGER NOT NULL DEFAULT 1,
     created_at  TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+    updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(household_id, issn COLLATE NOCASE)
 );
 CREATE INDEX IF NOT EXISTS idx_periodical_publications_title
     ON periodical_publications(title COLLATE NOCASE);
@@ -953,6 +1035,296 @@ def _is_benign_migration_error(version: int, exc: sqlite3.OperationalError) -> b
     return False
 
 
+@dataclass(frozen=True)
+class KeySpec:
+    """One unique key a rebuild changes (Households 1b).
+
+    `pattern` must match the table's stored `CREATE` text exactly once, and
+    `replacement` takes its place. `append`, when set, is a table constraint
+    added before the closing parenthesis: SQLite stores a column-level
+    `UNIQUE` inside the column, and a table-level constraint cannot sit
+    between column definitions, so a column key is removed in place and its
+    replacement appended. `columns` is the target key, read back from
+    `PRAGMA index_info` to decide whether the rebuild already ran.
+    `copy_old`/`copy_new` are the literal `MIGRATION_TABLES` fragments for a
+    table that has a copy there, so a test fixture can reverse the edit.
+    """
+
+    table: str
+    columns: tuple[str, ...]
+    pattern: str
+    replacement: str
+    append: str | None = None
+    copy_old: str | None = None
+    copy_new: str | None = None
+
+
+def _column_unique(column: str) -> str:
+    """A pattern for `<column> TEXT [NOT NULL] UNIQUE`, keeping what follows
+    (a `COLLATE NOCASE` stays on the column, where every lookup reads it)."""
+    return rf"(\b{column}\s+TEXT\b(?:\s+NOT\s+NULL)?)\s+UNIQUE\b"
+
+
+#: The MIGRATION_TABLES copies of the three tables a fresh install creates
+#: there, before (old) and after (new) their Households 1b key.
+_COPY_TAGS_OLD = """CREATE TABLE IF NOT EXISTS tags (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    name       TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    media_type TEXT DEFAULT NULL,
+    household_id INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);"""
+_COPY_TAGS_NEW = """CREATE TABLE IF NOT EXISTS tags (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    name       TEXT NOT NULL COLLATE NOCASE,
+    media_type TEXT DEFAULT NULL,
+    household_id INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(household_id, name COLLATE NOCASE)
+);"""
+
+_COPY_BORROWERS_OLD = """CREATE TABLE IF NOT EXISTS borrowers (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    name       TEXT NOT NULL UNIQUE,
+    household_id INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);"""
+_COPY_BORROWERS_NEW = """CREATE TABLE IF NOT EXISTS borrowers (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    name       TEXT NOT NULL,
+    household_id INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(household_id, name)
+);"""
+
+_COPY_SERIES_META_OLD = """CREATE TABLE IF NOT EXISTS series_meta (
+    name          TEXT PRIMARY KEY COLLATE NOCASE,
+    household_id INTEGER NOT NULL DEFAULT 1,
+    description   TEXT,
+    source        TEXT,
+    updated_at    TEXT,
+    complete      INTEGER DEFAULT NULL,
+    hc_total      INTEGER DEFAULT NULL,
+    hc_missing    INTEGER DEFAULT NULL,
+    hc_checked_at TEXT DEFAULT NULL
+);"""
+_COPY_SERIES_META_NEW = """CREATE TABLE IF NOT EXISTS series_meta (
+    name          TEXT COLLATE NOCASE,
+    household_id INTEGER NOT NULL DEFAULT 1,
+    description   TEXT,
+    source        TEXT,
+    updated_at    TEXT,
+    complete      INTEGER DEFAULT NULL,
+    hc_total      INTEGER DEFAULT NULL,
+    hc_missing    INTEGER DEFAULT NULL,
+    hc_checked_at TEXT DEFAULT NULL,
+    PRIMARY KEY (household_id, name)
+);"""
+
+_COPY_PERIODICAL_PUBLICATIONS_OLD = """CREATE TABLE IF NOT EXISTS periodical_publications (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    title       TEXT NOT NULL,
+    issn        TEXT UNIQUE COLLATE NOCASE,
+    publisher   TEXT,
+    language    TEXT,
+    household_id INTEGER NOT NULL DEFAULT 1,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);"""
+_COPY_PERIODICAL_PUBLICATIONS_NEW = """CREATE TABLE IF NOT EXISTS periodical_publications (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    title       TEXT NOT NULL,
+    issn        TEXT COLLATE NOCASE,
+    publisher   TEXT,
+    language    TEXT,
+    household_id INTEGER NOT NULL DEFAULT 1,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(household_id, issn COLLATE NOCASE)
+);"""
+
+
+#: The household-1b keys, in migration order. Data, so the migration entries
+#: and the test fixtures' reversal read one list.
+KEY_SPECS: dict[str, KeySpec] = {
+    "items": KeySpec(
+        "items", ("household_id", "isbn", "media_type"),
+        r"UNIQUE\s*\(\s*isbn\s*,\s*media_type\s*\)",
+        "UNIQUE(household_id, isbn, media_type)",
+    ),
+    "locations": KeySpec(
+        "locations", ("household_id", "name"), _column_unique("name"), r"\1",
+        append="UNIQUE(household_id, name)",
+    ),
+    "tags": KeySpec(
+        "tags", ("household_id", "name"), _column_unique("name"), r"\1",
+        append="UNIQUE(household_id, name COLLATE NOCASE)",
+        copy_old=_COPY_TAGS_OLD, copy_new=_COPY_TAGS_NEW,
+    ),
+    "borrowers": KeySpec(
+        "borrowers", ("household_id", "name"), _column_unique("name"), r"\1",
+        append="UNIQUE(household_id, name)",
+        copy_old=_COPY_BORROWERS_OLD, copy_new=_COPY_BORROWERS_NEW,
+    ),
+    "series_meta": KeySpec(
+        "series_meta", ("household_id", "name"),
+        # No NOT NULL: the old TEXT PRIMARY KEY let a legacy row hold a NULL
+        # name, and a rebuild that adds the constraint would fail the boot on it.
+        r"(\bname\s+TEXT)\s+PRIMARY\s+KEY\b", r"\1",
+        append="PRIMARY KEY (household_id, name)",
+        copy_old=_COPY_SERIES_META_OLD, copy_new=_COPY_SERIES_META_NEW,
+    ),
+    "release_watches": KeySpec(
+        "release_watches", ("household_id", "series_name"), _column_unique("series_name"), r"\1",
+        append="UNIQUE(household_id, series_name COLLATE NOCASE)",
+    ),
+    "periodical_publications": KeySpec(
+        "periodical_publications", ("household_id", "issn"), _column_unique("issn"), r"\1",
+        append="UNIQUE(household_id, issn COLLATE NOCASE)",
+        copy_old=_COPY_PERIODICAL_PUBLICATIONS_OLD,
+        copy_new=_COPY_PERIODICAL_PUBLICATIONS_NEW,
+    ),
+}
+
+
+def _has_key(db: sqlite3.Connection, table: str, columns: tuple[str, ...]) -> bool:
+    """Does `table` already have a unique key (or primary key) on exactly
+    `columns`, in order?"""
+    for idx in db.execute(f'PRAGMA index_list("{table}")'):
+        if not idx[2] or idx[3] not in ("u", "pk"):
+            continue
+        cols = tuple(r[2] for r in db.execute(f'PRAGMA index_info("{idx[1]}")'))
+        if cols == columns:
+            return True
+    return False
+
+
+def _rebuild_key(db: sqlite3.Connection, spec: KeySpec) -> None:
+    """Rebuild `spec.table` with one unique key changed, keeping everything else.
+
+    The standard SQLite rebuild, run inside `_apply_callable`'s envelope
+    (foreign keys off, `legacy_alter_table` on, one transaction): copy into
+    `<table>_new` built from the table's own stored `CREATE` text with one
+    clause substituted, drop, rename, re-create the table's indexes from their
+    stored `sql`, and restore `sqlite_sequence` so no id is ever reused. Opens
+    no connection, sets no pragma, logs nothing.
+
+    Returns without writing when the table is absent (a `MIGRATION_TABLES`
+    table on the fresh path, created later with the new key) or already has
+    the target key: a second boot, or a fixture built from the new copy.
+    """
+    table = spec.table
+    stored = db.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", (table,)
+    ).fetchone()
+    if stored is None or _has_key(db, table, spec.columns):
+        return
+    sql = stored[0]
+    # Rewrite only the head, never a REFERENCES inside the body (a table that
+    # references itself keeps pointing at itself after the rename).
+    head = re.compile(rf'^\s*CREATE\s+TABLE\s+(?:"{table}"|{table})\s*\(', re.I)
+    if not head.search(sql):
+        raise RuntimeError(f"rebuild of {table}: unexpected CREATE head")
+    new_sql = head.sub(f'CREATE TABLE "{table}_new" (', sql, count=1)
+    new_sql, hits = re.subn(spec.pattern, spec.replacement, new_sql, flags=re.I)
+    if hits != 1:
+        raise RuntimeError(
+            f"rebuild of {table}: the key pattern matched {hits} times, expected 1"
+        )
+    if spec.append:
+        body = new_sql.rstrip()
+        if not body.endswith(")"):
+            raise RuntimeError(f"rebuild of {table}: CREATE does not end in ')'")
+        # The comma opens its own line: a final column line that ends in a
+        # `--` comment would otherwise swallow it (diff review DR-m4).
+        new_sql = body[:-1].rstrip() + f"\n    , {spec.append}\n)"
+    indexes = [r[0] for r in db.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL",
+        (table,),
+    )]
+    seq = None
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'sqlite_sequence'").fetchone():
+        row = db.execute("SELECT seq FROM sqlite_sequence WHERE name = ?", (table,)).fetchone()
+        seq = row[0] if row else None
+    db.execute(new_sql)
+    db.execute(f'INSERT INTO "{table}_new" SELECT * FROM "{table}"')
+    db.execute(f'DROP TABLE "{table}"')
+    db.execute(f'ALTER TABLE "{table}_new" RENAME TO "{table}"')
+    for index_sql in indexes:
+        db.execute(index_sql)
+    if seq is not None:
+        cur = db.execute(
+            "UPDATE sqlite_sequence SET seq = MAX(seq, ?) WHERE name = ?", (seq, table)
+        )
+        if cur.rowcount == 0:
+            db.execute("INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)", (table, seq))
+
+
+def _apply_callable(db: sqlite3.Connection, version: int, description: str,
+                    step: Callable[[sqlite3.Connection], None]) -> bool:
+    """Run one Python migration step, and record it, in one transaction.
+
+    For a step that rebuilds a table (Households 1b): the standard SQLite
+    rebuild drops a table other tables reference, so it needs foreign keys
+    off, and its rename needs `legacy_alter_table` on, or SQLite re-checks
+    every view (the TEMP `*_live` ones included) while the table is gone and
+    the rename fails. Both pragmas are no-ops inside a transaction, so an
+    open one is committed first, and `foreign_keys` is read back before
+    anything is written: with it on, `DROP TABLE` would delete every cascade
+    child.
+
+    With foreign keys off, nothing enforces them during the step, so the
+    step must not create a violation. `PRAGMA foreign_key_check` is read
+    before and after; a row in the second set that is not in the first rolls
+    the step back. A violation that predates the step passes through: real
+    databases carry old orphans, and refusing them would stop the boot.
+
+    Returns False when another runner recorded the version first. Logs
+    nothing (G3); the caller logs after this returns. A step's exception is
+    never passed to `_is_benign_migration_error`: a `no such table` raised
+    inside a step is a defect, not an already-applied entry.
+    """
+    if db.in_transaction:
+        db.commit()
+    saved_fk = db.execute("PRAGMA foreign_keys").fetchone()[0]
+    saved_legacy = db.execute("PRAGMA legacy_alter_table").fetchone()[0]
+    try:
+        db.execute("PRAGMA foreign_keys=OFF")
+        db.execute("PRAGMA legacy_alter_table=ON")
+        if db.execute("PRAGMA foreign_keys").fetchone()[0]:
+            raise RuntimeError(
+                f"migration {version}: foreign_keys is still on; a rebuild would "
+                "delete every cascade child"
+            )
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            if db.execute(
+                "SELECT 1 FROM schema_version WHERE version = ?", (version,)
+            ).fetchone():
+                db.commit()
+                return False
+            before = {tuple(r) for r in db.execute("PRAGMA foreign_key_check")}
+            step(db)
+            new = {tuple(r) for r in db.execute("PRAGMA foreign_key_check")} - before
+            if new:
+                raise RuntimeError(
+                    f"migration {version} created {len(new)} foreign-key "
+                    f"violation(s): {sorted(new)[:5]}"
+                )
+            db.execute(
+                "INSERT INTO schema_version (version, description) VALUES (?, ?)",
+                (version, description),
+            )
+            db.commit()
+            return True
+        except BaseException:
+            db.rollback()
+            raise
+    finally:
+        db.execute(f"PRAGMA foreign_keys={'ON' if saved_fk else 'OFF'}")
+        db.execute(f"PRAGMA legacy_alter_table={'ON' if saved_legacy else 'OFF'}")
+
+
 def _backfill_versions(db: sqlite3.Connection) -> tuple[set[int], str]:
     """Detect already-applied migrations in pre-version-tracking databases.
 
@@ -961,6 +1333,19 @@ def _backfill_versions(db: sqlite3.Connection) -> tuple[set[int], str]:
     """
     applied = set()
     for version, description, sql in MIGRATIONS:
+        if callable(sql):
+            # The envelope commits the backfill's open transaction first, then
+            # runs and records the step in one of its own. A crash after that
+            # leaves a non-empty schema_version, so the next boot takes the
+            # normal loop for every entry not yet recorded.
+            _apply_callable(db, version, description, sql)
+            applied.add(version)
+            # Reopen the transaction the envelope committed, so the string
+            # entries after it apply and record atomically, as they did
+            # before any step existed: an ALTER alone would autocommit ahead
+            # of its schema_version row (G16, diff review DR-m2).
+            db.execute("BEGIN")
+            continue
         try:
             db.execute(sql)
         except sqlite3.OperationalError as e:
@@ -1001,6 +1386,10 @@ def _run_migrations(db: sqlite3.Connection) -> list[str]:
     else:
         for version, description, sql in MIGRATIONS:
             if version in applied:
+                continue
+            if callable(sql):
+                if _apply_callable(db, version, description, sql):
+                    logs.append(f"Applied migration {version}: {description}")
                 continue
             # One transaction per migration, so the schema change and the row
             # that records it commit together or not at all.
@@ -1084,8 +1473,9 @@ def _retire_kids_book(db: sqlite3.Connection) -> str | None:
     path in `scripts/check_items_live.py` with a reason at each entry. Two
     reasons, and they are different. A trashed row must be rewritten too,
     or it comes back on restore with a media type the write funnel refuses.
-    And the twin lookup predicts a `UNIQUE(isbn, media_type)` collision, so
-    it must see trashed rows the constraint still sees (G107).
+    And the twin lookup predicts the row's household's
+    `UNIQUE(household_id, isbn, media_type)` collision, so it must see
+    trashed rows the constraint still sees (G107).
 
     **Idempotent.** It short-circuits on zero matching rows before taking
     any lock, so a second boot returns None and changes nothing.
@@ -1137,10 +1527,11 @@ def _retire_kids_book(db: sqlite3.Connection) -> str | None:
     merged = 0
     for row in rows:
         household.set_scope(db, row["household_id"])
-        # The tag is resolved per household. tags.name is UNIQUE COLLATE
-        # NOCASE across households, so a `kids` row of this household is
-        # reused (its scope is never touched), and a name another household
-        # holds leaves `tag_id` None: the row is rewritten without the tag.
+        # The tag is resolved per household. tags.name is unique per
+        # household (COLLATE NOCASE) since Households 1b, and this step runs
+        # after every migration, so a `kids` row of this household is reused
+        # (its scope never touched) and each household gets its own Kids tag.
+        # The `tag_id is None` guard below stays as a backstop.
         db.execute(
             "INSERT OR IGNORE INTO tags (name, household_id) VALUES ('Kids', ?)",
             (row["household_id"],),
@@ -1314,6 +1705,19 @@ def init_db():
     with get_db() as db:
         db.executescript(SCHEMA)
         migration_logs = _run_migrations(db)
+    # Planner statistics (Households 1b, G180). The keys now
+    # lead with household_id, and without statistics SQLite reads that index
+    # as selective: with one household it then walks every row of it and
+    # sorts, where it used to scan a title or date index in order (Browse
+    # ~0.02 ms -> ~1.5 ms at 20,000 items). ANALYZE tells it household_id
+    # narrows nothing. Measured at 76 ms for 100,000 items and their copies.
+    # Only when a migration ran or no statistics exist yet: a second boot of
+    # an unchanged database writes nothing (diff review codex M1).
+    with get_db() as db:
+        if migration_logs or not db.execute(
+            "SELECT 1 FROM sqlite_master WHERE name = 'sqlite_stat1'"
+        ).fetchone():
+            db.execute("ANALYZE")
     # Only now, with the migration transaction committed and its connection
     # closed, is it safe for SQLiteHandler to open its own connection and
     # write these records to log_entries.
@@ -1361,6 +1765,7 @@ def after_commit(conn, callback) -> None:
 _DIRECT_TENANT_TABLES = (
     "locations", "tags", "borrowers", "series_meta", "share_links",
     "release_watches", "audit_sessions", "valuation_history", "scan_log",
+    "periodical_publications",
 )
 
 
@@ -1430,18 +1835,12 @@ def get_db():
         f"WHERE i.household_id = {household.SCOPE_SQL}"
     )
     # Global rows, visible where at least one of this household's items uses
-    # them. 13b decides whether they become direct.
+    # them. Authors stay global: an author is not a household's.
     conn.execute(
         "CREATE TEMP VIEW IF NOT EXISTS authors_live AS "
         "SELECT a.* FROM authors a WHERE EXISTS ("
         "SELECT 1 FROM item_authors ia JOIN items i ON i.id = ia.item_id "
         f"WHERE ia.author_id = a.id AND i.household_id = {household.SCOPE_SQL})"
-    )
-    conn.execute(
-        "CREATE TEMP VIEW IF NOT EXISTS periodical_publications_live AS "
-        "SELECT p.* FROM periodical_publications p WHERE EXISTS ("
-        "SELECT 1 FROM periodical_issues pi JOIN items i ON i.id = pi.item_id "
-        f"WHERE pi.publication_id = p.id AND i.household_id = {household.SCOPE_SQL})"
     )
     # The household scope (Households 1a): the ambient household, copied into
     # this connection's TEMP `_scope` once, now. A `household_scope()` entered

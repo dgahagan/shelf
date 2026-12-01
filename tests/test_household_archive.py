@@ -156,39 +156,76 @@ def _library(**overrides):
     return lib
 
 
-def test_a_top_level_name_another_household_owns_refuses_the_import(two, tmp_path):
+def _ids(hid, table, name):
+    with household.household_scope(None), get_db() as conn:
+        return [r[0] for r in conn.execute(
+            f"SELECT id FROM {table} WHERE household_id = ? AND name = ? COLLATE NOCASE", (hid, name))]
+
+
+def test_top_level_names_another_household_owns_import_as_its_own(two, tmp_path):
+    """Households 1b: the name keys are per household, so an archive naming
+    household 1's location, tag, borrower and series imports under scope 2."""
     path = _hand_archive(tmp_path, _library(
         locations=[{"name": "ShelfOne", "sort_order": 0}],
-        items=[{"id": 1, "title": "Newcomer", "isbn": "9789000500053", "media_type": "book"}],
+        tags=[{"name": "TagOne"}],
+        borrowers=[{"name": "BorOne"}],
+        series=[{"name": "SeriesOne"}],
+        items=[{"id": 1, "title": "Newcomer", "isbn": "9789000501007", "media_type": "book"}],
     ))
-    before = (_dump(1), _dump(2))
-    with pytest.raises(archive_svc.ArchiveError):
-        _import(2, path)
-    assert (_dump(1), _dump(2)) == before
+    before_one = _dump(1)
+    result = _import(2, path)
+    assert result["errors"] == [] and result["imported"] == 1, result
+    assert _dump(1) == before_one
+    for table, name in (("locations", "ShelfOne"), ("tags", "TagOne"), ("borrowers", "BorOne")):
+        assert len(_ids(1, table, name)) == 1 and len(_ids(2, table, name)) == 1, table
+    with household.household_scope(None), get_db() as conn:
+        got = conn.execute("SELECT household_id FROM series_meta WHERE name = 'SeriesOne' "
+                           "ORDER BY household_id").fetchall()
+    assert [r[0] for r in got] == [1, 2]
 
 
-def test_an_item_reaching_a_foreign_name_fails_alone(two, tmp_path):
+def test_an_item_reaching_household_1s_tag_and_copy_location_lands_in_household_2(two, tmp_path):
     path = _hand_archive(tmp_path, _library(items=[
-        {"id": 1, "title": "Clashes", "isbn": "9789000500060", "media_type": "book",
-         "tags": ["TagOne"]},
-        {"id": 2, "title": "Clashes too", "isbn": "9789000500077", "media_type": "book",
-         "location": "ShelfOne"},
-        {"id": 3, "title": "Lands", "isbn": "9789000500084", "media_type": "book",
-         "tags": ["Fresh"]},
+        {"id": 1, "title": "Reaches", "isbn": "9789000501014", "media_type": "book",
+         "tags": ["TagOne"], "location": "ShelfOne",
+         "copies": [{"copy_number": 1, "is_primary": True, "location": "ShelfOne"}]},
     ]))
     before_one = _dump(1)
     result = _import(2, path)
-    assert result["imported"] == 1, result
-    assert any("Clashes" in e or "TagOne" in e for e in result["errors"])
+    assert result["errors"] == [] and result["imported"] == 1, result
     assert _dump(1) == before_one
+    own_shelf = _ids(2, "locations", "ShelfOne")
+    own_tag = _ids(2, "tags", "TagOne")
+    assert len(own_shelf) == 1 and len(own_tag) == 1
     with household.household_scope(None), get_db() as conn:
-        titles = {r[0] for r in conn.execute("SELECT title FROM items WHERE household_id = 2")}
-    assert "Lands" in titles and "Clashes" not in titles and "Clashes too" not in titles
+        item = conn.execute("SELECT id, location_id FROM items WHERE title = 'Reaches' AND household_id = 2").fetchone()
+        assert item[1] == own_shelf[0]
+        assert {r[0] for r in conn.execute("SELECT location_id FROM item_copies WHERE item_id = ?", (item[0],))} == {own_shelf[0]}
+        assert [r[0] for r in conn.execute("SELECT tag_id FROM item_tags WHERE item_id = ?", (item[0],))] == own_tag
 
 
-def test_a_deselected_section_does_not_block_the_selected_ones(two, tmp_path):
-    """DR5: a foreign name in a section this apply will not write is no
-    reason to refuse the valuation rows it will."""
+def test_a_loan_to_household_1s_borrower_name_uses_household_2s_own(two, tmp_path):
+    path = _hand_archive(tmp_path, _library(
+        items=[{"id": 1, "title": "Lent", "isbn": "9789000501021", "media_type": "book"}],
+        checkouts=[{"item_id": 1, "borrower": "BorOne", "checked_out_at": "2026-01-01 00:00:00"}],
+    ))
+    before_one = _dump(1)
+    result = _import(2, path)
+    assert result["errors"] == [], result
+    assert _dump(1) == before_one
+    own = _ids(2, "borrowers", "BorOne")
+    assert len(own) == 1
+    with household.household_scope(None), get_db() as conn:
+        got = conn.execute(
+            "SELECT c.borrower_id FROM checkouts c JOIN items i ON i.id = c.item_id "
+            "WHERE i.title = 'Lent' AND i.household_id = 2").fetchall()
+    assert [r[0] for r in got] == own
+
+
+def test_a_deselected_section_still_writes_nothing(two, tmp_path):
+    """DR5, rewritten for 1b: with item work and loans switched off, the
+    location and borrower names are never created, and only the selected
+    valuation rows land."""
     path = _hand_archive(tmp_path, _library(
         locations=[{"name": "ShelfOne", "sort_order": 0}],
         checkouts=[{"item_id": 1, "borrower": "BorOne"}],
@@ -197,10 +234,32 @@ def test_a_deselected_section_does_not_block_the_selected_ones(two, tmp_path):
     reader = archive_svc.read_archive(path)
     with household.household_scope(None), get_db() as db:
         db.execute("DELETE FROM valuation_history WHERE household_id = 2")
+    before = _dump(1), _dump(2)
     with household.household_scope(2), get_db() as conn:
         plan = archive_svc.plan_archive(conn, reader)
         archive_svc.apply_plan(conn, reader, plan, selection={
             "include_creates": False, "include_updates": False, "checkouts": False,
             "reading_log": False, "valuation_history": True})
+    after = _dump(1), _dump(2)
+    assert after[0] == before[0]
+    assert {k: v for k, v in after[1].items() if k != "valuation_history"} == \
+        {k: v for k, v in before[1].items() if k != "valuation_history"}
+    assert _ids(2, "locations", "ShelfOne") == [] and _ids(2, "borrowers", "BorOne") == []
     with household.household_scope(None), get_db() as db:
         assert db.execute("SELECT COUNT(*) FROM valuation_history WHERE household_id = 2").fetchone()[0] == 1
+
+
+def test_a_copy_barcode_household_1_uses_is_still_a_clash_naming_no_holder(two, tmp_path):
+    """copy_barcode's key is still global (deferred), so the clash stays."""
+    with household.household_scope(None), get_db() as conn:
+        conn.execute("UPDATE item_copies SET copy_barcode = 'BC-ONE' WHERE item_id = "
+                     "(SELECT id FROM items WHERE title = 'Book of 1')")
+    path = _hand_archive(tmp_path, _library(items=[
+        {"id": 1, "title": "Barcoded", "isbn": "9789000501038", "media_type": "book",
+         "copies": [{"copy_number": 1, "is_primary": True, "copy_barcode": "BC-ONE"}]},
+    ]))
+    result = _import(2, path)
+    assert result["imported"] == 1, result
+    clash = [e for e in result["errors"] if "BC-ONE" in e]
+    assert clash and "another library on this server" in clash[0]
+    assert "Book of 1" not in clash[0]

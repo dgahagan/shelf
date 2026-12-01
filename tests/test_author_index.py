@@ -12,7 +12,7 @@ from app.services import authors as authors_svc
 from app.services.item_write import (
     insert_item, trash_item, update_item_fields, update_items_fields, was_restored,
 )
-from tests.conftest import _insert_item
+from tests.conftest import replay_entry, _insert_item
 
 _NEW_DDL = re.compile(
     r"CREATE TABLE IF NOT EXISTS (authors|item_authors) \(.*?\n\);"
@@ -41,7 +41,7 @@ def _pre_change_db(path):
     conn.executescript(SCHEMA)
     for version, description, sql in MIGRATIONS:
         try:
-            conn.execute(sql)
+            replay_entry(conn, sql)
         except sqlite3.OperationalError:
             pass
         conn.execute(

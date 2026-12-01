@@ -32,7 +32,7 @@ If the publication title is missing or wrong, expand **Wrong or missing publicat
 
 ## Barcode identity
 
-The 13-digit 977 carrier can be shared by many issues. Shelf therefore does not store it in the ordinary globally unique UPC field.
+The 13-digit 977 carrier can be shared by many issues. Shelf therefore does not store it in the ordinary UPC field, which must be unique within your library.
 
 Instead, each periodical issue keeps its own:
 

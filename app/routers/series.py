@@ -246,7 +246,7 @@ def _upsert_series_check_row(db, name: str, hc_total, hc_missing, checked_at) ->
     db.execute(
         "INSERT INTO series_meta (name, hc_total, hc_missing, hc_checked_at, household_id) "
         "VALUES (?, ?, ?, COALESCE(?, datetime('now')), ?) "
-        "ON CONFLICT(name) DO UPDATE SET "
+        "ON CONFLICT(household_id, name) DO UPDATE SET "
         "hc_total = excluded.hc_total, "
         "hc_missing = excluded.hc_missing, "
         "hc_checked_at = excluded.hc_checked_at "
@@ -277,7 +277,7 @@ def _upsert_series_description(db, name: str, description: str, source: str) -> 
     db.execute(
         "INSERT INTO series_meta (name, description, source, updated_at, household_id) "
         "VALUES (?, ?, ?, datetime('now'), ?) "
-        "ON CONFLICT(name) DO UPDATE SET "
+        "ON CONFLICT(household_id, name) DO UPDATE SET "
         "description = excluded.description, "
         "source = excluded.source, "
         "updated_at = excluded.updated_at "
@@ -333,7 +333,7 @@ def _upsert_series_complete(db, name: str, complete: int | None) -> None:
     db.execute(
         "INSERT INTO series_meta (name, complete, household_id) "
         "VALUES (?, ?, ?) "
-        "ON CONFLICT(name) DO UPDATE SET complete = excluded.complete "
+        "ON CONFLICT(household_id, name) DO UPDATE SET complete = excluded.complete "
         "WHERE series_meta.household_id = excluded.household_id",
         (name, complete, household.scope_id(db)),
     )
@@ -485,21 +485,6 @@ async def rename_series(name: str, new_name: str = Form(""),
         ).fetchone()["c"]
         if not count:
             return {"ok": False, "message": i18n.gettext("Series not found")}
-        # Series names are unique across every household in 13a. A
-        # destination another household holds would make the guarded upserts
-        # and the watch move no-ops, and the cleanup below would then delete
-        # this household's own watch and its announcements. Refuse first,
-        # naming nothing of the holder (diff review DR4).
-        if db.execute(
-            "SELECT 1 FROM series_meta WHERE name = ? COLLATE NOCASE "
-            "AND household_id != (SELECT household_id FROM temp._scope) "
-            "UNION ALL SELECT 1 FROM release_watches WHERE series_name = ? COLLATE NOCASE "
-            "AND household_id != (SELECT household_id FROM temp._scope) LIMIT 1",
-            (new_name, new_name),
-        ).fetchone():
-            return {"ok": False,
-                    "message": i18n.gettext("Another library on this server already uses that series name")}
-
         # Both reads happen before the UPDATE, while the two names still
         # describe distinct sets of items.
         merged = bool(db.execute(

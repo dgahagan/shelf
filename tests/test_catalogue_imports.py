@@ -883,7 +883,7 @@ class TestRouteUpcDedup:
         assert (data["imported"], data["skipped"], data["errors"]) == (1, 1, [])
 
     def test_same_upc_different_media_type_is_not_a_duplicate(self, admin_client, db):
-        # The key is (upc, media_type), matching idx_items_upc_type.
+        # Within one household the key is (upc, media_type); idx_items_upc_type leads with household_id.
         rows = [_LIBIB_DISCS[0], {**_LIBIB_DISCS[0], "item_type": "music"}]
         data = _post_csv(admin_client, _libib_content(rows)).json()
         assert (data["imported"], data["skipped"], data["errors"]) == (2, 0, [])

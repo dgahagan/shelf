@@ -117,7 +117,6 @@ async def _file_game(
         existing = _find_duplicate(db, upc_key, meta.get("bgg_id"))
         if existing is None:
             try:
-                tags_svc.require_available(db, bgg_tags.tag_names(meta))
                 item_id = insert_item(
                     db,
                     **_item_fields({**meta, "title": title}),

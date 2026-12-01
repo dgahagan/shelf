@@ -96,7 +96,7 @@ def _h1_snapshot():
     with household.household_scope(None), get_db() as db:
         for table in ("items", "locations", "tags", "borrowers", "series_meta",
                       "release_watches", "audit_sessions", "valuation_history",
-                      "scan_log", "share_links"):
+                      "scan_log", "share_links", "periodical_publications"):
             out[table] = [tuple(r) for r in db.execute(
                 f"SELECT * FROM {table} WHERE household_id = 1 ORDER BY rowid")]
         for child, key in (("item_copies", "item_id"), ("checkouts", "item_id"),

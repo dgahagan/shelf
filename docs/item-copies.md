@@ -25,7 +25,7 @@ owned and already has an explicit legacy location receives a primary copy.
 
 The partial unique index on `item_copies(item_id)` permits at most one primary
 copy, `(item_id, copy_number)` is unique, and `copy_barcode` is unique across
-the collection. Deleting an item permanently (a purge from Trash, or a merge's
+the whole server, across every library. Deleting an item permanently (a purge from Trash, or a merge's
 husk) cascades to its copies; moving it to Trash hides them through the view
 and writes nothing to them. Deleting a location
 sets copy locations to `NULL`.

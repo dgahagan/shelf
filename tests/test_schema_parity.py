@@ -32,6 +32,8 @@ def _alter_migration_columns():
     out = []
     for entry in MIGRATIONS:
         sql = entry[2] if len(entry) > 2 else entry[-1]
+        if not isinstance(sql, str):
+            continue  # a Python step, not a statement
         m = _ALTER.search(sql or "")
         if m:
             out.append((m.group(1), m.group(2)))
@@ -43,6 +45,8 @@ def _create_migration_tables():
     out = []
     for entry in MIGRATIONS:
         sql = entry[2] if len(entry) > 2 else entry[-1]
+        if not isinstance(sql, str):
+            continue  # a Python step, not a statement
         m = _CREATE.search(sql or "")
         if m:
             out.append(m.group(1))

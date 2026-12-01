@@ -4381,10 +4381,10 @@ python -m pytest tests/test_item_write.py -q -k "basename or adjacent_string"
   change — it is a change to the portable archive's compatibility surface, and
   it breaks the import of every archive file written before it. Two edits go
   with the migration, both in `app/services/archive.py`:
-  1. add the column to the `_ITEM_COLUMNS` whitelist (`:59`), or export drops
+  1. add the column to the `_ITEM_COLUMNS` whitelist (`:74`), or export drops
      it silently and a restore resets it;
   2. **coerce it on import**, because the import builds its field dict as
-     `{col: item_norm.get(col) for col in _ITEM_COLUMNS}` (`:1371`) and `.get()`
+     `{col: item_norm.get(col) for col in _ITEM_COLUMNS}` (`:1947`) and `.get()`
      turns an absent key into an explicit `None`, which `insert_item` passes
      straight to SQLite as a `NOT NULL` violation.
 - **Why:** `_build_items` selects `items.*`, which reads like "everything is
@@ -4420,6 +4420,11 @@ grep -n "NOT NULL" app/database.py | grep -i "ALTER TABLE items"
 # coerced at archive.py's insert path
 ```
 
+- **Exceptions:** `household_id` and `visibility` are NOT NULL and
+  deliberately outside `_ITEM_COLUMNS`. An archive carries no household (it
+  imports into the importer's), and nothing can set `visibility` yet
+  (Households 1b, T6, `797b38d3`). An omitted column takes its default; only
+  a whitelisted one can arrive as an explicit `None`.
 - **Status:** documented. **Lint candidate** — this is mechanically checkable
   (read `PRAGMA table_info(items)` for `notnull=1`, assert each name is in
   `_ITEM_COLUMNS`), and a lint would not depend on anyone remembering to read
@@ -4736,6 +4741,13 @@ python -m pytest tests/test_lists_migration.py -q -k "predates or create_and_see
   Plan the mutation instruction accordingly — "break 45's SQL, confirm red"
   is unsatisfiable for a seedless table. Measured `d1d691d` (2026-10-20, plan
   `audit-sessions` T1).
+- **Key rebuilds too (Households 1b, `f065955e`, 2026-11-30):**
+  `bootstrap_sql_before(n)` also reverses every Python migration step above
+  `n` that edited a `MIGRATION_TABLES` copy. A step carries its edit as
+  attributes (`copy_edit = (old, new)`, or `.table` naming a `KEY_SPECS` entry
+  with `copy_old`/`copy_new`), and the pre-pass asserts the new text is present
+  before swapping it back. A new rebuild step that edits a copy without those
+  attributes leaves every pre-`n` fixture built with the new key.
 - **Status:** documented. Not a lint candidate — whether a fixture is "pre-N"
   is a judgment about intent, not a grep.
 
@@ -5235,6 +5247,14 @@ EOF
   by hand-mutating it onto `copies_live` and watching the constraint fire —
   `UNIQUE constraint failed: item_copies.item_id, item_copies.copy_number` for
   the numbering reads, `… item_copies.copy_barcode` for the archive clash read.
+- **Reason wording (Households 1b, `3470a651`):** a class-2 allowlist
+  reason says which key it predicts. `[class 2: predicts this household's
+  UNIQUE; …]` is for the per-household keys, and its statement carries the
+  household predicate. `[class 2: predicts a per-item UNIQUE; …]` is for
+  `(item_id, copy_number)`. `[class 2: predicts a global UNIQUE; …]` is only
+  for `copy_barcode`, `musicbrainz_release_id` and `authors.name_key`. A read
+  that exists to *find* a row the view hides is class 1, even inside a
+  UNIQUE-predicting function.
 - **Verify:**
 
 ```bash
@@ -5384,6 +5404,13 @@ assert 'media_type' not in bootstrap_sql_before(38).split('CREATE TABLE IF NOT E
 print('OK')"
 ```
 
+- **Key rebuilds too (Households 1b, `f065955e`, 2026-11-30):**
+  `bootstrap_sql_before(n)` also reverses every Python migration step above
+  `n` that edited a `MIGRATION_TABLES` copy. A step carries its edit as
+  attributes (`copy_edit = (old, new)`, or `.table` naming a `KEY_SPECS` entry
+  with `copy_old`/`copy_new`), and the pre-pass asserts the new text is present
+  before swapping it back. A new rebuild step that edits a copy without those
+  attributes leaves every pre-`n` fixture built with the new key.
 - **Status:** documented. Not a lint candidate — which cutoff a fixture is
   claiming to represent is intent, not a grep.
 
@@ -7000,24 +7027,28 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   read each hit that is followed by an `app.services` call.
 - **Status:** active.
 
-## G176 — When a lost-race handler re-reads the winning row while the uniques are global
+## G176 — When a lost-race handler re-reads the winner of a key that is still global
 
-- **Rule:** under 13a the identifier uniques (ISBN/UPC slots, names, copy
-  barcodes) span every household, but every read is scoped. An `except
-  sqlite3.IntegrityError:` that re-reads the winner through a view finds
-  nothing when another household won, and its `if existing is None: raise`
-  becomes a 500. Refuse first instead: the funnels raise
-  `IdentifierHeldElsewhere` (an `ItemValueError`) before the first write, and
-  every add path already answers an `ItemValueError`. A new add path must
-  catch it, or let its existing `ItemValueError` arm do so.
-- **Why:** design decision 14 said "let the INSERT raise and the caller's
-  lost-race handler answers". Every handler re-read through the scoped view,
-  so none could answer.
-- **Evidence:** Households 1a T12 (`fbd19831`, 2026-11-30):
-  `tests/test_household_collisions.py` found scan add, manual add, the Store
-  queue and the ABS sync all ending in 500 before the funnel refusal.
-- **Verify:** `python -m pytest tests/test_household_collisions.py -q`.
-- **Status:** active until 13b makes the uniques per household; then retire.
+- **Rule:** most identifier keys are per household since Households 1b, so
+  a lost race on them is always won by a row this household can see. The
+  keys that still span every household are copy barcodes, MusicBrainz
+  release ids, Komga and RomM ids, and `authors.name_key`. For those, an
+  `except sqlite3.IntegrityError:` that re-reads the winner through a scoped
+  view finds nothing when another household won, and `if existing is None:
+  raise` becomes a 500. Pre-check the key on the physical table, answer
+  "ours or not" only, and never name another household's holder
+  (`_barcode_conflict`, `music._release_holder`).
+- **Why:** design decision 14 of 13a said "let the INSERT raise and the
+  caller's lost-race handler answers". Every handler re-read through the
+  scoped view, so none could answer.
+- **Evidence:** Households 1a T12 (`fbd19831`, 2026-11-30) found four add
+  paths ending in 500. Households 1b (`139770fc`, `97e89a81`, 2026-11-30)
+  retired the ISBN/UPC/name refusals once those keys led with
+  `household_id`.
+- **Verify:** `python -m pytest tests/test_household_shared_keys.py -q`.
+  Its two still-global cases must pass, and the retirement census must find
+  none of the retired refusals.
+- **Status:** active for the still-global keys.
 
 ## G177 — When adding an entry to an allowlist dict literal in `scripts/check_items_live.py`
 
@@ -7033,6 +7064,79 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Verify:** `python3 -c "import ast;t=ast.parse(open('scripts/check_items_live.py').read());print([k.value for n in ast.walk(t) if isinstance(n,ast.Dict) for k in n.keys if isinstance(k,ast.Constant) and [x.value for x in n.keys if isinstance(x,ast.Constant)].count(k.value)>1])"` (expect `[]`).
 - **Status:** active. **Lint candidate:** fold that duplicate-key check into
   `scripts/check_items_live.py` itself.
+
+## G178 — When a migration rebuilds a table (rename, drop, recreate)
+
+- **Rule:** never hand-write the SQLite rebuild dance. Write a `KeySpec` and
+  add `_key_step(table)` to `MIGRATIONS`. `_apply_callable` runs it in one
+  transaction with `foreign_keys` off and `legacy_alter_table` on, and
+  `_rebuild_key` re-creates indexes from their stored SQL and restores
+  `sqlite_sequence`.
+- **Why:** four traps, each silent:
+  1. **A rename re-checks every view, the TEMP ones included.** `get_db()`
+     creates per-connection TEMP `*_live` views over `items` and friends, so
+     `ALTER TABLE items_new RENAME TO items` fails with `error in view
+     items_live: no such table` unless `legacy_alter_table=ON`.
+  2. **`DROP TABLE` with `foreign_keys` on deletes every cascade child.**
+     The pragma is a no-op inside a transaction, and `_backfill_versions`
+     always holds one, so the envelope commits first and reads the pragma
+     back (it raises if foreign keys are still on).
+  3. **A rebuild resets `sqlite_sequence`,** so a freed `AUTOINCREMENT` id
+     would be reused unless the old sequence value is copied across.
+  4. **The `CREATE` head is the only thing renamed.** A self-reference
+     (`locations.parent_id REFERENCES locations`) must keep pointing at the
+     final name.
+- **Evidence:** Households 1b T1–T4 (`97c12dd6`, `da60d540`, `f065955e`,
+  `e34370be`, 2026-11-30). Trap 1 failed the first boot of T3. Trap 2 would
+  have lost every child of `items` on a pre-version-tracking database
+  (plan P3).
+- **Verify:** `python -m pytest tests/test_key_rebuild.py
+  tests/test_migration_callables.py tests/test_household_keys_migration.py -q`.
+  Turning `legacy_alter_table` off in `_apply_callable` must make the last
+  file red.
+  **A rebuild test must prove the rebuild ran:** the autouse fixture boots
+  the head schema, where every key already exists and `_rebuild_key` is a
+  no-op. So the tests build a v78 database (`tests/legacy_v78.py`) and
+  assert `not _has_key` before and `_rebuild(...) is True`. Before this, 7
+  cases skipped and 4 passed on a no-op, and deleting the `sqlite_sequence`
+  restore stayed green (diff review, 2026-11-30).
+- **Status:** documented. The helper is the mechanism; no lint.
+
+## G179 — When a migration asserts the database's foreign keys are clean
+
+- **Rule:** compare `PRAGMA foreign_key_check` before and after the step,
+  and fail only on a **new** row. Never require it to be empty.
+- **Why:** real databases are not clean. `data-dev/shelf.db` had 13 orphan
+  rows from before foreign keys were enforced on every connection. A
+  must-be-empty rule would roll back every rebuild there, and the server
+  would not boot. Repairing the orphans first would rewrite user data that
+  the migration does not own.
+- **Evidence:** Households 1b plan, assumption 1 (P10). `_apply_callable`
+  diffs the check (`97c12dd6`, 2026-11-30).
+  `tests/test_migration_callables.py::test_a_violation_that_predates_the_step_passes_through`.
+- **Verify:** that test passes, and
+  `test_a_step_that_orphans_a_child_rolls_back` fails if the diff becomes
+  "ignore all".
+- **Status:** documented.
+
+## G180 — When a new index or unique key leads with `household_id`
+
+- **Rule:** read the query plan of the hot list reads (Browse, the ISBN
+  lookup) with **statistics present**. The boot runs `ANALYZE` after the
+  migrations for this reason; do not remove it.
+- **Why:** with no `sqlite_stat1`, SQLite assumes an equality on a leading
+  column is selective. With one household, `household_id = ?` matches every
+  row, yet the planner walked the new household index and sorted in a temp
+  B-tree instead of scanning `idx_items_title` in order. That cost 0.02 ms →
+  1.5 ms at 20,000 items, and 7.6 ms at 100,000.
+- **Evidence:** Households 1b T3 (`f065955e`, 2026-11-30).
+  `tests/test_household_items.py::test_a_browse_read_keeps_its_ordered_index_once_analyzed`.
+  `ANALYZE` costs 76 ms at 100,000 items per boot.
+- **Verify:** that test and `test_init_db_gathers_planner_statistics` pass.
+  Deleting the `ANALYZE` in `init_db()` makes the second one red. The first
+  runs its own `ANALYZE`, so it pins the planner, not the boot step.
+- **Status:** documented. With two equal households Browse still sorts
+  (1.56 ms at 20k); a `(household_id, title)` index is item 14's call.
 
 ## Graveyard
 

@@ -39,10 +39,6 @@
         {{ _('That identifier belongs to an item in Trash. Restore that item, or delete it permanently, before using it here. Nothing was saved.') }}
         {% endif %}
     </div>
-    {% elif error == "identifier_elsewhere" %}
-    <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
-        {{ _('That identifier is already used by another library on this server. Nothing was saved.') }}
-    </div>
     {% elif error == "upc_conflict" %}
     <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
         {{ _('That UPC / EAN is already assigned to another item of this media type. Nothing was saved.') }}

@@ -272,7 +272,10 @@ it posted from.
 - **Raw `fetch()` must send `X-CSRF-Token`.** `make check-csrf` enforces;
   HTMX is configured globally in `base.html`.
 - **`MIGRATIONS` in `app/database.py` is append-only.** Never edit or
-  reorder an existing entry; migrations must be replay-safe.
+  reorder an existing entry; migrations must be replay-safe. An entry is
+  one SQL statement or one Python step; a table rebuild (changing a unique
+  key) is a Python step through the rebuild helper (`KeySpec` and
+  `_rebuild_key`), never a hand-written `CREATE TABLE`.
 - **Browse filters are declared once**, in `app/browse_filters.py`. Add a
   `BrowseFilter(...)` there rather than editing `hx-include` lists, SQL
   conditions or `browse.js` by hand — they all derive from it.

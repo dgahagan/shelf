@@ -2,8 +2,8 @@
 
 `tags`, `series_meta` and `release_watches` carry `household_id`; `item_tags`
 and `upcoming_releases` do not and are reached through their parents. Tag
-names and series names stay globally unique in 13a, so a name another
-household owns is refused or left alone, never shared and never a 500.
+and series names are unique per household (Households 1b), so a name another
+household owns is simply this household's own row, never shared and never a 500.
 """
 
 from datetime import date
@@ -118,14 +118,18 @@ def test_release_watches_and_upcoming_show_only_the_scoped_household(world, h2_c
 # --- series writes -----------------------------------------------------------
 
 def test_a_series_upsert_for_a_name_another_household_owns_changes_nothing(world, h2):
+    """Households 1b: the name is unique per household, so household 2's
+    upserts write its own row; household 1's is byte-identical."""
     from app.routers import series as series_router
 
-    before = _raw("SELECT * FROM series_meta ORDER BY name")
+    before = _raw("SELECT * FROM series_meta WHERE household_id = 1 ORDER BY name")
     with household.household_scope(2), get_db() as db:
         series_router._upsert_series_description(db, "Saga One", "hijacked", "manual")
         series_router._upsert_series_complete(db, "Saga One", 1)
         series_router._upsert_series_check_row(db, "Saga One", 9, 9, None)
-    assert _raw("SELECT * FROM series_meta ORDER BY name") == before
+    assert _raw("SELECT * FROM series_meta WHERE household_id = 1 ORDER BY name") == before
+    assert _raw("SELECT description, complete FROM series_meta WHERE household_id = 2 AND name = 'Saga One'") == [
+        ("hijacked", 1)]
 
 
 def test_series_meta_gc_and_clear_are_scoped(world, h2_client, db):
@@ -246,30 +250,45 @@ def test_a_new_tag_is_stamped_with_the_scoped_household(h2):
     assert _raw("SELECT household_id FROM tags WHERE id = ?", (tid,)) == [(2,)]
 
 
-def test_a_name_another_household_owns_is_a_dedicated_refusal(world, h2):
+def _tag_state():
+    return (_raw("SELECT * FROM tags WHERE household_id = 1 ORDER BY id"),
+            _raw("SELECT * FROM item_tags WHERE tag_id IN (SELECT id FROM tags WHERE household_id = 1) "
+                 "ORDER BY item_id, tag_id"))
+
+
+def _own_tag(name, item):
+    """Household 2's tag row for `name`, and whether `item` carries it."""
+    rows = _raw("SELECT id FROM tags WHERE household_id = 2 AND name = ? COLLATE NOCASE", (name,))
+    assert len(rows) == 1
+    return _raw("SELECT 1 FROM item_tags WHERE item_id = ? AND tag_id = ?", (item, rows[0][0])) == [(1,)]
+
+
+def test_a_name_another_household_owns_becomes_its_own_row(world, h2):
     with household.household_scope(2), get_db() as db:
-        with pytest.raises(tags_svc.TagNameTaken):
-            tags_svc.get_or_create_tag(db, "TAG-ONE")
-        with pytest.raises(tags_svc.TagNameTaken):
-            tags_svc.attach_tags(db, world[2]["item"], ["fine", "tag-One"])
-        assert db.execute("SELECT 1 FROM tags_live WHERE name = 'fine'").fetchone() is None
+        own = tags_svc.get_or_create_tag(db, "TAG-ONE")
+        assert db.execute("SELECT household_id FROM tags WHERE id = ?", (own,)).fetchone()[0] == 2
+        assert tags_svc.get_or_create_tag(db, "tag-one") == own
+        tags_svc.attach_tags(db, world[2]["item"], ["fine", "tag-One"])
+        assert db.execute("SELECT 1 FROM tags_live WHERE name = 'fine'").fetchone() is not None
+    assert _own_tag("tag-one", world[2]["item"])
 
 
-def test_the_chip_route_refuses_a_taken_name_without_a_500(world, h2_client):
-    before = _raw("SELECT * FROM tags ORDER BY id"), _raw("SELECT * FROM item_tags ORDER BY item_id, tag_id")
+def test_the_chip_route_accepts_a_name_another_household_owns(world, h2_client):
+    before = _tag_state()
     r = h2_client.post(f"/api/items/{world[2]['item']}/tags", data={"name": "tag-one"})
-    assert r.status_code == 400
-    assert (_raw("SELECT * FROM tags ORDER BY id"),
-            _raw("SELECT * FROM item_tags ORDER BY item_id, tag_id")) == before
+    assert r.status_code == 200
+    assert _own_tag("tag-one", world[2]["item"])
+    assert _tag_state() == before
 
 
-def test_the_bulk_route_refuses_a_taken_name_with_no_partial_write(world, h2_client):
-    before = _raw("SELECT * FROM tags ORDER BY id"), _raw("SELECT * FROM item_tags ORDER BY item_id, tag_id")
+def test_the_bulk_route_accepts_a_name_another_household_owns(world, h2_client):
+    before = _tag_state()
     r = h2_client.post("/api/items/bulk-tags", json={
         "item_ids": [world[2]["item"]], "add": ["brand-new", "Tag-One"], "remove": ["tag-Two"]})
-    assert r.status_code == 400 and r.json()["ok"] is False
-    assert (_raw("SELECT * FROM tags ORDER BY id"),
-            _raw("SELECT * FROM item_tags ORDER BY item_id, tag_id")) == before
+    assert r.status_code == 200 and r.json()["ok"] is True
+    assert _own_tag("tag-one", world[2]["item"])
+    assert _own_tag("brand-new", world[2]["item"])
+    assert _tag_state() == before
 
 
 def test_the_bulk_route_cannot_remove_the_other_households_tag(world, h2_client):
@@ -280,22 +299,51 @@ def test_the_bulk_route_cannot_remove_the_other_households_tag(world, h2_client)
     assert _raw("SELECT * FROM item_tags ORDER BY item_id, tag_id") == before
 
 
-def test_default_tags_naming_another_households_tag_refuse_the_insert(world, h2):
+def test_default_tags_naming_another_households_tag_file_under_its_own(world, h2):
     from app.services import item_write
 
+    before = _tag_state()
     with household.household_scope(2), get_db() as db:
         with tags_svc.default_tags("tag-One"):
-            with pytest.raises(tags_svc.TagNameTaken):
-                item_write.insert_item(db, title="Never", isbn="9780000000999", media_type="book")
-        assert db.execute("SELECT 1 FROM items_live WHERE title = 'Never'").fetchone() is None
+            item = item_write.insert_item(db, title="Filed", isbn="9780306406157", media_type="book")
+        assert db.execute("SELECT 1 FROM items_live WHERE title = 'Filed'").fetchone() is not None
+    assert _own_tag("tag-one", int(item))
+    assert _tag_state() == before
 
 
-def test_a_csv_row_with_a_taken_tag_is_reported_and_not_imported(world, h2_client):
-    csv = "title,authors,isbn,tags\nCsv Book,A,9780000000500,tag-One\n"
+def test_a_csv_row_with_a_tag_another_household_owns_imports(world, h2_client):
+    before = _tag_state()
+    csv = "title,authors,isbn,tags\nCsv Book,A,9780306406157,tag-One\n"
     r = h2_client.post("/api/import/csv", files={"file": ("a.csv", csv, "text/csv")})
     assert r.status_code < 500
-    assert "already in use" in r.text
-    assert _raw("SELECT 1 FROM items WHERE title = 'Csv Book'") == []
+    rows = _raw("SELECT id FROM items WHERE title = 'Csv Book' AND household_id = 2")
+    assert len(rows) == 1
+    assert _own_tag("tag-one", rows[0][0])
+    assert _tag_state() == before
+
+
+def test_a_board_game_add_with_a_tag_another_household_owns_files(world, h2_client, monkeypatch):
+    from app.routers import items_board_games
+    from app.services import bgg, covers, provider_result
+
+    async def _lookup_game(bgg_id, token, client, **kwargs):
+        return provider_result.found("bgg", {"title": "Zed", "bgg_id": bgg_id, "categories": ["Adventure"]})
+
+    async def _no_cover(item_id, url, client):
+        return None
+
+    monkeypatch.setattr(bgg, "lookup_game", _lookup_game)
+    monkeypatch.setattr(covers, "_download_to_item", _no_cover)
+    monkeypatch.setattr(items_board_games, "_credentials", lambda: ("secret", None))
+    with get_db() as db:
+        _tag(db, 1, "Adventure")
+    before = _tag_state()
+    r = h2_client.post("/api/board-games/add", data={"bgg_id": 77})
+    assert r.status_code == 200
+    rows = _raw("SELECT id FROM items WHERE title = 'Zed' AND household_id = 2")
+    assert len(rows) == 1
+    assert _own_tag("Adventure", rows[0][0])
+    assert _tag_state() == before
 
 
 def test_the_kids_retire_creates_one_tag_per_household(db, h2):
@@ -306,7 +354,7 @@ def test_the_kids_retire_creates_one_tag_per_household(db, h2):
     db.commit()
     with household.household_scope(None), get_db() as conn:
         _retire_kids_book(conn)
-    rows = _raw("SELECT household_id, media_type FROM tags WHERE name = 'Kids'")
-    assert rows == [(1, None)]
+    rows = _raw("SELECT household_id, media_type FROM tags WHERE name = 'Kids' ORDER BY household_id")
+    assert rows == [(1, None), (2, None)]  # one per household (Households 1b)
     assert _raw("SELECT media_type FROM items WHERE id IN (?, ?) ORDER BY id", (a, b)) == [
         ("book",), ("book",)]

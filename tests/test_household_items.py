@@ -91,18 +91,19 @@ def test_a_caller_cannot_choose_the_household(db):
         item_write.insert_item(db, title="Chosen", household_id=2)
 
 
-def test_another_households_trashed_twin_is_neither_restored_nor_named(db, h2):
+def test_another_households_trashed_twin_is_not_a_collision(db, h2):
     isbn = "9789000300044"
     theirs = _item_in(db, 1, "Theirs", isbn)
     db.execute("UPDATE items SET deleted_at = datetime('now') WHERE id = ?", (theirs,))
     db.commit()
     before = _row(theirs)
     with household.household_scope(2), get_db() as conn:
-        # Refused before the first write (T12), naming nothing of the holder.
-        with pytest.raises(item_write.IdentifierHeldElsewhere) as exc:
-            item_write.insert_item(conn, title="Mine", isbn=isbn)
-        assert "Theirs" not in str(exc.value)
+        item_id = item_write.insert_item(conn, title="Mine", isbn=isbn)
+        assert not item_write.was_restored(item_id)
+    assert item_id != theirs
+    assert _row(item_id)["household_id"] == 2
     assert _row(theirs) == before
+    assert _row(theirs)["deleted_at"] is not None
 
 
 # --- writes under another household's scope ---------------------------------
@@ -180,18 +181,29 @@ def test_the_boot_merge_runs_under_each_rows_household(db, h2):
 
 # --- the query plan ----------------------------------------------------------
 
-@pytest.mark.parametrize("sql, params", [
-    ("SELECT id FROM items_live WHERE isbn = ? AND media_type = 'book'", ("9789000300110",)),
-    ("SELECT id FROM items_live ORDER BY title COLLATE NOCASE LIMIT 50", ()),
-])
-def test_the_scope_keeps_the_same_index(db, sql, params):
-    """With one household every row matches, so the predicate must not push
-    the planner off the index the unscoped read used."""
-    plan = " ".join(r[3] for r in db.execute("EXPLAIN QUERY PLAN " + sql, params))
-    unscoped = " ".join(
-        r[3] for r in db.execute(
-            "EXPLAIN QUERY PLAN " + sql.replace("items_live", "items"), params)
-    )
-    used = [w for w in unscoped.split() if w.startswith(("idx_", "sqlite_autoindex"))]
-    for index in used:
-        assert index in plan, (plan, unscoped)
+def test_a_scoped_isbn_read_uses_the_per_household_key(db):
+    """Households 1b (decision 14): the ISBN key now leads with household_id,
+    so the scoped read searches it on all three columns."""
+    plan = " ".join(r[3] for r in db.execute(
+        "EXPLAIN QUERY PLAN SELECT id FROM items_live WHERE isbn = ? AND media_type = 'book'",
+        ("9789000300110",)))
+    assert "sqlite_autoindex_items_1 (household_id=? AND isbn=? AND media_type=?)" in plan, plan
+
+
+def test_a_browse_read_keeps_its_ordered_index_once_analyzed(db):
+    """With one household, household_id narrows nothing. The statistics
+    init_db() gathers say so, and the title-ordered read scans its index
+    rather than walking the household key and sorting."""
+    db.executemany("INSERT INTO items (title, isbn) VALUES (?, ?)",
+                   [(f"Title {i:04d}", f"97890009{i:05d}") for i in range(400)])
+    db.commit()
+    db.execute("ANALYZE")
+    plan = " ".join(r[3] for r in db.execute(
+        "EXPLAIN QUERY PLAN SELECT id FROM items_live ORDER BY title COLLATE NOCASE LIMIT 50"))
+    assert "idx_items_title" in plan and "TEMP B-TREE" not in plan, plan
+
+
+def test_init_db_gathers_planner_statistics(db):
+    """G180: the boot runs ANALYZE after the migrations; the test above
+    assumes statistics exist, and this is what makes that true in production."""
+    assert db.execute("SELECT 1 FROM sqlite_master WHERE name = 'sqlite_stat1'").fetchone()

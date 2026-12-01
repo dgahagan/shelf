@@ -188,7 +188,7 @@ async def music_page(
 def _release_holder(db, release_id: str):
     """The item holding this MusicBrainz release, with `ours` saying whether
     it is this household's. `musicbrainz_release_id` is unique across every
-    household in 13a, so the read sees all of them, and the caller names
+    household (Households 1b left it global), so the read sees all of them, and the caller names
     nothing about a holder that is not ours (Households 1a, diff review B3)."""
     return db.execute(
         "SELECT r.item_id AS item_id, i.household_id = (SELECT household_id FROM temp._scope) AS ours "
@@ -274,7 +274,7 @@ async def add_music_release(
                 music_catalog.save_release(db, item_id, release)
     except UnknownLocationError:
         return HTMLResponse(i18n.gettext("Selected location no longer exists"), status_code=400)
-    except ItemValueError as e:  # e.g. a barcode another household holds (Households 1a)
+    except ItemValueError as e:  # e.g. a barcode held by this household's Trash
         return HTMLResponse(str(e), status_code=400)
     except sqlite3.IntegrityError:
         with get_db() as db:

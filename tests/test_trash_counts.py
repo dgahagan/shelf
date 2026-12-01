@@ -181,9 +181,9 @@ class TestPeriodicalIssueCount:
         pub = self._publication(db, "Zine Weekly")
         self._issue(db, pub, "Zine Weekly #1")
         second = self._issue(db, pub, "Zine Weekly #2")
-        # A publication lists only where one of this household's items uses
-        # it, trashed or not (Households 1a, periodical_publications_live).
-        # Its one issue in Trash is what leaves it at 0 live issues.
+        # A publication is its household's own row (Households 1b), so it
+        # lists with or without a live issue; its one issue in Trash is what
+        # leaves it at 0 live issues.
         empty = self._publication(db, "Empty Quarterly")
         trash_item(db, self._issue(db, empty, "Empty Quarterly #1"))
         db.commit()

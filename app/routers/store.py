@@ -22,7 +22,6 @@ from app.features import require_feature
 from app.config import HTTP_TIMEOUT
 from app.database import get_db, get_setting
 from app.services import covers
-from app.services import item_write
 from app.services import isbn as isbn_svc
 from app.services import lists
 from app.services import restore_report
@@ -271,11 +270,6 @@ async def store_queue(request: Request, _=Depends(require_role("editor")),
                         entry.update(title=card["title"], owned=bool(owned))
                     results.append(entry)
                     continue
-                except item_write.IdentifierHeldElsewhere:
-                    # Another household holds the ISBN (Households 1a): a
-                    # per-code refusal, and no bare fallback that would hit it again.
-                    results.append(_result(raw, isbn13, "unavailable", False))
-                    continue
                 except sqlite3.IntegrityError:
                     # Lost the insert race: another flush (a second device, a
                     # retry after a dropped connection) saved this book while
@@ -284,8 +278,6 @@ async def store_queue(request: Request, _=Depends(require_role("editor")),
                     # rival already trashed again leaves no row either.
                     # A rival already trashed again leaves no row: re-raise, so
                     # the client keeps the code queued and retries (G73).
-                    # Another household's ISBN is refused earlier, as
-                    # IdentifierHeldElsewhere above.
                     lost = _existing_row_result(raw, isbn13)
                     if lost is None:
                         raise
@@ -306,9 +298,6 @@ async def store_queue(request: Request, _=Depends(require_role("editor")),
                         wishlisted=True,
                         source="store_queue",
                     )
-            except item_write.IdentifierHeldElsewhere:
-                results.append(_result(raw, isbn13, "unavailable", False))
-                continue
             except sqlite3.IntegrityError:
                 lost = _existing_row_result(raw, isbn13)  # lost race, as above
                 if lost is None:

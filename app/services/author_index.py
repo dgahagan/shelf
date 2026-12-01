@@ -162,7 +162,7 @@ def rebuild_all(db) -> str | None:
     """The boot step: build the whole index when the parse rule has changed.
 
     Runs on the unscoped boot connection over every household's rows on
-    purpose: it reads physical tables, and `authors` is global in 13a.
+    purpose: it reads physical tables, and `authors` is global.
 
     When the recorded version is absent or differs from `PARSER_VERSION` —
     the first boot after upgrading, a restored older backup, a rule change —

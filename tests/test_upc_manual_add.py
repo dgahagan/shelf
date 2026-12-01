@@ -18,7 +18,7 @@ import pytest
 
 from app.database import MIGRATIONS, MIGRATION_TABLES, SCHEMA, _run_migrations
 from app.services import upc as upc_svc
-from tests.conftest import _assert_ownership_partition, _insert_item
+from tests.conftest import replay_entry, _assert_ownership_partition, _insert_item
 
 # 888888888866 is a well-formed UPC-A that no provider resolves.
 UPC_A = "888888888866"
@@ -437,7 +437,7 @@ def _legacy_db(tmp_path, skip_versions):
         if version in skip_versions:
             continue
         try:
-            conn.execute(sql)
+            replay_entry(conn, sql)
         except sqlite3.OperationalError:
             pass
         conn.execute(

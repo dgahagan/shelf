@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 
-from app import i18n
+from app import household, i18n
 
 
 def normalise_issn(value: str | None) -> str | None:
@@ -35,12 +35,12 @@ def find_publication(db, *, title: str, issn: str | None = None) -> int | None:
     row = None
     if issn:
         row = db.execute(
-            "SELECT id FROM periodical_publications WHERE issn = ? COLLATE NOCASE",
+            "SELECT id FROM periodical_publications_live WHERE issn = ? COLLATE NOCASE",
             (issn,),
         ).fetchone()
     if row is None:
         row = db.execute(
-            "SELECT id FROM periodical_publications WHERE title = ? COLLATE NOCASE "
+            "SELECT id FROM periodical_publications_live WHERE title = ? COLLATE NOCASE "
             "AND (? IS NULL OR issn IS NULL) ORDER BY id LIMIT 1",
             (title, issn),
         ).fetchone()
@@ -67,15 +67,16 @@ def upsert_publication(
             "UPDATE periodical_publications SET "
             "title = ?, issn = COALESCE(?, issn), "
             "publisher = COALESCE(?, publisher), language = COALESCE(?, language), "
-            "updated_at = datetime('now') WHERE id = ?",
+            "updated_at = datetime('now') WHERE id = ? "
+            "AND household_id = (SELECT household_id FROM temp._scope)",
             (title, issn, publisher or None, language or None, publication_id),
         )
         return publication_id
 
     return db.execute(
-        "INSERT INTO periodical_publications (title, issn, publisher, language) "
-        "VALUES (?, ?, ?, ?)",
-        (title, issn, publisher or None, language or None),
+        "INSERT INTO periodical_publications (title, issn, publisher, language, household_id) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (title, issn, publisher or None, language or None, household.scope_id(db)),
     ).lastrowid
 
 
@@ -95,7 +96,7 @@ def link_issue(
     if not db.execute("SELECT 1 FROM items_live WHERE id = ?", (item_id,)).fetchone():
         raise ValueError(i18n.gettext("Item not found"))
     if not db.execute(
-        "SELECT 1 FROM periodical_publications WHERE id = ?", (publication_id,)
+        "SELECT 1 FROM periodical_publications_live WHERE id = ?", (publication_id,)
     ).fetchone():
         raise ValueError(i18n.gettext("Publication not found"))
 

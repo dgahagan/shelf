@@ -327,22 +327,26 @@ unscoped connection reads nothing.**
   filters on household only, never on `deleted_at`: `locations_live`,
   `tags_live`, `borrowers_live`, `series_meta_live`, `share_links_live`,
   `release_watches_live`, `audit_sessions_live`, `valuation_history_live`,
-  `scan_log_live`, `checkouts_live` (a loan belongs to its item's
-  household, trashed item or not), and `authors_live` and
-  `periodical_publications_live` (global rows, visible where one of this
-  household's items uses them).
+  `scan_log_live`, `periodical_publications_live`, `checkouts_live` (a
+  loan belongs to its item's household, trashed item or not), and
+  `authors_live` (global rows, visible where one of this household's items
+  uses them).
 - **Writes.** `insert_item` stamps the connection's household (no caller
   can pass one), and an `INSERT` into any other direct table names
   `household_id`. Every `UPDATE` and `DELETE` on a direct table carries the
   household predicate, even after a scoped read of the same row, so an
   unscoped connection changes nothing. An upsert's `DO UPDATE` carries
   `WHERE <table>.household_id = excluded.household_id`.
-- **Unique identifiers stay global, for now.** ISBN/UPC slots, location,
-  tag, borrower and series names, and copy barcodes are still unique across
-  the whole database. A write that would claim a slot another household
-  holds is refused before its first write (`IdentifierHeldElsewhere`, a
-  `TagNameTaken` for a tag name), and the refusal names nothing about the
-  holder. A later release makes these unique per household.
+- **Unique keys are per household.** ISBN and UPC slots, and location,
+  tag, borrower, series, release-watch and periodical ISSN names, are
+  unique within a household: each key leads with `household_id`, so two
+  households may each hold the same ISBN or the same tag name, and neither
+  write sees the other. What stays unique across the whole database, and
+  why: copy barcodes and MusicBrainz release ids (their tables carry no
+  household column, and SQLite cannot index across a join), so a clash
+  there is reported without naming the holder; Komga and RomM ids
+  (integration settings are instance-wide); authors (an author is not a
+  household's); and the instance tables (users, settings, API tokens).
 - **The guard.** `make check-deleted` (`scripts/check_items_live.py`) maps
   every tenant table to its view and enforces three rules over `app/`: a
   read goes through the view; an `INSERT` into a direct table names
@@ -357,12 +361,18 @@ SQLite in WAL mode at `data/shelf.db`, accessed with the stdlib `sqlite3`
 module — hand-written SQL, no ORM. `app/database.py` holds the full
 `SCHEMA` for fresh databases and an append-only, versioned `MIGRATIONS`
 tuple for upgrades, tracked in `schema_version`. Migrations are idempotent
-so an interrupted upgrade replays safely.
+so an interrupted upgrade replays safely. An entry is one SQL statement or
+one Python step. A step (the per-household key rebuilds) runs in one
+transaction with `foreign_keys` off and `legacy_alter_table` on, because a
+table rename re-checks every view, the per-connection TEMP ones included;
+the step must not add a foreign-key violation. The boot runs `ANALYZE`
+after any migration, or when no statistics exist yet, so the planner keeps
+choosing ordered indexes; a boot with nothing to migrate writes nothing.
 
 Main tables: `items` (everything — books, discs, games; ~38 columns incl.
 `media_type`, `owned`, `reading_status`, `series_name`/`position`/`label`,
 `location_id`, value columns, language, external ids), `item_copies`,
-`locations`, `borrowers` + `checkouts`, `tags` (`name` unique NOCASE, plus a
+`locations`, `borrowers` + `checkouts`, `tags` (`name` unique NOCASE within a household, plus a
 nullable `media_type` **scope**) + `item_tags`, `authors` + `item_authors`
 (the author index, below), `series_meta` (Hardcover
 completeness), `reading_log`, `users`, `settings` (k/v, secrets encrypted),
@@ -476,8 +486,9 @@ item_tags` migration be benign-skipped while the row rewrite ran, leaving
 books with no tag. It short-circuits on zero matching rows before taking any
 lock, so a second boot does nothing. **It reads the physical `items` table**,
 allowlisted by path in `scripts/check_items_live.py`: a trashed row must be
-rewritten too, and the twin lookup predicts a `UNIQUE(isbn, media_type)`
-collision, which a view that hides trashed rows cannot do.
+rewritten too, and the twin lookup predicts the row's household's
+`UNIQUE(household_id, isbn, media_type)` collision, which a view that hides
+trashed rows cannot do.
 
 **The author index is derived, never edited.** `authors` (one row per person:
 `name` as first indexed, `name_key` unique, `AUTOINCREMENT` so a freed id is
@@ -575,7 +586,7 @@ view against 13 µs raw, the difference being a per-row primary-key probe into
 **`locations` is a tree, stored denormalised.** `label` is the node's own name
 and `parent_id` its parent (`ON DELETE RESTRICT`, so a node with children
 cannot be deleted out from under them); `name` holds the full path —
-`Living Room / Bookcase / Shelf 1` — and stays `UNIQUE`. The denormalised path
+`Living Room / Bookcase / Shelf 1` — and stays unique within the household. The denormalised path
 is deliberate: every existing reader of a location (the item page, Browse's
 filter, CSV export, the archive, the scan card's Move and Inventory modes)
 keeps working on `name` alone without learning the hierarchy. The cost is that
@@ -665,7 +676,8 @@ not grow a column per family:
   indexed and *not* unique — that is how the vinyl and the CD of one album find
   each other.
 - **Periodicals.** `periodical_publications` is the ongoing thing, with a
-  `UNIQUE COLLATE NOCASE` ISSN; `periodical_issues` is 1:1 with `items` and
+  `COLLATE NOCASE` ISSN unique within its household (each household has its
+  own publications); `periodical_issues` is 1:1 with `items` and
   points at it. So a run of one magazine is one publication row and many item
   rows, which is the whole reason the family is modelled separately from books.
   The ISSN is the publication's identity: a stored ISSN is never replaced
@@ -1459,7 +1471,7 @@ suites rely on to stay offline.
 
 The **release-radar pass** has the same silhouette and runs at most once a
 day. A `release_watches` row is one watched series, keyed by name
-(`UNIQUE COLLATE NOCASE`, like `series_meta`); the series rename route carries
+(`COLLATE NOCASE`, unique within the household, like `series_meta`); the series rename route carries
 the watch to the new name and disband deletes it. The pass selects watches
 whose series still has a live item, never-checked first and then oldest
 `checked_at`, up to `release_radar_cap`, and asks Hardcover for each one's
@@ -1942,7 +1954,7 @@ validates after path selection, it does not select — and the first match
 wins. Admins rename, re-scope and delete through two plain form routes,
 `POST /api/tags/{id}/update` and `POST /api/tags/{id}/delete`, which 303 back to
 `/settings` or `/settings?tag_error=<code>`; a rename collision is caught by
-the `UNIQUE NOCASE` column rather than a pre-read. The admin gate is per route,
+the household's `UNIQUE(household_id, name COLLATE NOCASE)` key rather than a pre-read. The admin gate is per route,
 since the same router carries the editor routes.
 
 **Add-time defaults ride the insert funnel's transaction.** Two
@@ -2012,7 +2024,7 @@ block and inserts in another takes its write lock only at the INSERT, and
 anything a rival committed in the window is acted on blind: two overlapping
 photo confirmations, or a double-clicked *Add*, both pass the guard and both
 insert. The ISBN and UPC paths are additionally fail-safe by constraint —
-`UNIQUE(isbn, media_type)` and `UNIQUE(upc, media_type)` — and classify the
+`UNIQUE(household_id, isbn, media_type)` and the matching UPC index — and classify the
 `IntegrityError` back into the duplicate answer; the title-keyed paths have no
 constraint behind them, so the transaction is the whole of their defence
 (`GOTCHAS.md` G18).
@@ -2055,7 +2067,7 @@ visible consequence: Audiobookshelf ASINs are no longer stored in `isbn`, and
 a row that carried one from an earlier sync is cleared on the next.
 
 **The two funnels own the collision-with-Trash rule.** A trashed row keeps its
-`UNIQUE(isbn, media_type)` and `UNIQUE(upc, media_type)` slots — the
+household's `UNIQUE(household_id, isbn, media_type)` and UPC slots — the
 constraints see it — so a write that claims one of those slots is not an
 ordinary duplicate. It is resolved in one place per direction, rather than at
 each of the ~20 duplicate guards, which stay on `items_live` and correctly miss
@@ -2206,8 +2218,9 @@ Two details decide whether the guard actually guards:
   word boundary; three statements had exactly that shape at census.
 
 Some reads stay on the physical tables, each allowlisted by repository-relative
-path — never by basename — with its reason at the entry. On the **items** side,
-36 entries excusing 39 reads:
+path — never by basename — with its reason at the entry. On the **items** side
+(the current entries and counts are in `scripts/check_items_live.py`'s
+`ALLOWLIST`; the classes are):
 
 - the `items_live` CREATE in `get_db()` itself — the seam reads the physical
   table by definition, and so does the `copies_live` CREATE, which joins `items`;
@@ -2224,8 +2237,8 @@ path — never by basename — with its reason at the entry. On the **items** si
 - `_barcode_conflict`'s join (`routers/item_copies.py`) — see the class below;
 - `_retire_kids_book`'s two reads in `database.py` — its short-circuit and its
   re-read under the write lock, because a trashed `kids_book` row must be
-  rewritten too, and its twin lookup, which predicts the
-  `UNIQUE(isbn, media_type)` collision the rewrite would otherwise hand to the
+  rewritten too, and its twin lookup, which predicts the household's
+  `UNIQUE(household_id, isbn, media_type)` collision the rewrite would otherwise hand to the
   database;
 - the collision-with-Trash lookups in `services/item_write.py` — the insert
   funnel's two slot lookups, the update funnel's two, and `trashed_title`,
@@ -2248,7 +2261,7 @@ path — never by basename — with its reason at the entry. On the **items** si
   statement text read by both the plan and apply stages. The bound is physical
   so a trashed row numbered above the live maximum is still inside it.
 
-On the **copies** side, 16 entries excusing 16 reads. **Eight are one class: a
+On the **copies** side (`COPIES_ALLOWLIST` in the same script) **most entries are one class: a
 read that exists to predict a UNIQUE violation reads the physical table,
 because the constraint does.** A trashed row still occupies its unique slot, so
 a guard asking "will this insert collide?" must see trashed rows or it predicts

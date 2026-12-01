@@ -6,7 +6,7 @@ import pytest
 
 from app.database import MIGRATIONS, SCHEMA, _run_migrations
 from app.routers.series import find_gaps
-from tests.conftest import _insert_item
+from tests.conftest import replay_entry, _insert_item
 
 
 class TestFindGaps:
@@ -780,7 +780,7 @@ class TestSeriesMetaMigrations:
             if version in (16, 17, 18, 19):
                 continue
             try:
-                conn.execute(sql)
+                replay_entry(conn, sql)
             except sqlite3.OperationalError:
                 pass
             conn.execute(
@@ -1039,7 +1039,7 @@ class TestSeriesRename:
         db.execute(
             "INSERT INTO series_meta (name, complete, hc_total, hc_missing, hc_checked_at) "
             "VALUES (?, ?, ?, ?, ?) "
-            "ON CONFLICT(name) DO UPDATE SET "
+            "ON CONFLICT(household_id, name) DO UPDATE SET "
             "complete = excluded.complete, hc_total = excluded.hc_total, "
             "hc_missing = excluded.hc_missing, hc_checked_at = excluded.hc_checked_at",
             (name, complete, hc_total, hc_missing, hc_checked_at),

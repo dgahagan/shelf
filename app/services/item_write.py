@@ -87,7 +87,6 @@ from app.services import lists
 from app.services import tags
 from app.services import trash
 from app.services.write_targets import (  # noqa: F401 — re-exported
-    IdentifierHeldElsewhere,
     IdentifierInTrash,
     ItemValueError,
     UnknownLocationError,
@@ -135,10 +134,11 @@ class InvalidWishlisted(ItemValueError):
 #: names, so refusing the name here is what makes "exactly four writers" true
 #: of behaviour rather than only of the spelling a source pin can grep for:
 #: without it, `update_item_fields(db, id, {"deleted_at": ...})` would reach
-#: the column through the ordinary update path.
-_MANAGED = frozenset({"id", "deleted_at", "household_id"})
+#: the column through the ordinary update path. `household_id` and
+#: `visibility` (Households 1b; nothing sets it yet) are owned the same way.
+_MANAGED = frozenset({"id", "deleted_at", "household_id", "visibility"})
 #: On update, `created_at` joins the list: it is set once, by SQLite.
-_MANAGED_ON_UPDATE = frozenset({"id", "created_at", "deleted_at", "household_id"})
+_MANAGED_ON_UPDATE = frozenset({"id", "created_at", "deleted_at", "household_id", "visibility"})
 
 # Cached column set for the `items` table. Read from the live schema rather
 # than hardcoded, so this cannot drift from SCHEMA/MIGRATIONS the way a
@@ -411,28 +411,6 @@ def was_restored(item_id) -> bool:
     return isinstance(item_id, ItemId) and item_id.restored
 
 
-def _refuse_held_elsewhere(db, isbn, upc, media_type, exclude_id=None) -> None:
-    """Raise `IdentifierHeldElsewhere` when another household's row holds the
-    `(isbn, media_type)` or `(upc, media_type)` slot this write claims.
-
-    The uniques are global in 13a, so without this the write reaches the
-    database, raises `IntegrityError`, and every caller's lost-race re-read
-    (through the scoped views) finds nothing and re-raises a 500. Physical
-    reads: they predict the global constraint, and answer only yes or no, so
-    nothing about the holder leaves this function (decision 14, G107).
-    """
-    media_type = media_type or "book"
-    for field, value in (("isbn", isbn), ("upc", upc)):
-        if value is None or (field == "isbn" and not value):
-            continue
-        if db.execute(
-            f"SELECT 1 FROM items WHERE {field} = ? AND media_type = ? "
-            f"AND household_id != (SELECT household_id FROM temp._scope) AND id IS NOT ? LIMIT 1",
-            (value, media_type, exclude_id),
-        ).fetchone():
-            raise IdentifierHeldElsewhere(field, value)
-
-
 def _trashed_twin(db, values: Mapping[str, Any]):
     """The trashed row holding a slot this insert is about to claim, or None.
 
@@ -456,10 +434,9 @@ def _trashed_twin(db, values: Mapping[str, Any]):
 
     No identifier in the write means no lookup and no cost.
 
-    **Only the current household's rows** (Households 1a, decision 14). The
-    constraint is still global in 13a, so another household's trashed twin
-    is not found, the `INSERT` raises `IntegrityError`, and the caller's
-    existing lost-race answer applies. Nothing restores or names that row.
+    **Only the current household's rows.** The constraint is per household
+    (`household_id` leads both keys), so another household's twin is simply
+    not a collision: it holds a different slot. Nothing restores or names it.
     """
     media_type = values.get("media_type") or "book"
 
@@ -591,8 +568,6 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
     # caller's (`household_id` is managed). No scope raises before the first
     # write (G85), as `HouseholdScopeMissing`, not an IntegrityError.
     household_id = household.scope_id(db)
-    # Default tags another household owns refuse the add before any write.
-    tags.require_pending_available(db)
     wishlisted = _pop_wishlisted(values)
 
     if not values.get("title"):
@@ -613,8 +588,6 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
     # The collision-with-Trash rule. It runs after validation — so the slot is
     # looked up with the canonical ISBN, not the caller's spelling — and
     # **before the first write**, so a refusal leaves nothing behind (G85).
-    _refuse_held_elsewhere(db, values.get("isbn"), values.get("upc"),
-                           values.get("media_type"))
     hit = _trashed_twin(db, values)
     if hit is not None:
         row, field = hit
@@ -777,7 +750,6 @@ def refuse_trash_collision(db, where: str, where_params: list[Any],
         media_type = (
             values["media_type"] if "media_type" in values else row["media_type"]
         ) or "book"
-        _refuse_held_elsewhere(db, isbn, upc, media_type, exclude_id=row["id"])
 
         if isbn:
             hit = db.execute(

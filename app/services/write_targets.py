@@ -25,8 +25,6 @@ user-facing control-flow mechanism.
 
 from typing import Any
 
-from app import i18n
-
 
 class ItemValueError(ValueError):
     """A value on an item write failed its invariant.
@@ -75,26 +73,6 @@ class IdentifierInTrash(ItemValueError):
         self.field = field
         self.item_id = item_id
         self.title = title
-
-
-class IdentifierHeldElsewhere(ItemValueError):
-    """The ISBN or UPC this write claims is held by another household's item.
-
-    13a keeps the identifier uniques global (13b makes them per household),
-    so the slot cannot be taken here. Raised before the first write (G85), and
-    deliberately names nothing about the holder: another library's items are
-    not this household's to see (Households 1a, decision 14).
-    """
-
-    code = "identifier_elsewhere"
-
-    def __init__(self, field: str, value: Any = None):
-        super().__init__(
-            i18n.gettext("This %(field)s is already used by another library on this server.")
-            % {"field": field.upper()},
-            value=value,
-        )
-        self.field = field
 
 
 def validated_location_id(db, location_id: int | None) -> int | None:

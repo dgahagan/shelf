@@ -95,7 +95,8 @@ def _snapshot(conn):
 
 
 def test_the_entries_are_numbered_65_to_78():
-    numbered = {m[0]: m[1] for m in MIGRATIONS if m[0] > _LAST_LEGACY}
+    # Households 1a's entries; 1b's start at 79 (tests/test_household_keys_migration.py).
+    numbered = {m[0]: m[1] for m in MIGRATIONS if _LAST_LEGACY < m[0] <= 78}
     assert sorted(numbered) == list(range(65, 79))
 
 

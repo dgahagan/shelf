@@ -2518,6 +2518,19 @@ class TestArchiveAsin:
         row = db.execute("SELECT asin FROM items WHERE title = 'Old Export'").fetchone()
         assert row["asin"] is None
 
+    def test_visibility_is_never_exported_and_an_import_takes_the_default(self, db, tmp_path):
+        """Households 1b: `visibility` stays out of _ITEM_COLUMNS (G89)."""
+        _insert_item(db, title="Seen", media_type="book")
+        db.execute("COMMIT")
+        with zipfile.ZipFile(build_archive(db)) as zf:
+            exported = json.loads(zf.read("library.json"))
+        assert all("visibility" not in item for item in exported["items"])
+        library = json.dumps({"items": [{"id": 1, "title": "Pre-1b Export", "media_type": "book"}]})
+        path = _write_zip(tmp_path / "pre1b.zip", [], manifest=_MANIFEST, library=library)
+        assert self._import(db, path)["errors"] == []
+        row = db.execute("SELECT visibility FROM items WHERE title = 'Pre-1b Export'").fetchone()
+        assert row["visibility"] == "household"
+
     def test_absent_key_does_not_erase_an_existing_asin_on_update(self, db, tmp_path):
         item_id = _insert_item(db, title="Kept", media_type="audiobook",
                                authors="A", isbn=None, asin="B08G9PRS1K")

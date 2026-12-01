@@ -33,6 +33,15 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.101.0
+
+**This upgrade is not reversible in place. Take a backup first.** It makes
+every ISBN, UPC and name unique within a household rather than across the
+whole server, which rebuilds several tables on the first start. Nothing
+changes in what you see. An older image cannot run on the upgraded database,
+so the way back is the database backup taken before the upgrade, restored and
+run under the older image — not a downgrade, and not an archive export.
+
 ### After upgrading to 0.100.0
 
 **This upgrade is not reversible in place. Take a backup first.** It adds a household to

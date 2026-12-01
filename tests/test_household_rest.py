@@ -1,8 +1,9 @@
 """The remaining tenant tables behind the household scope (Households 1a, T11; decision 4).
 
 `valuation_history`, `audit_sessions` and `scan_log` carry `household_id`.
-`authors` and `periodical_publications` are global rows, visible through
-their views only where one of the household's items uses them.
+`authors` is a global row, visible through its view only where one of the
+household's items uses it. `periodical_publications` is each household's own
+(Households 1b).
 """
 
 import pytest
@@ -215,8 +216,12 @@ def test_a_publication_appears_once_a_household_2_item_links_to_it(db, h2):
     with household.household_scope(2), get_db() as conn:
         assert conn.execute("SELECT COUNT(*) FROM periodical_publications_live").fetchone()[0] == 0
         item = _insert_item(conn, title="SQ 2", isbn="9780000000099", household_id=2)
-        # Get-or-create finds the global row, not a duplicate.
+        # Households 1b: publications are each household's own, so household 2
+        # gets its own row rather than household 1's.
         pid = periodical_records.upsert_publication(conn, title="Shared Quarterly")
-        assert pid == one
+        assert pid != one
         periodical_records.link_issue(conn, item_id=item, publication_id=pid)
         assert conn.execute("SELECT COUNT(*) FROM periodical_publications_live").fetchone()[0] == 1
+        # Household 1's row is not reachable from household 2.
+        with pytest.raises(ValueError):
+            periodical_records.link_issue(conn, item_id=item, publication_id=one)
