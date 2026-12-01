@@ -77,8 +77,8 @@ msgstr "Jahr"
 msgid "Pages"
 msgstr "Seiten"
 
-#: app/browse_columns.py:72 app/browse_filters.py:288
-#: app/templates/browse.html:77 app/templates/fragments/account_menu.html:154
+#: app/browse_columns.py:72 app/browse_filters.py:326
+#: app/templates/browse.html:65 app/templates/fragments/account_menu.html:154
 #: app/templates/item_edit.html:124
 msgid "Language"
 msgstr "Sprache"
@@ -971,7 +971,7 @@ msgstr "Das Rückgabedatum liegt außerhalb des gültigen Bereichs"
 
 #: app/routers/checkouts.py:174 app/routers/hardcover.py:250
 #: app/routers/item_copies.py:176 app/routers/item_copies.py:233
-#: app/routers/items.py:1406 app/routers/items_catalog.py:547
+#: app/routers/items.py:1412 app/routers/items_catalog.py:547
 #: app/routers/items_scan_modes.py:103 app/routers/related_media.py:44
 #: app/routers/related_media.py:80 app/routers/related_media.py:103
 #: app/routers/related_media.py:120 app/routers/scan_copy.py:55
@@ -1000,7 +1000,7 @@ msgstr "Ausleihe wurde schon zurückgegeben"
 #: app/routers/cover_review.py:254 app/routers/cover_review_actions.py:70
 #: app/routers/cover_review_actions.py:125
 #: app/routers/cover_review_actions.py:225 app/routers/items.py:914
-#: app/routers/items.py:1213 app/routers/items.py:1311
+#: app/routers/items.py:1219 app/routers/items.py:1317
 #: app/routers/items_covers.py:180 app/routers/items_covers.py:241
 #: app/routers/items_covers.py:279 app/routers/items_covers.py:311
 #: app/routers/items_covers.py:360 app/routers/share.py:44
@@ -1151,54 +1151,54 @@ msgstr "Ein Titel ist nötig"
 msgid "Invalid publish year"
 msgstr "Ungültiges Erscheinungsjahr"
 
-#: app/routers/items.py:993
+#: app/routers/items.py:999
 msgid "No items or updates specified"
 msgstr "Keine Einträge oder Änderungen angegeben"
 
-#: app/routers/items.py:998 app/routers/items.py:1058 app/routers/tags.py:71
+#: app/routers/items.py:1004 app/routers/items.py:1064 app/routers/tags.py:71
 #: app/routers/tags.py:76
 msgid "Invalid item IDs"
 msgstr "Ungültige Eintrags-IDs"
 
-#: app/routers/items.py:1003
+#: app/routers/items.py:1009
 msgid "No valid fields to update"
 msgstr "Keine gültigen Felder zum Ändern"
 
-#: app/routers/items.py:1009
+#: app/routers/items.py:1015
 msgid "Series name cannot be empty"
 msgstr "Der Name der Reihe darf nicht leer sein"
 
-#: app/routers/items.py:1061
+#: app/routers/items.py:1067
 msgid "Specify keep_id and merge_ids"
 msgstr "keep_id und merge_ids angeben"
 
-#: app/routers/items.py:1068
+#: app/routers/items.py:1074
 msgid "Cannot merge an item into itself"
 msgstr "Ein Eintrag kann nicht mit sich selbst zusammengeführt werden"
 
-#: app/routers/items.py:1073
+#: app/routers/items.py:1079
 msgid "Primary item not found"
 msgstr "Haupteintrag nicht gefunden"
 
-#: app/routers/items.py:1089
+#: app/routers/items.py:1095
 #, python-format
 msgid "Cannot merge items that are both on loan: %(titles)s. Check one in first."
 msgstr "Einträge, die beide verliehen sind, können nicht zusammengeführt werden: %(titles)s. Nimm zuerst einen zurück."
 
-#: app/routers/items.py:1121
+#: app/routers/items.py:1127
 #, python-format
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "„%(title)s“ (#%(id)s) kann nicht zusammengeführt werden: %(reason)s"
 
-#: app/routers/items.py:1420
+#: app/routers/items.py:1426
 msgid "No synopsis found"
 msgstr ""
 
-#: app/routers/items.py:1476
+#: app/routers/items.py:1482
 msgid "Synopsis backfill failed — check server logs"
 msgstr ""
 
-#: app/routers/items.py:1539
+#: app/routers/items.py:1545
 msgid "Both Client ID and Client Secret are required"
 msgstr ""
 
@@ -1356,8 +1356,8 @@ msgid "No target location selected"
 msgstr "Kein Zielort ausgewählt"
 
 #: app/routers/items_scan_modes.py:197 app/routers/scan_inventory.py:211
-#: app/templates/browse.html:233
-#: app/templates/fragments/filter_counts_oob.html:40
+#: app/templates/browse.html:230
+#: app/templates/fragments/filter_counts_oob.html:42
 #: app/templates/fragments/item_copies.html:91
 #: app/templates/fragments/item_copies.html:96
 #: app/templates/fragments/item_copies.html:112
@@ -3218,7 +3218,7 @@ msgstr "Schlagwort entfernen"
 msgid "Delete Selected"
 msgstr "Auswahl löschen"
 
-#: app/templates/browse.html:123 app/templates/fragments/settings/data.html:301
+#: app/templates/browse.html:111 app/templates/fragments/settings/data.html:301
 #: app/templates/fragments/settings/library.html:12
 msgid "Collection"
 msgstr "Sammlung"
