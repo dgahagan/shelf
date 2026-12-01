@@ -77,8 +77,12 @@ async def _graphql_outcome(
             logger.debug("Hardcover GraphQL errors: %s", body["errors"])
             return provider_result.no_match("hardcover", status=resp.status_code)
         return provider_result.found("hardcover", body.get("data"), status=resp.status_code)
-    except Exception:
-        logger.warning("Hardcover API request failed", exc_info=True)
+    except Exception as e:
+        # The type only: an exception's text or traceback can carry the
+        # Authorization header (httpcore's "Illegal header value b'Bearer …'"
+        # for a token pasted across two lines), and logs never hold a
+        # credential (G76; diff review M4).
+        logger.warning("Hardcover API request failed: %s", type(e).__name__)
         return provider_result.transport_failed("hardcover")
     finally:
         if own_client:

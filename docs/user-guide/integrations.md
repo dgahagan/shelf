@@ -3,7 +3,9 @@
 Shelf works fully with no accounts anywhere. Each integration below adds
 something specific. All are configured under Settings → Integrations, each
 card has an inline setup guide, and every key is stored encrypted and shown
-write-only.
+write-only. Two things are each person's own instead, on their
+[Account page](users-and-roles.md#the-account-page): their Hardcover account
+and their notification URL.
 
 ## Hardcover
 
@@ -17,9 +19,35 @@ Hardcover, the **Discover** tab (recommendations), and the **release radar**
 — watch a series and get a daily digest when a new volume is announced (see
 [Series](series.md#watching-for-new-volumes)).
 
-**Setup:** Hardcover → Settings → API → copy the token → paste into the
-Hardcover card. Choose a sync schedule for reading status; run **Import
-library** once if you have history there.
+**Two kinds of token.** Hardcover has one token for the server and one for
+each reader:
+
+- **The metadata token**, on the Hardcover card in Settings → Integrations
+  (server admin). It serves book lookups, series checks, synopses, Discover
+  and the release radar, for every library.
+- **Your own token**, on your
+  [Account page](users-and-roles.md#the-account-page) → **Hardcover**. Your
+  reading-status sync, **Push to Hardcover**, **Import library** and
+  **Export to Hardcover** run on it, and they move only your own statuses.
+  Each reader connects their own; any role can, and the scheduled sync runs
+  for a viewer too.
+
+The metadata token also acts as **one** person's own account: the lowest-id
+server admin's, until they save a token of their own. That keeps an existing
+install syncing after an upgrade. It never acts for anyone else — every other
+reader has no Hardcover sync until they connect their account, and the
+import and export blocks tell them so.
+
+**Setup:** Hardcover → Settings → API → copy the token. A server admin pastes
+the metadata token into the Hardcover card and chooses the sync schedule
+(off, daily or weekly — one schedule for everyone). Each reader pastes their
+own token on their Account page, presses **Test**, then **Save**. The
+scheduled sync then visits every reader with a token, in every library they
+belong to. **Import library** and **Export to Hardcover** are on the
+Account page for owners and members, and on the Hardcover card in Settings for
+owners. Both run on your own account, into the library you are looking at:
+run the import once if you have history there. While the Hardcover feature is
+off, nothing is pushed to Hardcover, not even a status change.
 
 An ISBN that arrives from Hardcover — or from an Open Library title search —
 and fails its check digit is dropped rather than stored, with a line in the
@@ -215,9 +243,18 @@ Anthropic, any OpenAI-compatible endpoint, or Ollama. See
 
 ## Notifications (ntfy / webhook)
 
-Not an integration card — lives under Settings → Library → Lending — but the
-same idea: an ntfy topic or JSON webhook URL for the overdue-loan digest, the
-wishlist price-drop digest and the release-radar digest. See
+Not an integration card, but the same idea: an ntfy topic or JSON webhook URL
+that Shelf POSTs a digest to. There are two kinds:
+
+- **The server-wide URL**, under Settings → Library → Lending (server admin).
+  It gets the wishlist price-drop digest and the release-radar digest, and
+  the overdue loans that no lender's own URL takes.
+- **Your own URL**, on your
+  [Account page](users-and-roles.md#the-account-page) → **Notifications**
+  (owners and members). It gets the overdue reminders for the loans you
+  made.
+
+Each overdue loan is in exactly one digest. See
 [Lending](lending.md#reminders),
 [Price alerts](wishlist-and-store-mode.md#price-alerts) and
 [Series](series.md#watching-for-new-volumes).
@@ -265,4 +302,7 @@ Every key except the vision providers can come from an environment variable
 `IGDB_CLIENT_ID`/`IGDB_CLIENT_SECRET`, `LIBRARYTHING_TOKEN`), which overrides whatever is stored. The
 secret field stays blank in Settings — Shelf never echoes a secret back — but
 **Test key** still works against it, so you can confirm the key without pasting
-a second copy in. See [Configuration](../configuration.md#credential-overrides).
+a second copy in. `HARDCOVER_TOKEN` is the metadata token, so it also acts as
+the lowest-id server admin's own account until they save one; it never
+replaces a token a reader saved on their Account page. See
+[Configuration](../configuration.md#credential-overrides).

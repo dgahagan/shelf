@@ -28,9 +28,9 @@ statement, and so do the two update funnels:
 
 Every route that writes a user-supplied value goes through one of the three
 and reduces to `except ItemValueError as e`, rendering the message on its own
-surface. Only system-managed columns (`cover_path`, `estimated_value`,
-Hardcover ids, the `location_id = NULL` cascades, name-keyed series writes)
-still use a raw `UPDATE items SET`; `tests/test_item_write.py` allowlists
+surface. Only system-managed columns (`cover_path`, `estimated_value`, the
+synopsis backfill, the `location_id = NULL` cascades, name-keyed series
+writes) still use a raw `UPDATE items SET`; `tests/test_item_write.py` allowlists
 those and fails on any other.
 
 `items.location_id` is also the compatibility seam for first-class physical
@@ -59,6 +59,16 @@ current value on a partial update — so `wishlisted=True` with no `owned` key
 is a refusal, not a silent contradiction. `owned = 0` *without* `wishlisted`
 writes no membership at all: a writer that forgets the field is a bug the
 per-writer pins catch, not something this funnel papers over.
+
+**Personal state** (Households 2b). `reading_status`, `date_started`,
+`date_finished` and `hardcover_user_book_id` belong to each reader, not to
+the item (`household.PERSONAL_ITEM_COLUMNS`). All three funnels still accept
+them, validate them with the rest, then take them out of the `items`
+statement and upsert them into `user_item_state` for the connection's scope
+user. A personal value with no user in scope raises
+`household.UserScopeMissing` before anything is written. The physical
+columns on `items` are frozen: nothing here writes them, and `items_live`
+reads the scope user's row in their place.
 
 A field that is not present is not validated: an update that touches only
 `notes` never reads `isbn`. Callers that hold a *provider's* value (an
@@ -313,6 +323,61 @@ def _pop_wishlisted(values: dict[str, Any]) -> bool | None:
     if isinstance(value, int) and value in (0, 1):
         return bool(value)
     raise InvalidWishlisted(i18n.gettext("Wishlisted must be true or false"), value=value)
+
+
+def _pop_personal(values: dict[str, Any]) -> dict[str, Any]:
+    """Remove the personal fields present in `values` and return them.
+
+    `household.PERSONAL_ITEM_COLUMNS` are still physical columns on `items`,
+    frozen since Households 2b, so `_validated_names` accepts them; this is
+    what keeps them out of every `items` statement. They belong to the
+    connection's scope user and land in `user_item_state` instead
+    (`_write_personal`). Modelled on `_pop_wishlisted`.
+    """
+    return {name: values.pop(name) for name in household.PERSONAL_ITEM_COLUMNS
+            if name in values}
+
+
+def _personal_user(db, personal: Mapping[str, Any]) -> int | None:
+    """The user a personal write lands on, or `UserScopeMissing`.
+
+    Called before the funnel's first write (G85), so a refusal leaves the
+    database as it was. No personal field means no user is needed.
+    """
+    if not personal:
+        return None
+    user_id = household.scope_user(db)
+    if user_id is None:
+        raise household.UserScopeMissing(
+            f"personal field(s) {sorted(personal)} need a user in scope; "
+            "open the connection inside household.user_scope(user_id)"
+        )
+    return user_id
+
+
+def _write_personal(db, user_id: int, personal: Mapping[str, Any],
+                    where: str, where_params: list[Any]) -> None:
+    """Upsert `personal` into `user_item_state` for `user_id`, one row per
+    item the `where` matches in this household.
+
+    Writes only the columns supplied: a status change keeps that user's
+    dates. A `None` clears its column for this user and for no one else.
+    Reads the physical `items` table with the caller's own `WHERE` and the
+    household predicate, so it reaches exactly the rows the item statement
+    did — `_execute_update` matches trashed rows too.
+    """
+    names = list(personal)
+    cols = ", ".join(names)
+    marks = ", ".join("?" for _ in names)
+    updates = ", ".join(f"{n} = excluded.{n}" for n in names)
+    db.execute(
+        f"INSERT INTO user_item_state (user_id, item_id, {cols}) "
+        f"SELECT ?, id, {marks} FROM items "
+        f"WHERE ({where}) AND household_id = {household.SCOPE_SQL} "
+        f"ON CONFLICT(user_id, item_id) DO UPDATE SET {updates}, "
+        "updated_at = datetime('now')",
+        [user_id, *(personal[n] for n in names), *where_params],
+    )
 
 
 def _refuse_owned_wishlist(db, wishlisted: bool | None, values: Mapping[str, Any],
@@ -584,6 +649,11 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
     _validated_names(db, values, _MANAGED, "insert_item")
     values = validate_item_fields(db, values)
     _refuse_owned_wishlist(db, wishlisted, values)
+    # Personal state (Households 2b, D5): validated with the rest, then taken
+    # out. A `None` is dropped — a new row has nothing to clear. Any value
+    # left needs a user, checked here, before the first write (G85).
+    personal = {k: v for k, v in _pop_personal(values).items() if v is not None}
+    personal_user = _personal_user(db, personal)
 
     # The collision-with-Trash rule. It runs after validation — so the slot is
     # looked up with the canonical ISBN, not the caller's spelling — and
@@ -603,6 +673,8 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
                 title=row["title"],
             )
         if restore_item(db, row["id"]):
+            # No caller value is applied to a restored row, personal state
+            # included: each user's row in user_item_state survived the Trash.
             apply_restored_ownership(db, row["id"], values, wishlisted)
             if pending_status is not None:
                 _restore_default_status(db, row["id"], pending_status)
@@ -614,12 +686,15 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
         # constraint answer, rather than returning an id we did not restore.
 
     names = [*values, "household_id"]
+    assert not set(names) & set(household.PERSONAL_ITEM_COLUMNS), names
     placeholders = ", ".join("?" for _ in names)
     cursor = db.execute(
         f"INSERT INTO items ({', '.join(names)}) VALUES ({placeholders})",
         [*(values[n] for n in values), household_id],
     )
     item_id = ItemId(cursor.lastrowid)
+    if personal:
+        _write_personal(db, personal_user, personal, "id = ?", [item_id])
     if "location_id" in values:
         item_copies.sync_primary_location(db, item_id, values["location_id"])
     _apply_membership(db, [item_id], wishlisted, values)
@@ -805,6 +880,13 @@ def _execute_update(db, fields: Mapping[str, Any], where: str,
     _validated_names(db, values, _MANAGED_ON_UPDATE, who)
     values = validate_item_fields(db, values)
     refuse_trash_collision(db, where, where_params, values)
+    # Personal state (Households 2b, D5): every key present is taken out,
+    # `None` included, since a `None` clears. No user raises here, before the
+    # UPDATE (G85). The UPDATE still runs, so `updated_at` is stamped as it
+    # always was.
+    personal = _pop_personal(values)
+    personal_user = _personal_user(db, personal)
+    assert not set(values) & set(household.PERSONAL_ITEM_COLUMNS), values
     assignments = [f"{n} = ?" for n in values]
     assignments.append("updated_at = datetime('now')")
     db.execute(
@@ -812,6 +894,8 @@ def _execute_update(db, fields: Mapping[str, Any], where: str,
         f"WHERE ({where}) AND household_id = {household.SCOPE_SQL}",
         [*(values[n] for n in values), *where_params],
     )
+    if personal:
+        _write_personal(db, personal_user, personal, where, where_params)
     return values
 
 

@@ -11,7 +11,7 @@ import pytest
 from app import household
 from app.database import get_db
 from app.services import api_tokens, browse_counts, browse_query, item_write
-from tests.conftest import _add_member, _create_user, signed_in
+from tests.conftest import _add_member, _create_user, _write_state, signed_in
 
 
 @pytest.fixture(params=["owner", "member", "viewer"])
@@ -50,8 +50,10 @@ def scoped_catalogue(client, request):
                     db, title=f"Scoped match {marker} {kind}", media_type=kind,
                     isbn="9780000000026" if kind == "book" else None,
                     authors=marker + "-Creator", source=f"library_{hid}",
-                    location_id=loc, language="eng", reading_status="read",
+                    location_id=loc, language="eng",
                 )
+                # Reading status is per user since Households 2b.
+                _write_state(db, user["id"], ids[kind], {"reading_status": "read"})
                 db.execute("INSERT INTO item_tags (item_id, tag_id) VALUES (?, ?)",
                            (ids[kind], shared_tag))
             db.execute("INSERT INTO item_tags (item_id, tag_id) VALUES (?, ?)",
@@ -94,7 +96,8 @@ def test_multi_type_rows_and_every_facet_are_scoped_and_read_only(scoped_catalog
     values = browse_query.read_values({
         "media_types_filter": "book,dvd,video_game", "q": "Scoped match", "sort": "title_asc",
     })
-    with household.household_scope(active), get_db() as db:
+    with household.household_scope(active), household.user_scope(scoped_catalogue["user"]["id"]), \
+            get_db() as db:
         before = db.total_changes
         page = browse_query.page(db, values, page=1, per_page=50)
         counts = browse_counts.filter_counts(db, values, page.total)

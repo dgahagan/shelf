@@ -130,7 +130,7 @@ def _hits(html: str, key: str, gated: dict[str, list[re.Pattern]], *, body_only:
 
 
 def _pages(item_id: int, key: str | None) -> list[str]:
-    pages = ["/", "/browse", "/browse?view=list", f"/item/{item_id}", "/scan", "/settings", "/trash"]
+    pages = ["/", "/browse", "/browse?view=list", f"/item/{item_id}", "/scan", "/settings", "/trash", "/account"]
     if key != "stats":
         pages.insert(5, "/stats")
     return pages

@@ -86,7 +86,9 @@ its home.
   books, audiobooks, ebooks, comics and manga are read (Want to read /
   Reading / Read), DVDs and Blu-rays are watched (Want to watch / Watching /
   Watched), and video games are played (Want to play / Playing / Played).
-  Viewers can set this too; it's the one thing they can change. Music and
+  The status, its dates and the reading history under it are **yours**:
+  each member of the library sees and sets their own. Viewers can set theirs
+  too; it's the one thing they can change. Music and
   magazines don't carry one; the section appears on them only while a status
   is still set, so it can be cleared.
 - **Location**. Locations can be nested, and an item shows the full path —
@@ -216,7 +218,8 @@ of the ISBN field for you (see [Integrations](integrations.md)).
 **Retry cover** appears once the item has an ISBN or, for an audiobook, an
 ASIN — the button then reads **Retry ASIN** and asks the Audible catalogue
 first. **Push to Hardcover**
-appears only for book-family items, and only when the item has an ISBN or
+appears only for book-family items, only for members and owners who have
+connected their own Hardcover account, and only when the item has an ISBN or
 an existing Hardcover link, so adding an ISBN in Edit helps only for
 book-family rows.
 
@@ -292,9 +295,14 @@ JPEG, PNG, GIF or WebP under 10 MB"*.
 
 ## Reading status vs. Hardcover
 
-With Hardcover connected, status changes sync both ways on the schedule you
-set — Shelf is the source of truth for *owning*, Hardcover for *reading*, and
-the sync reconciles the reading side. Hardcover is for books, so only books,
+The sync uses **your own Hardcover account**, connected on your
+[Account page](users-and-roles.md#the-account-page), and it moves only your
+status: another member's status on the same book is theirs, synced with their
+account or not at all. With your account connected, status changes sync both
+ways on the schedule a server admin sets — Shelf is the source of truth for
+*owning*, Hardcover for *reading*, and the sync reconciles the reading side.
+A status you change in Shelf is also pushed to your Hardcover account at once
+when the item is already linked to it. Hardcover is for books, so only books,
 audiobooks, ebooks, comics and manga sync. A disc's, game's, album's or
 magazine's status stays in Shelf: it is never sent to Hardcover and never
 overwritten from it, even when the item was once a book linked to Hardcover.
@@ -330,7 +338,9 @@ press **Merge**. The fields the kept record lacks — subtitle, authors,
 publisher, year, pages, description, series, narrator, ISBN — are copied from
 the others, first by age; the page marks each value that *will be copied*
 before you press. Everything else comes across too: **every physical copy**,
-tags, loans, lists, reading history and audit history. Shelf asks first,
+tags, loans, lists, reading history and audit history. Each member's reading
+status is merged on its own: where the kept record has a status or dates for
+someone, theirs is kept; where it has none, the merged-away record's is used. Shelf asks first,
 because **a merged-away record cannot be restored** — Trash does not undo a
 merge.
 

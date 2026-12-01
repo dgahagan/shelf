@@ -7151,6 +7151,15 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Evidence:** Households 1b T3 (`f065955e`, 2026-11-30).
   `tests/test_household_items.py::test_a_browse_read_keeps_its_ordered_index_once_analyzed`.
   `ANALYZE` costs 76 ms at 100,000 items per boot.
+- **A per-user view column is a correlated subquery, not a JOIN**
+  (Households 2b, `7484e8d9`, 2026-12-01). Spelling `items_live`'s personal
+  columns as a `LEFT JOIN user_item_state` made SQLite MATERIALIZE the whole
+  view wherever `items_live` is itself the right operand of a `LEFT JOIN`
+  (6 sites in `app/`). Measured at 20k items: the tag counts went 9 → 29 ms
+  and the scan log 0.06 → 32 ms. Correlated subqueries keep those plans; the
+  cost moves to status-filtered reads, which went 2 → 7–10 ms. Before
+  changing a scoped view's shape, run `EXPLAIN QUERY PLAN` on every
+  `LEFT JOIN items_live` site and look for `MATERIALIZE`.
 - **Verify:** that test and `test_init_db_gathers_planner_statistics` pass.
   Deleting the `ANALYZE` in `init_db()` makes the second one red. The first
   runs its own `ANALYZE`, so it pins the planner, not the boot step.

@@ -927,3 +927,100 @@ def test_main_fails_on_a_tenant_read_violation(capsys, monkeypatch):
 def test_the_write_rules_close_the_reviewed_bypasses(tmp_path, source, n):
     _write_tree(tmp_path, {"app/probe.py": "def f(db):\n    " + source + "\n"})
     assert len(check_items_live.find_write_violations(tmp_path)) == n
+
+
+# --- Personal state: no SQL writes the frozen reading columns (D20) -------
+
+_SCOPED = " WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)"
+
+
+def _personal_violations(tmp_path, source):
+    _write_tree(tmp_path, {"app/probe.py": "def f(db):\n    " + source + "\n"})
+    return [
+        m for m in check_items_live.find_write_violations(tmp_path)
+        if "item_write" in m
+    ]
+
+
+@pytest.mark.parametrize("source, n", [
+    ('db.execute("UPDATE items SET reading_status = ?' + _SCOPED + '")', 1),
+    ('db.execute("UPDATE OR IGNORE items SET title = ?, date_finished = ?' + _SCOPED + '")', 1),
+    ('db.execute("INSERT INTO items (title, hardcover_user_book_id, household_id) VALUES (?, ?, ?)")', 1),
+    ('db.execute("UPDATE items SET " "date_started = ?" "' + _SCOPED + '")', 1),
+    ('db.execute(f"UPDATE items SET reading_status = {v}' + _SCOPED + '")', 1),
+    ('db.execute("UPDATE items SET hardcover_book_id = ?' + _SCOPED + '")', 0),
+    ('db.execute("SELECT reading_status FROM items_live")', 0),
+    ('db.execute("UPDATE user_item_state SET reading_status = ? WHERE user_id = ?")', 0),
+    ('db.execute("INSERT INTO reading_log (item_id, date_started) VALUES (?, ?)")', 0),
+    ('db.execute("INSERT INTO items (title, household_id) VALUES (?, ?)")', 0),
+])
+def test_the_personal_column_rule(tmp_path, source, n):
+    assert len(_personal_violations(tmp_path, source)) == n
+
+
+@pytest.mark.parametrize("source, n", [
+    # A subquery's own WHERE does not end the SET clause.
+    ('db.execute("UPDATE items SET location_id = (SELECT id FROM locations WHERE name = ?),'
+     ' reading_status = ?' + _SCOPED + '")', 1),
+    # The DO UPDATE SET arm of an upsert into items.
+    ('db.execute("INSERT INTO items (title, household_id) VALUES (?, ?) ON CONFLICT'
+     '(household_id, isbn, media_type) DO UPDATE SET reading_status = \'read\''
+     ' WHERE household_id = excluded.household_id")', 1),
+    # A schema-qualified table name.
+    ('db.execute("UPDATE main.items SET reading_status = ?' + _SCOPED + '")', 1),
+    ('db.execute("INSERT INTO main.items (reading_status, household_id) VALUES (?, ?)")', 1),
+    ('db.execute("INSERT OR REPLACE INTO main.items (date_started, household_id) VALUES (?, ?)")', 1),
+    # A tuple assignment.
+    ('db.execute("UPDATE items SET (title, reading_status) = (?, ?)' + _SCOPED + '")', 1),
+    # A second statement after a `;` that has no WHERE of its own.
+    ('db.execute("UPDATE items SET title = ?' + _SCOPED + '; UPDATE items SET date_finished = ?")', 1),
+    # Negative controls: a personal column read, not written.
+    ('db.execute("UPDATE items SET location_id = (SELECT id FROM locations'
+     ' WHERE reading_status = ?)' + _SCOPED + '")', 0),
+    ('db.execute("UPDATE items SET title = ? WHERE reading_status = ? AND household_id ='
+     ' (SELECT household_id FROM temp._scope)")', 0),
+    ('db.execute("INSERT INTO items (title, household_id) VALUES (?, ?) ON CONFLICT'
+     '(household_id, isbn, media_type) DO UPDATE SET title = excluded.title'
+     ' WHERE household_id = excluded.household_id AND reading_status = ?")', 0),
+    ('db.execute("UPDATE main.user_item_state SET reading_status = ? WHERE user_id = ?")', 0),
+    ('db.execute("INSERT INTO user_item_state (item_id, reading_status) VALUES (?, ?)'
+     ' ON CONFLICT(item_id) DO UPDATE SET reading_status = excluded.reading_status")', 0),
+    ('db.execute("UPDATE items_fts SET reading_status = ?")', 0),
+    ('db.execute("UPDATE item_copies SET date_started = ?' + _SCOPED + '")', 0),
+    ('db.execute("SELECT reading_status FROM main.items_live")', 0),
+])
+def test_the_personal_column_rule_closes_the_reviewed_bypasses(tmp_path, source, n):
+    assert len(_personal_violations(tmp_path, source)) == n
+
+
+def test_the_personal_column_rule_has_no_allowlist(tmp_path, monkeypatch):
+    """A WRITE_ALLOWLIST entry excuses its household finding, never a frozen
+    column riding in the same statement."""
+    entry = "UPDATE items SET platform = NULL WHERE platform = ?"
+    monkeypatch.setitem(check_items_live.WRITE_ALLOWLIST, "app/probe.py", {entry: 1})
+    _write_tree(tmp_path, {"app/probe.py": (
+        'def f(db):\n'
+        '    db.execute("' + entry + '; UPDATE items SET reading_status = \'read\'")\n'
+    )})
+    found = check_items_live.find_write_violations(tmp_path)
+    assert [m for m in found if "item_write" in m], found
+    # The entry still excuses the household finding it was written for.
+    assert not [m for m in found if "household predicate" in m], found
+
+
+def test_the_literal_column_tuple_matches_the_app():
+    from app import household
+    assert check_items_live.PERSONAL_ITEM_COLUMNS == household.PERSONAL_ITEM_COLUMNS
+
+
+def test_main_exits_non_zero_on_a_personal_column_write(tmp_path, capsys, monkeypatch):
+    """G31: the rule must reach main()'s exit code, not only the finder."""
+    _write_tree(tmp_path, {"app/probe.py": (
+        'def f(db):\n'
+        '    db.execute("UPDATE items SET reading_status = ?' + _SCOPED + '")\n'
+    )})
+    real = check_items_live.find_write_violations
+    monkeypatch.setattr(check_items_live, "find_write_violations",
+                        lambda *a, **k: real(tmp_path))
+    assert check_items_live.main() == 1
+    assert "item_write" in capsys.readouterr().out

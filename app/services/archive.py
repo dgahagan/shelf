@@ -415,11 +415,24 @@ def _build_items(db) -> tuple[list[dict], dict[int, int], list[tuple[str, Path]]
     portable archive carries Trash). `id_map` is built from these rows, so
     a trashed item's tags, reading log and checkouts follow it into the
     archive with no edit of their own.
+
+    The personal fields (`household.PERSONAL_ITEM_COLUMNS`) are the
+    exporting user's: the physical row's own values are the frozen
+    pre-upgrade copies, so each is replaced by the scope user's
+    `user_item_state` value, read by a `LEFT JOIN` keyed on the scope user
+    (Households 2b, D10). A trashed item's state rides with it. With no
+    user in scope, or no row for that user, the four fields export as null.
+    The archive carries one person's reading state; FORMAT_VERSION stays 2.
     """
+    personal = ", ".join(
+        f"s.{col} AS personal_{col}" for col in household.PERSONAL_ITEM_COLUMNS
+    )
     rows = db.execute(
-        "SELECT i.*, locations.name AS location_name, "
+        f"SELECT i.*, {personal}, locations.name AS location_name, "
         f"{lists.WISHLISTED_SQL} AS wishlisted "
-        "FROM items i LEFT JOIN locations_live locations ON locations.id = i.location_id "
+        "FROM items i LEFT JOIN user_item_state s ON s.item_id = i.id "
+        "AND s.user_id = (SELECT user_id FROM temp._scope) "
+        "LEFT JOIN locations_live locations ON locations.id = i.location_id "
         "WHERE i.household_id = (SELECT household_id FROM temp._scope) "
         "ORDER BY i.id"
     ).fetchall()
@@ -437,6 +450,8 @@ def _build_items(db) -> tuple[list[dict], dict[int, int], list[tuple[str, Path]]
         obj = {"id": archive_id}
         for col in _ITEM_COLUMNS:
             obj[col] = row[col]
+        for col in household.PERSONAL_ITEM_COLUMNS:
+            obj[col] = row[f"personal_{col}"]
         # `wishlisted` and `deleted_at` are deliberately not in
         # _ITEM_COLUMNS. That whitelist is what apply_plan maps onto
         # insert_item/update_item_fields, and both write funnels refuse a
@@ -500,9 +515,11 @@ def _fetch_reading_log(db, id_map: dict[int, int]) -> list[dict]:
         "SELECT r.item_id AS item_id, r.status AS status, r.date_started AS date_started, "
         "r.date_finished AS date_finished, r.notes AS notes, r.created_at AS created_at "
         # The physical items, scoped: a trashed item's reading log rides
-        # with it, as the archive carries Trash.
+        # with it, as the archive carries Trash. Only the exporting user's
+        # rows: the archive carries one person's history (Households 2b, D10).
         "FROM reading_log r JOIN items i ON i.id = r.item_id "
-        "WHERE i.household_id = (SELECT household_id FROM temp._scope) ORDER BY r.id"
+        "WHERE i.household_id = (SELECT household_id FROM temp._scope) "
+        "AND r.user_id = (SELECT user_id FROM temp._scope) ORDER BY r.id"
     ).fetchall()
     out = []
     for r in rows:
@@ -1986,13 +2003,21 @@ def apply_plan(db, reader: ArchiveReader, plan: dict, selection: dict | None = N
             deselected["reading_log"] += 1
             continue
         try:
+            # The importer's history: an archive carries one person's log,
+            # and it lands on whoever imports it (Households 2b, D10). With
+            # no user in scope the row would be NULL-owned and nobody could
+            # ever see it, so it is refused, as the funnel refuses personal
+            # state (diff review m3).
+            if household.scope_user(db) is None:
+                raise household.UserScopeMissing("a reading_log row needs a user in scope")
             db.execute(
                 "INSERT INTO reading_log (item_id, status, date_started, date_finished, "
-                "notes, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                "notes, created_at, user_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (
                     new_id, row.get("status"), row.get("date_started"),
                     row.get("date_finished"), row.get("notes"),
                     row.get("created_at") if _present(row.get("created_at")) else _sql_now(db),
+                    household.scope_user(db),
                 ),
             )
         except Exception as e:

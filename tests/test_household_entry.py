@@ -220,3 +220,85 @@ def test_revoking_a_share_link_of_another_household_deletes_nothing(admin_client
     resp = admin_client.post(f"/api/share/{link['id']}/delete", follow_redirects=False)
     assert resp.status_code == 404
     assert db.execute("SELECT COUNT(*) FROM share_links WHERE id = ?", (link["id"],)).fetchone()[0] == 1
+
+
+# --- The signed-in user rides in the scope (Households 2b, T1; plan D3) -----
+
+
+def _user_on_a_connection():
+    with get_db() as conn:
+        row = conn.execute("SELECT user_id FROM temp._scope").fetchone()
+    return row[0] if row else None
+
+
+@pytest.fixture
+def user_probes(monkeypatch):
+    """Report the request's user as its own connection sees it, and the
+    contextvar itself — the latter is the only witness on a path that opens
+    no household row."""
+    from app import main
+    from app.main import app
+
+    def sync_probe():
+        return {"user": _user_on_a_connection(), "ambient": household.current_user.get()}
+
+    async def async_probe():
+        return {"user": _user_on_a_connection(), "ambient": household.current_user.get()}
+
+    async def task_probe():
+        seen = await asyncio.create_task(asyncio.to_thread(_user_on_a_connection))
+        return {"user": seen}
+
+    before = list(app.router.routes)
+    app.router.add_api_route("/_uprobe/sync", sync_probe, methods=["GET"])
+    app.router.add_api_route("/_uprobe/async", async_probe, methods=["GET"])
+    app.router.add_api_route("/_uprobe/task", task_probe, methods=["GET"])
+    app.router.add_api_route("/_uprobe/skip", sync_probe, methods=["GET"])
+    app.router.add_api_route("/api/v1/_uprobe", sync_probe, methods=["GET"])
+    monkeypatch.setattr(main, "_SKIP_AUTH_PATHS", main._SKIP_AUTH_PATHS | {"/_uprobe/skip"})
+    yield
+    app.router.routes[:] = before
+
+
+def _sign_in(client, user):
+    from app.auth import create_token
+
+    client.cookies.set(
+        "access_token",
+        create_token(user["id"], user["username"], user["role"], user["display_name"]),
+    )
+
+
+def test_a_cookie_request_opens_its_connections_with_its_user(admin_client, admin_user, user_probes):
+    for path in ("/_uprobe/sync", "/_uprobe/async"):
+        resp = admin_client.get(path)
+        assert resp.status_code == 200, path
+        assert resp.json() == {"user": admin_user["id"], "ambient": admin_user["id"]}, path
+
+
+def test_a_bearer_request_opens_its_connections_with_the_token_owner(
+    client, admin_user, editor_user, db, user_probes
+):
+    resp = client.get("/api/v1/_uprobe", headers=_bearer(db, editor_user))
+    assert resp.status_code == 200
+    assert resp.json()["user"] == editor_user["id"]
+
+
+def test_a_task_started_inside_a_request_sees_the_requests_user(admin_client, admin_user, user_probes):
+    assert admin_client.get("/_uprobe/task").json() == {"user": admin_user["id"]}
+
+
+def test_a_request_does_not_inherit_the_previous_requests_user(
+    client, admin_user, editor_user, user_probes
+):
+    with household.user_scope(99):  # an ambient value no request may see
+        _sign_in(client, admin_user)
+        assert client.get("/_uprobe/sync").json()["user"] == admin_user["id"]
+        _sign_in(client, editor_user)
+        assert client.get("/_uprobe/sync").json()["user"] == editor_user["id"]
+        client.cookies.clear()
+        assert client.get("/_uprobe/skip").json() == {"user": None, "ambient": None}
+
+
+def test_an_anonymous_auth_skipped_path_keeps_a_null_user(client, admin_user, user_probes):
+    assert client.get("/_uprobe/skip").json() == {"user": None, "ambient": None}

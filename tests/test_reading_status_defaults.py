@@ -16,51 +16,49 @@ from app.services.item_write import (
     trash_item,
 )
 from app.services import provider_result
-from tests.conftest import _insert_item
+from tests.conftest import _insert_item, personal_state
 from tests.test_legacy_book import KRISTY_SUPPLEMENT, KRISTY_UPC
 from tests.test_legacy_book_scan import KRISTY_ISBN13, KRISTY_UPC5
 
 
 def _status(db, item_id):
-    return db.execute(
-        "SELECT reading_status FROM items WHERE id = ?", (item_id,)
-    ).fetchone()["reading_status"]
+    return personal_state(db, item_id)["reading_status"]
 
 
 class TestDefaultReadingStatusBlock:
     @pytest.mark.parametrize("media_type", ["book", "dvd", "video_game"])
-    def test_insert_inside_the_block_takes_the_status(self, db, media_type):
+    def test_insert_inside_the_block_takes_the_status(self, reader, db, media_type):
         with default_reading_status("reading"):
             item_id = insert_item(db, title="Inside", media_type=media_type)
         db.commit()
         assert _status(db, item_id) == "reading"
 
-    def test_insert_outside_any_block_has_no_status(self, db):
+    def test_insert_outside_any_block_has_no_status(self, reader, db):
         with default_reading_status("reading"):
             pass
         item_id = insert_item(db, title="Outside")
         db.commit()
         assert _status(db, item_id) is None
 
-    def test_insert_with_no_media_type_takes_it(self, db):
+    def test_insert_with_no_media_type_takes_it(self, reader, db):
         with default_reading_status("want_to_read"):
             item_id = insert_item(db, title="Untyped")
         db.commit()
         assert _status(db, item_id) == "want_to_read"
 
-    def test_type_without_a_status_stays_null(self, db):
+    def test_type_without_a_status_stays_null(self, reader, db):
         with default_reading_status("reading"):
             item_id = insert_item(db, title="Album", media_type="vinyl")
         db.commit()
         assert _status(db, item_id) is None
 
-    def test_caller_supplied_status_wins(self, db):
+    def test_caller_supplied_status_wins(self, reader, db):
         with default_reading_status("reading"):
             item_id = insert_item(db, title="Done", reading_status="read")
         db.commit()
         assert _status(db, item_id) == "read"
 
-    def test_restored_twin_with_no_status_takes_it(self, db):
+    def test_restored_twin_with_no_status_takes_it(self, reader, db):
         isbn = "9780441013593"
         trashed = _insert_item(db, isbn=isbn, media_type="book")
         trash_item(db, trashed)
@@ -70,7 +68,7 @@ class TestDefaultReadingStatusBlock:
         assert item_id == trashed
         assert _status(db, trashed) == "reading"
 
-    def test_restored_twin_with_a_status_keeps_it(self, db):
+    def test_restored_twin_with_a_status_keeps_it(self, reader, db):
         isbn = "9780441013593"
         trashed = _insert_item(db, isbn=isbn, media_type="book",
                                reading_status="read")
@@ -81,7 +79,7 @@ class TestDefaultReadingStatusBlock:
         assert item_id == trashed
         assert _status(db, trashed) == "read"
 
-    def test_unknown_value_raises_on_entry(self, db):
+    def test_unknown_value_raises_on_entry(self, reader, db):
         ran = []
         with pytest.raises(InvalidReadingStatus):
             with default_reading_status("bogus"):
@@ -89,13 +87,13 @@ class TestDefaultReadingStatusBlock:
         assert ran == []
 
     @pytest.mark.parametrize("raw", ["", "  ", None])
-    def test_blank_raw_is_a_noop(self, db, raw):
+    def test_blank_raw_is_a_noop(self, reader, db, raw):
         with default_reading_status(raw):
             item_id = insert_item(db, title="Blank")
         db.commit()
         assert _status(db, item_id) is None
 
-    def test_a_context_copied_inside_the_block_is_disarmed_on_exit(self, db):
+    def test_a_context_copied_inside_the_block_is_disarmed_on_exit(self, reader, db):
         # A task spawned inside the block (cover enrichment) copies the context.
         with default_reading_status("reading"):
             copied = contextvars.copy_context()
@@ -123,10 +121,9 @@ def _found_and_enqueue(title="New Book", authors="Some Author"):
 
 
 def _row_status(db, isbn):
-    row = db.execute(
-        "SELECT reading_status FROM items WHERE isbn = ?", (isbn,)).fetchone()
+    row = db.execute("SELECT id FROM items WHERE isbn = ?", (isbn,)).fetchone()
     assert row is not None, "no row filed"
-    return row["reading_status"]
+    return personal_state(db, row["id"])["reading_status"]
 
 
 class TestScanAppliesDefaultStatus:
@@ -159,8 +156,8 @@ class TestScanAppliesDefaultStatus:
         assert _status(db, item_id) == "reading"
 
     def test_restored_twin_keeps_its_own_status(self, admin_client, db):
-        item_id = insert_item(db, title="Stored", source="manual", isbn=self.ISBN,
-                              media_type="book", reading_status="read")
+        item_id = _insert_item(db, title="Stored", source="manual", isbn=self.ISBN,
+                               media_type="book", reading_status="read")
         trash_item(db, item_id)
         db.commit()
         with _found_and_enqueue():
@@ -305,8 +302,8 @@ class TestManualAddAppliesDefaultStatus:
             "title": "Manual Status", "media_type": "book", "reading_status": "reading",
         })
         assert 'data-scan-status="added"' in resp.text
-        row = db.execute("SELECT reading_status FROM items WHERE title = 'Manual Status'").fetchone()
-        assert row["reading_status"] == "reading"
+        item_id = db.execute("SELECT id FROM items WHERE title = 'Manual Status'").fetchone()["id"]
+        assert personal_state(db, item_id)["reading_status"] == "reading"
 
     def test_manual_add_bogus_status_errors_and_files_nothing(self, editor_client, db):
         resp = editor_client.post("/api/items/manual", data={

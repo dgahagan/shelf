@@ -169,7 +169,7 @@ async def update_lending_settings(
     entire fixed key list from the form, so posting a partial form there
     would blank the integration credentials.
     """
-    from app.services.notify import FORMATS
+    from app.services.notify import FORMATS, validate_url
 
     days = lending_overdue_days.strip() or "28"
     if not days.isdigit():
@@ -177,11 +177,16 @@ async def update_lending_settings(
     fmt = (notify_format or "").strip()
     if fmt not in FORMATS:
         return {"ok": False, "message": i18n.gettext("Unknown notification format")}
+    # A blank URL keeps the saved one; a typed one must be http(s) with a
+    # host (D18). Refused before anything is written.
+    url = notify_url.strip()
+    if url and clear_notify_url != "on" and (url_err := validate_url(url)):
+        return {"ok": False, "message": url_err}
 
     with get_db() as db:
         for key, value in [
             ("lending_overdue_days", days),
-            ("notify_url", notify_url.strip()),
+            ("notify_url", url),
             ("notify_format", fmt),
         ]:
             _upsert_setting(db, key, value, cleared=clear_notify_url == "on" and key == "notify_url")
@@ -420,7 +425,7 @@ async def update_display_settings(request: Request):
 @router.post("/notify-test")
 async def notify_test(request: Request):
     """Send a test notification to the URL provided in the request body."""
-    from app.services.notify import send_notification
+    from app.services.notify import send_test, validate_url
 
     try:
         body = await request.json()
@@ -445,8 +450,10 @@ async def notify_test(request: Request):
             url = get_setting(db, "notify_url")
     if not url:
         return {"ok": False, "message": i18n.gettext("No URL provided")}
+    if url_err := validate_url(url):
+        return {"ok": False, "message": url_err}
 
-    ok = await send_notification(url, "Shelf test notification", "Loan reminders are working!", fmt)
+    ok = await send_test(url, fmt)
     return {"ok": ok, "message": i18n.gettext("Test notification sent") if ok else i18n.gettext("Send failed — check the URL and server logs")}
 
 

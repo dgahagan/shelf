@@ -21,6 +21,7 @@ from app.services import browse_query
 from app.services import lists
 from app.services import isbn as isbn_svc
 from app.services import upc as upc_svc
+from app.services import user_settings
 from app.services import tags as tags_svc
 from app.services import price_alerts
 from app.services import buy_links as buy_links_svc
@@ -265,7 +266,7 @@ async def item_detail(
     request: Request,
     item_id: int,
     from_: str = Query("", alias="from"),
-    _=Depends(require_role("viewer")),
+    user=Depends(require_role("viewer")),
 ):
     back = nav.back_target(from_)
     with get_db() as db:
@@ -330,8 +331,9 @@ async def item_detail(
                 for li in linked_items if li["abs_id"]
             ]
 
-        # Hardcover token check
-        has_hardcover = bool(get_setting(db, "hardcover_token"))
+        # The push button needs the caller's own effective token (D14), not
+        # the instance one: push runs on the caller's Hardcover account.
+        has_personal_hardcover = bool(user_settings.effective_hardcover_token(db, user["id"]))
 
         game_platforms = get_game_platforms(db)
 
@@ -401,7 +403,7 @@ async def item_detail(
             "status_media_types": STATUS_MEDIA_TYPES,
             "synopsis_media_types": SYNOPSIS_MEDIA_TYPES,
             "game_platforms": game_platforms,
-            "has_hardcover": has_hardcover,
+            "has_personal_hardcover": has_personal_hardcover,
             "current_checkout": current_checkout,
             "checkout_history": checkout_history,
             "borrowers": borrowers,
@@ -697,6 +699,9 @@ async def settings(request: Request, user=Depends(require_settings_access())):
     from app.nav import hideable_tab_states
     from app.services import cover_queue
     ctx = {"media_types": MEDIA_TYPES}
+    # Hardcover import and export run on the caller's own account (D14).
+    with get_db() as db:
+        ctx["has_personal_hardcover"] = bool(user_settings.effective_hardcover_token(db, user["id"]))
     if user["role"] == "admin":
         # Known codes only — never reflect the raw query param into the template.
         borrower_error_message = BORROWER_ERROR_MESSAGES.get(request.query_params.get("borrower_error"))

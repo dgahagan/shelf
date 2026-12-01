@@ -31,15 +31,18 @@ def token(client, viewer_user, db):
 
 
 @pytest.fixture
-def library(db):
-    """Every conditioned filter selects a non-empty strict subset of this."""
+def library(viewer_user, db):
+    """Every conditioned filter selects a non-empty strict subset of this.
+
+    The reading status is the bearer token's owner's (`viewer_user`): `/api/v1`
+    answers with the token owner's values, whoever the lowest-id user is."""
     from app.services.item_write import update_item_fields
 
     loc_a = _insert_location(db, "Shelf A")
     loc_b = _insert_location(db, "Shelf B")
     signed = _insert_item(db, "Signed Copy", isbn="9780000050014", location_id=loc_a,
                           reading_status="read", language="eng",
-                          created_at="2026-01-01 10:00:00")
+                          created_at="2026-01-01 10:00:00", state_user=viewer_user["id"])
     dvd = _insert_item(db, "DVD One", isbn="9780000020017", media_type="dvd",
                        location_id=loc_b, source="other", created_at="2026-01-02 10:00:00")
     wish = _insert_item(db, "Wishlist Book", isbn="9780000030016", owned=0, wishlisted=True,

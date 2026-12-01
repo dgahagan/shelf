@@ -50,7 +50,7 @@ New here? Start with **[Installation](installation.md)**, then
 | [Homelab integration](homelab-integration.md) | API tokens, the `/api/v1/stats` document, Homepage and Home Assistant recipes |
 | [API](API.md) | The read-only `/api/v1` surface: items, loans, series, upcoming, the schema |
 | [Libraries & members](user-guide/libraries-and-sharing.md) | Several libraries on one server: creating one, invite links, owner / member / viewer, switching, leaving |
-| [Users & roles](user-guide/users-and-roles.md) | Owner / member / viewer, server admins, adding users, passwords, the log viewer |
+| [Users & roles](user-guide/users-and-roles.md) | Owner / member / viewer, server admins, adding users, the Account page (profile, password, language, API tokens, your Hardcover account and notification URL), what is per-user, the log viewer |
 | [Settings](user-guide/settings.md) | The five Settings sections and what lives in each |
 
 ## Help

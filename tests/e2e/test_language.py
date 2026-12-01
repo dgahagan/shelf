@@ -1,4 +1,4 @@
-"""E2E: picking a UI language in the Account dialog re-renders the page in it."""
+"""E2E: picking a UI language on the Account page re-renders the page in it."""
 import sqlite3
 
 import httpx
@@ -13,7 +13,8 @@ def test_picking_italian_translates_the_page(live_server, authed_page):
     authed_page.wait_for_load_state("networkidle")
     try:
         authed_page.get_by_test_id("account-menu-button").click()
-        authed_page.get_by_test_id("account-menu-profile").click()
+        with authed_page.expect_navigation():
+            authed_page.get_by_test_id("account-menu-profile").click()
         picker = authed_page.get_by_test_id("account-language")
         expect(picker).to_be_visible()
         # saveLanguage() reloads on success: the whole page re-renders server-side.
@@ -22,6 +23,10 @@ def test_picking_italian_translates_the_page(live_server, authed_page):
 
         expect(authed_page.locator("html")).to_have_attribute("lang", "it")
         expect(authed_page.locator("[data-nav-tab='browse']")).to_have_text("Sfoglia")
+        # The Select button is Browse's, and the picker now lives on /account:
+        # go to Browse explicitly, and leave the assertion alone (G84).
+        authed_page.goto(f"{live_server['url']}/browse")
+        authed_page.wait_for_load_state("networkidle")
         # Alpine reads this one through a t() getter, under the CSP build.
         authed_page.get_by_role("button", name="Seleziona", exact=True).click()
         expect(authed_page.get_by_role("button", name="Fatto", exact=True)).to_be_visible()

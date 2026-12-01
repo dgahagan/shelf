@@ -59,7 +59,7 @@ class TestParsePeriod:
 
 
 class TestSummarizeMonthBoundaries:
-    def test_membership_excludes_adjacent_days(self, db):
+    def test_membership_excludes_adjacent_days(self, reader, db):
         _insert_item(db, title="Too Early", isbn="9780000000001",
                       reading_status="read", date_finished="2026-08-31")
         _insert_item(db, title="In Bounds Start", isbn="9780000000002",
@@ -76,7 +76,7 @@ class TestSummarizeMonthBoundaries:
         titles = {t["title"] for t in summary.tiles}
         assert titles == {"In Bounds Start", "In Bounds End"}
 
-    def test_year_membership_excludes_adjacent_years(self, db):
+    def test_year_membership_excludes_adjacent_years(self, reader, db):
         _insert_item(db, title="Last Year", isbn="9780000000005",
                       reading_status="read", date_finished="2025-12-31")
         _insert_item(db, title="This Year Start", isbn="9780000000006",
@@ -95,7 +95,7 @@ class TestSummarizeMonthBoundaries:
 
 
 class TestSummarizeTrash:
-    def test_trashed_item_never_appears(self, db):
+    def test_trashed_item_never_appears(self, reader, db):
         _insert_item(db, title="Trashed", isbn="9780000000009",
                       reading_status="read", date_finished="2026-09-05",
                       deleted_at="2026-09-06 00:00:00")
@@ -109,7 +109,7 @@ class TestSummarizeTrash:
         titles = [t["title"] for t in summary.tiles]
         assert titles == ["Live"]
 
-    def test_trashed_item_excluded_from_additions_fallback(self, db):
+    def test_trashed_item_excluded_from_additions_fallback(self, reader, db):
         _insert_item(db, title="Trashed Add", isbn="9780000000011",
                       created_at="2026-09-05 00:00:00",
                       deleted_at="2026-09-06 00:00:00")
@@ -126,7 +126,7 @@ class TestSummarizeTrash:
 
 
 class TestSummarizeFallbacks:
-    def test_nothing_finished_falls_back_to_additions(self, db):
+    def test_nothing_finished_falls_back_to_additions(self, reader, db):
         _insert_item(db, title="Added One", isbn="9780000000013",
                       created_at="2026-09-01 00:00:00")
         _insert_item(db, title="Added Two", isbn="9780000000014",
@@ -141,7 +141,7 @@ class TestSummarizeFallbacks:
         assert len(summary.tiles) == 2
         assert summary.finished == []
 
-    def test_neither_finished_nor_added_is_empty(self, db):
+    def test_neither_finished_nor_added_is_empty(self, reader, db):
         _insert_item(db, title="Elsewhere", isbn="9780000000015",
                       created_at="2020-01-01 00:00:00")
 
@@ -156,7 +156,7 @@ class TestSummarizeFallbacks:
 
 
 class TestSummarizeCap:
-    def test_more_than_cap_caps_tiles_but_not_totals(self, db):
+    def test_more_than_cap_caps_tiles_but_not_totals(self, reader, db):
         for i in range(5):
             _insert_item(db, title=f"Book {i}", isbn=f"978000000030{i}",
                          reading_status="read", date_finished=f"2026-09-{i + 1:02d}")
@@ -167,7 +167,7 @@ class TestSummarizeCap:
         assert summary.finished_total == 5
         assert len(summary.tiles) == 3
 
-    def test_tile_order_is_finished_desc_then_id_desc(self, db):
+    def test_tile_order_is_finished_desc_then_id_desc(self, reader, db):
         id1 = _insert_item(db, title="First", isbn="9780000000020",
                             reading_status="read", date_finished="2026-09-01")
         id2 = _insert_item(db, title="Second", isbn="9780000000021",
@@ -183,7 +183,7 @@ class TestSummarizeCap:
 
 
 class TestSummarizeVerbs:
-    def test_watched_and_played_count_under_their_own_verb(self, db):
+    def test_watched_and_played_count_under_their_own_verb(self, reader, db):
         _insert_item(db, title="A Book", isbn="9780000000023", media_type="book",
                       reading_status="read", date_finished="2026-09-01")
         _insert_item(db, title="A DVD", isbn="9780000000024", media_type="dvd",
@@ -200,7 +200,7 @@ class TestSummarizeVerbs:
         # read/watch/play order
         assert [word for _, word in summary.finished] == ["read", "watched", "played"]
 
-    def test_zero_verbs_are_dropped(self, db):
+    def test_zero_verbs_are_dropped(self, reader, db):
         _insert_item(db, title="Only A Book", isbn="9780000000026", media_type="book",
                       reading_status="read", date_finished="2026-09-01")
 
@@ -211,7 +211,7 @@ class TestSummarizeVerbs:
 
 
 class TestSummarizeTopAuthor:
-    def test_top_author_over_finished_items(self, db):
+    def test_top_author_over_finished_items(self, reader, db):
         _insert_item(db, title="Book A", isbn="9780000000027",
                       authors="Ann Leckie", reading_status="read", date_finished="2026-09-01")
         _insert_item(db, title="Book B", isbn="9780000000028",
@@ -225,7 +225,7 @@ class TestSummarizeTopAuthor:
 
         assert summary.top_author == ("Ann Leckie", 2)
 
-    def test_top_author_falls_back_to_additions_when_nothing_finished(self, db):
+    def test_top_author_falls_back_to_additions_when_nothing_finished(self, reader, db):
         _insert_item(db, title="Book A", isbn="9780000000031",
                       authors="Becky Chambers", created_at="2026-09-01 00:00:00")
         _insert_item(db, title="Book B", isbn="9780000000032",
@@ -236,7 +236,7 @@ class TestSummarizeTopAuthor:
 
         assert summary.top_author == ("Becky Chambers", 2)
 
-    def test_an_author_nobody_repeats_is_not_top(self, db):
+    def test_an_author_nobody_repeats_is_not_top(self, reader, db):
         """qa-wrapups Observation 2: with every count at 1, the alphabetical
         tie-break would crown an arbitrary name."""
         _insert_item(db, title="Book A", isbn="9780000000033",
@@ -253,17 +253,17 @@ class TestSummarizeTopAuthor:
 class TestLatestPeriod:
     TODAY = date(2026, 9, 15)
 
-    def test_empty_library_is_the_current_month(self, db):
+    def test_empty_library_is_the_current_month(self, reader, db):
         assert latest_period(db, self.TODAY).key == "2026-09"
 
-    def test_newest_month_with_a_finish_or_an_addition(self, db):
+    def test_newest_month_with_a_finish_or_an_addition(self, reader, db):
         _insert_item(db, title="Added", isbn="9780000000035", created_at="2026-05-02 00:00:00")
         _insert_item(db, title="Finished", isbn="9780000000036", created_at="2026-03-01 00:00:00",
                       reading_status="read", date_finished="2026-08-20")
 
         assert latest_period(db, self.TODAY) == Period(kind="month", key="2026-08", label="August 2026")
 
-    def test_future_dates_and_undated_reads_are_ignored(self, db):
+    def test_future_dates_and_undated_reads_are_ignored(self, reader, db):
         _insert_item(db, title="Past", isbn="9780000000037", created_at="2026-04-02 00:00:00")
         _insert_item(db, title="Future", isbn="9780000000038", created_at="2026-04-03 00:00:00",
                       reading_status="read", date_finished="2026-11-01")

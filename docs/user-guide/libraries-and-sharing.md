@@ -22,7 +22,7 @@ and a viewer of another.
 |---|---|
 | **Owner** | Everything a member can do, plus manage the library's members, invites and name, and the library's own cards in Settings. See [Users & roles](users-and-roles.md) for the full list |
 | **Member** | Add and edit items, scan, lend, delete to Trash and restore |
-| **Viewer** | Look, but not change the catalog: Browse, search, Series, Stats, Store Mode's verdicts, export CSV, and set an item's status (read, watched, played) |
+| **Viewer** | Look, but not change the catalog: Browse, search, Series, Stats, Store Mode's verdicts, export CSV, and set their own status on an item (read, watched, played) |
 
 Every library always has at least one owner. Shelf refuses a change that
 would leave a library with none.
@@ -99,7 +99,7 @@ their role. An owner can:
   yourself a member or a viewer, the Sharing page closes for you, because it
   is for owners.
 - **Remove** a person from the library. Their account stays, and so do the
-  items they added: items belong to the library, not to a person. If you
+  items they added: an item stays in its library whoever added it. If you
   remove yourself, Shelf takes you to the Libraries page.
 
 Shelf refuses to demote or remove the library's last owner. Make someone else
@@ -137,9 +137,17 @@ them back.
 Some things are shared by every library on the server, and only a server admin
 changes them: the settings in Settings → Library that are not about one
 library's catalog (display, navigation, game platforms, lending, buy links,
-copy labels and Trash retention), every integration's credentials, the
+copy labels and Trash retention), every integration's server credentials, the
 feature switches in Settings → **Features**, backups, and accounts.
 
-Reading status, tags and the wishlist belong to the library, not to a person:
-every member of a library sees the same ones. See
+## What is yours, and what is the library's
+
+Your **reading status, start and finish dates, and reading history** are your
+own. Marking a book read changes it for you only; each other member keeps
+their own status for the same book. Your Hardcover account and your
+notification URL are yours too, set on your
+[Account page](users-and-roles.md#the-account-page).
+
+**Tags, the wishlist** and the rest of the catalog belong to the library:
+every member sees the same ones. See
 [Users & roles → What's per-user today](users-and-roles.md#whats-per-user-today).

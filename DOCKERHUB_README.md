@@ -147,12 +147,12 @@ key material.
 - Shelf Fill — keep one shelf selected and scan item after item onto it; Arrange drags the copies on a shelf into the order they really sit in, or sorts them by title, creator, series, release or issue
 - Physical copies — own two of something and track them apart: add a copy on the item page, give each its own location, condition, acquired date, source, price, provenance and barcode, and remove one when it goes. Removing the copy marked primary promotes the next one and the item's location follows it. With Collector tools, assign each copy a generated barcode, print the codes on Avery label sheets, scan a label in any Scan mode to act on that exact copy, and find records filed twice and merge them, keeping every copy
 - Trash — deleting an item or removing a copy moves it to Trash with its tags, loans, copies and history intact; members restore, owners empty it, prompted once rows pass a retention window (180 days by default)
-- Reading tracking — want-to-read, reading, and read with start/finish dates, and a default status for a scanning session
+- Reading tracking — want-to-read, reading, and read with start/finish dates, and a default status for a scanning session; each person in a library keeps their own
 - Series tracking — grouped by series with position numbers, gap detection, and one-click "add missing volumes to wishlist" via Hardcover; series synopses, plus rename/merge/disband from the series card
 - Release radar — watch a series and Shelf checks Hardcover daily for newly announced volumes, lists them on an Upcoming releases page, and sends a daily ntfy/webhook digest
 - Stats dashboard — books read per year, collection growth, top authors, and value-over-time charts
 - Locations — organize by room, shelf, or any system you like, and nest them: a shelf inside a bookcase inside a room
-- Checkout system — lend to borrowers and track who has what, with overdue badges and an optional daily reminder digest (ntfy/webhook)
+- Checkout system — lend to borrowers and track who has what, with overdue badges and an optional daily reminder digest (ntfy/webhook), sent to whoever lent the item when they have their own notification URL
 - Wishlist — a list of what you want, alongside your catalog; an item can also be neither owned nor wished for, keeping its reading history
 - Public share links — read-only wishlist or collection pages for gift ideas, revocable anytime
 - Goodreads, StoryGraph, LibraryThing, Libib & Audible (audible-cli or Libation) import — upload your export as-is (LibraryThing and Libib in beta); format auto-detected, covers fetched automatically
@@ -171,7 +171,7 @@ key material.
 - Roles are per library:
   - **Owner** — members and invites, locations, borrowers, tag rename/scope/delete, bulk ops, imports, share links, delete permanently / empty Trash, plus everything a member can do
   - **Member** — add/edit items, delete to Trash and restore, scan, manage covers, apply tags, checkout/checkin
-  - **Viewer** — browse, search, set status (read, watched, played), export, view stats
+  - **Viewer** — browse, search, set their own status (read, watched, played), export, view stats
 - **Server admin** — a flag on the account, not a library role: server-wide settings, integrations, users, libraries, backups and logs. Upgrading makes every admin a server admin and owner, and every editor a member
 
 ## Optional Integrations
@@ -180,7 +180,7 @@ Shelf works fully out of the box with no API keys. These optional integrations a
 
 | Service | What it adds | Free? |
 |---------|-------------|-------|
-| [Hardcover](https://hardcover.app) | Reading status sync, richer metadata, series gap checks, release radar for new volumes, Discover page | Yes |
+| [Hardcover](https://hardcover.app) | Reading status sync (each reader connects their own account), richer metadata, series gap checks, release radar for new volumes, Discover page | Yes |
 | [Audiobookshelf](https://www.audiobookshelf.org) | Sync selected audiobook libraries, link physical + digital formats | Yes |
 | [IGDB](https://dev.twitch.tv/console) (Twitch) | Video game metadata, cover art, platform info — on UPC scan, title search, and Photo Intake confirm | Yes |
 | [RomM](https://romm.app) | Sync a self-hosted RomM server's digital game library | Yes |

@@ -14,7 +14,7 @@ def library(db):
     ids = {}
     for kind in ("book", "dvd", "cd", "video_game", "ebook"):
         ids[kind] = item_write.insert_item(db, title="Multi same title", media_type=kind,
-                                         source="manual", authors="Test Creator", language="eng", reading_status="read")
+                                         source="manual", authors="Test Creator", language="eng")
     ids["other"] = item_write.insert_item(db, title="Different title", media_type="book", source="other")
     for suffix in ("a", "b"):
         db.execute("INSERT INTO romm_records (romm_id, item_id, platform_id) VALUES (?, ?, ?)",

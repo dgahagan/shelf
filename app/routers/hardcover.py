@@ -13,7 +13,7 @@ from app.auth import require_role, require_server_admin
 from app.features import require_feature
 from app.config import HTTP_TIMEOUT
 from app.database import get_db, get_setting
-from app.services import hardcover, covers, lists, restore_report
+from app.services import hardcover, covers, lists, restore_report, user_settings
 from app.services import isbn as isbn_svc
 from app.services import item_write
 from app.services.item_write import (IdentifierInTrash, ItemValueError,
@@ -237,15 +237,15 @@ async def set_hardcover_schedule(interval: str = Form("off"), _=Depends(require_
 
 
 @router.post("/push/{item_id}")
-async def push_to_hardcover(item_id: int, _=Depends(require_role("editor")),
+async def push_to_hardcover(item_id: int, user=Depends(require_role("editor")),
                             __=Depends(require_feature("hardcover"))):
-    """Push a single item to Hardcover. Returns JSON result."""
+    """Push a single item to Hardcover, on the caller's own account. Returns JSON result."""
     with get_db() as db:
-        token = get_setting(db, "hardcover_token")
+        token = user_settings.effective_hardcover_token(db, user["id"])
         item = db.execute("SELECT * FROM items_live WHERE id = ?", (item_id,)).fetchone()
 
     if not token:
-        return {"ok": False, "message": i18n.gettext("Hardcover API token required")}
+        return {"ok": False, "message": i18n.gettext("Connect your Hardcover account")}
     if not item:
         return {"ok": False, "message": i18n.gettext("Item not found")}
 
@@ -254,25 +254,29 @@ async def push_to_hardcover(item_id: int, _=Depends(require_role("editor")),
 
     if result.get("ok"):
         # Store Hardcover IDs back on the item
+        # Through the funnel: the book id is the item's, the user-book id is
+        # the caller's own row (Households 2b). It stamps updated_at.
         with get_db() as db:
-            db.execute(
-                "UPDATE items SET hardcover_book_id = ?, hardcover_user_book_id = ?, updated_at = datetime('now') WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)",
-                (result.get("hardcover_book_id"), result.get("hardcover_user_book_id"), item_id),
-            )
+            item_write.update_item_fields(db, item_id, {
+                "hardcover_book_id": result.get("hardcover_book_id"),
+                "hardcover_user_book_id": result.get("hardcover_user_book_id"),
+            })
 
     return result
 
 
 @router.get("/export/stream")
-async def export_hardcover_stream(request: Request, _=Depends(require_role("editor")),
+async def export_hardcover_stream(request: Request, user=Depends(require_role("editor")),
                                   __=Depends(require_feature("hardcover"))):
-    """SSE endpoint for bulk exporting items to Hardcover."""
+    """SSE endpoint for bulk exporting items to the caller's Hardcover account."""
     with get_db() as db:
-        token = get_setting(db, "hardcover_token")
+        token = user_settings.effective_hardcover_token(db, user["id"])
 
     if not token:
-        async def error_stream():
-            yield f"data: {json.dumps({'type': 'error', 'message': 'Hardcover API token required'})}\n\n"
+        message = i18n.gettext("Connect your Hardcover account")
+
+        async def error_stream():  # 200 with one error frame, never a 4xx (G125)
+            yield f"data: {json.dumps({'type': 'error', 'message': message})}\n\n"
         return StreamingResponse(error_stream(), media_type="text/event-stream")
 
     # Filter: only items with ISBN, optionally filter by owned
@@ -305,10 +309,10 @@ async def export_hardcover_stream(request: Request, _=Depends(require_role("edit
                                 stats["updated"] += 1
                             # Store IDs
                             with get_db() as db:
-                                db.execute(
-                                    "UPDATE items SET hardcover_book_id = ?, hardcover_user_book_id = ?, updated_at = datetime('now') WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)",
-                                    (result.get("hardcover_book_id"), result.get("hardcover_user_book_id"), item["id"]),
-                                )
+                                item_write.update_item_fields(db, item["id"], {
+                                    "hardcover_book_id": result.get("hardcover_book_id"),
+                                    "hardcover_user_book_id": result.get("hardcover_user_book_id"),
+                                })
                         else:
                             if "not found" in result.get("message", "").lower():
                                 stats["not_found"] += 1
@@ -349,16 +353,17 @@ async def export_hardcover_stream(request: Request, _=Depends(require_role("edit
 
 
 @router.get("/import/stream")
-async def import_hardcover_stream(request: Request, _=Depends(require_role("editor")),
+async def import_hardcover_stream(request: Request, user=Depends(require_role("editor")),
                                   __=Depends(require_feature("hardcover"))):
-    """SSE endpoint for importing books from Hardcover with progress updates."""
-    # Read settings
+    """SSE endpoint for importing books from the caller's Hardcover account."""
     with get_db() as db:
-        token = get_setting(db, "hardcover_token")
+        token = user_settings.effective_hardcover_token(db, user["id"])
 
     if not token:
-        async def error_stream():
-            yield f"data: {json.dumps({'type': 'error', 'message': 'Hardcover API token required'})}\n\n"
+        message = i18n.gettext("Connect your Hardcover account")
+
+        async def error_stream():  # 200 with one error frame, never a 4xx (G125)
+            yield f"data: {json.dumps({'type': 'error', 'message': message})}\n\n"
         return StreamingResponse(error_stream(), media_type="text/event-stream")
 
     # Parse filter params from query string

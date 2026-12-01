@@ -12,6 +12,7 @@ from tests.e2e.conftest import (
     assert_page_clean,
     attach_page_guard,
     insert_item,
+    personal_state,
     template_env,
     wait_for_video_ready,
 )
@@ -2506,12 +2507,12 @@ def test_manual_add_panel_applies_the_default_reading_status(
     conn = sqlite3.connect(str(data_dir / "shelf.db"))
     try:
         row = conn.execute(
-            "SELECT id, reading_status FROM items WHERE title = ?", (title,)
+            "SELECT id FROM items WHERE title = ?", (title,)
         ).fetchone()
     finally:
         conn.close()
     assert row is not None, "manual add did not create the item"
-    assert row[1] == "want_to_read"
+    assert personal_state(data_dir, row[0])["reading_status"] == "want_to_read"
 
     authed_page.goto(f"{live_server['url']}/item/{row[0]}")
     authed_page.wait_for_load_state("networkidle")

@@ -17,7 +17,7 @@ are looking at. Someone can own one library and only view another.
 |---|---|
 | **Owner** | Everything a member can, plus: the library's members, invites and name (account menu → **Sharing**); locations, borrowers and tags (rename, scope, delete) in Settings; the owner-only Browse bulk actions (Move, Change type, Set status, wishlist, Set series, Set language); **find and merge duplicate records**; CSV import and the portable archive; public share links; the maintenance sweeps (retry covers, backfill synopses, re-run values); **delete permanently and empty expired Trash**; delete an audit |
 | **Member** | Add / edit items, delete them to Trash and restore them from Trash, all scan modes, covers, lend and return, apply tags (one item or a Browse selection) |
-| **Viewer** | Browse, search, Series, Stats, Store Mode, set an item's status (read, watched, played), export CSV (without the items in Trash) |
+| **Viewer** | Browse, search, Series, Stats, Store Mode, set their own status on an item (read, watched, played), export CSV (without the items in Trash) |
 
 Before libraries existed, Shelf had one global role per account. An upgrade
 maps each account's old role onto the first library:
@@ -51,9 +51,11 @@ duties that belong to the whole server:
 - Settings that are not about one library's catalog: collection display,
   navigation, game platforms, lending, buy links, copy labels and Trash
   retention;
-- every integration's credentials (Audiobookshelf, Hardcover, Komga, RomM,
-  the metadata providers, vision), and the Audiobookshelf, Komga and RomM
-  syncs;
+- every integration's server credentials (Audiobookshelf, the Hardcover
+  metadata token, Komga, RomM, the metadata providers, vision), the
+  Audiobookshelf, Komga and RomM syncs, and the Hardcover sync schedule. Each
+  person's own Hardcover account and notification URL are theirs, on the
+  [Account page](#the-account-page);
 - **Features**, the feature switches;
 - **Backup & Restore**;
 - accounts and libraries (Settings → **Users**), and every user's API tokens;
@@ -81,8 +83,10 @@ each one belongs to and the role in each. From here a server admin can:
 - **Delete** a user. This removes them from every library they are in. Shelf
   refuses when they are the last owner of a library, or the last server admin,
   and you cannot delete your own account. Deleting a user doesn't touch any
-  catalog: items belong to the library, not to a person. It does delete that
-  user's API tokens.
+  catalog: an item stays in its library whoever added it. It does delete
+  that user's API tokens, their reading status, dates and history, and their
+  saved Hardcover token and notification URL. Loans they made stay, with no
+  lender recorded.
 
 A person's **role in a library** is not changed here. The library's owner
 changes it on that library's **Sharing** page. To give an existing account
@@ -94,11 +98,11 @@ owner counts, and creates new ones. The **API tokens** card lists every user's
 tokens and the library each one reads, and a server admin can revoke any of
 them — the way to stop a leaked token without its owner.
 
-Every user changes their **own** display name and password from the account
-menu in the nav. The menu's trigger shows your name and the library you are
-looking at, and the panel opens with your name and your role in that library,
+Every user changes their **own** display name, password and language on the
+[Account page](#the-account-page), from the account menu in the nav. The
+menu's trigger shows your name and the library you are looking at, and the panel opens with your name and your role in that library,
 so it is always clear which account and which library you are in. Its entries
-are **Account** (profile and password), **Libraries**, **Sharing** (owners
+are **Account** (the Account page), **Libraries**, **Sharing** (owners
 only), **Keyboard Shortcuts**, a **Library** group (Trash, Labels and Audits
 for members and owners, Duplicates for owners), **Administration**
 (**Settings** for owners and server admins, **Logs** for server admins) and
@@ -109,12 +113,39 @@ the others under **Switch library**.
 not a server admin sees the library's own cards; a server admin sees the
 server-wide ones. See [Configuration → The Settings page](../configuration.md#the-settings-page).
 
-With the API tokens feature on, the account dialog also has an **API tokens**
-tab, for every role. A token lets a dashboard or script read `/api/v1/`. It
+## The Account page
+
+Account menu → **Account** opens your own page, for every role. Nothing on it
+belongs to a library.
+
+- **Profile** — display name and language. Your role in the library you are
+  looking at is shown, but an owner changes it on the Sharing page.
+- **Password** — change your own.
+- **API tokens** — with the API tokens feature on. See below.
+- **Hardcover** — your own Hardcover API token, with **Test**, **Save** and
+  **Remove**. Reading-status sync, **Push to Hardcover**, and Hardcover import
+  and export run on this account. A token with a line break in it is refused.
+  While the Hardcover feature is off, the section says so and has no **Test**;
+  you can still save a token for later. See
+  [Integrations → Hardcover](integrations.md#hardcover).
+- **Hardcover import and export** — for owners and members, with the
+  Hardcover feature on. **Import from Hardcover** and **Export to Hardcover**
+  work on the library you are looking at, with your own token. Owners also
+  find them on the Hardcover card in Settings.
+- **Notifications** — your own ntfy topic or webhook URL, with **Test**,
+  **Save** and **Remove**. Overdue reminders for the loans you make go here.
+  Only an owner or member of some library sees this section: a viewer cannot
+  lend. While Lending is off, the section says no reminders are sent. See [Lending → Reminders](lending.md#reminders).
+
+The Hardcover token and the notification URL are stored encrypted and are
+never shown again after you save them.
+
+With the API tokens feature on, the Account page also has an **API tokens**
+section, for every role. A token lets a dashboard or script read `/api/v1/`. It
 is read-only, it never acts above **viewer** whatever your role, it reads only
 the library you were looking at when you made it, and it is shown once, when
 you create it. A password or role change does not end a token; revoke it from
-the same tab. A token stops working if you leave its library. See
+the same section. A token stops working if you leave its library. See
 [Homelab integration](../homelab-integration.md).
 
 ## Sessions
@@ -139,7 +170,14 @@ load" without touching `docker compose logs`.
 
 ## What's per-user today
 
-Your login, display name, password, language and API tokens, and which
-libraries you belong to. Inside a library, reading status, tags, the wishlist
-and everything else are shared by its members. Per-user reading tracking is on
-the [roadmap](../roadmap.md).
+Your login, display name, password, language and API tokens, your Hardcover
+account and notification URL, and which libraries you belong to.
+
+Inside a library, your **reading status, start and finish dates, and reading
+history** are your own. When you mark a book read, the other members still
+see their own status for it. Browse's status filter and counts, Stats,
+wrap-ups and the API all show yours, and Browse's bulk **Set status** sets
+yours only.
+
+Everything else in a library is shared by its members: the items, their
+copies, tags, the wishlist, locations, loans and series.

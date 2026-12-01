@@ -8,7 +8,7 @@ import pytest
 from app.services import lists
 from app.services import provider_result
 from app.services import upcitemdb
-from tests.conftest import _insert_borrower, _insert_item, _insert_location
+from tests.conftest import _insert_borrower, _insert_item, _insert_location, personal_state
 from tests.test_legacy_book import KRISTY_SUPPLEMENT, KRISTY_UPC
 
 
@@ -320,11 +320,10 @@ class TestLegacyBookExistingModes:
         assert "Hound at the Hospital" in looked_up.text
         assert "Marked as read" in rated.text
         no_lookup.assert_not_awaited()
-        row = db.execute(
-            "SELECT location_id, reading_status, date_finished FROM items WHERE id = ?",
-            (item_id,),
-        ).fetchone()
-        assert row["location_id"] == home
+        row = personal_state(db, item_id)
+        assert db.execute(
+            "SELECT location_id FROM items WHERE id = ?", (item_id,)
+        ).fetchone()["location_id"] == home
         assert row["reading_status"] == "read"
         assert row["date_finished"] is not None
         assert db.execute(
@@ -362,11 +361,10 @@ class TestLegacyBookExistingModes:
                 )
                 assert "Which book is this?" in response.text
 
-        row = db.execute(
-            "SELECT location_id, reading_status, date_finished FROM items WHERE id = ?",
-            (item_id,),
-        ).fetchone()
-        assert row["location_id"] is None
+        row = personal_state(db, item_id)
+        assert db.execute(
+            "SELECT location_id FROM items WHERE id = ?", (item_id,)
+        ).fetchone()["location_id"] is None
         assert row["reading_status"] is None
         assert row["date_finished"] is None
         assert db.execute(

@@ -127,3 +127,95 @@ def test_set_scope_changes_the_scope_inside_an_open_transaction():
 def test_all_household_ids_lists_every_household(db):
     db.execute("INSERT INTO households (id, name) VALUES (2, 'Second')")
     assert household.all_household_ids(db) == [1, 2]
+
+
+# --- The user rides in the scope (Households 2b, T1; plan D2) ---------------
+
+
+def _user_rows(conn):
+    return [r[0] for r in conn.execute("SELECT user_id FROM temp._scope")]
+
+
+def test_a_connection_inside_a_user_scope_carries_that_user():
+    with household.household_scope(1), household.user_scope(7):
+        with get_db() as conn:
+            assert _user_rows(conn) == [7]
+            assert household.scope_user(conn) == 7
+            assert conn.execute(f"SELECT {household.SCOPE_USER_SQL}").fetchone()[0] == 7
+
+
+def test_a_household_with_no_user_has_a_null_user():
+    with household.household_scope(1), household.user_scope(None):
+        with get_db() as conn:
+            assert _scope_rows(conn) == [1]
+            assert _user_rows(conn) == [None]
+            assert household.scope_user(conn) is None
+
+
+def test_no_household_means_no_row_even_with_a_user():
+    with household.household_scope(None), household.user_scope(7):
+        with get_db() as conn:
+            assert conn.execute("SELECT COUNT(*) FROM temp._scope").fetchone()[0] == 0
+            assert household.scope_user(conn) is None
+
+
+def test_set_scope_leaves_the_user_null():
+    with household.household_scope(None), household.user_scope(7):
+        with get_db() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            household.set_scope(conn, 6)
+            assert _scope_rows(conn) == [6]
+            assert _user_rows(conn) == [None]
+            conn.rollback()
+
+
+def test_a_thread_started_without_a_context_copy_has_no_user():
+    seen = {}
+
+    def run():
+        with get_db() as conn:
+            seen["rows"] = conn.execute(
+                "SELECT household_id, user_id FROM temp._scope"
+            ).fetchall()
+
+    with household.household_scope(9), household.user_scope(7):
+        t = threading.Thread(target=run)
+        t.start()
+        t.join()
+    assert seen["rows"] == []
+
+
+def test_a_user_scope_entered_after_the_connection_opened_does_not_reach_it():
+    with household.household_scope(4), household.user_scope(3):
+        with get_db() as conn:
+            with household.user_scope(7):
+                assert _user_rows(conn) == [3]
+
+
+def test_user_scopes_nest_and_restore():
+    assert household.current_user.get() is None  # the suite sets no default user
+    with household.user_scope(2):
+        with household.user_scope(3):
+            assert household.current_user.get() == 3
+        assert household.current_user.get() == 2
+    assert household.current_user.get() is None
+
+
+def test_the_ambient_user_does_not_leak_between_tests_part_one():
+    household.current_user.set(42)  # deliberately not reset (G13)
+
+
+def test_the_ambient_user_does_not_leak_between_tests_part_two():
+    assert household.current_user.get() is None
+
+
+def test_user_scope_missing_is_not_an_integrity_error():
+    import sqlite3
+
+    assert not issubclass(household.UserScopeMissing, sqlite3.Error)
+
+
+def test_the_personal_columns_are_declared_once():
+    assert household.PERSONAL_ITEM_COLUMNS == (
+        "reading_status", "date_started", "date_finished", "hardcover_user_book_id",
+    )

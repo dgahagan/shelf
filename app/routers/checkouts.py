@@ -187,9 +187,10 @@ async def checkout_item(
                 {"ok": False, "message": i18n.gettext("Borrower not found")}, status_code=404
             )
 
+        # The lender is whoever made the loan (D19): their own digest gets it.
         db.execute(
-            "INSERT INTO checkouts (item_id, borrower_id, due_date, notes) VALUES (?, ?, ?, ?)",
-            (item_id, borrower_id, due, notes.strip() or None),
+            "INSERT INTO checkouts (item_id, borrower_id, due_date, notes, lent_by) VALUES (?, ?, ?, ?, ?)",
+            (item_id, borrower_id, due, notes.strip() or None, request.state.user["id"]),
         )
 
     return RedirectResponse(url=f"/item/{item_id}", status_code=303)

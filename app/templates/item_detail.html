@@ -205,9 +205,10 @@
                 {% endif %}
 
                 {# Hardcover Sync — a books service, and the push needs an ISBN or an
-                   existing Hardcover id; the id terms keep an already-synced row visible. #}
+                   existing Hardcover id; the id terms keep an already-synced row visible.
+                   It runs on the caller's own Hardcover account, so it needs their token. #}
                 {% if item.media_type in book_media_types and (item.isbn or item.hardcover_book_id or item.hardcover_user_book_id) %}
-                {% if has_hardcover and feature_on('hardcover') and user and user.role in ('admin', 'editor') %}
+                {% if has_personal_hardcover and feature_on('hardcover') and user and user.role in ('admin', 'editor') %}
                 <!-- Hardcover Sync -->
                 <div class="mb-4" x-data="hardcoverPush" data-item-id="{{ item.id }}">
                     <button @click="push"

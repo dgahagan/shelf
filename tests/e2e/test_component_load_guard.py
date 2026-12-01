@@ -372,14 +372,15 @@ def test_item_edit_js_loss_reports_cover_drop_with_typeof(live_server, browser, 
 
 
 def test_components_js_loss_on_base_shell_reports_and_toasts(live_server, browser, setup_admin):
-    """/browse: navMenu, navGroup, accountMenu and accountModal are all live
-    at alpine:initialized (the disclosure menu is CSS-hidden above lg, not
+    """/browse: navMenu, navGroup and accountMenu are all live at
+    alpine:initialized (the disclosure menu is CSS-hidden above lg, not
     removed from the DOM; the tab row's group disclosures are CSS-hidden
-    below it; the account menu and modal sit inside `{% if user %}`) — one
-    message naming all four, in DOM order and each name once however many
-    roots it has, plus the base shell's toast. accountMenu was missing from
-    the guard's map until H-4 (2026-09-23), so this read "navMenu,
-    accountModal" before then; navGroup joined with the nav groups."""
+    below it; the account menu sits inside `{% if user %}`) — one message
+    naming all three, in DOM order and each name once however many roots it
+    has, plus the base shell's toast. accountMenu was missing from the
+    guard's map until H-4 (2026-09-23); navGroup joined with the nav groups.
+    accountModal left the shell when the Account modal became the /account
+    page (Households personal state, T10): it is live on that page only."""
     base = live_server["url"]
     ctx, pg = _login(browser, base, setup_admin)
     guard_msgs = _guard_messages(pg)
@@ -389,13 +390,31 @@ def test_components_js_loss_on_base_shell_reports_and_toasts(live_server, browse
     _settle(pg)
 
     msg = _only(guard_msgs)
-    assert "/static/js/components.js did not register navMenu, navGroup, accountMenu, accountModal" in msg
+    assert "/static/js/components.js did not register navMenu, navGroup, accountMenu" in msg
+    assert "accountModal" not in msg
     assert "Alpine Expression Error" not in msg
 
     toast = pg.locator("#toast-container > div").first
     expect(toast).to_be_visible()
     expect(toast).to_contain_text("reload it")
     assert _toast_appends(pg) == 1
+
+    _finish(pg, guard_msgs)
+
+
+def test_components_js_loss_on_the_account_page_names_account_modal(live_server, browser, setup_admin):
+    """/account: the page's own root, accountModal, joins the shell's three
+    (it was the modal's name until T10 moved it onto the page)."""
+    base = live_server["url"]
+    ctx, pg = _login(browser, base, setup_admin)
+    guard_msgs = _guard_messages(pg)
+
+    pg.route("**/static/js/components.js", lambda route: route.abort())
+    pg.goto(f"{base}/account")
+    _settle(pg)
+
+    msg = _only(guard_msgs)
+    assert "/static/js/components.js did not register navMenu, navGroup, accountMenu, accountModal" in msg
 
     _finish(pg, guard_msgs)
     ctx.close()

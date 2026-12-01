@@ -95,7 +95,7 @@ keeps the other active filters and sort.
 
 The URL uses one strict `media_types_filter=book,dvd` CSV. Unknown types,
 duplicate or empty entries, whitespace and URLs combining both type modes are
-rejected with422 rather than silently showing a broader collection. Omit the
+rejected with 422 rather than silently showing a broader collection. Omit the
 parameter for all types; older single-type URLs keep working.
 
 Counts next to each value update as you narrow down, and they tell you what

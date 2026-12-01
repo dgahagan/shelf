@@ -53,30 +53,24 @@ document.addEventListener('alpine:init', function () {
     });
 
     // base.html — user menu. Settings belongs with the signed-in user rather
-    // than consuming one of the library's primary navigation tabs. Account
-    // still opens the existing profile/password modal.
+    // than consuming one of the library's primary navigation tabs. Account is
+    // a link to the /account page.
     Alpine.data('accountMenu', function () {
         return {
             open: false,
-            showAccount: false,
             toggle() { this.open = !this.open },
             close() { this.open = false },
-            openAccount() { this.open = false; this.showAccount = true },
-            closeAccount() { this.showAccount = false },
-            closeAll() { this.open = false; this.showAccount = false },
-            // As navGroup.leave: Tab past the last item closes the menu. The
-            // account modal sits inside this root, so focus moving into it
-            // never counts as leaving.
+            closeAll() { this.open = false },
+            // As navGroup.leave: Tab past the last item closes the menu.
             leave(e) {
                 if (e.relatedTarget && !this.$root.contains(e.relatedTarget)) this.open = false;
             }
         };
     });
 
-    // base.html — account modal (display name + password)
+    // account.html — the page's profile and password sections
     Alpine.data('accountModal', function () {
         return {
-            tab: 'profile',
             displayName: '',
             language: '',
             savedLanguage: '',
@@ -121,4 +115,116 @@ document.addEventListener('alpine:init', function () {
         };
     });
 
+    // account.html — the reader's own Hardcover token (Households 2b, T11).
+    // Write-only: the page learns whether one is saved, never its value.
+    Alpine.data('hardcoverAccount', function () {
+        return {
+            token: '', saved: false, effective: false,
+            saving: false, testing: false, result: false, testResult: false,
+            placeholderSaved: '', placeholderEmpty: '',
+            init() {
+                var d = this.$el.dataset;
+                this.saved = d.hcSaved === '1';
+                this.effective = d.hcEffective === '1';
+                this.placeholderSaved = d.placeholderSaved || '';
+                this.placeholderEmpty = d.placeholderEmpty || '';
+            },
+            get placeholder() { return this.saved ? this.placeholderSaved : this.placeholderEmpty; },
+            // Blank tests the token in effect for this reader.
+            get canTest() { return !!this.token.trim() || this.effective; },
+            async submit(form) {
+                this.saving = true; this.result = false; this.testResult = false;
+                // A refusal can be plain text (a CSRF 403), not our JSON.
+                // A dropped request rejects the fetch itself: still reset `saving`,
+                // or Save and Remove stay disabled until a reload (diff review B4).
+                const r = await fetch(shelfUrl('/api/account/hardcover'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: form })
+                    .catch(() => null);
+                const data = r ? await r.json().catch(() => null) : null;
+                this.saving = false;
+                this.result = data || { ok: false, message: t('Request failed') };
+                if (data && data.ok) {
+                    this.token = ''; this.saved = !!data.saved; this.effective = !!data.effective;
+                    // The import/export panel on this page follows the effective token.
+                    window.dispatchEvent(new CustomEvent('hc-effective-changed', { detail: this.effective }));
+                }
+            },
+            save() {
+                if (!this.token.trim()) return;
+                const form = new FormData();
+                form.append('hardcover_token', this.token);
+                return this.submit(form);
+            },
+            remove() {
+                const form = new FormData();
+                form.append('clear', 'on');
+                return this.submit(form);
+            },
+            async test() {
+                if (!this.canTest) return;
+                this.testing = true; this.testResult = false;
+                const r = await fetch(shelfUrl('/api/account/hardcover-test'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() },
+                    body: JSON.stringify({ token: this.token })
+                }).catch(() => null);
+                const data = r ? await r.json().catch(() => null) : null;
+                this.testResult = data || { ok: false, message: t('Connection failed') };
+                this.testing = false;
+            }
+        };
+    });
+
+    // account.html — the member's own notify URL (Households 2b, T12).
+    // Write-only: the page learns whether one is saved, never its value.
+    Alpine.data('notifyAccount', function () {
+        return {
+            url: '', format: 'ntfy', saved: false,
+            saving: false, testing: false, result: false, testResult: false,
+            placeholderSaved: '', placeholderEmpty: '',
+            init() {
+                var d = this.$el.dataset;
+                this.saved = d.notifySaved === '1';
+                this.format = d.notifyFormat || 'ntfy';
+                this.placeholderSaved = d.placeholderSaved || '';
+                this.placeholderEmpty = d.placeholderEmpty || '';
+            },
+            get placeholder() { return this.saved ? this.placeholderSaved : this.placeholderEmpty; },
+            // Blank tests the saved URL. The template's :disabled and test()'s
+            // early return read this one getter, so the two guards move together (G49).
+            get canTest() { return !!this.url.trim() || this.saved; },
+            async submit(form) {
+                this.saving = true; this.result = false; this.testResult = false;
+                // A refusal can be plain text (a CSRF 403), not our JSON.
+                const r = await fetch(shelfUrl('/api/account/notify'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: form })
+                    .catch(() => null);
+                const data = r ? await r.json().catch(() => null) : null;
+                this.saving = false;
+                this.result = data || { ok: false, message: t('Request failed') };
+                if (data && data.ok) { this.url = ''; this.saved = !!data.saved; this.format = data.format || this.format; }
+            },
+            save() {
+                const form = new FormData();
+                form.append('notify_url', this.url);
+                form.append('notify_format', this.format);
+                return this.submit(form);
+            },
+            remove() {
+                const form = new FormData();
+                form.append('clear', 'on');
+                return this.submit(form);
+            },
+            async test() {
+                if (!this.canTest) return;
+                this.testing = true; this.testResult = false;
+                const r = await fetch(shelfUrl('/api/account/notify-test'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() },
+                    body: JSON.stringify({ url: this.url, format: this.format })
+                }).catch(() => null);
+                const data = r ? await r.json().catch(() => null) : null;
+                this.testResult = data || { ok: false, message: t('Request failed') };
+                this.testing = false;
+            }
+        };
+    });
 });

@@ -208,7 +208,10 @@ def test_off_stays_english_and_hides_the_picker(admin_client, db, monkeypatch, v
     page = admin_client.get("/browse", headers={"Accept-Language": "it"})
     assert '<html lang="en"' in page.text
     assert "Sfoglia" not in page.text
-    assert 'data-testid="account-language"' not in page.text
+    account = admin_client.get("/account", headers={"Accept-Language": "it"})
+    assert account.status_code == 200
+    assert 'data-testid="account-section-profile"' in account.text
+    assert 'data-testid="account-language"' not in account.text
 
 
 @pytest.mark.parametrize("value", [None, "", "on", "nope"])
@@ -223,7 +226,8 @@ def test_on_by_default_follows_the_language_and_shows_the_picker(admin_client, d
     page = admin_client.get("/browse", headers={"Accept-Language": "it"})
     assert '<html lang="it"' in page.text
     assert "Sfoglia" in page.text
-    assert 'data-testid="account-language"' in page.text
+    account = admin_client.get("/account", headers={"Accept-Language": "it"})
+    assert 'data-testid="account-language"' in account.text
 
 
 def test_item_edit_and_manual_add_are_translated(admin_client, db):

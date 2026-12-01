@@ -76,7 +76,7 @@ from app.services.national import SEARCH_LANGS
 from app.services import audnexus
 from app.services.browse_counts import source_label
 from app.database import init_db, get_db
-from app.routers import pages, items, item_copies, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_board_games, scan_copy, locations, location_order, platforms, settings, sync, checkouts, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing
+from app.routers import pages, items, item_copies, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_board_games, scan_copy, locations, location_order, platforms, settings, sync, checkouts, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing, account
 from app.routers import auth_routes
 # Aliased: `api_tokens` inside the middlewares is the service module.
 from app.routers import api_tokens as api_token_routes
@@ -295,6 +295,7 @@ async def _bearer_dispatch(request: Request, call_next, header: str) -> Response
         return _v1_unauthorized("Invalid or revoked API token")
     request.state.user = user
     household.current_household.set(user["household_id"])
+    household.current_user.set(user["id"])
     return await call_next(request)
 
 
@@ -311,11 +312,13 @@ class AuthMiddleware(BaseHTTPMiddleware):
 
         path = request.url.path
 
-        # The household scope (Households 1a). Cleared first, so no value from
-        # an outer context (the unit suite's ambient household, a reused task)
-        # reaches a route; set below once the user resolves. Every get_db()
-        # the route opens copies it (app/household.py).
+        # The household and user scope (Households 1a, 2b). Cleared first, so
+        # no value from an outer context (the unit suite's ambient household,
+        # a reused task, the previous request) reaches a route; set below once
+        # the user resolves. Every get_db() the route opens copies both
+        # (app/household.py).
         household.current_household.set(None)
+        household.current_user.set(None)
 
         # The UI locale (app/i18n.py), set before call_next so the route and its
         # templates run in this context and read it. The browser's choice first,
@@ -364,6 +367,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 # A page navigation gets a page; /api/ and htmx keep the text.
                 return _no_library_response(request, path)
             household.current_household.set(user.get("household_id"))
+            household.current_user.set(user["id"])
 
         # Setup wizard: if no users exist, redirect everything to /setup
         if path not in _SKIP_AUTH_PATHS:
@@ -585,8 +589,16 @@ async def _periodic_abs_sync():
 
 
 async def _hardcover_sync_pass() -> bool:
-    """One Hardcover-sync check-and-maybe-run. Returns True when it synced."""
+    """One Hardcover-sync check-and-maybe-run. Returns True when it synced.
+
+    Per user (Households 2b, D13): `hc_sync_interval` stays instance-wide, and
+    each user with an effective token is checked against their own
+    `hc_last_sync`, then synced in every household they belong to, any role.
+    Each connection opens inside both scopes (G174), so the statuses land on
+    that user's rows. A user's stamp is written after one household succeeds.
+    """
     from app.services import hardcover as hc_svc
+    from app.services import user_settings
 
     if not feature_enabled("hardcover"):
         return False
@@ -599,37 +611,39 @@ async def _hardcover_sync_pass() -> bool:
         if interval == "off":
             return False
 
-        last = db.execute("SELECT value FROM settings WHERE key = 'hc_last_sync'").fetchone()
         now = time.time()
-        if last and last["value"]:
-            elapsed = now - float(last["value"])
-            if elapsed < intervals.get(interval, 86400):
-                return False
+        due = []
+        for uid, token in user_settings.hardcover_sync_users(db):
+            last = user_settings.get(db, uid, "hc_last_sync")
+            if last and now - float(last) < intervals.get(interval, 86400):
+                continue
+            due.append((uid, token, user_settings.user_household_ids(db, uid)))
 
-        from app.database import get_setting
-        token = get_setting(db, "hardcover_token")
-
-    token = token or None
-    if token:
+    synced = []
+    for uid, token, hids in due:
         succeeded = 0
-        for hid in _household_ids():
+        for hid in hids:
             try:
-                with household.household_scope(hid):
-                    await hc_svc.sync_reading_statuses(token)
+                with household.household_scope(hid), household.user_scope(uid):
+                    result = await hc_svc.sync_reading_statuses(token)
+                # The service answers a failed `me` lookup with an error
+                # dict, not a raise: that is a failure too, so it does not
+                # take the success stamp (diff review B2).
+                if isinstance(result, dict) and result.get("error"):
+                    logger.warning("Periodic Hardcover sync failed for user %d in household %d: %s",
+                                   uid, hid, result["error"])
+                    continue
                 succeeded += 1
             except Exception:
-                logger.exception("Periodic Hardcover sync failed for household %d", hid)
+                logger.exception("Periodic Hardcover sync failed for user %d in household %d", uid, hid)
         if not succeeded:
-            return False  # retried on the next poll; see the ABS pass
+            continue  # retried on the next poll; see the ABS pass
         with get_db() as db:
-            db.execute(
-                "INSERT INTO settings (key, value) VALUES ('hc_last_sync', ?) "
-                "ON CONFLICT(key) DO UPDATE SET value = ?",
-                (str(now), str(now)),
-            )
-        logger.info("Periodic Hardcover sync completed")
-        return True
-    return False
+            user_settings.put(db, uid, "hc_last_sync", str(now))
+        synced.append(uid)
+    if synced:
+        logger.info("Periodic Hardcover sync completed for %d user(s)", len(synced))
+    return bool(synced)
 
 
 async def _periodic_hardcover_sync():
@@ -646,56 +660,121 @@ _LOAN_REMINDER_INTERVAL = 86400  # at most one digest per day
 
 
 async def check_loan_reminders() -> bool:
-    """One reminder pass: send a digest if overdue loans exist, a notify URL
-    is configured, and no digest went out in the last 24h. Returns True when
-    a digest was sent."""
+    """One reminder pass (Households 2b, D19). Each overdue loan goes to
+    exactly one digest: its lender's own when the lender has a saved notify
+    URL and is still an owner or member of the loan's library, else the
+    server-wide one. A lender inside their own 24 hours gets nothing, and
+    their loans do not fall through to the server-wide digest. The server-wide
+    stamp throttles only the server-wide send. Returns True when at least one
+    digest was sent."""
     if not feature_enabled("lending"):
         return False
 
     from app.database import get_setting
     from app.routers.checkouts import get_overdue_loans
+    from app.services import user_settings
     from app.services.notify import send_notification
+
+    now = time.time()
+
+    def _due(stamp) -> bool:
+        try:
+            return not stamp or now - float(stamp) >= _LOAN_REMINDER_INTERVAL
+        except ValueError:
+            return True
 
     with get_db() as db:
         url = get_setting(db, "notify_url")
-        if not url:
-            return False
         fmt = get_setting(db, "notify_format") or "ntfy"
         last = db.execute(
             "SELECT value FROM settings WHERE key = 'loan_reminder_last_sent'"
         ).fetchone()
-        now = time.time()
-        if last and last["value"] and now - float(last["value"]) < _LOAN_REMINDER_INTERVAL:
-            return False
+        server_due = _due(last["value"] if last else None)
 
-    # The throttle above is instance-wide; the overdue read is per household,
-    # each on its own scoped connection, gathered into one digest.
-    overdue = []
+    # The overdue read is per household, each on its own scoped connection.
+    overdue = []  # (household id, loan)
     for hid in _household_ids():
         try:
             with household.household_scope(hid), get_db() as db:
-                overdue.extend(get_overdue_loans(db))
+                overdue.extend((hid, loan) for loan in get_overdue_loans(db))
         except Exception:
             logger.exception("Loan reminder read failed for household %d", hid)
 
     if not overdue:
         return False
 
-    lines = [
-        f"{o['title']} — {o['borrower_name']} ({o['days_out']} days out)"
-        for o in overdue
-    ]
-    title = f"Shelf: {len(overdue)} overdue loan{'s' if len(overdue) != 1 else ''}"
-    ok = await send_notification(url, title, "\n".join(lines), fmt)
-    if ok:
-        with get_db() as db:
-            db.execute(
-                "INSERT INTO settings (key, value) VALUES ('loan_reminder_last_sent', ?) "
-                "ON CONFLICT(key) DO UPDATE SET value = ?",
-                (str(now), str(now)),
+    # Routing: memberships and settings by user id, on an unscoped connection.
+    lenders = {loan.get("lent_by") for _, loan in overdue if loan.get("lent_by")}
+    routes = {}  # lender id -> {"url", "fmt", "due", "loans"}
+    member_of = set()
+    with get_db() as db:
+        for uid in sorted(lenders):
+            lender_url = user_settings.get(db, uid, "notify_url")
+            if not lender_url:
+                continue
+            routes[uid] = {
+                "url": lender_url,
+                "fmt": user_settings.get(db, uid, "notify_format") or "ntfy",
+                "due": _due(user_settings.get(db, uid, "loan_reminder_last_sent")),
+                "loans": [],
+            }
+            member_of.update(
+                (uid, row[0]) for row in db.execute(
+                    "SELECT household_id FROM household_members "
+                    "WHERE user_id = ? AND role IN ('owner', 'member')", (uid,)
+                ).fetchall()
             )
-        logger.info("Loan reminder digest sent (%d overdue)", len(overdue))
-    return ok
+
+    server_loans = []
+    for hid, loan in overdue:
+        uid = loan.get("lent_by")
+        if uid in routes and (uid, hid) in member_of:
+            routes[uid]["loans"].append(loan)
+        else:
+            server_loans.append(loan)
+
+    def _digest(loans):
+        lines = [
+            f"{o['title']} — {o['borrower_name']} ({o['days_out']} days out)"
+            for o in loans
+        ]
+        title = f"Shelf: {len(loans)} overdue loan{'s' if len(loans) != 1 else ''}"
+        return title, "\n".join(lines)
+
+    # (stamp writer, count) for each digest that went out; stamped after the
+    # read connections above are closed, logged after the stamp (G3).
+    sent = []
+    for uid in sorted(routes):
+        r = routes[uid]
+        if not r["loans"] or not r["due"]:
+            continue
+        title, body = _digest(r["loans"])
+        # One lender's failure — a URL the client cannot parse, or a stamp
+        # for a user deleted mid-send — must not stop the lenders after them
+        # or the server-wide digest (diff review B1). Logged outside the
+        # stamp's connection (G3).
+        try:
+            if await send_notification(r["url"], title, body, r["fmt"]):
+                with get_db() as db:
+                    user_settings.put(db, uid, "loan_reminder_last_sent", str(now))
+                sent.append(len(r["loans"]))
+        except Exception:
+            logger.exception("Loan reminder for lender %d failed", uid)
+
+    if server_loans and url and server_due:
+        title, body = _digest(server_loans)
+        if await send_notification(url, title, body, fmt):
+            with get_db() as db:
+                db.execute(
+                    "INSERT INTO settings (key, value) VALUES ('loan_reminder_last_sent', ?) "
+                    "ON CONFLICT(key) DO UPDATE SET value = ?",
+                    (str(now), str(now)),
+                )
+            sent.append(len(server_loans))
+
+    for count in sent:
+        logger.info("Loan reminder digest sent (%d overdue)", count)
+    return bool(sent)
 
 
 async def _periodic_loan_reminders():
@@ -1126,6 +1205,7 @@ app.include_router(auth_routes.router)
 app.include_router(pages.router)
 app.include_router(libraries.router)
 app.include_router(libraries.page_router)
+app.include_router(account.page_router)
 app.include_router(join.router)
 app.include_router(sharing.router)
 app.include_router(sharing.page_router)

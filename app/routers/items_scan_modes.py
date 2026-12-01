@@ -111,9 +111,12 @@ def _scan_mode_lend(request, templates, item: dict, borrower_id: int | None, raw
                 "SELECT name FROM borrowers_live WHERE id = ?", (borrower_id,)
             ).fetchone()
             if borrower:
+                # Read here, not above: only a loan needs the lender (D19).
+                lent_by = request.state.user["id"]
                 db.execute(
-                    "INSERT INTO checkouts (item_id, borrower_id, checked_out) VALUES (?, ?, datetime('now'))",
-                    (item["id"], borrower_id),
+                    "INSERT INTO checkouts (item_id, borrower_id, checked_out, lent_by) "
+                    "VALUES (?, ?, datetime('now'), ?)",
+                    (item["id"], borrower_id, lent_by),
                 )
 
     # Logged after the block: _log_scan opens its own connection, which would

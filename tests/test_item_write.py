@@ -32,7 +32,7 @@ from app.services.item_write import (
     update_item_fields,
     update_items_fields,
 )
-from tests.conftest import _insert_item, _insert_location
+from tests.conftest import _insert_item, _insert_location, personal_state
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 APP_DIR = REPO_ROOT / "app"
@@ -64,10 +64,6 @@ RAW_UPDATE_ALLOWLIST: dict[str, set[str]] = {
         # Synopsis fetch: backfills a missing description from a provider
         # lookup, not a user edit — user edits go through item_write.
         "description = ?, updated_at",
-    },
-    "app/routers/hardcover.py": {
-        # IDs Hardcover assigns after a sync match, not user input.
-        "hardcover_book_id = ?, hardcover_user_book_id = ?",
     },
     # ISBNdb price lookup for the insurance valuation report — a computed
     # estimate, not a user-entered value.
@@ -855,19 +851,19 @@ class TestPlatformStatusOwned:
         item_id = insert_item(db, title="X", media_type="video_game", platform="")
         assert _row(db, item_id, "platform")["platform"] is None
 
-    def test_out_of_domain_reading_status_raises(self, db):
+    def test_out_of_domain_reading_status_raises(self, reader, db):
         with pytest.raises(InvalidReadingStatus) as exc:
             insert_item(db, title="X", reading_status="done")
         assert exc.value.code == "invalid_reading_status"
 
     @pytest.mark.parametrize("status", READING_STATUSES)
-    def test_each_reading_status_is_stored(self, db, status):
+    def test_each_reading_status_is_stored(self, reader, db, status):
         item_id = insert_item(db, title="X", reading_status=status)
-        assert _row(db, item_id, "reading_status")["reading_status"] == status
+        assert personal_state(db, item_id)["reading_status"] == status
 
-    def test_blank_reading_status_stores_none(self, db):
+    def test_blank_reading_status_stores_none(self, reader, db):
         item_id = insert_item(db, title="X", reading_status="")
-        assert _row(db, item_id, "reading_status")["reading_status"] is None
+        assert personal_state(db, item_id)["reading_status"] is None
 
     @pytest.mark.parametrize("given,stored", [(True, 1), ("1", 1), (0, 0), (False, 0), ("0", 0)])
     def test_owned_is_coerced_to_int(self, db, given, stored):

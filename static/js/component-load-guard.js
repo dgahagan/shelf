@@ -31,6 +31,8 @@
         navGroup: 'components.js',
         accountMenu: 'components.js',
         accountModal: 'components.js',
+        hardcoverAccount: 'components.js',
+        notifyAccount: 'components.js',
 
         logsPage: 'components-library.js',
         inviteLink: 'components-library.js',

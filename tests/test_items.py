@@ -27,6 +27,7 @@ from tests.conftest import (
     _insert_borrower,
     _insert_location,
     bootstrap_sql_before,
+    personal_state,
 )
 
 
@@ -889,6 +890,9 @@ class TestMigrationDefectsPropagate:
     EXISTING_COLUMN = "ALTER TABLE items ADD COLUMN title TEXT"
     # A strict prefix of a managed table ("tags"): must not be forgiven (C28).
     PREFIX_OF_MANAGED_TABLE = "ALTER TABLE tag ADD COLUMN oops TEXT"
+    # The broken entry's version: one past the last real entry, so it never
+    # collides with a shipped one (99 did, at Households 2b).
+    BROKEN = max(v for v, _, _ in MIGRATIONS) + 1
 
     def _current_db(self, tmp_path):
         """A fully up-to-date database — forces the incremental branch."""
@@ -920,7 +924,7 @@ class TestMigrationDefectsPropagate:
     def _patch(self, monkeypatch, sql):
         monkeypatch.setattr(
             "app.database.MIGRATIONS",
-            tuple(MIGRATIONS) + ((99, "Deliberately broken migration", sql),),
+            tuple(MIGRATIONS) + ((self.BROKEN, "Deliberately broken migration", sql),),
         )
 
     def _assert_raises_and_unrecorded(self, conn):
@@ -930,7 +934,7 @@ class TestMigrationDefectsPropagate:
         # the caller to dispose of (get_db rolls back in production).
         conn.rollback()
         applied = {r["version"] for r in conn.execute("SELECT version FROM schema_version").fetchall()}
-        assert 99 not in applied
+        assert self.BROKEN not in applied
         conn.close()
 
     @pytest.mark.parametrize("sql_attr", ["BAD_SYNTAX", "UNMANAGED_TABLE", "EXISTING_COLUMN", "PREFIX_OF_MANAGED_TABLE"])
@@ -1801,7 +1805,7 @@ class TestEditFormValueFunnel:
 
         resp = self._post(editor_client, item_id, reading_status="read")
         assert resp.status_code == 303
-        assert self._row(item_id, "reading_status")["reading_status"] == "read"
+        assert personal_state(db, item_id)["reading_status"] == "read"
 
     def test_bad_check_digit_redirects_back_with_the_code_and_saves_nothing(self, editor_client, db):
         item_id = _insert_item(db, title="Edit Bad", isbn="9780000000026")
@@ -1893,12 +1897,22 @@ class TestEditFormValueFunnel:
         db.commit()
         with get_db() as check_db:
             before = dict(check_db.execute("SELECT * FROM items WHERE id = ?", (item_id,)).fetchone())
+            before_state = personal_state(check_db, item_id)
         resp = self._post(editor_client, item_id)
         assert resp.status_code == 303
         with get_db() as check_db:
             after = dict(check_db.execute("SELECT * FROM items WHERE id = ?", (item_id,)).fetchone())
+            after_state = personal_state(check_db, item_id)
         before.pop("updated_at"); after.pop("updated_at")
+        # The four personal columns are one reader's state, compared through
+        # the helper; the physical copies are no longer the record of them.
+        for col in before_state:
+            before.pop(col); after.pop(col)
         assert after == before
+        assert after_state == before_state == {
+            "reading_status": "read", "date_started": None, "date_finished": None,
+            "hardcover_user_book_id": None,
+        }
 
     def test_legacy_junk_isbn_is_left_alone_until_the_field_is_touched(self, editor_client, db):
         """Older Audiobookshelf syncs stored ASINs in `isbn`. #87: reposting
@@ -2223,7 +2237,7 @@ class TestReadingStatusValueFunnel:
         resp = admin_client.post(f"/api/items/{item_id}/reading-status", data={"status": "done"})
         assert resp.status_code == 400
         assert "done" in resp.text
-        assert db.execute("SELECT reading_status FROM items WHERE id = ?", (item_id,)).fetchone()["reading_status"] == "reading"
+        assert personal_state(db, item_id)["reading_status"] == "reading"
 
     def test_blank_status_still_clears(self, admin_client, db):
         item_id = _insert_item(db, title="Status", isbn=None, reading_status="reading",
@@ -2231,7 +2245,7 @@ class TestReadingStatusValueFunnel:
         db.commit()
         resp = admin_client.post(f"/api/items/{item_id}/reading-status", data={"status": ""})
         assert resp.status_code == 200
-        row = db.execute("SELECT reading_status, date_started FROM items WHERE id = ?", (item_id,)).fetchone()
+        row = personal_state(db, item_id)
         assert row["reading_status"] is None
         assert row["date_started"] is None
 

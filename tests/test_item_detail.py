@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from app.services.item_copies import insert_copy
+from app.services import user_settings
 from app.services.item_write import insert_item, update_item_fields
 from tests.conftest import _insert_item, _insert_location
 
@@ -116,8 +117,8 @@ class TestReadingHistory:
     @staticmethod
     def _log(db, item_id, started, finished):
         db.execute(
-            "INSERT INTO reading_log (item_id, status, date_started, date_finished) "
-            "VALUES (?, 'read', ?, ?)",
+            "INSERT INTO reading_log (item_id, status, date_started, date_finished, user_id) "
+            "VALUES (?, 'read', ?, ?, (SELECT MIN(id) FROM users))",
             (item_id, started, finished),
         )
 
@@ -298,6 +299,12 @@ class TestSeriesProgress:
         assert "Dune Messiah" in series_html
 
 
+def _connect_hardcover(db, user):
+    """Push runs on the caller's own Hardcover account (T11, D14): the editor
+    gets a personal token, so each push pin and its negative stay real."""
+    user_settings.put(db, user["id"], "hardcover_token", "hc-personal")
+
+
 class TestBookShapedControls:
     """The item page shows only the controls its item can use.
 
@@ -317,9 +324,9 @@ class TestBookShapedControls:
 
     @pytest.mark.parametrize("media_type", ["cd"])
     def test_a_disc_or_cartridge_loses_all_three_and_keeps_the_page(
-        self, editor_client, db, monkeypatch, media_type,
+        self, editor_client, editor_user, db, media_type,
     ):
-        monkeypatch.setenv("HARDCOVER_TOKEN", "hc-token")
+        _connect_hardcover(db, editor_user)
         item_id = _insert_item(db, title="Not A Book", isbn=None, media_type=media_type)
         db.commit()
 
@@ -392,9 +399,9 @@ class TestBookShapedControls:
         assert f"/api/items/{item_id}/{self.RETRY}" not in html
 
     def test_a_book_without_an_isbn_keeps_reading_status_only(
-        self, editor_client, db, monkeypatch,
+        self, editor_client, editor_user, db,
     ):
-        monkeypatch.setenv("HARDCOVER_TOKEN", "hc-token")
+        _connect_hardcover(db, editor_user)
         item_id = _insert_item(db, title="No ISBN Book", isbn=None, media_type="book")
         db.commit()
 
@@ -406,9 +413,9 @@ class TestBookShapedControls:
         assert self.PUSH not in html
 
     def test_an_existing_hardcover_id_keeps_the_hardcover_row_without_an_isbn(
-        self, editor_client, db, monkeypatch,
+        self, editor_client, editor_user, db,
     ):
-        monkeypatch.setenv("HARDCOVER_TOKEN", "hc-token")
+        _connect_hardcover(db, editor_user)
         synced_id = _insert_item(
             db, title="Synced No ISBN", isbn=None, media_type="book",
             hardcover_user_book_id=4242,
@@ -423,9 +430,9 @@ class TestBookShapedControls:
         assert self.PUSH in editor_client.get(f"/item/{linked_id}").text
 
     def test_a_book_with_an_isbn_carries_all_three_the_positive_control(
-        self, editor_client, db, monkeypatch,
+        self, editor_client, editor_user, db,
     ):
-        monkeypatch.setenv("HARDCOVER_TOKEN", "hc-token")
+        _connect_hardcover(db, editor_user)
         item_id = _insert_item(db, title="Full Book", isbn="9789000070015", media_type="book")
         db.commit()
 
@@ -455,10 +462,10 @@ class TestBookShapedControls:
         assert self.HEADING not in viewer_client.get(f"/item/{item_id}").text
 
     def test_a_dvd_with_an_isbn_gets_retry_but_not_hardcover(
-        self, editor_client, db, monkeypatch,
+        self, editor_client, editor_user, db,
     ):
         """Retry is route-keyed; Push is family-keyed. e2e/test_browse.py seeds this row."""
-        monkeypatch.setenv("HARDCOVER_TOKEN", "hc-token")
+        _connect_hardcover(db, editor_user)
         item_id = _insert_item(db, title="ISBN DVD", isbn="9780009990021", media_type="dvd")
         db.commit()
 

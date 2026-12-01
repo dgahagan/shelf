@@ -189,3 +189,27 @@ def test_library_owner_and_editor_routes_refuse_a_server_admin_viewer(server_adm
             if not _refused(r, path):
                 bad.append(f"{method} {path}: {r.status_code}")
     assert not bad, "\n".join(bad)
+
+
+def test_the_account_page_is_a_viewer_library_route():
+    """T10: /account is pinned by its gate, not by INSTANCE, EITHER or UNGATED."""
+    rows = {(m, p): _gate_kind(g) for m, p, g in _routes()}
+    assert rows[("GET", "/account")] == "viewer"
+    assert ("GET", "/account") not in INSTANCE | EITHER | UNGATED
+
+
+def test_the_personal_hardcover_routes_are_viewer_library_routes():
+    """T11: saving and testing one's own Hardcover token is any reader's."""
+    rows = {(m, p): _gate_kind(g) for m, p, g in _routes()}
+    for route in (("POST", "/api/account/hardcover"), ("POST", "/api/account/hardcover-test")):
+        assert rows[route] == "viewer", route
+        assert route not in INSTANCE | EITHER | UNGATED, route
+
+
+def test_the_personal_notify_routes_are_viewer_library_routes():
+    """T12 (D17): the route gate is viewer; `may_set_notify_url` in the handler
+    narrows it to owners and members (tests/test_account_notify.py)."""
+    rows = {(m, p): _gate_kind(g) for m, p, g in _routes()}
+    for route in (("POST", "/api/account/notify"), ("POST", "/api/account/notify-test")):
+        assert rows[route] == "viewer", route
+        assert route not in INSTANCE | EITHER | UNGATED, route

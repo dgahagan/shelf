@@ -19,7 +19,8 @@ to turn the feature on and make a token. A token reads only: it is accepted on
 A token reads **one library**: the one its owner was looking at when they
 made it. Switching libraries in the browser does not change what a token
 reads, and a token stops working if its owner leaves that library. To read
-two libraries, make a token in each.
+two libraries, make a token in each. Reading status and its dates are each
+person's own, so a token reads its owner's.
 A signed-in browser can also open any `/api/v1/` address with its session; it
 reads the library that browser is looking at.
 
@@ -58,7 +59,7 @@ parameters with the same names, plus `sort`, `page` and `per_page`.
 | `media_types_filter` | Strict CSV of distinct canonical media IDs, e.g. `book,dvd`. Matches any selected type, intersected with other filters; cannot combine with a nonempty `media_type_filter` |
 | `source_filter` | Where the record came from, as a stored value — the same values Browse's Source filter offers |
 | `location_filter` | A location id, or `none` for items with no location |
-| `reading_status` | `want_to_read`, `reading` or `read` (the same three for watched and played media) |
+| `reading_status` | `want_to_read`, `reading` or `read` (the same three for watched and played media), as the token's owner set it |
 | `owned` | `1` owned, `0` the wishlist, `none` neither |
 | `lent_out` | `1` for items lent out now |
 | `tag` | One tag name |
@@ -92,8 +93,8 @@ nothing (`location_filter=999`) is not an error: it gives an empty list.
 
 `media_types_filter` is deliberately stricter: unknown IDs (including retired
 aliases), whitespace, empty entries, duplicates, explicit empty CSV or mixing
-single/multiple type selections answer422. Omit it for all types. The input is
-bounded to512 characters and at most one of each configured media type. v1
+single/multiple type selections answer 422. Omit it for all types. The input is
+bounded to 512 characters and at most one of each configured media type. v1
 still rejects every repeated parameter, including this one; use one CSV value,
 not the repeated keys used by a native HTML multiple-select form. Existing
 `media_type_filter=book` links and clients are unchanged.
@@ -125,7 +126,7 @@ that tie (two added in the same second) keep one order from page to page.
 | `publisher`, `publish_year`, `language` | Or `null`. `publish_year` is a whole year: where Shelf has stored a full date, it is that date's year |
 | `series_name`, `series_position`, `series_label` | `series_position` is a number for sorting; `series_label` is the text shown, when it differs |
 | `owned`, `wishlisted` | `true` or `false` |
-| `reading_status` | The stored status, or `null` |
+| `reading_status` | The token owner's own status, or `null` when they have set none. Each member of a library has their own |
 | `location` | `{"id": 3, "name": "Shelf A"}`, or `null` |
 | `tags` | Tag names |
 | `cover_url` | Where to read the cover, or `null` if the item has none |
@@ -138,7 +139,8 @@ same rule as the Stats page.
 
 `GET /api/v1/items/{id}` adds `description`, `page_count`, `narrator`,
 `duration_mins`, `platform`, `original_title`, `min_players`, `max_players`,
-`min_age`, `date_started`, `date_finished`, and `copies`: each copy's `id`,
+`min_age`, `date_started`, `date_finished` (the token owner's own, like
+`reading_status`), and `copies`: each copy's `id`,
 `copy_number`, `location`, `condition` and `is_primary`, in copy-number order.
 
 Notes, sync record ids, copy provenance and acquisition prices are not part

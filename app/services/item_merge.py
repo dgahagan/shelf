@@ -69,6 +69,25 @@ def _reparent_tags(db, keep_id: int, other_id: int) -> None:
     db.execute("DELETE FROM item_tags WHERE item_id = ?", (other_id,))
 
 
+def _reparent_state(db, keep_id: int, other_id: int) -> None:
+    # Per-user reading state (Households 2b, D9), folded the `_reparent_tags`
+    # way. A kept row whose four values are all NULL says nothing, so it must
+    # not block the move of the other item's row for the same user; the kept
+    # item's row otherwise wins. Plain per-row SQL with no scope read, because
+    # `_retire_kids_book` runs this at boot with no user.
+    db.execute(
+        "DELETE FROM user_item_state WHERE item_id = ? AND reading_status IS NULL "
+        "AND date_started IS NULL AND date_finished IS NULL "
+        "AND hardcover_user_book_id IS NULL",
+        (keep_id,),
+    )
+    db.execute(
+        "UPDATE OR IGNORE user_item_state SET item_id = ? WHERE item_id = ?",
+        (keep_id, other_id),
+    )
+    db.execute("DELETE FROM user_item_state WHERE item_id = ?", (other_id,))
+
+
 def _reparent_links(db, keep_id: int, other_id: int) -> None:
     # A link between the two rows describes a relationship that stops existing
     # the moment they are one row. Drop it first, in both directions, or the
@@ -151,6 +170,10 @@ def reparent_children(db, keep_id: int, other_id: int) -> None:
     trashed copy, which is restorable, so losing it is exactly what this
     rule forbids; ``_reparent_copies`` selects from the physical table for
     that reason.
+
+    ``user_item_state`` is moved too, per user (``_reparent_state``): each
+    reader's reading state follows the kept row, and every user's
+    ``reading_log`` rows move with it.
     """
     db.execute(
         "UPDATE scan_log SET item_id = ? WHERE item_id = ? "
@@ -161,6 +184,7 @@ def reparent_children(db, keep_id: int, other_id: int) -> None:
     db.execute("UPDATE reading_log SET item_id = ? WHERE item_id = ?", (keep_id, other_id))
     db.execute("UPDATE checkouts SET item_id = ? WHERE item_id = ?", (keep_id, other_id))
     _reparent_tags(db, keep_id, other_id)
+    _reparent_state(db, keep_id, other_id)
     _reparent_links(db, keep_id, other_id)
     _reparent_copies(db, keep_id, other_id)
     lists.reparent(db, keep_id, other_id)

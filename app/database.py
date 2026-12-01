@@ -120,6 +120,49 @@ def _upc_index_step(db: sqlite3.Connection) -> None:
 _upc_index_step.copy_edit = (UPC_INDEX_OLD, UPC_INDEX_NEW)  # type: ignore[attr-defined]
 
 
+def _copy_reading_log_step(db: sqlite3.Connection) -> None:
+    """Give every reading_log row to each member of its item's household
+    (Households 2b, decision 8).
+
+    Each `user_id IS NULL` row is copied once per member, any role, keeping
+    its status, dates, notes and `created_at`; then the originals that were
+    copied are deleted. A household with no member keeps its originals, so
+    nothing is lost. Reads physical `items` across every household on
+    purpose: trashed items keep their history.
+
+    A step gets no benign-error shield, so it returns at once on a fresh
+    install, where `reading_log`, `users` and `household_members` do not all
+    exist yet (MIGRATION_TABLES creates them after this loop). Logs nothing
+    (G3). It edits no MIGRATION_TABLES copy, so it has no `copy_edit`.
+    """
+    present = {
+        r[0] for r in db.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' "
+            "AND name IN ('reading_log', 'users', 'household_members')"
+        )
+    }
+    if len(present) < 3:
+        return
+    db.execute(
+        "INSERT INTO reading_log "
+        "(item_id, status, date_started, date_finished, notes, created_at, user_id) "
+        "SELECT r.item_id, r.status, r.date_started, r.date_finished, r.notes, "
+        "r.created_at, m.user_id FROM reading_log r "
+        "JOIN items i ON i.id = r.item_id "
+        "JOIN household_members m ON m.household_id = i.household_id "
+        # An orphan membership (a user row long gone, G179) gets nothing:
+        # copying it would fail the new foreign key and stop the boot.
+        "JOIN users u ON u.id = m.user_id "
+        "WHERE r.user_id IS NULL ORDER BY r.id, m.user_id"
+    )
+    db.execute(
+        "DELETE FROM reading_log WHERE user_id IS NULL AND item_id IN ("
+        "SELECT i.id FROM items i "
+        "JOIN household_members m ON m.household_id = i.household_id "
+        "JOIN users u ON u.id = m.user_id)"
+    )
+
+
 MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]] = (
     (1,  "Add reading_status column",         "ALTER TABLE items ADD COLUMN reading_status TEXT DEFAULT NULL"),
     (2,  "Add date_started column",           "ALTER TABLE items ADD COLUMN date_started TEXT DEFAULT NULL"),
@@ -595,6 +638,66 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
     used_at TEXT,
     used_by INTEGER REFERENCES users(id) ON DELETE SET NULL
 )"""),
+    # Households 2b (item 14b). 95 and 96 are numbered entries *as well as*
+    # MIGRATION_TABLES copies, as 65, 66 and 94 are: the copies in 99 and 100
+    # run in this loop, before executescript(MIGRATION_TABLES), and a CREATE
+    # that lived only there would let them be recorded as applied without
+    # running. One statement per entry (bootstrap_sql_before strips only the
+    # first ALTER in an entry). Each new column is also the last line of its
+    # table's MIGRATION_TABLES CREATE (G1). lent_by NULL means "lender
+    # unknown" and nothing else (G146).
+    (95, "Add per-user item state",
+     """CREATE TABLE IF NOT EXISTS user_item_state (
+    user_id                INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    item_id                INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    reading_status         TEXT,
+    date_started           TEXT,
+    date_finished          TEXT,
+    hardcover_user_book_id INTEGER,
+    updated_at             TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (user_id, item_id)
+)"""),
+    (96, "Add per-user settings",
+     """CREATE TABLE IF NOT EXISTS user_settings (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    key     TEXT NOT NULL,
+    value   TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (user_id, key)
+)"""),
+    (97, "Add reading_log user",
+     "ALTER TABLE reading_log ADD COLUMN user_id INTEGER "
+     "REFERENCES users(id) ON DELETE CASCADE"),
+    (98, "Add checkouts lender",
+     "ALTER TABLE checkouts ADD COLUMN lent_by INTEGER "
+     "REFERENCES users(id) ON DELETE SET NULL"),
+    # Decision 8: every member of an item's household, any role, gets the
+    # item's status and dates; trashed and *neither* items included. A ''
+    # status copies as NULL, and no all-NULL row is created. The Hardcover
+    # account id goes only to the lowest-id server admin (the account the
+    # instance token stands in for), and only in a household that user
+    # belongs to. Reads physical items across every household on purpose.
+    # On a fresh install `users` does not exist yet during
+    # `_backfill_versions`, so this raises `no such table: users`, which is
+    # benign (`users` is a MIGRATION_TABLES table) and correct: a fresh
+    # install has no reading state to copy. Same shape as 68.
+    (99, "Copy reading state to every library member",
+     """INSERT OR IGNORE INTO user_item_state
+            (user_id, item_id, reading_status, date_started, date_finished,
+             hardcover_user_book_id)
+        SELECT m.user_id, i.id, NULLIF(i.reading_status, ''), i.date_started,
+               i.date_finished,
+               CASE WHEN m.user_id = (SELECT MIN(id) FROM users
+                                      WHERE is_server_admin = 1)
+                    THEN i.hardcover_user_book_id END
+        FROM items i JOIN household_members m ON m.household_id = i.household_id
+        JOIN users u ON u.id = m.user_id
+        WHERE NULLIF(i.reading_status, '') IS NOT NULL
+           OR i.date_started IS NOT NULL
+           OR i.date_finished IS NOT NULL
+           OR (i.hardcover_user_book_id IS NOT NULL
+               AND m.user_id = (SELECT MIN(id) FROM users
+                                WHERE is_server_admin = 1))"""),
+    (100, "Copy the reading log to every library member", _copy_reading_log_step),
 )
 
 MIGRATION_TABLES = """
@@ -630,6 +733,29 @@ CREATE TABLE IF NOT EXISTS household_invites (
     used_by INTEGER REFERENCES users(id) ON DELETE SET NULL
 );
 
+-- Households 2b. Also created by migrations 95 and 96 for upgrades. A
+-- user's own reading state and settings; user_item_state has no
+-- household_id (the item carries it). The index serves the items cascade
+-- and the merge fold, which look rows up by item.
+CREATE TABLE IF NOT EXISTS user_item_state (
+    user_id                INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    item_id                INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    reading_status         TEXT,
+    date_started           TEXT,
+    date_finished          TEXT,
+    hardcover_user_book_id INTEGER,
+    updated_at             TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (user_id, item_id)
+);
+CREATE INDEX IF NOT EXISTS idx_user_item_state_item ON user_item_state(item_id);
+
+CREATE TABLE IF NOT EXISTS user_settings (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    key     TEXT NOT NULL,
+    value   TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (user_id, key)
+);
+
 CREATE TABLE IF NOT EXISTS reading_log (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     item_id       INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
@@ -637,7 +763,8 @@ CREATE TABLE IF NOT EXISTS reading_log (
     date_started  TEXT,
     date_finished TEXT,
     notes         TEXT,
-    created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    user_id       INTEGER REFERENCES users(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_reading_log_item ON reading_log(item_id);
 CREATE INDEX IF NOT EXISTS idx_items_reading_status ON items(reading_status);
@@ -684,7 +811,8 @@ CREATE TABLE IF NOT EXISTS checkouts (
     due_date      TEXT,
     checked_in    TEXT,
     notes         TEXT,
-    created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    lent_by       INTEGER REFERENCES users(id) ON DELETE SET NULL
 );
 CREATE INDEX IF NOT EXISTS idx_checkouts_item ON checkouts(item_id);
 CREATE INDEX IF NOT EXISTS idx_checkouts_borrower ON checkouts(borrower_id);
@@ -1479,6 +1607,9 @@ def _run_migrations(db: sqlite3.Connection) -> list[str]:
             logs.append(f"Applied migration {version}: {description}")
 
     db.executescript(MIGRATION_TABLES)
+    # The boot connection built items_live before SCHEMA and the migrations
+    # ran; rebuild it before anything below reads through it (D4).
+    _rebuild_items_live(db)
     _seed_game_platforms(db)
     retired = _retire_kids_book(db)
     if retired:
@@ -1702,10 +1833,14 @@ def get_reading_history(db, item_id: int) -> list:
     per-item row count is bounded by human reading. Rows are not filtered by
     status — the app only ever inserts 'read', and archive-imported rows
     should render too. Indexed by idx_reading_log_item.
+
+    Only the scope user's rows: reading history is personal (Households 2b,
+    D9). A connection with no user matches none (`user_id = NULL`).
     """
     return db.execute(
         "SELECT id, status, date_started, date_finished FROM reading_log "
-        "WHERE item_id = ? ORDER BY date_finished DESC, id DESC",
+        "WHERE item_id = ? AND user_id = " + household.SCOPE_USER_SQL +
+        " ORDER BY date_finished DESC, id DESC",
         (item_id,),
     ).fetchall()
 
@@ -1817,34 +1952,92 @@ _DIRECT_TENANT_TABLES = (
 )
 
 
+def _items_live_sql(conn: sqlite3.Connection) -> str:
+    """The body of the `items_live` view for this connection.
+
+    Two jobs. The soft-delete and household seam: live rows of this
+    connection's household only. And the personal-state seam (Households 2b,
+    D4): the four `household.PERSONAL_ITEM_COLUMNS` are the scope user's row
+    in `user_item_state`, under the column's own name and in the column's own
+    place, so every reader of `items_live` reads its own user's status with no
+    edit at the call site. With no user in scope they read NULL: the share
+    page and a background connection see nobody's state. The physical
+    columns stay on `items`, frozen, and nothing reads them through here.
+
+    **Correlated subqueries, not a `LEFT JOIN`.** T6's probe
+    (`.devdocs/plan-households-personal-state-probes/`) read both at 20,000
+    items. A view that is itself a join cannot be flattened into the right
+    side of an outer join, so each `LEFT JOIN items_live` reader (tag counts,
+    the scan log) materialised the whole view: ~31 ms against ~9 ms and
+    ~0.1 ms. A view over the one table flattens everywhere, and each
+    subquery is a primary-key lookup on `(user_id, item_id)`.
+
+    The column list is read from `PRAGMA table_info(items)` now, once per
+    connection with no process cache, so a column a later migration adds
+    joins the view on the next connection. On the connection that ran the
+    migration it joins when `_run_migrations` rebuilds the view
+    (`_rebuild_items_live`).
+
+    Before `user_item_state` exists — the first connection of a fresh install,
+    which opens before SCHEMA runs, and an upgrade's boot connection before
+    migration 95 — the body is the pre-2b `SELECT *`. Until then the frozen
+    columns are the only state there is. A view's body is resolved at use,
+    not at creation, so that text is safe before `items` exists too.
+    """
+    columns = []
+    if conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'user_item_state'"
+    ).fetchone():
+        columns = [row[1] for row in conn.execute("PRAGMA main.table_info(items)")]
+    if not columns:
+        return (
+            "SELECT * FROM items WHERE deleted_at IS NULL "
+            f"AND household_id = {household.SCOPE_SQL}"
+        )
+    personal = set(household.PERSONAL_ITEM_COLUMNS)
+    select = ", ".join(
+        f"(SELECT s.{name} FROM user_item_state s WHERE s.item_id = i.id "
+        f"AND s.user_id = {household.SCOPE_USER_SQL}) AS {name}"
+        if name in personal else f"i.{name} AS {name}"
+        for name in columns
+    )
+    return (
+        f"SELECT {select} FROM items i "
+        f"WHERE i.deleted_at IS NULL AND i.household_id = {household.SCOPE_SQL}"
+    )
+
+
+def _rebuild_items_live(conn: sqlite3.Connection) -> None:
+    """Re-create this connection's `items_live` from the schema as it is now.
+
+    For the boot connection, after the migrations: it built its view before
+    SCHEMA and the migrations ran, so its column list (or its pre-2b
+    `SELECT *`) is stale. DDL, so it opens no transaction (G16).
+    """
+    conn.execute("DROP VIEW IF EXISTS temp.items_live")
+    conn.execute(f"CREATE TEMP VIEW items_live AS {_items_live_sql(conn)}")
+
+
 @contextmanager
 def get_db():
     conn = sqlite3.connect(str(DATABASE_PATH), factory=_Connection)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
-    # The soft-delete read seam. Every read of items in app/ goes through this
-    # view rather than the physical table (scripts/check_items_live.py is the
-    # gate); writes keep hitting items.
+    # The soft-delete read seam, and since Households 2b the personal-state
+    # seam too. Every read of items in app/ goes through this view rather than
+    # the physical table (scripts/check_items_live.py is the gate); writes keep
+    # hitting items. `_items_live_sql` says what the view selects.
     #
     # TEMP, not persistent: backups are taken with VACUUM INTO, which copies
     # the whole persistent schema, and the restore validator in
     # app/routers/settings.py refuses any uploaded database that contains a
     # view — so a persistent items_live would make every backup taken after it
-    # shipped unrestorable through Shelf's own UI. SELECT *, not a column list,
-    # so a later ALTER TABLE items needs no change here.
+    # shipped unrestorable through Shelf's own UI.
     #
     # The trade: a connection that bypasses get_db() has no view and fails with
-    # "no such table: items_live". That is loud, which is the point. It is also
-    # why this is not conditional on the table existing — init_db() opens its
-    # first connection before SCHEMA runs, and the CREATE is fine there because
-    # a view's body is resolved at use, not at creation (measured on SQLite
-    # 3.46.1, the python:3.12-slim version the container ships).
-    conn.execute(
-        "CREATE TEMP VIEW IF NOT EXISTS items_live AS "
-        "SELECT * FROM items WHERE deleted_at IS NULL "
-        f"AND household_id = {household.SCOPE_SQL}"
-    )
+    # "no such table: items_live". That is loud, which is the point.
+    conn.execute(f"CREATE TEMP VIEW IF NOT EXISTS items_live AS {_items_live_sql(conn)}")
     # The same seam for physical copies. A copy is live only if it is not
     # trashed AND its item is not trashed, which is why this one joins the
     # items relation where items_live does not have to. That join is the

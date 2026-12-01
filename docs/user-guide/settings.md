@@ -1,6 +1,6 @@
 # Settings
 
-Open the menu under your username and choose **Settings**. Settings is for a library's **owners** and for **server admins**; members and viewers do not see it. Account profile and password controls remain under **Account** in the same menu.
+Open the menu under your username and choose **Settings**. Settings is for a library's **owners** and for **server admins**; members and viewers do not see it. Your profile, password, language, API tokens, and your own Hardcover account and notification URL are on the **Account** page in the same menu — see [Users & roles → The Account page](users-and-roles.md#the-account-page).
 
 Each person sees only the cards they can use (see [Users & roles](users-and-roles.md)):
 

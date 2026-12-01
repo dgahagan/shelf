@@ -1,12 +1,11 @@
 import json
 import logging
 import re
-from urllib.parse import urlparse
 
 import httpx
 
 from app.database import get_db
-from app.services import covers, outbound
+from app.services import covers, integration_url, outbound
 from app.services.item_write import IdentifierInTrash, insert_item
 from app.services.item_write import ItemValueError, update_item_fields
 from app.services import isbn as isbn_svc
@@ -34,22 +33,9 @@ def _split_series(value) -> tuple[str | None, float | None]:
     return text, None
 
 
-def validate_url(url: str) -> str | None:
-    """Validate an Audiobookshelf URL's scheme and hostname.
-
-    Returns an error message, or None when the URL is usable. Lives here rather
-    than in a router because both the sync router (the API endpoint) and the
-    settings router (the browser-facing endpoint) validate the same shape.
-    """
-    try:
-        parsed = urlparse(url)
-        if parsed.scheme not in ("http", "https"):
-            return "URL must use http:// or https://"
-        if not parsed.hostname:
-            return "Invalid URL"
-    except Exception:
-        return "Invalid URL"
-    return None
+# The one URL check (D18), shared with both notification URLs. Kept under
+# this name for the sync and settings routers, which validate the same shape.
+validate_url = integration_url.validate_http_url
 
 
 def get_excluded_libraries() -> set[str]:

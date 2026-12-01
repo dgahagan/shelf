@@ -17,7 +17,7 @@ from app.services.reading_imports import (
     normalize_storygraph,
     split_series_title,
 )
-from tests.conftest import _assert_ownership_partition
+from tests.conftest import _assert_ownership_partition, personal_state
 
 # Realistic export headers
 GOODREADS_HEADER = (
@@ -296,8 +296,8 @@ class TestGoodreadsImport:
 
         item = db.execute("SELECT * FROM items WHERE isbn = '9780441013593'").fetchone()
         assert item["title"] == "Dune"
-        assert item["reading_status"] == "read"
-        assert item["date_finished"] == "2023-08-15"
+        assert personal_state(db, item["id"])["reading_status"] == "read"
+        assert personal_state(db, item["id"])["date_finished"] == "2023-08-15"
         assert item["owned"] == 0  # Owned Copies is 0 in the export
         assert item["source"] == "goodreads_import"
         _assert_ownership_partition(db)
@@ -340,11 +340,11 @@ class TestGoodreadsImport:
         assert _post_csv(admin_client, off).json()["imported"] == 1
 
         wished = db.execute("SELECT * FROM items WHERE isbn = '9780553283686'").fetchone()
-        assert wished["reading_status"] == "want_to_read"
+        assert personal_state(db, wished["id"])["reading_status"] == "want_to_read"
         assert wished["owned"] == 0
         assert lists.is_member(db, lists.WISHLIST, wished["id"])
         neither = db.execute("SELECT * FROM items WHERE isbn = '9780553572988'").fetchone()
-        assert neither["reading_status"] == "want_to_read"
+        assert personal_state(db, neither["id"])["reading_status"] == "want_to_read"
         assert neither["owned"] == 0
         assert not lists.is_member(db, lists.WISHLIST, neither["id"])
         _assert_ownership_partition(db)
@@ -363,8 +363,8 @@ class TestGoodreadsImport:
         item = db.execute("SELECT * FROM items WHERE isbn = '9780441013593'").fetchone()
         assert item["owned"] == 0
         assert not lists.is_member(db, lists.WISHLIST, item["id"])
-        assert item["reading_status"] == "read"
-        assert item["date_finished"] == "2023-08-15"
+        assert personal_state(db, item["id"])["reading_status"] == "read"
+        assert personal_state(db, item["id"])["date_finished"] == "2023-08-15"
         _assert_ownership_partition(db)
 
     def test_in_file_duplicate_skipped(self, admin_client):
@@ -383,8 +383,8 @@ class TestGoodreadsImport:
         assert data["imported"] == 1
 
         item = db.execute("SELECT * FROM items WHERE isbn = '9780441013593'").fetchone()
-        assert item["reading_status"] == "read"
-        assert item["date_finished"] == "2024-01-05"
+        assert personal_state(db, item["id"])["reading_status"] == "read"
+        assert personal_state(db, item["id"])["date_finished"] == "2024-01-05"
 
     def test_covers_not_queued_in_tests(self, admin_client):
         """SHELF_DISABLE_COVER_ENRICH is set by conftest — no background task."""
@@ -403,7 +403,7 @@ class TestStorygraphImport:
         item = db.execute("SELECT * FROM items WHERE isbn = '9780547928227'").fetchone()
         assert item["title"] == "The Hobbit"
         assert item["media_type"] == "ebook"
-        assert item["reading_status"] == "read"
+        assert personal_state(db, item["id"])["reading_status"] == "read"
         assert item["source"] == "storygraph_import"
         _assert_ownership_partition(db)
 
@@ -419,8 +419,8 @@ class TestStorygraphImport:
         item = db.execute("SELECT * FROM items WHERE isbn = '9781635575637'").fetchone()
         assert item["owned"] == 0
         assert not lists.is_member(db, lists.WISHLIST, item["id"])
-        assert item["reading_status"] == "read"
-        assert item["date_finished"] == "2023-03-04"
+        assert personal_state(db, item["id"])["reading_status"] == "read"
+        assert personal_state(db, item["id"])["date_finished"] == "2023-03-04"
         _assert_ownership_partition(db)
 
 
@@ -653,15 +653,15 @@ class TestCsvValueFunnel:
         assert data["errors"] == []
 
         item = db.execute(
-            "SELECT reading_status, owned FROM items WHERE id = ?", (to_read_id,)
+            "SELECT owned FROM items WHERE id = ?", (to_read_id,)
         ).fetchone()
-        assert item["reading_status"] == "want_to_read"
+        assert personal_state(db, to_read_id)["reading_status"] == "want_to_read"
         assert item["owned"] == 0
         assert lists.is_member(db, lists.WISHLIST, to_read_id)
         item = db.execute(
-            "SELECT reading_status, owned FROM items WHERE id = ?", (read_id,)
+            "SELECT owned FROM items WHERE id = ?", (read_id,)
         ).fetchone()
-        assert item["reading_status"] == "read"
+        assert personal_state(db, read_id)["reading_status"] == "read"
         assert item["owned"] == 0
         assert not lists.is_member(db, lists.WISHLIST, read_id)
         _assert_ownership_partition(db)

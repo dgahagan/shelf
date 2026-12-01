@@ -6,8 +6,55 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.103.0] - 2026-12-01
+
+Last release let several people share a library, but they still shared one
+reading status per book: when one person marked something read, it was read
+for everyone. This release makes reading your own. Each member keeps their own
+status, dates and reading history, connects their own Hardcover account, and
+gets loan reminders at their own notification address. Browse can also filter
+by several media types at once, from
+[@sudo-rpaisley](https://github.com/sudo-rpaisley).
+
+**This upgrade cannot be undone in place. Take a backup before you upgrade.**
+Every current member of a library gets a copy of each item's existing reading
+status and history, so nobody's screen changes. People who join later start
+with a blank slate.
+
 ### Added
-- Browse supports strict selection of multiple canonical media types, shared with v1 item filtering and a native no-JavaScript form.
+
+- **Your own reading status.** Want to read, reading and read, with their
+  dates and the reading history, are now yours alone: another member marking a
+  book read changes nothing for you. Browse's status filter, the status counts,
+  Stats and the yearly wrap-up all show your own.
+- **An Account page** (account menu → Account) for your name, language,
+  password, API tokens, your Hardcover account and your notifications. It
+  replaces the old Account dialog.
+- **Your own Hardcover account.** Connect it on the Account page: reading-status
+  sync, push, import and export use it. The server's Hardcover token stays for
+  book details, Discover and release radar. Until the first server admin saves
+  their own, the server's token keeps syncing their reading as before.
+- **Your own notification address** (owners and members). Loan reminders go to
+  whoever lent the item, at the address they set; loans with no lender, or whose
+  lender has no address, still go to the server-wide one. Private addresses
+  (a home ntfy server) are allowed.
+- **Filter Browse by several media types at once**, also as `media_types_filter`
+  in the API (a strict comma-separated list; the existing single-type filter is
+  unchanged). Contributed by
+  [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#240](https://github.com/dgahagan/shelf/pull/240).
+
+### Changed
+
+- **API: `reading_status` and its dates are the token owner's own.** The fields
+  and their names are unchanged; a token now reads the status of the account
+  that made it, as the web pages do for whoever is signed in.
+- **The portable archive carries the exporter's own reading state and history**,
+  and an import gives them to whoever imports it. A database backup still holds
+  everyone's.
+- **Notification and integration URLs are checked when you save them**
+  (http or https, with a valid host and port), so one bad address can no longer
+  stop the other reminders from going out.
 
 ## [0.102.0] - 2026-12-01
 
@@ -6993,6 +7040,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.103.0]: https://github.com/dgahagan/shelf/releases/tag/v0.103.0
 [0.102.0]: https://github.com/dgahagan/shelf/releases/tag/v0.102.0
 [0.101.0]: https://github.com/dgahagan/shelf/releases/tag/v0.101.0
 [0.100.0]: https://github.com/dgahagan/shelf/releases/tag/v0.100.0

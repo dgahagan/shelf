@@ -168,9 +168,13 @@ def _isolated_db(tmp_path, monkeypatch):
     # AuthMiddleware resets the scope as its first statement, so this value
     # never reaches a route. Reset by token at teardown (G13). Tests that
     # prove isolation clear or replace it themselves.
+    # Households 2b: the user is reset to None and no default is set — a fresh
+    # test database has no users, and the /setup tests depend on that.
     from app import household
     token = household.current_household.set(1)
+    user_token = household.current_user.set(None)
     yield
+    household.current_user.reset(user_token)
     household.current_household.reset(token)
 
 
@@ -355,24 +359,101 @@ def has_bare_attribute(html: str, name: str) -> bool:
     return re.search(re.escape(name) + r"(?![-\w])", html) is not None
 
 
-def _insert_item(db, title="Test Book", isbn="9780000000026", media_type="book", wishlisted=False, **kwargs):
+#: The four columns that move to `user_item_state` (Households 2b, decision 2).
+#: Read from the one declaration so a fifth cannot be forgotten here.
+from app.household import PERSONAL_ITEM_COLUMNS as _PERSONAL  # noqa: E402
+
+
+def _lowest_user_id(db):
+    """The lowest-id user, or None on a database with no users."""
+    row = db.execute("SELECT MIN(id) FROM users").fetchone()
+    return row[0] if row else None
+
+
+def _insert_item(db, title="Test Book", isbn="9780000000026", media_type="book", wishlisted=False,
+                 state_user=None, **kwargs):
     """Insert a test item and return its ID.
 
     `wishlisted=True` adds the row to the wishlist after the INSERT; it is a
     keyword of this helper, not a column, so it never reaches the statement.
     `owned=0` alone is a legal "neither" state — pass `wishlisted=True`
     explicitly for a wishlist seed.
+
+    Personal kwargs (`reading_status`, `date_started`, `date_finished`,
+    `hardcover_user_book_id`) are one reader's state, so they land in
+    `user_item_state` for `state_user` — default the lowest-id user. A test
+    that acts as another user (the second user in a two-user test, the bearer
+    token's owner) names that user here. With no user in the database the
+    helper raises: request `reader`, or a client fixture, before seeding.
+    The frozen physical columns on `items` are never written.
     """
     fields = {"title": title, "isbn": isbn, "media_type": media_type, "source": "test"}
     fields.update(kwargs)
+    personal = {k: fields.pop(k) for k in _PERSONAL if k in fields}
+    personal = {k: v for k, v in personal.items() if v is not None}
+    if personal and state_user is None:
+        state_user = _lowest_user_id(db)
+        if state_user is None:
+            raise AssertionError(
+                "_insert_item was given reading state (%s) but the database has no user "
+                "to own it: request the `reader` fixture (or a client fixture) before `db`, "
+                "or pass state_user=<id>." % ", ".join(sorted(personal))
+            )
     cols = ", ".join(fields.keys())
     placeholders = ", ".join("?" for _ in fields)
     cursor = db.execute(f"INSERT INTO items ({cols}) VALUES ({placeholders})", list(fields.values()))
+    if personal:
+        _write_state(db, state_user, cursor.lastrowid, personal)
     if wishlisted:
         from app.services import lists
 
         lists.add(db, lists.WISHLIST, cursor.lastrowid)
     return cursor.lastrowid
+
+
+def _write_state(db, user_id, item_id, values):
+    """Upsert `values` (a dict of personal columns) into one user's state row."""
+    cols = list(values)
+    db.execute(
+        f"INSERT INTO user_item_state (user_id, item_id, {', '.join(cols)}) "
+        f"VALUES (?, ?, {', '.join('?' for _ in cols)}) "
+        f"ON CONFLICT(user_id, item_id) DO UPDATE SET "
+        + ", ".join(f"{c} = excluded.{c}" for c in cols),
+        [user_id, item_id, *values.values()],
+    )
+
+
+def personal_state(db, item_id, user_id=None):
+    """One user's four personal values for an item, as a dict.
+
+    `user_id` defaults to the lowest-id user. Read from `user_item_state`;
+    an item with no row for that user reads all None. None when the item does
+    not exist.
+    """
+    if not db.execute("SELECT 1 FROM items WHERE id = ?", (item_id,)).fetchone():
+        return None
+    if user_id is None:
+        user_id = _lowest_user_id(db)
+    row = db.execute(
+        f"SELECT {', '.join(_PERSONAL)} FROM user_item_state "
+        "WHERE user_id = ? AND item_id = ?", (user_id, item_id)
+    ).fetchone()
+    return dict(row) if row else dict.fromkeys(_PERSONAL)
+
+
+@pytest.fixture
+def reader():
+    """A member of household 1 whose id is the ambient `current_user`.
+
+    Request it before `db` in any test that drives the funnel or a reader
+    service on the bare `db` fixture: the connection fixes its scope user when
+    it opens (G174). Returns the user's info dict.
+    """
+    from app import household
+    user = _create_user("reader", "password123", "Reader", "editor")
+    token = household.current_user.set(user["id"])
+    yield user
+    household.current_user.reset(token)
 
 
 def _assert_ownership_partition(db):
@@ -634,6 +715,12 @@ def two_households(client):
         second["id"], second["username"], second["role"], second["display_name"]))
     # Each library's member id (T10): its own admin, who sits in it alone.
     ids[1]["member"], ids[2]["member"] = admin["id"], second["id"]
+    # A reading-log row belongs to the reader who logged it (Households 2b):
+    # the rows seeded above predate the users, so hand each to its library's admin.
+    with get_db() as db:
+        for hid, user in ((1, admin), (2, second)):
+            db.execute("UPDATE reading_log SET user_id = ? WHERE item_id = ?",
+                       (user["id"], ids[hid]["item"]))
     return {"client": client, "h1": ids[1], "h2": ids[2], "h1_admin": admin}
 
 

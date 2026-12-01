@@ -45,7 +45,7 @@ behind the same proxy adds the prefix itself: `https://home.example/shelf/api/v1
    `dashboard`. A server admin adds it under Settings → **Users**, as a
    **Viewer** of the library the dashboard should show. Then sign in as that
    user.
-2. Open the account menu (your name, top right) → **Profile and password** →
+2. Open the account menu (your name, top right) → **Account**, and scroll to
    **API tokens**.
 3. Type a name that says where the token goes, for example `homepage`, and
    click **Create**.
@@ -255,7 +255,7 @@ tool. See [HTTPS & reverse proxy](https-and-reverse-proxy.md).
 - Keep the token in `secrets.yaml`, an environment variable or your
   dashboard's secret store, never in a file you share or commit.
 - Make one token per tool, so you can revoke one without breaking the
-  others. Revoke from the account menu, or ask a server admin.
+  others. Revoke from your Account page, or ask a server admin.
 - **Tokens are not in the portable archive.** A database backup contains
   token hashes (not tokens); a portable archive contains none. After you
   restore an archive into a new install, make new tokens and update every

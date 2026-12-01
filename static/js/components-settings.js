@@ -208,12 +208,12 @@ document.addEventListener('alpine:init', function () {
     Alpine.data('hardcoverPanel', function () {
         return {
             hcStatus: false, hcTesting: false, showHcHelp: false,
-            hcToken: '', hcSaved: false,
+            hcToken: '', hcSaved: false, hcPersonal: false,
             // Wording a CSP-build expression can't build: it can't call t().
-            get importButtonLabel() { return (this.hcToken || this.hcSaved) ? t('Import from Hardcover') : t('Enter token to import'); },
+            get importButtonLabel() { return t('Import from Hardcover'); },
             get importProgressLabel() { return this.importLastTitle || t('Connecting to Hardcover...'); },
             get importLogToggle() { return this.logToggle(this.showImportLog, this.importLog.length); },
-            get exportButtonLabel() { return (this.hcToken || this.hcSaved) ? t('Export to Hardcover') : t('Enter token to export'); },
+            get exportButtonLabel() { return t('Export to Hardcover'); },
             get exportLogToggle() { return this.logToggle(this.showExportLog, this.exportLog.length); },
             logToggle(open, n) { return open ? t('Hide details') : t('Show details ({count} items)').replace('{count}', n); },
             importing: false, importResult: false,
@@ -228,10 +228,15 @@ document.addEventListener('alpine:init', function () {
             exportLog: [], showExportLog: false,
             exportOwnedOnly: true,
             init() {
-                // A viewer without the server-admin flag cannot see the token,
-                // so the page cannot tell them whether one is saved. The
-                // import and export streams answer a missing token themselves.
-                this.hcSaved = this.$root.dataset.hcSaved === '1' || this.$root.dataset.canManageKey === '0';
+                // Two tokens (Households 2b, D14). hcSaved: the instance
+                // (metadata) token, which gates Test on the server admin's form.
+                // hcPersonal: the caller's own effective token, which gates
+                // import and export — they run on the caller's own account.
+                this.hcSaved = this.$root.dataset.hcSaved === '1';
+                this.hcPersonal = this.$root.dataset.hcPersonal === '1';
+                // On /account the token form sits above this panel: a save or
+                // Remove there changes the effective token without a reload.
+                window.addEventListener('hc-effective-changed', (e) => { this.hcPersonal = !!e.detail; });
             },
             get importPct() { return Math.round(this.importCurrent / this.importTotal * 100) + '%'; },
             get exportPct() { return Math.round(this.exportCurrent / this.exportTotal * 100) + '%'; },
@@ -247,6 +252,7 @@ document.addEventListener('alpine:init', function () {
                   .catch(() => { this.hcStatus = { ok: false, message: t('Connection failed') }; this.hcTesting = false; });
             },
             startExport() {
+                if (!this.hcPersonal) return;
                 this.exporting = true; this.exportResult = false;
                 this.exportCurrent = 0; this.exportTotal = 0;
                 this.exportLastTitle = ''; this.exportLog = []; this.showExportLog = false;
@@ -269,6 +275,7 @@ document.addEventListener('alpine:init', function () {
                 es.onerror = function () { self.exportResult = {error: t('Connection lost')}; self.exporting = false; es.close(); };
             },
             startImport() {
+                if (!this.hcPersonal) return;
                 this.importing = true; this.importResult = false;
                 this.importCurrent = 0; this.importTotal = 0;
                 this.importLastTitle = ''; this.importLog = []; this.showImportLog = false;
@@ -856,8 +863,7 @@ document.addEventListener('alpine:init', function () {
         };
     });
 
-    // fragments/account_menu.html — API tokens tab of the account modal.
-    // Loaded on first open of the tab: `tab` is the enclosing accountModal's.
+    // account.html — the API tokens section. The list loads as the page does.
     // The raw token lives only in `created`, from the create response.
     // api_tokens stamps are SQLite datetime('now'): UTC, no zone marker.
     // Shown in the reader's own time, since "last used" is read by the hour.
@@ -875,12 +881,7 @@ document.addEventListener('alpine:init', function () {
             newName: '', creating: false,
             created: false, copied: false, result: false,
             get copyLabel() { return this.copied ? t('Copied') : t('Copy'); },
-            init() {
-                const self = this;
-                this.$watch('tab', function (v) {
-                    if (v === 'tokens' && !self.loaded) self.load();
-                });
-            },
+            init() { this.load(); },
             async load() {
                 const self = this;
                 const d = await postJSON(shelfUrl('/api/tokens'), {});

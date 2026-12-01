@@ -72,18 +72,102 @@ async def test_abs_sync_runs_each_household_once(two_households):
     assert _stamp("abs_last_sync") == stamp
 
 
+# The Hardcover pass is per user (Households 2b, D13): each user with an
+# effective token, in each household they belong to, under both scopes.
+
+def _scope_pair():
+    with get_db() as conn:
+        row = conn.execute("SELECT household_id, user_id FROM temp._scope").fetchone()
+    return (row[0], row[1]) if row else (None, None)
+
+
+def _hc_recorder(seen, fail_for=()):
+    """Record (token, household, user) from the stub's own connection (G115:
+    record, do not rely on a raise). Raise for the users in `fail_for`."""
+    async def run(token, *args, **kwargs):
+        hid, uid = _scope_pair()
+        seen.append((token, hid, uid))
+        if uid in fail_for:
+            raise RuntimeError(f"boom for {uid}")
+    return run
+
+
+def _user_stamp(uid):
+    with get_db() as db:
+        row = db.execute(
+            "SELECT value FROM user_settings WHERE user_id = ? AND key = 'hc_last_sync'", (uid,)
+        ).fetchone()
+    return row[0] if row else None
+
+
+@pytest.fixture
+def hc_readers(two_households):
+    """A: the lowest-id server admin, in both libraries, no token of their own.
+    B: a member of library 2 only, with their own token. C: a member of
+    library 1 with no token."""
+    from app.services import user_settings
+    from tests.conftest import _add_member, _create_user
+
+    a = _create_user("hc-a", "password123", "A", "admin")["id"]
+    b = _create_user("hc-b", "password123", "B", "editor")["id"]
+    c = _create_user("hc-c", "password123", "C", "editor")["id"]
+    with get_db() as db:
+        _add_member(db, a, household_id=2, role="member")
+        db.execute("UPDATE household_members SET household_id = 2 WHERE user_id = ?", (b,))
+        user_settings.put(db, b, "hardcover_token", "tok-b")
+    _set("hc_sync_interval", "daily")
+    _set("hardcover_token", "tok-instance")
+    return a, b, c
+
+
 @pytest.mark.asyncio
-async def test_hardcover_sync_runs_each_household_once(two_households):
+async def test_hardcover_sync_runs_each_user_in_each_of_their_households(hc_readers):
     from app.main import _hardcover_sync_pass
 
-    _set("hc_sync_interval", "daily")
-    _set("hardcover_token", "tok")
+    a, b, c = hc_readers
     seen = []
-    with patch("app.services.hardcover.sync_reading_statuses", new=_recorder(seen, fail_in=1)):
+    with patch("app.services.hardcover.sync_reading_statuses", new=_hc_recorder(seen)):
         assert await _hardcover_sync_pass() is True
-        assert seen == [1, 2]
-        assert await _hardcover_sync_pass() is False
-    assert seen == [1, 2]
+        assert seen == [("tok-instance", 1, a), ("tok-instance", 2, a), ("tok-b", 2, b)]
+        assert _user_stamp(a) is not None and _user_stamp(b) is not None
+        assert _user_stamp(c) is None  # no effective token: never visited
+        assert await _hardcover_sync_pass() is False  # both inside the interval
+    assert len(seen) == 3
+
+
+@pytest.mark.asyncio
+async def test_a_user_inside_the_interval_is_skipped_while_another_runs(hc_readers):
+    from app.main import _hardcover_sync_pass
+
+    a, b, _ = hc_readers
+    seen = []
+    with patch("app.services.hardcover.sync_reading_statuses", new=_hc_recorder(seen)):
+        assert await _hardcover_sync_pass() is True
+        _set_user_stamp(b, "0")  # B's last sync is long ago; A's is fresh
+        seen.clear()
+        assert await _hardcover_sync_pass() is True
+    assert seen == [("tok-b", 2, b)]
+
+
+def _set_user_stamp(uid, value):
+    from app.services import user_settings
+    with get_db() as db:
+        user_settings.put(db, uid, "hc_last_sync", value)
+
+
+@pytest.mark.asyncio
+async def test_a_user_whose_every_household_failed_is_not_stamped(hc_readers):
+    from app.main import _hardcover_sync_pass
+
+    a, b, _ = hc_readers
+    seen = []
+    with patch("app.services.hardcover.sync_reading_statuses", new=_hc_recorder(seen, fail_for={b})):
+        assert await _hardcover_sync_pass() is True  # A succeeded
+        assert _user_stamp(a) is not None
+        assert _user_stamp(b) is None
+        seen.clear()
+        assert await _hardcover_sync_pass() is False  # B retried on the next poll, fails again
+    assert seen == [("tok-b", 2, b)]
 
 
 @pytest.mark.asyncio
@@ -105,8 +189,11 @@ async def test_loan_reminders_read_each_household_into_one_digest(two_households
         assert seen == [1, 2]
         send.assert_awaited_once()
         assert "Book 1" in send.await_args.args[2] and "Book 2" in send.await_args.args[2]
-        assert await check_loan_reminders() is False  # throttled once, for both
-    assert seen == [1, 2]
+        # No early return on the server-wide stamp any more (T13): the pass
+        # reads again, and the stamp only holds back the server-wide send.
+        assert await check_loan_reminders() is False
+    assert seen == [1, 2, 1, 2]
+    send.assert_awaited_once()
 
 
 @pytest.mark.asyncio
@@ -224,8 +311,6 @@ def test_a_stream_route_and_its_task_see_the_request_scope(admin_client, db):
 @pytest.mark.parametrize("fn, target, settings, stamp", [
     ("_abs_sync_pass", "app.services.audiobookshelf.sync",
      {"abs_sync_interval": "daily", "abs_url": "https://abs.example", "abs_token": "t"}, "abs_last_sync"),
-    ("_hardcover_sync_pass", "app.services.hardcover.sync_reading_statuses",
-     {"hc_sync_interval": "daily", "hardcover_token": "t"}, "hc_last_sync"),
     ("check_price_alerts", "app.services.price_alerts.run_pass",
      {"isbndb_api_key": "k"}, "price_alert_last_run"),
     ("check_release_radar", "app.services.release_radar.run_pass",
@@ -247,3 +332,267 @@ async def test_an_all_failed_pass_writes_no_stamp_and_retries(fn, target, settin
         assert _stamp(stamp) is None
         assert await getattr(main_mod, fn)() is False  # the next poll tries again
     assert len(calls) == 2
+
+
+@pytest.mark.asyncio
+async def test_an_all_failed_hardcover_pass_writes_no_stamp_and_retries(hc_readers):
+    """The `_hardcover_sync_pass` row of the case above, keyed on each user's
+    own stamp since Households 2b."""
+    from app.main import _hardcover_sync_pass
+
+    a, b, _ = hc_readers
+    seen = []
+    with patch("app.services.hardcover.sync_reading_statuses", new=_hc_recorder(seen, fail_for={a, b})):
+        assert await _hardcover_sync_pass() is False
+        assert _user_stamp(a) is None and _user_stamp(b) is None
+        assert await _hardcover_sync_pass() is False
+    assert len(seen) == 6
+
+
+# ---------------------------------------------------------------------------
+# Loan digests routed to the lender (Households 2b, D19)
+# ---------------------------------------------------------------------------
+
+
+def _loan(hid, title, lent_by):
+    """An overdue loan of one item in library `hid`, lent by `lent_by`."""
+    from tests.conftest import _insert_item
+
+    with household.household_scope(hid), get_db() as db:
+        item_id = _insert_item(db, title=title, isbn=f"97890{hid}{abs(hash(title)) % 10**7:07d}")
+        db.execute("UPDATE items SET household_id = ? WHERE id = ?", (hid, item_id))
+        borrower = db.execute(
+            "INSERT INTO borrowers (name, household_id) VALUES (?, ?)", (f"B-{title}", hid)
+        ).lastrowid
+        db.execute(
+            "INSERT INTO checkouts (item_id, borrower_id, checked_out, lent_by) "
+            "VALUES (?, ?, datetime('now', '-60 days'), ?)",
+            (item_id, borrower, lent_by),
+        )
+
+
+@pytest.fixture
+def lenders(two_households):
+    """P: owner of library 1 and member of library 2, with a notify URL.
+    Q: member of library 2 only, with a notify URL. Server-wide URL set."""
+    from app.services import user_settings
+    from tests.conftest import _add_member, _create_user
+
+    p = _create_user("lend-p", "password123", "P", "editor")["id"]
+    q = _create_user("lend-q", "password123", "Q", "editor")["id"]
+    with get_db() as db:
+        _add_member(db, p, household_id=2, role="member")
+        db.execute("UPDATE household_members SET household_id = 2 WHERE user_id = ?", (q,))
+        user_settings.put(db, p, "notify_url", "https://p.example/t")
+        user_settings.put(db, q, "notify_url", "https://q.example/t")
+    _set("notify_url", "https://server.example/t")
+    return p, q
+
+
+def _sent_lines(send):
+    """{url: set of loan titles} from the recorded sends (G115: a list, not a raise)."""
+    out = {}
+    for call in send.await_args_list:
+        out.setdefault(call.args[0], set()).update(
+            line.split(" — ")[0] for line in call.args[2].split("\n")
+        )
+    return out
+
+
+def _lender_stamp(uid):
+    with get_db() as db:
+        row = db.execute(
+            "SELECT value FROM user_settings WHERE user_id = ? AND key = 'loan_reminder_last_sent'",
+            (uid,),
+        ).fetchone()
+    return row[0] if row else None
+
+
+@pytest.mark.asyncio
+async def test_each_lenders_digest_crosses_their_libraries_and_each_loan_goes_once(lenders):
+    from app.main import check_loan_reminders
+
+    p, q = lenders
+    _loan(1, "P-one", p)
+    _loan(2, "P-two", p)
+    _loan(2, "Q-two", q)
+    _loan(1, "Q-in-lib1", q)  # Q is not in library 1: goes server-wide
+    _loan(1, "Nobody", None)
+    send = AsyncMock(return_value=True)
+    with patch("app.services.notify.send_notification", new=send):
+        assert await check_loan_reminders() is True
+    got = _sent_lines(send)
+    assert got == {
+        "https://p.example/t": {"P-one", "P-two"},
+        "https://q.example/t": {"Q-two"},
+        "https://server.example/t": {"Q-in-lib1", "Nobody"},
+    }
+    bodies = [c.args[2] for c in send.await_args_list]
+    titles = [t for b in bodies for t in (line.split(" — ")[0] for line in b.split("\n"))]
+    assert sorted(titles) == sorted(set(titles))  # exactly once: no overlap
+    assert len(titles) == 5  # and the union is every loan
+    assert _lender_stamp(p) and _lender_stamp(q) and _stamp("loan_reminder_last_sent")
+
+
+@pytest.mark.asyncio
+async def test_viewer_and_url_less_lenders_go_server_wide(lenders):
+    from app.main import check_loan_reminders
+    from tests.conftest import _create_user
+
+    p, q = lenders
+    r = _create_user("lend-r", "password123", "R", "editor")["id"]  # no URL
+    with get_db() as db:
+        db.execute("UPDATE household_members SET role = 'viewer' WHERE user_id = ?", (q,))
+    _loan(1, "From-R", r)
+    _loan(2, "From-viewer-Q", q)
+    with get_db() as db:
+        db.execute("DELETE FROM household_members WHERE user_id = ? AND household_id = 2", (p,))
+    _loan(2, "P-gone", p)
+    send = AsyncMock(return_value=True)
+    with patch("app.services.notify.send_notification", new=send):
+        assert await check_loan_reminders() is True
+    assert _sent_lines(send) == {"https://server.example/t": {"From-R", "From-viewer-Q", "P-gone"}}
+
+
+@pytest.mark.asyncio
+async def test_no_server_wide_url_still_sends_to_lenders_and_drops_the_rest(lenders):
+    from app.main import check_loan_reminders
+
+    p, q = lenders
+    with get_db() as db:
+        db.execute("DELETE FROM settings WHERE key = 'notify_url'")
+    _loan(1, "P-one", p)
+    _loan(1, "Unrouted", None)
+    send = AsyncMock(return_value=True)
+    with patch("app.services.notify.send_notification", new=send):
+        assert await check_loan_reminders() is True
+    assert _sent_lines(send) == {"https://p.example/t": {"P-one"}}
+    assert _stamp("loan_reminder_last_sent") is None
+
+
+@pytest.mark.asyncio
+async def test_a_lender_inside_their_day_gets_nothing_and_does_not_fall_through(lenders):
+    import time
+
+    from app.main import check_loan_reminders
+    from app.services import user_settings
+
+    p, q = lenders
+    with get_db() as db:
+        user_settings.put(db, p, "loan_reminder_last_sent", str(time.time()))
+    _loan(1, "P-one", p)
+    _loan(2, "Q-two", q)
+    send = AsyncMock(return_value=True)
+    with patch("app.services.notify.send_notification", new=send):
+        assert await check_loan_reminders() is True
+    assert _sent_lines(send) == {"https://q.example/t": {"Q-two"}}  # P's loan is nowhere
+
+
+@pytest.mark.asyncio
+async def test_a_failed_lender_send_stamps_nothing_and_does_not_stop_the_others(lenders):
+    from app.main import check_loan_reminders
+
+    p, q = lenders
+    _loan(1, "P-one", p)
+    _loan(2, "Q-two", q)
+    _loan(1, "Nobody", None)
+
+    async def send(url, title, body, fmt):
+        calls.append(url)
+        return url != "https://p.example/t"
+
+    calls = []
+    with patch("app.services.notify.send_notification", new=send):
+        assert await check_loan_reminders() is True
+    assert calls == ["https://p.example/t", "https://q.example/t", "https://server.example/t"]
+    assert _lender_stamp(p) is None
+    assert _lender_stamp(q) is not None
+
+
+@pytest.mark.asyncio
+async def test_a_fresh_server_wide_stamp_does_not_silence_a_lender(lenders):
+    import time
+
+    from app.main import check_loan_reminders
+
+    p, q = lenders
+    _set("loan_reminder_last_sent", str(time.time()))
+    _loan(1, "P-one", p)
+    _loan(1, "Nobody", None)
+    send = AsyncMock(return_value=True)
+    with patch("app.services.notify.send_notification", new=send):
+        assert await check_loan_reminders() is True
+    assert _sent_lines(send) == {"https://p.example/t": {"P-one"}}  # server-wide held back
+
+
+
+@pytest.mark.asyncio
+async def test_an_unparseable_stored_lender_url_does_not_stop_the_others(lenders):
+    """A URL saved before validation was tightened (diff review B1): the real
+    sender answers False for it, and the lenders after it and the server-wide
+    digest still go out."""
+    from app.main import check_loan_reminders
+    from app.services import notify, user_settings
+
+    p, q = lenders
+    with get_db() as db:
+        user_settings.put(db, p, "notify_url", "http://ntfy.local:abc/topic")
+    _loan(1, "P-one", p)
+    _loan(2, "Q-two", q)
+    _loan(1, "Nobody", None)
+    assert await notify.send_notification("http://ntfy.local:abc/topic", "t", "m") is False
+
+    posted = []
+
+    async def send(self, request, *args, **kwargs):
+        import httpx
+        posted.append(str(request.url))
+        return httpx.Response(200, request=request)
+
+    # The real client builds the request (where InvalidURL is raised); only
+    # the transport is stubbed.
+    with patch("httpx.AsyncClient.send", new=send):
+        assert await check_loan_reminders() is True
+    assert posted == ["https://q.example/t", "https://server.example/t"]
+    assert _lender_stamp(p) is None and _lender_stamp(q) is not None
+
+
+@pytest.mark.asyncio
+async def test_a_raising_lender_send_does_not_stop_the_others(lenders):
+    """Anything a lender's send or stamp raises (a lender deleted mid-send
+    fails the stamp's foreign key) is that lender's alone (diff review B1)."""
+    from app.main import check_loan_reminders
+
+    p, q = lenders
+    _loan(1, "P-one", p)
+    _loan(2, "Q-two", q)
+    _loan(1, "Nobody", None)
+    calls = []
+
+    async def send(url, title, body, fmt):
+        calls.append(url)
+        if url == "https://p.example/t":
+            raise RuntimeError("boom")
+        return True
+
+    with patch("app.services.notify.send_notification", new=send):
+        assert await check_loan_reminders() is True
+    assert calls == ["https://p.example/t", "https://q.example/t", "https://server.example/t"]
+    assert _lender_stamp(p) is None and _lender_stamp(q) is not None
+
+
+@pytest.mark.asyncio
+async def test_a_failed_me_lookup_writes_no_stamp_and_retries(hc_readers):
+    """Diff review (codex B2): the real service answers a failed `me` lookup
+    with an error dict. That must not take the success stamp."""
+    from app.main import _hardcover_sync_pass
+    from app.services import hardcover as hc_svc
+
+    a, b, _ = hc_readers
+    lookup = AsyncMock(return_value=None)
+    with patch.object(hc_svc, "get_user_id", new=lookup):
+        assert await _hardcover_sync_pass() is False
+        assert _user_stamp(a) is None and _user_stamp(b) is None
+        calls = lookup.await_count
+        assert await _hardcover_sync_pass() is False
+    assert lookup.await_count > calls  # retried on the next poll

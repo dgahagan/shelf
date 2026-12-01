@@ -33,6 +33,39 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.103.0
+
+**Reading status is now each person's own.** Take a backup before you
+upgrade, as always. See
+[Libraries & members → What is yours](user-guide/libraries-and-sharing.md#what-is-yours-and-what-is-the-librarys).
+
+- **Every member starts with the library's statuses.** On the first start,
+  each status, start and finish date and reading-history entry is copied to
+  every member of the item's library, whatever their role, so everyone sees
+  the statuses they saw before. From then on, a change one person makes is
+  theirs alone.
+- **Hardcover sync carries on for the first server admin.** The token on the
+  Hardcover card is now the *metadata* token. It still syncs reading status,
+  but only for the lowest-id server admin, until they save their own token on
+  the Account page. Every other reader who wants Hardcover sync connects their
+  own account on their Account page. The sync schedule is unchanged and
+  applies to everyone. `HARDCOVER_TOKEN` behaves the same way.
+- **Overdue reminders go to the lender.** A loan made from now on records who
+  lent it. A lender who saves their own notification URL on the Account page
+  gets that loan's reminders. Every loan made before the upgrade has no lender
+  and stays with the server-wide URL, as does every loan whose lender has no
+  URL of their own. Price-drop and release-radar digests are unchanged.
+- **The account dialog is now the Account page** (account menu →
+  **Account**): profile, language, password, API tokens, and the new
+  Hardcover and Notifications sections.
+- **A portable archive now carries one person's reading state** — that of the
+  person who exports it — and no lenders. A database backup carries
+  everyone's. See [Portable archive](#3-portable-archive).
+- **The way back is the backup.** Downgrading is not supported. Statuses and
+  history changed after the upgrade are not visible to an older image, so to
+  go back, restore the database backup taken before the upgrade and run it
+  under the older image.
+
 ### After upgrading to 0.102.0
 
 **One server can now hold several libraries, and people join one by invite
@@ -112,7 +145,7 @@ an older version still imports.
 picked a language, and whose browser asks for German, Italian or Simplified
 Chinese, sees that language from the first page. Text that is not yet
 translated stays in English. Everyone else sees no change, except a new
-**Language** field in the Account dialog.
+**Language** field in the Account dialog (now the Account page).
 
 There are two ways back. Per user, pick **English** in Account → Language.
 Per server, set `SHELF_I18N=off` in `.env`. No migration runs, and no other
@@ -528,7 +561,7 @@ Everything is in the `data/` directory:
 
 | Path | Contains | Needed to restore? |
 |---|---|---|
-| `shelf.db` (+ `-wal`, `-shm`) | Every library's catalog, users and their library memberships, settings, loans, reading log, encrypted credentials | Yes |
+| `shelf.db` (+ `-wal`, `-shm`) | Every library's catalog, users and their library memberships, settings, loans, every person's reading status and reading log, encrypted credentials (each person's own Hardcover token and notification URL included) | Yes |
 | `covers/` | Cover images | Optional — covers re-fetch, but "Retry missing covers" on a big library takes a while |
 | `certs/` | Self-signed TLS cert | Optional — regenerated if missing (re-trust on devices) |
 | `encryption.key` | Decrypts stored API credentials | Only if you want to keep them; otherwise re-enter keys in Settings |
@@ -570,6 +603,11 @@ data even for a feature that is off on the receiving server. It is the safe way 
 a new server or hand your library to someone else, and it imports with a
 preview step that shows what's new, what's already there and how duplicates
 were matched. See [Import & export](user-guide/import-and-export.md).
+**An archive carries one person's reading state:** the status, dates and
+reading log of the person who exports it, and nobody else's. Importing gives
+that state to the person who imports it. Loans arrive with no lender, so their
+overdue reminders go to the server-wide URL. A database backup is the way to
+move every member's reading state.
 The author index is not in the archive either: it is rebuilt from each item's
 authors field on the receiving server. Neither are **Not duplicates**
 decisions from the Duplicates page: they travel with a database backup, not

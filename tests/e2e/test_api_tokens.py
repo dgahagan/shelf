@@ -37,10 +37,7 @@ def test_token_create_use_list_revoke(live_server, authed_page, browser, setup_a
 
     anon_ctx = browser.new_context(ignore_https_errors=True)
     try:
-        page.goto(f"{base}/browse")
-        page.get_by_test_id("account-menu-button").click()
-        page.get_by_test_id("account-menu-profile").click()
-        page.get_by_test_id("account-tab-tokens").click()
+        page.goto(f"{base}/account")
 
         pane = page.get_by_test_id("api-tokens-pane")
         expect(pane).to_be_visible()
@@ -80,11 +77,8 @@ def test_token_create_use_list_revoke(live_server, authed_page, browser, setup_a
         expect(admin_row.get_by_test_id("admin-token-user")).to_have_text(f"@{setup_admin['username']}")
         expect(admin_row).not_to_contain_text(RAW_STAMP)
 
-        # Revoke from the account panel; the confirm text is recorded (G28).
-        page.goto(f"{base}/browse")
-        page.get_by_test_id("account-menu-button").click()
-        page.get_by_test_id("account-menu-profile").click()
-        page.get_by_test_id("account-tab-tokens").click()
+        # Revoke from the account page; the confirm text is recorded (G28).
+        page.goto(f"{base}/account")
         pane = page.get_by_test_id("api-tokens-pane")
         row = pane.get_by_test_id("api-token-row").filter(has_text=name)
         expect(row).to_have_count(1)
@@ -112,18 +106,15 @@ def test_token_create_use_list_revoke(live_server, authed_page, browser, setup_a
 
 
 def _open_tokens_pane(page, base):
-    page.goto(f"{base}/browse")
-    page.get_by_test_id("account-menu-button").click()
-    page.get_by_test_id("account-menu-profile").click()
-    page.get_by_test_id("account-tab-tokens").click()
+    page.goto(f"{base}/account")
     pane = page.get_by_test_id("api-tokens-pane")
     expect(pane).to_be_visible()
     return pane
 
 
 @pytest.mark.parametrize("viewport", VIEWPORTS.values(), ids=VIEWPORTS.keys())
-def test_a_long_token_list_scrolls_inside_the_modal(live_server, authed_page, setup_admin, viewport):
-    """The card is viewport-bound, so the last row's Revoke stays reachable."""
+def test_a_long_token_list_keeps_revoke_reachable(live_server, authed_page, setup_admin, viewport):
+    """The page scrolls, so the last row's Revoke stays reachable."""
     page = authed_page
     page.set_viewport_size(viewport)
     stem = f"scroll{viewport['width']}-"

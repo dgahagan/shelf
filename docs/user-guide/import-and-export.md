@@ -184,6 +184,10 @@ summary names the format it detected.
 - everything else not owned — a book you read or are reading but don't own
   → neither: it keeps its status and dates, stays out of the Owned and
   Wishlist filters, and isn't valued
+
+The statuses and dates an import brings in are **yours** — the person who
+runs it. Each member's reading state is their own, so another member's
+status on the same book is left alone.
 - ISBN / title / author → lookup and covers
 
 **LibraryThing** — the tab-separated export or the spreadsheet (CSV) export:
@@ -313,6 +317,15 @@ on your wishlist** and **the cover images**. No users, passwords, API
 credentials, [API tokens](../homelab-integration.md), settings or certificates — so it's safe to hand to someone else
 or keep in a shared drive.
 
+**The reading state in an archive is one person's: yours.** Reading status,
+start and finish dates and the reading log are each member's own, and the
+archive carries only those of the person who exports it. Importing it gives
+that state to the person who imports it. Loans travel without their lender,
+so after an import their overdue reminders go to the server-wide
+notification URL. Moving everyone's reading state at once takes a
+[database backup](../upgrading-and-backups.md#2-database-backup-from-settings),
+which carries every member's.
+
 **The archive includes [Trash](items.md#trash)** — the items you deleted and
 the copies you removed on their own, each with the date it was deleted.
 Imported into a new install, they arrive in Trash with those same dates, so
@@ -398,4 +411,6 @@ See [Upgrading & backups](../upgrading-and-backups.md#three-kinds-of-backup).
 ## Hardcover
 
 Importing *from* Hardcover and exporting *to* it live on the Hardcover card
-under Integrations; see [Integrations](integrations.md#hardcover).
+under Integrations, and both run on **your own** Hardcover account, connected
+on your [Account page](users-and-roles.md#the-account-page); see
+[Integrations](integrations.md#hardcover).

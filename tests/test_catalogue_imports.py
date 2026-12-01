@@ -29,7 +29,7 @@ from app.services.reading_imports import (
     normalize_librarything,
     normalize_storygraph,
 )
-from tests.conftest import _insert_item
+from tests.conftest import _insert_item, personal_state
 from tests.test_reading_imports import GOODREADS_HEADER, STORYGRAPH_HEADER, _post_csv
 
 # Shelf's own generic export header, exactly as written by
@@ -738,12 +738,16 @@ class TestRouteLibraryThingTsvCsvParity:
         # `wishlisted` is not a stored column (it lives in `list_items`, see
         # app/services/lists.py) — read it through the same SQL fragment the
         # rest of the app uses.
-        return dict(db.execute(
-            "SELECT i.title, i.authors, i.isbn, i.series_name, "
+        row = dict(db.execute(
+            "SELECT i.id, i.title, i.authors, i.isbn, i.series_name, "
             "i.series_position, i.owned, "
-            f"{lists.WISHLISTED_SQL} AS wishlisted, i.reading_status "
+            f"{lists.WISHLISTED_SQL} AS wishlisted "
             "FROM items i"
         ).fetchone())
+        # The status is one reader's state: read it through the helper, so the
+        # comparison cannot go None == None once the column is frozen.
+        row["reading_status"] = personal_state(db, row.pop("id"))["reading_status"]
+        return row
 
     def test_tsv_and_csv_import_give_identical_rows(self, admin_client, db):
         tsv_result = _post_csv(admin_client, _lt_content([_LT_SAMPLE_ROW], "\t")).json()

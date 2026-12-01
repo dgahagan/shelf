@@ -102,7 +102,8 @@ def _seed_full_library(db):
     )
 
     db.execute(
-        "INSERT INTO reading_log (item_id, status, date_started, notes) VALUES (?, ?, ?, ?)",
+        "INSERT INTO reading_log (item_id, status, date_started, notes, user_id) "
+        "VALUES (?, ?, ?, ?, (SELECT MIN(id) FROM users))",
         (item_id, "reading", "2026-01-01", "started it"),
     )
 
@@ -127,7 +128,9 @@ def _load_zip(content: bytes):
 
 
 class TestBuildArchive:
-    def test_contract_shape(self, db):
+    def test_contract_shape(self, reader, db):
+        # The archive carries the exporting user's reading log (Households
+        # 2b, D10), so the export runs as the user the seed's log row names.
         _seed_full_library(db)
         path = build_archive(db)
         assert path.exists()
@@ -348,7 +351,7 @@ class TestBuildArchiveCarriesTrash:
     tables so a trashed row is carried instead of silently omitted
     (design plan-soft-delete-export)."""
 
-    def test_trashed_item_exports_with_deleted_at_and_its_children(self, db):
+    def test_trashed_item_exports_with_deleted_at_and_its_children(self, reader, db):
         """`_build_items`'s id_map is built from every row it reads, live or
         trashed, so a trashed item's tags, reading log, checkout and copies
         follow it into the archive with no edit of their own."""
@@ -1043,7 +1046,8 @@ class TestArchiveBackwardsCompatibilityLanguage:
 class TestMergeSkipModeNonEmptyLibrary:
     def test_dupe_skipped_history_and_cover_untouched(self, db, tmp_path):
         existing_id = _insert_item(db, title="Dune", authors="Frank Herbert", isbn="9780441013593")
-        db.execute("INSERT INTO reading_log (item_id, status) VALUES (?, ?)", (existing_id, "read"))
+        db.execute("INSERT INTO reading_log (item_id, status, user_id) VALUES (?, ?, (SELECT MIN(id) FROM users))",
+                   (existing_id, "read"))
         borrower_id = _insert_borrower(db, name="Alex")
         db.execute("INSERT INTO checkouts (item_id, borrower_id) VALUES (?, ?)", (existing_id, borrower_id))
         config.COVERS_DIR.mkdir(parents=True, exist_ok=True)
@@ -1871,7 +1875,9 @@ class TestApplyPlanSelection:
         db.execute("COMMIT")
         return item_id
 
-    def test_everything_selected_is_the_full_merge(self, db, tmp_path):
+    def test_everything_selected_is_the_full_merge(self, reader, db, tmp_path):
+        # `reader` before `db`: the log rows land on the importer, and an
+        # import with no user in scope refuses them (diff review gemini m3).
         self._seed_match(db)
         path = _zip_for(tmp_path, self._mixed_library(), [("covers/2.jpg", _JPEG)])
         _plan, report = _plan_and_apply(db, path, mode="update")
@@ -3501,7 +3507,8 @@ def _seed_library_with_trash(db):
     item_copies.add_copy(db, gone)
     second = item_copies.add_copy(db, gone)
     tags_svc.attach_tags(db, gone, ["Signed"])
-    db.execute("INSERT INTO reading_log (item_id, status) VALUES (?, 'read')", (gone,))
+    db.execute("INSERT INTO reading_log (item_id, status, user_id) VALUES (?, 'read', (SELECT MIN(id) FROM users))",
+               (gone,))
     db.execute("INSERT INTO checkouts (item_id, borrower_id) VALUES (?, ?)", (gone, bea))
 
     kept = _insert_item(db, title="Kept", isbn="9780000000125",
@@ -3526,7 +3533,7 @@ def _import_into_fresh(db, path, mode="skip"):
 
 
 class TestTrashRoundTripsIntoAFreshInstall:
-    def test_trash_arrives_as_trash_with_its_own_dates(self, db):
+    def test_trash_arrives_as_trash_with_its_own_dates(self, reader, db):
         from app.services import trash
 
         _seed_library_with_trash(db)

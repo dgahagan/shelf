@@ -285,6 +285,8 @@ FEATURES: dict[str, Feature] = {
             ("GET", "/upcoming"),
             ("GET", "/api/v1/upcoming"),
             ("POST", "/api/upcoming/{release_id}/dismiss"),
+            # The Account page's Test calls Hardcover; saving a token stays open.
+            ("POST", "/api/account/hardcover-test"),
         ),
         configured=_hardcover_configured,
         client=("hardcoverPush",),

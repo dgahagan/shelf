@@ -57,8 +57,8 @@ def _seed_reading_log(live_server, item_id: int, count: int = 1) -> None:
     try:
         for _ in range(count):
             conn.execute(
-                "INSERT INTO reading_log (item_id, status, date_started, date_finished) "
-                "VALUES (?, 'finished', '2026-01-01', '2026-01-15')",
+                "INSERT INTO reading_log (item_id, status, date_started, date_finished, user_id) "
+                "VALUES (?, 'finished', '2026-01-01', '2026-01-15', (SELECT MIN(id) FROM users))",
                 (item_id,),
             )
         conn.commit()

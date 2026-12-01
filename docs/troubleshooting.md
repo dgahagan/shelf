@@ -405,20 +405,36 @@ Keep `encryption.key` with any copy of `data/` you intend to restore from — se
 
 ## Overdue reminders never arrive
 
-- **Send test** on the Lending card — if that fails, the URL or format is
-  wrong (ntfy needs the full topic URL, e.g. `https://ntfy.sh/my-topic`).
-- The digest goes out once a day at most and only when something is
+- **Check which URL the loan's reminder goes to.** A loan goes to the person
+  who lent it when they have a notification URL on their Account page, and
+  to the server-wide URL on the Lending card otherwise. Loans made before the
+  upgrade to per-person reminders, and loans brought in by a portable
+  archive, have no lender and always go to the server-wide URL. See
+  [Lending → Reminders](user-guide/lending.md#reminders).
+- **Test** that URL — **Send test** on the Lending card, or **Test** on the
+  Account page. If that fails, the URL or format is wrong (ntfy needs the full
+  topic URL, e.g. `https://ntfy.sh/my-topic`).
+- Each URL gets one digest a day at most, and only when something is
   overdue; check "Overdue after" isn't 0.
 
 ## Hardcover / Audiobookshelf sync does nothing
 
-- **Test** the connection on its card.
+- **Hardcover sync is per person.** It runs for each reader who saved their
+  own token on their Account page, and for the lowest-id server admin on the
+  metadata token until they save one. Anyone else has no sync: connect your
+  account on the Account page. Your sync moves only your own statuses, so it
+  does not change what another member sees.
+- **Test** the connection on its card, or on the Account page for your own
+  Hardcover token.
 - ABS: make sure at least one library is selected.
 - Both run on an interval read every 5 minutes; "Sync now" is immediate.
 - ABS: a summary of *0 added, 0 updated, N unchanged* means the sync ran and
   found nothing new — that is success, not a stall.
 - Env-var overrides (`HARDCOVER_TOKEN`, `ABS_TOKEN`) beat what's stored —
   if you changed the key in Settings and nothing changed, check your `.env`.
+  `HARDCOVER_TOKEN` replaces the metadata token, and so the lowest-id server
+  admin's sync while they have no token of their own; it never replaces a
+  token a reader saved on their Account page.
 
 ## The Listen / Read on Audiobookshelf link goes nowhere
 

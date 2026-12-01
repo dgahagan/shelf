@@ -108,6 +108,11 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # the statement that defines it.
         # [class 3: seam definition, boot or migration step over every household]
         "SELECT * FROM items WHERE deleted_at IS NULL": 1,
+        # The items_live body once user_item_state exists (Households 2b,
+        # _items_live_sql): the same seam, with the scope user's personal
+        # state in place of the frozen columns.
+        # [class 3: seam definition, boot or migration step over every household]
+        "FROM items i WHERE i.deleted_at IS NULL AND i.household_id": 1,
         # The copies_live view CREATE in get_db() — it joins the items
         # relation so that trashing an item hides its copies with no write
         # to them, so the seam's own definition reads the physical table.
@@ -126,6 +131,20 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # household among its issues' items, across every household on purpose.
         # [class 3: seam definition, boot or migration step over every household]
         "(SELECT MIN(i.household_id) FROM periodical_issues pi JOIN items i ON i.id = pi.item_id": 1,
+        # Migration 99 (Households 2b): copy each item's reading state to
+        # every member of its household; trashed items included.
+        # [class 3: seam definition, boot or migration step over every household]
+        "THEN i.hardcover_user_book_id END "
+        "FROM items i JOIN household_members m ON m.household_id = i.household_id": 1,
+        # Migration 100 (_copy_reading_log_step): copy each reading_log row to
+        # every member of its item's household, then delete the copied
+        # originals; trashed items included.
+        # [class 3: seam definition, boot or migration step over every household]
+        "r.created_at, m.user_id FROM reading_log r JOIN items i ON i.id = r.item_id "
+        "JOIN household_members m": 1,
+        # [class 3: seam definition, boot or migration step over every household]
+        "DELETE FROM reading_log WHERE user_id IS NULL AND item_id IN ( "
+        "SELECT i.id FROM items i JOIN household_members m": 1,
         # Migrations 20 and 21 (UPC re-filing) — the two statements share
         # this prefix and diverge after it, so one substring, two hits.
         # [class 3: seam definition, boot or migration step over every household]
@@ -189,6 +208,13 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # title to report here.
         # [class 1: this household's row the view hides]
         "SELECT title FROM items WHERE id = ? AND deleted_at IS NOT NULL": 1,
+        # _write_personal — the funnel's user_item_state upsert (Households
+        # 2b). It selects the item ids with the item statement's own WHERE,
+        # and _execute_update's UPDATE matches trashed rows too, so the view
+        # would drop a trashed row's state write the UPDATE made (G107's
+        # direction). Household predicate in the statement.
+        # [class 1: this household's row the view hides]
+        "SELECT ?, id, {marks} FROM items WHERE ({where})": 1,
     },
     "app/routers/music.py": {
         # _release_holder: musicbrainz_release_id is unique across every
@@ -412,7 +438,11 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # exported (and so id_map carries it, dragging its tags/reading
         # log/checkouts along).
         # [class 1: this household's row the view hides]
-        "FROM items i LEFT JOIN locations_live locations ON locations.id = i.location_id "
+        # The LEFT JOIN overlays the exporting user's personal state on the
+        # frozen columns (Households 2b, D10).
+        "FROM items i LEFT JOIN user_item_state s ON s.item_id = i.id "
+        "AND s.user_id = (SELECT user_id FROM temp._scope) "
+        "LEFT JOIN locations_live locations ON locations.id = i.location_id "
         "WHERE i.household_id = (SELECT household_id FROM temp._scope) ORDER BY i.id": 1,
         # _copies_by_item's join to its items, and _fetch_reading_log's —
         # physical and scoped to the household, so a trashed item's copies
@@ -421,8 +451,10 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         "FROM item_copies c JOIN items i ON i.id = c.item_id "
         "AND i.household_id = (SELECT household_id FROM temp._scope)": 1,
         # [class 1: this household's row the view hides]
+        # Only the exporting user's rows (Households 2b, D10).
         "FROM reading_log r JOIN items i ON i.id = r.item_id "
-        "WHERE i.household_id = (SELECT household_id FROM temp._scope)": 1,
+        "WHERE i.household_id = (SELECT household_id FROM temp._scope) "
+        "AND r.user_id = (SELECT user_id FROM temp._scope)": 1,
         # apply_plan's checkout guard: the loan's item is this household's.
         # Physical because a trashed item's loan is exported, so must import.
         # [class 1: this household's row the view hides]
@@ -764,6 +796,19 @@ WRITE_VIOLATION_MSG = (
     "`AND household_id = (SELECT household_id FROM temp._scope)` (decision 4)"
 )
 
+#: The four per-user reading columns (decision D20). The script cannot import
+#: the app, so this is a literal; tests/test_items_live_lint.py asserts it
+#: equals `household.PERSONAL_ITEM_COLUMNS`.
+PERSONAL_ITEM_COLUMNS = (
+    "reading_status", "date_started", "date_finished", "hardcover_user_book_id",
+)
+_PERSONAL_NAME = re.compile(r"\b(?:%s)\b" % "|".join(PERSONAL_ITEM_COLUMNS), re.I)
+PERSONAL_VIOLATION_MSG = (
+    "{path}:{line}: {verb} items writes a per-user reading column — those "
+    "values live in user_item_state; write them through "
+    "item_write.update_item_fields / insert_item (Households personal state, D20)"
+)
+
 
 def _normalise_file(path: Path) -> tuple[str, list[tuple[int, int]]]:
     """Return (joined_buffer, offsets) for one file.
@@ -1021,15 +1066,125 @@ def _write_findings(root: Path) -> list[tuple[str, int, str, str]]:
     return found
 
 
+def _top_level_end(text: str, start: int) -> int:
+    """Where a SET clause that opens at `start` ends.
+
+    The first `WHERE` or `;` at paren depth 0, outside a quoted literal, or
+    the end of the text. A subquery's own WHERE (`SET a = (SELECT ... WHERE
+    ...)`) sits at depth 1 and so does not end the clause.
+    """
+    depth, i, n = 0, start, len(text)
+    while i < n:
+        ch = text[i]
+        if ch in "'\"`":
+            close = text.find(ch, i + 1)
+            i = n if close < 0 else close + 1
+            continue
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth = max(depth - 1, 0)
+        elif depth == 0:
+            if ch == ";":
+                return i
+            if ch in "wW" and _WHERE.match(text, i) and (i == 0 or not (
+                    text[i - 1].isalnum() or text[i - 1] == "_")):
+                return i
+        i += 1
+    return n
+
+
+def _split_top_level(text: str, sep: str) -> list[str]:
+    """`text` split on `sep` where it sits at paren depth 0."""
+    parts, depth, cur = [], 0, []
+    for ch in text:
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth = max(depth - 1, 0)
+        if ch == sep and depth == 0:
+            parts.append("".join(cur))
+            cur = []
+        else:
+            cur.append(ch)
+    parts.append("".join(cur))
+    return parts
+
+
+def _sets_personal(clause: str) -> bool:
+    """True when a SET clause assigns a personal column.
+
+    Each depth-0 assignment's target is checked — a plain column or a
+    `(a, b) = (...)` tuple — so a personal column only *read* inside a
+    subquery on the right-hand side is not a write.
+    """
+    for assignment in _split_top_level(clause, ","):
+        target = _split_top_level(assignment, "=")
+        if len(target) > 1 and _PERSONAL_NAME.search(target[0]):
+            return True
+    return False
+
+
+# The table may be schema-qualified (`main.items`) or quoted; the name is
+# compared exactly, so `items_live`, `items_fts` and `item_copies` never match.
+_P_TABLE = r"(?:[\w\"`\[\]]+\.)?[\"`\[]?(\w+)[\"`\]]?"
+_P_INSERT = re.compile(
+    r"\b(?:INSERT\s+(?:OR\s+\w+\s+)?|REPLACE\s+)INTO\s+" + _P_TABLE + r"\s*(\([^)]*\))?",
+    re.I,
+)
+_P_UPDATE = re.compile(r"\bUPDATE\s+(?:OR\s+\w+\s+)?" + _P_TABLE + r"\s+SET\b", re.I)
+_P_DO_UPDATE = re.compile(r"\bDO\s+UPDATE\s+SET\b", re.I)
+
+
+def _personal_findings(root: Path) -> list[str]:
+    """Personal-state rule (D20): no SQL writes a frozen reading column.
+
+    It has no allowlist — nothing may write those columns, migrations
+    included. Text-only: item_write builds its statement from a dict, which
+    no text rule can see; that path is covered by the funnel's own assertion
+    and tests, not by this lint.
+    """
+    out = []
+    for path in sorted((root / "app").rglob("*.py")):
+        rel = str(path.relative_to(root))
+        for line, text in _statements(path):
+            hit = None
+            for m in _P_INSERT.finditer(text):
+                if m.group(1).lower() != "items":
+                    continue
+                if _PERSONAL_NAME.search(m.group(2) or ""):
+                    hit = "INSERT INTO"
+                    break
+                # The upsert's DO UPDATE SET arm writes the existing row.
+                do = _P_DO_UPDATE.search(text, m.end())
+                if do and _sets_personal(text[do.end(): _top_level_end(text, do.end())]):
+                    hit = "INSERT INTO"
+                    break
+            if hit is None:
+                for m in _P_UPDATE.finditer(text):
+                    if m.group(1).lower() == "items" and _sets_personal(
+                            text[m.end(): _top_level_end(text, m.end())]):
+                        hit = "UPDATE"
+                        break
+            if hit:
+                out.append(PERSONAL_VIOLATION_MSG.format(path=rel, line=line, verb=hit))
+    return out
+
+
 def find_write_violations(root: Path = ROOT) -> list[str]:
-    """Rules 2 and 3, less the writes WRITE_ALLOWLIST excuses."""
+    """Rules 2 and 3, less the writes WRITE_ALLOWLIST excuses, plus every
+    personal-column write — which no allowlist entry excuses.
+
+    A statement that breaks both the household rule and the personal rule is
+    reported once per rule: the two messages name different fixes.
+    """
     out = []
     for rel, _line, text, message in _write_findings(root):
         allowed = WRITE_ALLOWLIST.get(rel, {})
         if any(sub in text for sub in allowed):
             continue
         out.append(message)
-    return out
+    return out + _personal_findings(root)
 
 
 def write_allowlist_mismatches(root: Path = ROOT) -> list[str]:

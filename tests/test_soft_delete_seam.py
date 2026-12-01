@@ -199,13 +199,29 @@ class TestTheItemsLiveViewExistsOnEveryConnection:
             "WHERE type = 'view' AND name = 'items_live'"
         ).fetchone()["c"] == 1
 
-    def test_select_star_picks_up_a_column_added_after_the_view(self, db):
-        """`SELECT *` rather than a frozen column list, on the connection that
-        matters: a future `items` migration needs no change in `get_db()`."""
+    def test_a_column_added_after_the_view_joins_it_on_the_next_connection(self, db):
+        """Households 2b (D4) replaced `SELECT *` with a column list read from
+        `PRAGMA table_info(items)` at open. A future `items` migration still
+        needs no change in `get_db()`: the column is in the view on the next
+        connection, with no process cache in the way (G13). The connection
+        that ran the ALTER keeps its list until it is rebuilt — the boot
+        connection's case, covered below."""
         before = {d[0] for d in db.execute("SELECT * FROM items_live").description}
         assert "_probe_col" not in before
 
         db.execute("ALTER TABLE items ADD COLUMN _probe_col TEXT")
+        db.commit()
+        with get_db() as nxt:
+            after = {d[0] for d in nxt.execute("SELECT * FROM items_live").description}
+        assert "_probe_col" in after
+
+    def test_the_boot_connection_rebuilds_the_view_after_the_migrations(self, db):
+        """`_run_migrations` rebuilds the boot connection's view after the
+        migrations, so a column they add is visible to the boot steps that
+        read through it (`_retire_kids_book` and on)."""
+        db.execute("ALTER TABLE items ADD COLUMN _probe_col TEXT")
+        db.commit()
+        _run_migrations(db)
         after = {d[0] for d in db.execute("SELECT * FROM items_live").description}
         assert "_probe_col" in after
 

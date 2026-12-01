@@ -23,6 +23,7 @@ import httpx
 import pytest
 from unittest.mock import AsyncMock
 
+from app.database import get_db
 from app.services import hardcover, isbndb
 
 from tests.conftest import _insert_item
@@ -175,7 +176,7 @@ class TestHardcoverPushEndpoint:
 
         resp = admin_client.post(f"/api/hardcover/push/{item_id}")
 
-        assert resp.json().get("message") != "Hardcover API token required"
+        assert resp.json().get("message") != "Connect your Hardcover account"
         stub.assert_awaited_once()
         assert stub.await_args.args[0] == "env-only-hc-token"
 
@@ -197,7 +198,7 @@ class TestHardcoverExportStreamEndpoint:
 
         events = _sse_events(resp)
         assert events, "expected at least one SSE event"
-        assert events[0].get("message") != "Hardcover API token required"
+        assert events[0].get("message") != "Connect your Hardcover account"
         stub.assert_awaited_once()
         assert stub.await_args.args[0] == "env-only-hc-token"
 
@@ -217,5 +218,76 @@ class TestHardcoverImportStreamEndpoint:
 
         events = _sse_events(resp)
         assert events, "expected at least one SSE event"
-        assert events[0].get("message") != "Hardcover API token required"
+        assert events[0].get("message") != "Connect your Hardcover account"
         get_user_id_stub.assert_awaited_once_with("env-only-hc-token")
+
+
+# --- Households 2b (T4): per-account work uses the caller's own account ------
+# The env token above reaches only the lowest-id server admin (`admin_client`).
+# Anyone else with no saved token is told to connect their own account, and
+# metadata lookups keep the instance token for everyone.
+
+class TestPerAccountWorkNeedsTheCallersOwnToken:
+
+    def test_push_answers_connect_your_account(self, editor_client, db, monkeypatch):
+        monkeypatch.setenv("HARDCOVER_TOKEN", "env-only-hc-token")
+        item_id = _insert_item(db, title="Not Mine", isbn="9789000009046")
+        db.commit()
+        stub = AsyncMock()
+        monkeypatch.setattr(hardcover, "push_item_to_hardcover", stub)
+
+        resp = editor_client.post(f"/api/hardcover/push/{item_id}")
+
+        assert resp.json() == {"ok": False, "message": "Connect your Hardcover account"}
+        stub.assert_not_awaited()
+
+    @pytest.mark.parametrize("path", ["/api/hardcover/export/stream", "/api/hardcover/import/stream"])
+    def test_a_stream_answers_200_with_one_error_frame(self, editor_client, monkeypatch, path):
+        monkeypatch.setenv("HARDCOVER_TOKEN", "env-only-hc-token")
+        push, get_user_id = AsyncMock(), AsyncMock()
+        monkeypatch.setattr(hardcover, "push_item_to_hardcover", push)
+        monkeypatch.setattr(hardcover, "get_user_id", get_user_id)
+
+        resp = editor_client.get(path)
+
+        assert resp.status_code == 200
+        assert resp.headers["content-type"].startswith("text/event-stream")
+        assert _sse_events(resp) == [{"type": "error", "message": "Connect your Hardcover account"}]
+        push.assert_not_awaited()
+        get_user_id.assert_not_awaited()
+
+    def test_a_readers_own_token_reaches_the_service(self, editor_client, editor_user, db, monkeypatch):
+        from app.services import user_settings
+
+        monkeypatch.setenv("HARDCOVER_TOKEN", "env-only-hc-token")
+        with get_db() as conn:
+            user_settings.put(conn, editor_user["id"], "hardcover_token", "editor-own")
+        item_id = _insert_item(db, title="Mine", isbn="9789000009053")
+        db.commit()
+        stub = AsyncMock(return_value={"ok": True, "hardcover_book_id": 1, "hardcover_user_book_id": 2})
+        monkeypatch.setattr(hardcover, "push_item_to_hardcover", stub)
+
+        editor_client.post(f"/api/hardcover/push/{item_id}")
+
+        stub.assert_awaited_once()
+        assert stub.await_args.args[0] == "editor-own"
+
+    def test_the_isbn_scan_still_receives_the_instance_token(self, editor_client, monkeypatch):
+        from app.routers import items_common
+        from app.services import provider_result
+
+        monkeypatch.setenv("HARDCOVER_TOKEN", "env-only-hc-token")
+        seen = []
+
+        async def lookup(isbn13, hc_token, client, *, google_api_key=None):
+            seen.append(hc_token)
+            meta = {"title": "Looked Up", "authors": "Someone"}
+            return meta, "openlibrary", {}, provider_result.found("openlibrary", meta)
+
+        monkeypatch.setattr(items_common, "_lookup_metadata", lookup)
+        monkeypatch.setattr("app.routers.items.cover_queue.enqueue", lambda *a, **k: None)
+        resp = editor_client.post("/api/scan", data={"isbn": "9789000009060", "media_type": "book", "mode": "add"})
+
+        assert 'data-scan-status="added"' in resp.text
+
+        assert seen == ["env-only-hc-token"]

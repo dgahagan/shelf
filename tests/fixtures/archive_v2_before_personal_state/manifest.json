@@ -1,0 +1,17 @@
+{
+  "format": "shelf-archive",
+  "version": 2,
+  "exported_at": "2026-12-01T14:27:40Z",
+  "app_version": null,
+  "counts": {
+    "items": 1,
+    "covers": 0,
+    "locations": 0,
+    "tags": 0,
+    "borrowers": 0,
+    "series": 0,
+    "reading_log": 1,
+    "checkouts": 0,
+    "valuation_history": 0
+  }
+}

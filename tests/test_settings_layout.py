@@ -66,5 +66,5 @@ def test_settings_is_not_rendered_in_primary_nav(admin_client):
 def test_account_menu_controller_is_registered():
     js = Path(__file__).resolve().parent.parent.joinpath("static/js/components.js").read_text()
     assert "Alpine.data('accountMenu'" in js
-    assert "openAccount()" in js
+    assert "openAccount" not in js  # the Account entry is a link to /account now
     assert "closeAll()" in js

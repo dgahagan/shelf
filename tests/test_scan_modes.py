@@ -14,6 +14,7 @@ from app.services.item_copies import insert_copy
 from app.services.item_write import insert_item
 from tests.conftest import (
     _assert_ownership_partition, _insert_item, _insert_borrower, _insert_location,
+    personal_state,
 )
 
 
@@ -183,6 +184,18 @@ class TestLendMode:
         assert resp.status_code == 200
         assert b"checked_out" in resp.content or b"Lent to" in resp.content
         assert "HX-Trigger" not in resp.headers
+
+    def test_lend_mode_records_the_lender(self, editor_client, editor_user, db):
+        """T12 (D19): the scan page's lend mode stamps `lent_by` too."""
+        item_id = _insert_item(db, title="Scan Lent", isbn="9780000000163")
+        borrower_id = _insert_borrower(db, "Lou")
+        db.commit()
+        editor_client.post("/api/scan", data={
+            "isbn": "9780000000163", "mode": "lend", "borrower_id": str(borrower_id),
+        })
+        with get_db() as conn:
+            row = conn.execute("SELECT lent_by FROM checkouts WHERE item_id = ?", (item_id,)).fetchone()
+        assert row is not None and row["lent_by"] == editor_user["id"]
 
     def test_lend_no_borrower(self, admin_client, db):
         _insert_item(db, title="Book", isbn="9780000000132")
@@ -646,7 +659,7 @@ class TestQuickRateMode:
         assert "HX-Trigger" not in resp.headers
 
         with get_db() as check_db:
-            row = check_db.execute("SELECT reading_status, date_finished FROM items WHERE id = ?", (item_id,)).fetchone()
+            row = personal_state(check_db, item_id)
         assert row["reading_status"] == "read"
         assert row["date_finished"] is not None
 
@@ -677,10 +690,7 @@ class TestQuickRateMode:
         assert badge and word in badge.group(1)
 
         with get_db() as check_db:
-            row = check_db.execute(
-                "SELECT reading_status, date_finished FROM items WHERE id = ?",
-                (item_id,),
-            ).fetchone()
+            row = personal_state(check_db, item_id)
         assert row["reading_status"] == "read"
         assert row["date_finished"] is not None
 
@@ -1335,9 +1345,7 @@ class TestScanInTrash:
         db.commit()
         resp = self._scan(admin_client, "quick_rate")
         self._assert_in_trash_card(resp, item_id)
-        row = db.execute(
-            "SELECT reading_status, date_finished FROM items WHERE id = ?", (item_id,)
-        ).fetchone()
+        row = personal_state(db, item_id)
         assert row["reading_status"] != "read" and row["date_finished"] is None
         assert tuple(self._last_scan(db)) == ("in_trash", "quick_rate", item_id)
 

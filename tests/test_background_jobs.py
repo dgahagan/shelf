@@ -73,13 +73,22 @@ class TestAbsSyncPassFeatureGate:
 
 
 class TestHardcoverSyncPassFeatureGate:
+    """The pass is per user (Households 2b, D13): the instance token stands in
+    for the lowest-id server admin (`admin_user`), and the stamp is theirs."""
+
     def _seed(self, db):
         _set_setting(db, "hc_sync_interval", "daily")
         _set_setting(db, "hardcover_token", "tok")
         db.execute("COMMIT")
 
+    @staticmethod
+    def _user_stamp(db, user):
+        return db.execute(
+            "SELECT value FROM user_settings WHERE user_id = ? AND key = 'hc_last_sync'", (user["id"],)
+        ).fetchone()
+
     @pytest.mark.asyncio
-    async def test_off_skips_sync_and_writes_no_stamp(self, db):
+    async def test_off_skips_sync_and_writes_no_stamp(self, admin_user, db):
         from app.main import _hardcover_sync_pass
         self._seed(db)
         _toggle("hardcover", False)
@@ -87,23 +96,23 @@ class TestHardcoverSyncPassFeatureGate:
         with patch("app.services.hardcover.sync_reading_statuses", new=AsyncMock()) as sync:
             assert await _hardcover_sync_pass() is False
         sync.assert_not_awaited()
-        assert _stamp(db, "hc_last_sync") is None
+        assert self._user_stamp(db, admin_user) is None
 
     @pytest.mark.asyncio
-    async def test_on_after_off_syncs_and_writes_stamp(self, db):
+    async def test_on_after_off_syncs_and_writes_stamp(self, admin_user, db):
         from app.main import _hardcover_sync_pass
         self._seed(db)
         _toggle("hardcover", False)
         with patch("app.services.hardcover.sync_reading_statuses", new=AsyncMock()) as sync:
             assert await _hardcover_sync_pass() is False
         sync.assert_not_awaited()
-        assert _stamp(db, "hc_last_sync") is None
+        assert self._user_stamp(db, admin_user) is None
 
         _toggle("hardcover", True)
         with patch("app.services.hardcover.sync_reading_statuses", new=AsyncMock()) as sync:
             assert await _hardcover_sync_pass() is True
         sync.assert_awaited_once()
-        assert _stamp(db, "hc_last_sync") is not None
+        assert self._user_stamp(db, admin_user) is not None
 
 
 class TestLoanRemindersFeatureGate:

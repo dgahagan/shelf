@@ -17,7 +17,7 @@ exists to remove.
 
 
 from app.database import _retire_kids_book, _run_migrations, get_db, init_db
-from tests.conftest import _assert_ownership_partition, _insert_item
+from tests.conftest import _assert_ownership_partition, _create_user, _insert_item
 
 
 def _kids(db, title="Kids Book", isbn=None, **kwargs):
@@ -201,6 +201,28 @@ class TestTheTwinMerge:
             assert fresh.execute(
                 "SELECT COUNT(*) AS c FROM reading_log WHERE item_id = ?", (twin,)
             ).fetchone()["c"] == 1
+
+    def test_reading_state_folds_per_user_with_no_user_at_boot(self, db):
+        a = _create_user("alice", "password123", "Alice", "editor")
+        b = _create_user("bob", "password123", "Bob", "editor")
+        isbn = "9789000020119"
+        twin = _insert_item(db, title="The Book", isbn=isbn, media_type="book")
+        kid = _kids(db, title="The Kids Book", isbn=isbn)
+        for user, item, status in ((a["id"], twin, "reading"), (a["id"], kid, "read"),
+                                   (b["id"], kid, "want_to_read")):
+            db.execute(
+                "INSERT INTO user_item_state (user_id, item_id, reading_status) VALUES (?, ?, ?)",
+                (user, item, status),
+            )
+        db.commit()
+
+        init_db()
+
+        with get_db() as fresh:
+            rows = [tuple(r) for r in fresh.execute(
+                "SELECT user_id, item_id, reading_status FROM user_item_state "
+                "ORDER BY user_id")]
+        assert rows == [(a["id"], twin, "reading"), (b["id"], twin, "want_to_read")]
 
     def test_copies_are_renumbered_with_one_primary(self, db):
         isbn = "9789000020072"

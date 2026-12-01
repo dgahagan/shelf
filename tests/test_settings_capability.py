@@ -72,12 +72,18 @@ def test_the_owner_context_holds_no_instance_key(owner_only_client, seen_context
     assert LIBRARY_KEYS <= context.keys()
 
 
-def test_an_owner_gets_working_valuation_and_hardcover_run_controls(owner_only_client):
+def test_an_owner_gets_working_valuation_and_hardcover_run_controls(owner_only_client, owner_only):
+    from app.database import get_db
+    from app.services import user_settings
+    with get_db() as db:  # Hardcover's streams run on the owner's own account (T11, D14)
+        user_settings.put(db, owner_only["id"], "hardcover_token", "owner-token")
     html = owner_only_client.get("/settings").text
-    # The run controls render, enabled: the card root does not read the key.
+    # The run controls render, enabled: valuation's root does not read the key,
+    # and Hardcover's reads the owner's own token, never the instance one.
     assert 'data-testid="valuation-run"' in html
     assert 'data-testid="hc-import"' in html and 'data-testid="hc-export"' in html
-    assert html.count('data-can-manage-key="0"') == 2
+    assert html.count('data-can-manage-key="0"') == 1
+    assert 'data-hc-personal="1"' in html and 'data-testid="hc-connect-notice"' not in html
     assert "data-api-key-saved" not in html and "data-hc-saved" not in html
     # None of the key or token fields is on the page.
     for field in ("isbndb_api_key", "hardcover_token", "clear_isbndb_api_key"):
@@ -88,7 +94,18 @@ def test_an_owner_gets_working_valuation_and_hardcover_run_controls(owner_only_c
 def test_the_run_controls_ignore_the_key_when_the_owner_cannot_manage_it():
     from pathlib import Path
     js = Path("static/js/components-settings.js").read_text()
-    assert js.count("dataset.canManageKey === '0'") == 2
+    # Valuation only: Hardcover's import and export gate on hcPersonal (T11).
+    assert js.count("dataset.canManageKey === '0'") == 1
+    assert js.count("if (!this.hcPersonal) return;") == 2
+
+
+def test_an_owner_without_a_token_of_their_own_gets_the_connect_notice(owner_only_client, monkeypatch):
+    monkeypatch.setenv("HARDCOVER_TOKEN", "instance-token")
+    html = owner_only_client.get("/settings").text
+    assert 'data-testid="hc-import"' in html and 'data-testid="hc-export"' in html
+    assert 'data-hc-personal=""' in html
+    assert html.count('data-testid="hc-connect-notice"') == 2
+    assert "instance-token" not in html
 
 
 def test_a_server_admin_viewer_sees_the_instance_cards_and_no_library_control(

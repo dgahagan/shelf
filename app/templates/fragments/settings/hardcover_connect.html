@@ -1,0 +1,12 @@
+{# Hardcover import / export — the caller has no effective token (Households 2b,
+   T11, decision D14). Both streams run on the caller's own Hardcover account,
+   saved on /account; the instance token on this card is the metadata token
+   and stands in only for the lowest-id server admin. Included once per block.
+   On /account itself (`hc_on_account`) it points up at the token form instead
+   of linking to the page it is on, and hides once a save there takes effect. #}
+{% if not has_personal_hardcover %}
+<p class="text-xs text-shelf-muted mb-3" data-testid="hc-connect-notice"{% if hc_on_account %} x-show="!hcPersonal"{% endif %}>
+    {{ _('Import and export use your own Hardcover account.') }}
+    {% if hc_on_account %}{{ _('Save your token above to use them.') }}{% else %}<a href="{{ base_path }}/account" class="text-shelf-accent2 hover:text-shelf-accent">{{ _('Connect your Hardcover account') }}</a>{% endif %}
+</p>
+{% endif %}

@@ -12,7 +12,7 @@ import asyncio
 from app.routers import hardcover as hc_router
 from app.services import hardcover as hc_svc
 from app.services.item_write import InvalidIsbn, READING_STATUSES
-from tests.conftest import _assert_ownership_partition, _insert_item
+from tests.conftest import _assert_ownership_partition, _insert_item, personal_state
 from tests.test_intake import _install_lock_probe
 
 ASIN = "B00EXAMPLE"
@@ -333,7 +333,7 @@ class TestSyncReadingStatuses:
         would turn a routine Hardcover pull into a 500."""
         assert set(hc_svc.HC_TO_STATUS.values()) <= set(READING_STATUSES)
 
-    def test_updates_reading_status_through_the_funnel(self, db, monkeypatch):
+    def test_updates_reading_status_through_the_funnel(self, reader, db, monkeypatch):
         item_id = _insert_item(
             db, title="Linked Book", isbn=None,
             hardcover_book_id=42, reading_status="want_to_read",
@@ -352,8 +352,8 @@ class TestSyncReadingStatuses:
         result = asyncio.run(hc_svc.sync_reading_statuses("token"))
 
         assert result == {"updated": 1, "unchanged": 0, "total": 1}
-        row = db.execute(
-            "SELECT reading_status, updated_at FROM items WHERE id = ?", (item_id,)
-        ).fetchone()
-        assert row["reading_status"] == "reading"
-        assert row["updated_at"]
+        updated_at = db.execute(
+            "SELECT updated_at FROM items WHERE id = ?", (item_id,)
+        ).fetchone()["updated_at"]
+        assert personal_state(db, item_id)["reading_status"] == "reading"
+        assert updated_at

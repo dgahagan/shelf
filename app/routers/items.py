@@ -9,7 +9,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.responses import StreamingResponse
 
 from app import browse_filters
-from app import i18n
+from app import household, i18n
 from app.i18n import NC_
 from app import nav
 from app.auth import require_role, require_server_admin
@@ -32,7 +32,7 @@ from app.services.item_write import (IdentifierInTrash, ItemValueError,
                                      update_items_fields, validate_item_fields,
                                      validated_location_id)
 from app.services import item_write  # _coerce_owned (bulk update), promote_wishlisted (scan), trash_item (delete)
-from app.services import hardcover, covers
+from app.services import hardcover, covers, user_settings
 from app.services import detect
 from app.services import cover_queue
 from app.services import legacy_book
@@ -1329,8 +1329,8 @@ async def set_reading_status(request: Request, item_id: int, status: str = Form(
                 updates["date_started"] = now_date
             # Log the completed read
             db.execute(
-                "INSERT INTO reading_log (item_id, status, date_started, date_finished) VALUES (?, 'read', ?, ?)",
-                (item_id, old["date_started"], now_date),
+                "INSERT INTO reading_log (item_id, status, date_started, date_finished, user_id) VALUES (?, 'read', ?, ?, ?)",
+                (item_id, old["date_started"], now_date, household.scope_user(db)),
             )
         elif status == "":
             updates["date_started"] = None
@@ -1369,11 +1369,14 @@ async def set_reading_status(request: Request, item_id: int, status: str = Form(
 
 
 async def _push_status_to_hardcover(item_id: int, status: str):
-    """Background task: push reading status change to Hardcover. Inherits the
-    starting request's household scope (asyncio.create_task copies context)."""
+    """Background task: push a status change to the toggling user's Hardcover account.
+    Inherits the request's household and user scope (asyncio.create_task copies context)."""
+    from app.features import feature_enabled
+    if not feature_enabled("hardcover"):
+        return  # turned off: no outbound call, whoever's token it is (diff review M5)
     try:
         with get_db() as db:
-            token = get_setting(db, "hardcover_token") or None
+            token = user_settings.effective_hardcover_token(db, household.scope_user(db)) or None
             item = db.execute(
                 "SELECT hardcover_user_book_id, hardcover_book_id FROM items_live WHERE id = ?", (item_id,)
             ).fetchone()

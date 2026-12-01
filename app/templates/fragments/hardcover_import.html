@@ -1,0 +1,96 @@
+{# Hardcover import, on the caller's own Hardcover account (Households 2b, D14).
+   Rendered inside an `x-data="hardcoverPanel"` root, by the Settings
+   Integrations card and by the Account page (diff review M1: a plain member
+   cannot open Settings). The caller decides who sees it. #}
+<!-- Import from Hardcover -->
+<div class="border-t border-shelf-border pt-4 mt-4" data-testid="hc-import">
+    <h3 class="text-sm font-semibold mb-3">{{ _('Import Library from Hardcover') }}</h3>
+
+    {% include "fragments/settings/hardcover_connect.html" %}
+    <div class="flex flex-wrap gap-x-4 gap-y-1 mb-3">
+        <label class="flex items-center gap-1.5 text-sm text-shelf-muted cursor-pointer">
+            <input type="checkbox" x-model="hcFilter1" class="rounded-sm border-shelf-border bg-shelf-bg text-shelf-accent focus:ring-shelf-accent">
+            {{ _('Want to Read') }}
+        </label>
+        <label class="flex items-center gap-1.5 text-sm text-shelf-muted cursor-pointer">
+            <input type="checkbox" x-model="hcFilter2" class="rounded-sm border-shelf-border bg-shelf-bg text-shelf-accent focus:ring-shelf-accent">
+            {{ _('Reading') }}
+        </label>
+        <label class="flex items-center gap-1.5 text-sm text-shelf-muted cursor-pointer">
+            <input type="checkbox" x-model="hcFilter3" class="rounded-sm border-shelf-border bg-shelf-bg text-shelf-accent focus:ring-shelf-accent">
+            {{ _('Read') }}
+        </label>
+        <label class="flex items-center gap-1.5 text-sm text-shelf-muted cursor-pointer">
+            <input type="checkbox" x-model="hcFilter4" class="rounded-sm border-shelf-border bg-shelf-bg text-shelf-accent focus:ring-shelf-accent">
+            {{ _('Paused') }}
+        </label>
+        <label class="flex items-center gap-1.5 text-sm text-shelf-muted cursor-pointer">
+            <input type="checkbox" x-model="hcFilter5" class="rounded-sm border-shelf-border bg-shelf-bg text-shelf-accent focus:ring-shelf-accent">
+            {{ _('Did Not Finish') }}
+        </label>
+    </div>
+
+    <!-- Overwrite toggle -->
+    <label class="flex items-center gap-2 text-sm text-shelf-muted mb-3 cursor-pointer">
+        <input type="checkbox" x-model="importOverwrite" class="rounded-sm border-shelf-border bg-shelf-bg text-shelf-accent focus:ring-shelf-accent">
+        {{ _('Overwrite existing items with Hardcover data') }}
+    </label>
+
+    <button @click="startImport()"
+            :disabled="importing || !hcPersonal"
+            class="px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors disabled:opacity-50">
+        <span x-show="!importing" x-text="importButtonLabel"></span>
+        <span x-show="importing">{{ _('Importing...') }}</span>
+    </button>
+
+    <!-- Progress bar -->
+    <div x-show="importing && importTotal > 0" class="mt-3">
+        <div class="flex justify-between text-xs text-shelf-muted mb-1">
+            <span x-text="importCurrent + ' / ' + importTotal"></span>
+            <span x-text="importPct"></span>
+        </div>
+        <div class="w-full bg-shelf-bg rounded-full h-2">
+            <div class="bg-shelf-accent rounded-full h-2 transition-all duration-200" :style="'width:' + (importTotal ? (importCurrent/importTotal*100) : 0) + '%'"></div>
+        </div>
+        <p x-show="importLastTitle" class="text-xs text-shelf-muted mt-1 truncate" x-text="importLastTitle"></p>
+    </div>
+
+    <!-- Fetching indicator (before total is known) -->
+    <div x-show="importing && importTotal === 0" class="mt-3">
+        <p class="text-xs text-shelf-muted animate-pulse" x-text="importProgressLabel"></p>
+    </div>
+
+    <!-- Result -->
+    <div x-show="importResult" class="mt-3 text-sm">
+        <template x-if="importResult && importResult.error">
+            <p class="text-shelf-error" x-text="importResult.error"></p>
+        </template>
+        <template x-if="importResult && !importResult.error">
+            <p class="text-shelf-muted">
+                {{ _('Added:') }} <span x-text="importResult.added" class="text-shelf-success"></span>{{ _(', Updated:') }} <span x-text="importResult.updated" class="text-shelf-accent2"></span>{{ _(', Skipped:') }} <span x-text="importResult.skipped"></span>
+                <template x-if="importResult.in_trash > 0">
+                    <span class="text-shelf-muted"> {{ _('· In Trash:') }} <span x-text="importResult.in_trash"></span></span>
+                </template>
+                <template x-if="importResult.errors > 0">
+                    <span class="text-shelf-error"> {{ _('· Errors:') }} <span x-text="importResult.errors"></span></span>
+                </template>
+            </p>
+        </template>
+    </div>
+
+    <!-- Detail log toggle -->
+    <div x-show="importLog.length > 0" class="mt-2">
+        <button @click="showImportLog = !showImportLog" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors">
+            <span x-text="importLogToggle"></span>
+        </button>
+        <div x-show="showImportLog" x-transition class="mt-2 max-h-48 overflow-y-auto bg-shelf-bg rounded-lg p-2 text-xs font-mono space-y-0.5">
+            <template x-for="entry in importLog" :key="entry.i">
+                <div class="flex gap-2">
+                    <span :class="entry.s === 'added' ? 'text-shelf-success' : entry.s === 'updated' ? 'text-shelf-accent2' : entry.s === 'skipped' ? 'text-shelf-muted' : entry.s === 'in_trash' ? 'text-shelf-muted' : 'text-shelf-error'"
+                          x-text="entry.s" class="w-16 shrink-0"></span>
+                    <span class="truncate text-shelf-text" x-text="entry.t"></span>
+                </div>
+            </template>
+        </div>
+    </div>
+</div>

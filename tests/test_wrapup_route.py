@@ -122,13 +122,13 @@ def test_picker_offers_whole_years_and_months_up_to_today():
     assert keys[-1] == "2025-01"
 
 
-def test_picker_starts_at_the_earliest_data_year(db):
+def test_picker_starts_at_the_earliest_data_year(reader, db):
     _insert_item(db, title="Old", isbn="9789030000426", created_at="2026-03-01 00:00:00",
                  reading_status="read", date_finished="2019-06-01")
     assert wrapups.earliest_year(db, TODAY) == 2019
 
 
-def test_picker_on_an_empty_library_is_this_year(db):
+def test_picker_on_an_empty_library_is_this_year(reader, db):
     assert wrapups.earliest_year(db, TODAY) == 2026
 
 

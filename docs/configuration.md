@@ -24,7 +24,7 @@ Set these in your `.env` file next to `docker-compose.yml`, or with `-e` on
 | `SHELF_SESSION_DAYS` | `7` | How long a login lasts, in whole days, `1`–`365`. The window slides: a session in use is renewed once it is past half its length, so someone who opens Shelf every few days is never logged out. A value that is not a whole number in range logs a warning at startup and uses 7. Existing sessions keep their old expiry until their next renewal |
 | `SHELF_ENCRYPTION_KEY` | *(auto)* | Key for API credentials stored in the database. If unset, generated at `data/encryption.key`. Set it (`openssl rand -hex 32`) so the data directory alone can't decrypt credentials |
 | `DATA_DIR` | `/data` | Where the database, covers and certs live. Only relevant outside Docker |
-| `SHELF_I18N` | *(unset — on)* | The translated interface is on: each user's Language choice in the Account dialog, else the browser's language, else `SHELF_DEFAULT_LANGUAGE`. Text not yet translated shows in English. `off` (or `0`, `false`, `no`) keeps Shelf in English for everyone and hides the picker |
+| `SHELF_I18N` | *(unset — on)* | The translated interface is on: each user's Language choice on the Account page, else the browser's language, else `SHELF_DEFAULT_LANGUAGE`. Text not yet translated shows in English. `off` (or `0`, `false`, `no`) keeps Shelf in English for everyone and hides the picker |
 | `SHELF_DEFAULT_LANGUAGE` | *(unset)* | The language for a user who has not picked one and whose browser asks for none Shelf has (`de`, `it`, `zh_Hans`). Unset means English. |
 | `SHELF_DISABLE_RATE_LIMIT` | *(unset)* | Turns off rate limiting — the per-IP limit, the sign-in limit and the per-token limit on `/api/v1`. For tests and local development only |
 | `SHELF_DISABLE_PRICE_ALERTS` | *(unset)* | Stops the nightly wishlist price-alert check from starting, so it never calls ISBNdb. For tests only — the test suite sets it; leave it unset in production |
@@ -95,7 +95,7 @@ priority** over anything stored:
 
 | Variable | Setting |
 |---|---|
-| `HARDCOVER_TOKEN` | Hardcover API token |
+| `HARDCOVER_TOKEN` | Hardcover **metadata** token (lookups, series, synopses, Discover, release radar). It also acts as the lowest-id server admin's own Hardcover account until they save one on the Account page; every other reader's sync uses the token they saved there, which this never replaces |
 | `GOOGLE_BOOKS_API_KEY` | Optional Google Books API key; anonymous lookups remain available when unset |
 | `ABS_URL`, `ABS_TOKEN` | Audiobookshelf server URL and API token |
 | `ABS_PUBLIC_URL` | Optional browser-facing Audiobookshelf URL, for **Listen** / **Read** links only. Set it when `ABS_URL` is an internal Docker or LAN address |
@@ -140,6 +140,8 @@ lives. Who sees what:
 - A library's **owner** sees every card marked *library*. These act on the
   library they are looking at.
 - Members and viewers cannot open Settings.
+- Settings that belong to one **person** are not in Settings at all. Each
+  user sets them on their own [Account page](#account-settings).
 
 A tab shows only when it holds a card you can see. **Users** and **Features**
 are server admins only.
@@ -154,7 +156,7 @@ are server admins only.
 | **Borrowers** | library | People you lend to. Deleting a borrower keeps their loan history |
 | **Tags** | library | Rename, scope and delete tags. See [Settings → Tags](user-guide/settings.md#tags) |
 | **Game Platforms** | server | The platform list used for video games — 30 built in, add your own |
-| **Lending** | server | "Overdue after N days" for loans without a due date (0 disables). Notification URL (ntfy topic or JSON webhook) for the daily overdue digest, the wishlist price-drop digest and the release-radar digest, with a **Send test** button |
+| **Lending** | server | "Overdue after N days" for loans without a due date (0 disables). The server-wide notification URL (ntfy topic or JSON webhook) for the wishlist price-drop digest, the release-radar digest and the overdue loans no lender's own URL takes, with a **Send test** button. See [Lending → Reminders](user-guide/lending.md#reminders) |
 | **Buy links** | server | Your own affiliate tags for the [buy links](user-guide/wishlist-and-store-mode.md#buy-links): `buy_links_bookshop_id` (digits, up to 12), `buy_links_bookshop_host` (`bookshop.org` or `uk.bookshop.org`), `buy_links_amazon_tag` (letters, digits and hyphens, up to 40) and `buy_links_amazon_host` (one of ten Amazon marketplaces, default `www.amazon.com`). A blank tag turns that store off. Not secrets: they are shown as saved |
 | **Trash** | server | "Prompt to empty Trash after N days" (`trash_retention_days`, default 180; 0 never prompts). Past the window, each library's owners see a dismissable banner linking to the expired rows; nothing is deleted automatically. See [Trash](user-guide/items.md#trash) |
 
@@ -163,7 +165,7 @@ are server admins only.
 | Card | Who | Options |
 |---|---|---|
 | **Audiobookshelf Sync** | server | Server URL, optional browser URL, API token, **Test**, per-library include/exclude, sync interval, manual sync |
-| **Hardcover** | server; import and export: library | API token, import your Hardcover library, reading-status sync direction and schedule, export to Hardcover. Its **Release radar** block sets the series checked per day (`release_radar_cap`, 1–200, default 50) and shows the last run. See [Series → Watching for new volumes](user-guide/series.md#watching-for-new-volumes) |
+| **Hardcover** | server; import and export: library | The metadata token, the reading-status sync schedule (one for everyone), import your Hardcover library, export to Hardcover. Import and export run on the owner's own Hardcover account, connected on their Account page, which also offers them to members; each reader's sync runs on their own. See [Integrations → Hardcover](user-guide/integrations.md#hardcover). Its **Release radar** block sets the series checked per day (`release_radar_cap`, 1–200, default 50) and shows the last run. See [Series → Watching for new volumes](user-guide/series.md#watching-for-new-volumes) |
 | **Collection Valuation** | server; **valuate all**: library | ISBNdb API key, valuate all / test key. Its **Price alerts** block sets the drop threshold (`price_alert_threshold_pct`, 1–100, default 15) and books checked per night (`price_alert_nightly_cap`, 1–500, default 100), and shows the last run. See [Price alerts](user-guide/wishlist-and-store-mode.md#price-alerts) |
 | **Google Books** | server | Optional API key, **Test Key**. Authenticates the Google Books requests Shelf already makes; keyless access stays enabled without it |
 | **Movie Database (TMDb)** | server | API key for DVD / Blu-ray lookups, for **Find cover** on a DVD, and for the lookup a Photo Intake row typed DVD runs when you confirm it |
@@ -269,8 +271,18 @@ pause.
 
 ## Account settings
 
-Every user (any role) can change their own display name and password, and
-manage their own API tokens, from the account menu — not from Settings.
+Every user (any role) has an **Account page** — account menu → **Account** —
+not part of Settings. On it they change their own display name, language and
+password, and manage their own API tokens. Two settings there are personal
+credentials, stored encrypted and shown write-only, like the keys in
+Settings:
+
+| Setting | Who | What it does |
+|---|---|---|
+| **Hardcover** token | every role | The reader's own Hardcover account. Their reading-status sync, **Push to Hardcover**, and Hardcover import and export run on it. See [Integrations → Hardcover](user-guide/integrations.md#hardcover) |
+| **Notifications** URL and format | owners and members of any library | An ntfy topic or JSON webhook for the overdue reminders of the loans they make. See [Lending → Reminders](user-guide/lending.md#reminders) |
+
+See [Users & roles → The Account page](user-guide/users-and-roles.md#the-account-page).
 
 ## Where things are *not* configurable
 

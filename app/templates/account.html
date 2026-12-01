@@ -1,0 +1,258 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Account') }} — Shelf{% endblock %}
+{% block content %}
+<div class="max-w-xl mx-auto">
+    <div class="mb-6">
+        <h1 class="text-2xl font-bold">{{ _('Account') }}</h1>
+        <p class="text-sm text-shelf-muted mt-1">{{ _('Manage your profile and sign-in details') }}</p>
+    </div>
+
+    <div x-data="accountModal" data-display-name="{{ user.display_name or user.username }}" data-language="{{ user.language or '' }}">
+    <section class="bg-shelf-card border border-shelf-border rounded-xl p-6 mb-6" data-testid="account-section-profile">
+        <h2 class="text-lg font-bold">{{ _('Profile') }}</h2>
+        <div class="mt-4">
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Username') }}</label>
+                    <input type="text" value="{{ user.username }}" disabled
+                           class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-muted cursor-not-allowed">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Display Name') }}</label>
+                    <input x-model="displayName" type="text"
+                           class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Role') }}</label>
+                    <input type="text" value="{{ _(household.role_label) if household else '' }}" disabled
+                           class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-muted cursor-not-allowed">
+                </div>
+                {% if i18n_enabled() %}
+                <div>
+                    <label for="account-language" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Language') }}</label>
+                    {# Saves on change and reloads: the whole page has to re-render in the new language. #}
+                    <select id="account-language" x-model="language" @change="saveLanguage()" data-testid="account-language"
+                            class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
+                        <option value="">{{ _('Automatic (browser language)') }}</option>
+                        {% for code, name in language_names.items() %}
+                        <option value="{{ code }}">{{ name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+                <template x-if="nameResult">
+                    <p data-testid="account-name-result" :class="nameResult.ok ? 'text-shelf-success' : 'text-shelf-error'" class="text-sm" x-text="nameResult.message"></p>
+                </template>
+                <button type="button" @click="saveName()" :disabled="nameSaving || !displayName.trim()"
+                        class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors disabled:opacity-50">
+                    {{ _('Save') }}
+                </button>
+            </div>
+
+        </div>
+    </section>
+
+    <section class="bg-shelf-card border border-shelf-border rounded-xl p-6 mb-6" data-testid="account-section-password">
+        <h2 class="text-lg font-bold">{{ _('Password') }}</h2>
+        <div class="mt-4">
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Current Password') }}</label>
+                    <input x-model="current" type="password"
+                           class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-shelf-muted mb-1">{{ _('New Password') }}</label>
+                    <input x-model="newPw" type="password"
+                           class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
+                    <p x-show="tooShort" class="text-shelf-error text-xs mt-1">{{ _('Must be at least 8 characters') }}</p>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Confirm New Password') }}</label>
+                    <input x-model="confirm" type="password"
+                           class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent"
+                           :class="mismatch ? 'border-shelf-error' : ''">
+                    <p x-show="mismatch" class="text-shelf-error text-xs mt-1">{{ _('Passwords do not match') }}</p>
+                </div>
+                <template x-if="pwResult">
+                    <p data-testid="account-password-result" :class="pwResult.ok ? 'text-shelf-success' : 'text-shelf-error'" class="text-sm" x-text="pwResult.message"></p>
+                </template>
+                <button type="button" @click="savePw()" :disabled="!current || !newPw || mismatch || tooShort || pwSaving"
+                        class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors disabled:opacity-50">
+                    {{ _('Change Password') }}
+                </button>
+            </div>
+
+        </div>
+    </section>
+    </div>
+
+    {% if feature_on('api') %}
+    <section class="bg-shelf-card border border-shelf-border rounded-xl p-6 mb-6" data-testid="account-section-tokens">
+        <h2 class="text-lg font-bold">{{ _('API tokens') }}</h2>
+        <div class="mt-4">
+            <div x-data="apiTokensPanel" data-testid="api-tokens-pane" class="space-y-4">
+                <p class="text-xs text-shelf-muted">{{ _('Read-only tokens for dashboards and scripts. A token reads <code>/api/v1</code> only, and never more than a viewer can see.') }}</p>
+                <div class="flex flex-wrap gap-2">
+                    <input x-model="newName" type="text" maxlength="64" placeholder="{{ _('Token name, e.g. homepage') }}" data-testid="api-token-name-input"
+                           class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
+                    <button type="button" @click="create()" :disabled="creating || !newName.trim()" data-testid="api-token-create"
+                            class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors disabled:opacity-50">
+                        {{ _('Create') }}
+                    </button>
+                </div>
+                <template x-if="result">
+                    <p :class="result.ok ? 'text-shelf-success' : 'text-shelf-error'" class="text-sm" data-testid="api-token-result" x-text="result.message"></p>
+                </template>
+                <template x-if="created">
+                    <div class="space-y-2 rounded-lg border border-shelf-border bg-shelf-bg p-3" data-testid="api-token-created">
+                        <p class="text-sm font-medium">{{ _('This is the only time the token is shown.') }}</p>
+                        <div class="flex flex-wrap gap-2">
+                            <input type="text" readonly :value="created.token" x-ref="plaintext" @focus="selectPlaintext()" data-testid="api-token-plaintext"
+                                   class="flex-1 min-w-0 bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-xs font-mono text-shelf-text">
+                            <button type="button" @click="copy()" data-testid="api-token-copy"
+                                    class="px-3 py-2 border border-shelf-border rounded-lg text-sm hover:bg-shelf-hover transition-colors"
+                                    x-text="copyLabel">{{ _('Copy') }}</button>
+                        </div>
+                    </div>
+                </template>
+                <p x-show="loaded && !tokens.length" class="text-sm text-shelf-muted" data-testid="api-tokens-empty">{{ _('No tokens yet.') }}</p>
+                <ul class="divide-y divide-shelf-border" x-show="tokens.length">
+                    <template x-for="t in tokens" :key="t.id">
+                        <li class="flex flex-wrap items-center justify-between gap-2 py-2" data-testid="api-token-row">
+                            <div class="min-w-0">
+                                <p class="text-sm font-medium break-all" data-testid="api-token-name" x-text="t.name"></p>
+                                <p class="text-xs text-shelf-muted">
+                                    <span class="font-mono" x-text="t.prefix + '…'"></span>
+                                    · <span x-show="t.household_name" data-testid="api-token-library" x-text="t.household_name"></span><span x-show="!t.household_name" data-testid="api-token-no-library">{{ _('no library') }}</span>
+                                    · {{ _('created') }} <span x-text="when(t.created_at)"></span>
+                                    · {{ _('last used') }} <span x-text="when(t.last_used_at)"></span>
+                                </p>
+                            </div>
+                            <button type="button" @click="revoke(t.id, t.name)" data-testid="api-token-revoke"
+                                    class="px-3 py-1 text-xs border border-shelf-border rounded-lg text-shelf-muted hover:text-white hover:bg-shelf-hover transition-colors">
+                                {{ _('Revoke') }}
+                            </button>
+                        </li>
+                    </template>
+                </ul>
+            </div>
+        </div>
+    </section>
+    {% endif %}
+
+    <section class="bg-shelf-card border border-shelf-border rounded-xl p-6 mb-6" data-testid="account-section-hardcover"
+             x-data="hardcoverAccount" data-hc-saved="{{ '1' if hc_saved else '' }}" data-hc-effective="{{ '1' if hc_effective else '' }}"
+             data-placeholder-saved="{{ _('Saved — leave blank to keep') }}" data-placeholder-empty="{{ _('Your Hardcover API token') }}">
+        <h2 class="text-lg font-bold">Hardcover</h2>
+        <p class="text-sm text-shelf-muted mt-1">{{ _('Reading-status sync, push, import and export use this Hardcover account. Each reader connects their own.') }}</p>
+        {% if not feature_on('hardcover') %}
+        <p class="text-xs text-shelf-muted mt-2" data-testid="feature-off-note" data-feature="hardcover">{{ _('Turned off by the server administrator.') }} {{ _('You can still save a token for when it is turned back on.') }}</p>
+        {% endif %}
+        {# The stand-in admin alone can be effective with nothing saved (D12).
+           Rendered for them even while their own token is saved, so a Remove
+           that brings the server's token back shows it again (diff review m2). #}
+        {% if hc_may_stand_in %}
+        <p class="text-xs text-shelf-muted mt-2" data-testid="account-hardcover-stand-in" x-show="effective && !saved"{% if not hc_stand_in %} x-cloak{% endif %}>{{ _("The server's Hardcover token is in use for your account until you save your own.") }}</p>
+        {% endif %}
+        <form @submit.prevent="save()" class="mt-4 space-y-3">
+            <div>
+                <label for="account-hardcover-token" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('API Token') }}</label>
+                <div class="flex gap-2">
+                    <input type="password" id="account-hardcover-token" name="hardcover_token" x-model="token" :placeholder="placeholder"
+                           autocomplete="new-password" data-testid="account-hardcover-token"
+                           class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
+{% if feature_on('hardcover') %}
+                                        <button type="button" @click="test()" :disabled="testing || !canTest" data-testid="account-hardcover-test"
+                            class="px-3 py-2 border border-shelf-border rounded-lg text-sm hover:bg-shelf-hover transition-colors disabled:opacity-50 whitespace-nowrap shrink-0">
+                        <span x-show="!testing">{{ _('Test') }}</span>
+                        <span x-show="testing">{{ _('Testing...') }}</span>
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+            <template x-if="testResult && testResult.ok">
+                <p class="text-sm" data-testid="account-hardcover-test-result">{{ _('Connected as') }} <span x-text="testResult.username"></span></p>
+            </template>
+            <template x-if="testResult && !testResult.ok">
+                <p class="text-sm text-shelf-error" data-testid="account-hardcover-test-result" x-text="testResult.message"></p>
+            </template>
+            <template x-if="result">
+                <p class="text-sm" data-testid="account-hardcover-result" x-text="result.message"></p>
+            </template>
+            <div class="flex flex-wrap gap-2">
+                <button type="submit" :disabled="saving || !token.trim()" data-testid="account-hardcover-save"
+                        class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors disabled:opacity-50">
+                    {{ _('Save') }}
+                </button>
+                <button type="button" x-show="saved" @click="remove()" :disabled="saving" data-testid="account-hardcover-remove"
+                        class="px-4 py-2 border border-shelf-border rounded-lg text-sm text-shelf-muted hover:bg-shelf-hover transition-colors disabled:opacity-50">
+                    {{ _('Remove') }}
+                </button>
+            </div>
+        </form>
+    </section>
+
+    {% if hc_streams and feature_on('hardcover') %}
+    {# Import and export run on the reader's own Hardcover account, into the
+       active library, under the streams' editor gate. They also stay on the
+       Settings Integrations card; this is the path for a member who cannot
+       open Settings (diff review M1). #}
+    <section class="bg-shelf-card border border-shelf-border rounded-xl p-6 mb-6" data-testid="account-section-hardcover-library"
+             x-data="hardcoverPanel" data-hc-personal="{{ '1' if has_personal_hardcover else '' }}">
+        <h2 class="text-lg font-bold">{{ _('Hardcover import and export') }}</h2>
+        {% include "fragments/hardcover_import.html" %}
+        {% include "fragments/hardcover_export.html" %}
+    </section>
+    {% endif %}
+
+    {% if may_set_notify_url %}
+    <section class="bg-shelf-card border border-shelf-border rounded-xl p-6 mb-6" data-testid="account-section-notify"
+             x-data="notifyAccount" data-notify-saved="{{ '1' if notify_saved else '' }}" data-notify-format="{{ notify_format }}"
+             data-placeholder-saved="{{ _('Saved — leave blank to keep') }}" data-placeholder-empty="https://ntfy.sh/your-private-topic">
+        <h2 class="text-lg font-bold">{{ _('Notifications') }}</h2>
+        <p class="text-sm text-shelf-muted mt-1">{{ _('Overdue reminders for the loans you make are sent here. Without one, they go to the server-wide notification URL.') }}</p>
+        {% if not feature_on('lending') %}
+        <p class="text-xs text-shelf-muted mt-2" data-testid="feature-off-note" data-feature="lending">{{ _('Lending is turned off, so no reminders are sent.') }}</p>
+        {% endif %}
+        <form @submit.prevent="save()" class="mt-4 space-y-3">
+            <div>
+                <label for="account-notify-url" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Notification URL (ntfy topic or webhook)') }}</label>
+                <div class="flex flex-wrap gap-2">
+                    <select id="account-notify-format" name="notify_format" x-model="format" data-testid="account-notify-format"
+                            aria-label="{{ _('Format') }}"
+                            class="shrink-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text">
+                        <option value="ntfy" {% if notify_format == 'ntfy' %}selected{% endif %}>{{ _('ntfy') }}</option>
+                        <option value="webhook" {% if notify_format == 'webhook' %}selected{% endif %}>{{ _('Webhook (JSON)') }}</option>
+                    </select>
+                    <input type="text" id="account-notify-url" name="notify_url" x-model="url" :placeholder="placeholder"
+                           autocomplete="off" data-testid="account-notify-url"
+                           class="basis-full sm:flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
+                    <button type="button" @click="test()" :disabled="testing || !canTest" data-testid="account-notify-test"
+                            class="px-3 py-2 border border-shelf-border rounded-lg text-sm hover:bg-shelf-hover transition-colors disabled:opacity-50 whitespace-nowrap shrink-0">
+                        <span x-show="!testing">{{ _('Test') }}</span>
+                        <span x-show="testing">{{ _('Sending...') }}</span>
+                    </button>
+                </div>
+            </div>
+            <template x-if="testResult">
+                <p class="text-sm" :class="testResult.ok ? 'text-shelf-success' : 'text-shelf-error'" data-testid="account-notify-test-result" x-text="testResult.message"></p>
+            </template>
+            <template x-if="result">
+                <p class="text-sm" :class="result.ok ? '' : 'text-shelf-error'" data-testid="account-notify-result" x-text="result.message"></p>
+            </template>
+            <div class="flex flex-wrap gap-2">
+                <button type="submit" :disabled="saving" data-testid="account-notify-save"
+                        class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors disabled:opacity-50">
+                    {{ _('Save') }}
+                </button>
+                <button type="button" x-show="saved" @click="remove()" :disabled="saving" data-testid="account-notify-remove"
+                        class="px-4 py-2 border border-shelf-border rounded-lg text-sm text-shelf-muted hover:bg-shelf-hover transition-colors disabled:opacity-50">
+                    {{ _('Remove') }}
+                </button>
+            </div>
+        </form>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

@@ -789,29 +789,46 @@ def page(live_server, browser, setup_admin):
 # ---------------------------------------------------------------------------
 
 
-def insert_reading_log(data_dir: Path, item_id: int, count: int = 1) -> None:
-    """Insert `count` completed-read rows for an item in the E2E SQLite DB."""
+def insert_reading_log(data_dir: Path, item_id: int, count: int = 1, user_id: int | None = None) -> None:
+    """Insert `count` completed-read rows for an item in the E2E SQLite DB,
+    owned by `user_id` (default: the lowest-id user)."""
     db_path = data_dir / "shelf.db"
     conn = sqlite3.connect(str(db_path))
     try:
+        if user_id is None:
+            user_id = _lowest_user_id(conn)
         for _ in range(count):
             conn.execute(
-                "INSERT INTO reading_log (item_id, status, date_started, date_finished) "
-                "VALUES (?, 'read', '2026-01-01', '2026-01-15')",
-                (item_id,),
+                "INSERT INTO reading_log (item_id, status, date_started, date_finished, user_id) "
+                "VALUES (?, 'read', '2026-01-01', '2026-01-15', ?)",
+                (item_id, user_id),
             )
         conn.commit()
     finally:
         conn.close()
 
 
-def insert_item(data_dir: Path, wishlisted: bool = False, **kwargs) -> int:
+_PERSONAL = ("reading_status", "date_started", "date_finished", "hardcover_user_book_id")
+
+
+def _lowest_user_id(conn) -> int | None:
+    row = conn.execute("SELECT MIN(id) FROM users").fetchone()
+    return row[0] if row else None
+
+
+def insert_item(data_dir: Path, wishlisted: bool = False, state_user: int | None = None, **kwargs) -> int:
     """Insert a test item directly into the E2E SQLite DB; return its id.
 
     `wishlisted=True` adds wishlist membership after the INSERT, on this
     same connection; it is a keyword of this helper, not a column, so it
     never reaches the statement. `owned=0` alone is a legal "neither" state
     — pass `wishlisted=True` explicitly for a wishlist seed.
+
+    Personal kwargs (`reading_status`, `date_started`, `date_finished`,
+    `hardcover_user_book_id`) are one reader's state: they land in
+    `user_item_state` for `state_user`, default the lowest-id user. Seed after
+    the page has signed in (the setup wizard creates the first user).
+    The frozen physical columns on `items` are never written.
     """
     db_path = data_dir / "shelf.db"
     fields = {
@@ -820,12 +837,28 @@ def insert_item(data_dir: Path, wishlisted: bool = False, **kwargs) -> int:
         "source": "test",
         **kwargs,
     }
+    personal = {k: fields.pop(k) for k in _PERSONAL if k in fields}
+    personal = {k: v for k, v in personal.items() if v is not None}
     cols = ", ".join(fields.keys())
     placeholders = ", ".join("?" for _ in fields)
     conn = sqlite3.connect(str(db_path))
     conn.row_factory = sqlite3.Row
     try:
+        if personal and state_user is None:
+            state_user = _lowest_user_id(conn)
+            if state_user is None:
+                raise AssertionError(
+                    "insert_item was given reading state (%s) but the E2E database has no user "
+                    "to own it: sign in (authed_page) before seeding, or pass state_user=<id>."
+                    % ", ".join(sorted(personal))
+                )
         cur = conn.execute(f"INSERT INTO items ({cols}) VALUES ({placeholders})", list(fields.values()))
+        if personal:
+            conn.execute(
+                f"INSERT INTO user_item_state (user_id, item_id, {', '.join(personal)}) "
+                f"VALUES (?, ?, {', '.join('?' for _ in personal)})",
+                [state_user, cur.lastrowid, *personal.values()],
+            )
         if wishlisted:
             conn.execute(
                 "INSERT OR IGNORE INTO list_items (list_id, item_id) "
@@ -838,17 +871,42 @@ def insert_item(data_dir: Path, wishlisted: bool = False, **kwargs) -> int:
         conn.close()
 
 
-def scoped_connect(db_path, household_id: int = 1):
+def personal_state(data_dir: Path, item_id: int, user_id: int | None = None) -> dict | None:
+    """One user's four personal values for an item (default: the lowest-id user).
+
+    Read from `user_item_state`; no row for that user reads all None. None
+    when the item does not exist.
+    """
+    conn = sqlite3.connect(str(data_dir / "shelf.db"))
+    conn.row_factory = sqlite3.Row
+    try:
+        if not conn.execute("SELECT 1 FROM items WHERE id = ?", (item_id,)).fetchone():
+            return None
+        if user_id is None:
+            user_id = _lowest_user_id(conn)
+        row = conn.execute(
+            f"SELECT {', '.join(_PERSONAL)} FROM user_item_state "
+            "WHERE user_id = ? AND item_id = ?", (user_id, item_id)
+        ).fetchone()
+        return dict(row) if row else dict.fromkeys(_PERSONAL)
+    finally:
+        conn.close()
+
+
+def scoped_connect(db_path, household_id: int = 1, user_id: int | None = None):
     """A raw connection to the server's database, scoped to one household.
 
     For seed helpers that call an app service directly (author_index), which
     reads through the household scope like the routes do (Households 1a).
     `get_db()` gives every app connection a TEMP `_scope`; a bare
-    `sqlite3.connect` has none, so the service would see nothing.
+    `sqlite3.connect` has none, so the service would see nothing. Pass
+    `user_id` when the service reads or writes personal state (Households 2b).
     """
     conn = sqlite3.connect(str(db_path))
-    conn.execute("CREATE TEMP TABLE IF NOT EXISTS _scope(household_id INTEGER)")
-    conn.execute("INSERT INTO temp._scope (household_id) VALUES (?)", (household_id,))
+    conn.execute("CREATE TEMP TABLE IF NOT EXISTS _scope(household_id INTEGER, user_id INTEGER)")
+    conn.execute(
+        "INSERT INTO temp._scope (household_id, user_id) VALUES (?, ?)", (household_id, user_id)
+    )
     conn.commit()
     return conn
 

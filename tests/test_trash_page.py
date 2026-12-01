@@ -281,7 +281,7 @@ def test_filtering_to_expired_with_none_expired_renders_the_filtered_empty_state
 # --- Account menu --------------------------------------------------------------
 
 def _panel(html: str) -> str:
-    return html.split('data-testid="account-menu-panel"', 1)[1].split("<!-- Account Modal -->", 1)[0]
+    return html.split('data-testid="account-menu-panel"', 1)[1].split("<!-- /account-menu-panel -->", 1)[0]
 
 
 def _heading(text: str) -> str:

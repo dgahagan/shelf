@@ -354,3 +354,13 @@ def test_a_trashed_issue_in_another_household_is_no_duplicate(two_households):
         assert periodical_records.find_duplicate_issue(db, h1["publication"], **kwargs) is None
     with household.household_scope(1), get_db() as db:
         assert periodical_records.find_duplicate_issue(db, h1["publication"], **kwargs) == issue
+
+
+def test_the_account_page_is_walked_and_shows_no_other_household(two_households):
+    """T10: /account is a parameterless GET, so the walk covers it; it renders
+    the caller's own profile and no library data."""
+    assert ("GET", "/account") in set(_routes())
+    assert "/account" not in INSTANCE_WIDE | PUBLIC | NOT_WALKED
+    resp = _request(two_households["client"], "GET", "/account")
+    assert resp.status_code == 200
+    assert not _leaks(resp.text, H1_MARKERS)

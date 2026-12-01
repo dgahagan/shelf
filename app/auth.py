@@ -442,6 +442,18 @@ def require_server_admin():
     return _dependency
 
 
+def may_set_notify_url(user: dict | None) -> bool:
+    """Whether `user` may save or test their own notify URL (Households 2b, D17).
+
+    True when any of their libraries — not only the active one — makes them an
+    owner or a member. A viewer has no event that involves them (they cannot
+    lend), and this keeps the outbound-POST surface to the people Dan named.
+    Read from the memberships resolved on this request, so a change takes
+    effect on the next one (G120).
+    """
+    return any(h.get("role") in ("owner", "member") for h in (user or {}).get("households") or ())
+
+
 def require_settings_access():
     """FastAPI dependency factory: the Settings page itself.
 

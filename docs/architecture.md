@@ -108,8 +108,9 @@ Middleware, outermost first (`app/main.py`):
    role, and is served `Cache-Control: private, no-cache` so no shared cache
    keeps a copy.
    Auth also opens the request's **household scope** (see *Households*
-   below): its first statement clears the `current_household` contextvar,
-   and once the user resolves it sets the active library. A signed-in user
+   below): its first statement clears the `current_household` and
+   `current_user` contextvars, and once the user resolves it sets the active
+   library and the signed-in user. A signed-in user
    with no membership gets `403` everywhere but the auth paths (`/logout`
    stays reachable) and `/join/`: a page navigation gets the standalone
    `no_library.html` page, in the user's saved language; an `/api/` or htmx
@@ -119,7 +120,7 @@ Middleware, outermost first (`app/main.py`):
    its own list, `_SKIP_CSRF_PREFIXES`; the two hold the same prefixes today,
    and are separate constants so that editing one is a decision about one. All of this runs unless `SHELF_I18N`
    is an off-word (`i18n.enabled()`); then every request stays English and the
-   Account dialog hides the picker.
+   Account page hides the picker.
 5. **CSRF** — first a **fetch-metadata gate**, then the double-submit token.
    The gate refuses (`403 Cross-site request refused`) a request that a page
    on another site, subdomain or port started, when it mutates (any path,
@@ -293,7 +294,7 @@ surface, every route declaring a `response_model`, which a test enforces) and
 `app/routers/api_tokens.py` (`/api/tokens`: list own and create, viewer;
 revoke own, viewer, or any, server admin; `GET /api/tokens/all`, server
 admin). Its client
-components are the account modal's `apiTokensPanel` and Settings → Users'
+components are the Account page's `apiTokensPanel` and Settings → Users'
 `adminTokensPanel`. It starts **off on upgrade**: migration 53 writes
 `feature.api = '0'` with `INSERT OR IGNORE … WHERE EXISTS (SELECT 1 FROM
 users)`. On a fresh install `users` does not exist yet when the numbered
@@ -400,8 +401,10 @@ deleted. Deleting an account removes it from every library.
 unscoped connection reads nothing.**
 
 - **The scope is per connection.** `get_db()` creates a TEMP table `_scope`
-  on every connection and copies the `current_household` contextvar into it
-  (`app/household.py`), once, when the connection opens. Every scoped view
+  on every connection and copies the `current_household` and `current_user`
+  contextvars into its one row, `(household_id, user_id)`
+  (`app/household.py`), once, when the connection opens. The user rides only
+  with a household; `set_scope` leaves it NULL. Every scoped view
   filters on `household_id = (SELECT household_id FROM temp._scope)`, so a
   connection opened with no household sees an empty library. That is why
   `household_scope(hid)` must *enclose* the `get_db()` it means to scope: a
@@ -413,7 +416,8 @@ unscoped connection reads nothing.**
   memberships on every request; the `shelf_library` cookie only picks among
   them). A bearer request: the library the token was made in. A share link: the token
   is resolved on a connection of its own, then the page's reads run inside
-  the link's household. A background pass: it reads every household id,
+  the link's household, with no user. A bearer request carries the token's
+  owner as its user. A background pass: it reads every household id,
   then runs its body once per household inside `household_scope(hid)`; its
   cadence check, stamp and summary stay instance-wide, outside the loop. A
   queued cover job carries the household it was queued under. The boot
@@ -455,6 +459,44 @@ unscoped connection reads nothing.**
   `tests/test_household_isolation.py` walks every registered route as a
   second household and fails on a route it cannot classify.
 
+**Personal state: the scope's user.** Four item columns are each user's own,
+not the item's: `reading_status`, `date_started`, `date_finished` and
+`hardcover_user_book_id` (`household.PERSONAL_ITEM_COLUMNS`). They live in
+`user_item_state`, one row per `(user_id, item_id)`.
+
+- **Reads need no change at the call site.** `items_live` is built per
+  connection from `PRAGMA table_info(items)` (`_items_live_sql` in
+  `app/database.py`), and each personal column is a correlated subquery on
+  `user_item_state` for `(SELECT user_id FROM temp._scope)`, under the
+  column's own name and in its own place. So every reader of `items_live`
+  reads its own user's status. With no user in scope — a share page, a
+  background connection outside `user_scope`, a migration — the four read
+  NULL. Correlated subqueries rather than a `LEFT JOIN`: a view that is itself
+  a join is materialised on the right side of the outer joins that read it
+  (tag counts, the scan log); a one-table view flattens everywhere. The view
+  is rebuilt on the boot connection after the migrations, so a column a
+  migration adds joins it there too.
+- **The physical columns are frozen.** They keep their pre-upgrade values,
+  nothing reads them through the view, and nothing writes them. The
+  write funnel (`item_write.update_item_fields`, `update_items_fields`,
+  `insert_item`) peels the personal fields off and upserts them into the
+  scope user's `user_item_state` row; a `None` clears that user's column and
+  no one else's. A personal write with no user in scope raises
+  `household.UserScopeMissing` before the funnel's first write, so a
+  background writer of reading state needs `user_scope(uid)` as well as
+  `household_scope(hid)`, both enclosing its `get_db()`. `make check-deleted`
+  refuses any SQL `UPDATE items` or `INSERT INTO items` that names a personal
+  column.
+- **Reading history is personal too.** `reading_log.user_id` names whose entry
+  it is; `get_reading_history` returns the scope user's rows only, and the
+  status toggle stamps the user. A merge folds `user_item_state` per user
+  (the kept item's non-empty row wins; an all-NULL row of its is replaced)
+  and moves every log row to the kept item, each keeping its user.
+- **What stays the library's:** everything else on an item — tags, the
+  wishlist (`list_items`), copies, loans, series. A status change still stamps
+  `items.updated_at`, so one member's toggle moves the item in every member's
+  "recently updated" order.
+
 ## Data
 
 SQLite in WAL mode at `data/shelf.db`, accessed with the stdlib `sqlite3`
@@ -472,11 +514,23 @@ choosing ordered indexes; a boot with nothing to migrate writes nothing.
 Main tables: `items` (everything — books, discs, games; ~38 columns incl.
 `media_type`, `owned`, `reading_status`, `series_name`/`position`/`label`,
 `location_id`, value columns, language, external ids), `item_copies`,
-`locations`, `borrowers` + `checkouts`, `tags` (`name` unique NOCASE within a household, plus a
+`locations`, `borrowers` + `checkouts` (`lent_by`, the user who made the
+loan, `ON DELETE SET NULL`; NULL means "lender unknown" and nothing else —
+every loan made before the column existed, and every loan an archive
+imports), `tags` (`name` unique NOCASE within a household, plus a
 nullable `media_type` **scope**) + `item_tags`, `authors` + `item_authors`
 (the author index, below), `series_meta` (Hardcover
-completeness), `reading_log`, `users` (with `is_server_admin`, the instance
-flag, and `role`, a legacy mirror; see *Households*), `households` +
+completeness), `reading_log` (with `user_id`, whose entry it is, `ON DELETE
+CASCADE`), `user_item_state` (one user's `reading_status`, `date_started`,
+`date_finished` and `hardcover_user_book_id` for one item, keyed `(user_id,
+item_id)`, both `ON DELETE CASCADE`; the same four columns on `items` are
+frozen pre-upgrade copies — see *Households → Personal state*),
+`user_settings` (per-user key/value: the personal `hardcover_token` and
+`notify_url`, encrypted with the same key and functions as the sensitive
+`settings` rows, plus `notify_format`, `hc_last_sync` and
+`loan_reminder_last_sent`; `app/services/user_settings.py`), `users` (with
+`is_server_admin`, the instance flag, and `role`, a legacy mirror; see
+*Households*), `households` +
 `household_members` + `household_invites` (libraries, who is in each in which
 role, and single-use invite links stored as a SHA-256 hash with `role`,
 `label`, `expires_at`, `used_at`, and `created_by`/`used_by`
@@ -1537,7 +1591,8 @@ the queue and walk the reviewer backwards.
 
 Started in the app lifespan, each polling every 5 minutes and reading its
 schedule from `settings`, and each running its body once per household (see
-*Households*): Audiobookshelf sync, Hardcover reading-status
+*Households*) — the Hardcover pass once per user, then per household:
+Audiobookshelf sync, Hardcover reading-status
 sync, overdue-loan reminder digest (ntfy / webhook via `services/notify.py`),
 the wishlist price-alert pass (`services/price_alerts.py`), the release-radar
 pass (`services/release_radar.py`), plus the cover queue worker. All are plain `asyncio` tasks in the one
@@ -1555,6 +1610,30 @@ job skips the pass without calling its service and without writing its
 re-enabling does not pretend a sync ran. The loop never exits: turning the
 feature back on resumes it at the next five-minute wake, with no restart. The
 cover queue is core and has no flag.
+
+**Two passes follow people, not libraries** (Households 2b).
+
+- **Hardcover sync** (`_hardcover_sync_pass` in `app/main.py`). The schedule,
+  `hc_sync_interval`, stays instance-wide. The pass lists every user with an
+  effective token (`user_settings.hardcover_sync_users`): their own saved
+  `hardcover_token`, or, for the lowest-id server admin only and while they
+  have saved none, the instance token (`settings.hardcover_token` or
+  `HARDCOVER_TOKEN`). The stand-in is one fixed person and never passes to a
+  second admin. Each user due against their own `user_settings.hc_last_sync`
+  is synced in every household they belong to, any role, each on a
+  connection opened inside `household_scope(hid)` and `user_scope(uid)`, so
+  the statuses land on that user's rows. Their stamp is written once one
+  household succeeds. The instance token otherwise serves metadata only:
+  lookups, series, synopses, Discover and the release radar.
+- **Loan reminders** (`check_loan_reminders`). Overdue loans are read per
+  household, then routed by `checkouts.lent_by`: a loan goes to its lender's
+  own digest when the lender has a saved `notify_url` and is still an owner or
+  member of the loan's library; every other loan goes to the server-wide
+  digest. Each loan is in exactly one digest. Each lender has their own
+  24-hour stamp (`user_settings.loan_reminder_last_sent`); a lender inside it
+  gets nothing, and their loans do not fall through to the server-wide digest,
+  whose own stamp throttles only the server-wide send. The price-alert and
+  release-radar digests still go to the server-wide URL only.
 
 The price-alert pass runs at most once a day. It selects live, wishlisted,
 ISBN-bearing items (`items_live` + `lists.WISHLISTED_SQL`) ordered by their
@@ -1694,7 +1773,7 @@ fails when a marked string is missing from a `.po`, and when a `.mo` is stale,
 except on a pull-request build, where a stale `.mo` is only reported. The `.po`
 files are also written by Weblate, which proposes community translations as
 pull requests, so the writer keeps a catalog's header as found and never
-rewrites a `.po` on compile. Each user picks a language in the Account dialog (any role);
+rewrites a `.po` on compile. Each user picks a language on the Account page (any role);
 "Automatic" stores NULL and follows the browser, and a browser that names
 no language Shelf has falls to `SHELF_DEFAULT_LANGUAGE` (else English).
 
@@ -1867,7 +1946,7 @@ range-checked as well as exception-guarded, an id too large for SQLite's signed
 out, where a Python int's arbitrary precision means the cast itself succeeds.
 
 **Multiple media types** use the separate registry entry `media_types_filter`.
-It accepts at most512 characters of distinct canonical CSV IDs, in configured
+It accepts at most 512 characters of distinct canonical CSV IDs, in configured
 order, ORs those IDs with bound SQL parameters, then ANDs every other filter.
 Malformed, duplicate, unknown, empty or simultaneous single/multiple selections
 are refused by initial/HTMX/v1 readers. Only HTML readers normalize native
@@ -2052,7 +2131,9 @@ either ISBN column rewrites **both** from the canonical 13/10 pair
 `MEDIA_TYPES` key; a `location_id` must exist; a `platform` must be a
 configured game platform; `reading_status` is one of `want_to_read`,
 `reading`, `read`; `owned` is 0 or 1. A field an update does not carry is not
-validated, so touching `notes` never reads `isbn`.
+validated, so touching `notes` never reads `isbn`. The four personal columns
+pass the same validation and are then written to the scope user's
+`user_item_state` row, not to `items` (see *Households → Personal state*).
 
 **The edit route decides what to carry.** That last rule is the one lever a
 caller has, and `update_item` uses it for the two identifier fields. The edit
@@ -2491,6 +2572,20 @@ sliding JWTs, per-IP rate limiting (per-token on `/api/v1`, per-network on sign-
 write-only credential fields, allow-listed image hosts for cover downloads,
 `noindex` + unguessable tokens on share links and invite links, and per-library
 roles checked against the membership on every request.
+
+**A member's notification URL is a server-side POST to an address they
+choose.** The personal URL on the Account page (`POST /api/account/notify`,
+`/api/account/notify-test`) lets any owner or member of some library aim
+Shelf's outbound POSTs, so it is limited to them (`auth.may_set_notify_url`,
+403 for a viewer-only account), stored encrypted in `user_settings`, never
+rendered back, and logged by scheme and host only. It is checked by the same
+rule as the server-wide URL and the Audiobookshelf URL
+(`app/services/integration_url.py`): `http` or `https` and a hostname, with
+**no address-range check** — LAN and localhost targets are the normal case
+for a self-hosted ntfy. A test send answers only a fixed `{ok, message}`;
+nothing from the target's response reaches the caller. The personal
+Hardcover token on the same page follows the same write-only rule and is
+never returned or logged.
 
 **Covers are private to signed-in users, and to their household.** `/covers/`
 needs a session, so the sequential `<item id>.jpg` names enumerate nothing for

@@ -742,6 +742,14 @@ def test_every_top_level_page_is_reachable_from_the_nav():
         "/setup": "pre-auth, first run only",
         "/health": "machine endpoint, not a page",
         "/sw.js": "service worker asset",
+        "/account": (
+            "reached from the Account link in the account menu "
+            "(fragments/account_menu.html, data-testid account-menu-profile), "
+            "not a NAV_TABS entry: a registry tab is hideable, and the page that "
+            "changes a person's own name, password and tokens must always be "
+            "reachable (Households personal state, D15). Pinned by "
+            "test_account_page.py::test_the_account_menu_links_the_page"
+        ),
         "/libraries": (
             "reached from the Libraries link in the account menu "
             "(fragments/account_menu.html, data-testid account-menu-libraries), "

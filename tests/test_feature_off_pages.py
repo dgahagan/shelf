@@ -6,7 +6,7 @@ data-testid, never a bare label (G69). Seeds commit before the request
 This file currently holds T2 (the item page) and T3 (Home, Browse, Trash and
 Stats). T4 appends its own class here per the plan.
 """
-from app.services import item_write
+from app.services import item_write, user_settings
 from tests.conftest import _insert_item, _insert_borrower
 from tests.test_features_gate import off
 
@@ -35,6 +35,11 @@ def _seed_full_item(db):
     db.execute("INSERT INTO settings (key, value) VALUES ('abs_url', 'https://abs.example')")
     db.commit()
     return item_id, sibling_id
+
+
+def _connect_hardcover(db, user):
+    user_settings.put(db, user["id"], "hardcover_token", "hc-personal")
+    db.commit()
 
 
 def _seed_manual_value_item(db):
@@ -113,8 +118,13 @@ class TestSeriesOnItemPage:
 
 
 class TestHardcoverOnItemPage:
-    def test_hardcover_off_series_on_hides_push_and_series_total(self, editor_client, db):
+    """Push runs on the caller's own Hardcover account (T11, D14), so the
+    editor holds a personal token in both twins: the off-case then hides a
+    button that would otherwise render."""
+
+    def test_hardcover_off_series_on_hides_push_and_series_total(self, editor_client, editor_user, db):
         item_id, _ = _seed_full_item(db)
+        _connect_hardcover(db, editor_user)
         off("hardcover")
 
         html = editor_client.get(f"/item/{item_id}").text
@@ -122,8 +132,9 @@ class TestHardcoverOnItemPage:
         assert 'x-data="hardcoverPush"' not in html
         assert 'data-testid="series-hc-total"' not in html
 
-    def test_hardcover_on_shows_push_and_series_total(self, editor_client, db):
+    def test_hardcover_on_shows_push_and_series_total(self, editor_client, editor_user, db):
         item_id, _ = _seed_full_item(db)
+        _connect_hardcover(db, editor_user)
 
         html = editor_client.get(f"/item/{item_id}").text
 

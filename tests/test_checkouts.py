@@ -223,6 +223,26 @@ class TestCheckout:
         assert checkout["due_date"] is not None
         assert checkout["notes"] == "Be careful"
 
+    def test_the_loan_records_its_lender_until_the_lender_is_deleted(self, admin_client, admin_user, db):
+        """T12 (D19): the item page's loan stamps `lent_by` with the request
+        user; deleting that user keeps the loan and forgets the lender."""
+        item_id = _insert_item(db, title="Lent Book", isbn="9780000001122")
+        bid = _insert_borrower(db, "Lena")
+        db.commit()
+        admin_client.post(f"/api/items/{item_id}/checkout", data={"borrower_id": str(bid), "due_days": "14"},
+                          follow_redirects=False)
+
+        with get_db() as conn:
+            assert conn.execute("SELECT lent_by FROM checkouts WHERE item_id = ?",
+                                (item_id,)).fetchone()["lent_by"] == admin_user["id"]
+        with get_db() as conn:
+            conn.execute("DELETE FROM users WHERE id = ?", (admin_user["id"],))
+        with get_db() as conn:
+            row = conn.execute("SELECT lent_by, borrower_id FROM checkouts WHERE item_id = ?",
+                               (item_id,)).fetchone()
+        assert row is not None and row["borrower_id"] == bid
+        assert row["lent_by"] is None
+
     def test_checkout_already_checked_out(self, admin_client, db):
         item_id = _insert_item(db, title="Already Out", isbn="9780000001115")
         bid = _insert_borrower(db, "Frank")

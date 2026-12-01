@@ -216,7 +216,7 @@ class TestHardcoverWishlistMembership:
         assert lists.is_member(db, lists.WISHLIST, body["item_id"])
         _assert_ownership_partition(db)
 
-    def test_sync_want_to_read_book_is_a_member(self, db):
+    def test_sync_want_to_read_book_is_a_member(self, reader, db):
         result, _cover_job = hc_router._import_single_book_metadata(
             {"title": "Sync Want To Read", "reading_status": "want_to_read"},
             overwrite=False, title_index={},
@@ -230,7 +230,7 @@ class TestHardcoverWishlistMembership:
         assert lists.is_member(db, lists.WISHLIST, item["id"])
         _assert_ownership_partition(db)
 
-    def test_sync_read_book_is_not_a_member(self, db):
+    def test_sync_read_book_is_not_a_member(self, reader, db):
         result, _cover_job = hc_router._import_single_book_metadata(
             {"title": "Sync Already Read", "reading_status": "read"},
             overwrite=False, title_index={},
