@@ -32,7 +32,7 @@ def _keys(user):
     return [t["key"] for t in visible_tabs(user)]
 
 
-ADMIN = {"id": 1, "username": "admin", "role": "admin"}
+ADMIN = {"id": 1, "username": "admin", "role": "admin", "is_server_admin": True}
 EDITOR = {"id": 2, "username": "editor", "role": "editor"}
 VIEWER = {"id": 3, "username": "viewer", "role": "viewer"}
 
@@ -742,6 +742,20 @@ def test_every_top_level_page_is_reachable_from_the_nav():
         "/setup": "pre-auth, first run only",
         "/health": "machine endpoint, not a page",
         "/sw.js": "service worker asset",
+        "/libraries": (
+            "reached from the Libraries link in the account menu "
+            "(fragments/account_menu.html, data-testid account-menu-libraries), "
+            "not a NAV_TABS entry: a registry tab is hideable, and this one must "
+            "always be reachable (Households 2a, D13). Pinned by "
+            "test_library_switch.py::test_the_account_menu_always_links_libraries"
+        ),
+        "/library/sharing": (
+            "reached from the Sharing link in the account menu, shown to the "
+            "active library's owner (fragments/account_menu.html, data-testid "
+            "account-menu-sharing), not a NAV_TABS entry: a registry tab is "
+            "hideable and role-filtered by a different rule (Households 2a, "
+            "D13). Pinned by test_sharing.py::test_the_account_menu_links_sharing_to_owners_only"
+        ),
         "/labels/sheet": (
             "reached from the Print sheet form and the Assign result on /labels, "
             "and from the item page's Print-labels link — a print view of a "
@@ -892,3 +906,23 @@ def test_hiding_three_explore_members_leaves_the_last_as_a_plain_tab(db):
     row = _row_shape(ADMIN)
     assert ("tab", "stats") in row
     assert ("group", "explore") not in row
+
+
+# --- Households 2a: owner and server admin are separate standings ----------
+# ADMIN holds both, so it cannot catch a tab keyed to the wrong one
+# (diff-review M19).
+
+OWNER_ONLY = {"id": 2, "username": "owner", "role": "admin", "is_server_admin": False}
+SERVER_ADMIN_VIEWER = {"id": 3, "username": "sav", "role": "viewer", "is_server_admin": True}
+
+
+def test_owner_only_sees_settings_but_not_logs():
+    keys = _keys(OWNER_ONLY)
+    assert "settings" in keys
+    assert "logs" not in keys
+
+
+def test_server_admin_viewer_sees_settings_and_logs_but_no_library_admin_tabs():
+    keys = _keys(SERVER_ADMIN_VIEWER)
+    assert "settings" in keys and "logs" in keys
+    assert "trash" not in keys and "duplicates" not in keys

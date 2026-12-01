@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.responses import StreamingResponse
 
 from app import i18n
-from app.auth import require_role
+from app.auth import require_role, require_server_admin
 from app.features import require_feature
 from app.config import HTTP_TIMEOUT
 from app.database import get_db, get_setting
@@ -34,7 +34,7 @@ HC_STATUSES = {
 
 
 @router.post("/test")
-async def test_hardcover(request: Request, _=Depends(require_role("admin"))):
+async def test_hardcover(request: Request, _=Depends(require_server_admin())):
     """Test a Hardcover API token."""
     data = await request.json()
     token = data.get("token", "").strip()
@@ -221,7 +221,7 @@ async def add_hardcover_to_shelf(request: Request, _=Depends(require_role("edito
 
 
 @router.post("/schedule")
-async def set_hardcover_schedule(interval: str = Form("off"), _=Depends(require_role("admin"))):
+async def set_hardcover_schedule(interval: str = Form("off"), _=Depends(require_server_admin())):
     """Set the Hardcover sync schedule."""
     if interval not in ("off", "daily", "weekly"):
         return JSONResponse(

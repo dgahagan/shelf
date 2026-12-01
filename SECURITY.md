@@ -27,15 +27,22 @@ it weren't:
   listed in `SHELF_TRUST_PROXY`)
 - Login takes the same time whether or not the username exists, so a failed
   attempt does not reveal which accounts are real
-- Role-based access control (admin / editor / viewer)
+- Role-based access control, per library (owner / member / viewer), checked
+  against the membership on every request; a separate server-admin flag for
+  instance duties, which grants no access to any library's items
+- Invite links are single-use bearer credentials: they expire within 7 days,
+  are stored as a SHA-256 hash and shown once, give one answer for every kind
+  of invalid link, and are kept out of the access log, as public share-link
+  tokens are
 - API tokens are read-only: accepted only on `GET` under `/api/v1/`, never
-  above the viewer role, stored as a SHA-256 hash and shown once
+  above the viewer role, limited to the library they were made in, stored as
+  a SHA-256 hash and shown once
 - Third-party API credentials encrypted at rest and write-only in the UI
 - **No key material is stored in the database.** Both keys — the one that
   encrypts stored credentials and the one that signs login sessions — live as
   0600 files in the data directory, or in the environment. A database backup
-  therefore contains ciphertext, password hashes and API-token hashes, and
-  nothing that opens either
+  therefore contains ciphertext, password hashes and API-token and invite
+  hashes, and nothing that opens either
 - Outbound request URLs are not logged, so container logs can be shared when
   reporting a bug. An ntfy or Discord webhook carries its secret in the URL
   path, where blanking query values cannot reach it, so Shelf does not log the

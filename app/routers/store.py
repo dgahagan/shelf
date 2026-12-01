@@ -60,7 +60,7 @@ async def service_worker():
 
 
 @router.get("/api/store/data")
-async def store_data(_=Depends(require_role("viewer")),
+async def store_data(request: Request, _=Depends(require_role("viewer")),
                      __=Depends(require_feature("store"))):
     """Compact offline dataset: every owned or wishlisted item with an ISBN,
     plus all barcode forms it can be matched by (stored ISBN/ISBN-10 and
@@ -96,8 +96,11 @@ async def store_data(_=Depends(require_role("viewer")),
             "codes": sorted(codes),
         })
 
+    user = request.state.user
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "household_id": user["household_id"],
+        "user_id": user["id"],
         "count": len(items),
         "items": items,
     }
@@ -164,6 +167,17 @@ async def store_queue(request: Request, _=Depends(require_role("editor")),
         body = await request.json()
     except Exception:
         return JSONResponse({"error": i18n.gettext("Invalid JSON body")}, status_code=400)
+    # A queued scan belongs to the library it was made in (D16). The check
+    # comes before the settings read and every provider call, so a refused
+    # batch writes nothing. Absent is the active library: an old cached
+    # store.js predates the field. This is no `_result` status — the client
+    # keeps its queue on a 409 (G73) and the status set is pinned. Only a
+    # JSON integer names a library: `true == 1` and `1.0 == 1` in Python, so
+    # an exact type check keeps a boolean or float from passing as library 1.
+    if isinstance(body, dict) and "household_id" in body \
+            and (type(body["household_id"]) is not int
+                 or body["household_id"] != request.state.user["household_id"]):
+        return JSONResponse({"error": "library_mismatch"}, status_code=409)
     isbns = body.get("isbns")
     if not isinstance(isbns, list) or not all(isinstance(x, str) for x in isbns):
         return JSONResponse({"error": "isbns must be a list of strings"}, status_code=400)

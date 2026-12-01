@@ -81,7 +81,7 @@ details and provenance, and gets a `deleted_at` stamp; every read of copies
 goes through the `copies_live` view, which hides a copy whose own column is set
 and every copy of an item whose column is set. The **Trash** page lists it
 under its item, and **Restore** (`restore_copy`) brings it back. Only two
-things still `DELETE` a copy row: an admin's **Delete permanently** on the
+things still `DELETE` a copy row: an owner's **Delete permanently** on the
 Trash page (`purge_copy`, which accepts only a trashed copy), and the archive
 import removing the placeholder primary it just created
 (`delete_copies_for_item`). A purge needs no promotion: the copy was demoted

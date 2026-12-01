@@ -33,6 +33,38 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.102.0
+
+**One server can now hold several libraries, and people join one by invite
+link.** See [Libraries & members](user-guide/libraries-and-sharing.md). Take a
+backup before you upgrade, as always.
+
+- **Roles move into the library.** Every admin becomes a **server admin** and
+  an **owner** of your existing library; every editor becomes a **member**;
+  every viewer stays a **viewer**. Nothing you can do changes, and nothing
+  visible changes until someone creates a second library or uses an invite.
+- **Settings shows each person only their own cards.** A server admin sees the
+  server-wide cards, an owner the library's own. On an upgraded install every
+  former admin is both, so Settings looks the same.
+- **Library roles are now set on the library's Sharing page**, in the account
+  menu, not in Settings → Users. Settings → Users keeps accounts, passwords
+  and the new **Server admin** tick box, and gains a **Libraries** card.
+  A script that called `POST /api/users/{id}/role` must change: that route no
+  longer exists. (Only `/api/v1` is a contract; see [API](API.md).)
+- **Existing API tokens keep reading the library they read before.** Each one
+  is bound to its owner's first library. A token made from now on reads the
+  library its owner was looking at when they made it.
+- **Store Mode keeps its offline data per library.** Open the store page
+  once while online after the upgrade, before you rely on it offline: the
+  device fetches the library's data again under its new key. Scans that were
+  queued before the upgrade are kept, and sync into the library you are
+  looking at.
+- **What moves with which backup.** A database backup carries every library,
+  every membership and every unused invite (as a hash). A
+  [portable archive](#3-portable-archive) carries none of them: it holds one
+  library's catalog, and imports into the library of whoever imports it. After
+  moving to a new server with an archive, invite people again.
+
 ### After upgrading to 0.101.0
 
 **This upgrade is not reversible in place. Take a backup first.** It makes
@@ -496,7 +528,7 @@ Everything is in the `data/` directory:
 
 | Path | Contains | Needed to restore? |
 |---|---|---|
-| `shelf.db` (+ `-wal`, `-shm`) | Catalog, users, settings, loans, reading log, encrypted credentials | Yes |
+| `shelf.db` (+ `-wal`, `-shm`) | Every library's catalog, users and their library memberships, settings, loans, reading log, encrypted credentials | Yes |
 | `covers/` | Cover images | Optional — covers re-fetch, but "Retry missing covers" on a big library takes a while |
 | `certs/` | Self-signed TLS cert | Optional — regenerated if missing (re-trust on devices) |
 | `encryption.key` | Decrypts stored API credentials | Only if you want to keep them; otherwise re-enter keys in Settings |
@@ -527,10 +559,11 @@ restore brings them back as they were when the backup was taken.
 
 ### 3. Portable archive
 
-Settings → Data → **Portable archive** exports a zip with items, tags,
+Settings → Data → **Portable archive** exports the library you are looking at
+as a zip with items, tags,
 locations, series, reading log, checkouts, physical copies **and cover
 images** — and no
-credentials, users or instance-specific data. That includes the
+credentials, users, library members, invites or instance-specific data. That includes the
 Settings → **Features** switches: an archive carries no settings, so
 importing one never turns a feature on or off, and it imports loans and other
 data even for a feature that is off on the receiving server. It is the safe way to move to

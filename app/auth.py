@@ -13,9 +13,14 @@ from starlette.requests import cookie_parser
 import app.config as app_config
 from app.config import SECRET_KEY, JWT_ALGORITHM, JWT_EXPIRY_SECONDS
 from app.database import get_db
+from app.household import LIBRARY_COOKIE, MEMBER_TO_GATE
 
 logger = logging.getLogger(__name__)
 
+# The gate words. Since Households 2a a user's role is read from their
+# membership of the ACTIVE library: "admin" means that library's owner,
+# "editor" a member, "viewer" a viewer. Instance duties (settings, accounts,
+# integrations, backups, logs) are `require_server_admin()`, not "admin".
 ROLE_LEVELS = {"viewer": 1, "editor": 2, "admin": 3}
 
 _cached_secret_key: str | None = None
@@ -258,12 +263,86 @@ def clear_auth_cookie(response: Response) -> None:
         response.delete_cookie(key="csrf_token", path=path)
 
 
-def get_current_user(request: Request) -> dict | None:
-    """Resolve the session to its users row: id, username, role, display_name, token_version.
+LIBRARY_COOKIE_MAX_AGE = 365 * 24 * 3600
 
-    The JWT proves the session; identity and role come from the row. A token whose
-    version or username no longer matches the row (a password change, a role
-    change, an id reused after a restore) resolves to no session.
+
+def set_library_cookie(request: Request, response: Response, household_id: int) -> None:
+    """Record which library this browser is looking at (design §2, D4).
+
+    A hint only: every request re-checks it against the user's memberships.
+    HttpOnly and SameSite=Strict like the session; Secure follows the
+    browser-facing scheme; scoped to the base path like the session pair.
+    """
+    response.set_cookie(
+        key=LIBRARY_COOKIE,
+        value=str(int(household_id)),
+        httponly=True,
+        secure=request.url.scheme == "https",
+        samesite="strict",
+        max_age=LIBRARY_COOKIE_MAX_AGE,
+        path=app_config.BASE_PATH or "/",
+    )
+
+
+def clear_library_cookie(request: Request, response: Response) -> None:
+    """Delete the hint, at the path `set_library_cookie` set it — and, under
+    SHELF_BASE_PATH, at `/` too, as `clear_auth_cookie` does for a pair set
+    before the base path was turned on (#165)."""
+    paths = [app_config.BASE_PATH or "/"]
+    if app_config.BASE_PATH:
+        paths.append("/")
+    for path in paths:
+        response.delete_cookie(
+            key=LIBRARY_COOKIE,
+            path=path,
+            httponly=True,
+            secure=request.url.scheme == "https",
+            samesite="strict",
+        )
+
+
+def _active_library_hint(request: Request) -> int | None:
+    """The `shelf_library` cookie as an id, or None. It grants nothing."""
+    raw = read_cookie(request, LIBRARY_COOKIE)
+    try:
+        value = int(raw) if raw is not None else None
+    except ValueError:
+        return None
+    return value if value is not None and value > 0 else None
+
+
+def resolve_memberships(db, user_id: int, wanted: int | None) -> dict:
+    """The user's libraries and the active one (Households 2a, design §2).
+
+    The active library is the one `wanted` names when the user belongs to it,
+    else the lowest-id membership. Read on every request, so a removed
+    membership takes effect on the next one. No membership gives
+    `household_id` None and `role` None, which every gate refuses.
+    """
+    rows = db.execute(
+        "SELECT m.household_id, m.role, h.name FROM household_members m "
+        "JOIN households h ON h.id = m.household_id "
+        "WHERE m.user_id = ? ORDER BY m.household_id",
+        (user_id,),
+    ).fetchall()
+    households = [{"id": r["household_id"], "name": r["name"], "role": r["role"]} for r in rows]
+    active = next((h for h in households if h["id"] == wanted), households[0] if households else None)
+    return {
+        "household_id": active["id"] if active else None,
+        "household_name": active["name"] if active else None,
+        "household_role": active["role"] if active else None,
+        "role": MEMBER_TO_GATE[active["role"]] if active else None,
+        "households": households,
+    }
+
+
+def get_current_user(request: Request) -> dict | None:
+    """Resolve the session to its users row and its active library.
+
+    The JWT proves the session; identity comes from the row, and the role from
+    the user's membership of the active library (Households 2a). A token whose
+    version or username no longer matches the row (a password change, an id
+    reused after a restore) resolves to no session.
     """
     token = read_cookie(request, "access_token")
     if not token:
@@ -275,27 +354,27 @@ def get_current_user(request: Request) -> dict | None:
     user_id = int(payload["sub"])
     with get_db() as db:
         row = db.execute(
-            "SELECT username, role, display_name, token_version, language, "
-            # The household comes from the database on every request, never
-            # from a cookie claim (Households 1a, decision 5).
-            "(SELECT household_id FROM household_members m WHERE m.user_id = users.id "
-            "ORDER BY household_id LIMIT 1) AS household_id "
+            "SELECT username, display_name, token_version, language, is_server_admin "
             "FROM users WHERE id = ?",
             (user_id,),
         ).fetchone()
-    if not row or row["token_version"] != payload.get("tv", 1):
-        return None
-    if row["username"].casefold() != str(payload.get("username", "")).casefold():
-        return None
+        if not row or row["token_version"] != payload.get("tv", 1):
+            return None
+        if row["username"].casefold() != str(payload.get("username", "")).casefold():
+            return None
+        # The library comes from the database on every request; the cookie is
+        # only a hint among the user's own memberships (Households 1a decision
+        # 5, 2a design §2).
+        library = resolve_memberships(db, user_id, _active_library_hint(request))
 
     return {
         "id": user_id,
         "username": row["username"],
-        "role": row["role"],
         "display_name": row["display_name"] or row["username"],
         "token_version": row["token_version"],
         "language": row["language"],
-        "household_id": row["household_id"],
+        "is_server_admin": bool(row["is_server_admin"]),
+        **library,
     }
 
 
@@ -325,7 +404,11 @@ def get_user_count() -> int:
 
 
 def require_role(minimum_role: str):
-    """FastAPI dependency factory. Returns a dependency that checks the user's role."""
+    """FastAPI dependency factory: the user's role in the ACTIVE library.
+
+    "admin" is the library's owner (see ROLE_LEVELS). A user with no library
+    has role None, which every level refuses.
+    """
     min_level = ROLE_LEVELS[minimum_role]
 
     async def _dependency(request: Request):
@@ -336,6 +419,46 @@ def require_role(minimum_role: str):
             _raise_insufficient_role(request)
         return user
 
+    _dependency.gate = minimum_role
+    return _dependency
+
+
+def require_server_admin():
+    """FastAPI dependency factory: the instance duties (Households 2a).
+
+    Settings, accounts, integrations, backups and logs. Grants no access to
+    any library's data; refuses exactly as `require_role` does.
+    """
+
+    async def _dependency(request: Request):
+        user = getattr(request.state, "user", None)
+        if not user:
+            _raise_auth_required(request)
+        if not user.get("is_server_admin"):
+            _raise_insufficient_role(request)
+        return user
+
+    _dependency.gate = "server_admin"
+    return _dependency
+
+
+def require_settings_access():
+    """FastAPI dependency factory: the Settings page itself.
+
+    Admits a server admin or the active library's owner. Each card then
+    renders for the capability its own routes demand (decision D11); this
+    gate only decides who may open the page.
+    """
+
+    async def _dependency(request: Request):
+        user = getattr(request.state, "user", None)
+        if not user:
+            _raise_auth_required(request)
+        if not (user.get("is_server_admin") or user.get("role") == "admin"):
+            _raise_insufficient_role(request)
+        return user
+
+    _dependency.gate = "either"
     return _dependency
 
 

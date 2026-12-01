@@ -1,0 +1,77 @@
+{# Invites (Households 2a, T10). Swapped into #sharing-invites. `created` is
+   set only in the response to a create: it carries the raw token, which is
+   put in a data attribute and turned into a link by the inviteLink component
+   (components-library.js), never built as a string here (G58). #}
+<h2 class="text-lg font-semibold mb-2">{{ _('Invite links') }}</h2>
+<p class="text-xs text-shelf-muted mb-3">{{ _('An invite link works once. Whoever opens it can sign up or accept, and joins with the role you pick.') }}</p>
+
+{% if error %}
+<div class="mb-3 bg-shelf-error/10 border border-shelf-error/30 text-shelf-error text-sm rounded-lg px-4 py-2" role="alert" data-testid="sharing-invite-error">
+    {% if error == 'bad_expiry' %}{{ _('Expiry must be %(min)s to %(max)s days.', min=min_days, max=max_days) }}
+    {% elif error == 'bad_label' %}{{ _('A label is at most %(max)s characters.', max=max_label) }}
+    {% elif error == 'too_many' %}{{ _('This library already has %(max)s unused invites. Revoke one first.', max=max_unused) }}
+    {% else %}{{ _('Choose Owner, Member or Viewer.') }}{% endif %}
+</div>
+{% endif %}
+
+{% if created %}
+<div class="mb-4 bg-shelf-card border border-shelf-accent/40 rounded-xl p-4 space-y-2" data-testid="sharing-new-invite"
+     x-data="inviteLink" data-token="{{ created.token }}">
+    <p class="text-sm">{{ _('Invite created. Copy the link now: it is not shown again.') }}</p>
+    <div class="flex flex-wrap items-center gap-2">
+        <input type="text" readonly :value="link" aria-label="{{ _('Invite link') }}" data-testid="sharing-invite-link"
+               class="flex-1 min-w-48 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-xs font-mono">
+        <button type="button" @click="copy" data-testid="sharing-copy-link"
+                class="px-3 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
+            <span x-show="!copied">{{ _('Copy link') }}</span>
+            <span x-show="copied" x-cloak data-testid="sharing-copied">{{ _('Copied') }}</span>
+        </button>
+    </div>
+</div>
+{% endif %}
+
+<form hx-post="{{ base_path }}/api/library/invites" hx-target="#sharing-invites" hx-swap="innerHTML"
+      class="mb-4 flex flex-wrap items-end gap-3" data-testid="sharing-invite-form">
+    <div>
+        <label for="invite-role" class="block text-xs text-shelf-muted mb-1">{{ _('Role') }}</label>
+        <select id="invite-role" name="role" data-testid="sharing-invite-role"
+                class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-2 text-sm">
+            {% for r in roles %}
+            <option value="{{ r }}" {% if r == 'member' %}selected{% endif %}>{{ _(role_labels[r]) }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="flex-1 min-w-40">
+        <label for="invite-label" class="block text-xs text-shelf-muted mb-1">{{ _('Label (optional)') }}</label>
+        <input id="invite-label" type="text" name="label" maxlength="{{ max_label }}" data-testid="sharing-invite-label"
+               class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm">
+    </div>
+    <div>
+        <label for="invite-days" class="block text-xs text-shelf-muted mb-1">{{ _('Expires in (days)') }}</label>
+        <input id="invite-days" type="number" name="expiry_days" min="{{ min_days }}" max="{{ max_days }}" value="{{ default_days }}"
+               data-testid="sharing-invite-days" class="w-24 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm">
+    </div>
+    <button type="submit" data-testid="sharing-invite-create"
+            class="px-3 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">{{ _('Create invite') }}</button>
+</form>
+
+{% if invites %}
+<ul class="bg-shelf-card border border-shelf-border rounded-xl divide-y divide-shelf-border" data-testid="sharing-invite-list">
+    {% for i in invites %}
+    <li class="flex flex-wrap items-center justify-between gap-3 px-4 py-3" data-testid="sharing-invite" data-invite-id="{{ i.id }}">
+        <div class="min-w-0">
+            <p class="text-sm truncate">{{ _(role_labels[i.role]) }}{% if i.label %} · {{ i.label }}{% endif %}</p>
+            <p class="text-xs text-shelf-muted">
+                {% if i.expired %}{{ _('Expired %(when)s', when=i.expires_at) }}{% else %}{{ _('Expires %(when)s', when=i.expires_at) }}{% endif %}
+            </p>
+        </div>
+        <button type="button" data-testid="sharing-revoke"
+                hx-post="{{ base_path }}/api/library/invites/{{ i.id }}/revoke"
+                hx-target="#sharing-invites" hx-swap="innerHTML"
+                class="px-3 py-1.5 border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-white hover:bg-shelf-hover transition-colors">{{ _('Revoke') }}</button>
+    </li>
+    {% endfor %}
+</ul>
+{% else %}
+<p class="text-sm text-shelf-muted" data-testid="sharing-no-invites">{{ _('No unused invites.') }}</p>
+{% endif %}

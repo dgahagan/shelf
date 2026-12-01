@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Sharing') }} — Shelf{% endblock %}
+{% block content %}
+<div class="max-w-3xl mx-auto space-y-8">
+    <div>
+        <h1 class="text-2xl font-bold">{{ _('Sharing') }}</h1>
+        <p class="text-sm text-shelf-muted mt-1">{{ _('Who is in this library, and how new people join it.') }}</p>
+    </div>
+
+    <section id="sharing-name" data-testid="sharing-name-card">
+        {% include "fragments/sharing_name.html" %}
+    </section>
+
+    <section id="sharing-members" data-testid="sharing-members-card">
+        {% include "fragments/sharing_members.html" %}
+    </section>
+
+    <section id="sharing-invites" data-testid="sharing-invites-card">
+        {% include "fragments/sharing_invites.html" %}
+    </section>
+</div>
+{% endblock %}

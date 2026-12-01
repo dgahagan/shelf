@@ -33,6 +33,7 @@
         accountModal: 'components.js',
 
         logsPage: 'components-library.js',
+        inviteLink: 'components-library.js',
 
         seriesCard: 'components-item.js',
         seriesFilter: 'components-item.js',
@@ -57,6 +58,7 @@
         sharePanel: 'components-settings.js',
         backupRestore: 'components-settings.js',
         usersPanel: 'components-settings.js',
+        librariesPanel: 'components-settings.js',
         apiTokensPanel: 'components-settings.js',
         adminTokensPanel: 'components-settings.js',
 

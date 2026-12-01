@@ -14,7 +14,7 @@ Relationships are manual-first. Shelf does not infer cross-media links from simi
 
 ## Using Related Media
 
-Open an item. The Related Media panel appears below its tags. Editors and administrators can search the existing Shelf catalogue, select a relationship type, and link another item. Viewers see the resulting group read-only.
+Open an item. The Related Media panel appears below its tags. Members and owners can search the existing Shelf catalogue, select a relationship type, and link another item. Viewers see the resulting group read-only.
 
 Direct relationships can be removed from the item page. Removing one edge can split a larger group; other independent links are left intact.
 

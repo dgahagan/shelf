@@ -17,8 +17,16 @@
         return catalog[message] || message;
     }
 
-    var DATA_KEY = 'shelf-store-data';
+    // The page carries the library and the user it was rendered for (D16).
+    // The cached dataset is keyed by both, so a switch of library or of user
+    // on this device never reads the other's titles; the queue is one list
+    // whose entries each carry the library they were scanned in.
+    var DATA_PREFIX = 'shelf-store-data';
     var QUEUE_KEY = 'shelf-store-queue';
+    var HOUSEHOLD_ID = parseInt(document.body.getAttribute('data-household-id'), 10);
+    var USER_ID = parseInt(document.body.getAttribute('data-user-id'), 10);
+    if (isNaN(HOUSEHOLD_ID)) HOUSEHOLD_ID = null;
+    var DATA_KEY = DATA_PREFIX + ':' + HOUSEHOLD_ID + ':' + (isNaN(USER_ID) ? '' : USER_ID);
 
     var index = {};            // normalized code -> {title, authors, owned}
     var dataMeta = { generated_at: null, count: 0 };
@@ -50,6 +58,34 @@
         dataMeta = { generated_at: data.generated_at, count: data.count || 0 };
     }
 
+    // Every dataset but this library's, for this user, goes: the legacy
+    // unkeyed one and any other library's or user's. localStorage is small
+    // and a stale copy of another library's titles is worse than none.
+    function dropForeignDatasets() {
+        try {
+            var doomed = [];
+            for (var i = 0; i < localStorage.length; i++) {
+                var k = localStorage.key(i);
+                if (k && k.indexOf(DATA_PREFIX) === 0 && k !== DATA_KEY) doomed.push(k);
+            }
+            doomed.forEach(function (k) { localStorage.removeItem(k); });
+        } catch (e) { /* storage unavailable */ }
+    }
+
+    // A queued scan from before libraries existed has no household_id. The
+    // device then had one library, so the current one adopts it (D16).
+    function adoptLegacyQueue() {
+        var q = getQueue();
+        var changed = false;
+        q.forEach(function (e) {
+            if (e.household_id === undefined || e.household_id === null) {
+                e.household_id = HOUSEHOLD_ID;
+                changed = true;
+            }
+        });
+        if (changed) setQueue(q);
+    }
+
     function loadLocalData() {
         try {
             var raw = localStorage.getItem(DATA_KEY);
@@ -57,13 +93,39 @@
         } catch (e) { /* corrupted cache — refresh will replace it */ }
     }
 
+    // The page's library and user are those it was rendered for, which a
+    // page left open (or served offline from the service worker) can outlive:
+    // the active library may have been switched in another tab. The dataset
+    // answers for the server's active library and names it, so the page
+    // adopts that library before it writes anything — another library's
+    // titles are never stored under this key or shown as this library's.
+    // What the page shows then follows the server: the index, the status
+    // line and the verdict card on screen are that library's, and new scans
+    // queue under it. Scans already queued keep the library they were made
+    // in; the next flush answers them 409 and says to switch back.
+    function adoptIdentity(data) {
+        var hid = data.household_id;
+        var uid = data.user_id;
+        if (typeof hid !== 'number' || typeof uid !== 'number') return false;
+        if (hid === HOUSEHOLD_ID && uid === USER_ID) return false;
+        HOUSEHOLD_ID = hid;
+        USER_ID = uid;
+        DATA_KEY = DATA_PREFIX + ':' + HOUSEHOLD_ID + ':' + USER_ID;
+        document.body.setAttribute('data-household-id', String(HOUSEHOLD_ID));
+        document.body.setAttribute('data-user-id', String(USER_ID));
+        dropForeignDatasets();
+        return true;
+    }
+
     function refreshData() {
         if (!navigator.onLine) return Promise.resolve();
         return fetch(shelfUrl('/api/store/data'), { headers: { 'Accept': 'application/json' } })
             .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
             .then(function (data) {
+                var switched = adoptIdentity(data);
                 localStorage.setItem(DATA_KEY, JSON.stringify(data));
                 buildIndex(data);
+                if (switched && currentCode) renderVerdict(currentCode);
                 updateStatus();
             })
             .catch(function () { updateStatus(); });
@@ -81,22 +143,27 @@
         renderQueue();
     }
 
+    // Queue identity is (household_id, isbn): the same book scanned in two
+    // libraries is two pending scans.
     function isQueued(code) {
-        return getQueue().some(function (e) { return e.isbn === code; });
+        return getQueue().some(function (e) {
+            return e.isbn === code && e.household_id === HOUSEHOLD_ID;
+        });
     }
 
     function enqueue(code) {
         var q = getQueue();
-        if (q.some(function (e) { return e.isbn === code; })) return;
-        q.push({ isbn: code, at: new Date().toISOString() });
+        if (isQueued(code)) return;
+        q.push({ isbn: code, at: new Date().toISOString(), household_id: HOUSEHOLD_ID });
         setQueue(q);
     }
 
     // One flush in flight at a time. A caller that arrives while it is out
     // gets the same promise; a scan made mid-flight is enqueued and picked up
-    // by the next round. The drain stops on an empty queue, a failed round,
-    // or a round that removed nothing (so a code the server answers but the
-    // client cannot match never loops).
+    // by the next round. The drain stops on an empty queue or a failed
+    // round. A round that removed nothing blocks its library for the rest of
+    // the flush, as a 409 does (so a code the server answers but the client
+    // cannot match never loops, and never holds back another library).
     var inflight = null;
 
     function flushQueue() {
@@ -105,6 +172,9 @@
         $('sync-hint').classList.add('hidden');
 
         var totals = { unreadable: 0, restored: 0, rounds: 0 };
+        // Libraries whose batch the server refused (409) during this flush:
+        // not retried this flush, and never allowed to hold back the others.
+        var blocked = {};
         var settle;
         inflight = new Promise(function (resolve) { settle = resolve; });
 
@@ -121,12 +191,23 @@
             settle();
         }
 
+        // The next batch to send: up to 50 entries of one library, this
+        // library's first, skipping any library already refused.
+        function nextBatch() {
+            var q = getQueue().filter(function (e) { return !blocked[e.household_id]; });
+            if (!q.length) return null;
+            var hid = q.some(function (e) { return e.household_id === HOUSEHOLD_ID; })
+                ? HOUSEHOLD_ID : q[0].household_id;
+            return { hid: hid, entries: q.filter(function (e) { return e.household_id === hid; }).slice(0, 50) };
+        }
+
         function round() {
-            var q = getQueue();
-            if (!q.length || !navigator.onLine) { stop(); return; }
-            flushRound(q.slice(0, 50), totals).then(function (removed) {
+            var next = nextBatch();
+            if (!next || !navigator.onLine) { stop(); return; }
+            flushRound(next.entries, next.hid, totals, blocked).then(function (removed) {
                 totals.rounds++;
-                if (removed > 0 && getQueue().length) round();
+                if (removed === 0) blocked[next.hid] = true;
+                if (nextBatch()) round();
                 else stop();
             }, stop);
         }
@@ -141,13 +222,25 @@
     // code is indexed under what was sent and under its ISBN-13, and dropped
     // from the queue by what was sent. A failed round throws before anything
     // is written (G137), so the index only ever holds answers.
-    function flushRound(batch, totals) {
+    function flushRound(batch, hid, totals, blocked) {
         var isbns = batch.map(function (e) { return e.isbn; });
         return fetch(shelfUrl('/api/store/queue'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken() },
-            body: JSON.stringify({ isbns: isbns }),
+            body: JSON.stringify({ isbns: isbns, household_id: hid }),
         }).then(function (r) {
+            if (r.status === 409) {
+                // The server is in another library than these scans were made
+                // in. Keep them (G73), say why, and carry on with the rest.
+                return r.json().catch(function () { return null; }).then(function (body) {
+                    if (!body || body.error !== 'library_mismatch') throw new Error(r.status);
+                    blocked[hid] = true;
+                    var hint = $('sync-hint');
+                    hint.textContent = t('These scans were made in another library. Switch to it to sync them.');
+                    hint.classList.remove('hidden');
+                    return { results: [], mismatch: true };
+                });
+            }
             if (r.status === 401 || r.status === 403) {
                 var hint = $('sync-hint');
                 return r.json().catch(function () { return null; }).then(function (body) {
@@ -166,23 +259,26 @@
                 if (res.status === 'unreadable') totals.unreadable++;
                 if (res.status === 'restored') totals.restored++;
                 var key = normalizeCode(res.code || res.isbn);
+                handled[key] = true;
+                if (hid !== HOUSEHOLD_ID) return;
                 var entry = {
                     title: res.title || ('ISBN ' + res.isbn),
                     authors: null,
                     owned: !!res.owned,
                 };
-                handled[key] = true;
                 if (key) index[key] = entry;
                 var isbnKey = normalizeCode(res.isbn);
                 if (isbnKey) index[isbnKey] = entry;
             });
             var before = getQueue();
-            var after = before.filter(function (e) { return !handled[normalizeCode(e.isbn)]; });
+            var after = before.filter(function (e) {
+                return !(e.household_id === hid && handled[normalizeCode(e.isbn)]);
+            });
             setQueue(after);
             // The card still showing a code this round answered now shows
             // the server's answer. A card moved on to another code is left
             // alone (G39: prove ownership before writing).
-            if (currentCode && handled[currentCode] && index[currentCode]) {
+            if (hid === HOUSEHOLD_ID && currentCode && handled[currentCode] && index[currentCode]) {
                 renderVerdict(currentCode);
             }
             return before.length - after.length;
@@ -372,6 +468,8 @@
     // --- Init -------------------------------------------------------------
 
     document.addEventListener('DOMContentLoaded', function () {
+        dropForeignDatasets();
+        adoptLegacyQueue();
         loadLocalData();
         updateStatus();
 

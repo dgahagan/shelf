@@ -1,0 +1,145 @@
+# Libraries & members
+
+One Shelf server can hold several **libraries**. Each library is a complete,
+separate catalog: its own items, copies, locations, tags, borrowers, loans,
+series, share links and Trash. A person sees only the libraries they are a
+member of, and in each one they have a role.
+
+A server with one library works the way Shelf always has. Nothing on this page
+changes until someone creates a second library or invites a person.
+
+> **Two things are called "Sharing".** The **Sharing** page in the account
+> menu, described here, decides *who is in* a library. The **Sharing** card
+> under Settings → Data makes *public read-only links* that need no login. See
+> [Sharing (public links)](sharing.md) for those.
+
+## The three roles
+
+A role belongs to one library. The same person can be an owner of one library
+and a viewer of another.
+
+| Role | Can |
+|---|---|
+| **Owner** | Everything a member can do, plus manage the library's members, invites and name, and the library's own cards in Settings. See [Users & roles](users-and-roles.md) for the full list |
+| **Member** | Add and edit items, scan, lend, delete to Trash and restore |
+| **Viewer** | Look, but not change the catalog: Browse, search, Series, Stats, Store Mode's verdicts, export CSV, and set an item's status (read, watched, played) |
+
+Every library always has at least one owner. Shelf refuses a change that
+would leave a library with none.
+
+**Server admin** is not a library role. It is a separate flag on an account,
+for the duties that belong to the whole server: accounts, integrations,
+backups, logs and server-wide settings. It gives no access to any library's
+items. See [Users & roles → Server admins](users-and-roles.md#server-admins).
+
+## Creating a library
+
+Only a server admin can create a library. In Settings → **Users** →
+**Libraries**, type a name and click **Create library**.
+
+Shelf answers with an **owner invite link**. Copy it now: it is shown once.
+Send it to the person who will run the new library. Creating a library does
+not make you a member of it. To run it yourself, open the link while you are
+signed in and click **Accept**.
+
+The first library is made by the setup wizard, which asks for its name
+(**Library** if you leave the field blank). An owner can rename a library on
+its **Sharing** page.
+
+## Inviting people
+
+An owner opens the account menu (your name, top right) → **Sharing**. The page
+has three parts: the library's name, its **Members**, and its **Invite
+links**.
+
+To invite someone:
+
+1. Under **Invite links**, pick the role they will get: Owner, Member or
+   Viewer.
+2. Optionally type a **Label** (up to 100 characters), such as the person's
+   name, so you can tell your invites apart.
+3. Set **Expires in (days)**: 1 to 7. The default is 7.
+4. Click **Create invite**, then **Copy link**, and send the link to the
+   person by any channel you like. Shelf sends no email.
+
+The link is shown **once**, when you create it. Shelf keeps only a hash of
+it, so no screen can show it again. If you lose it, revoke the invite and
+create a new one.
+
+Each link works **once**. The list shows every invite nobody has used yet,
+with its role, its label and when it expires. An invite that has expired
+stays in the list, marked expired, until you **Revoke** it. A library can
+hold at most 25 unused invites, expired ones included.
+
+### Opening an invite link
+
+What the person sees depends on whether they are signed in:
+
+- **Not signed in:** a form to create an account. When they submit it, they
+  have an account and are a member of the library. If they already have an
+  account, they sign in first and then open the link again.
+- **Signed in:** the library's name, the role they are invited as, and an
+  **Accept** button.
+- **Already a member:** a note that says so. The link is not used up.
+
+After they join, Shelf opens the library they just joined.
+
+A link that was used, has expired or was revoked shows one page: *This invite
+link is no longer valid.* The page does not say which of those it was.
+
+Treat an invite link like a password while it is unused: whoever opens it
+first gets the role. Shelf keeps the link out of its logs.
+
+## Members
+
+The **Members** list on the Sharing page shows everyone in the library with
+their role. An owner can:
+
+- **Change a role** with the role picker on the person's row. If you make
+  yourself a member or a viewer, the Sharing page closes for you, because it
+  is for owners.
+- **Remove** a person from the library. Their account stays, and so do the
+  items they added: items belong to the library, not to a person. If you
+  remove yourself, Shelf takes you to the Libraries page.
+
+Shelf refuses to demote or remove the library's last owner. Make someone else
+an owner first.
+
+## Switching between libraries
+
+The account menu shows the library you are looking at, under your name. When
+you belong to more than one, the menu lists the others under **Switch
+library**. Pick one and Shelf opens it.
+
+Everything you do applies to the library you are looking at: scans add items
+to it, Browse lists its items, Stats counts it. Shelf remembers the choice in
+this browser. A different browser or device opens the oldest library you
+belong to until you switch there too.
+
+## The Libraries page
+
+Account menu → **Libraries** lists every library you belong to, with your role
+in each. From here you can **Switch** to one, or **Leave** one.
+
+Leaving removes you from that library. You can join it again only with a new
+invite. The last owner of a library cannot leave it.
+
+## No library
+
+A person whose last membership was removed can still sign in, but every page
+says *You are not in any library yet. Ask an owner for an invite.* They can
+sign out, and they can open an invite link. This applies to a server admin
+too: a server admin who is in no library sees this page until an owner invites
+them back.
+
+## What stays server-wide
+
+Some things are shared by every library on the server, and only a server admin
+changes them: the settings in Settings → Library that are not about one
+library's catalog (display, navigation, game platforms, lending, buy links,
+copy labels and Trash retention), every integration's credentials, the
+feature switches in Settings → **Features**, backups, and accounts.
+
+Reading status, tags and the wishlist belong to the library, not to a person:
+every member of a library sees the same ones. See
+[Users & roles → What's per-user today](users-and-roles.md#whats-per-user-today).

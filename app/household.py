@@ -27,6 +27,20 @@ from typing import Iterator
 
 current_household: ContextVar[int | None] = ContextVar("current_household", default=None)
 
+# A membership role -> the gate word every `require_role(...)` and template
+# branch already uses (Households 2a, design §1). Declared once, here, because
+# this module imports nothing of the app: auth, the membership service, the
+# account routes and the test fixtures all derive from it. Inside the code
+# "admin" therefore means the active library's owner; instance duties are the
+# separate `users.is_server_admin` flag.
+MEMBER_TO_GATE = {"owner": "admin", "member": "editor", "viewer": "viewer"}
+GATE_TO_MEMBER = {v: k for k, v in MEMBER_TO_GATE.items()}
+
+# The browser's active-library hint (design §2). It grants nothing: every
+# request re-reads the user's memberships and falls back to the lowest one
+# when the cookie names a library the user is not in.
+LIBRARY_COOKIE = "shelf_library"
+
 # The one scope expression. Every scoped view and every scoped write uses
 # exactly this text, so a grep for it finds every place the seam is applied.
 SCOPE_SQL = "(SELECT household_id FROM temp._scope)"

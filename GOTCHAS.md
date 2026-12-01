@@ -5708,9 +5708,14 @@ grep -n 'type="submit" class="sr-only"' app/templates/scan.html app/templates/sh
   token or a non-GET bearer the same way. Every other `/api/` path keeps the
   redirect, so a route moved under `/api/v1` changes its anonymous answer
   (`feat/homelab-citizen` T6, `4e5f780`, 2026-10-27).
-- **Verify:** `grep -n "not user" -A3 app/main.py` still shows the
-  `RedirectResponse(url="/login", status_code=303)` branch ahead of
-  `call_next`, and `grep -n "def _is_v1" app/main.py` still names the
+- **A signed-in user in no library** gets a **403 page** on a navigation
+  (`no_library.html`) and the plain-text `403 No library membership` on
+  `/api/` or an htmx request. `/logout` and `/join/…` stay reachable.
+  `require_server_admin()` refuses in exactly `require_role`'s shapes
+  (Households 2a, `bbc342e3` and `3eaa9156`, 2026-12-01).
+- **Verify:** `grep -n 'RedirectResponse(url="/login", status_code=303)' app/main.py`
+  still finds the anonymous branch in `AuthMiddleware` (below its
+  `if not user and (path not in _SKIP_AUTH_PATHS …)`), and `grep -n "def _is_v1" app/main.py` still names the
   one prefix that answers 401 instead.
 - **Status:** documented.
 
@@ -5789,10 +5794,18 @@ grep -n 'type="submit" class="sr-only"' app/templates/scan.html app/templates/sh
 - **Evidence:** `d52baec`, 2026-09-24. The restore pins bumped the live
   admin's `token_version` to set up the scenario, and the restore request
   itself was bounced to `/login` until the cookie was re-minted at that version.
-- **Verify:** the row is the identity (expect `username, role, display_name,
-  token_version` in the query):
+- **Since Households 2a (`3eaa9156`, 2026-12-01) the role is the active
+  library's membership row**, not `users.role`. An `UPDATE users SET role`
+  no longer changes a gate (it is a legacy mirror kept for one release).
+  Promote or demote through `household_members.role`, and the instance duties
+  through `users.is_server_admin`. Both take effect on the next request, and
+  neither bumps `token_version` — except the Users tab's server-admin toggle,
+  which does bump it on purpose. `tests/conftest.py::signed_in(client, user)`
+  re-mints at the row's version.
+- **Verify:** the row is the identity and the membership is the role:
   ```bash
-  grep -n "SELECT username, role, display_name, token_version FROM users" app/auth.py
+  grep -n '"SELECT username, display_name, token_version, language, is_server_admin "' app/auth.py
+  grep -n "def resolve_memberships" app/auth.py
   ```
 - **Status:** documented.
 
@@ -6664,6 +6677,12 @@ grep -n 'FROM items\(_live\)\? WHERE' app/services/audiobookshelf.py   # …is i
   first mutation run of the new flush tests failed on the wait, not on the
   verdict. `_store_loaded` in `tests/e2e/test_store_pwa.py` seeds a baseline
   row once per server.
+- **The same holds for accounts.** Earlier E2E files create viewer and
+  editor accounts in library 1 on the shared server, so a test that counts
+  *all* members (or users, or invites) is green alone and red in the suite.
+  Assert on the rows this test made, located by name. Evidence: Households 2a,
+  `test_sharing.py` counted `sharing-member` == 1 and read 4 in the full run
+  (`2dc08638`, 2026-12-01).
 - **Verify:**
 
 ```bash
@@ -7137,6 +7156,22 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   runs its own `ANALYZE`, so it pins the planner, not the boot step.
 - **Status:** documented. With two equal households Browse still sorts
   (1.56 ms at 20k); a `(household_id, title)` index is item 14's call.
+
+## G181 — When an Alpine `x-init` (or any expression) calls two things
+
+- **Rule:** write one component method that does both, and call it alone:
+  `x-init="load()"`. Never `x-init="loadUsers(); loadLibraries()"`.
+- **Why:** the Alpine **CSP build**'s expression parser rejects `;`. The
+  directive throws at runtime, and the component never initialises.
+  `make check-alpine` does not flag it, so the gate stays green. Only an E2E
+  that opens the page (and its page guard) sees the error.
+- **Evidence:** Households 2a T12 (`85c51f47`, 2026-12-01). The first Users-tab
+  rework broke every `/settings` E2E at teardown; the fix was one awaiting
+  `load()` method in `usersPanel`.
+- **Verify:** `grep -rnE 'x-(init|on:[a-z]+|data)="[^"]*;[^"]*"' app/templates/`
+  returns nothing.
+- **Status:** documented. **Lint candidate**: `scripts/check_alpine_csp.py`
+  could refuse `;` inside a directive value.
 
 ## Graveyard
 

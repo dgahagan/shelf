@@ -656,6 +656,8 @@ DIRECT_TABLES: frozenset[str] = frozenset(
         "valuation_history",
         "audit_sessions",
         "scan_log",
+        "household_members",
+        "household_invites",
     }
 )
 

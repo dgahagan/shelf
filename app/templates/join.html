@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="{{ current_locale()|replace('_', '-') }}" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="shelf-base" content="{{ base_path }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    {# The URL carries a bearer credential: never send it on as a referrer. #}
+    <meta name="referrer" content="no-referrer">
+    <meta name="robots" content="noindex">
+    <title>{{ _('Join a library') }} - Shelf</title>
+    <link rel="stylesheet" href="{{ base_path }}/static/css/app.css">
+    <script src="{{ base_path }}/static/js/shelf-url.js"></script>
+    <script src="{{ base_path }}/static/js/component-load-guard.js"></script>
+    <script src="{{ base_path }}/static/js/components.js"></script>
+    <script defer src="{{ base_path }}/static/vendor/alpinejs-csp-3.15.9.min.js"></script>
+</head>
+<body class="min-h-screen flex items-center justify-center px-4">
+    {# Standalone, like setup.html: /join/ skips AuthMiddleware (Households 2a,
+       design §4). The forms carry no _csrf field: /join/ is exempt from the
+       token check, and the fetch-metadata gate refuses a cross-site POST.
+       The form action is the page's own URL, so no token is written here. #}
+    {% set role_labels = {'owner': _('Owner'), 'member': _('Member'), 'viewer': _('Viewer')} %}
+    {% if state == 'invalid' %}
+    <div class="w-full max-w-sm text-center" data-testid="join-invalid">
+        <h1 class="text-3xl font-bold text-shelf-accent2 tracking-tight mb-6">Shelf</h1>
+        <div class="bg-shelf-card border border-shelf-border rounded-xl p-6">
+            <p class="text-shelf-text">{{ _('This invite link is no longer valid.') }}</p>
+            <p class="text-shelf-muted text-sm mt-2">{{ _('Ask the library owner for a new one.') }}</p>
+        </div>
+    </div>
+    {% else %}
+    <div class="w-full max-w-md" {% if state == 'signup' %}x-data="setupForm"{% endif %}>
+        <div class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-shelf-accent2 tracking-tight">{{ _('Join %(name)s', name=invite.household_name) }}</h1>
+            <p class="text-shelf-muted text-sm mt-2" data-testid="join-role">{{ _('You are invited as: %(role)s', role=role_labels.get(invite.role, invite.role)) }}</p>
+        </div>
+
+        {% if state == 'already' %}
+        <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 space-y-4 text-center" data-testid="join-already">
+            <p class="text-shelf-text">{{ _('You are already in this library.') }}</p>
+            <a href="{{ base_path }}/" class="inline-block bg-shelf-accent hover:bg-shelf-accent2 text-white font-medium rounded-lg px-4 py-2 transition-colors">{{ _('Go to Shelf') }}</a>
+        </div>
+
+        {% elif state == 'accept' %}
+        <form method="POST" class="bg-shelf-card border border-shelf-border rounded-xl p-6 space-y-4 text-center" data-testid="join-accept-form">
+            <p class="text-shelf-text">{{ _('Signed in as %(name)s.', name=viewer.display_name) }}</p>
+            <button type="submit" data-testid="join-accept"
+                class="w-full bg-shelf-accent hover:bg-shelf-accent2 text-white font-medium rounded-lg px-4 py-2 transition-colors">
+                {{ _('Accept') }}
+            </button>
+        </form>
+
+        {% else %}
+        <form method="POST" class="bg-shelf-card border border-shelf-border rounded-xl p-6 space-y-4" data-testid="join-signup-form">
+            {% if error %}
+            <div class="bg-shelf-error/10 border border-shelf-error/30 text-shelf-error text-sm rounded-lg px-4 py-2" role="alert" data-testid="join-error">
+                {% if error == 'username_short' %}{{ _('Username must be at least 2 characters') }}
+                {% elif error == 'password_short' %}{{ _('Password must be at least 8 characters') }}
+                {% elif error == 'password_mismatch' %}{{ _('Passwords do not match') }}
+                {% elif error == 'username_taken' %}{{ _('Username already exists') }}
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <p class="text-shelf-muted text-sm">{{ _('Create an account to join. Already have one? Sign in first, then open this link again.') }}</p>
+
+            <div>
+                <label for="username" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Username') }}</label>
+                <input type="text" id="username" name="username" required autofocus minlength="2" value="{{ username }}"
+                    autocomplete="username"
+                    class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
+            </div>
+
+            <div>
+                <label for="display_name" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Display Name') }} <span class="text-shelf-muted/50">{{ _('(optional)') }}</span></label>
+                <input type="text" id="display_name" name="display_name" value="{{ display_name if display_name != username else '' }}"
+                    placeholder="{{ _('How your name appears in the app') }}"
+                    class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text placeholder-shelf-muted/40 focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
+            </div>
+
+            <div>
+                <label for="password" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Password') }}</label>
+                <input type="password" id="password" name="password" required minlength="8"
+                    autocomplete="new-password" x-model="password"
+                    class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
+                <p x-show="tooShort" x-cloak class="text-shelf-error text-xs mt-1">{{ _('Must be at least 8 characters') }}</p>
+            </div>
+
+            <div>
+                <label for="password_confirm" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Confirm Password') }}</label>
+                <input type="password" id="password_confirm" name="password_confirm" required
+                    autocomplete="new-password" x-model="confirm"
+                    class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent"
+                    :class="mismatch ? 'border-shelf-error' : ''">
+                <p x-show="mismatch" x-cloak class="text-shelf-error text-xs mt-1">{{ _('Passwords do not match') }}</p>
+            </div>
+
+            <button type="submit" data-testid="join-signup"
+                :disabled="mismatch || tooShort"
+                class="w-full bg-shelf-accent hover:bg-shelf-accent2 text-white font-medium rounded-lg px-4 py-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                {{ _('Create Account and Join') }}
+            </button>
+        </form>
+        {% endif %}
+    </div>
+    {% endif %}
+</body>
+</html>

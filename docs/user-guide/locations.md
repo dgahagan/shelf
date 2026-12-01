@@ -47,7 +47,7 @@ where you change them afterwards.
 
 Each location can have an explicit order for the physical copies stored directly
 there. In **Settings → Library → Locations**, choose **Arrange** beside a room,
-bookcase or shelf. Editors can drag copies into their real left-to-right (or
+bookcase or shelf. Members and owners can drag copies into their real left-to-right (or
 top-to-bottom) order and save it.
 
 Shelf can also auto-order that location by title, creator, series position,

@@ -99,14 +99,15 @@ def test_a_fresh_database_has_the_designed_columns(db):
     cols = {r["name"] for r in db.execute("PRAGMA table_info(api_tokens)")}
     assert cols == {
         "id", "user_id", "name", "token_hash", "prefix", "last_used_at",
-        "created_at",
+        "created_at", "household_id",  # Households 2a: a token reads one library
     }
 
 
 def test_user_id_cascades_from_users(db):
     fks = db.execute("PRAGMA foreign_key_list(api_tokens)").fetchall()
     # PRAGMA foreign_key_list: on_delete is index 6.
-    assert [(r["table"], r["from"], r[6]) for r in fks] == [
+    assert sorted((r["table"], r["from"], r[6]) for r in fks) == [
+        ("households", "household_id", "CASCADE"),
         ("users", "user_id", "CASCADE"),
     ]
 

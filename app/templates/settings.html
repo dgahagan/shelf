@@ -10,12 +10,16 @@
         <div class="min-w-0 flex-1 w-full" data-testid="settings-section-content">
             {% include "fragments/settings/library.html" %}
             {% include "fragments/settings/integrations.html" %}
+            {% if user.is_server_admin %}
             {% include "fragments/settings/romm.html" %}
             {% include "fragments/settings/komga.html" %}
             {% include "fragments/settings/discogs.html" %}
+            {% endif %}
             {% include "fragments/settings/data.html" %}
+            {% if user.is_server_admin %}
             {% include "fragments/settings/users.html" %}
             {% include "fragments/settings/features.html" %}
+            {% endif %}
         </div>
     </div>
 </div>

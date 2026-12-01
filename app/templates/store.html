@@ -15,7 +15,7 @@
     <script src="{{ base_path }}/static/js/scanner-engine.js"></script>
     <script defer src="{{ base_path }}/static/js/store.js"></script>
 </head>
-<body class="min-h-screen">
+<body class="min-h-screen" data-household-id="{{ user.household_id if user else '' }}" data-user-id="{{ user.id if user else '' }}">
     <header class="bg-shelf-card border-b border-shelf-border sticky top-0 z-50">
         <div class="max-w-md mx-auto px-4 h-14 flex items-center justify-between">
             <a href="{{ base_path }}/browse" class="text-sm text-shelf-muted hover:text-white transition-colors">&larr; {{ _('Back to Shelf') }}</a>

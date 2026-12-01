@@ -3,9 +3,17 @@
    coverage. Included by settings.html inside its `settingsTabs` x-data,
    so `tab` and `setTab()` resolve from the parent scope. #}
 {% import "fragments/settings/feature_off_note.html" as feature_notes %}
+{# Each card follows the gate of the routes its controls call (decision D11).
+   Hardcover's import and export open editor-gated streams, so the library's
+   owner gets them without the server-admin flag; its token, schedule and
+   release radar are instance. Valuation's key is instance; its run controls
+   open an owner-gated stream. Every other card is instance. #}
+{% set hc_streams = user.role in ('admin', 'editor') %}
+{% set valuation_run = user.role == 'admin' %}
     <!-- Integrations Tab -->
     <div x-show="tab === 'integrations'" class="space-y-8">
 
+    {% if user.is_server_admin %}
     <!-- Audiobookshelf Sync -->
     <div class="bg-shelf-card rounded-xl border border-shelf-border p-6"
          x-data="absSync"
@@ -209,16 +217,20 @@
         </div>
     </div>
 
+    {% endif %}{# /Audiobookshelf #}
+
+    {% if user.is_server_admin or (hc_streams and feature_on('hardcover')) %}
     <!-- Hardcover -->
     <div class="bg-shelf-card rounded-xl border border-shelf-border p-6"
          x-data="hardcoverPanel"
-         data-hc-saved="{{ '1' if secrets_present['hardcover_token'] else '' }}">
+         {% if user.is_server_admin %}data-hc-saved="{{ '1' if secrets_present['hardcover_token'] else '' }}"{% else %}data-can-manage-key="0"{% endif %}>
         <div class="flex items-center justify-between mb-4">
             <h2 class="text-lg font-semibold">Hardcover</h2>
-            <button @click="showHcHelp = true" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ _('Setup guide') }}</button>
+            {% if user.is_server_admin %}<button @click="showHcHelp = true" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ _('Setup guide') }}</button>{% endif %}
         </div>
-        {{ feature_notes.feature_off_note('hardcover') }}
+        {{ feature_notes.feature_off_note('hardcover', can_toggle=user.is_server_admin) }}
 
+        {% if user.is_server_admin %}
         <!-- Help Modal -->
         <div x-show="showHcHelp" x-transition.opacity class="fixed inset-0 bg-black/60 z-200 flex items-center justify-center" @click.self="showHcHelp = false" style="display:none">
             <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 shadow-2xl" @click.stop>
@@ -277,8 +289,9 @@
                 {{ _('Save') }}
             </button>
         </form>
+        {% endif %}
 
-        {% if feature_on('hardcover') %}
+        {% if feature_on('hardcover') and hc_streams %}
         <!-- Import from Hardcover -->
         <div class="border-t border-shelf-border pt-4 mt-4" data-testid="hc-import">
             <h3 class="text-sm font-semibold mb-3">{{ _('Import Library from Hardcover') }}</h3>
@@ -373,6 +386,7 @@
         </div>
         {% endif %}
 
+        {% if user.is_server_admin %}
         <!-- Sync Schedule -->
         <div class="border-t border-shelf-border pt-4 mt-4">
             <h3 class="text-sm font-semibold mb-2">{{ _('Reading Status Sync') }}</h3>
@@ -388,7 +402,9 @@
             </form>
         </div>
 
-        {% if feature_on('hardcover') %}
+        {% endif %}
+
+        {% if feature_on('hardcover') and hc_streams %}
         <!-- Export to Hardcover -->
         <div class="border-t border-shelf-border pt-4 mt-4" data-testid="hc-export">
             <h3 class="text-sm font-semibold mb-3">{{ _('Export to Hardcover') }}</h3>
@@ -449,20 +465,25 @@
                 </div>
             </div>
         </div>
+        {% endif %}
+        {% if user.is_server_admin and feature_on('hardcover') %}
         {% include "fragments/settings/release_radar.html" %}
         {% endif %}
     </div>
+    {% endif %}{# /Hardcover #}
 
+    {% if user.is_server_admin or (valuation_run and feature_on('valuation')) %}
     <!-- Valuation -->
     <div class="bg-shelf-card rounded-xl border border-shelf-border p-6"
          x-data="valuationPanel"
-         data-api-key-saved="{{ '1' if secrets_present['isbndb_api_key'] else '' }}">
+         {% if user.is_server_admin %}data-api-key-saved="{{ '1' if secrets_present['isbndb_api_key'] else '' }}"{% else %}data-can-manage-key="0"{% endif %}>
         <div class="flex items-center justify-between mb-4">
             <h2 class="text-lg font-semibold">{{ _('Collection Valuation') }}</h2>
-            <button @click="showHelp = true" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ _('How to get a key?') }}</button>
+            {% if user.is_server_admin %}<button @click="showHelp = true" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ _('How to get a key?') }}</button>{% endif %}
         </div>
-        {{ feature_notes.feature_off_note('valuation') }}
+        {{ feature_notes.feature_off_note('valuation', can_toggle=user.is_server_admin) }}
 
+        {% if user.is_server_admin %}
         <!-- Help Modal -->
         <div x-show="showHelp" x-transition.opacity class="fixed inset-0 bg-black/60 z-200 flex items-center justify-center" @click.self="showHelp = false" style="display:none">
             <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 shadow-2xl" @click.stop>
@@ -524,6 +545,8 @@
             </button>
         </form>
         {% include "fragments/settings/price_alerts.html" %}
+        {% endif %}
+        {% if valuation_run %}
         <div class="border-t border-shelf-border pt-4 space-y-2">
             {% if feature_on('valuation') %}
             <button @click="startValuation()"
@@ -585,8 +608,11 @@
             <a href="{{ base_path }}/api/valuation/report" data-testid="valuation-report" class="text-shelf-accent2 hover:text-shelf-accent text-sm inline-block">{{ _('View Valuation Report') }}</a>
             {% endif %}
         </div>
+        {% endif %}
     </div>
+    {% endif %}{# /Valuation #}
 
+    {% if user.is_server_admin %}
     <!-- Google Books -->
     <div class="bg-shelf-card rounded-xl border border-shelf-border p-6"
          x-data="googleBooksPanel"
@@ -944,4 +970,5 @@
         <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm">{{ _('Save') }}</button>
     </form>
 </div>
+    {% endif %}{# /instance cards #}
     </div><!-- /Integrations Tab -->

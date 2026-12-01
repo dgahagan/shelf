@@ -6,6 +6,7 @@
     <!-- Library Tab -->
     <div x-show="tab === 'library'" class="space-y-8">
 
+    {% if user.is_server_admin %}{# instance cards #}
     <!-- Stats -->
     <div class="bg-shelf-card rounded-xl border border-shelf-border p-6">
         <h2 class="text-lg font-semibold mb-2">{{ _('Collection') }}</h2>
@@ -101,6 +102,9 @@
         </form>
     </div>
 
+    {% endif %}{# /instance cards #}
+
+    {% if user.role == 'admin' %}{# library cards #}
     <!-- Locations -->
     <div class="bg-shelf-card rounded-xl border border-shelf-border p-6">
         <h2 class="text-lg font-semibold mb-4">{{ _('Locations') }}</h2>
@@ -181,7 +185,7 @@
     <!-- Borrowers -->
     <div class="bg-shelf-card rounded-xl border border-shelf-border p-6">
         <h2 class="text-lg font-semibold mb-4">{{ _('Borrowers') }}</h2>
-        {{ feature_notes.feature_off_note('lending') }}
+        {{ feature_notes.feature_off_note('lending', can_toggle=user.is_server_admin) }}
 
         {% if borrower_error_message %}
         <div data-testid="borrower-error-banner"
@@ -218,7 +222,9 @@
         </form>
         {% endif %}
     </div>
+    {% endif %}{# /library cards #}
 
+    {% if user.is_server_admin %}{# instance cards, to the end of the tab #}
     <!-- Game Platforms -->
     <div class="bg-shelf-card rounded-xl border border-shelf-border p-6">
         <h2 class="text-lg font-semibold mb-4">{{ _('Game Platforms') }}</h2>
@@ -339,5 +345,6 @@
             </button>
         </form>
     </div>
+    {% endif %}
 
     </div><!-- /Library Tab -->

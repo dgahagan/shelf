@@ -2,9 +2,16 @@
 
 import logging
 
+import pytest
+
 import httpx
 
-from app.log_handler import REDACT_QUERY_KEYS, HealthProbeAccessFilter, RedactQueryFilter
+from app.log_handler import (
+    REDACT_QUERY_KEYS,
+    HealthProbeAccessFilter,
+    RedactQueryFilter,
+    TokenPathAccessFilter,
+)
 
 
 HTTPX_MSG = 'HTTP Request: %s %s "%s %d %s"'
@@ -257,3 +264,63 @@ class TestHealthProbeAccessFilter:
         record = _access_record("/health")
         record.args = "not-a-tuple"
         assert HealthProbeAccessFilter().filter(record) is True
+
+
+TOKEN = "Tk3n_abc-DEF123xyz"
+
+
+class TestTokenPathAccessFilter:
+    def _line(self, path, **kw):
+        record = _access_record(path, **kw)
+        assert TokenPathAccessFilter().filter(record) is True
+        return record.getMessage()
+
+    @pytest.mark.parametrize("prefix", ["", "/shelf"])
+    @pytest.mark.parametrize("kind", ["join", "share"])
+    def test_token_replaced(self, kind, prefix):
+        line = self._line(f"{prefix}/{kind}/{TOKEN}")
+        assert TOKEN not in line
+        assert f'"GET {prefix}/{kind}/… HTTP/1.1" 200' in line
+
+    def test_share_subpath_kept(self):
+        line = self._line(f"/share/{TOKEN}/cover/12")
+        assert TOKEN not in line
+        assert "/share/…/cover/12 HTTP/1.1" in line
+
+    def test_query_string_kept(self):
+        line = self._line(f"/join/{TOKEN}?next=/x")
+        assert TOKEN not in line
+        assert "/join/…?next=/x HTTP/1.1" in line
+
+    def test_other_path_untouched(self):
+        assert "/api/items/5" in self._line("/api/items/5")
+
+    def test_api_share_id_untouched(self):
+        assert "/api/share/7/delete" in self._line("/api/share/7/delete")
+
+    def test_other_record_shape_still_rewritten(self):
+        record = _access_record("", args=("a", f"/share/{TOKEN}"))
+        record.msg = "%s %s"
+        TokenPathAccessFilter().filter(record)
+        assert TOKEN not in record.getMessage()
+
+    def test_token_in_any_string_arg(self):
+        record = _access_record("", args=(f"/join/{TOKEN}", "GET", "/", "1.1", 200))
+        TokenPathAccessFilter().filter(record)
+        assert TOKEN not in record.getMessage()
+
+    def test_non_string_args_survive(self):
+        record = _access_record("", args=(1, None, 2.5, "x", 200))
+        record.msg = "%s %s %s %s %d"
+        assert TokenPathAccessFilter().filter(record) is True
+
+    def test_never_raises(self):
+        record = _access_record("/x")
+        record.args = object()
+        assert TokenPathAccessFilter().filter(record) is True
+
+    def test_wired_on_uvicorn_access_logger(self):
+        import app.main  # noqa: F401  (inside the test: G14)
+
+        filters = logging.getLogger("uvicorn.access").filters
+        assert any(isinstance(f, TokenPathAccessFilter) for f in filters)

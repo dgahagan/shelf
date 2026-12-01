@@ -268,7 +268,7 @@ def _boot_server(
     base_url = origin + mount
     try:
         _wait_for_server(f"{base_url}/health", output=output)
-        yield {"url": base_url, "origin": origin, "data_dir": data_dir, "port": port}
+        yield {"url": base_url, "origin": origin, "data_dir": data_dir, "port": port, "output": output}
     finally:
         proc.terminate()
         try:
@@ -717,6 +717,7 @@ def _run_setup_wizard(browser, base_url: str, profile: str = "everything") -> di
     page.fill("input[name=display_name]", ADMIN_DISPLAY)
     page.fill("input[name=password]", ADMIN_PASSWORD)
     page.fill("input[name=password_confirm]", ADMIN_PASSWORD)
+    page.fill("input[name=library_name]", "E2E Library")
     page.check(f'input[name=profile][value="{profile}"]')
     page.click("button[type=submit]")
     page.wait_for_url(f"{base_url}/", timeout=10_000)

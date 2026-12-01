@@ -449,8 +449,9 @@ def test_role_is_answered_before_feature():
     for module, method, path, keys, calls in _route_census():
         if not keys:
             continue
-        roles = [i for i, c in enumerate(calls)
-                 if getattr(c, "__qualname__", "").startswith("require_role.")]
+        # Both gate dependencies carry a `gate` attribute (Households 2a): a
+        # qualname match missed `require_server_admin()` routes silently.
+        roles = [i for i, c in enumerate(calls) if hasattr(c, "gate")]
         gates = [i for i, c in enumerate(calls) if hasattr(c, "feature_key")]
         if roles and min(gates) < max(roles):
             problems.append(f"{method} {path} ({module}) resolves its feature gate before its role check")

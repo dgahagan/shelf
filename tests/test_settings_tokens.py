@@ -34,3 +34,16 @@ def test_no_sixth_tab_control(admin_client):
     for key in TABS:
         assert html.count(f'data-testid="tab-{key}"') == 1
     assert html.count('data-testid="tab-') == 5
+
+
+def test_owner_without_the_server_admin_flag_does_not_get_the_tokens_card(owner_only_client):
+    r = owner_only_client.get("/settings")
+    assert r.status_code == 200
+    assert 'data-testid="admin-tokens-card"' not in r.text
+    assert 'data-testid="tab-users"' not in r.text
+
+
+def test_server_admin_who_is_only_a_viewer_gets_the_tokens_card(server_admin_viewer_client):
+    r = server_admin_viewer_client.get("/settings")
+    assert r.status_code == 200
+    assert 'data-testid="admin-tokens-card"' in r.text

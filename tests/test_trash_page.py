@@ -284,25 +284,31 @@ def _panel(html: str) -> str:
     return html.split('data-testid="account-menu-panel"', 1)[1].split("<!-- Account Modal -->", 1)[0]
 
 
+def _heading(text: str) -> str:
+    # The section heading element, not the bare word: the default library is
+    # itself named "Library" and the panel header shows it (Households 2a).
+    return f'text-shelf-muted">{text}</p>'
+
+
 def test_editor_account_menu_shows_library_trash_and_no_administration(editor_client):
     panel = _panel(editor_client.get("/browse").text)
-    assert "Library" in panel
+    assert _heading("Library") in panel
     assert 'data-testid="account-menu-trash"' in panel
-    assert "Administration" not in panel
+    assert _heading("Administration") not in panel
 
 
 def test_admin_account_menu_shows_both_headings(admin_client):
     panel = _panel(admin_client.get("/browse").text)
-    assert "Library" in panel
-    assert "Administration" in panel
+    assert _heading("Library") in panel
+    assert _heading("Administration") in panel
     assert 'data-testid="account-menu-trash"' in panel
     assert 'data-testid="account-menu-settings"' in panel
 
 
 def test_viewer_account_menu_shows_neither_heading(viewer_client):
     panel = _panel(viewer_client.get("/browse").text)
-    assert "Library" not in panel
-    assert "Administration" not in panel
+    assert _heading("Library") not in panel
+    assert _heading("Administration") not in panel
     assert 'data-testid="account-menu-trash"' not in panel
 
 

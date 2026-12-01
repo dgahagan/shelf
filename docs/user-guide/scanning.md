@@ -42,7 +42,7 @@ device last left in one of them opens in **Add**.
 | **Lookup** | Read-only: tells you whether the item is in your library (and where, and whether it's lent out). Changes nothing |
 | **Quick Rate** | Marks the item finished with today's date — Watched for a disc, Played for a game, Read otherwise |
 
-The Scan tab is for editors and admins; viewers don't see it.
+The Scan tab is for members and owners; viewers don't see it.
 
 ### Scanning an item that is in Trash
 
@@ -140,7 +140,7 @@ those modes file from then on gets the tag.
   offers.
 
 Tags are applied on the item page or its edit page, or in bulk from
-[Browse](browse-and-search.md#bulk-editing), and an admin renames, scopes and
+[Browse](browse-and-search.md#bulk-editing), and an owner renames, scopes and
 deletes them in [Settings](settings.md#tags).
 
 ## Default reading status

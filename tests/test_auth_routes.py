@@ -23,6 +23,51 @@ class TestSetupWizard:
         # Cookie should be set
         assert "access_token" in resp.cookies
 
+    def _setup(self, client, **extra):
+        return client.post("/setup", data={
+            "username": "admin", "display_name": "Admin", "password": "password123",
+            "password_confirm": "password123", **extra,
+        }, follow_redirects=False)
+
+    @staticmethod
+    def _library_row():
+        from app.database import get_db
+        with get_db() as db:
+            name = db.execute("SELECT name FROM households WHERE id = 1").fetchone()[0]
+            owner = db.execute("SELECT m.role, u.is_server_admin FROM household_members m "
+                               "JOIN users u ON u.id = m.user_id WHERE m.household_id = 1").fetchone()
+        return name, tuple(owner)
+
+    def test_setup_names_the_first_library(self, client):
+        assert self._setup(client, library_name="  Home ").status_code == 303
+        assert self._library_row() == ("Home", ("owner", 1))
+
+    @pytest.mark.parametrize("extra", [{}, {"library_name": ""}, {"library_name": "   "}])
+    def test_setup_without_a_name_keeps_library(self, client, extra):
+        assert self._setup(client, **extra).status_code == 303
+        assert self._library_row() == ("Library", ("owner", 1))
+
+    def test_setup_rejects_a_long_library_name(self, client):
+        resp = self._setup(client, library_name="x" * 101)
+        assert resp.status_code == 200
+        from app.auth import get_user_count
+        assert get_user_count() == 0
+
+    def test_setup_form_round_trips_the_rendered_fields(self, client):
+        """G36: the name field is scraped from the rendered form, then posted."""
+        import re
+        html = client.get("/setup").text
+        names = re.findall(r'<input type="text" id="[^"]+" name="([^"]+)"', html)
+        assert "library_name" in names
+        data = {n: "Round Trip" if n == "library_name" else n + "x" for n in names}
+        data.update(password="password123", password_confirm="password123")
+        assert self._setup_raw(client, data).status_code == 303
+        assert self._library_row()[0] == "Round Trip"
+
+    @staticmethod
+    def _setup_raw(client, data):
+        return client.post("/setup", data=data, follow_redirects=False)
+
     def test_setup_blocked_when_users_exist(self, client, admin_user):
         resp = client.post("/setup", data={
             "username": "hacker",
@@ -202,13 +247,13 @@ class TestUserManagement:
             "username": "newuser",
             "display_name": "New User",
             "password": "password123",
-            "role": "editor",
+            "role": "member",
         })
         assert resp.json()["ok"] is True
         from app.database import get_db
         with get_db() as db:
-            row = db.execute("SELECT role FROM users WHERE username = 'newuser'").fetchone()
-        assert row["role"] == "editor"
+            row = db.execute("SELECT role, is_server_admin FROM users WHERE username = 'newuser'").fetchone()
+        assert (row["role"], row["is_server_admin"]) == ("editor", 0)
 
     def test_create_duplicate_user(self, admin_client, admin_user):
         resp = admin_client.post("/api/users", data={
@@ -228,12 +273,16 @@ class TestUserManagement:
         })
         assert resp.json()["ok"] is False
 
-    def test_update_user_role(self, admin_client, editor_user):
-        resp = admin_client.post(f"/api/users/{editor_user['id']}/role", data={"role": "admin"})
+    def test_grant_server_admin(self, admin_client, editor_user):
+        resp = admin_client.post(f"/api/users/{editor_user['id']}/server-admin", data={"server_admin": "1"})
         assert resp.json()["ok"] is True
+        from app.database import get_db
+        with get_db() as db:
+            row = db.execute("SELECT is_server_admin FROM users WHERE id = ?", (editor_user["id"],)).fetchone()
+        assert row["is_server_admin"] == 1
 
     def test_cannot_demote_last_admin(self, admin_client, admin_user):
-        resp = admin_client.post(f"/api/users/{admin_user['id']}/role", data={"role": "viewer"})
+        resp = admin_client.post(f"/api/users/{admin_user['id']}/server-admin", data={"server_admin": "0"})
         assert resp.json()["ok"] is False
         assert "last admin" in resp.json()["message"]
 
@@ -250,7 +299,9 @@ class TestUserManagement:
         # Promote editor to admin so we have 2 admins
         from app.database import get_db
         with get_db() as db:
-            db.execute("UPDATE users SET role = 'admin' WHERE id = ?", (editor_user["id"],))
+            db.execute("UPDATE users SET role = 'admin', is_server_admin = 1 WHERE id = ?", (editor_user["id"],))
+            # Households 2a: the gate reads the membership role.
+            db.execute("UPDATE household_members SET role = 'owner' WHERE user_id = ?", (editor_user["id"],))
         # Switch to editor's session (now an admin)
         from app.auth import create_token
         token = create_token(editor_user["id"], editor_user["username"], "admin", editor_user["display_name"])
@@ -278,3 +329,55 @@ class TestUserManagement:
             "new_password": "newpassword123",
         })
         assert resp.json()["ok"] is False
+
+
+class TestServerAdminToggleChangeOnly:
+    """`set_server_admin` reports a change; only a change ends sessions."""
+
+    @staticmethod
+    def _tv(user_id):
+        from app.database import get_db
+        with get_db() as db:
+            return db.execute(
+                "SELECT token_version FROM users WHERE id = ?", (user_id,)).fetchone()[0]
+
+    def test_noop_keeps_sessions(self, admin_client, server_admin_viewer):
+        before = self._tv(server_admin_viewer["id"])
+        resp = admin_client.post(f"/api/users/{server_admin_viewer['id']}/server-admin",
+                                 data={"server_admin": "1"})
+        assert resp.json() == {"ok": True, "message": "No change"}
+        assert self._tv(server_admin_viewer["id"]) == before
+
+    def test_real_change_still_ends_sessions(self, admin_client, server_admin_viewer):
+        before = self._tv(server_admin_viewer["id"])
+        resp = admin_client.post(f"/api/users/{server_admin_viewer['id']}/server-admin",
+                                 data={"server_admin": "0"})
+        assert resp.json()["ok"] is True
+        assert "reload" not in resp.json()
+        assert self._tv(server_admin_viewer["id"]) == before + 1
+
+    def test_self_demotion_reissues_this_session_and_asks_for_reload(
+            self, admin_client, admin_user, server_admin_viewer):
+        before = self._tv(admin_user["id"])
+        resp = admin_client.post(f"/api/users/{admin_user['id']}/server-admin",
+                                 data={"server_admin": "0"})
+        body = resp.json()
+        assert body["ok"] is True and body["reload"] is True
+        # Other sessions end; this one carries the new version and still works.
+        assert self._tv(admin_user["id"]) == before + 1
+        assert "access_token" in resp.cookies
+        admin_client.cookies.set("access_token", resp.cookies["access_token"])
+        page = admin_client.get("/settings", follow_redirects=False)
+        assert page.status_code == 200  # still the library's owner
+        users = admin_client.get("/api/users", follow_redirects=False)
+        assert users.status_code in (303, 403)  # no longer a server admin
+
+
+def test_set_server_admin_returns_whether_it_changed(owner_only):
+    from app.database import get_db
+    from app.services import membership
+    with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        assert membership.set_server_admin(db, owner_only["id"], False) is False
+        assert membership.set_server_admin(db, owner_only["id"], True) is True
+        assert membership.set_server_admin(db, owner_only["id"], True) is False

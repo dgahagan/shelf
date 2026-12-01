@@ -20,7 +20,7 @@ DATA_ROUTES = {
 
 @pytest.fixture
 def token(client, viewer_user, db):
-    created = api_tokens.create(db, viewer_user["id"], "schema")
+    created = api_tokens.create(db, viewer_user["id"], "schema", household_id=1)
     db.execute("COMMIT")
     client.cookies.clear()
     return {"Authorization": f"Bearer {created['token']}"}

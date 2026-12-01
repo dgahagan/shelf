@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, Request
 from starlette.responses import RedirectResponse, StreamingResponse
 
 from app import i18n
-from app.auth import require_role
+from app.auth import require_role, require_server_admin
 from app.features import require_feature
 from app.services import romm_client, romm_sync
 
@@ -28,7 +28,7 @@ async def _json_body(request: Request) -> dict:
     return body if isinstance(body, dict) else {}
 
 
-@router.get("/status", dependencies=[Depends(require_role("admin"))])
+@router.get("/status", dependencies=[Depends(require_server_admin())])
 async def status():
     config = romm_sync.configuration()
     return {
@@ -39,7 +39,7 @@ async def status():
     }
 
 
-@router.post("/settings", dependencies=[Depends(require_role("admin"))])
+@router.post("/settings", dependencies=[Depends(require_server_admin())])
 async def save_settings(request: Request):
     body = await _json_body(request)
     url = body.get("url")
@@ -62,7 +62,7 @@ async def save_settings(request: Request):
     return {"ok": True, "message": i18n.gettext("RomM settings saved")}
 
 
-@router.post("/test", dependencies=[Depends(require_role("admin"))])
+@router.post("/test", dependencies=[Depends(require_server_admin())])
 async def test_connection(request: Request):
     body = await _json_body(request)
     url = body.get("url")
@@ -80,7 +80,7 @@ async def test_connection(request: Request):
     return {"ok": True, "message": i18n.gettext("Connected — %(n)s platform(s) found") % {"n": len(platforms)}}
 
 
-@router.get("/platforms", dependencies=[Depends(require_role("admin"))])
+@router.get("/platforms", dependencies=[Depends(require_server_admin())])
 async def platforms():
     try:
         rows = await romm_sync.discover_platforms()
@@ -89,7 +89,7 @@ async def platforms():
     return {"ok": True, "platforms": rows}
 
 
-@router.post("/platforms", dependencies=[Depends(require_role("admin"))])
+@router.post("/platforms", dependencies=[Depends(require_server_admin())])
 async def save_platforms(request: Request):
     body = await _json_body(request)
     rows = body.get("platforms")
@@ -103,7 +103,7 @@ async def save_platforms(request: Request):
 
 
 @router.get("/sync/stream", dependencies=[
-    Depends(require_role("admin")), Depends(require_feature("romm")),
+    Depends(require_server_admin()), Depends(require_feature("romm")),
 ])
 async def sync_stream():
     queue: asyncio.Queue = asyncio.Queue()

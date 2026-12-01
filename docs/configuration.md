@@ -2,8 +2,11 @@
 
 Shelf is configured in two places: **environment variables** for things the
 container needs before it starts (port, certificate, secret keys), and the
-**Settings page** (admin only) for everything else. You can run Shelf with no
-configuration at all.
+**Settings page** for everything else. Settings is for server admins and
+library owners, and each sees only the cards they can use (see
+[The Settings page](#the-settings-page)). You can run Shelf with no
+configuration at all. Several libraries on one server need no environment
+variable either: see [Libraries & members](user-guide/libraries-and-sharing.md).
 
 ## Environment variables
 
@@ -75,7 +78,9 @@ Things to know:
   signed in to Home Assistant — that is how ingress controls access.
 - **One Shelf per host name.** Store Mode's offline data and queued scans
   live in the browser per *origin*, so two Shelf instances at two prefixes on
-  one host name share them.
+  one host name share them. Within one Shelf, the offline data is kept per
+  library and per user, and each queued scan remembers the library it was
+  made in.
 - **Do not pick a prefix that is also one of Shelf's own paths** (`/item`,
   `/browse`, `/settings` …). Shelf leaves a redirect alone when it already
   starts with the prefix, so such a value would break redirects into that area.
@@ -127,36 +132,46 @@ a second copy into the form to check it.
 
 ## The Settings page
 
-**Settings** (gear icon, admin only) has five tabs. This is where each option
-lives:
+**Settings** (in the account menu) has five tabs. This is where each option
+lives. Who sees what:
+
+- A **server admin** sees every card marked *server* below. These settings
+  apply to every library on the server.
+- A library's **owner** sees every card marked *library*. These act on the
+  library they are looking at.
+- Members and viewers cannot open Settings.
+
+A tab shows only when it holds a card you can see. **Users** and **Features**
+are server admins only.
 
 ### Library
 
-| Card | Options |
-|---|---|
-| **Collection** | Display currency (20 choices; formatting only, never conversion). Preferred language for title searches. Audible marketplace (10 choices, default United States) — used to look up audiobook covers and details by ASIN |
-| **Navigation** | Which tabs appear in the nav. Tabs for unconfigured integrations hide themselves automatically; you can also hide any tab manually. Hiding a tab here only hides it — its pages keep working. A tab whose feature is turned off under [Features](#features) reads "Turned off in Features" |
-| **Locations** | Add, rename and delete shelves/rooms. Names must be unique and non-blank — a clash is refused with a message rather than saved. Deleting a location unassigns its items |
-| **Borrowers** | People you lend to. Deleting a borrower keeps their loan history |
-| **Game Platforms** | The platform list used for video games — 30 built in, add your own |
-| **Lending** | "Overdue after N days" for loans without a due date (0 disables). Notification URL (ntfy topic or JSON webhook) for the daily overdue digest, the wishlist price-drop digest and the release-radar digest, with a **Send test** button |
-| **Buy links** | Your own affiliate tags for the [buy links](user-guide/wishlist-and-store-mode.md#buy-links): `buy_links_bookshop_id` (digits, up to 12), `buy_links_bookshop_host` (`bookshop.org` or `uk.bookshop.org`), `buy_links_amazon_tag` (letters, digits and hyphens, up to 40) and `buy_links_amazon_host` (one of ten Amazon marketplaces, default `www.amazon.com`). A blank tag turns that store off. Not secrets: they are shown as saved |
-| **Trash** | "Prompt to empty Trash after N days" (`trash_retention_days`, default 180; 0 never prompts). Past the window, admins see a dismissable banner linking to the expired rows; nothing is deleted automatically. See [Trash](user-guide/items.md#trash) |
+| Card | Who | Options |
+|---|---|---|
+| **Collection** | server | Display currency (20 choices; formatting only, never conversion). Preferred language for title searches. Audible marketplace (10 choices, default United States) — used to look up audiobook covers and details by ASIN |
+| **Navigation** | server | Which tabs appear in the nav. Tabs for unconfigured integrations hide themselves automatically; you can also hide any tab manually. Hiding a tab here only hides it — its pages keep working. A tab whose feature is turned off under [Features](#features) reads "Turned off in Features" |
+| **Locations** | library | Add, rename and delete shelves/rooms. Names must be unique and non-blank — a clash is refused with a message rather than saved. Deleting a location unassigns its items |
+| **Borrowers** | library | People you lend to. Deleting a borrower keeps their loan history |
+| **Tags** | library | Rename, scope and delete tags. See [Settings → Tags](user-guide/settings.md#tags) |
+| **Game Platforms** | server | The platform list used for video games — 30 built in, add your own |
+| **Lending** | server | "Overdue after N days" for loans without a due date (0 disables). Notification URL (ntfy topic or JSON webhook) for the daily overdue digest, the wishlist price-drop digest and the release-radar digest, with a **Send test** button |
+| **Buy links** | server | Your own affiliate tags for the [buy links](user-guide/wishlist-and-store-mode.md#buy-links): `buy_links_bookshop_id` (digits, up to 12), `buy_links_bookshop_host` (`bookshop.org` or `uk.bookshop.org`), `buy_links_amazon_tag` (letters, digits and hyphens, up to 40) and `buy_links_amazon_host` (one of ten Amazon marketplaces, default `www.amazon.com`). A blank tag turns that store off. Not secrets: they are shown as saved |
+| **Trash** | server | "Prompt to empty Trash after N days" (`trash_retention_days`, default 180; 0 never prompts). Past the window, each library's owners see a dismissable banner linking to the expired rows; nothing is deleted automatically. See [Trash](user-guide/items.md#trash) |
 
 ### Integrations
 
-| Card | Options |
-|---|---|
-| **Audiobookshelf Sync** | Server URL, optional browser URL, API token, **Test**, per-library include/exclude, sync interval, manual sync |
-| **Hardcover** | API token, import your Hardcover library, reading-status sync direction and schedule, export to Hardcover. Its **Release radar** block sets the series checked per day (`release_radar_cap`, 1–200, default 50) and shows the last run. See [Series → Watching for new volumes](user-guide/series.md#watching-for-new-volumes) |
-| **Collection Valuation** | ISBNdb API key, valuate all / test key. Its **Price alerts** block sets the drop threshold (`price_alert_threshold_pct`, 1–100, default 15) and books checked per night (`price_alert_nightly_cap`, 1–500, default 100), and shows the last run. See [Price alerts](user-guide/wishlist-and-store-mode.md#price-alerts) |
-| **Google Books** | Optional API key, **Test Key**. Authenticates the Google Books requests Shelf already makes; keyless access stays enabled without it |
-| **Movie Database (TMDb)** | API key for DVD / Blu-ray lookups, for **Find cover** on a DVD, and for the lookup a Photo Intake row typed DVD runs when you confirm it |
-| **Photo Intake (Vision)** | Provider: Anthropic (API key + model), OpenAI-compatible (base URL, optional key, model, ingest long-edge), or Ollama (URL, model, ingest long-edge) |
-| **BoardGameGeek (Board Games)** | BGG XML API token, for board game lookups (barcode scan, title search), **Find cover** on a board game (each printing's box art) and **Update from BGG**; an optional GameUPC key alongside it (see `GAMEUPC_API_KEY` above) |
-| **IGDB (Video Games)** | Twitch client ID + secret, for game lookups, for **Find cover** on a video game, and for the lookup a Photo Intake row typed Video Game runs when you confirm it |
-| **LibraryThing** | API token for the English related-edition cover fallback: a book whose own ISBN has no cover gets one from a verified English edition, in **Retry Missing Covers** and as extra **Find cover** tiles. Non-commercial use unless LibraryThing grants permission |
-| **Discogs** | Personal access token for optional exact-pressing lookup on Music item pages. MusicBrainz remains the canonical release identity; Shelf stores only the selected Discogs Release ID and fetches provider details on demand |
+| Card | Who | Options |
+|---|---|---|
+| **Audiobookshelf Sync** | server | Server URL, optional browser URL, API token, **Test**, per-library include/exclude, sync interval, manual sync |
+| **Hardcover** | server; import and export: library | API token, import your Hardcover library, reading-status sync direction and schedule, export to Hardcover. Its **Release radar** block sets the series checked per day (`release_radar_cap`, 1–200, default 50) and shows the last run. See [Series → Watching for new volumes](user-guide/series.md#watching-for-new-volumes) |
+| **Collection Valuation** | server; **valuate all**: library | ISBNdb API key, valuate all / test key. Its **Price alerts** block sets the drop threshold (`price_alert_threshold_pct`, 1–100, default 15) and books checked per night (`price_alert_nightly_cap`, 1–500, default 100), and shows the last run. See [Price alerts](user-guide/wishlist-and-store-mode.md#price-alerts) |
+| **Google Books** | server | Optional API key, **Test Key**. Authenticates the Google Books requests Shelf already makes; keyless access stays enabled without it |
+| **Movie Database (TMDb)** | server | API key for DVD / Blu-ray lookups, for **Find cover** on a DVD, and for the lookup a Photo Intake row typed DVD runs when you confirm it |
+| **Photo Intake (Vision)** | server | Provider: Anthropic (API key + model), OpenAI-compatible (base URL, optional key, model, ingest long-edge), or Ollama (URL, model, ingest long-edge) |
+| **BoardGameGeek (Board Games)** | server | BGG XML API token, for board game lookups (barcode scan, title search), **Find cover** on a board game (each printing's box art) and **Update from BGG**; an optional GameUPC key alongside it (see `GAMEUPC_API_KEY` above) |
+| **IGDB (Video Games)** | server | Twitch client ID + secret, for game lookups, for **Find cover** on a video game, and for the lookup a Photo Intake row typed Video Game runs when you confirm it |
+| **LibraryThing** | server | API token for the English related-edition cover fallback: a book whose own ISBN has no cover gets one from a verified English edition, in **Retry Missing Covers** and as extra **Find cover** tiles. Non-commercial use unless LibraryThing grants permission |
+| **Discogs** | server | Personal access token for optional exact-pressing lookup on Music item pages. MusicBrainz remains the canonical release identity; Shelf stores only the selected Discogs Release ID and fetches provider details on demand |
 
 Each card has a short inline setup guide for obtaining its credential. Keys
 are **write-only** — once saved you see a masked placeholder and a "clear"
@@ -164,19 +179,24 @@ checkbox, never the value. See [Integrations](user-guide/integrations.md).
 
 ### Data
 
-| Card | Options |
-|---|---|
-| **Maintenance** | Retry missing covers (book-shaped rows only), **Review covers needing attention** (the manual queue, every media type), backfill synopses, re-run value lookups — the sweeps each with a live progress stream |
-| **Import / Export** | CSV export; CSV / Goodreads / StoryGraph / LibraryThing / Libib / Audible (audible-cli or Libation) import with "fetch covers" and "to-read → wishlist" options |
-| **Sharing** | Create and revoke public read-only wishlist / collection links |
-| **Backup & Restore** | Download a database backup (optionally passphrase-encrypted), restore from one |
-| **Portable archive** | Export the whole library as a zip including physical copies and covers; import with a preview step |
+| Card | Who | Options |
+|---|---|---|
+| **Maintenance** | library | Retry missing covers (book-shaped rows only), **Review covers needing attention** (the manual queue, every media type), backfill synopses, re-run value lookups — the sweeps each with a live progress stream |
+| **Import / Export** | library | CSV export; CSV / Goodreads / StoryGraph / LibraryThing / Libib / Audible (audible-cli or Libation) import with "fetch covers" and "to-read → wishlist" options |
+| **Sharing** | library | Create and revoke public read-only wishlist / collection links for this library. Not the account menu's **Sharing** page, which manages members and invites |
+| **Backup & Restore** | server | Download a database backup (optionally passphrase-encrypted), restore from one |
+| **Portable archive** | library | Export the whole library as a zip including physical copies and covers; import with a preview step |
 
 ### Users
 
-Add users, set roles, reset passwords. See [Users & roles](user-guide/users-and-roles.md).
+Server admins only. Add users and choose the library and role each starts in,
+mark server admins, reset passwords, delete users, create libraries, and see
+every user's API tokens. See [Users & roles](user-guide/users-and-roles.md) and
+[Libraries & members](user-guide/libraries-and-sharing.md).
 
 ### Features
+
+Server admins only. A switch applies to every library on the server.
 
 Turn optional parts of Shelf on or off: Lending, Series, Statistics, Store
 Mode, Sharing, Valuation, Price alerts, Buy links, Music, Periodicals, Shelf Fill, Photo
@@ -218,7 +238,7 @@ A feature that is off:
 
 - **hides its tab** from the nav,
 - **refuses its pages and actions** — a page says the feature is turned off
-  (an admin gets a **Turn on** button there),
+  (a server admin gets a **Turn on** button there),
 - **disappears from the pages that stay on** — the item page, Home, Browse,
   Scan and Stats drop its buttons, badges, links and read-outs. Fields you
   typed onto an item stay, such as a series name or a manual value,
@@ -237,7 +257,7 @@ keeps only its setup controls: sync, import, export and run buttons go until
 the feature is back on.
 
 **Collector tools** covers copy labels, the **Audits** pages and the
-**Duplicates** page (admin only). The audit
+**Duplicates** page (owners only). The audit
 strip on Scan → Inventory is not part of it: with Collector tools off you can
 still start an audit, scan into it and finish it, and its scans are kept; only
 reading the report waits until the feature is on. See [Audits](user-guide/audits.md).

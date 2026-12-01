@@ -7,7 +7,7 @@
 // expressions CSP-safe: scripts/check_alpine_csp.py fails the build otherwise.
 //
 // Jinja-templated initial state is passed via data-* attributes on the
-// component root and read in init() from this.$el.dataset.
+// component root and read in init() from this.$root.dataset.
 
 // Fetch + parse JSON, but never throw: server responses to CSRF/auth
 // rejections (and unhandled 500s) are plain text/HTML, not JSON. Always
@@ -34,7 +34,17 @@ document.addEventListener('alpine:init', function () {
         return {
             tab: 'library',
             init() {
-                this.tab = localStorage.getItem('shelf_settings_tab') || 'library';
+                // A tab a principal cannot see (the Users tab for a library
+                // owner) falls back to the first one the page renders.
+                // Visibility is not known until the panels apply their
+                // x-show, so the fallback reads the rendered tab buttons.
+                var saved = null;
+                try { saved = localStorage.getItem('shelf_settings_tab'); } catch (e) { saved = null; }
+                var buttons = this.$root.querySelectorAll('[data-testid^="tab-"]');
+                var names = Array.prototype.map.call(buttons, function (b) {
+                    return b.getAttribute('data-testid').slice(4);
+                });
+                this.tab = (saved && names.indexOf(saved) !== -1) ? saved : (names[0] || 'library');
             },
             setTab(name) {
                 this.tab = name;
@@ -68,7 +78,7 @@ document.addEventListener('alpine:init', function () {
             ntTesting: false, ntStatus: false,
             notifySaved: false,
             init() {
-                this.notifySaved = this.$el.dataset.notifySaved === '1';
+                this.notifySaved = this.$root.dataset.notifySaved === '1';
             },
             testNotify() {
                 if (!this.notifySaved && !this.$refs.notifyUrl.value) return;
@@ -91,9 +101,9 @@ document.addEventListener('alpine:init', function () {
             absUrl: '', absToken: '', absSaved: false, absUrlPresent: false,
             syncCurrent: 0, syncTotal: 0, syncLastTitle: '', syncLog: [], showSyncLog: false,
             init() {
-                this.absUrl = this.$el.dataset.absUrl || '';
-                this.absUrlPresent = this.$el.dataset.absUrlPresent === '1';
-                this.absSaved = this.$el.dataset.absSaved === '1';
+                this.absUrl = this.$root.dataset.absUrl || '';
+                this.absUrlPresent = this.$root.dataset.absUrlPresent === '1';
+                this.absSaved = this.$root.dataset.absSaved === '1';
             },
             get syncPct() { return Math.round(this.syncCurrent / this.syncTotal * 100) + '%'; },
             // Wording a CSP-build expression can't build: it can't call t().
@@ -218,7 +228,10 @@ document.addEventListener('alpine:init', function () {
             exportLog: [], showExportLog: false,
             exportOwnedOnly: true,
             init() {
-                this.hcSaved = this.$el.dataset.hcSaved === '1';
+                // A viewer without the server-admin flag cannot see the token,
+                // so the page cannot tell them whether one is saved. The
+                // import and export streams answer a missing token themselves.
+                this.hcSaved = this.$root.dataset.hcSaved === '1' || this.$root.dataset.canManageKey === '0';
             },
             get importPct() { return Math.round(this.importCurrent / this.importTotal * 100) + '%'; },
             get exportPct() { return Math.round(this.exportCurrent / this.exportTotal * 100) + '%'; },
@@ -295,7 +308,10 @@ document.addEventListener('alpine:init', function () {
             get valLogToggle() { return this.logToggle(this.showValLog, this.valLog.length); },
             logToggle(open, n) { return open ? t('Hide details') : t('Show details ({count} items)').replace('{count}', n); },
             init() {
-                this.apiKeySaved = this.$el.dataset.apiKeySaved === '1';
+                // A library owner without the server-admin flag cannot see the
+                // key, so the page cannot tell them whether one is saved. The
+                // run stream answers a missing key itself.
+                this.apiKeySaved = this.$root.dataset.apiKeySaved === '1' || this.$root.dataset.canManageKey === '0';
             },
             get valPct() { return Math.round(this.valCurrent / this.valTotal * 100) + '%'; },
             testKey() {
@@ -338,7 +354,7 @@ document.addEventListener('alpine:init', function () {
             showGoogleBooksHelp: false,
             googleBooksKey: '', googleBooksSaved: false,
             init() {
-                this.googleBooksSaved = this.$el.dataset.googleBooksSaved === '1';
+                this.googleBooksSaved = this.$root.dataset.googleBooksSaved === '1';
             },
             testGoogleBooks() {
                 if (!this.googleBooksKey && !this.googleBooksSaved) return;
@@ -360,7 +376,7 @@ document.addEventListener('alpine:init', function () {
             tmdbStatus: false, tmdbTesting: false, showTmdbHelp: false,
             tmdbKey: '', tmdbSaved: false,
             init() {
-                this.tmdbSaved = this.$el.dataset.tmdbSaved === '1';
+                this.tmdbSaved = this.$root.dataset.tmdbSaved === '1';
             },
             testTmdb() {
                 if (!this.tmdbKey && !this.tmdbSaved) return;
@@ -382,7 +398,7 @@ document.addEventListener('alpine:init', function () {
             igdbStatus: false, igdbTesting: false, showIgdbHelp: false,
             igdbId: '', igdbSecret: '', igdbSaved: false,
             init() {
-                this.igdbSaved = this.$el.dataset.igdbSaved === '1';
+                this.igdbSaved = this.$root.dataset.igdbSaved === '1';
             },
             testIgdb() {
                 if ((!this.igdbId || !this.igdbSecret) && !this.igdbSaved) return;
@@ -730,7 +746,23 @@ document.addEventListener('alpine:init', function () {
             newDisplayName: '',
             newPassword: '',
             newRole: 'viewer',
+            newHousehold: '',
+            libraries: [],
             addResult: false,
+            roleLabel(role) {
+                return this.$root.dataset['label' + role.charAt(0).toUpperCase() + role.slice(1)] || role;
+            },
+            async load() {
+                await Promise.all([this.loadUsers(), this.loadLibraries()]);
+            },
+            async loadLibraries() {
+                const active = this.$root.dataset.activeLibrary;
+                const d = await postJSON(shelfUrl('/api/libraries'), {});
+                if (!Array.isArray(d)) return;
+                this.libraries = d;
+                const known = d.some(function (l) { return String(l.id) === active; });
+                this.newHousehold = known ? active : (d.length ? String(d[0].id) : '');
+            },
             async loadUsers() {
                 const d = await postJSON(shelfUrl('/api/users'), {});
                 if (Array.isArray(d)) this.users = d;
@@ -743,6 +775,7 @@ document.addEventListener('alpine:init', function () {
                 form.append('display_name', this.newDisplayName);
                 form.append('password', this.newPassword);
                 form.append('role', this.newRole);
+                form.append('household_id', this.newHousehold);
                 const d = await postJSON(shelfUrl('/api/users'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: form });
                 this.addResult = d;
                 if (d.ok) {
@@ -753,12 +786,16 @@ document.addEventListener('alpine:init', function () {
                     await this.loadUsers();
                 }
             },
-            async updateRole(id, role) {
+            async toggleServerAdmin(id, on) {
                 const form = new FormData();
-                form.append('role', role);
-                const d = await postJSON(shelfUrl('/api/users/' + id + '/role'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: form });
+                form.append('server_admin', on ? '1' : '0');
+                const d = await postJSON(shelfUrl('/api/users/' + id + '/server-admin'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: form });
+                // Dropping your own flag: this page was rendered for a server
+                // admin. Reload it — the Settings gate shows the owner view, or
+                // sends a non-owner to Browse.
+                if (d.reload) { window.location.reload(); return; }
                 if (!d.ok) alert(d.message);
-                else await this.loadUsers();
+                await this.loadUsers();
             },
             async resetPassword(id) {
                 const pw = prompt('Enter new password (min 8 characters):');
@@ -773,6 +810,48 @@ document.addEventListener('alpine:init', function () {
                 const d = await postJSON(shelfUrl('/api/users/' + id), { method: 'DELETE', headers: { 'X-CSRF-Token': window.csrfToken() } });
                 if (!d.ok) alert(d.message);
                 else await this.loadUsers();
+            }
+        };
+    });
+
+    // fragments/settings/libraries.html — the server admin's Libraries card.
+    // The raw owner-invite token lives only in `token`, from the create
+    // response; the link is built here with the base path (G58).
+    Alpine.data('librariesPanel', function () {
+        return {
+            libraries: [],
+            newName: '',
+            error: '',
+            token: '',
+            copied: false,
+            get hasInvite() { return !!this.token; },
+            get link() { return this.token ? location.origin + shelfUrl('/join/' + this.token) : ''; },
+            async load() {
+                const d = await postJSON(shelfUrl('/api/libraries'), {});
+                if (Array.isArray(d)) this.libraries = d;
+                else this.error = d.message || '';
+            },
+            async create() {
+                this.error = '';
+                this.token = '';
+                const form = new FormData();
+                form.append('name', this.newName);
+                const d = await postJSON(shelfUrl('/api/libraries'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: form });
+                if (!d.ok) { this.error = d.message || ''; return; }
+                this.token = d.invite.token;
+                this.newName = '';
+                await this.load();
+                // usersPanel's Add User library list listens for this
+                // (`@shelf-libraries-changed.window` in users.html).
+                window.dispatchEvent(new CustomEvent('shelf-libraries-changed'));
+            },
+            copy() {
+                const self = this;
+                if (!self.link) return;
+                navigator.clipboard.writeText(self.link).then(function () {
+                    self.copied = true;
+                    setTimeout(function () { self.copied = false; }, 1500);
+                });
             }
         };
     });

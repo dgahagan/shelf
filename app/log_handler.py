@@ -1,6 +1,7 @@
 """Logging plumbing: the SQLite log handler, and the credential-redacting filter."""
 
 import logging
+import re
 import time
 from datetime import datetime, timezone
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
@@ -150,6 +151,41 @@ class RedactQueryFilter(logging.Filter):
                 record.args = {k: _redact_arg(v) for k, v in args.items()}
             elif args is not None:
                 record.args = _redact_arg(args)
+        except Exception:
+            pass
+        return True
+
+
+_TOKEN_PATH_RE = re.compile(r"(?<!/api)(/(?:join|share)/)[^/?#\s\"]+")
+
+
+def _redact_token_path(value):
+    if isinstance(value, str):
+        return _TOKEN_PATH_RE.sub("\\1…", value)
+    return value
+
+
+class TokenPathAccessFilter(logging.Filter):
+    """Replace the token segment of `/join/<token>` and `/share/<token>` with `…`.
+
+    The path is the credential, and uvicorn's access line prints it. Every
+    string argument is rewritten, not only the path slot, so a changed record
+    shape cannot let a token through. What follows the token (`/cover/12`, a
+    query string) and any base-path prefix stay as they were. It edits records,
+    never drops them, and never raises. uvicorn.access does not propagate to
+    the `app` logger, so `log_entries` never receives these records.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            args = record.args
+            if isinstance(args, tuple):
+                record.args = tuple(_redact_token_path(a) for a in args)
+            elif isinstance(args, dict):
+                record.args = {k: _redact_token_path(v) for k, v in args.items()}
+            elif args is not None:
+                record.args = _redact_token_path(args)
+            record.msg = _redact_token_path(record.msg)
         except Exception:
             pass
         return True

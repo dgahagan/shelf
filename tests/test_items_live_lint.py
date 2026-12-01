@@ -859,6 +859,10 @@ def test_the_insert_rule(tmp_path, source, n):
     ('db.execute("DELETE FROM share_links WHERE id = ? AND household_id = " + household.SCOPE_SQL)', 0),
     ('db.execute(f"UPDATE items SET x = 1 WHERE ({w}) AND household_id = {household.SCOPE_SQL}")', 0),
     ('db.execute("UPDATE item_tags SET tag_id = ?")', 0),  # not a direct table
+    ('db.execute("UPDATE household_members SET role = ? WHERE user_id = ?")', 1),
+    ('db.execute("DELETE FROM household_invites WHERE id = ?")', 1),
+    ('db.execute("INSERT INTO household_invites (token_hash) VALUES (?)")', 1),
+    ('db.execute("UPDATE household_members SET role = ? WHERE household_id = ? AND user_id = ?")', 0),
 ])
 def test_the_update_and_delete_rule(tmp_path, source, n):
     _write_tree(tmp_path, {"app/probe.py": "def f(db, cols, where, w):\n    " + source + "\n"})

@@ -47,7 +47,7 @@ def limited(client, monkeypatch):
 
 
 def _token(db, user, name="dashboard"):
-    created = api_tokens.create(db, user["id"], name)
+    created = api_tokens.create(db, user["id"], name, household_id=1)
     db.execute("COMMIT")
     return created["token"]
 

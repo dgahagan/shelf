@@ -25,8 +25,8 @@ Middleware, outermost first (`app/main.py`):
    with `413` before any stage reads it. Each request gets one ceiling: an
    upload route's comes from the constant the route itself enforces plus
    multipart overhead (archive import and database restore 500 MB, intake
-   300 MB in total, CSV 50 MB, covers 10 MB); `POST /login` and `/setup` get
-   64 KiB; everything else 6 MiB. A declared `Content-Length` over the ceiling
+   300 MB in total, CSV 50 MB, covers 10 MB); `POST /login`, `/setup` and
+   `/join/…` get 64 KiB (`AUTH_FORM_CEILING`); everything else 6 MiB. A declared `Content-Length` over the ceiling
    is answered without calling the app; a chunked body is counted as it is
    read and cut off at the chunk that crosses the ceiling. The ceilings live in
    one table that imports the route constants, and
@@ -39,12 +39,12 @@ Middleware, outermost first (`app/main.py`):
 2. **SecurityHeaders** — strict CSP (no `unsafe-inline`/`unsafe-eval`, no
    third-party origins), frame/denial headers, and HSTS only when
    `request.url.scheme` is `https`.
-3. **RateLimit** — per-IP sliding window on `/api/`, `/share/`, `/login`,
-   `/setup`. **A share page's covers are not charged:** `/share/{token}/cover/{id}`
+3. **RateLimit** — per-IP sliding window on `/api/`, `/share/`, `/join/`,
+   `/login`, `/setup`. **A share page's covers are not charged:** `/share/{token}/cover/{id}`
    passes straight through, because one share page lazily loads up to 500
    covers against 60 a minute; the link's 128-bit token is the defence, and
-   the page itself, `/share/{token}`, is still charged. **Sign-in has its own bucket:** `POST /login` and `POST /setup`
-   charge a `login:` bucket of 10 a minute keyed on the client's IPv4 address
+   the page itself, `/share/{token}`, is still charged. **Sign-in has its own bucket:** `POST /login`, `POST /setup` and
+   `POST /join/…` (an invite can create an account) charge a `login:` bucket of 10 a minute keyed on the client's IPv4 address
    or IPv6 /64, and not the per-IP bucket, so browsing cannot lock a user out
    of signing in and an IPv6 client cannot rotate addresses inside its /64. The client IP is the socket peer, and the one header the limiter
    reads is `Authorization`, on `/api/v1/` only: a bearer credential there
@@ -70,11 +70,16 @@ Middleware, outermost first (`app/main.py`):
    cookie, `Secure` only when `request.url.scheme` is `https`; redirects to
    `/setup` when
    no users exist, `/login` when unauthenticated; sliding refresh past the
-   token's half-life. Identity and role are read from the `users` row on
-   every request: the JWT proves the session and does not carry it, so a token
-   whose version or username no longer matches the row is no session, and a
-   refreshed token is minted from the row. Roles admin / editor / viewer
-   enforced per route with `require_role`. Session length is
+   token's half-life. Identity is read from the `users` row on every request,
+   and the role from the user's `household_members` row for the **active
+   library** (`auth.resolve_memberships`; see *Households*): the JWT proves the
+   session and does not carry either, so a token whose version or username no
+   longer matches the row is no session, a role change applies on the next
+   request with no sign-out, and a refreshed token is minted from the row.
+   Library routes are gated with `require_role` (`admin` / `editor` /
+   `viewer`, the active library's owner / member / viewer), instance routes
+   with `require_server_admin`, and the Settings page with
+   `require_settings_access` (either). Session length is
    `SHELF_SESSION_DAYS` (default 7). The session cookie stays
    `SameSite=Strict`, so a browser withholds it on a navigation that starts on
    another site. A cross-site **page** navigation without a session (`GET`,
@@ -90,16 +95,27 @@ Middleware, outermost first (`app/main.py`):
    else English. It lives in a contextvar set before `call_next`, so the
    route, its templates and the JS catalog all read the same value. The
    browser's tag is set before the skip-prefix return, so `/share/` pages,
-   which skip Auth, still follow it. **Auth skips only `/static/` and
-   `/share/`** (`_SKIP_AUTH_PREFIXES`). `/covers/` is not among them: a
-   cover file needs a session of any role, and is served `Cache-Control:
-   private, no-cache` so no shared cache keeps a copy.
+   which skip Auth, still follow it. **Auth skips only `/static/`, `/share/`
+   and `/join/`** (`_SKIP_AUTH_PREFIXES`). `/join/` resolves its optional
+   session itself (`app/routers/join.py`), and so decides for itself the three
+   things the skip bypasses: the zero-user `/setup` redirect (with no users,
+   every invite is invalid), the no-library page (a user with no library is
+   who an invite is for) and the sliding refresh. Ahead of the skip, a
+   cookie-less cross-site `GET /join/…` navigation gets the same one-time
+   `Refresh` bounce as any other page, so a signed-in user who opens an
+   invite from webmail arrives with the session and sees **Accept**.
+   `/covers/` is not among the skips: a cover file needs a session of any
+   role, and is served `Cache-Control: private, no-cache` so no shared cache
+   keeps a copy.
    Auth also opens the request's **household scope** (see *Households*
    below): its first statement clears the `current_household` contextvar,
-   and once the user resolves it sets the user's household. A signed-in user
-   with no membership gets a plain 403 (`No library membership`) everywhere
-   but the auth paths, so they can still sign out; a bearer with none gets
-   the `/api/v1` 401. The CSRF stage reads
+   and once the user resolves it sets the active library. A signed-in user
+   with no membership gets `403` everywhere but the auth paths (`/logout`
+   stays reachable) and `/join/`: a page navigation gets the standalone
+   `no_library.html` page, in the user's saved language; an `/api/` or htmx
+   request gets the plain text `No library membership`. A server admin is no
+   exception. A bearer whose token's library the user has left gets the
+   `/api/v1` 401. The CSRF stage reads
    its own list, `_SKIP_CSRF_PREFIXES`; the two hold the same prefixes today,
    and are separate constants so that editing one is a decision about one. All of this runs unless `SHELF_I18N`
    is an off-word (`i18n.enabled()`); then every request stays English and the
@@ -130,10 +146,13 @@ browser-facing scheme, such as OIDC redirect URIs (#89), must use the same rule.
 
 Routes live in `app/routers/`, one module per feature. Pages render full
 templates; HTMX endpoints render fragments from `app/templates/fragments/`.
-`TemplateResponse` is wrapped to inject `user`, `nav_tabs` and `trash_nag`
-into every context. `trash_nag` is the admin Trash banner's state: the wrapper
-checks the role **before** any service call, so a non-admin render runs no
-Trash code and no query, and an admin render reads `trash.expired_count()`'s
+`TemplateResponse` is wrapped to inject `user`, `nav_tabs`, `trash_nag`,
+`household` (the active library, with a translatable `role_label`) and
+`households` (every membership) into every context. The last two are built
+from the user dict Auth already resolved, with no second query and no Jinja
+global, and are `None` and `[]` with no library. `trash_nag` is the owner's
+Trash banner state, per library: the wrapper checks the role **before** any
+service call, so a non-owner render runs no Trash code and no query, and an owner render reads `trash.expired_count()`'s
 one-hour module cache. A failed read means no banner for that render, never a
 failed page; `base.html` guards on `{% if trash_nag %}`, so a hand-built
 environment without the key still renders.
@@ -170,8 +189,8 @@ operations left out (FastAPI gives them the GET's operationId).
 ### Feature flags
 
 **Flags gate surfaces and schedulers, never schema and never data.** Optional
-features (`app/features.py`, the `FEATURES` registry) can be turned off by an
-admin in Settings → Features. Migrations run in full and every table exists
+features (`app/features.py`, the `FEATURES` registry) can be turned off by a
+server admin in Settings → Features, for every library at once. Migrations run in full and every table exists
 whatever the flags say; disabling hides and refuses, enabling re-reveals
 everything, including rows written in between. Archive export and import
 ignore flags. Core surfaces (scan, Browse, items, copies, locations, tags,
@@ -198,7 +217,7 @@ be turned off.
   While the feature is off it answers an `EventSource` request with one SSE
   `type:error` frame (the browser hides a 403's body from a stream), a native
   form post or link (`Sec-Fetch-Mode: navigate`) and an HTML page with
-  `feature_disabled.html` (with an Enable form for admins), an htmx request
+  `feature_disabled.html` (with an Enable form for server admins), an htmx request
   with a 403 and an `HX-Trigger` toast, and any other `/api/` request with a
   403 JSON body.
 - **Use is gated, configuration is not.** Each integration's status, settings,
@@ -272,7 +291,8 @@ configuration and ungated. The pass is under *Background tasks*.
 `app/routers/api_v1.py` (`GET /api/v1/stats`, viewer — the versioned JSON
 surface, every route declaring a `response_model`, which a test enforces) and
 `app/routers/api_tokens.py` (`/api/tokens`: list own and create, viewer;
-revoke own, viewer, or any, admin; `GET /api/tokens/all`, admin). Its client
+revoke own, viewer, or any, server admin; `GET /api/tokens/all`, server
+admin). Its client
 components are the account modal's `apiTokensPanel` and Settings → Users'
 `adminTokensPanel`. It starts **off on upgrade**: migration 53 writes
 `feature.api = '0'` with `INSERT OR IGNORE … WHERE EXISTS (SELECT 1 FROM
@@ -293,12 +313,88 @@ what to act on.
 
 ## Households (the tenancy seam)
 
-Every tenant row belongs to one household. Shelf ships with one,
-`households` row 1 (`Library`), and an upgrade puts every existing row and
-user in it. `household_members` maps users to households with a role
-(`owner`/`member`/`viewer`, kept in step with `users.role`). Nothing in the
-UI creates a second household yet: that and the per-household roles arrive
-with the multi-user release.
+Every tenant row belongs to one household. The UI calls a household a
+**library**; the schema and the code say household. Shelf ships with one,
+`households` row 1 (`Library`, or the name given at `/setup`), and an upgrade
+puts every existing row and user in it. `household_members` maps users to
+households with a role (`owner`/`member`/`viewer`). A server admin creates
+more households (`POST /api/libraries`), and people join them by invite.
+
+**Two kinds of authority, kept apart.**
+
+- **The library role** is the `household_members.role` of the *active*
+  library. It is declared once, in `app/household.py`:
+  `MEMBER_TO_GATE = {"owner": "admin", "member": "editor", "viewer": "viewer"}`.
+  Every `require_role(...)` and every `user.role` template branch keeps the
+  gate word, so **`admin` in code means the active library's owner**, never
+  the server's administrator; wherever this document calls a route *admin*,
+  it is an owner route. A user with no membership has role `None`, which
+  every level refuses.
+- **The server admin** is `users.is_server_admin`, a flag for instance
+  duties: settings, integrations and their syncs, features, accounts,
+  libraries, backup and restore, every user's API tokens, and logs. It is
+  checked by `require_server_admin()` and grants no access to any library's
+  data. The last server admin cannot lose the flag or be deleted; changing it
+  bumps the account's `token_version`, which ends its sessions (a request that
+  matches the stored flag changes nothing and bumps nothing). A server admin
+  who drops their own flag gets this session re-issued at the new version.
+- **`users.role` is a legacy mirror**, kept for one release so a rolled-back
+  image still finds a role. `membership.sync_legacy_role` rewrites it, in the
+  same transaction as every membership write, to the gate word of the user's
+  lowest-id membership (`viewer` with none). No gate or template reads it;
+  sign-in still copies it into the JWT's `role` claim, which nothing checks.
+
+**The gate census pins the split.** `tests/test_gate_census.py` classifies
+every registered route: instance routes (`require_server_admin()`) are pinned
+by method and path, ungated routes in their own list, the Settings page as
+either (`require_settings_access()`, a server admin or the active library's
+owner), and everything else is a library route gated on the active library.
+A new route that is not classified fails the test. Settings itself renders by
+capability: each card follows the gate of the routes its controls call, and a
+tab shows only when it holds a card the user can see.
+
+**The active library.** `auth.resolve_memberships(db, user_id, wanted)` reads
+every membership of the user on every request, ordered by household id. The
+active one is the household `wanted` names when the user belongs to it, else
+the lowest. `wanted` comes from the `shelf_library` cookie: `HttpOnly`,
+`SameSite=Strict`, `Secure` following the request scheme, scoped to the base
+path, one year. **The cookie is a hint and grants nothing**: a value naming a
+library the user is not in, or not an integer, is ignored. The switch route
+(`POST /api/libraries/{id}/switch`) and a successful join set it; leaving the
+active library deletes it; login, `/setup` and logout leave it alone. The
+switch and leave routes check the caller's membership against the
+`households` list Auth already resolved, and answer a library the caller is
+not in with `404`, the same as one that does not exist. Every other
+library-scoped route (`/api/library/…`, the Sharing page) takes no library id
+and acts on the active one. A membership removed takes effect on the next
+request.
+
+**Invites** (`app/services/invites.py`, `app/routers/join.py`). An owner
+creates a single-use link for a role, with an optional label (at most 100
+characters) and an expiry of 1 to 7 days (default 7; a value outside is
+refused, not clamped). A library holds at most 25 unused invites, expired ones
+included, enforced inside the `INSERT … SELECT … WHERE (count) < 25`. The raw
+token exists only in the create response (`no-store`); `household_invites`
+holds its SHA-256, as `api_tokens` does, so a database copy cannot be replayed
+as a link. **Consumed means `used_at IS NOT NULL`**; a revoke deletes the row.
+`GET`/`POST /join/{token}` give **one invalid answer** — the same `404` page,
+byte for byte — for an unknown, used, expired, revoked or over-length (more
+than 64 characters) token, and for any token on a server with no users, so an
+invite can never create the first account. A valid link offers sign-up to an
+anonymous visitor and **Accept** to a signed-in one; the new account (on
+sign-up), the consumption and the membership commit in one `BEGIN
+IMMEDIATE`. Every `/join/` response is `no-store` and `noindex`, and the page
+sends no referrer. `/join/` skips the CSRF token check (the fetch-metadata gate
+still refuses a cross-site `POST`), charges a `POST` to the sign-in bucket,
+and takes the auth-form body ceiling. `TokenPathAccessFilter` rewrites the
+token out of the access log (see *Security posture*).
+
+**Membership writes** (`app/services/membership.py`) take the caller's
+connection, and each one that reads a count and then writes asserts it runs
+inside the caller's `BEGIN IMMEDIATE`, so two requests cannot both pass a
+guard. The guards: a library's last owner cannot be demoted, removed, or
+deleted with their account; the last server admin cannot lose the flag or be
+deleted. Deleting an account removes it from every library.
 
 **The invariant: every tenant read goes through a scoped `*_live` view; an
 unscoped connection reads nothing.**
@@ -312,9 +408,10 @@ unscoped connection reads nothing.**
   scope entered after a connection opened does not reach it. The one named
   exception is the boot connection, which sets each row's household in turn
   with `household.set_scope` while it merges legacy `kids_book` rows.
-- **Where the scope comes from.** A cookie or bearer request: Auth sets the
-  user's household (`household_id` rides in the user dict, read from the
-  database on every request, never a cookie claim). A share link: the token
+- **Where the scope comes from.** A cookie request: Auth sets the active
+  library (`household_id` rides in the user dict, resolved from the user's
+  memberships on every request; the `shelf_library` cookie only picks among
+  them). A bearer request: the library the token was made in. A share link: the token
   is resolved on a connection of its own, then the page's reads run inside
   the link's household. A background pass: it reads every household id,
   then runs its body once per household inside `household_scope(hid)`; its
@@ -352,6 +449,9 @@ unscoped connection reads nothing.**
   read goes through the view; an `INSERT` into a direct table names
   `household_id`; an `UPDATE` or `DELETE` on one carries the household
   predicate. Every allowlisted physical read states its household class.
+  `household_members` and `household_invites` are direct tables for the write
+  rules but have no view: a membership or an invite is read by its own key
+  (a user's memberships, a token's hash), not by the connection's scope.
   `tests/test_household_isolation.py` walks every registered route as a
   second household and fails on a route it cannot classify.
 
@@ -375,7 +475,12 @@ Main tables: `items` (everything — books, discs, games; ~38 columns incl.
 `locations`, `borrowers` + `checkouts`, `tags` (`name` unique NOCASE within a household, plus a
 nullable `media_type` **scope**) + `item_tags`, `authors` + `item_authors`
 (the author index, below), `series_meta` (Hardcover
-completeness), `reading_log`, `users`, `settings` (k/v, secrets encrypted),
+completeness), `reading_log`, `users` (with `is_server_admin`, the instance
+flag, and `role`, a legacy mirror; see *Households*), `households` +
+`household_members` + `household_invites` (libraries, who is in each in which
+role, and single-use invite links stored as a SHA-256 hash with `role`,
+`label`, `expires_at`, `used_at`, and `created_by`/`used_by`
+`ON DELETE SET NULL`), `settings` (k/v, secrets encrypted),
 `share_links`, `scan_log`, `game_platforms`, `valuation_history`,
 `price_history` (append-only list-price observations for wishlisted books,
 one row per lookup, a `NULL` price recording a miss),
@@ -418,8 +523,17 @@ the token (`token_hash`, unique — the lookup key, so no secret is compared in
 Python), its first 12 characters for display, a name, and a `last_used_at`
 that `resolve` rewrites at most once a minute and only when due. It carries
 the first foreign key to `users` (`ON DELETE CASCADE`), so deleting a user
-deletes their tokens; password and role changes do not. Revoking is a hard
-delete. The table is not in the portable archive.
+deletes their tokens; password and role changes do not. **A token reads the
+library it was made in:** `household_id` (`ON DELETE CASCADE` to
+`households`) is set at mint from the creator's active library
+(`api_tokens.create` takes it as a required keyword, with no fallback), and
+the upgrade gave each existing token its user's lowest membership.
+`resolve` inner-joins `household_members` on the token's library and user, so
+a token whose user has left that library, or whose library is `NULL`, resolves
+to nothing; it never follows the browser's active library. Revoking is a hard
+delete. The table is not in the portable archive. Neither are
+`household_members` nor `household_invites`: like users and API tokens they
+are instance data, and a database backup carries them.
 
 **Audits: the entries are the record, the report is computed.** An
 `audit_sessions` row is one audit — `scope` (`location` or `library`), its
@@ -883,7 +997,7 @@ a retail UPC and neither produces a plain `items` row:
   remains the canonical identity in `music_releases`; Discogs response metadata
   is fetched fresh on demand rather than copied into Shelf, and Discogs artwork
   or copy-level condition, acquisition and provenance data are not imported.
-  The admin's personal access token (`discogs_token`) remains a sensitive
+  The server admin's personal access token (`discogs_token`) remains a sensitive
   setting, and `api.discogs.com` is paced at 1 req/s, the published rate for
   authenticated requests.
 
@@ -1783,7 +1897,20 @@ inner scroll container does not affect.
 
 Store Mode is a PWA: a service worker precaches the
 store page and the library ISBN set lives in the browser; unknown scans
-queue locally and flush via `/api/store/queue`. The flush route's invariant is
+queue locally and flush via `/api/store/queue`. **Both are per library.** The
+page carries the identity it was rendered for (`data-household-id`,
+`data-user-id`); the dataset lives under `shelf-store-data:<household>:<user>`,
+and every other `shelf-store-data*` key is removed on load, so a switch of
+library or user never reads another's titles. A queue entry is
+`{isbn, at, household_id}`, deduplicated on `(household_id, isbn)`; an entry
+queued before libraries existed is stamped with the current library on first
+load. The flush sends one library's entries per batch, the current library's
+first, with that `household_id` in the body. The route answers a batch whose
+`household_id` is not the active library with `409 {"error":
+"library_mismatch"}` before any read or write; the page keeps those entries,
+skips that library for the rest of the flush, and says why, so a mixed queue
+never blocks or mis-files. A body with no `household_id` (an old cached
+`store.js`) is taken as the active library. The flush route's invariant is
 that **a queued scan is never lost**: the client removes a flushed code from
 its queue on the response, so a bare refusal would destroy the scan. A code
 that fails the value stage is therefore saved the same way a failed metadata
@@ -2349,7 +2476,8 @@ bcrypt with a constant-cost login path (an unknown username costs the same
 as a wrong password, so timing does not enumerate accounts), short-lived
 sliding JWTs, per-IP rate limiting (per-token on `/api/v1`, per-network on sign-in), encrypted secrets,
 write-only credential fields, allow-listed image hosts for cover downloads,
-`noindex` + unguessable tokens on share links.
+`noindex` + unguessable tokens on share links and invite links, and per-library
+roles checked against the membership on every request.
 
 **Covers are private to signed-in users, and to their household.** `/covers/`
 needs a session, so the sequential `<item id>.jpg` names enumerate nothing for
@@ -2362,8 +2490,8 @@ reads the physical items table with the household predicate rather than
 `items_live`, because the Trash page shows trashed items' covers. The route
 serves through the static handler's `file_response`, so it keeps the ETag
 and answers `If-None-Match` with 304; a plain file response would re-send every
-cover on every Browse page. A preview is served to any session until the
-multi-user release. A share
+cover on every Browse page. A preview is served to any session, whatever its
+library: it is not yet any library's item. A share
 visitor reaches only the link's own scope, through
 `/share/{token}/cover/{id}`: the route looks the item up in `items_live` under
 the link's scope, serves the file the row names (never a path built from the
@@ -2453,3 +2581,15 @@ loopback and the certificate is the container's own self-signed one, which
 names no IP address. `HealthProbeAccessFilter` on the `uvicorn.access` logger
 drops the access line for a 2xx `/health` response, so a probe every interval
 does not bury the container log. A 503 still logs.
+
+**A token in a URL path stays out of the log.** An invite link
+(`/join/<token>`) and a share link (`/share/<token>`) carry their credential in
+the path, which uvicorn's access line prints. `TokenPathAccessFilter`, on the
+same `uvicorn.access` logger as the `/health` filter, replaces the token
+segment with `…` in every string argument of the record and in its message,
+not only the path slot, so a changed record shape cannot let a token through.
+What follows the token (`/cover/12`, a query string) and a base-path prefix
+are kept, and `/api/share/<id>/delete` is left alone. It edits records, never
+drops them, and never raises. Access records never reach `log_entries` (the
+`SQLiteHandler` is on the `app` logger, and `uvicorn.access` does not
+propagate to it), and no route logs an invite token or its hash.

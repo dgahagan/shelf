@@ -16,7 +16,7 @@ LOANS, SERIES, UPCOMING = "/api/v1/loans", "/api/v1/series", "/api/v1/upcoming"
 
 @pytest.fixture
 def token(client, viewer_user, db):
-    created = api_tokens.create(db, viewer_user["id"], "script")
+    created = api_tokens.create(db, viewer_user["id"], "script", household_id=1)
     db.execute("COMMIT")
     client.cookies.clear()
     return {"Authorization": f"Bearer {created['token']}"}

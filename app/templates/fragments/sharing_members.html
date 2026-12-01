@@ -1,0 +1,44 @@
+{# Members list (Households 2a, T10). Swapped into #sharing-members. Each
+   control names its own target and swap (G54); a correctable refusal comes
+   back as a 200 with `error` set (G145). #}
+<h2 class="text-lg font-semibold mb-2">{{ _('Members') }}</h2>
+<ul class="text-xs text-shelf-muted space-y-1 mb-3" data-testid="sharing-role-help">
+    {% for r in roles %}
+    <li><span class="font-medium text-shelf-text">{{ _(role_labels[r]) }}</span> — {{ _(role_blurbs[r]) }}</li>
+    {% endfor %}
+</ul>
+{% if error == 'last_owner' %}
+<div class="mb-3 bg-shelf-error/10 border border-shelf-error/30 text-shelf-error text-sm rounded-lg px-4 py-2" role="alert" data-testid="sharing-error">
+    {{ _('%(name)s needs at least one owner. Make someone else an owner first.', name=error_name or _('This library')) }}
+</div>
+{% elif error == 'bad_role' %}
+<div class="mb-3 bg-shelf-error/10 border border-shelf-error/30 text-shelf-error text-sm rounded-lg px-4 py-2" role="alert" data-testid="sharing-error">
+    {{ _('Choose Owner, Member or Viewer.') }}
+</div>
+{% endif %}
+<ul class="bg-shelf-card border border-shelf-border rounded-xl divide-y divide-shelf-border" data-testid="sharing-member-list">
+    {% for m in members %}
+    <li class="flex flex-wrap items-center justify-between gap-3 px-4 py-3" data-testid="sharing-member" data-user-id="{{ m.id }}">
+        <div class="min-w-0">
+            <p class="font-medium truncate">{{ m.display_name }}{% if m.id == me %} <span class="text-xs text-shelf-muted">({{ _('you') }})</span>{% endif %}</p>
+            <p class="text-xs text-shelf-muted truncate">{{ m.username }}</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <label class="sr-only" for="role-{{ m.id }}">{{ _('Role') }}</label>
+            <select id="role-{{ m.id }}" name="role" data-testid="sharing-role"
+                    hx-post="{{ base_path }}/api/library/members/{{ m.id }}/role" hx-trigger="change"
+                    hx-target="#sharing-members" hx-swap="innerHTML"
+                    class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1.5 text-sm">
+                {% for r in roles %}
+                <option value="{{ r }}" {% if r == m.role %}selected{% endif %}>{{ _(role_labels[r]) }}</option>
+                {% endfor %}
+            </select>
+            <button type="button" data-testid="sharing-remove"
+                    hx-post="{{ base_path }}/api/library/members/{{ m.id }}/remove"
+                    hx-confirm="{{ _('Remove %(name)s from this library?', name=m.display_name) }}"
+                    hx-target="#sharing-members" hx-swap="innerHTML"
+                    class="px-3 py-1.5 border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-white hover:bg-shelf-hover transition-colors">{{ _('Remove') }}</button>
+        </div>
+    </li>
+    {% endfor %}
+</ul>

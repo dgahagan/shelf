@@ -41,7 +41,7 @@ New here? Start with **[Installation](installation.md)**, then
 | [Series](user-guide/series.md) | Series page, gaps, Hardcover completeness checks, release radar (watched series, upcoming releases), rename/merge/disband |
 | [Lending](user-guide/lending.md) | Borrowers, Lend/Return modes, overdue tracking, reminder notifications |
 | [Wishlist & Store Mode](user-guide/wishlist-and-store-mode.md) | Building a wishlist; price alerts; the offline bookstore PWA |
-| [Sharing](user-guide/sharing.md) | Public read-only wishlist and collection links |
+| [Sharing (public links)](user-guide/sharing.md) | Public read-only wishlist and collection links |
 | [Stats & valuation](user-guide/stats-and-valuation.md) | Stats dashboard, ISBNdb valuation, the insurance report, display currency |
 | [Import & export](user-guide/import-and-export.md) | CSV, Goodreads/StoryGraph/LibraryThing/Libib migration, Audible library import, portable archive, database backup |
 | [Integrations](user-guide/integrations.md) | Hardcover, Audiobookshelf, IGDB, TMDb, ISBNdb, Google Books, vision providers — what each adds and how to connect it |
@@ -49,7 +49,8 @@ New here? Start with **[Installation](installation.md)**, then
 | [Komga](komga.md) | Connecting a self-hosted Komga server for digital comics and manga |
 | [Homelab integration](homelab-integration.md) | API tokens, the `/api/v1/stats` document, Homepage and Home Assistant recipes |
 | [API](API.md) | The read-only `/api/v1` surface: items, loans, series, upcoming, the schema |
-| [Users & roles](user-guide/users-and-roles.md) | Admin / editor / viewer, adding users, passwords, the log viewer |
+| [Libraries & members](user-guide/libraries-and-sharing.md) | Several libraries on one server: creating one, invite links, owner / member / viewer, switching, leaving |
+| [Users & roles](user-guide/users-and-roles.md) | Owner / member / viewer, server admins, adding users, passwords, the log viewer |
 | [Settings](user-guide/settings.md) | The five Settings sections and what lives in each |
 
 ## Help

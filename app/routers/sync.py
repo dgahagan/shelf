@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.responses import StreamingResponse
 
 from app import i18n
-from app.auth import require_role
+from app.auth import require_server_admin
 from app.features import require_feature
 from app.config import HTTP_TIMEOUT
 from app.database import get_db, get_setting
@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 # browser-facing URL against the same shape.
 _validate_abs_url = audiobookshelf.validate_url
 
-router = APIRouter(prefix="/api/sync", dependencies=[Depends(require_role("admin"))])
+router = APIRouter(prefix="/api/sync", dependencies=[Depends(require_server_admin())])
 
 
 @router.post("/audiobookshelf/test")

@@ -14,6 +14,6 @@ Home shows:
 - recent additions;
 - direct links to Browse, Series and Statistics.
 
-Editors and administrators also get a **Scan item** shortcut. Viewers see the same read-only overview without mutation controls.
+Members and owners also get a **Scan item** shortcut. Viewers see the same read-only overview without mutation controls.
 
 No new dashboard data is stored. The page is built from the existing catalogue, checkout and cover state each time it is opened.

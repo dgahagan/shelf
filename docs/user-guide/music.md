@@ -37,7 +37,7 @@ MusicBrainz Release Group identity is stored separately from the exact release i
 
 ## Refresh metadata
 
-Editors can refresh an exact release from its Music page. Provider-owned release and track metadata is replaced from MusicBrainz while Shelf's catalogue identity remains the same.
+Members and owners can refresh an exact release from its Music page. Provider-owned release and track metadata is replaced from MusicBrainz while Shelf's catalogue identity remains the same.
 
 ## Physical copies
 

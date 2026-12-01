@@ -3804,6 +3804,45 @@ class TestApiTokensStayOut:
         assert before and after == before
 
 
+class TestMembershipAndInvitesStayOut:
+    """Memberships and invites are instance data, like users and API tokens:
+    the portable archive neither exports nor imports them (D18, G147)."""
+
+    def _seed(self, db):
+        user_id = db.execute(
+            "INSERT INTO users (username, password, display_name, role)"
+            " VALUES ('memb', 'x', 'Memb', 'admin')"
+        ).lastrowid
+        from tests.conftest import _add_member
+        _add_member(db, user_id)
+        db.execute(
+            "INSERT INTO household_invites (household_id, token_hash, role, label, expires_at)"
+            " VALUES (1, 'invite-hash-probe-1', 'member', 'Archive Probe Invite',"
+            " datetime('now', '+7 days'))"
+        )
+        db.execute("COMMIT")
+
+    def test_tables_absent_from_the_archive(self, db):
+        self._seed(db)
+        with zipfile.ZipFile(build_archive(db)) as zf:
+            raw = b"".join(zf.read(n) for n in zf.namelist()).decode(errors="replace")
+        assert "household_invites" not in raw
+        assert "household_members" not in raw
+        assert "Archive Probe Invite" not in raw
+        assert "invite-hash-probe-1" not in raw
+
+    def test_both_survive_an_import_untouched(self, db):
+        self._seed(db)
+        tables = ("household_members", "household_invites")
+        before = {t: [tuple(r) for r in db.execute(f"SELECT * FROM {t} ORDER BY 1, 2")]
+                  for t in tables}
+        with read_archive(build_archive(db)) as reader:
+            merge_archive(db, reader, mode="skip")
+        after = {t: [tuple(r) for r in db.execute(f"SELECT * FROM {t} ORDER BY 1, 2")]
+                 for t in tables}
+        assert all(before[t] for t in tables) and after == before
+
+
 class TestPriceHistoryStaysOut:
     """Price-alert history is an observation cache for one feature, not part
     of the catalog: the portable archive neither exports nor imports it, and

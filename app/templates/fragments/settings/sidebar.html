@@ -6,18 +6,24 @@
         <span class="block text-sm font-semibold">{{ _('Library') }}</span>
         <span class="hidden lg:flex text-xs mt-1">{{ _('Display, navigation, locations and lending.') }}</span>
     </button>
+    {# A tab shows when it holds a visible card (D11). Integrations holds one
+       for an owner only while Hardcover import/export or the valuation run
+       controls are switched on. Library and Data hold a card for both. #}
+    {% if user.is_server_admin or (user.role in ('admin', 'editor') and feature_on('hardcover')) or (user.role == 'admin' and feature_on('valuation')) %}
     <button type="button" @click="setTab('integrations')" data-testid="tab-integrations"
             :class="tab === 'integrations' ? 'bg-shelf-hover text-white border-shelf-accent/40' : 'bg-shelf-card text-shelf-muted border-shelf-border hover:text-white hover:bg-shelf-hover'"
             class="w-32 lg:w-64 min-h-24 shrink-0 text-left border rounded-xl p-4 transition-colors">
         <span class="block text-sm font-semibold">{{ _('Integrations') }}</span>
         <span class="hidden lg:flex text-xs mt-1">{{ _('Connected services, sync and external providers.') }}</span>
     </button>
+    {% endif %}
     <button type="button" @click="setTab('data')" data-testid="tab-data"
             :class="tab === 'data' ? 'bg-shelf-hover text-white border-shelf-accent/40' : 'bg-shelf-card text-shelf-muted border-shelf-border hover:text-white hover:bg-shelf-hover'"
             class="w-32 lg:w-64 min-h-24 shrink-0 text-left border rounded-xl p-4 transition-colors">
         <span class="block text-sm font-semibold">{{ _('Data') }}</span>
         <span class="hidden lg:flex text-xs mt-1">{{ _('Import, export, backups and maintenance.') }}</span>
     </button>
+    {% if user.is_server_admin %}
     <button type="button" @click="setTab('users')" data-testid="tab-users"
             :class="tab === 'users' ? 'bg-shelf-hover text-white border-shelf-accent/40' : 'bg-shelf-card text-shelf-muted border-shelf-border hover:text-white hover:bg-shelf-hover'"
             class="w-32 lg:w-64 min-h-24 shrink-0 text-left border rounded-xl p-4 transition-colors">
@@ -30,4 +36,5 @@
         <span class="block text-sm font-semibold">{{ _('Features') }}</span>
         <span class="hidden lg:flex text-xs mt-1">{{ _('Turn optional parts of Shelf on or off.') }}</span>
     </button>
+    {% endif %}
 </aside>

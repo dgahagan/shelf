@@ -3,8 +3,8 @@
 [![Release](https://img.shields.io/github/v/release/dgahagan/shelf)](https://github.com/dgahagan/shelf/releases)
 [![Docker Pulls](https://img.shields.io/docker/pulls/dangahagan/shelf)](https://hub.docker.com/r/dangahagan/shelf)
 [![CI](https://github.com/dgahagan/shelf/actions/workflows/test.yml/badge.svg)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
-[![Unit tests](https://img.shields.io/badge/unit%20tests-7950%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
-[![E2E tests](https://img.shields.io/badge/e2e%20tests-466%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
+[![Unit tests](https://img.shields.io/badge/unit%20tests-8188%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
+[![E2E tests](https://img.shields.io/badge/e2e%20tests-476%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
 [![License: AGPL-3.0](https://img.shields.io/github/license/dgahagan/shelf)](LICENSE)
 [![Translation status](https://hosted.weblate.org/widget/shelf-library/svg-badge.svg)](https://hosted.weblate.org/engage/shelf-library/)
 
@@ -28,13 +28,13 @@ Most home library apps are cloud-hosted, mobile-only, or require you to manually
 - **Add by hand** — a title is the only field required, for anything no lookup can find: a self-published book, a burned CD, a niche import, something you made yourself. Every media type, no barcode needed, and reachable from Home, from an empty title search, from a mistyped barcode, and from any item's page
 - **Zero cloud dependency** — runs entirely on your network in a single Docker container with a SQLite database. Your data never leaves your home
 - **Works on any device** — responsive web UI that works on phones, tablets, and desktops. No app store required
-- **Multi-user** — share with your household. Admins manage the catalog, viewers can browse and track what they're reading
+- **Multi-user, several libraries** — share with your household by sending an invite link, as an owner, member or viewer. One server can hold several separate libraries — yours, a friend's, the kids' — each private to its own members, and you switch between the ones you belong to from the account menu. See [Libraries & members](docs/user-guide/libraries-and-sharing.md)
 - **More than books** — catalog audiobooks, eBooks, DVDs, CDs, comics, manga, video games, and board games. Link physical and digital formats together
 - **Video game support** — scan UPC barcodes for modern games or search IGDB by title for retro cartridges (Atari 2600, NES, SNES, etc.). Cover art, publisher, series, and platform tracking with a customizable platform list
 - **Lend with confidence** — track who borrowed what with the Lend/Return scan modes and a "Lent Out" filter on the browse page
 - **Shelf audits** — start an audit of a shelf or the whole library, scan from any device (or several at once, or after a reload), and finish for a report: found, moved here, seen elsewhere, on loan, missing and unexpected. Mark the missing copies; the next scan of one clears it. See [Audits](docs/user-guide/audits.md)
-- **Find duplicates** — admins see records filed twice, by ISBN/barcode or by title and author, side by side, pick the one to keep and merge the rest into it. Every physical copy, tag, loan and audit entry is kept: two records of one book become one record with two copies. "Not duplicates" hides a group until a new record joins it, and Restore brings it back. See [Items → Duplicates](docs/user-guide/items.md#duplicates-and-merging)
-- **Delete without fear** — deleting an item or removing a copy moves it to Trash with its tags, loans, copies and history intact. Editors restore in one click; admins empty it, prompted once rows pass a retention window (180 days by default). Nothing is deleted on a timer
+- **Find duplicates** — owners see records filed twice, by ISBN/barcode or by title and author, side by side, pick the one to keep and merge the rest into it. Every physical copy, tag, loan and audit entry is kept: two records of one book become one record with two copies. "Not duplicates" hides a group until a new record joins it, and Restore brings it back. See [Items → Duplicates](docs/user-guide/items.md#duplicates-and-merging)
+- **Delete without fear** — deleting an item or removing a copy moves it to Trash with its tags, loans, copies and history intact. Members restore in one click; owners empty it, prompted once rows pass a retention window (180 days by default). Nothing is deleted on a timer
 - **Know what you own** — ISBNdb integration estimates your collection's value and generates a location-grouped, print-ready valuation report for insurance documentation
 
 ## Screenshots
@@ -68,7 +68,7 @@ Most home library apps are cloud-hosted, mobile-only, or require you to manually
 Full docs live in [`docs/`](docs/README.md):
 
 - [Installation](docs/installation.md) · [Configuration](docs/configuration.md) · [HTTPS & reverse proxy](docs/https-and-reverse-proxy.md) · [Upgrading & backups](docs/upgrading-and-backups.md)
-- **User guide:** [Getting started](docs/user-guide/getting-started.md) · [Scanning](docs/user-guide/scanning.md) · [Photo Intake](docs/user-guide/photo-intake.md) · [Browse](docs/user-guide/browse-and-search.md) · [Items](docs/user-guide/items.md) · [Locations](docs/user-guide/locations.md) · [Series](docs/user-guide/series.md) · [Lending](docs/user-guide/lending.md) · [Wishlist & Store Mode](docs/user-guide/wishlist-and-store-mode.md) · [Sharing](docs/user-guide/sharing.md) · [Stats & valuation](docs/user-guide/stats-and-valuation.md) · [Import & export](docs/user-guide/import-and-export.md) · [Integrations](docs/user-guide/integrations.md) · [Users & roles](docs/user-guide/users-and-roles.md) · [Homelab integration](docs/homelab-integration.md)
+- **User guide:** [Getting started](docs/user-guide/getting-started.md) · [Scanning](docs/user-guide/scanning.md) · [Photo Intake](docs/user-guide/photo-intake.md) · [Browse](docs/user-guide/browse-and-search.md) · [Items](docs/user-guide/items.md) · [Locations](docs/user-guide/locations.md) · [Series](docs/user-guide/series.md) · [Lending](docs/user-guide/lending.md) · [Wishlist & Store Mode](docs/user-guide/wishlist-and-store-mode.md) · [Sharing (public links)](docs/user-guide/sharing.md) · [Stats & valuation](docs/user-guide/stats-and-valuation.md) · [Import & export](docs/user-guide/import-and-export.md) · [Integrations](docs/user-guide/integrations.md) · [Libraries & members](docs/user-guide/libraries-and-sharing.md) · [Users & roles](docs/user-guide/users-and-roles.md) · [Homelab integration](docs/homelab-integration.md)
 - [FAQ](docs/faq.md) · [Troubleshooting](docs/troubleshooting.md) · [Development](docs/development.md) · [Architecture](docs/architecture.md) · [Roadmap](docs/roadmap.md)
 
 ## Quick Start
@@ -77,7 +77,7 @@ Full docs live in [`docs/`](docs/README.md):
 docker compose up -d
 ```
 
-Open `https://localhost:18888` and create your admin account and pick a feature profile via the setup wizard. That's it.
+Open `https://localhost:18888` and create your account (the server admin and owner of your first library) and pick a feature profile via the setup wizard. That's it.
 
 The official image is [`dangahagan/shelf`](https://hub.docker.com/r/dangahagan/shelf), built and published from this repository by GitHub Actions. Every release from 0.78.0 on carries a signed build provenance attestation, which you can check with the GitHub CLI:
 
@@ -199,7 +199,7 @@ each option before anything is sent.
 - **Home overview** — Shelf opens on a page that answers "what is happening in my library?": catalogue, owned and wishlist totals, what is lent out, missing covers, a media-type breakdown and recent additions. Browse stays the place for searching, filtering and bulk editing. See [Home](docs/user-guide/home.md)
 - **Filter and search** — by media type, location, status (read, watched, played), ownership, lending status, source (which sync, provider or import an item arrived from), and free text
 - **Reading tracking** — want-to-read, reading, and read with start/finish dates, and a default status for a scanning session
-- **Custom tags** — free-form tags (`signed`, `first-edition`, whatever you like) as chips on the item page and its edit page, applied to many items at once from the Browse bulk bar, with a tag filter and an optional Tags column on Browse. Admins rename, scope and delete tags in Settings, which shows how many items carry each. Set **default tags** for a scanning session on Scan, Shelf Fill or Photo Intake and every item you add is tagged as it arrives, with suggestions for the media type you are scanning
+- **Custom tags** — free-form tags (`signed`, `first-edition`, whatever you like) as chips on the item page and its edit page, applied to many items at once from the Browse bulk bar, with a tag filter and an optional Tags column on Browse. Owners rename, scope and delete tags in Settings, which shows how many items carry each. Set **default tags** for a scanning session on Scan, Shelf Fill or Photo Intake and every item you add is tagged as it arrives, with suggestions for the media type you are scanning
 - **Synopses** — item descriptions fetched automatically on add, plus a one-click backfill for your existing catalog (Open Library, Google Books, Hardcover)
 - **Stats dashboard** — books read per year, collection growth, top authors, and value-over-time charts (server-rendered SVG, no JS)
 - **Wrap-ups** — a shareable image of a month or a year: what you finished, what you added, your top author and a grid of covers. Drawn in your browser and never stored or published; download it, or share it from your phone. In January, Stats also links to last year's wrap-up ("2025 in Books"). See [Stats → Wrap-ups](docs/user-guide/stats-and-valuation.md#wrap-ups)
@@ -207,10 +207,10 @@ each option before anything is sent.
 - **Shelf Fill** — pick a room, bookcase or shelf and it stays selected while you scan item after item onto it. Items already catalogued move without a fresh metadata lookup; unrecognised barcodes fall through to the normal Add pipeline. See [Shelf Fill](docs/user-guide/shelf-fill.md)
 - **Physical copies** — own two of something and track them apart: add a copy on the item page, give each its own location, condition, acquired date, source, price, provenance and barcode, and remove one when it goes. Removing the copy marked primary promotes the next one and the item's location follows it. A removed copy goes to Trash with its details, not away for good
   - **Copy labels** — with Collector tools on, give each copy its own barcode in bulk or one at a time, print the codes on Avery 5160 or L7160 sheets, and scan a copy label in any Scan mode: Inventory and Move act on that exact copy, Lookup names it, Add reports the copy you already own. See [Copy labels](docs/user-guide/labels.md)
-  - **Duplicate finder** — with Collector tools on, admins find records filed twice — by ISBN/barcode or by title and author — and merge them; every copy is kept
-- **Trash** — deleted items and removed copies wait in Trash (account menu → Library) with everything attached to them: restore brings them back exactly as they were, and scanning one in Lend, Move or any other existing-item mode says *In Trash* and offers Restore instead of acting on it. Admins delete permanently or empty what has passed the retention window, and get a dismissable banner when there is something to empty. See [Items → Trash](docs/user-guide/items.md#trash)
+  - **Duplicate finder** — with Collector tools on, owners find records filed twice — by ISBN/barcode or by title and author — and merge them; every copy is kept
+- **Trash** — deleted items and removed copies wait in Trash (account menu → Library) with everything attached to them: restore brings them back exactly as they were, and scanning one in Lend, Move or any other existing-item mode says *In Trash* and offers Restore instead of acting on it. Owners delete permanently or empty what has passed the retention window, and get a dismissable banner when there is something to empty. See [Items → Trash](docs/user-guide/items.md#trash)
 - **Arrange a shelf** — any location gets an Arrange page where you drag the physical copies into the order they actually sit in, or order them automatically by title, creator, series, release or issue. The order belongs to the copy, so duplicates stay distinct and can sit side by side
-- **Related media groups** — connect the different forms of one work (a novel, its audiobook, its film adaptation) as `format`, `related` or `adaptation`. Every item shows its whole group in a panel on the item page, with direct links marked apart from the ones reached through a third item; editors search the catalogue to add a relationship, viewers see the group read-only. A group is the connected set of links, so linking A to B and B to C presents all three. Matching is manual by design. See [Related Media](docs/related-media.md)
+- **Related media groups** — connect the different forms of one work (a novel, its audiobook, its film adaptation) as `format`, `related` or `adaptation`. Every item shows its whole group in a panel on the item page, with direct links marked apart from the ones reached through a third item; members search the catalogue to add a relationship, viewers see the group read-only. A group is the connected set of links, so linking A to B and B to C presents all three. Matching is manual by design. See [Related Media](docs/related-media.md)
 - **Game platforms** — customizable list of platforms, add your own for niche or retro systems
 - **Authors as links** — every author on an item page links to everything by that person: `Martin Fowler, Kent Beck` is two authors, a translator is shown as one (*Ken Liu · translator*), and `J.R.R.` and `J. R. R. Tolkien` are the same author. Browse filters to one author and combines it with any other filter. The authors field stays exactly as stored — fix a mis-split by editing it. See [Items](docs/user-guide/items.md#whats-on-the-page)
 - **Checkout system** — lend to borrowers with the Lend scan mode, filter by "Lent Out" in browse
@@ -281,7 +281,8 @@ Links are unguessable 128-bit tokens, rate-limited, marked `noindex`, and
 revocable at any time.
 
 ### Administration
-- **Role-based access** — admin, editor, and viewer roles
+- **Role-based access** — owner, member and viewer roles in each library, plus a server-admin flag for accounts, integrations, backups and logs
+- **Invite links** — single-use, expiring links that let someone create an account or join with the role you chose; no email server needed
 - **Translated interface** — English, German, Italian and Simplified Chinese, following the browser or each user's choice in Account → Language. [Help translate on Weblate](https://hosted.weblate.org/engage/shelf-library/)
 - **Web log viewer** — monitor auth events, sync activity, and errors from the browser
 - **HTTPS** — self-signed TLS certificates generated on first run
@@ -301,9 +302,11 @@ revocable at any time.
 
 | Role | Can do |
 |------|--------|
-| **Admin** | Everything: settings, users, locations, tag rename/scope/delete, sync, bulk ops, logs, delete permanently / empty Trash |
-| **Editor** | Add/edit items, delete to Trash and restore, scan (all modes), covers (find/upload/paste URL/remove, and the cover review queue), checkout/checkin, apply tags (one item or a Browse selection), import/export |
+| **Owner** | Everything a member can, plus: members and invites, the library's name, locations, borrowers, tag rename/scope/delete, bulk ops, duplicates, CSV and archive import, share links, delete permanently / empty Trash |
+| **Member** | Add/edit items, delete to Trash and restore, scan (all modes), covers (find/upload/paste URL/remove, and the cover review queue), checkout/checkin, apply tags (one item or a Browse selection) |
 | **Viewer** | Browse, search, set status (read, watched, played), export CSV, view stats |
+
+Roles are per library. A **server admin** (a flag on the account, not a role) runs the server: server-wide settings, integrations, features, users, libraries, backups and logs. It grants no access to a library's items. Upgrading turns every admin into a server admin and owner, every editor into a member. See [Users & roles](docs/user-guide/users-and-roles.md).
 
 ## Metadata Sources
 

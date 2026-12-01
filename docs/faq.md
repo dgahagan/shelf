@@ -62,8 +62,10 @@ Intake of the cover face-up are the other two routes — the model recognizes
 the cover, and reads the printed ISBN if the back cover is showing.
 
 **Can several people use it?**
-Yes: admin / editor / viewer roles on one shared library. Per-user reading
-tracking and per-household libraries are planned.
+Yes. Invite people into your library as an owner, member or viewer, and one
+server can hold several separate libraries, each private to its members. See
+[Libraries & members](user-guide/libraries-and-sharing.md). Per-user reading
+tracking is planned.
 
 **Can I import from Goodreads / StoryGraph / LibraryThing / Libib / Audible?**
 Yes — all five: upload the export as-is and the format is detected. The

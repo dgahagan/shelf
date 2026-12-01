@@ -1,6 +1,6 @@
 # Troubleshooting
 
-First stop for anything odd: **Logs** in the nav (admin) or
+First stop for anything odd: **Logs** in the account menu (server admin) or
 `docker compose logs -f shelf`.
 
 Since 0.30.0 the container log no longer carries a line per outbound request.
@@ -348,18 +348,35 @@ container log. Successful checks leave no line.
 
 ## Locked out
 
-Another admin: Settings → Users → reset password. Only admin? Stop the
-container and run, from the host:
+Another server admin: Settings → Users → reset password. The only server
+admin? Stop the container and run, from the host:
 
 ```bash
 sqlite3 data/shelf.db ".schema users"
-sqlite3 data/shelf.db "SELECT id, username, role FROM users;"
+sqlite3 data/shelf.db "SELECT id, username, is_server_admin FROM users;"
 ```
 
 Passwords are bcrypt hashes. Generate one —
 `python3 -c "import bcrypt; print(bcrypt.hashpw(b'newpass', bcrypt.gensalt()).decode())"`
 — and `UPDATE` your user's hash column with it. Restart. (Take a copy of
 `shelf.db` first.)
+
+## "You are not in any library yet"
+
+Your account belongs to no library: you left your last one, or an owner
+removed you. You can still sign in and out. Ask an owner of the library to
+send you an invite link from their **Sharing** page and open it while signed
+in. If nobody can, the server is not lost: any server admin can create a new
+library in Settings → Users → **Libraries** — but a server admin who is in no
+library sees this page too, so another server admin has to do it. See
+[Libraries & members](user-guide/libraries-and-sharing.md#no-library).
+
+## An invite link says it is no longer valid
+
+The link was already used, has expired (an invite lasts 1 to 7 days), or was
+revoked. Shelf shows the same page for all three on purpose. Ask the library's
+owner for a new link. If you already have an account, sign in first, then open
+the new link: it offers **Accept** instead of the sign-up form.
 
 ## Every stored API key stopped working at once
 

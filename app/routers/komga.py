@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, Request
 from starlette.responses import StreamingResponse
 
 from app import i18n
-from app.auth import require_role
+from app.auth import require_role, require_server_admin
 from app.features import require_feature
 from app.services import komga_libraries, komga_sync
 
@@ -28,7 +28,7 @@ async def _json_body(request: Request) -> dict:
     return body if isinstance(body, dict) else {}
 
 
-@router.get("/status", dependencies=[Depends(require_role("admin"))])
+@router.get("/status", dependencies=[Depends(require_server_admin())])
 async def status():
     config = komga_sync.configuration()
     return {
@@ -39,7 +39,7 @@ async def status():
     }
 
 
-@router.post("/settings", dependencies=[Depends(require_role("admin"))])
+@router.post("/settings", dependencies=[Depends(require_server_admin())])
 async def save_settings(request: Request):
     body = await _json_body(request)
     url = body.get("url")
@@ -62,7 +62,7 @@ async def save_settings(request: Request):
     return {"ok": True, "message": i18n.gettext("Komga settings saved")}
 
 
-@router.post("/test", dependencies=[Depends(require_role("admin"))])
+@router.post("/test", dependencies=[Depends(require_server_admin())])
 async def test_connection(request: Request):
     body = await _json_body(request)
     url = body.get("url")
@@ -80,7 +80,7 @@ async def test_connection(request: Request):
     return {"ok": True, "message": i18n.gettext("Connected — %(n)s library(ies) found") % {"n": len(libraries)}}
 
 
-@router.get("/libraries", dependencies=[Depends(require_role("admin"))])
+@router.get("/libraries", dependencies=[Depends(require_server_admin())])
 async def libraries():
     try:
         rows = await komga_sync.discover_libraries()
@@ -89,7 +89,7 @@ async def libraries():
     return {"ok": True, "libraries": rows}
 
 
-@router.post("/libraries", dependencies=[Depends(require_role("admin"))])
+@router.post("/libraries", dependencies=[Depends(require_server_admin())])
 async def save_libraries(request: Request):
     body = await _json_body(request)
     rows = body.get("libraries")
@@ -103,7 +103,7 @@ async def save_libraries(request: Request):
 
 
 @router.get("/sync/stream", dependencies=[
-    Depends(require_role("admin")), Depends(require_feature("komga")),
+    Depends(require_server_admin()), Depends(require_feature("komga")),
 ])
 async def sync_stream():
     queue: asyncio.Queue = asyncio.Queue()

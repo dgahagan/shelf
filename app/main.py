@@ -28,12 +28,18 @@ logging.basicConfig(
 # emits nothing at warning or error, so raising its level drops that line and
 # nothing else. The filter stays as defence in depth: it strips userinfo and
 # blanks credential query values on anything httpx does still emit.
-from app.log_handler import HealthProbeAccessFilter, RedactQueryFilter, SQLiteHandler
+from app.log_handler import (
+    HealthProbeAccessFilter,
+    RedactQueryFilter,
+    SQLiteHandler,
+    TokenPathAccessFilter,
+)
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpx").addFilter(RedactQueryFilter())
 
 # Docker probes /health every interval; drop the 2xx access lines (a 503 still logs).
 logging.getLogger("uvicorn.access").addFilter(HealthProbeAccessFilter())
+logging.getLogger("uvicorn.access").addFilter(TokenPathAccessFilter())
 
 # Add SQLite handler so logs are viewable in the web UI
 _db_handler = SQLiteHandler()
@@ -70,7 +76,7 @@ from app.services.national import SEARCH_LANGS
 from app.services import audnexus
 from app.services.browse_counts import source_label
 from app.database import init_db, get_db
-from app.routers import pages, items, item_copies, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_board_games, scan_copy, locations, location_order, platforms, settings, sync, checkouts, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1
+from app.routers import pages, items, item_copies, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_board_games, scan_copy, locations, location_order, platforms, settings, sync, checkouts, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing
 from app.routers import auth_routes
 # Aliased: `api_tokens` inside the middlewares is the service module.
 from app.routers import api_tokens as api_token_routes
@@ -111,13 +117,24 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 
 _SKIP_AUTH_PATHS = frozenset({"/login", "/setup", "/logout", "/health", "/sw.js"})
 # Two lists, two decisions — edit one and the other does not move with it.
-# Auth skips the vendored assets and the public share pages. /covers/ is not
+# Auth skips the vendored assets, the public share pages and the invite links
+# (app/routers/join.py resolves its optional session itself). /covers/ is not
 # here: covers need a session of any role (SR-covers), and a share page's
 # covers come through /share/{token}/cover/{id}, scoped to its link.
-_SKIP_AUTH_PREFIXES = ("/static/", "/share/")
-# CSRF's token check skips the same two. Nothing under /covers/ mutates
+_SKIP_AUTH_PREFIXES = (
+    "/static/",
+    "/share/",
+    "/join/",
+)
+# CSRF's token check skips the same three. Nothing under /covers/ mutates
 # (StaticFiles answers a POST with 405), so it needs no exemption here either.
-_SKIP_CSRF_PREFIXES = ("/static/", "/share/")
+# A /join/ POST is still refused cross-site by the fetch-metadata gate, as
+# /login is: the invite token in the URL is its authority, not a cookie.
+_SKIP_CSRF_PREFIXES = (
+    "/static/",
+    "/share/",
+    "/join/",
+)
 
 
 def _cross_site_bounce(request: Request) -> Response | None:
@@ -281,6 +298,13 @@ async def _bearer_dispatch(request: Request, call_next, header: str) -> Response
     return await call_next(request)
 
 
+def _no_library_response(request: Request, path: str) -> Response:
+    """403 for a signed-in user who belongs to no library (D5)."""
+    if path == "/api" or path.startswith("/api/") or request.headers.get("hx-request"):
+        return PlainTextResponse("No library membership", status_code=403)
+    return templates.TemplateResponse(request, "no_library.html", {}, status_code=403)
+
+
 class AuthMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next) -> Response:
         from app.auth import get_current_user, should_refresh_token, set_auth_cookie, get_user_count, read_cookie
@@ -303,6 +327,15 @@ class AuthMiddleware(BaseHTTPMiddleware):
         if i18n_on:
             i18n.current_locale.set(i18n.resolve(None, accept_language))
 
+        # An invite link opened from webmail arrives without the Strict
+        # session cookie, so a signed-in user would see the signup form, not
+        # Accept. Bounce a cookie-less cross-site GET once, ahead of the skip
+        # below (Households 2a T9, triage gemini-R3).
+        if path.startswith("/join/") and not read_cookie(request, "access_token"):
+            bounce = _cross_site_bounce(request)
+            if bounce:
+                return bounce
+
         # Skip auth for static assets
         if path.startswith(_SKIP_AUTH_PREFIXES):
             return await call_next(request)
@@ -320,14 +353,17 @@ class AuthMiddleware(BaseHTTPMiddleware):
             user = get_current_user(request)
         # Inject user into request state
         request.state.user = user
-        if user:
-            if user.get("household_id") is None and path not in _SKIP_AUTH_PATHS:
-                # A session with no library (decision 6). Not a redirect to
-                # /login, which would loop; /logout stays reachable above.
-                return PlainTextResponse("No library membership", status_code=403)
-            household.current_household.set(user.get("household_id"))
+        # The saved language first, so the no-library page below speaks it
+        # too (triage gemini-R10).
         if i18n_on and user and user.get("language"):
             i18n.current_locale.set(i18n.resolve(user["language"], accept_language))
+        if user:
+            if user.get("household_id") is None and path not in _SKIP_AUTH_PATHS:
+                # A session with no library (Households 2a, D5). Not a redirect
+                # to /login, which would loop; /logout stays reachable above.
+                # A page navigation gets a page; /api/ and htmx keep the text.
+                return _no_library_response(request, path)
+            household.current_household.set(user.get("household_id"))
 
         # Setup wizard: if no users exist, redirect everything to /setup
         if path not in _SKIP_AUTH_PATHS:
@@ -402,7 +438,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         # the page itself, /share/{token}, is still charged below.
         if _SHARE_COVER_PATH.fullmatch(path):
             return await call_next(request)
-        if not (path.startswith(("/api/", "/share/")) or path in ("/login", "/setup")):
+        if not (path.startswith(("/api/", "/share/", "/join/")) or path in ("/login", "/setup")):
             return await call_next(request)
 
         ip = get_client_ip(request)
@@ -410,7 +446,8 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
         # Sign-in has its own bucket, keyed by network: browsing cannot lock a
         # user out of signing in, and IPv6 hands each client a whole /64.
-        if request.method == "POST" and path in ("/login", "/setup"):
+        # An invite POST can create an account, so it is a sign-in too.
+        if request.method == "POST" and (path in ("/login", "/setup") or path.startswith("/join/")):
             if not self._charge("login:" + _network(ip), now, self.LOGIN_RPM):
                 return Response("Rate limit exceeded", status_code=429)
             return await call_next(request)
@@ -981,6 +1018,21 @@ def _trash_nag(user):
         return None
 
 
+def _household_context(user):
+    """`household` and `households` for every render (Households 2a, design §2).
+
+    Built from the user dict AuthMiddleware already resolved: no second
+    query, and no Jinja global (G92), so a hand-built environment still
+    renders every fragment. Templates guard each read with `{% if household %}`.
+    """
+    if not user or not user.get("household_id"):
+        return None, []
+    labelled = [{**h, "role_label": libraries.ROLE_LABELS.get(h["role"], h["role"])}
+                for h in user.get("households") or ()]
+    active = next((h for h in labelled if h["id"] == user["household_id"]), None)
+    return active, labelled
+
+
 def _template_response_with_user(request_or_self, *args, **kwargs):
     # Handle both templates.TemplateResponse(request, name, ctx) patterns
     if hasattr(request_or_self, 'state'):
@@ -994,6 +1046,7 @@ def _template_response_with_user(request_or_self, *args, **kwargs):
     from app.nav import visible_tabs
     user = getattr(request.state, "user", None)
     trash_nag = _trash_nag(user)
+    active, memberships = _household_context(user)
     context = kwargs.get('context', None)
     if context is None:
         # Context is a positional arg (3rd after request, name)
@@ -1002,11 +1055,15 @@ def _template_response_with_user(request_or_self, *args, **kwargs):
                 a.setdefault("user", user)
                 a.setdefault("nav_tabs", visible_tabs(user))
                 a.setdefault("trash_nag", trash_nag)
+                a.setdefault("household", active)
+                a.setdefault("households", memberships)
                 break
     else:
         context.setdefault("user", user)
         context.setdefault("nav_tabs", visible_tabs(user))
         context.setdefault("trash_nag", trash_nag)
+        context.setdefault("household", active)
+        context.setdefault("households", memberships)
 
     return _original_template_response(request_or_self, *args, **kwargs)
 
@@ -1067,6 +1124,11 @@ async def health():
 # Routers
 app.include_router(auth_routes.router)
 app.include_router(pages.router)
+app.include_router(libraries.router)
+app.include_router(libraries.page_router)
+app.include_router(join.router)
+app.include_router(sharing.router)
+app.include_router(sharing.page_router)
 # Before items.router: tags.router owns the static POST /api/items/bulk-tags,
 # which items.py's POST /items/{item_id} would otherwise match first.
 app.include_router(tags.router)

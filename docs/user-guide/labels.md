@@ -8,7 +8,7 @@ every Scan mode then acts on the exact copy you scanned.
 Copy labels are part of **Collector tools**, an optional feature. It is on with
 the Everything profile; turn it on or off in Settings → **Features** (see
 [Configuration → Features](../configuration.md#features)). The Labels page is
-for editors and admins, under the menu below your username → **Library** →
+for members and owners, under the menu below your username → **Library** →
 **Labels**.
 
 ## What a code looks like
@@ -18,7 +18,7 @@ a hyphen and a six-digit number. The next code is always one past the highest
 number any copy has ever held under the prefix — including copies that are in
 Trash — so a code is never handed out twice.
 
-The prefix is a setting: Settings → Library → **Copy labels** (admins). It is
+The prefix is a setting: Settings → Library → **Copy labels** (server admins). It is
 one to eight letters or digits, stored in capitals. Changing it does not
 renumber existing labels; the next code under a new prefix starts at
 `-000001`.

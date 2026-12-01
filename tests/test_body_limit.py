@@ -200,6 +200,8 @@ def test_the_default_and_auth_ceilings_resolve():
     assert body_limit.ceiling_for("GET", "/api/import/csv") == body_limit.DEFAULT_CEILING
     assert body_limit.ceiling_for("POST", "/login") == body_limit.AUTH_FORM_CEILING
     assert body_limit.ceiling_for("POST", "/setup") == body_limit.AUTH_FORM_CEILING
+    assert body_limit.ceiling_for("POST", "/join/some-invite-token") == body_limit.AUTH_FORM_CEILING
+    assert body_limit.ceiling_for("GET", "/join/some-invite-token") == body_limit.DEFAULT_CEILING
 
 
 def test_a_chunked_login_form_over_the_ceiling_is_413_not_400(client, admin_user):

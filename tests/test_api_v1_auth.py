@@ -20,7 +20,7 @@ STATS = "/api/v1/stats"
 
 
 def _token_for(db, user):
-    created = api_tokens.create(db, user["id"], "dashboard")
+    created = api_tokens.create(db, user["id"], "dashboard", household_id=1)
     db.execute("COMMIT")
     return created["token"]
 
@@ -151,7 +151,7 @@ def test_head_with_a_valid_token_is_200(client, viewer_user, db):
 
 
 def test_a_revoked_token_is_401(client, viewer_user, db):
-    created = api_tokens.create(db, viewer_user["id"], "gone")
+    created = api_tokens.create(db, viewer_user["id"], "gone", household_id=1)
     db.execute("COMMIT")
     api_tokens.revoke(db, created["id"])
     db.execute("COMMIT")

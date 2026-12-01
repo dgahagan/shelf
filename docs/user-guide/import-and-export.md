@@ -1,6 +1,9 @@
 # Import & export
 
-All under Settings → Data. Four mechanisms, each for a different job.
+All under Settings → Data. Four mechanisms, each for a different job. The
+imports and the portable archive are for the library's owners and act on the
+library you are looking at; the database backup is for server admins and
+covers every library on the server.
 
 | | Best for | Covers included? | Credentials/users? |
 |---|---|---|---|

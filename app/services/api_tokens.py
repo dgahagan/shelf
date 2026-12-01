@@ -8,6 +8,7 @@ import hashlib
 import secrets
 import sqlite3
 
+from app.auth import resolve_memberships
 from app.database import get_db
 
 TOKEN_PREFIX = "shelf_"
@@ -41,18 +42,22 @@ def parse_bearer(header: str | None) -> str | None:
     return credential or None
 
 
-def create(db, user_id: int, name: str) -> dict | None:
-    """Mint a token for ``user_id``. Returns None when the user is at the cap.
+def create(db, user_id: int, name: str, *, household_id: int) -> dict | None:
+    """Mint a token for ``user_id``, bound to ``household_id``. None at the cap.
 
-    One INSERT ... SELECT ... WHERE (count) < MAX statement, so the cap has no
-    read-then-write gap (G18). The raw token is in the returned dict only.
+    ``household_id`` is required and has no fallback (Households 2a, D15): a
+    call site that forgot it fails loudly rather than binding the token to some
+    other library. One INSERT ... SELECT ... WHERE (count) < MAX statement, so
+    the cap has no read-then-write gap (G18). The raw token is in the returned
+    dict only.
     """
     raw = generate()
     cur = db.execute(
-        "INSERT INTO api_tokens (user_id, name, token_hash, prefix) "
-        "SELECT ?, ?, ?, ? "
+        "INSERT INTO api_tokens (user_id, household_id, name, token_hash, prefix) "
+        "SELECT ?, ?, ?, ?, ? "
         "WHERE (SELECT COUNT(*) FROM api_tokens WHERE user_id = ?) < ?",
-        (user_id, name, hash_token(raw), raw[:PREFIX_CHARS], user_id, MAX_PER_USER),
+        (user_id, household_id, name, hash_token(raw), raw[:PREFIX_CHARS],
+         user_id, MAX_PER_USER),
     )
     if cur.rowcount == 0:
         return None
@@ -71,8 +76,12 @@ def create(db, user_id: int, name: str) -> dict | None:
 
 def list_for_user(db, user_id: int) -> list[dict]:
     rows = db.execute(
-        "SELECT id, name, prefix, last_used_at, created_at FROM api_tokens "
-        "WHERE user_id = ? ORDER BY id",
+        # LEFT JOIN: a token whose library is NULL (minted before 2a by a user
+        # with no membership) still lists, so it can be seen and revoked.
+        "SELECT t.id, t.name, t.prefix, t.last_used_at, t.created_at, "
+        "t.household_id, h.name AS household_name "
+        "FROM api_tokens t LEFT JOIN households h ON h.id = t.household_id "
+        "WHERE t.user_id = ? ORDER BY t.id",
         (user_id,),
     ).fetchall()
     return [dict(r) for r in rows]
@@ -81,8 +90,9 @@ def list_for_user(db, user_id: int) -> list[dict]:
 def list_all(db) -> list[dict]:
     rows = db.execute(
         "SELECT t.id, t.user_id, t.name, t.prefix, t.last_used_at, t.created_at, "
-        "u.username, u.display_name "
+        "u.username, u.display_name, t.household_id, h.name AS household_name "
         "FROM api_tokens t JOIN users u ON u.id = t.user_id "
+        "LEFT JOIN households h ON h.id = t.household_id "
         "ORDER BY u.username, t.id"
     ).fetchall()
     return [dict(r) for r in rows]
@@ -101,33 +111,42 @@ def revoke(db, token_id: int, *, user_id: int | None = None) -> bool:
 def resolve(raw: str) -> dict | None:
     """Resolve a raw token to a viewer-capped user dict, or None.
 
+    The token reads the library it was minted in, and only that one. It never
+    follows the cookie's active library (Households 2a, design §6).
+
     Failure contract, per exit (G66):
     - empty, over-length, or not ``shelf_``-prefixed input: None, before hashing
       and without touching the database;
     - unknown (or revoked) token: None;
-    - database error: raises (the caller answers 500, not 401).
+    - token with no library (``household_id`` NULL): None;
+    - token whose user is no longer a member of its library: None;
+    - database error on the read: raises (the caller answers 500, not 401).
+      A lock error on the advisory touch is swallowed.
 
     The returned role is always "viewer": the cap lives here, in the one place
     a token becomes a user. ``last_used_at`` is touched at most once per
     TOUCH_SECONDS, and the UPDATE is only issued when due, because even a
-    zero-row UPDATE takes SQLite's writer lock.
+    zero-row UPDATE takes SQLite's writer lock (G153).
     """
     if not raw or len(raw) > MAX_TOKEN_LEN or not raw.startswith(TOKEN_PREFIX):
         return None
     window = f"-{TOUCH_SECONDS} seconds"
     with get_db() as db:
+        # The inner JOIN on (household_id, user_id) is the membership check:
+        # a NULL household_id matches no row, nor does a membership removed.
         row = db.execute(
-            "SELECT t.id AS token_id, t.user_id, u.username, u.role, "
+            "SELECT t.id AS token_id, t.user_id, t.household_id, u.username, "
             "u.display_name, u.token_version, "
-            "(SELECT household_id FROM household_members m WHERE m.user_id = u.id "
-            "ORDER BY household_id LIMIT 1) AS household_id, "
             "(t.last_used_at IS NULL OR t.last_used_at < datetime('now', ?)) AS touch_due "
             "FROM api_tokens t JOIN users u ON u.id = t.user_id "
+            "JOIN household_members m "
+            "ON m.household_id = t.household_id AND m.user_id = t.user_id "
             "WHERE t.token_hash = ?",
             (window, hash_token(raw)),
         ).fetchone()
         if row is None:
             return None
+        memberships = resolve_memberships(db, row["user_id"], row["household_id"])
         if row["touch_due"]:
             # The touch is advisory: the read already succeeded, so a writer
             # holding the lock past the busy timeout (an import, a restore)
@@ -144,8 +163,12 @@ def resolve(raw: str) -> dict | None:
         "id": row["user_id"],
         "username": row["username"],
         "role": "viewer",
+        "household_role": "viewer",
+        "is_server_admin": False,
         "display_name": row["display_name"] or row["username"],
         "token_version": row["token_version"],
         "api_token_id": row["token_id"],
         "household_id": row["household_id"],
+        "household_name": memberships["household_name"],
+        "households": memberships["households"],
     }

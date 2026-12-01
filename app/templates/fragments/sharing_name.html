@@ -1,0 +1,18 @@
+{# Rename form (Households 2a, T10). Swapped into #sharing-name; the one text
+   field plus a visible submit button, so Enter submits (G116). #}
+<h2 class="text-lg font-semibold mb-2">{{ _('Library name') }}</h2>
+<form hx-post="{{ base_path }}/api/library/name" hx-target="#sharing-name" hx-swap="innerHTML"
+      class="flex flex-wrap items-center gap-2" data-testid="sharing-name-form">
+    <label for="sharing-name-input" class="sr-only">{{ _('Library name') }}</label>
+    <input id="sharing-name-input" type="text" name="name" value="{{ library_name }}" maxlength="{{ max_name }}" required
+           class="flex-1 min-w-48 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm" data-testid="sharing-name-input">
+    <button type="submit" data-testid="sharing-name-save"
+            class="px-3 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">{{ _('Rename') }}</button>
+</form>
+{% if error == 'empty' %}
+<p class="mt-2 text-sm text-shelf-error" role="alert" data-testid="sharing-name-error">{{ _('A library needs a name.') }}</p>
+{% elif error == 'long' %}
+<p class="mt-2 text-sm text-shelf-error" role="alert" data-testid="sharing-name-error">{{ _('A library name is at most %(max)s characters.', max=max_name) }}</p>
+{% elif saved %}
+<p class="mt-2 text-sm text-shelf-accent2" role="status" data-testid="sharing-name-saved">{{ _('Name saved.') }}</p>
+{% endif %}

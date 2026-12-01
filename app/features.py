@@ -595,7 +595,8 @@ def disabled_page(request, key: str):
     user = getattr(request.state, "user", None) or {}
     return request.app.state.templates.TemplateResponse(request, "feature_disabled.html", {
         "feature": {"key": key, "label": f.label, "description": f.description},
-        "is_admin": user.get("role") == "admin",
+        # Its button posts to an instance route (Households 2a).
+        "is_admin": bool(user.get("is_server_admin")),
     })
 
 

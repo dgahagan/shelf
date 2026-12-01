@@ -22,9 +22,10 @@ a "retry automatically" button to this page reintroduces that defect.
 
 **Role asymmetry, deliberate.** These routes are `require_role("editor")`,
 matching every shipped cover verb (`items_covers.py:138, 179, 234, 264, 307`)
-and the design plan's acceptance. The only link in is Settings, which is
-`require_role("admin")` (`app/routers/pages.py:521`) and admin-gated in the nav
-(`app/nav.py:36`) — so an editor can reach this queue only by typing the URL.
+and the design plan's acceptance. The only link in is Settings, whose Maintenance card
+renders for the active library's owner (the `GET /settings` handler in
+`app/routers/pages.py`) and which the nav registry (`app/nav.py`) shows
+to owners and server admins only — so an editor can reach this queue only by typing the URL.
 That is a discoverability gap, not a defect, and it is not fixed by forcing
 these routes to `admin`: that would make the queue the only cover verb an
 editor cannot use. An editor-visible entry point belongs to roadmap item 22

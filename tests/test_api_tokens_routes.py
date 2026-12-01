@@ -36,7 +36,8 @@ def test_a_viewer_mints_a_token_and_sees_it_once(viewer_client, viewer_user):
 
     listed = viewer_client.get("/api/tokens").json()["tokens"]
     assert [t["id"] for t in listed] == [body["id"]]
-    assert set(listed[0]) == {"id", "name", "prefix", "last_used_at", "created_at"}
+    assert set(listed[0]) == {"id", "name", "prefix", "last_used_at", "created_at",
+                              "household_id", "household_name"}
     assert body["token"] not in viewer_client.get("/api/tokens").text
 
 
@@ -134,7 +135,7 @@ def test_api_off_answers_the_feature_json(admin_client, method, path):
 
 
 def test_a_bearer_cannot_mint_a_token(client, viewer_user, db):
-    created = api_tokens.create(db, viewer_user["id"], "dash")
+    created = api_tokens.create(db, viewer_user["id"], "dash", household_id=1)
     db.execute("COMMIT")
     client.cookies.clear()
     resp = client.post("/api/tokens", data={"name": "escalate"},
@@ -178,3 +179,29 @@ def test_a_second_user_lists_only_their_own(client, viewer_user):
     _mint(client, "mine")
     _login_as(client, other)
     assert client.get("/api/tokens").json()["tokens"] == []
+
+
+# --- Households 2a: revoke-any follows the server-admin flag, not the role ---
+# The `admin` fixture is both owner and server admin, so it cannot tell the
+# two apart; these principals hold one without the other (diff-review M17).
+
+
+def test_a_library_owner_who_is_not_server_admin_cannot_revoke_someone_elses(
+        client, viewer_user, owner_only, db):
+    from tests.conftest import signed_in
+    _login_as(client, viewer_user)
+    token_id = _mint(client)["id"]
+    signed_in(client, owner_only)
+    assert client.delete(f"/api/tokens/{token_id}").json() == {
+        "ok": False, "message": "Token not found"}
+    assert _count(db, viewer_user["id"]) == 1
+
+
+def test_a_server_admin_who_is_a_viewer_revokes_anyones(
+        client, viewer_user, server_admin_viewer, db):
+    from tests.conftest import signed_in
+    _login_as(client, viewer_user)
+    token_id = _mint(client)["id"]
+    signed_in(client, server_admin_viewer)
+    assert client.delete(f"/api/tokens/{token_id}").json() == {"ok": True}
+    assert _count(db, viewer_user["id"]) == 0

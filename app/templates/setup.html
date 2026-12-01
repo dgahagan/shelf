@@ -55,6 +55,13 @@
                 <p x-show="mismatch" x-cloak class="text-shelf-error text-xs mt-1">{{ _('Passwords do not match') }}</p>
             </div>
 
+            <div>
+                <label for="library_name" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Library name') }} <span class="text-shelf-muted/50">{{ _('(optional)') }}</span></label>
+                <input type="text" id="library_name" name="library_name" maxlength="100"
+                    value="{{ library_name or '' }}" placeholder="{{ _('Library') }}"
+                    class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text placeholder-shelf-muted/40 focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
+            </div>
+
             {# Plain radios, no Alpine state: setupForm's getters gate the submit
                on the passwords only. The list and each "Adds:" line come from
                the registry (features.profile_choices), never a hand-written list. #}

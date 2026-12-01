@@ -111,7 +111,7 @@ Tags are free-form labels you invent: `signed`, `first-edition`, `book-club`,
 `to-sell`. Add them as chips on the item page or its edit page, to many items
 at once from the [bulk bar](#bulk-editing), or set
 [default tags](scanning.md#default-tags) while scanning so each new item
-arrives tagged; filter by them here. An admin renames, scopes and deletes
+arrives tagged; filter by them here. An owner renames, scopes and deletes
 them in [Settings](settings.md#tags). Tags are yours alone — they aren't
 synced anywhere.
 
@@ -137,9 +137,9 @@ bar appears with actions:
 
 Anyone can use **Select**; what happens next depends on your role. Move,
 Change type, Set status, the wishlist action, Set series and Set language
-are **admin** only — and only an admin sees Set language at all. Add tag and Remove tag are for **editors and admins** — a
+are for the library's **owners** only — and only an owner sees Set language at all. Add tag and Remove tag are for **members and owners** — a
 viewer does not see them. Delete Selected moves items to Trash and needs an
-**editor** or admin. Bulk actions are immediate — filter carefully first.
+**member** or owner. Bulk actions are immediate — filter carefully first.
 Only Delete is undoable (restore from Trash); a tag you added by mistake is
 removed the same way it was added. A bulk action whose target no longer exists — a location
 deleted from another tab while the bar was open, say — is refused with a

@@ -18,7 +18,7 @@ ITEMS = "/api/v1/items"
 
 
 def _bearer(db, user):
-    created = api_tokens.create(db, user["id"], "script")
+    created = api_tokens.create(db, user["id"], "script", household_id=1)
     db.execute("COMMIT")
     return {"Authorization": f"Bearer {created['token']}"}
 
@@ -440,3 +440,47 @@ def test_an_unparseable_number_or_a_numeric_text_never_500s(client, token, db, l
 def test_year_derivation(stored, year):
     from app.routers.api_v1 import _year
     assert _year(stored) == year
+
+
+# --- A token reads the library it was made in (Households 2a, T13) -----------
+
+def test_a_token_reads_only_the_library_it_was_made_in(two_households):
+    """One user in libraries 1 and 2 mints a token in each; each token reads
+    its own library's items and nothing of the other's, whatever the cookie
+    says later. Removing the user from library 2 makes that token a 401 on
+    the next request, and leaves the other working."""
+    from app.database import get_db
+    from app.household import LIBRARY_COOKIE
+    from tests.conftest import signed_in
+
+    client, user = two_households["client"], two_households["h1_admin"]
+    with get_db() as db:
+        db.execute("INSERT INTO household_members (household_id, user_id, role) "
+                   "VALUES (2, ?, 'member')", (user["id"],))
+    signed_in(client, user)
+    client.cookies.delete(LIBRARY_COOKIE)
+    one = client.post("/api/tokens", data={"name": "one"}).json()
+    client.cookies.set(LIBRARY_COOKIE, "2")
+    two = client.post("/api/tokens", data={"name": "two"}).json()
+    assert one["ok"] and two["ok"]
+
+    listed = {t["name"]: t for t in client.get("/api/tokens").json()["tokens"]}
+    assert listed["one"]["household_id"] == 1 and listed["one"]["household_name"]
+    assert (listed["two"]["household_id"], listed["two"]["household_name"]) == (2, "Second")
+    client.cookies.clear()
+
+    def read(token):
+        return client.get(ITEMS, params={"per_page": 200},
+                          headers={"Authorization": f"Bearer {token}"})
+
+    r1, r2 = read(one["token"]), read(two["token"])
+    assert r1.status_code == 200 and r2.status_code == 200
+    assert "MARKH1ITEM" in r1.text and "MARKH2ITEM" not in r1.text
+    assert "MARKH2ITEM" in r2.text and "MARKH1ITEM" not in r2.text
+
+    with get_db() as db:
+        db.execute("DELETE FROM household_members WHERE household_id = 2 AND user_id = ?",
+                   (user["id"],))
+    assert read(two["token"]).status_code == 401
+    still = read(one["token"])
+    assert still.status_code == 200 and "MARKH1ITEM" in still.text

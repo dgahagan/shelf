@@ -55,7 +55,7 @@ its home.
   Clear the field to remove it.
 
   **Fill details from Audible** appears on an audiobook that has an ASIN, for
-  editors and admins. It asks the Audible catalogue for that ASIN and fills
+  members and owners. It asks the Audible catalogue for that ASIN and fills
   only the fields that are empty — subtitle, authors, narrator, publisher,
   year, length, synopsis, series and position. It never overwrites a value
   you or a sync already set, never touches the title or ISBN, and says in
@@ -141,7 +141,7 @@ its home.
   copy's label in Inventory, Move or Shelf Fill — see
   [The missing mark](audits.md#the-missing-mark).
 
-  Adding, editing and removing copies, and **Found**, need an editor or admin
+  Adding, editing and removing copies, and **Found**, need a member or owner
   account. Viewers see the list and the mark, and nothing else.
 - **Tags** — add or remove chips inline, here or in the **Tags** section of
   the edit page, where they save as you add or remove them (the edit form's
@@ -149,7 +149,7 @@ its home.
   your global tags plus those scoped to that type. Tags are how categories
   that are not formats are recorded: a kids' book is a **book tagged
   `Kids`**, not a media type of its own. The `Kids` tag is global, so it can
-  sit on anything; an admin can scope a tag to one media type, rename it or
+  sit on anything; an owner can scope a tag to one media type, rename it or
   delete it in [Settings](settings.md#tags).
   Tags can also be set as items arrive: **Default tags** on Scan, Shelf Fill
   and Photo Intake tags everything a session adds (see
@@ -157,7 +157,7 @@ its home.
 - **Related Media** — the other items this one belongs with: another format of
   the same work, an adaptation of it, or something simply related. The panel
   shows the whole connected group, so an item reached only through a third item
-  still appears, marked apart from a direct link. Editors and admins search the
+  still appears, marked apart from a direct link. Members and owners search the
   catalogue here to add a relationship; viewers see the group and nothing else.
   Nothing is linked automatically — see [Related Media](../related-media.md).
 - **Loan state** — who has it and since when, with check-in right there.
@@ -182,7 +182,7 @@ Anything the item *already* has a value for stays visible even when its
 media type would normally hide it, so an existing value is never put out of
 reach — and nothing is dropped on save either way. Changing the ISBN does *not* re-fetch metadata
 automatically — use **Retry cover** / **Fetch synopsis** afterwards. If the
-record was wrong from the start, delete it, have an admin **Delete
+record was wrong from the start, delete it, have an owner **Delete
 permanently** from Trash, and rescan: rescanning an item that is still in
 Trash restores it as it was rather than adding a fresh record.
 
@@ -308,7 +308,7 @@ Scanning an owned ISBN again opens the existing item rather than creating a
 twin. Duplicates still happen — the same book once with its ISBN-10 and once
 with its ISBN-13, a disc whose barcode an early version filed as an ISBN, or a
 manual add before a scan — and the **Duplicates** page (account menu →
-Library) finds them. It is for admins, and part of
+Library) finds them. It is for owners, and part of
 [Collector tools](../configuration.md#features).
 
 The page has two lists:
@@ -354,7 +354,7 @@ duplicate records rather than deleting one: you had two books, and you still do.
 
 ## Deleting
 
-**Delete** on the item page, or Browse's bulk delete (editor or admin), moves
+**Delete** on the item page, or Browse's bulk delete (member or owner), moves
 the item to **Trash**. Nothing attached to it is removed: its copies, tags,
 related-media links, loans, reading history and scan history stay with it and
 come back with it. While it is in Trash it is gone from Browse, Home, Stats,
@@ -362,23 +362,23 @@ Store Mode, the valuation report and every count.
 
 ### Trash
 
-**Trash** is in the account menu, under **Library** (editors and admins). It
+**Trash** is in the account menu, under **Library** (members and owners). It
 lists deleted items, and copies removed on their own grouped under their
 item — the item's name links to its page when the item itself is still in
 your catalogue. An item that was on loan when it was deleted is marked
 **Loaned**, because the loan is still open and still counts against its
 borrower.
 
-- **Restore** (editor or admin) puts an item or copy back exactly as it was.
+- **Restore** (member or owner) puts an item or copy back exactly as it was.
   Restoring a copy whose item is also in Trash is refused — restore the item,
   and its copies come back with it.
-- **Delete permanently** (admin) removes one item or copy for good, with
+- **Delete permanently** (owner) removes one item or copy for good, with
   everything attached to it. It cannot be undone.
-- **Empty expired** (admin) permanently deletes everything that has been in
+- **Empty expired** (owner) permanently deletes everything that has been in
   Trash longer than the retention window (180 days by default — Settings →
   Library → Trash). **Show expired only** filters the page to those rows.
 
-Nothing is deleted on a timer. Once rows pass the window, admins see a banner
+Nothing is deleted on a timer. Once rows pass the window, the library's owners see a banner
 across the top of every page saying how many; **Dismiss** hides it until more
 rows expire. See [Settings](settings.md).
 

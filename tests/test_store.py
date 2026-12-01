@@ -640,6 +640,54 @@ class TestStoreQueueContract:
             f"untested statuses: {sorted(statuses - set(self.EXPECTED.values()))}")
 
 
+class TestStoreQueueLibrary:
+    """D16: a batch names the library it was scanned in; another one is a 409
+    that writes nothing."""
+
+    def _post(self, client, body):
+        mock = AsyncMock(return_value=(None, None, {}, False))
+        with patch("app.routers.items_common._lookup_metadata", new=mock):
+            resp = client.post("/api/store/queue", json=body)
+        return resp, mock
+
+    def test_active_library_id_is_processed(self, admin_client, db):
+        resp, _ = self._post(admin_client, {"isbns": ["9780441013593"], "household_id": 1})
+        assert resp.status_code == 200
+        assert resp.json()["results"][0]["status"] == "added_bare"
+
+    def test_absent_id_is_the_active_library(self, admin_client, db):
+        resp, _ = self._post(admin_client, {"isbns": ["9780441013593"]})
+        assert resp.status_code == 200
+
+    def test_other_library_is_409_and_writes_nothing(self, admin_client, db):
+        before = db.execute("SELECT COUNT(*) FROM scan_log").fetchone()[0]
+        resp, lookup = self._post(admin_client, {"isbns": ["9780441013593", "bad"], "household_id": 2})
+        assert resp.status_code == 409
+        assert resp.json() == {"error": "library_mismatch"}
+        lookup.assert_not_called()
+        assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 0
+        assert db.execute("SELECT COUNT(*) FROM scan_log").fetchone()[0] == before
+
+    @pytest.mark.parametrize("hid", [True, 1.0, "1"])
+    def test_non_integer_id_is_not_library_1(self, admin_client, db, hid):
+        """`true == 1` in Python: a boolean must not pass as library 1."""
+        resp, lookup = self._post(admin_client, {"isbns": ["9780441013593"], "household_id": hid})
+        assert resp.status_code == 409
+        assert resp.json() == {"error": "library_mismatch"}
+        lookup.assert_not_called()
+        assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 0
+
+    def test_data_names_library_and_user(self, admin_client, admin_user):
+        data = admin_client.get("/api/store/data").json()
+        assert data["household_id"] == 1
+        assert data["user_id"] == admin_user["id"]
+
+    def test_page_carries_library_and_user(self, admin_client, admin_user):
+        html = admin_client.get("/store").text
+        assert 'data-household-id="1"' in html
+        assert f'data-user-id="{admin_user["id"]}"' in html
+
+
 class TestStoreQueueLostRace:
     """Design decision 4: a save that loses the insert race to another flush
     (a second device, or a retry after a dropped connection) answers as the

@@ -6,14 +6,17 @@
    imported — only the caller's local variables would need that, and this
    macro reads none of them.
 
+   `can_toggle` is false for a viewer without the server-admin flag: the
+   Features tab is not on their page, so the note says who turned it off.
+
    Copies the Navigation card's existing off-note shape
    (library.html's "Turned off in Features —" line) rather than inventing a
    new one, and never uses text-shelf-success for it (G126). #}
-{% macro feature_off_note(key) %}
+{% macro feature_off_note(key, can_toggle=true) %}
 {% if not feature_on(key) %}
 <p class="text-xs text-shelf-muted mb-3" data-testid="feature-off-note" data-feature="{{ key }}">
-    {{ _('Turned off in Features —') }}
-    <button type="button" @click="setTab('features')" class="text-shelf-accent2 hover:underline">{{ _('Features') }}</button>
+    {% if can_toggle %}{{ _('Turned off in Features —') }}
+    <button type="button" @click="setTab('features')" class="text-shelf-accent2 hover:underline">{{ _('Features') }}</button>{% else %}{{ _('Turned off by the server administrator.') }}{% endif %}
 </p>
 {% endif %}
 {% endmacro %}

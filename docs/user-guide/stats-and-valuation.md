@@ -59,11 +59,13 @@ tile and value chart, and Settings loses the valuate button and the report
 link. A value you typed yourself (a manual value) still shows.
 
 Settings → Integrations → **Collection Valuation** takes an
-[ISBNdb](https://isbndb.com) API key (paid; the basic tier suffices). The
+[ISBNdb](https://isbndb.com) API key (paid; the basic tier suffices). A server
+admin enters the key, once for the whole server; each library's owners run the
+valuation for their own library. The
 same key powers [price alerts](wishlist-and-store-mode.md#price-alerts) for
 the wishlist. Then:
 
-- **Valuate all** walks every owned item with an ISBN and records the list price.
+- **Valuate all** (owners) walks every owned item in the library with an ISBN and records the list price.
   It respects ISBNdb's pacing, so a large library takes a few minutes; a
   live progress stream shows where it is.
 - Per item, the page gets a **Valuate** button and shows the price and when

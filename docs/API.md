@@ -16,7 +16,12 @@ curl -k -H "Authorization: Bearer shelf_…" https://shelf.lan:18888/api/v1/item
 [Homelab integration → API tokens](homelab-integration.md#api-tokens) says how
 to turn the feature on and make a token. A token reads only: it is accepted on
 `GET` and `HEAD` under `/api/v1/`, and it always acts with the **viewer** role.
-A signed-in browser can also open any `/api/v1/` address with its session.
+A token reads **one library**: the one its owner was looking at when they
+made it. Switching libraries in the browser does not change what a token
+reads, and a token stops working if its owner leaves that library. To read
+two libraries, make a token in each.
+A signed-in browser can also open any `/api/v1/` address with its session; it
+reads the library that browser is looking at.
 
 `-k` accepts Shelf's self-signed certificate. See
 [Self-signed certificates](homelab-integration.md#self-signed-certificates).

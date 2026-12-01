@@ -1,26 +1,33 @@
 # Settings
 
-Open the menu under your username and choose **Settings**. Settings is available to administrators; account profile and password controls remain under **Account** in the same menu.
+Open the menu under your username and choose **Settings**. Settings is for a library's **owners** and for **server admins**; members and viewers do not see it. Account profile and password controls remain under **Account** in the same menu.
+
+Each person sees only the cards they can use (see [Users & roles](users-and-roles.md)):
+
+- An **owner** sees the cards that belong to the library they are looking at: locations, borrowers and tags; maintenance, import / export, public share links and the portable archive; and, while those features are on, Hardcover import / export and the valuation run controls.
+- A **server admin** sees the cards that belong to the whole server: display, navigation, game platforms, lending, buy links, copy labels, Trash retention, every integration's credentials, backups, **Users** and **Features**.
+
+Most server admins are also an owner of the library they are looking at, and then they see both sets. A section with no card for you is not shown.
 
 The Settings page is organised into five sections, listed in a sidebar on a wide screen and as a row of buttons above the content on a narrow one:
 
 - **Library** — collection display, lending, locations, **tags**, game platforms, navigation preferences, **buy links**, **Trash** retention and the **copy label** prefix.
 - **Integrations** — Audiobookshelf, Hardcover (with its release radar), metadata providers, valuation, price alerts and vision services.
-- **Data** — CSV and portable-archive import/export, backups and maintenance tools.
-- **Users** — accounts, roles and access administration, and every user's API tokens.
-- **Features** — turn optional parts of Shelf, such as Lending, Sharing, Hardcover or Collector tools, on or off, one at a time or all at once with a Minimal, Standard or Everything profile. Collector tools gates the copy-label, **Audits** and **Duplicates** pages (Duplicates is admin only); the Scan page's audit strip works without it. See [Configuration → Features](../configuration.md#features).
+- **Data** — CSV and portable-archive import/export, public share links, backups and maintenance tools.
+- **Users** — accounts, libraries, server admins, and every user's API tokens (server admins only).
+- **Features** — turn optional parts of Shelf, such as Lending, Sharing, Hardcover or Collector tools, on or off, one at a time or all at once with a Minimal, Standard or Everything profile (server admins only). Collector tools gates the copy-label, **Audits** and **Duplicates** pages (Duplicates is for owners); the Scan page's audit strip works without it. See [Configuration → Features](../configuration.md#features).
 
 The selected section is remembered in the browser, so returning to Settings opens the area you were working in. The redesign changes navigation and presentation only: existing settings forms, endpoints and stored values keep their current behaviour.
 
 ## Trash retention
 
-Settings → Library → **Trash** sets **Prompt to empty Trash after** — how many
+Settings → Library → **Trash** (server admins) sets **Prompt to empty Trash after** — how many
 days a deleted item or copy stays in [Trash](items.md#trash) before it counts
 as *expired*. The default is **180**; **0** means nothing ever expires and the
 prompt never appears.
 
-Nothing is deleted on a timer. When rows pass the window, every admin sees a
-banner across the top of each page — *N items in Trash have been there longer
+Nothing is deleted on a timer. When rows pass the window, every owner of the
+library sees a banner across the top of each page — *N items in Trash have been there longer
 than your retention window* — linking to the expired rows, where **Empty
 expired** deletes them permanently. **Dismiss** hides the banner on every
 device until more rows expire. Changing the setting takes effect at once.
@@ -69,7 +76,7 @@ alerts** row in Features; it needs an ISBNdb key before it does anything.
 ## Tags
 
 Settings → Library → **Tags** lists every tag with the number of items that
-carry it (items in Trash are not counted). Admin only. A tag is created by
+carry it (items in Trash are not counted). Owners only. A tag is created by
 applying it to an item — on the item page, the edit page, the Browse bulk bar
 or through [Default tags](scanning.md#default-tags) — so there is no **Add**
 here.

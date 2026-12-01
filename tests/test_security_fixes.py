@@ -275,7 +275,14 @@ class TestIdentityComesFromTheRow:
         assert resp.headers["location"] == "/login"
 
     def test_role_is_read_from_the_row(self, admin_client, admin_user, db):
-        db.execute("UPDATE users SET role = 'viewer' WHERE id = ?", (admin_user["id"],))
+        # Households 2a: the role is the active library's membership row.
+        db.execute("UPDATE household_members SET role = 'viewer' WHERE user_id = ?", (admin_user["id"],))
+        db.commit()
+        assert admin_client.post("/api/items/bulk-update", json={}).status_code == 403
+
+    def test_server_admin_is_read_from_the_row(self, admin_client, admin_user, db):
+        # The instance twin (Households 2a): clearing the flag refuses /api/users next request.
+        db.execute("UPDATE users SET is_server_admin = 0 WHERE id = ?", (admin_user["id"],))
         db.commit()
         assert admin_client.get("/api/users").status_code == 403
 

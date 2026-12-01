@@ -120,3 +120,27 @@ def test_default_reads_cookies_as_before(client, admin_user):
     from app.auth import read_cookie
     req = Request({"type": "http", "headers": [(b"cookie", b"csrf_token=a; csrf_token=b")]})
     assert read_cookie(req, "csrf_token") == req.cookies["csrf_token"]
+
+
+def _cleared_library_paths():
+    from starlette.requests import Request
+    from starlette.responses import Response
+    from app.auth import LIBRARY_COOKIE, clear_library_cookie
+    request = Request({"type": "http", "scheme": "https", "path": "/", "headers": [],
+                       "server": ("testserver", 443), "query_string": b""})
+    resp = Response()
+    clear_library_cookie(request, resp)
+    cookies = [_cookie(h) for h in resp.headers.getlist("set-cookie")]
+    assert {n for n, _ in cookies} == {LIBRARY_COOKIE}
+    assert all(a.get("max-age") == "0" for _, a in cookies)
+    return sorted(a["path"] for _, a in cookies)
+
+
+def test_default_library_cookie_clear_at_root_only():
+    assert _cleared_library_paths() == ["/"]
+
+
+def test_prefixed_library_cookie_clear_scoped_and_legacy(with_base_path):
+    """Like logout: a `shelf_library` set before the base path was turned on
+    sits at `/` and would outlive a clear made only at the base path."""
+    assert _cleared_library_paths() == ["/", BASE]

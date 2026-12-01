@@ -8,8 +8,9 @@
 
     <!-- User Management -->
     <div class="bg-shelf-card rounded-xl border border-shelf-border p-6"
-         x-data="usersPanel"
-         x-init="loadUsers()">
+         x-data="usersPanel" data-active-library="{{ household.id if household else '' }}"
+         x-init="load()" @shelf-libraries-changed.window="loadLibraries()"
+         data-label-owner="{{ _('Owner') }}" data-label-member="{{ _('Member') }}" data-label-viewer="{{ _('Viewer') }}">
         <h2 class="text-lg font-semibold mb-4">{{ _('Users') }}</h2>
 
         <!-- User list -->
@@ -20,12 +21,16 @@
                         <span class="font-medium text-shelf-text" x-text="u.display_name || u.username"></span>
                         <span class="text-shelf-muted text-sm ml-1" x-text="'@' + u.username"></span>
                     </div>
-                    <select :value="u.role" @change="updateRole(u.id, $event.target.value)"
-                        class="bg-shelf-card border border-shelf-border rounded-sm px-2 py-1 text-sm text-shelf-text">
-                        <option value="admin">{{ _('Admin') }}</option>
-                        <option value="editor">{{ _('Editor') }}</option>
-                        <option value="viewer">{{ _('Viewer') }}</option>
-                    </select>
+                    <div class="flex-1 min-w-0 text-xs text-shelf-muted" data-testid="user-memberships">
+                        <template x-for="m in u.memberships" :key="m.household_id">
+                            <span class="mr-2 whitespace-nowrap"><span x-text="m.name"></span> (<span x-text="roleLabel(m.role)"></span>)</span>
+                        </template>
+                    </div>
+                    <label class="flex items-center gap-1 text-sm text-shelf-text whitespace-nowrap">
+                        <input type="checkbox" :checked="u.is_server_admin" @change="toggleServerAdmin(u.id, $event.target.checked)"
+                               data-testid="user-server-admin">
+                        {{ _('Server admin') }}
+                    </label>
                     <button @click="resetPassword(u.id)" class="text-shelf-muted hover:text-shelf-text text-sm transition-colors" title="{{ _('Reset password') }}">
                         {{ _('Reset PW') }}
                     </button>
@@ -47,11 +52,17 @@
                     class="bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text placeholder-shelf-muted/40 focus:outline-hidden focus:border-shelf-accent">
                 <input x-model="newPassword" type="password" placeholder="{{ _('Password (min 8 chars)') }}" required
                     class="bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text placeholder-shelf-muted/40 focus:outline-hidden focus:border-shelf-accent">
-                <select x-model="newRole"
+                <select x-model="newHousehold" aria-label="{{ _('Library') }}" data-testid="new-user-library"
+                    class="bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent">
+                    <template x-for="l in libraries" :key="l.id">
+                        <option :value="l.id" :selected="l.id == newHousehold" x-text="l.name"></option>
+                    </template>
+                </select>
+                <select x-model="newRole" aria-label="{{ _('Role') }}"
                     class="bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent">
                     <option value="viewer">{{ _('Viewer') }}</option>
-                    <option value="editor">{{ _('Editor') }}</option>
-                    <option value="admin">{{ _('Admin') }}</option>
+                    <option value="member">{{ _('Member') }}</option>
+                    <option value="owner">{{ _('Owner') }}</option>
                 </select>
             </div>
             <div class="mt-3 flex items-center gap-3">
@@ -64,6 +75,8 @@
             </div>
         </div>
     </div>
+
+    {% include "fragments/settings/libraries.html" %}
 
     <!-- API Tokens (all users) -->
     <div class="bg-shelf-card rounded-xl border border-shelf-border p-6" data-testid="admin-tokens-card">
@@ -81,6 +94,8 @@
                         <div class="min-w-0 text-sm">
                             <span class="font-medium text-shelf-text" data-testid="admin-token-user" x-text="'@' + t.username"></span>
                             <span class="text-shelf-text break-all" x-text="'· ' + t.name"></span>
+                            <span class="text-shelf-muted text-xs">·</span>
+                            <span x-show="t.household_name" class="text-shelf-muted text-xs" data-testid="admin-token-library" x-text="t.household_name"></span><span x-show="!t.household_name" class="text-shelf-muted text-xs" data-testid="admin-token-no-library">{{ _('no library') }}</span>
                             <span class="text-shelf-muted text-xs font-mono" x-text="'· ' + t.prefix + '…'"></span>
                             <span class="text-shelf-muted text-xs" x-text="'· created ' + when(t.created_at)"></span>
                             <span class="text-shelf-muted text-xs" x-text="'· last used ' + when(t.last_used_at)"></span>

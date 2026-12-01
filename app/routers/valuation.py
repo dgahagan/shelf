@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Request
 from starlette.responses import StreamingResponse
 
 from app import household, i18n
-from app.auth import require_role
+from app.auth import require_role, require_server_admin
 from app.features import require_feature
 from app.config import HTTP_TIMEOUT, MEDIA_TYPES
 from app.currency import format_money
@@ -42,7 +42,7 @@ async def _optional_test_key(request: Request) -> tuple[str | None, dict | None]
 
 
 @router.post("/valuate/test-key")
-async def test_isbndb_key(request: Request, _=Depends(require_role("admin"))):
+async def test_isbndb_key(request: Request, _=Depends(require_server_admin())):
     """Test whether an ISBNdb API key is valid. Accepts key from POST body or falls back to DB."""
     api_key, request_error = await _optional_test_key(request)
     if request_error:
@@ -75,7 +75,7 @@ async def test_isbndb_key(request: Request, _=Depends(require_role("admin"))):
 
 
 @router.post("/tmdb/test-key")
-async def test_tmdb_key(request: Request, _=Depends(require_role("admin"))):
+async def test_tmdb_key(request: Request, _=Depends(require_server_admin())):
     """Test whether a TMDb API key is valid. Accepts key from POST body or falls back to DB."""
     api_key, request_error = await _optional_test_key(request)
     if request_error:

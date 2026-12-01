@@ -14,8 +14,12 @@ A token is a credential for scripts and dashboards. It has these limits:
   `/api/v1/` and nowhere else. Any other method answers `401`. On any other
   path the token is ignored, as if no credential was sent.
 - **It never acts above viewer.** A token acts as the user who made it, but
-  always with the **viewer** role, whatever that user's own role is. An
+  always with the **viewer** role, whatever that user's own role is. A server
   admin's token cannot download a backup or change a setting.
+- **It reads one library.** A token reads the library you were looking at
+  when you made it, and only that one, whichever library your browser
+  switches to later. The token list shows each token's library. If you leave
+  that library, or are removed from it, the token answers `401`.
 - **It is shown once.** Shelf stores only a hash of the token. Copy it when
   you create it, because no screen can show it again.
 - **It lasts until it is revoked.** A token has no expiry date. A password
@@ -38,8 +42,9 @@ behind the same proxy adds the prefix itself: `https://home.example/shelf/api/v1
 ### Make a token
 
 1. We recommend a **dedicated viewer user** for dashboards, for example
-   `dashboard`. An admin adds it under Settings → **Users**. Then sign in as
-   that user.
+   `dashboard`. A server admin adds it under Settings → **Users**, as a
+   **Viewer** of the library the dashboard should show. Then sign in as that
+   user.
 2. Open the account menu (your name, top right) → **Profile and password** →
    **API tokens**.
 3. Type a name that says where the token goes, for example `homepage`, and
@@ -53,8 +58,8 @@ created and when it was last used. "Last used" updates at most once a
 minute. **Revoke** deletes a token at once, and the next request with it
 answers `401`. Each user can have up to 25 tokens.
 
-An admin sees every user's tokens under Settings → **Users** → **API
-tokens**, and can revoke any of them. Use this to stop a leaked token when
+A server admin sees every user's tokens, and the library each one reads, under
+Settings → **Users** → **API tokens**, and can revoke any of them. Use this to stop a leaked token when
 its owner is not available.
 
 ## `GET /api/v1/stats`
@@ -245,11 +250,12 @@ tool. See [HTTPS & reverse proxy](https-and-reverse-proxy.md).
 ## Security advice
 
 - Use a dedicated viewer user for dashboards. Its tokens see exactly what
-  that viewer sees, including collection value, and nothing more.
+  that viewer sees in the token's library, including collection value, and
+  nothing more.
 - Keep the token in `secrets.yaml`, an environment variable or your
   dashboard's secret store, never in a file you share or commit.
 - Make one token per tool, so you can revoke one without breaking the
-  others. Revoke from the account menu, or ask an admin.
+  others. Revoke from the account menu, or ask a server admin.
 - **Tokens are not in the portable archive.** A database backup contains
   token hashes (not tokens); a portable archive contains none. After you
   restore an archive into a new install, make new tokens and update every

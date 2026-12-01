@@ -1,0 +1,227 @@
+"""Library membership: who belongs to which household, in which role (Households 2a).
+
+Every function takes the caller's connection and never opens its own (G112).
+A function that reads a count and then writes **asserts it is inside a
+transaction** (decision D19): the caller's first statement in its
+`with get_db()` block is `db.execute("BEGIN IMMEDIATE")`, above any read
+(G18), so two requests cannot both pass the same guard. Nothing here logs
+(G3); callers log after their block closes.
+
+The guards:
+
+- a library's last **owner** cannot be demoted, removed, or deleted;
+- the server's last **server admin** cannot lose the flag or be deleted.
+
+`users.role` is a legacy mirror kept for one release (design §1): every
+membership write ends with `sync_legacy_role`, which writes the gate word of
+the user's lowest-id membership, so a rolled-back 0.101 image gives each
+person the role it would have resolved (decision D6).
+
+Every statement on `household_members` names `household_id`.
+"""
+
+from __future__ import annotations
+
+from app.household import MEMBER_TO_GATE
+
+ROLES = ("owner", "member", "viewer")
+
+
+class MembershipError(Exception):
+    """Base of the typed refusals a route turns into its own message."""
+
+
+class LastOwner(MembershipError):
+    """The change would leave a library with no owner."""
+
+    def __init__(self, household_id: int, household_name: str | None):
+        super().__init__(f"library {household_id} would have no owner")
+        self.household_id = household_id
+        self.household_name = household_name
+
+
+class LastServerAdmin(MembershipError):
+    """The change would leave the server with no server admin."""
+
+
+class NotAMember(MembershipError):
+    """The user is not in that library."""
+
+
+class AlreadyMember(MembershipError):
+    """The user is already in that library."""
+
+
+def _need_transaction(db) -> None:
+    if not db.in_transaction:
+        raise RuntimeError(
+            "membership writes must run inside the caller's BEGIN IMMEDIATE (G18, D19)"
+        )
+
+
+def _role_of(db, household_id: int, user_id: int) -> str | None:
+    row = db.execute(
+        "SELECT role FROM household_members WHERE household_id = ? AND user_id = ?",
+        (household_id, user_id),
+    ).fetchone()
+    return row[0] if row else None
+
+
+def _owner_count(db, household_id: int) -> int:
+    return db.execute(
+        "SELECT COUNT(*) FROM household_members WHERE household_id = ? AND role = 'owner'",
+        (household_id,),
+    ).fetchone()[0]
+
+
+def _household_name(db, household_id: int) -> str | None:
+    row = db.execute("SELECT name FROM households WHERE id = ?", (household_id,)).fetchone()
+    return row[0] if row else None
+
+
+def _guard_last_owner(db, household_id: int, user_id: int) -> None:
+    if _role_of(db, household_id, user_id) == "owner" and _owner_count(db, household_id) <= 1:
+        raise LastOwner(household_id, _household_name(db, household_id))
+
+
+def members(db, household_id: int) -> list[dict]:
+    """The library's members, owners first, then by name."""
+    rows = db.execute(
+        "SELECT u.id, u.username, u.display_name, m.role, m.created_at "
+        "FROM household_members m JOIN users u ON u.id = m.user_id "
+        "WHERE m.household_id = ? "
+        "ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'member' THEN 1 ELSE 2 END, "
+        "u.username COLLATE NOCASE",
+        (household_id,),
+    ).fetchall()
+    return [
+        {"id": r[0], "username": r[1], "display_name": r[2] or r[1], "role": r[3], "since": r[4]}
+        for r in rows
+    ]
+
+
+def sync_legacy_role(db, user_id: int) -> None:
+    """Mirror the lowest membership's gate word into `users.role` (D6)."""
+    row = db.execute(
+        "SELECT role FROM household_members WHERE user_id = ? ORDER BY household_id LIMIT 1",
+        (user_id,),
+    ).fetchone()
+    gate = MEMBER_TO_GATE[row[0]] if row else "viewer"
+    db.execute(
+        "UPDATE users SET role = ?, updated_at = datetime('now') WHERE id = ? AND role != ?",
+        (gate, user_id, gate),
+    )
+
+
+def add_member(db, household_id: int, user_id: int, role: str) -> None:
+    _need_transaction(db)
+    if role not in ROLES:
+        raise ValueError(f"unknown library role: {role!r}")
+    if _role_of(db, household_id, user_id) is not None:
+        raise AlreadyMember(f"user {user_id} is already in library {household_id}")
+    db.execute(
+        "INSERT INTO household_members (household_id, user_id, role) VALUES (?, ?, ?)",
+        (household_id, user_id, role),
+    )
+    sync_legacy_role(db, user_id)
+
+
+def set_role(db, household_id: int, user_id: int, role: str) -> None:
+    _need_transaction(db)
+    if role not in ROLES:
+        raise ValueError(f"unknown library role: {role!r}")
+    current = _role_of(db, household_id, user_id)
+    if current is None:
+        raise NotAMember(f"user {user_id} is not in library {household_id}")
+    if current == role:
+        return
+    if current == "owner":
+        _guard_last_owner(db, household_id, user_id)
+    db.execute(
+        "UPDATE household_members SET role = ? WHERE household_id = ? AND user_id = ?",
+        (role, household_id, user_id),
+    )
+    sync_legacy_role(db, user_id)
+
+
+def remove_member(db, household_id: int, user_id: int) -> None:
+    """Remove (or, for oneself, leave) a library. The last owner cannot go."""
+    _need_transaction(db)
+    if _role_of(db, household_id, user_id) is None:
+        raise NotAMember(f"user {user_id} is not in library {household_id}")
+    _guard_last_owner(db, household_id, user_id)
+    db.execute(
+        "DELETE FROM household_members WHERE household_id = ? AND user_id = ?",
+        (household_id, user_id),
+    )
+    sync_legacy_role(db, user_id)
+
+
+def create_household(db, name: str) -> int:
+    _need_transaction(db)
+    return db.execute(
+        "INSERT INTO households (name) VALUES (?) RETURNING id", (name,)
+    ).fetchone()[0]
+
+
+def rename_household(db, household_id: int, name: str) -> None:
+    db.execute(
+        "UPDATE households SET name = ?, updated_at = datetime('now') WHERE id = ?",
+        (name, household_id),
+    )
+
+
+def _server_admin_count(db) -> int:
+    return db.execute("SELECT COUNT(*) FROM users WHERE is_server_admin = 1").fetchone()[0]
+
+
+def set_server_admin(db, user_id: int, flag: bool) -> bool:
+    """Set the server-admin flag. Returns whether the row changed.
+
+    A request that matches the stored flag writes nothing and returns False,
+    so the caller can skip ending the account's sessions for a no-op.
+    """
+    _need_transaction(db)
+    row = db.execute("SELECT is_server_admin FROM users WHERE id = ?", (user_id,)).fetchone()
+    if row is None:
+        raise NotAMember(f"no user {user_id}")
+    if bool(row[0]) == bool(flag):
+        return False
+    if not flag and _server_admin_count(db) <= 1:
+        raise LastServerAdmin("the server would have no server admin")
+    db.execute(
+        "UPDATE users SET is_server_admin = ?, updated_at = datetime('now') WHERE id = ?",
+        (int(bool(flag)), user_id),
+    )
+    return True
+
+
+def delete_user(db, user_id: int, *, high_water_key: str) -> None:
+    """Delete an account: a removal from every library it is in (D20).
+
+    The server-admin guard is checked first, so the refusal for the last
+    admin keeps its existing message. The token-version high-water mark is
+    written in the same transaction, so a restore still outranks this user's
+    sessions after the row is gone.
+    """
+    _need_transaction(db)
+    row = db.execute(
+        "SELECT is_server_admin, token_version FROM users WHERE id = ?", (user_id,)
+    ).fetchone()
+    if row is None:
+        raise NotAMember(f"no user {user_id}")
+    if row[0] and _server_admin_count(db) <= 1:
+        raise LastServerAdmin("the server would have no server admin")
+    for (household_id,) in db.execute(
+        "SELECT household_id FROM household_members WHERE user_id = ? AND role = 'owner' "
+        "ORDER BY household_id",
+        (user_id,),
+    ).fetchall():
+        if _owner_count(db, household_id) <= 1:
+            raise LastOwner(household_id, _household_name(db, household_id))
+    db.execute(
+        "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET "
+        "value = MAX(CAST(value AS INTEGER), CAST(excluded.value AS INTEGER))",
+        (high_water_key, str(row[1])),
+    )
+    db.execute("DELETE FROM users WHERE id = ?", (user_id,))

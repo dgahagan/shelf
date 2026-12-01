@@ -6,7 +6,7 @@
 
     {% if not has_hardcover %}
     <div class="bg-shelf-card rounded-xl border border-shelf-border p-8 text-center">
-        {% if user and user.role == 'admin' %}
+        {% if user and user.is_server_admin %}
         <p class="text-shelf-muted mb-3">{{ _('Connect your Hardcover account to search for books and add them to your wishlist.') }}</p>
         <a href="{{ base_path }}/settings" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors inline-block">{{ _('Go to Settings') }}</a>
         {% else %}

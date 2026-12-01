@@ -1,0 +1,211 @@
+"""Invite links: `GET` and `POST /join/{token}` (Households 2a, design §4).
+
+The first route that creates an account without a session, so its middleware
+arithmetic is part of its contract (`app/main.py`, `app/body_limit.py`):
+
+- **Auth is skipped** (`/join/` is in `_SKIP_AUTH_PREFIXES`), so this module
+  resolves the optional session itself with `get_current_user`. The skip also
+  skips three things the middleware would otherwise do (G68), each decided
+  here: the zero-user `/setup` redirect (with no users, every token is the
+  invalid page: an invite must never create the first account, which would
+  leave a server with no administrator); the no-membership page (a signed-in
+  user with no library is exactly who an invite is for); and the sliding
+  session refresh (the 303 to `/` refreshes on the next request).
+- **A cookie-less cross-site `GET`** is bounced once by `AuthMiddleware`
+  before the skip, so a signed-in user who clicks the link in webmail (the
+  session cookie is SameSite=Strict) arrives with the cookie and sees Accept.
+- **The CSRF token check is skipped** (`_SKIP_CSRF_PREFIXES`); the
+  fetch-metadata gate still refuses a cross-site `POST` before the route.
+- **Rate limit:** `GET` on the per-IP bucket; `POST` on the per-network
+  sign-in bucket it shares with `/login` and `/setup`.
+- **Body ceiling:** a `POST` takes `AUTH_FORM_CEILING`.
+
+Every invalid answer is one page with one body, HTTP 404, on `GET` and `POST`
+(decision D8): unknown, used, expired, revoked, over-length, and any token on
+a server with no users. Every response carries `Cache-Control: no-store` and
+`X-Robots-Tag: noindex`. All copy lives in `join.html` (G58); this module
+passes state.
+
+Writes run under `BEGIN IMMEDIATE` as the block's first statement (G18), and
+the account, the consumption and the membership commit together (G118).
+bcrypt runs before the transaction opens. Nothing logs inside it (G3), and
+nothing ever logs the token.
+"""
+
+import logging
+import sqlite3
+
+from fastapi import APIRouter, Form, Request
+from fastapi.responses import RedirectResponse
+from starlette.concurrency import run_in_threadpool
+
+from app import i18n
+from app.auth import (
+    create_token,
+    get_current_user,
+    get_user_count,
+    hash_password,
+    set_auth_cookie,
+    set_library_cookie,
+)
+from app.database import get_db
+from app.household import MEMBER_TO_GATE
+from app.routers.auth_routes import _log_name
+from app.services import invites, membership
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter()
+
+_HEADERS = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex"}
+
+
+def _render(request: Request, state: str, *, status: int = 200, invite: dict | None = None,
+            viewer: dict | None = None, error: str | None = None, username: str = "",
+            display_name: str = ""):
+    """The join page in one of its states: invalid, signup, accept, already."""
+    context = {"state": state, "error": error, "username": username, "display_name": display_name}
+    if state != "invalid":
+        context["invite"] = invite
+        context["viewer"] = viewer
+    resp = request.app.state.templates.TemplateResponse(request, "join.html", context, status_code=status)
+    resp.headers.update(_HEADERS)
+    return resp
+
+
+def _invalid(request: Request):
+    # The context names nothing request- or token-specific, so every invalid
+    # answer renders the same bytes (D8).
+    return _render(request, "invalid", status=404)
+
+
+def _redirect_home():
+    resp = RedirectResponse(url="/", status_code=303)
+    resp.headers.update(_HEADERS)
+    return resp
+
+
+def _peek(token: str) -> dict | None:
+    with get_db() as db:
+        return invites.peek(db, token)
+
+
+def _session(request: Request) -> dict | None:
+    """The signed-in user, if any, with their saved language applied."""
+    user = get_current_user(request)
+    if user and i18n.enabled() and user.get("language"):
+        i18n.current_locale.set(i18n.resolve(user["language"], request.headers.get("accept-language")))
+    return user
+
+
+def _already(invite: dict, user: dict) -> bool:
+    return any(h["id"] == invite["household_id"] for h in user.get("households") or ())
+
+
+@router.get("/join/{token}")
+async def join_page(token: str, request: Request):
+    if get_user_count() == 0:
+        return _invalid(request)
+    invite = _peek(token)
+    if invite is None:
+        return _invalid(request)
+    user = _session(request)
+    if user is None:
+        return _render(request, "signup", invite=invite)
+    if _already(invite, user):
+        return _render(request, "already", invite=invite, viewer=user)
+    return _render(request, "accept", invite=invite, viewer=user)
+
+
+@router.post("/join/{token}")
+async def join(
+    token: str,
+    request: Request,
+    username: str = Form(""),
+    display_name: str = Form(""),
+    password: str = Form(""),
+    password_confirm: str = Form(""),
+):
+    if get_user_count() == 0:
+        return _invalid(request)
+    # Peek first: an invalid token costs no bcrypt and no write lock.
+    invite = _peek(token)
+    if invite is None:
+        return _invalid(request)
+    user = _session(request)
+    if user is not None:
+        return _accept(request, token, invite, user)
+    return await _signup(request, token, invite, username, display_name, password, password_confirm)
+
+
+def _accept(request: Request, token: str, invite: dict, user: dict):
+    outcome = None
+    with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            joined = invites.consume(db, token, user["id"])
+        except invites.Invalid:
+            outcome = "invalid"
+        except membership.AlreadyMember:
+            outcome = "already"
+    if outcome == "invalid":
+        return _invalid(request)
+    if outcome == "already":
+        return _render(request, "already", invite=invite, viewer=user)
+    logger.info("User %s joined library %s by invite", _log_name(user["username"]), joined["household_id"])
+    resp = _redirect_home()
+    set_library_cookie(request, resp, joined["household_id"])
+    return resp
+
+
+async def _signup(request, token, invite, username, display_name, password, password_confirm):
+    username = username.strip()
+    display_name = display_name.strip() or username
+
+    def form(error):
+        return _render(request, "signup", invite=invite, error=error,
+                       username=username, display_name=display_name)
+
+    if not username or len(username) < 2:
+        return form("username_short")
+    if len(password) < 8:
+        return form("password_short")
+    if password != password_confirm:
+        return form("password_mismatch")
+
+    # bcrypt never runs while a write transaction is open.
+    hashed = await run_in_threadpool(hash_password, password)
+    taken = False
+    try:
+        with get_db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                cur = db.execute(
+                    "INSERT INTO users (username, password, display_name, role, is_server_admin) "
+                    "VALUES (?, ?, ?, ?, 0)",
+                    (username, hashed, display_name, MEMBER_TO_GATE[invite["role"]]),
+                )
+            except sqlite3.IntegrityError:
+                # Nothing was written; the invite stays unspent.
+                db.rollback()
+                taken = True
+            if not taken:
+                # Raises Invalid when a rival spent the link since the peek;
+                # the exception rolls the new account back with it (G118).
+                joined = invites.consume(db, token, cur.lastrowid)
+                row = db.execute(
+                    "SELECT id, username, role, display_name, token_version FROM users WHERE id = ?",
+                    (cur.lastrowid,),
+                ).fetchone()
+    except invites.Invalid:
+        return _invalid(request)
+    if taken:
+        return form("username_taken")
+
+    logger.info("User %s signed up by invite to library %s", _log_name(username), joined["household_id"])
+    # The row's token_version, never the default (G10).
+    session = create_token(row["id"], row["username"], row["role"], row["display_name"], row["token_version"])
+    resp = _redirect_home()
+    set_auth_cookie(request, resp, session)
+    set_library_cookie(request, resp, joined["household_id"])
+    return resp

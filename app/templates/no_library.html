@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="{{ current_locale()|replace('_', '-') }}" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ _('No library') }} - Shelf</title>
+    <link rel="stylesheet" href="{{ base_path }}/static/css/app.css">
+</head>
+<body class="min-h-screen flex items-center justify-center px-4">
+    {# Standalone, like login.html: a signed-in user who belongs to no library
+       (Households 2a, D5). /logout is CSRF-exempt, so the form needs no token. #}
+    <div class="w-full max-w-sm text-center" data-testid="no-library">
+        <h1 class="text-3xl font-bold text-shelf-accent2 tracking-tight mb-6">Shelf</h1>
+        <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 space-y-4">
+            <p class="text-shelf-text">{{ _('You are not in any library yet. Ask an owner for an invite.') }}</p>
+            <form method="POST" action="{{ base_path }}/logout">
+                <button type="submit" data-testid="no-library-logout"
+                    class="w-full bg-shelf-accent hover:bg-shelf-accent2 text-white font-medium rounded-lg px-4 py-2 transition-colors">
+                    {{ _('Sign out') }}
+                </button>
+            </form>
+        </div>
+    </div>
+</body>
+</html>

@@ -422,3 +422,240 @@ def test_flush_drains_a_51_code_queue_in_two_rounds(live_server, browser, setup_
         assert_page_clean(pg)
     finally:
         ctx.close()
+
+
+# --- Per-library offline data and queue (Households 2a, T14) -----------------
+
+MIXED_A = "9789050000002"
+MIXED_B = "9789050000019"
+MIXED_LEGACY = "9789050000026"
+SWITCH_ISBN = "9789050000031"
+OTHER_LIBRARY_BOOK = "9789050000040"
+HINT = "These scans were made in another library. Switch to it to sync them."
+
+
+def _seed_queue(pg, entries):
+    # G52: seed after load and reload; no add_init_script.
+    pg.evaluate("(q) => localStorage.setItem('shelf-store-queue', JSON.stringify(q))", entries)
+    pg.reload()
+
+
+def test_mixed_queue_files_each_library_under_its_own_id(live_server, browser, setup_admin):
+    """gemini-R12: batches group by household_id, a 409 for one library's batch
+    leaves the other library's entries syncing, the refused ones stay queued,
+    and the same ISBN queued in two libraries is two entries. An entry with no
+    household_id (queued before libraries) is adopted by the current library."""
+    bodies = []
+
+    def handler(route):
+        body = route.request.post_data_json
+        bodies.append(body)
+        if body.get("household_id") != 1:
+            route.fulfill(status=409, json={"error": "library_mismatch"})
+            return
+        route.fulfill(json={"results": [
+            {"code": x, "isbn": x, "status": "added_bare", "title": None, "owned": False}
+            for x in body["isbns"]
+        ]})
+
+    ctx = browser.new_context()
+    try:
+        pg = _store_loaded(live_server, ctx, setup_admin)
+        household = int(pg.evaluate("() => document.body.getAttribute('data-household-id')"))
+        assert household == 1
+        pg.route("**/api/store/queue", handler)
+        now = "2026-01-01T00:00:00.000Z"
+        _seed_queue(pg, [
+            {"isbn": MIXED_B, "at": now, "household_id": 2},
+            {"isbn": MIXED_A, "at": now, "household_id": 1},
+            {"isbn": MIXED_A, "at": now, "household_id": 2},
+            {"isbn": MIXED_LEGACY, "at": now},
+        ])
+        expect(pg.get_by_test_id("queue-count")).to_have_text("2", timeout=10_000)
+        expect(pg.locator("#sync-hint")).to_have_text(HINT)
+        assert {(b["household_id"], tuple(b["isbns"])) for b in bodies} == {
+            (1, (MIXED_A, MIXED_LEGACY)), (2, (MIXED_B, MIXED_A))}, bodies
+        left = pg.evaluate("() => JSON.parse(localStorage.getItem('shelf-store-queue'))")
+        assert sorted((e["household_id"], e["isbn"]) for e in left) == [(2, MIXED_A), (2, MIXED_B)]
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+
+
+def test_switching_library_keeps_the_scan_and_the_dataset_per_library(live_server, browser, setup_admin):
+    db_path = str(live_server["data_dir"] / "shelf.db")
+    conn = sqlite3.connect(db_path)
+    try:
+        user_id = conn.execute("SELECT id FROM users WHERE username = ?",
+                               (setup_admin["username"],)).fetchone()[0]
+        conn.execute("INSERT OR IGNORE INTO households (id, name) VALUES (2, 'Second')")
+        conn.execute("INSERT OR IGNORE INTO household_members (household_id, user_id, role) "
+                     "VALUES (2, ?, 'owner')", (user_id,))
+        conn.commit()
+    finally:
+        conn.close()
+    # G156: library B needs a row for "titles cached".
+    insert_item(live_server["data_dir"], title="Library B Book", isbn=OTHER_LIBRARY_BOOK,
+                household_id=2)
+
+    ctx = browser.new_context()
+    try:
+        pg = _store_loaded(live_server, ctx, setup_admin)  # library A (id 1)
+        # A reload in library A would sync the scan, so switch before the reload.
+        pg.evaluate(
+            "(q) => localStorage.setItem('shelf-store-queue', JSON.stringify(q))",
+            [{"isbn": SWITCH_ISBN, "at": "2026-01-01T00:00:00.000Z", "household_id": 1}])
+        pg.evaluate("() => { document.cookie = 'shelf_library=2; path=/'; }")
+        pg.reload()
+        expect(pg.locator("#sync-hint")).to_have_text(HINT, timeout=10_000)
+        expect(pg.get_by_test_id("queue-count")).to_have_text("1")
+        expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+        keys = pg.evaluate(
+            "() => Object.keys(localStorage).filter(k => k.indexOf('shelf-store-data') === 0)")
+        assert len(keys) == 1 and keys[0].startswith("shelf-store-data:2:"), keys
+
+        conn = sqlite3.connect(db_path)
+        try:
+            assert conn.execute("SELECT COUNT(*) FROM items WHERE isbn = ?",
+                                (SWITCH_ISBN,)).fetchone()[0] == 0
+        finally:
+            conn.close()
+
+        # Back in library A the same scan syncs.
+        pg.evaluate("() => { document.cookie = 'shelf_library=1; path=/'; }")
+        pg.reload()
+        expect(pg.get_by_test_id("queue-count")).to_have_text("0", timeout=10_000)
+        conn = sqlite3.connect(db_path)
+        try:
+            row = conn.execute("SELECT household_id FROM items WHERE isbn = ?",
+                               (SWITCH_ISBN,)).fetchone()
+        finally:
+            conn.close()
+        assert row is not None and row[0] == 1
+        keys = pg.evaluate(
+            "() => Object.keys(localStorage).filter(k => k.indexOf('shelf-store-data') === 0)")
+        assert len(keys) == 1 and keys[0].startswith("shelf-store-data:1:"), keys
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+        conn = sqlite3.connect(db_path)
+        try:
+            conn.execute("DELETE FROM items WHERE household_id = 2")
+            conn.execute("DELETE FROM household_members WHERE household_id = 2")
+            conn.execute("DELETE FROM households WHERE id = 2")
+            conn.commit()
+        finally:
+            conn.close()
+
+
+ADOPT_UNKNOWN = "9789050000057"
+
+
+def test_a_switch_without_reload_adopts_the_servers_library(live_server, browser, setup_admin):
+    """gemini F2: a /store page left open across a library switch (another
+    tab, or an offline copy) must not file the new library's dataset under the
+    old library's key. The page adopts the library the dataset names: one
+    cached dataset, keyed by it; its titles shown; new scans queued under it."""
+    db_path = str(live_server["data_dir"] / "shelf.db")
+    conn = sqlite3.connect(db_path)
+    try:
+        user_id = conn.execute("SELECT id FROM users WHERE username = ?",
+                               (setup_admin["username"],)).fetchone()[0]
+        conn.execute("INSERT OR IGNORE INTO households (id, name) VALUES (2, 'Second')")
+        conn.execute("INSERT OR IGNORE INTO household_members (household_id, user_id, role) "
+                     "VALUES (2, ?, 'owner')", (user_id,))
+        conn.commit()
+    finally:
+        conn.close()
+    insert_item(live_server["data_dir"], title="Library B Book", isbn=OTHER_LIBRARY_BOOK,
+                household_id=2)
+    bodies = []
+
+    def handler(route):
+        body = route.request.post_data_json
+        bodies.append(body)
+        route.fulfill(json={"results": [
+            {"code": x, "isbn": x, "status": "added_bare", "title": None, "owned": False}
+            for x in body["isbns"]
+        ]})
+
+    ctx = browser.new_context()
+    try:
+        pg = _store_loaded(live_server, ctx, setup_admin)  # library 1
+        data_keys = ("() => Object.keys(localStorage)"
+                     ".filter(k => k.indexOf('shelf-store-data') === 0)")
+        assert pg.evaluate(data_keys) == [f"shelf-store-data:1:{user_id}"]
+
+        # Switch library without reloading this page, then let it refresh.
+        pg.evaluate("() => { document.cookie = 'shelf_library=2; path=/'; }")
+        with pg.expect_response("**/api/store/data"):
+            pg.evaluate("() => window.dispatchEvent(new Event('online'))")
+        expect(pg.locator("body")).to_have_attribute("data-household-id", "2", timeout=10_000)
+
+        assert pg.evaluate(data_keys) == [f"shelf-store-data:2:{user_id}"]
+        stored = pg.evaluate(f"() => JSON.parse(localStorage.getItem('shelf-store-data:2:{user_id}'))")
+        assert stored["household_id"] == 2
+
+        # The verdicts are library 2's.
+        pg.get_by_test_id("isbn-input").fill(OTHER_LIBRARY_BOOK)
+        pg.get_by_test_id("check-button").click()
+        expect(pg.locator("#verdict-title")).to_have_text("Library B Book")
+
+        # A new scan is filed under library 2.
+        pg.route("**/api/store/queue", handler)
+        _check_via_queue(pg, ADOPT_UNKNOWN)
+        assert [b["household_id"] for b in bodies] == [2], bodies
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+        conn = sqlite3.connect(db_path)
+        try:
+            conn.execute("DELETE FROM items WHERE household_id = 2")
+            conn.execute("DELETE FROM household_members WHERE household_id = 2")
+            conn.execute("DELETE FROM households WHERE id = 2")
+            conn.commit()
+        finally:
+            conn.close()
+
+
+STUCK_ISBN = "9789050000064"
+DRAINS_ISBN = "9789050000071"
+
+
+def test_a_round_that_removes_nothing_does_not_loop(live_server, browser, setup_admin):
+    """gemini F3: a 200 that answers none of the batch blocks that library for
+    the rest of the flush — one request, not an unbounded loop — and the next
+    library's batch still drains."""
+    bodies = []
+
+    def handler(route):
+        body = route.request.post_data_json
+        bodies.append(body)
+        if len(bodies) > 10:  # a regression: stop the loop, let the assert say so
+            route.abort()
+            return
+        if body.get("household_id") == 1:
+            route.fulfill(json={"results": []})
+            return
+        route.fulfill(json={"results": [
+            {"code": x, "isbn": x, "status": "added_bare", "title": None, "owned": False}
+            for x in body["isbns"]
+        ]})
+
+    ctx = browser.new_context()
+    try:
+        pg = _store_loaded(live_server, ctx, setup_admin)
+        pg.route("**/api/store/queue", handler)
+        now = "2026-01-01T00:00:00.000Z"
+        _seed_queue(pg, [
+            {"isbn": STUCK_ISBN, "at": now, "household_id": 1},
+            {"isbn": DRAINS_ISBN, "at": now, "household_id": 2},
+        ])
+        expect(pg.get_by_test_id("queue-count")).to_have_text("1", timeout=10_000)
+        pg.wait_for_timeout(1000)  # room for a looping flush to show itself
+        assert [b["household_id"] for b in bodies] == [1, 2], bodies
+        left = pg.evaluate("() => JSON.parse(localStorage.getItem('shelf-store-queue'))")
+        assert [(e["household_id"], e["isbn"]) for e in left] == [(1, STUCK_ISBN)]
+        assert_page_clean(pg)
+    finally:
+        ctx.close()

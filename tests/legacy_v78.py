@@ -4,6 +4,8 @@ Every unit test starts from a database `init_db()` already booted, so each
 rebuilt table already has its per-household key and `_rebuild_key` is a
 no-op. A test of the rebuild needs the old shape: `SCHEMA`, every string
 entry up to `LAST`, and the bootstrap tables as they stood then (G98).
+`tests/test_membership_migration.py` builds its v89 database the same way,
+with the `household_invites` CREATE stripped from the bootstrap tables.
 """
 
 import sqlite3

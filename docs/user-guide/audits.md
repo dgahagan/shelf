@@ -7,7 +7,7 @@ people with two phones can scan into the same one. When you finish, the
 **report** says what was found, what was moved, what turned up in the wrong
 place, what is out on loan, what is missing and what Shelf did not recognise.
 
-Audits are for editors and admins. Running one needs nothing turned on. The
+Audits are for members and owners. Running one needs nothing turned on. The
 **Audits** pages, where you read reports, are part of **Collector tools**, an
 optional feature (on with the Everything profile; Settings → **Features**, see
 [Configuration → Features](../configuration.md#features)). They are under the
@@ -86,7 +86,7 @@ with it. A scanned record that has since been deleted for good still counts, as
 copies, and takes no new scans.
 
 **Notes** on the report page are free text, up to 2,000 characters.
-**Delete audit** (admins only) removes the audit and its scans. Copies it
+**Delete audit** (owners only) removes the audit and its scans. Copies it
 marked missing stay marked.
 
 The **Audits** page lists audits newest first (the last 100): location,
@@ -104,7 +104,7 @@ A mark clears when there is evidence that exact copy is in your hand:
   that one copy — with or without an audit open;
 - a **Move** scan of its copy label;
 - a [Shelf Fill](shelf-fill.md) placement of its copy label;
-- **Found** next to the mark on the item page (editors and admins).
+- **Found** next to the mark on the item page (members and owners).
 
 An ISBN scan of a book with more than one copy clears nothing: the ISBN cannot
 say which copy you are holding. A mark never clears with time.

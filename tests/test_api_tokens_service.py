@@ -21,7 +21,7 @@ def _user(db, name="alice", role="viewer"):
 @pytest.fixture
 def seeded(db):
     uid = _user(db, "admin1", "admin")
-    tok = at.create(db, uid, "t")
+    tok = at.create(db, uid, "t", household_id=1)
     db.commit()  # G48: resolve() opens its own connection
     return uid, tok
 
@@ -33,7 +33,7 @@ def test_generate_shape_and_uniqueness():
 
 def test_stored_row_is_hash_and_prefix_only(db):
     uid = _user(db)
-    tok = at.create(db, uid, "n")
+    tok = at.create(db, uid, "n", household_id=1)
     row = db.execute("SELECT * FROM api_tokens WHERE id = ?", (tok["id"],)).fetchone()
     assert row["token_hash"] == at.hash_token(tok["token"])
     assert row["prefix"] == tok["token"][:12]
@@ -43,7 +43,7 @@ def test_stored_row_is_hash_and_prefix_only(db):
 
 def test_lists_never_expose_hash_or_raw(db):
     uid = _user(db)
-    tok = at.create(db, uid, "n")
+    tok = at.create(db, uid, "n", household_id=1)
     for rows in (at.list_for_user(db, uid), at.list_all(db)):
         assert rows and all("token_hash" not in r and "token" not in r for r in rows)
         assert tok["token"] not in str(rows)
@@ -148,15 +148,15 @@ def test_a_locked_database_skips_the_touch_not_the_read(db, seeded, monkeypatch)
 def test_cap_per_user(db):
     uid, other = _user(db), _user(db, "bob")
     for i in range(at.MAX_PER_USER):
-        assert at.create(db, uid, f"t{i}")
-    assert at.create(db, uid, "26th") is None
+        assert at.create(db, uid, f"t{i}", household_id=1)
+    assert at.create(db, uid, "26th", household_id=1) is None
     assert db.execute("SELECT COUNT(*) FROM api_tokens WHERE user_id = ?", (uid,)).fetchone()[0] == 25
-    assert at.create(db, other, "ok") is not None
+    assert at.create(db, other, "ok", household_id=1) is not None
 
 
 def test_revoke(db):
     uid, other = _user(db), _user(db, "bob")
-    tok = at.create(db, uid, "n")
+    tok = at.create(db, uid, "n", household_id=1)
     assert at.revoke(db, tok["id"], user_id=other) is False
     assert len(at.list_for_user(db, uid)) == 1
     assert at.revoke(db, tok["id"]) is True
@@ -172,7 +172,7 @@ def test_revoked_token_no_longer_resolves(db, seeded):
 
 def test_user_delete_cascades(db):
     uid = _user(db)
-    at.create(db, uid, "n")
+    at.create(db, uid, "n", household_id=1)
     db.execute("DELETE FROM users WHERE id = ?", (uid,))
     assert db.execute("SELECT COUNT(*) FROM api_tokens").fetchone()[0] == 0
 
@@ -204,3 +204,38 @@ def test_no_module_level_mutable_state():
 
 def test_service_has_no_ddl():
     assert "CREATE TABLE" not in open(at.__file__).read().upper()
+
+
+# --- The token's library (Households 2a, T13) --------------------------------
+
+def test_create_requires_the_library(db):
+    uid = _user(db)
+    with pytest.raises(TypeError):
+        at.create(db, uid, "n")  # D15: no fallback to the lowest membership
+
+
+def test_resolve_returns_the_tokens_own_library(seeded):
+    uid, tok = seeded
+    u = at.resolve(tok["token"])
+    assert u["household_id"] == 1 and u["household_role"] == "viewer"
+    assert u["is_server_admin"] is False and u["household_name"]
+    assert [h["id"] for h in u["households"]] == [1]
+
+
+def test_a_token_with_no_library_never_resolves_but_still_lists(db):
+    uid = _user(db)
+    raw = at.generate()
+    db.execute("INSERT INTO api_tokens (user_id, name, token_hash, prefix) VALUES (?, 'old', ?, ?)",
+               (uid, at.hash_token(raw), raw[:12]))
+    db.commit()
+    assert at.resolve(raw) is None
+    for rows in (at.list_for_user(db, uid), at.list_all(db)):
+        assert [(r["name"], r["household_id"], r["household_name"]) for r in rows] == [("old", None, None)]
+
+
+def test_a_token_whose_user_left_its_library_never_resolves(db):
+    db.execute("INSERT INTO households (id, name) VALUES (2, 'Second')")
+    uid = _user(db)
+    tok = at.create(db, uid, "elsewhere", household_id=2)  # user is in 1 only
+    db.commit()
+    assert at.resolve(tok["token"]) is None

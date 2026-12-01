@@ -6,6 +6,7 @@
     <!-- Data Tab -->
     <div x-show="tab === 'data'" class="space-y-8">
 
+    {% if user.role == 'admin' %}{# library cards #}
     <!-- Maintenance -->
     <div class="bg-shelf-card rounded-xl border border-shelf-border p-6"
          x-data="maintenancePanel">
@@ -76,9 +77,10 @@
                    most of the time; an entry point into a durable queue (items marked via
                    items.cover_review_dismissed, migration 32) can't depend on that. Plain
                    link, no Alpine directive/hx-/fetch() — this panel is maintenancePanel
-                   (static/js/components-settings.js:369) and needs no new state for a
-                   navigation. /cover-review itself is `editor`-gated while this page is
-                   `admin`-gated (app/routers/pages.py:521); that asymmetry is deliberate,
+                   (`maintenancePanel` in static/js/components-settings.js) and needs no new state for a
+                   navigation. /cover-review itself is `editor`-gated while this card is
+                   shown to the active library's owner (the `GET /settings` handler in
+                   app/routers/pages.py); that asymmetry is deliberate,
                    see app/routers/cover_review.py's module docstring. #}
                 <a href="{{ base_path }}/cover-review" data-testid="cover-review-link"
                    class="text-sm text-shelf-accent2 hover:text-shelf-accent transition-colors">
@@ -262,7 +264,7 @@
     <!-- Share Links -->
     <div class="bg-shelf-card rounded-xl border border-shelf-border p-6" x-data="sharePanel">
         <h2 class="text-lg font-semibold mb-1">{{ _('Sharing') }}</h2>
-        {{ feature_notes.feature_off_note('share') }}
+        {{ feature_notes.feature_off_note('share', can_toggle=user.is_server_admin) }}
         <p class="text-sm text-shelf-muted mb-4">{{ _('Public read-only links to your wishlist (for gift ideas) or collection. Anyone with the link can view titles, authors, and covers — never locations, loans, or values. Revoke a link at any time.') }}</p>
 
         {% if share_links %}
@@ -307,6 +309,9 @@
         {% endif %}
     </div>
 
+    {% endif %}{# /library cards #}
+
+    {% if user.is_server_admin %}
     <!-- Backup & Restore -->
     <div class="bg-shelf-card rounded-xl border border-shelf-border p-6" x-data="backupRestore">
         <h2 class="text-lg font-semibold mb-4">{{ _('Backup &amp; Restore') }}</h2>
@@ -349,6 +354,9 @@
         </div>
     </div>
 
+    {% endif %}
+
+    {% if user.role == 'admin' %}
     <!-- Portable Archive -->
     <div class="bg-shelf-card rounded-xl border border-shelf-border p-6" x-data="archivePanel">
         <h2 class="text-lg font-semibold mb-1">{{ _('Portable archive') }}</h2>
@@ -500,4 +508,5 @@
         </div>
     </div>
 
+    {% endif %}
     </div><!-- /Data Tab -->

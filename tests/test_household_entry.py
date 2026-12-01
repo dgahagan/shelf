@@ -47,7 +47,7 @@ def probes(monkeypatch):
 
 
 def _bearer(db, user):
-    created = api_tokens.create(db, user["id"], "probe")
+    created = api_tokens.create(db, user["id"], "probe", household_id=1)
     db.execute("COMMIT")
     return {"Authorization": f"Bearer {created['token']}"}
 
@@ -86,7 +86,14 @@ def test_a_user_with_no_membership_is_refused(admin_client, admin_user, db, prob
     db.commit()
     resp = admin_client.get("/", follow_redirects=False)
     assert resp.status_code == 403
-    assert resp.text == "No library membership"
+    assert 'data-testid="no-library"' in resp.text
+    assert "You are not in any library yet. Ask an owner for an invite." in resp.text
+    api = admin_client.get("/api/items/suggest?q=x", follow_redirects=False)
+    assert api.status_code == 403
+    assert api.text == "No library membership"
+    htmx = admin_client.get("/browse", headers={"HX-Request": "true"}, follow_redirects=False)
+    assert htmx.status_code == 403
+    assert htmx.text == "No library membership"
     assert admin_client.post("/logout", follow_redirects=False).status_code in (302, 303)
 
 
@@ -115,7 +122,7 @@ def test_setup_makes_the_first_user_an_owner(client):
 
 def test_create_user_joins_the_creators_household(admin_client, db):
     resp = admin_client.post("/api/users", data={
-        "username": "newbie", "password": "password123", "role": "editor",
+        "username": "newbie", "password": "password123", "role": "member",
     })
     assert resp.json()["ok"] is True
     rows = db.execute(
@@ -125,15 +132,38 @@ def test_create_user_joins_the_creators_household(admin_client, db):
     assert [tuple(r) for r in rows] == [(1, "member")]
 
 
-def test_a_role_change_moves_both_roles(admin_client, editor_user, db):
-    resp = admin_client.post(f"/api/users/{editor_user['id']}/role", data={"role": "viewer"})
+def test_create_user_into_another_library_has_one_membership(admin_client, db):
+    lib = db.execute("INSERT INTO households (name) VALUES ('Second') RETURNING id").fetchone()[0]
+    db.commit()
+    resp = admin_client.post("/api/users", data={
+        "username": "second", "password": "password123", "role": "member", "household_id": lib,
+    })
     assert resp.json()["ok"] is True
-    row = db.execute(
-        "SELECT u.role, m.role AS member_role FROM users u "
-        "JOIN household_members m ON m.user_id = u.id WHERE u.id = ?",
-        (editor_user["id"],),
-    ).fetchone()
-    assert (row["role"], row["member_role"]) == ("viewer", "viewer")
+    rows = db.execute(
+        "SELECT m.household_id, m.role, u.is_server_admin FROM household_members m "
+        "JOIN users u ON u.id = m.user_id WHERE u.username = 'second'"
+    ).fetchall()
+    assert [tuple(r) for r in rows] == [(lib, "member", 0)]
+
+
+def test_create_user_into_a_missing_library_is_not_a_taken_username(admin_client, db):
+    resp = admin_client.post("/api/users", data={
+        "username": "ghost", "password": "password123", "role": "member", "household_id": 9999,
+    })
+    assert resp.json() == {"ok": False, "message": "Library not found"}
+    assert db.execute("SELECT 1 FROM users WHERE username = 'ghost'").fetchone() is None
+
+
+def test_the_removed_role_route_is_gone(admin_client, editor_user):
+    resp = admin_client.post(f"/api/users/{editor_user['id']}/role", data={"role": "viewer"})
+    assert resp.status_code in (404, 405)
+
+
+def test_users_list_carries_flag_and_memberships(admin_client, admin_user):
+    rows = {u["id"]: u for u in admin_client.get("/api/users").json()}
+    me = rows[admin_user["id"]]
+    assert me["is_server_admin"] is True
+    assert me["memberships"][0]["role"] == "owner"
 
 
 def test_deleting_a_user_through_the_route_removes_the_membership(admin_client, editor_user, db):

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import RedirectResponse
 
 from app import browse_filters, features, i18n, nav
-from app.auth import require_role
+from app.auth import require_role, require_server_admin, require_settings_access
 from app.features import require_feature
 from app.config import (
     MEDIA_TYPES, DEFAULT_PAGE_SIZE, MAX_PAGE, BOOK_MEDIA_TYPES, STATUS_MEDIA_TYPES,
@@ -622,7 +622,7 @@ async def logs(
     module: str = "",
     q: str = "",
     page: int = Query(1, le=MAX_PAGE),
-    _=Depends(require_role("admin")),
+    _=Depends(require_server_admin()),
 ):
     per_page = 100
     conditions = []
@@ -677,112 +677,124 @@ BORROWER_ERROR_MESSAGES = {
 
 
 @router.get("/settings")
-async def settings(request: Request, _=Depends(require_role("admin"))):
+async def settings(request: Request, user=Depends(require_settings_access())):
+    """Settings for a server admin, a library owner, or both.
+
+    Each half of the context is built only for the principal that renders it
+    (decision D11): the instance half for a server admin, the library half
+    for the active library's owner. An owner's render carries no setting, no
+    "saved" marker and no secret flag, even in a branch that does not print.
+    """
     from app.config import SECRET_ENV_VARS, is_env_override
     from app.database import get_all_settings
     from app.nav import hideable_tab_states
     from app.services import cover_queue
-    # Known codes only — never reflect the raw query param into the template.
-    borrower_error_message = BORROWER_ERROR_MESSAGES.get(request.query_params.get("borrower_error"))
-    with get_db() as db:
-        settings = get_all_settings(db)
-        locations = location_svc.location_tree(db)
-        item_count = db.execute("SELECT COUNT(*) as c FROM items_live").fetchone()["c"]
-        # Excludes items dismissed from the cover-review queue
-        # (items.cover_review_dismissed, migration 32) — this figure and the
-        # /cover-review entry point's count are the same number, and an item
-        # marked "not available" there should stop being counted here too.
-        missing_covers = db.execute(
-            "SELECT COUNT(*) AS c FROM items_live WHERE cover_path IS NULL AND cover_review_dismissed = 0"
-        ).fetchone()["c"]
-        cover_queue_stats = cover_queue.stats()
-        # Carries each borrower's *returned* loan count for the delete
-        # confirmation's copy. Returned rows only: the dialog fires before the
-        # POST, so before the active-loan guard — counting an open loan here
-        # would tell the user a current loan is a "past loan record".
-        borrowers = db.execute(
-            "SELECT b.*, "
-            "COALESCE(SUM(CASE WHEN c.checked_in IS NOT NULL THEN 1 ELSE 0 END), 0) "
-            "AS returned_loan_count "
-            "FROM borrowers_live b "
-            "LEFT JOIN checkouts_live c ON c.borrower_id = b.id "
-            "GROUP BY b.id ORDER BY b.name"
-        ).fetchall()
-        game_platforms_list = db.execute(
-            "SELECT * FROM game_platforms ORDER BY sort_order, name"
-        ).fetchall()
-        share_links = db.execute(
-            "SELECT * FROM share_links_live ORDER BY created_at DESC"
-        ).fetchall()
-        tags = tags_svc.list_tags_with_counts(db)
-    # Iterate the env map, not `settings`: `get_all_settings` carries only keys
-    # with a row, so an env-only credential is absent from it (G15) and a
-    # comprehension over it can never see one. Keys here — `is_env_override`
-    # takes a settings key, not a shell variable name.
-    env_overrides = {k for k in SECRET_ENV_VARS if is_env_override(k)}
-    # Both inputs to each hideable tab's visibility, for the Navigation card.
-    # Deliberately called with no argument: `settings` above comes from
-    # `get_all_settings`, which only carries keys that have a row in the
-    # table — a credential supplied purely by env var (HARDCOVER_TOKEN) is
-    # missing from it, and the card would claim Discover is unconfigured
-    # while the nav bar shows it. The no-arg path reads the same env-aware
-    # snapshot the nav itself uses.
-    hideable_nav_tab_states = hideable_tab_states()
-    # Outside the `with` above: the probes open their own connections (G112).
-    from app.features import feature_rows
-    features_rows = feature_rows()
-    # From the same rows, so the marker and the list below it agree.
-    profile_rows = features.profile_rows(features_rows)
-    current_profile = next((p["name"] for p in profile_rows if p["current"]), None)
-    # Never hand decrypted credentials to the template — it only needs to know
-    # whether one is saved. Fields are write-only; blank submit keeps the value.
-    from app.crypto import SENSITIVE_KEYS
-    # Two flags, because for an env-only credential these differ. `secrets_saved`
-    # means "there is a row in `settings`" — the right question for the clear
-    # checkbox (only a row can be deleted) and the "Saved" placeholder.
-    secrets_saved = {k: bool(settings.get(k)) for k in SENSITIVE_KEYS}
-    # `secrets_present` means "a credential is available", which an env var
-    # supplies with no row at all (G15, issue #39). It gates the Test buttons and
-    # — via `data-abs-saved` — Audiobookshelf's Sync Now (issue #41), which reads
-    # availability because /stream syncs from the stored credentials and never
-    # from the form. It deliberately does not feed the clear checkbox: making
-    # `secrets_saved` itself env-aware would offer a "Remove saved key" checkbox
-    # that cannot remove an env credential.
-    secrets_present = {k: secrets_saved[k] or k in env_overrides for k in SENSITIVE_KEYS}
-    # `abs_url` needs its own flag: it has a SECRET_ENV_VARS entry but is not a
-    # SENSITIVE_KEY (it is not a credential), so `secrets_present` has no member
-    # for it — and both Audiobookshelf actions gate on the URL: Test on typed-or-
-    # present, Sync Now on presence alone (issue #41).
-    abs_url_present = bool(settings.get("abs_url")) or "abs_url" in env_overrides
-    price_alert_last_run_display = price_alerts.describe_last_run(
-        settings.get("price_alert_last_run"), settings.get("price_alert_last_summary"))
-    release_radar_last_run_display = release_radar.describe_last_run(
-        settings.get("release_radar_last_run"), settings.get("release_radar_last_summary"))
-    for k in SENSITIVE_KEYS:
-        if k in settings:
-            settings[k] = ""
-    return request.app.state.templates.TemplateResponse(
-        request,
-        "settings.html",
-        {"settings": settings, "locations": locations, "item_count": item_count, "share_links": share_links,
-         "borrowers": borrowers, "secrets_saved": secrets_saved,
-         "secrets_present": secrets_present, "abs_url_present": abs_url_present,
-         "game_platforms_list": game_platforms_list,
-         "hideable_nav_tab_states": hideable_nav_tab_states,
-         "feature_rows": features_rows,
-         "profile_rows": profile_rows,
-         "current_profile": current_profile,
-         "borrower_error_message": borrower_error_message,
-         "missing_covers": missing_covers, "cover_queue_stats": cover_queue_stats,
-         "tags": tags, "media_types": MEDIA_TYPES,
-         "price_alert_last_run_display": price_alert_last_run_display,
-         "price_alert_default_threshold": price_alerts.DEFAULT_THRESHOLD_PCT,
-         "price_alert_max_threshold": price_alerts.MAX_THRESHOLD_PCT,
-         "price_alert_default_cap": price_alerts.DEFAULT_NIGHTLY_CAP,
-         "price_alert_max_cap": price_alerts.MAX_NIGHTLY_CAP,
-         "release_radar_last_run_display": release_radar_last_run_display,
-         "release_radar_default_cap": release_radar.DEFAULT_CAP,
-         "release_radar_max_cap": release_radar.MAX_CAP,
-         "buy_links_bookshop_hosts": buy_links_svc.BOOKSHOP_HOSTS,
-         "buy_links_amazon_hosts": buy_links_svc.AMAZON_HOSTS},
-    )
+    ctx = {"media_types": MEDIA_TYPES}
+    if user["role"] == "admin":
+        # Known codes only — never reflect the raw query param into the template.
+        borrower_error_message = BORROWER_ERROR_MESSAGES.get(request.query_params.get("borrower_error"))
+        with get_db() as db:
+            locations = location_svc.location_tree(db)
+            # Excludes items dismissed from the cover-review queue
+            # (items.cover_review_dismissed, migration 32) — this figure and the
+            # /cover-review entry point's count are the same number, and an item
+            # marked "not available" there should stop being counted here too.
+            missing_covers = db.execute(
+                "SELECT COUNT(*) AS c FROM items_live WHERE cover_path IS NULL AND cover_review_dismissed = 0"
+            ).fetchone()["c"]
+            cover_queue_stats = cover_queue.stats()
+            # Carries each borrower's *returned* loan count for the delete
+            # confirmation's copy. Returned rows only: the dialog fires before the
+            # POST, so before the active-loan guard — counting an open loan here
+            # would tell the user a current loan is a "past loan record".
+            borrowers = db.execute(
+                "SELECT b.*, "
+                "COALESCE(SUM(CASE WHEN c.checked_in IS NOT NULL THEN 1 ELSE 0 END), 0) "
+                "AS returned_loan_count "
+                "FROM borrowers_live b "
+                "LEFT JOIN checkouts_live c ON c.borrower_id = b.id "
+                "GROUP BY b.id ORDER BY b.name"
+            ).fetchall()
+            share_links = db.execute(
+                "SELECT * FROM share_links_live ORDER BY created_at DESC"
+            ).fetchall()
+            tags = tags_svc.list_tags_with_counts(db)
+        ctx.update({
+            "locations": locations, "share_links": share_links, "borrowers": borrowers,
+            "borrower_error_message": borrower_error_message,
+            "missing_covers": missing_covers, "cover_queue_stats": cover_queue_stats,
+            "tags": tags,
+        })
+    if user["is_server_admin"]:
+        with get_db() as db:
+            settings = get_all_settings(db)
+            item_count = db.execute("SELECT COUNT(*) as c FROM items_live").fetchone()["c"]
+            game_platforms_list = db.execute(
+                "SELECT * FROM game_platforms ORDER BY sort_order, name"
+            ).fetchall()
+        # Iterate the env map, not `settings`: `get_all_settings` carries only keys
+        # with a row, so an env-only credential is absent from it (G15) and a
+        # comprehension over it can never see one. Keys here — `is_env_override`
+        # takes a settings key, not a shell variable name.
+        env_overrides = {k for k in SECRET_ENV_VARS if is_env_override(k)}
+        # Both inputs to each hideable tab's visibility, for the Navigation card.
+        # Deliberately called with no argument: `settings` above comes from
+        # `get_all_settings`, which only carries keys that have a row in the
+        # table — a credential supplied purely by env var (HARDCOVER_TOKEN) is
+        # missing from it, and the card would claim Discover is unconfigured
+        # while the nav bar shows it. The no-arg path reads the same env-aware
+        # snapshot the nav itself uses.
+        hideable_nav_tab_states = hideable_tab_states()
+        # Outside the `with` above: the probes open their own connections (G112).
+        from app.features import feature_rows
+        features_rows = feature_rows()
+        # From the same rows, so the marker and the list below it agree.
+        profile_rows = features.profile_rows(features_rows)
+        current_profile = next((p["name"] for p in profile_rows if p["current"]), None)
+        # Never hand decrypted credentials to the template — it only needs to know
+        # whether one is saved. Fields are write-only; blank submit keeps the value.
+        from app.crypto import SENSITIVE_KEYS
+        # Two flags, because for an env-only credential these differ. `secrets_saved`
+        # means "there is a row in `settings`" — the right question for the clear
+        # checkbox (only a row can be deleted) and the "Saved" placeholder.
+        secrets_saved = {k: bool(settings.get(k)) for k in SENSITIVE_KEYS}
+        # `secrets_present` means "a credential is available", which an env var
+        # supplies with no row at all (G15, issue #39). It gates the Test buttons and
+        # — via `data-abs-saved` — Audiobookshelf's Sync Now (issue #41), which reads
+        # availability because /stream syncs from the stored credentials and never
+        # from the form. It deliberately does not feed the clear checkbox: making
+        # `secrets_saved` itself env-aware would offer a "Remove saved key" checkbox
+        # that cannot remove an env credential.
+        secrets_present = {k: secrets_saved[k] or k in env_overrides for k in SENSITIVE_KEYS}
+        # `abs_url` needs its own flag: it has a SECRET_ENV_VARS entry but is not a
+        # SENSITIVE_KEY (it is not a credential), so `secrets_present` has no member
+        # for it — and both Audiobookshelf actions gate on the URL: Test on typed-or-
+        # present, Sync Now on presence alone (issue #41).
+        abs_url_present = bool(settings.get("abs_url")) or "abs_url" in env_overrides
+        price_alert_last_run_display = price_alerts.describe_last_run(
+            settings.get("price_alert_last_run"), settings.get("price_alert_last_summary"))
+        release_radar_last_run_display = release_radar.describe_last_run(
+            settings.get("release_radar_last_run"), settings.get("release_radar_last_summary"))
+        for k in SENSITIVE_KEYS:
+            if k in settings:
+                settings[k] = ""
+        ctx.update({
+            "settings": settings, "item_count": item_count, "secrets_saved": secrets_saved,
+            "secrets_present": secrets_present, "abs_url_present": abs_url_present,
+            "game_platforms_list": game_platforms_list,
+            "hideable_nav_tab_states": hideable_nav_tab_states,
+            "feature_rows": features_rows,
+            "profile_rows": profile_rows,
+            "current_profile": current_profile,
+            "price_alert_last_run_display": price_alert_last_run_display,
+            "price_alert_default_threshold": price_alerts.DEFAULT_THRESHOLD_PCT,
+            "price_alert_max_threshold": price_alerts.MAX_THRESHOLD_PCT,
+            "price_alert_default_cap": price_alerts.DEFAULT_NIGHTLY_CAP,
+            "price_alert_max_cap": price_alerts.MAX_NIGHTLY_CAP,
+            "release_radar_last_run_display": release_radar_last_run_display,
+            "release_radar_default_cap": release_radar.DEFAULT_CAP,
+            "release_radar_max_cap": release_radar.MAX_CAP,
+            "buy_links_bookshop_hosts": buy_links_svc.BOOKSHOP_HOSTS,
+            "buy_links_amazon_hosts": buy_links_svc.AMAZON_HOSTS,
+        })
+    return request.app.state.templates.TemplateResponse(request, "settings.html", ctx)

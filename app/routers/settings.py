@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse, FileResponse
 
 from app import i18n
-from app.auth import require_role
+from app.auth import require_server_admin
 from app.config import DATABASE_PATH, DATA_DIR
 from app.crypto import SENSITIVE_KEYS, encrypt_value, get_encryption_key
 from app.currency import CURRENCIES, invalidate_cache as invalidate_currency_cache
@@ -16,7 +16,7 @@ from app.nav import HIDEABLE_KEYS, invalidate_cache as invalidate_nav_cache
 from app.services import audiobookshelf, audnexus
 from app.services.national import SEARCH_LANGS
 
-router = APIRouter(prefix="/api/settings", dependencies=[Depends(require_role("admin"))])
+router = APIRouter(prefix="/api/settings", dependencies=[Depends(require_server_admin())])
 
 MAX_RESTORE_SIZE = 500 * 1024 * 1024  # 500 MB
 

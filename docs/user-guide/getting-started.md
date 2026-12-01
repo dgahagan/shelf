@@ -9,10 +9,13 @@ navigation already available to you, without searching the catalogue.
 ## 1. The setup wizard
 
 The first visit to `https://<server>:18888` redirects to `/setup`. Create the
-first account — it is the **admin**. Pick a username, display name and
-password. Shelf has no default credentials and no account-recovery email;
-if you lose the admin password, another admin resets it under Settings →
-Users (or see [Troubleshooting](../troubleshooting.md#locked-out)).
+first account — it is a **server admin** and the **owner** of your first
+library. Pick a username, display name and password, and optionally a name
+for the library (it is called **Library** if you leave the field blank; you
+can rename it later). Shelf has no default credentials and no
+account-recovery email; if you lose the password, another server admin
+resets it under Settings → Users (or see
+[Troubleshooting](../troubleshooting.md#locked-out)).
 
 The same page asks how much of Shelf to start with — a feature profile. The
 form lists what each choice turns on:
@@ -51,7 +54,7 @@ Shelf opens on **Home** — a read-only overview of your collection. Click
 | **Home** | Totals, what is lent out, missing covers, media-type mix, recent additions. Not a tab — the **Shelf** link in the menu bar. [Home](home.md) |
 | **Scan** | The workhorse: camera or hardware scanner, eight modes, title search, and Add by hand for anything no lookup can find. [Scanning](scanning.md) |
 | **Browse** | Your catalog — grid or list, filters, search, bulk edit. [Browse & search](browse-and-search.md) |
-| **Shelf Fill** (under Tools) | Keep one shelf selected and scan items onto it (editors and admins). [Shelf Fill](shelf-fill.md) |
+| **Shelf Fill** (under Tools) | Keep one shelf selected and scan items onto it (members and owners). [Shelf Fill](shelf-fill.md) |
 | **Series** (under Explore) | Library grouped by series with gap detection. [Series](series.md) |
 | **Music** (under Explore) | Your releases, and MusicBrainz search to add more. [Music](music.md) |
 | **Periodicals** (under Explore) | Magazine publications and their issues. [Periodicals](periodicals.md) |
@@ -59,10 +62,10 @@ Shelf opens on **Home** — a read-only overview of your collection. Click
 | **Photo Intake** (under Tools) | Bulk-add from a shelf photo (appears once a vision provider is configured). [Photo Intake](photo-intake.md) |
 | **Store** | Offline bookstore mode. [Wishlist & Store Mode](wishlist-and-store-mode.md) |
 | **Discover** | Hardcover-powered recommendations (appears with a Hardcover token) |
-| **Settings** | Admin only, in the account menu under your name. [Configuration](../configuration.md) |
-| **Logs** | Admin only, in the account menu beside Settings. [Users & roles](users-and-roles.md#the-log-viewer) |
+| **Settings** | Library owners and server admins, in the account menu under your name. [Configuration](../configuration.md) |
+| **Logs** | Server admins only, in the account menu beside Settings. [Users & roles](users-and-roles.md#the-log-viewer) |
 
-Tabs you do not want can be hidden under **Settings → Library**.
+A server admin can hide tabs nobody wants under **Settings → Library → Navigation**.
 
 Open **Account menu → Keyboard Shortcuts**, press **?** on any page, or use the
 **?** button at the bottom left for the same shortcut list; **Escape** closes it.
@@ -112,7 +115,10 @@ report says what is missing — and the valuation report's grouping.
   games, TMDb for discs. All free. Hardcover, Audiobookshelf, Komga and RomM
   are also features: on a Minimal or Standard install, turn them on under
   Settings → Features. [Integrations](integrations.md)
-- **Household accounts** — add editors and viewers under Settings → Users.
+- **Household accounts** — invite people into your library as members or
+  viewers from the account menu → **Sharing**, or add accounts under
+  Settings → Users. One server can also hold several separate libraries.
+  [Libraries & members](libraries-and-sharing.md),
   [Users & roles](users-and-roles.md)
 - **Migrate from Goodreads, StoryGraph, LibraryThing, Libib or Audible** (via audible-cli or Libation) — upload your export under
   Settings → Data → Import / Export. [Import & export](import-and-export.md)

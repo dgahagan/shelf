@@ -1,7 +1,13 @@
-# Sharing
+# Sharing (public links)
 
 Settings → Data → **Sharing** creates public, read-only links — no login
-needed by the viewer.
+needed by the viewer. The library's owner creates and revokes them. A link
+shows the library it was made in, and nothing from any other library on the
+server.
+
+> This page is about public links. To let someone **sign in** to your library
+> as a member, use the **Sharing** page in the account menu instead, which
+> manages members and invites. See [Libraries & members](libraries-and-sharing.md).
 
 | Link type | Shows |
 |---|---|

@@ -10,7 +10,8 @@ For what actually shipped, read the [changelog](../CHANGELOG.md).
 Some groups say what they wait on. Where that appears it is a technical fact —
 the work genuinely reuses something built earlier — not a queue position.
 
-**Status words:** *Planned* means the shape is settled and it is a matter of
+**Status words:** *In progress* means part of the group has shipped and the
+rest is being built. *Planned* means the shape is settled and it is a matter of
 building it. *Exploring* means the idea is accepted but the shape is not.
 
 ---
@@ -32,24 +33,30 @@ building it. *Exploring* means the idea is accepted but the shape is not.
   so it follows that work.
 
 If what you actually need is your reverse proxy handling the login (Authelia,
-Authentik and friends), **trusted proxy-header auth** is part of the households
-work below and arrives well before full OIDC.
+Authentik and friends), **trusted proxy-header auth** is planned too, as its
+own piece of work, and is likely to arrive before full OIDC.
 
 ## Multi-user & households
 
-**Planned.** [#48](https://github.com/dgahagan/shelf/issues/48) — the largest
-thing on this page, and it will arrive over several releases rather than one.
+**In progress.** [#48](https://github.com/dgahagan/shelf/issues/48) — the
+largest thing on this page, arriving over several releases rather than one.
 
-Today every account shares one library. The goal is that one Shelf install can
-host several households — family, friends — each with its own complete library,
-and each able to share it with chosen people at chosen access levels. Individual
-items and whole locations can be marked private so they never appear to an
-outside viewer. On top of that: borrow requests with a lending ledger, wishlists
-visible for gift-buying with secret claims, and "who owns this?" search across
-the households you can see.
+The goal is that one Shelf install can host several households — family,
+friends — each with its own complete library, and each able to share it with
+chosen people at chosen access levels.
 
-Existing installs upgrade without noticing. Your data becomes the first
-household, and nothing visibly changes until you invite someone.
+- **Several libraries, invites and per-library roles — shipped.** A server
+  admin creates libraries; an owner invites people by single-use link as an
+  owner, member or viewer; everyone switches between the libraries they
+  belong to. See [Libraries & members](user-guide/libraries-and-sharing.md).
+  Existing installs upgrade without noticing: your data is the first library,
+  and nothing visibly changes until you invite someone.
+- **Per-user state.** Each person's own reading status, Hardcover
+  account and notifications, instead of one set per library.
+- **Sharing between libraries.** Individual items and whole locations
+  marked private so they never appear to an outside viewer, borrow requests
+  with a lending ledger, wishlists visible for gift-buying with secret claims,
+  and "who owns this?" search across the libraries you can see.
 
 ## More sources and languages
 

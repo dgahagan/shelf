@@ -2,16 +2,16 @@ import logging
 import sqlite3
 
 from fastapi import APIRouter, Form, Request, Depends
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
 from app.auth import (
     TOKEN_VERSION_HIGH_WATER,
     hash_password, verify_password, create_token,
     set_auth_cookie, clear_auth_cookie, get_user_count,
-    require_role,
-)
+    require_role, require_server_admin)
 from app import features, i18n
+from app.services import membership
 from app.config import get_client_ip
 from app.database import get_db
 
@@ -91,7 +91,8 @@ async def logout():
 # --- Setup wizard (only works when no users exist) ---
 
 
-def _setup_page(request: Request, error: str | None, profile: str = "standard"):
+def _setup_page(request: Request, error: str | None, profile: str = "standard",
+                library_name: str = ""):
     """Render the setup form, keeping the submitted profile selected.
 
     The profile list comes from the route context, not a Jinja global (G92).
@@ -100,20 +101,9 @@ def _setup_page(request: Request, error: str | None, profile: str = "standard"):
         "error": error,
         "profiles": features.profile_choices(),
         "selected_profile": profile if profile in features.PROFILES else "standard",
+        "library_name": library_name,
     })
 
-
-
-# users.role → household_members.role (Households 1a). Nothing reads the
-# membership role until 14; it is written so 14 inherits the right value.
-_MEMBER_ROLE = {"admin": "owner", "editor": "member", "viewer": "viewer"}
-
-
-def _add_membership(db, user_id: int, household_id: int, role: str) -> None:
-    db.execute(
-        "INSERT INTO household_members (household_id, user_id, role) VALUES (?, ?, ?)",
-        (household_id, user_id, _MEMBER_ROLE[role]),
-    )
 
 
 @router.get("/setup")
@@ -133,21 +123,27 @@ async def setup(
     # Absent means Standard: an old cached form or a script posting the four
     # account fields gets the default, not a refusal.
     profile: str = Form("standard"),
+    # Absent or blank means "Library" (D12): the name household 1 already has.
+    library_name: str = Form(""),
 ):
     if get_user_count() > 0:
         return RedirectResponse(url="/login", status_code=303)
 
     username = username.strip()
     display_name = display_name.strip() or username
+    library_name = library_name.strip()
 
     if len(password) < 8:
-        return _setup_page(request, i18n.gettext("Password must be at least 8 characters"), profile)
+        return _setup_page(request, i18n.gettext("Password must be at least 8 characters"), profile, library_name)
     if password != password_confirm:
-        return _setup_page(request, i18n.gettext("Passwords do not match"), profile)
+        return _setup_page(request, i18n.gettext("Passwords do not match"), profile, library_name)
     if not username or len(username) < 2:
-        return _setup_page(request, i18n.gettext("Username must be at least 2 characters"), profile)
+        return _setup_page(request, i18n.gettext("Username must be at least 2 characters"), profile, library_name)
     if profile not in features.PROFILES:
-        return _setup_page(request, i18n.gettext("Choose how much of Shelf to start with"))
+        return _setup_page(request, i18n.gettext("Choose how much of Shelf to start with"), library_name=library_name)
+    if len(library_name) > 100:
+        return _setup_page(request, i18n.gettext("A library name is 1 to %(max)s characters.") % {"max": 100},
+                           profile, library_name[:100])
 
     # bcrypt never runs while a write transaction is open.
     hashed = await run_in_threadpool(hash_password, password)
@@ -159,11 +155,14 @@ async def setup(
         if db.execute("SELECT 1 FROM users LIMIT 1").fetchone():
             return RedirectResponse(url="/login", status_code=303)
         cur = db.execute(
-            "INSERT INTO users (username, password, display_name, role) VALUES (?, ?, ?, 'admin')",
+            "INSERT INTO users (username, password, display_name, role, is_server_admin) "
+            "VALUES (?, ?, ?, 'admin', 1)",
             (username, hashed, display_name),
         )
         # The first user owns the first library, in the same transaction.
-        _add_membership(db, cur.lastrowid, 1, "admin")
+        membership.add_member(db, 1, cur.lastrowid, "owner")
+        if library_name:
+            membership.rename_household(db, 1, library_name)
         # Same transaction as the admin row: no install holds an admin and
         # half a profile (G118). No logging in here (G3).
         features.apply_profile(db, profile)
@@ -180,12 +179,25 @@ async def setup(
 
 
 @router.get("/api/users")
-async def list_users(request: Request, _=Depends(require_role("admin"))):
+async def list_users(request: Request, _=Depends(require_server_admin())):
+    """Every account with its server-admin flag and its memberships."""
     with get_db() as db:
-        users = db.execute(
-            "SELECT id, username, display_name, role, created_at FROM users ORDER BY created_at"
-        ).fetchall()
-    return [dict(u) for u in users]
+        users = [dict(u) for u in db.execute(
+            "SELECT id, username, display_name, role, is_server_admin, created_at "
+            "FROM users ORDER BY created_at"
+        ).fetchall()]
+        by_user: dict[int, list[dict]] = {}
+        for m in db.execute(
+            "SELECT m.user_id, m.household_id, h.name, m.role "
+            "FROM household_members m JOIN households h ON h.id = m.household_id "
+            "ORDER BY m.household_id"
+        ).fetchall():
+            by_user.setdefault(m["user_id"], []).append(
+                {"household_id": m["household_id"], "name": m["name"], "role": m["role"]})
+    for u in users:
+        u["is_server_admin"] = bool(u["is_server_admin"])
+        u["memberships"] = by_user.get(u["id"], [])
+    return users
 
 
 @router.post("/api/users")
@@ -195,68 +207,93 @@ async def create_user(
     display_name: str = Form(""),
     password: str = Form(...),
     role: str = Form("viewer"),
-    _=Depends(require_role("admin")),
+    household_id: int | None = Form(None),
+    _=Depends(require_server_admin()),
 ):
     username = username.strip()
     display_name = display_name.strip() or username
-    if role not in ("admin", "editor", "viewer"):
+    if role not in membership.ROLES:
         return {"ok": False, "message": i18n.gettext("Invalid role")}
     if len(password) < 8:
         return {"ok": False, "message": i18n.gettext("Password must be at least 8 characters")}
     if not username or len(username) < 2:
         return {"ok": False, "message": i18n.gettext("Username must be at least 2 characters")}
+    if household_id is None:
+        household_id = request.state.user["household_id"]
 
     hashed = await run_in_threadpool(hash_password, password)
-    try:
-        with get_db() as db:
+    taken = False
+    with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")  # G18: above any read
+        # The library is checked inside the transaction, before the insert, so
+        # a bad id is not reported as a taken username.
+        if db.execute("SELECT 1 FROM households WHERE id = ?", (household_id,)).fetchone() is None:
+            return {"ok": False, "message": i18n.gettext("Library not found")}
+        try:
             cur = db.execute(
-                "INSERT INTO users (username, password, display_name, role) VALUES (?, ?, ?, ?)",
-                (username, hashed, display_name, role),
+                "INSERT INTO users (username, password, display_name, role, is_server_admin) "
+                "VALUES (?, ?, ?, ?, 0)",
+                (username, hashed, display_name, membership.MEMBER_TO_GATE[role]),
             )
-            # Into the creating admin's library (Households 1a).
-            _add_membership(db, cur.lastrowid, request.state.user["household_id"], role)
-    except sqlite3.IntegrityError:
+        except sqlite3.IntegrityError:
+            # Nothing was written. Roll back now and log only once the
+            # connection is closed: the log handler writes through its own
+            # connection, which would wait on this one's lock (G3).
+            db.rollback()
+            taken = True
+        if not taken:
+            membership.add_member(db, household_id, cur.lastrowid, role)
+    if taken:
         logger.warning("Failed to create user '%s': username already exists", username)
         return {"ok": False, "message": i18n.gettext("Username already exists")}
 
-    logger.info("User '%s' created with role '%s'", username, role)
+    logger.info("User '%s' created in library %d as '%s'", username, household_id, role)
     return {"ok": True, "message": i18n.gettext("User '%(name)s' created") % {"name": username}}
 
 
-@router.post("/api/users/{user_id}/role")
-async def update_user_role(
+@router.post("/api/users/{user_id}/server-admin")
+async def set_user_server_admin(
     request: Request,
     user_id: int,
-    role: str = Form(...),
-    _=Depends(require_role("admin")),
+    server_admin: str = Form(...),
+    _=Depends(require_server_admin()),
 ):
-    if role not in ("admin", "editor", "viewer"):
-        return {"ok": False, "message": i18n.gettext("Invalid role")}
-
-    current_user = request.state.user
+    flag = server_admin.strip().lower() in ("1", "true", "on", "yes")
+    actor = request.state.user
+    new_tv = None
     with get_db() as db:
-        target = db.execute("SELECT id, role FROM users WHERE id = ?", (user_id,)).fetchone()
-        if not target:
+        db.execute("BEGIN IMMEDIATE")  # G18: the guard reads, then writes
+        try:
+            changed = membership.set_server_admin(db, user_id, flag)
+        except membership.NotAMember:
             return {"ok": False, "message": i18n.gettext("User not found")}
+        except membership.LastServerAdmin:
+            return {"ok": False, "message": i18n.gettext("Cannot demote the last admin")}
+        if changed:
+            # The session carries no admin claim (it resolves from the row), but a
+            # change of standing ends the account's sessions. A no-op ends none.
+            db.execute(
+                "UPDATE users SET token_version = token_version + 1 WHERE id = ?", (user_id,))
+            if user_id == actor["id"]:
+                new_tv = db.execute(
+                    "SELECT token_version FROM users WHERE id = ?", (user_id,)).fetchone()[0]
 
-        # Prevent demoting the last admin
-        if target["role"] == "admin" and role != "admin":
-            admin_count = db.execute("SELECT COUNT(*) as cnt FROM users WHERE role = 'admin'").fetchone()["cnt"]
-            if admin_count <= 1:
-                return {"ok": False, "message": i18n.gettext("Cannot demote the last admin")}
-
-        db.execute(
-            "UPDATE users SET role = ?, token_version = token_version + 1, updated_at = datetime('now') WHERE id = ?",
-            (role, user_id),
-        )
-        # The two roles stay in step until 14 splits them (decision 17).
-        db.execute(
-            "UPDATE household_members SET role = ? WHERE user_id = ?",
-            (_MEMBER_ROLE[role], user_id),
-        )
-
-    logger.info("User id=%d role changed to '%s' by user '%s'", user_id, role, current_user["username"])
-    return {"ok": True, "message": i18n.gettext("Role updated — user's sessions have been invalidated")}
+    if not changed:
+        return {"ok": True, "message": i18n.gettext("No change")}
+    logger.info("User id=%d server admin set to %s by user '%s'",
+                user_id, flag, actor["username"])
+    if new_tv is None:
+        return {"ok": True, "message": i18n.gettext("Updated — user's sessions have been invalidated")}
+    # A server admin dropped their own flag (only a server admin reaches this
+    # route, so self can only be a demotion). Their other sessions end; this
+    # one is re-issued at the new version, as a password change does. The page
+    # they are on was rendered for a server admin, so the answer tells the UI
+    # to leave it rather than reload a Users list it can no longer read.
+    resp = JSONResponse({"ok": True, "reload": True, "message": i18n.gettext(
+        "Updated — user's sessions have been invalidated")})
+    set_auth_cookie(request, resp, create_token(
+        actor["id"], actor["username"], actor["role"], actor.get("display_name"), new_tv))
+    return resp
 
 
 @router.post("/api/users/{user_id}/password")
@@ -264,7 +301,7 @@ async def reset_user_password(
     request: Request,
     user_id: int,
     password: str = Form(...),
-    _=Depends(require_role("admin")),
+    _=Depends(require_server_admin()),
 ):
     if len(password) < 8:
         return {"ok": False, "message": i18n.gettext("Password must be at least 8 characters")}
@@ -369,28 +406,24 @@ async def change_language(
 
 
 @router.delete("/api/users/{user_id}")
-async def delete_user(request: Request, user_id: int, _=Depends(require_role("admin"))):
+async def delete_user(request: Request, user_id: int, _=Depends(require_server_admin())):
     current_user = request.state.user
     if current_user["id"] == user_id:
         return {"ok": False, "message": i18n.gettext("Cannot delete your own account")}
 
     with get_db() as db:
-        target = db.execute("SELECT id, role, token_version FROM users WHERE id = ?", (user_id,)).fetchone()
-        if not target:
+        db.execute("BEGIN IMMEDIATE")  # G18: the guards read, then write
+        try:
+            # A restore must outrank this user's sessions too, after the row is
+            # gone: the service writes the high-water mark in this transaction.
+            membership.delete_user(db, user_id, high_water_key=TOKEN_VERSION_HIGH_WATER)
+        except membership.NotAMember:
             return {"ok": False, "message": i18n.gettext("User not found")}
-
-        if target["role"] == "admin":
-            admin_count = db.execute("SELECT COUNT(*) as cnt FROM users WHERE role = 'admin'").fetchone()["cnt"]
-            if admin_count <= 1:
-                return {"ok": False, "message": i18n.gettext("Cannot delete the last admin")}
-
-        # A restore must outrank this user's sessions too, after the row is gone.
-        db.execute(
-            "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET "
-            "value = MAX(CAST(value AS INTEGER), CAST(excluded.value AS INTEGER))",
-            (TOKEN_VERSION_HIGH_WATER, str(target["token_version"])),
-        )
-        db.execute("DELETE FROM users WHERE id = ?", (user_id,))
+        except membership.LastServerAdmin:
+            return {"ok": False, "message": i18n.gettext("Cannot delete the last admin")}
+        except membership.LastOwner as e:
+            return {"ok": False, "message": i18n.gettext(
+                "Cannot delete the last owner of the library “%(name)s”") % {"name": e.household_name}}
 
     logger.info("User id=%d deleted by admin '%s'", user_id, current_user["username"])
     return {"ok": True, "message": i18n.gettext("User deleted")}

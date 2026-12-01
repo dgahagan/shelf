@@ -42,7 +42,7 @@ your own affiliate tags.
 With Hardcover connected and **Release radar** on (Settings → Features), Shelf
 can tell you when a new book in a series is announced.
 
-- **Watch for new volumes** — a button on each series card (editors). It reads
+- **Watch for new volumes** — a button on each series card (members and owners). It reads
   **Watching** once the series is watched; press it again to stop. Viewers see
   a **Watching** badge instead.
 - **Watch all complete series** — a button in the Series page header that
@@ -54,7 +54,7 @@ can tell you when a new book in a series is announced.
   spelling to fix it.
 - **Upcoming releases** — a link in the header to a page listing every
   announced volume in the series you watch, by date, with undated ones last
-  (*announced — date TBA*). Editors can **+ Wishlist** a volume, **Dismiss**
+  (*announced — date TBA*). Members and owners can **+ Wishlist** a volume, **Dismiss**
   it, or **Stop watching** its series. A volume you own or have on the
   wishlist is not listed.
 - **The daily digest** — once a day Shelf asks Hardcover about your watched

@@ -22,12 +22,15 @@ import respx
 
 from app import household
 from app.database import get_db
-from tests.conftest import H1_MARKERS
+from tests.conftest import H1_MARKERS, _add_member, _create_user, signed_in
 
-#: Routes that answer for the instance, not a household, until 14 splits the
-#: server admin from the household owner (Decision R6). Not walked.
+H2_MARKERS = tuple(m.replace("MARKH1", "MARKH2") for m in H1_MARKERS)
+
+#: Routes that answer for the instance, not a household: since Households 2a
+#: each is gated on the server-admin flag (`require_server_admin()`), pinned
+#: in tests/test_gate_census.py's INSTANCE. Not walked.
 INSTANCE_WIDE = {
-    "/api/users", "/api/users/{user_id}/role", "/api/users/{user_id}/password",
+    "/api/libraries", "/api/users", "/api/users/{user_id}/server-admin", "/api/users/{user_id}/password",
     "/api/users/{user_id}", "/api/platforms/{platform_id}/delete",
     "/api/settings/features/{key}", "/api/settings/features/{key}/enable",
     "/api/settings/backup", "/logs", "/api/tokens/all", "/api/tokens/{token_id}",
@@ -36,6 +39,8 @@ INSTANCE_WIDE = {
 PUBLIC = {
     "/health", "/login", "/setup", "/sw.js", "/api/v1/openapi.json",
     "/share/{token}", "/share/{token}/cover/{item_id}",
+    # An invite link names its own library through its token (T9).
+    "/join/{token}",
 }
 #: Long-running streams and whole-library exports. Each is scoped by the
 #: connection it opens (T4 proves the streams inherit the request's scope;
@@ -52,7 +57,8 @@ PARAM_KIND = {
     "item_id": "item", "copy_id": "copy", "location_id": "location", "tag_id": "tag",
     "borrower_id": "borrower", "checkout_id": "checkout", "audit_id": "audit",
     "release_id": "release", "link_id": "link", "publication_id": "publication",
-    "other_item_id": "other_item", "name": "series",
+    "other_item_id": "other_item", "name": "series", "library_id": "library",
+    "user_id": "member", "invite_id": "invite",
 }
 MISSING = {"series": "NoSuchSeriesAnywhere"}
 
@@ -65,6 +71,7 @@ FORM = {
     "media_type": "book", "condition": "", "copy_barcode": "", "isbn": "",
     "url": "http://example.invalid/x.jpg", "tag": "Census", "tags": "Census",
     "due_date": "", "reading_status": "read", "complete": "1", "code": "",
+    "role": "member",
 }
 
 
@@ -105,6 +112,10 @@ def _h1_snapshot():
             out[child] = [tuple(r) for r in db.execute(
                 f"SELECT c.* FROM {child} c JOIN items i ON i.id = c.{key} "
                 "WHERE i.household_id = 1 ORDER BY c.rowid")]
+        # The Sharing routes (T10) write these two; neither is a scoped view.
+        for table in ("household_members", "household_invites"):
+            out[table] = [tuple(r) for r in db.execute(
+                f"SELECT * FROM {table} WHERE household_id = 1 ORDER BY rowid")]
         out["upcoming"] = [tuple(r) for r in db.execute(
             "SELECT u.* FROM upcoming_releases u JOIN release_watches w ON w.id = u.watch_id "
             "WHERE w.household_id = 1 ORDER BY u.id")]
@@ -142,8 +153,8 @@ def _request(client, method, path, *, template=None, form=None):
         return client.request(method, path, **kwargs)
 
 
-def _leaks(text):
-    return [m for m in H1_MARKERS if m in text]
+def _leaks(text, markers=H1_MARKERS):
+    return [m for m in markers if m in text]
 
 
 def test_every_route_is_classified():
@@ -157,8 +168,7 @@ def test_every_route_is_classified():
     assert not unknown, "unclassified routes:\n" + "\n".join(unknown)
 
 
-def test_no_parameterless_get_shows_another_household(two_households):
-    client = two_households["client"]
+def _walk_parameterless_gets(client, markers):
     problems = []
     for method, path in _routes():
         if method != "GET" or "{" in path or path in INSTANCE_WIDE | PUBLIC | NOT_WALKED:
@@ -166,10 +176,32 @@ def test_no_parameterless_get_shows_another_household(two_households):
         resp = _request(client, method, path + QUERY.get(path, ""))
         if resp.status_code == 422:
             problems.append(f"GET {path} -> 422: the census never reached the handler")
-        leaked = _leaks(resp.text)
+        leaked = _leaks(resp.text, markers)
         if leaked:
             problems.append(f"GET {path} -> {resp.status_code} shows {leaked}")
+    return problems
+
+
+def test_no_parameterless_get_shows_another_household(two_households):
+    problems = _walk_parameterless_gets(two_households["client"], H1_MARKERS)
     assert not problems, "\n".join(problems)
+
+
+def test_a_member_of_both_sees_only_the_active_library(two_households):
+    """Two libraries, one person (Households 2a, T6): the switch moves every
+    page, and no parameterless GET shows the other library's rows."""
+    client = two_households["client"]
+    both = _create_user("bothlibs", "password123", "Both Libs", "admin")
+    with household.household_scope(None), get_db() as db:
+        _add_member(db, both["id"], household_id=2, role="owner")
+    signed_in(client, both)
+    for active, other_markers, own_marker in ((2, H1_MARKERS, "MARKH2ITEM"), (1, H2_MARKERS, "MARKH1ITEM")):
+        switched = client.post(f"/api/libraries/{active}/switch", follow_redirects=False)
+        assert switched.status_code == 303 and switched.headers["location"] == "/"
+        # The walk is not vacuous: the active library's own rows do show.
+        assert own_marker in client.get("/browse").text, active
+        problems = _walk_parameterless_gets(client, other_markers)
+        assert not problems, f"active library {active}:\n" + "\n".join(problems)
 
 
 def test_another_households_id_answers_as_a_missing_one(two_households):

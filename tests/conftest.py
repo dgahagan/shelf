@@ -214,7 +214,7 @@ def client(monkeypatch):
     return c
 
 
-_MEMBER_ROLE = {"admin": "owner", "editor": "member", "viewer": "viewer"}
+from app.household import GATE_TO_MEMBER as _MEMBER_ROLE  # noqa: E402  (the one declaration)
 
 
 def _add_member(db, user_id, household_id=1, role="owner"):
@@ -237,8 +237,9 @@ def _create_user(username, password, display_name, role):
     from app.database import get_db
     with get_db() as conn:
         conn.execute(
-            "INSERT INTO users (username, password, display_name, role) VALUES (?, ?, ?, ?)",
-            (username, hash_password(password), display_name, role),
+            "INSERT INTO users (username, password, display_name, role, is_server_admin) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (username, hash_password(password), display_name, role, int(role == "admin")),
         )
         user_id = conn.execute(
             "SELECT id FROM users WHERE username = ?", (username,)
@@ -294,6 +295,50 @@ def viewer_client(client, viewer_user):
     token = create_token(viewer_user["id"], viewer_user["username"], viewer_user["role"], viewer_user["display_name"])
     client.cookies.set("access_token", token)
     return client
+
+
+def _principal(username, gate_role, *, server_admin):
+    """A user whose library role and server-admin flag are set independently
+    (Households 2a): `gate_role` is the gate word of their household-1 role."""
+    from app.database import get_db
+    user = _create_user(username, "password123", username.title(), gate_role)
+    with get_db() as db:
+        db.execute("UPDATE users SET is_server_admin = ? WHERE id = ?", (int(server_admin), user["id"]))
+    return user
+
+
+def signed_in(client, user):
+    """Re-mint `client`'s session cookie for `user` (G120: the token carries
+    the token_version the row holds now)."""
+    from app.auth import create_token
+    from app.database import get_db
+    with get_db() as db:
+        tv = db.execute("SELECT token_version FROM users WHERE id = ?", (user["id"],)).fetchone()[0]
+    client.cookies.set("access_token", create_token(user["id"], user["username"], user.get("role", "viewer"),
+                                                    user["display_name"], tv))
+    return client
+
+
+@pytest.fixture
+def owner_only():
+    """Owner of household 1 who is NOT a server admin."""
+    return _principal("owneronly", "admin", server_admin=False)
+
+
+@pytest.fixture
+def server_admin_viewer():
+    """Server admin who is only a VIEWER of household 1."""
+    return _principal("adminviewer", "viewer", server_admin=True)
+
+
+@pytest.fixture
+def owner_only_client(client, owner_only):
+    return signed_in(client, owner_only)
+
+
+@pytest.fixture
+def server_admin_viewer_client(client, server_admin_viewer):
+    return signed_in(client, server_admin_viewer)
 
 
 def has_bare_attribute(html: str, name: str) -> bool:
@@ -477,7 +522,7 @@ def bootstrap_sql_before(up_to: int) -> str:
 H1_MARKERS = (
     "MARKH1ITEM", "MARKH1LOC", "MARKH1TAG", "MARKH1BOR", "MARKH1SERIES",
     "MARKH1AUTHOR", "MARKH1PUB", "MARKH1NOTE", "MARKH1LINK", "MARKH1AUDIT",
-    "MARKH1KOMGA", "MARKH1ROMM", "MARKH1MBID",
+    "MARKH1KOMGA", "MARKH1ROMM", "MARKH1MBID", "MARKH1INVITE",
 )
 
 
@@ -489,7 +534,8 @@ def two_households(client):
     Distinct ISBNs, UPCs and names throughout, so each assertion reads one row.
     Everything is committed before the first request (G48), and created before
     any cookie is cleared: the client fixtures share one TestClient (G173).
-    Returns `{"client": <household-2 admin client>, "h1": {kind: id}, "h2": ...}`.
+    Returns `{"client": <household-2 admin client>, "h1": {kind: id}, "h2": ...}`;
+    each `{kind: id}` carries its own library's id as `"library"` (Households 2a).
     """
     from app import household as household_mod
     from app.auth import create_token
@@ -501,7 +547,7 @@ def two_households(client):
         db.execute("INSERT INTO households (id, name) VALUES (2, 'Second')")
         for hid, tag in ((1, "H1"), (2, "H2")):
             n = hid * 10
-            k = {}
+            k = {"library": hid}
             k["location"] = db.execute(
                 "INSERT INTO locations (name, label, household_id) VALUES (?, ?, ?) RETURNING id",
                 (f"MARK{tag}LOC", f"MARK{tag}LOC", hid)).fetchone()[0]
@@ -571,6 +617,11 @@ def two_households(client):
                        (f"MARK{tag}ROMM", k["item"]))
             db.execute("INSERT INTO music_releases (item_id, musicbrainz_release_id) VALUES (?, ?)",
                        (k["item"], f"MARK{tag}MBID"))
+            # An unused invite per library (T10), labelled so a leak shows.
+            k["invite"] = db.execute(
+                "INSERT INTO household_invites (household_id, token_hash, role, label, expires_at) "
+                "VALUES (?, ?, 'member', ?, datetime('now', '+5 days')) RETURNING id",
+                (hid, f"census-hash-{tag}", f"MARK{tag}INVITE")).fetchone()[0]
             ids[hid] = k
         for key, value in (("komga_url", "https://komga.example"), ("romm_url", "https://romm.example")):
             db.execute("INSERT INTO settings (key, value) VALUES (?, ?) "
@@ -581,6 +632,8 @@ def two_households(client):
         db.execute("UPDATE household_members SET household_id = 2 WHERE user_id = ?", (second["id"],))
     client.cookies.set("access_token", create_token(
         second["id"], second["username"], second["role"], second["display_name"]))
+    # Each library's member id (T10): its own admin, who sits in it alone.
+    ids[1]["member"], ids[2]["member"] = admin["id"], second["id"]
     return {"client": client, "h1": ids[1], "h2": ids[2], "h1_admin": admin}
 
 

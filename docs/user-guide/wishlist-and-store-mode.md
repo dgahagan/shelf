@@ -114,8 +114,8 @@ instantly, offline.
 
 ### How it works
 
-Open **Store** in the nav (or `/store`) while online. Shelf caches your
-library's ISBNs — owned and wishlist — on the device. From then on each scan
+Open **Store** in the nav (or `/store`) while online. Shelf caches the
+ISBNs of the library you are looking at — owned and wishlist — on the device. From then on each scan
 answers from that cache:
 
 | Verdict | Meaning |
@@ -166,3 +166,20 @@ Mode still works — just not with the signal off.
 
 The cache refreshes each time you open Store Mode online. Scanned a box of
 books at home this morning? Open the store page once before you leave.
+
+### More than one library
+
+The cache and the queue belong to a library. Store Mode answers for the
+library you are looking at, and a scan is queued for the library it was made
+in.
+
+- **Switching library replaces the cache.** The device keeps one library's
+  data at a time, for one user. After you switch, open the store page online
+  once so it can fetch the new library's data before you go offline.
+- **A queued scan waits for its library.** If you queue scans in one library
+  and then switch to another, those scans do not sync into the library you
+  are looking at now. The sync line says *These scans were made in another
+  library. Switch to it to sync them.* Switch back, open the store page, and
+  they sync. Scans from the library you are looking at still sync as normal.
+- Two people who share one phone each get their own cache: signing in as
+  someone else does not show them your titles.

@@ -18,7 +18,7 @@ import logging
 from fastapi import APIRouter, Depends, Form, Request
 
 from app import i18n
-from app.auth import require_role
+from app.auth import require_role, require_server_admin
 from app.database import get_db
 from app.features import require_feature
 from app.services import api_tokens
@@ -31,7 +31,7 @@ router = APIRouter(prefix="/api/tokens")
 # Declared before any dynamic sibling (G119).
 @router.get("/all")
 async def list_all_tokens(
-    _=Depends(require_role("admin")),
+    _=Depends(require_server_admin()),
     __=Depends(require_feature("api")),
 ):
     with get_db() as db:
@@ -66,7 +66,9 @@ async def mint_token(
                 "message": i18n.gettext("Keep the name to %(max)s characters or fewer")
                 % {"max": api_tokens.MAX_NAME}}
     with get_db() as db:
-        created = api_tokens.create(db, user["id"], name)
+        # The token reads the library it was made in, never the cookie's
+        # later choice (Households 2a, D15).
+        created = api_tokens.create(db, user["id"], name, household_id=user["household_id"])
     if created is None:
         return {"ok": False,
                 "message": i18n.gettext("You already have %(max)s tokens — revoke one first")
@@ -83,7 +85,7 @@ async def revoke_token(
     __=Depends(require_feature("api")),
 ):
     user = request.state.user
-    owner = None if user["role"] == "admin" else user["id"]
+    owner = None if user.get("is_server_admin") else user["id"]
     with get_db() as db:
         revoked = api_tokens.revoke(db, token_id, user_id=owner)
     if not revoked:

@@ -6,6 +6,65 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.102.0] - 2026-12-01
+
+Until now a Shelf server held one library, and everyone with an account saw
+all of it. This release makes room for more than one: a server admin can
+create a second library, its owner invites people with a link, and anyone in
+two libraries switches between them from the account menu. Each library is
+private to its members, with its own owners, members and viewers. On a
+server with one library nothing you see changes, apart from the library's
+name and your role in the account menu.
+
+**This upgrade cannot be undone in place. Take a backup before you upgrade.**
+Admins become server admins and owners of the first library; editors become
+its members; viewers stay viewers.
+
+### Added
+
+- **More than one library on a server.** A server admin creates a library
+  from Settings → Users → Libraries and gets a one-time owner invite link to
+  hand to the person who will run it. The server admin is not added to it:
+  being a server admin manages the server, not anyone's books.
+- **Invite links.** An owner creates an invite from the new **Sharing** page,
+  choosing the role (owner, member or viewer), an optional label and how long
+  it lasts (1 to 7 days). Each link works once. Someone without an account
+  signs up through it; someone already signed in just accepts. A used,
+  expired or revoked link shows the same "no longer valid" page. Shelf sends
+  no email: you pass the link on yourself, and it is shown only when you
+  create it.
+- **The Sharing page** (owners): your library's members and their roles, with
+  role changes and removal, the outstanding invites with revoke, and the
+  library's name. A library always keeps at least one owner.
+- **The Libraries page and the switcher.** Every library you belong to, with
+  your role, **Switch** and **Leave**. With more than one, the account menu
+  lists the others. Each browser remembers its own choice.
+- **A page for an account with no library** (after leaving or being removed),
+  instead of a bare error, with a way to sign out.
+
+### Changed
+
+- **Roles belong to a library, and "admin" is split in two.** Owner, member
+  and viewer are per library and can differ from library to library. Running
+  the server (settings, accounts, integrations, backups, logs) is the
+  separate **server admin** flag, set on Settings → Users. Settings shows
+  each card to whoever its controls are for: an owner who is not a server
+  admin sees their library's locations, tags, borrowers, share links and
+  imports, and none of the server's keys.
+- **Changing someone's role is on the Sharing page.** The old
+  `POST /api/users/{id}/role` is gone; Settings → Users creates accounts into
+  a chosen library and toggles server admin.
+- **API tokens read one library**: the one active when the token was made.
+  Existing tokens keep the library they read today. A token stops working if
+  its owner leaves that library.
+- **Store Mode keeps its offline data per library and per user**, and a scan
+  queued in one library waits until you switch back to it instead of landing
+  in another. Open Store Mode once while online after upgrading.
+- **Invite and share-link tokens no longer appear in the access log.**
+
+Nothing yet lets you hide individual items or locations from other members;
+that and searching across libraries come in a later release.
+
 ## [0.101.0] - 2026-11-30
 
 Last release put every book, copy, location, tag, loan and series into a
@@ -6931,6 +6990,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.102.0]: https://github.com/dgahagan/shelf/releases/tag/v0.102.0
 [0.101.0]: https://github.com/dgahagan/shelf/releases/tag/v0.101.0
 [0.100.0]: https://github.com/dgahagan/shelf/releases/tag/v0.100.0
 [0.99.0]: https://github.com/dgahagan/shelf/releases/tag/v0.99.0

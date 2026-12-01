@@ -12,7 +12,7 @@ from app import browse_filters
 from app import i18n
 from app.i18n import NC_
 from app import nav
-from app.auth import require_role
+from app.auth import require_role, require_server_admin
 
 logger = logging.getLogger(__name__)
 from app.config import MEDIA_TYPES, BOOK_MEDIA_TYPES, HTTP_TIMEOUT, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, MAX_PAGE, canonical_media_type, status_labels
@@ -1525,7 +1525,7 @@ async def recent_scans(
 
 
 @router.post("/igdb/test-key")
-async def test_igdb_key(request: Request, _=Depends(require_role("admin"))):
+async def test_igdb_key(request: Request, _=Depends(require_server_admin())):
     """Test IGDB (Twitch) credentials."""
     data = await request.json()
     client_id = data.get("client_id", "")

@@ -21,7 +21,7 @@ docker run -d \
   dangahagan/shelf:latest
 ```
 
-Open **https://localhost:18888** and create your admin account and pick a feature profile via the setup wizard. That's it.
+Open **https://localhost:18888** and create your account (the server admin and owner of your first library) and pick a feature profile via the setup wizard. That's it.
 
 > **Note:** By default Shelf serves HTTPS with a self-signed certificate generated on first run. Your browser will show a certificate warning — this is expected. Click through to proceed. Behind a reverse proxy that terminates TLS, set `SHELF_TLS=off` to serve plain HTTP to the proxy instead.
 
@@ -146,7 +146,7 @@ key material.
 - Filter and search by media type, location, status (read, watched, played), ownership, lending status, source (which sync, provider or import an item arrived from), custom tags, and author — every author on an item page is a link to everything by that person, co-authors and translators each counted on their own
 - Shelf Fill — keep one shelf selected and scan item after item onto it; Arrange drags the copies on a shelf into the order they really sit in, or sorts them by title, creator, series, release or issue
 - Physical copies — own two of something and track them apart: add a copy on the item page, give each its own location, condition, acquired date, source, price, provenance and barcode, and remove one when it goes. Removing the copy marked primary promotes the next one and the item's location follows it. With Collector tools, assign each copy a generated barcode, print the codes on Avery label sheets, scan a label in any Scan mode to act on that exact copy, and find records filed twice and merge them, keeping every copy
-- Trash — deleting an item or removing a copy moves it to Trash with its tags, loans, copies and history intact; editors restore, admins empty it, prompted once rows pass a retention window (180 days by default)
+- Trash — deleting an item or removing a copy moves it to Trash with its tags, loans, copies and history intact; members restore, owners empty it, prompted once rows pass a retention window (180 days by default)
 - Reading tracking — want-to-read, reading, and read with start/finish dates, and a default status for a scanning session
 - Series tracking — grouped by series with position numbers, gap detection, and one-click "add missing volumes to wishlist" via Hardcover; series synopses, plus rename/merge/disband from the series card
 - Release radar — watch a series and Shelf checks Hardcover daily for newly announced volumes, lists them on an Upcoming releases page, and sends a daily ntfy/webhook digest
@@ -166,9 +166,13 @@ key material.
 
 ### Multi-User
 - **Translated interface** — English, German, Italian and Simplified Chinese, following the browser or each user's choice. [Help translate on Weblate](https://hosted.weblate.org/engage/shelf-library/)
-- **Admin** — full control: settings, users, locations, tag rename/scope/delete, sync, bulk ops, logs, delete permanently / empty Trash
-- **Editor** — add/edit items, delete to Trash and restore, scan, manage covers, apply tags, checkout/checkin
-- **Viewer** — browse, search, set status (read, watched, played), export, view stats
+- **Several libraries** — one server can hold several separate libraries, each private to its members; switch between yours from the account menu
+- **Invite links** — single-use, expiring links let someone create an account or join a library with the role you chose; no email server needed
+- Roles are per library:
+  - **Owner** — members and invites, locations, borrowers, tag rename/scope/delete, bulk ops, imports, share links, delete permanently / empty Trash, plus everything a member can do
+  - **Member** — add/edit items, delete to Trash and restore, scan, manage covers, apply tags, checkout/checkin
+  - **Viewer** — browse, search, set status (read, watched, played), export, view stats
+- **Server admin** — a flag on the account, not a library role: server-wide settings, integrations, users, libraries, backups and logs. Upgrading makes every admin a server admin and owner, and every editor a member
 
 ## Optional Integrations
 

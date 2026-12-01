@@ -61,9 +61,11 @@ NAV_TABS = [
      "menu": "account", "heading": N_("Library")},
     {"key": "duplicates", "label": N_("Duplicates"), "path": "/duplicates", "roles": ("admin",),
      "menu": "account", "heading": N_("Library")},
+    # Settings serves both the library's owner ("admin") and the server admin
+    # (Households 2a); Logs is an instance duty, server admins only.
     {"key": "settings", "label": N_("Settings"), "path": "/settings", "roles": ("admin",),
-     "menu": "account", "heading": N_("Administration")},
-    {"key": "logs", "label": N_("Logs"), "path": "/logs", "roles": ("admin",),
+     "server_admin": True, "menu": "account", "heading": N_("Administration")},
+    {"key": "logs", "label": N_("Logs"), "path": "/logs", "roles": (), "server_admin": True,
      "menu": "account", "heading": N_("Administration")},
 ]
 
@@ -199,10 +201,14 @@ def visible_tabs(user: dict | None) -> list[dict]:
     settings = _nav_settings()
     hidden = hidden_keys(settings)
     role = (user or {}).get("role")
+    server_admin = bool((user or {}).get("is_server_admin"))
     tabs = []
     for tab in NAV_TABS:
         roles = tab.get("roles")
-        if roles and role not in roles:
+        # `server_admin`: the tab also shows to a server admin; with empty
+        # `roles` it shows to server admins only.
+        allowed = (role in roles) if roles else not tab.get("server_admin")
+        if (roles or tab.get("server_admin")) and not (allowed or (tab.get("server_admin") and server_admin)):
             continue
         requires = tab.get("requires")
         if requires and not _is_configured(requires, settings):

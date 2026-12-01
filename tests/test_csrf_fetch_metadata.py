@@ -35,7 +35,7 @@ def test_a_foreign_mutation_is_refused_even_with_the_token(admin_client, site):
     _assert_refused(resp)
 
 
-@pytest.mark.parametrize("path", ["/login", "/setup", "/logout"])
+@pytest.mark.parametrize("path", ["/login", "/setup", "/logout", "/join/some-invite-token"])
 def test_the_skip_paths_refuse_a_same_site_post(client, admin_user, path):
     resp = client.post(
         path,
@@ -77,7 +77,7 @@ def test_own_origin_and_user_initiated_api_requests_pass(admin_client, site):
 def test_a_v1_bearer_without_fetch_metadata_passes(client, viewer_user, db):
     from app.services import api_tokens
 
-    created = api_tokens.create(db, viewer_user["id"], "dashboard")
+    created = api_tokens.create(db, viewer_user["id"], "dashboard", household_id=1)
     db.execute("COMMIT")
     client.cookies.clear()
     resp = client.get("/api/v1/stats", headers={"Authorization": f"Bearer {created['token']}"})

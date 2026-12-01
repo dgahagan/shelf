@@ -7,7 +7,7 @@ memory. This stage answers 413 first.
 
 Each request gets one ceiling. An upload route's comes from the constant the
 route itself enforces, plus multipart overhead, so the two cannot disagree;
-POST /login and /setup get a small one; everything else gets the default.
+POST /login, /setup and /join/… get a small one; everything else gets the default.
 `tests/test_body_limit_table.py` holds the table to the routes in both
 directions. A route missing from it fails closed, with a 413 at the default.
 
@@ -64,7 +64,7 @@ def reset_cache() -> None:
 
 def ceiling_for(method: str, path: str) -> int:
     if method == "POST":
-        if path in ("/login", "/setup"):
+        if path in ("/login", "/setup") or path.startswith("/join/"):
             return AUTH_FORM_CEILING
         for pattern, ceiling in _table():
             if pattern.fullmatch(path):

@@ -565,6 +565,36 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
     (89, "Add items visibility",
      "ALTER TABLE items ADD COLUMN visibility TEXT NOT NULL DEFAULT 'household' "
      "CHECK (visibility IN ('public', 'household', 'private'))"),
+    # Households 2a (item 14a). One statement per entry: bootstrap_sql_before
+    # strips only the first ALTER it finds in an entry. The server-admin flag
+    # carries the old global admin role's instance duties; library roles now
+    # come from household_members.
+    (90, "Add users server-admin flag",
+     "ALTER TABLE users ADD COLUMN is_server_admin INTEGER NOT NULL DEFAULT 0"),
+    (91, "Make every admin a server admin",
+     "UPDATE users SET is_server_admin = 1 WHERE role = 'admin'"),
+    # A token reads the library it was made in (Dan, 2026-11-30). Existing
+    # tokens keep the library they read today: their user's lowest membership.
+    (92, "Add api_tokens household",
+     "ALTER TABLE api_tokens ADD COLUMN household_id INTEGER "
+     "REFERENCES households(id) ON DELETE CASCADE"),
+    (93, "Give each API token its library",
+     "UPDATE api_tokens SET household_id = (SELECT MIN(m.household_id) "
+     "FROM household_members m WHERE m.user_id = api_tokens.user_id) "
+     "WHERE household_id IS NULL"),
+    (94, "Add household invites",
+     """CREATE TABLE IF NOT EXISTS household_invites (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id INTEGER NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    role TEXT NOT NULL CHECK (role IN ('owner','member','viewer')),
+    label TEXT,
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    expires_at TEXT NOT NULL,
+    used_at TEXT,
+    used_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+)"""),
 )
 
 MIGRATION_TABLES = """
@@ -582,6 +612,22 @@ CREATE TABLE IF NOT EXISTS household_members (
     role         TEXT NOT NULL CHECK (role IN ('owner', 'member', 'viewer')),
     created_at   TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (household_id, user_id)
+);
+
+-- Single-use invite links (Households 2a). Only the SHA-256 of a token is
+-- stored; consumed means used_at IS NOT NULL (used_by and created_by are
+-- ON DELETE SET NULL and carry no other meaning, G146).
+CREATE TABLE IF NOT EXISTS household_invites (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id INTEGER NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    role TEXT NOT NULL CHECK (role IN ('owner','member','viewer')),
+    label TEXT,
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    expires_at TEXT NOT NULL,
+    used_at TEXT,
+    used_by INTEGER REFERENCES users(id) ON DELETE SET NULL
 );
 
 CREATE TABLE IF NOT EXISTS reading_log (
@@ -732,7 +778,8 @@ CREATE TABLE IF NOT EXISTS users (
     token_version  INTEGER NOT NULL DEFAULT 1,
     language       TEXT,
     created_at     TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at     TEXT NOT NULL DEFAULT (datetime('now'))
+    updated_at     TEXT NOT NULL DEFAULT (datetime('now')),
+    is_server_admin INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS game_platforms (
@@ -992,7 +1039,8 @@ CREATE TABLE IF NOT EXISTS api_tokens (
     token_hash   TEXT NOT NULL UNIQUE,
     prefix       TEXT NOT NULL,
     last_used_at TEXT,
-    created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    household_id INTEGER REFERENCES households(id) ON DELETE CASCADE
 );
 """
 

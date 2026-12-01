@@ -8,7 +8,7 @@
     <div>
         <h1 class="text-2xl font-bold">{{ _('Copy labels') }}</h1>
         <p class="text-sm text-shelf-muted mt-1">
-            {{ _('Give copies a barcode, then print the codes on label sheets. Scanning a label in any Scan mode acts on that exact copy. Codes read') }} <span class="font-mono">{{ code_prefix }}-000001</span>{% if user and user.role == 'admin' %} &mdash; <a href="{{ base_path }}/settings" class="text-shelf-accent2 hover:underline">{{ _('change the prefix in Settings') }}</a>{% endif %}.
+            {{ _('Give copies a barcode, then print the codes on label sheets. Scanning a label in any Scan mode acts on that exact copy. Codes read') }} <span class="font-mono">{{ code_prefix }}-000001</span>{% if user and user.is_server_admin %} &mdash; <a href="{{ base_path }}/settings" class="text-shelf-accent2 hover:underline">{{ _('change the prefix in Settings') }}</a>{% endif %}.
         </p>
     </div>
 

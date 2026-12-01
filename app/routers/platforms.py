@@ -3,10 +3,10 @@ import re
 from fastapi import APIRouter, Depends, Form
 from fastapi.responses import RedirectResponse
 
-from app.auth import require_role
+from app.auth import require_server_admin
 from app.database import get_db
 
-router = APIRouter(prefix="/api/platforms", dependencies=[Depends(require_role("admin"))])
+router = APIRouter(prefix="/api/platforms", dependencies=[Depends(require_server_admin())])
 
 
 def _slugify(name: str) -> str:

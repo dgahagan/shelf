@@ -173,3 +173,18 @@ def test_restore_drops_the_flag_cache(admin_client):
     )
     assert resp.json()["ok"] is True, resp.json()
     assert feature_enabled("series") is False
+
+
+# --- Households 2a: the Enable button follows the server-admin flag ---------
+# Its form posts to an instance route; the `admin` fixture holds both the
+# owner role and the flag, so these split them (diff-review M18).
+
+
+def test_disabled_page_enable_form_shows_to_a_server_admin_viewer(server_admin_viewer_client):
+    off("series")
+    assert_disabled_page(server_admin_viewer_client.get("/series"), "Series", enable_form=True)
+
+
+def test_disabled_page_enable_form_hidden_from_an_owner_who_is_not_server_admin(owner_only_client):
+    off("series")
+    assert_disabled_page(owner_only_client.get("/series"), "Series", enable_form=False)
