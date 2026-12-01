@@ -6,6 +6,9 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Browse supports strict selection of multiple canonical media types, shared with v1 item filtering and a native no-JavaScript form.
+
 ## [0.102.0] - 2026-12-01
 
 Until now a Shelf server held one library, and everyone with an account saw

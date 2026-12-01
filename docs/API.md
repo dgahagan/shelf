@@ -55,6 +55,7 @@ parameters with the same names, plus `sort`, `page` and `per_page`.
 |---|---|
 | `q` | Text search: title, authors, ISBN, UPC, ASIN, narrator, original title |
 | `media_type_filter` | One stored media type: `book`, `dvd`, `video_game`, `cd`, `board_game`, … |
+| `media_types_filter` | Strict CSV of distinct canonical media IDs, e.g. `book,dvd`. Matches any selected type, intersected with other filters; cannot combine with a nonempty `media_type_filter` |
 | `source_filter` | Where the record came from, as a stored value — the same values Browse's Source filter offers |
 | `location_filter` | A location id, or `none` for items with no location |
 | `reading_status` | `want_to_read`, `reading` or `read` (the same three for watched and played media) |
@@ -88,6 +89,14 @@ a name given twice, a `sort` that is not in the list, or a `page` or
 So a script written for a later Shelf, with a filter this one lacks, gets an
 error instead of a list wider than it asked for. A filter *value* that matches
 nothing (`location_filter=999`) is not an error: it gives an empty list.
+
+`media_types_filter` is deliberately stricter: unknown IDs (including retired
+aliases), whitespace, empty entries, duplicates, explicit empty CSV or mixing
+single/multiple type selections answer422. Omit it for all types. The input is
+bounded to512 characters and at most one of each configured media type. v1
+still rejects every repeated parameter, including this one; use one CSV value,
+not the repeated keys used by a native HTML multiple-select form. Existing
+`media_type_filter=book` links and clients are unchanged.
 
 **Pagination.** The response carries the page and the total:
 

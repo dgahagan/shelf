@@ -1,4 +1,6 @@
 {% if render_oob_counts %}
+{% with multi_oob=true %}{% include "fragments/multiple_type_filter.html" %}{% endwith %}
+{% set single_type = active_single_type if active_single_type is defined else active_type %}
 {% with romm_oob=true %}{% include "fragments/romm_platform_filter.html" %}{% endwith %}
 {# The author sort option follows the Type filter. Swap the <option>, never its
    <select>: browse.js binds the sort select's change listener once at load,
@@ -7,15 +9,15 @@
 
 <span id="collection-count" hx-swap-oob="true" class="text-shelf-muted text-lg font-normal">({{ filtered_total }})</span>
 
-<select id="type-filter" name="media_type_filter" hx-swap-oob="true"
+<select id="type-filter" name="media_type_filter" hx-swap-oob="true" data-clears-filter="media_types_filter"
         hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid"
         hx-include="{{ filter_includes('media_type_filter') }}"
         class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
-    <option value="" {{ 'selected' if not active_type else '' }}>{{ _('All Types') }} ({{ type_total }})</option>
+    <option value="" {{ 'selected' if not single_type else '' }}>{{ _('All Types') }} ({{ type_total }})</option>
     {% for key, label in media_types.items() %}
     {% set count = type_counts.get(key, 0) %}
     {% if count > 0 %}
-    <option value="{{ key }}" {{ 'selected' if active_type == key else '' }}>{{ _(label) }} ({{ count }})</option>
+    <option value="{{ key }}" {{ 'selected' if single_type == key else '' }}>{{ _(label) }} ({{ count }})</option>
     {% endif %}
     {% endfor %}
 </select>

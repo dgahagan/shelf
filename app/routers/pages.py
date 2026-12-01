@@ -1,7 +1,8 @@
 from datetime import date, datetime, timedelta
+import json
 
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app import browse_filters, features, i18n, nav
 from app.auth import require_role, require_server_admin, require_settings_access
@@ -67,6 +68,12 @@ async def browse(
     uses, so the first paint and the first OOB swap cannot disagree.
     """
     values = browse_query.read_values(request.query_params)
+    type_error = browse_filters.type_selection_error(values)
+    if type_error:
+        message = i18n.gettext(type_error)
+        return HTMLResponse(message, status_code=422, headers={
+            "HX-Trigger": json.dumps({"showToast": {"message": message, "type": "error"}}),
+        })
 
     with get_db() as db:
         # DEFAULT_PAGE_SIZE is this module's attribute, read at call time —

@@ -79,7 +79,7 @@ def filter_counts(db, values: dict, total: int) -> dict:
     def _count_where(exclude):
         return browse_filters.build_where(values, exclude=exclude)
 
-    type_where, type_params = _count_where("media_type_filter")
+    type_where, type_params = _count_where(("media_type_filter", "media_types_filter"))
     type_counts = {
         row["media_type"]: row["c"]
         for row in db.execute(
@@ -195,7 +195,9 @@ def filter_counts(db, values: dict, total: int) -> dict:
         "source_labels": {key: i18n.gettext(label) for key, label in SOURCE_LABELS.items()},
         "locations": locations,
         "filtered_total": total,
-        "active_type": values["media_type_filter"],
+        "active_type": browse_filters.effective_type(values),
+        "active_single_type": values["media_type_filter"],
+        "active_types": browse_filters.selected_types(values.get("media_types_filter", "")) or (),
         "active_owned": values["owned"],
         "active_location": values["location_filter"],
         "active_reading_status": values["reading_status"],

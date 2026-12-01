@@ -29,29 +29,29 @@ msgstr "{count} ausgewählt"
 msgid "Select"
 msgstr "Auswählen"
 
-#: static/js/browse.js:84
+#: static/js/browse.js:92
 msgid "Press ? for keyboard shortcuts"
 msgstr "? drücken für Tastenkürzel"
 
-#: static/js/browse.js:484
+#: static/js/browse.js:513
 #, python-brace-format
 msgid "Updated {count} items"
 msgstr "{count} Einträge geändert"
 
-#: static/js/browse.js:488 static/js/browse.js:491
+#: static/js/browse.js:517 static/js/browse.js:520
 msgid "Update failed"
 msgstr "Ändern fehlgeschlagen"
 
-#: static/js/browse.js:525 static/js/browse.js:528
+#: static/js/browse.js:554 static/js/browse.js:557
 msgid "Tag update failed"
 msgstr "Schlagwort konnte nicht geändert werden"
 
-#: static/js/browse.js:533
+#: static/js/browse.js:562
 #, python-brace-format
 msgid "Move {count} items to Trash?"
 msgstr "{count} Einträge in den Papierkorb legen?"
 
-#: static/js/browse.js:537
+#: static/js/browse.js:566
 #, python-brace-format
 msgid "Moved {count} items to Trash"
 msgstr "{count} Einträge in den Papierkorb gelegt"
