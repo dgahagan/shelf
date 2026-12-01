@@ -64,16 +64,37 @@ items, each with its ASIN, cross-linking with physical copies (the item page sho
 deep-links into ABS), periodic re-sync.
 
 **Setup:** in ABS, Settings → Users → your user → API Token. Enter the ABS
-URL and token, **Test**, then choose which libraries to include. Set an
-interval for automatic sync or run it by hand. Items removed from ABS can be
-cleaned up from the same card.
+URL and token, **Test**, then choose which Audiobookshelf libraries to
+include. Set an interval for automatic sync or run it by hand. Items removed
+from ABS can be cleaned up from the same card.
 
-**Move Excluded Items to Trash** saves the library selection, then moves every
-Shelf item that came from an unchecked library to [Trash](items.md#trash).
-Audiobookshelf itself is not touched, and nothing is lost: restore any of them
-from Trash. **A sync does not bring them back on its own.** Re-checking the
-library and syncing again skips every item that is in Trash, and the summary
-counts them under **In Trash** — restore the ones you want first, then sync.
+**Each Audiobookshelf library syncs into one Shelf
+[library](libraries-and-sharing.md).** On a server with one Shelf library the
+card looks as it always has, and everything goes there. On a server with
+several, each checked Audiobookshelf library has a **Sync into** choice beside
+it; pick the Shelf library it should fill and **Save Selection**. An Audiobookshelf
+library you have not chosen for — including one added in ABS later — goes to
+the first Shelf library created on the server. Its items are not copied into
+the other Shelf libraries. **Sync Now** and the schedule do the same thing
+whichever Shelf library you are looking at: every included Audiobookshelf
+library goes to its own chosen Shelf library.
+
+Changing an Audiobookshelf library's choice affects the next sync only. The
+copies an earlier sync made in the old Shelf library stay there until you
+move them, with the button below. Saving keeps the choice of an
+Audiobookshelf library the list no longer shows, so its copies stay where
+they are.
+
+**Move Excluded or Remapped Items to Trash** saves the selection, then moves
+to [Trash](items.md#trash) every Shelf item that came from an unchecked
+Audiobookshelf library, and, on a server with several Shelf libraries, every
+copy of an Audiobookshelf library held in a Shelf library other than the one
+it now syncs into. It acts in every Shelf library on the server, and each
+item goes to its own Shelf library's Trash. Audiobookshelf itself is not
+touched, and nothing is lost: restore any of them from Trash. **A sync does
+not bring them back on its own.** Re-checking the Audiobookshelf library and
+syncing again skips every item that is in Trash, and the summary counts them
+under **In Trash** — restore the ones you want first, then sync.
 
 **If Shelf reaches ABS at a different address than your browser does, fill in
 the Browser URL.** Shelf commonly talks to Audiobookshelf over a Docker network

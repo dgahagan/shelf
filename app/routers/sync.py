@@ -10,6 +10,7 @@ from starlette.responses import StreamingResponse
 from app import i18n
 from app.auth import require_server_admin
 from app.features import require_feature
+from app import household
 from app.config import HTTP_TIMEOUT
 from app.database import get_db, get_setting
 from app.services import audiobookshelf, item_write
@@ -99,95 +100,164 @@ async def list_abs_libraries():
         return {"ok": False, "message": i18n.gettext("ABS returned HTTP %(code)s") % {"code": resp.status_code}}
 
     excluded = audiobookshelf.get_excluded_libraries()
+    mapping = audiobookshelf.get_library_households()
+    with get_db() as db:
+        # Physical, instance-wide read: the same one libraries.py makes for server admins.
+        households = [{"id": r[0], "name": r[1]} for r in
+                      db.execute("SELECT id, name FROM households ORDER BY id")]
+    raw_libs = resp.json().get("libraries", [])
+    targets = audiobookshelf.library_targets(
+        [lib.get("id") for lib in raw_libs], mapping, [h["id"] for h in households])
     libraries = [
         {"id": lib.get("id"), "name": lib.get("name"),
-         "media_type": lib.get("mediaType"), "included": lib.get("id") not in excluded}
-        for lib in resp.json().get("libraries", [])
+         "media_type": lib.get("mediaType"), "included": lib.get("id") not in excluded,
+         "household_id": targets[lib.get("id")]}
+        for lib in raw_libs
     ]
-    return {"ok": True, "libraries": libraries}
+    return {"ok": True, "libraries": libraries, "households": households}
 
 
 @router.post("/audiobookshelf/libraries")
 async def save_abs_libraries(request: Request):
-    """Save which ABS libraries to sync. Body: {excluded: [library_id, ...]}."""
+    """Save which ABS libraries to sync and where each files.
+
+    Body: {excluded?: [library_id, ...], households?: {library_id: household_id}}.
+    A present `households` is merged over the stored map: a posted library's
+    entry wins, and a stored entry the body does not name is kept. The UI posts
+    only the libraries ABS lists now, so a library ABS stops listing, or one
+    whose stored target is stale, keeps its mapping (and Cleanup keeps its
+    rows). `{}` clears the map; an absent `households` leaves it.
+    """
+    invalid = {"ok": False, "message": i18n.gettext("Invalid request body")}
     try:
         body = await request.json()
-        raw_excluded = body.get("excluded") or []
+        if not isinstance(body, dict):
+            return invalid
+        # Key presence, not truthiness (G87): null/false/""/0 are refused.
+        raw_excluded = body["excluded"] if "excluded" in body else []
     except Exception:
-        return {"ok": False, "message": i18n.gettext("Invalid request body")}
+        return invalid
     if not isinstance(raw_excluded, list) or not all(
         isinstance(value, str) for value in raw_excluded
     ):
-        return {"ok": False, "message": i18n.gettext("Invalid request body")}
+        return invalid
     excluded = raw_excluded
 
+    # Key presence, not truthiness (G87): {} clears the map, null is refused.
+    new_map = None
+    if "households" in body:
+        new_map = body["households"]
+        if not isinstance(new_map, dict):
+            return invalid
+        with get_db() as db:
+            known = set(household.all_household_ids(db))
+        for key, value in new_map.items():
+            if (not isinstance(key, str) or isinstance(value, bool)
+                    or not isinstance(value, int) or value not in known):
+                return invalid
+
+    dropped = 0
     with get_db() as db:
+        # The merge reads the stored map it rewrites: take the lock first (G18).
+        db.execute("BEGIN IMMEDIATE")
         db.execute(
             "INSERT INTO settings (key, value) VALUES ('abs_excluded_libraries', ?) "
             "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
             (json.dumps(excluded),),
         )
-    return {"ok": True, "excluded": excluded}
+        if new_map is not None:
+            merged = {}
+            if new_map:
+                stored, dropped = audiobookshelf._parse_library_households(
+                    audiobookshelf._read_setting(db, "abs_library_households"))
+                merged = {**stored, **new_map}
+            db.execute(
+                "INSERT INTO settings (key, value) VALUES ('abs_library_households', ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (json.dumps(merged),),
+            )
+    # Logged after the transaction has closed (G3).
+    audiobookshelf._warn_dropped(dropped)
+    return {"ok": True, "excluded": excluded,
+            "households": audiobookshelf.get_library_households()}
 
 
 @router.post("/audiobookshelf/libraries/cleanup",
             dependencies=[Depends(require_feature("abs_sync"))])
 async def cleanup_excluded_libraries():
-    """Move to Trash the Shelf items that came from ABS libraries now excluded.
+    """Move to Trash the Shelf items of excluded or remapped ABS libraries.
 
-    Matches items two ways: by stamped abs_library_id (items synced after
-    the column existed) and by live ABS listing of each excluded library
-    (covers items synced before stamping). ABS itself is never touched.
+    A server-admin action over rows the ABS feed stamped, so it acts in every
+    household, not only the caller's. Per household, a live row is trashed
+    when its `abs_library_id` is excluded, or when `library_targets` files that
+    library into a different household; a row whose `abs_id` is in an excluded
+    library's live ABS listing is trashed too (it may predate the stamp). Rows
+    of a stale-mapped library, and unstamped rows no listing names, are kept.
+    ABS itself is never touched, and only an exclusion makes a network call.
     """
-    excluded = audiobookshelf.get_excluded_libraries()
-    if not excluded:
-        return {"ok": True, "deleted": 0, "message": i18n.gettext("No libraries are excluded")}
-
+    # Settings and `households` are instance-wide: one connection, closed
+    # before any household is scoped (G174).
     with get_db() as db:
+        excluded = audiobookshelf._parse_excluded(
+            audiobookshelf._read_setting(db, "abs_excluded_libraries"))
+        mapping, dropped = audiobookshelf._parse_library_households(
+            audiobookshelf._read_setting(db, "abs_library_households"))
+        household_ids = household.all_household_ids(db)
         url = get_setting(db, "abs_url")
         token = get_setting(db, "abs_token")
-    if not url or not token:
-        return {"ok": False, "message": i18n.gettext("Audiobookshelf is not configured")}
+    audiobookshelf._warn_dropped(dropped)
+
+    if not excluded and len(household_ids) <= 1:
+        return {"ok": True, "deleted": 0, "message": i18n.gettext("No libraries are excluded")}
 
     abs_ids: set[str] = set()
-    try:
-        async with httpx.AsyncClient(timeout=60) as client:
-            for lib_id in excluded:
-                resp = await client.get(
-                    f"{url}/api/libraries/{lib_id}/items",
-                    headers={"Authorization": f"Bearer {token}"},
-                    params={"limit": 10000},
-                )
-                if resp.status_code == 200:
-                    abs_ids.update(
-                        item.get("id") for item in resp.json().get("results", [])
-                        if item.get("id"))
-    except httpx.HTTPError:
-        return {"ok": False, "message": i18n.gettext("Cannot connect to %(url)s") % {"url": url}}
+    if excluded:
+        if not url or not token:
+            return {"ok": False, "message": i18n.gettext("Audiobookshelf is not configured")}
+        try:
+            async with httpx.AsyncClient(timeout=60) as client:
+                for lib_id in excluded:
+                    resp = await client.get(
+                        f"{url}/api/libraries/{lib_id}/items",
+                        headers={"Authorization": f"Bearer {token}"},
+                        params={"limit": 10000},
+                    )
+                    if resp.status_code == 200:
+                        abs_ids.update(
+                            item.get("id") for item in resp.json().get("results", [])
+                            if item.get("id"))
+        except httpx.HTTPError:
+            return {"ok": False, "message": i18n.gettext("Cannot connect to %(url)s") % {"url": url}}
 
     deleted = 0
-    with get_db() as db:
-        lib_placeholders = ",".join("?" * len(excluded))
-        rows = db.execute(
-            f"SELECT id FROM items_live WHERE abs_library_id IN ({lib_placeholders})",
-            tuple(excluded),
-        ).fetchall()
-        ids = {r["id"] for r in rows}
-        if abs_ids:
-            id_placeholders = ",".join("?" * len(abs_ids))
+    for hid in household_ids:
+        # The scope encloses the connection it scopes (G174).
+        with household.household_scope(hid), get_db() as db:
+            # Take the write lock before reading the set it acts on (G18).
+            db.execute("BEGIN IMMEDIATE")
             rows = db.execute(
-                f"SELECT id FROM items_live WHERE abs_id IN ({id_placeholders})",
-                tuple(abs_ids),
+                "SELECT id, abs_id, abs_library_id FROM items_live "
+                "WHERE abs_library_id IS NOT NULL OR abs_id IS NOT NULL"
             ).fetchall()
-            ids.update(r["id"] for r in rows)
+            libs = {r["abs_library_id"] for r in rows if r["abs_library_id"]}
+            targets = audiobookshelf.library_targets(libs, mapping, household_ids)
+            for r in rows:
+                lib = r["abs_library_id"]
+                if lib:
+                    moved_away = targets[lib] is not None and targets[lib] != hid
+                    doomed = lib in excluded or moved_away
+                else:
+                    doomed = False
+                if not doomed and r["abs_id"] in abs_ids:
+                    doomed = True
+                # Soft: each row keeps its scan history and returns intact
+                # from Trash. `deleted` counts rows this call actually moved.
+                if doomed and item_write.trash_item(db, r["id"]):
+                    deleted += 1
 
-        # Soft: each row keeps its scan history and returns intact from
-        # Trash. `deleted` counts rows this call actually moved.
-        for item_id in ids:
-            if item_write.trash_item(db, item_id):
-                deleted += 1
-
-    logger.info("Moved %d items from %d excluded ABS libraries to Trash", deleted, len(excluded))
+    # Logged after every transaction has closed (G3).
+    logger.info("Moved %d Audiobookshelf items to Trash across %d households",
+                deleted, len(household_ids))
     return {"ok": True, "deleted": deleted}
 
 

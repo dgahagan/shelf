@@ -140,6 +140,12 @@ library's catalog (display, navigation, game platforms, lending, buy links,
 copy labels and Trash retention), every integration's server credentials, the
 feature switches in Settings → **Features**, backups, and accounts.
 
+The Audiobookshelf connection is server-wide too. A server admin chooses, on
+the Audiobookshelf Sync card, which Shelf library each Audiobookshelf library
+fills; one not yet chosen fills the first Shelf library created on the server.
+Its items arrive in that one Shelf library only and are not shared with the
+others. See [Integrations → Audiobookshelf](integrations.md#audiobookshelf).
+
 ## What is yours, and what is the library's
 
 Your **reading status, start and finish dates, and reading history** are your

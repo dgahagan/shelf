@@ -173,7 +173,7 @@ def test_sync_libraries_post_stays_reachable(admin_client):
     off("abs_sync")
     disabled = admin_client.post("/api/sync/audiobookshelf/libraries", json={"excluded": []})
     assert disabled.status_code == on.status_code == 200
-    assert disabled.json() == on.json() == {"ok": True, "excluded": []}
+    assert disabled.json() == on.json() == {"ok": True, "excluded": [], "households": {}}
 
 
 def test_sync_schedule_route_stays_reachable(admin_client):

@@ -1,7 +1,8 @@
 """Background work runs once per household (Households 1a, T4; design §3).
 
 Each pass checks its cadence once, then runs its body once per household
-inside `household_scope(hid)`, and writes its stamp once. A stub on the
+inside `household_scope(hid)`, and writes its stamp once. ABS is the one pass
+that runs once, because `sync()` scopes each library itself. A stub on the
 service records the scope its own connection saw. Symbols are patched on the
 module that defines them (G37).
 """
@@ -55,21 +56,41 @@ def _recorder(seen, result=None, fail_in=None):
 # --- the five passes ---------------------------------------------------------
 
 @pytest.mark.asyncio
-async def test_abs_sync_runs_each_household_once(two_households):
+async def test_abs_sync_runs_once_per_pass(two_households):
     from app.main import _abs_sync_pass
 
     _set("abs_sync_interval", "daily")
     _set("abs_url", "https://abs.example")
     _set("abs_token", "tok")
     seen = []
-    with patch("app.services.audiobookshelf.sync", new=_recorder(seen, fail_in=1)):
+    with patch("app.services.audiobookshelf.sync", new=_recorder(seen, result={})):
         assert await _abs_sync_pass() is True
-        assert seen == [1, 2]  # a raise in household 1 still runs household 2
+        assert len(seen) == 1  # one call, not one per household
         stamp = _stamp("abs_last_sync")
         assert stamp is not None
-        assert await _abs_sync_pass() is False  # inside the interval: neither runs
-    assert seen == [1, 2]
+        assert await _abs_sync_pass() is False  # inside the interval: no call
+    assert len(seen) == 1
     assert _stamp("abs_last_sync") == stamp
+
+
+@pytest.mark.asyncio
+async def test_abs_sync_pass_with_an_error_result_writes_no_stamp(two_households):
+    from app.main import _abs_sync_pass
+
+    _set("abs_sync_interval", "daily")
+    _set("abs_url", "https://abs.example")
+    _set("abs_token", "tok")
+    calls = []
+
+    async def down(*args, **kwargs):
+        calls.append(1)
+        return {"error": "Failed to connect: HTTP 500"}
+
+    with patch("app.services.audiobookshelf.sync", new=down):
+        assert await _abs_sync_pass() is False
+        assert _stamp("abs_last_sync") is None
+        assert await _abs_sync_pass() is False  # the next poll calls again
+    assert len(calls) == 2
 
 
 # The Hardcover pass is per user (Households 2b, D13): each user with an

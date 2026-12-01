@@ -555,17 +555,15 @@ async def _abs_sync_pass() -> bool:
         abs_token_val = get_setting(db, "abs_token")
 
     if abs_url_val and abs_token_val:
-        succeeded = 0
-        for hid in _household_ids():
-            try:
-                with household.household_scope(hid):
-                    await audiobookshelf.sync(abs_url_val, abs_token_val)
-                succeeded += 1
-            except Exception:
-                logger.exception("Periodic Audiobookshelf sync failed for household %d", hid)
-        if not succeeded:
-            # Nothing completed: leave the stamp alone so the next poll retries,
-            # as an exception reaching the scheduler did before households.
+        # One call: sync() scopes each library to its mapped household itself.
+        try:
+            result = await audiobookshelf.sync(abs_url_val, abs_token_val)
+        except Exception:
+            logger.exception("Periodic Audiobookshelf sync failed")
+            return False
+        if isinstance(result, dict) and result.get("error"):
+            # Could not reach ABS: leave the stamp alone so the next poll retries.
+            logger.warning("Periodic Audiobookshelf sync did not complete: %s", result["error"])
             return False
         with get_db() as db:
             db.execute(

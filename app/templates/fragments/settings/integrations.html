@@ -185,12 +185,22 @@
                 <template x-if="libs">
                     <div class="mt-3 space-y-2">
                         <template x-for="lib in libs" :key="lib.id">
-                            <label class="flex items-center gap-2 text-sm cursor-pointer">
-                                <input type="checkbox" :checked="lib.included" @change="toggleLib(lib.id)"
-                                       class="rounded-sm border-shelf-border bg-shelf-bg text-shelf-accent focus:ring-shelf-accent">
-                                <span class="text-shelf-text" x-text="lib.name"></span>
-                                <span class="text-xs text-shelf-muted" x-text="'(' + lib.media_type + ')'"></span>
-                            </label>
+                            <div class="flex flex-wrap items-center gap-2 text-sm">
+                                <label class="flex items-center gap-2 cursor-pointer min-w-0">
+                                    <input type="checkbox" :checked="lib.included" @change="toggleLib(lib.id)"
+                                           class="rounded-sm border-shelf-border bg-shelf-bg text-shelf-accent focus:ring-shelf-accent">
+                                    <span class="text-shelf-text" x-text="lib.name"></span>
+                                    <span class="text-xs text-shelf-muted" x-text="'(' + lib.media_type + ')'"></span>
+                                </label>
+                                <select x-show="showTarget(lib)" @change="setHousehold(lib.id, $event.target.value)"
+                                        data-testid="abs-lib-target" :data-lib-id="lib.id" aria-label="{{ _('Sync into') }}"
+                                        class="max-w-full px-2 py-1 bg-shelf-bg border border-shelf-border rounded-lg text-xs text-shelf-text">
+                                    <option value="" disabled :selected="lib.household_id === null">—</option>
+                                    <template x-for="h in households" :key="h.id">
+                                        <option :value="h.id" :selected="h.id === lib.household_id" x-text="h.name"></option>
+                                    </template>
+                                </select>
+                            </div>
                         </template>
                         <div class="flex items-center gap-2 pt-2">
                             <button @click="saveLibs()" :disabled="libsSaving"
@@ -199,15 +209,15 @@
                                 <span x-show="libsSaving">{{ _('Saving…') }}</span>
                             </button>
                             {% if feature_on('abs_sync') %}
-                            <button @click="cleanup()" :disabled="cleaning || excludedIds().length === 0"
+                            <button @click="cleanup()" :disabled="cleaning || !canClean()"
                                     data-testid="abs-cleanup"
                                     class="px-3 py-1.5 bg-shelf-error/20 text-shelf-error rounded-lg text-xs hover:bg-shelf-error/30 transition-colors disabled:opacity-50">
-                                <span x-show="!cleaning">{{ _('Move Excluded Items to Trash') }}</span>
+                                <span x-show="!cleaning">{{ _('Move Excluded or Remapped Items to Trash') }}</span>
                                 <span x-show="cleaning">{{ _('Moving…') }}</span>
                             </button>
                             {% endif %}
                         </div>
-                        <p class="text-xs text-shelf-muted">{{ _('Saves the selection, then moves items already synced from unchecked libraries to Trash.') }}</p>
+                        <p class="text-xs text-shelf-muted">{{ _('Saves the selection, then moves items already synced from unchecked libraries, or from a library now synced elsewhere, to Trash.') }}</p>
                         <template x-if="cleanResult && cleanResult.ok">
                             <p class="text-xs text-shelf-success">{{ _('Moved') }} <span x-text="cleanResult.deleted"></span> {{ _('items to Trash.') }}</p>
                         </template>

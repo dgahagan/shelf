@@ -185,10 +185,16 @@ def test_abs_sync_adds_its_own_row_and_leaves_the_other_households(seeded):
         "results": [{"id": "li_1", "media": {"metadata": {"title": "Synced", "isbn": AUDIO},
                                              "numAudioFiles": 1, "duration": 60}}]}))
     respx.get(f"{ABS}/api/items/li_1/cover").mock(return_value=httpx.Response(404))
+    # The library is mapped to household 2; sync() scopes itself, so the
+    # caller's ambient scope (household 1) does not decide where it lands.
+    with get_db() as db:
+        db.execute(
+            "INSERT INTO settings (key, value) VALUES ('abs_library_households', ?)",
+            ('{"lib_audio": 2}',),
+        )
     before = _dump()
     for _ in range(2):
-        with household.household_scope(2):
-            asyncio.run(sync(ABS, "token"))
+        asyncio.run(sync(ABS, "token"))
         assert _dump() == before
     with household.household_scope(None), get_db() as db:
         assert db.execute(

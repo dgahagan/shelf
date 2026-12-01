@@ -4,6 +4,7 @@ import re
 
 import httpx
 
+from app import household
 from app.database import get_db
 from app.services import covers, integration_url, outbound
 from app.services.item_write import IdentifierInTrash, insert_item
@@ -38,18 +39,92 @@ def _split_series(value) -> tuple[str | None, float | None]:
 validate_url = integration_url.validate_http_url
 
 
+def _parse_excluded(value) -> set[str]:
+    if not value:
+        return set()
+    try:
+        return set(json.loads(value))
+    except (json.JSONDecodeError, TypeError):
+        return set()
+
+
+def _read_setting(db, key: str):
+    row = db.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+    return row["value"] if row else None
+
+
 def get_excluded_libraries() -> set[str]:
     """ABS library IDs the user has opted out of syncing (JSON setting)."""
     with get_db() as db:
-        row = db.execute(
-            "SELECT value FROM settings WHERE key = 'abs_excluded_libraries'"
-        ).fetchone()
-    if not row or not row["value"]:
-        return set()
+        value = _read_setting(db, "abs_excluded_libraries")
+    return _parse_excluded(value)
+
+
+def _is_household_id(value) -> bool:
+    # A JSON `true` parses to a bool, and bool is an int subclass that
+    # compares equal to 1: refuse it explicitly.
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _parse_library_households(value) -> tuple[dict[str, int], int]:
+    """The stored map, and how many entries were dropped as malformed.
+
+    A missing row reads as `{}` and drops nothing. Bad JSON or a non-object
+    drops the whole value (counted as 1); an entry whose key is not a string
+    or whose value is not an int is dropped and counted.
+    """
+    if not value:
+        return {}, 0
     try:
-        return set(json.loads(row["value"]))
+        raw = json.loads(value)
     except (json.JSONDecodeError, TypeError):
-        return set()
+        return {}, 1
+    if not isinstance(raw, dict):
+        return {}, 1
+    mapping = {k: v for k, v in raw.items() if isinstance(k, str) and _is_household_id(v)}
+    return mapping, len(raw) - len(mapping)
+
+
+def _warn_dropped(dropped: int) -> None:
+    if dropped:
+        logger.warning(
+            "Ignored %d malformed entr%s in the Audiobookshelf library households "
+            "setting; those libraries sync to the default household",
+            dropped, "y" if dropped == 1 else "ies",
+        )
+
+
+def get_library_households() -> dict[str, int]:
+    """The ABS library id -> household id map (`abs_library_households`).
+
+    Malformed entries read as absent, so their libraries take the default.
+    """
+    with get_db() as db:
+        value = _read_setting(db, "abs_library_households")
+    # Logged after the block has closed (G3).
+    mapping, dropped = _parse_library_households(value)
+    _warn_dropped(dropped)
+    return mapping
+
+
+def library_targets(lib_ids, mapping, household_ids) -> dict[str, int | None]:
+    """The household each ABS library syncs into — the one rule.
+
+    Absent from the map -> the default household, the lowest id. Mapped to an
+    existing household -> that one. Mapped to anything else -> None (stale:
+    not synced). With no households at all, every library is None. Callers
+    drop excluded libraries before asking.
+    """
+    known = set(household_ids)
+    default = min(known) if known else None
+    targets: dict[str, int | None] = {}
+    for lib_id in lib_ids:
+        if lib_id not in mapping:
+            targets[lib_id] = default
+            continue
+        hid = mapping[lib_id]
+        targets[lib_id] = hid if _is_household_id(hid) and hid in known else None
+    return targets
 
 
 def _normalise_publish_year(value):
@@ -65,6 +140,12 @@ def _normalise_publish_year(value):
 async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
     """Sync items from Audiobookshelf. Returns summary stats.
 
+    Each included library is filed into its mapped household
+    (`library_targets`), whatever household scope the caller set: the
+    per-item work runs inside `household_scope(target)`, and auto-link runs
+    once per target household, inside that scope. A library mapped to a
+    household that does not exist is not fetched and counts one error.
+
     on_progress: optional async callback(current, total, title, status) for progress updates.
     """
     # `in_trash` is counted lazily, deliberately not seeded here. This loop
@@ -76,7 +157,15 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
     stats = {"added": 0, "updated": 0, "unchanged": 0, "skipped": 0, "errors": 0}
 
     headers = {"Authorization": f"Bearer {abs_token}"}
-    excluded = get_excluded_libraries()
+    # Every input on one connection. `settings` has no household column and
+    # `all_household_ids` is instance-wide, so the caller's scope does not
+    # matter here.
+    with get_db() as db:
+        excluded = _parse_excluded(_read_setting(db, "abs_excluded_libraries"))
+        mapping, dropped = _parse_library_households(
+            _read_setting(db, "abs_library_households"))
+        household_ids = household.all_household_ids(db)
+    _warn_dropped(dropped)
 
     async with httpx.AsyncClient(timeout=30) as client:
         # Get libraries
@@ -84,15 +173,33 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
         if resp.status_code != 200:
             return {"error": f"Failed to connect: HTTP {resp.status_code}"}
 
-        libraries = [
+        # Excluded first, so an excluded library with a stale map entry is
+        # simply not synced, never counted as an error (design §1).
+        included = [
             lib for lib in resp.json().get("libraries", [])
             if lib.get("id") not in excluded
         ]
+        targets = library_targets([lib.get("id") for lib in included], mapping, household_ids)
+        libraries = []
+        for lib in included:
+            target = targets[lib.get("id")]
+            if target is None:
+                # Never fetched. Counted and named, not swallowed (G47).
+                stats["errors"] += 1
+                logger.warning(
+                    "Skipping Audiobookshelf library %s: it is mapped to household %s, "
+                    "which does not exist",
+                    lib.get("id"), mapping.get(lib.get("id")),
+                )
+                continue
+            libraries.append((lib, target))
 
         # First pass: fetch all library items to get total count. A single
         # large/slow library should not prevent healthy libraries from syncing.
-        lib_items = []
-        for lib in libraries:
+        # Grouped by target household; a group whose libraries all failed to
+        # list never appears, so it gets no auto-link either.
+        groups: dict[int, list] = {}
+        for lib, target in libraries:
             lib_id = lib["id"]
             try:
                 resp = await client.get(
@@ -111,298 +218,308 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
                 stats["errors"] += 1
                 continue
             results = resp.json().get("results", [])
-            lib_items.append((lib, results))
+            groups.setdefault(target, []).append((lib, results))
 
-        total = sum(len(results) for _, results in lib_items)
+        total = sum(len(results) for group in groups.values() for _, results in group)
         current = 0
 
-        for lib, results in lib_items:
-            lib_id = lib["id"]
-            lib_type = lib.get("mediaType", "book")
+        # One scope per target household, ascending; libraries keep their
+        # ABS listing order inside a group. The scope encloses every
+        # get_db() the item body opens (G174), so the abs_id matcher, the
+        # ISBN adopt, insert_item's stamp and the cover write all land in
+        # the library's household whatever the caller's scope was.
+        for hid in sorted(groups):
+            with household.household_scope(hid):
+                for lib, results in groups[hid]:
+                    lib_id = lib["id"]
+                    lib_type = lib.get("mediaType", "book")
 
-            # Determine default media type from library name
-            lib_name = lib.get("name", "").lower()
-            if "ebook" in lib_name or "epub" in lib_name:
-                lib_default_type = "ebook"
-            elif lib_type == "podcast":
-                lib_default_type = "ebook"
-            else:
-                lib_default_type = "audiobook"
+                    # Determine default media type from library name
+                    lib_name = lib.get("name", "").lower()
+                    if "ebook" in lib_name or "epub" in lib_name:
+                        lib_default_type = "ebook"
+                    elif lib_type == "podcast":
+                        lib_default_type = "ebook"
+                    else:
+                        lib_default_type = "audiobook"
 
-            for item in results:
-                abs_id = item.get("id")
-                media = item.get("media", {})
+                    for item in results:
+                        abs_id = item.get("id")
+                        media = item.get("media", {})
 
-                # Determine media type per item:
-                # - Has audio files/duration → audiobook
-                # - Has ebookFormat and no audio → ebook
-                # - Otherwise use library-level default
-                num_audio = media.get("numAudioFiles") or 0
-                duration = media.get("duration") or 0
-                ebook_format = media.get("ebookFormat")
+                        # Determine media type per item:
+                        # - Has audio files/duration → audiobook
+                        # - Has ebookFormat and no audio → ebook
+                        # - Otherwise use library-level default
+                        num_audio = media.get("numAudioFiles") or 0
+                        duration = media.get("duration") or 0
+                        ebook_format = media.get("ebookFormat")
 
-                if num_audio > 0 or duration > 0:
-                    media_type = "audiobook"
-                elif ebook_format and num_audio == 0:
-                    media_type = "ebook"
-                else:
-                    media_type = lib_default_type
-                metadata = media.get("metadata", {})
-
-                title = metadata.get("title")
-                current += 1
-                if not title:
-                    stats["skipped"] += 1
-                    if on_progress:
-                        item_label = abs_id or "unknown item"
-                        await on_progress(
-                            current, total,
-                            f"Missing title — Audiobookshelf item {item_label}",
-                            "skipped",
-                        )
-                    continue
-                if not abs_id:
-                    stats["skipped"] += 1
-                    if on_progress:
-                        await on_progress(
-                            current, total,
-                            f"Missing Audiobookshelf item ID — {title}",
-                            "skipped",
-                        )
-                    continue
-
-                authors = metadata.get("authorName") or metadata.get("author")
-                narrator = metadata.get("narratorName")
-                # A provider value. Pre-cleaned per #54: the raw value
-                # survives only in the warning below. The ASIN is a different
-                # identifier and never stands in for the ISBN (G72).
-                raw_isbn = metadata.get("isbn")
-                isbn_pair = isbn_svc.canonical_isbn_pair(raw_isbn) if raw_isbn else None
-                if raw_isbn and isbn_pair is None:
-                    logger.warning(
-                        "%s: %r is not a valid ISBN — stored without one",
-                        f"Audiobookshelf item {abs_id} ({title})", raw_isbn,
-                    )
-                isbn = isbn_pair[0] if isbn_pair else None
-                raw_asin = metadata.get("asin")
-                asin = isbn_svc.clean_asin(raw_asin)
-                if raw_asin and asin is None:
-                    logger.warning(
-                        "%s: %r is not a valid ASIN — stored without one",
-                        f"Audiobookshelf item {abs_id} ({title})", raw_asin,
-                    )
-                series_name, series_position = _split_series(metadata.get("seriesName"))
-                publisher = metadata.get("publisher")
-                pub_year = _normalise_publish_year(metadata.get("publishedYear"))
-                description = metadata.get("description")
-
-                duration_secs = media.get("duration")
-                duration_mins = int(duration_secs / 60) if duration_secs else None
-
-                with get_db() as db:
-                    # Physical, and LIVE FIRST (claude-R4 / codex-R1). A
-                    # trashed row must be seen here — the view would hide it,
-                    # the ISBN-less item would miss, and the next sync would
-                    # insert a duplicate. But `abs_id` is a plain index, not
-                    # unique, so a trashed row must never win over a live one
-                    # sharing the id: order live rows first.
-                    existing = db.execute(
-                        """SELECT id, title, authors, narrator, isbn, series_name, series_position,
-                                  publisher, publish_year, description, duration_mins,
-                                  media_type, abs_id, abs_library_id, cover_path,
-                                  asin, deleted_at
-                           FROM items WHERE abs_id = ?
-                           AND household_id = (SELECT household_id FROM temp._scope)
-                           ORDER BY deleted_at IS NOT NULL, id LIMIT 1""",
-                        (abs_id,),
-                    ).fetchone()
-                    if existing is not None and existing["deleted_at"] is not None:
-                        # A machine re-syncing does not resurrect what a
-                        # person deleted. Skipped BEFORE any write (G85), and
-                        # counted — never a swallowed exception (G47).
-                        stats["in_trash"] = stats.get("in_trash", 0) + 1
-                        if on_progress:
-                            await on_progress(current, total, title, "in_trash")
-                        continue
-
-                    # Shelf permits the same ISBN across formats, but not twice
-                    # within one media type. ABS IDs alone are therefore not
-                    # enough to decide whether an insert is safe: a manually
-                    # catalogued audiobook may already occupy the ISBN slot,
-                    # or ABS itself may expose duplicate records for it.
-                    isbn_match = None
-                    if isbn:
-                        if existing:
-                            isbn_match = db.execute(
-                                """SELECT id, abs_id FROM items_live
-                                   WHERE isbn = ? AND media_type = ? AND id != ?
-                                   ORDER BY id LIMIT 1""",
-                                (isbn, media_type, existing["id"]),
-                            ).fetchone()
+                        if num_audio > 0 or duration > 0:
+                            media_type = "audiobook"
+                        elif ebook_format and num_audio == 0:
+                            media_type = "ebook"
                         else:
-                            isbn_match = db.execute(
-                                """SELECT id, abs_id FROM items_live
-                                   WHERE isbn = ? AND media_type = ?
-                                   ORDER BY id LIMIT 1""",
-                                (isbn, media_type),
-                            ).fetchone()
+                            media_type = lib_default_type
+                        metadata = media.get("metadata", {})
 
-                    if isbn_match:
-                        if existing or isbn_match["abs_id"]:
-                            logger.warning(
-                                "Skipping ABS item %s (%s): ISBN %s already belongs "
-                                "to Shelf item %s for media type %s",
-                                abs_id, title, isbn, isbn_match["id"], media_type,
-                            )
+                        title = metadata.get("title")
+                        current += 1
+                        if not title:
+                            stats["skipped"] += 1
+                            if on_progress:
+                                item_label = abs_id or "unknown item"
+                                await on_progress(
+                                    current, total,
+                                    f"Missing title — Audiobookshelf item {item_label}",
+                                    "skipped",
+                                )
+                            continue
+                        if not abs_id:
                             stats["skipped"] += 1
                             if on_progress:
                                 await on_progress(
                                     current, total,
-                                    f"ISBN conflict with Shelf item {isbn_match['id']} — {title} ({isbn})",
+                                    f"Missing Audiobookshelf item ID — {title}",
                                     "skipped",
                                 )
                             continue
 
-                        # Adopt an existing manually-added same-format item
-                        # instead of attempting a duplicate insert. From this
-                        # point on it follows the normal ABS update path.
-                        existing = db.execute(
-                            """SELECT id, title, authors, narrator, isbn, series_name, series_position,
-                                      publisher, publish_year, description, duration_mins,
-                                      media_type, abs_id, abs_library_id, cover_path,
-                                      asin
-                               FROM items_live WHERE id = ?""",
-                            (isbn_match["id"],),
-                        ).fetchone()
-
-                    # A bad value here is one ABS record, not the whole sync
-                    # (#54) — insert_item()/update_item_fields() raise
-                    # ItemValueError before touching SQLite, so nothing is
-                    # written for this item and the loop moves on.
-                    if existing:
-                        desired = {
-                            "title": title,
-                            "authors": authors,
-                            "narrator": narrator,
-                            "isbn": isbn,
-                            "series_name": series_name,
-                            "publisher": publisher,
-                            "publish_year": pub_year,
-                            "description": description,
-                            "duration_mins": duration_mins,
-                            "media_type": media_type,
-                            "abs_id": abs_id,
-                            "abs_library_id": lib_id,
-                        }
-                        if series_position is not None:
-                            # Only ever set, like the ASIN below: a position
-                            # typed by hand survives a sync whose series name
-                            # carries no "#<n>".
-                            desired["series_position"] = series_position
-                        if asin is not None:
-                            # Only ever set: an ASIN stamped by hand or by an
-                            # import survives a sync where ABS sends none or
-                            # an invalid one.
-                            desired["asin"] = asin
-                        changed = any(existing[key] != value for key, value in desired.items())
-
-                        try:
-                            if changed:
-                                update_item_fields(db, existing["id"], desired)
-                                stats["updated"] += 1
-                                status = "updated"
-                            else:
-                                stats["unchanged"] += 1
-                                status = "unchanged"
-                        except IdentifierInTrash:
-                            # The update funnel refuses an ISBN a trashed row
-                            # holds — counted as the insert arm counts it, not
-                            # as an error on every sync until Trash is emptied.
-                            stats["in_trash"] = stats.get("in_trash", 0) + 1
-                            if on_progress:
-                                await on_progress(current, total, title, "in_trash")
-                            continue
-                        except ItemValueError as e:
-                            stats["errors"] += 1
-                            if on_progress:
-                                await on_progress(current, total, f"{title}: {e}", "error")
-                            continue
-
-                        item_id = existing["id"]
-                        fetch_cover = changed or not existing["cover_path"]
-                        if on_progress:
-                            await on_progress(current, total, title, status)
-                    else:
-                        try:
-                            item_id = insert_item(
-                                db,
-                                title=title,
-                                authors=authors,
-                                isbn=isbn,
-                                # The provider's value, pre-cleaned: an
-                                # invalid ASIN is dropped, not refused (G72).
-                                asin=asin,
-                                media_type=media_type,
-                                publisher=publisher,
-                                publish_year=pub_year,
-                                description=description,
-                                series_name=series_name,
-                                series_position=series_position,
-                                narrator=narrator,
-                                duration_mins=duration_mins,
-                                abs_id=abs_id,
-                                abs_library_id=lib_id,
-                                source="audiobookshelf",
-                                restore_trashed=False,
+                        authors = metadata.get("authorName") or metadata.get("author")
+                        narrator = metadata.get("narratorName")
+                        # A provider value. Pre-cleaned per #54: the raw value
+                        # survives only in the warning below. The ASIN is a different
+                        # identifier and never stands in for the ISBN (G72).
+                        raw_isbn = metadata.get("isbn")
+                        isbn_pair = isbn_svc.canonical_isbn_pair(raw_isbn) if raw_isbn else None
+                        if raw_isbn and isbn_pair is None:
+                            logger.warning(
+                                "%s: %r is not a valid ISBN — stored without one",
+                                f"Audiobookshelf item {abs_id} ({title})", raw_isbn,
                             )
-                        except IdentifierInTrash:
-                            # A trashed ISBN twin with a different abs_id.
-                            # Must precede the ItemValueError arm below — it
-                            # is a subclass, and that arm counts an error.
-                            stats["in_trash"] = stats.get("in_trash", 0) + 1
-                            if on_progress:
-                                await on_progress(current, total, title, "in_trash")
-                            continue
-                        except ItemValueError as e:
-                            stats["errors"] += 1
-                            if on_progress:
-                                await on_progress(current, total, f"{title}: {e}", "error")
-                            continue
-                        stats["added"] += 1
-                        fetch_cover = True
-                        if on_progress:
-                            await on_progress(current, total, title, "added")
+                        isbn = isbn_pair[0] if isbn_pair else None
+                        raw_asin = metadata.get("asin")
+                        asin = isbn_svc.clean_asin(raw_asin)
+                        if raw_asin and asin is None:
+                            logger.warning(
+                                "%s: %r is not a valid ASIN — stored without one",
+                                f"Audiobookshelf item {abs_id} ({title})", raw_asin,
+                            )
+                        series_name, series_position = _split_series(metadata.get("seriesName"))
+                        publisher = metadata.get("publisher")
+                        pub_year = _normalise_publish_year(metadata.get("publishedYear"))
+                        description = metadata.get("description")
 
-                # Download covers for new/changed items, or fill a missing
-                # cover on an otherwise unchanged item. Stable items with a
-                # cover no longer re-download the same image on every sync.
-                if not fetch_cover:
-                    continue
-                try:
-                    # Capped while streaming and validated by store_cover. No
-                    # allowlist: the ABS host is admin-configured and LAN is
-                    # normal (G12). One attempt, as before (retries=0).
-                    cover_resp, body = await outbound.fetch_capped(
-                        client,
-                        f"{abs_url}/api/items/{abs_id}/cover",
-                        max_bytes=covers.MAX_COVER_SIZE,
-                        retries=0,
-                        headers=headers,
-                        params={"width": 400},
-                    )
-                    stored = None
-                    if cover_resp.status_code == 200 and body is not None:
-                        stored = covers.store_cover(
-                            f"{item_id}.jpg", body, min_size=covers._DOWNLOAD_MIN_SIZE
-                        )
-                    if stored:
+                        duration_secs = media.get("duration")
+                        duration_mins = int(duration_secs / 60) if duration_secs else None
+
                         with get_db() as db:
-                            covers.set_item_cover(db, item_id, f"covers/{item_id}.jpg", touch=False)
-                except Exception:
-                    logger.debug("Failed to download cover for ABS item %s", abs_id, exc_info=True)
+                            # Physical, and LIVE FIRST (claude-R4 / codex-R1). A
+                            # trashed row must be seen here — the view would hide it,
+                            # the ISBN-less item would miss, and the next sync would
+                            # insert a duplicate. But `abs_id` is a plain index, not
+                            # unique, so a trashed row must never win over a live one
+                            # sharing the id: order live rows first.
+                            existing = db.execute(
+                                """SELECT id, title, authors, narrator, isbn, series_name, series_position,
+                                          publisher, publish_year, description, duration_mins,
+                                          media_type, abs_id, abs_library_id, cover_path,
+                                          asin, deleted_at
+                                   FROM items WHERE abs_id = ?
+                                   AND household_id = (SELECT household_id FROM temp._scope)
+                                   ORDER BY deleted_at IS NOT NULL, id LIMIT 1""",
+                                (abs_id,),
+                            ).fetchone()
+                            if existing is not None and existing["deleted_at"] is not None:
+                                # A machine re-syncing does not resurrect what a
+                                # person deleted. Skipped BEFORE any write (G85), and
+                                # counted — never a swallowed exception (G47).
+                                stats["in_trash"] = stats.get("in_trash", 0) + 1
+                                if on_progress:
+                                    await on_progress(current, total, title, "in_trash")
+                                continue
 
-    # Auto-link: match ABS items to physical books by title or ISBN
-    _auto_link_items()
+                            # Shelf permits the same ISBN across formats, but not twice
+                            # within one media type. ABS IDs alone are therefore not
+                            # enough to decide whether an insert is safe: a manually
+                            # catalogued audiobook may already occupy the ISBN slot,
+                            # or ABS itself may expose duplicate records for it.
+                            isbn_match = None
+                            if isbn:
+                                if existing:
+                                    isbn_match = db.execute(
+                                        """SELECT id, abs_id FROM items_live
+                                           WHERE isbn = ? AND media_type = ? AND id != ?
+                                           ORDER BY id LIMIT 1""",
+                                        (isbn, media_type, existing["id"]),
+                                    ).fetchone()
+                                else:
+                                    isbn_match = db.execute(
+                                        """SELECT id, abs_id FROM items_live
+                                           WHERE isbn = ? AND media_type = ?
+                                           ORDER BY id LIMIT 1""",
+                                        (isbn, media_type),
+                                    ).fetchone()
+
+                            if isbn_match:
+                                if existing or isbn_match["abs_id"]:
+                                    logger.warning(
+                                        "Skipping ABS item %s (%s): ISBN %s already belongs "
+                                        "to Shelf item %s for media type %s",
+                                        abs_id, title, isbn, isbn_match["id"], media_type,
+                                    )
+                                    stats["skipped"] += 1
+                                    if on_progress:
+                                        await on_progress(
+                                            current, total,
+                                            f"ISBN conflict with Shelf item {isbn_match['id']} — {title} ({isbn})",
+                                            "skipped",
+                                        )
+                                    continue
+
+                                # Adopt an existing manually-added same-format item
+                                # instead of attempting a duplicate insert. From this
+                                # point on it follows the normal ABS update path.
+                                existing = db.execute(
+                                    """SELECT id, title, authors, narrator, isbn, series_name, series_position,
+                                              publisher, publish_year, description, duration_mins,
+                                              media_type, abs_id, abs_library_id, cover_path,
+                                              asin
+                                       FROM items_live WHERE id = ?""",
+                                    (isbn_match["id"],),
+                                ).fetchone()
+
+                            # A bad value here is one ABS record, not the whole sync
+                            # (#54) — insert_item()/update_item_fields() raise
+                            # ItemValueError before touching SQLite, so nothing is
+                            # written for this item and the loop moves on.
+                            if existing:
+                                desired = {
+                                    "title": title,
+                                    "authors": authors,
+                                    "narrator": narrator,
+                                    "isbn": isbn,
+                                    "series_name": series_name,
+                                    "publisher": publisher,
+                                    "publish_year": pub_year,
+                                    "description": description,
+                                    "duration_mins": duration_mins,
+                                    "media_type": media_type,
+                                    "abs_id": abs_id,
+                                    "abs_library_id": lib_id,
+                                }
+                                if series_position is not None:
+                                    # Only ever set, like the ASIN below: a position
+                                    # typed by hand survives a sync whose series name
+                                    # carries no "#<n>".
+                                    desired["series_position"] = series_position
+                                if asin is not None:
+                                    # Only ever set: an ASIN stamped by hand or by an
+                                    # import survives a sync where ABS sends none or
+                                    # an invalid one.
+                                    desired["asin"] = asin
+                                changed = any(existing[key] != value for key, value in desired.items())
+
+                                try:
+                                    if changed:
+                                        update_item_fields(db, existing["id"], desired)
+                                        stats["updated"] += 1
+                                        status = "updated"
+                                    else:
+                                        stats["unchanged"] += 1
+                                        status = "unchanged"
+                                except IdentifierInTrash:
+                                    # The update funnel refuses an ISBN a trashed row
+                                    # holds — counted as the insert arm counts it, not
+                                    # as an error on every sync until Trash is emptied.
+                                    stats["in_trash"] = stats.get("in_trash", 0) + 1
+                                    if on_progress:
+                                        await on_progress(current, total, title, "in_trash")
+                                    continue
+                                except ItemValueError as e:
+                                    stats["errors"] += 1
+                                    if on_progress:
+                                        await on_progress(current, total, f"{title}: {e}", "error")
+                                    continue
+
+                                item_id = existing["id"]
+                                fetch_cover = changed or not existing["cover_path"]
+                                if on_progress:
+                                    await on_progress(current, total, title, status)
+                            else:
+                                try:
+                                    item_id = insert_item(
+                                        db,
+                                        title=title,
+                                        authors=authors,
+                                        isbn=isbn,
+                                        # The provider's value, pre-cleaned: an
+                                        # invalid ASIN is dropped, not refused (G72).
+                                        asin=asin,
+                                        media_type=media_type,
+                                        publisher=publisher,
+                                        publish_year=pub_year,
+                                        description=description,
+                                        series_name=series_name,
+                                        series_position=series_position,
+                                        narrator=narrator,
+                                        duration_mins=duration_mins,
+                                        abs_id=abs_id,
+                                        abs_library_id=lib_id,
+                                        source="audiobookshelf",
+                                        restore_trashed=False,
+                                    )
+                                except IdentifierInTrash:
+                                    # A trashed ISBN twin with a different abs_id.
+                                    # Must precede the ItemValueError arm below — it
+                                    # is a subclass, and that arm counts an error.
+                                    stats["in_trash"] = stats.get("in_trash", 0) + 1
+                                    if on_progress:
+                                        await on_progress(current, total, title, "in_trash")
+                                    continue
+                                except ItemValueError as e:
+                                    stats["errors"] += 1
+                                    if on_progress:
+                                        await on_progress(current, total, f"{title}: {e}", "error")
+                                    continue
+                                stats["added"] += 1
+                                fetch_cover = True
+                                if on_progress:
+                                    await on_progress(current, total, title, "added")
+
+                        # Download covers for new/changed items, or fill a missing
+                        # cover on an otherwise unchanged item. Stable items with a
+                        # cover no longer re-download the same image on every sync.
+                        if not fetch_cover:
+                            continue
+                        try:
+                            # Capped while streaming and validated by store_cover. No
+                            # allowlist: the ABS host is admin-configured and LAN is
+                            # normal (G12). One attempt, as before (retries=0).
+                            cover_resp, body = await outbound.fetch_capped(
+                                client,
+                                f"{abs_url}/api/items/{abs_id}/cover",
+                                max_bytes=covers.MAX_COVER_SIZE,
+                                retries=0,
+                                headers=headers,
+                                params={"width": 400},
+                            )
+                            stored = None
+                            if cover_resp.status_code == 200 and body is not None:
+                                stored = covers.store_cover(
+                                    f"{item_id}.jpg", body, min_size=covers._DOWNLOAD_MIN_SIZE
+                                )
+                            if stored:
+                                with get_db() as db:
+                                    covers.set_item_cover(db, item_id, f"covers/{item_id}.jpg", touch=False)
+                        except Exception:
+                            logger.debug("Failed to download cover for ABS item %s", abs_id, exc_info=True)
+
+                # Auto-link inside the same scope, after the group's writes:
+                # it opens its own connection, and every item's `with
+                # get_db()` has committed by now (G112). Its items_live
+                # reads see only this household, so no link spans two.
+                _auto_link_items()
 
     return stats
 

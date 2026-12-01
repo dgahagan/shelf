@@ -169,8 +169,32 @@ document.addEventListener('alpine:init', function () {
     // settings.html — Audiobookshelf library selection (nested inside absSync)
     Alpine.data('absLibraries', function () {
         return {
-            libs: false, libsLoading: false, libsError: false, libsSaving: false, cleaning: false, cleanResult: false,
+            libs: false, households: [], libsLoading: false, libsError: false, libsSaving: false, cleaning: false, cleanResult: false,
             excludedIds() { return this.libs.filter(l => !l.included).map(l => l.id); },
+            multi() { return this.households.length > 1; },
+            showTarget(lib) { return lib.included && this.multi(); },
+            // Called from @change: the select's value is a string; ignore a blank/NaN pick.
+            setHousehold(id, value) {
+                var n = parseInt(value, 10);
+                if (isNaN(n)) return;
+                var lib = this.libs.find(l => l.id === id);
+                if (lib) lib.household_id = n;
+            },
+            // D9: with several households the button also moves remapped copies.
+            canClean() { return this.excludedIds().length > 0 || this.multi(); },
+            // The `households` map is sent only when there is a choice to make.
+            // The server merges it over the stored map, so a library not listed
+            // here, or still on a stale "—", keeps its stored entry. An empty
+            // map is never sent: the server reads {} as "clear every entry".
+            selectionBody() {
+                var body = {excluded: this.excludedIds()};
+                if (this.multi()) {
+                    var map = {};
+                    this.libs.forEach(l => { if (l.household_id !== null && l.household_id !== undefined) map[l.id] = l.household_id; });
+                    if (Object.keys(map).length) body.households = map;
+                }
+                return JSON.stringify(body);
+            },
             // Called from @change: the CSP build can't evaluate the nested
             // assignment x-model="lib.included" would need.
             toggleLib(id) {
@@ -181,24 +205,33 @@ document.addEventListener('alpine:init', function () {
                 this.libsLoading = true; this.libsError = false;
                 fetch(shelfUrl('/api/sync/audiobookshelf/libraries'))
                     .then(r => r.json())
-                    .then(d => { if (d.ok) { this.libs = d.libraries } else { this.libsError = d.message } this.libsLoading = false })
+                    .then(d => { if (d.ok) { this.libs = d.libraries; this.households = d.households || [] } else { this.libsError = d.message } this.libsLoading = false })
                     .catch(() => { this.libsError = t('Failed to load libraries'); this.libsLoading = false });
             },
             saveLibs() {
                 this.libsSaving = true;
-                fetch(shelfUrl('/api/sync/audiobookshelf/libraries'), {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken()}, body: JSON.stringify({excluded: this.excludedIds()})})
+                fetch(shelfUrl('/api/sync/audiobookshelf/libraries'), {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken()}, body: this.selectionBody()})
                     .then(r => r.json())
                     .then(d => { this.libsSaving = false; if (d.ok) showToast('Library selection saved'); else showToast(d.message || 'Save failed', 'error') })
                     .catch(() => { this.libsSaving = false; showToast('Save failed', 'error') });
             },
             cleanup() {
-                if (!confirm(t('Move all Shelf items that came from unchecked libraries to Trash? Audiobookshelf itself is not touched, and you can restore them from Trash. A later sync does not re-import an item that is in Trash: restore it first.'))) return;
+                if (!confirm(t('Move to Trash the Shelf items from unchecked libraries, and the copies of each library held anywhere other than where it now syncs? Audiobookshelf itself is not touched, and you can restore them from each library\'s Trash. A later sync does not re-import an item that is in Trash: restore it first.'))) return;
                 this.cleaning = true; this.cleanResult = false;
-                // Persist the current selection first so the cleanup matches what's on screen
-                fetch(shelfUrl('/api/sync/audiobookshelf/libraries'), {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken()}, body: JSON.stringify({excluded: this.excludedIds()})})
-                    .then(() => fetch(shelfUrl('/api/sync/audiobookshelf/libraries/cleanup'), {method: 'POST', headers: {'X-CSRF-Token': window.csrfToken()}}))
-                    .then(r => r.json())
-                    .then(d => { this.cleaning = false; this.cleanResult = d; if (d.ok) showToast('Moved ' + d.deleted + ' items to Trash') })
+                // Persist the current selection first so the cleanup matches what's on screen.
+                // A refused save stops here: cleanup would act on the old stored selection.
+                fetch(shelfUrl('/api/sync/audiobookshelf/libraries'), {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken()}, body: this.selectionBody()})
+                    .then(r => { if (!r.ok) throw new Error('save'); return r.json(); })
+                    .then(saved => {
+                        if (!saved.ok) { this.cleaning = false; showToast(saved.message || t('Save failed'), 'error'); return null; }
+                        return fetch(shelfUrl('/api/sync/audiobookshelf/libraries/cleanup'), {method: 'POST', headers: {'X-CSRF-Token': window.csrfToken()}}).then(r => r.json());
+                    })
+                    .then(d => {
+                        if (!d) return;
+                        this.cleaning = false; this.cleanResult = d;
+                        if (d.ok) showToast('Moved ' + d.deleted + ' items to Trash');
+                        else showToast(d.message || t('Cleanup failed'), 'error');
+                    })
                     .catch(() => { this.cleaning = false; showToast('Cleanup failed', 'error') });
             }
         };

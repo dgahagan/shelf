@@ -33,6 +33,28 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.104.0
+
+**Each Audiobookshelf library now syncs into one Shelf library.** Take a
+backup before you upgrade, as always. See
+[Integrations → Audiobookshelf](user-guide/integrations.md#audiobookshelf).
+
+- **A server with one Shelf library sees no change.**
+- **A server with several Shelf libraries stops copying Audiobookshelf items
+  into all of them.** Since 0.102.0 the scheduled sync filed every included
+  Audiobookshelf library into every Shelf library, and **Sync Now** into the
+  Shelf library you were looking at. From this release each
+  Audiobookshelf library goes to the first Shelf library created on the
+  server, until a server admin picks another with its **Sync into** choice on
+  the Audiobookshelf Sync card.
+- **Copies made before the upgrade stay where they are.** Nothing is moved or
+  removed on start. **Move Excluded or Remapped Items to Trash** on the
+  Audiobookshelf Sync card moves the extra copies to each Shelf library's
+  Trash, from which they can be restored.
+- **A sync that cannot reach Audiobookshelf is retried at the next poll.**
+  Before, an unreachable server still counted as a completed scheduled sync
+  and waited a full interval.
+
 ### After upgrading to 0.103.0
 
 **Reading status is now each person's own.** Take a backup before you

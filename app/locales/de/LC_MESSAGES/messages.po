@@ -1078,7 +1078,7 @@ msgstr "Zur Wunschliste hinzugefügt"
 msgid "Already in your library"
 msgstr "Schon in deiner Bibliothek"
 
-#: app/routers/hardcover.py:228 app/routers/sync.py:268
+#: app/routers/hardcover.py:228 app/routers/sync.py:338
 msgid "Invalid sync interval"
 msgstr ""
 
@@ -1466,7 +1466,7 @@ msgstr ""
 msgid "Could not connect to Komga"
 msgstr ""
 
-#: app/routers/komga.py:80 app/routers/sync.py:72
+#: app/routers/komga.py:80 app/routers/sync.py:73
 #, python-format
 msgid "Connected — %(n)s library(ies) found"
 msgstr ""
@@ -1846,52 +1846,51 @@ msgstr "Kein Buch-Barcode (ISBN)"
 msgid "Invalid JSON body"
 msgstr ""
 
-#: app/routers/sync.py:40 app/routers/sync.py:46 app/routers/sync.py:117
-#: app/routers/sync.py:121 app/routers/valuation.py:36
-#: app/routers/valuation.py:40
+#: app/routers/sync.py:41 app/routers/sync.py:47 app/routers/sync.py:131
+#: app/routers/valuation.py:36 app/routers/valuation.py:40
 msgid "Invalid request body"
 msgstr "Ungültiger Anfrageinhalt"
 
-#: app/routers/sync.py:58
+#: app/routers/sync.py:59
 msgid "URL and token are required"
 msgstr ""
 
-#: app/routers/sync.py:74
+#: app/routers/sync.py:75
 msgid "Invalid or expired API token"
 msgstr ""
 
-#: app/routers/sync.py:76 app/routers/valuation.py:72
+#: app/routers/sync.py:77 app/routers/valuation.py:72
 #, python-format
 msgid "Unexpected response: HTTP %(code)s"
 msgstr "Unerwartete Antwort: HTTP %(code)s"
 
-#: app/routers/sync.py:78 app/routers/sync.py:97 app/routers/sync.py:166
+#: app/routers/sync.py:79 app/routers/sync.py:98 app/routers/sync.py:230
 #, python-format
 msgid "Cannot connect to %(url)s"
 msgstr ""
 
-#: app/routers/sync.py:80
+#: app/routers/sync.py:81
 msgid "Connection failed — check URL and network"
 msgstr ""
 
-#: app/routers/sync.py:90 app/routers/sync.py:150
+#: app/routers/sync.py:91 app/routers/sync.py:216
 msgid "Audiobookshelf is not configured"
 msgstr ""
 
-#: app/routers/sync.py:99
+#: app/routers/sync.py:100
 #, python-format
 msgid "ABS returned HTTP %(code)s"
 msgstr ""
 
-#: app/routers/sync.py:144
+#: app/routers/sync.py:211
 msgid "No libraries are excluded"
 msgstr ""
 
-#: app/routers/sync.py:201
+#: app/routers/sync.py:271
 msgid "Audiobookshelf URL and API token must be configured in Settings"
 msgstr ""
 
-#: app/routers/sync.py:246
+#: app/routers/sync.py:316
 msgid "Sync failed — check server logs"
 msgstr ""
 
@@ -3092,14 +3091,14 @@ msgstr "Automatisch (Browsersprache)"
 #: app/templates/fragments/settings/discogs.html:22
 #: app/templates/fragments/settings/integrations.html:103
 #: app/templates/fragments/settings/integrations.html:168
-#: app/templates/fragments/settings/integrations.html:289
-#: app/templates/fragments/settings/integrations.html:310
-#: app/templates/fragments/settings/integrations.html:394
-#: app/templates/fragments/settings/integrations.html:540
-#: app/templates/fragments/settings/integrations.html:609
-#: app/templates/fragments/settings/integrations.html:709
-#: app/templates/fragments/settings/integrations.html:785
-#: app/templates/fragments/settings/integrations.html:820
+#: app/templates/fragments/settings/integrations.html:299
+#: app/templates/fragments/settings/integrations.html:320
+#: app/templates/fragments/settings/integrations.html:404
+#: app/templates/fragments/settings/integrations.html:550
+#: app/templates/fragments/settings/integrations.html:619
+#: app/templates/fragments/settings/integrations.html:719
+#: app/templates/fragments/settings/integrations.html:795
+#: app/templates/fragments/settings/integrations.html:830
 #: app/templates/fragments/settings/komga.html:33
 #: app/templates/fragments/settings/library.html:55
 #: app/templates/fragments/settings/library.html:325
@@ -3154,7 +3153,7 @@ msgid "This is the only time the token is shown."
 msgstr "Das Token wird nur dieses eine Mal angezeigt."
 
 #: app/templates/account.html:115
-#: app/templates/fragments/settings/integrations.html:562
+#: app/templates/fragments/settings/integrations.html:572
 msgid "Copy"
 msgstr "Kopieren"
 
@@ -3184,19 +3183,19 @@ msgstr "Widerrufen"
 
 #: app/templates/account.html:146 app/templates/account.html:212
 #: app/templates/fragments/settings/integrations.html:72
-#: app/templates/fragments/settings/integrations.html:258
-#: app/templates/fragments/settings/integrations.html:362
-#: app/templates/fragments/settings/integrations.html:506
-#: app/templates/fragments/settings/integrations.html:578
-#: app/templates/fragments/settings/integrations.html:635
-#: app/templates/fragments/settings/integrations.html:662
-#: app/templates/fragments/settings/integrations.html:746
-#: app/templates/fragments/settings/integrations.html:753
+#: app/templates/fragments/settings/integrations.html:268
+#: app/templates/fragments/settings/integrations.html:372
+#: app/templates/fragments/settings/integrations.html:516
+#: app/templates/fragments/settings/integrations.html:588
+#: app/templates/fragments/settings/integrations.html:645
+#: app/templates/fragments/settings/integrations.html:672
+#: app/templates/fragments/settings/integrations.html:756
+#: app/templates/fragments/settings/integrations.html:763
 msgid "Saved — leave blank to keep"
 msgstr ""
 
 #: app/templates/account.html:146
-#: app/templates/fragments/settings/integrations.html:258
+#: app/templates/fragments/settings/integrations.html:268
 msgid "Your Hardcover API token"
 msgstr ""
 
@@ -3225,25 +3224,25 @@ msgstr ""
 
 #: app/templates/account.html:168 app/templates/account.html:233
 #: app/templates/fragments/settings/integrations.html:78
-#: app/templates/fragments/settings/integrations.html:241
-#: app/templates/fragments/settings/integrations.html:264
-#: app/templates/fragments/settings/integrations.html:759
+#: app/templates/fragments/settings/integrations.html:251
+#: app/templates/fragments/settings/integrations.html:274
+#: app/templates/fragments/settings/integrations.html:769
 #: app/templates/fragments/settings/library.html:286
 msgid "Test"
 msgstr "Testen"
 
 #: app/templates/account.html:169
 #: app/templates/fragments/settings/integrations.html:79
-#: app/templates/fragments/settings/integrations.html:265
-#: app/templates/fragments/settings/integrations.html:369
-#: app/templates/fragments/settings/integrations.html:513
-#: app/templates/fragments/settings/integrations.html:585
-#: app/templates/fragments/settings/integrations.html:760
+#: app/templates/fragments/settings/integrations.html:275
+#: app/templates/fragments/settings/integrations.html:379
+#: app/templates/fragments/settings/integrations.html:523
+#: app/templates/fragments/settings/integrations.html:595
+#: app/templates/fragments/settings/integrations.html:770
 msgid "Testing..."
 msgstr ""
 
 #: app/templates/account.html:175
-#: app/templates/fragments/settings/integrations.html:272
+#: app/templates/fragments/settings/integrations.html:282
 msgid "Connected as"
 msgstr ""
 
@@ -4002,12 +4001,12 @@ msgstr "Abbrechen"
 msgid "Provider:"
 msgstr "Dienst:"
 
-#: app/templates/fragments/settings/integrations.html:627
+#: app/templates/fragments/settings/integrations.html:637
 #: app/templates/intake.html:52
 msgid "OpenAI-compatible"
 msgstr "OpenAI-kompatibel"
 
-#: app/templates/fragments/settings/integrations.html:628
+#: app/templates/fragments/settings/integrations.html:638
 #: app/templates/intake.html:52
 msgid "Ollama (local)"
 msgstr "Ollama (lokal)"
@@ -5434,7 +5433,7 @@ msgstr "+ Zusammenfassung hinzufügen"
 msgid "What is this series about?"
 msgstr "Worum geht es in dieser Reihe?"
 
-#: app/templates/fragments/settings/integrations.html:199
+#: app/templates/fragments/settings/integrations.html:209
 #: app/templates/series.html:200
 msgid "Saving…"
 msgstr "Wird gespeichert …"
@@ -7621,8 +7620,8 @@ msgstr ""
 
 #: app/templates/fragments/settings/discogs.html:19
 #: app/templates/fragments/settings/integrations.html:99
-#: app/templates/fragments/settings/integrations.html:285
-#: app/templates/fragments/settings/integrations.html:819
+#: app/templates/fragments/settings/integrations.html:295
+#: app/templates/fragments/settings/integrations.html:829
 #: app/templates/fragments/settings/romm.html:29
 msgid "Remove saved token"
 msgstr ""
@@ -7676,7 +7675,7 @@ msgstr ""
 
 #: app/templates/fragments/settings/features.html:63
 #: app/templates/fragments/settings/integrations.html:164
-#: app/templates/fragments/settings/integrations.html:306
+#: app/templates/fragments/settings/integrations.html:316
 msgid "Off"
 msgstr ""
 
@@ -7705,7 +7704,7 @@ msgid "Audiobookshelf Sync"
 msgstr ""
 
 #: app/templates/fragments/settings/integrations.html:25
-#: app/templates/fragments/settings/integrations.html:229
+#: app/templates/fragments/settings/integrations.html:239
 msgid "Setup guide"
 msgstr ""
 
@@ -7718,12 +7717,12 @@ msgid "Open your Audiobookshelf instance in a browser"
 msgstr ""
 
 #: app/templates/fragments/settings/integrations.html:35
-#: app/templates/fragments/settings/integrations.html:239
-#: app/templates/fragments/settings/integrations.html:342
-#: app/templates/fragments/settings/integrations.html:483
-#: app/templates/fragments/settings/integrations.html:559
-#: app/templates/fragments/settings/integrations.html:560
-#: app/templates/fragments/settings/integrations.html:728
+#: app/templates/fragments/settings/integrations.html:249
+#: app/templates/fragments/settings/integrations.html:352
+#: app/templates/fragments/settings/integrations.html:493
+#: app/templates/fragments/settings/integrations.html:569
+#: app/templates/fragments/settings/integrations.html:570
+#: app/templates/fragments/settings/integrations.html:738
 msgid "Go to"
 msgstr ""
 
@@ -7756,11 +7755,11 @@ msgid "Sync imports your audiobooks and ebooks from Audiobookshelf into Shelf, i
 msgstr ""
 
 #: app/templates/fragments/settings/integrations.html:43
-#: app/templates/fragments/settings/integrations.html:248
-#: app/templates/fragments/settings/integrations.html:352
-#: app/templates/fragments/settings/integrations.html:493
-#: app/templates/fragments/settings/integrations.html:569
-#: app/templates/fragments/settings/integrations.html:738
+#: app/templates/fragments/settings/integrations.html:258
+#: app/templates/fragments/settings/integrations.html:362
+#: app/templates/fragments/settings/integrations.html:503
+#: app/templates/fragments/settings/integrations.html:579
+#: app/templates/fragments/settings/integrations.html:748
 msgid "Got it"
 msgstr ""
 
@@ -7799,17 +7798,17 @@ msgid ", Unchanged:"
 msgstr ""
 
 #: app/templates/fragments/settings/integrations.html:162
-#: app/templates/fragments/settings/integrations.html:304
+#: app/templates/fragments/settings/integrations.html:314
 msgid "Auto-sync:"
 msgstr ""
 
 #: app/templates/fragments/settings/integrations.html:165
-#: app/templates/fragments/settings/integrations.html:307
+#: app/templates/fragments/settings/integrations.html:317
 msgid "Daily"
 msgstr ""
 
 #: app/templates/fragments/settings/integrations.html:166
-#: app/templates/fragments/settings/integrations.html:308
+#: app/templates/fragments/settings/integrations.html:318
 msgid "Weekly"
 msgstr ""
 
@@ -7830,526 +7829,530 @@ msgstr ""
 msgid "Loading…"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:198
+#: app/templates/fragments/settings/integrations.html:196
+msgid "Sync into"
+msgstr ""
+
+#: app/templates/fragments/settings/integrations.html:208
 msgid "Save Selection"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:205
-msgid "Move Excluded Items to Trash"
+#: app/templates/fragments/settings/integrations.html:215
+msgid "Move Excluded or Remapped Items to Trash"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:206
+#: app/templates/fragments/settings/integrations.html:216
 msgid "Moving…"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:210
-msgid "Saves the selection, then moves items already synced from unchecked libraries to Trash."
+#: app/templates/fragments/settings/integrations.html:220
+msgid "Saves the selection, then moves items already synced from unchecked libraries, or from a library now synced elsewhere, to Trash."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:212
+#: app/templates/fragments/settings/integrations.html:222
 msgid "Moved"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:212
+#: app/templates/fragments/settings/integrations.html:222
 msgid "items to Trash."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:236
+#: app/templates/fragments/settings/integrations.html:246
 msgid "Connecting to Hardcover"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:238
+#: app/templates/fragments/settings/integrations.html:248
 msgid "Create a free account at"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:238
+#: app/templates/fragments/settings/integrations.html:248
 msgid "hardcover.app"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:240
+#: app/templates/fragments/settings/integrations.html:250
 msgid "Copy the API token shown at the top of the page"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:241
+#: app/templates/fragments/settings/integrations.html:251
 msgid "Paste it into the field below and click"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:244
+#: app/templates/fragments/settings/integrations.html:254
 msgid "What does Hardcover do?"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:245
+#: app/templates/fragments/settings/integrations.html:255
 msgid "Hardcover is a modern book tracking platform (like Goodreads). With an API token, Shelf can use Hardcover as a metadata source for richer book data including series info, descriptions, and cover art. Reading-status sync, import and export run on the Hardcover account each reader connects on their Account page."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:246
+#: app/templates/fragments/settings/integrations.html:256
 msgid "The API is completely free. Tokens expire after one year."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:254
+#: app/templates/fragments/settings/integrations.html:264
 msgid "Metadata token"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:255
+#: app/templates/fragments/settings/integrations.html:265
 msgid "Serves book lookups, series, synopses, Discover and the release radar. Reading-status sync, push, import and export use each reader's own token, saved on their Account page."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:301
+#: app/templates/fragments/settings/integrations.html:311
 msgid "Reading Status Sync"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:302
+#: app/templates/fragments/settings/integrations.html:312
 msgid "Pull reading status changes from Hardcover automatically. Status changes made in Shelf are pushed to Hardcover instantly."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:331
+#: app/templates/fragments/settings/integrations.html:341
 msgid "Collection Valuation"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:332
-#: app/templates/fragments/settings/integrations.html:472
-#: app/templates/fragments/settings/integrations.html:551
+#: app/templates/fragments/settings/integrations.html:342
+#: app/templates/fragments/settings/integrations.html:482
+#: app/templates/fragments/settings/integrations.html:561
 msgid "How to get a key?"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:340
+#: app/templates/fragments/settings/integrations.html:350
 msgid "Getting an ISBNdb API Key"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:342
+#: app/templates/fragments/settings/integrations.html:352
 msgid "isbndb.com"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:342
+#: app/templates/fragments/settings/integrations.html:352
 msgid "and create an account"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:343
+#: app/templates/fragments/settings/integrations.html:353
 msgid "Subscribe to a plan that includes API access (Basic or higher)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:344
+#: app/templates/fragments/settings/integrations.html:354
 msgid "Navigate to your account dashboard and find the"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:344
+#: app/templates/fragments/settings/integrations.html:354
 msgid "API Keys"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:344
+#: app/templates/fragments/settings/integrations.html:354
 msgid "section"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:345
+#: app/templates/fragments/settings/integrations.html:355
 msgid "Generate a new key, copy it, and paste it into the field below"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:348
+#: app/templates/fragments/settings/integrations.html:358
 msgid "About ISBNdb"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:349
+#: app/templates/fragments/settings/integrations.html:359
 msgid "ISBNdb is a book metadata service that provides publisher list prices (MSRP). These prices are used to estimate the replacement value of your collection for insurance purposes."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:350
+#: app/templates/fragments/settings/integrations.html:360
 msgid "API access requires a paid subscription (Basic plan: $14.99/month or $149/year). Valuation results are cached for one year, so you can subscribe monthly, valuate your collection, then cancel — subsequent runs will use cached prices."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:358
+#: app/templates/fragments/settings/integrations.html:368
 msgid "ISBNdb API Key"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:362
+#: app/templates/fragments/settings/integrations.html:372
 msgid "Your ISBNdb API key"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:368
-#: app/templates/fragments/settings/integrations.html:485
-#: app/templates/fragments/settings/integrations.html:512
-#: app/templates/fragments/settings/integrations.html:584
+#: app/templates/fragments/settings/integrations.html:378
+#: app/templates/fragments/settings/integrations.html:495
+#: app/templates/fragments/settings/integrations.html:522
+#: app/templates/fragments/settings/integrations.html:594
 msgid "Test Key"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:390
-#: app/templates/fragments/settings/integrations.html:536
-#: app/templates/fragments/settings/integrations.html:605
-#: app/templates/fragments/settings/integrations.html:640
-#: app/templates/fragments/settings/integrations.html:667
+#: app/templates/fragments/settings/integrations.html:400
+#: app/templates/fragments/settings/integrations.html:546
+#: app/templates/fragments/settings/integrations.html:615
+#: app/templates/fragments/settings/integrations.html:650
+#: app/templates/fragments/settings/integrations.html:677
 msgid "Remove saved key"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:407
+#: app/templates/fragments/settings/integrations.html:417
 msgid "Valuating..."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:412
+#: app/templates/fragments/settings/integrations.html:422
 msgid "ISBNdb prices are USD list prices. Shelf applies no conversion — batch valuation will store USD amounts displayed with your configured currency symbol."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:434
+#: app/templates/fragments/settings/integrations.html:444
 msgid "Priced:"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:436
+#: app/templates/fragments/settings/integrations.html:446
 msgid "· Total:"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:458
+#: app/templates/fragments/settings/integrations.html:468
 msgid "View Valuation Report"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:478
+#: app/templates/fragments/settings/integrations.html:488
 msgid "Getting a Google Books API key"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:479
+#: app/templates/fragments/settings/integrations.html:489
 msgid "The key comes from Google Cloud, not from a Google Books account."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:481
+#: app/templates/fragments/settings/integrations.html:491
 msgid "Open the"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:481
+#: app/templates/fragments/settings/integrations.html:491
 msgid "Google Cloud console"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:481
+#: app/templates/fragments/settings/integrations.html:491
 msgid "and select a project, or create one — a personal project is fine and the Books API needs no billing"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:482
+#: app/templates/fragments/settings/integrations.html:492
 msgid "Enable the"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:482
+#: app/templates/fragments/settings/integrations.html:492
 msgid "Books API"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:482
+#: app/templates/fragments/settings/integrations.html:492
 msgid "for that project"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:483
+#: app/templates/fragments/settings/integrations.html:493
 msgid "and copy the key"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:484
+#: app/templates/fragments/settings/integrations.html:494
 msgid "Recommended:"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:484
+#: app/templates/fragments/settings/integrations.html:494
 msgid ", so a leaked key can do nothing else"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:485
+#: app/templates/fragments/settings/integrations.html:495
 msgid "Paste it below and press"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:485
+#: app/templates/fragments/settings/integrations.html:495
 msgid "before saving"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:488
+#: app/templates/fragments/settings/integrations.html:498
 msgid "Why bother?"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:489
+#: app/templates/fragments/settings/integrations.html:499
 msgid "Anonymous Google Books requests are rate-limited per source IP address, and that budget is shared with everyone else calling from the same address. A key gives you a quota of your own."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:490
+#: app/templates/fragments/settings/integrations.html:500
 msgid "Google Books is the last book source tried on an ISBN scan, behind Open Library and Hardcover, so a key matters most if your scans often come back thin or you run bulk operations like the synopsis backfill."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:491
+#: app/templates/fragments/settings/integrations.html:501
 msgid "Do not set an HTTP referrer restriction — Shelf calls the API from the server, not the browser, and a referrer restriction rejects every request."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:498
+#: app/templates/fragments/settings/integrations.html:508
 msgid "Optional. Google Books continues to work anonymously without a key. When configured, the key is used only for Google Books API requests."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:502
-#: app/templates/fragments/settings/integrations.html:660
+#: app/templates/fragments/settings/integrations.html:512
+#: app/templates/fragments/settings/integrations.html:670
 msgid "API Key"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:506
+#: app/templates/fragments/settings/integrations.html:516
 msgid "Optional Google Books API key"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:517
+#: app/templates/fragments/settings/integrations.html:527
 msgid "Stored encrypted and sent only in the"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:517
+#: app/templates/fragments/settings/integrations.html:527
 msgid "X-Goog-Api-Key"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:517
+#: app/templates/fragments/settings/integrations.html:527
 msgid "request header."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:550
+#: app/templates/fragments/settings/integrations.html:560
 msgid "Movie Database (TMDb)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:557
+#: app/templates/fragments/settings/integrations.html:567
 msgid "Getting a TMDb credential"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:559
+#: app/templates/fragments/settings/integrations.html:569
 msgid "themoviedb.org"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:559
+#: app/templates/fragments/settings/integrations.html:569
 msgid "and create a free account"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:560
+#: app/templates/fragments/settings/integrations.html:570
 msgid "in your profile"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:561
+#: app/templates/fragments/settings/integrations.html:571
 msgid "Request access (select \"Developer\" — it's instant for personal use)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:562
+#: app/templates/fragments/settings/integrations.html:572
 msgid "either"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:562
+#: app/templates/fragments/settings/integrations.html:572
 msgid "credential shown and paste it below: the 32-character"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:562
+#: app/templates/fragments/settings/integrations.html:572
 msgid "API Key (v3 auth)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:562
+#: app/templates/fragments/settings/integrations.html:572
 msgid "or the long"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:562
+#: app/templates/fragments/settings/integrations.html:572
 msgid "API Read Access Token (v4 auth)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:562
+#: app/templates/fragments/settings/integrations.html:572
 msgid ". Shelf detects which one you pasted."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:565
+#: app/templates/fragments/settings/integrations.html:575
 msgid "About TMDb"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:566
+#: app/templates/fragments/settings/integrations.html:576
 msgid "The Movie Database (TMDb) provides movie and TV metadata including poster art. It's used when you scan DVD or Blu-ray UPC barcodes — Shelf looks up the UPC to get the title, then fetches metadata and poster from TMDb."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:567
+#: app/templates/fragments/settings/integrations.html:577
 msgid "TMDb's API is free for personal use with generous rate limits."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:575
+#: app/templates/fragments/settings/integrations.html:585
 msgid "TMDb credential (API Key or Read Access Token)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:578
+#: app/templates/fragments/settings/integrations.html:588
 msgid "Your TMDb API key or read access token"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:617
+#: app/templates/fragments/settings/integrations.html:627
 msgid "Photo Intake (Vision)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:619
+#: app/templates/fragments/settings/integrations.html:629
 msgid "Bulk-add books by photographing a shelf, a stack, or covers face-up &mdash; a vision model reads spines and recognizes covers. Use the Anthropic API (best accuracy, pay per photo), any OpenAI-compatible endpoint (OpenAI, OpenRouter, or a local server like vLLM / LM Studio), or a local Ollama model (free and private, needs a vision-capable model like gemma3)."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:622
+#: app/templates/fragments/settings/integrations.html:632
 msgid "Provider"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:625
+#: app/templates/fragments/settings/integrations.html:635
 msgid "Disabled"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:626
+#: app/templates/fragments/settings/integrations.html:636
 msgid "Anthropic API"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:633
+#: app/templates/fragments/settings/integrations.html:643
 msgid "Anthropic API Key"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:637
+#: app/templates/fragments/settings/integrations.html:647
 msgid "Get one at console.anthropic.com. Stored encrypted; only used server-side."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:645
-#: app/templates/fragments/settings/integrations.html:672
-#: app/templates/fragments/settings/integrations.html:694
+#: app/templates/fragments/settings/integrations.html:655
+#: app/templates/fragments/settings/integrations.html:682
+#: app/templates/fragments/settings/integrations.html:704
 msgid "Model"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:647
+#: app/templates/fragments/settings/integrations.html:657
 msgid "claude-opus-4-8 (default)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:653
+#: app/templates/fragments/settings/integrations.html:663
 msgid "Base URL"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:657
+#: app/templates/fragments/settings/integrations.html:667
 msgid "Any OpenAI-compatible"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:657
+#: app/templates/fragments/settings/integrations.html:667
 msgid "endpoint &mdash; OpenAI, OpenRouter, or a local server (vLLM, LM Studio, LocalAI&hellip;)."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:664
+#: app/templates/fragments/settings/integrations.html:674
 msgid "Stored encrypted; only used server-side. Local servers that need no key can leave this blank."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:674
+#: app/templates/fragments/settings/integrations.html:684
 msgid "gpt-4o-mini (default)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:676
+#: app/templates/fragments/settings/integrations.html:686
 msgid "Must be a vision-capable model. Match this to whatever your endpoint serves."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:679
-#: app/templates/fragments/settings/integrations.html:701
+#: app/templates/fragments/settings/integrations.html:689
+#: app/templates/fragments/settings/integrations.html:711
 msgid "Image size (long edge, px)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:681
+#: app/templates/fragments/settings/integrations.html:691
 msgid "2048 (default)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:683
-#: app/templates/fragments/settings/integrations.html:705
+#: app/templates/fragments/settings/integrations.html:693
+#: app/templates/fragments/settings/integrations.html:715
 msgid "Resolution the model effectively sees &mdash; sets the size Photo Intake uploads when you send a photo as-is, and when it offers high-res tiling."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:688
+#: app/templates/fragments/settings/integrations.html:698
 msgid "Ollama URL"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:696
+#: app/templates/fragments/settings/integrations.html:706
 msgid "gemma3:12b (default)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:698
+#: app/templates/fragments/settings/integrations.html:708
 msgid "Must be a vision-capable model (gemma3, qwen2.5vl, llama3.2-vision&hellip;)."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:703
+#: app/templates/fragments/settings/integrations.html:713
 msgid "1024 (default)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:719
+#: app/templates/fragments/settings/integrations.html:729
 msgid "IGDB (Video Games)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:720
+#: app/templates/fragments/settings/integrations.html:730
 msgid "How to get credentials?"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:726
+#: app/templates/fragments/settings/integrations.html:736
 msgid "Getting IGDB Credentials"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:728
+#: app/templates/fragments/settings/integrations.html:738
 msgid "dev.twitch.tv/console"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:728
+#: app/templates/fragments/settings/integrations.html:738
 msgid "and log in with a Twitch account"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:729
-#: app/templates/fragments/settings/integrations.html:732
+#: app/templates/fragments/settings/integrations.html:739
+#: app/templates/fragments/settings/integrations.html:742
 msgid "Click"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:729
+#: app/templates/fragments/settings/integrations.html:739
 msgid "Register Your Application"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:730
+#: app/templates/fragments/settings/integrations.html:740
 msgid "Set any name, use"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:730
+#: app/templates/fragments/settings/integrations.html:740
 msgid "as the OAuth redirect, and category"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:731
+#: app/templates/fragments/settings/integrations.html:741
 msgid "Copy the"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:731
+#: app/templates/fragments/settings/integrations.html:741
 msgid "Client ID"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:731
+#: app/templates/fragments/settings/integrations.html:741
 msgid "from the app listing"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:732
+#: app/templates/fragments/settings/integrations.html:742
 msgid "New Secret"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:732
+#: app/templates/fragments/settings/integrations.html:742
 msgid "to generate a Client Secret"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:735
+#: app/templates/fragments/settings/integrations.html:745
 msgid "About IGDB"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:736
+#: app/templates/fragments/settings/integrations.html:746
 msgid "IGDB (Internet Game Database) is the community standard game database, owned by Twitch. It provides game metadata, cover art, platform info, and more. Authentication is via Twitch developer credentials (free)."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:744
+#: app/templates/fragments/settings/integrations.html:754
 msgid "Twitch Client ID"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:746
+#: app/templates/fragments/settings/integrations.html:756
 msgid "Your Twitch Client ID"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:750
+#: app/templates/fragments/settings/integrations.html:760
 msgid "Twitch Client Secret"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:753
+#: app/templates/fragments/settings/integrations.html:763
 msgid "Your Twitch Client Secret"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:781
+#: app/templates/fragments/settings/integrations.html:791
 msgid "Remove saved credentials"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:812
+#: app/templates/fragments/settings/integrations.html:822
 msgid "Find English covers from related editions when existing cover sources fail. Your book's ISBN and metadata stay unchanged."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:813
+#: app/templates/fragments/settings/integrations.html:823
 msgid "Non-commercial use only unless LibraryThing grants permission. Get a token from"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:813
+#: app/templates/fragments/settings/integrations.html:823
 msgid "LibraryThing Developer Hub"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:815
+#: app/templates/fragments/settings/integrations.html:825
 msgid "API token"
 msgstr ""
 

@@ -7182,6 +7182,41 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Status:** documented. **Lint candidate**: `scripts/check_alpine_csp.py`
   could refuse `;` inside a directive value.
 
+## G182 — When a JSON setting or request body maps keys to integer ids
+
+- **Rule:** refuse `bool` before you accept `int`: check
+  `isinstance(v, bool)` first, or use `type(v) is int`. Do it at every
+  consumer of the parsed value, not only in the parser.
+- **Why:** in Python `bool` is a subclass of `int`, and `True == 1`. JSON
+  `true` therefore passes `isinstance(v, int)` and also passes a membership
+  test against the set of real ids, so a library mapped to `true` would sync
+  into household 1, and no error would be raised.
+- **Evidence:** Households 2c T1 (`30a11aa9`) and T3 (`0078b15f`),
+  2026-12-01. `library_targets` and the libraries POST both reject a bool.
+  Mutation-checked in T3: removing the bool check turned the `value True`
+  test red.
+- **Verify:** `grep -n "isinstance(.*bool)" app/services/audiobookshelf.py app/routers/sync.py`
+  shows the guard in both places.
+- **Status:** documented.
+
+## G183 — When unrelated unit tests ERROR at setup, all at once
+
+- **Rule:** before debugging code, run `df -h /tmp` and
+  `du -sh /tmp/pytest-of-$USER`. If `/tmp` is full, clear the
+  `pytest-<N>` directories while no pytest is running
+  (`pgrep -f pytest` is empty), then re-run the gate.
+- **Why:** every run of `make test` (xdist) and `make test-e2e` leaves a
+  basetemp of 3.5 to 4.6 GB under `/tmp/pytest-of-$USER`. When E2E runs in
+  throwaway worktrees alongside the unit gate, they build up faster than
+  pytest prunes them. `/tmp` is a 32 GB tmpfs here. Once it is full, fixtures
+  fail with `Disk quota exceeded`, which looks like a code regression in
+  whichever tests happened to run.
+- **Evidence:** Households 2c T2, 2026-12-01. 25 GB in 14 basetemps, and
+  setup ERRORs across provider tests the change did not touch. After clearing
+  them, `/tmp` was at 3% and the gate went green (8,561).
+- **Verify:** `df -h /tmp` reads under 80% before a long gate.
+- **Status:** documented. Environmental, so no lint can cover it.
+
 ## Graveyard
 
 Retired entries land here with a one-line reason (refactored away, lint

@@ -6,6 +6,45 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.104.0] - 2026-12-01
+
+Since 0.102.0 a server can hold several libraries, but Audiobookshelf sync did
+not know that. The scheduled sync copied every Audiobookshelf library into
+every Shelf library, and **Sync Now** filed into whichever library you happened
+to be looking at. This release gives each Audiobookshelf library one
+destination. A server with one Shelf library sees no change.
+
+### Added
+
+- **Choose which Shelf library each Audiobookshelf library fills.** With more
+  than one Shelf library on the server, each included row on the
+  Audiobookshelf Sync card gets a **Sync into** choice. A library with no
+  choice, including one added in Audiobookshelf later, goes to the first Shelf
+  library created on the server. Only a server admin sees the card.
+
+### Changed
+
+- **Audiobookshelf sync files each library into its own Shelf library**, the
+  same way from the schedule, from **Sync Now**, and whichever library you are
+  looking at. The scheduled sync runs once, not once per Shelf library, so each
+  cover is fetched once.
+- **Cross-format links never join two Shelf libraries.** An audiobook links to
+  its print copy only when both are in the same library.
+- **"Move Excluded Items to Trash" is now "Move Excluded or Remapped Items to
+  Trash"** and works in every Shelf library. It also moves the copies a library
+  left behind when you pointed it somewhere else, including the extra copies
+  0.102.0 and 0.103.0 made. Each item goes to its own library's Trash and can
+  be restored from there.
+- **Changing a library's destination starts it fresh there.** The next sync
+  creates new items in the new Shelf library. Reading status, format links and
+  covers stay on the old items until Cleanup moves them to Trash; nothing is
+  carried across, because items never move between libraries.
+- **Saving the library selection keeps the choices it cannot show.** A library
+  Audiobookshelf no longer lists keeps its stored destination.
+- **A scheduled sync that cannot reach Audiobookshelf is retried at the next
+  poll**, rather than counted as done and left for a full interval.
+
+
 ## [0.103.0] - 2026-12-01
 
 Last release let several people share a library, but they still shared one
@@ -7040,6 +7079,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.104.0]: https://github.com/dgahagan/shelf/releases/tag/v0.104.0
 [0.103.0]: https://github.com/dgahagan/shelf/releases/tag/v0.103.0
 [0.102.0]: https://github.com/dgahagan/shelf/releases/tag/v0.102.0
 [0.101.0]: https://github.com/dgahagan/shelf/releases/tag/v0.101.0

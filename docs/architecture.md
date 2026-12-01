@@ -419,7 +419,11 @@ unscoped connection reads nothing.**
   the link's household, with no user. A bearer request carries the token's
   owner as its user. A background pass: it reads every household id,
   then runs its body once per household inside `household_scope(hid)`; its
-  cadence check, stamp and summary stay instance-wide, outside the loop. A
+  cadence check, stamp and summary stay instance-wide, outside the loop. The
+  Audiobookshelf sync is the exception: its pass calls `sync()` once, and
+  `sync()` scopes each ABS library to the one household it maps to
+  (`audiobookshelf.library_targets`: the `abs_library_households` setting,
+  else the lowest household id), whatever scope its caller set. A
   queued cover job carries the household it was queued under. The boot
   steps (migrations, `author_index.rebuild_all`) cover every household on
   purpose.
@@ -883,7 +887,9 @@ Only two callers infer a `format` link, and both after their own
 transaction has committed, on a fresh connection:
 `audiobookshelf.auto_link(origin_ids)` runs after every Audiobookshelf sync
 for the synced rows, and after an Audible CSV import for the audiobooks it
-created or matched. It links an origin to a live row of a different media
+created or matched. The sync runs it once per target household, inside that
+household's scope and after that household's libraries are written, so a
+`format` link never spans households. It links an origin to a live row of a different media
 type that shares its ISBN, or else its normalized title and first author.
 The title normalisation keeps letters of every script, and a title that
 normalises to nothing never title-matches.
@@ -1590,13 +1596,20 @@ the queue and walk the reviewer backwards.
 ## Background tasks
 
 Started in the app lifespan, each polling every 5 minutes and reading its
-schedule from `settings`, and each running its body once per household (see
-*Households*) — the Hardcover pass once per user, then per household:
-Audiobookshelf sync, Hardcover reading-status
+schedule from `settings`: Audiobookshelf sync, Hardcover reading-status
 sync, overdue-loan reminder digest (ntfy / webhook via `services/notify.py`),
 the wishlist price-alert pass (`services/price_alerts.py`), the release-radar
 pass (`services/release_radar.py`), plus the cover queue worker. All are plain `asyncio` tasks in the one
-process. The Audiobookshelf sync is idempotent per item — an unchanged item
+process. Each scheduled pass runs its body once per household (see
+*Households*) — the Hardcover pass once per user, then per household — except
+the Audiobookshelf sync, which runs once per pass. Its source is one instance-wide ABS server, and each
+ABS library belongs in exactly one household, so a loop would copy every
+library into every household. `sync()` instead groups the included
+libraries by target household (`library_targets`; a library mapped to a
+household that no longer exists is skipped and counted as an error) and
+writes each group inside `household_scope(hid)`. A pass whose sync raises or
+returns an `{"error": …}` result writes no `abs_last_sync` stamp, so an
+unreachable ABS server is retried at the next poll. The sync is idempotent per item — an unchanged item
 is neither rewritten nor re-covered, and a same-format ISBN already present
 is adopted rather than inserted — and isolated per library, so one library's
 timeout is reported for that library and the rest still run.
@@ -2348,7 +2361,8 @@ through `update_item_fields` either. A source pin in `tests/test_item_write.py`
 holds the four-function claim by enclosing function, not by file. Four routes
 put rows into Trash — the item delete (`routers/items.delete_item`, also what
 Browse's bulk delete loops over), Remove copy (`routers/item_copies`), the
-Audiobookshelf excluded-library cleanup (`routers/sync`) and CSV import, for a
+Audiobookshelf excluded- and remapped-library cleanup (`routers/sync`, which
+visits every household) and CSV import, for a
 row its file marks `deleted` (`routers/items_csv`) — and
 `tests/test_trash_funnel.py` pins exactly those four. The archive import is the
 fifth caller, from `services/archive.py`: a record in its source's Trash is

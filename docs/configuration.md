@@ -164,7 +164,7 @@ are server admins only.
 
 | Card | Who | Options |
 |---|---|---|
-| **Audiobookshelf Sync** | server | Server URL, optional browser URL, API token, **Test**, per-library include/exclude, sync interval, manual sync |
+| **Audiobookshelf Sync** | server | Server URL, optional browser URL, API token, **Test**, per-library include/exclude, per-library destination (the Shelf library each Audiobookshelf library syncs into, shown when the server has more than one), sync interval, manual sync. See [Integrations → Audiobookshelf](user-guide/integrations.md#audiobookshelf) |
 | **Hardcover** | server; import and export: library | The metadata token, the reading-status sync schedule (one for everyone), import your Hardcover library, export to Hardcover. Import and export run on the owner's own Hardcover account, connected on their Account page, which also offers them to members; each reader's sync runs on their own. See [Integrations → Hardcover](user-guide/integrations.md#hardcover). Its **Release radar** block sets the series checked per day (`release_radar_cap`, 1–200, default 50) and shows the last run. See [Series → Watching for new volumes](user-guide/series.md#watching-for-new-volumes) |
 | **Collection Valuation** | server; **valuate all**: library | ISBNdb API key, valuate all / test key. Its **Price alerts** block sets the drop threshold (`price_alert_threshold_pct`, 1–100, default 15) and books checked per night (`price_alert_nightly_cap`, 1–500, default 100), and shows the last run. See [Price alerts](user-guide/wishlist-and-store-mode.md#price-alerts) |
 | **Google Books** | server | Optional API key, **Test Key**. Authenticates the Google Books requests Shelf already makes; keyless access stays enabled without it |
