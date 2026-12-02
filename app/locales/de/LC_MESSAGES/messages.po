@@ -5796,12 +5796,12 @@ msgstr "angekündigt – Datum offen"
 msgid "Dismiss"
 msgstr "Verwerfen"
 
-#: app/templates/upcoming.html:49
+#: app/templates/upcoming.html:50
 #, python-format
 msgid "Stop watching %(name)s"
 msgstr "%(name)s nicht mehr beobachten"
 
-#: app/templates/upcoming.html:58
+#: app/templates/upcoming.html:60
 msgid "Powered by Hardcover"
 msgstr "Daten von Hardcover"
 
