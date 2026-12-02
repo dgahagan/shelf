@@ -5790,12 +5790,12 @@ msgstr "已公布——日期待定"
 msgid "Dismiss"
 msgstr "忽略"
 
-#: app/templates/upcoming.html:49
+#: app/templates/upcoming.html:50
 #, python-format
 msgid "Stop watching %(name)s"
 msgstr "取消关注 %(name)s"
 
-#: app/templates/upcoming.html:58
+#: app/templates/upcoming.html:60
 msgid "Powered by Hardcover"
 msgstr "数据由 Hardcover 提供"
 

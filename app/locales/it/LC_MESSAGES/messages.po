@@ -5797,12 +5797,12 @@ msgstr "annunciato, data da definire"
 msgid "Dismiss"
 msgstr "Ignora"
 
-#: app/templates/upcoming.html:49
+#: app/templates/upcoming.html:50
 #, python-format
 msgid "Stop watching %(name)s"
 msgstr "Smetti di seguire %(name)s"
 
-#: app/templates/upcoming.html:58
+#: app/templates/upcoming.html:60
 msgid "Powered by Hardcover"
 msgstr "Dati di Hardcover"
 
