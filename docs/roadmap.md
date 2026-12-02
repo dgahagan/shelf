@@ -51,8 +51,9 @@ chosen people at chosen access levels.
   belong to. See [Libraries & members](user-guide/libraries-and-sharing.md).
   Existing installs upgrade without noticing: your data is the first library,
   and nothing visibly changes until you invite someone.
-- **Per-user state.** Each person's own reading status, Hardcover
-  account and notifications, instead of one set per library.
+- **Per-user state — shipped.** Each person keeps their own reading status,
+  Hardcover account and notifications, instead of one set per library; and
+  each Audiobookshelf library syncs into the one library you choose.
 - **Sharing between libraries.** Individual items and whole locations
   marked private so they never appear to an outside viewer, borrow requests
   with a lending ledger, wishlists visible for gift-buying with secret claims,
@@ -102,11 +103,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.104.0](https://github.com/dgahagan/shelf/releases/tag/v0.104.0) | **One Shelf library per Audiobookshelf library.** On a server with several libraries, each Audiobookshelf library now syncs into the one a server admin picks, rather than into all of them, and cross-format links never join two libraries. A server with one library sees no change. |
 | [0.103.0](https://github.com/dgahagan/shelf/releases/tag/v0.103.0) | **Your own reading status, Hardcover account and notifications; filter Browse by several media types.** Each member of a library keeps their own status, dates and reading history, connects their own Hardcover account, and gets loan reminders at their own address on the new Account page. Browse filters by several media types at once, from @sudo-rpaisley. |
 | [0.102.0](https://github.com/dgahagan/shelf/releases/tag/v0.102.0) | **More than one library on a server, invite links, and a library switcher.** A server admin creates a library and hands its owner a one-time invite link; owners invite members and viewers from the new Sharing page, and anyone in two libraries switches between them from the account menu. Roles now belong to each library, with running the server split out as a server-admin flag. |
 | [0.100.0](https://github.com/dgahagan/shelf/releases/tag/v0.100.0) | **Crossref fills a magazine's title when the ISSN Portal has none, and the groundwork for households.** A periodical scan now finds the publication through Crossref after a genuine Portal miss. Underneath, every row of your collection now belongs to a library, the first step toward several private libraries on one server; nothing you see changes. From @sudo-rpaisley. |
 | [0.99.0](https://github.com/dgahagan/shelf/releases/tag/v0.99.0) | **Creator links on Browse cards, Find this copy, a RomM platform filter, Go to page, and Shelf fully in Simplified Chinese.** A card's creator opens the author filter, each copy has a page showing where it is recorded and what sits beside it, and Ctrl/⌘K jumps to any page in your menu. From @sudo-rpaisley and @litong5969. |
-| [0.98.0](https://github.com/dgahagan/shelf/releases/tag/v0.98.0) | **A read-only JSON API for your collection.** Scripts and dashboards can list and filter items (the wishlist is `?owned=0`), read one item with its copies and cover, and list open loans, series gaps and upcoming releases, with an OpenAPI schema to load into Postman or Bruno. Answers @sudo-rpaisley's #224. |
 ---
 
 ## Suggesting something

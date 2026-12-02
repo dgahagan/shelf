@@ -33,6 +33,13 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.105.0
+
+**No migration runs.** One number can go up. The Cover Review queue and the
+Settings **"N items without a cover"** figure now count an item whose cover
+path is empty or only spaces, as Home's **Missing covers** tile already did.
+Shelf changes no stored path and fetches no artwork for those items by itself.
+
 ### After upgrading to 0.104.0
 
 **Each Audiobookshelf library now syncs into one Shelf library.** Take a

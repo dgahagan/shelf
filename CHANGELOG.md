@@ -6,9 +6,56 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.105.0] - 2026-12-01
+
+Four small corrections, all from
+[@sudo-rpaisley](https://github.com/sudo-rpaisley). A printed label sheet could
+not change its label stock or starting position without editing the address
+bar. Three screens also told you something slightly untrue: Cover Review missed
+items whose cover path was blank, a bulk update reported how many items you
+sent rather than how many it changed, and Upcoming offered Series controls with
+Series switched off.
+
+### Added
+
+- **Change stock and starting label on the printable sheet.** The label sheet
+  now has a **Label sheet** choice and a **Start at label** field above the
+  sheets, with an **Update sheet** button. The sheet keeps your selection (an
+  item, a location or a code range) and, on a later page, its place in the run.
+  **Start at label** still applies only to the first page. The form works
+  without JavaScript. A layout chosen on the sheet wins over the one Shelf
+  remembers in this browser. Contributed by
+  [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#247](https://github.com/dgahagan/shelf/pull/247), closing
+  [#242](https://github.com/dgahagan/shelf/issues/242).
+
+### Changed
+
+- **Cover Review and Settings now count items with a blank cover path.** An
+  item whose cover path is empty or only spaces now appears in the Cover Review
+  queue and in the missing-cover count on Settings, so both match Home. After
+  the upgrade either number can be higher than before. Shelf does not rewrite
+  those paths and does not fetch artwork for them by itself; **Retry Missing
+  Covers** on Settings still covers only items with no cover path at all.
+  Contributed by [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#246](https://github.com/dgahagan/shelf/pull/246), closing
+  [#244](https://github.com/dgahagan/shelf/issues/244).
+
 ### Fixed
 
-- Cover Review and Settings now include empty and space-only cover paths in their missing-cover counts, matching Home without rewriting paths or automatically fetching artwork.
+- **A bulk update reports how many items it actually processed.** The receipt
+  counted the IDs it was sent, so a repeated ID or one from another library
+  inflated it. It now counts each item in the active library once. An item
+  whose value was already the same still counts, and so does an item in Trash,
+  as before. Contributed by [@sudo-rpaisley](https://github.com/sudo-rpaisley)
+  in [#248](https://github.com/dgahagan/shelf/pull/248), closing
+  [#245](https://github.com/dgahagan/shelf/issues/245).
+- **Upcoming hides Series controls when Series is off.** The back link to
+  Series and each row's **Stop watching** button no longer show when the Series
+  feature is disabled. **Wishlist** and **Dismiss** stay. Contributed by
+  [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#249](https://github.com/dgahagan/shelf/pull/249), closing
+  [#243](https://github.com/dgahagan/shelf/issues/243).
 
 ## [0.104.0] - 2026-12-01
 
@@ -7083,6 +7130,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.105.0]: https://github.com/dgahagan/shelf/releases/tag/v0.105.0
 [0.104.0]: https://github.com/dgahagan/shelf/releases/tag/v0.104.0
 [0.103.0]: https://github.com/dgahagan/shelf/releases/tag/v0.103.0
 [0.102.0]: https://github.com/dgahagan/shelf/releases/tag/v0.102.0
