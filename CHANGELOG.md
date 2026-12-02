@@ -6,6 +6,10 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Cover Review and Settings now include empty and space-only cover paths in their missing-cover counts, matching Home without rewriting paths or automatically fetching artwork.
+
 ## [0.104.0] - 2026-12-01
 
 Since 0.102.0 a server can hold several libraries, but Audiobookshelf sync did

@@ -72,7 +72,7 @@ _QUEUE_COLUMNS = """
     ) AS location_name
 """
 
-_QUEUE_PREDICATE = "i.cover_path IS NULL AND i.cover_review_dismissed = 0"
+_QUEUE_PREDICATE = "(i.cover_path IS NULL OR TRIM(i.cover_path) = '') AND i.cover_review_dismissed = 0"
 
 # `updated_at` alone is not unique, and a non-deterministic order makes the
 # keyset seek below skip or repeat rows.
