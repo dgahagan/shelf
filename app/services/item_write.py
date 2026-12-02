@@ -862,12 +862,13 @@ def refuse_trash_collision(db, where: str, where_params: list[Any],
 
 
 def _execute_update(db, fields: Mapping[str, Any], where: str,
-                    where_params: list[Any], who: str) -> dict[str, Any]:
+                    where_params: list[Any], who: str) -> tuple[dict[str, Any], int]:
     """Validate names and values, then run the one UPDATE this module holds.
 
     `updated_at` is always stamped, so an empty `fields` is a bare touch.
-    Returns the normalised values so compatibility projections can use exactly
-    what was written rather than re-parsing the caller's raw input.
+    Returns the normalised values and the item's UPDATE row count, so
+    compatibility projections use exactly what was written and receipts count
+    the same scoped targets, not the later projection or personal-state writes.
 
     Raises `IdentifierInTrash` before the statement when the update would
     claim a slot a trashed row holds — see `refuse_trash_collision`.
@@ -889,14 +890,15 @@ def _execute_update(db, fields: Mapping[str, Any], where: str,
     assert not set(values) & set(household.PERSONAL_ITEM_COLUMNS), values
     assignments = [f"{n} = ?" for n in values]
     assignments.append("updated_at = datetime('now')")
-    db.execute(
+    cursor = db.execute(
         f"UPDATE items SET {', '.join(assignments)} "
         f"WHERE ({where}) AND household_id = {household.SCOPE_SQL}",
         [*(values[n] for n in values), *where_params],
     )
+    affected = cursor.rowcount
     if personal:
         _write_personal(db, personal_user, personal, where, where_params)
-    return values
+    return values, affected
 
 
 def update_item_fields(db, item_id: int, fields: Mapping[str, Any]) -> None:
@@ -910,7 +912,7 @@ def update_item_fields(db, item_id: int, fields: Mapping[str, Any]) -> None:
     wishlisted = _pop_wishlisted(fields)
     _refuse_owned_wishlist(db, wishlisted, fields, [item_id])
 
-    values = _execute_update(db, fields, "id = ?", [item_id], "update_item_fields")
+    values, _ = _execute_update(db, fields, "id = ?", [item_id], "update_item_fields")
     if "authors" in values:
         author_index.reindex_item(db, item_id, values["authors"])
     if "location_id" in values and db.execute(
@@ -926,18 +928,22 @@ def update_item_fields(db, item_id: int, fields: Mapping[str, Any]) -> None:
 
 
 def update_items_fields(db, item_ids: Iterable[int],
-                        fields: Mapping[str, Any]) -> None:
-    """Bulk form of `update_item_fields`: one statement, validated once."""
+                        fields: Mapping[str, Any]) -> int:
+    """Bulk form: validated once, returning the number of scoped targets.
+
+    Accepted assignments count even if a value was already equal. Like the
+    native write, this includes Trash targets; it changes no eligibility.
+    """
     ids = list(item_ids)
     if not ids:
-        return
+        return 0
     marks = ", ".join("?" for _ in ids)
 
     fields = dict(fields)
     wishlisted = _pop_wishlisted(fields)
     _refuse_owned_wishlist(db, wishlisted, fields, ids)
 
-    values = _execute_update(db, fields, f"id IN ({marks})", ids, "update_items_fields")
+    values, affected = _execute_update(db, fields, f"id IN ({marks})", ids, "update_items_fields")
     if "authors" in values:
         author_index.reindex_items(db, ids, values["authors"])
     existing_ids = [
@@ -949,6 +955,7 @@ def update_items_fields(db, item_ids: Iterable[int],
         for item_id in existing_ids:
             item_copies.sync_primary_location(db, item_id, values["location_id"])
     _apply_membership(db, existing_ids, wishlisted, fields)
+    return affected
 
 
 def promote_wishlisted(db, item_id: int) -> bool:
