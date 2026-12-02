@@ -6,6 +6,10 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Upcoming releases no longer shows the Series link or Stop watching action when Series is disabled; Wishlist and Dismiss remain available.
+
 ## [0.104.0] - 2026-12-01
 
 Since 0.102.0 a server can hold several libraries, but Audiobookshelf sync did
