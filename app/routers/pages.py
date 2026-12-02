@@ -712,7 +712,8 @@ async def settings(request: Request, user=Depends(require_settings_access())):
             # /cover-review entry point's count are the same number, and an item
             # marked "not available" there should stop being counted here too.
             missing_covers = db.execute(
-                "SELECT COUNT(*) AS c FROM items_live WHERE cover_path IS NULL AND cover_review_dismissed = 0"
+                "SELECT COUNT(*) AS c FROM items_live "
+                "WHERE (cover_path IS NULL OR TRIM(cover_path) = '') AND cover_review_dismissed = 0"
             ).fetchone()["c"]
             cover_queue_stats = cover_queue.stats()
             # Carries each borrower's *returned* loan count for the delete
