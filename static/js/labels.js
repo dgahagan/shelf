@@ -37,15 +37,19 @@
     });
 
     // Remember the stock and start position between visits.
-    var printForm = document.querySelector('[data-labels-print-form]');
+    var printForm = document.querySelector('[data-labels-print-form], [data-labels-sheet-form]');
     if (printForm) {
         var preset = printForm.querySelector('[data-labels-preset]');
         var start = printForm.querySelector('[data-labels-start]');
-        var savedPreset = recall(PRESET_KEY);
-        var known = Array.prototype.some.call(preset.options, function (o) { return o.value === savedPreset; });
-        if (known) preset.value = savedPreset;
-        var savedStart = recall(START_KEY);
-        if (savedStart) start.value = savedStart;
+        // A rendered sheet already carries its URL's normalized layout. Saved
+        // defaults belong to the initial Labels form, never over that choice.
+        if (!printForm.hasAttribute('data-labels-sheet-form')) {
+            var savedPreset = recall(PRESET_KEY);
+            var known = Array.prototype.some.call(preset.options, function (o) { return o.value === savedPreset; });
+            if (known) preset.value = savedPreset;
+            var savedStart = recall(START_KEY);
+            if (savedStart) start.value = savedStart;
+        }
         // The start position runs 1..labels-per-sheet of the chosen stock.
         function syncMax() {
             var opt = preset.options[preset.selectedIndex];

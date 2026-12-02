@@ -65,6 +65,14 @@ Two label stocks are supported, with their published dimensions:
 part-used sheet is not wasted. Shelf remembers the stock and start position in
 this browser.
 
+On the printable sheet, choose the stock and starting position and press
+**Update sheet** to adjust the layout without losing the selected item,
+location or assigned code range. If you are on a later page, it keeps that
+page's position; **Start at label** still applies only to the first page.
+The form also works without JavaScript. With JavaScript off, apply a new stock
+before entering a starting position beyond the old stock's limit.
+An explicit sheet URL's layout takes precedence over remembered defaults.
+
 **One page holds at most 300 labels** (ten Letter sheets). A larger selection
 shows a **Next** link above the sheets: print the page, then follow Next for
 the rest. Later pages begin at the first position of a fresh sheet.

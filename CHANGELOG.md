@@ -6,6 +6,10 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Adjust label stock and starting position on a printable sheet without losing its selected copies or continuation page.
+
 ## [0.104.0] - 2026-12-01
 
 Since 0.102.0 a server can hold several libraries, but Audiobookshelf sync did
