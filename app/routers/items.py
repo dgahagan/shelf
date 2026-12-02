@@ -1043,14 +1043,14 @@ async def bulk_update(request: Request, _=Depends(require_role("admin"))):
                 # includes an owned row) whole, before any write (G96).
                 coerced = item_write._coerce_owned(filtered["owned"])
                 filtered["owned"] = coerced
-            update_items_fields(db, item_ids, filtered)
+            updated = update_items_fields(db, item_ids, filtered)
         except ItemValueError as e:
             return {"ok": False, "message": str(e)}
 
         if old_series_names:
             gc_orphaned_series_meta(db, *old_series_names)
 
-    return {"ok": True, "updated": len(item_ids)}
+    return {"ok": True, "updated": updated}
 
 
 @router.post("/items/merge")

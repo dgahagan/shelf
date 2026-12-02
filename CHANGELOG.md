@@ -6,6 +6,10 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Bulk-update receipts count the distinct items actually processed in the active library, not duplicate or missing submitted IDs. Accepted same-value assignments and the existing Trash-target behavior are unchanged.
+
 ## [0.104.0] - 2026-12-01
 
 Since 0.102.0 a server can hold several libraries, but Audiobookshelf sync did
