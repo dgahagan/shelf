@@ -4817,11 +4817,11 @@ msgid "Prints copies that have a barcode. To print one item's labels, use \"Prin
 msgstr "Druckt Exemplare mit Barcode. Um die Etiketten eines einzelnen Eintrags zu drucken, nutze „Etiketten für diesen Eintrag drucken“ auf seiner Seite."
 
 #: app/templates/labels.html:40 app/templates/labels_sheet.html:2
-#: app/templates/labels_sheet.html:39
+#: app/templates/labels_sheet.html:39 app/templates/labels_sheet.html:58
 msgid "Label sheet"
 msgstr "Etikettenbogen"
 
-#: app/templates/labels.html:49
+#: app/templates/labels.html:49 app/templates/labels_sheet.html:67
 msgid "Start at label"
 msgstr "Beginnen bei Etikett"
 
@@ -4857,22 +4857,26 @@ msgstr "Drucken"
 msgid "Back to Labels"
 msgstr "Zurück zu den Etiketten"
 
-#: app/templates/labels_sheet.html:52
+#: app/templates/labels_sheet.html:71
+msgid "Update sheet"
+msgstr ""
+
+#: app/templates/labels_sheet.html:74
 msgid "One page holds at most 300 labels. Print this one, then use Next for the rest."
 msgstr "Eine Seite fasst höchstens 300 Etiketten. Drucke diese und nimm dann Weiter für den Rest."
 
-#: app/templates/labels_sheet.html:54
+#: app/templates/labels_sheet.html:76
 #, python-format
 msgid "Print at 100%% scale, with no fit-to-page and no headers or footers."
 msgstr "Drucke mit 100%% Skalierung, ohne „An Seite anpassen“ und ohne Kopf- und Fußzeilen."
 
 #: app/templates/fragments/shelf_fill_result.html:12
-#: app/templates/labels_sheet.html:65
+#: app/templates/labels_sheet.html:87
 #, python-format
 msgid "copy %(n)s"
 msgstr "Exemplar %(n)s"
 
-#: app/templates/labels_sheet.html:73
+#: app/templates/labels_sheet.html:95
 msgid "No labels match this selection."
 msgstr "Keine Etiketten passen zu dieser Auswahl."
 
