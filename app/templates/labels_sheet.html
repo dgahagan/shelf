@@ -48,6 +48,28 @@
             <a href="{{ base_path }}/labels" class="px-3 py-2 text-sm text-shelf-muted hover:text-shelf-text">{{ _('Back to Labels') }}</a>
         </div>
     </div>
+    <form id="labels-sheet-layout" method="get" action="{{ base_path }}/labels/sheet"
+          class="flex flex-wrap items-end gap-3" data-labels-sheet-form>
+        {% for name, value in selector.items() %}
+        <input type="hidden" name="{{ name }}" value="{{ value }}">
+        {% endfor %}
+        {% if offset %}<input type="hidden" name="offset" value="{{ offset }}">{% endif %}
+        <div class="w-full sm:w-auto min-w-0">
+            <label for="labels-sheet-preset" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Label sheet') }}</label>
+            <select id="labels-sheet-preset" name="preset" data-labels-preset
+                    class="w-full max-w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text">
+                {% for p in presets %}
+                <option value="{{ p.key }}" data-per-sheet="{{ p.per_sheet }}" {% if p.key == stock.key %}selected{% endif %}>{{ p.label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="labels-sheet-start" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Start at label') }}</label>
+            <input type="number" id="labels-sheet-start" name="start" min="1" max="{{ stock.per_sheet }}" value="{{ start }}" data-labels-start
+                   class="w-24 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text">
+        </div>
+        <button type="submit" class="px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">{{ _('Update sheet') }}</button>
+    </form>
     {% if next_url %}
     <p class="text-xs text-shelf-muted">{{ _('One page holds at most 300 labels. Print this one, then use Next for the rest.') }}</p>
     {% endif %}
