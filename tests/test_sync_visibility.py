@@ -12,8 +12,9 @@ Every test here goes through the route as `server_admin_viewer`, so it is the
 route's own scope that is under test — removing any one wrapper reds the
 test for that sync.
 """
-import io
 import json
+import struct
+import zlib
 
 import httpx
 import respx
@@ -48,11 +49,16 @@ def _stream_done(resp) -> dict:
     return frames[-1]
 
 
-def _png_bytes() -> bytes:
-    from PIL import Image
-    buf = io.BytesIO()
-    Image.new("RGB", (200, 300), (120, 40, 40)).save(buf, format="PNG")
-    return buf.getvalue()
+def _png_bytes(w: int = 200, h: int = 300) -> bytes:
+    """A real solid-colour PNG, built with the stdlib: Pillow is not a dependency."""
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return (struct.pack(">I", len(data)) + kind + data
+                + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF))
+    rows = b"".join(b"\x00" + bytes((120, 40, 40)) * w for _ in range(h))
+    return (b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows))
+            + chunk(b"IEND", b""))
 
 
 # --- Audiobookshelf ---------------------------------------------------------
