@@ -398,6 +398,7 @@
                             {{ _('This archive holds') }} <span class="font-semibold" x-text="plan.summary.items_total"></span> {{ _('items —') }}
                             <span x-text="verdictSentence()"></span>.
                         </p>
+                        <p class="text-xs text-shelf-muted mt-1 wrap-anywhere" x-show="sourceLibrary" data-testid="archive-source-library">{{ _('Exported from') }} <span class="font-semibold" x-text="sourceLibrary"></span></p>
                         <p class="text-xs text-shelf-muted mt-1" x-show="basisNote()">
                             {{ _('Duplicate matching:') }} <span x-text="basisNote()"></span>{{ _('. Title/author matches are a heuristic.') }}
                         </p>

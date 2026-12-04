@@ -18,6 +18,7 @@ from app.services import archive_export
 from app.services import archive_format
 from app.services import archive as archive_svc
 from app.services import archive_reader
+from app.services import archive_tmp
 from app.services import item_copies
 from app.services import item_write
 from app.services import lists
@@ -29,7 +30,14 @@ from app.services.archive import (
     plan_archive,
     read_archive,
 )
-from tests.conftest import _insert_borrower, _insert_item, _insert_location
+from tests.conftest import (
+    _add_member,
+    _create_user,
+    _insert_borrower,
+    _insert_item,
+    _insert_location,
+    signed_in,
+)
 
 # Hostile fixtures are built in-test with zipfile — no binary blobs checked in.
 # Deliberately pinned to version 1, not archive_svc.FORMAT_VERSION: these
@@ -138,7 +146,8 @@ class TestBuildArchive:
         _seed_full_library(db)
         path = build_archive(db)
         assert path.exists()
-        assert path.name == "shelf_archive_tmp.zip"
+        assert path.name.startswith("shelf_archive_") and path.name.endswith(".zip")
+        assert path.parent == config.DATA_DIR
 
         with zipfile.ZipFile(path) as zf:
             manifest = json.loads(zf.read("manifest.json"))
@@ -234,22 +243,22 @@ class TestBuildArchive:
         assert manifest["counts"]["covers"] == 0
         assert library["items"] == []
 
-    def test_overwrites_previous_tmp_archive(self, db):
+    def test_each_build_gets_its_own_file(self, db):
+        # A second build never touches the first's file (per-request temp
+        # files): the first still holds its own one-item library.
         _insert_item(db, title="First", isbn="9780000000026")
         db.execute("COMMIT")
         path1 = build_archive(db)
-        size1 = path1.stat().st_size
 
         _insert_item(db, title="Second", isbn="9780000000002")
         db.execute("COMMIT")
         path2 = build_archive(db)
 
-        assert path1 == path2
-        with zipfile.ZipFile(path2) as zf:
-            library = json.loads(zf.read("library.json"))
-        assert len(library["items"]) == 2
-        # sanity: the file actually changed (not stale content)
-        assert path2.stat().st_size != size1 or len(library["items"]) == 2
+        assert path1 != path2
+        for path, n in ((path1, 1), (path2, 2)):
+            with zipfile.ZipFile(path) as zf:
+                library = json.loads(zf.read("library.json"))
+            assert len(library["items"]) == n
 
     def test_item_with_two_copies_exports_both(self, db):
         """A merged item legitimately has copies in two rooms — the export
@@ -2427,6 +2436,128 @@ class TestApplyEndpoint:
         assert "error" not in retry.json()
 
 
+_EXPIRED = "Preview expired — upload the archive again."
+
+
+def _archive_holding(title, isbn):
+    """A real archive of exactly one item, built in a fresh scratch library
+    (id 3 or above) that no test user belongs to, so libraries 1 and 2
+    start empty."""
+    from app import household
+    with household.household_scope(None), get_db() as db:
+        scratch = db.execute(
+            "INSERT INTO households (id, name) "
+            "SELECT MAX(MAX(id) + 1, 3), 'Scratch' FROM households RETURNING id"
+        ).fetchone()[0]
+    with household.household_scope(scratch), get_db() as db:
+        _insert_item(db, title=title, isbn=isbn, household_id=scratch)
+        path = build_archive(db)
+    try:
+        return path.read_bytes()
+    finally:
+        path.unlink(missing_ok=True)
+
+
+def _titles_in(household_id):
+    from app import household
+    with household.household_scope(household_id), get_db() as db:
+        return sorted(r[0] for r in db.execute("SELECT title FROM items_live"))
+
+
+def _second_client():
+    """Another signed-out TestClient on the same app, CSRF pre-seeded as the
+    `client` fixture's (whose env it relies on)."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from tests.conftest import _TEST_CSRF_TOKEN
+    c = TestClient(app, base_url="https://testserver")
+    c.cookies.set("csrf_token", _TEST_CSRF_TOKEN)
+    c.headers.update({"X-CSRF-Token": _TEST_CSRF_TOKEN})
+    return c
+
+
+def _preview(c, zip_bytes):
+    resp = c.post(
+        "/api/import/archive/plan",
+        files={"file": ("a.zip", io.BytesIO(zip_bytes), "application/zip")},
+        data={"mode": "skip"},
+    )
+    assert resp.status_code == 200, resp.text
+    return resp.json()["upload_id"]
+
+
+def _switch(c, household_id):
+    resp = c.post(f"/api/libraries/{household_id}/switch", follow_redirects=False)
+    assert resp.status_code == 303
+
+
+class TestPreviewBoundToLibraryAndUser:
+    """A staged preview applies only in the library it was made in, by the
+    person who made it (design § Preview staging bound to library and
+    user). Any other pair is told the preview expired, before anything is
+    written or consumed."""
+
+    def test_a_switch_between_preview_and_apply_is_refused_as_expired(self, client, admin_user):
+        from tests.test_library_switch import _second_library
+        _second_library((admin_user, "owner"))
+        signed_in(client, admin_user)
+        archive = _archive_holding("Bound Book", "9780441013593")
+
+        upload_id = _preview(client, archive)
+        pair = sorted([f"{upload_id}.zip", f"{upload_id}.plan.json"])
+
+        _switch(client, 2)
+        refused = client.post("/api/import/archive/apply",
+                              data={"upload_id": upload_id, "mode": "skip"}).json()
+        assert refused["error"] == _EXPIRED
+        assert _titles_in(2) == []
+        assert _staged_files() == pair
+
+        _switch(client, 1)
+        applied = client.post("/api/import/archive/apply",
+                              data={"upload_id": upload_id, "mode": "skip"}).json()
+        assert "error" not in applied
+        assert applied["imported"] > 0
+        assert _titles_in(1) == ["Bound Book"]
+        assert _staged_files() == []
+
+    def test_another_owner_of_the_library_is_refused_as_expired(self, client, admin_user):
+        signed_in(client, admin_user)
+        upload_id = _preview(client, _archive_holding("Mine", "9780441013593"))
+        pair = sorted([f"{upload_id}.zip", f"{upload_id}.plan.json"])
+
+        other = _create_user("owner2", "password123", "Owner Two", "admin")
+        with get_db() as db:
+            _add_member(db, other["id"], role="owner")
+        c2 = signed_in(_second_client(), other)
+
+        refused = c2.post("/api/import/archive/apply",
+                          data={"upload_id": upload_id, "mode": "skip"}).json()
+        assert refused["error"] == _EXPIRED
+        assert _titles_in(1) == []
+        assert _staged_files() == pair
+
+    def test_two_libraries_preview_and_apply_at_once(self, client, admin_user):
+        from tests.test_library_switch import _second_library
+        bee = _create_user("bee", "password123", "Bee", "viewer")
+        _second_library((bee, "owner"))
+        signed_in(client, admin_user)
+        c2 = signed_in(_second_client(), bee)
+        _switch(c2, 2)
+
+        id_a = _preview(client, _archive_holding("Alpha", "9780441013593"))
+        id_b = _preview(c2, _archive_holding("Beta", "9780316769488"))
+
+        report_a = client.post("/api/import/archive/apply",
+                               data={"upload_id": id_a, "mode": "skip"}).json()
+        report_b = c2.post("/api/import/archive/apply",
+                           data={"upload_id": id_b, "mode": "skip"}).json()
+        assert "error" not in report_a and "error" not in report_b
+        assert _titles_in(1) == ["Alpha"]
+        assert _titles_in(2) == ["Beta"]
+        assert _staged_files() == []
+
+
 class TestLegacyEndpointReplaceCovers:
     """0.7.0 behavior change rides the legacy one-shot endpoint too: covers
     on matched items are preserved by default, replaced only with the new
@@ -3945,3 +4076,175 @@ class TestPriceHistoryStaysOut:
         assert report["errors"] == []
         assert report["imported"] == 1
         assert db.execute("SELECT COUNT(*) FROM price_history").fetchone()[0] == 0
+
+
+def _tmp_zips(prefix):
+    """Archive temp files left at the top of DATA_DIR with this prefix."""
+    return sorted(p.name for p in config.DATA_DIR.glob(f"{prefix}*.zip"))
+
+
+def _age_file(path, seconds):
+    then = time.time() - seconds
+    os.utime(path, (then, then))
+
+
+class TestArchiveTempFilesDoNotOutliveTheRequest:
+    """Each archive request owns its temp file and removes it (T1)."""
+
+    def test_a_failed_build_leaves_no_file(self, db, monkeypatch):
+        _seed_full_library(db)
+        real = zipfile.ZipFile.writestr
+
+        def boom(self, name, *args, **kwargs):
+            if name == "library.json":
+                raise RuntimeError("disk full")
+            return real(self, name, *args, **kwargs)
+
+        monkeypatch.setattr(zipfile.ZipFile, "writestr", boom)
+        with pytest.raises(RuntimeError, match="disk full"):
+            build_archive(db)
+        assert _tmp_zips("shelf_archive_") == []
+
+    def test_export_leaves_no_file(self, admin_client, db):
+        _seed_full_library(db)
+        resp = admin_client.get("/api/export/archive")
+        assert resp.status_code == 200
+        assert _tmp_zips("shelf_archive_") == []
+
+    @pytest.mark.parametrize("route", ["/api/import/archive", "/api/import/archive/plan"])
+    def test_import_and_plan_leave_no_file(self, admin_client, db, route):
+        _seed_full_library(db)
+        archive = admin_client.get("/api/export/archive").content
+        for body in (archive, b"not a zip"):
+            resp = admin_client.post(
+                route,
+                files={"file": ("a.zip", io.BytesIO(body), "application/zip")},
+                data={"mode": "skip"},
+            )
+            assert resp.status_code == 200
+            assert _tmp_zips("shelf_import_") == [], body[:9]
+        # The bad upload was refused, not silently accepted.
+        assert resp.json()["error"]
+
+    def test_plan_sweeps_an_old_stray_and_keeps_a_fresh_one(self, admin_client):
+        config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+        stale = config.DATA_DIR / "shelf_import_stale.zip"
+        fresh = config.DATA_DIR / "shelf_import_fresh.zip"
+        stale.write_bytes(b"x")
+        fresh.write_bytes(b"x")
+        _age_file(stale, archive_tmp.STRAY_MAX_AGE_SECONDS + 60)
+        admin_client.post(
+            "/api/import/archive/plan",
+            files={"file": ("a.zip", io.BytesIO(b"not a zip"), "application/zip")},
+            data={"mode": "skip"},
+        )
+        assert not stale.exists()
+        assert fresh.exists()
+
+    def test_export_sweeps_strays_and_is_not_cached(self, admin_client, db):
+        _seed_full_library(db)
+        config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+        stale = config.DATA_DIR / "shelf_archive_stale.zip"
+        stale.write_bytes(b"x")
+        _age_file(stale, archive_tmp.STRAY_MAX_AGE_SECONDS + 60)
+        resp = admin_client.get("/api/export/archive")
+        assert resp.status_code == 200
+        assert resp.headers["cache-control"] == "no-store"
+        assert not stale.exists()
+
+    def test_a_refused_range_leaves_no_file(self, admin_client, db):
+        # A 416 skips a BackgroundTask, so the export unlinks in a finally
+        # around the send instead (G199). Nothing waits for the sweep.
+        _seed_full_library(db)
+        resp = admin_client.get("/api/export/archive", headers={"Range": "bytes=999999999-"})
+        assert resp.status_code == 416
+        assert _tmp_zips("shelf_archive_") == []
+
+
+# ---------------------------------------------------------------------------
+# The manifest names the source library (additive; still version 3)
+# ---------------------------------------------------------------------------
+
+def _manifest_of(path):
+    with zipfile.ZipFile(path) as zf:
+        return json.loads(zf.read("manifest.json"))
+
+
+class TestManifestNamesLibrary:
+    def test_export_writes_the_scopes_library_name(self, db):
+        name = db.execute("SELECT name FROM households WHERE id = 1").fetchone()["name"]
+        manifest = _manifest_of(build_archive(db))
+        assert manifest["library"] == name
+        assert manifest["version"] == 3
+
+    def test_second_library_export_carries_its_own_name(self):
+        from app import household
+        from app.database import get_db
+        with household.household_scope(None), get_db() as conn:
+            conn.execute("INSERT INTO households (id, name) VALUES (2, 'Second')")
+        with household.household_scope(2), get_db() as conn:
+            assert _manifest_of(build_archive(conn))["library"] == "Second"
+
+    def test_no_scope_omits_the_key(self):
+        from app import household
+        from app.database import get_db
+        with household.household_scope(None), get_db() as conn:
+            manifest = _manifest_of(build_archive(conn))
+        assert "library" not in manifest
+
+    def test_plan_returns_source_library_outside_the_plan(self, admin_client, db):
+        from app.services import import_staging
+        name = db.execute("SELECT name FROM households WHERE id = 1").fetchone()["name"]
+        zpath = build_archive(db)
+        resp = admin_client.post(
+            "/api/import/archive/plan",
+            files={"file": ("a.zip", io.BytesIO(zpath.read_bytes()), "application/zip")},
+            data={"mode": "skip"},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["source_library"] == name
+        uid = db.execute("SELECT id FROM users WHERE username = 'admin'").fetchone()["id"]
+        saved = import_staging.load_plan(body["upload_id"], 1, uid)
+        assert saved is not None and "source_library" not in saved
+
+    def test_plan_on_an_archive_without_the_key_is_none(self, admin_client, tmp_path):
+        manifest = json.dumps({"format": "shelf-archive", "version": 3,
+                               "exported_at": "2026-08-18T00:00:00Z",
+                               "app_version": None, "counts": {}})
+        zpath = _write_zip(tmp_path / "v3.zip", [], manifest=manifest)
+        resp = admin_client.post(
+            "/api/import/archive/plan",
+            files={"file": ("a.zip", io.BytesIO(zpath.read_bytes()), "application/zip")},
+            data={"mode": "skip"},
+        )
+        assert resp.status_code == 200
+        assert resp.json()["source_library"] is None
+
+    def test_a_v3_reader_ignores_the_key_on_import(self, db):
+        # Export a library whose manifest names it, empty that library, then
+        # import the archive back: every item lands, so the reader neither
+        # refuses nor skips anything for the added `library` key.
+        from app import household
+        from app.database import get_db
+        _seed_full_library(db)
+        db.commit()
+        zpath = build_archive(db)
+        manifest = _manifest_of(zpath)
+        assert "library" in manifest and manifest["version"] == 3
+        exported = manifest["counts"]["items"]
+        assert exported >= 1
+        with household.household_scope(None), get_db() as conn:
+            for table in ("checkouts", "reading_log", "item_tags", "item_copies",
+                          "valuation_history", "items", "locations", "tags",
+                          "borrowers", "series_meta"):
+                conn.execute(f"DELETE FROM {table}")
+        with read_archive(zpath) as reader, get_db() as conn:
+            report = merge_archive(conn, reader, mode="skip")
+        assert report["errors"] == [], report
+        assert report["imported"] == exported, report
+        with get_db() as conn:
+            row = conn.execute(
+                "SELECT authors, isbn FROM items_live WHERE title = 'Dune'").fetchone()
+        assert row is not None
+        assert (row["authors"], row["isbn"]) == ("Frank Herbert", "9780441013593")

@@ -33,7 +33,29 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
-### After upgrading to X.Y.Z
+### After upgrading to 0.107.0
+
+**Each library's portable archive is kept apart from every other.** No
+migration runs, and there is nothing to do. See
+[Portable archive](#3-portable-archive).
+
+- **Two library owners can export and import at the same time.** Each export
+  and each upload is written to its own temp file, so neither sees the other's
+  archive.
+- **A preview belongs to the person and the library that made it.** Switch to
+  another library before you press Import, and Shelf says the preview expired:
+  upload the archive again. Each person has one preview at a time in each
+  library. A preview made before the upgrade also reads as expired.
+- **The preview names the library an archive was exported from**, when the
+  archive says. The name is a label only. An import always goes into your
+  active library.
+- **The archive format is still version 3.** A Shelf that reads version 3
+  imports a new archive and ignores the library name.
+- **Old temp files go by themselves.** A `shelf_archive_tmp.zip` or
+  `shelf_import_tmp.zip` left in `data/` is deleted by a later archive
+  export or import once it is six hours old.
+
+### After upgrading to 0.106.0
 
 **Eight migrations run.** One adds an empty table for proxy sign-in, two
 add the empty rating columns described under **New: ratings** below, and five
@@ -749,6 +771,13 @@ data even for a feature that is off on the receiving server. It is the safe way 
 a new server or hand your library to someone else, and it imports with a
 preview step that shows what's new, what's already there and how duplicates
 were matched. See [Import & export](user-guide/import-and-export.md).
+**An archive names the library it was exported from**, and the preview shows
+that name. It is a label only: an import always goes into the library you are
+looking at. **A preview belongs to the person and the library that made it.**
+Each person has one preview at a time in each library, and a preview made in
+another library reads as expired. Every export and every upload has its own
+temp file, so two owners can export and import at the same time without
+seeing each other's archive.
 **An archive carries the location tree**, with each location's own name, its
 parent and its order, so nested locations arrive nested. **It carries the
 custom game platforms its games use**, and no other platforms. Importing adds

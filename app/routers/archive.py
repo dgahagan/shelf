@@ -5,15 +5,15 @@ contract."""
 
 import logging
 from datetime import datetime
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import FileResponse
-from starlette.background import BackgroundTask
 
 from app import i18n
-from app import config
 from app.auth import require_role
 from app.database import get_db
+from app.services import archive_tmp
 from app.services import import_staging
 from app.services.archive import (
     ArchiveError,
@@ -23,6 +23,7 @@ from app.services.archive import (
     apply_plan,
     build_archive,
     import_tmp_path,
+    library_label,
     merge_archive,
     normalize_selection,
     plan_archive,
@@ -68,17 +69,41 @@ def _refusal(message: str) -> dict:
     }
 
 
+class _SelfRemovingFileResponse(FileResponse):
+    """A FileResponse that unlinks its file once the response ends, however
+    it ends: sent in full, refused with 416 or 400 on a bad Range, or cut
+    short by a client that went away. A `BackgroundTask` runs only after a
+    full send, so it misses the last two (G199). The `pathsend` extension is
+    withheld because it hands the server a path to read *after* this call
+    returns, when the file is already gone."""
+
+    async def __call__(self, scope, receive, send):
+        extensions = scope.get("extensions") or {}
+        if "http.response.pathsend" in extensions:
+            scope = {**scope, "extensions": {
+                k: v for k, v in extensions.items() if k != "http.response.pathsend"}}
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            Path(self.path).unlink(missing_ok=True)
+
+
 @router.get("/export/archive")
 async def export_archive(_=Depends(require_role("admin"))):
-    """Download a portable library archive (zip) of the collection."""
+    """Download a portable library archive (zip) of the collection.
+
+    The zip is this request's own file, unlinked when the response ends,
+    whether it was sent, refused or abandoned. Only process death leaves it,
+    and the sweep removes it once it is old."""
+    archive_tmp.sweep_stray()
     with get_db() as db:
         archive_path = build_archive(db)
     filename = f"shelf_archive_{datetime.now():%Y%m%d}.zip"
-    return FileResponse(
+    return _SelfRemovingFileResponse(
         str(archive_path),
         filename=filename,
         media_type="application/zip",
-        background=BackgroundTask(archive_path.unlink, missing_ok=True),
+        headers={"Cache-Control": "no-store"},
     )
 
 
@@ -90,6 +115,7 @@ async def import_archive(request: Request, user=Depends(require_role("admin"))):
     app.services.archive.merge_archive; this stays a thin upload/dispatch
     layer. `replace_covers` is the one behavior-change knob added in 0.7.0:
     off by default, same as the /plan+/apply flow."""
+    archive_tmp.sweep_stray()
     form = await request.form()
     mode = form.get("mode", "skip")
     if mode not in ("skip", "update"):
@@ -106,12 +132,11 @@ async def import_archive(request: Request, user=Depends(require_role("admin"))):
             f"Archive is too large (max {MAX_IMPORT_UPLOAD_SIZE // (1024 * 1024)} MB)."
         )
 
-    # Resolved at call time (config.DATA_DIR), not a frozen module-level
-    # import — see import_tmp_path()'s docstring for why.
+    # This request's own file (archive_tmp); the write sits inside the try,
+    # so a failed write leaves nothing behind either.
     tmp_path = import_tmp_path()
-    config.DATA_DIR.mkdir(parents=True, exist_ok=True)
-    tmp_path.write_bytes(content)
     try:
+        tmp_path.write_bytes(content)
         with read_archive(tmp_path) as reader:
             with get_db() as db:
                 return merge_archive(
@@ -148,16 +173,17 @@ async def plan_archive_import(request: Request, user=Depends(require_role("admin
         )
 
     import_staging.sweep_expired()
+    archive_tmp.sweep_stray()
 
-    # Same shared tmp path the legacy endpoint uses — validation happens
-    # against a real file on disk (read_archive takes a Path), not the raw
-    # bytes, so this reuses that rail exactly rather than re-implementing
-    # it against an in-memory buffer.
+    # This request's own temp file (archive_tmp), as on the legacy endpoint —
+    # validation runs against a real file on disk (read_archive takes a
+    # Path), not the raw bytes, so this reuses that rail exactly rather than
+    # re-implementing it against an in-memory buffer.
     tmp_path = import_tmp_path()
-    config.DATA_DIR.mkdir(parents=True, exist_ok=True)
-    tmp_path.write_bytes(content)
     try:
+        tmp_path.write_bytes(content)
         with read_archive(tmp_path) as reader:
+            source_library = library_label(reader.manifest)
             with get_db() as db:
                 plan = plan_archive(
                     db, reader, mode=mode,
@@ -170,9 +196,11 @@ async def plan_archive_import(request: Request, user=Depends(require_role("admin
 
     # Only a validated upload reaches here — stage the raw bytes (not the
     # tmp file, which is already gone) and persist the plan alongside them.
-    upload_id = import_staging.stage(content)
+    # Bound to the request's active library and user — the same pair
+    # get_db() scoped the plan to, so /apply resolves rows in this library.
+    upload_id = import_staging.stage(content, user["household_id"], user["id"])
     import_staging.save_plan(upload_id, plan)
-    return {"upload_id": upload_id, "plan": plan}
+    return {"upload_id": upload_id, "plan": plan, "source_library": source_library}
 
 
 @router.post("/import/archive/apply")
@@ -191,9 +219,13 @@ async def apply_archive_import(request: Request, user=Depends(require_role("admi
     upload_id = form.get("upload_id") or ""
 
     import_staging.sweep_expired()
+    archive_tmp.sweep_stray()
 
-    zip_path = import_staging.staged_path(upload_id)
-    plan = import_staging.load_plan(upload_id)
+    # The pair is the request's active library and user, the same values
+    # get_db() scopes the plan and the apply to (G174, G194). Another pair's
+    # upload reads as expired, before the try whose finally consumes it.
+    zip_path = import_staging.staged_path(upload_id, user["household_id"], user["id"])
+    plan = import_staging.load_plan(upload_id, user["household_id"], user["id"])
     if zip_path is None or plan is None:
         return _refusal(_PREVIEW_EXPIRED)
 

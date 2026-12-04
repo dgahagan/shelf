@@ -907,17 +907,17 @@ msgstr "已有 %(max)s 个令牌，请先撤销一个"
 msgid "Token not found"
 msgstr "找不到该令牌"
 
-#: app/routers/archive.py:96 app/routers/archive.py:138
-#: app/routers/archive.py:190
+#: app/routers/archive.py:105 app/routers/archive.py:146
+#: app/routers/archive.py:201
 msgid "Invalid import mode"
 msgstr "无效的导入模式"
 
-#: app/routers/archive.py:101 app/routers/archive.py:142
+#: app/routers/archive.py:110 app/routers/archive.py:150
 #: app/routers/items_csv.py:113 app/routers/settings.py:501
 msgid "No file uploaded"
 msgstr "未上传文件"
 
-#: app/routers/archive.py:204
+#: app/routers/archive.py:219
 msgid "This plan was reviewed under a different mode — preview it again."
 msgstr "此计划是在另一种模式下审阅的——请重新预览。"
 
@@ -1994,178 +1994,178 @@ msgstr "估值失败——请查看服务器日志"
 msgid "Invalid visibility: %(value)r"
 msgstr ""
 
-#: app/services/archive_reader.py:229
+#: app/services/archive_reader.py:246
 msgid "library.json inside the archive has the wrong shape (a location is not an object)."
 msgstr ""
 
-#: app/services/archive_reader.py:234
+#: app/services/archive_reader.py:251
 msgid "library.json inside the archive has the wrong shape (a location has no name)."
 msgstr ""
 
-#: app/services/archive_reader.py:243
+#: app/services/archive_reader.py:260
 #, python-format
 msgid "The archive's location \"%(name)s\" has a sort order that is not a whole number."
 msgstr ""
 
-#: app/services/archive_reader.py:247
+#: app/services/archive_reader.py:264
 #, python-format
 msgid "The archive's location \"%(name)s\" has a sort order that is out of range."
 msgstr ""
 
-#: app/services/archive_reader.py:257
+#: app/services/archive_reader.py:274
 #, python-format
 msgid "The archive's location \"%(name)s\" carries only one of label and parent."
 msgstr ""
 
-#: app/services/archive_reader.py:262
+#: app/services/archive_reader.py:279
 #, python-format
 msgid "The archive's location \"%(name)s\" has no label."
 msgstr ""
 
-#: app/services/archive_reader.py:265
+#: app/services/archive_reader.py:282
 #, python-format
 msgid "The archive's location \"%(name)s\" has a parent that is not a name."
 msgstr ""
 
-#: app/services/archive_reader.py:276
+#: app/services/archive_reader.py:293
 #, python-format
 msgid "The archive lists the location \"%(name)s\" twice."
 msgstr ""
 
-#: app/services/archive_reader.py:291
+#: app/services/archive_reader.py:308
 #, python-format
 msgid "The archive's location \"%(name)s\" names a parent the archive does not list."
 msgstr ""
 
-#: app/services/archive_reader.py:307
+#: app/services/archive_reader.py:324
 #, python-format
 msgid "The archive's location \"%(name)s\" is its own ancestor."
 msgstr ""
 
-#: app/services/archive_reader.py:324
+#: app/services/archive_reader.py:341
 #, python-format
 msgid "The archive's location \"%(name)s\" does not match its parent and label."
 msgstr ""
 
-#: app/services/archive_reader.py:348
+#: app/services/archive_reader.py:365
 msgid "library.json inside the archive has the wrong shape (game_platforms is not a list)."
 msgstr ""
 
-#: app/services/archive_reader.py:355
+#: app/services/archive_reader.py:372
 msgid "library.json inside the archive has the wrong shape (a game platform is not an object)."
 msgstr ""
 
-#: app/services/archive_reader.py:360
+#: app/services/archive_reader.py:377
 msgid "library.json inside the archive has the wrong shape (a game platform has no slug)."
 msgstr ""
 
-#: app/services/archive_reader.py:365
+#: app/services/archive_reader.py:382
 #, python-format
 msgid "The archive's game platform \"%(slug)s\" has no name."
 msgstr ""
 
-#: app/services/archive_reader.py:372
+#: app/services/archive_reader.py:389
 #, python-format
 msgid "The archive's game platform \"%(slug)s\" has a sort order that is not a whole number."
 msgstr ""
 
-#: app/services/archive_reader.py:376
+#: app/services/archive_reader.py:393
 #, python-format
 msgid "The archive's game platform \"%(slug)s\" has a sort order that is out of range."
 msgstr ""
 
-#: app/services/archive_reader.py:380
+#: app/services/archive_reader.py:397
 #, python-format
 msgid "The archive lists the game platform \"%(slug)s\" twice."
 msgstr ""
 
-#: app/services/archive_reader.py:444
+#: app/services/archive_reader.py:461
 msgid "The uploaded file could not be read."
 msgstr "无法读取上传的文件。"
 
-#: app/services/archive_reader.py:446
+#: app/services/archive_reader.py:463
 msgid "Archive is too large (max 500 MB)."
 msgstr "归档过大（最大 500 MB）。"
 
-#: app/services/archive_reader.py:451
+#: app/services/archive_reader.py:468
 msgid "That file is not a zip archive."
 msgstr "该文件不是 zip 压缩包。"
 
-#: app/services/archive_reader.py:477
+#: app/services/archive_reader.py:494
 #, python-format
 msgid "Archive has too many entries (max %(max)s)."
 msgstr ""
 
-#: app/services/archive_reader.py:490
+#: app/services/archive_reader.py:507
 #, python-format
 msgid "Archive contains an %(reason)s — refusing to read it."
 msgstr "归档包含 %(reason)s——拒绝读取。"
 
-#: app/services/archive_reader.py:492
+#: app/services/archive_reader.py:509
 msgid "Archive contains a directory entry — refusing to read it."
 msgstr "归档包含目录条目——拒绝读取。"
 
-#: app/services/archive_reader.py:496
+#: app/services/archive_reader.py:513
 msgid "Archive contains a symlink — refusing to read it."
 msgstr "归档包含符号链接——拒绝读取。"
 
-#: app/services/archive_reader.py:498
+#: app/services/archive_reader.py:515
 msgid "Archive contains duplicate entries — refusing to read it."
 msgstr "归档包含重复条目——拒绝读取。"
 
-#: app/services/archive_reader.py:505 app/services/archive_reader.py:541
+#: app/services/archive_reader.py:522 app/services/archive_reader.py:558
 msgid "Archive is too large when uncompressed."
 msgstr "归档解压后过大。"
 
-#: app/services/archive_reader.py:514
+#: app/services/archive_reader.py:531
 #, python-brace-format
 msgid "That zip is not a Shelf archive (no {} inside)."
 msgstr "该 zip 不是 Shelf 归档（其中没有 {}）。"
 
-#: app/services/archive_reader.py:520
+#: app/services/archive_reader.py:537
 msgid "That zip is not a Shelf portable archive."
 msgstr "该 zip 不是 Shelf 便携归档。"
 
-#: app/services/archive_reader.py:523
+#: app/services/archive_reader.py:540
 msgid "Archive has an unrecognized format version."
 msgstr "归档的格式版本无法识别。"
 
-#: app/services/archive_reader.py:527
+#: app/services/archive_reader.py:544
 #, python-format
 msgid "This archive was made by a newer version of Shelf (format version %(version)s; this instance reads version %(current)s). Upgrade Shelf, then import it again."
 msgstr ""
 
-#: app/services/archive_reader.py:560
+#: app/services/archive_reader.py:577
 #, python-format
 msgid "%(what)s is too large — refusing to read it."
 msgstr ""
 
-#: app/services/archive_reader.py:566
+#: app/services/archive_reader.py:583
 #, python-format
 msgid "%(what)s could not be read — the archive is damaged."
 msgstr ""
 
-#: app/services/archive_reader.py:574
+#: app/services/archive_reader.py:591
 #, python-format
 msgid "%(name)s inside the archive is not valid JSON."
 msgstr ""
 
-#: app/services/archive_reader.py:576
+#: app/services/archive_reader.py:593
 #, python-format
 msgid "%(name)s inside the archive has the wrong shape."
 msgstr ""
 
-#: app/services/archive_reader.py:596
+#: app/services/archive_reader.py:613
 #, python-format
 msgid "library.json inside the archive has the wrong shape (%(key)s is not a list)."
 msgstr ""
 
-#: app/services/archive_reader.py:608
+#: app/services/archive_reader.py:625
 #, python-format
 msgid "library.json inside the archive has the wrong shape (entry %(n)s of %(key)s is not an object)."
 msgstr ""
 
-#: app/services/archive_reader.py:617
+#: app/services/archive_reader.py:634
 #, python-format
 msgid "library.json inside the archive has the wrong shape (the name of entry %(n)s of %(key)s is not text)."
 msgstr ""
@@ -6681,7 +6681,7 @@ msgstr "已推送："
 
 #: app/templates/fragments/hardcover_export.html:39
 #: app/templates/fragments/hardcover_import.html:70
-#: app/templates/fragments/settings/data.html:470
+#: app/templates/fragments/settings/data.html:471
 #: app/templates/fragments/settings/integrations.html:137
 msgid ", Updated:"
 msgstr "，已更新："
@@ -6693,7 +6693,7 @@ msgstr "，未找到："
 #: app/templates/fragments/hardcover_export.html:41
 #: app/templates/fragments/hardcover_import.html:75
 #: app/templates/fragments/settings/data.html:219
-#: app/templates/fragments/settings/data.html:484
+#: app/templates/fragments/settings/data.html:485
 msgid "· Errors:"
 msgstr "· 错误："
 
@@ -6715,7 +6715,7 @@ msgstr "用 Hardcover 数据覆盖已有条目"
 
 #: app/templates/fragments/hardcover_import.html:43
 #: app/templates/fragments/settings/data.html:169
-#: app/templates/fragments/settings/data.html:453
+#: app/templates/fragments/settings/data.html:454
 msgid "Importing..."
 msgstr "正在导入…"
 
@@ -6726,7 +6726,7 @@ msgstr "已添加："
 
 #: app/templates/fragments/hardcover_import.html:70
 #: app/templates/fragments/settings/data.html:205
-#: app/templates/fragments/settings/data.html:470
+#: app/templates/fragments/settings/data.html:471
 #: app/templates/fragments/settings/integrations.html:137
 msgid ", Skipped:"
 msgstr "，已跳过："
@@ -7938,7 +7938,7 @@ msgid "— built from the documented export format — if a row imports wrongly,
 msgstr "——依据公开文档中的导出格式实现——如果某行导入有误，请附上文件的表头行<a href=\"https://github.com/dgahagan/shelf/issues/new/choose\" target=\"_blank\" rel=\"noopener\" class=\"text-shelf-accent2 hover:underline\">提交 issue</a>。·"
 
 #: app/templates/fragments/settings/data.html:205
-#: app/templates/fragments/settings/data.html:470
+#: app/templates/fragments/settings/data.html:471
 msgid "Imported:"
 msgstr "已导入："
 
@@ -8062,68 +8062,72 @@ msgstr "此归档包含"
 msgid "items —"
 msgstr "个条目——"
 
-#: app/templates/fragments/settings/data.html:402
+#: app/templates/fragments/settings/data.html:401
+msgid "Exported from"
+msgstr ""
+
+#: app/templates/fragments/settings/data.html:403
 msgid "Duplicate matching:"
 msgstr "重复项匹配："
 
-#: app/templates/fragments/settings/data.html:402
+#: app/templates/fragments/settings/data.html:403
 msgid ". Title/author matches are a heuristic."
 msgstr "。按标题/作者匹配只是推测。"
 
-#: app/templates/fragments/settings/data.html:407
+#: app/templates/fragments/settings/data.html:408
 msgid "item(s) can't be imported and will be skipped."
 msgstr "个条目无法导入，将被跳过。"
 
-#: app/templates/fragments/settings/data.html:412
+#: app/templates/fragments/settings/data.html:413
 msgid "Include"
 msgstr "包含"
 
-#: app/templates/fragments/settings/data.html:419
+#: app/templates/fragments/settings/data.html:420
 msgid "Update"
 msgstr "更新"
 
-#: app/templates/fragments/settings/data.html:419
+#: app/templates/fragments/settings/data.html:420
 msgid "matched items"
 msgstr "个匹配条目"
 
-#: app/templates/fragments/settings/data.html:423
+#: app/templates/fragments/settings/data.html:424
 msgid "covers (only for items without one)"
 msgstr "个封面（仅限没有封面的条目）"
 
-#: app/templates/fragments/settings/data.html:431
+#: app/templates/fragments/settings/data.html:432
 msgid "reading-log entries"
 msgstr "条阅读记录"
 
-#: app/templates/fragments/settings/data.html:435
+#: app/templates/fragments/settings/data.html:436
 msgid "loans"
 msgstr "条借出记录"
 
-#: app/templates/fragments/settings/data.html:442
+#: app/templates/fragments/settings/data.html:443
 msgid "items already in your library are skipped either way."
 msgstr "个条目已在书库中，无论哪种方式都会跳过。"
 
-#: app/templates/fragments/settings/data.html:445
+#: app/templates/fragments/settings/data.html:446
 msgid "items in your Trash will be restored — they keep their own details, copies and history."
 msgstr "个条目在回收站中，将被恢复——它们会保留各自的详情、实体册和历史记录。"
 
-#: app/templates/fragments/settings/data.html:457
-#: app/templates/fragments/settings/data.html:503
+#: app/templates/fragments/settings/data.html:458
+#: app/templates/fragments/settings/data.html:504
 msgid "Start over"
 msgstr "重新开始"
 
-#: app/templates/fragments/settings/data.html:472
+#: app/templates/fragments/settings/data.html:473
 msgid "· Restored:"
 msgstr "· 已恢复："
 
-#: app/templates/fragments/settings/data.html:475
+#: app/templates/fragments/settings/data.html:476
 msgid "· To Trash:"
 msgstr "· 移入回收站："
 
-#: app/templates/fragments/settings/data.html:478
+#: app/templates/fragments/settings/data.html:479
 msgid "· Covers installed:"
 msgstr "· 已添加封面："
 
-#: app/templates/fragments/settings/data.html:481
+#: app/templates/fragments/settings/data.html:482
 msgid "· Covers replaced:"
 msgstr "· 已替换封面："
 

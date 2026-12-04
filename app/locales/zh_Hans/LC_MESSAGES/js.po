@@ -68,7 +68,7 @@ msgid "checked {date}"
 msgstr "检查于 {date}"
 
 #: static/js/components-item.js:81 static/js/components-item.js:85
-#: static/js/components-item.js:154 static/js/components-settings.js:1046
+#: static/js/components-item.js:154 static/js/components-settings.js:1050
 #: static/js/location-order.js:67
 msgid "Saving…"
 msgstr "正在保存…"
@@ -291,294 +291,294 @@ msgstr "估算藏品价值"
 msgid "Enter API key to valuate"
 msgstr "输入 API 密钥以估值"
 
-#: static/js/components-settings.js:522 static/js/components-settings.js:617
+#: static/js/components-settings.js:522 static/js/components-settings.js:620
 msgid "Import failed"
 msgstr "导入失败"
 
-#: static/js/components-settings.js:585
+#: static/js/components-settings.js:588
 msgid "Preview failed"
 msgstr "预览失败"
 
-#: static/js/components-settings.js:656
+#: static/js/components-settings.js:660
 #, python-brace-format
 msgid "Import {count} item"
 msgstr "导入 {count} 个条目"
 
-#: static/js/components-settings.js:656
+#: static/js/components-settings.js:660
 #, python-brace-format
 msgid "Import {count} items"
 msgstr "导入 {count} 个条目"
 
-#: static/js/components-settings.js:671
+#: static/js/components-settings.js:675
 #, python-brace-format
 msgid "{count} new item"
 msgstr "{count} 个新条目"
 
-#: static/js/components-settings.js:671
+#: static/js/components-settings.js:675
 #, python-brace-format
 msgid "{count} new items"
 msgstr "{count} 个新条目"
 
-#: static/js/components-settings.js:672
+#: static/js/components-settings.js:676
 #, python-brace-format
 msgid "{count} restored from Trash"
 msgstr "{count} 个从回收站恢复"
 
-#: static/js/components-settings.js:679
+#: static/js/components-settings.js:683
 #, python-brace-format
 msgid "{count} new"
 msgstr "{count} 个新增"
 
-#: static/js/components-settings.js:680
+#: static/js/components-settings.js:684
 #, python-brace-format
 msgid "{count} into Trash"
 msgstr "{count} 个移入回收站"
 
-#: static/js/components-settings.js:682
+#: static/js/components-settings.js:686
 #, python-brace-format
 msgid "{count} already in your library (skipped)"
 msgstr "{count} 个已在书库中（跳过）"
 
-#: static/js/components-settings.js:683
+#: static/js/components-settings.js:687
 #, python-brace-format
 msgid "{count} to update"
 msgstr "{count} 个待更新"
 
-#: static/js/components-settings.js:684
+#: static/js/components-settings.js:688
 #, python-brace-format
 msgid "{count} to restore from Trash"
 msgstr "{count} 个待从回收站恢复"
 
-#: static/js/components-settings.js:692
+#: static/js/components-settings.js:696
 #, python-brace-format
 msgid "{count} matched by title/author"
 msgstr "{count} 个按标题/作者匹配"
 
-#: static/js/components-settings.js:693
+#: static/js/components-settings.js:697
 #, python-brace-format
 msgid "{count} by ISBN"
 msgstr "{count} 个按 ISBN 匹配"
 
-#: static/js/components-settings.js:694
+#: static/js/components-settings.js:698
 #, python-brace-format
 msgid "{count} by UPC"
 msgstr ""
 
-#: static/js/components-settings.js:703
+#: static/js/components-settings.js:707
 #, python-brace-format
 msgid "{count} cover"
 msgstr "{count} 个封面"
 
-#: static/js/components-settings.js:703
+#: static/js/components-settings.js:707
 #, python-brace-format
 msgid "{count} covers"
 msgstr "{count} 个封面"
 
-#: static/js/components-settings.js:704
+#: static/js/components-settings.js:708
 #, python-brace-format
 msgid "{count} new series"
 msgstr "{count} 个新系列"
 
-#: static/js/components-settings.js:705
+#: static/js/components-settings.js:709
 #, python-brace-format
 msgid "{count} new location"
 msgstr "{count} 个新位置"
 
-#: static/js/components-settings.js:705
+#: static/js/components-settings.js:709
 #, python-brace-format
 msgid "{count} new locations"
 msgstr "{count} 个新位置"
 
-#: static/js/components-settings.js:706
+#: static/js/components-settings.js:710
 #, python-brace-format
 msgid "{count} new tag"
 msgstr "{count} 个新标签"
 
-#: static/js/components-settings.js:706
+#: static/js/components-settings.js:710
 #, python-brace-format
 msgid "{count} new tags"
 msgstr "{count} 个新标签"
 
-#: static/js/components-settings.js:707
+#: static/js/components-settings.js:711
 #, python-brace-format
 msgid "{count} new borrower"
 msgstr "{count} 个新借阅人"
 
-#: static/js/components-settings.js:707
+#: static/js/components-settings.js:711
 #, python-brace-format
 msgid "{count} new borrowers"
 msgstr "{count} 个新借阅人"
 
-#: static/js/components-settings.js:708
+#: static/js/components-settings.js:712
 #, python-brace-format
 msgid "{count} reading-log entry"
 msgstr "{count} 条阅读记录"
 
-#: static/js/components-settings.js:708
+#: static/js/components-settings.js:712
 #, python-brace-format
 msgid "{count} reading-log entries"
 msgstr "{count} 条阅读记录"
 
-#: static/js/components-settings.js:709
+#: static/js/components-settings.js:713
 #, python-brace-format
 msgid "{count} loan"
 msgstr "{count} 条借出记录"
 
-#: static/js/components-settings.js:709
+#: static/js/components-settings.js:713
 #, python-brace-format
 msgid "{count} loans"
 msgstr "{count} 条借出记录"
 
-#: static/js/components-settings.js:710
+#: static/js/components-settings.js:714
 #, python-brace-format
 msgid "Plus {list}."
 msgstr "另有 {list}。"
 
-#: static/js/components-settings.js:728
+#: static/js/components-settings.js:732
 #, python-brace-format
 msgid "These games are skipped because this server lacks their platform — a server admin must add it: {list}."
 msgstr ""
 
-#: static/js/components-settings.js:731
+#: static/js/components-settings.js:735
 #, python-brace-format
 msgid "New game platforms: {list}."
 msgstr ""
 
-#: static/js/components-settings.js:739
+#: static/js/components-settings.js:743
 #, python-brace-format
 msgid "Replace {count} existing cover"
 msgstr "替换 {count} 个现有封面"
 
-#: static/js/components-settings.js:739
+#: static/js/components-settings.js:743
 #, python-brace-format
 msgid "Replace {count} existing covers"
 msgstr "替换 {count} 个现有封面"
 
-#: static/js/components-settings.js:739
+#: static/js/components-settings.js:743
 msgid "Replace existing covers"
 msgstr "替换现有封面"
 
-#: static/js/components-settings.js:748
+#: static/js/components-settings.js:752
 #, python-brace-format
 msgid "{count} valuation-history row (not mergeable — this library already has valuation history)"
 msgstr "{count} 条估值历史记录（无法合并——此书库已有估值历史）"
 
-#: static/js/components-settings.js:749
+#: static/js/components-settings.js:753
 #, python-brace-format
 msgid "{count} valuation-history rows (not mergeable — this library already has valuation history)"
 msgstr "{count} 条估值历史记录（无法合并——此书库已有估值历史）"
 
-#: static/js/components-settings.js:751
+#: static/js/components-settings.js:755
 #, python-brace-format
 msgid "{count} valuation-history row"
 msgstr "{count} 条估值历史记录"
 
-#: static/js/components-settings.js:751
+#: static/js/components-settings.js:755
 #, python-brace-format
 msgid "{count} valuation-history rows"
 msgstr "{count} 条估值历史记录"
 
-#: static/js/components-settings.js:758
+#: static/js/components-settings.js:762
 #, python-brace-format
 msgid "{count} new item not imported (deselected)"
 msgstr "{count} 个新条目未导入（未选中）"
 
-#: static/js/components-settings.js:758
+#: static/js/components-settings.js:762
 #, python-brace-format
 msgid "{count} new items not imported (deselected)"
 msgstr "{count} 个新条目未导入（未选中）"
 
-#: static/js/components-settings.js:759
+#: static/js/components-settings.js:763
 #, python-brace-format
 msgid "{count} item not updated (deselected)"
 msgstr "{count} 个条目未更新（未选中）"
 
-#: static/js/components-settings.js:759
+#: static/js/components-settings.js:763
 #, python-brace-format
 msgid "{count} items not updated (deselected)"
 msgstr "{count} 个条目未更新（未选中）"
 
-#: static/js/components-settings.js:760
+#: static/js/components-settings.js:764
 #, python-brace-format
 msgid "{count} cover not installed (deselected)"
 msgstr "{count} 个封面未添加（未选中）"
 
-#: static/js/components-settings.js:760
+#: static/js/components-settings.js:764
 #, python-brace-format
 msgid "{count} covers not installed (deselected)"
 msgstr "{count} 个封面未添加（未选中）"
 
-#: static/js/components-settings.js:761
+#: static/js/components-settings.js:765
 #, python-brace-format
 msgid "Reading log: {count} row not imported (deselected)"
 msgstr "阅读记录：{count} 条未导入（未选中）"
 
-#: static/js/components-settings.js:761
+#: static/js/components-settings.js:765
 #, python-brace-format
 msgid "Reading log: {count} rows not imported (deselected)"
 msgstr "阅读记录：{count} 条未导入（未选中）"
 
-#: static/js/components-settings.js:762
+#: static/js/components-settings.js:766
 #, python-brace-format
 msgid "Loans: {count} row not imported (deselected)"
 msgstr "借出记录：{count} 条未导入（未选中）"
 
-#: static/js/components-settings.js:762
+#: static/js/components-settings.js:766
 #, python-brace-format
 msgid "Loans: {count} rows not imported (deselected)"
 msgstr "借出记录：{count} 条未导入（未选中）"
 
-#: static/js/components-settings.js:763
+#: static/js/components-settings.js:767
 #, python-brace-format
 msgid "Valuation history: {count} row not imported (deselected)"
 msgstr "估值历史：{count} 条未导入（未选中）"
 
-#: static/js/components-settings.js:763
+#: static/js/components-settings.js:767
 #, python-brace-format
 msgid "Valuation history: {count} rows not imported (deselected)"
 msgstr "估值历史：{count} 条未导入（未选中）"
 
-#: static/js/components-settings.js:769
+#: static/js/components-settings.js:773
 #, python-brace-format
 msgid "{count} item changed between the preview and the import, and was left alone."
 msgstr "{count} 个条目在预览和导入之间发生了变化，已保持原样。"
 
-#: static/js/components-settings.js:770
+#: static/js/components-settings.js:774
 #, python-brace-format
 msgid "{count} items changed between the preview and the import, and were left alone."
 msgstr "{count} 个条目在预览和导入之间发生了变化，已保持原样。"
 
-#: static/js/components-settings.js:798
+#: static/js/components-settings.js:802
 msgid "Restore failed"
 msgstr "恢复失败"
 
-#: static/js/components-settings.js:873
+#: static/js/components-settings.js:877
 #, python-brace-format
 msgid "Delete user {name}?"
 msgstr "要删除用户 {name} 吗？"
 
-#: static/js/components-settings.js:928
+#: static/js/components-settings.js:932
 msgid "Never"
 msgstr "从未"
 
-#: static/js/components-settings.js:940
+#: static/js/components-settings.js:944
 msgid "Copied"
 msgstr "已复制"
 
-#: static/js/components-settings.js:940
+#: static/js/components-settings.js:944
 msgid "Copy"
 msgstr "复制"
 
-#: static/js/components-settings.js:963 static/js/components-settings.js:1003
+#: static/js/components-settings.js:967 static/js/components-settings.js:1007
 #, python-brace-format
 msgid "Revoke token {name}?"
 msgstr "撤销令牌 {name}？"
 
-#: static/js/components-settings.js:1067
+#: static/js/components-settings.js:1071
 msgid "Could not refresh feature settings"
 msgstr "无法刷新功能设置"
 
-#: static/js/components-settings.js:1083
+#: static/js/components-settings.js:1087
 msgid "Could not save feature settings"
 msgstr "无法保存功能设置"
 

@@ -461,8 +461,22 @@ an item.
 Covers come from the zip, so a 2,000-item import doesn't make 2,000
 requests to Open Library.
 
-An archive from a newer Shelf than yours is refused with a clear message —
-upgrade first. An archive from an older Shelf still imports: one written
+When the archive names the library it was exported from, the preview shows
+it as **Exported from** and the name. The name is only a label. An import
+always goes into the library you are looking at.
+
+A preview belongs to you and to the library you made it in. If you switch
+to another library before you apply it, Shelf says the preview expired:
+upload the archive again. You have one preview at a time in each library,
+and a new upload replaces it. Another person's preview, or your own in
+another library, is not touched, so two owners can preview and import at
+the same time.
+
+An archive in a newer format than your Shelf reads is refused with a clear
+message — upgrade first. Not every release of Shelf changes the format. An
+archive that names its library is still format 3, so a Shelf that reads
+format 3 imports it and ignores the name. An archive from an older Shelf
+still imports: one written
 before archives carried Trash imports with every item live, and one written
 before archives carried the location tree and private items imports with
 flat locations and every item visible.

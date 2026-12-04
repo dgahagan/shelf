@@ -32,9 +32,10 @@ building it. *Exploring* means the idea is accepted but the shape is not.
   user list. This one builds on the account rework in *Multi-user & households*,
   so it follows that work.
 
-If what you actually need is your reverse proxy handling the login (Authelia,
-Authentik and friends), **trusted proxy-header auth** is planned too, as its
-own piece of work, and is likely to arrive before full OIDC.
+- **Sign-in by your reverse proxy — shipped in 0.106.0.** If your proxy
+  already handles the login (Authelia, Authentik and friends), Shelf can sign
+  people in from the header it sends. See
+  [HTTPS and reverse proxies](https-and-reverse-proxy.md#sign-in-by-your-proxy-authelia-authentik).
 
 ## Multi-user & households
 
@@ -54,10 +55,14 @@ chosen people at chosen access levels.
 - **Per-user state — shipped.** Each person keeps their own reading status,
   Hardcover account and notifications, instead of one set per library; and
   each Audiobookshelf library syncs into the one library you choose.
-- **Sharing between libraries.** Individual items and whole locations
-  marked private so they never appear to an outside viewer, borrow requests
-  with a lending ledger, wishlists visible for gift-buying with secret claims,
-  and "who owns this?" search across the libraries you can see.
+- **Sharing between libraries — partly shipped in 0.106.0.** Items marked
+  private so a library's viewers never see them, search across all your
+  libraries with an "Also in …" note when you scan, and borrow requests with a
+  Borrowing page listing your requests and loans in every library. Each
+  library's notifications now go to its own people. See
+  [Lending → Borrow requests](user-guide/lending.md#borrow-requests).
+- **Still to come.** Whole locations marked private, and wishlists visible
+  for gift-buying with secret claims.
 
 ## More sources and languages
 
@@ -104,11 +109,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.106.0](https://github.com/dgahagan/shelf/releases/tag/v0.106.0) | **Ask to borrow from another library, search all your libraries, rate what you read, and hide an item from viewers.** Each library's notifications now go to its own people, sign-in can come from your reverse proxy, Trash restores many items at once, and archives keep your location tree. A label-sheet fix from @sudo-rpaisley. |
 | [0.105.0](https://github.com/dgahagan/shelf/releases/tag/v0.105.0) | **Change label stock and starting position on the printable sheet**, plus three corrections: Cover Review counts items with a blank cover path, a bulk update reports how many items it actually changed, and Upcoming hides Series controls when Series is off. All four from @sudo-rpaisley. |
 | [0.104.0](https://github.com/dgahagan/shelf/releases/tag/v0.104.0) | **One Shelf library per Audiobookshelf library.** On a server with several libraries, each Audiobookshelf library now syncs into the one a server admin picks, rather than into all of them, and cross-format links never join two libraries. A server with one library sees no change. |
 | [0.103.0](https://github.com/dgahagan/shelf/releases/tag/v0.103.0) | **Your own reading status, Hardcover account and notifications; filter Browse by several media types.** Each member of a library keeps their own status, dates and reading history, connects their own Hardcover account, and gets loan reminders at their own address on the new Account page. Browse filters by several media types at once, from @sudo-rpaisley. |
 | [0.102.0](https://github.com/dgahagan/shelf/releases/tag/v0.102.0) | **More than one library on a server, invite links, and a library switcher.** A server admin creates a library and hands its owner a one-time invite link; owners invite members and viewers from the new Sharing page, and anyone in two libraries switches between them from the account menu. Roles now belong to each library, with running the server split out as a server-admin flag. |
-| [0.100.0](https://github.com/dgahagan/shelf/releases/tag/v0.100.0) | **Crossref fills a magazine's title when the ISSN Portal has none, and the groundwork for households.** A periodical scan now finds the publication through Crossref after a genuine Portal miss. Underneath, every row of your collection now belongs to a library, the first step toward several private libraries on one server; nothing you see changes. From @sudo-rpaisley. |
 ---
 
 ## Suggesting something

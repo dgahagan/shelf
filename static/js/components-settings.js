@@ -539,6 +539,7 @@ document.addEventListener('alpine:init', function () {
             plan: false,
             planMode: 'skip',
             uploadId: '',
+            sourceLibrary: '',
             errorMessage: '',
             importResult: false,
             deselectedLines: [],
@@ -565,6 +566,7 @@ document.addEventListener('alpine:init', function () {
                 this.planning = true;
                 this.errorMessage = '';
                 this.importResult = false;
+                this.sourceLibrary = '';
                 fetch(shelfUrl('/api/import/archive/plan'), {
                     method: 'POST',
                     body: new FormData(e.target),
@@ -577,6 +579,7 @@ document.addEventListener('alpine:init', function () {
                         self.plan = d.plan;
                         self.planMode = d.plan.mode;
                         self.uploadId = d.upload_id;
+                        self.sourceLibrary = d.source_library || '';
                         self.resetSelection();
                         self.step = 2;
                     })
@@ -626,6 +629,7 @@ document.addEventListener('alpine:init', function () {
                 this.step = 1;
                 this.plan = false;
                 this.uploadId = '';
+                this.sourceLibrary = '';
                 this.importResult = false;
                 this.deselectedLines = [];
                 this.errorMessage = '';

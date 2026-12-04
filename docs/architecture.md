@@ -997,6 +997,9 @@ facade: `archive_format` (the format contract), `archive_reader`,
 writes) and `archive_history` (the reading-log, checkout and valuation-history
 merges `apply_plan` runs after its item loop; it never imports
 `archive_apply`, and reaches the run's savepoint through the run it is passed).
+Outside that chain, `archive_tmp` (imports only `app.config`) creates each
+request's temp zip and sweeps stray ones; see **Archive requests are isolated
+from each other** below.
 The reader takes no database, because it is the trust boundary for an
 untrusted file (`tests/test_archive_modules.py` pins that). It refuses an
 archive whose library lists hold an entry that is not a JSON object, or a tag,
@@ -1027,6 +1030,51 @@ The archive's library keys are a closed list (`_LIBRARY_KEYS`, plus
 `duplicate_dismissals`, the audit tables, the music release tables, the
 periodical tables and `borrow_requests` travel only in a database backup
 (`GOTCHAS.md` G147).
+The manifest's optional `library` key, the exporting library's name, ships
+without a bump because it changes no import's meaning. It is
+display-only (`archive_reader.library_label`, trimmed and capped at 100
+characters), the plan route returns it as `source_library` for the preview,
+and an import always lands in the requester's own scope. An export with no
+`households` row writes no key (G87).
+
+**Archive requests are isolated from each other, and so are libraries.** The
+invariant: no archive request reads a file, or a staged preview, that another
+library's request or another person's wrote. Two halves hold it.
+
+- **Each request has its own temp file.** An export builds its zip on disk so
+  it can stream every cover, and an import writes the upload to disk because
+  `read_archive` takes a path. `archive_tmp.new_tmp_zip` creates each one in
+  `DATA_DIR` with `tempfile.mkstemp`: an exclusive create, mode 0600, a random
+  name with the prefix `shelf_archive_` or `shelf_import_`. The files once had
+  one fixed name each, so two requests in flight (two libraries, or one owner
+  in two tabs) wrote the same file and one could stream or read the other's
+  library. A name per library would still race inside one library, so the
+  name is per request. Every route unlinks its file in a `finally`: the
+  export around the response's send, so a 416 for an unsatisfiable range or a
+  client gone mid-send removes it too, and it answers `Cache-Control:
+  no-store`; the import routes around the read. Only a killed process leaves
+  its file. So all four archive routes (export, the
+  legacy import, plan and apply) first run `archive_tmp.sweep_stray()`. It
+  deletes prefixed `.zip` files at the top level of `DATA_DIR` that are older
+  than 6 hours (`STRAY_MAX_AGE_SECONDS`), skips symlinks and subdirectories,
+  and ignores an error on one file. The old fixed names match the prefixes,
+  so a leftover from before goes too.
+- **A staged preview is bound to its library and user.** `import_staging`
+  writes `<upload_id>.plan.json` as an envelope, `{"owner": {"household_id",
+  "user_id"}, "plan"}`. Both reads, `staged_path` and `load_plan`, take the
+  asking pair and return `None` unless it equals the recorded one; a `None`
+  on either side never matches. `/apply` answers a mismatch exactly as it
+  answers an expired upload ("Preview expired — upload the archive again."),
+  so another user cannot learn that a preview exists, and an owner who
+  switched library is told to preview again. `stage` evicts only the same
+  pair's earlier upload: one preview per person per library, not one per
+  server. A file it cannot attribute is left to the 30-minute TTL sweep, and
+  a pre-upgrade bare plan reads as expired.
+
+The database backup still writes one fixed temp name (`shelf_backup.db`, in
+`settings._vacuum_backup`). That is safe because only a server admin can take
+one, and it holds the whole server rather than one library, so there is no
+other library's request for it to leak into.
 
 **Each archive record imports whole or not at all.** The plan matches a record
 to a live item exactly on ISBN, then on UPC (the key the insert funnel's
@@ -3146,6 +3194,13 @@ through `/api/v1/items/{id}/cover`, which looks the item up in `items_live`
 (so a private item is a 404 there too) and serves only what
 `covers.cover_file` validates; the bearer is never read on
 `/covers/` itself.
+
+**A portable archive never crosses between libraries.** Every export and
+every import upload is written to its own `mkstemp` file (mode 0600, random
+name), and a staged import preview is bound to the library and user that made
+it, checked on both reads; a mismatch is refused as expired. A stray file is
+swept after 6 hours by the next archive request. See **Archive requests are
+isolated from each other** under [Data](#data).
 
 **The URL sub-path is configuration, never request data.** `SHELF_BASE_PATH`
 is read once at startup and refused unless it is built from `A–Z a–z 0–9 . _

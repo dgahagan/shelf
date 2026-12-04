@@ -6,6 +6,45 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.107.0] - 2026-12-04
+
+A portable archive could reach the wrong library. Shelf wrote every archive
+export and every archive upload to one fixed temp file shared by the whole
+server. When two library owners exported or imported at the same moment, one
+could download the other's library or import it into their own. An upload
+waiting for its preview to be confirmed was likewise held in one slot, and
+anyone able to import could apply it. This release keeps every library's
+archive apart.
+
+### Added
+
+- **The import preview names the library an archive came from.** Previewing
+  an archive now shows **Exported from** and the library's name, when the
+  archive records one. The name is a label only: an import always goes into
+  the library you are in. An archive from an earlier Shelf shows no name.
+  See [Import and export](docs/user-guide/import-and-export.md).
+
+### Changed
+
+- **A preview belongs to the person and the library that made it.** If you
+  switch to another library before you press Import, or someone else tries to
+  apply your preview, Shelf says **Preview expired — upload the archive
+  again** and writes nothing. Each person has one preview at a time in each
+  library, so two owners can preview and import at once without touching each
+  other's. A preview made before the upgrade also reads as expired.
+- **The archive format is still version 3.** Archives now record their
+  library's name, and a Shelf that reads version 3 imports them and ignores
+  the name.
+
+### Fixed
+
+- **Two owners exporting or importing at the same time each get their own
+  library.** Every export and every upload now has its own temp file,
+  readable only by Shelf, and the file is deleted when the request ends,
+  even when the download is cut short. A leftover file from before the
+  upgrade is removed by a later archive export or import once it is six
+  hours old. Exports are no longer kept by a browser or proxy cache.
+
 ## [0.106.0] - 2026-12-04
 
 Libraries can now reach each other. A viewer can ask another library to
@@ -7271,6 +7310,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.107.0]: https://github.com/dgahagan/shelf/releases/tag/v0.107.0
 [0.106.0]: https://github.com/dgahagan/shelf/releases/tag/v0.106.0
 [0.105.0]: https://github.com/dgahagan/shelf/releases/tag/v0.105.0
 [0.104.0]: https://github.com/dgahagan/shelf/releases/tag/v0.104.0

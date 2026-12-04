@@ -18,7 +18,13 @@ import zipfile
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import _boot_server, _run_setup_wizard, assert_page_clean, insert_item
+from tests.e2e.conftest import (
+    _boot_server,
+    _run_setup_wizard,
+    assert_page_clean,
+    insert_item,
+    scoped_connect,
+)
 
 pytestmark = pytest.mark.e2e
 
@@ -583,4 +589,98 @@ def test_archive_preview_names_new_platforms_and_follows_the_creates_toggle(
     expect(note).to_have_text(refused)
     authed_page.locator(f"{_PANEL} input[type=checkbox][x-model='selCreates']").check()
     expect(note).to_have_text(f"{refused} New game platforms: zz-e2e-custom.")
+    assert_page_clean(authed_page)
+
+
+_SOURCE_LIBRARY = "[data-testid=archive-source-library]"
+
+
+def _preview_archive(page, live_server, zip_path) -> None:
+    _open_data_tab(page, live_server)
+    file_input = page.locator("input[type=file][accept='.zip']")
+    expect(file_input).to_be_visible()
+    form = file_input.locator("xpath=ancestor::form")
+    preview_btn = form.locator("button[type=submit], input[type=submit]").first
+    file_input.set_input_files(str(zip_path))
+    with page.expect_response("**/api/import/archive/plan") as resp_info:
+        preview_btn.click()
+    assert resp_info.value.json().get("error") is None, resp_info.value.json()
+    expect(page.locator(_PANEL).get_by_text("This archive holds")).to_be_visible()
+
+
+def _hand_built_archive(path, library=None):
+    manifest = {
+        "format": "shelf-archive", "version": 3,
+        "exported_at": "2026-12-03T00:00:00Z", "app_version": None, "counts": {},
+    }
+    if library is not None:
+        manifest["library"] = library
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("manifest.json", json.dumps(manifest))
+        zf.writestr("library.json", json.dumps({"items": [
+            {"id": 1, "title": "Source Label Book", "media_type": "book"}]}))
+    return path
+
+
+def test_archive_preview_shows_source_library_name(live_server, authed_page):
+    """An archive exported through the page, previewed again, names the
+    library it came from — read from the database, not hard-coded. Console
+    errors and 5xx responses are collected and asserted empty (G168)."""
+    _seed_item_with_cover(
+        live_server, title="Source Library Book", media_type="book",
+        isbn="9780007779999",
+    )
+    conn = scoped_connect(live_server["data_dir"] / "shelf.db", household_id=1)
+    try:
+        lib_name = conn.execute("SELECT name FROM households WHERE id = 1").fetchone()[0]
+    finally:
+        conn.close()
+
+    console_errors: list[str] = []
+    bad_responses: list[str] = []
+    authed_page.on(
+        "console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None
+    )
+    authed_page.on(
+        "response", lambda r: bad_responses.append(f"{r.status} {r.url}") if r.status >= 500 else None
+    )
+
+    _open_data_tab(authed_page, live_server)
+    zip_path = _download_archive(authed_page)
+    _preview_archive(authed_page, live_server, zip_path)
+
+    label = authed_page.locator(f"{_PANEL} {_SOURCE_LIBRARY}")
+    expect(label).to_be_visible()
+    expect(label).to_contain_text(lib_name)
+
+    assert console_errors == []
+    assert bad_responses == []
+    assert_page_clean(authed_page)
+
+
+def test_archive_preview_hides_source_library_when_manifest_has_none(
+    live_server, authed_page, tmp_path
+):
+    zip_path = _hand_built_archive(tmp_path / "no-library.zip")
+    _preview_archive(authed_page, live_server, zip_path)
+    expect(authed_page.locator(f"{_PANEL} {_SOURCE_LIBRARY}")).to_be_hidden()
+    assert_page_clean(authed_page)
+
+
+@pytest.mark.parametrize("viewport", [
+    pytest.param({"width": 390, "height": 844}, id="mobile"),
+    pytest.param({"width": 1280, "height": 800}, id="desktop"),
+])
+def test_archive_preview_long_source_library_does_not_overflow(
+    live_server, authed_page, tmp_path, viewport
+):
+    """G195: a 100-character unbroken library name must wrap, not widen the page."""
+    zip_path = _hand_built_archive(tmp_path / "long-library.zip", library="W" * 100)
+    authed_page.set_viewport_size(viewport)
+    _preview_archive(authed_page, live_server, zip_path)
+    expect(authed_page.locator(f"{_PANEL} {_SOURCE_LIBRARY}")).to_be_visible()
+    widths = authed_page.evaluate(
+        "[document.documentElement.scrollWidth, document.documentElement.clientWidth]"
+    )
+    assert widths[0] <= widths[1], widths
     assert_page_clean(authed_page)

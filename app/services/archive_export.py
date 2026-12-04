@@ -9,16 +9,15 @@ from pathlib import Path
 from app import config
 from app import household
 from app.services import archive_format
+from app.services import archive_tmp
 from app.services import lists
 
 
 def archive_tmp_path() -> Path:
-    """DATA_DIR / shelf_archive_tmp.zip, resolved at call time (not import
-    time) so tests that monkeypatch app.config.DATA_DIR see it — a frozen
-    `from app.config import DATA_DIR` module-level constant would bind to
-    whatever DATA_DIR was at first import and stay stale for the rest of
-    the process (see app.routers.settings' DATA_DIR for the same trap)."""
-    return config.DATA_DIR / "shelf_archive_tmp.zip"
+    """A fresh, unpredictable, exclusively created `shelf_archive_*.zip` in
+    DATA_DIR, one per call (`archive_tmp.new_tmp_zip`). The caller owns the
+    file and deletes it."""
+    return archive_tmp.new_tmp_zip("shelf_archive_")
 
 
 def _tags_by_item(db) -> dict[int, list[str]]:
@@ -290,10 +289,11 @@ def _fetch_valuation_history(db) -> list[dict]:
 
 
 def build_archive(db) -> Path:
-    """Assemble a portable library archive zip at archive_tmp_path() and
-    return its path. Overwrites any previous temp archive at that name —
-    same fixed-name/overwrite-on-reuse convention as the DB backup
-    (settings.py's _vacuum_backup).
+    """Assemble a portable library archive zip in this call's own
+    archive_tmp_path() and return its path; the caller deletes it. A build
+    that fails removes its file. (The DB backup, settings.py's
+    _vacuum_backup, still uses one fixed name: it is server-admin only and
+    not per library.)
     """
     items, id_map, cover_files = _build_items(db)
     library = {
@@ -308,11 +308,18 @@ def build_archive(db) -> Path:
         "game_platforms": _fetch_game_platforms(db, items),
     }
 
+    # The scope's own library name (G174: this request's connection). No row
+    # means no key (G87: absent is not empty).
+    lib_row = db.execute(
+        "SELECT name FROM households WHERE id = " + household.SCOPE_SQL
+    ).fetchone()
+
     manifest = {
         "format": archive_format.FORMAT_NAME,
         "version": archive_format.FORMAT_VERSION,
         "exported_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "app_version": None,
+        **({"library": lib_row["name"]} if lib_row else {}),  # additive, no version bump
         "counts": {
             "items": len(library["items"]),
             "covers": len(cover_files),
@@ -327,12 +334,14 @@ def build_archive(db) -> Path:
     }
 
     path = archive_tmp_path()
-    config.DATA_DIR.mkdir(parents=True, exist_ok=True)
-    path.unlink(missing_ok=True)
-    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr("manifest.json", json.dumps(manifest, indent=2))
-        zf.writestr("library.json", json.dumps(library, indent=2))
-        for arcname, src in cover_files:
-            zf.write(src, arcname)
+    try:
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("manifest.json", json.dumps(manifest, indent=2))
+            zf.writestr("library.json", json.dumps(library, indent=2))
+            for arcname, src in cover_files:
+                zf.write(src, arcname)
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
 
     return path

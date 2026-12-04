@@ -4,7 +4,11 @@ Format contract (version 3; versions 1 and 2 still read):
 
     manifest.json          {"format": "shelf-archive", "version": 3,
                             "exported_at": <ISO-8601 UTC>, "app_version": null,
+                            ["library": <source library name>,]
                             "counts": {...}}
+                           `library` is optional and display-only: absent
+                           when the export had no household row (G87); a
+                           reader ignores it for import.
     library.json            flat data — locations/tags by NAME, items keyed
                             by an archive-local id (not preserved on import).
                             Each `locations` entry is {name, label, parent,

@@ -13,6 +13,7 @@ from app.services import archive_format
 from app.services import archive_history
 from app.services import archive_plan
 from app.services import archive_reader
+from app.services import archive_tmp
 from app import config
 # Imported by name, not called through `app.database`, so a test can patch the
 # registry read `apply_plan` makes and probe the lock it is taken under (G18).
@@ -26,9 +27,8 @@ from app.services.item_write import insert_item, update_item_fields, was_restore
 
 
 def import_tmp_path() -> Path:
-    """DATA_DIR / shelf_import_tmp.zip, resolved at call time — same trap
-    and same fix as archive_export.archive_tmp_path()."""
-    return config.DATA_DIR / "shelf_import_tmp.zip"
+    """A fresh `shelf_import_*.zip` per call; see `archive_tmp`."""
+    return archive_tmp.new_tmp_zip("shelf_import_")
 
 
 

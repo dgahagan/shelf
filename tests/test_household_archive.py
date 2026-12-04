@@ -117,6 +117,26 @@ def test_an_export_carries_only_its_household(two, tmp_path):
         assert marker in lib, marker
 
 
+def test_two_exports_in_flight_each_keep_their_own_library(two):
+    # Both archives are built before either is read: with one shared temp
+    # name the second build would replace the first, and household 1's
+    # download would carry household 2's library.
+    paths = {}
+    for hid in (1, 2):
+        with household.household_scope(hid), household.user_scope(two[hid]), get_db() as conn:
+            paths[hid] = archive_svc.build_archive(conn)
+    for hid, other in ((1, 2), (2, 1)):
+        with zipfile.ZipFile(paths[hid]) as zf:
+            manifest = json.loads(zf.read("manifest.json"))
+            lib = json.loads(zf.read("library.json"))
+        titles = {i["title"] for i in lib["items"]}
+        assert f"Book of {hid}" in titles
+        assert f"Book of {other}" not in titles
+        assert manifest["counts"]["items"] == len(lib["items"])
+        assert manifest["counts"]["items"] == (2 if hid == 1 else 1)  # 1 carries its trash
+    assert paths[1] != paths[2]
+
+
 def test_an_export_still_carries_its_households_trash(two, tmp_path):
     lib = _export(1, tmp_path / "a.zip")
     trashed = [i for i in lib["items"] if i["title"] == "Trashed of 1"]

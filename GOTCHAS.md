@@ -7615,6 +7615,59 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Verify:** `tests/test_checkouts.py::TestBorrowers::test_a_name_held_by_an_account_linked_borrower_takes_the_suffix`.
 - **Status:** documented.
 
+## G198 — When a test needs a library to build a fixture (an image, a document)
+
+- **Rule:** import only what `requirements.txt` or `requirements-dev.txt`
+  lists. Build an image with the stdlib (`struct` + `zlib` make a valid PNG)
+  or with raw magic bytes, as `tests/test_cover_store.py` does. Never import
+  Pillow.
+- **Why:** the dev machine has packages the locks do not, so `make test` and
+  every local gate pass while CI fails at import. A helper that imported
+  Pillow passed every local run for the 0.106.0 batch, then failed public CI
+  on the sync commit, after the push.
+- **Evidence:** CI run 47346325120 on the 0.106.0 sync commit
+  (`ModuleNotFoundError: No module named 'PIL'`). Fixed in `24736119`.
+- **Verify:** run the unit suite in a fresh venv built only from
+  `requirements.txt` + `requirements-dev.txt`.
+- **Status:** documented.
+
+## G199 — When a `FileResponse`'s background task is the only thing that deletes its file
+
+- **Rule:** never rely on `BackgroundTask(path.unlink)` to remove a temp file a
+  response streams. Unlink in a `try`/`finally` around the send, as the archive
+  export does (`_SelfRemovingFileResponse` in `app/routers/archive.py`), and
+  keep a sweep of old files of that name pattern (`archive_tmp.sweep_stray`)
+  for process death.
+- **Why:** Starlette runs a response's `background` only after the body is sent
+  in full. A `FileResponse` answering an unsatisfiable `Range` with 416 (or 400)
+  returns before reaching it, and a client that disconnects mid-send raises out
+  of the send. Either way the file stays on disk. A fixed file name used to cap
+  the leak at one file; a per-request name does not.
+- **Evidence:** `tests/test_archive.py::TestArchiveTempFilesDoNotOutliveTheRequest::test_a_refused_range_leaves_no_file`
+  (Range `bytes=999999999-` answers 416; zero files after it, red without the
+  `finally`), Starlette 1.10 `responses.py:378-384` vs `:412-413`; plan
+  `archive-staging-per-library`, `ee99e83b` and diff-review C2, 2026-12-04.
+- **Verify:** `grep -rn "BackgroundTask(.*unlink" app/` returns nothing; a
+  streamed temp file is unlinked in a `finally` around its send.
+- **Status:** documented.
+
+## G200 — When a test seeds rows for a second library with `_insert_item`
+
+- **Rule:** pass `household_id=` explicitly. `tests/conftest.py::_insert_item`
+  writes `items` with a raw `INSERT` and does not read the connection's scope,
+  so without the keyword every row lands in library 1, even inside
+  `household_scope(2)`.
+- **Why:** the row is silently in the wrong library. A test that checks
+  isolation between libraries can then pass or fail for the wrong reason: both
+  "libraries" hold the same rows, or the one under test holds none.
+- **Evidence:** T2 of plan `archive-staging-per-library` (`18fa9259`,
+  2026-12-04): a shared scratch library collected both archives' titles until
+  each seed passed `household_id=`.
+- **Verify:** `grep -n "household" tests/conftest.py` in `_insert_item`'s body —
+  still nothing means this entry stands.
+- **Status:** documented. Lint candidate: a test that enters
+  `household_scope(` and calls `_insert_item(` without `household_id=`.
+
 ## Graveyard
 
 Retired entries land here with a one-line reason (refactored away, lint

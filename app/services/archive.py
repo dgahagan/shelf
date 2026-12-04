@@ -14,6 +14,9 @@ The dependency direction is format <- reader <- plan <- history <- apply, and
 format <- export. No module imports this facade. The reader takes no `db`:
 it is the trust boundary for a hostile file, so its checks must run, and be
 testable, with no database at all (`tests/test_archive_modules.py`).
+
+Outside that chain, `archive_tmp` is a helper that imports only `app.config`:
+it creates each request's own temp zip and sweeps stray ones.
 """
 from app.services.archive_apply import (
     SELECTION_DEFAULTS,
@@ -30,7 +33,7 @@ from app.services.archive_format import (
     _ITEM_COLUMNS,
 )
 from app.services.archive_plan import plan_archive
-from app.services.archive_reader import MAX_IMPORT_UPLOAD_SIZE, read_archive
+from app.services.archive_reader import MAX_IMPORT_UPLOAD_SIZE, library_label, read_archive
 from app.services.covers import MAX_COVER_SIZE
 
 __all__ = [
@@ -44,6 +47,7 @@ __all__ = [
     "apply_plan",
     "archive_tmp_path",
     "build_archive",
+    "library_label",
     "import_tmp_path",
     "merge_archive",
     "normalize_selection",

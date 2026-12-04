@@ -1040,11 +1040,13 @@ class TestArchiveRoutesPassTheCallersAdminStatus:
         assert _db_rows("SELECT slug FROM game_platforms WHERE slug = 'pc98'") == []
         assert _db_rows("SELECT id FROM items WHERE title = 'Touhou'") == []
 
-    def test_apply_uses_the_applying_callers_status_not_the_plans(
+    def test_a_preview_staged_by_one_user_is_refused_when_another_applies_it(
             self, admin_client, owner_only_client, tmp_path):
-        """A plan staged by a server admin does not widen a non-admin's apply.
-        One TestClient serves both fixtures (G173), so stage as the admin
-        first, then sign in as the owner."""
+        """A server admin's preview cannot be applied by another owner of the
+        library: the staged upload is bound to the user who made it, so the
+        apply is refused as expired and no pc98 platform is written. One
+        TestClient serves both fixtures (G173), so stage as the admin first,
+        then sign in as the owner."""
         path = _pc98_zip(tmp_path)
         # owner_only_client fixture already switched the cookie to the owner;
         # sign the admin back in to stage, then switch.
@@ -1067,8 +1069,35 @@ class TestArchiveRoutesPassTheCallersAdminStatus:
         sign(owner)
         report = client.post("/api/import/archive/apply",
                              data={"mode": "skip", "upload_id": body["upload_id"]}).json()
+        # A staged preview is bound to the user who made it (import_staging),
+        # so the owner's apply of the admin's preview is refused as expired
+        # before anything is written — the admin's status cannot be borrowed.
+        assert report["error"] == "Preview expired — upload the archive again."
         assert _db_rows("SELECT slug FROM game_platforms WHERE slug = 'pc98'") == []
-        assert len(report["errors"]) == 1 and "pc98" in report["errors"][0]
+
+    def test_apply_uses_the_applying_callers_status_not_the_plans(
+            self, admin_client, admin_user, tmp_path):
+        """One user stages the preview as a server admin, loses that status,
+        then applies it. Same user and library, so the preview is theirs to
+        apply; the platform decision follows their status at apply time.
+        `is_server_admin` is read from the users row on every request
+        (app/auth.py `get_current_user`), so the same cookie carries the
+        demotion."""
+        path = _pc98_zip(tmp_path)
+        body = _post_zip(admin_client, "/api/import/archive/plan", path).json()
+        assert body["plan"]["summary"]["platforms_refused"] == []
+        with get_db() as conn:
+            conn.execute("UPDATE users SET is_server_admin = 0 WHERE id = ?",
+                         (admin_user["id"],))
+        report = admin_client.post(
+            "/api/import/archive/apply",
+            data={"mode": "skip", "upload_id": body["upload_id"]}).json()
+        assert "error" not in report, report
+        assert report["imported"] == 1, report
+        assert len(report["errors"]) == 1 and "pc98" in report["errors"][0], report
+        assert _db_rows("SELECT slug FROM game_platforms WHERE slug = 'pc98'") == []
+        assert _db_rows("SELECT id FROM items WHERE title = 'Touhou'") == []
+        assert _db_rows("SELECT id FROM items WHERE title = 'Dune'")
 
 
 # -- T5: item visibility -------------------------------------------------------

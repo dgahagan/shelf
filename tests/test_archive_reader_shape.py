@@ -195,3 +195,18 @@ def test_the_largest_position_order_is_accepted(db, tmp_path):
         report = archive_apply.merge_archive(db, reader)
     assert report["errors"] == []
     assert report["imported"] == 1
+
+
+@pytest.mark.parametrize("manifest,expected", [
+    ({}, None),
+    ({"library": None}, None),
+    ({"library": 5}, None),
+    ({"library": ""}, None),
+    ({"library": "   "}, None),
+    ({"library": "\ud800"}, None),
+    ({"library": "  Smith Family  "}, "Smith Family"),
+    ({"library": "x" * 150}, "x" * 100),
+])
+def test_library_label_normalises_an_untrusted_name(manifest, expected):
+    from app.services.archive_reader import library_label
+    assert library_label(manifest) == expected

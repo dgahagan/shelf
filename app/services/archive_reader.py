@@ -17,6 +17,23 @@ from app.services.covers import MAX_COVER_SIZE, MIN_COVER_SIZE, _looks_like_imag
 logger = logging.getLogger("app.services.archive")
 
 
+#: Longest source-library label kept (app/routers/libraries.py MAX_NAME).
+_LIBRARY_LABEL_MAX = 100
+
+
+def library_label(manifest: dict) -> str | None:
+    """The manifest's optional `library` name, as a display label, or None."""
+    value = manifest.get("library")
+    if not isinstance(value, str):
+        return None
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return None
+    value = value.strip()
+    return value[:_LIBRARY_LABEL_MAX] if value else None
+
+
 _DELETED_AT_SHAPE = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$")
 
 #: `_valid_deleted_at`'s answer for a record that is in Trash but whose own
