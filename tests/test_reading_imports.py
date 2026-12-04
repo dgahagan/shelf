@@ -36,17 +36,19 @@ STORYGRAPH_HEADER = (
 
 def _gr_row(title="Dune", author="Frank Herbert", additional="", isbn10="0441013597",
             isbn13="9780441013593", publisher="Ace", binding="Paperback", pages="412",
-            year="2005", date_read="2023/08/15", shelf="read", owned_copies="0"):
+            year="2005", date_read="2023/08/15", shelf="read", owned_copies="0",
+            my_rating="5"):
     return (
         f'123,{title},{author},"Herbert, Frank",{additional},'
-        f'"=""{isbn10}""","=""{isbn13}""",5,4.25,{publisher},{binding},{pages},'
+        f'"=""{isbn10}""","=""{isbn13}""",{my_rating},4.25,{publisher},{binding},{pages},'
         f'{year},1965,{date_read},2023/01/02,favorites,favorites (#1),{shelf},,,,1,{owned_copies}'
     )
 
 
 def _sg_row(title="The Hobbit", authors="J.R.R. Tolkien", isbn="9780547928227",
-            fmt="digital", status="read", last_read="2023/02/20", owned="Yes"):
-    return f'{title},{authors},,{isbn},{fmt},{status},2023-01-15,{last_read},,1,4.5,,fantasy,{owned}'
+            fmt="digital", status="read", last_read="2023/02/20", owned="Yes",
+            star="4.5"):
+    return f'{title},{authors},,{isbn},{fmt},{status},2023-01-15,{last_read},,1,{star},,fantasy,{owned}'
 
 
 def _post_csv(client, content, **fields):
@@ -1034,3 +1036,132 @@ class TestGenericRoundTripColumns:
         norm = normalize_generic({"title": "X", "platform": " Switch ", "location": "  Den > A "})
         assert norm["platform"] == "Switch"
         assert norm["location"] == "Den > A"
+
+
+# ---------------------------------------------------------------------------
+# Ratings (reading-life T8): half-stars from each tracker's own column
+# ---------------------------------------------------------------------------
+
+GR_ISBN = "9780441013593"
+SG_ISBN = "9780547928227"
+
+
+def _gr(rating):
+    return GOODREADS_HEADER + "\n" + _gr_row(my_rating=rating)
+
+
+def _rating_of(db, isbn, user_id=None):
+    item = db.execute("SELECT id FROM items WHERE isbn = ?", (isbn,)).fetchone()
+    return personal_state(db, item["id"], user_id)["rating"]
+
+
+class TestRatingNormalizers:
+    @pytest.mark.parametrize("cell,expected", [
+        ("5", 10), ("3", 6), ("0", None), ("", None), ("great", None), ("6", None),
+    ])
+    def test_goodreads_my_rating(self, cell, expected):
+        row = dict(zip(_normalized(GOODREADS_HEADER), [""] * 30))
+        row.update(title="Dune", my_rating=cell)
+        assert normalize_goodreads(row)["rating"] == expected
+
+    @pytest.mark.parametrize("cell,expected", [
+        ("3.5", 7), ("4.25", 9), ("", None), ("4 stars", None), ("1e0", None),
+    ])
+    def test_storygraph_star_rating(self, cell, expected):
+        assert normalize_storygraph({"title": "Hobbit", "star_rating": cell})["rating"] == expected
+
+    @pytest.mark.parametrize("cell,expected", [("4.5", 9), ("5", 10), ("", None), ("7", None)])
+    def test_librarything_rating(self, cell, expected):
+        from app.services.reading_imports import normalize_librarything
+        assert normalize_librarything({"title": "Dune", "rating": cell})["rating"] == expected
+
+    def test_every_other_normalizer_returns_the_key_as_none(self):
+        from app.services import reading_imports as ri
+        for fn in (ri.normalize_generic, ri.normalize_libib,
+                   ri.normalize_audible_cli, ri.normalize_libation):
+            assert fn({"title": "X", "item_type": "book", "content_type": "Product", "rating": "5"})["rating"] is None, fn.__name__
+
+    def test_only_the_three_formats_consume_a_rating_column(self):
+        from app.services.reading_imports import LIBRARYTHING
+        assert "my_rating" in CONSUMED_COLUMNS[GOODREADS]
+        assert "star_rating" in CONSUMED_COLUMNS[STORYGRAPH]
+        assert "rating" in CONSUMED_COLUMNS[LIBRARYTHING]
+        for fmt in ("libib", "audible_cli"):
+            assert not {"rating", "my_rating", "star_rating"} & CONSUMED_COLUMNS[fmt]
+
+
+class TestRatingImport:
+    def test_goodreads_new_row_is_rated_for_the_importer_only(self, admin_client, db):
+        data = _post_csv(admin_client, _gr("3")).json()
+        assert (data["imported"], data["errors"]) == (1, [])
+        assert _rating_of(db, GR_ISBN) == 6
+        item = db.execute("SELECT id FROM items WHERE isbn = ?", (GR_ISBN,)).fetchone()
+        raters = db.execute(
+            "SELECT user_id FROM user_item_state WHERE item_id = ? AND rating IS NOT NULL",
+            (item["id"],)).fetchall()
+        assert [r["user_id"] for r in raters] == [db.execute("SELECT MIN(id) FROM users").fetchone()[0]]
+        cur = db.execute(
+            "INSERT INTO users (username, password, display_name, role) "
+            "VALUES ('other', 'x', 'Other', 'viewer')")
+        assert personal_state(db, item["id"], cur.lastrowid)["rating"] is None
+
+    def test_goodreads_zero_means_unrated(self, admin_client, db):
+        _post_csv(admin_client, _gr("0"))
+        assert _rating_of(db, GR_ISBN) is None
+
+    def test_storygraph_quarter_rounds_to_a_half_star(self, admin_client, db):
+        _post_csv(admin_client, STORYGRAPH_HEADER + "\n" + _sg_row(star="4.25"))
+        assert _rating_of(db, SG_ISBN) == 9
+
+    @pytest.mark.parametrize("cell", ["great", "6"])
+    def test_a_malformed_cell_imports_the_row_without_a_rating(self, admin_client, db, cell):
+        data = _post_csv(admin_client, _gr(cell)).json()
+        assert (data["imported"], data["errors"]) == (1, [])
+        assert _rating_of(db, GR_ISBN) is None
+
+    def test_update_mode_never_overwrites_a_rating(self, admin_client, db):
+        _post_csv(admin_client, _gr("2"))
+        data = _post_csv(admin_client, _gr("5"), mode="update").json()
+        assert data["imported"] == 1
+        assert _rating_of(db, GR_ISBN) == 4
+
+    def test_update_mode_fills_an_unrated_item(self, admin_client, db):
+        _post_csv(admin_client, _gr("0"))
+        assert _rating_of(db, GR_ISBN) is None
+        _post_csv(admin_client, _gr("5"), mode="update")
+        assert _rating_of(db, GR_ISBN) == 10
+
+    def test_update_mode_with_no_rating_in_the_file_keeps_the_rating(self, admin_client, db):
+        _post_csv(admin_client, _gr("4"))
+        _post_csv(admin_client, _gr("0"), mode="update")
+        assert _rating_of(db, GR_ISBN) == 8
+
+
+class TestFillPersonalIfUnset:
+    """The funnel's fill-only write (R6, codex-R10): the NULL test is in the
+    statement itself, so it holds even when the caller's read was stale."""
+
+    def test_a_stale_read_cannot_overwrite_a_rating_set_in_between(self, reader, db):
+        from app.services import item_write
+        from tests.conftest import _insert_item
+        item_id = _insert_item(db, title="Dune", isbn=GR_ISBN)
+        assert personal_state(db, item_id, reader["id"])["rating"] is None  # the stale read
+        db.execute(  # a rival writer lands first
+            "INSERT INTO user_item_state (user_id, item_id, rating) VALUES (?, ?, 3)",
+            (reader["id"], item_id))
+        assert item_write.fill_personal_if_unset(db, item_id, "rating", 9) is False
+        assert personal_state(db, item_id, reader["id"])["rating"] == 3
+        db.execute("UPDATE user_item_state SET rating = NULL WHERE item_id = ?", (item_id,))
+        assert item_write.fill_personal_if_unset(db, item_id, "rating", 9) is True
+        assert personal_state(db, item_id, reader["id"])["rating"] == 9
+
+    @pytest.mark.parametrize("blank", [None, "", "   "])
+    def test_a_blank_value_writes_nothing_and_returns_false(self, reader, db, blank):
+        """A value that validates to None (gemini-F3) stores no all-NULL row."""
+        from app.services import item_write
+        from tests.conftest import _insert_item
+        item_id = _insert_item(db, title="Dune", isbn=GR_ISBN)
+        assert item_write.fill_personal_if_unset(db, item_id, "rating", blank) is False
+        assert db.execute(
+            "SELECT COUNT(*) FROM user_item_state WHERE item_id = ? AND user_id = ?",
+            (item_id, reader["id"])).fetchone()[0] == 0

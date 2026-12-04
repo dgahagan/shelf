@@ -47,7 +47,7 @@ def seeded_library(db):
     )
     _insert_item(
         db, title="Book Two", isbn="9780000010025", media_type="book",
-        location_id=loc_b,
+        location_id=loc_b, rating=8,
     )
     _insert_item(
         db, title="Book Unlocated", isbn="9780000010032", media_type="book",
@@ -109,6 +109,9 @@ QUERYSTRINGS = [
     "tag=signed",
     "lent_out=1",
     "sort=title_asc",
+    "rating=4",
+    "rating=none",
+    "sort=rating",
     "view=list",
     "language=eng&owned=1",
     "tag=signed&media_type_filter=book",

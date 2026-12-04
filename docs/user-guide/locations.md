@@ -40,6 +40,8 @@ shows only the items filed on the room itself, not the items on its shelves.
 
 Shelf continues to keep an unambiguous full path in the existing `locations.name` field. This lets older catalogue, browse and export code display `Living Room / Shelf 1` without needing to understand the hierarchy immediately, while the new `label` and `parent_id` fields hold the real tree structure.
 
+The [portable archive](import-and-export.md#portable-archive) carries the tree, so nested locations arrive nested on the receiving server. An archive from an older Shelf carries only full paths, and each one arrives as a top-level location.
+
 ## Arrange a physical shelf
 
 Positions are assigned as you scan in [Shelf Fill](shelf-fill.md); this page is

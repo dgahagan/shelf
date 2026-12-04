@@ -101,59 +101,84 @@ COPIES_VIOLATION_MSG = (
 #: it and allowlist itself: the count beside it is the structural half of
 #: that guard, and `allowlist_mismatches()` reds when a new read rides along
 #: inside an existing entry's text.
+#:
+#: Every entry (here and in COPIES_ALLOWLIST) carries one `[visibility: …]`
+#: line directly above its key: the item visibility decision (row 14d). The
+#: closed set is `predicate` (the read applies the visibility rule),
+#: `caller-guarded` (a viewer reaches it only after a view read answered),
+#: `sees-all, gated` (a member, owner or server-admin gate; those see private
+#: rows anyway), `sees-all, probe` (it predicts a UNIQUE violation or finds
+#: the row a view hides) and `n/a, boot` (no request in scope).
+#: tests/test_visibility_allowlist.py pins it.
 ALLOWLIST: dict[str, dict[str, int]] = {
     "app/database.py": {
         # The items_live view CREATE in get_db() itself — the seam reads the
         # physical table by definition. Without this entry the lint reds on
-        # the statement that defines it.
+        # the statement that defines it. It carries the item visibility
+        # predicate (`household.visible_sql("items")`, row 14d).
         # [class 3: seam definition, boot or migration step over every household]
+        # [visibility: predicate]
         "SELECT * FROM items WHERE deleted_at IS NULL": 1,
         # The items_live body once user_item_state exists (Households 2b,
         # _items_live_sql): the same seam, with the scope user's personal
-        # state in place of the frozen columns.
+        # state in place of the frozen columns. It carries the item
+        # visibility predicate (`household.visible_sql("i")`, row 14d).
         # [class 3: seam definition, boot or migration step over every household]
+        # [visibility: predicate]
         "FROM items i WHERE i.deleted_at IS NULL AND i.household_id": 1,
         # The copies_live view CREATE in get_db() — it joins the items
         # relation so that trashing an item hides its copies with no write
         # to them, so the seam's own definition reads the physical table.
+        # Its items join carries the visibility predicate (row 14d).
         # [class 3: seam definition, boot or migration step over every household]
+        # [visibility: predicate]
         "FROM item_copies c JOIN items i ON i.id = c.item_id "
         "WHERE c.deleted_at IS NULL AND i.deleted_at IS NULL": 1,
         # The three inherited tenant views (Households 1a, decision 10): they
-        # filter on the item's household only, so a trashed item's loans and
-        # its authors and publication stay its household's. Reading
-        # items_live here would hide them.
+        # ignore the item's `deleted_at`, so a trashed item's loans and its
+        # authors and publication stay its household's. Reading items_live
+        # here would hide them. checkouts_live and authors_live do take the
+        # item visibility predicate on their items join (row 14d, R5).
         # [class 3: seam definition, boot or migration step over every household]
+        # [visibility: predicate]
         "SELECT c.* FROM checkouts c JOIN items i ON i.id = c.item_id": 1,
         # [class 3: seam definition, boot or migration step over every household]
+        # [visibility: predicate]
         "SELECT 1 FROM item_authors ia JOIN items i ON i.id = ia.item_id": 1,
         # Migration 87 (Households 1b): each publication takes the lowest
         # household among its issues' items, across every household on purpose.
         # [class 3: seam definition, boot or migration step over every household]
+        # [visibility: n/a, boot]
         "(SELECT MIN(i.household_id) FROM periodical_issues pi JOIN items i ON i.id = pi.item_id": 1,
         # Migration 99 (Households 2b): copy each item's reading state to
         # every member of its household; trashed items included.
         # [class 3: seam definition, boot or migration step over every household]
+        # [visibility: n/a, boot]
         "THEN i.hardcover_user_book_id END "
         "FROM items i JOIN household_members m ON m.household_id = i.household_id": 1,
         # Migration 100 (_copy_reading_log_step): copy each reading_log row to
         # every member of its item's household, then delete the copied
         # originals; trashed items included.
         # [class 3: seam definition, boot or migration step over every household]
+        # [visibility: n/a, boot]
         "r.created_at, m.user_id FROM reading_log r JOIN items i ON i.id = r.item_id "
         "JOIN household_members m": 1,
         # [class 3: seam definition, boot or migration step over every household]
+        # [visibility: n/a, boot]
         "DELETE FROM reading_log WHERE user_id IS NULL AND item_id IN ( "
         "SELECT i.id FROM items i JOIN household_members m": 1,
         # Migrations 20 and 21 (UPC re-filing) — the two statements share
         # this prefix and diverge after it, so one substring, two hits.
         # [class 3: seam definition, boot or migration step over every household]
+        # [visibility: n/a, boot]
         "AND NOT EXISTS (SELECT 1 FROM items o WHERE o.upc =": 2,
         # Migration 26 — backfill primary copies from legacy locations.
         # [class 3: seam definition, boot or migration step over every household]
+        # [visibility: n/a, boot]
         "SELECT i.id, 1, i.location_id, 1 FROM items i": 1,
         # Migration 36 — seed the wishlist from every unowned item.
         # [class 3: seam definition, boot or migration step over every household]
+        # [visibility: n/a, boot]
         "SELECT (SELECT id FROM lists WHERE slug = 'wishlist'), id "
         "FROM items WHERE owned = 0": 1,
         # gc_orphaned_series_meta: a soft-deleted item keeps its series
@@ -161,18 +186,21 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # the current household, so another household's item never keeps a
         # series_meta row alive.
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "SELECT 1 FROM items WHERE series_name = ? COLLATE NOCASE": 1,
         # _retire_kids_book's unlocked short-circuit and its re-read under
         # the lock. A trashed kids_book row must be rewritten too: leaving
         # one behind means a row whose media_type the write funnel refuses
         # if it is ever restored.
         # [class 3: seam definition, boot or migration step over every household]
+        # [visibility: n/a, boot]
         "FROM items WHERE media_type = 'kids_book'": 2,
         # _retire_kids_book's twin lookup. It exists to predict this
         # household's UNIQUE(household_id, isbn, media_type) collision the rewrite would otherwise
         # hand to the database, and a trashed row still holds its unique
         # slot (G107).
         # [class 3: seam definition, boot or migration step over every household]
+        # [visibility: n/a, boot]
         "SELECT id FROM items WHERE media_type = 'book' AND": 1,
     },
     "app/services/item_write.py": {
@@ -186,10 +214,12 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # and would silently span those reads too, which is the exact
         # ride-along G105 exists to catch.
         # [class 2: predicts this household's UNIQUE; names no other household's row]
+        # [visibility: sees-all, probe]
         "SELECT id, title FROM items "
         "WHERE isbn = ? AND media_type = ? AND deleted_at IS NOT NULL "
         "AND household_id = (SELECT household_id FROM temp._scope) LIMIT 1": 1,
         # [class 2: predicts this household's UNIQUE; names no other household's row]
+        # [visibility: sees-all, probe]
         "SELECT id, title FROM items "
         "WHERE upc = ? AND media_type = ? AND deleted_at IS NOT NULL "
         "AND household_id = (SELECT household_id FROM temp._scope) LIMIT 1": 1,
@@ -198,15 +228,18 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # item's own unchanged identifiers is never a collision. Physical for
         # the same reason as the two above.
         # [class 2: predicts this household's UNIQUE; names no other household's row]
+        # [visibility: sees-all, probe]
         "SELECT id, title FROM items WHERE isbn = ? AND media_type = ? "
         "AND deleted_at IS NOT NULL AND id != ?": 1,
         # [class 2: predicts this household's UNIQUE; names no other household's row]
+        # [visibility: sees-all, probe]
         "SELECT id, title FROM items WHERE upc = ? AND media_type = ? "
         "AND deleted_at IS NOT NULL AND id != ?": 1,
         # trashed_title — names the trashed row blocking an edit, for the
         # edit page's refusal arm. Physical by definition: a live row has no
         # title to report here.
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "SELECT title FROM items WHERE id = ? AND deleted_at IS NOT NULL": 1,
         # _write_personal — the funnel's user_item_state upsert (Households
         # 2b). It selects the item ids with the item statement's own WHERE,
@@ -214,6 +247,7 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # would drop a trashed row's state write the UPDATE made (G107's
         # direction). Household predicate in the statement.
         # [class 1: this household's row the view hides]
+        # [visibility: caller-guarded]
         "SELECT ?, id, {marks} FROM items WHERE ({where})": 1,
     },
     "app/routers/music.py": {
@@ -221,42 +255,51 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # household (not made per household in 1b); answers only "ours or not", and the route names
         # nothing about another household's holder (diff review B3).
         # [class 2: predicts a global UNIQUE; names no other household's row]
+        # [visibility: sees-all, gated]
         "FROM music_releases r JOIN items i ON i.id = r.item_id WHERE r.musicbrainz_release_id = ?": 1,
     },
     "app/services/media_groups.py": {
         # unlink_items: both ends this household's (diff review m1).
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope))": 2,
     },
     "app/services/duplicates.py": {
         # restore: both ends of a dismissed pair must be this household's
         # items, trashed or not (Households 1a, T14).
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope))": 2,
     },
     "app/services/music_catalog.py": {
         # _link_release_group_siblings: siblings in this household only, a
         # trashed one included, as the link table carries Trash (T14).
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "FROM music_releases r JOIN items i ON i.id = r.item_id": 1,
     },
     "app/services/periodical_records.py": {
         # find_duplicate_issue's fallback pass: a trashed issue the caller may
         # restore, found only within this household (T14).
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "JOIN items i ON i.id = pi.item_id AND i.household_id = (SELECT household_id FROM temp._scope)": 1,
     },
     "app/routers/cover_files.py": {
         # The /covers/{name} lookup (Households 1a, decision 11): the Trash
         # page renders a trashed item's cover, which items_live hides, so the
         # physical table with the household predicate; still fails closed.
+        # It carries the item visibility predicate after the household one
+        # (`household.visible_sql("items")`, row 14d).
         # [class 1: this household's row the view hides]
+        # [visibility: predicate]
         "SELECT cover_path FROM items WHERE id = ? "
         "AND household_id = (SELECT household_id FROM temp._scope)": 1,
     },
     "app/services/item_copies.py": {
         # restore_copy and its guard: find this household's trashed copy,
         # which copies_live hides. [class 1]
+        # [visibility: sees-all, gated]
         "AND item_id IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope))": 2,
     },
     "app/services/author_index.py": {
@@ -264,10 +307,12 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # delete writes nothing to children), so the existence check before
         # linking finds the rows the view hides (G107).
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "SELECT id FROM items WHERE id IN (": 1,
         # rebuild_all: the boot build indexes every physical row, trashed
         # ones included, for the same reason.
         # [class 3: seam definition, boot or migration step over every household]
+        # [visibility: n/a, boot]
         "SELECT id, authors FROM items WHERE authors IS NOT NULL": 1,
     },
     "app/services/trash.py": {
@@ -275,27 +320,34 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # hide: trashed items, and trashed copies whose item is live (the
         # item join is physical so the copy half can ask that itself).
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "(SELECT COUNT(*) FROM items i WHERE": 1,
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "(SELECT COUNT(*) FROM item_copies c JOIN items i "
         "ON i.id = c.item_id AND i.deleted_at IS NULL WHERE": 1,
         # expired_ids — what Empty expired purges, chosen under its lock.
         # Same two halves as the count, returning ids.
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "SELECT i.id FROM items i WHERE": 1,
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "SELECT c.id FROM item_copies c JOIN items i ON i.id = c.item_id "
         "AND i.deleted_at IS NULL WHERE": 1,
         # copy_state — tells restore_copy's three None outcomes apart; must
         # see a trashed copy and a trashed item, which the views hide.
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "FROM item_copies c JOIN items i ON i.id = c.item_id WHERE c.id = ?": 1,
         # purge_item's guard — a purge starts from the row items_live hides.
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "SELECT id FROM items WHERE id = ? AND deleted_at IS NOT NULL": 1,
         # listing()'s item half — the Trash page itself, so it must see the
         # rows items_live hides by definition.
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "FROM items i WHERE i.deleted_at IS NOT NULL": 1,
         # listing()'s copy half — the JOIN to items is part of the read
         # (G107): a copy's group heading needs to know whether its item is
@@ -304,6 +356,7 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # copy_state's shorter "...c.item_id WHERE c.id = ?" match above —
         # a short prefix here would ride along on that one too (G105).
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "FROM item_copies c JOIN items i ON i.id = c.item_id "
         "LEFT JOIN locations_live l ON l.id = c.location_id "
         "WHERE c.deleted_at IS NOT NULL": 1,
@@ -315,6 +368,7 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # unique, so the read orders live rows first and a trashed row is
         # acted on only when no live row shares the id (claude-R4).
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, probe]
         "FROM items WHERE abs_id = ? AND household_id = (SELECT household_id FROM temp._scope) "
         "ORDER BY deleted_at IS NOT NULL, id LIMIT 1": 1,
     },
@@ -324,23 +378,47 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # record table's PRIMARY KEY — so a hidden record meant a fresh
         # insert, a PK violation, and the whole block rolled back.
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, probe]
         "SELECT kr.*, i.source, i.media_type, i.deleted_at FROM komga_records kr "
         "JOIN items i ON i.id = kr.item_id WHERE kr.komga_id = ?": 1,
-        # records_for_item and detach_record: a Komga holding is this
-        # household's only through its item, trashed or not (diff review B2).
+        # detach_record: a Komga holding is this household's only through
+        # its item, trashed or not (diff review B2). A write: it forgets the
+        # holding whatever the item's visibility. No caller in app/ today; its
+        # first caller must be member-gated, because the tag below assumes it.
         # [class 1: this household's row the view hides]
-        "IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope))": 2,
+        # [visibility: sees-all, gated]
+        "IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope))": 1,
+        # records_for_item: the same household rule, plus the item visibility
+        # predicate (`household.visible_sql("items")`, row 14d) — it serves
+        # the viewer-gated item action, which must not resolve a private
+        # item's holding (G114).
+        # [class 1: this household's row the view hides]
+        # [visibility: predicate]
+        "IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope) "
+        "AND {household.visible_sql('items')})": 1,
     },
     "app/services/romm_records.py": {
         # _existing_record — same reasoning as Komga's, and RomM has no
         # IntegrityError handler at all, so the rollback was unconditional.
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, probe]
         "SELECT rr.*, i.source, i.deleted_at FROM romm_records rr "
         "JOIN items i ON i.id = rr.item_id WHERE rr.romm_id = ?": 1,
-        # records_for_item and detach_record: a RomM holding is this
-        # household's only through its item, trashed or not (T14).
+        # detach_record: a RomM holding is this household's only through
+        # its item, trashed or not (T14). A write: it forgets the
+        # holding whatever the item's visibility. No caller in app/ today; its
+        # first caller must be member-gated, because the tag below assumes it.
         # [class 1: this household's row the view hides]
-        "IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope))": 2,
+        # [visibility: sees-all, gated]
+        "IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope))": 1,
+        # records_for_item: the same household rule, plus the item visibility
+        # predicate (`household.visible_sql("items")`, row 14d) — it serves
+        # the viewer-gated item action, which must not resolve a private
+        # item's holding (G114).
+        # [class 1: this household's row the view hides]
+        # [visibility: predicate]
+        "IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope) "
+        "AND {household.visible_sql('items')})": 1,
     },
     "app/routers/hardcover.py": {
         # _trashed_by_hardcover_id — run only after every live strategy in
@@ -349,6 +427,7 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # claude-M2). Physical because it exists to find the row the view
         # hides.
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "SELECT id FROM items WHERE hardcover_book_id = ? "
         "AND deleted_at IS NOT NULL AND household_id = (SELECT household_id FROM temp._scope) LIMIT 1": 1,
     },
@@ -358,15 +437,18 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # "not in your collection". Ordered live-first: an ISBN held by a
         # live row and a trashed one (different media types) answers live.
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, probe]
         "SELECT i.*, l.name as location_name FROM items i "
         "LEFT JOIN locations_live l ON i.location_id = l.id WHERE i.isbn = ?": 1,
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, probe]
         "SELECT i.*, l.name as location_name FROM items i "
         "LEFT JOIN locations_live l ON i.location_id = l.id WHERE i.upc = ?": 1,
         # resolve()'s copy-barcode read — finds the row the view hides, not a
         # UNIQUE prediction: a trashed copy, or a copy of a trashed item, must
         # still resolve so the scan reports it. Physical on both tables (G107).
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, probe]
         "SELECT i.*, l.name AS location_name, c.id AS copy_id, "
         "c.copy_number, c.location_id AS copy_location_id, "
         "cl.name AS copy_location_name, "
@@ -382,9 +464,11 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # reads order a live row first and only act on a trashed hit when no
         # live row matches (claude-R4, "live wins").
         # [class 2: predicts this household's UNIQUE; names no other household's row]
+        # [visibility: sees-all, gated]
         "SELECT id, deleted_at FROM items WHERE media_type = ? AND isbn IN (?, ?) "
         "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1": 1,
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "SELECT id, deleted_at FROM items WHERE TRIM(title) = TRIM(?) COLLATE NOCASE AND "
         "TRIM(COALESCE(authors, '')) = TRIM(?) COLLATE NOCASE AND media_type = ? AND "
         "(isbn IS NULL OR isbn = '') AND household_id = (SELECT household_id FROM temp._scope) "
@@ -392,6 +476,7 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # CSV dedup on UPC — predicts this household's
         # UNIQUE(household_id, upc, media_type) (idx_items_upc_type), which a trashed row still holds (G107).
         # [class 2: predicts this household's UNIQUE; names no other household's row]
+        # [visibility: sees-all, gated]
         "SELECT id, deleted_at FROM items WHERE upc = ? AND media_type = ? "
         "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1": 1,
         # export_csv's editor/admin branch — the CSV export carries Trash for
@@ -399,6 +484,7 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # stays on items_live, so this text spans only the physical-table
         # read a non-viewer export takes.
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "SELECT i.*, l.name as location_name, {lists.WISHLISTED_SQL} AS wishlisted "
         "FROM items i LEFT JOIN locations_live l ON i.location_id = l.id "
         "WHERE i.household_id = (SELECT household_id FROM temp._scope) ORDER BY i.title": 1,
@@ -409,6 +495,7 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # trashed audiobook holding the ASIN must be found so the route
         # restores it rather than creating a twin (G107).
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "SELECT id, deleted_at FROM items WHERE asin = ? AND media_type = 'audiobook' "
         "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1": 1,
         # match_audiobook's title rung — same reason as the CSV title
@@ -416,6 +503,7 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # orders a live row first ("live wins") and acts on a trashed hit
         # only when no live row matches.
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "SELECT id, deleted_at FROM items WHERE TRIM(title) = TRIM(?) COLLATE NOCASE AND "
         "TRIM(COALESCE(authors, '')) = TRIM(?) COLLATE NOCASE AND "
         "media_type = 'audiobook' AND asin IS NULL "
@@ -428,11 +516,12 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # insert would fail on the UNIQUE with a 500 instead of returning
         # this conflict response.
         # [class 2: predicts a global UNIQUE; names no other household's row]
+        # [visibility: sees-all, probe]
         "SELECT c.id AS copy_id, c.item_id, CASE WHEN i.household_id = (SELECT household_id FROM temp._scope) "
         "THEN i.title END AS title FROM item_copies c "
         "JOIN items i ON i.id = c.item_id WHERE c.copy_barcode = ?": 1,
     },
-    "app/services/archive.py": {
+    "app/services/archive_export.py": {
         # _build_items — the portable archive carries Trash — design
         # plan-soft-delete-export. A trashed item's row must be seen so it is
         # exported (and so id_map carries it, dragging its tags/reading
@@ -440,6 +529,7 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # [class 1: this household's row the view hides]
         # The LEFT JOIN overlays the exporting user's personal state on the
         # frozen columns (Households 2b, D10).
+        # [visibility: sees-all, gated]
         "FROM items i LEFT JOIN user_item_state s ON s.item_id = i.id "
         "AND s.user_id = (SELECT user_id FROM temp._scope) "
         "LEFT JOIN locations_live locations ON locations.id = i.location_id "
@@ -448,40 +538,59 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # physical and scoped to the household, so a trashed item's copies
         # and reading history are exported with it (Households 1a, T7).
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "FROM item_copies c JOIN items i ON i.id = c.item_id "
         "AND i.household_id = (SELECT household_id FROM temp._scope)": 1,
         # [class 1: this household's row the view hides]
         # Only the exporting user's rows (Households 2b, D10).
+        # [visibility: sees-all, gated]
         "FROM reading_log r JOIN items i ON i.id = r.item_id "
         "WHERE i.household_id = (SELECT household_id FROM temp._scope) "
         "AND r.user_id = (SELECT user_id FROM temp._scope)": 1,
+    },
+    "app/services/archive_history.py": {
         # apply_plan's checkout guard: the loan's item is this household's.
         # Physical because a trashed item's loan is exported, so must import.
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "SELECT 1 FROM items WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)": 1,
-        # plan_archive's and apply_plan's pre-import bound — one statement
-        # text, two reads. Physical so a trashed row whose id is above the
-        # live maximum is still inside the bound the trashed-twin lookup
-        # below uses; through the view it would be invisible to it.
+    },
+    "app/services/archive_apply.py": {
+        # apply_plan's pre-import bound. Physical so a trashed row whose id is
+        # above the live maximum is still inside the bound the trashed-twin
+        # lookup uses; through the view it would be invisible to it.
         # [class 4: an instance-wide number or lookup]
-        "SELECT COALESCE(MAX(id), 0) AS m FROM items": 2,
+        # [visibility: sees-all, gated]
+        "SELECT COALESCE(MAX(id), 0) AS m FROM items": 1,
         # Import's copy-barcode clash: asks only whether the holder is this
         # household's, so another household's item is not named. [class 2]
+        # [visibility: sees-all, gated]
         "(SELECT household_id FROM items WHERE id = c.item_id) = (SELECT household_id FROM temp._scope) AS ours": 1,
+    },
+    "app/services/archive_plan.py": {
+        # plan_archive's pre-import bound. Physical so a trashed row whose id
+        # is above the live maximum is still inside the bound the trashed-twin
+        # lookup below uses; through the view it would be invisible to it.
+        # [class 4: an instance-wide number or lookup]
+        # [visibility: sees-all, gated]
+        "SELECT COALESCE(MAX(id), 0) AS m FROM items": 1,
         # _trashed_twin_lookup — finds the row the view hides, so an archive
         # record can be classified `restore` (or left alone in Trash) before
         # anything is written (G85). NOT a UNIQUE-prediction read: the
         # title/author base is covered by no constraint at all, and all three
         # exist to find a trashed row, not to foresee a collision (G107).
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "SELECT id, cover_path FROM items WHERE isbn = ? AND media_type = ? "
         "AND deleted_at IS NOT NULL AND id <= ? AND household_id = (SELECT household_id FROM temp._scope) "
         "ORDER BY id LIMIT 1": 1,
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "SELECT id, cover_path FROM items WHERE upc = ? AND media_type = ? "
         "AND deleted_at IS NOT NULL AND id <= ? AND household_id = (SELECT household_id FROM temp._scope) "
         "ORDER BY id LIMIT 1": 1,
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "SELECT id, cover_path FROM items WHERE (isbn IS NULL OR isbn = '') "
         "AND media_type = ? AND title = ? COLLATE NOCASE "
         "AND COALESCE(authors, '') = ? COLLATE NOCASE "
@@ -504,6 +613,7 @@ COPIES_ALLOWLIST: dict[str, dict[str, int]] = {
         # slot, so the next generated number must see it (G107's first
         # class: predicting the constraint).
         # [class 2: predicts a global UNIQUE; names no other household's row]
+        # [visibility: sees-all, gated]
         "SELECT copy_barcode FROM item_copies WHERE copy_barcode LIKE ?": 1,
     },
     "app/services/barcode_resolve.py": {
@@ -511,6 +621,7 @@ COPIES_ALLOWLIST: dict[str, dict[str, int]] = {
         # UNIQUE prediction: a trashed copy, or a copy of a trashed item, must
         # still resolve so the scan reports it. Same statement as its ALLOWLIST entry.
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, probe]
         "SELECT i.*, l.name AS location_name, c.id AS copy_id, "
         "c.copy_number, c.location_id AS copy_location_id, "
         "cl.name AS copy_location_name, "
@@ -523,11 +634,13 @@ COPIES_ALLOWLIST: dict[str, dict[str, int]] = {
         # the physical table by definition, same reasoning as the
         # items_live entry above.
         # [class 3: seam definition, boot or migration step over every household]
+        # [visibility: predicate]
         "SELECT c.* FROM item_copies c JOIN items i ON i.id = c.item_id": 1,
         # Migration 26 — backfill primary copies from legacy locations; the
         # NOT EXISTS guard reads item_copies to decide whether a row needs
         # backfilling at all.
         # [class 3: seam definition, boot or migration step over every household]
+        # [visibility: n/a, boot]
         "WHERE i.owned = 1 AND i.location_id IS NOT NULL AND NOT EXISTS "
         "(SELECT 1 FROM item_copies c WHERE c.item_id = i.id)": 1,
     },
@@ -537,11 +650,13 @@ COPIES_ALLOWLIST: dict[str, dict[str, int]] = {
         # text as the app/database.py migration entry above; this is fine,
         # they are separate path keys.
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "WHERE i.owned = 1 AND i.location_id IS NOT NULL AND NOT EXISTS "
         "(SELECT 1 FROM item_copies c WHERE c.item_id = i.id)": 1,
         # sync_primary_location — numbers a new primary copy above whatever
         # copy_number this item already has.
         # [class 2: predicts a per-item UNIQUE; names no other household's row]
+        # [visibility: sees-all, gated]
         "SELECT COALESCE(MAX(copy_number), 0) + 1 AS n FROM item_copies "
         "WHERE item_id = ?": 1,
         # add_copy — the numbering half only. A trashed copy still holds its
@@ -549,6 +664,7 @@ COPIES_ALLOWLIST: dict[str, dict[str, int]] = {
         # constraint sees. The "does this item have a copy" half is a
         # separate statement and reads the view.
         # [class 2: predicts a per-item UNIQUE; names no other household's row]
+        # [visibility: sees-all, gated]
         "SELECT COALESCE(MAX(copy_number), 0) AS highest "
         "FROM item_copies WHERE item_id = ?": 1,
         # restore_copy — NOT the predict-a-UNIQUE-violation class the three
@@ -557,17 +673,20 @@ COPIES_ALLOWLIST: dict[str, dict[str, int]] = {
         # copy, which by definition no view will return. Reading the view
         # here would make the function a silent no-op.
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "SELECT id, item_id, location_id FROM item_copies "
         "WHERE id = ? AND deleted_at IS NOT NULL": 1,
         # purge_copy — the same class as restore_copy's read: a purge starts
         # from the trashed copy no view will return.
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "SELECT id FROM item_copies WHERE id = ? AND deleted_at IS NOT NULL": 1,
     },
     "app/services/item_merge.py": {
         # _reparent_copies — numbers the losing item's copies above the
         # keeper's own highest copy_number so nothing collides.
         # [class 2: predicts a per-item UNIQUE; names no other household's row]
+        # [visibility: sees-all, gated]
         "SELECT COALESCE(MAX(copy_number), 0) AS n FROM item_copies "
         "WHERE item_id = ?": 1,
         # _reparent_copies — the row-selection read. NOT the
@@ -579,6 +698,7 @@ COPIES_ALLOWLIST: dict[str, dict[str, int]] = {
         # silent and irreversible — see `reparent_children`'s docstring,
         # which already forbids losing anything restorable (G107).
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "SELECT id FROM item_copies WHERE item_id = ? "
         "ORDER BY copy_number, id": 1,
     },
@@ -589,6 +709,7 @@ COPIES_ALLOWLIST: dict[str, dict[str, int]] = {
         # `items_live` — allowlisted separately under the items ALLOWLIST
         # above, for the same reason.)
         # [class 2: predicts a global UNIQUE; names no other household's row]
+        # [visibility: sees-all, probe]
         "SELECT c.id AS copy_id, c.item_id, CASE WHEN i.household_id = (SELECT household_id FROM temp._scope) "
         "THEN i.title END AS title FROM item_copies c "
         "JOIN items i ON i.id = c.item_id WHERE c.copy_barcode = ?": 1,
@@ -597,38 +718,46 @@ COPIES_ALLOWLIST: dict[str, dict[str, int]] = {
         # expired_count's copy half — finds the trashed copies the view
         # hides, counted only while their item is live.
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "(SELECT COUNT(*) FROM item_copies c JOIN items i "
         "ON i.id = c.item_id AND i.deleted_at IS NULL WHERE": 1,
         # expired_ids' copy half and copy_state — both find trashed copies
         # the view hides (see the items ALLOWLIST entries for this path).
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "SELECT c.id FROM item_copies c JOIN items i ON i.id = c.item_id "
         "AND i.deleted_at IS NULL WHERE": 1,
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "FROM item_copies c JOIN items i ON i.id = c.item_id WHERE c.id = ?": 1,
         # listing()'s copy half — same reasoning as the items ALLOWLIST
         # entry above (a copy group must see a trashed copy no view returns,
         # and its item's live/trashed state for the heading link); same full
         # span for the same reason.
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "FROM item_copies c JOIN items i ON i.id = c.item_id "
         "LEFT JOIN locations_live l ON l.id = c.location_id "
         "WHERE c.deleted_at IS NOT NULL": 1,
     },
-    "app/services/archive.py": {
-        # Archive import — same copy_barcode UNIQUE conflict check as
-        # _barcode_conflict above, on the import path instead of the API.
-        # [class 2: predicts a global UNIQUE; names no other household's row]
-        "FROM item_copies c WHERE c.copy_barcode = ?": 1,
+    "app/services/archive_export.py": {
         # _copies_by_item — the portable archive carries Trash — design
         # plan-soft-delete-export. A trashed item's trashed copies must be
         # seen so they are exported too (they are already demoted, so no
         # further transform is needed).
         # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
         "c.deleted_at AS deleted_at FROM item_copies c JOIN items i ON i.id = c.item_id "
         "AND i.household_id = (SELECT household_id FROM temp._scope) "
         "LEFT JOIN locations_live locations ON locations.id = c.location_id "
         "ORDER BY c.item_id, c.copy_number, c.id": 1,
+    },
+    "app/services/archive_apply.py": {
+        # Archive import — same copy_barcode UNIQUE conflict check as
+        # _barcode_conflict above, on the import path instead of the API.
+        # [class 2: predicts a global UNIQUE; names no other household's row]
+        # [visibility: sees-all, gated]
+        "FROM item_copies c WHERE c.copy_barcode = ?": 1,
     },
 }
 
@@ -672,6 +801,7 @@ TENANT_VIEWS: dict[str, str] = {
     "scan_log": "scan_log_live",
     "authors": "authors_live",
     "periodical_publications": "periodical_publications_live",
+    "borrow_requests": "borrow_requests_live",
 }
 
 #: Tables that carry `household_id`: rules 2 and 3 apply to them.
@@ -690,6 +820,7 @@ DIRECT_TABLES: frozenset[str] = frozenset(
         "scan_log",
         "household_members",
         "household_invites",
+        "borrow_requests",
     }
 )
 
@@ -796,11 +927,12 @@ WRITE_VIOLATION_MSG = (
     "`AND household_id = (SELECT household_id FROM temp._scope)` (decision 4)"
 )
 
-#: The four per-user reading columns (decision D20). The script cannot import
+#: The per-user reading columns (decision D20). The script cannot import
 #: the app, so this is a literal; tests/test_items_live_lint.py asserts it
 #: equals `household.PERSONAL_ITEM_COLUMNS`.
 PERSONAL_ITEM_COLUMNS = (
     "reading_status", "date_started", "date_finished", "hardcover_user_book_id",
+    "rating",
 )
 _PERSONAL_NAME = re.compile(r"\b(?:%s)\b" % "|".join(PERSONAL_ITEM_COLUMNS), re.I)
 PERSONAL_VIOLATION_MSG = (

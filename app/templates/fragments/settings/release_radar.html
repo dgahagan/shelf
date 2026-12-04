@@ -19,8 +19,9 @@
         <p class="text-xs text-shelf-muted">{{ _('Each day Shelf checks the watched series it looked at longest ago, up to this many, so many watches are covered over several days.') }}</p>
         <p class="text-xs text-shelf-muted" data-testid="release-radar-last-run">{{ _('Last run: %(when)s', when=release_radar_last_run_display) }}</p>
         <p class="text-xs text-shelf-muted" data-testid="release-radar-notify-hint">
-            {% if not secrets_present['notify_url'] %}{{ _("Announcements are sent through the notification URL on the Library tab's Lending card — none is set yet.") }}
-            <button type="button" @click="goToField('library', 'notify-url-input')" class="text-shelf-accent2 hover:underline" data-testid="release-radar-notify-link">{{ _('Set one under Library → Lending') }}</button>{% else %}{{ _("Announcements are sent through the notification URL on the Library tab's Lending card.") }}{% endif %}
+            {{ _("Each owner and member of a library with their own notification URL on the Account page gets that library's announcements. The server-wide URL on the Library tab's Lending card gets them only for libraries a server admin owns or belongs to.") }}
+            {% if not secrets_present['notify_url'] %}{{ _("No server-wide URL is set yet.") }}
+            <button type="button" @click="goToField('library', 'notify-url-input')" class="text-shelf-accent2 hover:underline" data-testid="release-radar-notify-link">{{ _('Set one under Library → Lending') }}</button>{% endif %}
         </p>
         <button type="submit" data-testid="release-radar-save"
                 class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">

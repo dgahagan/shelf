@@ -221,7 +221,16 @@ def _boot_server(
     port = _free_port()
     # An exported SHELF_BASE_PATH would turn every E2E server into a
     # prefixed one (#165, G50); `env_extra` can still set it.
-    env = {k: v for k, v in os.environ.items() if k not in set(clear_env) | {"SHELF_BASE_PATH"}}
+    # The proxy trust list and proxy sign-in switches are cleared too: a host
+    # value is not an unconfigured baseline (G50). `env_extra` opts back in.
+    _always_clear = {
+        "SHELF_BASE_PATH",
+        "SHELF_TRUST_PROXY",
+        "SHELF_TRUSTED_PROXY_AUTH",
+        "SHELF_PROXY_AUTH_HEADER",
+        "SHELF_PROXY_AUTH_ADMINS",
+    }
+    env = {k: v for k, v in os.environ.items() if k not in set(clear_env) | _always_clear}
     env.update({
         "DATA_DIR": str(data_dir),
         "SHELF_DISABLE_RATE_LIMIT": "1",
@@ -256,6 +265,9 @@ def _boot_server(
             target,
             "--host", "127.0.0.1",
             "--port", str(port),
+            # Production parity: entrypoint.sh starts uvicorn this way, and the
+            # app does the forwarded-header walk itself (D10).
+            "--no-proxy-headers",
         ],
         cwd=str(APP_DIR),
         env=env,
@@ -305,10 +317,12 @@ def server_factory(upc_stub):
     `os.environ` is not an unconfigured baseline: `SECRET_ENV_VARS` values beat
     the DB row, so on a host that exports ABS_URL/ABS_TOKEN a nominally plain
     server renders Audiobookshelf as configured and a configuration-matrix test
-    fails for the host's state. A caller opts back in through `env_extra`. The
-    factory also owns uvicorn's forwarded-header trust setting for the same
-    reason: a host `FORWARDED_ALLOW_IPS` is not an unconfigured baseline either,
-    so it is cleared alongside the secrets rather than left to leak in. So is
+    fails for the host's state. A caller opts back in through `env_extra`.
+    `_boot_server` runs uvicorn with `--no-proxy-headers` and strips
+    `SHELF_TRUST_PROXY`, `SHELF_TRUSTED_PROXY_AUTH`, `SHELF_PROXY_AUTH_HEADER`
+    and `SHELF_PROXY_AUTH_ADMINS` from every baseline, so a host's proxy trust
+    or proxy sign-in setting never leaks in. `FORWARDED_ALLOW_IPS` is still
+    cleared, though uvicorn no longer reads it. So is
     `SHELF_I18N`: a developer shell that turns the translated UI off must not
     reach a factory server.
 
@@ -808,7 +822,9 @@ def insert_reading_log(data_dir: Path, item_id: int, count: int = 1, user_id: in
         conn.close()
 
 
-_PERSONAL = ("reading_status", "date_started", "date_finished", "hardcover_user_book_id")
+# Derived, never a literal: a personal column missing here would be seeded
+# into the frozen `items` column, which `items_live` never reads.
+from app.household import PERSONAL_ITEM_COLUMNS as _PERSONAL  # noqa: E402
 
 
 def _lowest_user_id(conn) -> int | None:
@@ -825,7 +841,7 @@ def insert_item(data_dir: Path, wishlisted: bool = False, state_user: int | None
     — pass `wishlisted=True` explicitly for a wishlist seed.
 
     Personal kwargs (`reading_status`, `date_started`, `date_finished`,
-    `hardcover_user_book_id`) are one reader's state: they land in
+    `hardcover_user_book_id`, `rating`) are one reader's state: they land in
     `user_item_state` for `state_user`, default the lowest-id user. Seed after
     the page has signed in (the setup wizard creates the first user).
     The frozen physical columns on `items` are never written.
@@ -901,11 +917,17 @@ def scoped_connect(db_path, household_id: int = 1, user_id: int | None = None):
     `get_db()` gives every app connection a TEMP `_scope`; a bare
     `sqlite3.connect` has none, so the service would see nothing. Pass
     `user_id` when the service reads or writes personal state (Households 2b).
+    A seed helper sees every item, private ones included (`sees_private = 1`,
+    row 14d), as a background task does.
     """
     conn = sqlite3.connect(str(db_path))
-    conn.execute("CREATE TEMP TABLE IF NOT EXISTS _scope(household_id INTEGER, user_id INTEGER)")
     conn.execute(
-        "INSERT INTO temp._scope (household_id, user_id) VALUES (?, ?)", (household_id, user_id)
+        "CREATE TEMP TABLE IF NOT EXISTS _scope("
+        "household_id INTEGER, user_id INTEGER, sees_private INTEGER NOT NULL)"
+    )
+    conn.execute(
+        "INSERT INTO temp._scope (household_id, user_id, sees_private) VALUES (?, ?, 1)",
+        (household_id, user_id),
     )
     conn.commit()
     return conn
@@ -916,6 +938,7 @@ def scoped_connect(db_path, household_id: int = 1, user_id: int | None = None):
 HIDEABLE_KEYS = (
     "scan", "intake", "store", "series", "discover", "stats", "logs",
     "music", "periodicals", "shelf-fill", "trash", "labels", "audits", "duplicates",
+    "borrow_requests",
 )
 
 

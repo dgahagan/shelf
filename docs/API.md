@@ -21,8 +21,13 @@ made it. Switching libraries in the browser does not change what a token
 reads, and a token stops working if its owner leaves that library. To read
 two libraries, make a token in each. Reading status and its dates are each
 person's own, so a token reads its owner's.
+**A token never sees an item marked
+[private](user-guide/users-and-roles.md#private-items)**, whoever made it: an
+owner's token reads what a viewer reads.
 A signed-in browser can also open any `/api/v1/` address with its session; it
-reads the library that browser is looking at.
+reads the library that browser is looking at, with that person's role there.
+An owner's or member's session therefore sees private items. The API has no
+field that marks an item private.
 
 `-k` accepts Shelf's self-signed certificate. See
 [Self-signed certificates](homelab-integration.md#self-signed-certificates).
@@ -45,7 +50,9 @@ Every route answers `GET` and `HEAD`, and sends `Cache-Control: no-store`.
 | `GET /api/v1/upcoming` | The rows the Upcoming page shows | API tokens, Release radar, Hardcover |
 | `GET /api/v1/openapi.json` | The OpenAPI schema for all of the above | API tokens |
 
-Items in Trash never appear. An item in Trash answers `404` by id.
+Items in Trash never appear. An item in Trash answers `404` by id. A private
+item does the same for a token or a viewer's session: it is missing from every
+list and count, and answers `404` by id, cover included.
 
 ## Listing items
 
@@ -60,6 +67,7 @@ parameters with the same names, plus `sort`, `page` and `per_page`.
 | `source_filter` | Where the record came from, as a stored value — the same values Browse's Source filter offers |
 | `location_filter` | A location id, or `none` for items with no location |
 | `reading_status` | `want_to_read`, `reading` or `read` (the same three for watched and played media), as the token's owner set it |
+| `rating` | The token owner's own rating: `1` to `5` for at least that many stars, or `none` for unrated |
 | `owned` | `1` owned, `0` the wishlist, `none` neither |
 | `lent_out` | `1` for items lent out now |
 | `tag` | One tag name |
@@ -68,7 +76,7 @@ parameters with the same names, plus `sort`, `page` and `per_page`.
 | `players` | Board games for this many players (`10` means 10 or more) |
 | `play_time` | Board games by length: `short`, `medium`, `long`, `epic` |
 | `romm_platform` | Items with a RomM attachment saved under this RomM platform id |
-| `sort` | `newest` (default), `oldest`, `title_asc`, `title_desc`, `author`, `year_desc`, `year_asc` |
+| `sort` | `newest` (default), `oldest`, `title_asc`, `title_desc`, `author`, `year_desc`, `year_asc`, `rating` (the token owner's rating, highest first, unrated last) |
 | `page` | Page number, from `1` (default `1`) |
 | `per_page` | Items a page, `1` to `200` (default `60`) |
 
@@ -127,6 +135,7 @@ that tie (two added in the same second) keep one order from page to page.
 | `series_name`, `series_position`, `series_label` | `series_position` is a number for sorting; `series_label` is the text shown, when it differs |
 | `owned`, `wishlisted` | `true` or `false` |
 | `reading_status` | The token owner's own status, or `null` when they have set none. Each member of a library has their own |
+| `rating` | The token owner's own rating in half-stars, `1` to `10` (`7` is 3½ stars), or `null` when they have not rated it. Each member of a library has their own |
 | `location` | `{"id": 3, "name": "Shelf A"}`, or `null` |
 | `tags` | Tag names |
 | `cover_url` | Where to read the cover, or `null` if the item has none |

@@ -21,6 +21,10 @@
         {% if item.created_at and item.created_at >= seven_days_ago %}
         <div class="absolute top-2 {% if item.wishlisted or (item.lent_to and feature_on('lending')) or item.reading_status %}right-2 top-8{% else %}right-2{% endif %} z-10 px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-accent/80 text-white shadow-sm">{{ _('New') }}</div>
         {% endif %}
+        {% if item.visibility == 'private' %}
+        {#- top-10 left-2: below the select checkbox (top-2, 20px) and the RomM chip, clear of the right-hand badge chain. -#}
+        <div class="absolute top-10 left-2 z-10 px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-border text-shelf-text shadow-sm" data-testid="private-badge">{{ _('Private') }}</div>
+        {% endif %}
         <!-- Select checkbox -->
         <div x-show="selectMode" class="absolute top-2 left-2 z-10">
             <div class="w-5 h-5 rounded-sm border-2 flex items-center justify-center text-xs"

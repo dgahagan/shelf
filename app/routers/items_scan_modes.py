@@ -296,6 +296,8 @@ def _scan_mode_quick_rate(request, templates, item: dict, raw: str):
         update_item_fields(db, item["id"], {
             "reading_status": "read", "date_finished": date.today().isoformat(),
         })
+        # Re-read so the control shows the reader's current rating.
+        rating_item = db.execute("SELECT * FROM items_live WHERE id = ?", (item["id"],)).fetchone()
 
     items_common._log_scan(raw, item.get("media_type", ""), "marked_read", item["id"], "quick_rate")
     labels = status_labels(item.get("media_type"))
@@ -303,7 +305,7 @@ def _scan_mode_quick_rate(request, templates, item: dict, raw: str):
         request, "fragments/scan_result.html",
         {"status": "marked_read", "isbn": raw, "title": item["title"],
          "item_id": item["id"], "cover_path": item.get("cover_path"),
-         "media_type": item.get("media_type"),
+         "media_type": item.get("media_type"), "rating_item": rating_item,
          "authors": item.get("authors"), "message": i18n.gettext("Marked as %(status)s") % {"status": i18n.gettext(labels.done_lower)}},
     )
     return resp

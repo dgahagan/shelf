@@ -88,11 +88,38 @@ async def create_borrower(
     _=Depends(require_role("admin")),
     __=Depends(require_feature("lending")),
 ):
+    """Add a borrower by name, unlinked to any account.
+
+    A name an unlinked borrower already holds adds nothing, as before. A name
+    held only by an account-linked borrower takes decision 6's suffix —
+    `Vic (2)`, `Vic (3)` — so a neighbour's loan never lands on the account's
+    row and shows on that person's Borrowing page (claude-m2). A linked row's
+    name is compared without case, as approval's suffix compares it.
+    """
+    base = name.strip()
     with get_db() as db:
-        db.execute(
-            "INSERT OR IGNORE INTO borrowers (name, household_id) VALUES (?, ?)",
-            (name.strip(), household.scope_id(db)),
-        )
+        db.execute("BEGIN IMMEDIATE")
+        candidate, n = base, 1
+        while True:
+            held = db.execute(
+                "SELECT 1 FROM borrowers_live WHERE name = ? AND user_id IS NULL",
+                (candidate,),
+            ).fetchone()
+            if held is not None:
+                break  # this name is already a plain borrower here
+            linked = db.execute(
+                "SELECT 1 FROM borrowers_live WHERE name = ? COLLATE NOCASE "
+                "AND user_id IS NOT NULL",
+                (candidate,),
+            ).fetchone()
+            if linked is None:
+                db.execute(
+                    "INSERT OR IGNORE INTO borrowers (name, household_id) VALUES (?, ?)",
+                    (candidate, household.scope_id(db)),
+                )
+                break
+            n += 1
+            candidate = f"{base} ({n})"
     return RedirectResponse(url="/settings", status_code=303)
 
 

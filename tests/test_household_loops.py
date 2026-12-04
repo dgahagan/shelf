@@ -14,6 +14,7 @@ import pytest
 from app import household
 from app.database import get_db
 from app.services import cover_queue
+from tests.conftest import _add_member, _create_user
 
 
 def _scope_now():
@@ -191,10 +192,25 @@ async def test_a_user_whose_every_household_failed_is_not_stamped(hc_readers):
     assert seen == [("tok-b", 2, b)]
 
 
+def _server_admin(username="srv-admin", also_in=()):
+    """A server admin who owns library 1 and is a member of each of `also_in`
+    (the server-wide URL reaches exactly those libraries' unrouted loans)."""
+    uid = _create_user(username, "password123", "Server Admin", "admin")["id"]
+    with get_db() as db:
+        for hid in also_in:
+            _add_member(db, uid, household_id=hid, role="member")
+    return uid
+
+
 @pytest.mark.asyncio
-async def test_loan_reminders_read_each_household_into_one_digest(two_households):
+@pytest.mark.parametrize("admin_in_2, expected", [
+    (False, {"Book 1"}),  # library 2 has no server admin: its loan is in no digest
+    (True, {"Book 1", "Book 2"}),
+])
+async def test_loan_reminders_read_each_household_into_one_digest(two_households, admin_in_2, expected):
     from app.main import check_loan_reminders
 
+    _server_admin(also_in=(2,) if admin_in_2 else ())
     _set("notify_url", "https://ntfy.example/shelf")
     seen = []
 
@@ -209,7 +225,7 @@ async def test_loan_reminders_read_each_household_into_one_digest(two_households
         assert await check_loan_reminders() is True
         assert seen == [1, 2]
         send.assert_awaited_once()
-        assert "Book 1" in send.await_args.args[2] and "Book 2" in send.await_args.args[2]
+        assert {line.split(" — ")[0] for line in send.await_args.args[2].split("\n")} == expected
         # No early return on the server-wide stamp any more (T13): the pass
         # reads again, and the stamp only holds back the server-wide send.
         assert await check_loan_reminders() is False
@@ -236,6 +252,88 @@ async def test_price_alerts_run_each_household_and_stamp_once(two_households):
 
 
 @pytest.mark.asyncio
+async def test_price_alerts_one_household_raising_does_not_stop_the_next(two_households):
+    """codex-R3: library 1's pass raises, library 2's still runs, the pass is
+    stamped, and the summary is library 2's alone."""
+    from app.main import check_price_alerts
+
+    _set("isbndb_api_key", "test-key")
+    seen = []
+    one = {"looked_up": 3, "failed": 1, "failed_status": 503, "drops": 0, "sent": False}
+    with patch("app.services.price_alerts.run_pass", new=_recorder(seen, one, fail_in=1)):
+        assert await check_price_alerts() is True
+    assert seen == [1, 2]
+    assert _stamp("price_alert_last_run") is not None
+    import json
+    assert json.loads(_stamp("price_alert_last_summary")) == {
+        "looked_up": 3, "failed": 1, "status": 503,
+    }
+
+
+# Households 3 (notify routing): each library's price-drop digest goes to its
+# own owners and members, and to the server-wide URL only when a server admin
+# belongs to that library. The stub records the targets per scope (G115).
+
+SERVER_URL = "https://ntfy.example/server-wide"
+MEMBER_URL = "https://ntfy.example/member-of-second"
+
+
+def _target_recorder(seen):
+    async def run(*args, targets, library=None, **kwargs):
+        seen.append((_scope_now(), targets, library))
+        return {"looked_up": 0, "failed": 0, "failed_status": None, "drops": 0, "sent": False}
+    return run
+
+
+@pytest.fixture
+def routed(two_households):
+    """A server admin who owns library 1 only, and a member of library 2 (a
+    viewer of library 1) with a URL of their own."""
+    from app.services import user_settings
+
+    _set("isbndb_api_key", "test-key")
+    _set("notify_url", SERVER_URL)
+    admin = _create_user("admin", "password123", "Admin", "admin")["id"]
+    member = _create_user("bob", "password123", "Bob", "viewer")["id"]
+    with get_db() as db:
+        _add_member(db, member, household_id=2, role="member")
+        user_settings.put(db, member, "notify_url", MEMBER_URL)
+        first = db.execute("SELECT name FROM households WHERE id = 1").fetchone()[0]
+    return admin, member, first
+
+
+@pytest.mark.asyncio
+async def test_price_alerts_route_each_library_to_its_own_people(routed):
+    from app.main import check_price_alerts
+
+    _, _, first = routed
+    seen = []
+    with patch("app.services.price_alerts.run_pass", new=_target_recorder(seen)):
+        assert await check_price_alerts() is True
+    assert seen == [
+        (1, [(SERVER_URL, "ntfy")], first),
+        (2, [(MEMBER_URL, "ntfy")], "Second"),
+    ]
+    assert all(SERVER_URL not in [u for u, _ in targets] for hid, targets, _ in seen if hid == 2)
+
+
+@pytest.mark.asyncio
+async def test_price_alerts_reach_the_server_wide_url_for_an_admin_member(routed):
+    from app.main import check_price_alerts
+
+    admin, _, _ = routed
+    with get_db() as db:
+        _add_member(db, admin, household_id=2, role="member")
+    seen = []
+    with patch("app.services.price_alerts.run_pass", new=_target_recorder(seen)):
+        assert await check_price_alerts() is True
+    assert [(hid, targets) for hid, targets, _ in seen] == [
+        (1, [(SERVER_URL, "ntfy")]),
+        (2, [(MEMBER_URL, "ntfy"), (SERVER_URL, "ntfy")]),
+    ]
+
+
+@pytest.mark.asyncio
 async def test_release_radar_runs_each_household_and_stamps_once(two_households):
     from app.main import check_release_radar
 
@@ -251,6 +349,49 @@ async def test_release_radar_runs_each_household_and_stamps_once(two_households)
     import json
     summary = json.loads(_stamp("release_radar_last_summary"))
     assert summary["checked"] == 1 and summary["new"] == 1  # household 1 raised
+
+
+_RADAR_ZERO = {"checked": 0, "not_found": 0, "failed": 0, "outcome": "complete",
+               "new": 0, "reminded": 0, "sent": False}
+
+
+def _radar_recorder(seen):
+    async def run(*args, targets, library=None, **kwargs):
+        seen.append((_scope_now(), targets, library))
+        return dict(_RADAR_ZERO)
+    return run
+
+
+@pytest.mark.asyncio
+async def test_release_radar_routes_each_library_to_its_own_people(routed):
+    from app.main import check_release_radar
+
+    _, _, first = routed
+    _set("hardcover_token", "tok")
+    seen = []
+    with patch("app.services.release_radar.run_pass", new=_radar_recorder(seen)):
+        assert await check_release_radar() is True
+    assert seen == [
+        (1, [(SERVER_URL, "ntfy")], first),
+        (2, [(MEMBER_URL, "ntfy")], "Second"),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_release_radar_reaches_the_server_wide_url_for_an_admin_member(routed):
+    from app.main import check_release_radar
+
+    admin, _, _ = routed
+    _set("hardcover_token", "tok")
+    with get_db() as db:
+        _add_member(db, admin, household_id=2, role="member")
+    seen = []
+    with patch("app.services.release_radar.run_pass", new=_radar_recorder(seen)):
+        assert await check_release_radar() is True
+    assert [(hid, targets) for hid, targets, _ in seen] == [
+        (1, [(SERVER_URL, "ntfy")]),
+        (2, [(MEMBER_URL, "ntfy"), (SERVER_URL, "ntfy")]),
+    ]
 
 
 # --- the cover queue ---------------------------------------------------------
@@ -395,10 +536,13 @@ def _loan(hid, title, lent_by):
 @pytest.fixture
 def lenders(two_households):
     """P: owner of library 1 and member of library 2, with a notify URL.
-    Q: member of library 2 only, with a notify URL. Server-wide URL set."""
+    Q: member of library 2 only, with a notify URL. Server-wide URL set, and
+    a server admin (no URL of their own) who owns library 1 only, so the
+    server-wide URL reaches library 1's unrouted loans and not library 2's."""
     from app.services import user_settings
     from tests.conftest import _add_member, _create_user
 
+    _server_admin("lend-admin")
     p = _create_user("lend-p", "password123", "P", "editor")["id"]
     q = _create_user("lend-q", "password123", "Q", "editor")["id"]
     with get_db() as db:
@@ -455,24 +599,70 @@ async def test_each_lenders_digest_crosses_their_libraries_and_each_loan_goes_on
     assert _lender_stamp(p) and _lender_stamp(q) and _stamp("loan_reminder_last_sent")
 
 
-@pytest.mark.asyncio
-async def test_viewer_and_url_less_lenders_go_server_wide(lenders):
-    from app.main import check_loan_reminders
-    from tests.conftest import _create_user
-
+def _unrouted_loans(lenders, admin_role_in_2=None):
+    """From-R (library 1, lender with no URL), From-viewer-Q (library 2, lender
+    a viewer there) and P-gone (library 2, lender no longer a member): none has
+    a lender route. With `admin_role_in_2`, the fixture's server admin also
+    holds that role in library 2."""
     p, q = lenders
     r = _create_user("lend-r", "password123", "R", "editor")["id"]  # no URL
     with get_db() as db:
         db.execute("UPDATE household_members SET role = 'viewer' WHERE user_id = ?", (q,))
+        if admin_role_in_2:
+            admin = db.execute("SELECT id FROM users WHERE username = 'lend-admin'").fetchone()[0]
+            _add_member(db, admin, household_id=2, role=admin_role_in_2)
     _loan(1, "From-R", r)
     _loan(2, "From-viewer-Q", q)
     with get_db() as db:
         db.execute("DELETE FROM household_members WHERE user_id = ? AND household_id = 2", (p,))
     _loan(2, "P-gone", p)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("admin_role_in_2", [None, "viewer"])
+async def test_unrouted_loans_skip_the_server_wide_url_in_a_library_no_admin_owns_or_joins(
+        lenders, admin_role_in_2):
+    """A server admin who is only a viewer of library 2 does not open it to
+    the server-wide URL: viewers do not see private items."""
+    from app.main import check_loan_reminders
+
+    _unrouted_loans(lenders, admin_role_in_2)
+    send = AsyncMock(return_value=True)
+    with patch("app.services.notify.send_notification", new=send):
+        assert await check_loan_reminders() is True
+    assert _sent_lines(send) == {"https://server.example/t": {"From-R"}}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("admin_role_in_2", ["member", "owner"])
+async def test_unrouted_loans_go_server_wide_in_a_library_an_admin_owns_or_joins(
+        lenders, admin_role_in_2):
+    from app.main import check_loan_reminders
+
+    _unrouted_loans(lenders, admin_role_in_2)
     send = AsyncMock(return_value=True)
     with patch("app.services.notify.send_notification", new=send):
         assert await check_loan_reminders() is True
     assert _sent_lines(send) == {"https://server.example/t": {"From-R", "From-viewer-Q", "P-gone"}}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("admin_in_2", [False, True])
+async def test_a_routed_library_2_loan_goes_to_its_lender_whether_or_not_an_admin_is_there(
+        lenders, admin_in_2):
+    from app.main import check_loan_reminders
+
+    p, q = lenders
+    if admin_in_2:
+        with get_db() as db:
+            admin = db.execute("SELECT id FROM users WHERE username = 'lend-admin'").fetchone()[0]
+            _add_member(db, admin, household_id=2, role="member")
+    _loan(2, "Q-two", q)
+    send = AsyncMock(return_value=True)
+    with patch("app.services.notify.send_notification", new=send):
+        assert await check_loan_reminders() is True
+    assert _sent_lines(send) == {"https://q.example/t": {"Q-two"}}
+    assert _lender_stamp(q) is not None and _stamp("loan_reminder_last_sent") is None
 
 
 @pytest.mark.asyncio
@@ -600,6 +790,29 @@ async def test_a_raising_lender_send_does_not_stop_the_others(lenders):
         assert await check_loan_reminders() is True
     assert calls == ["https://p.example/t", "https://q.example/t", "https://server.example/t"]
     assert _lender_stamp(p) is None and _lender_stamp(q) is not None
+
+
+@pytest.mark.asyncio
+async def test_a_raising_lender_send_logs_the_type_and_never_the_text(lenders, caplog):
+    """G76: an exception's text can carry the URL and its credentials."""
+    from app.main import check_loan_reminders
+
+    p, _q = lenders
+    _loan(1, "P-one", p)
+    secret = "https://u:pw@ntfy.example/owner-secret?auth=tok"
+
+    async def send(url, title, body, fmt):
+        raise RuntimeError(f"boom {secret}")
+
+    with patch("app.services.notify.send_notification", new=send):
+        with caplog.at_level("DEBUG"):
+            await check_loan_reminders()
+    text = "\n".join(
+        r.getMessage() + (str(r.exc_info[1]) if r.exc_info else "") for r in caplog.records
+    )
+    assert "RuntimeError" in text
+    for leak in ("u:pw", "owner-secret", "auth=tok", "boom"):
+        assert leak not in text
 
 
 @pytest.mark.asyncio

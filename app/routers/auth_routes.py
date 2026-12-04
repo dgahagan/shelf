@@ -8,7 +8,7 @@ from starlette.concurrency import run_in_threadpool
 from app.auth import (
     TOKEN_VERSION_HIGH_WATER,
     hash_password, verify_password, create_token,
-    set_auth_cookie, clear_auth_cookie, get_user_count,
+    set_auth_cookie, clear_auth_cookie, get_user_count, from_proxy_peer,
     require_role, require_server_admin)
 from app import features, i18n
 from app.services import membership
@@ -29,11 +29,31 @@ router = APIRouter()
 # --- Public pages ---
 
 
+def _from_proxy(request: Request) -> bool:
+    """True when the trusted proxy signs users in for this request. Falls back
+    to the scope for a path AuthMiddleware did not annotate."""
+    flag = getattr(request.state, "proxy_peer", None)
+    return from_proxy_peer(request) if flag is None else bool(flag)
+
+
+def proxy_handled_page(request: Request, status_code: int):
+    """The login page with no form: the proxy owns sign-in (T9).
+
+    Also the no-header answer of `/join/` (D11), which adds its own headers.
+    """
+    return request.app.state.templates.TemplateResponse(
+        request, "login.html", {"error": None, "proxy_handled": True},
+        status_code=status_code)
+
+
 @router.get("/login")
 async def login_page(request: Request):
     user = getattr(request.state, "user", None)
     if user:
         return RedirectResponse(url="/", status_code=303)
+    if _from_proxy(request):
+        # ?local=1 changes nothing here: through the proxy it is this message.
+        return proxy_handled_page(request, 200)
     templates = request.app.state.templates
     return templates.TemplateResponse(request, "login.html", {"error": None})
 
@@ -50,6 +70,9 @@ def _log_name(username: str) -> str:
 
 @router.post("/login")
 async def login(request: Request, username: str = Form(...), password: str = Form(...)):
+    if _from_proxy(request):
+        # Before the user lookup and the bcrypt work.
+        return proxy_handled_page(request, 403)
     templates = request.app.state.templates
     with get_db() as db:
         user = db.execute(
@@ -82,8 +105,16 @@ async def login(request: Request, username: str = Form(...), password: str = For
 
 
 @router.post("/logout")
-async def logout():
-    response = RedirectResponse(url="/login", status_code=303)
+async def logout(request: Request):
+    if getattr(request.state, "auth_via", None) == "proxy":
+        # A header identity has no session to end here; the same cookie list
+        # as the cookie path, so a leftover session cookie is still cleared.
+        # No user context on the notice, like the other two notice sites.
+        request.state.user = None
+        response = request.app.state.templates.TemplateResponse(
+            request, "proxy_notice.html", {"kind": "signed_out", "name": None})
+    else:
+        response = RedirectResponse(url="/login", status_code=303)
     clear_auth_cookie(response)
     return response
 

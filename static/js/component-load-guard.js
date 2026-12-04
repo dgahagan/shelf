@@ -36,6 +36,7 @@
 
         logsPage: 'components-library.js',
         inviteLink: 'components-library.js',
+        trashSelection: 'components-library.js',
 
         seriesCard: 'components-item.js',
         seriesFilter: 'components-item.js',

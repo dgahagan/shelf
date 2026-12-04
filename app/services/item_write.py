@@ -61,7 +61,7 @@ writes no membership at all: a writer that forgets the field is a bug the
 per-writer pins catch, not something this funnel papers over.
 
 **Personal state** (Households 2b). `reading_status`, `date_started`,
-`date_finished` and `hardcover_user_book_id` belong to each reader, not to
+`date_finished`, `hardcover_user_book_id` and `rating` belong to each reader, not to
 the item (`household.PERSONAL_ITEM_COLUMNS`). All three funnels still accept
 them, validate them with the rest, then take them out of the `items`
 statement and upsert them into `user_item_state` for the connection's scope
@@ -91,9 +91,11 @@ from app import household, i18n
 from app.config import MEDIA_TYPES, STATUS_MEDIA_TYPES, canonical_media_type
 from app.database import get_game_platforms
 from app.services import author_index
+from app.services import borrow_requests
 from app.services import isbn as isbn_svc
 from app.services import item_copies
 from app.services import lists
+from app.services import rating as rating_svc
 from app.services import tags
 from app.services import trash
 from app.services.write_targets import (  # noqa: F401 — re-exported
@@ -106,6 +108,11 @@ from app.services.write_targets import (  # noqa: F401 — re-exported
 #: The reading-status domain. `items.py` and `reading_imports.py` used to each
 #: spell this out; it is declared once here and read from both.
 READING_STATUSES = ("want_to_read", "reading", "read")
+
+#: The visibility states a caller may write (row 14d). The column's CHECK also
+#: allows `public`, which is refused here until item 15 gives it a meaning.
+#: No caller may write NULL or '' either: the column is NOT NULL (G89).
+VISIBILITIES = ("household", "private")
 
 
 class InvalidIsbn(ItemValueError):
@@ -128,6 +135,16 @@ class InvalidReadingStatus(ItemValueError):
     field = "reading_status"
 
 
+# Defined in `rating` (which this module imports) to avoid an import cycle;
+# re-exported here beside its sibling.
+InvalidRating = rating_svc.InvalidRating
+
+
+class InvalidVisibility(ItemValueError):
+    code = "invalid_visibility"
+    field = "visibility"
+
+
 class InvalidOwned(ItemValueError):
     code = "invalid_owned"
     field = "owned"
@@ -144,11 +161,14 @@ class InvalidWishlisted(ItemValueError):
 #: names, so refusing the name here is what makes "exactly four writers" true
 #: of behaviour rather than only of the spelling a source pin can grep for:
 #: without it, `update_item_fields(db, id, {"deleted_at": ...})` would reach
-#: the column through the ordinary update path. `household_id` and
-#: `visibility` (Households 1b; nothing sets it yet) are owned the same way.
+#: the column through the ordinary update path. `household_id` is owned the
+#: same way. `visibility` is managed on insert only: a new item is always
+#: `household`, so scan, import and sync never choose it. An update may set it
+#: to one of `VISIBILITIES` (row 14d).
 _MANAGED = frozenset({"id", "deleted_at", "household_id", "visibility"})
 #: On update, `created_at` joins the list: it is set once, by SQLite.
-_MANAGED_ON_UPDATE = frozenset({"id", "created_at", "deleted_at", "household_id", "visibility"})
+#: `visibility` leaves it: the update funnel is how an item becomes private.
+_MANAGED_ON_UPDATE = frozenset({"id", "created_at", "deleted_at", "household_id"})
 
 # Cached column set for the `items` table. Read from the live schema rather
 # than hardcoded, so this cannot drift from SCHEMA/MIGRATIONS the way a
@@ -218,7 +238,8 @@ def validate_item_fields(db, fields: Mapping[str, Any]) -> dict[str, Any]:
 
     Raises the matching `ItemValueError` subclass: `InvalidIsbn`,
     `UnknownMediaType`, `UnknownLocationError`, `UnknownPlatform`,
-    `InvalidReadingStatus`, `InvalidOwned`.
+    `InvalidReadingStatus`, `InvalidRating`, `InvalidOwned`,
+    `InvalidVisibility`.
     """
     out: dict[str, Any] = dict(fields)
 
@@ -282,8 +303,21 @@ def validate_item_fields(db, fields: Mapping[str, Any]) -> dict[str, Any]:
             )
         out["reading_status"] = status
 
+    if "rating" in out:
+        out["rating"] = rating_svc.validate(out["rating"])
+
     if "owned" in out:
         out["owned"] = _coerce_owned(out["owned"])
+
+    if "visibility" in out:
+        # Exact match: no strip, no case fold, no None. A present key with no
+        # usable value is a refusal, never "leave it" or "the default" —
+        # the column is NOT NULL, and an absent key is how a caller leaves it.
+        vis = out["visibility"]
+        if not isinstance(vis, str) or vis not in VISIBILITIES:
+            raise InvalidVisibility(
+                i18n.gettext("Invalid visibility: %(value)r") % {"value": vis}, value=vis
+            )
 
     return out
 
@@ -385,7 +419,7 @@ def _refuse_owned_wishlist(db, wishlisted: bool | None, values: Mapping[str, Any
     """Refuse the one contradiction the funnel does not allow: an owned item
     on the wishlist. **Runs before any SQL this call writes.**
 
-    Ordering is the whole point (G85). `archive.py`'s `apply_plan` catches
+    Ordering is the whole point (G85). `archive_apply.py`'s `apply_plan` catches
     per-item exceptions into an `errors` list and carries on inside one shared
     transaction, so a raise *after* the insert leaves the item, its copies and
     its tags committed while the report tells the user that item failed. The
@@ -418,6 +452,41 @@ def _refuse_owned_wishlist(db, wishlisted: bool | None, values: Mapping[str, Any
         f"SELECT 1 FROM items_live WHERE id IN ({marks}) AND owned = 1", ids
     ).fetchone():
         raise InvalidWishlisted(i18n.gettext("An owned item cannot be on the wishlist"))
+
+
+def preflight_write(db, fields: Mapping[str, Any], *, item_id: int | None = None,
+                    defer: Iterable[str] = ()) -> None:
+    """Raise what `insert_item` (no `item_id`) or `update_item_fields`
+    (`item_id` given) would raise on `fields` before their first write, and
+    write nothing.
+
+    For a caller that must write something on a record's behalf *before*
+    the funnel call — a get-or-create of the row's location, a platform the
+    row will name — and so has to know first that the record will land
+    (G85). The archive importer is the one today: a record the funnel
+    refused used to leave its platform and its location chain committed.
+
+    The same helpers, in the same order, as the two funnels; only the
+    write-time lookups are missing (the Trash twin, which `insert_item`
+    resolves rather than refuses). `defer` names fields left out because what
+    they point at does not exist yet — a `platform` the caller registers
+    next; the funnel checks them again at the write.
+    """
+    skip = frozenset(defer)
+    values = {k: v for k, v in fields.items() if k not in skip}
+    wishlisted = _pop_wishlisted(values)
+    if item_id is None:
+        _validated_names(db, values, _MANAGED, "insert_item")
+        values = validate_item_fields(db, values)
+        _refuse_owned_wishlist(db, wishlisted, values)
+        personal = {k: v for k, v in _pop_personal(values).items() if v is not None}
+    else:
+        _refuse_owned_wishlist(db, wishlisted, values, [item_id])
+        values.pop("updated_at", None)
+        _validated_names(db, values, _MANAGED_ON_UPDATE, "update_item_fields")
+        values = validate_item_fields(db, values)
+        personal = _pop_personal(values)
+    _personal_user(db, personal)
 
 
 def _apply_membership(db, item_ids: Iterable[int], wishlisted: bool | None,
@@ -599,7 +668,7 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
 
     Raises `ItemValueError` (a `ValueError`) — `InvalidIsbn`,
     `UnknownMediaType`, `UnknownLocationError`, `UnknownPlatform`,
-    `InvalidReadingStatus`, `InvalidOwned` — when a value fails its
+    `InvalidReadingStatus`, `InvalidRating`, `InvalidOwned` — when a value fails its
     invariant; see `validate_item_fields`. `sqlite3.IntegrityError` still
     reaches the caller — which now means a **lost race**, exactly as the
     handlers' comments say, rather than an ordinary duplicate: a live twin is
@@ -906,13 +975,17 @@ def update_item_fields(db, item_id: int, fields: Mapping[str, Any]) -> None:
 
     Same name and value contract as `insert_item` (managed on update: `id`,
     `created_at`); always stamps `updated_at`. Raises `ItemValueError` on a
-    bad value, `ValueError` on a bad name.
+    bad value, `ValueError` on a bad name. Writing `visibility = 'private'`
+    declines the item's pending borrow requests in the same transaction
+    (`borrow_requests.decline_pending_for_items`), here and in the bulk form.
     """
     fields = dict(fields)
     wishlisted = _pop_wishlisted(fields)
     _refuse_owned_wishlist(db, wishlisted, fields, [item_id])
 
     values, _ = _execute_update(db, fields, "id = ?", [item_id], "update_item_fields")
+    if values.get("visibility") == "private":
+        borrow_requests.decline_pending_for_items(db, [item_id])
     if "authors" in values:
         author_index.reindex_item(db, item_id, values["authors"])
     if "location_id" in values and db.execute(
@@ -925,6 +998,37 @@ def update_item_fields(db, item_id: int, fields: Mapping[str, Any]) -> None:
         ).fetchall()
     ]
     _apply_membership(db, existing, wishlisted, fields)
+
+
+def fill_personal_if_unset(db, item_id: int, name: str, value: Any) -> bool:
+    """Set the scope user's personal `name` on `item_id` only if it is NULL.
+
+    Fill-only (plan reading-life R6) for importers and pulls that must never
+    overwrite a reader's own value: Goodreads/StoryGraph/LibraryThing CSV
+    (T8) and the Hardcover pull (T9). The "only where NULL" test is the
+    upsert's own `DO UPDATE ... WHERE`, so it is atomic with the write and
+    there is no read between the check and the change (G18). `value` goes
+    through the same validation as any funnel write, and a value that
+    validates to `None` (`None`, `""`) writes nothing. Returns True when this call stored the value. Needs a user in
+    scope (`UserScopeMissing`); a trashed item or one outside the household
+    matches no row and returns False.
+    """
+    if name not in household.PERSONAL_ITEM_COLUMNS:
+        raise ValueError(f"{name!r} is not a personal item column")
+    values = validate_item_fields(db, {name: value})
+    # After validation, not before: a blank string normalises to None, and
+    # it must write nothing either (no all-NULL row, no `updated_at` bump).
+    if values[name] is None:
+        return False
+    user_id = _personal_user(db, values)
+    cursor = db.execute(
+        f"INSERT INTO user_item_state (user_id, item_id, {name}) "
+        "SELECT ?, id, ? FROM items_live WHERE id = ? "
+        f"ON CONFLICT(user_id, item_id) DO UPDATE SET {name} = excluded.{name}, "
+        f"updated_at = datetime('now') WHERE user_item_state.{name} IS NULL",
+        [user_id, values[name], item_id],
+    )
+    return cursor.rowcount > 0
 
 
 def update_items_fields(db, item_ids: Iterable[int],
@@ -944,6 +1048,8 @@ def update_items_fields(db, item_ids: Iterable[int],
     _refuse_owned_wishlist(db, wishlisted, fields, ids)
 
     values, affected = _execute_update(db, fields, f"id IN ({marks})", ids, "update_items_fields")
+    if values.get("visibility") == "private":
+        borrow_requests.decline_pending_for_items(db, ids)
     if "authors" in values:
         author_index.reindex_items(db, ids, values["authors"])
     existing_ids = [
@@ -1007,6 +1113,10 @@ def trash_item(db, item_id: int, *, at: str | None = None) -> bool:
     `SELECT` that would take no lock under sqlite3's deferred isolation (G18).
     It never logs: a log handler opening its own connection would wait on that
     same lock (G3).
+
+    A call that moves the row also declines the item's pending borrow
+    requests, in the same transaction (`borrow_requests.decline_pending_for_items`);
+    `restore_item` reopens none of them.
     """
     cursor = db.execute(
         "UPDATE items SET deleted_at = COALESCE(?, datetime('now')), "
@@ -1015,6 +1125,8 @@ def trash_item(db, item_id: int, *, at: str | None = None) -> bool:
         (at, item_id),
     )
     trash.invalidate(db)
+    if cursor.rowcount > 0:
+        borrow_requests.decline_pending_for_items(db, [item_id])
     return cursor.rowcount > 0
 
 

@@ -58,7 +58,7 @@ PARAM_KIND = {
     "borrower_id": "borrower", "checkout_id": "checkout", "audit_id": "audit",
     "release_id": "release", "link_id": "link", "publication_id": "publication",
     "other_item_id": "other_item", "name": "series", "library_id": "library",
-    "user_id": "member", "invite_id": "invite",
+    "user_id": "member", "invite_id": "invite", "request_id": "borrow_request",
 }
 MISSING = {"series": "NoSuchSeriesAnywhere"}
 
@@ -103,7 +103,8 @@ def _h1_snapshot():
     with household.household_scope(None), get_db() as db:
         for table in ("items", "locations", "tags", "borrowers", "series_meta",
                       "release_watches", "audit_sessions", "valuation_history",
-                      "scan_log", "share_links", "periodical_publications"):
+                      "scan_log", "share_links", "periodical_publications",
+                      "borrow_requests"):
             out[table] = [tuple(r) for r in db.execute(
                 f"SELECT * FROM {table} WHERE household_id = 1 ORDER BY rowid")]
         for child, key in (("item_copies", "item_id"), ("checkouts", "item_id"),

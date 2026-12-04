@@ -292,7 +292,7 @@ _FIXTURES = Path(__file__).parent / "fixtures"
 
 
 def _state(conn, item_id):
-    """Every user's row for `item_id`, as {user_id: (status, started, finished, hc id)}."""
+    """Every user's row for `item_id`, as {user_id: (status, started, finished, hc id, rating)}."""
     return {r[0]: tuple(r[1:]) for r in conn.execute(
         f"SELECT user_id, {', '.join(PERSONAL_ITEM_COLUMNS)} FROM user_item_state "
         "WHERE item_id = ? ORDER BY user_id", (item_id,))}
@@ -301,7 +301,8 @@ def _state(conn, item_id):
 def _set_state(conn, user_id, item_id, values):
     conn.execute(
         f"INSERT INTO user_item_state (user_id, item_id, {', '.join(PERSONAL_ITEM_COLUMNS)}) "
-        "VALUES (?, ?, ?, ?, ?, ?)", (user_id, item_id, *values))
+        f"VALUES (?, ?, {', '.join('?' for _ in PERSONAL_ITEM_COLUMNS)})",
+        (user_id, item_id, *values))
 
 
 def _item_id(conn, hid, title):
@@ -310,8 +311,8 @@ def _item_id(conn, hid, title):
     ).fetchone()[0]
 
 
-A_STATE = ("read", "2025-01-01", "2025-01-10", 111)
-B_STATE = ("reading", "2025-03-01", None, 222)
+A_STATE = ("read", "2025-01-01", "2025-01-10", 111, None)
+B_STATE = ("reading", "2025-03-01", None, 222, None)
 
 
 @pytest.fixture
@@ -351,7 +352,7 @@ def test_an_export_carries_the_exporters_state_and_history_only(two_readers, tmp
 def test_an_export_with_no_user_carries_no_personal_state(two_readers, tmp_path):
     lib = _export(1, tmp_path / "n.zip")
     book = next(i for i in lib["items"] if i["title"] == "Book of 1")
-    assert _personal(book) == (None, None, None, None)
+    assert _personal(book) == (None,) * len(PERSONAL_ITEM_COLUMNS)
     assert lib["reading_log"] == []
 
 
@@ -373,7 +374,7 @@ def test_an_imported_archive_gives_its_state_to_the_importer_alone(two_readers, 
         frozen = conn.execute(
             f"SELECT {', '.join(PERSONAL_ITEM_COLUMNS)} FROM items WHERE id = ?", (new,)
         ).fetchone()
-        assert tuple(frozen) == (None, None, None, None)
+        assert tuple(frozen) == (None,) * len(PERSONAL_ITEM_COLUMNS)
 
 
 def test_update_mode_writes_present_values_to_the_importers_row_only(two_readers, tmp_path):
@@ -383,8 +384,8 @@ def test_update_mode_writes_present_values_to_the_importers_row_only(two_readers
             "INSERT INTO items (title, isbn, media_type, household_id) "
             "VALUES ('Matched', '9780441013593', 'book', 2) RETURNING id"
         ).fetchone()[0]
-        _set_state(conn, c, book, ("reading", "2024-05-05", None, None))
-        _set_state(conn, d, book, ("want_to_read", None, None, 77))
+        _set_state(conn, c, book, ("reading", "2024-05-05", None, None, None))
+        _set_state(conn, d, book, ("want_to_read", None, None, 77, None))
     path = _hand_archive(tmp_path, _library(items=[{
         "id": 1, "title": "Matched", "isbn": "9780441013593", "media_type": "book",
         "reading_status": "read", "date_started": None, "date_finished": "2025-06-06",
@@ -397,8 +398,8 @@ def test_update_mode_writes_present_values_to_the_importers_row_only(two_readers
     with household.household_scope(None), get_db() as conn:
         # An empty archive value keeps the importer's own (the update rule).
         assert _state(conn, book) == {
-            c: ("read", "2024-05-05", "2025-06-06", 999),
-            d: ("want_to_read", None, None, 77),
+            c: ("read", "2024-05-05", "2025-06-06", 999, None),
+            d: ("want_to_read", None, None, 77, None),
         }
 
 
@@ -417,7 +418,7 @@ def test_an_archive_from_before_per_user_state_imports_onto_the_importer(two_rea
 
     with household.household_scope(None), get_db() as conn:
         new = _item_id(conn, 2, "Legacy Read")
-        assert _state(conn, new) == {two_readers["c"]: ("read", "2025-01-02", "2025-02-03", 4242)}
+        assert _state(conn, new) == {two_readers["c"]: ("read", "2025-01-02", "2025-02-03", 4242, None)}
         logs = conn.execute(
             "SELECT user_id, notes FROM reading_log WHERE item_id = ?", (new,)).fetchall()
         assert [tuple(r) for r in logs] == [(two_readers["c"], "legacy log")]
@@ -442,7 +443,7 @@ def test_a_restored_twin_takes_none_of_the_archives_state_or_history(two_readers
             "INSERT INTO items (title, isbn, media_type, household_id, deleted_at) "
             "VALUES ('Twin', '9789000501052', 'book', 2, datetime('now')) RETURNING id"
         ).fetchone()[0]
-        _set_state(conn, c, twin, ("reading", "2024-01-01", None, None))
+        _set_state(conn, c, twin, ("reading", "2024-01-01", None, None, None))
     path = _hand_archive(tmp_path, _library(
         items=[{"id": 1, "title": "Twin", "isbn": "9789000501052", "media_type": "book",
                 "reading_status": "read", "date_finished": "2025-07-07"}],
@@ -453,7 +454,7 @@ def test_a_restored_twin_takes_none_of_the_archives_state_or_history(two_readers
     assert result["errors"] == [] and result["restored"] == 1, result
 
     with household.household_scope(None), get_db() as conn:
-        assert _state(conn, twin) == {c: ("reading", "2024-01-01", None, None)}
+        assert _state(conn, twin) == {c: ("reading", "2024-01-01", None, None, None)}
         assert conn.execute(
             "SELECT COUNT(*) FROM reading_log WHERE item_id = ?", (twin,)).fetchone()[0] == 0
 
@@ -471,3 +472,73 @@ def test_a_no_user_import_writes_no_ownerless_reading_log(two, tmp_path):
     assert [e for e in result["errors"] if "reading_log" in e], result
     with household.household_scope(None), get_db() as conn:
         assert conn.execute("SELECT COUNT(*) FROM reading_log WHERE user_id IS NULL").fetchone()[0] == 0
+
+
+# --- Reading life, T2: the rating rides the archive like the other personal fields
+
+def _rated_a(two_readers, rating):
+    with household.household_scope(None), get_db() as conn:
+        conn.execute(
+            "UPDATE user_item_state SET rating = ? WHERE user_id = ? AND item_id = ?",
+            (rating, two_readers["a"], _item_id(conn, 1, "Book of 1")))
+
+
+def test_a_rating_round_trips_through_the_archive(two_readers, tmp_path):
+    _rated_a(two_readers, 7)
+    lib = _export(1, tmp_path / "a.zip", two_readers["a"])
+    assert next(i for i in lib["items"] if i["title"] == "Book of 1")["rating"] == 7
+
+    result = _import(2, tmp_path / "a.zip", two_readers["c"])
+    assert result["imported"] == 1, result
+    with household.household_scope(None), get_db() as conn:
+        new = _item_id(conn, 2, "Book of 1")
+        assert _state(conn, new) == {two_readers["c"]: ("read", "2025-01-01", "2025-01-10", 111, 7)}
+
+
+def test_an_archive_without_a_rating_key_inserts_null_and_keeps_a_rating_on_update(
+        two_readers, tmp_path):
+    c = two_readers["c"]
+    plain = {"id": 1, "title": "Older", "isbn": "9780441013593", "media_type": "book",
+             "reading_status": "read"}
+    path = _hand_archive(tmp_path, _library(items=[plain]))
+    result = _import(2, path, c)
+    assert result["errors"] == [] and result["imported"] == 1, result
+    with household.household_scope(None), get_db() as conn:
+        item = _item_id(conn, 2, "Older")
+        assert _state(conn, item) == {c: ("read", None, None, None, None)}
+        conn.execute("UPDATE user_item_state SET rating = 9 WHERE item_id = ?", (item,))
+
+    result = _import(2, path, c, mode="update")
+    assert result["errors"] == [] and result["updated"] == 1, result
+    with household.household_scope(None), get_db() as conn:
+        assert _state(conn, item)[c][4] == 9
+
+
+def test_a_rating_out_of_range_fails_that_record_and_writes_nothing_of_it(
+        two_readers, tmp_path):
+    """G85: validated before the location get-or-create. The location is not
+    in the archive's top-level list, so only the record itself could create
+    it (codex-R2)."""
+    c = two_readers["c"]
+    with household.household_scope(None), get_db() as conn:
+        matched = conn.execute(
+            "INSERT INTO items (title, isbn, media_type, household_id) "
+            "VALUES ('Matched', '9780441013593', 'book', 2) RETURNING id"
+        ).fetchone()[0]
+    path = _hand_archive(tmp_path, _library(items=[
+        {"id": 1, "title": "Bad New", "isbn": "9789000501069", "media_type": "book",
+         "rating": 11, "location": "Stray Shelf New"},
+        {"id": 2, "title": "Bad Matched", "isbn": "9780441013593", "media_type": "book",
+         "rating": 11, "location": "Stray Shelf Update"},
+        {"id": 3, "title": "Good", "isbn": "9789000501076", "media_type": "book",
+         "rating": 5},
+    ]))
+    result = _import(2, path, c, mode="update")
+    assert len(result["errors"]) == 2, result
+    with household.household_scope(None), get_db() as conn:
+        assert conn.execute(
+            "SELECT COUNT(*) FROM items WHERE title = 'Bad New'").fetchone()[0] == 0
+        assert conn.execute(
+            "SELECT COUNT(*) FROM locations WHERE name LIKE 'Stray Shelf%'").fetchone()[0] == 0
+        assert _state(conn, matched) == {}
+        assert _state(conn, _item_id(conn, 2, "Good"))[c][4] == 5

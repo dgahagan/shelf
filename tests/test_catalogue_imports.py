@@ -162,7 +162,7 @@ class TestConsumedColumnsPins:
         assert CONSUMED_COLUMNS[GOODREADS] == frozenset({
             "title", "author", "additional_authors", "exclusive_shelf",
             "isbn13", "isbn", "binding", "publisher", "year_published",
-            "number_of_pages", "date_read", "owned_copies",
+            "number_of_pages", "date_read", "owned_copies", "my_rating",
         })
         row = {
             "title": "Dune",
@@ -180,7 +180,6 @@ class TestConsumedColumnsPins:
             # Present in GOODREADS_HEADER but not read by normalize_goodreads.
             "book_id": SENTINEL,
             "author_l-f": SENTINEL,
-            "my_rating": SENTINEL,
             "average_rating": SENTINEL,
             "original_publication_year": SENTINEL,
             "date_added": SENTINEL,
@@ -196,7 +195,7 @@ class TestConsumedColumnsPins:
     def test_storygraph_consumed_columns(self):
         assert CONSUMED_COLUMNS[STORYGRAPH] == frozenset({
             "title", "authors", "isbn/uid", "format", "read_status",
-            "last_date_read", "owned?",
+            "last_date_read", "owned?", "star_rating",
         })
         row = {
             "title": "The Hobbit",
@@ -213,7 +212,6 @@ class TestConsumedColumnsPins:
             "date_added": SENTINEL,
             "dates_read": SENTINEL,
             "read_count": SENTINEL,
-            "star_rating": SENTINEL,
             "review": SENTINEL,
             "tags": SENTINEL,
         }
@@ -461,7 +459,7 @@ class TestLibraryThingConsumedColumns:
             "title", "primary_author", "author_(first,_last)", "author_(last,_first)",
             "secondary_author", "other_authors", "isbn", "isbns", "publication_date", "date",
             "page_count", "series", "media", "collections", "date_read",
-            "date_ended", "tags", "your_tags", "book_id", "acquired",
+            "date_ended", "tags", "your_tags", "rating", "book_id", "acquired",
             "date_acquired", "from_where", "purchase_price", "condition",
         })
         row = _lt_row(
@@ -471,7 +469,7 @@ class TestLibraryThingConsumedColumns:
             date_read="2023/08/15", tags="sci-fi", acquired="2020/01/01",
             from_where="Store", purchase_price="10", condition="Good",
             # Present in a real LT export but not read by normalize_librarything.
-            rating=SENTINEL, review=SENTINEL, summary=SENTINEL,
+            review=SENTINEL, summary=SENTINEL,
             private_comments=SENTINEL, copies=SENTINEL, barcode=SENTINEL,
         )
         _assert_no_sentinel_leak(normalize_librarything(row))
@@ -995,21 +993,26 @@ class TestRouteDropped:
         rows = [{"title": "Dune", "rating": "5", "review": "Great"},
                 {"title": "Emma", "rating": "", "review": ""}]
         data = _post_csv(admin_client, _lt_file(*rows, extra=["Rating", "Review", "Comments"])).json()
-        assert data["dropped"] == [
-            {"column": "rating", "reason": "unmapped"},
-            {"column": "review", "reason": "unmapped"},
-        ]
+        # `rating` is consumed since reading-life T8; `review` is still dropped.
+        assert data["dropped"] == [{"column": "review", "reason": "unmapped"}]
 
-    def test_goodreads_file_reports_my_rating_and_no_consumed_column(self, admin_client):
+    def test_goodreads_file_reports_no_consumed_column(self, admin_client):
         header = GOODREADS_HEADER.split(",")
         row = {"book_id": "1", "title": "Dune", "author": "Frank Herbert",
                "isbn13": "9780441013593", "binding": "Paperback", "publisher": "Ace",
-               "exclusive_shelf": "read", "my_rating": "4", "owned_copies": "1"}
+               "exclusive_shelf": "read", "my_rating": "4", "owned_copies": "1",
+               "my_review": "Loved it"}
         data = _post_csv(admin_client, _raw_content(header, [row])).json()
         assert data["format"] == GOODREADS
         cols = {d["column"] for d in data["dropped"]}
-        assert {"column": "my_rating", "reason": "unmapped"} in data["dropped"]
+        assert {"column": "my_rating", "reason": "unmapped"} not in data["dropped"]
+        assert {"column": "my_review", "reason": "unmapped"} in data["dropped"]
         assert not cols & CONSUMED_COLUMNS[GOODREADS]
+
+    def test_libib_rating_is_still_unmapped(self, admin_client):
+        row = {**_LIBIB_DISCS[0], "rating": "5"}
+        data = _post_csv(admin_client, _libib_content([row])).json()
+        assert {"column": "rating", "reason": "unmapped"} in data["dropped"]
 
     def test_libib_game_reports_its_platform(self, admin_client):
         data = _post_csv(admin_client, _libib_content([_LIBIB_DISCS[2]])).json()

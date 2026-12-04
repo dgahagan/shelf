@@ -11,7 +11,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from app.services import provider_result
-from tests.conftest import _insert_item
+from tests.conftest import _create_user, _insert_item
 
 
 def _set(db, key, value):
@@ -141,8 +141,10 @@ class TestStamp:
         from app.main import check_release_radar
         _seed(db)
         _set(db, "release_radar_cap", "7")
+        _set(db, "notify_url", "https://hook.example/radar")
         _set(db, "notify_format", "webhook")
         db.execute("COMMIT")
+        _create_user("admin", "password123", "Admin", "admin")
         run = AsyncMock(return_value={"checked": 0, "not_found": 0, "failed": 0,
                                       "outcome": "complete", "new": 0, "reminded": 0,
                                       "sent": False})
@@ -150,7 +152,8 @@ class TestStamp:
             assert await check_release_radar() is True
         assert run.await_args.args == ("test-token",)
         assert run.await_args.kwargs["cap"] == 7
-        assert run.await_args.kwargs["notify_format"] == "webhook"
+        assert run.await_args.kwargs["targets"] == [("https://hook.example/radar", "webhook")]
+        assert run.await_args.kwargs["library"] is None
 
 
 class TestPeriodicLoop:

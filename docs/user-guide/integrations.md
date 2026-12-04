@@ -12,7 +12,8 @@ and their notification URL.
 [hardcover.app](https://hardcover.app) — free, community-run Goodreads
 alternative with an excellent data model.
 
-**Adds:** bidirectional reading-status sync, richer metadata and synopses on
+**Adds:** bidirectional reading-status sync (and your Hardcover rating on
+books you have not rated in Shelf), richer metadata and synopses on
 lookup, series completeness checks and one-click "add missing volumes to
 wishlist", import of your Hardcover library, export of your Shelf library to
 Hardcover, the **Discover** tab (recommendations), and the **release radar**
@@ -28,9 +29,16 @@ each reader:
 - **Your own token**, on your
   [Account page](users-and-roles.md#the-account-page) → **Hardcover**. Your
   reading-status sync, **Push to Hardcover**, **Import library** and
-  **Export to Hardcover** run on it, and they move only your own statuses.
-  Each reader connects their own; any role can, and the scheduled sync runs
-  for a viewer too.
+  **Export to Hardcover** run on it, and they move only your own statuses
+  and ratings. Each reader connects their own; any role can, and the
+  scheduled sync runs for a viewer too.
+
+**Ratings come in, never go out.** The scheduled sync and **Import library**
+also bring your Hardcover star rating across, but only onto a book you have
+not rated in Shelf: a rating you set in Shelf is never overwritten, even
+with Import library's **Overwrite existing items with Hardcover data** box
+ticked. Shelf never sends a rating to Hardcover, so rating a book in Shelf
+changes nothing there.
 
 The metadata token also acts as **one** person's own account: the lowest-id
 server admin's, until they save a token of their own. That keeps an existing
@@ -94,7 +102,10 @@ item goes to its own Shelf library's Trash. Audiobookshelf itself is not
 touched, and nothing is lost: restore any of them from Trash. **A sync does
 not bring them back on its own.** Re-checking the Audiobookshelf library and
 syncing again skips every item that is in Trash, and the summary counts them
-under **In Trash** — restore the ones you want first, then sync.
+under **In Trash** — restore the ones you want first, then sync. To undo a
+Cleanup, open Trash in each affected Shelf library, tick the rows you want
+back and press **Restore selected**. Trash also holds items deleted by hand,
+so use **Select all** only when every row shown should come back.
 
 **If Shelf reaches ABS at a different address than your browser does, fill in
 the Browser URL.** Shelf commonly talks to Audiobookshelf over a Docker network
@@ -265,17 +276,31 @@ Anthropic, any OpenAI-compatible endpoint, or Ollama. See
 ## Notifications (ntfy / webhook)
 
 Not an integration card, but the same idea: an ntfy topic or JSON webhook URL
-that Shelf POSTs a digest to. There are two kinds:
+that Shelf POSTs a digest or a message to. There are two kinds:
 
-- **The server-wide URL**, under Settings → Library → Lending (server admin).
-  It gets the wishlist price-drop digest and the release-radar digest, and
-  the overdue loans that no lender's own URL takes.
 - **Your own URL**, on your
   [Account page](users-and-roles.md#the-account-page) → **Notifications**
   (owners and members). It gets the overdue reminders for the loans you
-  made.
+  made, the price-drop and release-radar digests and the new borrow requests
+  of every library you own or are a member of, and the answer to each borrow
+  request you made.
+- **The server-wide URL**, under Settings → Library → Lending (server admin).
+  It gets a library's price-drop and release-radar digests, its new borrow
+  requests, and its overdue loans that no lender's own URL takes — but only
+  for a library a server admin owns or is a member of.
 
-Each overdue loan is in exactly one digest. See
+Two of these are single messages, sent as they happen rather than in a daily
+digest. **A new borrow request** goes to the library's owners' and members'
+own URLs and, under the rule above, the server-wide URL. **The answer to a
+request** (approved, with its due date, or declined, with the reply) goes to
+the requester's own URL only, and **never to the server-wide URL**: it is
+about one person, and the shared destination may be read by someone outside
+the library. See [Lending → Request notifications](lending.md#request-notifications).
+
+Each library's digest is sent once to each URL, so two people who saved the
+same URL get one message. On a server with more than one library, the title
+names the library. Each overdue loan is in one digest at most; a loan with
+no lender's URL in a library no server admin belongs to is in none. See
 [Lending](lending.md#reminders),
 [Price alerts](wishlist-and-store-mode.md#price-alerts) and
 [Series](series.md#watching-for-new-volumes).

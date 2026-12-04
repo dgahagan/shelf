@@ -4,7 +4,9 @@ The first route that creates an account without a session, so its middleware
 arithmetic is part of its contract (`app/main.py`, `app/body_limit.py`):
 
 - **Auth is skipped** (`/join/` is in `_SKIP_AUTH_PREFIXES`), so this module
-  resolves the optional session itself with `get_current_user`. The skip also
+  resolves the optional session itself with `auth.identify`, the resolver
+  `AuthMiddleware` uses: through the trusted proxy the header decides and the
+  cookie is never read. The skip also
   skips three things the middleware would otherwise do (G68), each decided
   here: the zero-user `/setup` redirect (with no users, every token is the
   invalid page: an invite must never create the first account, which would
@@ -19,6 +21,11 @@ arithmetic is part of its contract (`app/main.py`, `app/body_limit.py`):
 - **Rate limit:** `GET` on the per-IP bucket; `POST` on the per-network
   sign-in bucket it shares with `/login` and `/setup`.
 - **Body ceiling:** a `POST` takes `AUTH_FORM_CEILING`.
+- **Through the trusted proxy** (proxy sign-in on, `auth.from_proxy_peer`),
+  no account is ever created here: a header-signed-in user accepts as usual,
+  and anyone else (no header, a malformed one, or one naming someone who may
+  not sign in by it) is refused on `GET` and `POST` by `_proxy_refusal`,
+  before the form is shown or its fields used. The invite stays unspent.
 
 Every invalid answer is one page with one body, HTTP 404, on `GET` and `POST`
 (decision D8): unknown, used, expired, revoked, over-length, and any token on
@@ -39,10 +46,9 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from app import i18n
+from app import auth, i18n, proxy_trust
 from app.auth import (
     create_token,
-    get_current_user,
     get_user_count,
     hash_password,
     set_auth_cookie,
@@ -50,7 +56,7 @@ from app.auth import (
 )
 from app.database import get_db
 from app.household import MEMBER_TO_GATE
-from app.routers.auth_routes import _log_name
+from app.routers.auth_routes import _log_name, proxy_handled_page
 from app.services import invites, membership
 
 logger = logging.getLogger(__name__)
@@ -90,12 +96,39 @@ def _peek(token: str) -> dict | None:
         return invites.peek(db, token)
 
 
-def _session(request: Request) -> dict | None:
-    """The signed-in user, if any, with their saved language applied."""
-    user = get_current_user(request)
+def _session(request: Request) -> "auth.Identity":
+    """Who the request is (`auth.identify`), with the user's saved language
+    applied. A refused proxy header is anonymous here (`identity.user` None)."""
+    identity = auth.identify(request)
+    user = identity.user
     if user and i18n.enabled() and user.get("language"):
         i18n.current_locale.set(i18n.resolve(user["language"], request.headers.get("accept-language")))
-    return user
+    return identity
+
+
+def _proxy_refusal(request: Request, identity: "auth.Identity"):
+    """The answer through the trusted proxy to anyone not signed in by its
+    header: never the signup form, never a signup (D11, most restrictive).
+
+    A refused header gets the notice page; no header gets the "Sign-in is
+    handled by your proxy" page (the login template, no form). Both are 403.
+    """
+    proxy_trust.report_refusal(request, identity, _log_name)
+    if identity.refusal:
+        # The same notice page the middleware shows (T8); /join/ skips Auth,
+        # so no user is on the request state.
+        request.state.user = None
+        resp = request.app.state.templates.TemplateResponse(
+            request, "proxy_notice.html",
+            {"kind": identity.refusal, "name": identity.name}, status_code=403)
+        resp.headers.update(_HEADERS)
+        return resp
+    # No header (or an unusable one): the proxy-handled login page, 403 on
+    # GET and POST alike. The invite stays unspent.
+    request.state.user = None
+    resp = proxy_handled_page(request, 403)
+    resp.headers.update(_HEADERS)
+    return resp
 
 
 def _already(invite: dict, user: dict) -> bool:
@@ -109,8 +142,11 @@ async def join_page(token: str, request: Request):
     invite = _peek(token)
     if invite is None:
         return _invalid(request)
-    user = _session(request)
+    identity = _session(request)
+    user = identity.user
     if user is None:
+        if identity.proxy_peer:
+            return _proxy_refusal(request, identity)
         return _render(request, "signup", invite=invite)
     if _already(invite, user):
         return _render(request, "already", invite=invite, viewer=user)
@@ -132,9 +168,12 @@ async def join(
     invite = _peek(token)
     if invite is None:
         return _invalid(request)
-    user = _session(request)
+    identity = _session(request)
+    user = identity.user
     if user is not None:
         return _accept(request, token, invite, user)
+    if identity.proxy_peer:
+        return _proxy_refusal(request, identity)
     return await _signup(request, token, invite, username, display_name, password, password_confirm)
 
 

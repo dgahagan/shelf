@@ -156,8 +156,7 @@ def test_goodreads_import_via_ui(live_server, authed_page):
 def test_librarything_import_shows_beta_and_unimported(live_server, authed_page):
     """A LibraryThing TSV export uploads through the settings UI, is detected
     as `librarything`, and the result card shows the literal "LibraryThing"
-    name, the "Beta" label, and a "Not imported" line naming the unmapped
-    Rating column.
+    name and the "Beta" label; its Rating column is mapped, not dropped.
 
     Synthetic fixture, built from the documented LibraryThing column list
     (design plan §"LibraryThing mapping"), not a real export.
@@ -204,8 +203,19 @@ def test_librarything_import_shows_beta_and_unimported(live_server, authed_page)
     expect(result_block.get_by_text("LibraryThing", exact=True)).to_be_visible()
     expect(result_block.get_by_text("Beta", exact=True)).to_be_visible()
 
-    dropped = result_block.locator("[data-testid='csv-import-dropped']")
-    expect(dropped).to_contain_text("rating")
+    # Rating is consumed since reading-life T8: never reported as dropped,
+    # and the imported book carries it (5 stars = 10 half-stars) on its page.
+    assert "rating" not in {d["column"] for d in result["dropped"]}, result
+    import sqlite3
+    conn = sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
+    try:
+        item_id = conn.execute(
+            "SELECT id FROM items WHERE title = 'LT Test Book One' ORDER BY id DESC"
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    authed_page.goto(f"{live_server['url']}/item/{item_id}")
+    expect(authed_page.locator("[data-testid='rating-value']")).to_have_text("5")
 
 
 def test_import_card_lists_created_locations(live_server, authed_page):

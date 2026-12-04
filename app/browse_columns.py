@@ -64,6 +64,7 @@ COLUMNS: tuple[BrowseColumn, ...] = (
     BrowseColumn("media_type", N_("Type"), default_on=True),
     BrowseColumn("location", N_("Location"), default_on=True),
     BrowseColumn("status", N_("Status"), default_on=True),
+    BrowseColumn("rating", N_("Rating"), default_on=False),
     BrowseColumn("value", N_("Value"), default_on=False),
     BrowseColumn("series", N_("Series"), default_on=False),
     BrowseColumn("publisher", N_("Publisher"), default_on=False),

@@ -1,4 +1,4 @@
-"""entrypoint.sh hands SHELF_TRUST_PROXY to uvicorn as FORWARDED_ALLOW_IPS, and
+"""entrypoint.sh validates SHELF_TRUST_PROXY for the app (uvicorn gets --no-proxy-headers), and
 SHELF_TLS decides whether it serves HTTPS (generating a cert) or plain HTTP.
 
 The real script runs under /bin/sh with stubs for the commands that would touch
@@ -94,7 +94,7 @@ exit 0""",
         f'n=$(($(cat "{mv_count}" 2>/dev/null || echo 0) + 1)); echo "$n" > "{mv_count}"\n'
         '[ "${STUB_MV_FAIL_ON-}" = "$n" ] && exit 1\nexec /bin/mv "$@"',
     )
-    _stub(bin_dir, "gosu", 'printf \'FAI=%s\\n\' "${FORWARDED_ALLOW_IPS-<unset>}"\nprintf \'ARGV=%s\\n\' "$*"\nexit 0')
+    _stub(bin_dir, "gosu", 'printf \'STP=%s\\n\' "${SHELF_TRUST_PROXY-<unset>}"\nprintf \'FAI=%s\\n\' "${FORWARDED_ALLOW_IPS-<unset>}"\nprintf \'ARGV=%s\\n\' "$*"\nexit 0')
 
     certs = tmp_path / "certs"
     certs.mkdir()
@@ -136,6 +136,13 @@ exit 0""",
     return run
 
 
+def _stp(result) -> str:
+    for line in result.stdout.splitlines():
+        if line.startswith("STP="):
+            return line[len("STP="):]
+    raise AssertionError(f"gosu stub never ran; stdout={result.stdout!r} stderr={result.stderr!r}")
+
+
 def _fai(result) -> str:
     for line in result.stdout.splitlines():
         if line.startswith("FAI="):
@@ -147,7 +154,7 @@ def _fai(result) -> str:
     "value, expected",
     [
         (None, "<unset>"),
-        ("", "<unset>"),
+        ("", ""),
         ("10.0.0.5,172.17.0.0/16", "10.0.0.5,172.17.0.0/16"),
         ("10.0.0.5, 192.168.1.1", "10.0.0.5, 192.168.1.1"),
         ("::1,fd00::/8", "::1,fd00::/8"),
@@ -157,19 +164,22 @@ def _fai(result) -> str:
 def test_valid_or_absent_values_pass_through_without_warning(run_entrypoint, value, expected):
     result = run_entrypoint(value)
     assert result.returncode == 0, result.stderr
-    assert _fai(result) == expected
+    assert _stp(result) == expected
+    assert _fai(result) == "<unset>"
     assert "WARNING" not in result.stderr
 
 
 @pytest.mark.parametrize("value", ["1", "yes", "10.0.0.5,bogus"])
-def test_invalid_values_trust_loopback_and_warn(run_entrypoint, value):
+def test_invalid_values_are_dropped_and_warn(run_entrypoint, value):
     result = run_entrypoint(value)
     assert result.returncode == 0, result.stderr
-    assert _fai(result) == "127.0.0.1"
+    assert _stp(result) == "<unset>"
+    assert _fai(result) == "<unset>"
     warnings = [line for line in result.stderr.splitlines() if line.startswith("WARNING")]
     assert len(warnings) == 1
     assert f"'{value}'" in warnings[0]
-    assert "127.0.0.1" in warnings[0]
+    assert "ignored" in warnings[0]
+    assert "127.0.0.1" in result.stderr
 
 
 def test_exec_line_is_unchanged(run_entrypoint):
@@ -177,6 +187,7 @@ def test_exec_line_is_unchanged(run_entrypoint):
     assert result.returncode == 0, result.stderr
     argv = next(line for line in result.stdout.splitlines() if line.startswith("ARGV="))
     assert argv.startswith("ARGV=shelf uvicorn app.main:app --host 0.0.0.0 ")
+    assert "--no-proxy-headers" in argv
 
 
 def _argv(result) -> str:
@@ -197,6 +208,7 @@ def test_tls_on_or_default_serves_https(run_entrypoint, value):
     argv = _argv(result)
     assert "--ssl-keyfile" in argv
     assert "--ssl-certfile" in argv
+    assert "--no-proxy-headers" in argv
     assert _openssl_ran(result)
 
 
@@ -207,7 +219,9 @@ def test_tls_off_serves_plain_http(run_entrypoint):
     assert "--ssl-keyfile" not in argv
     assert "--ssl-certfile" not in argv
     assert not _openssl_ran(result)
-    assert _fai(result) == "10.0.0.5"
+    assert "--no-proxy-headers" in argv
+    assert _stp(result) == "10.0.0.5"
+    assert _fai(result) == "<unset>"
 
 
 @pytest.mark.parametrize("value", ["true", "1", "yes", "OFF"])

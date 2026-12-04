@@ -20,6 +20,10 @@ Each normalizer returns the shelf-native shape consumed by the CSV import:
         "series_label": str | None,   # generic only — the number as typed (#206)
         "reading_status": str | None,   # read / reading / want_to_read
         "date_finished": str | None,    # ISO date
+        "rating": int | None,        # half-stars 1-10, or None. Goodreads,
+                                      # StoryGraph and LibraryThing read it
+                                      # (rating.from_stars, never raises);
+                                      # every other normalizer returns None.
         "owned": bool | None,        # generic: None when absent/blank
         "wishlisted": bool | None,   # generic only; None when absent/blank
         "deleted": bool | None,      # generic only; None when absent/blank —
@@ -49,6 +53,7 @@ import unicodedata
 from app import config
 from app.services import bib_normalize
 from app.services import isbn as isbn_svc
+from app.services import rating as rating_svc
 from app.services import series_number
 from app.services import tags as tags_svc
 from app.services import upc as upc_svc
@@ -228,6 +233,7 @@ def normalize_goodreads(row: dict) -> dict:
         "series_position": series_position,
         "reading_status": status,
         "date_finished": _clean_date(row.get("date_read")),
+        "rating": rating_svc.from_stars(row.get("my_rating")),
         # Goodreads tracks reading, not possession — trust its Owned Copies
         # count instead of assuming everything on a shelf is on a shelf.
         "owned": (row.get("owned_copies") or "").strip().isdigit()
@@ -254,6 +260,7 @@ def normalize_storygraph(row: dict) -> dict:
         "series_position": None,
         "reading_status": status,
         "date_finished": _clean_date(row.get("last_date_read")),
+        "rating": rating_svc.from_stars(row.get("star_rating")),
         # Only an explicit "No" marks the book as not owned (wishlist)
         "owned": owned_raw != "no",
         "wishlisted": None,  # generic-only column; StoryGraph has no equivalent
@@ -334,6 +341,7 @@ def normalize_generic(row: dict) -> dict:
         "location": (row.get("location") or "").strip() or None,
         "reading_status": None,
         "date_finished": None,
+        "rating": None,
         # Both state columns are Shelf's own export (#125). None means the
         # column is absent or blank; items_csv.py applies the defaults.
         "owned": _parse_flag(row.get("owned")),
@@ -581,6 +589,7 @@ def normalize_librarything(row: dict) -> dict:
         "series_position": series_position,
         "reading_status": status,
         "date_finished": date_finished,
+        "rating": rating_svc.from_stars(row.get("rating")),
         "owned": owned,
         "wishlisted": wishlisted,
         "deleted": None,  # LT has no Trash concept
@@ -667,6 +676,7 @@ def normalize_libib(row: dict) -> dict:
         "series_position": None,
         "reading_status": status,
         "date_finished": _clean_date(row.get("completed") or row.get("completed_date")),
+        "rating": None,
         "owned": True,
         "wishlisted": None,
         "deleted": None,
@@ -720,6 +730,7 @@ def _audible_base(row: dict, asin_cell, description_cell) -> dict:
         "publisher": None,
         "page_count": None,
         "date_finished": None,  # neither file carries one
+        "rating": None,
         "deleted": None,
         "tags": [],
         "dropped": [],
@@ -820,17 +831,17 @@ CONSUMED_COLUMNS: dict[str, frozenset[str]] = {
     GOODREADS: frozenset({
         "title", "author", "additional_authors", "exclusive_shelf", "isbn13",
         "isbn", "binding", "publisher", "year_published", "number_of_pages",
-        "date_read", "owned_copies",
+        "date_read", "owned_copies", "my_rating",
     }),
     STORYGRAPH: frozenset({
         "title", "authors", "isbn/uid", "format", "read_status",
-        "last_date_read", "owned?",
+        "last_date_read", "owned?", "star_rating",
     }),
     LIBRARYTHING: frozenset({
         "title", "primary_author", "author_(first,_last)", "author_(last,_first)",
         "secondary_author", "other_authors", "isbn", "isbns", "publication_date", "date",
         "page_count", "series", "media", "collections", "date_read",
-        "date_ended", "tags", "your_tags",
+        "date_ended", "tags", "your_tags", "rating",
         # Detection-only (reporting it would be noise) and acquisition
         # columns, which are read but land on the copy, not the item.
         "book_id", "acquired", "date_acquired", "from_where",

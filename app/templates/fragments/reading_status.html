@@ -24,6 +24,7 @@
         </button>
         {% endif %}
     </div>
+    {% include "fragments/rating_control.html" %}
     {% if item.date_started or item.date_finished %}
     <div class="mt-2 text-xs text-shelf-muted">
         {% if item.date_started %}{{ _('Started: %(date)s', date=item.date_started) }}{% endif %}

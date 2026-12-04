@@ -6,11 +6,146 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.106.0] - 2026-12-04
+
+Libraries can now reach each other. A viewer can ask another library to
+borrow a book, someone in several libraries can search them all at once, and
+every member can rate what they read, privately. Before you upgrade, read the
+first entry under **Changed**: **notifications are now routed per library.**
+Until now every library's price-drop and new-release digests went to the one
+server-wide notification URL, so whoever read it saw every library's wishlists
+and series. Each owner and member now gets their own libraries' digests at the
+URL on their Account page, and the server-wide URL carries only the libraries a
+server admin belongs to. If a library has no server admin among its people,
+its owners should set their own URL.
+
+Also new: hiding an item from a library's viewers, sign-in through a reverse
+proxy such as Authelia or Authentik, **Restore selected** in Trash, and an
+archive format that keeps your location tree, game platforms and private items.
+Plus one fix from [@sudo-rpaisley](https://github.com/sudo-rpaisley).
+
+### Added
+
+- **Restore selected in Trash.** Tick trashed items, or press **Select all**,
+  then **Restore selected** to bring them all back in one go. Rows already
+  restored or deleted elsewhere are skipped, and the notice says how many.
+  **Show expired only** first makes Select all pick only expired rows. Undoing
+  an Audiobookshelf Cleanup no longer takes one click per item.
+- **Sign in through your reverse proxy (Authelia, Authentik).** Set
+  `SHELF_TRUSTED_PROXY_AUTH=1` and Shelf signs people in from the header your
+  proxy sends (`Remote-User` by default, `SHELF_PROXY_AUTH_HEADER` to change
+  it). The header is trusted only from the proxy's own address in
+  `SHELF_TRUST_PROXY`, which must then list single addresses. It must name an
+  existing account: no account is created from it. Server admins need
+  `SHELF_PROXY_AUTH_ADMINS=1`, and can always sign in by opening Shelf's port
+  directly. Your proxy must strip any copy of the header a client sends. See
+  [HTTPS and reverse proxies](docs/https-and-reverse-proxy.md#sign-in-by-your-proxy-authelia-authentik).
+  Requested in [#89](https://github.com/dgahagan/shelf/issues/89) by
+  [@clayrosenthal](https://github.com/clayrosenthal).
+- **Hide an item from a library's viewers.** On an item's edit page, set
+  **Who can see this item** to *Owners and members only*, or select several
+  items in Browse and use the bulk bar's **Visibility** action. A viewer then
+  cannot find the item anywhere: not in Browse, search, series, stats,
+  locations, covers, the API or a share link. Owners and members still see
+  it, marked **Private**. Every existing item stays visible to everyone. See
+  [Items](docs/user-guide/items.md). Part of
+  [#48](https://github.com/dgahagan/shelf/issues/48), requested by
+  [@el-skrat](https://github.com/el-skrat).
+- **Rate what you read, in half stars.** Press a star on an item's page, in
+  the edit form or on a Quick Rate scan result; press the × to clear it. Each
+  member of a library rates for themselves, and nobody else sees your rating,
+  a share link included. Browse can filter by **Rating** (*4 stars and up* …
+  *Unrated*) and sort by it, the list view has a Rating column, Stats shows
+  **Your Ratings**, and the API returns your rating on each item. Goodreads,
+  StoryGraph and LibraryThing imports and the Hardcover pull fill a rating you
+  have not set and never overwrite one you have. Rating an item does not mark
+  it read. See [Items](docs/user-guide/items.md). The first part of the
+  roadmap's Reading life group.
+- **Search all your libraries at once.** If you belong to more than one
+  library, Browse has a **Search all my libraries** box under the search bar.
+  Tick it, and a search also lists matches from each of your other libraries
+  below the results: title, author and type, up to five per library, with a
+  **Switch** button to go there. A scan in Add, Wishlist, Lookup, Lend,
+  Return, Move or Quick Rate also says **Also in …** when another of your
+  libraries owns that barcode. Only owned items cross. Wishlist entries,
+  trashed items and private items never do, and nothing about your other
+  libraries is shown to a share link or an API token. See
+  [Browse and search](docs/user-guide/browse-and-search.md) and
+  [Scanning](docs/user-guide/scanning.md). The first part of the roadmap's
+  Households 3 group.
+- **Ask to borrow from another library.** A viewer of a library can press
+  **Request to borrow** on an owned item's page, with an optional note. The
+  library's owners and members see a count in the account menu, and decide on
+  the **Borrow requests** page: **Approve** lends the item at once, **Decline**
+  takes an optional reply. Your **Borrowing** page, in the account menu, shows
+  your requests and what you have on loan in every library you belong to, and
+  lets you cancel a pending request. Notifications reach the library's own
+  people for a new request, and only the requester's own notification URL for a
+  decision. Private items, wishlist rows and items already on loan cannot be
+  requested. Hiding or trashing an item declines its pending requests. See
+  [Lending](docs/user-guide/lending.md#borrow-requests).
+
+### Changed
+
+- **Each library's notifications now go to that library's own people.**
+  Since libraries arrived, every library's price-drop and new-release digests
+  went to the one server-wide notification URL, so whoever reads that URL saw
+  other libraries' wishlists and series. Now each owner and member who sets a
+  notification URL on their Account page gets their own libraries' digests
+  there, one per library, with the library's name in the title once a server
+  has more than one. Viewers get none. The server-wide URL on Settings →
+  Library → Lending now carries a library's digests, and the overdue reminders
+  of loans that have no lender with their own URL, **only when a server admin
+  owns or is a member of that library**. A library no server admin belongs to
+  sends nothing there; its owners and members should set their own URL. A
+  lender with their own URL still gets their loans there. ntfy titles with
+  non-ASCII characters (a library named `Café`) are now sent correctly. See
+  [Integrations](docs/user-guide/integrations.md#notifications-ntfy--webhook) and
+  [Upgrading](docs/upgrading-and-backups.md).
+- **Shelf now applies `SHELF_TRUST_PROXY` itself.** The container runs uvicorn
+  with `--no-proxy-headers`, and the app does the same forwarded-header walk
+  as before. Nothing changes under Docker. If you run uvicorn by hand, add
+  `--no-proxy-headers` to use proxy sign-in. A `SHELF_TRUST_PROXY` value that
+  is not an address list (including the legacy `1`) is now ignored with a
+  warning. Forwarded headers are still honoured from `127.0.0.1`, but proxy
+  sign-in needs the address written out.
+- **Groundwork for OIDC sign-in.** Upgrading adds one empty table that will
+  link an account at your identity provider to a Shelf account. Nothing uses
+  it yet, so there is nothing to do. The portable archive does not carry these
+  links. Tracked in [#89](https://github.com/dgahagan/shelf/issues/89).
+- **Archives now carry your location tree, custom game platforms and
+  private items.** A portable archive keeps each location's parent, name and
+  order, so `Office` › `Shelf 2` arrives as a shelf inside the office rather
+  than as two unrelated places. It lists the game platforms your games use;
+  a server admin's import adds any that are missing, and for anyone else those
+  games are skipped and the preview names the platform to add first. Private
+  items stay private, and an import never makes a private item visible again.
+  The archive format is now version 3, so upgrade the server you import into
+  first: an older Shelf refuses the new archive rather than flattening it. An
+  archive from an older Shelf still imports as before. See
+  [Upgrading and backups](docs/upgrading-and-backups.md).
+
 ### Fixed
 
-- Explain **Start at label** on continuation pages of a label print run. An
-  accessible hint clarifies that later pages start on a fresh sheet; the field
-  stays enabled so stock changes and **Previous** retain the first sheet's layout.
+- **A label sheet's later pages say why Start at label no longer applies.**
+  On page 2 onward of a print run, a hint under **Start at label** says the
+  position only affects the first sheet and this page starts on a fresh one.
+  The field stays enabled, so changing the stock or pressing **Previous** keeps
+  the first sheet's layout. The hint does not print.
+  Contributed by [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#250](https://github.com/dgahagan/shelf/pull/250).
+- **An archive with unreadable cover images no longer imports slowly.** Each
+  rejected cover used to stall the import for about five seconds. The import
+  still skips the cover and counts it.
+- **An archive import no longer leaves half an item behind.** Each item in a
+  portable archive now imports whole or not at all: if one cannot be written,
+  nothing of it stays (no stray location, tag, platform or cover), the import
+  report names it, and the rest of the archive still imports. An item whose
+  archive id is text now keeps its privacy, Trash state and tags, where before
+  it could arrive visible and untagged. A DVD, game or other item matched by
+  its UPC is now recognised as already in your library instead of failing. A
+  damaged or hand-edited archive now gets a plain message instead of a server
+  error. See [Import and export](docs/user-guide/import-and-export.md).
 
 ## [0.105.0] - 2026-12-01
 
@@ -7136,6 +7271,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.106.0]: https://github.com/dgahagan/shelf/releases/tag/v0.106.0
 [0.105.0]: https://github.com/dgahagan/shelf/releases/tag/v0.105.0
 [0.104.0]: https://github.com/dgahagan/shelf/releases/tag/v0.104.0
 [0.103.0]: https://github.com/dgahagan/shelf/releases/tag/v0.103.0

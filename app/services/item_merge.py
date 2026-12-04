@@ -23,6 +23,8 @@ own conflict rule, and getting one wrong raises ``IntegrityError`` mid-merge:
   index allowing one primary copy per item, so copies must be renumbered and
   at most one primary may survive.
 - ``checkouts`` has no uniqueness constraint and is the only plain UPDATE.
+- ``borrow_requests`` allows one pending request per (item, requester), so a
+  requester pending on both rows collides; the two collapse into one.
 - ``list_items`` is keyed on (list_id, item_id), so a list both rows are on
   collides — and it carries one rule the others do not, because ownership
   and wanting are mutually exclusive. ``app.services.lists.reparent`` holds
@@ -30,12 +32,30 @@ own conflict rule, and getting one wrong raises ``IntegrityError`` mid-merge:
   the table.
 """
 
-from app.services import item_copies, lists
+from app import household
+from app.services import borrow_requests, item_copies, lists
 
 # The fields a merge fills on the kept row from the merged-away one when the
 # kept row has none. The merge route applies it; the Duplicates page reads it too.
 MERGE_FILLABLE = frozenset(["subtitle", "authors", "publisher", "publish_year", "page_count",
                             "description", "series_name", "narrator", "isbn", "asin"])
+
+
+def merge_fill(primary, other) -> dict:
+    """The values a merge writes onto the kept row from one merged-away row.
+
+    Each `MERGE_FILLABLE` field the kept row lacks and the other row has. And
+    one rule that is not a fill: a `private` merged-away row makes the kept row
+    `private` (row 14d, R8). The merge moves the other row's loans, tags,
+    copies and filled fields onto the kept row, so keeping the kept row's
+    `household` would show a library's viewers what an owner or member had
+    hidden. The rule only ever tightens: a visible merged-away row never makes
+    a private kept row visible.
+    """
+    fill = {f: other[f] for f in MERGE_FILLABLE if not primary[f] and other[f]}
+    if other["visibility"] == "private" and primary["visibility"] != "private":
+        fill["visibility"] = "private"
+    return fill
 
 
 def active_loan_ids(db, item_ids) -> set[int]:
@@ -69,17 +89,51 @@ def _reparent_tags(db, keep_id: int, other_id: int) -> None:
     db.execute("DELETE FROM item_tags WHERE item_id = ?", (other_id,))
 
 
-def _reparent_state(db, keep_id: int, other_id: int) -> None:
-    # Per-user reading state (Households 2b, D9), folded the `_reparent_tags`
-    # way. A kept row whose four values are all NULL says nothing, so it must
-    # not block the move of the other item's row for the same user; the kept
-    # item's row otherwise wins. Plain per-row SQL with no scope read, because
-    # `_retire_kids_book` runs this at boot with no user.
+def _reparent_requests(db, keep_id: int, other_id: int) -> None:
+    # Borrow requests follow the item, decided ones included: an approved
+    # request names the loan the line above just moved. One requester may
+    # hold one pending request per item (the partial key), so a requester
+    # pending on both records keeps the kept record's: OR IGNORE skips the
+    # move, and the leftover is cleared explicitly, the `_reparent_tags` way.
+    # Two pending asks by one person for two records of one book are one ask.
     db.execute(
-        "DELETE FROM user_item_state WHERE item_id = ? AND reading_status IS NULL "
-        "AND date_started IS NULL AND date_finished IS NULL "
-        "AND hardcover_user_book_id IS NULL",
-        (keep_id,),
+        "UPDATE OR IGNORE borrow_requests SET item_id = ? WHERE item_id = ? "
+        "AND household_id = (SELECT household_id FROM temp._scope)",
+        (keep_id, other_id),
+    )
+    db.execute(
+        "DELETE FROM borrow_requests WHERE item_id = ? "
+        "AND household_id = (SELECT household_id FROM temp._scope)",
+        (other_id,),
+    )
+    # A kept row that is already private hides what just moved onto it, so
+    # those pending asks are answered now. A kept row the merge *makes*
+    # private is answered by the update funnel when `merge_fill`'s
+    # visibility is written; this call is a no-op for a visible kept row.
+    borrow_requests.decline_pending_for_items(db, [keep_id])
+
+
+def _reparent_state(db, keep_id: int, other_id: int) -> None:
+    # Per-user personal state (Households 2b, D9), folded per column. For a
+    # user holding a row on both items, every personal column the kept row has
+    # NULL takes the other row's value, so a kept row holding only a rating
+    # still receives the other item's status and dates, and the reverse. The
+    # kept row wins a conflict; nothing non-NULL on either side is lost. A user
+    # with a row on the other item only has it moved, the `_reparent_tags` way.
+    # The column list comes from `household.PERSONAL_ITEM_COLUMNS`, so a new
+    # personal column is folded without editing this function. Plain per-row
+    # SQL with no scope read, because `_retire_kids_book` runs this at boot
+    # with no user.
+    fill = ", ".join(
+        f"{c} = COALESCE({c}, (SELECT o.{c} FROM user_item_state o "
+        f"WHERE o.item_id = :other AND o.user_id = user_item_state.user_id))"
+        for c in household.PERSONAL_ITEM_COLUMNS
+    )
+    db.execute(
+        f"UPDATE user_item_state SET {fill} WHERE item_id = :keep "
+        "AND EXISTS (SELECT 1 FROM user_item_state o WHERE o.item_id = :other "
+        "AND o.user_id = user_item_state.user_id)",
+        {"keep": keep_id, "other": other_id},
     )
     db.execute(
         "UPDATE OR IGNORE user_item_state SET item_id = ? WHERE item_id = ?",
@@ -174,6 +228,11 @@ def reparent_children(db, keep_id: int, other_id: int) -> None:
     ``user_item_state`` is moved too, per user (``_reparent_state``): each
     reader's reading state follows the kept row, and every user's
     ``reading_log`` rows move with it.
+
+    ``borrow_requests`` are moved, pending and decided alike
+    (``_reparent_requests``). A pending request is a person waiting on an
+    answer; losing it to the cascade would leave them waiting with nobody
+    told. A requester pending on both records keeps one request.
     """
     db.execute(
         "UPDATE scan_log SET item_id = ? WHERE item_id = ? "
@@ -183,6 +242,7 @@ def reparent_children(db, keep_id: int, other_id: int) -> None:
     db.execute("UPDATE audit_entries SET item_id = ? WHERE item_id = ?", (keep_id, other_id))
     db.execute("UPDATE reading_log SET item_id = ? WHERE item_id = ?", (keep_id, other_id))
     db.execute("UPDATE checkouts SET item_id = ? WHERE item_id = ?", (keep_id, other_id))
+    _reparent_requests(db, keep_id, other_id)
     _reparent_tags(db, keep_id, other_id)
     _reparent_state(db, keep_id, other_id)
     _reparent_links(db, keep_id, other_id)

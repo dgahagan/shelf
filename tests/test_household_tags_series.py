@@ -185,7 +185,7 @@ async def test_the_radar_pass_reads_and_writes_only_the_scoped_households_watche
     with household.household_scope(2), patch(
             "app.services.hardcover.get_series_upcoming", new=AsyncMock(side_effect=fake)):
         summary = await release_radar.run_pass(
-            "tok", cap=10, notify_url="", notify_format="plain", today=date.today())
+            "tok", cap=10, targets=[], today=date.today())
     assert seen == ["Saga Two"] and summary["checked"] == 1
     assert _raw("SELECT * FROM release_watches WHERE household_id = 1") == before_one
     assert _raw("SELECT checked_at FROM release_watches WHERE household_id = 2")[0][0] is not None

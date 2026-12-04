@@ -66,7 +66,9 @@ far more often than by a human. Keep it that way:
   those targets are reading.** `make test-e2e` serves the working copy through its own uvicorn,
   so a source edit landing mid-run makes the result unattributable — you can no longer tell a
   pre-existing failure from one you just caused, which is exactly what a baseline run exists to
-  establish. Stash or wait; docs and other files nothing under test imports are fair game.
+  establish. So run the e2e suite through `.claude/scripts/run-at-commit.sh`, with the bindings'
+  `<slow-suite-setup>` as `--setup`: it tests one commit in a throwaway checkout, and you keep
+  editing. Run in place, it still means: edit nothing it reads until it ends.
   **Not under a headless run.** A pipeline stage (`plan-pipeline.sh`, `post-run-pipeline.sh`
   — anything driven by `claude -p`) gets no completion notification: ending the turn ends the
   process. There, run probes and test commands in the **foreground** and wait for the output.
@@ -96,9 +98,11 @@ What follows here is only the spine you need without a read.
 Middleware, outermost first — this order is load-bearing arithmetic for every new
 or changed route:
 
-`BodyLimitMiddleware` → `SecurityHeadersMiddleware` → `RateLimitMiddleware` → `AuthMiddleware` → `CSRFMiddleware`
+`PeerCapture` (wrapping uvicorn's `ProxyHeadersMiddleware`) → `BodyLimitMiddleware` → `SecurityHeadersMiddleware` → `RateLimitMiddleware` → `AuthMiddleware` → `CSRFMiddleware`
 
-`BodyLimitMiddleware` (`app/body_limit.py`, pure ASGI) answers 413 before any stage reads a body; a new upload route needs a row in its ceiling table (`tests/test_body_limit_table.py` fails without one). `CSRFMiddleware` refuses a foreign request by fetch metadata (`Sec-Fetch-Site`, else `Origin`) before its token check — a test that sends neither header sees only the token check. With `SHELF_BASE_PATH` set, `BasePathHeadersMiddleware` (`app/base_path.py`) sits outside all five and prefixes redirect headers; it is not installed at the default.
+`PeerCapture` (`app/proxy_trust.py`, pure ASGI) records the socket peer in `scope["shelf.socket_peer"]` and its trust verdict in `scope["shelf.peer_trusted"]`, then applies `SHELF_TRUST_PROXY` itself — uvicorn runs with `--no-proxy-headers`, so `request.client` is the rewritten client and never the hop that opened the socket. `AuthMiddleware` records how the user was identified in `request.state.auth_via` (`"proxy"` for the trusted proxy's header, `"cookie"`, or `None`).
+
+`BodyLimitMiddleware` (`app/body_limit.py`, pure ASGI) answers 413 before any stage reads a body; a new upload route needs a row in its ceiling table (`tests/test_body_limit_table.py` fails without one). `CSRFMiddleware` refuses a foreign request by fetch metadata (`Sec-Fetch-Site`, else `Origin`) before its token check — a test that sends neither header sees only the token check. With `SHELF_BASE_PATH` set, `BasePathHeadersMiddleware` (`app/base_path.py`) sits between `PeerCapture` and `BodyLimitMiddleware` and prefixes redirect headers; it is not installed at the default.
 
 Rate limiting is disabled by `SHELF_DISABLE_RATE_LIMIT` (the test fixtures rely on
 it). `templates.TemplateResponse` is wrapped in main.py to auto-inject `user` and

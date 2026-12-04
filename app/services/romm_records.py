@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from app import household
 from app.services.item_write import insert_item, update_item_fields
 
 
@@ -142,10 +143,18 @@ def persist_candidate(db, candidate: dict[str, Any]) -> dict[str, Any]:
 
 
 def records_for_item(db, item_id: int) -> list[dict[str, Any]]:
-    """Return RomM digital holdings attached to one catalogue item."""
+    """Return RomM digital holdings attached to one catalogue item.
+
+    Through its item's household, trashed or not, and only when this
+    connection may see the item (`household.visible_sql`, row 14d): the
+    viewer-gated `/api/romm/items/{id}/action` and `/open` must not resolve a
+    private item's holding (G114).
+    """
     rows = db.execute(
         "SELECT romm_id, platform_id FROM romm_records "
-        "WHERE item_id = ? AND item_id IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope)) "
+        "WHERE item_id = ? AND item_id IN (SELECT id FROM items "
+        "WHERE household_id = (SELECT household_id FROM temp._scope) "
+        f"AND {household.visible_sql('items')}) "
         "ORDER BY romm_id",
         (item_id,),
     ).fetchall()

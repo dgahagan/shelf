@@ -30,6 +30,11 @@ it weren't:
 - Role-based access control, per library (owner / member / viewer), checked
   against the membership on every request; a separate server-admin flag for
   instance duties, which grants no access to any library's items
+- Optional sign-in by a reverse proxy (Authelia, Authentik), off by default:
+  the identity header is trusted only from single addresses listed in
+  `SHELF_TRUST_PROXY`, must name an existing account, is never read on
+  `/api/v1/`, and signs in a server admin only with `SHELF_PROXY_AUTH_ADMINS`.
+  The proxy must strip any copy of the header the browser sent
 - Invite links are single-use bearer credentials: they expire within 7 days,
   are stored as a SHA-256 hash and shown once, give one answer for every kind
   of invalid link, and are kept out of the access log, as public share-link

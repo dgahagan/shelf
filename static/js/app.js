@@ -180,7 +180,7 @@ document.body.addEventListener('showToast', function(e) {
                 rec.busy = true;
             }
             var disableable = c.tagName === 'BUTTON' || (c.tagName === 'INPUT' && c.type === 'submit');
-            if (disableable && !c.disabled) {
+            if (disableable && !c.disabled && !c.hasAttribute('data-busy-keep-enabled')) {
                 c.disabled = true;
                 c.setAttribute('data-busy-owned', '');
                 rec.disabled = true;

@@ -163,8 +163,9 @@ FEATURES: dict[str, Feature] = {
         scan_modes=("lend", "return"),
         job="loan_reminders",
         probes=(_probe_open_loans,),
-        modules=("app.routers.checkouts",),
+        modules=("app.routers.checkouts", "app.routers.borrow_requests"),
         routes=(("GET", "/api/v1/loans"),),
+        nav_tabs=("borrow_requests",),
     ),
     "series": Feature(
         label=N_("Series"),

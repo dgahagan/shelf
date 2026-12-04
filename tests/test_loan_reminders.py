@@ -240,6 +240,8 @@ class TestOverdueComputation:
 
 
 class TestReminderDigest:
+    # A test that expects a send takes `admin_user`: a server admin who owns
+    # library 1, so the server-wide URL may carry its loans.
     def _seed_overdue(self, db):
         item_id = _insert_item(db, title="Very Late Book", isbn="9789000001019")
         borrower_id = _insert_borrower(db, name="Slow Reader")
@@ -248,7 +250,7 @@ class TestReminderDigest:
         db.execute("COMMIT")
 
     @pytest.mark.asyncio
-    async def test_digest_sent_with_details(self, db):
+    async def test_digest_sent_with_details(self, admin_user, db):
         from app.main import check_loan_reminders
         self._seed_overdue(db)
 
@@ -260,7 +262,7 @@ class TestReminderDigest:
         assert "Slow Reader" in message
 
     @pytest.mark.asyncio
-    async def test_throttled_to_once_per_day(self, db):
+    async def test_throttled_to_once_per_day(self, admin_user, db):
         from app.main import check_loan_reminders
         self._seed_overdue(db)
 
@@ -270,7 +272,7 @@ class TestReminderDigest:
             assert send.await_count == 1
 
     @pytest.mark.asyncio
-    async def test_failed_send_not_recorded_as_sent(self, db):
+    async def test_failed_send_not_recorded_as_sent(self, admin_user, db):
         from app.main import check_loan_reminders
         self._seed_overdue(db)
 

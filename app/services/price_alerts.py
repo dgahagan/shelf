@@ -119,17 +119,20 @@ def drop_pct(previous: float | None, current: float | None) -> float | None:
     return (previous - current) * 100 / previous
 
 
-def build_digest(drops: list[dict]) -> tuple[str, str]:
+def build_digest(drops: list[dict], library: str | None = None) -> tuple[str, str]:
     """Title and body for a drop digest.
 
-    Each drop is `{"title", "previous", "price"}`. Money goes through
+    Each drop is `{"title", "previous", "price"}`. With `library` set (a
+    server with more than one library), the title names it:
+    `Shelf · <library>: …`; with None it is `Shelf: …`. Money goes through
     `format_money`, which reads the display currency on its own connection,
     so call this outside any open write block.
     """
     from app.currency import format_money
 
     n = len(drops)
-    title = f"Shelf: {n} wishlist price drop{'' if n == 1 else 's'}"
+    prefix = f"Shelf · {library}" if library else "Shelf"
+    title = f"{prefix}: {n} wishlist price drop{'' if n == 1 else 's'}"
     lines = []
     for d in drops:
         pct = round(drop_pct(d["previous"], d["price"]))
@@ -174,11 +177,16 @@ def price_line(db, item_id: int) -> dict | None:
 
 
 async def run_pass(api_key: str, *, threshold: int, cap: int,
-                   notify_url: str, notify_format: str) -> dict:
+                   targets: list[tuple[str, str]], library: str | None = None) -> dict:
     """One nightly pass. Returns `{looked_up, failed, failed_status, drops, sent}`.
 
     `failed` counts lookups ISBNdb did not answer (`failed_status` is the last
     one's HTTP status, None for no response). A refused key stops the pass.
+
+    `targets` is the library's `[(url, fmt), …]` from `notify.notify_targets`,
+    resolved by the caller outside this household's scope. The digest is built
+    once and sent to each target in turn; one that raises or refuses does not
+    stop the rest. `sent` is true when any target accepted.
     """
     with get_db() as db:
         candidates = select_candidates(db, cap)
@@ -216,9 +224,16 @@ async def run_pass(api_key: str, *, threshold: int, cap: int,
     isbndb._save_cache(cache)
 
     sent = False
-    if drops and notify_url:
-        title, body = build_digest(drops)
-        sent = await notify.send_notification(notify_url, title, body, notify_format)
+    if drops and targets:
+        title, body = build_digest(drops, library)
+        for url, fmt in targets:
+            try:
+                ok = await notify.send_notification(url, title, body, fmt)
+            except Exception as exc:
+                # The type only: an httpx error's string embeds the URL (G76).
+                logger.warning("Price-drop digest send failed: %s", type(exc).__name__)
+                continue
+            sent = sent or bool(ok)
         if not sent:
             logger.warning("Price-drop digest for %d item(s) was not accepted", len(drops))
     return {"looked_up": looked_up, "failed": failed, "failed_status": failed_status,

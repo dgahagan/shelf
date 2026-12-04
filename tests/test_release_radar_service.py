@@ -1,6 +1,7 @@
 """The release-radar service: watch selection, holding, the snapshot, the digest, the pass."""
 
 import json
+import logging
 from datetime import date, timedelta
 from unittest.mock import AsyncMock, patch
 
@@ -207,8 +208,7 @@ class TestDescribeLastRun:
 
 class TestRunPass:
     async def _run(self, upcoming, send=None, **kw):
-        args = {"cap": 50, "notify_url": "http://n.test/t", "notify_format": "ntfy",
-                "today": TODAY}
+        args = {"cap": 50, "targets": [("http://n.test/t", "ntfy")], "today": TODAY}
         args.update(kw)
         send = send or AsyncMock(return_value=True)
         with patch("app.services.hardcover.get_series_upcoming", upcoming), \
@@ -308,7 +308,7 @@ class TestRunPass:
 
     async def test_row_that_becomes_held_disappears_from_digest_and_page(self, db):
         _seed_watched(db)
-        await self._run(AsyncMock(return_value=_found([_hc(10, "Vol 5", "2026-11-20")])), notify_url="")
+        await self._run(AsyncMock(return_value=_found([_hc(10, "Vol 5", "2026-11-20")])), targets=[])
         assert len(release_radar.visible_rows(db)) == 1
         _series_item(db, "Dune", 5, title="Vol 5", owned=0, wishlisted=True)
         db.commit()
@@ -319,7 +319,7 @@ class TestRunPass:
     async def test_dismissed_row_survives_upsert_and_stays_out(self, db):
         _seed_watched(db)
         upcoming = AsyncMock(return_value=_found([_hc(10, "Vol 5", "2026-12-06")]))
-        await self._run(upcoming, notify_url="")
+        await self._run(upcoming, targets=[])
         db.execute("UPDATE upcoming_releases SET dismissed = 1, notified_at = NULL")
         db.commit()
         result, send = await self._run(upcoming)
@@ -333,7 +333,7 @@ class TestRunPass:
             _hc(1, "Long out", "2020-01-01"), _hc(2, "Undated old", release_year=2019),
             _hc(3, "No date at all"), _hc(4, "Undated this year", release_year=TODAY.year),
         ]))
-        await self._run(upcoming, notify_url="")
+        await self._run(upcoming, targets=[])
         assert [r["title"] for r in _rows(db)] == ["Undated this year"]
 
     async def test_no_match_marks_not_found(self, db):
@@ -353,7 +353,7 @@ class TestRunPass:
             provider_result.ProviderResult("transport_failed", "hardcover"),
             _found([_hc(1, "B vol 2", "2026-12-01")]),
         ])
-        result, _ = await self._run(upcoming, notify_url="")
+        result, _ = await self._run(upcoming, targets=[])
         assert upcoming.await_count == 2
         assert (result["failed"], result["checked"], result["outcome"]) == (1, 1, "complete")
         a = db.execute("SELECT checked_at, check_state FROM release_watches WHERE series_name = 'A'").fetchone()
@@ -370,7 +370,7 @@ class TestRunPass:
             _watch(db, s)
         db.commit()
         upcoming = AsyncMock(side_effect=[ending, _found([])])
-        result, _ = await self._run(upcoming, notify_url="")
+        result, _ = await self._run(upcoming, targets=[])
         assert upcoming.await_count == 1
         assert result["outcome"] == ending.outcome and result["checked"] == 0
         assert db.execute("SELECT COUNT(*) FROM release_watches WHERE checked_at IS NOT NULL").fetchone()[0] == 0
@@ -379,7 +379,7 @@ class TestRunPass:
         _seed_watched(db)
         send = AsyncMock(return_value=True)
         result, send = await self._run(
-            AsyncMock(return_value=_found([_hc(10, "Vol 5", "2026-12-06")])), send=send, notify_url="")
+            AsyncMock(return_value=_found([_hc(10, "Vol 5", "2026-12-06")])), send=send, targets=[])
         assert send.await_count == 0 and result["sent"] is False
         assert _rows(db)[0]["notified_at"] is not None
 
@@ -398,7 +398,7 @@ class TestRunPass:
         release_radar.upsert_rows(db, wid, [_hc(9, "Ancient", (TODAY - timedelta(days=90)).isoformat())])
         db.execute("UPDATE upcoming_releases SET notified_at = 'x'")
         db.commit()
-        await self._run(AsyncMock(return_value=_found([])), notify_url="")
+        await self._run(AsyncMock(return_value=_found([])), targets=[])
         assert _rows(db) == []
 
 
@@ -416,3 +416,82 @@ class TestVisibleRows:
         a = _watch(db, "Alpha")
         release_radar.upsert_rows(db, a, [_hc(i, f"T{i}", f"2026-11-{i:02d}") for i in range(1, 6)])
         assert len(release_radar.visible_rows(db, limit=3)) == 3
+
+
+SECRET_URL = "https://u:pw@ntfy.example/secret-topic?auth=tok"
+A = ("http://a.test/x", "ntfy")
+B = ("http://b.test/y", "webhook")
+
+
+class TestRunPassTargets:
+    """Households 3 (notify routing): one digest to each of the library's
+    targets; stamped when any accepted or when there are none. Pins record the
+    URLs sent to (G115)."""
+
+    def _send(self, calls, *, raise_for=(), refuse_for=()):
+        async def send(url, title, body, fmt):
+            calls.append((url, title, body, fmt))
+            if url in raise_for:
+                raise RuntimeError(f"connect failed for {url}")
+            return url not in refuse_for
+        return send
+
+    async def _run(self, db, targets, calls, **send_kw):
+        upcoming = AsyncMock(return_value=_found([_hc(10, "Vol 5", "2026-12-06")]))
+        with patch("app.services.hardcover.get_series_upcoming", upcoming), \
+             patch("app.services.notify.send_notification", new=self._send(calls, **send_kw)):
+            return await release_radar.run_pass("tok", cap=50, targets=targets, today=TODAY)
+
+    async def test_every_target_refusing_stamps_nothing_and_retries(self, db):
+        _seed_watched(db)
+        calls = []
+        result = await self._run(db, [A, B], calls, refuse_for={A[0], B[0]})
+        assert [c[0] for c in calls] == [A[0], B[0]]
+        assert result["sent"] is False
+        assert _rows(db)[0]["notified_at"] is None
+        calls2 = []
+        result = await self._run(db, [A, B], calls2)
+        assert [c[0] for c in calls2] == [A[0], B[0]] and result["sent"] is True
+        assert _rows(db)[0]["notified_at"] is not None
+
+    async def test_one_of_two_accepting_stamps(self, db):
+        _seed_watched(db)
+        calls = []
+        result = await self._run(db, [A, B], calls, refuse_for={A[0]})
+        assert [c[0] for c in calls] == [A[0], B[0]]
+        assert result["sent"] is True
+        assert _rows(db)[0]["notified_at"] is not None
+
+    async def test_no_targets_stamps_without_sending(self, db):
+        _seed_watched(db)
+        calls = []
+        result = await self._run(db, [], calls)
+        assert calls == [] and result["sent"] is False
+        assert _rows(db)[0]["notified_at"] is not None
+
+    async def test_a_target_that_raises_does_not_stop_the_next(self, db, caplog):
+        _seed_watched(db)
+        calls = []
+        with caplog.at_level(logging.DEBUG):
+            result = await self._run(db, [(SECRET_URL, "ntfy"), B], calls, raise_for={SECRET_URL})
+        assert [c[0] for c in calls] == [SECRET_URL, B[0]]
+        assert result["sent"] is True
+        assert _rows(db)[0]["notified_at"] is not None
+        failed = [r for r in caplog.records if r.getMessage() == "Release digest send failed: RuntimeError"]
+        assert len(failed) == 1 and failed[0].exc_info is None
+        for r in caplog.records:
+            text = " ".join([r.getMessage(), repr(r.args), r.exc_text or ""])
+            for secret in ("u:pw@ntfy.example/secret-topic?auth=tok", "secret-topic", "auth=tok"):
+                assert secret not in text
+        for secret in ("u:pw@ntfy.example/secret-topic?auth=tok", "secret-topic", "auth=tok"):
+            assert secret not in caplog.text
+
+    def test_library_name_goes_in_the_title_only_when_given(self):
+        new = [{"title": "Vol 5", "authors": "A", "series_name": "S", "series_position": 5,
+                "release_date": "2026-12-06", "release_year": None}]
+        plain = release_radar.build_digest(new, [])
+        named = release_radar.build_digest(new, [], "Riverside")
+        assert plain[0] == "Shelf: 1 release update"
+        assert release_radar.build_digest(new, [], None) == plain
+        assert named[0] == "Shelf · Riverside: 1 release update"
+        assert named[1] == plain[1]

@@ -16,6 +16,10 @@ A token is a credential for scripts and dashboards. It has these limits:
 - **It never acts above viewer.** A token acts as the user who made it, but
   always with the **viewer** role, whatever that user's own role is. A server
   admin's token cannot download a backup or change a setting.
+- **It never sees a private item.** An item an owner or member marked
+  **Owners and members only** is missing from everything a token reads: lists,
+  counts, value, loans and covers. That holds for an owner's token too. See
+  [Users & roles → Private items](user-guide/users-and-roles.md#private-items).
 - **It reads one library.** A token reads the library you were looking at
   when you made it, and only that one, whichever library your browser
   switches to later. The token list shows each token's library. If you leave
@@ -74,7 +78,10 @@ curl -k -H "Authorization: Bearer shelf_…" https://shelf.lan:18888/api/v1/stat
 ```
 
 `-k` accepts Shelf's self-signed certificate. A signed-in browser can also
-open `/api/v1/stats` directly to see what a dashboard will see.
+open `/api/v1/stats` directly to see what a dashboard will see. The one
+difference: an owner's or member's browser also counts
+[private items](user-guide/users-and-roles.md#private-items), and a token
+never does. A viewer's browser sees exactly what the token sees.
 
 The response:
 
@@ -251,7 +258,7 @@ tool. See [HTTPS & reverse proxy](https-and-reverse-proxy.md).
 
 - Use a dedicated viewer user for dashboards. Its tokens see exactly what
   that viewer sees in the token's library, including collection value, and
-  nothing more.
+  nothing more. Neither sees a private item.
 - Keep the token in `secrets.yaml`, an environment variable or your
   dashboard's secret store, never in a file you share or commit.
 - Make one token per tool, so you can revoke one without breaking the

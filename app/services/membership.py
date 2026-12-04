@@ -59,7 +59,10 @@ def _need_transaction(db) -> None:
         )
 
 
-def _role_of(db, household_id: int, user_id: int) -> str | None:
+def role_of(db, household_id: int, user_id: int) -> str | None:
+    """The user's membership role in that library (`owner`, `member`,
+    `viewer`), or None when they are not in it. Read on `db`, so a caller
+    holding `BEGIN IMMEDIATE` reads it under its own lock."""
     row = db.execute(
         "SELECT role FROM household_members WHERE household_id = ? AND user_id = ?",
         (household_id, user_id),
@@ -80,7 +83,7 @@ def _household_name(db, household_id: int) -> str | None:
 
 
 def _guard_last_owner(db, household_id: int, user_id: int) -> None:
-    if _role_of(db, household_id, user_id) == "owner" and _owner_count(db, household_id) <= 1:
+    if role_of(db, household_id, user_id) == "owner" and _owner_count(db, household_id) <= 1:
         raise LastOwner(household_id, _household_name(db, household_id))
 
 
@@ -117,7 +120,7 @@ def add_member(db, household_id: int, user_id: int, role: str) -> None:
     _need_transaction(db)
     if role not in ROLES:
         raise ValueError(f"unknown library role: {role!r}")
-    if _role_of(db, household_id, user_id) is not None:
+    if role_of(db, household_id, user_id) is not None:
         raise AlreadyMember(f"user {user_id} is already in library {household_id}")
     db.execute(
         "INSERT INTO household_members (household_id, user_id, role) VALUES (?, ?, ?)",
@@ -130,7 +133,7 @@ def set_role(db, household_id: int, user_id: int, role: str) -> None:
     _need_transaction(db)
     if role not in ROLES:
         raise ValueError(f"unknown library role: {role!r}")
-    current = _role_of(db, household_id, user_id)
+    current = role_of(db, household_id, user_id)
     if current is None:
         raise NotAMember(f"user {user_id} is not in library {household_id}")
     if current == role:
@@ -147,7 +150,7 @@ def set_role(db, household_id: int, user_id: int, role: str) -> None:
 def remove_member(db, household_id: int, user_id: int) -> None:
     """Remove (or, for oneself, leave) a library. The last owner cannot go."""
     _need_transaction(db)
-    if _role_of(db, household_id, user_id) is None:
+    if role_of(db, household_id, user_id) is None:
         raise NotAMember(f"user {user_id} is not in library {household_id}")
     _guard_last_owner(db, household_id, user_id)
     db.execute(

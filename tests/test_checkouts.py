@@ -25,6 +25,33 @@ class TestBorrowers:
             count = check_db.execute("SELECT COUNT(*) as c FROM borrowers WHERE name = 'Bob'").fetchone()["c"]
         assert count == 1
 
+    def test_a_name_held_by_an_account_linked_borrower_takes_the_suffix(self, admin_client, admin_user, db):
+        """claude-m2: adding "Vic" by hand for a neighbour, while the library's
+        "Vic" is an account's linked borrower, makes "Vic (2)" (decision 6's
+        suffix) instead of silently landing on the account's row."""
+        linked = _insert_borrower(db, "Vic", user_id=admin_user["id"])
+        _insert_borrower(db, "vic (2)", user_id=admin_user["id"])
+        db.commit()
+        resp = admin_client.post("/api/borrowers", data={"name": "Vic"}, follow_redirects=False)
+        assert resp.status_code == 303
+        with get_db() as check_db:
+            rows = [tuple(r) for r in check_db.execute(
+                "SELECT id, name, user_id FROM borrowers ORDER BY id")]
+        assert rows[0] == (linked, "Vic", admin_user["id"])
+        assert [(name, uid) for _, name, uid in rows[2:]] == [("Vic (3)", None)]
+
+    def test_a_name_held_by_an_unlinked_borrower_is_still_one_row(self, admin_client, admin_user, db):
+        """The walk stops at the first name an unlinked row holds: adding "Vic"
+        beside a linked "Vic" and an unlinked "Vic (2)" adds nothing, as adding
+        any name an unlinked row already holds never did."""
+        _insert_borrower(db, "Vic", user_id=admin_user["id"])
+        _insert_borrower(db, "Vic (2)")
+        db.commit()
+        admin_client.post("/api/borrowers", data={"name": "Vic"}, follow_redirects=False)
+        with get_db() as check_db:
+            names = [r["name"] for r in check_db.execute("SELECT name FROM borrowers ORDER BY id")]
+        assert names == ["Vic", "Vic (2)"]
+
     def test_delete_borrower(self, admin_client, db):
         bid = _insert_borrower(db, "Carol")
         db.commit()

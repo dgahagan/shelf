@@ -59,9 +59,17 @@
     <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
         {{ _("That status isn't one Shelf recognises. Nothing was saved.") }}
     </div>
+    {% elif error == "invalid_rating" %}
+    <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
+        {{ _("A rating runs from half a star to five stars. Nothing was saved.") }}
+    </div>
     {% elif error == "invalid_owned" %}
     <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
         {{ _('Owned must be on or off. Nothing was saved.') }}
+    </div>
+    {% elif error == "invalid_visibility" %}
+    <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
+        {{ _("That isn't a visibility Shelf recognises. Nothing was saved.") }}
     </div>
     {% elif error == "invalid_wishlisted" %}
     <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
@@ -134,7 +142,7 @@
                 </select>
             </div>
 
-            <div data-media-types="book audiobook ebook comic manga dvd video_game" data-always-visible="{{ 'true' if item.reading_status or item.date_started or item.date_finished else 'false' }}" class="space-y-4">
+            <div data-media-types="book audiobook ebook comic manga dvd video_game" data-always-visible="{{ 'true' if item.reading_status or item.date_started or item.date_finished or item.rating else 'false' }}" class="space-y-4">
                 <div>
                     <label for="reading_status" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Status') }}</label>
                     {% set sl = status_labels(item.media_type) %}
@@ -144,6 +152,18 @@
                         <option value="want_to_read" {% if item.reading_status == 'want_to_read' %}selected{% endif %}>{{ _(sl.want) }}</option>
                         <option value="reading" {% if item.reading_status == 'reading' %}selected{% endif %}>{{ _(sl.doing) }}</option>
                         <option value="read" {% if item.reading_status == 'read' %}selected{% endif %}>{{ _(sl.done) }}</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="rating" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Your rating') }}</label>
+                    {# original_rating is what this select rendered with: the route drops an unchanged value, so a stale form never overwrites a rating set since (e.g. from the item page's stars). #}
+                    <input type="hidden" id="original_rating" name="original_rating" value="{{ item.rating or '' }}">
+                    <select id="rating" name="rating" data-testid="edit-rating"
+                            class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                        <option value="">{{ _('Not rated') }}</option>
+                        {% for n in range(1, 11) %}
+                        <option value="{{ n }}" {% if item.rating == n %}selected{% endif %}>{{ stars_text(n) }}</option>
+                        {% endfor %}
                     </select>
                 </div>
                 <div class="grid grid-cols-2 gap-4">
@@ -312,6 +332,19 @@
                     <option value="{{ loc.id }}" {% if item.location_id == loc.id %}selected{% endif %}>{{ loc.name }}</option>
                     {% endfor %}
                 </select>
+            </div>
+
+            <div>
+                {% set vis_now = 'private' if item.visibility == 'private' else 'household' %}
+                <label for="visibility" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Who can see this item') }}</label>
+                {# original_visibility is what this select rendered with: the route drops an unchanged household and always writes private, so a stale form never loosens visibility. #}
+                <input type="hidden" id="original_visibility" name="original_visibility" value="{{ vis_now }}">
+                <select id="visibility" name="visibility" data-testid="edit-visibility"
+                        class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                    <option value="household" {% if vis_now == 'household' %}selected{% endif %}>{{ _('Everyone in this library') }}</option>
+                    <option value="private" {% if vis_now == 'private' %}selected{% endif %}>{{ _('Owners and members only') }}</option>
+                </select>
+                <p class="text-xs text-shelf-muted mt-1">{{ _('Viewers, share links and API tokens do not see an item marked owners and members only.') }}</p>
             </div>
 
             <div x-data="ownershipBoxes" data-owned="{{ '1' if item.owned else '0' }}"

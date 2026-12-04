@@ -83,7 +83,7 @@ async def export_archive(_=Depends(require_role("admin"))):
 
 
 @router.post("/import/archive")
-async def import_archive(request: Request, _=Depends(require_role("admin"))):
+async def import_archive(request: Request, user=Depends(require_role("admin"))):
     """Import a portable library archive (zip), merging it into this
     instance in one request (no staging) — plan-everything then
     apply-everything under the hood. Merge logic lives in
@@ -114,7 +114,10 @@ async def import_archive(request: Request, _=Depends(require_role("admin"))):
     try:
         with read_archive(tmp_path) as reader:
             with get_db() as db:
-                return merge_archive(db, reader, mode, replace_covers=replace_covers)
+                return merge_archive(
+                    db, reader, mode, replace_covers=replace_covers,
+                    may_create_platforms=bool(user.get("is_server_admin")),
+                )
     except ArchiveError as e:
         # These messages are written to be shown to the user verbatim.
         return _refusal(e.args[0])
@@ -123,7 +126,7 @@ async def import_archive(request: Request, _=Depends(require_role("admin"))):
 
 
 @router.post("/import/archive/plan")
-async def plan_archive_import(request: Request, _=Depends(require_role("admin"))):
+async def plan_archive_import(request: Request, user=Depends(require_role("admin"))):
     """Preview an archive import: validate the upload, compute what a merge
     would do, and stage the bytes + the plan for a later /apply call.
     Writes nothing to the library. Validation runs *before* staging — a
@@ -156,7 +159,10 @@ async def plan_archive_import(request: Request, _=Depends(require_role("admin"))
     try:
         with read_archive(tmp_path) as reader:
             with get_db() as db:
-                plan = plan_archive(db, reader, mode=mode)
+                plan = plan_archive(
+                    db, reader, mode=mode,
+                    may_create_platforms=bool(user.get("is_server_admin")),
+                )
     except ArchiveError as e:
         return _refusal(e.args[0])
     finally:
@@ -170,7 +176,7 @@ async def plan_archive_import(request: Request, _=Depends(require_role("admin"))
 
 
 @router.post("/import/archive/apply")
-async def apply_archive_import(request: Request, _=Depends(require_role("admin"))):
+async def apply_archive_import(request: Request, user=Depends(require_role("admin"))):
     """Apply a plan previously returned by /plan. The plan's own `mode` is
     authoritative — the submitted `mode` is only compared against it, to
     refuse a stale form (reviewed under one mode, submitted under another)
@@ -205,7 +211,10 @@ async def apply_archive_import(request: Request, _=Depends(require_role("admin")
     try:
         with read_archive(zip_path) as reader:
             with get_db() as db:
-                return apply_plan(db, reader, plan, selection)
+                return apply_plan(
+                    db, reader, plan, selection,
+                    may_create_platforms=bool(user.get("is_server_admin")),
+                )
     except ArchiveError as e:
         return _refusal(e.args[0])
     finally:

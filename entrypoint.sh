@@ -205,11 +205,11 @@ if [ "$_SHELF_TLS" = "on" ]; then
     esac
 fi
 
-# SHELF_TRUST_PROXY is handed to uvicorn as FORWARDED_ALLOW_IPS, the list of
-# proxies whose forwarded headers it honours; the app itself never reads it.
-# The legacy value 1, or anything that is not an address list or a star, means
-# the documented same-host proxy, so it maps to the loopback address with a
-# warning rather than failing a start that used to succeed.
+# SHELF_TRUST_PROXY is read by the app, which applies the forwarded headers
+# itself (uvicorn runs with --no-proxy-headers); the shell only validates it.
+# The legacy value 1, or anything that is not an address list or a star, is
+# dropped with a warning rather than failing a start that used to succeed. The
+# app then trusts 127.0.0.1 for forwarding, but proxy sign-in stays off.
 if [ -n "${SHELF_TRUST_PROXY:-}" ]; then
     _trust_ok=1
     if [ "$SHELF_TRUST_PROXY" != "*" ]; then
@@ -226,18 +226,19 @@ if [ -n "${SHELF_TRUST_PROXY:-}" ]; then
         set +f
     fi
     if [ "$_trust_ok" = 1 ]; then
-        export FORWARDED_ALLOW_IPS="$SHELF_TRUST_PROXY"
+        export SHELF_TRUST_PROXY
     else
-        echo "WARNING: SHELF_TRUST_PROXY='$SHELF_TRUST_PROXY' is not an address list; trusting 127.0.0.1 (same-host proxy)." >&2
-        echo "         Set it to your proxy's address, e.g. SHELF_TRUST_PROXY=172.17.0.1" >&2
-        export FORWARDED_ALLOW_IPS=127.0.0.1
+        echo "WARNING: SHELF_TRUST_PROXY='$SHELF_TRUST_PROXY' is not an address list; the value is ignored." >&2
+        echo "         Forwarding still trusts 127.0.0.1 by default. Proxy sign-in needs an explicit address list," >&2
+        echo "         e.g. SHELF_TRUST_PROXY=127.0.0.1 or your proxy's address (SHELF_TRUST_PROXY=172.17.0.1)." >&2
+        unset SHELF_TRUST_PROXY
     fi
 fi
 
 # Drop to non-root user for the application
 if [ "$_SHELF_TLS" = "on" ]; then
-    exec gosu shelf uvicorn app.main:app --host 0.0.0.0 --port "${SHELF_PORT:-18888}" \
+    exec gosu shelf uvicorn app.main:app --host 0.0.0.0 --port "${SHELF_PORT:-18888}" --no-proxy-headers \
         --ssl-keyfile "$KEY_FILE" --ssl-certfile "$CERT_FILE"
 else
-    exec gosu shelf uvicorn app.main:app --host 0.0.0.0 --port "${SHELF_PORT:-18888}"
+    exec gosu shelf uvicorn app.main:app --host 0.0.0.0 --port "${SHELF_PORT:-18888}" --no-proxy-headers
 fi

@@ -69,8 +69,10 @@ lookups ISBNdb did not answer and why (a refused key, a rate limit):
   looks up, 1–500, default **100**. Each lookup is one ISBNdb request.
 
 The block reminds you that it tracks the publisher's list price, not
-used-market prices. If no notification URL is set under Library →
-**Lending**, it says so and links there. The feature itself is the **Price
+used-market prices. It says where alerts go: to each owner and member of a
+library who has their own notification URL on the Account page, and to the
+server-wide URL under Library → **Lending** only for a library a server admin
+owns or belongs to. If no server-wide URL is set, it says so and links there. The feature itself is the **Price
 alerts** row in Features; it needs an ISBNdb key before it does anything.
 
 ## Tags

@@ -511,7 +511,7 @@ class TestTheRestoreVerdict:
         assert plan["items"][0]["basis"] == "isbn"
         assert plan["summary"]["restore"] == 1
         # Live matches only — a trashed twin is not "already in your library".
-        assert plan["summary"]["by_basis"] == {"isbn": 0, "title_authors": 0}
+        assert plan["summary"]["by_basis"] == {"isbn": 0, "upc": 0, "title_authors": 0}
         assert (report["restored"], report["imported"], report["drifted"]) == (1, 0, 0)
         assert _live(db, twin)
 

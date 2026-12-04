@@ -30,7 +30,7 @@ from app.database import get_db, get_setting
 from app.services import audnexus, covers, detect, googlebooks, hardcover, national, openlibrary, provider_result
 from app.services import cover_queue
 from app.services import authors as authors_svc
-from app.services import scan_outcome, title_lookup, title_match, upcitemdb
+from app.services import cross_library, scan_outcome, title_lookup, title_match, upcitemdb
 from app.services import upc as upc_svc
 from app.services import isbn as isbn_svc
 from app.services.item_write import ItemValueError, insert_item, update_item_fields
@@ -346,6 +346,27 @@ def _log_scan(isbn: str, media_type: str, result: str, item_id: int | None = Non
             )
 
 
+def _also_in(request: Request, **key) -> list[str]:
+    """`cross_library.owners` for the scan's key; call outside every `get_db()` block (G112)."""
+    return cross_library.owners(getattr(request.state, "user", None), **key)
+
+
+def _duplicate_card(request: Request, templates, code: str, log_type: str, existing, promoted: bool, mode: str, **key):
+    """The log-and-render tail every scan duplicate guard shares.
+
+    Call it after the guard's `get_db()` block has closed (G3, G18); the
+    guard keeps its own SELECT and `promote_wishlisted` call. `key` is the
+    guard's own lookup key, for the "Also in" line (`_also_in`).
+    """
+    status = "promoted" if promoted else "duplicate"
+    _log_scan(code, log_type, status, existing["id"], mode)
+    return templates.TemplateResponse(
+        request, "fragments/scan_result.html",
+        {"status": status, "isbn": code, "title": existing["title"], "item_id": existing["id"],
+         "also_in": _also_in(request, **key)},
+    )
+
+
 # Values are the funnel's job: `item_write.validate_item_fields` refuses an
 # unknown media_type on every insert and update, including CSV and archive
 # import. This helper survives for the two boundaries that do provider work
@@ -431,12 +452,7 @@ async def _scan_upc(request: Request, templates, upc_code: str, media_type: str,
         if existing and mode != "wishlist":
             promoted = item_write.promote_wishlisted(db, existing["id"])
     if existing:
-        status = "promoted" if promoted else "duplicate"
-        _log_scan(upc_norm, existing["media_type"], status, existing["id"], mode)
-        return templates.TemplateResponse(
-            request, "fragments/scan_result.html",
-            {"status": status, "isbn": upc_norm, "title": existing["title"], "item_id": existing["id"]},
-        )
+        return _duplicate_card(request, templates, upc_norm, existing["media_type"], existing, promoted, mode, upc=upc_key)
 
     # --- Board games ask GameUPC, not UPC Item DB (#167): a Board Game pick
     # always, Auto once board games are set up (see `route_scan`). Below the
@@ -643,13 +659,7 @@ async def _scan_upc(request: Request, templates, upc_code: str, media_type: str,
             {"status": "error", "isbn": upc_norm, "message": value_error},
         )
     if existing:
-        status = "promoted" if promoted else "duplicate"
-        _log_scan(upc_norm, media_type, status, existing["id"], mode)
-        return templates.TemplateResponse(
-            request, "fragments/scan_result.html",
-            {"status": status, "isbn": upc_norm, "title": existing["title"],
-             "item_id": existing["id"]},
-        )
+        return _duplicate_card(request, templates, upc_norm, media_type, existing, promoted, mode, upc=upc_key)
 
     # Download cover — skipped entirely on a restored row that already has
     # one, so the user's own cover survives the re-add (and no outbound call
@@ -678,6 +688,7 @@ async def _scan_upc(request: Request, templates, upc_code: str, media_type: str,
             # T5 renders these; T4 only has to carry them.
             "detect_reason": detect_reason, "detect_overrode": detect_overrode,
             "enrich_status": enrich_status, "enrich_provider": enrich_provider,
+            "also_in": _also_in(request, upc=upc_key),
         },
     )
     return resp
@@ -834,13 +845,7 @@ async def _scan_upc_game(request: Request, templates, upc_norm: str, product: di
             {"status": "error", "isbn": upc_norm, "message": value_error},
         )
     if existing:
-        status = "promoted" if promoted else "duplicate"
-        _log_scan(upc_norm, "video_game", status, existing["id"], mode)
-        return templates.TemplateResponse(
-            request, "fragments/scan_result.html",
-            {"status": status, "isbn": upc_norm, "title": existing["title"],
-             "item_id": existing["id"]},
-        )
+        return _duplicate_card(request, templates, upc_norm, "video_game", existing, promoted, mode, upc=upc_key)
 
     # Download cover — skipped on a restored row that already has one, the
     # same rule as the film branch above.
@@ -869,6 +874,7 @@ async def _scan_upc_game(request: Request, templates, upc_norm: str, product: di
             # T5 renders these; T4 only has to carry them.
             "detect_reason": detect_reason, "detect_overrode": detect_overrode,
             "enrich_status": enrich_status, "enrich_provider": "IGDB",
+            "also_in": _also_in(request, upc=upc_key),
         },
     )
     return resp

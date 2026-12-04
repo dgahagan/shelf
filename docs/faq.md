@@ -68,6 +68,13 @@ server can hold several separate libraries, each private to its members. See
 dates and history are each person's own, and each reader can connect their
 own Hardcover account.
 
+**Can I hide an item from some of the people in my library?**
+Yes, from its viewers. Mark the item **Owners and members only** on its edit
+page, or for many items at once from the Browse bulk bar. The library's
+viewers, public share links and API tokens then do not see it. There is no
+"only me" setting yet: every owner and member of the library still sees the
+item. See [Users & roles → Private items](user-guide/users-and-roles.md#private-items).
+
 **Can I import from Goodreads / StoryGraph / LibraryThing / Libib / Audible?**
 Yes — all five: upload the export as-is and the format is detected. The
 LibraryThing and Libib importers are labelled beta. Audible comes in through

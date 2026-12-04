@@ -335,3 +335,55 @@ def test_two_actions_in_a_row_each_get_a_working_trash_list(editor_client, db):
     second = editor_client.post(m.group(1))
     assert second.status_code == 200
     assert _count_wrapper(second.text) == 1
+
+
+# --- Bulk selection ----------------------------------------------------------
+
+def test_selection_bar_and_one_checkbox_per_item(editor_client, db):
+    ids = []
+    for title in ("Select One", "Select Two"):
+        item_id = _item(db, title)
+        item_write.trash_item(db, item_id)
+        ids.append(item_id)
+    db.commit()
+
+    html = editor_client.get("/trash").text
+    assert 'data-testid="trash-select-bar"' in html
+    assert 'x-data="trashSelection"' in html
+    assert 'id="trash-items"' in html
+    for item_id in ids:
+        assert f'data-testid="trash-select-item-{item_id}"' in html
+    assert html.count('name="item_id"') == 2
+    assert "<form" not in html.split('id="trash-list"', 1)[1]
+
+
+def test_restore_selected_control_targets_the_list(editor_client, db):
+    item_id = _item(db, "Control Target")
+    item_write.trash_item(db, item_id)
+    db.commit()
+
+    html = editor_client.get("/trash").text
+    tag = re.search(r'<button[^>]*data-testid="trash-restore-selected"[^>]*>', html).group(0)
+    assert 'hx-post="/api/trash/items/restore"' in tag
+    assert 'hx-target="#trash-list"' in tag
+    assert 'hx-swap="outerHTML"' in tag
+    assert "#trash-items input[name='item_id']" in tag
+    assert ':disabled="count === 0"' in tag
+    assert "hx-confirm" not in tag
+
+
+def test_copy_rows_carry_no_checkbox(editor_client, db):
+    item_id, copy_ids = _item_with_copies(db, "Copies Only", n=2)
+    item_copies.trash_copy(db, copy_ids[1])
+    db.commit()
+
+    html = editor_client.get("/trash").text
+    assert 'data-testid="trash-copy-group-' in html
+    assert 'type="checkbox"' not in html
+    assert 'data-testid="trash-select-bar"' not in html
+
+
+def test_empty_trash_renders_no_selection_bar(editor_client, db):
+    html = editor_client.get("/trash").text
+    assert 'data-testid="trash-select-bar"' not in html
+    assert 'x-data="trashSelection"' not in html

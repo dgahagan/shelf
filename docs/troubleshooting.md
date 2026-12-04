@@ -378,6 +378,33 @@ revoked. Shelf shows the same page for all three on purpose. Ask the library's
 owner for a new link. If you already have an account, sign in first, then open
 the new link: it offers **Accept** instead of the sign-up form.
 
+## Sign-in by your proxy: "No Shelf account", "Sign in directly" or "Sign-in is handled by your proxy"
+
+These pages appear only with proxy sign-in on
+([Sign-in by your proxy](https-and-reverse-proxy.md#sign-in-by-your-proxy-authelia-authentik)).
+
+- **No Shelf account** (HTTP 403). The proxy named a user, and Shelf has no
+  account with that username. The page shows the name the proxy sent. Shelf
+  never creates an account from the header: a server admin creates it in
+  Settings → Users, with exactly that username (case does not matter).
+- **Sign in directly** (HTTP 403). The proxy named a server admin, and the
+  server does not set `SHELF_PROXY_AUTH_ADMINS`. Open Shelf's own port
+  directly and sign in with the password, or set `SHELF_PROXY_AUTH_ADMINS=1`.
+- **Sign-in is handled by your proxy**, with no form, through the proxy. The
+  request reached Shelf from the proxy without a usable header. Check that
+  the proxy asks Authelia or Authentik and copies the username into the header
+  named by `SHELF_PROXY_AUTH_HEADER` (default `Remote-User`). A header sent
+  twice, longer than 64 characters, or holding a comma counts as no header,
+  and the log says `Proxy sign-in refused (duplicated)` or `(malformed)`.
+- **Sign-in is handled by your proxy** when you open Shelf's port directly.
+  Your direct connection arrives from the proxy's address, so Shelf takes it
+  for the proxy. Anything that can reach that port the same way can name any
+  user. Turn proxy sign-in off until only the proxy arrives from that
+  address.
+
+The start-up log says whether proxy sign-in is on: `Proxy sign-in is on: …`,
+or `Proxy sign-in is OFF:` and the reason.
+
 ## Every stored API key stopped working at once
 
 Since 0.30.0 this is a diagnosable failure rather than a silent one. Stored
@@ -406,10 +433,15 @@ Keep `encryption.key` with any copy of `data/` you intend to restore from — se
 ## Overdue reminders never arrive
 
 - **Check which URL the loan's reminder goes to.** A loan goes to the person
-  who lent it when they have a notification URL on their Account page, and
-  to the server-wide URL on the Lending card otherwise. Loans made before the
-  upgrade to per-person reminders, and loans brought in by a portable
-  archive, have no lender and always go to the server-wide URL. See
+  who lent it when they have a notification URL on their Account page and
+  are still an owner or member of the loan's library. Check that person's
+  current role on the library's Sharing page, and their URL. Otherwise it
+  goes to the server-wide URL on the Lending card, but only when a server
+  admin is an owner or member of that library — a server admin who is a
+  viewer of it, or not in it, does not count. A loan with neither route is
+  in no digest. Loans made before the upgrade to per-person reminders, and
+  loans brought in by a portable archive, have no lender, so only the
+  server-wide route can take them. See
   [Lending → Reminders](user-guide/lending.md#reminders).
 - **Test** that URL — **Send test** on the Lending card, or **Test** on the
   Account page. If that fails, the URL or format is wrong (ntfy needs the full

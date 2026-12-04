@@ -74,6 +74,9 @@ def _resolve(token: str):
     has none until the link names it. The page's reads then open a new
     connection inside `household_scope(link["household_id"])`, because the
     scope is fixed when a connection opens (Households 1a, decision 2).
+    That connection is also opened inside `household.public_scope()`, so it
+    reads `sees_private = 0` and the views hide every `private` item (row
+    14d), whoever is signed in on the browser that follows the link.
     """
     with get_db() as db:
         return _link(db, token)
@@ -85,7 +88,7 @@ async def share_page(request: Request, token: str, page: str = ""):
     link = _resolve(token)
     if not link:
         return _not_found()
-    with household.household_scope(link["household_id"]), get_db() as db:
+    with household.household_scope(link["household_id"]), household.public_scope(), get_db() as db:
         scope_where = _scope_where(link)
         total = db.execute(
             f"SELECT COUNT(*) FROM items_live i WHERE {scope_where}"
@@ -137,7 +140,7 @@ async def share_cover(token: str, item_id: int):
     link = _resolve(token)
     if not link:
         return _not_found()
-    with household.household_scope(link["household_id"]), get_db() as db:
+    with household.household_scope(link["household_id"]), household.public_scope(), get_db() as db:
         row = db.execute(
             f"SELECT cover_path FROM items_live i WHERE i.id = ? AND ({_scope_where(link)})",
             (item_id,),

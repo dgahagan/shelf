@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="{{ current_locale()|replace('_', '-') }}" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% if kind == 'admin_not_allowed' %}{{ _('Sign in directly') }}{% elif kind == 'signed_out' %}{{ _('Signed out of Shelf') }}{% else %}{{ _('No Shelf account') }}{% endif %} - Shelf</title>
+    <link rel="stylesheet" href="{{ base_path }}/static/css/app.css">
+</head>
+<body class="min-h-screen flex items-center justify-center px-4">
+    {# Standalone, like no_library.html: a proxy sign-in Shelf refused. No form
+       and no script; the proxy owns sign-in. #}
+    <div class="w-full max-w-sm text-center" data-testid="proxy-notice" data-kind="{{ kind }}">
+        <h1 class="text-3xl font-bold text-shelf-accent2 tracking-tight mb-6">Shelf</h1>
+        <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 space-y-4">
+            {% if kind == 'admin_not_allowed' %}
+            <h2 class="text-lg font-semibold text-shelf-text">{{ _('Sign in directly') }}</h2>
+            <p class="text-shelf-text">{{ _('Server admins cannot sign in through the proxy on this server. Open Shelf directly to sign in.') }}</p>
+            {% elif kind == 'signed_out' %}
+            <h2 class="text-lg font-semibold text-shelf-text">{{ _('Signed out of Shelf') }}</h2>
+            <p class="text-shelf-text">{{ _('Signed out of Shelf. Sign out of your proxy to end the session.') }}</p>
+            {% else %}
+            <h2 class="text-lg font-semibold text-shelf-text">{{ _('No Shelf account') }}</h2>
+            <p class="text-shelf-text">{{ _('No Shelf account is linked to this sign-in. Ask an admin to create one.') }}</p>
+            {% if name %}
+            <p class="text-sm text-shelf-muted" data-testid="proxy-notice-name">{{ _('Signed in at your proxy as %(name)s.', name=name) }}</p>
+            {% endif %}
+            {% endif %}
+        </div>
+    </div>
+</body>
+</html>

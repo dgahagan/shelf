@@ -493,7 +493,7 @@ class TestCSVFieldLengthCaps:
 
 
 # ---------------------------------------------------------------------------
-# Client IP extraction — the socket peer; uvicorn owns proxy trust
+# Client IP extraction — the (rewritten) peer; app/proxy_trust.py owns proxy trust
 # ---------------------------------------------------------------------------
 
 

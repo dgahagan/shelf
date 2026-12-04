@@ -59,8 +59,12 @@ can tell you when a new book in a series is announced.
   wishlist is not listed.
 - **The daily digest** — once a day Shelf asks Hardcover about your watched
   series and sends one notification listing newly announced volumes and any
-  coming out within the week. It uses the notification URL on Settings →
-  Library → Lending; with no URL set, the page still fills in. The number of
+  coming out within the week. It goes to each owner and member of the
+  library who has their own notification URL (Account → **Notifications**),
+  and to the server-wide URL on Settings → Library → Lending only when a
+  server admin owns or is a member of the library. Viewers get none. On a
+  server with more than one library, the title names the library. With no
+  URL that applies, the page still fills in. The number of
   series checked per day is set in Settings → Integrations → Hardcover →
   **Release radar**; with more watches than that, they are checked in turn
   over several days.

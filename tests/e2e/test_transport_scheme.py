@@ -1,8 +1,9 @@
 """HSTS and the auth cookie's Secure flag follow the request scheme (#124).
 
-This is the path no unit test reaches: uvicorn's proxy-headers middleware,
-which trusts 127.0.0.1 when FORWARDED_ALLOW_IPS is unset. `server_factory`
-clears that variable, so a host value cannot change what is exercised.
+This is the path no unit test reaches: the app's own forwarded-header stage,
+which trusts 127.0.0.1 by default when SHELF_TRUST_PROXY is unset. uvicorn runs
+with --no-proxy-headers, and `server_factory` clears the trust variables, so a
+host value cannot change what is exercised.
 """
 import urllib.error
 import urllib.request

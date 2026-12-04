@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 
 # Configure logging for the app
 logging.basicConfig(
@@ -59,6 +59,9 @@ from app import browse_columns, browse_filters, household, i18n
 from app import config as app_config
 from app.base_path import BasePathHeadersMiddleware
 from app.body_limit import BodyLimitMiddleware
+from app import proxy_trust
+from app.proxy_trust import PeerCapture
+from app.routers.auth_routes import _log_name
 from app.config import (
     COVERS_DIR,
     CREATOR_LABELS,
@@ -74,9 +77,11 @@ from app.features import feature_enabled
 from app.nav import nav_row
 from app.services.national import SEARCH_LANGS
 from app.services import audnexus
+from app.services import borrow_notify
+from app.services import rating
 from app.services.browse_counts import source_label
 from app.database import init_db, get_db
-from app.routers import pages, items, item_copies, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_board_games, scan_copy, locations, location_order, platforms, settings, sync, checkouts, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing, account
+from app.routers import pages, items, item_copies, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_board_games, scan_copy, locations, location_order, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing, account
 from app.routers import auth_routes
 # Aliased: `api_tokens` inside the middlewares is the service module.
 from app.routers import api_tokens as api_token_routes
@@ -296,6 +301,9 @@ async def _bearer_dispatch(request: Request, call_next, header: str) -> Response
     request.state.user = user
     household.current_household.set(user["household_id"])
     household.current_user.set(user["id"])
+    # The token's owner is in scope, but a token is viewer-capped: its
+    # connections read no private item, whatever the owner's role (row 14d).
+    household.current_public.set(True)
     return await call_next(request)
 
 
@@ -306,19 +314,38 @@ def _no_library_response(request: Request, path: str) -> Response:
     return templates.TemplateResponse(request, "no_library.html", {}, status_code=403)
 
 
+def _proxy_refused_response(request: Request, path: str, refusal: str, name: str | None) -> Response:
+    """403 for a proxy header naming someone who may not sign in by it.
+
+    The same split as `_no_library_response`: `/api` and htmx keep the plain
+    text, a navigation gets the notice page.
+    """
+    from app.auth import PROXY_REFUSAL_TEXT
+    if path == "/api" or path.startswith("/api/") or request.headers.get("hx-request"):
+        return PlainTextResponse(PROXY_REFUSAL_TEXT[refusal], status_code=403)
+    request.state.user = None
+    return templates.TemplateResponse(
+        request, "proxy_notice.html", {"kind": refusal, "name": name}, status_code=403)
+
+
 class AuthMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next) -> Response:
-        from app.auth import get_current_user, should_refresh_token, set_auth_cookie, get_user_count, read_cookie
+        from app.auth import (
+            get_current_user, get_user_count, identify, read_cookie,
+            set_auth_cookie, set_csrf_cookie, should_refresh_token,
+        )
 
         path = request.url.path
 
         # The household and user scope (Households 1a, 2b). Cleared first, so
         # no value from an outer context (the unit suite's ambient household,
         # a reused task, the previous request) reaches a route; set below once
-        # the user resolves. Every get_db() the route opens copies both
-        # (app/household.py).
+        # the user resolves. Every get_db() the route opens copies them
+        # (app/household.py). `current_public` (row 14d) is cleared here too;
+        # `_bearer_dispatch` sets it for a token request.
         household.current_household.set(None)
         household.current_user.set(None)
+        household.current_public.set(False)
 
         # The UI locale (app/i18n.py), set before call_next so the route and its
         # templates run in this context and read it. The browser's choice first,
@@ -345,6 +372,8 @@ class AuthMiddleware(BaseHTTPMiddleware):
 
         # /api/v1 answers machines: a bearer token or a cookie, and 401 JSON
         # rather than the /login redirect. A bearer is read nowhere else (G117).
+        # The proxy's identity header is never read here (design §2.3).
+        identity = None
         if _is_v1(path):
             header = request.headers.get("authorization")
             if header is not None:
@@ -352,10 +381,20 @@ class AuthMiddleware(BaseHTTPMiddleware):
             user = get_current_user(request)
             if not user:
                 return _v1_unauthorized("Sign in or send an API token")
+            auth_via = "cookie"
         else:
-            user = get_current_user(request)
+            # The trusted proxy's header when proxy sign-in is on and the
+            # socket peer is that proxy (and then never the cookie); the
+            # session cookie otherwise. One resolver, shared with /join/.
+            identity = identify(request)
+            user, auth_via = identity.user, identity.via
+            # identify's own DB block is closed: logging is safe here (G3).
+            proxy_trust.report_refusal(request, identity, _log_name)
         # Inject user into request state
         request.state.user = user
+        request.state.auth_via = auth_via
+        request.state.proxy_peer = bool(identity and identity.proxy_peer)
+        request.state.identity = identity
         # The saved language first, so the no-library page below speaks it
         # too (triage gemini-R10).
         if i18n_on and user and user.get("language"):
@@ -374,6 +413,13 @@ class AuthMiddleware(BaseHTTPMiddleware):
             if get_user_count() == 0:
                 return RedirectResponse(url="/setup", status_code=303)
 
+        # A valid proxy header naming someone who may not sign in by it (an
+        # unknown name, or a server admin without the opt-in). After the
+        # /setup redirect, so a fresh install behind the proxy still reaches
+        # the wizard (G6).
+        if identity is not None and identity.refusal and path not in _SKIP_AUTH_PATHS:
+            return _proxy_refused_response(request, path, identity.refusal, identity.name)
+
         # Login redirect: if users exist but no session, redirect to /login
         # (skip for POST /login, POST /setup to avoid blocking form submissions).
         # A cross-site page navigation arrives without the Strict cookie, so it
@@ -389,13 +435,32 @@ class AuthMiddleware(BaseHTTPMiddleware):
 
         response = await call_next(request)
 
-        # Sliding expiry: refresh token if past half-life, preserving CSRF token
-        if user:
+        # Sliding expiry: refresh token if past half-life, preserving CSRF token.
+        # Never under a header identity: the cookie there may belong to
+        # someone else, and no JWT is minted on the proxy path (G10).
+        if user and auth_via != "proxy":
             fresh_token = should_refresh_token(request, user)
             if fresh_token:
                 set_auth_cookie(request, response, fresh_token, read_cookie(request, "csrf_token"))
 
+        # A header identity carries no session cookie, so nothing else hands
+        # the browser its double-submit token: top one up when it has none.
+        # Also on a response CSRF itself refused, so the retry can succeed.
+        # Never on /logout, or on a response that already sets csrf_token (a
+        # set or a delete): the route's own cookie decision wins.
+        if (auth_via == "proxy" and path != "/logout"
+                and not read_cookie(request, "csrf_token")
+                and not _sets_cookie(response, "csrf_token")):
+            set_csrf_cookie(request, response)
+
         return response
+
+
+def _sets_cookie(response: Response, name: str) -> bool:
+    """True when `response` already carries a Set-Cookie (set or delete) for `name`."""
+    prefix = f"{name}=".encode("latin-1")
+    return any(k == b"set-cookie" and v.lstrip().startswith(prefix)
+               for k, v in response.raw_headers)
 
 
 def _network(ip: str) -> str:
@@ -658,19 +723,22 @@ _LOAN_REMINDER_INTERVAL = 86400  # at most one digest per day
 
 
 async def check_loan_reminders() -> bool:
-    """One reminder pass (Households 2b, D19). Each overdue loan goes to
-    exactly one digest: its lender's own when the lender has a saved notify
-    URL and is still an owner or member of the loan's library, else the
-    server-wide one. A lender inside their own 24 hours gets nothing, and
-    their loans do not fall through to the server-wide digest. The server-wide
-    stamp throttles only the server-wide send. Returns True when at least one
-    digest was sent."""
+    """One reminder pass (Households 2b, D19). Each overdue loan goes to at
+    most one digest: its lender's own when the lender has a saved notify URL
+    and is still an owner or member of the loan's library; else the
+    server-wide one, but only when a server admin is an owner or member of
+    that library (`notify.server_wide_reaches`). Any other loan is in no
+    digest; it still shows on the Lending page. A lender inside their own 24
+    hours gets nothing, and their loans do not fall through to the
+    server-wide digest. The server-wide stamp throttles only the server-wide
+    send. Returns True when at least one digest was sent."""
     if not feature_enabled("lending"):
         return False
 
     from app.database import get_setting
     from app.routers.checkouts import get_overdue_loans
     from app.services import user_settings
+    from app.services import notify
     from app.services.notify import send_notification
 
     now = time.time()
@@ -701,11 +769,17 @@ async def check_loan_reminders() -> bool:
     if not overdue:
         return False
 
-    # Routing: memberships and settings by user id, on an unscoped connection.
+    # Routing: memberships and settings by user id, and which libraries the
+    # server-wide URL may reach, on an unscoped connection closed before any
+    # send (G3).
     lenders = {loan.get("lent_by") for _, loan in overdue if loan.get("lent_by")}
     routes = {}  # lender id -> {"url", "fmt", "due", "loans"}
     member_of = set()
     with get_db() as db:
+        reaches = {
+            hid for hid in {h for h, _ in overdue}
+            if notify.server_wide_reaches(db, hid)
+        }
         for uid in sorted(lenders):
             lender_url = user_settings.get(db, uid, "notify_url")
             if not lender_url:
@@ -728,8 +802,9 @@ async def check_loan_reminders() -> bool:
         uid = loan.get("lent_by")
         if uid in routes and (uid, hid) in member_of:
             routes[uid]["loans"].append(loan)
-        else:
+        elif hid in reaches:
             server_loans.append(loan)
+        # else: no route and no server admin in that library — no digest.
 
     def _digest(loans):
         lines = [
@@ -756,8 +831,9 @@ async def check_loan_reminders() -> bool:
                 with get_db() as db:
                     user_settings.put(db, uid, "loan_reminder_last_sent", str(now))
                 sent.append(len(r["loans"]))
-        except Exception:
-            logger.exception("Loan reminder for lender %d failed", uid)
+        except Exception as exc:
+            # Type name only (G76): an httpx error's text can carry the URL.
+            logger.warning("Loan reminder for lender %d failed: %s", uid, type(exc).__name__)
 
     if server_loans and url and server_due:
         title, body = _digest(server_loans)
@@ -790,8 +866,9 @@ _PRICE_ALERT_INTERVAL = 86400  # at most one pass per day — each costs ISBNdb 
 
 async def check_price_alerts() -> bool:
     """One price-alert pass: look up the list price of the wishlist's next
-    batch of books, record it, and send one digest of the drops. Returns True
-    when a pass ran.
+    batch of books, record it, and send each library's digest of its drops to
+    that library's own people (`notify.notify_targets`). Returns True when a
+    pass ran.
 
     Unlike the loan digest, the stamp is written whether or not the digest was
     sent or accepted: the expensive part is the ISBNdb lookups, and re-running
@@ -801,7 +878,7 @@ async def check_price_alerts() -> bool:
         return False
 
     from app.database import get_setting, set_setting
-    from app.services import price_alerts
+    from app.services import notify, price_alerts
 
     with get_db() as db:
         # get_setting, so the ISBNDB_API_KEY env override and decryption count (G15).
@@ -815,19 +892,25 @@ async def check_price_alerts() -> bool:
                 return False
         except ValueError:
             pass  # an unreadable stamp runs the pass and is overwritten below
-        notify_url = get_setting(db, "notify_url")
-        notify_format = get_setting(db, "notify_format") or "ntfy"
         threshold = price_alerts.get_threshold_pct(db)
         cap = price_alerts.get_nightly_cap(db)
 
+    # Who each library's digest reaches, read on one unscoped connection and
+    # closed before any pass or send (G3, G174).
+    hids = _household_ids()
+    with get_db() as db:
+        routes = {hid: (notify.notify_targets(db, hid), notify.library_label(db, hid))
+                  for hid in hids}
+
     result = {"looked_up": 0, "failed": 0, "failed_status": None, "drops": 0, "sent": False}
     succeeded = 0
-    for hid in _household_ids():
+    for hid in hids:
+        targets, library = routes[hid]
         try:
             with household.household_scope(hid):
                 one = await price_alerts.run_pass(
                     api_key, threshold=threshold, cap=cap,
-                    notify_url=notify_url, notify_format=notify_format,
+                    targets=targets, library=library,
                 )
         except Exception:
             logger.exception("Price-alert pass failed for household %d", hid)
@@ -876,8 +959,9 @@ _RELEASE_RADAR_INTERVAL = 86400  # at most one pass per day — each costs paced
 
 async def check_release_radar() -> bool:
     """One release-radar pass: ask Hardcover about the next batch of watched
-    series, record announced volumes, and send one digest. Returns True when
-    a pass ran.
+    series, record announced volumes, and send each library's digest to that
+    library's own people (`notify.notify_targets`). Returns True when a pass
+    ran.
 
     The stamp and summary are written whenever the pass returns — including
     when a refused token ended it — so a bad token costs one paced call a
@@ -887,7 +971,7 @@ async def check_release_radar() -> bool:
         return False
 
     from app.database import get_setting, set_setting
-    from app.services import release_radar
+    from app.services import notify, release_radar
 
     with get_db() as db:
         # get_setting, so the HARDCOVER_TOKEN env override and decryption count (G15).
@@ -901,18 +985,24 @@ async def check_release_radar() -> bool:
                 return False
         except ValueError:
             pass  # an unreadable stamp runs the pass and is overwritten below
-        notify_url = get_setting(db, "notify_url")
-        notify_format = get_setting(db, "notify_format") or "ntfy"
         cap = release_radar.get_cap(db)
+
+    # Who each library's digest reaches, read on one unscoped connection and
+    # closed before any pass or send (G3, G174).
+    hids = _household_ids()
+    with get_db() as db:
+        routes = {hid: (notify.notify_targets(db, hid), notify.library_label(db, hid))
+                  for hid in hids}
 
     result = {"checked": 0, "not_found": 0, "failed": 0, "outcome": "complete",
               "new": 0, "reminded": 0, "sent": False}
     succeeded = 0
-    for hid in _household_ids():
+    for hid in hids:
+        targets, library = routes[hid]
         try:
             with household.household_scope(hid):
                 one = await release_radar.run_pass(
-                    token, cap=cap, notify_url=notify_url, notify_format=notify_format,
+                    token, cap=cap, targets=targets, library=library,
                 )
         except Exception:
             logger.exception("Release-radar pass failed for household %d", hid)
@@ -962,6 +1052,8 @@ async def lifespan(app: FastAPI):
     # Runs every startup (idempotent), which also covers restored backups.
     from app.crypto import migrate_sensitive_settings
     migrate_sensitive_settings()
+    # Proxy sign-in verdict, logged once, outside any DB block (G3).
+    proxy_trust.startup_report()
     task = asyncio.create_task(_periodic_abs_sync())
     hc_task = asyncio.create_task(_periodic_hardcover_sync())
     loan_task = asyncio.create_task(_periodic_loan_reminders())
@@ -982,7 +1074,12 @@ async def lifespan(app: FastAPI):
 # FastAPI's /docs, /redoc and /openapi.json are off: the default schema listed
 # every internal /api route, which is no contract, and the two UIs load CDN
 # scripts the CSP refuses. /api/v1/openapi.json is the one schema.
-app = FastAPI(title="Shelf", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+#
+# The one app-wide dependency: it hands each request's background tasks to
+# `borrow_notify`, so hiding an item from any route sends the requester's
+# decline notice after that route's response (borrow_requests.decline_pending_for_items).
+app = FastAPI(title="Shelf", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None,
+              dependencies=[Depends(borrow_notify.collect_response_tasks)])
 app.add_middleware(CSRFMiddleware)
 app.add_middleware(AuthMiddleware)
 app.add_middleware(RateLimitMiddleware, requests_per_minute=60)
@@ -990,13 +1087,17 @@ app.add_middleware(SecurityHeadersMiddleware)
 # Outside every stage that can read a body: refuses an oversized one with 413
 # first (app/body_limit.py). Pure ASGI, so it never buffers.
 app.add_middleware(BodyLimitMiddleware)
-# Outermost, and only when a sub-path is set (#165): prefixes the URL in every
-# Location / HX-Redirect / HX-Location / Refresh header, including the ones the
-# stages above return themselves. add_middleware prepends, so this line wins.
-# Request order, outermost first: [BasePathHeaders] -> BodyLimit ->
-# SecurityHeaders -> RateLimit -> Auth -> CSRF.
+# Only when a sub-path is set (#165): prefixes the URL in every Location /
+# HX-Redirect / HX-Location / Refresh header, including the ones the stages
+# above return themselves. add_middleware prepends, so it sits outside them.
 if app_config.BASE_PATH:
     app.add_middleware(BasePathHeadersMiddleware, base_path=app_config.BASE_PATH)
+# Outermost: records the socket peer and whether SHELF_TRUST_PROXY trusts it,
+# then runs uvicorn's ProxyHeadersMiddleware to rewrite client and scheme from
+# X-Forwarded-* (app/proxy_trust.py). Registered last, so it wraps everything.
+# Request order, outermost first: PeerCapture(ProxyHeaders) -> [BasePathHeaders]
+# -> BodyLimit -> SecurityHeaders -> RateLimit -> Auth -> CSRF.
+app.add_middleware(PeerCapture)
 
 # Exception handler for auth dependency responses
 from app.auth import _ResponseException
@@ -1072,6 +1173,8 @@ templates.env.globals["nav_row"] = nav_row
 # The toggle route re-renders reading_status.html with only `item` in context,
 # so the status words must come from a global.
 templates.env.globals["status_labels"] = status_labels
+# Likewise the rating control: half-stars as display text ("3½").
+templates.env.globals["stars_text"] = rating.stars_text
 
 # Wrap TemplateResponse to auto-inject 'user' from request.state
 _original_template_response = templates.TemplateResponse
@@ -1093,6 +1196,74 @@ def _trash_nag(user):
     except Exception:
         logger.warning("Could not read the Trash count", exc_info=True)
         return None
+
+
+class _BorrowNav:
+    """The account menu's borrow-request state for one render (borrow requests, T8).
+
+    Built per render from the user dict, with **no query at construction**:
+    a page that never reads it (every fragment without the account menu) pays
+    nothing. Both properties share one lazy `_load()`, so a render that reads
+    either or both opens at most one connection.
+
+    `.pending` — the count of requests the active library can act on. Zero with
+    no query unless the active role is `admin` or `editor` and Lending is on;
+    the role is tested before anything is read, as `_trash_nag` does.
+
+    `.borrowing` — whether the account menu shows the Borrowing link
+    (decision 1). False with Lending off; true with no query for a viewer or
+    for a user in more than one library; otherwise whether this library holds
+    a request by the user or a borrower linked to them, read on the same
+    connection as the count.
+
+    A failed read logs one warning and answers 0 / false: a count never fails a
+    page. No module-level cache (G13) and no Jinja global (G92).
+    """
+
+    def __init__(self, user):
+        self._user = user
+        self._loaded = False
+        self._pending = 0
+        self._rows = False
+
+    def _decides(self) -> bool:
+        user = self._user
+        return bool(user) and user.get("role") in ("admin", "editor") \
+            and feature_enabled("lending")
+
+    def _single_library(self) -> bool:
+        return len(self._user.get("households") or ()) <= 1
+
+    def _load(self):
+        if self._loaded:
+            return
+        self._loaded = True
+        if not self._decides():
+            return
+        from app.services import borrow_requests as br
+        try:
+            with get_db() as db:
+                self._pending = br.pending_count(db)
+                if self._single_library():
+                    self._rows = br.has_borrowing_rows(db, self._user["id"])
+        except Exception:
+            logger.warning("Could not read the borrow-request count", exc_info=True)
+            self._pending, self._rows = 0, False
+
+    @property
+    def pending(self) -> int:
+        self._load()
+        return self._pending
+
+    @property
+    def borrowing(self) -> bool:
+        user = self._user
+        if not user or not feature_enabled("lending"):
+            return False
+        if not self._single_library() or user.get("role") == "viewer":
+            return True
+        self._load()
+        return self._rows
 
 
 def _household_context(user):
@@ -1123,6 +1294,7 @@ def _template_response_with_user(request_or_self, *args, **kwargs):
     from app.nav import visible_tabs
     user = getattr(request.state, "user", None)
     trash_nag = _trash_nag(user)
+    borrow_nav = _BorrowNav(user)
     active, memberships = _household_context(user)
     context = kwargs.get('context', None)
     if context is None:
@@ -1132,6 +1304,7 @@ def _template_response_with_user(request_or_self, *args, **kwargs):
                 a.setdefault("user", user)
                 a.setdefault("nav_tabs", visible_tabs(user))
                 a.setdefault("trash_nag", trash_nag)
+                a.setdefault("borrow_nav", borrow_nav)
                 a.setdefault("household", active)
                 a.setdefault("households", memberships)
                 break
@@ -1139,6 +1312,7 @@ def _template_response_with_user(request_or_self, *args, **kwargs):
         context.setdefault("user", user)
         context.setdefault("nav_tabs", visible_tabs(user))
         context.setdefault("trash_nag", trash_nag)
+        context.setdefault("borrow_nav", borrow_nav)
         context.setdefault("household", active)
         context.setdefault("households", memberships)
 
@@ -1217,6 +1391,7 @@ app.include_router(cover_review.router)
 app.include_router(cover_review_actions.router)
 app.include_router(items_csv.router)
 app.include_router(items_catalog.router)
+app.include_router(items_rating.router)
 app.include_router(items_board_games.router)
 app.include_router(locations.router)
 app.include_router(location_order.router)
@@ -1224,6 +1399,8 @@ app.include_router(platforms.router)
 app.include_router(settings.router)
 app.include_router(sync.router)
 app.include_router(checkouts.router)
+app.include_router(borrow_requests.router)
+app.include_router(borrow_requests.page_router)
 app.include_router(valuation.router)
 app.include_router(hardcover.router)
 app.include_router(store.router)

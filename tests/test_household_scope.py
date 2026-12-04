@@ -218,4 +218,5 @@ def test_user_scope_missing_is_not_an_integrity_error():
 def test_the_personal_columns_are_declared_once():
     assert household.PERSONAL_ITEM_COLUMNS == (
         "reading_status", "date_started", "date_finished", "hardcover_user_book_id",
+        "rating",
     )

@@ -66,7 +66,10 @@ CERT_SAN=IP:192.168.1.100,DNS:shelf,DNS:localhost
 | `SHELF_SESSION_DAYS` | `7` | How long a login lasts, in whole days (`1`–`365`). A session in use is renewed past half its length. An invalid value logs a warning and uses 7 |
 | `SHELF_ENCRYPTION_KEY` | *(auto-generated)* | Encryption key for stored API credentials. Auto-generated at `/data/encryption.key` if not set. Set it explicitly (e.g. `openssl rand -hex 32`) so the data directory alone can't decrypt credentials |
 | `SHELF_TLS` | `on` | `on` serves HTTPS with a self-signed certificate. `off` serves plain HTTP for a TLS-terminating reverse proxy — without a proxy, plain HTTP loses the camera scanner and offline Store Mode. Any other value stops the container at startup |
-| `SHELF_TRUST_PROXY` | *(unset)* | The reverse proxy's address as Shelf sees it: comma-separated IPs or CIDRs (e.g. `127.0.0.1` for a same-host proxy, `172.17.0.1` under `docker run -p`). Forwarded headers are honoured only from these peers. The legacy `1` means `127.0.0.1` and prints a startup warning. Leave unset without a proxy |
+| `SHELF_TRUST_PROXY` | *(unset)* | The reverse proxy's address as Shelf sees it: comma-separated IPs or CIDRs (e.g. `127.0.0.1` for a same-host proxy, `172.17.0.1` under `docker run -p`). Forwarded headers are honoured only from these peers; unset trusts `127.0.0.1`. The legacy `1`, or any value that is not an address list, is ignored with a startup warning. Leave unset without a proxy. Proxy sign-in needs single addresses written out: not `*`, not a network |
+| `SHELF_TRUSTED_PROXY_AUTH` | *(unset — off)* | `1` lets an authenticating proxy (Authelia, Authentik) sign users in with a header, trusted only from the addresses in `SHELF_TRUST_PROXY`. The proxy **must strip** any copy of the header the browser sent, and no other client may arrive from the proxy's address. Accounts must already exist. See [Sign-in by your proxy](https://github.com/dgahagan/shelf/blob/main/docs/https-and-reverse-proxy.md#sign-in-by-your-proxy-authelia-authentik) |
+| `SHELF_PROXY_AUTH_HEADER` | `Remote-User` | The header that names the user, for proxy sign-in (Authentik: `X-authentik-username`). A credential or forwarding header name keeps proxy sign-in off |
+| `SHELF_PROXY_AUTH_ADMINS` | *(unset — off)* | `1` lets a server admin sign in by the proxy's header. Off, a server admin signs in directly on Shelf's own port |
 | `SHELF_BASE_PATH` | *(unset)* | URL sub-path Shelf is served under, behind a proxy that strips it (Home Assistant ingress, several apps on one host), e.g. `/shelf`. Letters, digits and `. _ ~ - /` only; anything else stops the container at startup. See [Serving under a sub-path](https://github.com/dgahagan/shelf/blob/main/docs/configuration.md#serving-under-a-sub-path) |
 
 ## Persistent Data
@@ -129,7 +132,7 @@ key material.
 | **Move** | Select a target location, then batch-scan items to relocate them |
 | **Inventory** | Select a location and scan what is there: each scan confirms the item or moves it here. Start an audit to record the scans — from any device, across a reload — and finish it for a report: Found, Moved here, Seen elsewhere, On loan, Missing and Unexpected, with copies you can mark missing. Counts physical copies, so a book with copies in two rooms is expected in both; a scan that cannot say *which* copy reports instead of moving one |
 | **Lookup** | Scan to check if an item is in your collection — no changes made |
-| **Quick Rate** | Scan to mark items read, watched or played |
+| **Quick Rate** | Scan to mark items read, watched or played, then rate them with half-stars on the spot |
 
 ### Media Types
 - Books, audiobooks, eBooks, magazines, DVDs, Blu-rays, vinyl, cassettes, CDs, digital music, comics, manga, video games, and board games
@@ -143,35 +146,38 @@ key material.
 - Choose your features — pick Minimal, Standard or Everything in the setup wizard, then turn any optional part (Lending, Sharing, Valuation, Price alerts, Release radar, Collector tools, the integrations, …) on or off in Settings → Features; data is kept while a feature is off
 - Homelab integration — read-only API tokens and a `/api/v1/stats` document for Homepage, Homarr and Home Assistant dashboards, and a documented read-only JSON API for items, loans, series and upcoming releases
 - Home overview — totals, what is lent out, missing covers, a media-type breakdown and recent additions, with Browse kept for searching and bulk editing
-- Filter and search by media type, location, status (read, watched, played), ownership, lending status, source (which sync, provider or import an item arrived from), custom tags, and author — every author on an item page is a link to everything by that person, co-authors and translators each counted on their own
+- Filter and search by media type, location, status (read, watched, played), your own star rating, ownership, lending status, source (which sync, provider or import an item arrived from), custom tags, and author — every author on an item page is a link to everything by that person, co-authors and translators each counted on their own
 - Shelf Fill — keep one shelf selected and scan item after item onto it; Arrange drags the copies on a shelf into the order they really sit in, or sorts them by title, creator, series, release or issue
 - Physical copies — own two of something and track them apart: add a copy on the item page, give each its own location, condition, acquired date, source, price, provenance and barcode, and remove one when it goes. Removing the copy marked primary promotes the next one and the item's location follows it. With Collector tools, assign each copy a generated barcode, print the codes on Avery label sheets, scan a label in any Scan mode to act on that exact copy, and find records filed twice and merge them, keeping every copy
-- Trash — deleting an item or removing a copy moves it to Trash with its tags, loans, copies and history intact; members restore, owners empty it, prompted once rows pass a retention window (180 days by default)
-- Reading tracking — want-to-read, reading, and read with start/finish dates, and a default status for a scanning session; each person in a library keeps their own
+- Trash — deleting an item or removing a copy moves it to Trash with its tags, loans, copies and history intact; members restore one item or a selection, owners empty it, prompted once rows pass a retention window (180 days by default)
+- Reading tracking — want-to-read, reading, and read with start/finish dates, a default status for a scanning session, and your own half-star rating; each person in a library keeps their own, and a rating never shows on a share link
 - Series tracking — grouped by series with position numbers, gap detection, and one-click "add missing volumes to wishlist" via Hardcover; series synopses, plus rename/merge/disband from the series card
-- Release radar — watch a series and Shelf checks Hardcover daily for newly announced volumes, lists them on an Upcoming releases page, and sends a daily ntfy/webhook digest
-- Stats dashboard — books read per year, collection growth, top authors, and value-over-time charts
+- Release radar — watch a series and Shelf checks Hardcover daily for newly announced volumes, lists them on an Upcoming releases page, and sends a daily ntfy/webhook digest to each owner and member of the library
+- Stats dashboard — books read per year, a histogram of your own ratings, collection growth, top authors, and value-over-time charts
 - Locations — organize by room, shelf, or any system you like, and nest them: a shelf inside a bookcase inside a room
-- Checkout system — lend to borrowers and track who has what, with overdue badges and an optional daily reminder digest (ntfy/webhook), sent to whoever lent the item when they have their own notification URL
+- Checkout system — lend to borrowers and track who has what, with overdue badges and an optional daily reminder digest (ntfy/webhook), sent to whoever lent the item when they have their own notification URL, else to the server-wide URL for a library a server admin belongs to
+- Borrow requests — a viewer asks to borrow an item, with a note; an owner or member approves (recording the loan) or declines with a reply, and a Borrowing page shows each person their requests and loans across their libraries
 - Wishlist — a list of what you want, alongside your catalog; an item can also be neither owned nor wished for, keeping its reading history
-- Public share links — read-only wishlist or collection pages for gift ideas, revocable anytime
-- Goodreads, StoryGraph, LibraryThing, Libib & Audible (audible-cli or Libation) import — upload your export as-is (LibraryThing and Libib in beta); format auto-detected, covers fetched automatically
+- Public share links — read-only wishlist or collection pages for gift ideas, revocable anytime; a link never shows an item marked private
+- Goodreads, StoryGraph, LibraryThing, Libib & Audible (audible-cli or Libation) import — upload your export as-is (LibraryThing and Libib in beta); format auto-detected, covers fetched automatically, and Goodreads, StoryGraph and LibraryThing star ratings fill in where you have none
 - Custom tags — free-form tags (`signed`, `first-edition`, …) on the item and edit pages or applied in bulk from Browse, with a tag filter and an optional Tags column on Browse, a tag manager in Settings (rename, scope, delete, counts), and default tags for a scanning session on Scan, Shelf Fill or Photo Intake
-- Bulk editing — select items in Browse to move them, change type or status, add to or remove from the wishlist, set and clear series, or add and remove a tag in one go
+- Bulk editing — select items in Browse to move them, change type or status, add to or remove from the wishlist, set and clear series, add and remove a tag, or mark them private in one go
 - Valuation report — location-grouped, print-ready collection value report for insurance (via ISBNdb)
-- Price alerts — Shelf checks the list price of wishlisted books nightly through ISBNdb and sends a digest when one drops past your threshold; list price, not used-market price
+- Price alerts — Shelf checks the list price of wishlisted books nightly through ISBNdb and sends each library's owners and members a digest when one drops past your threshold; list price, not used-market price
 - Buy links — wishlisted books and missing series volumes can show Bookshop.org and Amazon links carrying your own affiliate tags; nothing shows until you enter a tag
 - Display currency — 20 currencies for every value surface (formatting, not conversion)
-- CSV import/export, plus a portable archive — export the whole collection as one zip **including physical copies and cover art** and merge it into any Shelf instance without refetching a cover
+- CSV import/export, plus a portable archive — export the whole collection as one zip **including physical copies and cover art** and merge it into a Shelf instance that reads the archive's format version without refetching a cover
 
 ### Multi-User
 - **Translated interface** — English, German, Italian and Simplified Chinese, following the browser or each user's choice. [Help translate on Weblate](https://hosted.weblate.org/engage/shelf-library/)
 - **Several libraries** — one server can hold several separate libraries, each private to its members; switch between yours from the account menu
+- **Search across your libraries** — in more than one library? Browse can search them all at once, and a scan says when another of your libraries already owns that barcode. Only the title, author and type cross over, and an item marked private never does
 - **Invite links** — single-use, expiring links let someone create an account or join a library with the role you chose; no email server needed
+- **Private items** — owners and members can mark an item *Owners and members only*, one at a time or in bulk from Browse; the library's viewers, share links and API tokens then never see it
 - Roles are per library:
   - **Owner** — members and invites, locations, borrowers, tag rename/scope/delete, bulk ops, imports, share links, delete permanently / empty Trash, plus everything a member can do
-  - **Member** — add/edit items, delete to Trash and restore, scan, manage covers, apply tags, checkout/checkin
-  - **Viewer** — browse, search, set their own status (read, watched, played), export, view stats
+  - **Member** — add/edit items, delete to Trash and restore, scan, manage covers, apply tags, mark items private, checkout/checkin, approve borrow requests
+  - **Viewer** — browse, search, set their own status (read, watched, played) and rating, ask to borrow, export, view stats — never an item marked private
 - **Server admin** — a flag on the account, not a library role: server-wide settings, integrations, users, libraries, backups and logs. Upgrading makes every admin a server admin and owner, and every editor a member
 
 ## Optional Integrations
@@ -180,7 +186,7 @@ Shelf works fully out of the box with no API keys. These optional integrations a
 
 | Service | What it adds | Free? |
 |---------|-------------|-------|
-| [Hardcover](https://hardcover.app) | Reading status sync (each reader connects their own account), richer metadata, series gap checks, release radar for new volumes, Discover page | Yes |
+| [Hardcover](https://hardcover.app) | Reading status sync (each reader connects their own account; the pull also fills in a missing rating), richer metadata, series gap checks, release radar for new volumes, Discover page | Yes |
 | [Audiobookshelf](https://www.audiobookshelf.org) | Sync selected audiobook libraries, link physical + digital formats | Yes |
 | [IGDB](https://dev.twitch.tv/console) (Twitch) | Video game metadata, cover art, platform info — on UPC scan, title search, and Photo Intake confirm | Yes |
 | [RomM](https://romm.app) | Sync a self-hosted RomM server's digital game library | Yes |

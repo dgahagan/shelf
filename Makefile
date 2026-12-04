@@ -15,7 +15,7 @@ PYTEST_FLAGS ?= -q --tb=short --no-header
 # split. Never add -p no:cacheprovider here — test-fast's --lf needs the cache.
 PYTEST_PAR   ?= -n auto --dist loadfile
 
-.PHONY: setup css test test-verbose test-fast test-cov test-e2e test-contract test-all \
+.PHONY: setup css test test-verbose test-fast test-cov test-e2e test-e2e-par test-contract test-all \
         check-deps check-licenses check-secrets check-csrf check-alpine check-sw-version check-tests check-ruff check-deleted check-base-path check-i18n i18n check-workflows check-actions \
         badges check-badges check-roadmap lock lock-upgrade check-lock check-lock-selftest \
         pin-base check-base-image \
@@ -86,6 +86,16 @@ test-fast:
 
 test-e2e:
 	python -m pytest tests/e2e/ $(PYTEST_FLAGS) -m "e2e and not live"
+
+# The same suite across workers: each worker boots its own session server and
+# database, and --dist loadfile keeps a file's tests on one worker, so a file
+# still sees its own earlier tests' rows and no other file's. ~3.5 min against
+# ~17 serial at 8 workers on a 16-core host. A file that reads or wipes the
+# WHOLE library must bring its own server (tests/e2e/test_archive.py shows how).
+# Serial `test-e2e` stays the reference until this has run green beside it.
+E2E_WORKERS ?= 8
+test-e2e-par:
+	python -m pytest tests/e2e/ $(PYTEST_FLAGS) -m "e2e and not live" -n $(E2E_WORKERS) --dist loadfile
 
 # The live contract check for the UPC Item DB stub's recording. Spends one
 # trial-tier lookup per run (100/day); run at release, never on a gate

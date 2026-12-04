@@ -96,6 +96,9 @@ async def _file_game(
 
     `upc_raw` is the barcode as scanned (or `None` for a title-search add);
     the stored form is the canonical EAN-13 every other UPC path uses.
+    Both arms carry the "Also in" line (`items_common._also_in`), so the
+    choice-card pick on `/api/board-games/add` shows it too: that pick is a
+    scan's second step. A title-search add has no barcode and reads nothing.
     """
     upc_key = upc_svc.normalize_upc(upc_raw) if upc_raw else None
     log_key = upc_raw or ""
@@ -145,12 +148,7 @@ async def _file_game(
             {"status": "error", "isbn": log_key, "message": value_error},
         )
     if existing:
-        status = "promoted" if promoted else "duplicate"
-        items_common._log_scan(log_key, MEDIA_TYPE, status, existing["id"], mode)
-        return templates.TemplateResponse(
-            request, "fragments/scan_result.html",
-            {"status": status, "isbn": log_key, "title": existing["title"], "item_id": existing["id"]},
-        )
+        return items_common._duplicate_card(request, templates, log_key, MEDIA_TYPE, existing, promoted, mode, upc=upc_key)
 
     cover_path = None
     cover_url = meta.get("cover_url") or meta.get("thumbnail_url")
@@ -173,6 +171,7 @@ async def _file_game(
             "source": "BoardGameGeek" if source == "bgg" else "GameUPC",
             "media_type_label": i18n.gettext(MEDIA_TYPE_LABEL), "media_type": MEDIA_TYPE,
             "enrich_status": enrich_status, "enrich_provider": "BGG",
+            "also_in": items_common._also_in(request, upc=upc_key),
         },
     )
     if toast:  # G62: a /api/scan response never sets HX-Trigger; the card is the toast's input

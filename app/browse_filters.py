@@ -254,6 +254,18 @@ def _play_time(value):
     return "(" + " AND ".join(sql) + ")", params
 
 
+def _rating(value):
+    """Your rating: `1`-`5` means "at least N stars" (half-stars are stored
+    doubled, so N stars is `2 * N`), `none` means unrated. `i.rating` is the
+    scope user's own, from `items_live`. Anything else contributes nothing —
+    a hand-edited query string must not 500 or empty the grid."""
+    if value == "none":
+        return "i.rating IS NULL", []
+    if value in ("1", "2", "3", "4", "5"):
+        return "i.rating >= ?", [2 * int(value)]
+    return None
+
+
 @dataclass(frozen=True)
 class BrowseFilter:
     """One Browse filter, in every form the app needs it.
@@ -316,6 +328,7 @@ FILTERS: tuple[BrowseFilter, ...] = (
     BrowseFilter("location_filter", prefix=N_("Location"), condition=_location),
     BrowseFilter("sort", prefix=N_("Sort"), default="newest", clear_to="newest"),
     BrowseFilter("reading_status", prefix=N_("Status"), condition=_column("i.reading_status")),
+    BrowseFilter("rating", prefix=N_("Rating"), condition=_rating),
     BrowseFilter("owned", condition=_owned),
     BrowseFilter("lent_out", condition=_lent_out),
     BrowseFilter("tag", prefix=N_("Tag"), condition=_tag, quote_in_qs=True),
@@ -338,6 +351,13 @@ BY_NAME: Mapping[str, BrowseFilter] = {f.name: f for f in FILTERS}
 FILTER_NAMES: tuple[str, ...] = tuple(f.name for f in FILTERS)
 
 
+#: Parameters that ride with every Browse request and are not filters: a scope,
+#: not a narrowing. They never enter FILTERS, build_where, querystring, the
+#: counts or the client config; `filter_includes` only adds them to each
+#: control's `hx-include`.
+RIDERS: tuple[str, ...] = ("all_libraries",)
+
+
 def _excluded(exclude) -> frozenset:
     if exclude is None:
         return frozenset()
@@ -346,7 +366,7 @@ def _excluded(exclude) -> frozenset:
     return frozenset(exclude)
 
 
-def filter_includes(exclude=None) -> Markup:
+def filter_includes(exclude=None, *, riders=True) -> Markup:
     """The `hx-include` selector list for a control, minus its own name.
 
     A control must not include itself: htmx already serialises the element the
@@ -355,6 +375,9 @@ def filter_includes(exclude=None) -> Markup:
     Marked HTML-safe so the single quotes render as quotes rather than
     `&#39;`. Safe because every name is validated against `_NAME_RE` when the
     filter is constructed — nothing here comes from a request.
+
+    `riders` appends each name in `RIDERS`; the rider's own control passes
+    `riders=False` so it does not include itself.
     """
     names = _excluded(exclude)
     unknown = names - set(BY_NAME)
@@ -363,7 +386,10 @@ def filter_includes(exclude=None) -> Markup:
             f"filter_includes(exclude={sorted(names)!r}) names no such filter: "
             f"{sorted(unknown)!r}. Filters are declared in app/browse_filters.py."
         )
-    return Markup(",".join(f"[name='{f.name}']" for f in FILTERS if f.name not in names))
+    selectors = [f"[name='{f.name}']" for f in FILTERS if f.name not in names]
+    if riders:
+        selectors += [f"[name='{r}']" for r in RIDERS]
+    return Markup(",".join(selectors))
 
 
 def build_where(values: Mapping[str, str], exclude=None) -> "tuple[str, list]":

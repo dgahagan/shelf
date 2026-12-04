@@ -391,6 +391,12 @@ HTTP_TIMEOUT = 15  # seconds for external API calls
 DEFAULT_PAGE_SIZE = 60
 MAX_PAGE_SIZE = 200
 MAX_PAGE = 1_000_000
+# Trash's Restore selected: at most this many items per request — twice the
+# largest real Cleanup batch seen (458 rows). Read as app.config.… at call time.
+TRASH_BULK_RESTORE_MAX = 1000
+# Browse's bulk Visibility: at most this many ids per request. Each id is one
+# bound SQL variable, and SQLite refuses a statement past 32,766 (diff review DR1).
+BULK_VISIBILITY_MAX = 10_000
 
 # Auth
 SECRET_KEY = os.environ.get("SECRET_KEY", "")  # auto-generated into DATA_DIR/signing.key if empty
@@ -472,10 +478,11 @@ def get_client_ip(request) -> str:
     """Return the client IP for rate limiting and auth logs: the socket peer.
 
     No header is read here, because every header is client-controlled. Behind a
-    trusted reverse proxy the peer is already the real client: uvicorn's
-    proxy-headers middleware rewrites it for peers listed in FORWARDED_ALLOW_IPS
-    (set from SHELF_TRUST_PROXY by entrypoint.sh), walking X-Forwarded-For from
-    the right and skipping trusted hops.
+    trusted reverse proxy the peer is already the real client: the app's
+    outermost stage (app/proxy_trust.py) runs uvicorn's ProxyHeadersMiddleware
+    for peers listed in SHELF_TRUST_PROXY, walking X-Forwarded-For from the
+    right and skipping trusted hops. The original socket peer is kept in
+    scope["shelf.socket_peer"].
     """
     return request.client.host if request.client else "unknown"
 

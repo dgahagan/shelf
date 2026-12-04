@@ -63,7 +63,7 @@ def test_page_matches_api_search_order(viewer_client, library, sort):
 def test_every_sort_key_is_covered():
     from app.services.browse_query import SORT_OPTIONS
     assert set(SORT_OPTIONS) == {"newest", "oldest", "title_asc", "title_desc",
-                                 "author", "year_desc", "year_asc"}
+                                 "author", "year_desc", "year_asc", "rating"}
 
 
 @pytest.mark.parametrize("sort", ["newest", "oldest"])

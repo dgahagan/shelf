@@ -14,10 +14,12 @@ from app.config import (
 from app.services.synopsis import SYNOPSIS_MEDIA_TYPES
 from app.currency import get_currency
 from app.services import author_index
+from app.services import borrow_requests as borrow_requests_svc
 from app.services import card_credits
 from app.services import collection_value
 from app.services import browse_counts
 from app.services import browse_query
+from app.services import cross_library
 from app.services import lists
 from app.services import isbn as isbn_svc
 from app.services import upc as upc_svc
@@ -27,6 +29,7 @@ from app.services import price_alerts
 from app.services import buy_links as buy_links_svc
 from app.services import release_radar
 from app.services import wrapups
+from app.services.rating import stars_text as rating_stars_text
 from app.database import get_db, get_setting, get_game_platforms, get_reading_history
 from app.routers.series import find_gaps
 from app.services import item_copies, item_template, item_write
@@ -147,6 +150,7 @@ async def browse(
         "author_filter_label": author_filter_label,
         "initial_filters": {name: values[name] for name in browse_filters.FILTER_NAMES},
     }
+    ctx.update(cross_library.browse_context(request.state.user, request.query_params, values["q"]))
     # `render_oob_counts` is deliberately NOT set: `browse.html` includes
     # `fragments/filter_counts_oob.html` via the item grid, and setting it
     # would emit a second copy of every filter `<select>` into this page.
@@ -266,8 +270,10 @@ async def item_detail(
     request: Request,
     item_id: int,
     from_: str = Query("", alias="from"),
+    borrow: str = Query(""),
     user=Depends(require_role("viewer")),
 ):
+    from_borrow = borrow
     back = nav.back_target(from_)
     with get_db() as db:
         item = db.execute(
@@ -295,6 +301,23 @@ async def item_detail(
             (item_id,),
         ).fetchall()
         borrowers = db.execute("SELECT * FROM borrowers_live ORDER BY name").fetchall()
+
+        # Borrow requests (Lending on only). A viewer may ask for an owned item
+        # that is not out; an owner or member sees how many asks wait.
+        can_request_borrow = False
+        own_borrow_request = None
+        item_pending_requests = 0
+        if features.feature_enabled("lending"):
+            if user["role"] == "viewer":
+                own_borrow_request = borrow_requests_svc.own_request_for_item(
+                    db, user["id"], item_id)
+                can_request_borrow = bool(item["owned"]) and not current_checkout
+            elif user["role"] in ("admin", "editor"):
+                item_pending_requests = borrow_requests_svc.pending_count_for_item(db, item_id)
+        borrow_notice = (
+            from_borrow if from_borrow in (borrow_requests_svc.REQUESTED,
+                                           borrow_requests_svc.UNAVAILABLE) else None
+        )
 
         # Linked items (different formats of the same work). Scoped to
         # link_type='format' because the template renders these as "Also
@@ -407,6 +430,10 @@ async def item_detail(
             "current_checkout": current_checkout,
             "checkout_history": checkout_history,
             "borrowers": borrowers,
+            "can_request_borrow": can_request_borrow,
+            "own_borrow_request": own_borrow_request,
+            "item_pending_requests": item_pending_requests,
+            "borrow_notice": borrow_notice,
             "now_date": date.today().isoformat(),
             "linked_items": linked_items,
             "linked_abs_items": linked_abs_items,
@@ -509,6 +536,9 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
             "WHERE reading_status = 'read' AND date_finished IS NOT NULL "
             "GROUP BY y, media_type ORDER BY y"
         ).fetchall()
+        rating_rows = db.execute(
+            "SELECT rating, COUNT(*) AS c FROM items_live WHERE rating IS NOT NULL GROUP BY rating"
+        ).fetchall()
         growth_rows = db.execute(
             "SELECT substr(created_at, 1, 7) as m, COUNT(*) as c FROM items_live "
             "GROUP BY m ORDER BY m"
@@ -562,6 +592,10 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
     from app.services import charts
     chart_read = charts.column_chart(
         read_pairs, empty_message="Mark books as read (with a finish date) to build this chart")
+    # Fixed labels from `stars_text` and counts: no user text reaches the SVG (G58).
+    rating_counts = {r["rating"]: r["c"] for r in rating_rows}
+    rating_pairs = [(rating_stars_text(n), rating_counts.get(n, 0)) for n in range(1, 11)]
+    chart_rating = charts.column_chart(rating_pairs, empty_message="Rate items to build this chart")
     chart_growth = charts.area_chart(growth_pairs, empty_message="No items yet")
     chart_authors = charts.hbar_chart(top_authors, empty_message="No authors yet")
     currency = get_currency()
@@ -592,6 +626,7 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
             "current_year": current_year,
             "current_value": current_value,
             "chart_read": chart_read,
+            "chart_rating": chart_rating,
             "chart_growth": chart_growth,
             "chart_authors": chart_authors,
             "chart_valuation": chart_valuation,

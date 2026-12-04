@@ -15,6 +15,7 @@ from app.config import HTTP_TIMEOUT
 from app.database import get_db, get_setting
 from app.services import hardcover, covers, lists, restore_report, user_settings
 from app.services import isbn as isbn_svc
+from app.services import rating as rating_svc
 from app.services import item_write
 from app.services.item_write import (IdentifierInTrash, ItemValueError,
                                      insert_item, update_item_fields)
@@ -570,6 +571,16 @@ def _apply_updates(db, item_id: int, updates: dict):
     update_item_fields(db, item_id, updates)
 
 
+def _fill_rating(db, item_id: int, book: dict) -> bool:
+    """Store Hardcover's rating for the scope user only if they have none (R6, R8).
+
+    Returns True when a rating was filled, so a pull that adds only a rating
+    is counted as an update, not a skip.
+    """
+    return item_write.fill_personal_if_unset(
+        db, item_id, "rating", rating_svc.from_stars(book.get("rating")))
+
+
 def _cover_job(item_id: int, book: dict) -> dict:
     return {"item_id": item_id, "isbn": book.get("isbn"), "cover_url": book.get("cover_url")}
 
@@ -599,14 +610,16 @@ def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict)
                     updates["reading_status"] = book["reading_status"]
 
                 _apply_updates(db, existing["id"], updates)
+                filled = _fill_rating(db, existing["id"], book)
                 cover_job = None if existing["cover_path"] else _cover_job(existing["id"], book)
-                return ("updated" if updates else "skipped", cover_job)
+                return ("updated" if updates or filled else "skipped", cover_job)
             else:
                 updates = _build_hc_id_updates(book)
                 for field in (*_MERGE_FIELDS, "reading_status"):
                     if book.get(field) is not None:
                         updates[field] = book[field]
                 _apply_updates(db, existing["id"], updates)
+                _fill_rating(db, existing["id"], book)  # fill-only even here (R6)
                 return ("updated", _cover_job(existing["id"], book))
 
         # New item — insert. A Hardcover ISBN is a provider value: pre-clean
@@ -645,6 +658,7 @@ def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict)
                 hardcover_book_id=book.get("hardcover_book_id"),
                 hardcover_edition_id=book.get("hardcover_edition_id"),
                 hardcover_user_book_id=book.get("hardcover_user_book_id"),
+                rating=rating_svc.from_stars(book.get("rating")),
                 restore_trashed=False,
             )
         except IdentifierInTrash:

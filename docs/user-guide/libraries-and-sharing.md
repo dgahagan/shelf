@@ -21,8 +21,18 @@ and a viewer of another.
 | Role | Can |
 |---|---|
 | **Owner** | Everything a member can do, plus manage the library's members, invites and name, and the library's own cards in Settings. See [Users & roles](users-and-roles.md) for the full list |
-| **Member** | Add and edit items, scan, lend, delete to Trash and restore |
-| **Viewer** | Look, but not change the catalog: Browse, search, Series, Stats, Store Mode's verdicts, export CSV, and set their own status on an item (read, watched, played) |
+| **Member** | Add and edit items, scan, lend, approve or decline borrow requests, delete to Trash and restore, and mark items private |
+| **Viewer** | Look, but not change the catalog: Browse, search, Series, Stats, Store Mode's verdicts, export CSV, set their own status (read, watched, played) and rating on an item, and [ask to borrow](lending.md#borrow-requests) an item. A viewer does not see items marked private |
+
+A viewer's request to borrow goes to the library's owners and members, who
+approve or decline it. They see the viewer's display name and note, and
+nothing else about them. See [Lending → Borrow requests](lending.md#borrow-requests).
+
+An owner or member can mark an item **Owners and members only**. The
+library's viewers, its [public share links](sharing.md) and every API token
+then do not see it, and it never shows in a search or a scan made from
+[another library](#what-your-other-libraries-show). If you trust someone with your private items, make them a
+member. See [Users & roles → Private items](users-and-roles.md#private-items).
 
 Every library always has at least one owner. Shelf refuses a change that
 would leave a library with none.
@@ -82,6 +92,12 @@ What the person sees depends on whether they are signed in:
   **Accept** button.
 - **Already a member:** a note that says so. The link is not used up.
 
+When your server signs people in through a reverse proxy (see
+[Sign-in by your proxy](../https-and-reverse-proxy.md#sign-in-by-your-proxy-authelia-authentik)),
+a link opened through the proxy never shows the form. An admin creates the
+account first. Then the person signs in at the proxy and opens the link to
+accept.
+
 After they join, Shelf opens the library they just joined.
 
 A link that was used, has expired or was revoked shows one page: *This invite
@@ -116,6 +132,46 @@ to it, Browse lists its items, Stats counts it. Shelf remembers the choice in
 this browser. A different browser or device opens the oldest library you
 belong to until you switch there too.
 
+Three things look into your other libraries without switching. Two only
+read; the third, **Borrowing**, also lets you cancel a request of your own.
+See [What your other libraries show](#what-your-other-libraries-show).
+
+## What your other libraries show
+
+When you belong to more than one library, Shelf shows a little of the others
+from the one you are looking at:
+
+- **Browse search.** Tick **Search all my libraries**, and a search also
+  lists matching items from each of your other libraries. See
+  [Browse & search](browse-and-search.md#searching-all-your-libraries).
+- **Scanning.** A scan card says *Also in* and names another of your
+  libraries that owns the same barcode. See
+  [Scanning](scanning.md#also-in-another-library).
+- **Borrowing.** Account menu → **Borrowing** lists your own borrow requests
+  and the loans to you in every library you belong to, the one you are
+  looking at included. See [Lending → The Borrowing page](lending.md#the-borrowing-page).
+
+In search and scans, Shelf shows only the **title, author and type** of an
+item another library **owns**, and the library's name. No cover, location,
+loan, tag, note, rating or link crosses over, and nothing is changed there.
+The Borrowing page shows the title and authors of an item you asked for or
+have on loan, with the dates, the status and the library's reply. It never
+shows a cover, location, link or another person's name. Cancelling your own
+pending request is the one change it makes in another library. To see more,
+switch to that library.
+
+**A private item never crosses**, whatever your role in its library. An owner
+of both libraries does not see it from the other one either, and the
+Borrowing page leaves it out even in a library you own.
+
+So when you share a library with someone, and they also belong to a library of
+their own, they can see these few facts about your library's items from
+theirs: in their search, in their scans, and on their Borrowing page for
+their own requests and loans. They see nothing that they could
+not already see by switching to your library. A person outside your library
+sees nothing of it, and neither does a server admin who is not a member. A
+[public share link](sharing.md) and an API token read one library only.
+
 ## The Libraries page
 
 Account menu → **Libraries** lists every library you belong to, with your role
@@ -140,6 +196,13 @@ library's catalog (display, navigation, game platforms, lending, buy links,
 copy labels and Trash retention), every integration's server credentials, the
 feature switches in Settings → **Features**, backups, and accounts.
 
+The server-wide notification URL on the Lending card is one of these, but it
+does not hear from every library. It gets a library's overdue reminders,
+price and release digests and new borrow requests only when a server admin
+owns or is a member of that library. It never gets the answer to a borrow
+request: that goes only to the requester's own URL. Each owner and member
+gets their libraries' digests at their own URL instead. See [Lending → Reminders](lending.md#reminders).
+
 The Audiobookshelf connection is server-wide too. A server admin chooses, on
 the Audiobookshelf Sync card, which Shelf library each Audiobookshelf library
 fills; one not yet chosen fills the first Shelf library created on the server.
@@ -148,12 +211,14 @@ others. See [Integrations → Audiobookshelf](integrations.md#audiobookshelf).
 
 ## What is yours, and what is the library's
 
-Your **reading status, start and finish dates, and reading history** are your
-own. Marking a book read changes it for you only; each other member keeps
-their own status for the same book. Your Hardcover account and your
+Your **reading status, start and finish dates, rating and reading history**
+are your own. Marking a book read or rating it changes it for you only; each
+other member keeps their own status and rating for the same book. Your Hardcover account and your
 notification URL are yours too, set on your
 [Account page](users-and-roles.md#the-account-page).
 
 **Tags, the wishlist** and the rest of the catalog belong to the library:
-every member sees the same ones. See
+every member sees the same ones. A
+[private item](users-and-roles.md#private-items) is the one exception: owners
+and members see it, and viewers do not. See
 [Users & roles → What's per-user today](users-and-roles.md#whats-per-user-today).

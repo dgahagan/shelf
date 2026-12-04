@@ -18,9 +18,28 @@ import zipfile
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import assert_page_clean, insert_item
+from tests.e2e.conftest import _boot_server, _run_setup_wizard, assert_page_clean, insert_item
 
 pytestmark = pytest.mark.e2e
+
+
+# This module gets its OWN server and admin, overriding the session-wide ones
+# for its tests only. It exports the whole library and asserts exact counts,
+# then wipes every item for its restore test — both are only safe against a
+# database no other file seeds or reads. On the shared session server that held
+# only while this file happened to run first; under `pytest -n` other files
+# share the worker's server, the counts were off (2 extra imports, 6 reading-log
+# rows for 3) and the wipe deleted rows later files on that worker had seeded.
+# Same environment as conftest's `live_server`.
+@pytest.fixture(scope="module")
+def live_server(upc_stub):
+    with _boot_server(None, clear_env=("SHELF_I18N",), upc_stub_url=upc_stub["url"]) as server:
+        yield server
+
+
+@pytest.fixture(scope="module")
+def setup_admin(live_server, browser):
+    return _run_setup_wizard(browser, live_server["url"])
 
 # Minimal valid JPEG-signature bytes, well above covers.MIN_COVER_SIZE (100
 # bytes) and under MAX_COVER_SIZE — same convention as tests/test_archive.py.
@@ -262,20 +281,17 @@ def test_archive_preview_deselect_reading_log(live_server, authed_page):
     _open_data_tab(authed_page, live_server)
     zip_path = _download_archive(authed_page)
 
-    # live_server is session-scoped (shared across the whole e2e run), so
-    # the archive just downloaded also carries whatever earlier tests in
-    # this file (and only this file — it runs first, alphabetically) left
-    # behind. Read the exact item count out of the zip itself rather than
-    # assuming this test's 2 items are the only ones in it.
+    # live_server is this module's own server, so the archive just
+    # downloaded carries what the earlier tests in this file left behind
+    # and nothing else. Read the exact item count out of the zip itself
+    # rather than assuming this test's 2 items are the only ones in it.
     with zipfile.ZipFile(zip_path) as zf:
         archive_items = json.loads(zf.read("library.json"))["items"]
     expected_item_count = len(archive_items)
     assert expected_item_count >= 2, archive_items
 
-    # Restore target: a fresh instance with nothing in it. Safe precisely
-    # because this is the last test in the first file to run in the e2e
-    # session — nothing downstream depends on items seeded before this
-    # point still existing.
+    # Restore target: a fresh instance with nothing in it. Safe because
+    # the server is this module's own — no other file reads it.
     _wipe_library(live_server)
     assert _item_count(live_server) == 0
 
@@ -461,4 +477,110 @@ def test_archive_reimport_restores_trashed_twin(live_server, authed_page):
     assert authed_page.url.rstrip("/").endswith(f"/item/{item_id}"), authed_page.url
     expect(authed_page.locator("body")).to_contain_text("Restore From Trash Book")
 
+    assert_page_clean(authed_page)
+
+
+_CONSOLE_PROBE = """
+window.__cspViolations = [];
+document.addEventListener('securitypolicyviolation', function(e) {
+    window.__cspViolations.push(
+        e.violatedDirective + ' <- ' + (e.blockedURI || e.sourceFile || 'inline')
+    );
+});
+"""
+
+
+def test_archive_preview_names_refused_platform_and_full_error_count(
+    live_server, authed_page, tmp_path
+):
+    """A v2-shaped archive (no `game_platforms` key) of 21 games on a platform
+    this server lacks: the preview names the slug and counts all 21 refusals,
+    not the 20-message sample. Console errors and CSP violations are collected
+    and asserted empty — assert_page_clean sees only uncaught page errors
+    (G168)."""
+    zip_path = tmp_path / "unknown-platform.zip"
+    items = [
+        {"id": i, "title": f"Refused Game {i:02d}", "media_type": "video_game",
+         "platform": "zz-unknown"}
+        for i in range(1, 22)
+    ]
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("manifest.json", json.dumps({
+            "format": "shelf-archive", "version": 2,
+            "exported_at": "2026-08-18T00:00:00Z", "app_version": None, "counts": {},
+        }))
+        zf.writestr("library.json", json.dumps({"items": items}))
+
+    console_errors: list[str] = []
+    authed_page.add_init_script(_CONSOLE_PROBE)
+    authed_page.on(
+        "console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None
+    )
+
+    _open_data_tab(authed_page, live_server)
+    file_input = authed_page.locator("input[type=file][accept='.zip']")
+    expect(file_input).to_be_visible()
+    form = file_input.locator("xpath=ancestor::form")
+    preview_btn = form.locator("button[type=submit], input[type=submit]").first
+    file_input.set_input_files(str(zip_path))
+    with authed_page.expect_response("**/api/import/archive/plan") as resp_info:
+        preview_btn.click()
+    assert resp_info.value.json().get("error") is None, resp_info.value.json()
+
+    panel = authed_page.locator(_PANEL)
+    expect(panel).to_contain_text("These games are skipped because this server lacks their platform")
+    expect(panel).to_contain_text("zz-unknown")
+    expect(panel).to_contain_text("21 item(s) can't be imported")
+    expect(panel).not_to_contain_text("20 item(s) can't be imported")
+
+    assert authed_page.evaluate("window.__cspViolations") == []
+    assert console_errors == []
+    assert_page_clean(authed_page)
+
+
+def test_archive_preview_names_new_platforms_and_follows_the_creates_toggle(
+    live_server, authed_page, tmp_path
+):
+    """A v3 archive, previewed by the server admin: a game on a platform the
+    archive lists is shown as a new platform, and the line follows the
+    "Include" toggle for new items. Beside it, a game on a platform the
+    archive does not list is refused, and the two sentences stay two."""
+    zip_path = tmp_path / "new-platform.zip"
+    items = [
+        {"id": 1, "title": "Custom Platform Game", "media_type": "video_game",
+         "platform": "zz-e2e-custom"},
+        {"id": 2, "title": "Missing Platform Game", "media_type": "video_game",
+         "platform": "zz-e2e-missing"},
+    ]
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("manifest.json", json.dumps({
+            "format": "shelf-archive", "version": 3,
+            "exported_at": "2026-12-02T00:00:00Z", "app_version": None, "counts": {},
+        }))
+        zf.writestr("library.json", json.dumps({
+            "items": items,
+            "game_platforms": [{"slug": "zz-e2e-custom", "name": "E2E Custom",
+                                "sort_order": 0}],
+        }))
+
+    _open_data_tab(authed_page, live_server)
+    file_input = authed_page.locator("input[type=file][accept='.zip']")
+    expect(file_input).to_be_visible()
+    form = file_input.locator("xpath=ancestor::form")
+    preview_btn = form.locator("button[type=submit], input[type=submit]").first
+    file_input.set_input_files(str(zip_path))
+    with authed_page.expect_response("**/api/import/archive/plan") as resp_info:
+        preview_btn.click()
+    summary = resp_info.value.json()["plan"]["summary"]
+    assert summary["platforms_create"] == {"create": ["zz-e2e-custom"], "update": []}
+
+    refused = ("These games are skipped because this server lacks their platform"
+               " — a server admin must add it: zz-e2e-missing.")
+    note = authed_page.locator(f"{_PANEL} p[x-text='platformsNote()']")
+    expect(note).to_have_text(f"{refused} New game platforms: zz-e2e-custom.")
+
+    authed_page.locator(f"{_PANEL} input[type=checkbox][x-model='selCreates']").uncheck()
+    expect(note).to_have_text(refused)
+    authed_page.locator(f"{_PANEL} input[type=checkbox][x-model='selCreates']").check()
+    expect(note).to_have_text(f"{refused} New game platforms: zz-e2e-custom.")
     assert_page_clean(authed_page)

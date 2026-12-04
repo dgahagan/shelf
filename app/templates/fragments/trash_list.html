@@ -6,7 +6,7 @@
    swapped in once, so a target declared anywhere else would not be inherited
    by a second action fired from inside it.
 
-   Every sentence a route's `notice`/`purged` state selects lives here, not
+   Every sentence a route's `notice`/`purged`/`restored` state selects lives here, not
    in the router (G58) — the router only ever hands over which arm to render. #}
 <div id="trash-list">
     <div class="flex items-center justify-between flex-wrap gap-3 mb-4">
@@ -36,6 +36,16 @@
     </div>
     {% endif %}
 
+    {% if restored is defined %}
+    <div data-testid="trash-restored-notice" role="status"
+         class="mb-4 rounded-lg border border-shelf-success/40 bg-shelf-success/10 px-4 py-3 text-sm text-shelf-success">
+        {{ ngettext('Restored %(num)s item.', 'Restored %(num)s items.', restored) }}
+        {% if skipped %}
+        {{ ngettext('%(num)s was already restored or deleted elsewhere.', '%(num)s were already restored or deleted elsewhere.', skipped) }}
+        {% endif %}
+    </div>
+    {% endif %}
+
     {% if notice == 'not_found' %}
     <div data-testid="trash-notice-not-found" role="alert"
          class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
@@ -49,9 +59,31 @@
     {% endif %}
 
     {% if items %}
-    <div class="space-y-2 mb-6" data-testid="trash-items">
+    <div x-data="trashSelection" data-testid="trash-selection">
+    <div class="flex flex-wrap items-center gap-2 mb-3" data-testid="trash-select-bar">
+        <button type="button" data-testid="trash-select-all" @click="selectAll"
+                class="px-3 py-1.5 bg-shelf-hover text-shelf-text rounded-lg text-xs hover:bg-shelf-border transition-colors">
+            {{ _('Select all') }}
+        </button>
+        <button type="button" data-testid="trash-select-clear" @click="clear"
+                class="px-3 py-1.5 bg-shelf-hover text-shelf-text rounded-lg text-xs hover:bg-shelf-border transition-colors">
+            {{ _('Clear') }}
+        </button>
+        <button type="button" data-testid="trash-restore-selected"
+                hx-post="{{ base_path }}/api/trash/items/restore"
+                hx-include="#trash-items input[name='item_id']"
+                hx-target="#trash-list" hx-swap="outerHTML"
+                :disabled="count === 0"
+                class="px-3 py-1.5 bg-shelf-accent/20 text-shelf-accent2 rounded-lg text-xs hover:bg-shelf-accent/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+            {{ _('Restore selected') }} (<span x-text="count" data-testid="trash-selected-count">0</span>)
+        </button>
+    </div>
+    <div class="space-y-2 mb-6" id="trash-items" data-testid="trash-items">
         {% for row in items %}
         <div class="flex flex-wrap items-center gap-3 bg-shelf-bg rounded-lg px-4 py-3" data-testid="trash-item-row-{{ row.id }}">
+            <input type="checkbox" name="item_id" value="{{ row.id }}" data-testid="trash-select-item-{{ row.id }}"
+                   @change="recount" aria-label="{{ _('Select %(title)s', title=row.title) }}"
+                   class="shrink-0 w-6 h-6 sm:w-4 sm:h-4 accent-shelf-accent">
             <div class="w-10 h-14 shrink-0" data-cover-shape="{{ cover_shape(row.media_type) }}">
                 {% if row.cover_path %}
                 <img src="{{ base_path }}/{{ row.cover_path }}" alt="" class="w-full h-full object-cover rounded-sm" data-cover-shape="{{ cover_shape(row.media_type) }}">
@@ -94,6 +126,7 @@
             </div>
         </div>
         {% endfor %}
+    </div>
     </div>
     {% endif %}
 

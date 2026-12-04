@@ -407,6 +407,8 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
                         state_fields["date_finished"] = norm["date_finished"]
                     if state_fields:
                         update_item_fields(db, existing["id"], state_fields)
+                    # R6: fill-only, and the NULL test lives in the write (G18).
+                    item_write.fill_personal_if_unset(db, existing["id"], "rating", norm["rating"])
                     # Disjoint counts, in both modes: a restored row is
                     # `restored` and nothing else. Counting it as `imported`
                     # too made "Imported: 5, Restored: 1" unreadable — five
@@ -454,6 +456,8 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
                     restore_trashed=not incoming_deleted,
                     **extra,
                 )
+                # New row, or a restored twin that may already be rated: fill-only.
+                item_write.fill_personal_if_unset(db, new_id, "rating", norm["rating"])
                 if norm.get("tags"):  # additive only — see the update path's comment
                     tags_svc.attach_tags(db, new_id, norm["tags"])
                 if incoming_deleted:

@@ -400,6 +400,7 @@ def test_components_js_loss_on_base_shell_reports_and_toasts(live_server, browse
     assert _toast_appends(pg) == 1
 
     _finish(pg, guard_msgs)
+    ctx.close()
 
 
 def test_components_js_loss_on_the_account_page_names_account_modal(live_server, browser, setup_admin):

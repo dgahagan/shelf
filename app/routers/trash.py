@@ -1,8 +1,9 @@
 """Trash: restore, delete permanently, empty expired.
 
 Every route names its own role — there is no router-level dependency, so the
-editor/admin split is visible at each decorator: **Restore is editor** (who can
-delete), **Delete permanently and Empty expired are admin**.
+editor/admin split is visible at each decorator: **Restore and Restore
+selected are editor** (who can delete), **Delete permanently and Empty expired
+are admin**.
 
 **Each mutation opens its block with `BEGIN IMMEDIATE`**, above the read that
 decides what to act on. sqlite3's deferred isolation takes no lock for a bare
@@ -19,8 +20,9 @@ import logging
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app import i18n
+from app import config, i18n
 from app.auth import require_role
 from app.database import get_db
 from app.routers import items_common
@@ -71,6 +73,86 @@ def _render_list(request: Request, db, *, status_code: int = 200, **state):
     return request.app.state.templates.TemplateResponse(
         request, "fragments/trash_list.html", context, status_code=status_code,
     )
+
+
+_SQLITE_INT_MAX = 2**63 - 1
+
+
+def _refuse(message: str) -> HTMLResponse:
+    """A 400 whose only visible channel is the error toast: htmx never swaps
+    a 4xx body, so the body is empty on purpose (G145)."""
+    return HTMLResponse(
+        "", status_code=400,
+        headers={"HX-Trigger": items_common._toast_header(message, "error")},
+    )
+
+
+def _parse_item_ids(values: list) -> list[int] | None:
+    """The posted `item_id` values as ints, de-duplicated with order kept,
+    or None when any one is not a plain SQLite-sized integer — one bad value
+    refuses the whole selection rather than restoring part of it."""
+    ids: dict[int, None] = {}
+    for value in values:
+        if not (isinstance(value, str) and value.isascii() and value.isdigit()
+                and len(value) <= 19):
+            return None
+        parsed = int(value)
+        if parsed > _SQLITE_INT_MAX:
+            return None
+        ids[parsed] = None
+    return list(ids)
+
+
+@router.post("/items/restore")
+async def restore_items(
+    request: Request,
+    _=Depends(require_role("editor")),
+):
+    """Bring every selected item back from Trash in one locked transaction.
+
+    The form is read here, not through a `Form()` parameter: FastAPI would
+    parse it before the handler at Starlette's default `max_fields=1000`,
+    and a post past that would fail with a 400 nobody sees. Read with the cap
+    plus one, a post one field over the cap still parses and is refused by
+    the count below; a post further over fails the parse and gets the same
+    toast. Every refusal happens before `get_db()` opens, so nothing is
+    restored.
+
+    A row already live, deleted permanently, or in another household is
+    skipped — `restore_item`'s guarded `UPDATE` writes nothing for it — and
+    the notice counts it. When nothing at all was restored the answer is the
+    `not_found` notice at 200, not the single route's 404, so htmx swaps it.
+    """
+    cap = config.TRASH_BULK_RESTORE_MAX
+    over_cap = i18n.gettext("Select at most %(n)s items to restore at once.") % {"n": cap}
+    unreadable = i18n.gettext("That selection could not be read — reload Trash and try again.")
+    try:
+        form = await request.form(max_fields=cap + 1)
+    except StarletteHTTPException as exc:
+        # Starlette turns its MultiPartException into a 400 HTTPException
+        # inside an app scope; only the field ceiling means "too many".
+        if str(exc.detail).startswith("Too many fields"):
+            return _refuse(over_cap)
+        return _refuse(unreadable)
+    ids = _parse_item_ids(form.getlist("item_id"))
+    if ids is None:
+        return _refuse(unreadable)
+    if len(ids) > cap:
+        return _refuse(over_cap)
+    if not ids:
+        with get_db() as db:
+            return _render_list(request, db)
+
+    with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        restored = sum(item_write.restore_item(db, i) for i in ids)
+        db.commit()
+        if restored:
+            response = _render_list(request, db, restored=restored, skipped=len(ids) - restored)
+        else:
+            response = _render_list(request, db, notice="not_found")
+    logger.info("Restored %d of %d items from Trash", restored, len(ids))
+    return response
 
 
 @router.post("/items/{item_id}/restore")

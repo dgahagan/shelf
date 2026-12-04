@@ -95,6 +95,17 @@
                 <button @click="bulkTags('remove')" :disabled="!bulkTagVal" data-testid="bulk-tag-remove"
                         class="px-3 py-1 bg-shelf-bg border border-shelf-border text-shelf-muted rounded-lg text-xs hover:text-shelf-text disabled:opacity-40 disabled:cursor-not-allowed">{{ _('Remove tag') }}</button>
             </div>
+            <div class="flex items-center flex-wrap gap-1.5 sm:pl-3 sm:border-l border-shelf-border" data-testid="bulk-visibility">
+                <label for="bulk-visibility-select" class="text-sm text-shelf-muted shrink-0">{{ _('Visibility') }}</label>
+                <select id="bulk-visibility-select" x-model="bulkVisibilityVal"
+                        class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text w-40">
+                    <option value="">{{ _('Choose…') }}</option>
+                    <option value="household">{{ _('Everyone in this library') }}</option>
+                    <option value="private">{{ _('Owners and members only') }}</option>
+                </select>
+                <button @click="bulkVisibility()" x-show="bulkVisibilityVal" data-testid="bulk-visibility-apply"
+                        class="px-3 py-1 bg-shelf-accent text-white rounded-lg text-xs">{{ _('Apply') }}</button>
+            </div>
             {% endif %}
             <button @click="bulkDelete()" class="px-3 py-1 bg-shelf-error/20 text-shelf-error rounded-lg text-xs ml-auto">{{ _('Delete Selected') }}</button>
         </div>
@@ -270,6 +281,20 @@
                 <option value="read" {{ 'selected' if f.reading_status == 'read' else '' }}>{{ _(sl.done) }}{% if rsc.get('read') %} ({{ rsc.read }}){% endif %}</option>
             </select>
 
+            <!-- Your rating filter: at least N stars, or unrated. No counts. -->
+            <select id="rating-filter" name="rating"
+                    hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid"
+                    hx-include="{{ filter_includes('rating') }}"
+                    class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                <option value="" {{ 'selected' if not f.rating else '' }}>{{ _('All Ratings') }}</option>
+                <option value="5" {{ 'selected' if f.rating == '5' else '' }}>{{ _('5★') }}</option>
+                <option value="4" {{ 'selected' if f.rating == '4' else '' }}>{{ _('4★ or more') }}</option>
+                <option value="3" {{ 'selected' if f.rating == '3' else '' }}>{{ _('3★ or more') }}</option>
+                <option value="2" {{ 'selected' if f.rating == '2' else '' }}>{{ _('2★ or more') }}</option>
+                <option value="1" {{ 'selected' if f.rating == '1' else '' }}>{{ _('1★ or more') }}</option>
+                <option value="none" {{ 'selected' if f.rating == 'none' else '' }}>{{ _('Unrated') }}</option>
+            </select>
+
             <!-- Tag Filter (only when tags exist) -->
             {% if all_tags %}
             <select id="tag-filter" name="tag"
@@ -327,9 +352,24 @@
                 <option id="sort-option-author" value="author" {{ 'selected' if f.sort == 'author' else '' }}>{{ _(browse_creator_label(f.media_type_filter)) }}</option>
                 <option value="year_desc" {{ 'selected' if f.sort == 'year_desc' else '' }}>{{ _('Year (Newest)') }}</option>
                 <option value="year_asc" {{ 'selected' if f.sort == 'year_asc' else '' }}>{{ _('Year (Oldest)') }}</option>
+                <option value="rating" {{ 'selected' if f.sort == 'rating' else '' }}>{{ _('Your Rating') }}</option>
             </select>
         </div>
     </div>
+
+    {% if households and households|length > 1 %}
+    {# A scope, not a filter (browse_filters.RIDERS): every control's hx-include
+       carries it, browse.js reads it by name. Exactly one element, outside the
+       mobile-folded filter row. #}
+    <label class="flex items-center gap-2 mb-4 text-sm text-shelf-muted cursor-pointer w-fit">
+        <input type="checkbox" name="all_libraries" value="1" data-testid="all-libraries-toggle"
+               {{ 'checked' if all_libraries else '' }}
+               hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid"
+               hx-include="{{ filter_includes(riders=False) }}"
+               class="rounded-sm border-shelf-border bg-shelf-bg text-shelf-accent focus:ring-shelf-accent">
+        <span>{{ _('Search all my libraries') }}</span>
+    </label>
+    {% endif %}
 
     <!-- Active Filter Pills -->
     <div x-show="filterPills.length > 0" x-transition class="flex flex-wrap items-center gap-2 mb-4">

@@ -40,7 +40,7 @@ device last left in one of them opens in **Add**.
 | **Move** | Pick a location first; each scan relocates the item there. A copy's own label moves that exact copy. An item's ISBN or UPC moves only its primary copy, and the card says when other copies stayed where they are. A wishlisted item is moved but stays on the wishlist. To work along a shelf putting things away in order, use [Shelf Fill](shelf-fill.md) instead — it keeps the shelf selected and numbers each scan's position |
 | **Inventory** | Pick a location and scan what is physically there: each scan confirms the item, or moves it here. **Start audit** first to get a report — scans then count from any device, survive a reload, and **Finish audit** lists what was found, moved, seen elsewhere, on loan, missing and unexpected. See [Audits](audits.md). Counts *copies*, not records — see [Auditing a shelf with more than one copy](#auditing-a-shelf-with-more-than-one-copy) |
 | **Lookup** | Read-only: tells you whether the item is in your library (and where, and whether it's lent out). Changes nothing |
-| **Quick Rate** | Marks the item finished with today's date — Watched for a disc, Played for a game, Read otherwise |
+| **Quick Rate** | Marks the item finished with today's date — Watched for a disc, Played for a game, Read otherwise — then shows your star rating on the result card, so you can rate it with the item in hand. Leaving the stars alone keeps any rating you already gave it |
 
 The Scan tab is for members and owners; viewers don't see it.
 
@@ -460,6 +460,29 @@ two, tap **+ Another copy** on the duplicate card: Shelf adds a physical copy at
 the location chosen on the scan page, and the card turns into **copy added**
 with the copy's number and place. An item filed without a location first gets
 a copy for the one already there, so it ends up with two.
+
+### Also in another library
+
+When you belong to more than one [library](libraries-and-sharing.md), the
+scan card also tells you when another of your libraries owns the same
+barcode: *Also in Grandma's Books*, with every such library named. It is
+there to stop a second purchase of a book the family already has.
+
+- **Where it shows:** **Add** and **Wishlist** scans, whether the item was
+  just added or is a duplicate here. Also the *Not in your collection* answer
+  from Lookup, Lend, Return, Move and Quick Rate, and a board game picked from
+  the choice card a barcode scan offers.
+- **What counts:** owned items only. Another library's wishlist entry, an
+  item in its Trash and an item marked
+  [private](users-and-roles.md#private-items) never show, whatever your role
+  in that library.
+- **What it never reads:** a [copy label](#scanning-a-copy-label) or a
+  periodical issue. Those belong to one library.
+- **Not in Store Mode**, Inventory or Shelf Fill.
+
+The line names the library and nothing more. It changes nothing in either
+library and adds nothing to Recent scans. If Shelf cannot read the other
+library, the card shows without the line.
 
 ## Tips
 

@@ -2,6 +2,7 @@ import logging
 import secrets
 import sqlite3
 import time
+from dataclasses import dataclass
 from datetime import datetime, timezone, timedelta
 
 import bcrypt
@@ -11,6 +12,7 @@ from fastapi.responses import RedirectResponse, HTMLResponse
 from starlette.requests import cookie_parser
 
 import app.config as app_config
+from app import proxy_trust
 from app.config import SECRET_KEY, JWT_ALGORITHM, JWT_EXPIRY_SECONDS
 from app.database import get_db
 from app.household import LIBRARY_COOKIE, MEMBER_TO_GATE
@@ -222,12 +224,23 @@ def read_cookie(request: Request, name: str, default: str | None = None) -> str 
 
 
 def set_auth_cookie(request: Request, response: Response, token: str, csrf_token: str | None = None) -> None:
-    # The browser-facing scheme: uvicorn rewrites it from X-Forwarded-Proto only
-    # for SHELF_TRUST_PROXY peers, so an untrusted peer cannot claim https.
+    """Set the session pair: the `access_token` JWT and its `csrf_token`.
+
+    Sets nothing when proxy sign-in is on and the request came from the
+    trusted proxy (`from_proxy_peer`): no JWT exists on the header path
+    (G5), and a cookie set there would be ignored on the next request anyway.
+    Keyed on the peer, not on `request.state.auth_via`, so it also covers
+    the routes Auth skips or reaches anonymously (`/setup`, `/join/`).
+    `AuthMiddleware` tops up the `csrf_token` alone for a header identity.
+    """
+    if from_proxy_peer(request):
+        return
+    # The browser-facing scheme: app/proxy_trust.py rewrites it from
+    # X-Forwarded-Proto only for SHELF_TRUST_PROXY peers, so an untrusted peer
+    # cannot claim https.
     secure = request.url.scheme == "https"
     # Scoped to the sub-path Shelf is served under (#165), so a host that serves
     # other apps beside it never sends them Shelf's session.
-    cookie_path = app_config.BASE_PATH or "/"
     response.set_cookie(
         key="access_token",
         value=token,
@@ -235,20 +248,30 @@ def set_auth_cookie(request: Request, response: Response, token: str, csrf_token
         secure=secure,
         samesite="strict",
         max_age=JWT_EXPIRY_SECONDS,
-        path=cookie_path,
+        path=app_config.BASE_PATH or "/",
     )
-    # Set a paired CSRF token cookie (readable by JS for double-submit)
-    if csrf_token is None:
-        csrf_token = secrets.token_hex(32)
+    set_csrf_cookie(request, response, csrf_token)
+
+
+def set_csrf_cookie(request: Request, response: Response, value: str | None = None) -> str:
+    """Set the double-submit `csrf_token` cookie (readable by JS) and return its value.
+
+    The one definition of the cookie's attributes: Secure from the
+    browser-facing scheme, scoped to the base path like the session (#165).
+    A fresh random token when `value` is None.
+    """
+    if value is None:
+        value = secrets.token_hex(32)
     response.set_cookie(
         key="csrf_token",
-        value=csrf_token,
+        value=value,
         httponly=False,
-        secure=secure,
+        secure=request.url.scheme == "https",
         samesite="strict",
         max_age=JWT_EXPIRY_SECONDS,
-        path=cookie_path,
+        path=app_config.BASE_PATH or "/",
     )
+    return value
 
 
 def clear_auth_cookie(response: Response) -> None:
@@ -362,11 +385,19 @@ def get_current_user(request: Request) -> dict | None:
             return None
         if row["username"].casefold() != str(payload.get("username", "")).casefold():
             return None
-        # The library comes from the database on every request; the cookie is
-        # only a hint among the user's own memberships (Households 1a decision
-        # 5, 2a design §2).
-        library = resolve_memberships(db, user_id, _active_library_hint(request))
+        return _session_user(db, request, user_id, row)
 
+
+def _session_user(db, request: Request, user_id: int, row) -> dict:
+    """The resolved-user dict, built from a `users` row on an open connection.
+
+    The one builder for every way a request is signed in (cookie or proxy
+    header), so both hand the routes the same shape from the same code.
+    """
+    # The library comes from the database on every request; the cookie is
+    # only a hint among the user's own memberships (Households 1a decision
+    # 5, 2a design §2).
+    library = resolve_memberships(db, user_id, _active_library_hint(request))
     return {
         "id": user_id,
         "username": row["username"],
@@ -376,6 +407,92 @@ def get_current_user(request: Request) -> dict | None:
         "is_server_admin": bool(row["is_server_admin"]),
         **library,
     }
+
+
+# --- Identity: the trusted proxy's header, else the session cookie ------------
+
+# Fixed reason lines for a refused proxy sign-in (`Identity.refusal`). Plain
+# text for now; the refusal page replaces them on a navigation.
+PROXY_REFUSAL_TEXT = {
+    "unknown_user": "No Shelf account is linked to this sign-in - ask an admin to create one",
+    "admin_not_allowed": "Server admins cannot sign in through the proxy here - use a local login",
+}
+
+
+@dataclass(frozen=True)
+class Identity:
+    """Who a request is, and how that was decided. Returned by `identify`.
+
+    - `user`: the resolved-user dict, or None (anonymous).
+    - `via`: `"proxy"` (the trusted proxy's header), `"cookie"` (the session
+      cookie), or None.
+    - `refusal`: None, `"unknown_user"` or `"admin_not_allowed"` — a valid
+      header naming someone who may not sign in by it. `user` is None then.
+    - `proxy_peer`: proxy sign-in is on and the socket peer is the trusted
+      proxy, whatever the header said. From such a peer the cookie is never
+      read for identity.
+    - `name`: the validated header value, when there was one.
+    - `header_problem`: None, `"duplicated"` or `"malformed"` (anonymous).
+    - `preview`: the header's raw content made safe to log or show
+      (`proxy_trust.HeaderRead.preview`), or None when absent or not read.
+
+    Later stages (logging a refusal, the refusal page) read `name`,
+    `header_problem` and `preview` from here and never re-read the header.
+    """
+
+    user: dict | None
+    via: str | None
+    refusal: str | None = None
+    proxy_peer: bool = False
+    name: str | None = None
+    header_problem: str | None = None
+    preview: str | None = None
+
+
+def from_proxy_peer(request: Request) -> bool:
+    """True when proxy sign-in is on and this request's socket peer is the
+    trusted proxy. Reads the scope, so it works on a prefix Auth skips."""
+    return bool(request.scope.get("shelf.peer_trusted")) and proxy_trust.settings().enabled
+
+
+def identify(request: Request) -> Identity:
+    """Resolve who `request` is: the proxy's header, or the session cookie.
+
+    From the trusted proxy (proxy sign-in on and `shelf.peer_trusted`), the
+    header alone decides and the cookie is never read: no header, or a
+    duplicated or malformed one, is anonymous. A valid header must name an
+    existing `users` row (no account is created), and a server admin needs
+    `SHELF_PROXY_AUTH_ADMINS`. From any other peer, or with the feature off,
+    the header is never read and the cookie decides, as `get_current_user`.
+
+    Never inserts, never updates, never logs.
+    """
+    if not from_proxy_peer(request):
+        user = get_current_user(request)
+        return Identity(user=user, via="cookie" if user else None)
+
+    conf = proxy_trust.settings()
+    read = proxy_trust.read_header(request, conf.header)
+    if read.value is None:
+        return Identity(user=None, via=None, proxy_peer=True,
+                        header_problem=read.problem, preview=read.preview)
+
+    def refused(reason: str) -> Identity:
+        return Identity(user=None, via=None, refusal=reason, proxy_peer=True,
+                        name=read.value, preview=read.preview)
+
+    with get_db() as db:
+        row = db.execute(
+            "SELECT id, username, display_name, token_version, language, is_server_admin "
+            "FROM users WHERE username = ? COLLATE NOCASE",
+            (read.value,),
+        ).fetchone()
+        if row is None:
+            return refused("unknown_user")
+        if row["is_server_admin"] and not conf.admins:
+            return refused("admin_not_allowed")
+        user = _session_user(db, request, row["id"], row)
+    return Identity(user=user, via="proxy", proxy_peer=True, name=read.value, preview=read.preview)
 
 
 def should_refresh_token(request: Request, user: dict) -> str | None:

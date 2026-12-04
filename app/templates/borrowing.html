@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Borrowing') }} — Shelf{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto" data-testid="borrowing-page">
+    <div class="mb-6">
+        <h1 class="text-2xl font-bold">{{ _('Borrowing') }}</h1>
+        <p class="text-sm text-shelf-muted mt-1">{{ _('Your requests to borrow, and what is on loan to you, in every library you belong to.') }}</p>
+    </div>
+
+    {# One arm per code in BORROWING_NOTICES (app/routers/borrow_requests.py);
+       the route passes only a known code (G58). #}
+    {% if notice %}
+    <div data-testid="borrowing-notice" data-notice="{{ notice }}" role="status"
+         class="mb-4 rounded-lg border border-shelf-border bg-shelf-card px-4 py-3 text-sm text-shelf-text">
+        {% if notice == 'cancelled' %}{{ _('Request cancelled.') }}
+        {% elif notice == 'not_pending' %}{{ _('That request was already decided or cancelled.') }}
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% for lib in groups %}
+    <section class="mb-8" data-testid="borrowing-library" data-library-id="{{ lib.id }}">
+        <h2 class="text-lg font-semibold mb-3" data-testid="borrowing-library-name">{{ lib.name }}</h2>
+
+        {% if lib.requests %}
+        <h3 class="text-sm font-medium text-shelf-muted mb-2">{{ _('Your requests') }}</h3>
+        <ul class="divide-y divide-shelf-border bg-shelf-card border border-shelf-border rounded-xl mb-4">
+            {% for r in lib.requests %}
+            <li class="px-4 py-3 text-sm" data-testid="borrowing-request" data-request-id="{{ r.id }}" data-status="{{ r.status }}" data-loan-state="{{ r.loan_state or '' }}">
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                    {# No title: the item was hidden (trashed or made private), which
+                       declined the request. Only a declined row reaches here so. #}
+                    {% if r.title is none %}
+                    <span class="font-medium text-shelf-muted" data-testid="borrowing-hidden-item">{{ _('An item no longer shown') }}</span>
+                    {% else %}
+                    <span class="font-medium text-shelf-text">{{ r.title }}{% if r.authors %} <span class="text-shelf-muted font-normal">· {{ r.authors }}</span>{% endif %}</span>
+                    {% endif %}
+                    <span class="text-xs text-shelf-muted" data-testid="borrowing-status">
+                        {% if r.status == 'pending' %}{{ _('Pending') }}
+                        {% elif r.status == 'approved' %}
+                            {% if r.loan_state == 'open' %}{{ _('Approved, on loan') }}{% if r.due_date %} · {{ _('due %(date)s', date=r.due_date) }}{% endif %}
+                            {% elif r.loan_state == 'returned' %}{{ _('Returned') }}
+                            {% else %}{{ _('Approved') }}{% endif %}
+                        {% elif r.status == 'declined' %}{{ _('Declined') }}
+                        {% elif r.status == 'cancelled' %}{{ _('Cancelled') }}{% endif %}
+                        · {{ (r.decided_at or r.created_at or '')[:10] }}
+                    </span>
+                </div>
+                {% if r.reply %}<p class="text-shelf-muted mt-1 whitespace-pre-line wrap-anywhere" data-testid="borrowing-reply">{{ r.reply }}</p>{% endif %}
+                {% if r.status == 'pending' %}
+                <form method="post" action="{{ base_path }}/api/borrow-requests/{{ r.id }}/cancel" class="mt-2">
+                    <button type="submit" data-testid="borrowing-cancel" class="px-3 py-1 border border-shelf-border text-shelf-muted hover:text-white rounded-lg text-xs">{{ _('Cancel request') }}</button>
+                </form>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        {% if lib.loans %}
+        <h3 class="text-sm font-medium text-shelf-muted mb-2">{{ _('On loan to you') }}</h3>
+        <ul class="divide-y divide-shelf-border bg-shelf-card border border-shelf-border rounded-xl">
+            {% for l in lib.loans %}
+            <li class="px-4 py-3 text-sm" data-testid="borrowing-loan">
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                    <span class="font-medium text-shelf-text">{{ l.title }}{% if l.authors %} <span class="text-shelf-muted font-normal">· {{ l.authors }}</span>{% endif %}</span>
+                    <span class="text-xs text-shelf-muted">
+                        {{ _('Lent %(date)s', date=(l.checked_out or '')[:10]) }}
+                        {% if l.due_date %}· {{ _('due %(date)s', date=l.due_date) }}{% endif %}
+                        {% if l.overdue %}· <strong class="text-shelf-text" data-testid="borrowing-overdue">{{ _('Overdue') }}</strong>{% endif %}
+                    </span>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+    </section>
+    {% else %}
+    <p class="text-sm text-shelf-muted" data-testid="borrowing-empty">{{ _('Nothing here yet. To ask to borrow an item, open it in a library you can view and choose Request to borrow.') }}</p>
+    {% endfor %}
+</div>
+{% endblock %}

@@ -30,7 +30,7 @@ would pass on an empty database instead of on the view actually filtering.
 import pytest
 
 from app.routers import cover_review, shelf_fill
-from app.services import archive, item_copies, location_order
+from app.services import archive_apply, item_copies, location_order
 from tests.conftest import _insert_item, _insert_location
 
 _TRASHED_AT = "2026-09-18T00:00:00"
@@ -268,7 +268,7 @@ def test_archive_import_drops_and_reports_a_trashed_items_copy_barcode(db, trash
     db.commit()
     errors: list[str] = []
 
-    archive._import_copies(
+    archive_apply._import_copies(
         db, target,
         [{
             "copy_number": 1, "location": None, "is_primary": True,

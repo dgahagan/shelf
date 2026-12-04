@@ -297,3 +297,18 @@ def test_search_matches_an_asin(viewer_client, db):
 
     assert "Project Hail Mary" in html
     assert "Unrelated" not in html
+
+
+def test_rider_is_appended_to_filter_includes():
+    assert bf.RIDERS == ("all_libraries",)
+    assert bf.filter_includes().endswith("[name='all_libraries']")
+    assert bf.filter_includes("q").endswith("[name='all_libraries']")
+    assert "all_libraries" not in bf.filter_includes(riders=False)
+
+
+def test_rider_is_not_a_filter():
+    assert "all_libraries" not in bf.BY_NAME
+    assert "all_libraries" not in bf.FILTER_NAMES
+    assert "all_libraries" not in [c["name"] for c in bf.client_config()]
+    assert "all_libraries" not in bf.querystring({"all_libraries": "1"})
+    assert "all_libraries" not in bf.values_from({"all_libraries": "1"})

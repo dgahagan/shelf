@@ -365,7 +365,7 @@ class TestReleaseRadarTreatsA503AsAFailure:
         monkeypatch.setattr("app.services.hardcover.httpx.AsyncClient.post", _post)
 
         result = await release_radar.run_pass(
-            "tok", cap=50, notify_url="", notify_format="ntfy", today=date(2026, 10, 22)
+            "tok", cap=50, targets=[], today=date(2026, 10, 22)
         )
 
         assert result["failed"] == 1

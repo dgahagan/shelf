@@ -1,0 +1,51 @@
+{# The reader's own rating: five stars, each two half-star buttons (values 1-10).
+   Rendered with only `item` in context, by POST /api/items/{id}/rating and,
+   inside reading_status.html, by the item page and the status toggle. It has
+   no id because one page may show it twice; every button swaps the control it
+   sits in (G54). Each button keeps a stable id so htmx puts focus back on it
+   after the outerHTML swap. data-busy-keep-enabled opts out of the busy
+   handler's disabling (app.js): a disabled button drops focus, so htmx would
+   have nothing to restore. Re-rating is idempotent, so a double tap is harmless.
+   The button label takes the singular up to one star ("Rate ½ star", "Rate 1 star")
+   and the plural above it; the count passed to ngettext is that choice, not n. #}
+{% set r = item.rating %}
+{# `id_prefix` keeps button ids unique where one page shows a card twice (a scan
+   session). It rides in every button's hx-vals so the swapped-in control keeps it. #}
+{% set idp = id_prefix or 'rating' %}
+{% set pfx = (', "id_prefix": "' ~ id_prefix ~ '"') if id_prefix else '' %}
+<div data-rating-control data-testid="rating-control" role="group" aria-label="{{ _('Your rating') }}"
+     class="mt-3 flex items-center gap-2">
+    <div class="flex items-center">
+        {% for k in range(1, 6) %}
+        {% set lo = 2 * k - 1 %}
+        {% set hi = 2 * k %}
+        <span class="relative inline-block w-7 h-7">
+            <svg aria-hidden="true" class="absolute inset-0 w-7 h-7 text-shelf-border" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>
+            {% if r and r >= lo %}
+            <span aria-hidden="true" data-star-fill="{{ 'full' if r >= hi else 'half' }}"
+                  class="absolute inset-y-0 left-0 overflow-hidden {{ 'w-full' if r >= hi else 'w-1/2' }}">
+                <svg class="w-7 h-7 text-shelf-warning" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>
+            </span>
+            {% endif %}
+            {% for n in (lo, hi) %}
+            <button type="button" id="{{ idp }}-{{ item.id }}-{{ n }}" data-busy-keep-enabled
+                    hx-post="{{ base_path }}/api/items/{{ item.id }}/rating" hx-vals='{"rating": "{{ n }}"{{ pfx }}}'
+                    hx-target="closest [data-rating-control]" hx-swap="outerHTML"
+                    aria-label="{{ ngettext('Rate %(stars)s star', 'Rate %(stars)s stars', 1 if n <= 2 else 2, stars=stars_text(n)) }}"
+                    aria-pressed="{{ 'true' if r == n else 'false' }}"
+                    class="absolute inset-y-0 {{ 'left-0' if n == lo else 'right-0' }} w-1/2 rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-shelf-accent"></button>
+            {% endfor %}
+        </span>
+        {% endfor %}
+    </div>
+    {% if r %}
+    <span class="text-xs text-shelf-muted" data-testid="rating-value">{{ stars_text(r) }}</span>
+    <button type="button" id="{{ idp }}-{{ item.id }}-clear" data-busy-keep-enabled
+            hx-post="{{ base_path }}/api/items/{{ item.id }}/rating" hx-vals='{"rating": ""{{ pfx }}}'
+            hx-target="closest [data-rating-control]" hx-swap="outerHTML"
+            aria-label="{{ _('Clear rating') }}" title="{{ _('Clear rating') }}"
+            class="h-7 px-2 rounded-full text-xs text-shelf-muted hover:text-shelf-error transition-colors">
+        &times;
+    </button>
+    {% endif %}
+</div>

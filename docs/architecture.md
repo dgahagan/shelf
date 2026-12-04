@@ -6,7 +6,30 @@ separate frontend build beyond Tailwind.
 
 ## Request path
 
-Middleware, outermost first (`app/main.py`):
+Middleware, outermost first (`app/main.py`). One stage wraps all the others,
+always:
+
+**PeerCapture → ProxyHeaders** (`app/proxy_trust.py`, pure ASGI). It records
+the socket peer in `scope["shelf.socket_peer"]`, and whether that peer is in
+the `SHELF_TRUST_PROXY` list in `scope["shelf.peer_trusted"]`. Only then does
+it run uvicorn's own `ProxyHeadersMiddleware` class with that list, which
+rewrites `scope["client"]` and `scope["scheme"]` from `X-Forwarded-For` and
+`X-Forwarded-Proto` for a trusted peer. The walk is right to left and skips
+every trusted hop; with `*`, uvicorn takes the **left-most** entry. Unset
+trusts `127.0.0.1`, uvicorn's own default. The rewrite used to happen in the
+server, with `entrypoint.sh` handing the list to uvicorn as
+`FORWARDED_ALLOW_IPS`. It moved into the app because a server-level rewrite
+leaves no trace of the hop that opened the socket, so nothing inside the app
+could ask whether a request came from the proxy, and
+[proxy sign-in](#proxy-sign-in) needs that answer. The container now runs
+uvicorn with `--no-proxy-headers`. A hand-run uvicorn without the flag
+rewrites twice; the second pass changes nothing, because the client it sees is
+no longer a trusted peer. **Invariant: code that needs the hop that opened the
+socket reads `scope["shelf.socket_peer"]`, or the verdict in
+`scope["shelf.peer_trusted"]`, and never `request.client`**, which is the
+rewritten client. Both keys are assigned on every `http` and `websocket`
+scope, never `setdefault`, so a value an outer wrapper put there counts for
+nothing.
 
 0. **BasePathHeaders** — *installed only when `SHELF_BASE_PATH` is set*
    (`app/base_path.py`). Shelf can sit behind a proxy that strips a URL
@@ -46,27 +69,33 @@ Middleware, outermost first (`app/main.py`):
    the page itself, `/share/{token}`, is still charged. **Sign-in has its own bucket:** `POST /login`, `POST /setup` and
    `POST /join/…` (an invite can create an account) charge a `login:` bucket of 10 a minute keyed on the client's IPv4 address
    or IPv6 /64, and not the per-IP bucket, so browsing cannot lock a user out
-   of signing in and an IPv6 client cannot rotate addresses inside its /64. The client IP is the socket peer, and the one header the limiter
+   of signing in and an IPv6 client cannot rotate addresses inside its /64. The client IP is `request.client`, and the one header the limiter
    reads is `Authorization`, on `/api/v1/` only: a bearer credential there
    draws on its own bucket, keyed on a hash of the credential as the auth
    branch parses it (60 a minute), while the IP bucket is checked but not
    charged; a request the auth branch refuses with `401` is then charged to
    the IP, so rotating random tokens escapes nothing. The limiter never holds
-   a raw token. uvicorn's proxy-headers middleware rewrites the peer for proxies
-   listed in `SHELF_TRUST_PROXY` (handed to it as `FORWARDED_ALLOW_IPS` by
-   `entrypoint.sh`), walking `X-Forwarded-For` right to left and skipping
-   every trusted hop.
+   a raw token. Behind a trusted proxy the client IP is the one the
+   outermost ProxyHeaders stage rewrote from `X-Forwarded-For`, so each real
+   client gets its own bucket.
 4. **Auth** — under `/api/v1/` a request carrying an `Authorization` header
    takes the **bearer branch** first: only `GET`/`HEAD` with a valid
    `Bearer` token passes (`api_tokens.resolve`), as its user capped at
-   viewer, and the cookie is ignored. Anything else there — another method, a
+   viewer, and the cookie is ignored. The branch also sets
+   `household.current_public`, so the request's connections read no
+   [private item](#item-visibility) whatever the token owner's role: the
+   viewer cap lives in the user dict, and the scope does not read that dict. Anything else there — another method, a
    bad or revoked token, another scheme — answers `401` JSON with
    `WWW-Authenticate: Bearer`, never a redirect, and so does a `/api/v1/`
    request with neither header nor session. The bearer branch skips the
    `/setup` and `/login` redirects and the sliding refresh (a cookie minted
    from the capped user would demote the session). **A bearer token
    authenticates only `GET` under `/api/v1/` and never above viewer**; on
-   every other path the header is not read. Otherwise: JWT in an HTTP-only
+   every other path the header is not read. Outside `/api/v1/`, identity
+   comes from `auth.identify`: the trusted proxy's header when
+   [proxy sign-in](#proxy-sign-in) is on and the request came from that proxy,
+   else the session cookie. Auth records which one in `request.state.auth_via`
+   (`"proxy"`, `"cookie"` or `None`). Otherwise: JWT in an HTTP-only
    cookie, `Secure` only when `request.url.scheme` is `https`; redirects to
    `/setup` when
    no users exist, `/login` when unauthenticated; sliding refresh past the
@@ -108,9 +137,9 @@ Middleware, outermost first (`app/main.py`):
    role, and is served `Cache-Control: private, no-cache` so no shared cache
    keeps a copy.
    Auth also opens the request's **household scope** (see *Households*
-   below): its first statement clears the `current_household` and
-   `current_user` contextvars, and once the user resolves it sets the active
-   library and the signed-in user. A signed-in user
+   below): its first statement clears the `current_household`,
+   `current_user` and `current_public` contextvars, and once the user resolves
+   it sets the active library and the signed-in user. A signed-in user
    with no membership gets `403` everywhere but the auth paths (`/logout`
    stays reachable) and `/join/`: a page navigation gets the standalone
    `no_library.html` page, in the user's saved language; an `/api/` or htmx
@@ -137,8 +166,8 @@ Middleware, outermost first (`app/main.py`):
    `X-CSRF-Token` header (HTMX, fetch) or `_csrf` form field must match the
    `csrf_token` cookie on mutating requests outside the skip paths.
 
-**The browser's scheme is `request.url.scheme`, and only that.** uvicorn sets
-it from `X-Forwarded-Proto`, but only for peers listed in `SHELF_TRUST_PROXY`
+**The browser's scheme is `request.url.scheme`, and only that.** The outermost
+ProxyHeaders stage sets it from `X-Forwarded-Proto`, but only for peers listed in `SHELF_TRUST_PROXY`
 (or `127.0.0.1` when unset); from any other peer the header is ignored. The
 cookie's `Secure` flag and HSTS both key off it, so they are right under the
 built-in TLS listener, behind a trusted TLS proxy with `SHELF_TLS=off`, and on
@@ -148,7 +177,7 @@ browser-facing scheme, such as OIDC redirect URIs (#89), must use the same rule.
 Routes live in `app/routers/`, one module per feature. Pages render full
 templates; HTMX endpoints render fragments from `app/templates/fragments/`.
 `TemplateResponse` is wrapped to inject `user`, `nav_tabs`, `trash_nag`,
-`household` (the active library, with a translatable `role_label`) and
+`borrow_nav`, `household` (the active library, with a translatable `role_label`) and
 `households` (every membership) into every context. The last two are built
 from the user dict Auth already resolved, with no second query and no Jinja
 global, and are `None` and `[]` with no library. `trash_nag` is the owner's
@@ -157,6 +186,93 @@ service call, so a non-owner render runs no Trash code and no query, and an owne
 one-hour module cache. A failed read means no banner for that render, never a
 failed page; `base.html` guards on `{% if trash_nag %}`, so a hand-built
 environment without the key still renders.
+
+`borrow_nav` (`_BorrowNav` in `app/main.py`) is the account menu's
+borrow-request state, the second per-render nav read beside `_trash_nag`, and
+built the same way: from the user dict, role first. It is **lazy**: building
+it runs no query, and its two properties share one `_load()`, so a render
+that reads either or both opens at most one connection, and a fragment
+without the account menu pays nothing. `.pending` is the count of requests
+the active library can act on (`borrow_requests.pending_count`, one `COUNT`
+over `borrow_requests_live`); it is 0 with no query unless the active role is
+`admin` or `editor` and Lending is on. `.borrowing` decides the menu's
+**Borrowing** link: false with Lending off, true with no query for a viewer or
+for a user in more than one library, and otherwise
+`borrow_requests.has_borrowing_rows` (a request by the user or a borrower
+linked to them), read on the same connection as the count. So a viewer's
+render runs no query, and an owner's or member's render of the account menu
+opens one connection for at most two statements. Neither value is cached (G13) or a Jinja global (G92). A failed read
+logs one warning and answers 0 and false: a count never fails a page.
+
+### Proxy sign-in
+
+`SHELF_TRUSTED_PROXY_AUTH` (off by default) lets an authenticating proxy
+(Authelia, Authentik) name the user in a header, `SHELF_PROXY_AUTH_HEADER`
+(default `Remote-User`). The settings live in `app/proxy_trust.py`
+(`settings()`); the one resolver is `auth.identify`, called by Auth and by
+`/join/`, which Auth skips. `auth.from_proxy_peer` is the test every route
+uses: proxy sign-in is on **and** `scope["shelf.peer_trusted"]` is true.
+
+**It turns on only when every condition holds**, checked once per start by
+`proxy_trust.startup_report()`, which logs the verdict:
+
+- `SHELF_TRUST_PROXY` is set explicitly, is not `*`, and every entry is a
+  single host address (a network is allowed only at `/32` or `/128`). Each
+  listed address can name any user, so a network would hand that to every
+  host in it, and a direct client inside it is indistinguishable from the
+  proxy by its socket address.
+- The header name is an RFC 7230 token and is not a credential, forwarding or
+  request-control header (`Authorization`, `Cookie`, `Host`, `Forwarded`,
+  `Origin`, `X-CSRF-Token`, `X-Forwarded-*`, `Sec-*`).
+
+Otherwise the feature stays off, with one start-up error naming the reason;
+Shelf still starts.
+
+**Per request, from the trusted proxy,** the header alone decides
+(`proxy_trust.read_header`). It must appear exactly once (`getlist`, not
+`get`, which would hide a repeat) and hold, once trimmed, 1–64 characters with
+no comma and no control character; anything else is treated as no header. A
+valid value must name an existing `users` row (`COLLATE NOCASE`); no row is
+ever created. A server admin is refused unless `SHELF_PROXY_AUTH_ADMINS` is
+on. Memberships, the active library and the role then come from
+`resolve_memberships`, exactly as on the cookie path: the header names an
+identity and grants nothing.
+
+| Request | Proxy sign-in on |
+|---|---|
+| Trusted proxy, valid header for an allowed account | That account, `auth_via = "proxy"`. The cookie is not read. No JWT is minted and there is no sliding refresh, so the header is re-read on every request |
+| Trusted proxy, no header, or a duplicated or malformed one | Anonymous. The cookie is **not** honoured, so a proxy path that skips authentication cannot hand over a stale session |
+| Trusted proxy, valid header for an unknown user or a server admin without the opt-in | `403`: `proxy_notice.html` on a navigation, plain text on `/api/` and htmx. After the zero-user `/setup` redirect, so a fresh install still reaches the wizard |
+| Any other peer | Unchanged: the header is never read, the cookie and password login work as before. This is the break-glass |
+| `/api/v1/`, any peer | Unchanged: bearer token or cookie. The header is never read |
+
+**Around it:**
+
+- **No session cookie on this path.** `auth.set_auth_cookie` sets nothing
+  when `from_proxy_peer` holds, so `/setup`, `/join/` and the account-edit
+  re-mints cover it too.
+- **CSRF still applies.** Under a header identity Auth tops up the
+  `csrf_token` cookie when the browser has none, so the double-submit check
+  has a token. It skips `/logout` and any response that already sets or
+  deletes `csrf_token`.
+- **`/login`** from the trusted proxy shows "Sign-in is handled by your
+  proxy" with no form (`?local=1` changes nothing there), and `POST /login`
+  answers `403` before any user lookup or bcrypt work.
+- **`/logout`** under a header identity clears Shelf's cookies and shows the
+  "Signed out of Shelf" notice; Shelf cannot end the proxy's session.
+- **`/join/`** from the trusted proxy never offers or accepts signup. A
+  header-signed-in user gets Accept as usual; a refused header gets the
+  `403` notice, and no header gets the "handled by your proxy" page with
+  `403`. The invite stays unspent.
+- **Refusals are logged** by `proxy_trust.report_refusal`: one WARNING per
+  socket peer and reason (`unknown_user`, `admin_not_allowed`, `duplicated`,
+  `malformed`) per minute, with the name sanitised by `auth_routes._log_name`.
+  It runs after `identify`'s DB block closes (G3).
+- **Outside Docker, uvicorn needs `--no-proxy-headers`.** Without it uvicorn
+  rewrites `scope["client"]` before PeerCapture runs. A request from an
+  address uvicorn trusts (`127.0.0.1` by default) carrying
+  `X-Forwarded-For: <the proxy's address>` is then captured as coming from
+  the proxy, and its header is believed.
 
 ### The `/api/v1` surface
 
@@ -402,9 +518,10 @@ unscoped connection reads nothing.**
 
 - **The scope is per connection.** `get_db()` creates a TEMP table `_scope`
   on every connection and copies the `current_household` and `current_user`
-  contextvars into its one row, `(household_id, user_id)`
-  (`app/household.py`), once, when the connection opens. The user rides only
-  with a household; `set_scope` leaves it NULL. Every scoped view
+  contextvars into its one row, `(household_id, user_id, sees_private)`
+  (`app/household.py`), once, when the connection opens. The third value is
+  derived, not copied (see *Item visibility* below). The user rides only
+  with a household; `set_scope` leaves it NULL and writes `sees_private = 1`. Every scoped view
   filters on `household_id = (SELECT household_id FROM temp._scope)`, so a
   connection opened with no household sees an empty library. That is why
   `household_scope(hid)` must *enclose* the `get_db()` it means to scope: a
@@ -416,8 +533,8 @@ unscoped connection reads nothing.**
   memberships on every request; the `shelf_library` cookie only picks among
   them). A bearer request: the library the token was made in. A share link: the token
   is resolved on a connection of its own, then the page's reads run inside
-  the link's household, with no user. A bearer request carries the token's
-  owner as its user. A background pass: it reads every household id,
+  the link's household and `public_scope()`, with no user. A bearer request
+  carries the token's owner as its user, and `current_public`. A background pass: it reads every household id,
   then runs its body once per household inside `household_scope(hid)`; its
   cadence check, stamp and summary stay instance-wide, outside the loop. The
   Audiobookshelf sync is the exception: its pass calls `sync()` once, and
@@ -432,10 +549,12 @@ unscoped connection reads nothing.**
   filters on household only, never on `deleted_at`: `locations_live`,
   `tags_live`, `borrowers_live`, `series_meta_live`, `share_links_live`,
   `release_watches_live`, `audit_sessions_live`, `valuation_history_live`,
-  `scan_log_live`, `periodical_publications_live`, `checkouts_live` (a
+  `scan_log_live`, `periodical_publications_live`, `borrow_requests_live`,
+  `checkouts_live` (a
   loan belongs to its item's household, trashed item or not), and
   `authors_live` (global rows, visible where one of this household's items
-  uses them).
+  uses them). `items_live`, `copies_live`, `checkouts_live` and `authors_live`
+  also take the item visibility predicate (see *Item visibility* below).
 - **Writes.** `insert_item` stamps the connection's household (no caller
   can pass one), and an `INSERT` into any other direct table names
   `household_id`. Every `UPDATE` and `DELETE` on a direct table carries the
@@ -462,11 +581,70 @@ unscoped connection reads nothing.**
   (a user's memberships, a token's hash), not by the connection's scope.
   `tests/test_household_isolation.py` walks every registered route as a
   second household and fails on a route it cannot classify.
+- **The one sanctioned exception: the cross-library read.** A request reads
+  one household, the active one, with one exception.
+  `app/services/cross_library.py` reads the requester's other memberships,
+  and it is the only code that does. Two loops share one body (`_read`):
+  `find(user, fn)` reads every library of the user's *except* the active one,
+  and `each_library(user, fn)` reads *every* one, the active library
+  included, under the same rules. Both take the libraries from
+  `user["households"]`, the list Auth resolved for this request; no query
+  string, form field or cookie names a library. They open **one connection
+  per library**, in id order, inside `household_scope(hid)`, `user_scope(uid)`
+  and `public_scope()`, which enclose the `get_db()`. So each read goes
+  through that library's `*_live` views with `sees_private = 0` whatever the
+  requester's role there — in `each_library`, in the active library too, so
+  an owner reading their own library through it does not see its private
+  items — and a private or trashed item never crosses. The search callers
+  select a fixed minimal field set from **owned rows only**: title, authors
+  and media type (`search`), or the bare fact of a match (`owners`), plus the
+  library's name. No item id, cover, location or loan state leaves the
+  connection. Nothing is written, logged per library or cached. A request
+  that already carries `current_public` (a bearer token or a share link)
+  reads nothing: both loops return `[]`. A server admin reads only the
+  libraries they are a member of. Three consumers:
+  - **Browse's "Search all my libraries"** (`browse_context`, called by
+    `/browse` in `routers/pages.py` and `/api/search` in `routers/items.py`).
+    Its `all_libraries=1` parameter is a scope, not a filter: it is the one
+    name in `browse_filters.RIDERS`, which `filter_includes()` appends to
+    every control's `hx-include` and which never enters `FILTERS`,
+    `build_where` or the counts. Only `q` crosses, through the `q` filter's
+    own condition, on page 1, capped at `GROUP_CAP` (5) rows per library
+    with a count of the rest. `/api/v1/items` stays single-library and
+    refuses `all_libraries` with `422`.
+  - **The scan card's "Also in" line** (`owners`, through
+    `items_common._also_in`), on every duplicate guard, the fresh add arm and
+    the `not_owned` card, called after the route's own `get_db()` block has
+    closed. It is best-effort: a `sqlite3.Error` is swallowed with one
+    warning and the card renders without the line.
+  - **The Borrowing page** (`borrow_requests.borrowing`, through
+    `each_library`, for `GET /borrowing`). Per library it reads the user's
+    own requests and the open loans of borrower rows whose `user_id` is the
+    user. The keys that leave each connection are a closed list,
+    `BORROWING_REQUEST_KEYS` and `BORROWING_LOAN_KEYS`: title, authors, media
+    type, status, reply, dates and a derived `loan_state`, plus the request's
+    own id for Cancel. No item id, cover, location, borrower, lender or
+    decider name. `loan_state` is `open`, `returned`, or `gone` when the
+    approved request's loan row was deleted, so a request whose checkout is
+    gone never reads as on loan.
 
-**Personal state: the scope's user.** Four item columns are each user's own,
-not the item's: `reading_status`, `date_started`, `date_finished` and
-`hardcover_user_book_id` (`household.PERSONAL_ITEM_COLUMNS`). They live in
-`user_item_state`, one row per `(user_id, item_id)`.
+  **The one cross-library write** is Cancel (`borrow_requests.cancel`, for
+  `POST /api/borrow-requests/{id}/cancel`). It finds the library holding the
+  user's request through `each_library` — never from a library id in the
+  form — then opens its own connection scoped to that library and the user,
+  and its guarded `UPDATE` also requires the user to be a member there now
+  and the request to be theirs and pending. It opens its own connections, so
+  the route holds none (G112). Every other borrow-request write (ask,
+  approve, decline) runs on the active library's connection.
+
+**Personal state: the scope's user.** Five item columns are each user's own,
+not the item's: `reading_status`, `date_started`, `date_finished`,
+`hardcover_user_book_id` and `rating` (`household.PERSONAL_ITEM_COLUMNS`).
+They live in `user_item_state`, one row per `(user_id, item_id)`. That tuple
+is the one declaration: the view, the write funnel, the merge fold and the
+archive all derive from it, so a sixth personal column needs no hand edit in
+any of them. (`scripts/check_items_live.py` keeps a literal copy, which
+`tests/test_items_live_lint.py` pins equal to it.)
 
 - **Reads need no change at the call site.** `items_live` is built per
   connection from `PRAGMA table_info(items)` (`_items_live_sql` in
@@ -474,14 +652,18 @@ not the item's: `reading_status`, `date_started`, `date_finished` and
   `user_item_state` for `(SELECT user_id FROM temp._scope)`, under the
   column's own name and in its own place. So every reader of `items_live`
   reads its own user's status. With no user in scope — a share page, a
-  background connection outside `user_scope`, a migration — the four read
+  background connection outside `user_scope`, a migration — all five read
   NULL. Correlated subqueries rather than a `LEFT JOIN`: a view that is itself
   a join is materialised on the right side of the outer joins that read it
   (tag counts, the scan log); a one-table view flattens everywhere. The view
   is rebuilt on the boot connection after the migrations, so a column a
   migration adds joins it there too.
 - **The physical columns are frozen.** They keep their pre-upgrade values,
-  nothing reads them through the view, and nothing writes them. The
+  nothing reads them through the view, and nothing writes them. `items.rating`
+  (migration 103) was never written at all: it exists only so the view can
+  place the column, and migration 102 adds its `user_item_state` twin first,
+  so the schema never holds a personal `items` column the view cannot
+  overlay. The
   write funnel (`item_write.update_item_fields`, `update_items_fields`,
   `insert_item`) peels the personal fields off and upserts them into the
   scope user's `user_item_state` row; a `None` clears that user's column and
@@ -491,15 +673,121 @@ not the item's: `reading_status`, `date_started`, `date_finished` and
   `household_scope(hid)`, both enclosing its `get_db()`. `make check-deleted`
   refuses any SQL `UPDATE items` or `INSERT INTO items` that names a personal
   column.
+- **Fill-only writes have their own funnel.** Importers and pulls that must
+  never overwrite a reader's own value — the Goodreads, StoryGraph and
+  LibraryThing CSV import, the scheduled Hardcover sync, and Hardcover's
+  Import library on an item that already exists, all for `rating` — call
+  `item_write.fill_personal_if_unset(db, item_id, name, value)`. It validates
+  like any funnel write, then upserts with `ON CONFLICT ... DO UPDATE ...
+  WHERE user_item_state.<name> IS NULL`, so the "only where unset" test is
+  part of the write and no read sits between check and change. It needs a
+  user in scope, and a trashed or out-of-scope item matches no row. The
+  portable archive is not a fill-only importer: its update path overwrites a
+  personal column with any non-empty archive value, like every other field.
+- **Rating is half-stars, 1-10.** `app/services/rating.py` holds the scale:
+  `validate` (the funnel's check: an `int` or a one- or two-digit string in
+  range, never a `bool` or a float; blank clears), `from_stars` (an
+  importer's 0-5 star decimal to half-stars, rounding half up, `None` for
+  unrated or malformed, never raising) and `stars_text` (`7` → `3½`). The
+  item page's control posts to `POST /api/items/{id}/rating`
+  (`routers/items_rating.py`, viewer and up), which refuses an item the
+  caller cannot see through `items_live` with a 404 before writing. Nothing
+  pushes a rating to Hardcover.
 - **Reading history is personal too.** `reading_log.user_id` names whose entry
   it is; `get_reading_history` returns the scope user's rows only, and the
   status toggle stamps the user. A merge folds `user_item_state` per user
-  (the kept item's non-empty row wins; an all-NULL row of its is replaced)
-  and moves every log row to the kept item, each keeping its user.
+  and **per column** (`item_merge._reparent_state`): for a user holding a row
+  on both items, every personal column the kept row has NULL takes the other
+  row's value, and the kept row wins a conflict, so nothing non-NULL on
+  either row is lost unless both rows hold a different value for the same
+  column. A user with a row on the other item only has it moved. The merge
+  moves every log row to the kept item, each keeping its user.
 - **What stays the library's:** everything else on an item — tags, the
   wishlist (`list_items`), copies, loans, series. A status change still stamps
   `items.updated_at`, so one member's toggle moves the item in every member's
   "recently updated" order.
+
+### Item visibility
+
+**A `private` item is read only by its library's owners and members** (row
+14d). `items.visibility` (migration 89) holds `household`, the default, or
+`private`; `public` is reserved and no writer accepts it. The rule lives in
+the scope, not in the routes: the third `_scope` value, `sees_private`, is
+decided once when the connection opens (`household._sees_private`), in this
+order:
+
+| context | `sees_private` |
+|---|---|
+| `current_public` is set: a share page or a cross-library read (`public_scope()`), or a bearer request | 0 |
+| no user in scope: a background loop, a migration, the boot connection, a CLI tool | 1 |
+| a user whose membership in the scoped household is `owner` or `member` | 1 |
+| a user who is a viewer there, or not a member | 0 |
+| a user in scope and no `household_members` table to ask | 0 |
+
+- **Read at open, never cached.** The role lookup is one primary-key read
+  per connection, so a role change applies on the next connection and no
+  session needs a re-check. Only the missing-table error is caught. Nothing
+  in it logs, because the log handler writes through `get_db()` and so
+  through this function.
+- **One predicate, one definition.** `household.visible_sql(alias)` returns
+  `(alias.visibility <> 'private' OR (SELECT sees_private FROM temp._scope) =
+  1)`. Both `items_live` bodies, `copies_live`, `checkouts_live` and
+  `authors_live` call it, so every reader of those views inherits the rule
+  with no edit: Browse, search, the item page, Series, Stats, Store Mode's
+  sync, `/api/v1`, the share page and CSV export. A viewer's
+  `/item/{id}` for a private item gets the `307` to `/browse` that a trashed
+  or unknown id gets. Nobody writes the predicate by hand.
+- **The open default is deliberate.** Background work must see every row, or
+  a sync would re-create an item it cannot see. Every request path that
+  serves a person sets a user or `public_scope()`. The instance sync routes
+  run as a server admin, who may be a viewer of the target library, so their
+  work runs inside `household.user_scope(None)` and reads as the library:
+  the per-household loop in `audiobookshelf.sync`, the Audiobookshelf cleanup
+  in `routers/sync.py`, and `run_sync` in `routers/komga.py` and
+  `routers/romm.py`. None of them writes personal state.
+- **Physical reads.** `/covers/{name}` (`routers/cover_files.py`) and the
+  Komga and RomM `records_for_item` subselects take `visible_sql` too. Every
+  allowlisted physical read in `scripts/check_items_live.py` states its
+  decision in a `[visibility: …]` tag (see *Reading items and copies*).
+- **Stored library facts stay the library's.** `check_series`
+  (`routers/series.py`) stores Hardcover's `hc_total` and `hc_missing` only
+  from a connection with `sees_private = 1`. A viewer's check answers from
+  their own view of the series and stores nothing.
+- **Writes.** The update funnel accepts `visibility` (`item_write.VISIBILITIES`)
+  and refuses anything else; `insert_item` refuses the field, so every new
+  item is `household`. The edit form sends `original_visibility`, the value
+  its select rendered with. The route drops an unchanged `household`, so a
+  stale form cannot undo a later private, and always writes `private`, so a
+  stale private form re-hides an item revealed since: the rule only
+  tightens. `POST
+  /api/items/bulk-visibility` (JSON `{item_ids, visibility}`) is
+  `require_role("editor")`, members included, unlike the owner-only
+  `bulk-update`; it resolves the ids through `items_live` under `BEGIN
+  IMMEDIATE` and writes only those. It sits above `update_item` in
+  `items.py`, because `POST /items/{item_id}` would match its path. A merge
+  makes the kept row `private` when any merged-away row is
+  (`item_merge.merge_fill`).
+- **The portable archive carries visibility; the CSV export does not.**
+  Each archived item carries a `visibility` key (format 3), outside
+  `_ITEM_COLUMNS` because `insert_item` refuses the field. An import
+  applies it only to tighten: a created item marked `private` is set through
+  `update_item_fields`, and the record's own `updated_at` is then written
+  back over the funnel's stamp; an update adds `private` and never writes
+  `household` (the `merge_fill` rule); a restored Trash twin keeps its own
+  value; an absent key (a version 1 or 2 archive) means `household` on a
+  create and nothing on an update. **An import never widens a private item.** The CSV header
+  has no visibility column, so a CSV import takes the default. A database
+  backup keeps it.
+- **What it does not hide**, accepted at design: container names (tags,
+  locations, series watches and Upcoming rows, periodical publication
+  titles), the stored `valuation_history` totals on Stats, Store Mode's
+  offline copy on a device until its next refresh, and notifications. The
+  reminder and alert loops read as the library, so a digest can name a
+  private item. Its personal recipients are only owners and members (a
+  lender, or every owner and member for the two library digests); the
+  server-wide URL gets it only when a server admin is an owner or member of
+  the library, and who reads that shared destination is up to it — a second
+  server admin outside the library may (see *Background tasks*).
 
 ## Data
 
@@ -518,17 +806,19 @@ choosing ordered indexes; a boot with nothing to migrate writes nothing.
 Main tables: `items` (everything — books, discs, games; ~38 columns incl.
 `media_type`, `owned`, `reading_status`, `series_name`/`position`/`label`,
 `location_id`, value columns, language, external ids), `item_copies`,
-`locations`, `borrowers` + `checkouts` (`lent_by`, the user who made the
+`locations`, `borrowers` (`user_id`, the Shelf account the borrower stands
+for, `ON DELETE SET NULL`; see *Borrow requests* below) + `checkouts`
+(`lent_by`, the user who made the
 loan, `ON DELETE SET NULL`; NULL means "lender unknown" and nothing else —
 every loan made before the column existed, and every loan an archive
-imports), `tags` (`name` unique NOCASE within a household, plus a
+imports), `borrow_requests` (below), `tags` (`name` unique NOCASE within a household, plus a
 nullable `media_type` **scope**) + `item_tags`, `authors` + `item_authors`
 (the author index, below), `series_meta` (Hardcover
 completeness), `reading_log` (with `user_id`, whose entry it is, `ON DELETE
 CASCADE`), `user_item_state` (one user's `reading_status`, `date_started`,
-`date_finished` and `hardcover_user_book_id` for one item, keyed `(user_id,
-item_id)`, both `ON DELETE CASCADE`; the same four columns on `items` are
-frozen pre-upgrade copies — see *Households → Personal state*),
+`date_finished`, `hardcover_user_book_id` and `rating` for one item, keyed
+`(user_id, item_id)`, both `ON DELETE CASCADE`; the same five columns on
+`items` are frozen pre-upgrade copies, `rating` always NULL there — see *Households → Personal state*),
 `user_settings` (per-user key/value: the personal `hardcover_token` and
 `notify_url`, encrypted with the same key and functions as the sensitive
 `settings` rows, plus `notify_format`, `hc_last_sync` and
@@ -551,10 +841,51 @@ below — `music_releases` + `music_media` + `music_tracks` +
 `music_identifiers`, `periodical_publications` + `periodical_issues`,
 `romm_records` and `komga_records`, `audit_sessions` + `audit_entries`
 (shelf audits, below), `release_watches` + `upcoming_releases` (the release
-radar, under *Background tasks*), `api_tokens` (below), and `duplicate_dismissals` (one row per pair of records
+radar, under *Background tasks*), `api_tokens` and `user_identities`
+(both below), and `duplicate_dismissals` (one row per pair of records
 the user called *not duplicates*, stored `(min id, max id)` under a `CHECK`;
 both ids `ON DELETE CASCADE`, so a purge removes the rows and a trash keeps
 them).
+
+**Borrow requests: approval is the loan.** A `borrow_requests` row is one
+viewer's ask for one item: a direct tenant table whose `household_id` is the
+item's library, with `item_id` and `requester_id` (both `ON DELETE CASCADE`,
+so deleting the account deletes its requests), `status` (`pending`,
+`approved`, `declined`, `cancelled`), a `note` and a `reply` (each cut to 500
+characters after `strip()`), `decided_by` and `decided_at`, and `checkout_id`
+(`ON DELETE SET NULL`). The state is `status` and nothing else (G146):
+`decided_by` NULL on a decided row means the decider's account was deleted
+(a cancel stamps the requester), and `checkout_id` NULL on an approved row
+means the loan row was deleted. A partial unique index allows one pending
+request per `(item_id, requester_id)`, so a second ask is a no-op. The four
+writes a person makes live in `app/services/borrow_requests.py`, each closing its own
+`BEGIN IMMEDIATE` transaction (commit or rollback) before it returns (G18,
+G3), and each answering a code that the route maps to a redirect (G58).
+**Approve** is the lend in the same transaction: it re-checks the item (live,
+owned, not private, not on loan) and the requester (still a member here, and
+not the approver), finds or inserts the requester's borrower row, inserts
+the `checkouts` row with `lent_by` the approver, and stamps the request with
+its `checkout_id`. **`borrowers.user_id` is set only by that insert.** The
+borrower is the lowest-id row already linked to the account, or a new row
+named after the account's display name with the first free suffix (`Sam
+(2)`) when any borrower here has that name, compared without case. No write
+re-points an existing row and nothing matches a borrower to an account by
+name, so a plain-named borrower never becomes someone's account; NULL means
+no linked account, and nothing else. The library's list, its count and the
+item page's count share one predicate, `ACTIONABLE_CONDITION`: pending, and
+the item live in `items_live` and not private (an approver's connection sees
+private items, so the test is explicit). A merge moves an item's requests to
+the kept record, and one requester pending on both collapses to one
+(`item_merge._reparent_requests`). **Hiding an item declines its pending
+requests, in the hiding transaction** (`borrow_requests.decline_pending_for_items`):
+the update funnels when they write `visibility = 'private'`,
+`item_write.trash_item` when it moves the row, and `_reparent_requests` for a
+kept record that is already private. Its predicate is the negation of
+`ACTIONABLE_CONDITION`'s `EXISTS`, so a request is never left pending where no
+one can act on it, and restoring or revealing the item reopens nothing.
+`decided_by` is the scope user, NULL when there is none (a sync), and `reply`
+stays NULL. The Borrowing page keeps such a declined row with no title
+(`LEFT JOIN items_live` under `public_scope()`).
 
 **The series number is two columns.** `series_position` (REAL) is the key
 every reader computes with: gap finding, the Hardcover position fallback,
@@ -580,7 +911,7 @@ correct data. Every writer that keys on it reads first instead.
 the token (`token_hash`, unique — the lookup key, so no secret is compared in
 Python), its first 12 characters for display, a name, and a `last_used_at`
 that `resolve` rewrites at most once a minute and only when due. It carries
-the first foreign key to `users` (`ON DELETE CASCADE`), so deleting a user
+a foreign key to `users` (`ON DELETE CASCADE`), so deleting a user
 deletes their tokens; password and role changes do not. **A token reads the
 library it was made in:** `household_id` (`ON DELETE CASCADE` to
 `households`) is set at mint from the creator's active library
@@ -590,8 +921,32 @@ the upgrade gave each existing token its user's lowest membership.
 a token whose user has left that library, or whose library is `NULL`, resolves
 to nothing; it never follows the browser's active library. Revoking is a hard
 delete. The table is not in the portable archive. Neither are
-`household_members` nor `household_invites`: like users and API tokens they
-are instance data, and a database backup carries them.
+`household_members`, `household_invites` nor `user_identities`: like users
+and API tokens they are instance data, and a database backup carries them.
+Nor are `borrow_requests` and `borrowers.user_id`: user ids are not portable
+between servers, and a request is transient workflow state. The export
+selects a borrower's `name` only, and the import resolves an archive
+borrower name against rows with `user_id IS NULL` only
+(`archive_apply._get_or_create_borrower`; the preview walks the same names
+through `archive_plan.borrower_names`). A name held only by a linked row
+takes the next free suffix, so an imported loan never lands on a linked
+borrower and never shows on that account's Borrowing page.
+
+**External identities are a link, not an account.** A `user_identities` row
+says that the account `subject` at the sign-in provider `issuer` is this Shelf
+user. Both columns hold the provider's validated `iss` and `sub` claims
+exactly as received, compared case-sensitively, with no slash or case
+normalisation. The row also holds `created_at` and `last_used_at`. It holds no
+token, email, name or other claim. `UNIQUE (issuer, subject)` maps one
+provider account to one Shelf user. `UNIQUE (user_id, issuer)` gives a user
+one link per provider. `user_id` is `ON DELETE CASCADE` to `users`, so
+deleting a user deletes their links. `app/services/identities.py` owns the
+table. `find_user` is the only lookup the sign-in path may use, and it never
+matches by email or username. `link` never creates a user: a provider account
+with no link signs in to nothing. No route calls the service yet. OIDC sign-in
+(#89) is what will call it. The table is server-wide, like `users`, so it is
+outside the households lint (`make check-deleted`). It is not in the portable
+archive.
 
 **Audits: the entries are the record, the report is computed.** An
 `audit_sessions` row is one audit — `scope` (`location` or `library`), its
@@ -634,6 +989,75 @@ record**: `item_merge.reparent_children` re-points `audit_entries` with the
 other child tables, so an audit report keeps the merged-away record's rows;
 `price_history` and `duplicate_dismissals` are left to the cascade. Dismissals
 are not in the portable archive.
+
+**The portable archive is versioned, and an older reader refuses a newer
+archive.** The code is split six ways behind the `services/archive.py`
+facade: `archive_format` (the format contract), `archive_reader`,
+`archive_export`, `archive_plan` (reads only), `archive_apply` (the item
+writes) and `archive_history` (the reading-log, checkout and valuation-history
+merges `apply_plan` runs after its item loop; it never imports
+`archive_apply`, and reaches the run's savepoint through the run it is passed).
+The reader takes no database, because it is the trust boundary for an
+untrusted file (`tests/test_archive_modules.py` pins that). It refuses an
+archive whose library lists hold an entry that is not a JSON object, or a tag,
+borrower or series `name` that is not a string, before anything is planned.
+`services/archive_export.py` writes `FORMAT_VERSION`
+(`services/archive_format.py`) into the manifest, and
+`services/archive_reader.py` refuses a higher one with its "Upgrade Shelf"
+message, so a key that
+would change an import's meaning ships with a bump rather than being silently
+ignored by an older Shelf. Version 2 added Trash (*Writing items*, below).
+Version 3 adds three things: the location tree (`label`, `parent` — the
+parent's full `name` — and `sort_order` on each `locations` entry), a
+top-level `game_platforms` list of exactly the platforms the exported items
+use, and each item's `visibility` (see *Item visibility*). A version 1 or 2
+archive still reads: its location entries carry neither `label` nor `parent`
+and are roots named by their whole `name`, it names no platforms, and its
+items carry no visibility. `game_platforms` is instance-global, so an import
+adds a listed platform only for a server admin: the routes pass
+`may_create_platforms=bool(user.get("is_server_admin"))` to `merge_archive`,
+`plan_archive` (`services/archive_plan.py`) and `apply_plan`
+(`services/archive_apply.py`) (default `False`), and apply recomputes the
+decision from its own request rather than trusting the staged plan. For anyone
+else a `create` or `update` record on a platform the server lacks is refused
+before its first write, and the preview names the platform; `skip` and
+`restore` verdicts never consult it. An existing slug keeps its local name.
+The archive's library keys are a closed list (`_LIBRARY_KEYS`, plus
+`game_platforms`), so a table it does not name is not carried: `item_links`,
+`duplicate_dismissals`, the audit tables, the music release tables, the
+periodical tables and `borrow_requests` travel only in a database backup
+(`GOTCHAS.md` G147).
+
+**Each archive record imports whole or not at all.** The plan matches a record
+to a live item exactly on ISBN, then on UPC (the key the insert funnel's
+collision rule uses, so a UPC twin is a `skip` or `update`, not a failed
+insert), then — only for a record with no ISBN (G81) — on title + authors
+(`archive_plan._dedupe_lookup`). A record is
+preflighted first (`archive_plan._record_preflight`, and the platform decision in
+`archive_apply._apply_record`), so the preview names every refusal it can
+predict before anything is written (`GOTCHAS.md` G190). It is then written
+inside its own `SAVEPOINT archive_record` (`ImportRun.savepoint`), taken under
+the `BEGIN IMMEDIATE` `apply_plan` opens before its registry snapshot (G18).
+That savepoint is for what no preview predicts — a value SQLite will not bind,
+a UNIQUE collision the pairing missed — so a record that raises after its
+first write is rolled back and reported as one error, and the rest of the
+archive applies. The run state rolls back with it: `ImportRun.mark()` and
+`rewind()` restore the counters and `deselected`, drop the record's warnings
+from `errors`, drop the entries it added to the tag, borrower and location
+caches (all three live on the run; they are add-only and insertion-ordered, so
+the keys past the mark are the record's) and restore `known_platforms`. The
+record's `id_map` entry and its cover are written only after `RELEASE`
+(`archive_apply._land`): SQLite hands a rolled-back id out again, so a cover
+file or history mapping written inside the savepoint would attach to the next
+item. `id_map` is keyed by `archive_plan._ref_key`, as pairing is. Each
+`reading_log` and `checkouts` row takes its own `SAVEPOINT archive_history`,
+and the `valuation_history` section takes one for the whole section — half a
+chart is worse than none. A savepoint needs an outer transaction (with none,
+`RELEASE` commits — G16), so `apply_plan` takes `BEGIN IMMEDIATE` whenever a
+selected section can write, the valuation-only apply included, and takes no
+savepoint when nothing can. A failure of the savepoint machinery itself
+(`archive_format.ArchiveSavepointError`) is never reported per record: it
+aborts the import, and the request rolls everything back.
 
 **`tags.media_type` is an advisory scope, not a constraint.** NULL means the
 tag is global. Nothing strips or refuses an association whose item is outside
@@ -760,8 +1184,12 @@ and `parent_id` its parent (`ON DELETE RESTRICT`, so a node with children
 cannot be deleted out from under them); `name` holds the full path —
 `Living Room / Bookcase / Shelf 1` — and stays unique within the household. The denormalised path
 is deliberate: every existing reader of a location (the item page, Browse's
-filter, CSV export, the archive, the scan card's Move and Inventory modes)
-keeps working on `name` alone without learning the hierarchy. The cost is that
+filter, CSV export, the scan card's Move and Inventory modes)
+keeps working on `name` alone without learning the hierarchy. The portable
+archive is the exception that carries the tree: from format 3 each
+`locations` entry has its `label`, its parent's full `name` and its
+`sort_order`, and the import rebuilds nodes parents-first through
+`locations.create_location`, reusing any node `find_by_path` already finds. The cost is that
 a rename or a re-parent must rewrite every descendant's `name`, which
 `app/services/locations.py` does in one transaction, and which is also where
 the two structural refusals live — a cycle (a node moved under its own
@@ -1641,12 +2069,68 @@ cover queue is core and has no flag.
 - **Loan reminders** (`check_loan_reminders`). Overdue loans are read per
   household, then routed by `checkouts.lent_by`: a loan goes to its lender's
   own digest when the lender has a saved `notify_url` and is still an owner or
-  member of the loan's library; every other loan goes to the server-wide
-  digest. Each loan is in exactly one digest. Each lender has their own
-  24-hour stamp (`user_settings.loan_reminder_last_sent`); a lender inside it
-  gets nothing, and their loans do not fall through to the server-wide digest,
-  whose own stamp throttles only the server-wide send. The price-alert and
-  release-radar digests still go to the server-wide URL only.
+  member of the loan's library. Every other loan goes to the server-wide
+  digest only when `notify.server_wide_reaches` holds for its library;
+  otherwise it is in no digest and shows only on the Lending page. Each loan
+  is in at most one digest. Each lender has their own 24-hour stamp
+  (`user_settings.loan_reminder_last_sent`); a lender inside it gets nothing,
+  and their loans do not fall through to the server-wide digest, whose own
+  stamp throttles only the server-wide send. Loan digests carry no library
+  name: a lender's digest and the server-wide one already cross libraries.
+
+**The server-wide URL reaches a library only through a server admin**
+(`notify.server_wide_reaches`): true when some user with
+`is_server_admin = 1` is an `owner` or `member` of that household. A server
+admin who is a viewer of the library, or not in it, does not count. All three
+passes share this one rule, so the shared URL carries a library's loan
+reminders, price drops and release updates under the same condition. It is a
+statement about membership, not about the destination's audience: any server
+admin can set that URL, including one outside the library.
+
+**The price-alert and release-radar digests go to the library's own people**
+(`notify.notify_targets`). A library's targets are the personal `notify_url`
+of each owner and member, in ascending user id, then the server-wide URL when
+`server_wide_reaches`. Viewers are never targets. A URL repeated after
+`strip()` is listed once, and its first format wins. Each pass resolves every
+library's targets, and its title label (`notify.library_label`: the
+household's name when the server has more than one household, else `None`),
+on one unscoped connection closed before any `household_scope` pass or send
+(G3). Memberships are re-read on every pass, so a role change applies at the
+next one. The digest is built once per library and sent to each target in
+turn, each in its own `try`; one that raises or refuses does not stop the
+rest, and the warning names only the exception type (G76). The result is one
+digest per recipient per library: a person in two libraries gets two. With a
+label the title reads `Shelf · <library>: …`; without one it is `Shelf: …`,
+byte for byte as before. An ntfy title travels in the `X-Title` header, so a
+non-ASCII one (the `·`, an accented name) is sent as one RFC 2047
+encoded-word; the webhook format keeps the title in its JSON body.
+
+**Borrow-request messages are sent per event, not by a pass**
+(`app/services/borrow_notify.py`). A route that asked, approved or declined
+returns its 303 with `borrow_notify.send` as a Starlette `BackgroundTask`, so
+the send runs after the response and a slow URL (`HTTP_TIMEOUT`, 15 s a
+target) never holds the form post. `plan` reads the targets on a connection
+of its own, opened after the write transaction has closed (G3, G112). A new
+request goes to `notify_targets` of the item's library, titled `Shelf ·
+<library>: borrow request` (label per `library_label`), body `<item> —
+requested by <display name>`. A decision goes to the requester's own
+`notify_url` only, and only while the requester is an owner or member of
+some library, the rule that let them save it; **never the server-wide URL**,
+since the decision is about one person and that destination may be read
+outside the library. A repeat ask (`new` false) and a cancel send nothing.
+A decline made by hiding an item reaches `borrow_notify.dispatch` from an
+`after_commit` callback, with no title (G196). Inside a request it joins the
+response's `BackgroundTasks`, which the app-wide dependency
+`borrow_notify.collect_response_tasks` hands over; with no request (a sync),
+it is sent from a short-lived thread, and so is one dispatched after the
+response's tasks have started (a task the request spawned keeps a copy of its
+context). One transaction's declines are gathered once per request id, then
+coalesced to one message per requester and library: `an item — declined`, or
+`<N> requests declined` in the requester's language. `plan` re-counts the
+still-declined rows in one query first, because a `ROLLBACK TO SAVEPOINT` does
+not drop an `after_commit` callback.
+Each target is sent in its own `try`, and a failure logs only the exception
+type; nothing rolls back.
 
 The price-alert pass runs at most once a day. It selects live, wishlisted,
 ISBN-bearing items (`items_live` + `lists.WISHLISTED_SQL`) ordered by their
@@ -1693,8 +2177,9 @@ anywhere, or by casefolded title in the series — is upserted into
 the watch). The upsert never touches `notified_at`, `reminded_at` or
 `dismissed`, so a date slip does not re-announce and a dismissal survives. One
 digest lists rows never announced and already-announced rows due within seven
-days; the stamps are written only when the send succeeds, or when no
-notification URL is set. Rows dated more than 60 days ago are pruned. The
+days; the stamps are written when any of the library's targets accepted
+it, or when the library has no targets. When every target refused, nothing
+is stamped and the next run sends again. Rows dated more than 60 days ago are pruned. The
 stamp and `release_radar_last_summary` are written whenever the pass returns,
 including after a refused token, so a bad token costs one call a day.
 Migration 51 writes `feature.release_radar = '0'` on upgrade wherever
@@ -1809,7 +2294,10 @@ search-as-you-type box is only marked), never re-enables a control it did
 not disable, and ignores a request a form listener cancelled, which gets no
 `afterRequest`. What it disabled is keyed on the request's `xhr`, not the
 element, because htmx rewrites `detail.elt` between events. It works
-alongside `hx-disabled-elt` rather than deferring to it. So a new htmx
+alongside `hx-disabled-elt` rather than deferring to it. A control carrying
+`data-busy-keep-enabled` is marked busy but never disabled: the rating
+control's star buttons use it, because a disabled button drops focus and
+htmx then has nothing to restore it to after the `outerHTML` swap. So a new htmx
 button needs no attribute to be guarded, and an Alpine control can opt into
 the same look with `:aria-busy`. The 2px bar at the top of the viewport
 remains for requests no control started (lazy loaders, polling,
@@ -1901,7 +2389,11 @@ UI; the rest derives. The templates' `hx-include` lists come from a
 `app/routers/pages.py` — read their values with
 `values_from(request.query_params)`, build their WHERE with `build_where`, and
 declare no filter parameters of their own; and `browse.js` reads the same
-declaration out of a `type="application/json"` block.
+declaration out of a `type="application/json"` block. A parameter that
+widens the scope rather than narrowing the set is a **rider**
+(`browse_filters.RIDERS`, today only `all_libraries`): every control's
+`hx-include` carries it, and nothing else in the registry sees it (see
+*Households → The one sanctioned exception*).
 
 Browse grid captions use the read-only `card_credits.for_items` projection to batch-resolve one visible
 creator link per displayed item, outside the title/cover anchor. The item keeps
@@ -2066,6 +2558,9 @@ List membership moves through `lists.reparent`, which lives in the module that
 owns `list_items` rather than beside the other reparent helpers, and carries
 one rule the others do not: an **owned** keeper sheds the wishlist membership
 it just inherited, since owning a thing and wanting it cannot both be true.
+`borrow_requests` move too, pending and decided: one requester pending on
+both rows would collide on the pending key, so `UPDATE OR IGNORE` keeps the
+kept row's and the leftover is deleted, the `_reparent_tags` way.
 `romm_records`, `komga_records`, `periodical_issues` and the `music_*` tables
 are deliberately left to the cascade — each keys a single item by design.
 
@@ -2144,7 +2639,8 @@ either ISBN column rewrites **both** from the canonical 13/10 pair
 `MEDIA_TYPES` key; a `location_id` must exist; a `platform` must be a
 configured game platform; `reading_status` is one of `want_to_read`,
 `reading`, `read`; `owned` is 0 or 1. A field an update does not carry is not
-validated, so touching `notes` never reads `isbn`. The four personal columns
+validated, so touching `notes` never reads `isbn`; `rating` is an integer
+from 1 to 10 (`rating.validate`). The five personal columns
 pass the same validation and are then written to the scope user's
 `user_item_state` row, not to `items` (see *Households → Personal state*).
 
@@ -2227,9 +2723,11 @@ module that writes `list_items`, enforced by a source guard the way
 `owned = 1` removes membership**, which is what makes every promotion path
 correct without knowing the list exists. The single contradiction the funnel
 refuses is an *owned* item on the wishlist (`InvalidWishlisted`), and it is
-refused **before anything is written** — an archive import catches per-item
-exceptions and carries on, so a raise after the insert would leave a
-half-written record behind (`GOTCHAS.md` G85). Ownership is judged
+refused **before anything is written**, so the archive import's preview can
+name the refusal before apply (`GOTCHAS.md` G85). The archive import also runs
+each record in a savepoint, which rolls back a record that raises after its
+insert anyway (**Each archive record imports whole or not at all**, under
+*Data*). Ownership is judged
 *effective*, not submitted: an absent `owned` on insert means the `SCHEMA`
 default of 1, and a partial update means the row's current value.
 
@@ -2334,7 +2832,7 @@ join, so they restore at that guard, before a redirect to a page that would
 bounce to Browse. CSV import's dedup reads find an existing row directly — no
 `INSERT` to fold into — and restore it there. The portable archive import
 classifies every record before it writes anything (`_classify` in
-`services/archive.py`, shared by the plan and apply stages): a live record
+`services/archive_plan.py`, shared by the plan and apply stages): a live record
 whose twin is in Trash gets a **`restore`** verdict, found by its own physical
 lookup over ISBN, UPC *and* title/author — the funnel keys on ISBN and UPC
 only, so an ISBN-less record would otherwise land as a second live row beside
@@ -2365,13 +2863,14 @@ Audiobookshelf excluded- and remapped-library cleanup (`routers/sync`, which
 visits every household) and CSV import, for a
 row its file marks `deleted` (`routers/items_csv`) — and
 `tests/test_trash_funnel.py` pins exactly those four. The archive import is the
-fifth caller, from `services/archive.py`: a record in its source's Trash is
+fifth caller, from `services/archive_apply.py`: a record in its source's Trash is
 created and then trashed with the source's own date, which is what
 `trash_item`'s and `trash_copy`'s optional `at` exists for (validated first: a
 malformed or future date means "now"). Carrying `deleted_at` is also why the
-archive's `FORMAT_VERSION` is 2 — an older reader refuses the archive rather
-than importing its Trash as live rows; a version 1 archive imports every row
-live. **No import ever
+archive's `FORMAT_VERSION` became 2 — an older reader refuses the archive
+rather than importing its Trash as live rows; a version 1 archive imports every
+row live. `FORMAT_VERSION` is now 3, for the same reason (see
+**The portable archive is versioned** under *Data*). **No import ever
 trashes a row that was live before it ran** — a record that matches a live
 item is skipped or updated whatever its file says. None of them touches
 `scan_log`: the link survives, recent scans join `items_live`, and a restore
@@ -2488,12 +2987,13 @@ path — never by basename — with its reason at the entry. On the **items** si
   outcomes apart), `purge_item`'s guard and the Trash page's listing. Trash is
   the one surface whose whole job is the rows the views hide;
 - the two portable exports, which carry Trash: the archive's item read
-  (`services/archive.py`) and the CSV export's editor/admin branch
+  (`services/archive_export.py`) and the CSV export's editor/admin branch
   (`routers/items_csv.py` — a viewer's export stays on `items_live`, because
   the Trash page is editor-only);
-- the archive import's trashed-twin lookup (`services/archive.py`, three
+- the archive import's trashed-twin lookup (`services/archive_plan.py`, three
   statements: ISBN, UPC, title/author) and its pre-import `MAX(id)` bound, one
-  statement text read by both the plan and apply stages. The bound is physical
+  statement text read by both the plan and apply stages
+  (`services/archive_plan.py`, `services/archive_apply.py`). The bound is physical
   so a trashed row numbered above the live maximum is still inside it.
 
 On the **copies** side (`COPIES_ALLOWLIST` in the same script) **most entries are one class: a
@@ -2506,7 +3006,7 @@ such rules, and each has its mirroring reads:
 | rule | reads that stay physical |
 |---|---|
 | `UNIQUE(item_id, copy_number)` | `sync_primary_location` and `add_copy`'s `MAX` half (`services/item_copies.py`); `_reparent_copies` (`services/item_merge.py`) |
-| `copy_barcode UNIQUE` | `_barcode_conflict` (`routers/item_copies.py`); the archive import's clash read (`services/archive.py`) |
+| `copy_barcode UNIQUE` | `_barcode_conflict` (`routers/item_copies.py`); the archive import's clash read (`services/archive_apply.py`) |
 | the literal `copy_number = 1` in the backfill | `backfill_legacy_locations` (`services/item_copies.py`), plus migration 26, its append-only twin |
 
 Two consequences are easy to get wrong. **A join is part of the read**:
@@ -2523,7 +3023,7 @@ the view. All read the physical table to find a row the view deliberately
 hides, and none predicts a constraint: `restore_copy` and `purge_copy`
 (`services/item_copies.py`), which have to start from the trashed copy they act
 on; the four Trash service reads above that join copies; the archive export's
-`_copies_by_item` (`services/archive.py`), which carries trashed copies into the
+`_copies_by_item` (`services/archive_export.py`), which carries trashed copies into the
 archive; and `_reparent_copies`' row-selection read
 (`services/item_merge.py`), which moves a merged item's trashed copies onto the
 keeper — through the view they would stay parented to the husk and be destroyed
@@ -2536,6 +3036,18 @@ lets `add_copy` decide primary from a `copies_live` census unchanged: without
 the demote, trashing an item's only primary copy and adding another would
 collide with the trashed row still holding the slot. The three primary-lookup
 reads that go through the view depend on the same contract.
+
+**Every entry also carries its item visibility decision** (row 14d): one
+`[visibility: …]` comment line above its key, from a closed set. `predicate`
+means the read applies `household.visible_sql`. `caller-guarded` means a viewer
+reaches it only after a view read has answered. `sees-all, gated` means a
+member, owner or server-admin gate stands in front, and those see private rows
+anyway. `sees-all, probe` means it predicts a UNIQUE violation or finds the row
+a view hides, so it must see every row. `n/a, boot` means no request is in
+scope. `tests/test_visibility_allowlist.py` fails an entry with no tag, two
+tags or an unknown one, and a `predicate` entry whose file never calls
+`visible_sql`. A new entry needs its tag; a viewer-reachable read fits only
+the first two.
 
 A stale allowlist entry fails the suite, exactly as the write funnel's does, and
 so does one whose declared hit count drifts from what the code produces.
@@ -2584,8 +3096,10 @@ bcrypt with a constant-cost login path (an unknown username costs the same
 as a wrong password, so timing does not enumerate accounts), short-lived
 sliding JWTs, per-IP rate limiting (per-token on `/api/v1`, per-network on sign-in), encrypted secrets,
 write-only credential fields, allow-listed image hosts for cover downloads,
-`noindex` + unguessable tokens on share links and invite links, and per-library
-roles checked against the membership on every request.
+`noindex` + unguessable tokens on share links and invite links, per-library
+roles checked against the membership on every request, and an item visibility
+rule read into every connection's scope, so viewers, share links and API
+tokens never read a private item ([Item visibility](#item-visibility)).
 
 **A member's notification URL is a server-side POST to an address they
 choose.** The personal URL on the Account page (`POST /api/account/notify`,
@@ -2609,7 +3123,10 @@ unsaved scan. `/covers/{name}` is a route, not a static mount
 requester's household's and its stored `cover_path` names that file, after a
 real-path check that the file sits inside the covers directory. The lookup
 reads the physical items table with the household predicate rather than
-`items_live`, because the Trash page shows trashed items' covers. The route
+`items_live`, because the Trash page shows trashed items' covers. It also
+takes `household.visible_sql`, so a viewer who knows a
+[private item's](#item-visibility) file name gets the same 404 as for another
+library's cover. The route
 serves through the static handler's `file_response`, so it keeps the ETag
 and answers `If-None-Match` with 304; a plain file response would re-send every
 cover on every Browse page. A preview is served to any session, whatever its
@@ -2617,14 +3134,17 @@ library: it is not yet any library's item. A share
 visitor reaches only the link's own scope, through
 `/share/{token}/cover/{id}`: the route looks the item up in `items_live` under
 the link's scope, serves the file the row names (never a path built from the
-URL), and answers every miss — out of scope, in Trash, no cover, unknown or
-revoked token, Sharing off — with the unknown-token bytes. It is exempt from
+URL), and answers every miss — out of scope, in Trash, private, no cover,
+unknown or revoked token, Sharing off — with the unknown-token bytes. Its
+connection opens inside `public_scope()`, so `items_live` hides a private
+item whoever is signed in on that browser. It is exempt from
 the share limiter because a page holds up to 500 covers; the 128-bit token is
 the defence. A capability-name scheme (unguessable file names, no session)
 was rejected: it needs a schema change and an on-disk rename migration, and it
 leaves a leaked URL working until its token rotates. An API token reads covers
 through `/api/v1/items/{id}/cover`, which looks the item up in `items_live`
-and serves only what `covers.cover_file` validates; the bearer is never read on
+(so a private item is a 404 there too) and serves only what
+`covers.cover_file` validates; the bearer is never read on
 `/covers/` itself.
 
 **The URL sub-path is configuration, never request data.** `SHELF_BASE_PATH`
@@ -2635,6 +3155,19 @@ alphabet cannot break out of any of them. A prefix taken from a header such as
 `X-Forwarded-Prefix` would hand that lever to anyone who can reach the
 container. The session and CSRF cookies are scoped to the prefix, and logout
 also clears a pair left at `/` from before the setting was turned on.
+
+**Proxy sign-in trusts an address, so the address must be the proxy's
+alone.** With `SHELF_TRUSTED_PROXY_AUTH` on, any request from an address in
+`SHELF_TRUST_PROXY` can name any user in the header. That is why the feature
+is off by default, refuses `*`, an unset list and any network, never reads
+the header on `/api/v1/`, never creates an account, and keeps server admins
+out unless `SHELF_PROXY_AUTH_ADMINS` is on. What Shelf cannot check is the
+deployment: the proxy must strip the browser's copy of the header, and no
+other client may share the proxy's source address (every process on the host
+for `127.0.0.1`, a Docker bridge gateway, rootless or Desktop port
+forwarding). The public docs say both first. A cookie is still honoured on
+`/api/v1/` from every peer, the trusted proxy included, as before. See
+[Proxy sign-in](#proxy-sign-in).
 
 **Plain HTTP without a proxy keeps one CSRF gap.** Browsers send fetch
 metadata only to HTTPS (and `localhost`) origins, so on a plain-HTTP install

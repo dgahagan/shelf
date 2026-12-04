@@ -198,14 +198,12 @@ async def cleanup_excluded_libraries():
     # Settings and `households` are instance-wide: one connection, closed
     # before any household is scoped (G174).
     with get_db() as db:
-        excluded = audiobookshelf._parse_excluded(
-            audiobookshelf._read_setting(db, "abs_excluded_libraries"))
-        mapping, dropped = audiobookshelf._parse_library_households(
-            audiobookshelf._read_setting(db, "abs_library_households"))
+        lib_settings = audiobookshelf.read_library_settings(db)
         household_ids = household.all_household_ids(db)
         url = get_setting(db, "abs_url")
         token = get_setting(db, "abs_token")
-    audiobookshelf._warn_dropped(dropped)
+    lib_settings.warn_dropped()
+    excluded, mapping = lib_settings.excluded, lib_settings.mapping
 
     if not excluded and len(household_ids) <= 1:
         return {"ok": True, "deleted": 0, "message": i18n.gettext("No libraries are excluded")}
@@ -231,8 +229,10 @@ async def cleanup_excluded_libraries():
 
     deleted = 0
     for hid in household_ids:
-        # The scope encloses the connection it scopes (G174).
-        with household.household_scope(hid), get_db() as db:
+        # The scope encloses the connection it scopes (G174). No user: the
+        # cleanup reads as the library, so a private row of an excluded
+        # library is trashed even when the server admin is only a viewer.
+        with household.household_scope(hid), household.user_scope(None), get_db() as db:
             # Take the write lock before reading the set it acts on (G18).
             db.execute("BEGIN IMMEDIATE")
             rows = db.execute(

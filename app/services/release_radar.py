@@ -197,10 +197,14 @@ def _line(r: dict) -> str:
             f"{r['release_date'] or 'date TBA'}")
 
 
-def build_digest(new: list[dict], this_week: list[dict]) -> tuple[str, str]:
-    """Title and body for one digest. Omits an empty section."""
+def build_digest(new: list[dict], this_week: list[dict],
+                 library: str | None = None) -> tuple[str, str]:
+    """Title and body for one digest. Omits an empty section. With `library`
+    set (a server with more than one library) the title reads
+    `Shelf · <library>: …`; with None it is `Shelf: …`."""
     n = len(new) + len(this_week)
-    title = f"Shelf: {n} release update{'' if n == 1 else 's'}"
+    prefix = f"Shelf · {library}" if library else "Shelf"
+    title = f"{prefix}: {n} release update{'' if n == 1 else 's'}"
     parts = []
     if new:
         parts.append("New:\n" + "\n".join(_line(r) for r in new))
@@ -281,8 +285,8 @@ def describe_last_run(stamp_value: str | None, summary: str | None) -> str:
         return when
 
 
-async def run_pass(token: str, *, cap: int, notify_url: str, notify_format: str,
-                   today: date | None = None) -> dict:
+async def run_pass(token: str, *, cap: int, targets: list[tuple[str, str]],
+                   library: str | None = None, today: date | None = None) -> dict:
     """One daily pass. Returns the summary
     `{checked, not_found, failed, outcome, new, reminded, sent}`.
 
@@ -290,6 +294,12 @@ async def run_pass(token: str, *, cap: int, notify_url: str, notify_format: str,
     `failed` counts transport failures, which record nothing so the watch
     keeps its place. `outcome` is `complete`, or the outcome that ended the
     pass early (`rejected`, `rate_limited`, `no_credential`).
+
+    `targets` is the library's `[(url, fmt), …]` from `notify.notify_targets`,
+    resolved by the caller outside this household's scope. The digest goes to
+    each in turn; one that raises or refuses does not stop the rest. The rows
+    are stamped when any target accepted, or when there are no targets; when
+    every target refused they stay unstamped and the next run sends again.
     """
     today = today or date.today()
     with get_db() as db:
@@ -338,9 +348,16 @@ async def run_pass(token: str, *, cap: int, notify_url: str, notify_format: str,
 
     sent = False
     deliver = True
-    if (new or week) and notify_url:
-        title, body = build_digest(new, week)
-        sent = bool(await notify.send_notification(notify_url, title, body, notify_format))
+    if (new or week) and targets:
+        title, body = build_digest(new, week, library)
+        for url, fmt in targets:
+            try:
+                ok = await notify.send_notification(url, title, body, fmt)
+            except Exception as exc:
+                # The type only: an httpx error's string embeds the URL (G76).
+                logger.warning("Release digest send failed: %s", type(exc).__name__)
+                continue
+            sent = sent or bool(ok)
         deliver = sent
         if not sent:
             logger.warning("Release digest for %d row(s) was not accepted", len(new) + len(week))

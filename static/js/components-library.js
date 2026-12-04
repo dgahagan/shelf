@@ -28,6 +28,35 @@ document.addEventListener('alpine:init', function () {
         };
     });
 
+    // fragments/trash_list.html — bulk-restore selection. The checkboxes are
+    // plain DOM inputs (no x-model); the count is derived from the DOM, so a
+    // swapped-in fragment, which re-inits this component, starts at 0.
+    Alpine.data('trashSelection', function () {
+        return {
+            count: 0,
+            // A reload or Back can restore ticked boxes; start from them.
+            init() {
+                this.recount();
+            },
+            boxes() {
+                return this.$root.querySelectorAll('input[name="item_id"]');
+            },
+            recount() {
+                var n = 0;
+                this.boxes().forEach(function (b) { if (b.checked) { n += 1; } });
+                this.count = n;
+            },
+            selectAll() {
+                this.boxes().forEach(function (b) { b.checked = true; });
+                this.recount();
+            },
+            clear() {
+                this.boxes().forEach(function (b) { b.checked = false; });
+                this.recount();
+            }
+        };
+    });
+
     // logs.html — auto-refresh toggle (resubmits the filter form every 10s)
     Alpine.data('logsPage', function () {
         return {

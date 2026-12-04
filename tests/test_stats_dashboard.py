@@ -163,6 +163,32 @@ class TestStatsPage:
         # the 3 dvds default to "watch".
         assert "3 watched" in kpi
 
+    def test_rating_chart_counts_each_half_star(self, admin_client, admin_user, db):
+        for i, r in enumerate((7, 7, 10)):
+            _insert_item(db, title=f"Rated {i}", isbn=f"97890300007{i:02d}", rating=r,
+                         state_user=admin_user["id"])
+        db.execute("COMMIT")
+        html = admin_client.get("/stats").text
+        assert 'data-testid="chart-rating"' in html and "Your Ratings" in html
+        assert "<title>3\u00bd: 2</title>" in html
+        assert "<title>5: 1</title>" in html
+        assert "Rate items to build this chart" not in html
+
+    def test_rating_chart_empty(self, admin_client, db):
+        _insert_item(db, title="Unrated", isbn="9789030000800")
+        db.execute("COMMIT")
+        assert "Rate items to build this chart" in admin_client.get("/stats").text
+
+    def test_rating_chart_is_per_member(self, client, admin_user, editor_user, db):
+        from app.auth import create_token
+        _insert_item(db, title="Mine", isbn="9789030000900", rating=7, state_user=admin_user["id"])
+        db.execute("COMMIT")
+        client.cookies.set("access_token", create_token(
+            editor_user["id"], editor_user["username"], editor_user["role"], editor_user["display_name"]))
+        html = client.get("/stats").text
+        assert "Rate items to build this chart" in html
+        assert "<title>3\u00bd: 1</title>" not in html
+
     def test_valuation_chart_needs_two_snapshots(self, admin_client, db):
         html = admin_client.get("/stats").text
         assert "Run batch valuations" in html

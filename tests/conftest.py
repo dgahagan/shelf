@@ -137,6 +137,16 @@ def _isolated_db(tmp_path, monkeypatch):
     import app.body_limit as body_limit_mod
     body_limit_mod.reset_cache()
 
+    # Reset the parsed SHELF_TRUST_PROXY memo (G13), and clear the proxy
+    # settings a developer shell might export: the unit suite proves the
+    # defaults, and a host value would change who may forward headers.
+    import app.proxy_trust as proxy_trust_mod
+    proxy_trust_mod.reset_cache()
+    proxy_trust_mod.reset_refusals()
+    for env_name in ("SHELF_TRUST_PROXY", "SHELF_TRUSTED_PROXY_AUTH",
+                     "SHELF_PROXY_AUTH_HEADER", "SHELF_PROXY_AUTH_ADMINS"):
+        monkeypatch.delenv(env_name, raising=False)
+
     # Reset the IGDB token cache — otherwise one test's cached OAuth token
     # leaks into the next test's credential pair.
     import app.services.igdb as igdb_mod
@@ -173,7 +183,9 @@ def _isolated_db(tmp_path, monkeypatch):
     from app import household
     token = household.current_household.set(1)
     user_token = household.current_user.set(None)
+    public_token = household.current_public.set(False)
     yield
+    household.current_public.reset(public_token)
     household.current_user.reset(user_token)
     household.current_household.reset(token)
 
@@ -216,6 +228,29 @@ def client(monkeypatch):
     c.cookies.set("csrf_token", _TEST_CSRF_TOKEN)
     c.headers.update({"X-CSRF-Token": _TEST_CSRF_TOKEN})
     return c
+
+
+PROXY_PEER = "10.0.0.5"
+
+
+@pytest.fixture
+def proxied_client(monkeypatch):
+    """A TestClient whose socket peer is the trusted proxy, with proxy sign-in on.
+
+    Its **own** TestClient, never the shared `client` object (G173), so a test
+    can hold a cookie session there and a header identity here. The same
+    switches as `client`, plus `SHELF_TRUST_PROXY=10.0.0.5` and
+    `SHELF_TRUSTED_PROXY_AUTH=1`. No CSRF cookie is pre-seeded: header sign-in
+    must top one up itself. Send the identity header per request.
+    """
+    monkeypatch.setenv("SHELF_DISABLE_RATE_LIMIT", "1")
+    monkeypatch.setenv("SHELF_DISABLE_COVER_ENRICH", "1")
+    monkeypatch.setenv("SHELF_DISABLE_PRICE_ALERTS", "1")
+    monkeypatch.setenv("SHELF_DISABLE_RELEASE_RADAR", "1")
+    monkeypatch.setenv("SHELF_TRUST_PROXY", PROXY_PEER)
+    monkeypatch.setenv("SHELF_TRUSTED_PROXY_AUTH", "1")
+    from app.main import app
+    return TestClient(app, base_url="https://testserver", client=(PROXY_PEER, 40000))
 
 
 from app.household import GATE_TO_MEMBER as _MEMBER_ROLE  # noqa: E402  (the one declaration)
@@ -380,7 +415,7 @@ def _insert_item(db, title="Test Book", isbn="9780000000026", media_type="book",
     explicitly for a wishlist seed.
 
     Personal kwargs (`reading_status`, `date_started`, `date_finished`,
-    `hardcover_user_book_id`) are one reader's state, so they land in
+    `hardcover_user_book_id`, `rating`) are one reader's state, so they land in
     `user_item_state` for `state_user` — default the lowest-id user. A test
     that acts as another user (the second user in a two-user test, the bearer
     token's owner) names that user here. With no user in the database the
@@ -424,7 +459,7 @@ def _write_state(db, user_id, item_id, values):
 
 
 def personal_state(db, item_id, user_id=None):
-    """One user's four personal values for an item, as a dict.
+    """One user's personal values for an item, as a dict.
 
     `user_id` defaults to the lowest-id user. Read from `user_item_state`;
     an item with no row for that user reads all None. None when the item does
@@ -477,9 +512,32 @@ def _assert_ownership_partition(db):
     )
 
 
-def _insert_borrower(db, name="Test Borrower"):
-    """Insert a test borrower and return their ID."""
-    cursor = db.execute("INSERT INTO borrowers (name) VALUES (?)", (name,))
+def _insert_borrower(db, name="Test Borrower", user_id=None):
+    """Insert a test borrower and return their ID.
+
+    `user_id` links the row to an account at insertion, the one way a
+    borrower is ever linked (borrow requests, design fork 4).
+    """
+    cursor = db.execute(
+        "INSERT INTO borrowers (name, user_id) VALUES (?, ?)", (name, user_id)
+    )
+    return cursor.lastrowid
+
+
+def _insert_borrow_request(db, item_id, requester_id, status="pending", note=None,
+                           household_id=1, **kwargs):
+    """Insert a borrow request and return its ID.
+
+    `household_id` must be the item's library. Extra kwargs (`reply`,
+    `decided_by`, `decided_at`, `checkout_id`) are columns.
+    """
+    fields = {"household_id": household_id, "item_id": item_id,
+              "requester_id": requester_id, "status": status, "note": note, **kwargs}
+    cursor = db.execute(
+        f"INSERT INTO borrow_requests ({', '.join(fields)}) "
+        f"VALUES ({', '.join('?' for _ in fields)})",
+        list(fields.values()),
+    )
     return cursor.lastrowid
 
 
@@ -603,7 +661,7 @@ def bootstrap_sql_before(up_to: int) -> str:
 H1_MARKERS = (
     "MARKH1ITEM", "MARKH1LOC", "MARKH1TAG", "MARKH1BOR", "MARKH1SERIES",
     "MARKH1AUTHOR", "MARKH1PUB", "MARKH1NOTE", "MARKH1LINK", "MARKH1AUDIT",
-    "MARKH1KOMGA", "MARKH1ROMM", "MARKH1MBID", "MARKH1INVITE",
+    "MARKH1KOMGA", "MARKH1ROMM", "MARKH1MBID", "MARKH1INVITE", "MARKH1REQ",
 )
 
 
@@ -721,6 +779,18 @@ def two_households(client):
         for hid, user in ((1, admin), (2, second)):
             db.execute("UPDATE reading_log SET user_id = ? WHERE item_id = ?",
                        (user["id"], ids[hid]["item"]))
+    # A pending borrow request per library, each from a viewer of that library
+    # alone. Not either admin, and not a member of both: /borrowing shows a
+    # requester their own rows from every library, which the walk would read
+    # as a leak.
+    requesters = {hid: _create_user(f"h{hid}req", "password123", f"H{hid} Requester", "viewer")
+                  for hid in (1, 2)}
+    with household_mod.household_scope(None), get_db() as db:
+        db.execute("UPDATE household_members SET household_id = 2 WHERE user_id = ?",
+                   (requesters[2]["id"],))
+        for hid, tag in ((1, "H1"), (2, "H2")):
+            ids[hid]["borrow_request"] = _insert_borrow_request(
+                db, ids[hid]["item"], requesters[hid]["id"], note=f"MARK{tag}REQ", household_id=hid)
     return {"client": client, "h1": ids[1], "h2": ids[2], "h1_admin": admin}
 
 

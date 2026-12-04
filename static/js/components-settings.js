@@ -691,6 +691,7 @@ document.addEventListener('alpine:init', function () {
                 var parts = [];
                 if (b.title_authors) { parts.push(t('{count} matched by title/author').replace('{count}', b.title_authors)); }
                 if (b.isbn) { parts.push(t('{count} by ISBN').replace('{count}', b.isbn)); }
+                if (b.upc) { parts.push(t('{count} by UPC').replace('{count}', b.upc)); }
                 return parts.length ? parts.join(', ') : '';
             },
 
@@ -707,6 +708,29 @@ document.addEventListener('alpine:init', function () {
                 if (s.reading_log) { parts.push(this.plural(s.reading_log, t('{count} reading-log entry'), t('{count} reading-log entries'))); }
                 if (s.checkouts) { parts.push(this.plural(s.checkouts, t('{count} loan'), t('{count} loans'))); }
                 return parts.length ? t('Plus {list}.').replace('{list}', parts.join(', ')) : '';
+            },
+
+            // Games skipped for an unknown platform, and platforms the import
+            // would register. The created list follows the same toggles as
+            // importCount(): `create` needs "new items", `update` needs
+            // "update" mode plus its toggle.
+            platformsNote() {
+                if (!this.plan) { return ''; }
+                var s = this.plan.summary;
+                var refused = s.platforms_refused || [];
+                var pc = s.platforms_create || {};
+                var created = [];
+                if (this.selCreates) { created = created.concat(pc.create || []); }
+                if (this.selUpdates && this.planMode === 'update') { created = created.concat(pc.update || []); }
+                created = created.filter(function (slug, i) { return created.indexOf(slug) === i; }).sort();
+                var parts = [];
+                if (refused.length) {
+                    parts.push(t('These games are skipped because this server lacks their platform — a server admin must add it: {list}.').replace('{list}', refused.join(', ')));
+                }
+                if (created.length) {
+                    parts.push(t('New game platforms: {list}.').replace('{list}', created.join(', ')));
+                }
+                return parts.join(' ');
             },
 
             replaceCoversNote() {

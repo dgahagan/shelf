@@ -1,7 +1,7 @@
 """Reading state is per user (Households 2b, T6).
 
 `items_live` shows the scope user's row in `user_item_state` in place of the
-four frozen `items` columns, and the write funnel puts every personal field
+frozen `items` columns, and the write funnel puts every personal field
 there for the scope user. These pin the design's isolation and funnel
 contracts: two members of one library never see each other's status, a
 connection with no user sees none, and every write path lands on the acting
@@ -70,7 +70,7 @@ class TestTwoMembersOfOneLibrary:
         with get_db() as db:
             assert personal_state(db, item_id, a["id"])["reading_status"] == "read"
             assert personal_state(db, item_id, b["id"])["reading_status"] is None
-            assert _frozen(db, item_id) == (None, None, None, None)
+            assert _frozen(db, item_id) == (None,) * len(PERSONAL_ITEM_COLUMNS)
 
     def test_item_detail(self, client, marked):
         a, b, item_id = marked
@@ -119,7 +119,7 @@ class TestNoUserInScope:
     """With no user the personal columns read NULL: the share page and a
     background connection open exactly this shape (a household, no user)."""
 
-    def test_items_live_reads_null_for_all_four(self, pair):
+    def test_items_live_reads_null_for_every_personal_column(self, pair):
         a, _, item_id = pair
         with get_db() as db:
             db.execute(
@@ -130,12 +130,12 @@ class TestNoUserInScope:
             row = db.execute(
                 f"SELECT {', '.join(PERSONAL_ITEM_COLUMNS)} FROM items_live WHERE id = ?",
                 (item_id,)).fetchone()
-        assert tuple(row) == (None, None, None, None)
+        assert tuple(row) == (None,) * len(PERSONAL_ITEM_COLUMNS)
         with household.household_scope(1), household.user_scope(a["id"]), get_db() as db:
             row = db.execute(
                 f"SELECT {', '.join(PERSONAL_ITEM_COLUMNS)} FROM items_live WHERE id = ?",
                 (item_id,)).fetchone()
-        assert tuple(row) == ("read", "2026-01-01", "2026-01-02", 9)
+        assert tuple(row) == ("read", "2026-01-01", "2026-01-02", 9, None)
 
 
 class TestTheViewsShape:
@@ -222,9 +222,9 @@ class TestTheFunnelWritesTheScopeUsersRow:
         with get_db() as db:
             assert personal_state(db, new_id, a["id"]) == {
                 "reading_status": "reading", "date_started": "2026-02-01",
-                "date_finished": None, "hardcover_user_book_id": 44}
+                "date_finished": None, "hardcover_user_book_id": 44, "rating": None}
             assert personal_state(db, new_id, b["id"]) == dict.fromkeys(PERSONAL_ITEM_COLUMNS)
-            assert _frozen(db, new_id) == (None, None, None, None)
+            assert _frozen(db, new_id) == (None,) * len(PERSONAL_ITEM_COLUMNS)
 
     @pytest.mark.parametrize("bulk", [False, True])
     def test_update_lands_in_user_item_state_and_stamps_the_item(self, pair, bulk):
@@ -239,7 +239,7 @@ class TestTheFunnelWritesTheScopeUsersRow:
                 item_write.update_item_fields(db, item_id, {"reading_status": "read"})
         with get_db() as db:
             assert personal_state(db, item_id, a["id"])["reading_status"] == "read"
-            assert _frozen(db, item_id) == (None, None, None, None)
+            assert _frozen(db, item_id) == (None,) * len(PERSONAL_ITEM_COLUMNS)
             assert db.execute("SELECT updated_at FROM items WHERE id = ?",
                               (item_id,)).fetchone()[0] != "2000-01-01 00:00:00"
 
@@ -269,7 +269,7 @@ class TestTheFunnelWritesTheScopeUsersRow:
         with get_db() as db:
             assert personal_state(db, item_id, a["id"]) == {
                 "reading_status": "read", "date_started": "2026-03-01",
-                "date_finished": "2026-03-09", "hardcover_user_book_id": 7}
+                "date_finished": "2026-03-09", "hardcover_user_book_id": 7, "rating": None}
 
     def test_a_bad_status_is_refused_before_any_write(self, pair):
         a, _, item_id = pair
@@ -400,7 +400,7 @@ class TestHardcoverPush:
             assert personal_state(db, item_id, b["id"])["hardcover_user_book_id"] is None
             assert db.execute("SELECT hardcover_book_id FROM items WHERE id = ?",
                               (item_id,)).fetchone()[0] == 31
-            assert _frozen(db, item_id) == (None, None, None, None)
+            assert _frozen(db, item_id) == (None,) * len(PERSONAL_ITEM_COLUMNS)
         assert "Synced to Hardcover" in signed_in(client, a).get(f"/item/{item_id}").text
         other = signed_in(client, b).get(f"/item/{item_id}").text
         assert "Push to Hardcover" in other and "Synced to Hardcover" not in other
@@ -423,7 +423,7 @@ class TestHardcoverPush:
         with get_db() as db:
             assert personal_state(db, item_id, a["id"])["hardcover_user_book_id"] == 32
             assert personal_state(db, item_id, b["id"])["hardcover_user_book_id"] is None
-            assert _frozen(db, item_id) == (None, None, None, None)
+            assert _frozen(db, item_id) == (None,) * len(PERSONAL_ITEM_COLUMNS)
 
 
 def test_a_write_through_the_view_still_fails(reader, db):
@@ -507,3 +507,67 @@ class TestMergeFoldsStatePerUser:
                 "SELECT user_id FROM reading_log WHERE item_id = ?", (keep,))} == {a["id"], b["id"]}
             assert db.execute("SELECT COUNT(*) FROM reading_log WHERE item_id = ?",
                               (other,)).fetchone()[0] == 0
+
+
+class TestMergeFoldsEveryPersonalColumn:
+    """codex-R1: a user with a row on both items merges per column. The kept
+    row wins a conflict and nothing non-NULL on either side is lost."""
+
+    def _put(self, db, user, item, **cols):
+        names = ", ".join(cols)
+        db.execute(
+            f"INSERT INTO user_item_state (user_id, item_id, {names}) "
+            f"VALUES (?, ?, {', '.join('?' for _ in cols)})",
+            (user["id"], item, *cols.values()))
+
+    def _row(self, db, user, item):
+        return db.execute(
+            f"SELECT {', '.join(PERSONAL_ITEM_COLUMNS)} FROM user_item_state "
+            "WHERE user_id = ? AND item_id = ?", (user["id"], item)).fetchone()
+
+    def _fold(self, db, keep, other):
+        from app.services import item_merge
+        with household.household_scope(1):
+            item_merge.reparent_children(db, keep, other)
+
+    def test_a_kept_rating_does_not_block_the_others_status_and_dates(self, pair):
+        a, _b, keep = pair
+        with get_db() as db:
+            other = _insert_item(db, title="Twin", isbn="9780000000801")
+            self._put(db, a, keep, rating=7)
+            self._put(db, a, other, reading_status="read", date_started="2026-01-01",
+                      date_finished="2026-01-09", hardcover_user_book_id=5)
+            self._fold(db, keep, other)
+            assert tuple(self._row(db, a, keep)) == (
+                "read", "2026-01-01", "2026-01-09", 5, 7)
+            assert self._row(db, a, other) is None
+
+    def test_a_kept_status_still_receives_the_others_only_rating(self, pair):
+        a, _b, keep = pair
+        with get_db() as db:
+            other = _insert_item(db, title="Twin", isbn="9780000000802")
+            self._put(db, a, keep, reading_status="reading")
+            self._put(db, a, other, rating=9)
+            self._fold(db, keep, other)
+            row = self._row(db, a, keep)
+            assert row["reading_status"] == "reading" and row["rating"] == 9
+
+    def test_the_kept_row_wins_a_conflict_per_column(self, pair):
+        a, _b, keep = pair
+        with get_db() as db:
+            other = _insert_item(db, title="Twin", isbn="9780000000803")
+            self._put(db, a, keep, rating=3)
+            self._put(db, a, other, rating=8, reading_status="read")
+            self._fold(db, keep, other)
+            row = self._row(db, a, keep)
+            assert row["rating"] == 3 and row["reading_status"] == "read"
+
+    def test_two_users_each_keep_their_own_rating(self, pair):
+        a, b, keep = pair
+        with get_db() as db:
+            other = _insert_item(db, title="Twin", isbn="9780000000804")
+            self._put(db, a, keep, rating=2)
+            self._put(db, b, other, rating=10)
+            self._fold(db, keep, other)
+            assert self._row(db, a, keep)["rating"] == 2
+            assert self._row(db, b, keep)["rating"] == 10

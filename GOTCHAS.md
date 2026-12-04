@@ -253,6 +253,12 @@ grep -n "htmx.process" static/js/browse.js                  # expect >= 1, in th
   `multi_items()`. `/api/v1/items` refuses a repeat this way
   (`api-v1-surface` T4, `f9c3ff99`, 2026-11-29: the `tag=a&tag=b` test passed
   as a 200 until the loop moved off `keys()`).
+- **Also, request headers go the other way:** `request.headers.get(name)`
+  returns the **first** of a repeated header. To refuse a repeat (an identity
+  header a proxy may append to rather than replace), read
+  `request.headers.getlist(name)` and require exactly one value
+  (`app/proxy_trust.py::read_header`, proxy-header-auth T4, `a62cf5cd`,
+  2026-12-02).
 - **Status:** documented.
 
 ## G9 — When middleware needs to read the request body
@@ -800,9 +806,12 @@ python -m pytest tests/test_dnb.py -q                # translator-exclusion asse
 - **Evidence:** found by the Codex plan review of issue #29 (2026-08-20) in
   `.devdocs/archive/completed/plan-issue-29-borrower-delete.md`, where a pre-delete export was
   offered as the recovery path for cascade-deleted loan history; corrected
-  before any code was written. Mechanism at `app/services/archive.py:968`
-  (`id_map` covers created items only) and `:1135-1160` (dependent-row skip),
-  pinned by
+  before any code was written. Mechanism: `_apply_create` in
+  `app/services/archive_apply.py` hands back an `id_map` entry for a created
+  item only (a restored or updated one returns none), `_land` writes it after
+  the record's savepoint is released, and `_merge_reading_log` /
+  `_merge_checkouts` in `app/services/archive_history.py` skip every
+  dependent row whose item is not in `id_map`, pinned by
   `tests/test_archive.py::TestPlanSummary::test_reading_log_and_checkouts_count_created_items_only`.
 - **Verify:** the skip must still be the pinned behaviour:
 
@@ -1572,6 +1581,11 @@ grep -n "^test-e2e" -A1 Makefile                  # still serial (no -n)
 
 - **Status:** documented. Not a lint candidate — which list is capped is a
   judgement call, not a grep.
+- **Under `make test-e2e-par`** (2026-12-02) each worker has its own session
+  server, so "earlier files" means the files that worker ran before yours, and
+  that set changes from run to run. The rule above still holds. And a file that
+  reads or wipes the whole library must bring its own server, as
+  `tests/e2e/test_archive.py` does: before it did, it failed 2 of 2 parallel runs.
 
 ## G35 — When giving an `<input type="number">` a `step` other than `any`
 
@@ -2328,8 +2342,12 @@ $ grep -n 'get_setting(db, "' app/routers/sync.py
   (`.devdocs/archive/completed/plan-issue-41-abs-sync-guard-review-codex.md`);
   verified by reading `/proc/<pid>/environ` of the booted child.
 - **Also cleared by `server_factory`: `FORWARDED_ALLOW_IPS`** (`cd2735d`,
-  2026-09-26, #124). uvicorn reads it directly, so a host value changes which
-  peers may set the scheme. `tests/e2e/test_transport_scheme.py` must pass
+  2026-09-26, #124). Since proxy-header-auth (`9f3b3867`, 2026-12-02) the
+  harness boots uvicorn with `--no-proxy-headers` and the app applies
+  `SHELF_TRUST_PROXY` itself, so `_boot_server` strips `SHELF_TRUST_PROXY`,
+  `SHELF_TRUSTED_PROXY_AUTH`, `SHELF_PROXY_AUTH_HEADER` and
+  `SHELF_PROXY_AUTH_ADMINS` from every baseline; a host value of any of them
+  would change which peers may set the scheme or sign users in. `tests/e2e/test_transport_scheme.py` must pass
   under `FORWARDED_ALLOW_IPS=10.0.0.5`; with the variable not cleared, 3 of
   its 4 tests go red.
 - **Verify:** the configuration-matrix tests must stay green with the pytest
@@ -3157,7 +3175,11 @@ grep -n "^{% if status\|^{% elif status\|enrich_status == '" \
     raises `ValueError` on a non-numeric or out-of-range port, and `_target`
     is called from inside an `except httpx.HTTPError` arm, so a read outside
     the existing `try` turns a redaction fix into a broken "returns False"
-    contract.
+    contract. **The same holds for validation:** a truthy `netloc` is not a
+    host — `https://@`, `https://:443` and `https://user:pass@` all pass it
+    with `hostname` None. Check `hostname`, read `port` inside a `try`, and
+    refuse `@`, query and fragment explicitly (`app/services/identities.py`
+    `_check`, diff-review gemini F1, `6eb2670f`, 2026-12-02).
 - **Evidence:** 2026-08-29, plan `issue-49-search-outcomes` — `ad12f51` (the
   parse handler and its two pins, one per contract) and `169fb3d` (the
   `search_posters` sentence). Both were caught in orchestrator review of the
@@ -3563,7 +3585,8 @@ EOF
 ```bash
 grep -rn 'get("asin")' app/ --include=*.py          # must only feed the warning, never isbn=
 grep -rn "canonical_isbn_pair" app/services/audiobookshelf.py app/routers/hardcover.py \
-    app/services/archive.py app/routers/intake.py app/routers/items_common.py | wc -l   # >= 6
+    app/services/archive_plan.py app/services/archive_apply.py \
+    app/routers/intake.py app/routers/items_common.py | wc -l   # >= 6 (8 at F-3 part 1)
 ```
 
 - **Status:** documented. Not a lint candidate as stated — which caller is
@@ -4202,19 +4225,33 @@ make check-tests
 
 ## G85 — When an importer catches a per-record exception and carries on
 
-- **Rule:** validate a record **completely, before its first write**. Catching
-  the exception per record is not a rollback: the enclosing transaction commits
-  everything written before the raise, so a violation found on the *second* of
-  a record's rows leaves the first one — and the record, and its tags, and any
-  row a get-or-create made for it — permanently in the database, while the
-  report tells the user that record failed. If some check genuinely cannot be
-  made before the first write, wrap the record in a `SAVEPOINT` and roll back
-  its cache entries with it.
-- **Why:** `apply_plan` (`app/services/archive.py`) catches per-item exceptions
+- **Rule:** validate a record **completely, before its first write** — and
+  then still write it inside a per-record `SAVEPOINT`, with every per-run
+  cache, counter and warning rolled back with it. Catching the exception per
+  record is not a rollback: the enclosing transaction commits everything
+  written before the raise, so a violation found on the *second* of a record's
+  rows leaves the first one — and the record, and its tags, and any row a
+  get-or-create made for it — permanently in the database, while the report
+  tells the user that record failed. The archive importer now does both: each
+  record runs in `SAVEPOINT archive_record` (`archive_apply.ImportRun.savepoint`,
+  under the import's `BEGIN IMMEDIATE`), and `ImportRun.mark()`/`rewind()`
+  restore the counters, `deselected`, `errors` and the tag, borrower and
+  location caches; the record's `id_map` entry and cover wait for `RELEASE`
+  (`archive_apply._land`). A new importer that catches and continues must do
+  both halves too: a savepoint without the cache rewind leaves the next record
+  linked to an id that no longer exists.
+- **Why:** `apply_plan` (`app/services/archive_apply.py`) catches per-item exceptions
   into an `errors` list and then returns normally, at which point `get_db()`
   commits (`app/database.py`). The shape reads as safe — every item is in a
   `try`, and the failure is reported — which is exactly why nobody checks it.
   An archive is untrusted input, so the failing record is not hypothetical.
+  **The two halves do different jobs.** The preflight
+  (`archive_plan._record_preflight`, plus the platform decision, G190) is what
+  lets the **preview** name a refusal before the user applies, so plan and
+  apply agree; a savepoint alone would report `create` for a record apply then
+  refuses. The savepoint is what makes the **unpredicted** class harmless — a
+  value SQLite will not bind, a UNIQUE collision the pairing missed — because
+  every further preflight check closes one value and leaves the class open.
 - **And "completely" means the record's *effective* state, not the keys the
   caller happened to send.** A partial mapping is not a row: on an insert an
   absent column takes its `SCHEMA` default, and on a partial update the row
@@ -4232,19 +4269,48 @@ make check-tests
   invariant — "an archive is untrusted input and must not be able to raise an
   `IntegrityError` out of an import" — but enumerated only two of the table's
   four constraints; `UNIQUE(item_id, copy_number)` and
-  `CHECK(acquisition_price >= 0)` were unaddressed.
-- **Verify:** the pin asserts on the *database* after the request returns, not
+  `CHECK(acquisition_price >= 0)` were unaddressed. **Then four more holes
+  opened behind a preflight that was "complete" each time**, all found by
+  review, none by the suite (plan `archive-record-savepoint`, 2026-12-02,
+  probe `plan-archive-split-probes/test_probe_write_class.py`, one hand-made
+  record each, before the savepoint):
+
+  | record | report | left committed |
+  |---|---|---|
+  | `publish_year: 10**30` (bind class) | 1 error, `imported: 0` | 1 location, 1 game platform |
+  | `publisher: {"x": 1}` (bind class) | 1 error | 1 location, 1 game platform |
+  | `id: "abc"`, private, in Trash (C4) | 1 error, `imported: 0` | the item, **visible** and live, 1 copy, no tags; location; platform |
+  | a UPC a live item of another title holds (C11) | `UNIQUE constraint failed` | 1 location, 1 game platform |
+  | a non-scalar `date_started` (B3) | 1 error | the item row; a corrected re-import in `skip` mode then skipped it |
+
+  Fixed by the savepoint (`3c32f0ea`, history rows `edcce7d8`), with C4 and
+  C11 also fixed at their cause (`cafb135e`, `ceffed9c`) and copy integers
+  range-checked in the preflight (`5d1001ea`).
+- **Verify:** the pins assert on the *database* after the call returns, not
   on the response body — a partial write is invisible in the report by
   definition:
 
 ```bash
-python -m pytest "tests/test_archive.py::TestArchiveCopiesImport::test_a_rejected_item_leaves_nothing_behind" -q
+python -m pytest "tests/test_archive.py::TestArchiveCopiesImport::test_a_rejected_item_leaves_nothing_behind" \
+  "tests/test_archive_record_savepoint.py::test_a_create_that_fails_at_the_write_leaves_nothing" \
+  "tests/test_archive_record_savepoint.py::test_an_update_that_fails_at_the_write_changes_nothing" \
+  "tests/test_archive_record_savepoint.py::test_b3_a_non_scalar_personal_value_leaves_nothing_and_a_corrected_retry_creates" -q
 ```
 
-  It must fail if the validation call is moved below `insert_item`. A fully
-  rejected archive also leaves **no open transaction**, so a test helper that
-  ends with `db.execute("COMMIT")` raises `no transaction is active` — that is
-  the expected state, not a bug in the test.
+  Then, in `ImportRun.savepoint`, drop the `db.execute(f"ROLLBACK TO {name}")`
+  line (keep `RELEASE` and the rewind), clear `__pycache__` (G97) and run
+  again: the five `test_archive_record_savepoint.py` cases must fail, on their
+  physical row counts; the seven `test_a_rejected_item_leaves_nothing_behind`
+  cases stay green, because the preflight refuses those records before any
+  write. Restore, clear `__pycache__`, and all twelve pass (measured
+  2026-12-03 at `edcce7d8`: 5 failed, 7 passed; restored 12 passed). The old
+  mutation — move the validation below `insert_item` — no longer reds the
+  first pin: the record now raises inside its savepoint and leaves nothing,
+  which is the point. That pin now guards only what the preview names.
+  A fully refused archive with item work selected leaves the import's
+  `BEGIN IMMEDIATE` **open** (the lock is taken before any record runs), so
+  the caller commits or rolls back; the `_import` helper's tolerance of
+  `no transaction is active` covers only a selection with no item work.
 - **Status:** documented. Not a lint candidate — no checker can tell a
   validating `try` from a swallowing one.
 
@@ -4304,7 +4370,8 @@ python -m pytest tests/test_scan_modes.py tests/test_audits_service.py -q
   a `None` sentinel, not the empty container. Normalising `{}` / `[]` / absent
   onto one value destroys the only evidence of which the file meant, and the
   two branches then cannot diverge no matter what the caller does.
-- **Why:** in `archive.py`, a missing `copies` key means "this archive predates
+- **Why:** in the archive import (`archive_reader._validated_copies`,
+  `archive_apply._import_copies`), a missing `copies` key means "this archive predates
   copies, synthesize the legacy one-primary-from-`location`" and `copies: []`
   means "this item genuinely has none, restore exactly that". Both arrived at
   `_import_copies` as `[]`, whose `if not copies: return` left `insert_item`'s
@@ -4380,18 +4447,21 @@ python -m pytest tests/test_item_write.py -q -k "basename or adjacent_string"
 - **Rule:** adding `NOT NULL` to `items` is **not** a self-contained schema
   change — it is a change to the portable archive's compatibility surface, and
   it breaks the import of every archive file written before it. Two edits go
-  with the migration, both in `app/services/archive.py`:
-  1. add the column to the `_ITEM_COLUMNS` whitelist (`:74`), or export drops
-     it silently and a restore resets it;
+  with the migration, one in `app/services/archive_format.py` and one in
+  `app/services/archive_plan.py`:
+  1. add the column to the `_ITEM_COLUMNS` whitelist (`archive_format.py`), or
+     export drops it silently and a restore resets it;
   2. **coerce it on import**, because the import builds its field dict as
-     `{col: item_norm.get(col) for col in _ITEM_COLUMNS}` (`:1947`) and `.get()`
+     `{col: item_norm.get(col) for col in _ITEM_COLUMNS}`
+     (`archive_plan._create_fields`) and `.get()`
      turns an absent key into an explicit `None`, which `insert_item` passes
      straight to SQLite as a `NOT NULL` violation.
 - **Why:** `_build_items` selects `items.*`, which reads like "everything is
   carried automatically" and is why the cover-attention-queue plan asserted
   exactly that. It is not: the *serialisation* immediately below the select
-  copies only `_ITEM_COLUMNS` (`:320-321`), and both import paths read back
-  through the same tuple (`:811`, `:1370`). The failure is also asymmetric and
+  copies only `_ITEM_COLUMNS` (`archive_export._build_items`), and both import
+  paths read back through the same tuple (`archive_plan._create_fields`,
+  `archive_plan._update_fields`). The failure is also asymmetric and
   therefore easy to miss — the round-trip of a *freshly written* archive works
   perfectly, because it has the key. It is the archive on the user's disk, from
   before the upgrade, that dies. Nothing in the test suite exercises that
@@ -4411,20 +4481,25 @@ python -m pytest tests/test_item_write.py -q -k "basename or adjacent_string"
 python -c "
 import sqlite3, re
 from app.services.archive import _ITEM_COLUMNS
-src = open('app/database.py').read()
+src = open('app/services/archive_plan.py').read()
 print('whitelist size:', len(_ITEM_COLUMNS))
 print('coercions in import:', src.count('cover_review_dismissed'))
 "
 grep -n "NOT NULL" app/database.py | grep -i "ALTER TABLE items"
 # every column listed there must appear in archive._ITEM_COLUMNS and be
-# coerced at archive.py's insert path
+# coerced at the insert path, archive_plan._create_fields
 ```
 
 - **Exceptions:** `household_id` and `visibility` are NOT NULL and
   deliberately outside `_ITEM_COLUMNS`. An archive carries no household (it
-  imports into the importer's), and nothing can set `visibility` yet
-  (Households 1b, T6, `797b38d3`). An omitted column takes its default; only
-  a whitelisted one can arrive as an explicit `None`.
+  imports into the importer's; Households 1b, T6, `797b38d3`). `visibility`
+  stays outside the tuple because `insert_item` refuses it (`_MANAGED`), and
+  the create path maps the tuple onto that funnel. The archive still carries
+  it, as its own key on each item (format 3, `_archive_visibility`): an
+  import creates a private record private through the update funnel, and on
+  the update path applies it only to tighten, never to widen. A v1/v2 archive
+  has no key, so its items take `household`. An omitted column takes its
+  default; only a whitelisted one can arrive as an explicit `None`.
 - **Status:** documented. **Lint candidate** — this is mechanically checkable
   (read `PRAGMA table_info(items)` for `notnull=1`, assert each name is in
   `_ITEM_COLUMNS`), and a lint would not depend on anyone remembering to read
@@ -4740,7 +4815,14 @@ python -m pytest tests/test_lists_migration.py -q -k "predates or create_and_see
   the numbered body is checked only by `test_schema_parity` against its copy.
   Plan the mutation instruction accordingly — "break 45's SQL, confirm red"
   is unsatisfiable for a seedless table. Measured `d1d691d` (2026-10-20, plan
-  `audit-sessions` T1).
+  `audit-sessions` T1). **To make the numbered body itself red on a missing
+  table**, patch `database.MIGRATION_TABLES` *and* `_MIGRATION_TABLE_NAMES` to
+  the pre-`n` bootstrap during the upgrade only (the pattern in
+  `tests/test_personal_state_migration.py` and
+  `tests/test_user_identities_migration.py`). Build the fixture with
+  `conftest.replay_entry`, never `conn.execute(sql)` over the entries: a
+  Python step (99, 100) is a callable and raises `TypeError`. Measured
+  `9011504d` (2026-12-02, plan `external-identities` T1, codex R1).
 - **Key rebuilds too (Households 1b, `f065955e`, 2026-11-30):**
   `bootstrap_sql_before(n)` also reverses every Python migration step above
   `n` that edited a `MIGRATION_TABLES` copy. A step carries its edit as
@@ -5192,7 +5274,7 @@ EOF
   | rule | reads that stay physical |
   |---|---|
   | `UNIQUE(item_id, copy_number)` | `item_copies.py` `sync_primary_location` and `add_copy` (the `MAX` half); `item_merge.py` `_reparent_copies` |
-  | `copy_barcode UNIQUE` | `routers/item_copies.py` `_barcode_conflict`; `archive.py`'s import clash read |
+  | `copy_barcode UNIQUE` | `routers/item_copies.py` `_barcode_conflict`; `archive_apply.py`'s import clash read |
   | the literal `copy_number = 1` in the backfill | `item_copies.py` `backfill_legacy_locations`, whose `NOT EXISTS` guard would otherwise pass for an item whose only copy is trashed |
 
 - **A join is part of the read.** `_barcode_conflict` is
@@ -5215,7 +5297,7 @@ EOF
   partial unique index `idx_item_copies_one_primary` needs **no** exemption, and
   the three primary-lookup reads that moved to the view
   (`item_copies.py` `sync_primary_location`, `item_merge.py` `_reparent_copies`,
-  `archive.py` `_import_copies`) are correct **only because
+  `archive_apply.py` `_import_copies`) are correct **only because
   `item_copies.trash_copy` demotes a copy in the same statement that stamps
   it** — honoured since `c5a86db`, and pinned by
   `tests/test_trash_funnel.py::TestTheGeminiN1Contract`, which reds on
@@ -5296,8 +5378,9 @@ python -m pytest tests/test_copies_live_contract.py -q
     all: removing its canonicalisation reds with
     `UNIQUE constraint failed: items.isbn, items.media_type`.
   - **A second defence absorbed it.** Dropping the NOCASE tag dedupe in
-    `archive.py` stayed green, because the same task had switched the create
-    path to `INSERT OR IGNORE`. Neither alone is load-bearing; removing
+    `archive.py` (since F-3 part 1, `archive_apply.py`) stayed green,
+    because the same task had switched the create path to
+    `INSERT OR IGNORE`. Neither alone is load-bearing; removing
     **both** reproduces the `item_tags` primary-key violation. Record the
     mutation as the pair, not as one.
   - **The scenario lacked the state.** Pointing `_retire_kids_book`'s twin
@@ -6369,19 +6452,25 @@ grep -rn "aspect-\[2/3\]" app/templates static/js           # empty: no old spel
   independent POST endpoints, and the portable archive moves cover bytes
   through a third writer. A candidate-level test can pass while one endpoint
   drops the form fields, or while export/import keeps the image and silently
-  clears the metadata that explains it. That is live today: `archive.py`'s
-  export whitelist omits `cover_edition_isbn`/`cover_edition_language`, and all
-  three import paths NULL them.
+  clears the metadata that explains it. That is live today: the archive's
+  export whitelist (`_ITEM_COLUMNS`, `app/services/archive_format.py`) omits
+  `cover_edition_isbn`/`cover_edition_language`, and all three import paths
+  (`_apply_restore`, `_apply_update`, `_apply_create` in
+  `app/services/archive_apply.py`) NULL them through `covers.set_item_cover`,
+  which `_land` calls for each.
 - **Evidence:** plan `cover-editions` review (codex R1/R2, 2026-10-18).
   `b615cfc` added the review-queue pin
   (`test_picking_a_librarything_tile_stores_provenance_and_advances`). The
-  archive gap was deferred, not fixed (`app/services/archive.py:70-79`,
-  `:1741-1745`, `:1785-1789`, `:1925-1929`).
+  archive gap was deferred, not fixed (`app/services/archive_format.py:53-68`).
+  Since `archive-record-savepoint` (`e07eeb8f`) the three import paths decide
+  their cover inside the record and hand a cover step back; the one
+  `covers.set_item_cover` call that writes it is in `archive_apply._land`,
+  after the record's savepoint is released.
 - **Verify:**
 
 ```bash
 grep -n "edition_isbn\|edition_language" app/routers/items_covers.py app/routers/cover_review_actions.py app/routers/items_common.py
-grep -n "cover_edition" app/services/archive.py   # NULL-only hits = archive gap still open
+grep -n "cover_edition_isbn\|cover_edition_language" app/services/archive_*.py   # no hits = archive gap still open
 ```
 
 - **Status:** documented; the archive half is an open follow-up ("portable
@@ -6474,7 +6563,8 @@ python -m pytest tests/test_audits_service.py -q -k "Deleted or Purged"
 
 - **Rule:** decide the portable archive's contract for it explicitly, and say
   it in `docs/upgrading-and-backups.md` either way. `build_archive`'s payload
-  and `_LIBRARY_KEYS` (`app/services/archive.py`) are a closed list; a table
+  (`app/services/archive_export.py`) and `_LIBRARY_KEYS`
+  (`app/services/archive_format.py`) are a closed list; a table
   not named there is silently not carried. A full database backup carrying the
   table (`VACUUM INTO`) is not evidence that the archive does. Carrying a pair
   needs both endpoints mapped to destination ids — the import's `id_map` covers
@@ -6486,7 +6576,7 @@ python -m pytest tests/test_audits_service.py -q -k "Deleted or Purged"
   once for all of them.
 - **Evidence:** codex plan review of `duplicate-audit` (R1, 2026-10-21).
   Deferred; `docs/upgrading-and-backups.md` names the gap (`63ad3bb`).
-- **Verify:** `grep -n "_LIBRARY_KEYS" -A4 app/services/archive.py`, and every
+- **Verify:** `grep -n "_LIBRARY_KEYS" -A4 app/services/archive_format.py`, and every
   relationship table it lacks is named as not carried in
   `docs/upgrading-and-backups.md`'s portable-archive section.
 - **Status:** documented.
@@ -7216,6 +7306,314 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   them, `/tmp` was at 3% and the gate went green (8,561).
 - **Verify:** `df -h /tmp` reads under 80% before a long gate.
 - **Status:** documented. Environmental, so no lint can cover it.
+
+## G184 — When a route accepts a repeated form field that can exceed 1000 values
+
+- **Rule:** read the form in the handler with
+  `await request.form(max_fields=<your cap> + 1)` and catch
+  `starlette.exceptions.HTTPException` whose `detail` starts with
+  "Too many fields". Do not declare the field as a `Form()` parameter. Pin the
+  ceiling with a test that **raises** the cap above 1000 and posts more than
+  1000 fields (it must succeed). A test at the real cap stays green even when
+  the `max_fields` argument is deleted.
+- **Why:** FastAPI parses a `Form()` parameter before the handler runs, at
+  Starlette's default `max_fields=1000`. Inside an app scope, Starlette
+  re-raises its `MultiPartException` as a 400 `HTTPException`, so htmx swaps
+  nothing and the user sees a click that did nothing (G145). The business cap
+  and the parser's field ceiling are two different limits. `CSRFMiddleware`
+  also parses the form at the default when no `X-CSRF-Token` header is sent.
+  That is the plain-HTML-form path only, since htmx always sends the header.
+- **Evidence:** `649201c6` (2026-12-02), bulk Trash restore. Plan review
+  codex-R1 found it. Mutation check: removing `max_fields` left the cap-level
+  tests green and turned the raised-cap test red.
+- **Verify:** `grep -n "max_fields" app/routers/trash.py`
+- **Status:** documented. Lint candidate: refuse `list[...] = Form(` in
+  `app/routers/`.
+
+## G185 — When code needs to know which host opened the socket (a trusted proxy)
+
+- **Rule:** read the socket peer only from `scope["shelf.socket_peer"]` /
+  `scope["shelf.peer_trusted"]`, which the outermost `PeerCapture` stage
+  records **before** it runs uvicorn's `ProxyHeadersMiddleware`
+  (`app/proxy_trust.py`). Never `request.client` (it is the forwarded client by
+  then) and never a header. Keep uvicorn's own server-level rewrite off:
+  `--no-proxy-headers` in `entrypoint.sh` and in the E2E `_boot_server`.
+- **Why:** a server-level rewrite runs before any app code. A request from an
+  address uvicorn trusts (by default `127.0.0.1`) carrying
+  `X-Forwarded-For: <the proxy's address>` would be rewritten first, so the
+  "socket peer" the app records would be forged and the identity header
+  trusted (design D10). Outside Docker the docs make the flag a requirement
+  whenever proxy sign-in is on.
+- **Testing two peers on one machine:** bind the client socket to a second
+  loopback address (`source_address=("127.0.0.2", 0)`); a `127.0.0.1`
+  listener then sees the peer as `127.0.0.2`. Linux only; skip with a named
+  reason where the bind fails (`tests/e2e/header_proxy.py`).
+- **Evidence:** proxy-header-auth T1–T3, T10 (`156d7d3e`, `f17da57e`,
+  `9f3b3867`, `96a4e88b`, 2026-12-02).
+- **Verify:** `grep -n -- "--no-proxy-headers" entrypoint.sh tests/e2e/conftest.py`
+  shows both `exec gosu shelf uvicorn` lines and the `_boot_server` argv.
+- **Status:** documented.
+
+## G186 — When a route outside AuthMiddleware resolves its own session
+
+- **Rule:** call `auth.identify(request)` (through the module, G37), never
+  `get_current_user`, and ask `auth.from_proxy_peer(request)` rather than
+  `request.state.proxy_peer`. `/join/` (`join._session`) is the case today.
+- **Why:** prefixes in `_SKIP_AUTH_PREFIXES` never reach `AuthMiddleware`, so
+  nothing sets `request.state.identity`, `auth_via` or `proxy_peer` there. A
+  route that reads the cookie itself would honour a session the proxy path
+  refuses, and show a signup form to a header-signed-in user (triage R2,
+  copilot-R1). `set_auth_cookie` keys its skip on `from_proxy_peer` for the
+  same reason.
+- **Evidence:** proxy-header-auth T5, T6, T9 (`da3e8f02`, `c9977d7a`,
+  `481ab8dd`, 2026-12-02).
+- **Verify:** `grep -n "get_current_user" app/routers/join.py` prints nothing.
+- **Status:** documented.
+
+## G187 — When a route or task reads items with no user in scope
+
+- **Rule:** decide which audience it serves, and enter the matching scope
+  **around** its `get_db()`. A route for an anonymous visitor (a share page, a
+  public cover) enters `household.public_scope()`. Work that must see every
+  row, such as a sync started by a request, enters `household.user_scope(None)`.
+  A physical read of `items` that serves a person takes
+  `household.visible_sql(alias)`, and its allowlist entry in
+  `scripts/check_items_live.py` carries the matching `[visibility: …]` tag.
+- **Why:** `temp._scope.sees_private` is written once, when the connection
+  opens. With no user and no `public_scope()` it is 1, which is the open
+  default (row 14d): background loops must see private rows, or a sync re-adds
+  an item it cannot see. So a new anonymous route that forgets
+  `public_scope()` serves private items to the whole internet, and nothing
+  fails. In the other direction, a sync run inside a viewer's request scope
+  misses private rows and hits the unique key on adopt (T4: `IntegrityError` on
+  `(household, isbn, media_type)`).
+- **Evidence:** item-visibility T1, T3, T4 (`3847a894`, `c4409a16`,
+  `4b6d1981`, 2026-12-02); each mutation that removed a wrapper went red.
+- **Verify:** `grep -n "public_scope()" app/routers/share.py` lists
+  `share_page` and `share_cover`; `make check-deleted` and
+  `tests/test_visibility_allowlist.py` are green.
+- **Status:** documented.
+
+## G188 — When a keyboard-operated htmx control swaps itself and must keep focus
+
+- **Rule:** a button that swaps its own container (`hx-swap="outerHTML"`) and
+  must keep keyboard focus needs **two** things: a stable `id` (htmx 2 restores
+  focus by id only) **and** `data-busy-keep-enabled`, which exempts it from the
+  busy listener in `static/js/app.js`. Without the second, the listener sets
+  `disabled` on the clicked button before the request; Chromium drops focus
+  from a disabled element, htmx captures no focused id, and focus falls to
+  `<body>` after every keyboard activation. Use the opt-out only on idempotent
+  controls (re-sending the same value is harmless); `aria-busy` is still set.
+- **Why:** the stable id alone looks sufficient and a unit test of the markup
+  passes; only a real-browser keyboard assertion (`to_be_focused` after the
+  swap) sees focus land on `body`.
+- **Evidence:** row 17 slice 1 (reading-life). codex-R6 added stable ids in T3
+  (`613cac30`); T10's keyboard step still went red until the opt-out landed
+  (`56845bd2`, 2026-12-02). Pinned by `tests/e2e/test_rating.py`.
+- **Verify:** `grep -n "data-busy-keep-enabled" static/js/app.js app/templates -r`
+  (expect the listener condition and the rating control's buttons).
+- **Status:** documented. Other self-swapping keyboard controls were not audited.
+
+## G189 — When an E2E test acts on a button right after an htmx swap inserted it
+
+- **Rule:** after a swap, wait for the inserted content to be *bound* before
+  clicking or pressing Enter on it: `expect(page.locator(".htmx-added")).to_have_count(0)`,
+  called after an assertion that proves the swap landed. Asserting the new
+  markup (an `aria-pressed`, a text) is not enough.
+- **Why:** htmx 2.0.4 inserts swapped content at once but processes its
+  `hx-*` attributes in the settle step, on a `settleDelay` timer (20 ms).
+  Inside that window the markup assertions pass and a click does nothing — the
+  request is never sent, and the next `expect_response` times out at 30 s with
+  a healthy server. It is load-sensitive, so it flakes rather than fails.
+- **Evidence:** `tests/e2e/test_rating.py` failed 5/10 at `56845bd2`; with
+  `defaultSettleDelay = 1500` it failed every run; the `_bound(page)` helper
+  made it 16/16 (reading-life diff-fix, 2026-12-02).
+- **Verify:** `grep -n "htmx-added" tests/e2e/test_rating.py`.
+- **Status:** documented; lint candidate. Other E2E files that act inside a
+  just-swapped fragment were not audited; a shared helper in
+  `tests/e2e/conftest.py` would be the follow-up.
+
+## G190 — When pinning an archive refusal that must happen before the record's first write
+
+- **Rule:** an import refusal has two paths, and a pin must reach the one it
+  claims to guard. A record the **plan** already refused arrives at
+  `apply_plan` unpaired and is reported from there; only a record the plan
+  *accepted* reaches the paired path, where the per-record checks run before
+  `get_location_id`: the platform decision in `archive_apply._apply_record`,
+  then `archive_plan._record_preflight` (copies, rating, visibility, the
+  funnel's checks) in `_apply_create` / `_apply_item_update`. To pin the
+  paired path, stage a plan that accepts the record and then change the
+  world before apply: apply a server admin's plan as a non-admin, or delete
+  the platform between plan and apply.
+- **Why:** the obvious pin (a non-admin imports an unknown platform) is
+  refused at plan time, so moving the paired-path check below the location
+  write leaves it green. A refused record then leaves a stray location row,
+  the exact G85 hole the check exists to close.
+- **Evidence:** archive-fidelity T3 (`2973622c`, 2026-12-02): mutation (a)
+  survived until `test_a_create_a_stale_admin_plan_accepted_is_refused_before_its_location`
+  and `test_an_update_whose_platform_vanished_since_the_plan_writes_no_location`
+  were added. T5's restored-row guard had the same shape and needed a
+  `_classify` monkeypatch to be reachable.
+- **Both pins guard the platform refusal, not `_record_preflight`.** Each
+  record is refused by `_platform_decision` in `_apply_record`, which returns
+  before the create/update dispatch. So moving `_record_preflight` below the
+  location write in `_apply_create` or `_apply_item_update` leaves these two
+  green (G108). Other pins hold that order: six tests on the update path
+  (F-3 part 1, T7), and G85's pin for `_record_preflight` above `insert_item`
+  on the create path. A mutation of the paired platform decision in
+  `_apply_record` — let a `refused` action fall through to the dispatch
+  instead of returning — turns both red. Since F-3 part 2 each record runs
+  in a savepoint, so the fall-through record's write failure rolls back:
+  the location is gone and the rewind leaves one error, the funnel's raise
+  in place of the refusal. Counts alone no longer see the mutation; each
+  pin fails on the refusal's own words — the create pin on `"server
+  admin"`, the update pin on its exact `errors` list.
+- **Verify:** `grep -n "stale_admin_plan\|vanished_since_the_plan" tests/test_archive_fidelity.py`,
+  then drop the `return` under `if action == "refused":` in the paired
+  platform block of `app/services/archive_apply.py::_apply_record` (the one
+  after the deselection checks, not the unpaired one under `if record is
+  None:`), clear `__pycache__` (G97), and run both pins: both must fail,
+  each on its message assertion. Restore, clear `__pycache__` again, and
+  both pass.
+- **Status:** documented. Part 1 of F-3 (`archive-split`) moved the paired
+  path into `_apply_record` (the platform refusal) and `_apply_create` /
+  `_apply_item_update` (`_record_preflight`), and kept both pins. The plan's
+  mutations (a)/(b), which moved `_record_preflight`, never reached them;
+  re-aimed at the platform decision in `_apply_record` as (a2)/(b2) at T7,
+  both turned red. Part 2 (`archive-record-savepoint`, T8) runs the paired
+  path inside the record savepoint: under the Verify mutation the update
+  pin went green on counts (plan triage codex-R11), so it now asserts the
+  refusal's exact message, and the mutation reds both pins again.
+
+## G191 — When adding a Browse parameter, or a route-scoped claim about a shared helper
+
+- **Rule:** Browse has two render paths: the scripted `browsePage` root and
+  the native no-JS form and list. A parameter the native form would carry
+  needs a visible result there, or it must stay out of that form. And before
+  calling a change "`/api/scan` only", grep every caller of the function that
+  holds it: `_file_game` is reached from `/api/scan` and from
+  `POST /api/board-games/add`.
+- **Why:** an inert parameter survives a submit and changes nothing on
+  screen; a route-scoped claim about a shared helper is wrong the moment a
+  second route calls it. `/api/v1/items` refuses any name outside `FILTERS`,
+  `sort`, `page` and `per_page` with 422 `invalid_parameter`, so a
+  Browse-only rider is refused there, by design.
+- **Evidence:** households-cross-library plan reviews (2026-12-03): the
+  Codex review found the planned no-JS hidden `all_libraries` input inert
+  (triage R6, landed in T6 `0970f55f`); the Claude review found the
+  board-game pick path (R2, landed in T4 `24f4feeb`).
+- **Verify:** `grep -n "all_libraries" app/templates/browse.html` shows no
+  input inside `<noscript>`; `grep -rn "_file_game(" app/routers/` lists both
+  callers.
+- **Status:** documented.
+
+## G192 — When an outbound HTTP header carries a user-chosen display string
+
+- **Rule:** a header value must be ASCII before httpx will send it. A title
+  with a `·`, an em dash or a non-ASCII library name raises
+  `UnicodeEncodeError` while the request is built, before any POST. Encode
+  it (ntfy accepts an RFC 2047 encoded-word, `=?UTF-8?B?…?=`, in `X-Title`)
+  and send an ASCII value byte-for-byte unchanged.
+- **Why:** a send helper stubbed in a test never builds the header, so every
+  routing test stays green while every real labelled ntfy send fails, and
+  `send_notification` turns the raise into a quiet `False`.
+- **Evidence:** households-notify-routing plan review (codex R1,
+  2026-12-03): `httpx.Request("POST", url, headers={"X-Title": "Shelf ·
+  Riverside: …"})` raised; fixed in T1 `84f2dbee` (`notify._ntfy_title`).
+- **Verify:** `grep -n "_ntfy_title" app/services/notify.py`;
+  `tests/test_notify_routing.py` sends a non-ASCII title through a real
+  `send_notification` against a mocked transport and reads the raw header.
+- **Status:** documented.
+
+## G193 — When a column line in a `MIGRATION_TABLES` CREATE (or a `_COPY_*` key-rebuild text) gets an inline SQL comment
+
+- **Rule:** put a column's NULL meaning (G146) in a Python comment above the
+  migration entry or a `--` line above the CREATE, never as an inline `--`
+  comment on the column line itself.
+- **Why:** `tests/conftest.py::bootstrap_sql_before` strips later columns out of
+  the bootstrap CREATE with regexes that end at the column's comma. An inline
+  comment after the comma (or a comma inside the comment) leaves a fragment
+  behind, and every legacy fixture built from that CREATE breaks or silently
+  keeps the column it was meant to lack (G98).
+- **Evidence:** households-borrow-requests plan review R5 / gemini-R5
+  (2026-12-03); T1 `5961076d` kept the `borrowers.user_id` line comment-free in
+  all three copies.
+- **Verify:** `grep -n "user_id INTEGER REFERENCES users(id) ON DELETE SET NULL" app/database.py`
+  shows no `--` on those lines; `tests/test_borrow_requests_migration.py`
+  pins the fixtures that predate the column.
+- **Status:** documented.
+
+## G194 — When an archive preview and its apply resolve the same rows by name
+
+- **Rule:** the preview and the apply call one resolver. For borrowers that is
+  `archive_plan.resolve_borrower`, with `borrower_key` as the fold. The fold is
+  SQLite's `NOCASE`, which folds ASCII `A–Z` only, never Python's `casefold()`.
+  Both sides claim rows by row id. The preview also adds each row it would
+  create under a provisional id, so later names in the same archive see it.
+- **Why:** `NOCASE` and `casefold()` disagree on non-ASCII names (`Élodie`
+  and `élodie`). A preview that claims by name and an apply that claims by row
+  id disagree even on ASCII case twins. Either way the preview names rows that
+  apply never creates, and the user approves an import that does something else.
+  `_location_fold` already existed for the same reason on locations.
+- **Evidence:** households-borrow-requests diff review codex-B1 and gemini-F3
+  (2026-12-03). Preview predicted `Sam (2) (2)` and apply created nothing;
+  preview predicted `élodie (2)` and apply created `élodie`. Fixed in `1ca57be2`.
+- **Verify:** `grep -n "resolve_borrower" app/services/archive_apply.py`
+  finds the call. `tests/test_archive_borrow_links.py::test_the_preview_claims_rows_as_apply_does_across_ascii_case_twins`
+  and `test_the_preview_folds_ascii_only_as_apply_does` pin it.
+- **Status:** documented.
+
+## G195 — When a page renders free text a user typed, up to a length limit
+
+- **Rule:** give the element a wrap rule that breaks a single word as long as
+  the limit (`wrap-anywhere`). Pin it with an E2E test that renders an unbroken
+  value at the maximum length and asserts
+  `document.documentElement.scrollWidth <= clientWidth` at 390 px and 1280 px.
+- **Why:** a `maxlength` limits characters, not width. `whitespace-pre-line`
+  keeps the user's line breaks but still lets one long unbroken word run off
+  the page. A unit test cannot see layout, and G43's seam arithmetic does not
+  apply to a word with no break points.
+- **Evidence:** households-borrow-requests diff review codex-B2 (2026-12-03).
+  A valid 500-character note made a 390 px page scroll 5353 px. Fixed in `1ca57be2`.
+- **Verify:** `grep -c wrap-anywhere app/templates/borrow_requests.html app/templates/borrowing.html`.
+  `tests/e2e/test_borrow_requests.py::test_an_unbroken_500_character_note_and_reply_never_widen_the_page`.
+- **Status:** documented.
+
+## G196 — When a notification about an item goes to someone other than the actor
+
+- **Rule:** read every field the message carries under the recipient's
+  visibility, not the actor's. If the recipient may be a viewer, add
+  `visibility <> 'private'` to the read, or do it inside
+  `household.public_scope()`. When the read finds nothing, send the generic
+  fallback ("an item").
+- **Why:** `temp._scope.sees_private` belongs to the connection that runs the
+  write (G187), and an owner's or member's connection sees private items. A
+  stale form can still finish an authorized action after the item was hidden
+  and renamed. The message then carries data the recipient can no longer see.
+- **Evidence:** households-borrow-requests diff review codex-B3, claude-m1 and
+  gemini-F1 (2026-12-03). A decline sent the requester `SECRET TITLE —
+  declined: no`. Fixed in `1ca57be2`.
+- **Verify:** `grep -n "SELECT title FROM items_live" app/services/borrow_requests.py`
+  shows the visibility predicate.
+  `tests/test_borrow_request_notify.py::TestDecision::test_a_decline_never_carries_a_title_made_private_since`.
+- **Status:** documented.
+
+## G197 — When an invariant says a name match must never reach some row
+
+- **Rule:** grep every path that finds or creates that row by name, the
+  hand-typed routes included, and fix them together. `INSERT OR IGNORE … (name, …)`
+  is a name match that reports success. Mark the protected row wherever a
+  person picks it from a list.
+- **Why:** the plan review found the archive import's name match against an
+  account-linked borrower and fixed it. `POST /api/borrowers` had the same
+  shape: adding "Vic" for a neighbour was a silent no-op when the account's
+  borrower was already "Vic", so the neighbour's loan then showed on the
+  account's Borrowing page.
+- **Evidence:** households-borrow-requests diff review claude-m2 (2026-12-03).
+  Fixed in `1ca57be2` with the suffix walk in `create_borrower` and the
+  "(Shelf account)" label in the lend selects.
+- **Verify:** `tests/test_checkouts.py::TestBorrowers::test_a_name_held_by_an_account_linked_borrower_takes_the_suffix`.
+- **Status:** documented.
 
 ## Graveyard
 

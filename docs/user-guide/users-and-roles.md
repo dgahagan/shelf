@@ -16,8 +16,8 @@ are looking at. Someone can own one library and only view another.
 | Role | Can |
 |---|---|
 | **Owner** | Everything a member can, plus: the library's members, invites and name (account menu → **Sharing**); locations, borrowers and tags (rename, scope, delete) in Settings; the owner-only Browse bulk actions (Move, Change type, Set status, wishlist, Set series, Set language); **find and merge duplicate records**; CSV import and the portable archive; public share links; the maintenance sweeps (retry covers, backfill synopses, re-run values); **delete permanently and empty expired Trash**; delete an audit |
-| **Member** | Add / edit items, delete them to Trash and restore them from Trash, all scan modes, covers, lend and return, apply tags (one item or a Browse selection) |
-| **Viewer** | Browse, search, Series, Stats, Store Mode, set their own status on an item (read, watched, played), export CSV (without the items in Trash) |
+| **Member** | Add / edit items, delete them to Trash and restore them from Trash, all scan modes, covers, lend and return, approve or decline [borrow requests](lending.md#borrow-requests), apply tags (one item or a Browse selection), [mark items private](#private-items) (one item or a Browse selection) |
+| **Viewer** | Browse, search, Series, Stats, Store Mode, set their own status (read, watched, played) and rating on an item, [ask to borrow](lending.md#borrow-requests) an item, export CSV (without the items in Trash). A viewer never sees an item marked [private](#private-items) |
 
 Before libraries existed, Shelf had one global role per account. An upgrade
 maps each account's old role onto the first library:
@@ -33,7 +33,9 @@ cover** — are for members and owners; a viewer doesn't see them on the item
 page at all. The same goes for **Lend** / **Check in** and **Push to
 Hardcover** on the item page, the Series page's rename, merge and disband
 actions, and Discover's add-to-wishlist buttons: viewers get the read-only
-view of each, with the loan context and the Series list still shown.
+view of each, with the loan context and the Series list still shown. In
+place of **Lend**, a viewer sees **Request to borrow** on an item the library
+owns and has not lent out, while Lending is on.
 
 **Trash** (account menu → Library) is for members and owners. Both can
 restore; only an owner sees **Delete permanently**, **Empty expired** and the
@@ -42,6 +44,71 @@ cannot delete, so they have no Trash.
 
 Every library always has at least one owner. Shelf refuses to demote, remove
 or delete its last one.
+
+## Private items
+
+An owner or member can hide an item from the library's viewers. On the item's
+edit page, set **Who can see this item** to **Owners and members only**. To
+mark many items at once, select them in Browse and use **Visibility** in the
+bulk bar. Set it back to **Everyone in this library** to show the item again.
+
+A private item is hidden from:
+
+- the library's viewers;
+- [public share links](sharing.md);
+- [API tokens](#the-account-page), whoever made the token. An owner's token
+  does not see it either;
+- searches and scans made from another library, whoever makes them. An owner
+  of both libraries sees it only after switching to its library. See
+  [Libraries & members → What your other libraries show](libraries-and-sharing.md#what-your-other-libraries-show).
+
+Owners and members see a private item everywhere they see other items in its
+library. The item page and the Browse card and row show a **Private** badge.
+
+For a viewer, the item does not exist. It is missing from Browse, search,
+Series, Stats, Store Mode, CSV export and the API, and every count a viewer
+sees leaves it out. Its item page sends the viewer to Browse, the same as a
+deleted item does, and its cover does not load.
+
+Every item starts as visible to everyone in its library. Scanning, adding,
+every import other than the portable archive, and the Audiobookshelf, Komga
+and RomM syncs never make an item private. An owner or member does, by hand,
+and an owner's portable archive import does when the archive marks the item
+private.
+**The portable archive records which items are private**, so a library moved
+to a new server with one keeps them private, and an import never makes a
+private item visible. CSV export does not record it: a library moved with a
+CSV arrives with every item visible. See
+[Import & export → Portable archive](import-and-export.md#portable-archive).
+
+What marking an item private does **not** hide:
+
+- **Names that belong to the library.** A tag name, a location name, a
+  watched series and its Upcoming releases, or a periodical's publication
+  title can still show to a viewer when only private items use it. The item itself
+  stays hidden.
+- **Stored library totals.** The value history on Stats is a library total
+  that Shelf stores, and it includes private items. A series' Hardcover counts
+  on the Series page are stored for the library too: a viewer sees the numbers
+  an owner's or member's **Check completeness** wrote. A viewer can still
+  check a series, but their check does not change the stored counts.
+- **Copies already on a device.** Store Mode keeps an offline copy of the
+  catalog. A device that fetched it while the item was visible keeps the item
+  until its next refresh. A Store Mode result already on screen keeps the
+  title until the page reloads.
+- **Notifications.** The reminder and alert loops read the whole library, so
+  a loan reminder, price alert or release alert can name a private item.
+  Shelf chooses personal URLs only from the library's owners and members: a
+  price or release digest goes to each of their own URLs, and a loan reminder
+  to the lender's own URL only while the lender is an owner or member of that
+  library. The shared server-wide URL gets a library's notifications only
+  when a server admin is an owner or member of that library. Server admins
+  manage that URL, and who can read the ntfy topic or webhook behind it is up
+  to that destination — on a server with several server admins, one who is
+  not in the library may still read it.
+- **The badge's reach.** Only the item page and Browse show the **Private**
+  badge. Home, Series, Stats, Duplicates and Trash show a private item to
+  owners and members with no badge.
 
 ## Server admins
 
@@ -84,9 +151,22 @@ each one belongs to and the role in each. From here a server admin can:
   refuses when they are the last owner of a library, or the last server admin,
   and you cannot delete your own account. Deleting a user doesn't touch any
   catalog: an item stays in its library whoever added it. It does delete
-  that user's API tokens, their reading status, dates and history, and their
-  saved Hardcover token and notification URL. Loans they made stay, with no
-  lender recorded.
+  that user's API tokens, their reading status, dates, ratings and history, and their
+  saved Hardcover token and notification URL, and the borrow requests they
+  made. Loans they made stay, with no lender recorded. A loan to them stays
+  too, under the borrower's name, with no account linked.
+
+**Sign-in by your proxy.** When an authenticating proxy (Authelia,
+Authentik) signs people in, it names each person in a header, and Shelf signs
+them in as the account with that username, ignoring case. That account is an
+ordinary account: its libraries and roles come from its memberships, as after
+a password sign-in. Shelf never creates an account from the header, so create
+it here first, with the username the proxy sends. A server admin is signed in
+by the header only when the server sets `SHELF_PROXY_AUTH_ADMINS`; otherwise
+a server admin signs in directly on Shelf's own port. Through the proxy, an
+invite link never creates an account: create the account here, then the person
+opens the invite and accepts it. See
+[Sign-in by your proxy](../https-and-reverse-proxy.md#sign-in-by-your-proxy-authelia-authentik).
 
 A person's **role in a library** is not changed here. The library's owner
 changes it on that library's **Sharing** page. To give an existing account
@@ -102,8 +182,10 @@ Every user changes their **own** display name, password and language on the
 [Account page](#the-account-page), from the account menu in the nav. The
 menu's trigger shows your name and the library you are looking at, and the panel opens with your name and your role in that library,
 so it is always clear which account and which library you are in. Its entries
-are **Account** (the Account page), **Libraries**, **Sharing** (owners
-only), **Keyboard Shortcuts**, a **Library** group (Trash, Labels and Audits
+are **Account** (the Account page), **Libraries**,
+[**Borrowing**](lending.md#the-borrowing-page) (your own borrow requests and
+loans, while Lending is on), **Sharing** (owners only), **Keyboard
+Shortcuts**, a **Library** group (Trash, Labels, Audits and Borrow requests
 for members and owners, Duplicates for owners), **Administration**
 (**Settings** for owners and server admins, **Logs** for server admins) and
 **Sign out**. When you belong to more than one library, the menu also lists
@@ -133,9 +215,13 @@ belongs to a library.
   work on the library you are looking at, with your own token. Owners also
   find them on the Hardcover card in Settings.
 - **Notifications** — your own ntfy topic or webhook URL, with **Test**,
-  **Save** and **Remove**. Overdue reminders for the loans you make go here.
+  **Save** and **Remove**. Overdue reminders for the loans you make go here,
+  and so do the price-drop and new-release digests and the new borrow
+  requests of every library you own or are a member of. The answer to a
+  borrow request you made comes here too, and never to the server-wide URL.
   Only an owner or member of some library sees this section: a viewer cannot
-  lend. While Lending is off, the section says no reminders are sent. See [Lending → Reminders](lending.md#reminders).
+  lend. A person who is a viewer everywhere sees the answer to a request on
+  their Borrowing page instead. While Lending is off, the section says no reminders are sent. See [Lending → Reminders](lending.md#reminders).
 
 The Hardcover token and the notification URL are stored encrypted and are
 never shown again after you save them.
@@ -144,7 +230,9 @@ With the API tokens feature on, the Account page also has an **API tokens**
 section, for every role. A token lets a dashboard or script read `/api/v1/`. It
 is read-only, it never acts above **viewer** whatever your role, it reads only
 the library you were looking at when you made it, and it is shown once, when
-you create it. A password or role change does not end a token; revoke it from
+you create it. A token never sees an item marked
+[private](#private-items), even when an owner or member made it. A password
+or role change does not end a token; revoke it from
 the same section. A token stops working if you leave its library. See
 [Homelab integration](../homelab-integration.md).
 
@@ -156,6 +244,11 @@ you're active, so a device you use regularly stays logged in. **Log out**
 from the account menu; to force every device out, change your password.
 Restoring a database backup also signs every device out.
 Login attempts are rate-limited per IP.
+
+A sign-in by your proxy sets no session cookie. Shelf reads the proxy's
+header on every request instead, so signing out of the proxy signs you out of
+Shelf at once. **Sign out** in Shelf clears its cookies but does not end the
+proxy's session: the next page you open signs you in again.
 
 A role change takes effect on your next click, with no sign-out. So does
 being removed from a library.
@@ -173,11 +266,13 @@ load" without touching `docker compose logs`.
 Your login, display name, password, language and API tokens, your Hardcover
 account and notification URL, and which libraries you belong to.
 
-Inside a library, your **reading status, start and finish dates, and reading
-history** are your own. When you mark a book read, the other members still
-see their own status for it. Browse's status filter and counts, Stats,
-wrap-ups and the API all show yours, and Browse's bulk **Set status** sets
-yours only.
+Inside a library, your **reading status, start and finish dates, rating and
+reading history** are your own. When you mark a book read or rate it, the
+other members still see their own status and rating for it. Browse's status
+and rating filters, its status counts, Stats, wrap-ups and the API all show
+yours, and Browse's bulk **Set status** sets yours only.
 
 Everything else in a library is shared by its members: the items, their
-copies, tags, the wishlist, locations, loans and series.
+copies, tags, the wishlist, locations, loans and series. The one exception is
+an item marked [private](#private-items): its library's viewers do not see
+it.

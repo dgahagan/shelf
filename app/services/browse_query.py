@@ -24,6 +24,7 @@ SORT_OPTIONS = {
     "author": ("Author", "i.authors COLLATE NOCASE ASC, i.title COLLATE NOCASE ASC"),
     "year_desc": ("Year (Newest)", "(i.publish_year IS NULL), i.publish_year DESC, i.title COLLATE NOCASE ASC"),
     "year_asc": ("Year (Oldest)", "(i.publish_year IS NULL), i.publish_year ASC, i.title COLLATE NOCASE ASC"),
+    "rating": ("Your Rating", "(i.rating IS NULL), i.rating DESC, i.title COLLATE NOCASE ASC"),
 }
 
 # A search string longer than this is cut, so a pasted essay cannot become a

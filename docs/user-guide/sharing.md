@@ -15,7 +15,13 @@ server.
 | **Collection** | Your owned items, same fields. For "what do you have?" |
 
 What a link **never** shows: locations, loans, values, notes, ISBNs, tags,
-reading status, or anything about users. It's a cover wall with titles.
+reading status, ratings, or anything about users. It's a cover wall with titles.
+
+A link never shows an item marked
+[**Owners and members only**](users-and-roles.md#private-items) either. The
+item is missing from the list and from the count, and its cover does not load
+through the link. That holds whoever opens the link, even an owner who is
+signed in.
 
 ## Properties
 
@@ -23,8 +29,8 @@ reading status, or anything about users. It's a cover wall with titles.
 - Pages are `noindex` so search engines skip them, and rate-limited per IP.
 - Covers on a shared page come through the link itself
   (`/share/<token>/cover/<id>`), and only for items the link shows. A link
-  cannot fetch the cover of anything outside its list, an item in Trash, or
-  any other cover in your library — those stay behind sign-in. The cover
+  cannot fetch the cover of anything outside its list, an item in Trash, a
+  private item, or any other cover in your library — those stay behind sign-in. The cover
   requests do not count against the page's rate limit, so a long page loads
   every cover.
 - **Revoke** any link from the same card; the URL dies immediately. Create a

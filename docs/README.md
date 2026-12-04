@@ -39,7 +39,7 @@ New here? Start with **[Installation](installation.md)**, then
 | [Copy labels](user-guide/labels.md) | Barcodes for individual copies: assigning codes, printing Avery label sheets, what each Scan mode does with one |
 | [Audits](user-guide/audits.md) | Shelf and whole-library audits from Scan → Inventory: the report, marking copies missing, what clears a mark |
 | [Series](user-guide/series.md) | Series page, gaps, Hardcover completeness checks, release radar (watched series, upcoming releases), rename/merge/disband |
-| [Lending](user-guide/lending.md) | Borrowers, Lend/Return modes, overdue tracking, reminder notifications |
+| [Lending](user-guide/lending.md) | Borrowers, Lend/Return modes, borrow requests and the Borrowing page, overdue tracking, reminder notifications |
 | [Wishlist & Store Mode](user-guide/wishlist-and-store-mode.md) | Building a wishlist; price alerts; the offline bookstore PWA |
 | [Sharing (public links)](user-guide/sharing.md) | Public read-only wishlist and collection links |
 | [Stats & valuation](user-guide/stats-and-valuation.md) | Stats dashboard, ISBNdb valuation, the insurance report, display currency |

@@ -698,6 +698,78 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
                AND m.user_id = (SELECT MIN(id) FROM users
                                 WHERE is_server_admin = 1))"""),
     (100, "Copy the reading log to every library member", _copy_reading_log_step),
+    # External sign-in identities. Its MIGRATION_TABLES copy is identical; on
+    # a fresh install this creates the table during `_backfill_versions`
+    # (a REFERENCES to a not-yet-created `users` is legal in SQLite).
+    (101, "Add user identities",
+     """CREATE TABLE IF NOT EXISTS user_identities (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    issuer       TEXT NOT NULL,
+    subject      TEXT NOT NULL,
+    created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    last_used_at TEXT,
+    UNIQUE (issuer, subject),
+    UNIQUE (user_id, issuer)
+)"""),
+    # Reading life: a personal rating, 1-10 half-stars (7 = 3½ stars), NULL
+    # unrated. Two entries, one statement each (bootstrap_sql_before strips
+    # only the first ALTER in an entry). user_item_state's column comes
+    # first so the schema never holds a personal `items` column without its
+    # `user_item_state` twin, which `items_live` reads in its place. The
+    # `items` column is the frozen twin: the view needs it to place the
+    # column, and nothing writes it (`item_write._pop_personal`).
+    # Migration-only like `visibility` (89), so a fresh install gets it here.
+    (102, "Add user_item_state rating",
+     "ALTER TABLE user_item_state ADD COLUMN rating INTEGER"),
+    (103, "Add items rating",
+     "ALTER TABLE items ADD COLUMN rating INTEGER"),
+    # Borrow requests between libraries (Households 3, slice 2). 104-107 are
+    # numbered entries *as well as* MIGRATION_TABLES copies, identical, as 95,
+    # 96 and 101 are. On a fresh install 104 runs in this loop before `users`,
+    # `items` and `checkouts` exist; SQLite allows the forward references.
+    # One statement per entry: the runner executes each entry once.
+    # The table is a direct tenant table: `household_id` is the item's
+    # library, stamped at insert. `status` carries the state, and no NULL
+    # does (G146): `decided_by` NULL on a decided row means the decider's
+    # account was deleted, and `checkout_id` NULL on an approved row means
+    # the loan row was deleted. Nothing else.
+    (104, "Add borrow requests",
+     """CREATE TABLE IF NOT EXISTS borrow_requests (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id  INTEGER NOT NULL,
+    item_id       INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    requester_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status        TEXT NOT NULL DEFAULT 'pending'
+                  CHECK (status IN ('pending','approved','declined','cancelled')),
+    note          TEXT,
+    reply         TEXT,
+    decided_by    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    decided_at    TEXT,
+    checkout_id   INTEGER REFERENCES checkouts(id) ON DELETE SET NULL,
+    created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+)"""),
+    # One pending request per (item, requester); a decided row frees the slot.
+    (105, "Add borrow requests pending key",
+     "CREATE UNIQUE INDEX IF NOT EXISTS idx_borrow_requests_pending "
+     "ON borrow_requests(item_id, requester_id) WHERE status = 'pending'"),
+    (106, "Add borrow requests household index",
+     "CREATE INDEX IF NOT EXISTS idx_borrow_requests_household "
+     "ON borrow_requests(household_id, status)"),
+    (107, "Add borrow requests requester index",
+     "CREATE INDEX IF NOT EXISTS idx_borrow_requests_requester "
+     "ON borrow_requests(requester_id)"),
+    # The account a borrower stands for, if any. NULL means no account is
+    # linked, and nothing else (G146): deleting the account unlinks the
+    # borrower and keeps the borrower and its loans. Added by ALTER, not a
+    # rebuild (G178). In MIGRATION_TABLES and _COPY_BORROWERS_NEW it sits
+    # after created_at and before the UNIQUE table constraint; in
+    # _COPY_BORROWERS_OLD it is the last column. No inline SQL comment on
+    # the line in any copy: bootstrap_sql_before's strip regexes stop at the
+    # first comma.
+    (108, "Add borrowers user",
+     "ALTER TABLE borrowers ADD COLUMN user_id INTEGER "
+     "REFERENCES users(id) ON DELETE SET NULL"),
 )
 
 MIGRATION_TABLES = """
@@ -745,6 +817,7 @@ CREATE TABLE IF NOT EXISTS user_item_state (
     date_finished          TEXT,
     hardcover_user_book_id INTEGER,
     updated_at             TEXT NOT NULL DEFAULT (datetime('now')),
+    rating                 INTEGER,
     PRIMARY KEY (user_id, item_id)
 );
 CREATE INDEX IF NOT EXISTS idx_user_item_state_item ON user_item_state(item_id);
@@ -800,6 +873,7 @@ CREATE TABLE IF NOT EXISTS borrowers (
     name       TEXT NOT NULL,
     household_id INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
     UNIQUE(household_id, name)
 );
 
@@ -1170,6 +1244,45 @@ CREATE TABLE IF NOT EXISTS api_tokens (
     created_at   TEXT NOT NULL DEFAULT (datetime('now')),
     household_id INTEGER REFERENCES households(id) ON DELETE CASCADE
 );
+
+-- External sign-in identities: one provider account (issuer, subject) per
+-- Shelf user per issuer. Server-wide like users. Also created by migration
+-- 101 for upgrades. Not in the portable archive (G147). find_user in
+-- app/services/identities.py is the only lookup the sign-in path may use.
+CREATE TABLE IF NOT EXISTS user_identities (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    issuer       TEXT NOT NULL,
+    subject      TEXT NOT NULL,
+    created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    last_used_at TEXT,
+    UNIQUE (issuer, subject),
+    UNIQUE (user_id, issuer)
+);
+
+-- Borrow requests between libraries: a member of one library asks another
+-- library for one of its items. A direct tenant table; household_id is the
+-- item's library. Also created by migrations 104-107 for upgrades, which
+-- this copy must equal. status carries the state and no NULL does (G146):
+-- decided_by NULL on a decided row means the decider's account was deleted,
+-- checkout_id NULL on an approved row means the loan row was deleted.
+CREATE TABLE IF NOT EXISTS borrow_requests (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id  INTEGER NOT NULL,
+    item_id       INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    requester_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status        TEXT NOT NULL DEFAULT 'pending'
+                  CHECK (status IN ('pending','approved','declined','cancelled')),
+    note          TEXT,
+    reply         TEXT,
+    decided_by    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    decided_at    TEXT,
+    checkout_id   INTEGER REFERENCES checkouts(id) ON DELETE SET NULL,
+    created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_borrow_requests_pending ON borrow_requests(item_id, requester_id) WHERE status = 'pending';
+CREATE INDEX IF NOT EXISTS idx_borrow_requests_household ON borrow_requests(household_id, status);
+CREATE INDEX IF NOT EXISTS idx_borrow_requests_requester ON borrow_requests(requester_id);
 """
 
 # The tables MIGRATION_TABLES creates, matched by exact name in
@@ -1263,13 +1376,15 @@ _COPY_BORROWERS_OLD = """CREATE TABLE IF NOT EXISTS borrowers (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     name       TEXT NOT NULL UNIQUE,
     household_id INTEGER NOT NULL DEFAULT 1,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL
 );"""
 _COPY_BORROWERS_NEW = """CREATE TABLE IF NOT EXISTS borrowers (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     name       TEXT NOT NULL,
     household_id INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
     UNIQUE(household_id, name)
 );"""
 
@@ -1943,21 +2058,34 @@ def after_commit(conn, callback) -> None:
         hooks.append(callback)
 
 
+def commit_hook_pending(conn, callback) -> bool:
+    """Whether `callback` is registered and waiting for `conn`'s commit.
+
+    False once it has run, once a `rollback()` has dropped it, and on a
+    connection `get_db()` did not open. A writer that gathers several calls of
+    one transaction into one callback asks this to tell "same transaction" from
+    "a new one".
+    """
+    return callback in (getattr(conn, "_after_commit", None) or ())
+
+
 # Direct tenant tables other than items: each carries `household_id` and gets
 # a `<table>_live` view in get_db() (Households 1a, T6).
 _DIRECT_TENANT_TABLES = (
     "locations", "tags", "borrowers", "series_meta", "share_links",
     "release_watches", "audit_sessions", "valuation_history", "scan_log",
-    "periodical_publications",
+    "periodical_publications", "borrow_requests",
 )
 
 
 def _items_live_sql(conn: sqlite3.Connection) -> str:
     """The body of the `items_live` view for this connection.
 
-    Two jobs. The soft-delete and household seam: live rows of this
-    connection's household only. And the personal-state seam (Households 2b,
-    D4): the four `household.PERSONAL_ITEM_COLUMNS` are the scope user's row
+    Three jobs. The soft-delete and household seam: live rows of this
+    connection's household only. The visibility seam (row 14d): a `private`
+    row only where `_scope.sees_private` is 1 (`household.visible_sql`). And
+    the personal-state seam (Households 2b,
+    D4): the `household.PERSONAL_ITEM_COLUMNS` are the scope user's row
     in `user_item_state`, under the column's own name and in the column's own
     place, so every reader of `items_live` reads its own user's status with no
     edit at the call site. With no user in scope they read NULL: the share
@@ -1983,6 +2111,19 @@ def _items_live_sql(conn: sqlite3.Connection) -> str:
     migration 95 — the body is the pre-2b `SELECT *`. Until then the frozen
     columns are the only state there is. A view's body is resolved at use,
     not at creation, so that text is safe before `items` exists too.
+
+    Both bodies take the visibility predicate unconditionally, though
+    `items.visibility` arrives only with migration 89. That is safe for the
+    same reason: the column is resolved when the view is read, and nothing
+    reads `items_live` on a connection whose `items` lacks it — no migration
+    step reads the view, and the boot connection rebuilds it after the
+    migrations (`_rebuild_items_live`).
+
+    `sees_private` defaults to 1 (no user and no `public_scope()`) on
+    purpose: background work, migrations and the boot connection must see
+    every row, or a sync would re-create an item it cannot see. Every request
+    that serves a person scopes a user or `public_scope()`, and reads 0 where
+    it may not see private items (`app/household.py`).
     """
     columns = []
     if conn.execute(
@@ -1992,7 +2133,8 @@ def _items_live_sql(conn: sqlite3.Connection) -> str:
     if not columns:
         return (
             "SELECT * FROM items WHERE deleted_at IS NULL "
-            f"AND household_id = {household.SCOPE_SQL}"
+            f"AND household_id = {household.SCOPE_SQL} "
+            f"AND {household.visible_sql('items')}"
         )
     personal = set(household.PERSONAL_ITEM_COLUMNS)
     select = ", ".join(
@@ -2003,7 +2145,8 @@ def _items_live_sql(conn: sqlite3.Connection) -> str:
     )
     return (
         f"SELECT {select} FROM items i "
-        f"WHERE i.deleted_at IS NULL AND i.household_id = {household.SCOPE_SQL}"
+        f"WHERE i.deleted_at IS NULL AND i.household_id = {household.SCOPE_SQL} "
+        f"AND {household.visible_sql('i')}"
     )
 
 
@@ -2051,11 +2194,16 @@ def get_db():
     # VACUUM INTO backup and make it unrestorable. `c.*` rather than a column
     # list, so a later ALTER TABLE item_copies needs no change here. Resolved
     # at use, not at creation, so this is safe before SCHEMA has run.
+    #
+    # It takes the item visibility predicate on its items join (row 14d), so a
+    # private item's copies are hidden wherever the item is. Same open default
+    # as items_live: sees_private is 1 with no user in scope, on purpose.
     conn.execute(
         "CREATE TEMP VIEW IF NOT EXISTS copies_live AS "
         "SELECT c.* FROM item_copies c JOIN items i ON i.id = c.item_id "
         "WHERE c.deleted_at IS NULL AND i.deleted_at IS NULL "
-        f"AND i.household_id = {household.SCOPE_SQL}"
+        f"AND i.household_id = {household.SCOPE_SQL} "
+        f"AND {household.visible_sql('i')}"
     )
     # The tenant views (Households 1a). One per tenant table, each scoped to
     # this connection's household through `temp._scope`, so a connection with
@@ -2070,18 +2218,24 @@ def get_db():
             f"SELECT * FROM {table} WHERE household_id = {household.SCOPE_SQL}"
         )
     # Inherited: a loan belongs to its item's household, trashed item or not.
+    # A private item's loans are hidden where the item is (row 14d, R5), so a
+    # loan list cannot name it; the same open default applies.
     conn.execute(
         "CREATE TEMP VIEW IF NOT EXISTS checkouts_live AS "
         "SELECT c.* FROM checkouts c JOIN items i ON i.id = c.item_id "
-        f"WHERE i.household_id = {household.SCOPE_SQL}"
+        f"WHERE i.household_id = {household.SCOPE_SQL} "
+        f"AND {household.visible_sql('i')}"
     )
     # Global rows, visible where at least one of this household's items uses
-    # them. Authors stay global: an author is not a household's.
+    # them. Authors stay global: an author is not a household's. Only a
+    # visible item counts as a use (row 14d, R5): an author whose every item
+    # here is private is hidden where those items are.
     conn.execute(
         "CREATE TEMP VIEW IF NOT EXISTS authors_live AS "
         "SELECT a.* FROM authors a WHERE EXISTS ("
         "SELECT 1 FROM item_authors ia JOIN items i ON i.id = ia.item_id "
-        f"WHERE ia.author_id = a.id AND i.household_id = {household.SCOPE_SQL})"
+        f"WHERE ia.author_id = a.id AND i.household_id = {household.SCOPE_SQL} "
+        f"AND {household.visible_sql('i')})"
     )
     # The household scope (Households 1a): the ambient household, copied into
     # this connection's TEMP `_scope` once, now. A `household_scope()` entered

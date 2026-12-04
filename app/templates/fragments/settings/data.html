@@ -402,8 +402,9 @@
                             {{ _('Duplicate matching:') }} <span x-text="basisNote()"></span>{{ _('. Title/author matches are a heuristic.') }}
                         </p>
                         <p class="text-shelf-muted mt-1" x-show="payloadNote()" x-text="payloadNote()"></p>
+                        <p class="text-xs text-shelf-muted mt-1" x-show="platformsNote()" x-text="platformsNote()"></p>
                         <p class="text-xs text-shelf-error mt-1" x-show="plan.summary.errors.length > 0">
-                            <span x-text="plan.summary.errors.length"></span> {{ _("item(s) can't be imported and will be skipped.") }}
+                            <span x-text="plan.summary.error_count || plan.summary.errors.length"></span> {{ _("item(s) can't be imported and will be skipped.") }}
                         </p>
                     </div>
 
@@ -480,7 +481,7 @@
                                 <span> {{ _('· Covers replaced:') }} <span x-text="importResult.covers_replaced"></span></span>
                             </template>
                             <template x-if="importResult.errors && importResult.errors.length > 0">
-                                <span class="text-shelf-error"> {{ _('· Errors:') }} <span x-text="importResult.errors.length"></span></span>
+                                <span class="text-shelf-error"> {{ _('· Errors:') }} <span x-text="importResult.error_count || importResult.errors.length"></span></span>
                             </template>
                         </p>
                     </template>

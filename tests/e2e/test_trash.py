@@ -15,6 +15,7 @@ new page constructor call, and `assert_page_clean` runs on every page before
 its context closes.
 """
 import sqlite3
+from urllib.parse import parse_qs, urlparse
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -82,10 +83,10 @@ def _csrf_headers(page):
     return {"X-CSRF-Token": page.evaluate("() => window.csrfToken()")}
 
 
-def _login(browser, base, credentials):
+def _login(browser, base, credentials, **context_kwargs):
     """New context logged in as `credentials`; caller closes the context and
     calls `assert_page_clean` on the returned page before doing so."""
-    ctx = browser.new_context()
+    ctx = browser.new_context(**context_kwargs)
     pg = attach_page_guard(ctx.new_page())
     pg.goto(f"{base}/login")
     pg.fill("input[name=username]", credentials["username"])
@@ -430,6 +431,214 @@ def test_admin_banner_appears_dismisses_and_reappears_on_a_new_expired_row(
             "2 items in Trash have been there longer than your retention window."
         )
 
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+
+
+# ---------------------------------------------------------------------------
+# 5-7. Bulk restore: select, count, Restore selected.
+# ---------------------------------------------------------------------------
+
+
+def _watch_page(pg):
+    """Collect what `assert_page_clean` does not read (G168): console errors,
+    responses >= 500, and every request to /api/trash/."""
+    seen = {"console": [], "server_errors": [], "trash_requests": []}
+    pg.on(
+        "console",
+        lambda m: seen["console"].append(m.text) if m.type == "error" else None,
+    )
+    pg.on(
+        "response",
+        lambda r: seen["server_errors"].append((r.url, r.status))
+        if r.status >= 500 else None,
+    )
+    pg.on(
+        "request",
+        lambda r: seen["trash_requests"].append(r)
+        if "/api/trash/" in r.url else None,
+    )
+    return seen
+
+
+def _press(pg, testid, tap):
+    loc = pg.locator(f'[data-testid="{testid}"]')
+    if tap:
+        loc.tap()
+    else:
+        loc.click()
+
+
+def _bulk_restore_flow(server_factory, browser, tap, isbn_base, **context_kwargs):
+    server = server_factory()
+    base = server["url"]
+    data_dir = server["data_dir"]
+    credentials = _run_setup_wizard(browser, base)
+
+    ids = [
+        insert_item(
+            data_dir, title=f"Bulk Restore Subject {n}", media_type="book",
+            isbn=f"{isbn_base}{n}", deleted_at=_recent_ish(),
+        )
+        for n in range(3)
+    ]
+
+    ctx, pg = _login(browser, base, credentials, **context_kwargs)
+    try:
+        seen = _watch_page(pg)
+        pg.goto(f"{base}/trash")
+        pg.wait_for_load_state("networkidle")
+
+        count = pg.locator('[data-testid="trash-selected-count"]')
+        restore_btn = pg.locator('[data-testid="trash-restore-selected"]')
+        boxes = pg.locator('[data-testid^="trash-select-item-"]')
+        expect(boxes).to_have_count(3)
+        expect(count).to_have_text("0")
+        expect(restore_btn).to_be_disabled()
+
+        first = pg.locator(f'[data-testid="trash-select-item-{ids[0]}"]')
+        if tap:
+            first.tap()
+        else:
+            first.check()
+        expect(count).to_have_text("1")
+        expect(restore_btn).to_be_enabled()
+
+        _press(pg, "trash-select-clear", tap)
+        expect(count).to_have_text("0")
+        expect(restore_btn).to_be_disabled()
+
+        _press(pg, "trash-select-all", tap)
+        expect(count).to_have_text(str(boxes.count()))
+        for item_id in ids:
+            expect(
+                pg.locator(f'[data-testid="trash-select-item-{item_id}"]')
+            ).to_be_checked()
+
+        seen["trash_requests"].clear()
+        with pg.expect_response(
+            lambda r: r.url.split("?")[0].endswith("/api/trash/items/restore")
+        ):
+            _press(pg, "trash-restore-selected", tap)
+        expect(pg.locator('[data-testid="trash-restored-notice"]')).to_be_visible()
+
+        paths = [urlparse(r.url).path for r in seen["trash_requests"]]
+        bulk = [p for p in paths if p.endswith("/api/trash/items/restore")]
+        assert len(bulk) == 1, paths
+        assert not [
+            p for p in paths
+            if p.endswith("/restore") and not p.endswith("/items/restore")
+        ], paths
+        post = next(
+            r for r in seen["trash_requests"]
+            if urlparse(r.url).path.endswith("/api/trash/items/restore")
+        )
+        assert post.method == "POST"
+        body_ids = set(parse_qs(post.post_data or "").get("item_id", []))
+        assert {str(i) for i in ids} <= body_ids
+
+        for item_id in ids:
+            expect(
+                pg.locator(f'[data-testid="trash-item-row-{item_id}"]')
+            ).to_have_count(0)
+        expect(pg.locator('[data-testid="trash-items"]')).to_have_count(0)
+
+        for n, item_id in enumerate(ids):
+            resp = pg.goto(f"{base}/item/{item_id}")
+            assert resp is not None and resp.status == 200
+            expect(pg.locator("body")).to_contain_text(f"Bulk Restore Subject {n}")
+
+        assert seen["console"] == []
+        assert seen["server_errors"] == []
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+
+
+def test_bulk_restore_selected_desktop_select_clear_all_then_restore(
+    server_factory, browser
+):
+    """Select, Clear and Select all keep the count honest; Restore selected
+    sends one bulk request and brings every ticked row back."""
+    _bulk_restore_flow(
+        server_factory, browser, tap=False, isbn_base="978000048000",
+        viewport={"width": 1280, "height": 800},
+    )
+
+
+def test_bulk_restore_selected_mobile_tap_flow(server_factory, browser):
+    """Same flow on a 390x844 touch viewport, tapping."""
+    _bulk_restore_flow(
+        server_factory, browser, tap=True, isbn_base="978000049000",
+        viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
+    )
+
+
+def test_bulk_restore_show_expired_only_narrows_select_all(
+    server_factory, browser
+):
+    server = server_factory()
+    base = server["url"]
+    data_dir = server["data_dir"]
+    credentials = _run_setup_wizard(browser, base)
+
+    expired_ids = []
+    for n in range(2):
+        item_id = insert_item(
+            data_dir, title=f"Bulk Expired Subject {n}", media_type="book",
+            isbn=f"978000050100{n}",
+        )
+        _backdate(data_dir, item_id, days=200)
+        expired_ids.append(item_id)
+    fresh_id = insert_item(
+        data_dir, title="Bulk Fresh Subject", media_type="book",
+        isbn="9780000501020", deleted_at=_recent_ish(),
+    )
+
+    ctx, pg = _login(browser, base, credentials)
+    try:
+        seen = _watch_page(pg)
+        pg.goto(f"{base}/trash?expired=1")
+        pg.wait_for_load_state("networkidle")
+
+        boxes = pg.locator('[data-testid^="trash-select-item-"]')
+        expect(boxes).to_have_count(2)
+        expect(
+            pg.locator(f'[data-testid="trash-item-row-{fresh_id}"]')
+        ).to_have_count(0)
+
+        pg.locator('[data-testid="trash-select-all"]').click()
+        expect(pg.locator('[data-testid="trash-selected-count"]')).to_have_text("2")
+        for item_id in expired_ids:
+            expect(
+                pg.locator(f'[data-testid="trash-select-item-{item_id}"]')
+            ).to_be_checked()
+            expect(
+                pg.locator(f'[data-testid="trash-expired-{item_id}"]')
+            ).to_be_visible()
+
+        with pg.expect_response(
+            lambda r: r.url.split("?")[0].endswith("/api/trash/items/restore")
+        ):
+            pg.locator('[data-testid="trash-restore-selected"]').click()
+        expect(pg.locator('[data-testid="trash-restored-notice"]')).to_be_visible()
+        for item_id in expired_ids:
+            expect(
+                pg.locator(f'[data-testid="trash-item-row-{item_id}"]')
+            ).to_have_count(0)
+
+        # _render_list resets expired_only after any action, so go back to
+        # the unfiltered list explicitly rather than assert on the filter.
+        pg.goto(f"{base}/trash")
+        pg.wait_for_load_state("networkidle")
+        expect(
+            pg.locator(f'[data-testid="trash-item-row-{fresh_id}"]')
+        ).to_be_visible()
+        assert _item_exists(data_dir, fresh_id)
+
+        assert seen["console"] == []
+        assert seen["server_errors"] == []
         assert_page_clean(pg)
     finally:
         ctx.close()

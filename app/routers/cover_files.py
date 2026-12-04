@@ -9,7 +9,10 @@ The URL is unchanged, so no template, script or service-worker entry moves.
   `cover_path` names exactly this file. The lookup reads the physical items
   table with the household predicate, not `items_live`: the Trash page shows
   a trashed item's cover, and the view hides that row. It still fails closed,
-  because an unscoped connection matches nothing.
+  because an unscoped connection matches nothing. It takes the item
+  visibility predicate (`household.visible_sql`, row 14d), so a viewer who
+  knows a private item's file name gets the same 404 as for another
+  library's cover.
 - `preview_<isbn13>.jpg` is a scan preview, not yet any item's. It is served
   to any session (the accepted residual until 14).
 - Every other name, a symlink leaving the directory, or a missing file is a
@@ -30,6 +33,7 @@ import os
 from fastapi import APIRouter, Request
 from fastapi.responses import PlainTextResponse
 
+from app import household
 from app.database import get_db
 from app.services import covers
 
@@ -65,7 +69,8 @@ async def cover(request: Request, name: str):
         with get_db() as db:
             row = db.execute(
                 "SELECT cover_path FROM items WHERE id = ? "
-                "AND household_id = (SELECT household_id FROM temp._scope)",
+                "AND household_id = (SELECT household_id FROM temp._scope) "
+                f"AND {household.visible_sql('items')}",
                 (int(name[:-4]),),
             ).fetchone()
         if row is None or row["cover_path"] != f"covers/{name}":

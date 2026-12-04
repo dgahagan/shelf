@@ -195,7 +195,7 @@ def consume(db, raw, user_id: int) -> dict:
     if row is None:
         raise Invalid()
     invite_id, household_id, role, name = row[0], row[1], row[2], row[3]
-    if membership._role_of(db, household_id, user_id) is not None:
+    if membership.role_of(db, household_id, user_id) is not None:
         raise membership.AlreadyMember(f"user {user_id} is already in library {household_id}")
     cur = db.execute(
         "UPDATE household_invites SET used_at = datetime('now'), used_by = ? "

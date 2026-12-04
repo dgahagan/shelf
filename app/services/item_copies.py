@@ -341,7 +341,7 @@ def delete_copies_for_item(db, item_id: int) -> int:
     The funnel's delete arm. The archive import is the one caller: an archive
     that says a located item has zero copies has to be able to remove the
     placeholder primary `insert_item` just created, or the round trip is not
-    exact (archive.py, B3). `items.location_id` is left alone — the caller
+    exact (archive_apply.py, B3). `items.location_id` is left alone — the caller
     owns the seam, and a located zero-copy item is a legitimate state (G86).
     """
     return db.execute(

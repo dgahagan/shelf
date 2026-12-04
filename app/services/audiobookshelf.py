@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+from typing import NamedTuple
 
 import httpx
 
@@ -107,6 +108,25 @@ def get_library_households() -> dict[str, int]:
     return mapping
 
 
+class LibrarySettings(NamedTuple):
+    """The ABS library settings `sync()` and Cleanup both act on."""
+    excluded: set[str]
+    mapping: dict[str, int]
+    dropped: int
+
+    def warn_dropped(self) -> None:
+        """Log the malformed map entries. Call after the db block closes (G3)."""
+        _warn_dropped(self.dropped)
+
+
+def read_library_settings(db) -> LibrarySettings:
+    """Excluded library ids and the library -> household map, on `db`."""
+    excluded = _parse_excluded(_read_setting(db, "abs_excluded_libraries"))
+    mapping, dropped = _parse_library_households(
+        _read_setting(db, "abs_library_households"))
+    return LibrarySettings(excluded, mapping, dropped)
+
+
 def library_targets(lib_ids, mapping, household_ids) -> dict[str, int | None]:
     """The household each ABS library syncs into — the one rule.
 
@@ -161,11 +181,10 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
     # `all_household_ids` is instance-wide, so the caller's scope does not
     # matter here.
     with get_db() as db:
-        excluded = _parse_excluded(_read_setting(db, "abs_excluded_libraries"))
-        mapping, dropped = _parse_library_households(
-            _read_setting(db, "abs_library_households"))
+        lib_settings = read_library_settings(db)
         household_ids = household.all_household_ids(db)
-    _warn_dropped(dropped)
+    lib_settings.warn_dropped()
+    excluded, mapping = lib_settings.excluded, lib_settings.mapping
 
     async with httpx.AsyncClient(timeout=30) as client:
         # Get libraries
@@ -227,9 +246,13 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
         # ABS listing order inside a group. The scope encloses every
         # get_db() the item body opens (G174), so the abs_id matcher, the
         # ISBN adopt, insert_item's stamp and the cover write all land in
-        # the library's household whatever the caller's scope was.
+        # the library's household whatever the caller's scope was. No user
+        # in scope: the sync reads as the library (`sees_private = 1`), so
+        # a server admin who is only a viewer of the target library still
+        # adopts its private rows instead of inserting a colliding twin.
+        # The sync writes no personal column, so it needs no user.
         for hid in sorted(groups):
-            with household.household_scope(hid):
+            with household.household_scope(hid), household.user_scope(None):
                 for lib, results in groups[hid]:
                     lib_id = lib["id"]
                     lib_type = lib.get("mediaType", "book")

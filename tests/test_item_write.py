@@ -14,12 +14,15 @@ from pathlib import Path
 
 import pytest
 
+from app import household
 from app.database import get_db
 from app.services.item_write import (
     READING_STATUSES,
+    VISIBILITIES,
     InvalidIsbn,
     InvalidOwned,
     InvalidReadingStatus,
+    InvalidVisibility,
     InvalidWishlisted,
     ItemValueError,
     UnknownLocationError,
@@ -29,8 +32,10 @@ from app.services.item_write import (
     item_columns,
     promote_wishlisted,
     reset_column_cache,
+    trash_item,
     update_item_fields,
     update_items_fields,
+    was_restored,
 )
 from tests.conftest import _insert_item, _insert_location, personal_state
 
@@ -79,6 +84,11 @@ RAW_UPDATE_ALLOWLIST: dict[str, set[str]] = {
         "series_name = ? WHERE series_name",
         "series_name = NULL WHERE series_name",
     },
+    # Archive import of a private item: insert_item stamps updated_at, then the
+    # visibility tighten through update_item_fields restamps it; this puts the
+    # archive record's own timestamp back. A carried system field, not a value
+    # a user types (archive-fidelity T5).
+    "app/services/archive_apply.py": {"updated_at = ? WHERE id = ?"},
     # Startup migrations: one-time data repairs replayed from schema_version,
     # not request-path writes of a user-supplied value.
     "app/database.py": {
@@ -1218,3 +1228,98 @@ class TestAuthorIndexWritePath:
         assert sorted(w.split(":")[0] for w in writers) == [
             "app/routers/author_index.py", "app/services/other.py"]
         assert [i.split(":")[0] for i in importers] == ["app/services/other.py"]
+
+
+# --- visibility (row 14d) -----------------------------------------------------
+
+#: Every value the funnel must refuse: the reserved `public`, the two empty
+#: shapes a NOT NULL column cannot take (G89), a case variant, and a non-string.
+_BAD_VISIBILITIES = ["public", "", None, "PRIVATE", 1]
+
+#: Checksum-valid (G71) — the restore test needs an identifier to collide on.
+_VIS_ISBN = "9780000000118"
+
+
+def _visibility(db, item_id):
+    return db.execute("SELECT visibility FROM items WHERE id = ?", (item_id,)).fetchone()[0]
+
+
+class TestVisibility:
+    def test_the_domain_is_household_and_private(self):
+        assert VISIBILITIES == ("household", "private")
+
+    @pytest.mark.parametrize("value", VISIBILITIES)
+    def test_update_item_fields_accepts_each_value(self, db, value):
+        other = "private" if value == "household" else "household"
+        item = _insert_item(db, isbn=None, visibility=other)
+        update_item_fields(db, item, {"visibility": value})
+        assert _visibility(db, item) == value
+
+    @pytest.mark.parametrize("value", VISIBILITIES)
+    def test_update_items_fields_accepts_each_value(self, db, value):
+        other = "private" if value == "household" else "household"
+        a = _insert_item(db, title="A", isbn=None, visibility=other)
+        b = _insert_item(db, title="B", isbn=None, visibility=other)
+        assert update_items_fields(db, [a, b], {"visibility": value}) == 2
+        assert {_visibility(db, a), _visibility(db, b)} == {value}
+
+    @pytest.mark.parametrize("value", _BAD_VISIBILITIES)
+    def test_update_item_fields_refuses_and_writes_nothing(self, db, value):
+        item = _insert_item(db, title="Before", isbn=None)
+        with pytest.raises(InvalidVisibility) as exc:
+            update_item_fields(db, item, {"title": "After", "visibility": value})
+        assert exc.value.code == "invalid_visibility"
+        assert exc.value.field == "visibility"
+        assert isinstance(exc.value, ItemValueError)
+        row = db.execute("SELECT title, visibility FROM items WHERE id = ?", (item,)).fetchone()
+        assert (row["title"], row["visibility"]) == ("Before", "household")
+
+    @pytest.mark.parametrize("value", _BAD_VISIBILITIES)
+    def test_update_items_fields_refuses_and_writes_nothing(self, db, value):
+        a = _insert_item(db, title="A", isbn=None)
+        b = _insert_item(db, title="B", isbn=None, visibility="private")
+        with pytest.raises(InvalidVisibility):
+            update_items_fields(db, [a, b], {"notes": "x", "visibility": value})
+        rows = db.execute(
+            "SELECT id, notes, visibility FROM items WHERE id IN (?, ?) ORDER BY id", (a, b)
+        ).fetchall()
+        assert [(r["notes"], r["visibility"]) for r in rows] == [
+            (None, "household"), (None, "private")]
+
+    def test_an_update_that_does_not_name_the_field_leaves_it(self, db):
+        item = _insert_item(db, title="Kept", isbn=None, visibility="private")
+        update_item_fields(db, item, {"title": "Renamed"})
+        update_items_fields(db, [item], {"notes": "n"})
+        assert _visibility(db, item) == "private"
+
+    def test_insert_still_refuses_the_field(self, db):
+        """R4: a new item is always `household`; scan, import and sync never
+        choose it. A valid value is refused as a name, before any value check."""
+        before = db.execute("SELECT COUNT(*) FROM items").fetchone()[0]
+        for value in ("household", "private"):
+            with pytest.raises(ValueError, match="database assigns it"):
+                insert_item(db, title="V", visibility=value)
+        assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == before
+
+    def test_another_librarys_item_is_not_updated(self, db):
+        db.execute("INSERT INTO households (id, name) VALUES (2, 'Second')")
+        theirs = _insert_item(db, title="Theirs", isbn=None, household_id=2)
+        db.commit()
+        update_item_fields(db, theirs, {"visibility": "private"})
+        assert update_items_fields(db, [theirs], {"visibility": "private"}) == 0
+        db.commit()
+        with household.household_scope(None), get_db() as conn:
+            assert _visibility(conn, theirs) == "household"
+
+    def test_a_restore_from_trash_keeps_the_stored_visibility(self, db):
+        """A private item a rescan brings back from Trash stays private: the
+        restore changes no stored field, and the insert cannot name this one."""
+        item = insert_item(db, title="Hidden", source="test", isbn=_VIS_ISBN, media_type="book")
+        update_item_fields(db, item, {"visibility": "private"})
+        trash_item(db, item)
+
+        again = insert_item(db, title="Hidden (provider)", source="scan",
+                            isbn=_VIS_ISBN, media_type="book")
+
+        assert again == item and was_restored(again) is True
+        assert _visibility(db, item) == "private"

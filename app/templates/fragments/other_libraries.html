@@ -1,0 +1,33 @@
+{# Matches for the Browse `q` in the user's other libraries (cross-library
+   search). Titles, authors and type only: no link, cover or item id. The
+   Switch form is the one on libraries.html and keeps its fixed target. #}
+{% if other_libraries_searched %}
+<section class="mt-8" data-testid="other-libraries">
+    <h2 class="text-lg font-semibold mb-3">{{ _('In your other libraries') }}</h2>
+    {% for lib in other_libraries %}
+    <div class="bg-shelf-card border border-shelf-border rounded-xl mb-3" data-testid="other-library-group">
+        <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-shelf-border">
+            <p class="font-medium min-w-0 truncate">{{ lib.name }}</p>
+            <form method="POST" action="{{ base_path }}/api/libraries/{{ lib.id }}/switch" class="shrink-0">
+                <button type="submit" data-testid="other-library-switch"
+                        class="px-3 py-1.5 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">{{ _('Switch') }}</button>
+            </form>
+        </div>
+        <ul class="divide-y divide-shelf-border">
+            {% for row in lib.rows %}
+            <li class="px-4 py-2 text-sm wrap-anywhere" data-testid="other-library-row">
+                <span class="font-medium">{{ row.title }}</span>
+                {% if row.authors %}<span class="text-shelf-muted"> &middot; {{ row.authors }}</span>{% endif %}
+                <span class="text-shelf-muted text-xs"> &middot; {{ _(media_types[row.media_type]) if row.media_type in media_types else (row.media_type or '—') }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% if lib.more %}
+        <p class="px-4 py-2 text-xs text-shelf-muted wrap-anywhere border-t border-shelf-border">{{ ngettext('and %(num)s more in %(library)s', 'and %(num)s more in %(library)s', lib.more, library=lib.name) }}</p>
+        {% endif %}
+    </div>
+    {% else %}
+    <p class="text-shelf-muted text-sm">{{ _('No matches in your other libraries.') }}</p>
+    {% endfor %}
+</section>
+{% endif %}

@@ -139,7 +139,8 @@ class TestLoanRemindersFeatureGate:
         assert _stamp(db, "loan_reminder_last_sent") is None
 
     @pytest.mark.asyncio
-    async def test_on_after_off_sends_and_writes_stamp(self, db):
+    async def test_on_after_off_sends_and_writes_stamp(self, admin_user, db):
+        # a server admin in library 1, so the server-wide URL reaches its loans
         from app.main import check_loan_reminders
         self._seed_overdue(db)
         _toggle("lending", False)

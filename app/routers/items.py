@@ -15,7 +15,7 @@ from app import nav
 from app.auth import require_role, require_server_admin
 
 logger = logging.getLogger(__name__)
-from app.config import MEDIA_TYPES, BOOK_MEDIA_TYPES, HTTP_TIMEOUT, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, MAX_PAGE, canonical_media_type, status_labels
+from app.config import MEDIA_TYPES, BOOK_MEDIA_TYPES, HTTP_TIMEOUT, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, MAX_PAGE, BULK_VISIBILITY_MAX, canonical_media_type, status_labels
 from app.database import (get_db, get_setting, gc_orphaned_series_meta,
                           get_reading_history)
 from app.routers.series import MAX_SERIES_NAME
@@ -23,9 +23,10 @@ from app.routers import items_common
 from app.routers import items_scan_modes, scan_inventory
 from app.routers import periodicals as periodicals_router
 from app.services import isbn as isbn_svc
-from app.services import series_number
+from app.services import rating, series_number
 from app.services import browse_counts
 from app.services import browse_query
+from app.services import cross_library
 from app.services import card_credits
 from app.services.item_write import (IdentifierInTrash, ItemValueError,
                                      insert_item, update_item_fields,
@@ -385,7 +386,8 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
             items_common._log_scan(raw, "", "not_owned", None, mode)
             return templates.TemplateResponse(
                 request, "fragments/scan_result.html",
-                {"status": "not_owned", "isbn": raw, "message": i18n.gettext("Not in your collection")},
+                {"status": "not_owned", "isbn": raw, "message": i18n.gettext("Not in your collection"),
+                 "also_in": items_common._also_in(request, barcode=lookup_barcode)},
             )
         if mode == "lend":
             return items_scan_modes._scan_mode_lend(request, templates, item, borrower_id, raw)
@@ -509,12 +511,7 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
         if existing and mode != "wishlist":
             promoted = item_write.promote_wishlisted(db, existing["id"])
     if existing:
-        status = "promoted" if promoted else "duplicate"
-        items_common._log_scan(isbn13, media_type, status, existing["id"], mode)
-        return templates.TemplateResponse(
-            request, "fragments/scan_result.html",
-            {"status": status, "isbn": isbn13, "title": existing["title"], "item_id": existing["id"]},
-        )
+        return items_common._duplicate_card(request, templates, isbn13, media_type, existing, promoted, mode, isbn=isbn13, media_type=media_type)
 
     # Get optional metadata-provider credentials — and refuse a stale location
     # id here rather than after the cascade: the funnel would raise on the
@@ -617,12 +614,7 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
                 promoted = bool(existing) and mode != "wishlist" and item_write.promote_wishlisted(db, existing["id"])
             if existing is None:
                 raise
-            status = "promoted" if promoted else "duplicate"
-            items_common._log_scan(isbn13, media_type, status, existing["id"], mode)
-            return templates.TemplateResponse(
-                request, "fragments/scan_result.html",
-                {"status": status, "isbn": isbn13, "title": existing["title"], "item_id": existing["id"]},
-            )
+            return items_common._duplicate_card(request, templates, isbn13, media_type, existing, promoted, mode, isbn=isbn13, media_type=media_type)
 
         # Queue the cover instead of downloading it in-request. The
         # hints are the exact three inputs the download used to take, so
@@ -655,6 +647,7 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
             # T5 renders these; T4 only has to carry them.
             "detect_reason": detect_reason,
             "detect_overrode": detect_overrode,
+            "also_in": items_common._also_in(request, isbn=isbn13, media_type=media_type),
         },
     )
     return resp
@@ -981,6 +974,7 @@ async def search_items(
         "has_filters": browse_filters.has_active_filters(values), "active_sort": sort,
         "seven_days_ago": (datetime.now(tz=None) - timedelta(days=7)).strftime("%Y-%m-%d"),
     }
+    ctx.update(cross_library.browse_context(request.state.user, request.query_params, values["q"], page))
     if counts:
         ctx.update(counts)
         ctx["render_oob_counts"] = True
@@ -1053,6 +1047,39 @@ async def bulk_update(request: Request, _=Depends(require_role("admin"))):
     return {"ok": True, "updated": updated}
 
 
+# Above update_item: its POST /items/{item_id} would match this path (G119).
+@router.post("/items/bulk-visibility")
+async def bulk_visibility(request: Request, _=Depends(require_role("editor"))):
+    """Mark a Browse selection private or visible again (row 14d). Members too."""
+    try:
+        data = await request.json()
+    except ValueError:
+        data = None
+    raw_ids = data.get("item_ids") if isinstance(data, dict) else None
+    # Strict ids, as bulk-tags: a JSON `true` is not item 1 (G182). Each must
+    # fit a SQLite INTEGER and the list the variable limit, or it is a 500 (DR1).
+    if not isinstance(raw_ids, list) or len(raw_ids) > BULK_VISIBILITY_MAX or not all(
+            isinstance(i, int) and not isinstance(i, bool) and 0 < i <= 2**63 - 1 for i in raw_ids):
+        return JSONResponse({"ok": False, "message": i18n.gettext("Invalid item IDs")}, status_code=400)
+    if not raw_ids:
+        return JSONResponse({"ok": False, "message": i18n.gettext("No items selected")}, status_code=400)
+    with get_db() as db:
+        # Liveness and the write share the lock, so a stale selection never
+        # writes to a row trashed meanwhile (G18). items_live also drops
+        # another library's ids. Nothing logs in here (G3).
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            fields = validate_item_fields(db, {"visibility": data.get("visibility")})
+            marks = ",".join("?" for _ in raw_ids)
+            live = [r["id"] for r in db.execute(
+                f"SELECT id FROM items_live WHERE id IN ({marks})", raw_ids).fetchall()]
+            updated = update_items_fields(db, live, fields)
+        except ItemValueError as e:
+            db.rollback()
+            return JSONResponse({"ok": False, "message": str(e)}, status_code=400)
+    return {"ok": True, "updated": updated}
+
+
 @router.post("/items/merge")
 async def merge_items(request: Request, _=Depends(require_role("admin"))):
     """Merge multiple items into one, keeping the first as primary."""
@@ -1101,7 +1128,7 @@ async def merge_items(request: Request, _=Depends(require_role("admin"))):
             other = db.execute("SELECT * FROM items_live WHERE id = ?", (mid,)).fetchone()
             if not other:
                 continue
-            fill = {f: other[f] for f in item_merge.MERGE_FILLABLE if not primary[f] and other[f]}
+            fill = item_merge.merge_fill(primary, other)
             if fill:
                 # Validate *before* the DELETE: a merge must not delete a row
                 # whose values it failed to copy (#54). The write itself
@@ -1195,6 +1222,21 @@ async def update_item(request: Request, item_id: int, _=Depends(require_role("ed
     except (TypeError, ValueError):
         # A non-numeric year/count/value used to be a 500.
         return _refused("invalid_number")
+
+    # Visibility (row 14d): absent or empty leaves it, never NULL (G89). An
+    # unchanged `household` is dropped, so a stale form cannot undo a later
+    # private (codex-R1). `private` is always written, so a stale private form
+    # re-hides an item revealed since: the rule only tightens (diff review DR2).
+    vis = form.get("visibility")
+    if vis:
+        if vis not in item_write.VISIBILITIES:
+            return _refused(item_write.InvalidVisibility.code)
+        if vis == "private" or vis != form.get("original_visibility"):
+            fields["visibility"] = vis
+    # Rating: same stale-form rule — an unchanged value is dropped (rating.form_change).
+    changed, new_rating = rating.form_change(form.get("rating"), form.get("original_rating"))
+    if changed:
+        fields["rating"] = new_rating
 
     # Cover upload: validated here, written only after every refusal below
     # has had its chance — a refused save must not touch the file (#127).

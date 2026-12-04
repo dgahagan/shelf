@@ -14,6 +14,7 @@
 {% set col_class = {
     'author': 'text-shelf-muted text-sm truncate max-w-[200px]',
     'status': '',
+    'rating': 'text-shelf-text text-sm whitespace-nowrap',
     'value': 'text-shelf-success text-sm',
     'series': 'text-shelf-muted text-xs truncate max-w-[200px]',
     'publisher': 'text-shelf-muted text-xs truncate max-w-[200px]',
@@ -45,6 +46,11 @@
     {%- elif col.name == 'title' %}
     <td data-col="title" class="px-3 py-2">
         <div class="flex items-center gap-2">
+            {#- Private leads the title: the title truncates at max-w-xs, so a badge
+                after it sits past a 390px viewport (diff review claude-DR4). -#}
+            {% if item.visibility == 'private' %}
+            <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-border text-shelf-text shrink-0" data-testid="private-badge">{{ _('Private') }}</span>
+            {% endif %}
             <a href="{{ base_path }}/item/{{ item.id }}" @click.prevent
                class="text-shelf-text text-sm font-medium truncate max-w-xs hover:underline">{{ item.title }}</a>
             {% if item.wishlisted %}
@@ -79,6 +85,7 @@
         {% elif item.reading_status == 'want_to_read' %}
         <span class="w-2.5 h-2.5 rounded-full bg-shelf-warning inline-block"></span>
         {% endif %}
+        {%- elif col.name == 'rating' %}{% if item.rating %}★ {{ stars_text(item.rating) }}{% else %}—{% endif %}
         {%- elif col.name == 'value' %}
         {#- A manual valuation always wins over the estimate, matching
             item_detail.html and valuation.py's COALESCE. -#}

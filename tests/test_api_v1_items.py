@@ -41,7 +41,7 @@ def library(viewer_user, db):
     loc_a = _insert_location(db, "Shelf A")
     loc_b = _insert_location(db, "Shelf B")
     signed = _insert_item(db, "Signed Copy", isbn="9780000050014", location_id=loc_a,
-                          reading_status="read", language="eng",
+                          reading_status="read", language="eng", rating=8,
                           created_at="2026-01-01 10:00:00", state_user=viewer_user["id"])
     dvd = _insert_item(db, "DVD One", isbn="9780000020017", media_type="dvd",
                        location_id=loc_b, source="other", created_at="2026-01-02 10:00:00")
@@ -79,6 +79,7 @@ def _samples(lib) -> dict[str, str]:
         "romm_platform": "api-parity-platform",
         "location_filter": str(lib["loc_a"]),
         "reading_status": "read",
+        "rating": "4",
         "owned": "0",
         "lent_out": "1",
         "tag": "signed",
@@ -253,6 +254,20 @@ def test_item_fields(client, token, library):
         assert internal not in item
     assert _one(client, token, library["wish"])["wishlisted"] is True
     assert _one(client, token, library["dvd"])["location"]["name"] == "Shelf B"
+
+
+def test_rating_is_the_token_owners_own(client, token, library, db, editor_user):
+    assert _one(client, token, library["signed"])["rating"] == 8
+    assert _one(client, token, library["dvd"])["rating"] is None
+    other = _bearer(db, editor_user)
+    client.cookies.clear()
+    assert _one(client, other, library["signed"])["rating"] is None
+
+
+def test_sort_by_rating_is_accepted(client, token, library):
+    resp = client.get(ITEMS, params={"sort": "rating", "per_page": 200}, headers=token)
+    assert resp.status_code == 200, resp.text
+    assert len(resp.json()["items"]) == 6
 
 
 def test_value_is_null_with_valuation_off_and_honours_a_manual_value(client, token, db, library):

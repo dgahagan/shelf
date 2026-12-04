@@ -16,7 +16,21 @@ http or https and a hostname, private addresses allowed (G12). The send path
 itself does not re-check, so a URL saved before the check existed still sends.
 A test send (`send_test`) answers only True or False: nothing from the
 target's response reaches the caller.
+
+An ntfy title travels in the `X-Title` header, which HTTPX encodes as ASCII.
+A title with any other character (a library name, the `·` separator) is sent
+as one RFC 2047 encoded-word (`=?UTF-8?B?…?=`), which ntfy documents for
+non-ASCII headers; an ASCII title is sent as it is. The webhook format carries
+the title in its JSON body and is not encoded.
+
+This module also decides which saved URLs a library's digest reaches
+(`notify_targets`). The rule: every owner or member of that library with a
+personal URL, then the server-wide URL only when `server_wide_reaches` — some
+server admin (`users.is_server_admin = 1`) is an owner or member of that
+library. Viewers are never targets. These helpers only read, on a connection
+the caller passes, and log nothing; memberships are re-read on every call.
 """
+import base64
 import logging
 from urllib.parse import urlsplit
 
@@ -57,6 +71,68 @@ def _target(url: str) -> str:
     return f"{parts.scheme}://{host}:{port}" if port else f"{parts.scheme}://{host}"
 
 
+def _ntfy_title(title: str) -> str:
+    """Return `title` as an `X-Title` value: unchanged when ASCII, else one
+    RFC 2047 base64 encoded-word, which ntfy decodes."""
+    if title.isascii():
+        return title
+    return "=?UTF-8?B?" + base64.b64encode(title.encode("utf-8")).decode("ascii") + "?="
+
+
+def server_wide_reaches(db, household_id: int) -> bool:
+    """True when some server admin is an owner or member of the library, so
+    the server-wide URL may carry that library's notifications."""
+    row = db.execute(
+        "SELECT EXISTS (SELECT 1 FROM household_members m "
+        "JOIN users u ON u.id = m.user_id "
+        "WHERE m.household_id = ? AND m.role IN ('owner', 'member') "
+        "AND u.is_server_admin = 1)",
+        (household_id,),
+    ).fetchone()
+    return bool(row[0])
+
+
+def notify_targets(db, household_id: int) -> list[tuple[str, str]]:
+    """The `(url, fmt)` pairs a library's digest goes to.
+
+    Each owner's and member's personal URL in ascending user id, then the
+    server-wide URL when `server_wide_reaches`. A URL repeated (after
+    `strip()`) is listed once; the first occurrence and its format win.
+    """
+    from app.database import get_setting
+    from app.services import user_settings
+
+    pairs = []
+    for (uid,) in db.execute(
+        "SELECT user_id FROM household_members "
+        "WHERE household_id = ? AND role IN ('owner', 'member') ORDER BY user_id",
+        (household_id,),
+    ).fetchall():
+        url = user_settings.get(db, uid, "notify_url")
+        if url:
+            pairs.append((url, user_settings.get(db, uid, "notify_format") or "ntfy"))
+    server_url = get_setting(db, "notify_url")
+    if server_url and server_wide_reaches(db, household_id):
+        pairs.append((server_url, get_setting(db, "notify_format") or "ntfy"))
+
+    targets, seen = [], set()
+    for url, fmt in pairs:
+        key = url.strip()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        targets.append((key, fmt))
+    return targets
+
+
+def library_label(db, household_id: int) -> str | None:
+    """The library's name when the server has more than one, else None."""
+    if db.execute("SELECT COUNT(*) FROM households").fetchone()[0] <= 1:
+        return None
+    row = db.execute("SELECT name FROM households WHERE id = ?", (household_id,)).fetchone()
+    return row[0] if row else None
+
+
 async def send_notification(url: str, title: str, message: str, fmt: str = "ntfy") -> bool:
     """POST a notification. Returns True on 2xx, False otherwise (logged)."""
     if not url or fmt not in FORMATS:
@@ -67,7 +143,7 @@ async def send_notification(url: str, title: str, message: str, fmt: str = "ntfy
                 resp = await client.post(
                     url,
                     content=message.encode(),
-                    headers={"X-Title": title, "X-Tags": "books"},
+                    headers={"X-Title": _ntfy_title(title), "X-Tags": "books"},
                 )
             else:  # webhook
                 resp = await client.post(url, json={"title": title, "message": message})

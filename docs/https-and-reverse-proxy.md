@@ -96,7 +96,9 @@ the proxy's:
 
 With the bundled compose file and a proxy on the same host, set `127.0.0.1`
 and stop here. Shelf already trusts `127.0.0.1` when the variable is unset, so
-the log shows your clients' real addresses, not the proxy's.
+the log shows your clients' real addresses, not the proxy's. Set it anyway if
+the proxy will sign users in: [proxy sign-in](#sign-in-by-your-proxy-authelia-authentik)
+needs the address written out.
 
 For any other setup, find the address first. Leave the variable unset, fail
 one login through the proxy, and read the `from <ip>` at the end of that line
@@ -111,19 +113,26 @@ the right and skips every listed proxy, so the first address it does not
 trust is the client, whatever the client itself sent.
 
 Behind Cloudflare, list Cloudflare's published IP ranges. `CF-Connecting-IP`
-is not read.
+is not read. A list that holds a network turns proxy sign-in off, so Cloudflare
+in front and proxy sign-in do not mix.
 
-Avoid `*`. It trusts every peer, and the server then takes the **left-most**
+Avoid `*`. It trusts every peer, and Shelf then takes the **left-most**
 `X-Forwarded-For` entry, which the client wrote. That is the spoof this
 setting exists to stop.
 
 **Do not set it without a proxy.** An address that is not your proxy lets
 anything at that address choose the client IP Shelf logs and rate-limits.
 
-The legacy value `1` still works for a same-host proxy: it means `127.0.0.1`,
-and Shelf prints a warning at startup asking for the address instead. Outside
-Docker, the entrypoint that reads `SHELF_TRUST_PROXY` does not run; set
-uvicorn's own `FORWARDED_ALLOW_IPS` to the same list.
+The legacy value `1` still works for a same-host proxy. The container ignores
+it with a startup warning that asks for the address, and Shelf then trusts
+`127.0.0.1`, as if the variable were unset. Proxy sign-in does not accept it.
+
+Shelf applies `SHELF_TRUST_PROXY` itself, inside the app, so the same setting
+works outside Docker. There, start uvicorn with `--no-proxy-headers`, as the
+container does. Without the flag, uvicorn rewrites the client address before
+Shelf sees the request. Forwarding still works, but with proxy sign-in on the
+flag is **required**: see
+[Sign-in by your proxy](#sign-in-by-your-proxy-authelia-authentik).
 
 **Opening Shelf from another site keeps the session.** The login cookie is
 deliberately `SameSite=Strict`. A cross-site link from a dashboard (Homepage,
@@ -188,9 +197,179 @@ web apps on the same host.
 Shelf is hardened as if it were public (strict CSP, CSRF, bcrypt, rate
 limits, non-root container), but it is designed for a home network. If you
 expose it, use option 2 with a real certificate, keep it updated, and
-consider an authenticating proxy or VPN in front. Public share links
+consider an authenticating proxy or VPN in front. An authenticating proxy
+can also sign people in to Shelf: see
+[Sign-in by your proxy](#sign-in-by-your-proxy-authelia-authentik). Public share links
 (Settings → Data → Sharing) are the intended way to show your wishlist to
 people outside the house.
+
+## Sign-in by your proxy (Authelia, Authentik)
+
+An authenticating proxy such as Authelia or Authentik can sign people in to
+Shelf. The proxy checks who the person is, then names them in a request
+header. Shelf reads that header and signs them in as the Shelf account with
+that username. It is off by default.
+
+> **Read this first. Your proxy must remove any `Remote-User` header the
+> browser sent, on every request, and set its own.** Shelf believes the
+> header whenever the request comes from the proxy's address. A proxy that
+> passes the browser's copy through lets anyone sign in as anyone. If you use
+> another header name, the same applies to that name.
+
+> **Check that only the proxy arrives from the proxy's address.** Every
+> address in `SHELF_TRUST_PROXY` can name any user. Some setups give other
+> clients that address too:
+>
+> - With `127.0.0.1`, every program on the Shelf host counts as the proxy.
+> - Under `docker run -p`, the Docker bridge gateway (commonly `172.17.0.1`)
+>   is also where a program on the host arrives from when it opens Shelf's
+>   published port.
+> - Rootless Docker or Podman, and Docker Desktop, can forward a published
+>   port so that every client arrives from one address. Then every client is
+>   the proxy. Do not turn proxy sign-in on with that address.
+>
+> **Test it.** From another device, open Shelf's own port directly, not
+> through the proxy (`https://<shelf-host>:18888/login`). You must see the
+> normal sign-in form. If the page says **Sign-in is handled by your proxy**,
+> direct clients arrive from the proxy's address. Turn proxy sign-in off until
+> they do not.
+
+### Set it up
+
+1. Put the proxy in front of Shelf as in
+   [option 2](#2-reverse-proxy-with-a-real-certificate).
+2. Create the accounts first (see [Accounts](#accounts) below). Shelf never
+   creates an account from the header.
+3. Set the variables in `.env` and restart Shelf:
+
+   ```bash
+   SHELF_TRUST_PROXY=127.0.0.1        # the proxy's own address, written out
+   SHELF_TRUSTED_PROXY_AUTH=1
+   # SHELF_PROXY_AUTH_HEADER=Remote-User   # the default; Authelia's header
+   # SHELF_PROXY_AUTH_ADMINS=1             # let server admins sign in by header
+   ```
+
+4. Read the start-up log. It says `Proxy sign-in is on: header remote-user
+   from 127.0.0.1; …`, or `Proxy sign-in is OFF:` and the reason.
+
+`SHELF_TRUST_PROXY` must hold single addresses: not unset, not `*` and not a
+network. A `/32` or `/128` counts as a single address. Every address in the
+list can name any user, so a network would hand that power to every host in
+it, and Shelf keeps proxy sign-in off. A proxy in a container whose address
+changes needs a fixed address first.
+
+**Outside Docker, `--no-proxy-headers` is required.** Start uvicorn with the
+flag, as the container does. Without it, uvicorn rewrites the client address
+from `X-Forwarded-For` before Shelf sees the request, for peers uvicorn trusts
+(`127.0.0.1` by default). A program on the Shelf host could then name the
+proxy's address in that header, and Shelf would treat it as the proxy.
+
+Authentik sends the username in `X-authentik-username`: set
+`SHELF_PROXY_AUTH_HEADER=X-authentik-username`, and make the proxy strip that
+header too. Shelf refuses a header name that is a credential, forwarding or
+request-control header (`Authorization`, `Cookie`, `Host`, `Forwarded`,
+`Origin`, `X-CSRF-Token`, any `X-Forwarded-*` or `Sec-*`). Proxy sign-in then
+stays off, with an error in the start-up log.
+
+### Caddy with Authelia
+
+Abridged from Authelia's Caddy guide. The `route` block keeps the order as
+written: strip the browser's header, ask Authelia, then pass the request on.
+
+```
+shelf.example.com {
+    route {
+        request_header -Remote-User
+        forward_auth authelia:9091 {
+            uri /api/authz/forward-auth
+            copy_headers Remote-User
+        }
+        reverse_proxy http://127.0.0.1:18888
+    }
+}
+```
+
+### nginx with Authelia
+
+Abridged from Authelia's nginx guide. `proxy_set_header Remote-User` replaces
+whatever the browser sent. When Authelia returns no user, nginx sends no
+`Remote-User` at all.
+
+```nginx
+location / {
+    auth_request /internal/authelia/authz;
+    auth_request_set $user $upstream_http_remote_user;
+    auth_request_set $redirection_url $upstream_http_location;
+    error_page 401 =302 $redirection_url;
+
+    proxy_pass http://127.0.0.1:18888;
+    proxy_set_header Remote-User $user;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto https;
+}
+
+location = /internal/authelia/authz {
+    internal;
+    proxy_pass http://authelia:9091/api/authz/auth-request;
+    proxy_set_header X-Original-Method $request_method;
+    proxy_set_header X-Original-URL $scheme://$http_host$request_uri;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header Content-Length "";
+    proxy_set_header Connection "";
+    proxy_pass_request_body off;
+}
+```
+
+### Accounts
+
+The header must name an **existing** Shelf account. Shelf matches it to the
+username, ignoring case. A header-linked account is an ordinary account: its
+libraries and roles come from its memberships, the same as after a password
+sign-in. The header grants nothing by itself.
+
+- **A server admin creates each account** in Settings → **Users** → **Add
+  User**, with the username the proxy sends. The password is used only for
+  direct sign-in.
+- **The first account:** run the setup wizard directly on Shelf's port, or
+  before you turn proxy sign-in on.
+- **Invite links:** through the proxy, an invite never creates an account.
+  A server admin creates the account first. The person then signs in at the
+  proxy and opens the invite, which offers **Accept**.
+- **Server admins** are not signed in by header unless
+  `SHELF_PROXY_AUTH_ADMINS=1`. Without it, a server admin signs in directly
+  (below).
+
+### What Shelf does through the proxy
+
+- **A valid header signs the person in.** The header must appear exactly once
+  and hold 1 to 64 characters, with no comma and no control character. Shelf
+  trims surrounding spaces. Anything else counts as no header.
+- **Shelf sets no session cookie.** It reads the header on every request, so
+  signing out at the proxy takes effect at once. Any Shelf session cookie the
+  browser still holds is ignored through the proxy, except under `/api/v1/`.
+- **No header means not signed in.** The login page then says **Sign-in is
+  handled by your proxy** and shows no form. Password sign-in through the proxy
+  is refused, `/login?local=1` included.
+- **An unknown username** gets a 403 page, **No Shelf account**. **A server
+  admin without the opt-in** gets a 403 page, **Sign in directly**.
+- **Signing out of Shelf** clears Shelf's cookies and shows **Signed out of
+  Shelf**. It does not end the proxy's session, so the next page you open
+  signs you in again. Sign out of the proxy to end it.
+- **`/api/v1/` never reads the header.** Dashboards and scripts keep using
+  [API tokens](homelab-integration.md#api-tokens).
+- **Refusals are logged**, at most once a minute per proxy address and reason:
+  `Proxy sign-in refused (unknown_user) for 'name' via <proxy> from <client>`.
+  The reasons are `unknown_user`, `admin_not_allowed`, `duplicated` and
+  `malformed`.
+
+### Signing in directly
+
+Shelf's own port, reached directly and not through the proxy, works as it
+always has. `/login` shows the form and a password signs you in. This is the
+way in for a server admin without `SHELF_PROXY_AUTH_ADMINS`, and the way in if
+the proxy is down. It also bypasses the proxy's own sign-in checks, such as
+two-factor. Let only the machines you trust reach that port.
 
 ## Store Mode specifics
 

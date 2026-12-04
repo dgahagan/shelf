@@ -11,6 +11,9 @@ year (see [Wrap-ups](#wrap-ups)). The page shows:
 - **Books read per year** — finished books by year, from status dates. Only
   books, audiobooks, ebooks, comics and manga count here; a finished film,
   game, album or magazine does not
+- **Your ratings** — how many items you have rated at each half-star, from
+  ½ to 5, across every media type. Only your own ratings count: another
+  member sees theirs
 - **Collection growth** — items added over time
 - **Top authors**
 - **Collection value over time** — the total from valuation runs, once you've done one

@@ -121,11 +121,16 @@ See [Development](development.md). The short version:
 ```bash
 git clone https://github.com/dgahagan/shelf.git && cd shelf
 pip install -r requirements.txt
-DATA_DIR=./data uvicorn app.main:app --reload
+DATA_DIR=./data uvicorn app.main:app --reload --no-proxy-headers
 ```
 
 The install is hash-checked against the lock in `requirements.txt` and needs
 Python 3.12 or later.
+
+`--no-proxy-headers` matches the container. Shelf applies `SHELF_TRUST_PROXY`
+itself, so uvicorn's own forwarded-header rewrite is not needed. With proxy
+sign-in on, the flag is **required**; see
+[Sign-in by your proxy](https-and-reverse-proxy.md#sign-in-by-your-proxy-authelia-authentik).
 
 Running without Docker means no auto-generated certificate — `uvicorn` will
 serve plain HTTP on `127.0.0.1:8000`, which is fine for `localhost`

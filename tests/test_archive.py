@@ -1,5 +1,6 @@
-"""Tests for the portable library archive (app/services/archive.py,
+"""Tests for the portable library archive (app/services/archive*.py,
 app/routers/archive.py) — exporter, and the reader's security rail."""
+import logging
 import io
 import json
 import os
@@ -13,7 +14,10 @@ import pytest
 
 from app import config
 from app.database import get_db
+from app.services import archive_export
+from app.services import archive_format
 from app.services import archive as archive_svc
+from app.services import archive_reader
 from app.services import item_copies
 from app.services import item_write
 from app.services import lists
@@ -173,7 +177,8 @@ class TestBuildArchive:
         assert "covers/1.jpg" in names
 
         # locations/tags/borrowers by name
-        assert library["locations"] == [{"name": "Living Room", "sort_order": 0}]
+        assert library["locations"] == [{"name": "Living Room", "label": "Living Room",
+                                         "parent": None, "sort_order": 0}]
         # `media_type` rides on every tag, null for a global one — absent
         # and null are deliberately one answer here (the scope is advisory).
         assert library["tags"] == [{"name": "sci-fi", "media_type": None}]
@@ -335,13 +340,13 @@ class TestBuildArchive:
         db.execute("COMMIT")
 
         calls = []
-        original = archive_svc._copies_by_item
+        original = archive_export._copies_by_item
 
         def spy(db_arg):
             calls.append(db_arg)
             return original(db_arg)
 
-        monkeypatch.setattr(archive_svc, "_copies_by_item", spy)
+        monkeypatch.setattr(archive_export, "_copies_by_item", spy)
         build_archive(db)
         assert len(calls) == 1
 
@@ -481,7 +486,7 @@ class TestReaderLayoutGuards:
             read_archive(p)
 
     def test_rejects_entry_count_bomb(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(archive_svc, "MAX_ENTRIES", 3)
+        monkeypatch.setattr(archive_reader, "MAX_ENTRIES", 3)
         p = _write_zip(tmp_path / "a.zip",
                        [(f"covers/{i}.jpg", _JPEG) for i in range(5)])
         with pytest.raises(ArchiveError, match="too many entries"):
@@ -547,20 +552,20 @@ class TestReaderSizeGuards:
         p = _write_zip(tmp_path / "a.zip", [],
                        library=json.dumps({"items": [{"title": "x" * 5000}]}))
         with read_archive(p) as reader:   # manifest read under the real cap
-            monkeypatch.setattr(archive_svc, "MAX_JSON_SIZE", 1024)
+            monkeypatch.setattr(archive_reader, "MAX_JSON_SIZE", 1024)
             with pytest.raises(ArchiveError, match="too large"):
                 reader.library
 
     def test_rejects_declared_total_over_budget(self, tmp_path, monkeypatch):
         # A header claiming a huge uncompressed size is refused up front,
         # before a single byte is decompressed.
-        monkeypatch.setattr(archive_svc, "MAX_TOTAL_UNCOMPRESSED", 10_000)
+        monkeypatch.setattr(archive_reader, "MAX_TOTAL_UNCOMPRESSED", 10_000)
         p = tmp_path / "a.zip"
         with zipfile.ZipFile(p, "w", zipfile.ZIP_DEFLATED) as zf:
             zf.writestr("manifest.json", _MANIFEST)
             zf.writestr("library.json", _LIBRARY)
             zf.writestr("covers/1.jpg", _JPEG)
-            zf.filelist[-1].file_size = 5 * 1024 * 1024 * 1024  # the lie
+            zf.filelist[-1].file_size = 1024 * 1024 * 1024  # the lie: over the patched cap, under the real one
         with pytest.raises(ArchiveError, match="too large when uncompressed"):
             read_archive(p)
 
@@ -604,6 +609,19 @@ class TestReaderCoverAccessor:
         p = _write_zip(tmp_path / "a.zip", [("covers/1.jpg", b"\xff\xd8\xff")])
         with read_archive(p) as reader:
             assert reader.read_cover("covers/1.jpg") is None
+
+    def test_a_rejected_cover_logs_nothing_the_db_handler_would_write(self, tmp_path, caplog):
+        # read_cover runs inside the import's write transaction; an INFO+
+        # record reaches SQLiteHandler, which blocks ~5 s on that lock (G3).
+        bomb = b"\xff\xd8\xff\xe0" + b"\0" * (archive_svc.MAX_COVER_SIZE + 1024)
+        p = _write_zip(tmp_path / "a.zip", [("covers/1.jpg", b"not an image" * 40),
+                                            ("covers/2.jpg", bomb)])
+        caplog.set_level(logging.DEBUG)
+        with read_archive(p) as reader:
+            assert reader.read_cover("covers/1.jpg") is None
+            assert reader.read_cover("covers/2.jpg") is None
+        assert [r.getMessage() for r in caplog.records if r.levelno >= logging.INFO] == []
+        assert len([r for r in caplog.records if "cover entry" in r.getMessage()]) == 2
 
     def test_absent_cover_returns_none(self, tmp_path):
         p = _write_zip(tmp_path / "a.zip", [("covers/1.jpg", _JPEG)])
@@ -1456,8 +1474,9 @@ class TestPlanVerdicts:
         plan = _plan(db, tmp_path, library, mode="skip")
         assert plan["mode"] == "skip"
         assert plan["items"] == [{"ref": 1, "title": "Dune", "verdict": "skip",
-                                  "basis": "isbn", "cover": "none", "deleted": False}]
-        assert plan["summary"]["by_basis"] == {"isbn": 1, "title_authors": 0}
+                                  "basis": "isbn", "cover": "none", "deleted": False,
+                                  "pos": 0}]
+        assert plan["summary"]["by_basis"] == {"isbn": 1, "upc": 0, "title_authors": 0}
 
     def test_isbn_match_update_mode(self, db, tmp_path):
         _insert_item(db, title="Dune", isbn="9780441013593")
@@ -1500,7 +1519,7 @@ class TestPlanVerdicts:
         plan = _plan(db, tmp_path, library, mode="update")
         assert [r["verdict"] for r in plan["items"]] == ["create"] * 3
         assert [r["basis"] for r in plan["items"]] == [None] * 3
-        assert plan["summary"]["by_basis"] == {"isbn": 0, "title_authors": 0}
+        assert plan["summary"]["by_basis"] == {"isbn": 0, "upc": 0, "title_authors": 0}
 
     def test_mixed_matrix_counts(self, db, tmp_path):
         _insert_item(db, title="By Isbn", isbn="9780000000125")
@@ -1516,7 +1535,7 @@ class TestPlanVerdicts:
             s = plan["summary"]
             assert s["create"] == 1
             assert s[verdict] == 2
-            assert s["by_basis"] == {"isbn": 1, "title_authors": 1}
+            assert s["by_basis"] == {"isbn": 1, "upc": 0, "title_authors": 1}
 
 
 class TestPlanCoverActions:
@@ -1780,6 +1799,7 @@ class TestApplyPlanReportShape:
         _plan, report = _plan_and_apply(db, _zip_for(tmp_path, library))
         assert report == {
             "imported": 1, "restored": 0, "trashed": 0, "updated": 0, "skipped": 0, "errors": [],
+            "error_count": 0,
             "covers_installed": 0, "format": "shelf-archive",
             "covers_replaced": 0, "drifted": 0,
             "deselected": {"creates": 0, "updates": 0, "covers": 0,
@@ -2524,13 +2544,11 @@ class TestArchiveAsin:
         row = db.execute("SELECT asin FROM items WHERE title = 'Old Export'").fetchone()
         assert row["asin"] is None
 
-    def test_visibility_is_never_exported_and_an_import_takes_the_default(self, db, tmp_path):
-        """Households 1b: `visibility` stays out of _ITEM_COLUMNS (G89)."""
-        _insert_item(db, title="Seen", media_type="book")
-        db.execute("COMMIT")
-        with zipfile.ZipFile(build_archive(db)) as zf:
-            exported = json.loads(zf.read("library.json"))
-        assert all("visibility" not in item for item in exported["items"])
+    def test_an_archive_without_visibility_imports_every_item_as_household(
+            self, db, tmp_path):
+        """A v1/v2 archive carries no `visibility` key, and an absent key is
+        not a claim that the item is private (G87). Format 3 carries it;
+        its pins are in tests/test_archive_fidelity.py."""
         library = json.dumps({"items": [{"id": 1, "title": "Pre-1b Export", "media_type": "book"}]})
         path = _write_zip(tmp_path / "pre1b.zip", [], manifest=_MANIFEST, library=library)
         assert self._import(db, path)["errors"] == []
@@ -3379,12 +3397,8 @@ class TestTheRetiredKidsBookAliasInAnArchive:
         """Nothing about the pre-scan may narrow what a string-id archive can
         do: with no aliased pair it refuses nothing at all, and both rows land.
 
-        `report["errors"]` is deliberately not asserted empty. `apply_plan`
-        still writes `id_map[int(archive_id)]`, which raises on a string id
-        and is caught per item — a **pre-existing** seam (identical on
-        `main`), unrelated to the retired-type pre-scan this class covers.
-        Its only effect is that such an item's reading log and checkouts do
-        not re-attach; the item itself imports.
+        Ids are keyed as pairing keys them (`archive_plan._ref_key`), so a
+        string id imports with `errors` empty.
         """
         library = {"items": [
             {"id": "a", "title": "One", "isbn": "9789000041008",
@@ -3396,8 +3410,9 @@ class TestTheRetiredKidsBookAliasInAnArchive:
             plan = plan_archive(db, reader, mode="skip")
             assert {r["title"] for r in plan["items"]} == {"One", "Two"}
             assert plan["summary"]["errors"] == []
-            apply_plan(db, reader, plan)
+            report = apply_plan(db, reader, plan)
         db.execute("COMMIT")
+        assert report["errors"] == []
 
         # Both landed, and the aliased one still became a book with the tag.
         assert db.execute(
@@ -3648,10 +3663,10 @@ class TestTrashRoundTripsIntoAFreshInstall:
             "SELECT COUNT(*) AS n FROM items WHERE deleted_at IS NOT NULL"
         ).fetchone()["n"] == 0
 
-    def test_a_v2_archive_is_refused_by_a_v1_reader(self, db, monkeypatch):
+    def test_a_trash_carrying_archive_is_refused_by_a_v1_reader(self, db, monkeypatch):
         _seed_library_with_trash(db)
         path = build_archive(db)
-        monkeypatch.setattr(archive_svc, "FORMAT_VERSION", 1)
+        monkeypatch.setattr(archive_format, "FORMAT_VERSION", 1)
         with pytest.raises(ArchiveError, match="newer version of Shelf"):
             read_archive(path)
 
@@ -3808,6 +3823,41 @@ class TestApiTokensStayOut:
         with read_archive(build_archive(db)) as reader:
             merge_archive(db, reader, mode="skip")
         after = [tuple(r) for r in db.execute("SELECT * FROM api_tokens")]
+        assert before and after == before
+
+
+class TestUserIdentitiesStayOut:
+    """External identity links are bound to this server's users; the portable
+    archive neither exports nor imports them (G147)."""
+
+    def _link(self, db):
+        user_id = db.execute(
+            "INSERT INTO users (username, password, display_name, role)"
+            " VALUES ('idl', 'x', 'Idl', 'admin')"
+        ).lastrowid
+        from tests.conftest import _add_member
+        _add_member(db, user_id)
+        db.execute(
+            "INSERT INTO user_identities (user_id, issuer, subject)"
+            " VALUES (?, 'https://idp.archive-probe.example', 'archive-probe-subject-1')",
+            (user_id,),
+        )
+        db.execute("COMMIT")
+
+    def test_table_absent_from_the_archive(self, db):
+        self._link(db)
+        with zipfile.ZipFile(build_archive(db)) as zf:
+            raw = b"".join(zf.read(n) for n in zf.namelist()).decode(errors="replace")
+        assert "user_identities" not in raw
+        assert "idp.archive-probe.example" not in raw
+        assert "archive-probe-subject-1" not in raw
+
+    def test_a_link_survives_an_import_untouched(self, db):
+        self._link(db)
+        before = [tuple(r) for r in db.execute("SELECT * FROM user_identities")]
+        with read_archive(build_archive(db)) as reader:
+            merge_archive(db, reader, mode="skip")
+        after = [tuple(r) for r in db.execute("SELECT * FROM user_identities")]
         assert before and after == before
 
 

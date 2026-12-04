@@ -53,6 +53,16 @@
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 14v3m4-3v3m4-3v3M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z"/></svg>
                 <span>{{ _('Libraries') }}</span>
             </a>
+            {# Per person, not per role, so not a NAV_TABS entry (borrow requests,
+               decision 1): `borrow_nav.borrowing` decides. Guarded for a
+               hand-built environment (G92). #}
+            {% if borrow_nav is defined and borrow_nav and borrow_nav.borrowing %}
+            <a href="{{ base_path }}/borrowing" data-testid="account-menu-borrowing" role="menuitem"
+               class="flex items-center gap-3 px-4 py-2.5 text-sm {% if request.url.path == '/borrowing' %}bg-shelf-hover text-white{% else %}text-shelf-muted hover:text-white hover:bg-shelf-hover{% endif %} transition-colors">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                <span>{{ _('Borrowing') }}</span>
+            </a>
+            {% endif %}
             {% if household and household.role == 'owner' %}
             <a href="{{ base_path }}/library/sharing" data-testid="account-menu-sharing" role="menuitem"
                class="flex items-center gap-3 px-4 py-2.5 text-sm {% if request.url.path == '/library/sharing' %}bg-shelf-hover text-white{% else %}text-shelf-muted hover:text-white hover:bg-shelf-hover{% endif %} transition-colors">
@@ -90,6 +100,15 @@
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6M9 8h6m2 13H7a2 2 0 01-2-2V5a2 2 0 012-2h7l5 5v11a2 2 0 01-2 2z"/></svg>
                 {% endif %}
                 <span>{{ _(tab.label) }}</span>
+                {# The pending count (app/main.py `_BorrowNav`): read only on
+                   this tab, so no other render reaches the query. Guarded so a
+                   hand-built environment without the key still renders (G92).
+                   Visible text with an aria-label, no hidden child: the page
+                   launcher reads the link's textContent (page-launcher.js). #}
+                {% if tab.key == 'borrow_requests' and borrow_nav is defined and borrow_nav and borrow_nav.pending %}
+                <span data-testid="borrow-requests-count" aria-label="{{ ngettext('%(num)s pending', '%(num)s pending', borrow_nav.pending) }}"
+                      class="ml-auto shrink-0 rounded-full bg-shelf-accent px-2 py-0.5 text-xs font-semibold text-white">{{ borrow_nav.pending }}</span>
+                {% endif %}
             </a>
             {% endfor %}
         </div>

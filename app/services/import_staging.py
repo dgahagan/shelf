@@ -54,7 +54,7 @@ def _staging_dir() -> Path:
     time) so tests that monkeypatch app.config.DATA_DIR see it — a frozen
     module-level constant would bind to whatever DATA_DIR was at first
     import and stay stale for the rest of the process (see
-    archive_tmp_path()'s docstring in app/services/archive.py for the same
+    archive_tmp_path()'s docstring in app/services/archive_export.py for the same
     trap and fix)."""
     return config.DATA_DIR / "import_staging"
 

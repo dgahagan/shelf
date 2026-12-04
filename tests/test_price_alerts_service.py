@@ -1,6 +1,7 @@
 """The price-alert service: candidate selection, drop arithmetic, digest, pass."""
 
 import json
+import logging
 import time
 from unittest.mock import AsyncMock, patch
 
@@ -145,6 +146,17 @@ class TestDigest:
             _, body = price_alerts.build_digest([{"title": "X", "previous": 4.0, "price": 2.0}])
         assert "<4.0> → <2.0>" in body
 
+    def test_library_name_goes_in_the_title_only_when_given(self, db):
+        db.commit()
+        drops = [{"title": "Dune", "previous": 20.0, "price": 15.0},
+                 {"title": "Emma", "previous": 10.0, "price": 5.0}]
+        plain = price_alerts.build_digest(drops)
+        named = price_alerts.build_digest(drops, "Riverside")
+        assert plain[0] == "Shelf: 2 wishlist price drops"
+        assert price_alerts.build_digest(drops, None) == plain
+        assert named[0] == "Shelf · Riverside: 2 wishlist price drops"
+        assert named[1] == plain[1]  # the body is unchanged
+
 
 class TestPriceLine:
     def test_none_without_priced_rows(self, db):
@@ -272,7 +284,7 @@ def cache_stubs():
 
 class TestRunPass:
     async def _run(self, **kw):
-        args = {"threshold": 15, "cap": 100, "notify_url": "http://n.test/t", "notify_format": "ntfy"}
+        args = {"threshold": 15, "cap": 100, "targets": [("http://n.test/t", "ntfy")]}
         args.update(kw)
         return await price_alerts.run_pass("key", **args)
 
@@ -310,7 +322,7 @@ class TestRunPass:
         send = AsyncMock(return_value=True)
         with patch("app.services.isbndb.lookup_price", AsyncMock(return_value={"msrp": "1.00"})), \
              patch("app.services.notify.send_notification", send):
-            result = await self._run(notify_url="")
+            result = await self._run(targets=[])
         assert result == {"looked_up": 1, "failed": 0, "failed_status": None, "drops": 1, "sent": False}
         send.assert_not_called()
         from app.database import get_db
@@ -349,7 +361,7 @@ class TestRunPass:
         db.commit()
         _, save = cache_stubs
         with patch("app.services.isbndb.lookup_price", AsyncMock(return_value={"msrp": "1.00"})):
-            await self._run(notify_url="")
+            await self._run(targets=[])
         assert save.call_count == 1
 
     async def test_cap_limits_lookups(self, db, cache_stubs):
@@ -358,7 +370,7 @@ class TestRunPass:
         db.commit()
         lookup = AsyncMock(return_value={"msrp": "1.00"})
         with patch("app.services.isbndb.lookup_price", lookup):
-            result = await self._run(cap=2, notify_url="")
+            result = await self._run(cap=2, targets=[])
         assert result["looked_up"] == 2 and lookup.await_count == 2
 
     async def test_malformed_isbn_writes_null_without_lookup(self, db, cache_stubs):
@@ -366,7 +378,7 @@ class TestRunPass:
         db.commit()
         lookup = AsyncMock(return_value={"msrp": "1.00"})
         with patch("app.services.isbndb.lookup_price", lookup):
-            result = await self._run(notify_url="")
+            result = await self._run(targets=[])
         lookup.assert_not_called()
         assert result["looked_up"] == 0
         from app.database import get_db
@@ -375,12 +387,75 @@ class TestRunPass:
         assert [(r["item_id"], r["price"]) for r in rows] == [(a, None)]
 
 
+SECRET_URL = "https://u:pw@ntfy.example/secret-topic?auth=tok"
+
+
+class TestRunPassTargets:
+    """Households 3 (notify routing): one digest, sent to each of the
+    library's targets in turn. Pins record the URLs sent to (G115)."""
+
+    async def _one_drop(self, db):
+        a = _wish(db, 1)
+        _obs(db, a, 20.0, "2026-09-01 00:00:00")
+        db.commit()
+
+    def _send(self, calls, *, raise_for=(), refuse_for=()):
+        async def send(url, title, body, fmt):
+            calls.append((url, title, body, fmt))
+            if url in raise_for:
+                raise RuntimeError(f"connect failed for {url}")
+            return url not in refuse_for
+        return send
+
+    async def _run(self, calls, targets, **send_kw):
+        with patch("app.services.isbndb.lookup_price", AsyncMock(return_value={"msrp": "5.00"})), \
+             patch("app.services.notify.send_notification", new=self._send(calls, **send_kw)):
+            return await price_alerts.run_pass("key", threshold=15, cap=100, targets=targets)
+
+    async def test_every_target_gets_the_same_digest(self, db, cache_stubs):
+        await self._one_drop(db)
+        calls = []
+        result = await self._run(calls, [("http://a.test/x", "ntfy"), ("http://b.test/y", "webhook")])
+        assert [(c[0], c[3]) for c in calls] == [("http://a.test/x", "ntfy"), ("http://b.test/y", "webhook")]
+        assert calls[0][1:3] == calls[1][1:3]
+        assert calls[0][1] == "Shelf: 1 wishlist price drop"
+        assert result["sent"] is True and result["drops"] == 1
+
+    async def test_a_target_that_raises_does_not_stop_the_next(self, db, cache_stubs, caplog):
+        await self._one_drop(db)
+        calls = []
+        with caplog.at_level(logging.DEBUG):
+            result = await self._run(
+                calls, [(SECRET_URL, "ntfy"), ("http://b.test/y", "ntfy")], raise_for={SECRET_URL})
+        assert [c[0] for c in calls] == [SECRET_URL, "http://b.test/y"]
+        assert result["sent"] is True
+        failed = [r for r in caplog.records if r.getMessage() == "Price-drop digest send failed: RuntimeError"]
+        assert len(failed) == 1 and failed[0].exc_info is None
+        for r in caplog.records:
+            text = " ".join([r.getMessage(), repr(r.args), r.exc_text or ""])
+            for secret in ("secret-topic", "u:pw", "auth=tok"):
+                assert secret not in text
+        for secret in ("secret-topic", "u:pw", "auth=tok"):
+            assert secret not in caplog.text  # formatted, tracebacks included
+
+    async def test_every_target_refusing_is_not_sent(self, db, cache_stubs):
+        await self._one_drop(db)
+        calls = []
+        urls = [("http://a.test/x", "ntfy"), ("http://b.test/y", "ntfy")]
+        result = await self._run(calls, urls, refuse_for={u for u, _ in urls})
+        assert [c[0] for c in calls] == [u for u, _ in urls]
+        assert result["sent"] is False and result["drops"] == 1
+        from app.database import get_db
+        with get_db() as d:
+            assert _count(d) == 2  # the observation is recorded either way
+
+
 class TestRunPassFailures:
     """test-drive Obs 2: a lookup ISBNdb did not answer is counted, recorded
     nowhere, and a refused key ends the pass."""
 
     async def _run(self, **kw):
-        args = {"threshold": 15, "cap": 100, "notify_url": "", "notify_format": "ntfy"}
+        args = {"threshold": 15, "cap": 100, "targets": []}
         args.update(kw)
         return await price_alerts.run_pass("key", **args)
 

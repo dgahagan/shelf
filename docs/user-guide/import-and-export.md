@@ -35,6 +35,9 @@ Re-importing the file into an empty library brings all three back.
 
 `tags` holds the item's tags, separated by `; `.
 
+The CSV carries no reading state: no status, dates or rating. Use the
+[portable archive](#portable-archive) to move those.
+
 `deleted` is `1` for an item in [Trash](items.md#trash) and `0` for
 everything else. **The export includes the items in Trash**, marked only by
 that column — so if you feed the file to a spreadsheet or another tracker,
@@ -42,6 +45,12 @@ filter on `deleted = 0` first. A viewer's export leaves them out (every
 `deleted` cell is `0`), because a viewer cannot see Trash anywhere else
 either. A CSV carries no copies, so a copy you removed on its own is not in
 the file at all.
+
+**The export does not record which items are
+[private](users-and-roles.md#private-items).** An owner's or member's export
+includes the private items, with no column to mark them, so re-importing the
+file brings them back visible to everyone. A viewer's export leaves them out,
+because a viewer cannot see them anywhere else either.
 
 ## CSV import
 
@@ -164,7 +173,7 @@ value or location Shelf cannot read); the rest of
 the file still imports. An ISBN-10 in the file stores both forms.
 
 **Not imported.** Under the counts, the summary lists every column that held
-data in at least one row and that Shelf did not import — a rating, a review,
+data in at least one row and that Shelf did not import — a review,
 a price column Shelf has no place for. A column that was blank in every row
 is not listed. Re-importing Shelf's own export lists only `source`.
 
@@ -185,10 +194,12 @@ summary names the format it detected.
   → neither: it keeps its status and dates, stays out of the Owned and
   Wishlist filters, and isn't valued
 
-The statuses and dates an import brings in are **yours** — the person who
-runs it. Each member's reading state is their own, so another member's
-status on the same book is left alone.
 - ISBN / title / author → lookup and covers
+- your star rating — see [Ratings](#ratings) below
+
+The statuses, dates and ratings an import brings in are **yours** — the
+person who runs it. Each member's reading state is their own, so another
+member's status or rating on the same book is left alone.
 
 **LibraryThing** — the tab-separated export or the spreadsheet (CSV) export:
 
@@ -215,6 +226,7 @@ status on the same book is left alone.
   its copies untouched: it may have several, and a row cannot say which one it
   means, so these columns are listed under **Not imported** instead.
 - the copy count and LibraryThing barcodes are not imported.
+- your rating — see [Ratings](#ratings) below.
 
 **Libib:**
 
@@ -237,6 +249,35 @@ include your file's header row.
 In **Update** mode a reading-tracker or catalogue-app file — Goodreads,
 StoryGraph, LibraryThing, Libib or Audible — always sets owned and wishlist
 state on the items it matches.
+
+### Ratings
+
+Goodreads, StoryGraph and LibraryThing exports carry your star rating out of
+five, and Shelf imports it as your own half-star rating:
+
+| Format | Column | Scale |
+|---|---|---|
+| Goodreads | `My Rating` | whole stars, 0–5 |
+| StoryGraph | `Star Rating` | 0–5, in quarter stars |
+| LibraryThing | `Rating` | 0–5, in half stars |
+
+- `0` or an empty cell means unrated, and imports no rating.
+- A whole or half star comes across exactly. Anything else is rounded to
+  the nearest half star, and a quarter rounds up: a StoryGraph 4.25 becomes
+  4½ and 4.75 becomes 5.
+- A value above 5, or one that is not a plain number (`4 stars`), is
+  dropped. Only the rating is dropped; the rest of the row imports.
+- **A rating only fills in.** A new book takes the file's rating. On a book
+  you already have, **Skip** leaves it alone, rating included, and
+  **Update** uses the file's rating only where you have not rated the book
+  yourself. A rating you gave in Shelf is never overwritten by one of these
+  imports. The [portable archive](#portable-archive) is the exception: it
+  is Shelf's own record of you, and replaces it.
+
+A rating column in a Libib or Audible file, or in a plain CSV, is not
+imported, and the summary lists it under **Not imported**.
+Ratings from [Hardcover](integrations.md#hardcover) come in through its pull,
+with the same fill-only rule.
 
 ### Audible
 
@@ -306,25 +347,71 @@ their reading history, now neither owned nor wishlisted. Nothing does this
 automatically: a book you read and then want to buy belongs on the wishlist,
 so the choice is yours.
 
-Ratings and reviews are **not** imported yet (Shelf has no ratings; that's
-on the roadmap) and the summary lists them under **Not imported**.
+Reviews are **not** imported, and the summary lists them under **Not
+imported**. Ratings are — see [Ratings](#ratings).
 
 ## Portable archive
 
 **Portable archive → Export** produces a zip of your items, tags, locations,
 series, reading log, checkouts, **your physical copies**, **which items are
-on your wishlist** and **the cover images**. No users, passwords, API
+on your wishlist**, **which items are private** and **the cover images**. No users, passwords, API
 credentials, [API tokens](../homelab-integration.md), settings or certificates — so it's safe to hand to someone else
 or keep in a shared drive.
 
 **The reading state in an archive is one person's: yours.** Reading status,
-start and finish dates and the reading log are each member's own, and the
-archive carries only those of the person who exports it. Importing it gives
-that state to the person who imports it. Loans travel without their lender,
+start and finish dates, rating and the reading log are each member's own, and
+the archive carries only those of the person who exports it. Importing it
+gives that state to the person who imports it. On an item you already have,
+the archive's status, dates and rating **replace** yours wherever the archive
+has a value, as every other field does; where it has none, yours stays. That
+differs from the reading-tracker imports above, which only fill in a missing
+rating: the archive is Shelf's own record of you, not another app's. A rating
+outside ½ to 5 stars means the file was damaged, so that item is refused and
+named in the import's errors. Loans travel without their lender,
 so after an import their overdue reminders go to the server-wide
-notification URL. Moving everyone's reading state at once takes a
+notification URL, and only while a server admin owns or is a member of the
+library you imported into. Moving everyone's reading state at once takes a
 [database backup](../upgrading-and-backups.md#2-database-backup-from-settings),
 which carries every member's.
+
+**Borrowers travel as plain names.** The archive carries each borrower's name
+and nothing that links a borrower to a Shelf account, and it carries no
+[borrow requests](lending.md#borrow-requests). An imported borrower name
+matches a borrower you already have only when that borrower is linked to no
+account. When the only borrower with that name is linked to an account (one
+marked **Shelf account**), the import creates a new, unlinked borrower with a
+number, such as `Sam (2)`, and the archive's loans go to it. So an imported
+loan never appears on anyone's [Borrowing page](lending.md#the-borrowing-page).
+The preview counts such a borrower as new.
+
+**Private items stay private.** The archive records which items are
+[private](users-and-roles.md#private-items), and a new item it brings in keeps
+that setting. In **Update** mode, an item you already have becomes private
+when the archive marks it private, and **an import never makes a private item
+visible**: an archive that shows it to everyone leaves your setting alone. An archive from
+an earlier Shelf does not record the setting, so its items arrive visible to
+everyone.
+
+**Locations arrive as a tree.** The archive carries each location's own name,
+its parent and its order, so `Living Room / Bookcase / Shelf 1` arrives as
+three nested [locations](locations.md). A location you already have, matched
+on its full path, is used as it is. An archive from an earlier Shelf has no
+tree: each full path becomes one top-level location.
+
+**Game platforms.** The archive carries the custom game platforms its games
+use. When a game's platform is one the receiving server does not have, a
+server admin's import adds it. For an owner who is not a server admin, those
+games are skipped and the preview names their platforms; a server admin can
+add them under Settings → Library → **Game Platforms**, and you can then
+import again. For a server admin, the preview names the platforms the import
+will add. A platform the server already has keeps its own name.
+
+**Not in the archive:** a music item's release detail (the MusicBrainz
+release and its track list), a periodical issue's publication and issue
+details, and the links between [related media](../related-media.md). The
+items themselves are carried. See
+[Upgrading & backups](../upgrading-and-backups.md#3-portable-archive) for the
+full list.
 
 **The archive includes [Trash](items.md#trash)** — the items you deleted and
 the copies you removed on their own, each with the date it was deleted.
@@ -361,9 +448,10 @@ And two about tags:
 
 **Import** is a two-step: upload, then a **preview** shows how many items are
 new (and how many of those go straight into Trash), how many you already
-have, how each duplicate was matched (exactly on ISBN, or heuristically on
-title + author), and **how many items in your Trash it will restore**. You
-can uncheck parts of the archive — leave out loans, say — before **Apply**
+have, how each duplicate was matched (exactly on ISBN or UPC, or
+heuristically on title + author), **how many items in your Trash it will
+restore**, and which game platforms it will add or cannot add. You can
+uncheck parts of the archive — leave out loans, say — before **Apply**
 writes anything. Restores are covered by the same checkbox as new items.
 
 A restored item keeps its own details, copies, reading log and loans; the
@@ -374,19 +462,29 @@ Covers come from the zip, so a 2,000-item import doesn't make 2,000
 requests to Open Library.
 
 An archive from a newer Shelf than yours is refused with a clear message —
-upgrade first. An archive from an older Shelf, written before archives
-carried Trash, imports with every item live.
+upgrade first. An archive from an older Shelf still imports: one written
+before archives carried Trash imports with every item live, and one written
+before archives carried the location tree and private items imports with
+flat locations and every item visible.
 
 A row whose ISBN isn't valid — an archive exported before Shelf stopped
 storing Audiobookshelf ASINs as ISBNs will carry some — is imported
 **without** its ISBN and listed in the import's report, so nothing is
 silently dropped. An invalid ASIN is treated the same way. The archive
 carries each audiobook's ASIN; an archive from an older Shelf has none, and
-imports without it. A row with a media type or platform Shelf doesn't know is
-refused and named in the same report; the rest of the archive still applies.
+imports without it. A row with a media type Shelf doesn't know, or a platform
+the server does not have and the import cannot add (see **Game platforms**
+above), is refused and named in the same report; the rest of the archive
+still applies.
 An item is checked in full before any of it is written, so a refused item is
 skipped whole — it never leaves a half-written record, copy or location behind
-while the report says it failed.
+while the report says it failed. The preview names most refusals before you
+apply. An item that passes every check and still cannot be written — a value
+only a hand-edited file can hold — is rolled back whole when its write fails,
+and named in the import's errors: no item, copy, tag, location, platform or
+cover is left behind for it, and the rest of the archive still applies. A
+reading-log entry or loan that cannot be written is skipped the same way, on
+its own. The valuation history is imported whole or not at all.
 
 ## What an import does with Trash
 
@@ -413,4 +511,6 @@ See [Upgrading & backups](../upgrading-and-backups.md#three-kinds-of-backup).
 Importing *from* Hardcover and exporting *to* it live on the Hardcover card
 under Integrations, and both run on **your own** Hardcover account, connected
 on your [Account page](users-and-roles.md#the-account-page); see
-[Integrations](integrations.md#hardcover).
+[Integrations](integrations.md#hardcover). The import brings your Hardcover
+rating across only onto a book you have not rated in Shelf, and the export
+sends no ratings.

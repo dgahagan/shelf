@@ -4,6 +4,7 @@ Rows are seeded and trashed through the funnel functions, then committed
 before the first request (G48). Expiry is a raw backdate on this connection.
 """
 
+import json
 import sqlite3
 from contextlib import contextmanager
 
@@ -407,3 +408,234 @@ class TestRoles:
     def test_editor_reaches_the_restore_routes(self, editor_client, method, path):
         # 404: no such row — but past the role check.
         assert getattr(editor_client, method)(path).status_code == 404
+
+
+def _trashed(db, title):
+    item_id = _item(db, title)
+    item_write.trash_item(db, item_id)
+    return item_id
+
+
+def _is_trashed(db, item_id):
+    return _physical_item(db, item_id)["deleted_at"] is not None
+
+
+def _error_toast(resp):
+    return json.loads(resp.headers["HX-Trigger"])["showToast"]
+
+
+BULK = "/api/trash/items/restore"
+
+
+class TestBulkRestore:
+    """Restore selected: one locked request for many items (Trash bulk restore)."""
+
+    def test_restores_every_posted_item(self, editor_client, db):
+        ids = [_trashed(db, f"Bulk {n}") for n in range(3)]
+        bystander = _trashed(db, "Bulk Unselected")
+        db.commit()
+        resp = editor_client.post(BULK, data={"item_id": [str(i) for i in ids]})
+        assert resp.status_code == 200
+        assert not any(_is_trashed(db, i) for i in ids)
+        assert _is_trashed(db, bystander)
+        assert 'data-testid="trash-restored-notice"' in resp.text
+        assert "Restored 3 items." in resp.text
+        assert "already restored" not in resp.text
+
+    def test_counts_live_and_unknown_ids_as_skipped(self, editor_client, db):
+        trashed = _trashed(db, "Bulk Trashed")
+        live = _item(db, "Bulk Live")
+        db.commit()
+        resp = editor_client.post(BULK, data={"item_id": [str(trashed), str(live), "99999"]})
+        assert resp.status_code == 200
+        assert not _is_trashed(db, trashed)
+        assert "Restored 1 item." in resp.text
+        assert "2 were already restored or deleted elsewhere." in resp.text
+
+    def test_nothing_restored_is_the_not_found_notice_at_200(self, editor_client, db):
+        live = _item(db, "Bulk Only Live")
+        trashed = _trashed(db, "Bulk Bystander")
+        db.commit()
+        resp = editor_client.post(BULK, data={"item_id": [str(live), "99999"]})
+        assert resp.status_code == 200
+        assert 'data-testid="trash-notice-not-found"' in resp.text
+        assert "trash-restored-notice" not in resp.text
+        assert _is_trashed(db, trashed)
+        assert not _is_trashed(db, live)
+
+    def test_no_ids_answers_the_list_unchanged(self, editor_client, db):
+        trashed = _trashed(db, "Bulk Untouched")
+        db.commit()
+        resp = editor_client.post(BULK)
+        assert resp.status_code == 200
+        assert 'id="trash-list"' in resp.text
+        assert "trash-restored-notice" not in resp.text
+        assert "trash-notice-not-found" not in resp.text
+        assert _is_trashed(db, trashed)
+
+    def test_another_households_item_is_skipped(self, two_households, db):
+        from app import household
+        from app.database import get_db
+
+        h1, h2 = two_households["h1"]["item"], two_households["h2"]["item"]
+        for hid, item_id in ((1, h1), (2, h2)):
+            with household.household_scope(hid), get_db() as conn:  # G174
+                assert item_write.trash_item(conn, item_id)
+
+        resp = two_households["client"].post(BULK, data={"item_id": [str(h1), str(h2)]})
+        assert resp.status_code == 200
+        assert not _is_trashed(db, h2)
+        assert _is_trashed(db, h1)
+        assert "Restored 1 item." in resp.text
+        assert "1 was already restored or deleted elsewhere." in resp.text
+
+    def test_viewer_is_refused_and_nothing_restored(self, viewer_client, db):
+        trashed = _trashed(db, "Bulk Viewer")
+        db.commit()
+        assert viewer_client.post(BULK, data={"item_id": [str(trashed)]}).status_code == 403
+        assert _is_trashed(db, trashed)
+
+    def test_editor_restores(self, editor_client, db):
+        trashed = _trashed(db, "Bulk Editor")
+        db.commit()
+        assert editor_client.post(BULK, data={"item_id": [str(trashed)]}).status_code == 200
+        assert not _is_trashed(db, trashed)
+
+    def test_anonymous_is_refused_and_nothing_restored(self, client, db):
+        trashed = _trashed(db, "Bulk Anonymous")
+        db.commit()
+        resp = client.post(BULK, data={"item_id": [str(trashed)]}, follow_redirects=False)
+        assert resp.status_code == 303
+        assert _is_trashed(db, trashed)
+
+    def test_over_the_cap_is_a_400_toast_and_restores_nothing(self, editor_client, db, monkeypatch):
+        import app.config
+
+        monkeypatch.setattr(app.config, "TRASH_BULK_RESTORE_MAX", 2)
+        ids = [_trashed(db, f"Bulk Cap {n}") for n in range(3)]
+        db.commit()
+        resp = editor_client.post(BULK, data={"item_id": [str(i) for i in ids]})
+        assert resp.status_code == 400
+        assert _error_toast(resp) == {
+            "message": "Select at most 2 items to restore at once.", "type": "error",
+        }
+        assert all(_is_trashed(db, i) for i in ids)
+
+    @pytest.mark.parametrize("bad", ["abc", "", "-1", "1.5"])
+    def test_a_non_integer_id_refuses_the_whole_selection(self, editor_client, db, bad):
+        trashed = _trashed(db, "Bulk Malformed")
+        db.commit()
+        resp = editor_client.post(BULK, data={"item_id": [str(trashed), bad]})
+        assert resp.status_code == 400
+        assert _error_toast(resp) == {
+            "message": "That selection could not be read — reload Trash and try again.",
+            "type": "error",
+        }
+        assert _is_trashed(db, trashed)
+
+    def test_a_duplicated_id_is_restored_and_counted_once(self, editor_client, db):
+        trashed = _trashed(db, "Bulk Twice")
+        db.commit()
+        resp = editor_client.post(BULK, data={"item_id": [str(trashed), str(trashed)]})
+        assert resp.status_code == 200
+        assert not _is_trashed(db, trashed)
+        assert "Restored 1 item." in resp.text
+        assert "already restored" not in resp.text
+
+    def test_the_lock_is_taken_before_any_restore(self, editor_client, db, monkeypatch):
+        """D6/G18: a statement-order pin, not a rival probe — restore_item's
+        guard is the UPDATE itself, so a rival is locked out at the first
+        UPDATE either way (see TestGuardReadsAreUnderTheLock)."""
+        import app.routers.trash as trash_router
+
+        ids = [_trashed(db, f"Bulk Lock {n}") for n in range(2)]
+        db.commit()
+        statements = []
+        real_get_db = trash_router.get_db
+
+        class RecordingConnection:
+            def __init__(self, conn):
+                self._conn = conn
+
+            def __getattr__(self, name):
+                return getattr(self._conn, name)
+
+            def execute(self, sql, *args, **kwargs):
+                statements.append(sql)
+                return self._conn.execute(sql, *args, **kwargs)
+
+        @contextmanager
+        def recording_get_db():
+            with real_get_db() as conn:
+                yield RecordingConnection(conn)
+
+        monkeypatch.setattr(trash_router, "get_db", recording_get_db)
+        assert editor_client.post(BULK, data={"item_id": [str(i) for i in ids]}).status_code == 200
+        restores = [n for n, sql in enumerate(statements)
+                    if sql.startswith("UPDATE items SET deleted_at = NULL")]
+        assert len(restores) == 2, statements
+        assert statements[0] == "BEGIN IMMEDIATE", (
+            f"first statement was {statements[0]!r} — Restore selected wrote "
+            "before taking the write lock (G18)"
+        )
+
+    def test_the_item_returns_with_its_live_copies_only(self, editor_client, db):
+        item_id, (primary, secondary) = _item_with_copies(db, "Bulk Copies")
+        item_copies.trash_copy(db, secondary)
+        item_write.trash_item(db, item_id)
+        db.commit()
+        resp = editor_client.post(BULK, data={"item_id": [str(item_id)]})
+        assert resp.status_code == 200
+        assert not _is_trashed(db, item_id)
+        live = [r["id"] for r in db.execute(
+            "SELECT id FROM copies_live WHERE item_id = ?", (item_id,))]
+        assert live == [primary]
+        assert _physical_copy(db, secondary)["deleted_at"] is not None
+
+    @pytest.mark.parametrize("extra", [1, 2])
+    def test_past_the_form_field_ceiling_is_the_cap_toast(self, editor_client, db, extra):
+        """codex-R1: 1001 fields parse and fail the count; 1002 fail Starlette's
+        own max_fields — both must answer the visible toast, not a bare 400."""
+        import app.config
+
+        cap = app.config.TRASH_BULK_RESTORE_MAX
+        trashed = [_trashed(db, f"Bulk Ceiling {n}") for n in range(2)]
+        db.commit()
+        fillers = [str(100_000 + n) for n in range(cap + extra - len(trashed))]
+        resp = editor_client.post(BULK, data={"item_id": [str(i) for i in trashed] + fillers})
+        assert resp.status_code == 400
+        assert _error_toast(resp) == {
+            "message": f"Select at most {cap} items to restore at once.", "type": "error",
+        }
+        assert all(_is_trashed(db, i) for i in trashed)
+
+    def test_the_field_ceiling_follows_the_cap(self, editor_client, db, monkeypatch):
+        """Past Starlette's default 1000 fields but under a raised cap: the
+        handler's own `max_fields` must let the post through."""
+        import app.config
+
+        monkeypatch.setattr(app.config, "TRASH_BULK_RESTORE_MAX", 1200)
+        trashed = [_trashed(db, f"Bulk Raised {n}") for n in range(2)]
+        db.commit()
+        fillers = [str(100_000 + n) for n in range(1100)]
+        resp = editor_client.post(BULK, data={"item_id": [str(i) for i in trashed] + fillers})
+        assert resp.status_code == 200
+        assert not any(_is_trashed(db, i) for i in trashed)
+        assert "Restored 2 items." in resp.text
+
+    @pytest.mark.parametrize("huge", [str(2**63), "1" * 20, "0" * 20 + "1"])
+    def test_an_id_past_sqlite_integer_range_is_refused_not_a_500(self, editor_client, db, huge):
+        trashed = _trashed(db, "Bulk Huge")
+        db.commit()
+        resp = editor_client.post(BULK, data={"item_id": [str(trashed), huge]})
+        assert resp.status_code == 400
+        assert _error_toast(resp)["type"] == "error"
+        assert _is_trashed(db, trashed)
+
+    def test_ids_are_deduplicated_on_their_integer_value(self, editor_client, db):
+        trashed = _trashed(db, "Bulk Leading Zero")
+        db.commit()
+        resp = editor_client.post(BULK, data={"item_id": [str(trashed), f"0{trashed}"]})
+        assert resp.status_code == 200
+        assert "Restored 1 item." in resp.text
+        assert "already restored" not in resp.text

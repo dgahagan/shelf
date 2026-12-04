@@ -149,8 +149,9 @@ def find_duplicate_issue(
     deletes one of two equally-matching issues and re-scans gets the deleted
     one back while the live one is left alone.
 
-    No physical `items` read is involved — the fallback pass simply does not
-    join the items relation — so this needs no lint exemption.
+    The fallback pass does read the physical items table, scoped to this
+    household, because it exists to find the trashed row the view hides. It
+    carries an entry in `scripts/check_items_live.py`.
     """
     ean = (barcode_ean or "").strip() or None
     supplement = (barcode_supplement or "").strip() or None

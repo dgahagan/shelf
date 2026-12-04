@@ -9,6 +9,10 @@ visits.
 - [Creator captions](creator-captions.md) link the first indexed creator separately from the item; the initial page also provides native item/creator links without JavaScript.
 - **List** — a table with a **Columns** picker (see below).
 
+An item marked [private](users-and-roles.md#private-items) shows a
+**Private** badge on its grid card and its list row. Only owners and members
+see it. A viewer's Browse leaves private items out, along with their counts.
+
 ### Choosing columns (List view)
 
 List view's toolbar has a **Columns** button. It opens a checklist of columns
@@ -29,6 +33,7 @@ without it would go nowhere.
 | Type | On |
 | Location | On |
 | Status | On |
+| Rating | Off |
 | Value | Off |
 | Series | Off |
 | Publisher | Off |
@@ -38,6 +43,9 @@ without it would go nowhere.
 | Added | Off |
 | Platform | Off |
 | ISBN/UPC | Off |
+
+**Rating** shows your own rating as stars (★ 3½), or a dash where you have
+not rated the item. Another member sees their own ratings in it, not yours.
 
 **Value** shows your [manual value](stats-and-valuation.md) where you've set
 one, otherwise the ISBNdb estimate, in your display currency.
@@ -67,6 +75,7 @@ Filter chips along the top, all combinable:
 | **Select multiple types** | An alternative to Type: show any of the selected canonical types, combined with all other filters |
 | **Location** | Any location, or "no location" |
 | **Status** | Follows the Type filter: Want to read / Reading / Read for books, Want to watch / Watching / Watched for DVDs, Want to play / Playing / Played for video games. With no type chosen it shows Want to / In progress / Finished, and one Finished choice spans every type |
+| **Rating** | Your own rating: 5★, 4★ or more, 3★ or more, 2★ or more, 1★ or more, or Unrated. "4★ or more" includes 4½ |
 | **Owned** | All / Owned / Wishlist / Not owned or wishlisted |
 | **Lent out** | Items currently checked out |
 | **Tag** | Any custom tag |
@@ -103,7 +112,8 @@ you would get if you picked that value — counted against your other active
 filters, but not against the filter the count sits under. That last part is
 why "All Types" can show a bigger number than the grid below it: with a type
 filter applied, "All Types" is telling you how many items you would see if you
-cleared it. The same is true of every filter's "All" entry.
+cleared it. The same is true of every filter's "All" entry. The **Rating**
+filter shows no counts.
 
 Filters persist across tabs and page reloads, and the URL carries them, so a
 filtered view is bookmarkable — and a bookmarked filtered view shows the same
@@ -113,9 +123,42 @@ If a bookmark stops naming anything real — a location you have since deleted,
 or a link that arrived truncated or hand-edited — Browse shows no items rather
 than an error, and leaves the filter listed so you can clear it.
 
+## Searching all your libraries
+
+If you belong to more than one [library](libraries-and-sharing.md), a
+**Search all my libraries** checkbox sits below the filters. It is off by
+default. A person in one library does not see it.
+
+Tick it and type in **Search**. Below your own results, a section headed
+**In your other libraries** lists what the search text matches in each other
+library you belong to. Each library is a group with the library's name. A
+group shows up to five items, then "and N more in" that library when there
+are more. A search with no match in any other library says so.
+
+- **Only the search text crosses libraries.** Type, Location, Status, Tag and
+  every other filter narrow the library you are looking at, not the others.
+  The other libraries' groups match the search text alone.
+- **A row from another library shows its title, author and type only.** It
+  has no link, cover, location or loan state. To open the item, click
+  **Switch** beside the library's name. Shelf opens that library, and you find
+  the item there.
+- **Only owned items show.** Another library's wishlist and its Trash do not.
+  An item marked [private](users-and-roles.md#private-items) never shows,
+  whatever your role in its library. To find a private item, switch to its
+  library.
+- **The section is on the first page only**, and only while there is search
+  text.
+- **The choice is kept in the address bar**, like the filters, so a reload, a
+  bookmark or a trip to Series and back keeps it on.
+
+Browse without JavaScript has no cross-library search, and neither has the
+API: a [token](../API.md) reads one library.
+
 ## Sorting
 
 Title, author, date added, publish year, value — ascending or descending.
+**Your Rating** puts your highest-rated items first and the ones you have not
+rated last, by title within each rating.
 Like the column header, the author sort option takes the picked type's word:
 with **Type** set to a music format it reads **Artist**, and so on.
 Sort by "date added, newest first" is the quickest way to check a scanning
@@ -149,15 +192,19 @@ bar appears with actions:
   page
 - **Add tag** / **Remove tag** — type a tag name or pick one, then choose the
   button. Removing a tag from the last item that carries it deletes the tag.
+- **Visibility** — **Everyone in this library** or **Owners and members
+  only**, then **Apply**. See
+  [Users & roles → Private items](users-and-roles.md#private-items).
 - **Delete Selected** — moves the items to Trash
 
 Anyone can use **Select**; what happens next depends on your role. Move,
 Change type, Set status, the wishlist action, Set series and Set language
-are for the library's **owners** only — and only an owner sees Set language at all. Add tag and Remove tag are for **members and owners** — a
-viewer does not see them. Delete Selected moves items to Trash and needs an
+are for the library's **owners** only — and only an owner sees Set language at all. Add tag, Remove tag and Visibility are for **members and owners** — a
+viewer does not see them. Delete Selected moves items to Trash and needs a
 **member** or owner. Bulk actions are immediate — filter carefully first.
 Only Delete is undoable (restore from Trash); a tag you added by mistake is
-removed the same way it was added. A bulk action whose target no longer exists — a location
+removed the same way it was added, and a Visibility change by applying the
+other choice. A bulk action whose target no longer exists — a location
 deleted from another tab while the bar was open, say — is refused with a
 message and changes nothing.
 

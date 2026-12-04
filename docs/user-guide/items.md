@@ -88,9 +88,19 @@ its home.
   Watched), and video games are played (Want to play / Playing / Played).
   The status, its dates and the reading history under it are **yours**:
   each member of the library sees and sets their own. Viewers can set theirs
-  too; it's the one thing they can change. Music and
+  too: their status and rating are the only things they can change. Music and
   magazines don't carry one; the section appears on them only while a status
-  is still set, so it can be cleared.
+  or a rating is still set, so it can be cleared.
+- **Your rating** — five stars under the status, in half-stars, on every item
+  that shows a status. Tap or click
+  the left half of a star for a half, the right half for a whole star; with a
+  keyboard, Tab to a half-star and press Enter. The **×** beside the rating
+  clears it. Like the status, a rating is **yours alone**: each member rates
+  for themselves, viewers included, and nobody else in the library sees your
+  rating — not another member, not a [share link](sharing.md), not an API
+  token but your own. Rating a book does not mark it read, and marking it read
+  does not change its rating. The rating also shows in Browse's
+  [Rating column](browse-and-search.md), and Stats charts your ratings.
 - **Location**. Locations can be nested, and an item shows the full path —
   see [Locations](locations.md). Every location shown here is a link to
   Browse filtered to that location.
@@ -188,6 +198,11 @@ record was wrong from the start, delete it, have an owner **Delete
 permanently** from Trash, and rescan: rescanning an item that is still in
 Trash restores it as it was rather than adding a fresh record.
 
+**Your rating** has a field beside the status: *Not rated*, or ½ to 5 in
+half-stars. Choosing *Not rated* clears it. The form saves the rating only if
+you changed it there, so a form left open while you rate the item from its
+stars, in another tab, does not undo that rating when you save it.
+
 The **Identifiers** section has a **Scan ISBN** button. It opens the same
 camera scanner the Scan tab uses, with the same per-device decoder, and is the
 quick way to correct a wrong ISBN with the book in your hand. It accepts a
@@ -203,8 +218,8 @@ else on the form is saved** — correct it or empty the field and save again.
 Entering an ISBN-10 stores both forms (the ISBN-13 and the ISBN-10 it
 implies); a 979 ISBN has no ISBN-10 and stores none. Emptying the field
 clears the ISBN. The same banner appears for a media type, location, game
-platform or status Shelf doesn't recognise, and for a non-number in
-a number field.
+platform, status, rating or visibility Shelf doesn't recognise, and for a
+non-number in a number field.
 
 **An ISBN you leave alone is left as it is**, even when it would not pass
 that check — older Audiobookshelf syncs stored an ASIN in the ISBN field when
@@ -214,6 +229,19 @@ else and the save goes through, with a note under the field telling you the
 stored value is not a valid ISBN. For the Audiobookshelf case you usually
 don't have to correct anything: from 0.28.0 the next sync clears an ASIN out
 of the ISBN field for you (see [Integrations](integrations.md)).
+
+**Who can see this item**, in the **Location** section, makes an item
+private. **Everyone in this library** is the default. **Owners and members
+only** hides the item from the library's viewers, from share links and from
+API tokens. Owners and members still see it, with a **Private** badge beside
+its title. Choose **Everyone in this library** again to undo it. If someone
+makes the item private while your form is open, saving your form without
+touching the control keeps it private. A form that showed **Owners and members
+only** always saves the item as private, even if someone made it visible
+while the form was open. To mark many items at once, use
+[**Visibility** in Browse's bulk bar](browse-and-search.md#bulk-editing). See
+[Users & roles → Private items](users-and-roles.md#private-items) for what a
+viewer sees and what stays visible.
 
 **Retry cover** appears once the item has an ISBN or, for an audiobook, an
 ASIN — the button then reads **Retry ASIN** and asks the Audible catalogue
@@ -308,7 +336,9 @@ magazine's status stays in Shelf: it is never sent to Hardcover and never
 overwritten from it, even when the item was once a book linked to Hardcover.
 A status set at scan time, from the Scan page's
 [default reading status](scanning.md#default-reading-status), syncs like any
-other.
+other. Ratings move one way only: the sync fills in your Hardcover rating on
+a book you have not rated in Shelf, and never sends a Shelf rating to
+Hardcover — see [Integrations](integrations.md#hardcover).
 
 ## Duplicates and merging
 
@@ -339,8 +369,15 @@ publisher, year, pages, description, series, narrator, ISBN — are copied from
 the others, first by age; the page marks each value that *will be copied*
 before you press. Everything else comes across too: **every physical copy**,
 tags, loans, lists, reading history and audit history. Each member's reading
-status is merged on its own: where the kept record has a status or dates for
-someone, theirs is kept; where it has none, the merged-away record's is used. Shelf asks first,
+status, dates and rating are merged on their own, one field at a time: where
+the kept record has a value for someone, theirs is kept; where that field is
+empty, the merged-away record's value fills it. So a kept record that has
+only your rating still takes your status and dates from the other. Only
+where both records hold a value for the same field does one give way: the
+kept record's wins.
+If any merged-away record is
+[private](users-and-roles.md#private-items), the kept record becomes private
+too, so a merge never shows viewers what was hidden from them. Shelf asks first,
 because **a merged-away record cannot be restored** — Trash does not undo a
 merge.
 
@@ -382,6 +419,12 @@ borrower.
 - **Restore** (member or owner) puts an item or copy back exactly as it was.
   Restoring a copy whose item is also in Trash is refused — restore the item,
   and its copies come back with it.
+- **Restore selected** (member or owner) brings back many items at once. Tick
+  the rows you want, or press **Select all**, then **Restore selected**. Rows
+  already restored or permanently deleted elsewhere are skipped, and the notice
+  says how many. Use **Show expired only** first to make **Select all** pick
+  only expired rows. Up to 1,000 items go in one press. Copies are restored one
+  at a time, or with their item.
 - **Delete permanently** (owner) removes one item or copy for good, with
   everything attached to it. It cannot be undone.
 - **Empty expired** (owner) permanently deletes everything that has been in

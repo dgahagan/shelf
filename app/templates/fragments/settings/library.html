@@ -198,7 +198,8 @@
         <div class="space-y-2 mb-4">
             {% for b in borrowers %}
             <div class="flex flex-wrap items-center justify-between gap-2 bg-shelf-bg rounded-lg px-4 py-2">
-                <span>{{ b.name }}</span>
+                <span>{{ b.name }}
+                    {% if b.user_id %}<span class="text-xs text-shelf-muted ml-2" data-testid="borrower-account">{{ _('Shelf account') }}</span>{% endif %}</span>
                 {% if feature_on('lending') %}
                 <form action="{{ base_path }}/api/borrowers/{{ b.id }}/delete" method="post" class="inline" data-testid="borrower-remove"
                       {% if b.returned_loan_count %}data-confirm="Remove borrower '{{ b.name }}'? This also permanently deletes their {{ b.returned_loan_count }} past loan record(s)."{% else %}data-confirm="Remove borrower '{{ b.name }}'?"{% endif %}>
@@ -261,6 +262,7 @@
         <h2 class="text-lg font-semibold mb-1">{{ _('Lending') }}</h2>
         {{ feature_notes.feature_off_note('lending') }}
         <p class="text-sm text-shelf-muted mb-4">{{ _('Loans past their due date — or, when no due date was set, out longer than the window below — show an') }} <span class="text-shelf-error">{{ _('Overdue') }}</span> {{ _('badge. Configure a notification URL to get a daily digest of overdue loans.') }}</p>
+        <p class="text-xs text-shelf-muted mb-4">{{ _('This server-wide URL receives a library\'s reminders and digests only when a server admin owns or is a member of that library.') }}</p>
         <form method="POST" action="{{ base_path }}/api/settings/lending" class="space-y-4">
             <div>
                 <label for="lending_overdue_days" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Overdue after (days, for loans without a due date — 0 disables)') }}</label>

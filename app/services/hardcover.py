@@ -9,7 +9,8 @@ from app.config import BOOK_MEDIA_TYPES
 from app.services import authors as authors_svc
 from app.services import outbound, provider_result
 from app.services.isbn import isbn13_to_isbn10
-from app.services.item_write import update_item_fields
+from app.services import rating as rating_svc
+from app.services.item_write import fill_personal_if_unset, update_item_fields
 
 logger = logging.getLogger(__name__)
 
@@ -571,10 +572,14 @@ async def sync_reading_statuses(token: str) -> dict:
 
     # Build lookup: hardcover_book_id -> hc reading status
     hc_status_map = {}
+    hc_rating_map = {}
     for hb in hc_books:
         bid = hb.get("hardcover_book_id")
         if bid:
             hc_status_map[bid] = hb.get("reading_status")
+            # R8: Hardcover's scale (0-5 stars, halves) is coded from its docs
+            # and confirmed against a real pull at /test-drive.
+            hc_rating_map[bid] = rating_svc.from_stars(hb.get("rating"))
 
     updated = 0
     unchanged = 0
@@ -594,8 +599,18 @@ async def sync_reading_statuses(token: str) -> dict:
             hc_reading = hc_status_map.get(hc_bid)
             shelf_reading = item["reading_status"]
 
+            changed = False
             if hc_reading and hc_reading != shelf_reading:
                 update_item_fields(db, item["id"], {"reading_status": hc_reading})
+                changed = True
+
+            # Fill-only (R6, codex-R10): the NULL test is inside the write.
+            # A filled rating is a change too, so the item counts as updated.
+            hc_rating = hc_rating_map.get(hc_bid)
+            if hc_rating is not None and fill_personal_if_unset(db, item["id"], "rating", hc_rating):
+                changed = True
+
+            if changed:
                 updated += 1
             else:
                 unchanged += 1

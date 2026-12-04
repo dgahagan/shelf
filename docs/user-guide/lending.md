@@ -1,24 +1,161 @@
 # Lending
 
 Shelf tracks who has what, nags you when it's late, and keeps the history.
+A viewer of your library can also ask to borrow an item, and you approve or
+decline the request.
 
 Lending can be turned off in Settings → **Features**. While it is off, your
-loans and borrowers are kept and overdue reminders pause. The item page's
-Lending panel, the **Loaned** and **Overdue** badges, Home's **Lent out** tile
-and Browse's **Lent Out** filter disappear, and Scan offers no **Lend** or
-**Return** mode. The **Borrowers** card in Settings still lists names, but
-cannot add or remove them. Turning it back on picks up where you left off.
+loans, borrowers and borrow requests are kept and overdue reminders pause. The
+item page's Lending panel and its **Request to borrow** control, the
+**Loaned** and **Overdue** badges, Home's **Lent out** tile, Browse's **Lent
+Out** filter, and the **Borrow requests** and **Borrowing** pages disappear,
+and Scan offers no **Lend** or **Return** mode. The **Borrowers** card in
+Settings still lists names, but cannot add or remove them. Turning it back on
+picks up where you left off.
 
 ## Borrowers
 
-Settings → Library → **Borrowers**: add the people you lend to (name, optional
-contact). Deleting a borrower keeps their loan history attached to the items.
+Settings → Library → **Borrowers** (owners): add the people you lend to, by
+name. A borrower with an item still out cannot be removed: check the item in
+first. Removing a borrower also deletes their past loan records, and Shelf
+asks before it does.
+
+A borrower can stand for a person with a Shelf account. Such a borrower is
+made only one way: when you approve a borrow request, Shelf uses the
+requester's linked borrower, or creates one named after their display name.
+The Borrowers card marks it **Shelf account**. **An existing borrower is never
+linked to an account by its name.** If you already lend to a "Sam" by hand,
+approving the request of the account *Sam* creates a second borrower,
+`Sam (2)`, and the old Sam's loans stay where they are. Every loan to a linked
+borrower, however you recorded it, shows on that person's
+[Borrowing page](#the-borrowing-page). If the account is deleted, the
+borrower and its loans stay, as a plain name.
 
 ## Lend and return
 
 On **Scan**, switch to **Lend**, pick the borrower, optionally set a due date,
 and scan each item. Switch to **Return** and scan to check back in. No
 scanner handy? The item page has **Lend** / **Check in** buttons too.
+
+## Borrow requests
+
+### Asking to borrow
+
+A **viewer** of a library can ask to borrow one of its items. Owners and
+members lend directly, so they get **Lend** instead. On the item page, the
+Lending panel has a **Note (optional)** field and a **Request to borrow**
+button. The note can be up to 500 characters. After you send it, the panel
+says *Your request was sent.*, and then *You asked to borrow this on
+\<date\>.* with a link to your requests. Asking again while the request is
+pending changes nothing.
+
+You can ask only for an item that the library **owns** and that is **not on
+loan**. A wishlist item, or one that is lent out, has no button; if it was
+lent out while your page was open, Shelf says *This item is not available to
+borrow right now.* An item marked
+[private](users-and-roles.md#private-items) is not shown to a viewer, so it
+cannot be asked for.
+
+You ask from inside the library: switch to it first. The results that
+[Search all my libraries](libraries-and-sharing.md#what-your-other-libraries-show)
+shows from your other libraries have no request button, because no link to
+an item crosses between libraries.
+
+The library's owners and members see your **display name** (your username if
+you have none) and your note. The library's other viewers do not see your
+request.
+
+### The Borrow requests page
+
+Account menu → **Library** → **Borrow requests** (owners and members) lists
+the requests waiting in the library you are looking at, newest first: the
+item, who asked, when, and their note. The menu entry shows a count of them,
+and the item page shows *1 pending request* with a link here.
+
+- **Approve** records the loan at once: lent by you, to the requester's
+  linked borrower, due in 2 weeks, 1 week or 1 month, or with no due date
+  (pick it beside the button; the default is 2 weeks). From then on it is an
+  ordinary loan: the **Loaned** badge, **Check in**, overdue reminders to you
+  as the lender, and the API's loan list all see it.
+- **Decline** clears the request. You can add a reply of up to 500
+  characters; the requester sees it on their Borrowing page.
+
+Shelf checks again when you approve. It refuses, and leaves the request
+pending, when the item is already on loan (approve when it comes back), is in
+Trash (restore it first), has been made private (make it visible first), is
+no longer owned, or when the requester has left the library (decline the
+request to clear it). It also refuses your own request: if you asked as a
+viewer and are now a member, another owner or member approves it.
+
+Approving one request leaves the other requests for the same item pending.
+They cannot be approved until the item is returned.
+
+**What the count means.** It counts pending requests that you can act on. A
+request for an item that is already lent out stays in the list.
+
+**Hiding an item declines its requests.** When an item is made
+[private](users-and-roles.md#private-items) (from its edit page, the Browse
+**Visibility** action, an archive import, or a merge whose kept record
+becomes private) or is moved to Trash, Shelf declines every pending request
+for it at once, with no reply. The requester gets the usual decision message,
+which names no item: `an item — declined`, or `<N> requests declined` when
+one change declined several of their requests in that library. Restoring the item from Trash, or
+making it visible again, does not reopen these requests. The person can ask
+again.
+
+Under the pending list, **Recently decided** shows the last 10 requests that
+were approved, declined or cancelled, with any reply.
+
+### The Borrowing page
+
+Account menu → **Borrowing** is the borrower's side. It lists, for every
+library you belong to, the one you are looking at included:
+
+- **Your requests** — every pending one, then your 20 most recent decided
+  ones in that library, each with its status: *Pending*, *Approved, on loan* with the due date,
+  *Returned*, *Declined* with the library's reply, or *Cancelled*. An
+  approved request whose loan record was deleted reads *Approved*.
+  **Cancel request** withdraws a pending one, in any of your libraries,
+  without switching.
+- **On loan to you** — the open loans to a borrower linked to your account,
+  with the date lent, the due date and an **Overdue** mark.
+
+It shows the item's title and authors, the library's name, the dates,
+the status and the reply, and nothing else: no cover, location, link, or
+other person's name. A private item does not appear, even in a library you
+own. The one exception is a request declined because its item was hidden: it
+stays, marked *Declined*, with *An item no longer shown* in place of the
+title. When you leave a library, its rows leave this page; the loan stays in
+that library's records.
+
+The menu shows **Borrowing** when you belong to more than one library, or are
+a viewer of the library you are looking at. An owner or member of only one
+library sees it once they have a request or a linked borrower there.
+
+### Request notifications
+
+Shelf sends a message when someone asks, and when a request is decided. Both
+use the same ntfy or webhook URLs and formats as the
+[reminders below](#reminders):
+
+- **A new request** goes to each owner and member of the library who has
+  their own URL, and to the server-wide URL only when a server admin owns or
+  is a member of the library. The title is `Shelf: borrow request`
+  (`Shelf · <library>: borrow request` on a server with more than one
+  library), and the message reads `<item> — requested by <name>`. The note
+  is not in the message. Asking again while a request is pending sends
+  nothing.
+- **A decision** goes to the requester's own URL, and only there: never to
+  the server-wide URL. The message reads `<item> — approved, due <date>`,
+  `<item> — approved, no due date`, `<item> — declined`, or
+  `<item> — declined: <reply>`. A request declined because its item was
+  hidden reads `an item — declined`, and several declined by one change
+  send one message, `<N> requests declined`. Only an owner or member of some library can
+  save a URL, so a person who is a viewer everywhere sees the answer on the
+  Borrowing page instead.
+
+A cancelled request sends nothing. A message that cannot be sent never
+undoes the request or the approval.
 
 ## Seeing what's out
 
@@ -27,26 +164,41 @@ scanner handy? The item page has **Lend** / **Check in** buttons too.
 - Overdue items carry a red badge. "Overdue" means past the due date, or —
   for loans with no due date — older than the **Overdue after** threshold
   in Settings → Library → Lending (default 28 days; 0 disables).
+- **Borrow requests** shows what people have asked for, and **Borrowing**
+  shows each person what is on loan to them.
 
 ## Reminders
 
 Overdue reminders go to **the person who lent the item**, when they have their
-own notification URL, and to the server-wide URL otherwise:
+own notification URL. Otherwise they go to the server-wide URL, but only for
+a library that a server admin owns or is a member of:
 
 - **Your own URL** — Account menu → **Account** → **Notifications**. Any
   owner or member can set one; a viewer cannot lend, so the section is not
-  shown to them. The loans you make, from the item page or Scan's **Lend**
-  mode, are recorded as yours, and their reminders come to you.
+  shown to them. The loans you make, from the item page, Scan's **Lend**
+  mode or by approving a borrow request, are recorded as yours, and their
+  reminders come to you.
 - **The server-wide URL** — Settings → Library → **Lending** → Notification
-  URL (server admin). It gets every overdue loan that no lender's URL takes:
+  URL (server admin). It gets the overdue loans that no lender's URL takes:
   loans whose lender has no URL of their own, loans whose lender is no longer
   an owner or member of that library, loans whose lender's account was
   deleted, and **loans made before the upgrade that added per-person
   reminders**, which have no lender recorded. Loans brought in by a portable
-  archive have none either.
+  archive have none either. It gets them only when **a server admin owns or
+  is a member of that loan's library**. A server admin who is a viewer of the
+  library, or not in it, does not count.
 
-Each overdue loan is in exactly one digest, never both. Both URLs take the
-same two formats:
+A loan with neither route is in no digest. It still shows its **Overdue**
+badge and appears under Browse → **Lent out**. To get its reminders, the
+person who lent it can set their own URL, or a server admin can join the
+library as an owner or member. A loan with no lender recorded has only the
+server-wide route.
+
+Reminders go to the lender, not the borrower. A person who borrowed through a
+request sees an overdue loan marked on their Borrowing page.
+
+Each overdue loan is in one digest at most. Both URLs take the same two
+formats:
 
 - **ntfy** — a topic URL like `https://ntfy.sh/my-shelf` (self-hosted ntfy
   works too). You'll get a push notification on your phone.
@@ -57,10 +209,14 @@ same two formats:
 set, a daily digest lists the overdue loans for that URL; each URL gets at
 most one a day, and only when something is overdue. Both URLs are stored
 encrypted (an ntfy topic is effectively a secret) and are never shown again
-after you save them. The server-wide URL also carries the wishlist
-[price-drop digest](wishlist-and-store-mode.md#price-alerts) and the
-[release-radar digest](series.md#watching-for-new-volumes) when those are on;
-your own URL gets only your loan reminders.
+after you save them.
+
+When they are on, each library's wishlist
+[price-drop digest](wishlist-and-store-mode.md#price-alerts) and
+[release-radar digest](series.md#watching-for-new-volumes) use the same URLs.
+Every owner and member of the library with their own URL gets it, and the
+server-wide URL gets it under the same server-admin rule as loans. Viewers
+get none of them.
 
 A URL must start with `http://` or `https://` and name a host; private and
 home-network addresses are fine. A URL with a space, a line break or a port
@@ -69,5 +225,8 @@ working, the other reminders are still sent.
 
 ## History
 
-Each item keeps its loan history (who, when out, when back). Borrower
-history is visible from the Borrowers card.
+Each item keeps its loan history (who, when out, when back), on the item
+page. A loan made by approving a request is in it like any other. The Borrow
+requests page keeps the last 10 decided requests. Each person's Borrowing
+page shows every pending request of theirs and their 20 most recent decided
+ones in each library; older decisions are not shown.

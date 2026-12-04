@@ -59,6 +59,8 @@ NAV_TABS = [
      "menu": "account", "heading": N_("Library")},
     {"key": "audits", "label": N_("Audits"), "path": "/audits", "roles": ("admin", "editor"),
      "menu": "account", "heading": N_("Library")},
+    {"key": "borrow_requests", "label": N_("Borrow requests"), "path": "/borrow-requests",
+     "roles": ("admin", "editor"), "menu": "account", "heading": N_("Library")},
     {"key": "duplicates", "label": N_("Duplicates"), "path": "/duplicates", "roles": ("admin",),
      "menu": "account", "heading": N_("Library")},
     # Settings serves both the library's owner ("admin") and the server admin

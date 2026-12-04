@@ -39,24 +39,24 @@ VIEWER = {"id": 3, "username": "viewer", "role": "viewer"}
 
 # --- Registry shape ---------------------------------------------------------
 
-def test_registry_covers_the_sixteen_tabs():
+def test_registry_covers_the_seventeen_tabs():
     assert [t["key"] for t in NAV_TABS] == [
         "browse", "scan", "series", "music", "periodicals", "stats", "intake",
         "shelf-fill", "store", "discover", "trash", "labels", "audits",
-        "duplicates", "settings", "logs",
+        "borrow_requests", "duplicates", "settings", "logs",
     ]
     for tab in NAV_TABS:
         assert tab["label"] and tab["path"].startswith("/")
 
 
-def test_only_trash_labels_audits_duplicates_settings_and_logs_render_in_the_account_menu():
+def test_only_trash_labels_audits_borrow_requests_duplicates_settings_and_logs_render_in_the_account_menu():
     """`menu` is what base.html asks instead of naming a key.
 
     It is the whole reason a tab can move out of the row without either
     template learning its name, so pin the membership rather than the flag.
     """
     assert [t["key"] for t in NAV_TABS if t.get("menu") == "account"] == [
-        "trash", "labels", "audits", "duplicates", "settings", "logs",
+        "trash", "labels", "audits", "borrow_requests", "duplicates", "settings", "logs",
     ]
     assert all(t.get("menu", "") in ("", "account") for t in NAV_TABS)
 
@@ -756,6 +756,13 @@ def test_every_top_level_page_is_reachable_from_the_nav():
             "not a NAV_TABS entry: a registry tab is hideable, and this one must "
             "always be reachable (Households 2a, D13). Pinned by "
             "test_library_switch.py::test_the_account_menu_always_links_libraries"
+        ),
+        "/borrowing": (
+            "reached from the Borrowing link in the account menu "
+            "(fragments/account_menu.html, data-testid account-menu-borrowing), "
+            "not a NAV_TABS entry: its rule is per person, not per role, and "
+            "visible_tabs has no such hook. Pinned by "
+            "test_borrowing_page.py::test_the_link_shows_to_the_right_people"
         ),
         "/library/sharing": (
             "reached from the Sharing link in the account menu, shown to the "

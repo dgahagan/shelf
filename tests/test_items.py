@@ -1904,14 +1904,14 @@ class TestEditFormValueFunnel:
             after = dict(check_db.execute("SELECT * FROM items WHERE id = ?", (item_id,)).fetchone())
             after_state = personal_state(check_db, item_id)
         before.pop("updated_at"); after.pop("updated_at")
-        # The four personal columns are one reader's state, compared through
+        # The personal columns are one reader's state, compared through
         # the helper; the physical copies are no longer the record of them.
         for col in before_state:
             before.pop(col); after.pop(col)
         assert after == before
         assert after_state == before_state == {
             "reading_status": "read", "date_started": None, "date_finished": None,
-            "hardcover_user_book_id": None,
+            "hardcover_user_book_id": None, "rating": None,
         }
 
     def test_legacy_junk_isbn_is_left_alone_until_the_field_is_touched(self, editor_client, db):

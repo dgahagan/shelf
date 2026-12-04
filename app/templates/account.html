@@ -211,7 +211,7 @@
              x-data="notifyAccount" data-notify-saved="{{ '1' if notify_saved else '' }}" data-notify-format="{{ notify_format }}"
              data-placeholder-saved="{{ _('Saved — leave blank to keep') }}" data-placeholder-empty="https://ntfy.sh/your-private-topic">
         <h2 class="text-lg font-bold">{{ _('Notifications') }}</h2>
-        <p class="text-sm text-shelf-muted mt-1">{{ _('Overdue reminders for the loans you make are sent here. Without one, they go to the server-wide notification URL.') }}</p>
+        <p class="text-sm text-shelf-muted mt-1">{{ _('Overdue reminders for the loans you make, and the price-drop and new-release digests of every library you own or are a member of, are sent here.') }}</p>
         {% if not feature_on('lending') %}
         <p class="text-xs text-shelf-muted mt-2" data-testid="feature-off-note" data-feature="lending">{{ _('Lending is turned off, so no reminders are sent.') }}</p>
         {% endif %}

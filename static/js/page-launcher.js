@@ -18,7 +18,8 @@
         intake: shelfUrl('/intake'), 'shelf-fill': shelfUrl('/shelf-fill'),
         store: shelfUrl('/store'), discover: shelfUrl('/discover'),
         trash: shelfUrl('/trash'), labels: shelfUrl('/labels'),
-        audits: shelfUrl('/audits'), duplicates: shelfUrl('/duplicates'),
+        audits: shelfUrl('/audits'), 'borrow_requests': shelfUrl('/borrow-requests'),
+        duplicates: shelfUrl('/duplicates'),
         settings: shelfUrl('/settings'), logs: shelfUrl('/logs')
     };
 

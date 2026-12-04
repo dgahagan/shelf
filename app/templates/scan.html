@@ -163,7 +163,7 @@
                             class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2.5 text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden">
                         <option value="">{{ _('Select borrower...') }}</option>
                         {% for b in borrowers %}
-                        <option value="{{ b.id }}">{{ b.name }}</option>
+                        <option value="{{ b.id }}">{{ b.name }}{% if b.user_id %} ({{ _('Shelf account') }}){% endif %}</option>
                         {% endfor %}
                     </select>
                     {% if not borrowers %}

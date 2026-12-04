@@ -10,7 +10,7 @@ import httpx
 from fastapi import APIRouter, Depends, Request
 from starlette.responses import StreamingResponse
 
-from app import i18n
+from app import household, i18n
 from app.auth import require_role, require_server_admin
 from app.features import require_feature
 from app.services import komga_libraries, komga_sync
@@ -119,7 +119,12 @@ async def sync_stream():
 
     async def run_sync():
         try:
-            stats = await komga_sync.sync(on_progress=on_progress)
+            # No user in scope: the sync reads as the library
+            # (`sees_private = 1`), so a server admin who is only a viewer
+            # still matches the library's private rows. It must enclose
+            # every get_db() the sync opens (G174), hence the whole call.
+            with household.user_scope(None):
+                stats = await komga_sync.sync(on_progress=on_progress)
             await queue.put({"type": "done", **stats})
         except komga_libraries.KomgaError as exc:
             await queue.put({"type": "error", "message": str(exc)})

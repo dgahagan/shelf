@@ -267,6 +267,9 @@
         <p class="text-xs text-shelf-muted" data-scan-detail>{{ message }}</p>
         {% elif status == 'marked_read' %}
         <p class="text-xs text-shelf-muted">{{ message }}</p>
+        {# Offer the rating while the book is in hand. The id prefix keeps ids
+           unique when a session scans the same item twice. #}
+        {% if rating_item %}{% with item=rating_item, id_prefix='scan-' ~ range(100000, 999999) | random %}{% include "fragments/rating_control.html" %}{% endwith %}{% endif %}
         {% elif status == 'not_owned' %}
         <p class="font-medium font-mono" data-scan-title>{{ isbn }}</p>
         <p class="text-sm text-shelf-muted">{{ message }}</p>
@@ -286,6 +289,13 @@
             {{ _('Add it by hand') }}
         </button>
         {% endif %}
+        {% endif %}
+
+        {# Another library the user belongs to owns this barcode. A card line
+           only: no data-scan-* attribute, so the toast and the camera overlay
+           are unchanged (G62). Names are escaped; nothing here is |safe. #}
+        {% if also_in %}
+        <p class="text-xs text-shelf-muted wrap-anywhere mt-1" data-testid="scan-also-in">{{ _('Also in %(libraries)s', libraries=also_in|join(', ')) }}</p>
         {% endif %}
 
         {# Enrichment notice slot (issue #36 T5) — thin metadata and/or a

@@ -320,6 +320,65 @@ class TestWishlistMembershipSurvivesAMerge:
         ).fetchone()["c"] == 0
 
 
+class TestBorrowRequestsSurviveAMerge:
+    """A merge keeps the merged-away record's borrow requests (plan-triage R1).
+
+    Before `_reparent_requests`, the cascade on the DELETE took them: a
+    pending request vanished with no decision and nobody was told.
+    """
+
+    def _requester(self, username):
+        from tests.conftest import _create_user
+        return _create_user(username, "password123", username.title(), "viewer")["id"]
+
+    def _requests_on(self, db, item_id):
+        return [
+            (r["requester_id"], r["status"])
+            for r in db.execute(
+                "SELECT requester_id, status FROM borrow_requests WHERE item_id = ? ORDER BY id",
+                (item_id,),
+            )
+        ]
+
+    def test_a_pending_and_an_approved_request_follow_the_kept_record(self, admin_client, db):
+        from tests.conftest import _insert_borrow_request
+
+        ana, ben = self._requester("ana"), self._requester("ben")
+        keep = _insert_item(db, title="Keep", isbn=None)
+        other = _insert_item(db, title="Other", isbn=None)
+        borrower = _insert_borrower(db, "Ben", user_id=ben)
+        loan = db.execute(
+            "INSERT INTO checkouts (item_id, borrower_id) VALUES (?, ?)", (other, borrower)
+        ).lastrowid
+        _insert_borrow_request(db, other, ana, note="please")
+        _insert_borrow_request(db, other, ben, status="approved", checkout_id=loan)
+        db.commit()
+
+        assert _merge(admin_client, keep, [other]) == {"ok": True, "merged": 1}
+
+        assert self._requests_on(db, keep) == [(ana, "pending"), (ben, "approved")]
+        assert db.execute(
+            "SELECT checkout_id FROM borrow_requests WHERE requester_id = ?", (ben,)
+        ).fetchone()["checkout_id"] == loan
+
+    def test_one_requester_pending_on_both_records_keeps_one_request(self, admin_client, db):
+        from tests.conftest import _insert_borrow_request
+
+        ana = self._requester("ana")
+        keep = _insert_item(db, title="Keep", isbn=None)
+        other = _insert_item(db, title="Other", isbn=None)
+        kept_id = _insert_borrow_request(db, keep, ana, note="first")
+        _insert_borrow_request(db, other, ana, note="second")
+        db.commit()
+
+        assert _merge(admin_client, keep, [other]) == {"ok": True, "merged": 1}
+
+        rows = db.execute(
+            "SELECT id, item_id, status FROM borrow_requests WHERE requester_id = ?", (ana,)
+        ).fetchall()
+        assert [(r["id"], r["item_id"], r["status"]) for r in rows] == [(kept_id, keep, "pending")]
+
+
 class TestAuditEntriesSurviveAMerge:
     """A merge re-points the merged-away record's audit entries (duplicate-audit T2)."""
 
@@ -393,3 +452,47 @@ class TestARefusedMergeChangesNothing:
         assert db.execute(
             "SELECT item_id FROM item_copies WHERE item_id = ?", (first,)
         ).fetchone() is not None
+
+
+class TestAMergeKeepsTheStricterVisibility:
+    """Row 14d, R8: the merge moves the merged-away row's data onto the kept
+    row, so a private merged-away row makes the kept row private. Never the
+    reverse."""
+
+    @staticmethod
+    def _visibility(db, item_id):
+        return db.execute("SELECT visibility FROM items WHERE id = ?", (item_id,)).fetchone()[0]
+
+    @pytest.mark.parametrize("keep_vis, other_vis, expected", [
+        ("household", "private", "private"),
+        ("private", "household", "private"),
+        ("household", "household", "household"),
+        ("private", "private", "private"),
+    ])
+    def test_the_kept_row_takes_the_stricter_state(self, admin_client, db,
+                                                   keep_vis, other_vis, expected):
+        keep = _insert_item(db, title="Keep", isbn=None, visibility=keep_vis)
+        other = _insert_item(db, title="Other", isbn=None, visibility=other_vis)
+        db.commit()
+
+        assert _merge(admin_client, keep, [other]) == {"ok": True, "merged": 1}
+        assert self._visibility(db, keep) == expected
+
+    def test_a_private_row_with_fields_to_fill_makes_the_kept_row_private(self, admin_client, db):
+        keep = _insert_item(db, title="Keep", isbn=None)
+        other = _insert_item(db, title="Other", isbn=None, subtitle="Filled",
+                             visibility="private")
+        db.commit()
+
+        assert _merge(admin_client, keep, [other]) == {"ok": True, "merged": 1}
+        row = db.execute("SELECT subtitle, visibility FROM items WHERE id = ?", (keep,)).fetchone()
+        assert (row["subtitle"], row["visibility"]) == ("Filled", "private")
+
+    def test_a_private_row_anywhere_in_a_multi_merge_wins(self, admin_client, db):
+        keep = _insert_item(db, title="Keep", isbn=None)
+        hidden = _insert_item(db, title="Hidden", isbn=None, visibility="private")
+        shown = _insert_item(db, title="Shown", isbn=None)
+        db.commit()
+
+        assert _merge(admin_client, keep, [hidden, shown]) == {"ok": True, "merged": 2}
+        assert self._visibility(db, keep) == "private"

@@ -162,6 +162,7 @@ class Item(BaseModel):
     owned: bool
     wishlisted: bool
     reading_status: str | None
+    rating: int | None
     location: LocationRef | None
     tags: list[str]
     cover_url: str | None
@@ -269,6 +270,7 @@ def _item_fields(row, tags: list[str], valuation_on: bool, currency: str) -> dic
         "owned": bool(row["owned"]),
         "wishlisted": bool(row["wishlisted"]),
         "reading_status": _text(row["reading_status"]),
+        "rating": _int(row["rating"]),
         "location": location,
         "tags": list(tags),
         "cover_url": _cover_url(row),

@@ -17,7 +17,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Any
 
-from app import i18n
+from app import household, i18n
 from app.config import MEDIA_TYPES
 from app.services import isbn as isbn_svc
 from app.services.item_write import IdentifierInTrash, insert_item, update_item_fields
@@ -283,11 +283,18 @@ def persist_candidate(db, candidate: dict[str, Any]) -> dict[str, Any]:
 
 
 def records_for_item(db, item_id: int) -> list[dict[str, Any]]:
-    """Return every Komga holding attached to an item."""
+    """Return every Komga holding attached to an item.
+
+    Through its item's household, trashed or not (Households 1a), and only
+    when this connection may see the item (`household.visible_sql`, row 14d):
+    the viewer-gated `/api/komga/items/{id}/action` must not resolve a
+    private item's holding (G114).
+    """
     rows = db.execute(
         "SELECT komga_id, library_id, series_id, kind FROM komga_records "
-        # Through its item's household, trashed or not (Households 1a).
-        "WHERE item_id = ? AND item_id IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope)) "
+        "WHERE item_id = ? AND item_id IN (SELECT id FROM items "
+        "WHERE household_id = (SELECT household_id FROM temp._scope) "
+        f"AND {household.visible_sql('items')}) "
         "ORDER BY library_id, komga_id",
         (item_id,),
     ).fetchall()

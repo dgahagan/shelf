@@ -33,6 +33,122 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to X.Y.Z
+
+**Eight migrations run.** One adds an empty table for proxy sign-in, two
+add the empty rating columns described under **New: ratings** below, and five
+are for the borrow requests described under **New: borrow requests** below.
+
+Shelf now applies
+`SHELF_TRUST_PROXY` itself, inside the app, and the container runs uvicorn
+with `--no-proxy-headers`. Forwarded headers are trusted from the same
+addresses as before.
+
+- **Under Docker there is nothing to do.**
+- **The legacy `SHELF_TRUST_PROXY=1`** is now ignored with a startup warning,
+  and Shelf trusts `127.0.0.1` as if the variable were unset. Forwarding
+  behaves as before. Set the address to use proxy sign-in.
+- **A hand-run uvicorn** that sets `FORWARDED_ALLOW_IPS` keeps working. Move
+  the list to `SHELF_TRUST_PROXY` and add `--no-proxy-headers`. The flag is
+  required to use proxy sign-in.
+- **New, off by default: sign-in by your proxy** (Authelia, Authentik). See
+  [Sign-in by your proxy](https-and-reverse-proxy.md#sign-in-by-your-proxy-authelia-authentik).
+- **One table is added on first start.** `user_identities` holds links
+  between an external sign-in provider and a Shelf account. It starts empty,
+  and nothing in this release writes to it, so there is nothing to do.
+
+**New: private items.** An owner or member can mark an item **Owners and
+members only**, so the library's viewers, share links and API tokens do not
+see it. See [Users & roles → Private items](user-guide/users-and-roles.md#private-items).
+
+- **Nothing changes on upgrade.** No migration runs for it. Every item stays
+  visible to everyone in its library until someone marks it private.
+- **The portable archive carries it, and CSV export does not.** A library
+  moved with an archive keeps its private items private. A library moved with
+  a CSV arrives with every item visible, so mark the private items again on
+  the new server. A database backup keeps the setting.
+
+**New: ratings.** Each person can give an item their own half-star rating.
+See [Items](user-guide/items.md#whats-on-the-page).
+
+- **Two migrations run**, each adding one nullable `rating` column: one to
+  `user_item_state`, where each person's rating lives, and one to `items`,
+  which stays empty. Nothing is backfilled, so every item starts unrated for
+  everyone.
+- **The portable archive now carries your ratings**, as part of the one
+  person's reading state it already carried. An archive from an earlier
+  Shelf has no ratings and imports without them. A database backup carries
+  everyone's.
+- **Imports can now bring ratings in.** Goodreads, StoryGraph and
+  LibraryThing files, and the Hardcover pull, fill in a rating only where you
+  have none. To pick up the ratings from a file you imported before, import
+  it again in **Update** mode, which also refreshes the other fields that
+  file carries. See
+  [Import & export → Ratings](user-guide/import-and-export.md#ratings).
+
+**New: borrow requests.** A viewer of a library can ask to borrow one of its
+items, and an owner or member approves or declines. Approving records the
+loan. Each person's **Borrowing** page lists their own requests and the loans
+to them, in every library they belong to. See
+[Lending → Borrow requests](user-guide/lending.md#borrow-requests).
+
+- **Five migrations run.** One adds the `borrow_requests` table, three add
+  its indexes, and one adds an empty `user_id` column to `borrowers`, which
+  links a borrower to a Shelf account. The table starts empty and the column
+  starts NULL, so no existing borrower is linked to anyone. There is nothing
+  to do.
+- **It is part of Lending.** There is no new feature switch. With Lending off
+  in Settings → **Features**, nothing of it shows.
+- **The portable archive carries neither the requests nor the links.** An
+  imported borrower is a plain name; see
+  [Portable archive](#3-portable-archive). A database backup carries both.
+
+**The archive format is now version 3.** A portable archive now carries the
+location tree, the custom game platforms its games use, and which items are
+private. No migration runs for it. See
+[Portable archive](#3-portable-archive).
+
+- **Upgrade the receiving server first.** An older Shelf refuses a version 3
+  archive with its "upgrade Shelf" message.
+- **A version 1 or 2 archive still imports.** Its locations arrive as a flat
+  list: each full path, such as `Office / Shelf 2`, becomes one top-level
+  location, because Shelf does not split an old name into a tree. Every item
+  arrives visible to everyone in the library. To move the tree and the
+  private items, upgrade the source server and export a new archive.
+- **Only a server admin's import adds a game platform.** When an archive's
+  games use a platform the receiving server does not have, a server admin's
+  import adds it. For an owner who is not a server admin, those games are
+  skipped, and the preview names their platforms. A server admin can add the
+  platforms under Settings → Library → **Game Platforms**, and the owner can
+  then import again. A version 1 or 2 archive names no platforms, so its
+  games on a platform the server does not have are skipped for everyone, as
+  before.
+
+**Each library's notifications now go to its own people.** No migration
+runs. See [Lending → Reminders](user-guide/lending.md#reminders).
+
+- **Price-drop and release-radar digests go to each owner's and member's own
+  notification URL** for that library, the one they set on the Account page.
+  Viewers get none. A server with more than one library names the library in
+  each digest's title.
+- **The server-wide URL now has a condition.** It gets a library's price-drop
+  and release digests, and its overdue loans that no lender's own URL takes,
+  only while a server admin is an owner or member of that library. This
+  applies to every library, including the only one on a single-library
+  server.
+- **A library with no such server admin stops sending to the server-wide
+  URL.** On a server with several libraries, that is a library none of whose
+  owners or members is a server admin. On any server, it is also a library
+  whose server admins were all made viewers of it. Its owners and members
+  should save their own URL on the Account page to get its digests and the
+  reminders for the loans they make. Its loans with no lender, such as loans
+  made before per-person reminders or brought in by a portable archive, then
+  show only on the Lending page, unless a server admin joins the library as
+  an owner or member.
+- **A single-library server with only the server-wide URL is unchanged**,
+  while a server admin owns or is a member of the library — the usual case
+  after an upgrade. It gets the same messages with the same titles.
+
 ### After upgrading to 0.105.0
 
 **No migration runs.** One number can go up. The Cover Review queue and the
@@ -625,24 +741,57 @@ Settings → Data → **Portable archive** exports the library you are looking a
 as a zip with items, tags,
 locations, series, reading log, checkouts, physical copies **and cover
 images** — and no
-credentials, users, library members, invites or instance-specific data. That includes the
+credentials, users, library members, invites, external sign-in links or
+instance-specific data. That includes the
 Settings → **Features** switches: an archive carries no settings, so
 importing one never turns a feature on or off, and it imports loans and other
 data even for a feature that is off on the receiving server. It is the safe way to move to
 a new server or hand your library to someone else, and it imports with a
 preview step that shows what's new, what's already there and how duplicates
 were matched. See [Import & export](user-guide/import-and-export.md).
-**An archive carries one person's reading state:** the status, dates and
-reading log of the person who exports it, and nobody else's. Importing gives
+**An archive carries the location tree**, with each location's own name, its
+parent and its order, so nested locations arrive nested. **It carries the
+custom game platforms its games use**, and no other platforms. Importing adds
+a platform the receiving server lacks only when a server admin runs the
+import; for anyone else the games on that platform are skipped, and the
+preview names the platform. **It carries which items are
+[private](user-guide/users-and-roles.md#private-items)**, and an import keeps
+them private. An import in **Update** mode can make an item you already
+have private, and no import ever makes a private item visible. An archive
+from an earlier Shelf has none of these three: its locations arrive as a flat
+list and its items arrive visible to everyone.
+**An archive carries one person's reading state:** the status, dates, rating
+and reading log of the person who exports it, and nobody else's. Importing gives
 that state to the person who imports it. Loans arrive with no lender, so their
-overdue reminders go to the server-wide URL. A database backup is the way to
+overdue reminders go to the server-wide URL, and only while a server admin
+owns or is a member of the receiving library. A database backup is the way to
 move every member's reading state.
 The author index is not in the archive either: it is rebuilt from each item's
 authors field on the receiving server. Neither are **Not duplicates**
 decisions from the Duplicates page: they travel with a database backup, not
 with a portable archive, so after a move a dismissed group shows again until
-you dismiss it once more. Wishlist price history is left out
+you dismiss it once more. External sign-in links travel the same way: a
+database backup carries them and a portable archive does not, so after a move
+each person's link to a sign-in provider is made again on the new server.
+**Borrow requests and borrower links** travel the same way. The archive
+carries each borrower by name only, never the `borrowers.user_id` link to a
+Shelf account, and it carries no `borrow_requests`. An imported borrower name
+matches only a borrower linked to no account; when the name is held only by a
+linked one, the import creates `Name (2)`. After a move, the requests are gone
+and every borrower is a plain name.
+Wishlist price history is left out
 too, and is not rebuilt — the receiving server starts recording prices afresh.
+**Some detail is not in the archive.** A database backup carries all of it:
+
+- **Music release detail** — the exact MusicBrainz release, its media and its
+  track list. The music item itself is carried, as a catalogue record without
+  that detail.
+- **Periodical detail** — the publication an issue belongs to, and the
+  issue's own details. The issue item itself is carried.
+- **Related-media links** (`item_links`) — the links that tie an item to its
+  other formats, related items and adaptations. Link them again on the new
+  server.
+- **Shelf audits** and the missing marks they set.
 
 A sensible routine: an automated copy of `data/` (e.g. nightly via your
 backup tool), plus a portable archive before any big change.

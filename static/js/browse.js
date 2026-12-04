@@ -10,6 +10,7 @@ function browsePage() {
         bulkSeriesVal: '',
         bulkLanguageVal: '',
         bulkTagVal: '',
+        bulkVisibilityVal: '',
         filterPills: [],
         viewMode: localStorage.getItem('shelf-view') || 'grid',
         // viewMode is the only thing that decides whether the list view
@@ -299,8 +300,16 @@ function browsePage() {
         // Shared by restoreSort() and restoreFilters(). `view` is mandatory:
         // without it the server renders grid cards that get swapped into a list
         // table (the #7 bug).
+        // The Search all my libraries scope: a rider, not a filter, so it is
+        // read by name here and never enters the filter registry.
+        allLibrariesOn() {
+            var el = document.querySelector('[name="all_libraries"]');
+            return !!(el && el.checked);
+        },
+
         runSearch(params) {
             params.set('view', this.viewMode);
+            if (this.allLibrariesOn()) params.set('all_libraries', '1');
             htmx.ajax('GET', shelfUrl('/api/search?' + params.toString()),
                       {target: '#item-grid', swap: 'innerHTML'});
         },
@@ -326,6 +335,9 @@ function browsePage() {
             var applied = new URLSearchParams();
             var any = false;
             var self = this;
+            // The scope alone restores its state and fires no search.
+            var scope = document.querySelector('[name="all_libraries"]');
+            if (scope && params.get('all_libraries') === '1') scope.checked = true;
             this.urlFilterNames().forEach(function(name) {
                 var val = params.get(name);
                 if (val === null || val === '') return;
@@ -415,6 +427,7 @@ function browsePage() {
                 var value = self.controlValue(el);
                 if (value) params.set(name, value);
             });
+            if (this.allLibrariesOn()) params.set('all_libraries', '1');
             var qs = params.toString();
             var url = window.location.pathname + (qs ? '?' + qs : '');
             history.replaceState(null, '', url);
@@ -555,6 +568,38 @@ function browsePage() {
                 }
             } catch (e) {
                 showToast(t('Tag update failed') + ': ' + e.message, 'error');
+            }
+        },
+
+        async bulkVisibility() {
+            // Capture before the await (G2): the selection and the chosen
+            // value can change while the fetch is in flight.
+            var visibility = this.bulkVisibilityVal;
+            var ids = this.selectedIds;
+            if (!visibility || !ids.length) return;
+            try {
+                var resp = await fetch(shelfUrl('/api/items/bulk-visibility'), {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken()},
+                    body: JSON.stringify({item_ids: ids, visibility: visibility})
+                });
+                var data = await resp.json();
+                if (data.ok) {
+                    // The reload would wipe a toast shown now; init() shows
+                    // this one after the page comes back.
+                    try {
+                        sessionStorage.setItem('shelf-bulk-flash', JSON.stringify({
+                            message: t('Updated {count} items').replace('{count}', data.updated), type: 'success'
+                        }));
+                    } catch (e) {}
+                    this.selectedIds = [];
+                    this.bulkVisibilityVal = '';
+                    location.reload();
+                } else {
+                    showToast(data.message || t('Update failed'), 'error');
+                }
+            } catch (e) {
+                showToast(t('Update failed') + ': ' + e.message, 'error');
             }
         },
 

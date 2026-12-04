@@ -11,7 +11,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from tests.conftest import _insert_item
+from tests.conftest import _add_member, _insert_item
 
 
 def _set(db, key, value):
@@ -37,7 +37,19 @@ def _seed_two(db, *, key=True, notify=True):
         _set(db, "isbndb_api_key", "test-key")
     if notify:
         _set(db, "notify_url", "https://ntfy.example/shelf")
+        _seed_server_admin(db)
     return a, b
+
+
+def _seed_server_admin(db):
+    """A server admin who owns library 1. Since notify routing (Households 3)
+    the server-wide URL carries a library's digest only when a server admin
+    is an owner or member of it; `db` seeds no user."""
+    uid = db.execute(
+        "INSERT INTO users (username, password, display_name, role, is_server_admin) "
+        "VALUES ('admin', 'x', 'Admin', 'admin', 1)"
+    ).lastrowid
+    _add_member(db, uid, household_id=1, role="owner")
 
 
 @pytest.fixture(autouse=True)
@@ -160,6 +172,29 @@ class TestPass:
         assert title == "Shelf: 2 wishlist price drops"
         assert "Dune" in body and "Emma" in body
         assert "20.00" in body and "10.00" in body
+
+    @pytest.mark.asyncio
+    async def test_single_library_with_only_the_server_wide_url_sends_as_before(self, db):
+        """One library, its server admin as owner, only the server-wide URL
+        set: one send, to that URL, with the unlabelled title."""
+        from app.main import check_price_alerts
+        from app.services import price_alerts
+        a, b = _seed_two(db)
+        for item_id in (a, b):
+            db.execute("INSERT INTO price_history (item_id, price) VALUES (?, 20.0)", (item_id,))
+        db.execute("COMMIT")
+
+        with _lookup("10.00"), _send() as send:
+            assert await check_price_alerts() is True
+        send.assert_awaited_once()
+        url, title, body, fmt = send.await_args.args
+        expected = price_alerts.build_digest([
+            {"title": "Dune", "previous": 20.0, "price": 10.0},
+            {"title": "Emma", "previous": 20.0, "price": 10.0},
+        ])
+        assert (url, fmt) == ("https://ntfy.example/shelf", "ntfy")
+        assert (title, body) == expected
+        assert "·" not in title
 
     @pytest.mark.asyncio
     async def test_no_notify_url_writes_rows_and_stamps(self, db):

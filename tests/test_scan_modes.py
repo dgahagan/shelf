@@ -663,6 +663,52 @@ class TestQuickRateMode:
         assert row["reading_status"] == "read"
         assert row["date_finished"] is not None
 
+    def test_quick_rate_offers_the_rating_control_and_writes_no_rating(self, admin_client, db):
+        item_id = _insert_item(db, title="Rate Me", isbn="9780000000705")
+        db.commit()
+        resp = admin_client.post("/api/scan", data={"isbn": "9780000000705", "mode": "quick_rate"})
+        html = resp.text
+        assert "data-rating-control" in html
+        assert f"/api/items/{item_id}/rating" in html
+        assert "HX-Trigger" not in resp.headers
+        with get_db() as check_db:
+            row = personal_state(check_db, item_id)
+        assert row["reading_status"] == "read" and row["date_finished"] is not None
+        assert row["rating"] is None
+
+        # The control posts to the rating route; the item then reads the value.
+        resp = admin_client.post(f"/api/items/{item_id}/rating", data={"rating": "7"})
+        assert resp.status_code == 200
+        with get_db() as check_db:
+            assert personal_state(check_db, item_id)["rating"] == 7
+
+    def test_quick_rate_shows_an_existing_rating(self, admin_client, db):
+        _insert_item(db, title="Rated", isbn="9780000000705", rating=8)
+        db.commit()
+        html = admin_client.post("/api/scan", data={"isbn": "9780000000705", "mode": "quick_rate"}).text
+        assert 'data-testid="rating-value"' in html
+        assert 'aria-pressed="true"' in html
+
+    def test_quick_rate_button_ids_are_unique_across_repeat_scans(self, admin_client, db):
+        import re
+        _insert_item(db, title="Twice", isbn="9780000000705")
+        db.commit()
+        ids = []
+        for _ in range(2):
+            html = admin_client.post("/api/scan", data={"isbn": "9780000000705", "mode": "quick_rate"}).text
+            ids += re.findall(r'<button[^>]* id="([^"]+)"', html)
+        assert ids and len(ids) == len(set(ids))
+        # Every button re-sends its prefix, so the swapped-in control keeps unique ids.
+        assert html.count('&#34;id_prefix&#34;') + html.count('"id_prefix"') >= 10
+
+    def test_rating_route_keeps_a_scan_id_prefix_and_drops_a_bad_one(self, admin_client, db):
+        item_id = _insert_item(db, title="Pfx", isbn="9780000000705")
+        db.commit()
+        ok = admin_client.post(f"/api/items/{item_id}/rating", data={"rating": "4", "id_prefix": "scan-123"}).text
+        assert f'id="scan-123-{item_id}-4"' in ok
+        bad = admin_client.post(f"/api/items/{item_id}/rating", data={"rating": "4", "id_prefix": '"><x'}).text
+        assert f'id="rating-{item_id}-4"' in bad and "<x" not in bad
+
     @pytest.mark.parametrize("media_type, code, word", [
         ("book", "9780000000712", "read"),
         ("dvd", "012569803121", "watched"),

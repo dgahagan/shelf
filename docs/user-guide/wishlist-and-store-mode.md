@@ -58,10 +58,16 @@ them.
 
 When a book's price has fallen by at least the **drop threshold** (default
 15%) since its last recorded price, it goes into a digest — one message per
-night for all the drops, like `Dune — $12.99 → $8.49 (−35%)`. The digest
-goes to the notification URL under Settings → Library → **Lending**, in the
-same ntfy or webhook format as [loan reminders](lending.md#reminders). With
-no URL set, prices are still recorded; you just get no message.
+night for all of a library's drops, like `Dune — $12.99 → $8.49 (−35%)`.
+The digest goes to each owner and member of the library who has set their
+own notification URL (Account menu → **Account** → **Notifications**). It
+goes to the server-wide URL under Settings → Library → **Lending** only when
+a server admin owns or is a member of the library. Viewers get no digest. It
+uses the same ntfy or webhook format as [loan reminders](lending.md#reminders).
+On a server with more than one library, the title names the library, like
+`Shelf · Riverside: 2 wishlist price drops`. Two people who saved the same URL
+get one message. With no URL that applies, prices are still recorded; you
+just get no message.
 
 On a wishlisted book's page, a line under the title shows the latest price
 and, if it has changed, the previous one: *List price $8.49 · was $12.99 on

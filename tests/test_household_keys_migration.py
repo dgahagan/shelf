@@ -435,12 +435,20 @@ def test_the_isbn_rebuild_still_matches_once_with_visibility_present():
     assert len(re.findall(spec.pattern, old, flags=re.I)) == 1
 
 
-def test_the_write_funnels_refuse_visibility():
+def test_insert_refuses_visibility_and_update_accepts_only_household_or_private():
+    """Row 14d: the update funnel writes `visibility`; insert never does."""
     from app.services import item_write
 
     with get_db() as db:
-        with pytest.raises(ValueError):
-            item_write.insert_item(db, {"title": "V", "visibility": "public"})
+        for value in ("public", "household", "private"):
+            with pytest.raises(ValueError, match="database assigns it"):
+                item_write.insert_item(db, {"title": "V", "visibility": value})
         item = item_write.insert_item(db, {"title": "W"})
-        with pytest.raises(ValueError):
-            item_write.update_item_fields(db, item, {"visibility": "private"})
+        for value in ("private", "household"):
+            item_write.update_item_fields(db, item, {"visibility": value})
+            assert db.execute(
+                "SELECT visibility FROM items WHERE id = ?", (item,)
+            ).fetchone()[0] == value
+        for value in ("public", "", None, "secret"):
+            with pytest.raises(item_write.InvalidVisibility):
+                item_write.update_item_fields(db, item, {"visibility": value})

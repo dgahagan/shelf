@@ -109,6 +109,10 @@ async def check_series(name: str = "", _=Depends(require_role("viewer")),
             "WHERE series_name = ? COLLATE NOCASE",
             (name,),
         ).fetchall()
+        # Row 14d: a viewer's `local` omits private items, so its missing
+        # count is a viewer's count, not the library's. Read here, on the
+        # connection whose scope answered `local`.
+        sees_private = db.execute(f"SELECT {household.SEES_PRIVATE_SQL}").fetchone()[0] == 1
 
     books = await hardcover.get_series_books(name, token)
     if books is None:
@@ -173,7 +177,11 @@ async def check_series(name: str = "", _=Depends(require_role("viewer")),
     # let a viewer create series_meta rows for series that do not exist here —
     # and a check against an empty local set is meaningless anyway (every book
     # would read as "missing"). Same not-found rule the complete endpoint uses.
-    if local:
+    # `series_meta` is a library fact, so only a connection that sees every
+    # item stores it (row 14d, triage gemini-R1): a viewer's check of a series
+    # with a private volume still answers, and does not overwrite the owner's
+    # stored `hc_missing` with a count that leaves that volume out.
+    if local and sees_private:
         with get_db() as db:
             _upsert_series_check(db, name, len(out), missing)
 
