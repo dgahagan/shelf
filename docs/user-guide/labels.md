@@ -69,6 +69,8 @@ On the printable sheet, choose the stock and starting position and press
 **Update sheet** to adjust the layout without losing the selected item,
 location or assigned code range. If you are on a later page, it keeps that
 page's position; **Start at label** still applies only to the first page.
+Later pages show a hint beside the layout controls to explain this. The field
+keeps its value so **Previous** can restore the first sheet's starting position.
 The form also works without JavaScript. With JavaScript off, apply a new stock
 before entering a starting position beyond the old stock's limit.
 An explicit sheet URL's layout takes precedence over remembered defaults.

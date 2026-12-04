@@ -4853,26 +4853,30 @@ msgstr "打印"
 msgid "Back to Labels"
 msgstr "返回条码标签"
 
-#: app/templates/labels_sheet.html:71
+#: app/templates/labels_sheet.html:72
 msgid "Update sheet"
 msgstr ""
 
-#: app/templates/labels_sheet.html:74
+#: app/templates/labels_sheet.html:75
+msgid "Start at label only affects the first sheet of the run. This continuation starts on a fresh sheet."
+msgstr ""
+
+#: app/templates/labels_sheet.html:78
 msgid "One page holds at most 300 labels. Print this one, then use Next for the rest."
 msgstr "每页最多 300 个标签。打印完本页后，点击「下一页」打印其余标签。"
 
-#: app/templates/labels_sheet.html:76
+#: app/templates/labels_sheet.html:80
 #, python-format
 msgid "Print at 100%% scale, with no fit-to-page and no headers or footers."
 msgstr "请按 100%% 比例打印，不要勾选「适合页面」，也不要打印页眉页脚。"
 
 #: app/templates/fragments/shelf_fill_result.html:12
-#: app/templates/labels_sheet.html:87
+#: app/templates/labels_sheet.html:91
 #, python-format
 msgid "copy %(n)s"
 msgstr "第 %(n)s 册"
 
-#: app/templates/labels_sheet.html:95
+#: app/templates/labels_sheet.html:99
 msgid "No labels match this selection."
 msgstr "没有符合所选条件的标签。"
 

@@ -6,6 +6,12 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Explain **Start at label** on continuation pages of a label print run. An
+  accessible hint clarifies that later pages start on a fresh sheet; the field
+  stays enabled so stock changes and **Previous** retain the first sheet's layout.
+
 ## [0.105.0] - 2026-12-01
 
 Four small corrections, all from

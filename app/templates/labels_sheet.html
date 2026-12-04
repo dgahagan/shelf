@@ -66,10 +66,14 @@
         <div>
             <label for="labels-sheet-start" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Start at label') }}</label>
             <input type="number" id="labels-sheet-start" name="start" min="1" max="{{ stock.per_sheet }}" value="{{ start }}" data-labels-start
+                   {% if offset %}aria-describedby="labels-sheet-start-hint"{% endif %}
                    class="w-24 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text">
         </div>
         <button type="submit" class="px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">{{ _('Update sheet') }}</button>
     </form>
+    {% if offset %}
+    <p id="labels-sheet-start-hint" data-testid="labels-sheet-start-hint" class="text-sm text-shelf-muted">{{ _('Start at label only affects the first sheet of the run. This continuation starts on a fresh sheet.') }}</p>
+    {% endif %}
     {% if next_url %}
     <p class="text-xs text-shelf-muted">{{ _('One page holds at most 300 labels. Print this one, then use Next for the rest.') }}</p>
     {% endif %}
