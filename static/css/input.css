@@ -36,6 +36,21 @@
 /* App-wide styles previously inlined in base.html */
 body { background-color: #0f1117; color: #e2e8f0; }
 .cover-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 1.25rem; }
+/* Browse-only density: 100% is the native grid, and a wide choice still fits
+   a phone. Keep artwork ratios, captions, controls and print styles native. */
+@media screen {
+  [data-browse-cover-size] {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(160px * var(--media-cover-scale, 1))), 1fr));
+  }
+}
+.cover-size-control { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; max-width: 100%; }
+.cover-size-control__slider { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; }
+.cover-size-control input { width: 8rem; min-width: 80px; max-width: 100%; min-height: 44px; accent-color: var(--color-shelf-accent2); }
+.cover-size-control input:focus-visible { outline: 2px solid var(--color-shelf-accent2); outline-offset: 2px; }
+.cover-size-control__output { font-variant-numeric: tabular-nums; min-width: 4ch; }
+.cover-size-control__status { flex-basis: 100%; max-width: 32rem; overflow-wrap: anywhere; }
+.cover-size-control [hidden] { display: none; }
+@media print { [data-cover-size-control] { display: none !important; } }
 .cover-card { aspect-ratio: 2/3; }
 .cover-card img { width: 100%; height: 100%; object-fit: cover; border-radius: 0.5rem; }
 /* Square artwork (music). Keeps each box's width and derives its height, so
