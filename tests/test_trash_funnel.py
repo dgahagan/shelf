@@ -557,9 +557,11 @@ class TestNoRouteCallsThem:
                 if called in {"restore_item", "restore_copy"}:
                     restorers.add(path.name)
         # trash.py is Trash's own Restore buttons (soft-delete-trash T2).
-        assert restorers == {"music.py", "periodicals.py", "items_csv.py",
+        # items_music_scan.py is the scan's release-holder guard (plan
+        # issue-251 decision 10), music.py's early guard on the scan path.
+        assert restorers == {"music.py", "items_music_scan.py", "periodicals.py", "items_csv.py",
                              "hardcover.py", "trash.py"}, (
-            "the direct restores are music's, periodicals', items_csv's, "
+            "the direct restores are music's (Explore and scan), periodicals', items_csv's, "
             "Hardcover add-to-shelf's and Trash's own — every other add path restores "
             f"through insert_item's funnel, found: {sorted(restorers)}"
         )

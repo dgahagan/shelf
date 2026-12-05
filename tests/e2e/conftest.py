@@ -7,6 +7,7 @@ lifecycle and auth state independently.
 import contextlib
 import http.server
 import os
+import re
 import socket
 import sqlite3
 import subprocess
@@ -129,17 +130,40 @@ _UPC_STUB_UNKNOWN = (200, {}, b'{"code":"OK","total":0,"offset":0,"items":[]}')
 # The one Audnexus book the stub knows; every other /audnexus/... path is a 404.
 _AUDNEXUS_FIXTURE = _UPC_FIXTURES / "audnexus_book_B08G9PRS1K.json"
 
+# MusicBrainz (#251): barcode -> search envelope, release id -> full release.
+# All synthetic (invented titles and ids). A barcode the search table does not
+# know answers the real miss shape, 200 with no releases, not a 404.
+_MUSICBRAINZ_SEARCH = {
+    barcode: _UPC_FIXTURES / f"musicbrainz_search_{barcode}.json"
+    for barcode in ("5050505050517", "5050505050524", "5050505050531")
+}
+_MUSICBRAINZ_RELEASE = {
+    mbid: _UPC_FIXTURES / f"musicbrainz_release_c0de0000-0000-4000-8000-{mbid}.json"
+    for mbid in ("000000000a01", "000000000b01", "000000000c01", "000000000c02")
+}
+_MUSICBRAINZ_MISS = b'{"releases": [], "count": 0}'
+
 
 class _UpcStubHandler(http.server.BaseHTTPRequestHandler):
     """Answers the one endpoint `app/services/upcitemdb.py` calls; any other path (e.g. `/issn/...`) is a 404."""
 
     def do_GET(self):  # noqa: N802 — BaseHTTPRequestHandler's own spelling
         parts = urlsplit(self.path)
-        upc = parse_qs(parts.query).get("upc", [""])[0]
+        params = parse_qs(parts.query)
+        upc = params.get("upc", [""])[0]
+        if not upc:  # MusicBrainz sends the barcode inside `query` as barcode:"<digits>"
+            found = re.search(r'barcode:"?(\d+)', params.get("query", [""])[0])
+            upc = found.group(1) if found else ""
         self.server.requests.append((parts.path, upc))
 
+        mb_release = re.fullmatch(r"/musicbrainz/release/c0de0000-0000-4000-8000-(\w+)", parts.path)
         if parts.path == "/audnexus/books/B08G9PRS1K":
             status, headers, body = 200, {}, _AUDNEXUS_FIXTURE.read_bytes()
+        elif parts.path == "/musicbrainz/release/":
+            fixture = _MUSICBRAINZ_SEARCH.get(upc)
+            status, headers, body = 200, {}, fixture.read_bytes() if fixture else _MUSICBRAINZ_MISS
+        elif mb_release and mb_release.group(1) in _MUSICBRAINZ_RELEASE:
+            status, headers, body = 200, {}, _MUSICBRAINZ_RELEASE[mb_release.group(1)].read_bytes()
         elif parts.path != "/lookup":
             status, headers, body = 404, {}, b'{"code":"NOT_FOUND"}'
         else:
@@ -168,7 +192,8 @@ def upc_stub():
     404, so a wrong URL fails loudly instead of looking like a miss.
 
     Yields {"url", "requests"}; `requests` is a list of (path, upc) a test can
-    assert against to prove the lookup actually went out.
+    assert against to prove the lookup actually went out. A MusicBrainz
+    request's `upc` is the barcode read out of its `query` parameter.
     """
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _UpcStubHandler)
     server.requests = []
@@ -252,6 +277,10 @@ def _boot_server(
         # The same stub answers 404 for any non-/lookup path, which the ISSN
         # client classifies no_match, so E2E never reaches portal.issn.org.
         "SHELF_ISSN_PORTAL_URL": f"{upc_stub_url}/issn/{{issn}}",
+        # MusicBrainz and Cover Art Archive: the stub's catch-all answers 404,
+        # which the client reads as no_match / found([]), so E2E stays offline.
+        "SHELF_MUSICBRAINZ_URL": f"{upc_stub_url}/musicbrainz",
+        "SHELF_COVERART_URL": f"{upc_stub_url}/coverart",
         # A genuine Portal404 now asks Crossref. Keep that fallback local too;
         # this fixed block applies to every server, including prefix walks.
         "SHELF_CROSSREF_JOURNAL_URL": f"{upc_stub_url}/crossref/{{issn}}",

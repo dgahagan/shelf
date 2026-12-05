@@ -462,6 +462,10 @@ function scanPage() {
                 var results = document.getElementById('scan-results');
                 results.insertAdjacentHTML('afterbegin', html);
                 htmx.process(results.firstElementChild);
+                // insertAdjacentHTML fires no htmx:afterSwap, so mirror the
+                // session tags / reading status into the new card by hand.
+                syncDefaultTags();
+                syncDefaultReadingStatus();
 
                 // Parse the result to show in overlay. scanCardOutcome (app.js)
                 // reads the card's own data-scan-* attributes; it is the same
@@ -476,7 +480,7 @@ function scanPage() {
                 // typed digits. Stop scanning so another frame cannot enqueue
                 // a second unresolved choice and swap the card out from
                 // under the user.
-                if (outcome && (outcome.status === 'legacy_ambiguous' || outcome.status === 'legacy_incomplete' || outcome.status === 'board_game_choice')) {
+                if (outcome && (outcome.status === 'legacy_ambiguous' || outcome.status === 'legacy_incomplete' || outcome.status === 'board_game_choice' || outcome.status === 'music_choice')) {
                     if (this.scanner) {
                         try { await this.scanner.stop(); } catch (e) {}
                         this.scanner = false;
@@ -486,7 +490,9 @@ function scanPage() {
                     this.scanLoading = false;
                     this.scanResult = false;
                     showToast(outcome.status === 'board_game_choice' ? t('Choose the matching game below')
-                        : outcome.status === 'legacy_ambiguous' ? t('Choose the matching book below') : t('Type the five digits below'), 'warning');
+                        : outcome.status === 'music_choice' ? t('Choose the matching release below')
+                        : outcome.status === 'legacy_ambiguous' ? t('Choose the matching book below') : t('Type the five digits below'),
+                        outcome.status === 'music_choice' ? 'info' : 'warning');
                     return;
                 }
 

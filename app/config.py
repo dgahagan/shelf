@@ -356,6 +356,26 @@ def upc_lookup_url() -> str:
     return os.environ.get("SHELF_UPC_LOOKUP_URL") or UPC_LOOKUP_URL_DEFAULT
 
 
+# MusicBrainz web service and Cover Art Archive roots `services/musicbrainz.py`
+# calls. Overridable so a test harness can point the app at a local stub; read
+# at call time (never cached at import) so a process that set the variable
+# before import and a test that sets it after both see it. Pacing is keyed on
+# the URL's host, so an override to 127.0.0.1 is unpaced by design: never add
+# the stub host to HOST_RATE_LIMITS. Not a production setting: leave unset.
+MUSICBRAINZ_URL_DEFAULT = "https://musicbrainz.org/ws/2"
+COVERART_URL_DEFAULT = "https://coverartarchive.org"
+
+
+def musicbrainz_url() -> str:
+    """The MusicBrainz API root: `SHELF_MUSICBRAINZ_URL`, else the public one."""
+    return os.environ.get("SHELF_MUSICBRAINZ_URL") or MUSICBRAINZ_URL_DEFAULT
+
+
+def coverart_url() -> str:
+    """The Cover Art Archive root: `SHELF_COVERART_URL`, else the public one."""
+    return os.environ.get("SHELF_COVERART_URL") or COVERART_URL_DEFAULT
+
+
 ISSN_PORTAL_URL_DEFAULT = "https://portal.issn.org/resource/ISSN/{issn}"
 
 

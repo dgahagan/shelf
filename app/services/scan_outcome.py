@@ -78,6 +78,7 @@ PROVIDER_LABELS = {
     "audnexus": "Audnexus",
     "bgg": "BGG",
     "gameupc": "GameUPC",
+    "musicbrainz": "MusicBrainz",
 }
 
 

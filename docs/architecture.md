@@ -1500,7 +1500,8 @@ a retail UPC and neither produces a plain `items` row:
 
 - **MusicBrainz** (`services/musicbrainz.py`) backs the Music page — search by
   title, artist, barcode or catalogue number, then a release fetch that carries
-  media and tracks with it. It is a lookup of a *release*, not of a title, which
+  media and tracks with it. A scanned music barcode asks it too (see
+  **Metadata pipeline** below). It is a lookup of a *release*, not of a title, which
   is why the side tables above are keyed on the release MBID rather than on
   anything Shelf invents. `services/music_catalog.py` is what writes the item and
   its four tables in one transaction.
@@ -1577,22 +1578,53 @@ one rendered it, so a resolution inside Shelf Fill keeps its shelf position. A
 publisher prefix the module does not recognise is not intercepted at all.
 
 UPCs go to **UPC Item DB** (`services/upcitemdb.py`) for a retail product,
-then TMDb (film) or IGDB (game). The endpoint is `config.upc_lookup_url()`,
-read at call time and overridable with `SHELF_UPC_LOOKUP_URL`; pacing is keyed
+then TMDb (film), IGDB (game) or MusicBrainz (music). The endpoint is
+`config.upc_lookup_url()`, read at call time and overridable with `SHELF_UPC_LOOKUP_URL`; pacing is keyed
 on the URL's *host*, so an override to a local address is unpaced by design.
 The E2E suite exercises this leg against a local stub rather than the live
 trial API, and the live endpoint is checked separately by `make test-contract`
-— see **Testing** below. **Which of the two is decided by
+— see **Testing** below. **Which provider is asked is decided by
 `services/detect.py`, not by the scan form's dropdown** — the product record
 is fetched once, above the fork, precisely so detection can read it. The
 dropdown is an input to that decision, not an oracle over it.
 
+**Music forks off to `routers/items_music_scan.py`**, which `_scan_upc` enters
+at three points, all below its barcode-only duplicate check, so a disc already
+on the shelf costs no lookup:
+
+1. **An explicit music hint** (vinyl, cassette, CD, digital music) —
+   `route_scan` asks MusicBrainz by barcode *before* UPC Item DB. A barcode is
+   an exact identifier there, so no title ladder runs.
+2. **Detected music** — `route_after_lookup`, after UPC Item DB and
+   `detect.py` have resolved a music type, asks MusicBrainz before the film
+   ladder.
+3. **Auto with no UPC Item DB record** — `route_after_lookup` asks once and
+   keeps only releases whose own format is a music format.
+
+**One MusicBrainz request per scan.** Entry 1 keeps a miss or a failure on
+`request.state.scan_musicbrainz`, and entry 2 reuses it rather than asking
+again. Entry 1 does not end the scan on a miss, so detection can still
+overrule a wrong hint. One release is fetched in full and filed through
+`music.insert_release_item` — the same add sequence Explore → Music uses, with
+the item and its `music_releases` row in one transaction. Several releases
+render a choice card (`fragments/music_scan_choices.html`) and file nothing:
+a release MBID is a pressing identity, unique across every household, so
+taking the first could claim another household's slot. The card's **Add**
+posts to `POST /api/music/scan-add`, or to `POST /api/shelf-fill/music-pick`
+from Shelf Fill; both call `items_music_scan.pick_release`. A release another
+household already holds is filed *unbound* — the item, no release row — and
+the card names nobody. A miss or a failure files the UPC Item DB title, with
+its `enrich_status` and `enrich_provider` set to MusicBrainz; with no title
+either, the ordinary not-found card renders. None of this is gated on the Music feature: the
+`music_releases` row is data, and turning Music on later shows it.
+
 Two classes of scan are filed under their cleaned retail title with no
 metadata request at all, and they are decided by different things. The first
-is a resolved media type with **no** metadata provider — a CD, today, and now
-reached on `auto` rather than only from the dropdown. The map is
-`UPC_METADATA_PROVIDERS` in `routers/items_common.py`, deliberately *not*
-`covers.MEDIA_TYPE_PROVIDERS`: that one falls unrecognised types through to
+is a resolved media type with **no** metadata provider. Music is no longer one:
+it forks off above, and only a music scan with no title from either source
+falls through to here, where it meets the not-found card. The map is
+`UPC_METADATA_PROVIDERS` in `services/title_lookup.py` (`routers/items_common.py`
+re-exports it), deliberately *not* `covers.MEDIA_TYPE_PROVIDERS`: that one falls unrecognised types through to
 the book cover search, which is a working fallback for covers and a false
 claim for metadata. A new `MEDIA_TYPES` member therefore gets the honest
 "no provider" answer by default rather than a film search.
@@ -3127,6 +3159,8 @@ from `HOST_RATE_LIMITS`. The same stub fronts the ISSN portal: `_boot_server`
   also points `SHELF_ISSN_PORTAL_URL` (`config.issn_portal_url()`, read at call
 time) at it. `SHELF_CROSSREF_JOURNAL_URL` is also in that fixed block: the
 Portal miss asks the same local stub for Crossref, not the live provider.
+`SHELF_MUSICBRAINZ_URL` and `SHELF_COVERART_URL` are in that block too, so a
+music scan in E2E asks the stub rather than MusicBrainz or Cover Art Archive.
 Both serial paths answer404, so a977 scan in E2E degrades to the manual-title
 card rather than reaching either provider. Dedicated tests use synthetic local
 journal envelopes for success and verify dispatch under a URL prefix too.

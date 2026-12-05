@@ -1,0 +1,36 @@
+{# Music pressings (#251): the choice a scan asks for when MusicBrainz knows
+   several releases under one barcode. Nothing is filed yet; each row posts
+   its release with the barcode, location and mode in hidden fields, so the
+   pick still stores them. `pick_action` is the route the rows post to
+   (Shelf Fill sends its own). Every value is escaped; no |safe (G58). #}
+<div class="space-y-2 scan-result" data-music-results data-scan-status="{{ status }}">
+    {# G62: the typed-scan toast reads only declared attributes. Nothing is
+       filed yet, so the toast says what to do instead of "Done", and the
+       camera overlays read the badge rather than falling back to "shelved". #}
+    <span class="sr-only" data-scan-error>{{ _('Choose the matching release below') }}</span>
+    <span class="sr-only" data-scan-badge>{{ _('choose release') }}</span>
+    <p class="text-sm text-shelf-muted">{{ _('Which release is barcode %(upc)s?', upc=upc) }}</p>
+    {% for release in releases %}
+    <div class="bg-shelf-bg rounded-lg border border-shelf-border p-3 flex items-center gap-4">
+        <div class="flex-1 min-w-0">
+            <p class="font-medium truncate">{{ release.title }}</p>
+            {% if release.artist_credit %}<p class="text-sm text-shelf-muted truncate">{{ release.artist_credit }}</p>{% endif %}
+            <p class="text-xs text-shelf-muted/70 break-words">{{ (release.country, release.release_date, release.format_summary, release.label, release.catalog_number) | select | join(' · ') }}</p>
+        </div>
+        <form hx-post="{{ base_path }}{{ pick_action }}" hx-target="closest [data-music-results]" hx-swap="outerHTML">
+            <input type="hidden" name="release_id" value="{{ release.musicbrainz_release_id }}">
+            <input type="hidden" name="upc" value="{{ upc }}">
+            <input type="hidden" name="media_type" value="{{ media_types.get(release.musicbrainz_release_id, '') }}">
+            <input type="hidden" name="mode" value="{{ mode }}">
+            <input type="hidden" name="location_id" value="{{ location_id }}">
+            <input type="hidden" name="tags" class="tags-sync" value="">
+            <input type="hidden" name="reading_status" class="reading-status-sync" value="">
+            <button type="submit"
+                    class="px-3 py-1.5 bg-shelf-accent text-white rounded-lg text-xs font-medium hover:bg-shelf-accent2 transition-colors whitespace-nowrap">
+                {{ _('Add') }}
+            </button>
+        </form>
+    </div>
+    {% endfor %}
+    <p class="text-xs text-shelf-muted/70">{{ _('Powered by') }} <a href="https://musicbrainz.org" target="_blank" rel="noopener noreferrer" class="underline">MusicBrainz</a></p>
+</div>

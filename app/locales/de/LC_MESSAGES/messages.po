@@ -191,7 +191,7 @@ msgid "Manga"
 msgstr "Manga"
 
 #: app/config.py:27 app/routers/items_catalog.py:186
-#: app/routers/items_common.py:873
+#: app/routers/items_common.py:877
 msgid "Video Game"
 msgstr "Videospiel"
 
@@ -1208,7 +1208,7 @@ msgid "Network error during lookup — check connectivity"
 msgstr "Netzwerkfehler bei der Suche – prüfe die Verbindung"
 
 #: app/routers/items.py:588 app/routers/items_board_games.py:285
-#: app/routers/items_common.py:568 app/routers/items_common.py:755
+#: app/routers/items_common.py:572 app/routers/items_common.py:759
 msgid "Not found — add manually below"
 msgstr "Nicht gefunden – unten von Hand eintragen"
 
@@ -1388,6 +1388,10 @@ msgstr ""
 msgid "The file is not UTF-8 text. Re-export it as UTF-8 (in a spreadsheet app: Save As → CSV UTF-8) and upload it again."
 msgstr ""
 
+#: app/routers/items_music_scan.py:318 app/routers/items_music_scan.py:322
+msgid "Could not fetch this release from MusicBrainz"
+msgstr ""
+
 #: app/routers/items_rating.py:61
 msgid "Choose from half a star to five stars"
 msgstr ""
@@ -1554,40 +1558,40 @@ msgstr "Ort nicht gefunden"
 msgid "Invalid sort order"
 msgstr "Ungültige Sortierung"
 
-#: app/routers/music.py:203
+#: app/routers/music.py:253
 msgid "This release is already in another library on this server."
 msgstr ""
 
-#: app/routers/music.py:245
+#: app/routers/music.py:295
 msgid "Choose a music format before adding this release"
 msgstr ""
 
-#: app/routers/music.py:276
+#: app/routers/music.py:307
 msgid "Selected location no longer exists"
 msgstr ""
 
-#: app/routers/music.py:344 app/routers/music.py:397 app/routers/music.py:476
-#: app/routers/music.py:513
+#: app/routers/music.py:375 app/routers/music.py:428 app/routers/music.py:507
+#: app/routers/music.py:544
 msgid "Music release not found"
 msgstr ""
 
-#: app/routers/music.py:348
+#: app/routers/music.py:379
 msgid "MusicBrainz release ID is missing"
 msgstr ""
 
-#: app/routers/music.py:405
+#: app/routers/music.py:436
 msgid "Editor role required"
 msgstr ""
 
-#: app/routers/music.py:478
+#: app/routers/music.py:509
 msgid "Discogs is not configured"
 msgstr ""
 
-#: app/routers/music.py:483 app/routers/music.py:485
+#: app/routers/music.py:514 app/routers/music.py:516
 msgid "Invalid Discogs release id"
 msgstr ""
 
-#: app/routers/music.py:494
+#: app/routers/music.py:525
 msgid "Discogs did not return a concrete release"
 msgstr ""
 
@@ -4531,6 +4535,7 @@ msgstr "Standard-Schlagwörter – z. B. Kochbuch; Signiert"
 #: app/templates/fragments/book_search_results.html:31
 #: app/templates/fragments/dvd_search_results.html:29
 #: app/templates/fragments/game_search_results.html:31
+#: app/templates/fragments/music_scan_choices.html:30
 #: app/templates/fragments/settings/library.html:178
 #: app/templates/fragments/settings/library.html:221
 #: app/templates/fragments/settings/library.html:254
@@ -6546,6 +6551,7 @@ msgid "Expansion"
 msgstr "Erweiterung"
 
 #: app/templates/fragments/board_game_search_results.html:53
+#: app/templates/fragments/music_scan_choices.html:35
 msgid "Powered by"
 msgstr "Daten von"
 
@@ -7075,6 +7081,19 @@ msgstr "Daten von Discogs"
 #: app/templates/fragments/music_discogs.html:126
 msgid ". Provider data shown here is requested live and is not copied into Shelf's release metadata."
 msgstr ". Die hier gezeigten Daten werden live abgefragt und nicht in die Veröffentlichungsdaten von Shelf übernommen."
+
+#: app/templates/fragments/music_scan_choices.html:10
+msgid "Choose the matching release below"
+msgstr ""
+
+#: app/templates/fragments/music_scan_choices.html:11
+msgid "choose release"
+msgstr ""
+
+#: app/templates/fragments/music_scan_choices.html:12
+#, python-format
+msgid "Which release is barcode %(upc)s?"
+msgstr ""
 
 #: app/templates/fragments/other_libraries.html:6
 msgid "In your other libraries"

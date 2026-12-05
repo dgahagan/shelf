@@ -39,7 +39,9 @@ var SCAN_WARN_STATUSES = [
 // publication and issue: nothing is filed yet, so neither success nor error.
 // 'board_game_choice' is a board game barcode GameUPC could not pin to one
 // game: the card below lists the candidates and nothing is filed yet.
-var SCAN_INFO_STATUSES = ['elsewhere', 'periodical_confirm', 'board_game_choice'];
+// 'music_choice' is a music barcode with several MusicBrainz pressings:
+// the card below lists them and nothing is filed yet.
+var SCAN_INFO_STATUSES = ['elsewhere', 'periodical_confirm', 'board_game_choice', 'music_choice'];
 
 function scanCardOutcome(root) {
     if (!root) return null;

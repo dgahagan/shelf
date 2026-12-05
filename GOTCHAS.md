@@ -7685,6 +7685,24 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Status:** documented. Lint candidate: a test that enters
   `household_scope(` and calls `_insert_item(` without `household_id=`.
 
+## G201 — When JS inserts a scan card with `insertAdjacentHTML`
+
+- **Rule:** call `syncDefaultTags()` and `syncDefaultReadingStatus()` (app.js)
+  right after `htmx.process(...)`. The camera paths in `scan.js` and
+  `shelf-fill.js` already do; any new insertion path must too.
+- **Why:** both syncs run on `htmx:afterSwap`, and `insertAdjacentHTML` fires
+  no htmx event. A card inserted that way keeps empty `.tags-sync` /
+  `.reading-status-sync` inputs, so a pick from it (board-game or music
+  choice) silently drops the session's default tags. Typed scans swap through
+  htmx and were fine, so only camera scans lost them.
+- **Evidence:** plan `issue-251-scan-musicbrainz` triage codex-R2, fixed in
+  `e43ef14a` (2026-12-05); the board-game choice card had carried the gap
+  since it shipped.
+- **Verify:** `grep -n "insertAdjacentHTML" static/js/*.js` — every hit that
+  inserts a scan card is followed by both sync calls.
+- **Status:** documented. Lint candidate: `insertAdjacentHTML` in a scan
+  script without `syncDefaultTags` within the next few lines.
+
 ## Graveyard
 
 Retired entries land here with a one-line reason (refactored away, lint

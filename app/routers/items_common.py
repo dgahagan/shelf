@@ -456,10 +456,13 @@ async def _scan_upc(request: Request, templates, upc_code: str, media_type: str,
 
     # --- Board games ask GameUPC, not UPC Item DB (#167): a Board Game pick
     # always, Auto once board games are set up (see `route_scan`). Below the
-    # duplicate check, so a game already on the shelf costs no lookup.
-    # Deferred import: the board game router imports this module.
-    from app.routers import items_board_games
+    # duplicate check, so a game already on the shelf costs no lookup. A music
+    # pick asks MusicBrainz first (#251). Deferred: both routers import this module.
+    from app.routers import items_board_games, items_music_scan
     routed = await items_board_games.route_scan(request, templates, upc_norm, media_type, location_id, mode=mode)
+    if routed is not None:
+        return routed
+    routed = await items_music_scan.route_scan(request, templates, upc_norm, media_type, location_id, mode)
     if routed is not None:
         return routed
 
@@ -497,6 +500,9 @@ async def _scan_upc(request: Request, templates, upc_code: str, media_type: str,
     media_type = detection.media_type
     detect_reason = detection.reason
     detect_overrode = media_type != hint
+    routed = await items_music_scan.route_after_lookup(request, templates, upc_norm, hint, detection, product_result, location_id, mode)
+    if routed is not None:
+        return routed
 
     # Video games: the record above, then IGDB for metadata.
     if media_type == "video_game":
@@ -513,10 +519,8 @@ async def _scan_upc(request: Request, templates, upc_code: str, media_type: str,
     # threading this into `_scan_upc_game` gives it no consumer (`G47`).
     is_hardware = detection.signal == "hardware"
 
-    # A resolved media type with no metadata provider is filed under its
-    # cleaned title with no outbound request at all. Before this, a CD was
-    # searched on The Movie Database — a real request to a film provider for a
-    # music disc — and the card then named TMDb, which is #44.
+    # A type with no metadata provider is filed under its cleaned title with no
+    # outbound request (#44). Music forks above (#251); only a titleless miss lands here.
     no_metadata_provider = media_type not in UPC_METADATA_PROVIDERS
 
     # Get TMDb API key

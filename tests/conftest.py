@@ -31,6 +31,28 @@ def _redirect_stale_path_constants(monkeypatch, data_dir, db_path, covers_dir):
 
 
 @pytest.fixture(autouse=True)
+def musicbrainz_barcode_calls(monkeypatch):
+    """Keep the unit suite offline for MusicBrainz barcode search (plan issue-251).
+
+    `musicbrainz.search_by_barcode` had no caller before plan issue-251; from
+    its T3 every Auto scan of an unknown barcode calls it, which would make a
+    live request. This stub answers `no_match` and records each barcode in the
+    returned list. A test wanting an answer patches over it with
+    `monkeypatch.setattr(musicbrainz, "search_by_barcode", ...)`.
+    """
+    from app.services import musicbrainz, provider_result
+
+    calls: list[str] = []
+
+    async def _stub(barcode, client, **kwargs):
+        calls.append(barcode)
+        return provider_result.no_match("musicbrainz")
+
+    monkeypatch.setattr(musicbrainz, "search_by_barcode", _stub)
+    return calls
+
+
+@pytest.fixture(autouse=True)
 def _isolated_db(tmp_path, monkeypatch):
     """Redirect all DB and filesystem operations to a temp directory."""
     data_dir = tmp_path / "data"
@@ -73,6 +95,8 @@ def _isolated_db(tmp_path, monkeypatch):
     # A developer shell that exports the E2E stub URL must not reach the unit suite.
     monkeypatch.delenv("SHELF_UPC_LOOKUP_URL", raising=False)
     monkeypatch.delenv("SHELF_ISSN_PORTAL_URL", raising=False)
+    monkeypatch.delenv("SHELF_MUSICBRAINZ_URL", raising=False)
+    monkeypatch.delenv("SHELF_COVERART_URL", raising=False)
     # Nor one that sets the translated UI: a shell exporting `off` would fail
     # tests/test_i18n.py, which proves the default.
     monkeypatch.delenv("SHELF_I18N", raising=False)

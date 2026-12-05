@@ -50,6 +50,7 @@ _GATED_ROUTES = [
     ("POST", "/api/related-media/items/1/links"),
     # music and music_catalog
     ("POST", "/api/music/add"),
+    ("POST", "/api/music/scan-add"),
     ("POST", "/api/music/items/1/refresh"),
     # periodical_records
     ("POST", "/api/periodicals/confirm"),

@@ -30,3 +30,75 @@ async def test_a_5xx_is_transport_failed_with_its_status(status):
         result = await musicbrainz._request_json(client, URL)
     assert result.outcome == "transport_failed"
     assert result.status == status
+
+
+@respx.mock
+@pytest.mark.asyncio
+@pytest.mark.parametrize("body", [None, [], ["x"], "x"])
+async def test_a_search_answered_with_a_non_object_is_a_miss_not_a_500(body):
+    """diff review codex-B3: HTTP 200 with JSON `null` or `[]` must not raise."""
+    respx.get(url__regex=r"https://musicbrainz\.org/ws/2/release/\?.*").mock(
+        return_value=httpx.Response(200, json=body))
+    async with httpx.AsyncClient() as client:
+        result = await musicbrainz.search_releases("", client, barcode="0123456789012")
+    assert not result.found
+
+
+RID = "e3b64649-e018-3e20-9b50-ca95ebed28ec"
+CAA = f"https://coverartarchive.org/release/{RID}"
+IA = f"https://dn710309.ca.archive.org/0/items/mbid-{RID}/index.json"
+
+
+@respx.mock
+@pytest.mark.asyncio
+async def test_cover_art_follows_the_archive_redirect_and_names_https_images():
+    """Test drive Observation 1: the live archive answers 307 to its Internet
+    Archive item, and its JSON names images over http://. Unfollowed, every
+    release filed without artwork; unupgraded, the https-only cover allowlist
+    refused every image."""
+    respx.get(CAA).mock(return_value=httpx.Response(307, headers={"Location": IA}))
+    respx.get(IA).mock(return_value=httpx.Response(200, json={"images": [{
+        "image": f"http://coverartarchive.org/release/{RID}/1623246869.jpg",
+        "thumbnails": {"500": f"http://coverartarchive.org/release/{RID}/1623246869-500.jpg",
+                       "1200": f"http://coverartarchive.org/release/{RID}/1623246869-1200.jpg"},
+        "front": True,
+    }]}))
+    async with httpx.AsyncClient() as client:
+        result = await musicbrainz.cover_art(RID, client)
+    assert result.found
+    assert result.payload[0]["url"] == f"https://coverartarchive.org/release/{RID}/1623246869.jpg"
+    assert result.payload[0]["thumbnail"].startswith("https://")
+    # The cover downloads the 1200px derivative, not the original.
+    assert result.payload[0]["cover_url"] == f"https://coverartarchive.org/release/{RID}/1623246869-1200.jpg"
+
+
+def test_the_archive_image_hosts_are_allowed_cover_hosts():
+    from app.services.covers import is_allowed_cover_url
+    assert is_allowed_cover_url(f"https://coverartarchive.org/release/{RID}/1.jpg")
+    assert is_allowed_cover_url(f"https://dn710309.ca.archive.org/0/items/mbid-{RID}/x_thumb500.jpg")
+    assert not is_allowed_cover_url("https://fake-ca.archive.org/a.jpg")
+    assert not is_allowed_cover_url(f"http://coverartarchive.org/release/{RID}/1.jpg")
+
+
+@pytest.mark.asyncio
+async def test_release_artwork_downloads_the_cover_derivative_not_the_original(db, monkeypatch):
+    from app.routers import music
+    from app.services import provider_result
+    from tests.conftest import _insert_item
+    item_id = _insert_item(db, title="Artwork Probe", media_type="cd")
+    db.commit()
+    asked = []
+
+    async def _art(rid, client):
+        return provider_result.found("coverartarchive", [{
+            "url": "https://coverartarchive.org/release/x/1.jpg",
+            "cover_url": "https://coverartarchive.org/release/x/1-1200.jpg", "front": True}])
+
+    async def _download(iid, url, client):
+        asked.append(url)
+        return None
+
+    monkeypatch.setattr(musicbrainz, "cover_art", _art)
+    monkeypatch.setattr(music.covers, "_download_to_item", _download)
+    await music._apply_release_artwork(item_id, "x")
+    assert asked == ["https://coverartarchive.org/release/x/1-1200.jpg"]

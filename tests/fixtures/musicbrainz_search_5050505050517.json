@@ -1,0 +1,60 @@
+{
+  "created": "2026-12-05T00:00:00.000Z",
+  "count": 1,
+  "offset": 0,
+  "releases": [
+    {
+      "id": "c0de0000-0000-4000-8000-000000000a01",
+      "score": 100,
+      "count": 1,
+      "title": "Harbour Lights Atlas",
+      "status": "Official",
+      "packaging": "Jewel Case",
+      "artist-credit": [
+        {
+          "name": "The Velvet Kestrels",
+          "artist": {
+            "id": "7f000000-0000-4000-8000-000000000a01",
+            "name": "The Velvet Kestrels",
+            "sort-name": "The Velvet Kestrels"
+          }
+        }
+      ],
+      "release-group": {
+        "id": "9e000000-0000-4000-8000-000000000a00",
+        "title": "Harbour Lights Atlas",
+        "primary-type": "Album"
+      },
+      "date": "2003-05-12",
+      "country": "GB",
+      "release-events": [
+        {
+          "date": "2003-05-12",
+          "area": {
+            "name": "GB",
+            "iso-3166-1-codes": [
+              "GB"
+            ]
+          }
+        }
+      ],
+      "barcode": "5050505050517",
+      "label-info": [
+        {
+          "catalog-number": "FWK 101",
+          "label": {
+            "id": "4c000000-0000-4000-8000-000000000a01",
+            "name": "Fenwick Records"
+          }
+        }
+      ],
+      "track-count": 1,
+      "media": [
+        {
+          "format": "CD",
+          "track-count": 1
+        }
+      ]
+    }
+  ]
+}

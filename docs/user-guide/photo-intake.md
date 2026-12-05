@@ -134,6 +134,7 @@ sparse one at the same resolution. Ollama is free regardless.
   and filed under its own title, so you can fix it on the item page. This is
   deliberate: a near-match would file a confidently wrong film, and you would
   have no per-row card to catch it in a bulk confirm.
-- CDs are still title-only — there is no music metadata provider yet.
+- Music rows are still title-only: Photo Intake does not ask MusicBrainz.
+  Scanning the barcode does — see [Scanning](scanning.md#media-types).
 - Handwriting, foreign scripts and heavily stylised spines are where models
   still fail; expect to fix a few rows.

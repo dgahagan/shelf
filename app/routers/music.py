@@ -99,11 +99,26 @@ async def _apply_release_artwork(item_id: int, release_id: str) -> None:
         chosen = front or (candidates[0] if candidates else None)
         if not chosen:
             return
-        cover_path = await covers._download_to_item(item_id, chosen["url"], client)
+        cover_path = await covers._download_to_item(
+            item_id, chosen.get("cover_url") or chosen["url"], client)
 
     if cover_path:
         with get_db() as db:
             update_item_fields(db, item_id, {"cover_path": cover_path})
+
+
+async def _apply_bound_release_artwork(item_id: int, release_id: str) -> None:
+    """Artwork for the release the row is bound to, not the one just asked for.
+
+    A restore keeps the stored `music_releases` row, which may name another
+    pressing than the incoming one (diff review codex-B2). With no bound row
+    (filed unbound, or title-only) the incoming release is the best there is.
+    """
+    with get_db() as db:
+        row = db.execute(
+            "SELECT musicbrainz_release_id FROM music_releases WHERE item_id = ?", (item_id,)
+        ).fetchone()
+    await _apply_release_artwork(item_id, (row["musicbrainz_release_id"] if row else None) or release_id)
 
 
 @router.get("/music")
@@ -198,6 +213,56 @@ def _release_holder(db, release_id: str):
     ).fetchone()
 
 
+def insert_release_item(
+    db,
+    release: dict,
+    *,
+    media_type: str,
+    upc: str | None,
+    location_id: int | None,
+    owned: bool,
+    bind: bool = True,
+) -> int:
+    """File one MusicBrainz release as an item, and bind the release to it.
+
+    The add sequence Explore → Music and the UPC scan share. It runs inside
+    the caller's `with get_db()` block and opens no connection or
+    transaction of its own, so the item row and its `music_releases` row
+    commit together (G118).
+
+    `bind=False` is the "held by another household" path: it writes the
+    item and no release row, since `musicbrainz_release_id` is still unique
+    across households. The caller decides `bind` from `_release_holder`
+    under its own write lock (G176), and names nothing about that holder.
+    """
+    publish_year = _year(release.get("release_date")) or _year(
+        release.get("first_release_date")
+    )
+    item_id = insert_item(
+        db,
+        title=release["title"],
+        authors=release.get("artist_credit"),
+        upc=upc,
+        media_type=media_type,
+        publisher=release.get("label"),
+        publish_year=publish_year,
+        location_id=location_id,
+        owned=1 if owned else 0,
+        wishlisted=not owned,
+        source="musicbrainz",
+    )
+    # A restore through the barcode keeps its stored release record, as a
+    # live twin would (it writes nothing). One that has none, then trashed —
+    # filed title-only by a scan or by hand, or filed unbound because another
+    # household held the release — still gets this release. (A scan that
+    # matches a release does write `music_releases`, through this helper.)
+    if bind and not (item_write.was_restored(item_id) and db.execute(
+        "SELECT 1 FROM music_releases WHERE item_id = ?", (item_id,)
+    ).fetchone()):
+        music_catalog.save_release(db, item_id, release)
+    return item_id
+
+
 def _held_elsewhere() -> HTMLResponse:
     return HTMLResponse(
         i18n.gettext("This release is already in another library on this server."),
@@ -245,33 +310,14 @@ async def add_music_release(
         return HTMLResponse(i18n.gettext("Choose a music format before adding this release"), status_code=400)
 
     provider_barcode = upc_svc.normalize_upc(release.get("barcode") or "") or None
-    publish_year = _year(release.get("release_date")) or _year(
-        release.get("first_release_date")
-    )
 
     try:
         with get_db() as db:
             loc_id = validated_location_id(db, location_id)
-            item_id = insert_item(
-                db,
-                title=release["title"],
-                authors=release.get("artist_credit"),
-                upc=provider_barcode,
-                media_type=media_type,
-                publisher=release.get("label"),
-                publish_year=publish_year,
-                location_id=loc_id,
-                owned=1 if owned else 0,
-                wishlisted=not owned,
-                source="musicbrainz",
+            item_id = insert_release_item(
+                db, release, media_type=media_type, upc=provider_barcode,
+                location_id=loc_id, owned=bool(owned),
             )
-            # A restore through the barcode keeps its stored release record,
-            # as a live twin would (it writes nothing). One that has none —
-            # added by UPC scan, then trashed — still gets this release.
-            if not (item_write.was_restored(item_id) and db.execute(
-                "SELECT 1 FROM music_releases WHERE item_id = ?", (item_id,)
-            ).fetchone()):
-                music_catalog.save_release(db, item_id, release)
     except UnknownLocationError:
         return HTMLResponse(i18n.gettext("Selected location no longer exists"), status_code=400)
     except ItemValueError as e:  # e.g. a barcode held by this household's Trash
@@ -299,7 +345,7 @@ async def add_music_release(
     # Artwork runs either way: `_apply_release_artwork` already refuses to
     # overwrite an existing cover, so a restored row keeps the user's and a
     # restored row that never had one still gets artwork.
-    await _apply_release_artwork(item_id, release_id)
+    await _apply_bound_release_artwork(item_id, release_id)
     flag = "?restored=1" if restored else ""
     return RedirectResponse(f"/music/item/{item_id}{flag}", status_code=303)
 

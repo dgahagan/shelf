@@ -430,33 +430,41 @@ def _jpeg(size=512) -> bytes:
 
 
 def test_upc_scan_add_carries_shape_for_a_cd(editor_client, db, monkeypatch):
-    """Vinyl has no UPC metadata provider (`UPC_METADATA_PROVIDERS` maps only
-    dvd/video_game), so the ordinary no-provider title-only path never gets a
-    cover_url to download — the out-of-scope "6b residue" the design plan
-    names. Patched here, in the shared dict `items_common.UPC_METADATA_PROVIDERS`
-    re-exports from `title_lookup` (same object, `monkeypatch.setitem` reverts
-    it), so this pins the *renderer*, not a real music cover source."""
-    from app.routers import items_common
-    from app.services import provider_result, tmdb, upcitemdb
+    """A vinyl scan now asks MusicBrainz (#251), and Cover Art Archive is its
+    real cover source, so this pins the renderer through that path: one
+    release, filed with its artwork, and the card's cover carries the square
+    shape. Before #251 the test borrowed the film path by mapping vinyl to
+    TMDb, because a music scan had no cover source at all."""
+    from app.routers import music
+    from app.services import musicbrainz, provider_result
 
-    async def _lookup(upc, client):
-        return provider_result.found("upcitemdb", {
-            "title": "Cover Shape Test Album", "category": None, "brand": None, "images": [],
-        })
-    monkeypatch.setattr(upcitemdb, "lookup", _lookup)
-    monkeypatch.setitem(items_common.UPC_METADATA_PROVIDERS, "vinyl", "tmdb")
-    monkeypatch.setenv("TMDB_API_KEY", "0123456789abcdef0123456789abcdef")
+    release_id = "00000000-0000-4000-8000-000000000251"
 
-    async def _lookup_by_title(query, key, client):
-        return provider_result.found("tmdb", {
-            "title": "Cover Shape Test Album", "description": None,
-            "publish_year": None, "cover_url": "https://example.invalid/cover-shape.jpg",
+    async def _search(barcode, client, **kwargs):
+        return provider_result.found("musicbrainz", [{
+            "title": "Cover Shape Test Album", "musicbrainz_release_id": release_id,
+            "format_summary": "12\" Vinyl",
+        }])
+
+    async def _lookup(rid, client):
+        return provider_result.found("musicbrainz", {
+            "title": "Cover Shape Test Album", "musicbrainz_release_id": release_id,
+            "artist_credit": "Test Artist", "media": [{"format": "12\" Vinyl"}],
         })
-    monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+
+    async def _cover_art(rid, client):
+        return provider_result.found("coverartarchive", [{
+            "url": "https://coverartarchive.org/release/x/front.jpg", "front": True,
+        }])
 
     async def _download(item_id, url, client):
         return VINYL_COVER
-    monkeypatch.setattr(items_common.covers, "_download_to_item", _download)
+
+    monkeypatch.setattr(musicbrainz, "search_by_barcode", _search)
+    monkeypatch.setattr(musicbrainz, "lookup_release", _lookup)
+    monkeypatch.setattr(musicbrainz, "cover_art", _cover_art)
+    monkeypatch.setattr(music.covers, "_download_to_item", _download)
+    monkeypatch.setattr(music.music_catalog, "save_release", lambda db, item_id, release: None)
 
     resp = editor_client.post(
         "/api/scan", data={"isbn": "085391163121", "media_type": "vinyl"})

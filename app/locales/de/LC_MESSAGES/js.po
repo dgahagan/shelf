@@ -15,7 +15,7 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit"
 
-#: static/js/app.js:73 static/js/app.js:116 static/js/app.js:126
+#: static/js/app.js:75 static/js/app.js:118 static/js/app.js:128
 #: static/js/browse.js:31
 msgid "Done"
 msgstr "Erledigt"
@@ -970,27 +970,31 @@ msgstr "Wähle zuerst eine Person aus"
 msgid "Select a location first"
 msgstr "Wähle zuerst einen Ort aus"
 
-#: static/js/scan.js:488
+#: static/js/scan.js:492
 msgid "Choose the matching game below"
 msgstr "Wähle unten das passende Spiel"
 
-#: static/js/scan.js:489
+#: static/js/scan.js:493
+msgid "Choose the matching release below"
+msgstr ""
+
+#: static/js/scan.js:494
 msgid "Choose the matching book below"
 msgstr "Wähle unten das passende Buch"
 
-#: static/js/scan.js:489
+#: static/js/scan.js:494
 msgid "Type the five digits below"
 msgstr "Gib unten die fünf Ziffern ein"
 
-#: static/js/scan.js:497
+#: static/js/scan.js:503
 msgid "done"
 msgstr "erledigt"
 
-#: static/js/scan.js:508 static/js/shelf-fill.js:135
+#: static/js/scan.js:514 static/js/shelf-fill.js:138
 msgid "error"
 msgstr "Fehler"
 
-#: static/js/scan.js:508 static/js/shelf-fill.js:135
+#: static/js/scan.js:514 static/js/shelf-fill.js:138
 msgid "Scan failed"
 msgstr "Scannen fehlgeschlagen"
 

@@ -6,6 +6,55 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.109.0] - 2026-12-05
+
+A scanned CD was filed under the seller's listing title, such as
+"ALICE IN CHAINS - Sap - CD - Ep - \*\*BRAND NEW/STILL SEALED\*\*", with no
+artist and no cover. Shelf never asked a music database about a barcode. Now
+a music scan looks the barcode up on MusicBrainz, the open music
+encyclopedia, and files the exact release ([#251](https://github.com/dgahagan/shelf/issues/251)).
+
+### Added
+
+- **Music barcodes are looked up on MusicBrainz.** Scan a CD, vinyl record
+  or cassette with that type picked, and MusicBrainz is asked first. On
+  **Auto**, it is asked when the barcode turns out to be music. It is also
+  asked when UPC Item DB has no record of the barcode, and then only a music
+  release is accepted. A match is filed with its title, artist, label,
+  year, track list and cover art, exactly as **Explore → Music** adds it.
+  Scanning does not need the Music feature turned on. See
+  [Scanning](docs/user-guide/scanning.md#media-types).
+- **Pick your pressing when one barcode covers several.** Labels reuse a
+  barcode across countries and reissues, so MusicBrainz often knows more
+  than one release under it. Shelf then shows a list with country, year,
+  format, label and catalogue number, and files nothing until you pick one.
+  It never guesses: filing the wrong pressing is hard to notice and hard to
+  undo. The pick keeps the barcode, the location and your default tags. It
+  works in Wishlist mode and in Shelf Fill, where the pick is shelved at the
+  next position like any other scan.
+
+### Changed
+
+- **A music scan MusicBrainz does not know still files the item.** It is
+  filed under the cleaned retail title, as before, and the card now says
+  why: no match, MusicBrainz busy, or offline.
+- **A release another library on this server already holds is filed
+  without its release details.** Its title and barcode still land, so
+  nothing is lost and nothing is shown about the other library.
+
+### Fixed
+
+- **Music releases get their cover art.** Cover Art Archive now redirects
+  to the Internet Archive and names its images over plain http. Shelf
+  followed neither, so no release added from **Explore → Music** got a
+  cover. Covers now arrive. Shelf downloads the archive's 1200-pixel
+  version rather than the original scan, which can be tens of megabytes.
+  A release whose archive item answers very slowly is still filed without
+  a cover. Use **Find cover** on it later.
+- **Default tags reach items picked from a camera scan's choice list.** A
+  board game or release picked from the list after a camera scan dropped
+  the session's default tags. A typed scan was never affected.
+
 ## [0.108.0] - 2026-12-04
 
 A share link lived until someone remembered to revoke it. A wishlist link
@@ -7343,6 +7392,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.109.0]: https://github.com/dgahagan/shelf/releases/tag/v0.109.0
 [0.108.0]: https://github.com/dgahagan/shelf/releases/tag/v0.108.0
 [0.107.0]: https://github.com/dgahagan/shelf/releases/tag/v0.107.0
 [0.106.0]: https://github.com/dgahagan/shelf/releases/tag/v0.106.0

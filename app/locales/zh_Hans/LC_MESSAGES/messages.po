@@ -191,7 +191,7 @@ msgid "Manga"
 msgstr "日漫"
 
 #: app/config.py:27 app/routers/items_catalog.py:186
-#: app/routers/items_common.py:873
+#: app/routers/items_common.py:877
 msgid "Video Game"
 msgstr "电子游戏"
 
@@ -1208,7 +1208,7 @@ msgid "Network error during lookup — check connectivity"
 msgstr "查询时网络出错 — 请检查网络连接"
 
 #: app/routers/items.py:588 app/routers/items_board_games.py:285
-#: app/routers/items_common.py:568 app/routers/items_common.py:755
+#: app/routers/items_common.py:572 app/routers/items_common.py:759
 msgid "Not found — add manually below"
 msgstr "未找到 — 请在下方手动添加"
 
@@ -1387,6 +1387,10 @@ msgstr "文件过大（最大 50 MB）"
 msgid "The file is not UTF-8 text. Re-export it as UTF-8 (in a spreadsheet app: Save As → CSV UTF-8) and upload it again."
 msgstr "该文件不是 UTF-8 文本。请重新导出为 UTF-8（在电子表格软件中：另存为 → CSV UTF-8）后再上传。"
 
+#: app/routers/items_music_scan.py:318 app/routers/items_music_scan.py:322
+msgid "Could not fetch this release from MusicBrainz"
+msgstr ""
+
 #: app/routers/items_rating.py:61
 msgid "Choose from half a star to five stars"
 msgstr ""
@@ -1552,40 +1556,40 @@ msgstr "未找到位置"
 msgid "Invalid sort order"
 msgstr "无效的排序"
 
-#: app/routers/music.py:203
+#: app/routers/music.py:253
 msgid "This release is already in another library on this server."
 msgstr ""
 
-#: app/routers/music.py:245
+#: app/routers/music.py:295
 msgid "Choose a music format before adding this release"
 msgstr "添加此发行版前请先选择音乐格式"
 
-#: app/routers/music.py:276
+#: app/routers/music.py:307
 msgid "Selected location no longer exists"
 msgstr "所选位置已不存在"
 
-#: app/routers/music.py:344 app/routers/music.py:397 app/routers/music.py:476
-#: app/routers/music.py:513
+#: app/routers/music.py:375 app/routers/music.py:428 app/routers/music.py:507
+#: app/routers/music.py:544
 msgid "Music release not found"
 msgstr "未找到音乐发行版"
 
-#: app/routers/music.py:348
+#: app/routers/music.py:379
 msgid "MusicBrainz release ID is missing"
 msgstr "缺少 MusicBrainz 发行版 ID"
 
-#: app/routers/music.py:405
+#: app/routers/music.py:436
 msgid "Editor role required"
 msgstr "需要编辑者权限"
 
-#: app/routers/music.py:478
+#: app/routers/music.py:509
 msgid "Discogs is not configured"
 msgstr "尚未配置 Discogs"
 
-#: app/routers/music.py:483 app/routers/music.py:485
+#: app/routers/music.py:514 app/routers/music.py:516
 msgid "Invalid Discogs release id"
 msgstr "无效的 Discogs 发行版 ID"
 
-#: app/routers/music.py:494
+#: app/routers/music.py:525
 msgid "Discogs did not return a concrete release"
 msgstr "Discogs 未返回具体的发行版"
 
@@ -4526,6 +4530,7 @@ msgstr "默认标签 — 例如：食谱；签名本"
 #: app/templates/fragments/book_search_results.html:31
 #: app/templates/fragments/dvd_search_results.html:29
 #: app/templates/fragments/game_search_results.html:31
+#: app/templates/fragments/music_scan_choices.html:30
 #: app/templates/fragments/settings/library.html:178
 #: app/templates/fragments/settings/library.html:221
 #: app/templates/fragments/settings/library.html:254
@@ -6531,6 +6536,7 @@ msgid "Expansion"
 msgstr "扩展"
 
 #: app/templates/fragments/board_game_search_results.html:53
+#: app/templates/fragments/music_scan_choices.html:35
 msgid "Powered by"
 msgstr "数据来自"
 
@@ -7056,6 +7062,19 @@ msgstr "数据由 Discogs 提供"
 #: app/templates/fragments/music_discogs.html:126
 msgid ". Provider data shown here is requested live and is not copied into Shelf's release metadata."
 msgstr "。此处显示的数据为实时请求，不会复制到 Shelf 的发行版元数据中。"
+
+#: app/templates/fragments/music_scan_choices.html:10
+msgid "Choose the matching release below"
+msgstr ""
+
+#: app/templates/fragments/music_scan_choices.html:11
+msgid "choose release"
+msgstr ""
+
+#: app/templates/fragments/music_scan_choices.html:12
+#, python-format
+msgid "Which release is barcode %(upc)s?"
+msgstr ""
 
 #: app/templates/fragments/other_libraries.html:6
 msgid "In your other libraries"

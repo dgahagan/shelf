@@ -1,0 +1,65 @@
+{
+  "id": "c0de0000-0000-4000-8000-000000000c01",
+  "score": 100,
+  "count": 1,
+  "title": "Copper Orchard Hours",
+  "status": "Official",
+  "packaging": "Jewel Case",
+  "artist-credit": [
+    {
+      "name": "The Quiet Ferrymen",
+      "artist": {
+        "id": "7f000000-0000-4000-8000-000000000c01",
+        "name": "The Quiet Ferrymen",
+        "sort-name": "The Quiet Ferrymen"
+      }
+    }
+  ],
+  "release-group": {
+    "id": "9e000000-0000-4000-8000-000000000c00",
+    "title": "Copper Orchard Hours",
+    "primary-type": "Album"
+  },
+  "date": "1999-03-08",
+  "country": "US",
+  "release-events": [
+    {
+      "date": "1999-03-08",
+      "area": {
+        "name": "US",
+        "iso-3166-1-codes": [
+          "US"
+        ]
+      }
+    }
+  ],
+  "barcode": "5050505050531",
+  "label-info": [
+    {
+      "catalog-number": "TMS 303",
+      "label": {
+        "id": "4c000000-0000-4000-8000-000000000c01",
+        "name": "Tamarack Sound"
+      }
+    }
+  ],
+  "track-count": 1,
+  "media": [
+    {
+      "position": 1,
+      "format": "CD",
+      "track-count": 1,
+      "tracks": [
+        {
+          "position": 1,
+          "title": "Lantern Song",
+          "length": 201000,
+          "recording": {
+            "id": "5d000000-0000-4000-8000-000000000c01",
+            "title": "Lantern Song"
+          }
+        }
+      ]
+    }
+  ]
+}

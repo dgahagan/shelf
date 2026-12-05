@@ -1,0 +1,462 @@
+"""A scanned music barcode asks MusicBrainz (issue #251, plan T3).
+
+`items_music_scan` forks `items_common._scan_upc` at three points: an explicit
+music type (before UPC Item DB), detected music (after it), and Auto with no
+UPC Item DB record. Providers are patched on the modules that define them
+(G37): `musicbrainz.search_by_barcode` / `lookup_release` / `cover_art` and
+`upcitemdb.lookup`. Each test asserts the stub's own call list as well as the
+stored fields, so a pin cannot pass on the request alone (G74).
+"""
+
+import pytest
+
+from app import household
+from app.database import get_db
+from app.services import musicbrainz, provider_result, tmdb, upcitemdb
+from app.services import lists
+from app.services import upc as upc_svc
+from tests.conftest import _assert_ownership_partition, _insert_item
+
+CODE = "0098707418228"
+KEY = upc_svc.normalize_upc(CODE)
+MBID = "11111111-1111-1111-1111-111111111111"
+MBID_2 = "22222222-2222-2222-2222-222222222222"
+
+
+def _summary(mbid=MBID, title="Sap", fmt="CD", **over):
+    """A search summary: `musicbrainz._search_summary`'s shape, no `media`."""
+    summary = {
+        "title": title, "artist_credit": "Alice in Chains", "musicbrainz_release_id": mbid,
+        "musicbrainz_release_group_id": None, "release_type": "EP", "release_status": "Official",
+        "release_date": "1992-02-04", "country": "US", "label": "Columbia",
+        "catalog_number": "44K 74269", "barcode": "098707418228", "packaging": None,
+        "media_count": 1, "format_summary": fmt,
+    }
+    summary.update(over)
+    return summary
+
+
+def _release(mbid=MBID, title="Sap", fmt="CD", **over):
+    """A full release: `musicbrainz.normalise_release`'s shape."""
+    release = {**_summary(mbid, title, fmt), "first_release_date": "1992-02-04",
+               "media": [{"position": 1, "format": fmt, "title": None, "track_count": 0, "tracks": []}],
+               "source": "musicbrainz"}
+    release.update(over)
+    return release
+
+
+@pytest.fixture
+def mb(monkeypatch):
+    """Patch the MusicBrainz client. Returns a dict of call lists and the
+    answers each stub gives; a test sets `search` / `lookup` before scanning."""
+    state = {"search": provider_result.no_match("musicbrainz"), "lookup": None,
+             "search_calls": [], "lookup_calls": [], "art_calls": []}
+
+    async def _search(barcode, client, **kwargs):
+        state["search_calls"].append(barcode)
+        return state["search"]
+
+    async def _lookup(release_id, client):
+        state["lookup_calls"].append(release_id)
+        answer = state["lookup"]
+        if answer is None:
+            summary = next(r for r in state["search"].payload if r["musicbrainz_release_id"] == release_id)
+            return provider_result.found("musicbrainz", _release(release_id, summary["title"],
+                                                                 summary["format_summary"]))
+        return answer
+
+    async def _art(release_id, client):
+        state["art_calls"].append(release_id)
+        return provider_result.found("coverartarchive", [], status=404)
+
+    monkeypatch.setattr(musicbrainz, "search_by_barcode", _search)
+    monkeypatch.setattr(musicbrainz, "lookup_release", _lookup)
+    monkeypatch.setattr(musicbrainz, "cover_art", _art)
+    return state
+
+
+@pytest.fixture
+def upc(monkeypatch):
+    """Patch `upcitemdb.lookup`; `upc["title"]` is the record's title (None → unknown)."""
+    state = {"title": None, "category": None, "calls": []}
+
+    async def _lookup(code, client):
+        state["calls"].append(code)
+        if state["title"] is None:
+            return provider_result.no_match("upcitemdb")
+        return provider_result.found("upcitemdb", {"title": state["title"], "category": state["category"],
+                                                   "brand": None, "images": []})
+
+    monkeypatch.setattr(upcitemdb, "lookup", _lookup)
+    return state
+
+
+def _scan(client, media_type, code=CODE, mode="add"):
+    return client.post("/api/scan", data={"isbn": code, "media_type": media_type, "mode": mode})
+
+
+def _row(db):
+    return db.execute("SELECT * FROM items WHERE upc = ?", (KEY,)).fetchone()
+
+
+def _release_rows(db, item_id):
+    return db.execute("SELECT musicbrainz_release_id FROM music_releases WHERE item_id = ?",
+                      (item_id,)).fetchall()
+
+
+def _scan_log_count(db):
+    return db.execute("SELECT COUNT(*) FROM scan_log").fetchone()[0]
+
+
+# 1
+def test_an_explicit_cd_with_one_match_files_the_release_and_never_asks_upc_item_db(editor_client, db, mb, upc):
+    mb["search"] = provider_result.found("musicbrainz", [_summary()])
+    upc["title"] = "ALICE IN CHAINS - Sap - CD - Ep - **BRAND NEW/STILL SEALED**"
+
+    resp = _scan(editor_client, "cd")
+
+    assert resp.status_code == 200
+    row = _row(db)
+    assert row["title"] == "Sap"
+    assert row["authors"] == "Alice in Chains"
+    assert row["publisher"] == "Columbia"
+    assert row["publish_year"] == 1992
+    assert row["upc"] == KEY
+    assert row["source"] == "musicbrainz"
+    assert row["media_type"] == "cd"
+    assert [r["musicbrainz_release_id"] for r in _release_rows(db, row["id"])] == [MBID]
+    assert upc["calls"] == []
+    assert mb["search_calls"] == [CODE]
+    assert mb["lookup_calls"] == [MBID]
+    assert 'data-scan-status="added"' in resp.text
+    assert "Alice in Chains" in resp.text
+
+
+# 2
+def test_an_explicit_vinyl_hint_is_kept_over_the_release_format(editor_client, db, mb, upc):
+    mb["search"] = provider_result.found("musicbrainz", [_summary()])
+
+    resp = _scan(editor_client, "vinyl")
+
+    assert resp.status_code == 200
+    assert _row(db)["media_type"] == "vinyl"
+
+
+# 3
+def test_auto_detected_as_cd_files_from_musicbrainz_not_the_record_title(editor_client, db, mb, upc):
+    upc["title"] = "Alice in Chains - Sap - CD"
+    mb["search"] = provider_result.found("musicbrainz", [_summary()])
+
+    resp = _scan(editor_client, "auto")
+
+    assert resp.status_code == 200
+    row = _row(db)
+    assert row["title"] == "Sap"
+    assert row["source"] == "musicbrainz"
+    assert row["media_type"] == "cd"
+    assert upc["calls"] == [CODE]
+    assert mb["search_calls"] == [CODE]
+
+
+# 4
+def test_auto_unknown_to_upc_item_db_files_a_musicbrainz_cd(editor_client, db, mb, upc):
+    mb["search"] = provider_result.found("musicbrainz", [_summary()])
+
+    resp = _scan(editor_client, "auto")
+
+    assert resp.status_code == 200
+    row = _row(db)
+    assert row["media_type"] == "cd"
+    assert row["title"] == "Sap"
+    # Detection's "filed as DVD" fallback is not the reason this was filed.
+    assert "filed as DVD" not in resp.text
+
+
+def test_auto_unknown_to_upc_item_db_files_a_cd_and_dvd_edition_as_a_cd(editor_client, db, mb, upc):
+    """triage codex-R5: a summary's formats are joined, and `"CD, DVD"` as a
+    whole infers to nothing."""
+    mb["search"] = provider_result.found("musicbrainz", [_summary(fmt="CD, DVD")])
+    mb["lookup"] = provider_result.found("musicbrainz", _release(fmt="CD"))
+
+    resp = _scan(editor_client, "auto")
+
+    assert resp.status_code == 200
+    assert _row(db)["media_type"] == "cd"
+
+
+def test_auto_unknown_to_upc_item_db_with_a_non_music_release_reaches_not_found(editor_client, db, mb, upc):
+    mb["search"] = provider_result.found("musicbrainz", [_summary(fmt="DVD")])
+
+    resp = _scan(editor_client, "auto")
+
+    assert resp.status_code == 200
+    assert 'data-scan-status="not_found"' in resp.text
+    assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 0
+    assert mb["lookup_calls"] == []
+
+
+def test_auto_unknown_with_a_full_first_page_and_one_music_survivor_asks_instead_of_filing(
+        editor_client, db, mb, upc):
+    """diff review codex-B1: page 2 may hold another pressing of the barcode (G74)."""
+    ids = [f"{n:08d}-0000-0000-0000-000000000000" for n in range(1, 11)]
+    mb["search"] = provider_result.found("musicbrainz", [
+        _summary(ids[0], fmt="CD")] + [_summary(i, fmt="DVD") for i in ids[1:]])
+
+    resp = _scan(editor_client, "auto")
+
+    assert resp.status_code == 200
+    assert 'data-scan-status="music_choice"' in resp.text
+    assert resp.text.count('name="release_id"') == 1
+    assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 0
+    assert mb["lookup_calls"] == []
+
+
+# 5
+def test_several_releases_render_the_choice_card_and_file_nothing(editor_client, db, mb, upc):
+    mb["search"] = provider_result.found("musicbrainz", [
+        _summary(MBID, fmt="CD"), _summary(MBID_2, fmt="12\" Vinyl")])
+
+    resp = _scan(editor_client, "cd")
+
+    assert resp.status_code == 200
+    assert 'data-scan-status="music_choice"' in resp.text
+    assert resp.text.count('name="release_id"') == 2
+    assert f'value="{MBID}"' in resp.text and f'value="{MBID_2}"' in resp.text
+    assert f'name="upc" value="{CODE}"' in resp.text
+    assert 'hx-post="/api/music/scan-add"' in resp.text
+    assert "data-scan-badge" in resp.text
+    assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 0
+    assert _scan_log_count(db) == 0
+    assert mb["lookup_calls"] == []
+
+
+def test_auto_choice_rows_carry_each_releases_own_type(editor_client, db, mb, upc):
+    mb["search"] = provider_result.found("musicbrainz", [
+        _summary(MBID, fmt="CD"), _summary(MBID_2, fmt="12\" Vinyl")])
+
+    resp = _scan(editor_client, "auto")
+
+    assert resp.text.count('name="media_type" value="cd"') == 1
+    assert resp.text.count('name="media_type" value="vinyl"') == 1
+
+
+def test_a_real_miss_is_an_empty_found_and_files_title_only_with_the_no_match_notice(editor_client, db, mb, upc):
+    """triage codex-R3: the live service answers a miss as HTTP 200 with
+    `releases: []`, which `search_releases` returns as `found([])`."""
+    mb["search"] = provider_result.found("musicbrainz", [])
+    upc["title"] = "Kind of Blue - Miles Davis"
+
+    resp = _scan(editor_client, "cd")
+
+    assert resp.status_code == 200
+    assert "no MusicBrainz match for this barcode" in resp.text
+    row = _row(db)
+    assert row["source"] == "upc"
+    assert row["media_type"] == "cd"
+    assert mb["search_calls"] == [CODE]
+    assert mb["lookup_calls"] == []
+
+
+# 6
+@pytest.mark.parametrize("answer, copy", [
+    (provider_result.rate_limited("musicbrainz"), "rate-limiting us right now"),
+    (provider_result.transport_failed("musicbrainz", status=503), "MusicBrainz returned an error"),
+    (provider_result.transport_failed("musicbrainz"), "could not reach MusicBrainz"),
+    (provider_result.no_match("musicbrainz"), "no MusicBrainz match for this barcode"),
+], ids=["quota", "unavailable", "offline", "no_match"])
+def test_each_failure_files_title_only_with_a_named_notice_and_asks_once(
+    editor_client, db, mb, upc, answer, copy
+):
+    mb["search"] = answer
+    upc["title"] = "Kind of Blue - Miles Davis"
+
+    resp = _scan(editor_client, "cd")
+
+    assert resp.status_code == 200
+    assert copy in resp.text
+    row = _row(db)
+    assert row["source"] == "upc"
+    assert row["media_type"] == "cd"
+    assert row["title"] == upcitemdb.search_queries("Kind of Blue - Miles Davis")[0]
+    assert _release_rows(db, row["id"]) == []
+    assert mb["search_calls"] == [CODE]
+
+
+# 7
+def test_an_explicit_cd_whose_record_is_a_dvd_runs_the_film_path(editor_client, db, mb, upc, monkeypatch):
+    upc["title"] = "Goodfellas [DVD]"
+    monkeypatch.setenv("TMDB_API_KEY", "0123456789abcdef0123456789abcdef")
+    tmdb_calls = []
+
+    async def _lookup_by_title(query, key, client, **kwargs):
+        tmdb_calls.append(query)
+        return provider_result.found("tmdb", {"title": "Goodfellas", "description": "Mob.",
+                                              "publish_year": 1990, "cover_url": None})
+
+    monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+
+    resp = _scan(editor_client, "cd")
+
+    assert resp.status_code == 200
+    row = _row(db)
+    assert row["media_type"] == "dvd"
+    assert row["source"] == "tmdb"
+    assert tmdb_calls
+    assert mb["search_calls"] == [CODE]
+
+
+# 8
+def test_a_release_another_household_holds_is_filed_unbound_and_names_nobody(shared_keys, mb, upc):
+    k = shared_keys
+    mb["search"] = provider_result.found("musicbrainz", [_summary(k["mbid"])])
+    with household.household_scope(None), get_db() as db:
+        h1_name = db.execute("SELECT name FROM households WHERE id = 1").fetchone()["name"]
+
+    resp = _scan(k["client"], "cd")
+
+    assert resp.status_code == 200
+    assert "another library" not in resp.text
+    assert k["secret"] not in resp.text
+    assert h1_name not in resp.text
+    with household.household_scope(None), get_db() as db:
+        row = db.execute("SELECT * FROM items WHERE upc = ? AND household_id = 2", (KEY,)).fetchone()
+        assert row is not None
+        assert row["source"] == "musicbrainz"
+        assert db.execute("SELECT COUNT(*) FROM music_releases WHERE item_id = ?",
+                          (row["id"],)).fetchone()[0] == 0
+        assert db.execute("SELECT item_id FROM music_releases WHERE musicbrainz_release_id = ?",
+                          (k["mbid"],)).fetchone()["item_id"] == k["holder"]
+
+
+# 9
+class TestAReleaseThisHouseholdHolds:
+    """The release is ours, on a row with no barcode (added through Explore
+    with none). The barcode guard misses it; the holder check finds it."""
+
+    def _seed(self, db, **kwargs):
+        item_id = _insert_item(db, title="Our Sap", isbn=None, media_type="cd", **kwargs)
+        db.execute("INSERT INTO music_releases (item_id, musicbrainz_release_id) VALUES (?, ?)",
+                   (item_id, MBID))
+        db.commit()
+        return item_id
+
+    def test_answers_the_duplicate_card_for_that_row(self, editor_client, db, mb, upc):
+        item_id = self._seed(db)
+        mb["search"] = provider_result.found("musicbrainz", [_summary()])
+
+        resp = _scan(editor_client, "cd")
+
+        assert resp.status_code == 200
+        assert 'data-scan-status="duplicate"' in resp.text
+        assert "Our Sap" in resp.text
+        assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
+        assert [r["musicbrainz_release_id"] for r in _release_rows(db, item_id)] == [MBID]
+
+    def test_a_trashed_row_is_restored(self, editor_client, db, mb, upc):
+        item_id = self._seed(db)
+        db.execute("UPDATE items SET deleted_at = datetime('now') WHERE id = ?", (item_id,))
+        db.commit()
+        mb["search"] = provider_result.found("musicbrainz", [_summary()])
+
+        resp = _scan(editor_client, "cd")
+
+        assert resp.status_code == 200
+        assert db.execute("SELECT deleted_at FROM items WHERE id = ?", (item_id,)).fetchone()[0] is None
+        assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
+        assert f"/item/{item_id}" in resp.text
+
+    def test_a_restore_fetches_artwork_for_the_release_the_row_stays_bound_to(self, editor_client, db, mb, upc):
+        """diff review codex-B2: the stored binding (A) survives; B's art is not fetched."""
+        item_id = _insert_item(db, title="Our Sap", isbn=None, media_type="cd", upc=KEY)
+        db.execute("INSERT INTO music_releases (item_id, musicbrainz_release_id) VALUES (?, ?)",
+                   (item_id, MBID))
+        db.execute("UPDATE items SET deleted_at = datetime('now') WHERE id = ?", (item_id,))
+        db.commit()
+        mb["search"] = provider_result.found("musicbrainz", [_summary(MBID_2)])
+
+        resp = _scan(editor_client, "cd")
+
+        assert resp.status_code == 200
+        assert [r["musicbrainz_release_id"] for r in _release_rows(db, item_id)] == [MBID]
+        assert mb["art_calls"] == [MBID]
+
+    def test_a_wishlisted_row_is_promoted_in_add_mode(self, editor_client, db, mb, upc):
+        item_id = self._seed(db, owned=0, wishlisted=True)
+        mb["search"] = provider_result.found("musicbrainz", [_summary()])
+
+        resp = _scan(editor_client, "cd")
+
+        assert resp.status_code == 200
+        assert 'data-scan-status="promoted"' in resp.text
+        assert db.execute("SELECT owned FROM items WHERE id = ?", (item_id,)).fetchone()["owned"] == 1
+        assert not lists.is_member(db, lists.WISHLIST, item_id)
+        _assert_ownership_partition(db)
+
+
+# 10
+def test_an_existing_barcode_is_promoted_above_musicbrainz(editor_client, db, mb, upc):
+    item_id = _insert_item(db, title="Wished Sap", isbn=None, media_type="cd", upc=KEY,
+                           owned=0, wishlisted=True)
+    db.commit()
+
+    resp = _scan(editor_client, "cd")
+
+    assert resp.status_code == 200
+    assert 'data-scan-status="promoted"' in resp.text
+    assert db.execute("SELECT owned FROM items WHERE id = ?", (item_id,)).fetchone()["owned"] == 1
+    assert mb["search_calls"] == []
+    assert upc["calls"] == []
+
+
+# 11
+def test_a_failed_release_lookup_after_one_match_files_title_only(editor_client, db, mb, upc):
+    mb["search"] = provider_result.found("musicbrainz", [_summary()])
+    mb["lookup"] = provider_result.transport_failed("musicbrainz", status=503)
+
+    resp = _scan(editor_client, "cd")
+
+    assert resp.status_code == 200
+    assert "MusicBrainz returned an error" in resp.text
+    row = _row(db)
+    # UPC Item DB was never asked (explicit hint), so the summary's title.
+    assert row["title"] == "Sap"
+    assert row["source"] == "upc"
+    assert _release_rows(db, row["id"]) == []
+    assert upc["calls"] == []
+
+
+def test_a_lost_race_after_a_partial_insert_commits_nothing_and_answers_the_duplicate(
+    editor_client, db, mb, upc, monkeypatch
+):
+    """triage codex-R4: an IntegrityError after `insert_item` wrote the row
+    (here, from the release save) must roll the whole block back. Caught
+    inside `with get_db()`, which commits on a normal exit, the half-written
+    item would commit beside the row the re-find answers."""
+    import sqlite3
+
+    from app.routers import items_common
+    from app.services import music_catalog
+
+    rival_id = _insert_item(db, title="Rival Sap", isbn=None, media_type="cd")
+    db.commit()
+    mb["search"] = provider_result.found("musicbrainz", [_summary()])
+
+    def _collide(conn, item_id, release):
+        raise sqlite3.IntegrityError("UNIQUE constraint failed: music_media.item_id, music_media.position")
+
+    monkeypatch.setattr(music_catalog, "save_release", _collide)
+    calls = {"n": 0}
+
+    def _find(conn, key, media_type):
+        calls["n"] += 1  # the guard misses; the re-find finds the winner
+        return None if calls["n"] == 1 else {"id": rival_id, "title": "Rival Sap"}
+
+    monkeypatch.setattr(items_common, "_find_upc_row", _find)
+
+    resp = _scan(editor_client, "cd")
+
+    titles = [r["title"] for r in db.execute("SELECT title FROM items ORDER BY id")]
+    assert titles == ["Rival Sap"], titles
+    assert resp.status_code == 200
+    assert 'data-scan-status="duplicate"' in resp.text
+    assert calls["n"] == 2

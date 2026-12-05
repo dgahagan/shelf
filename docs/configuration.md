@@ -33,6 +33,8 @@ Set these in your `.env` file next to `docker-compose.yml`, or with `-e` on
 | `SHELF_DISABLE_PRICE_ALERTS` | *(unset)* | Stops the nightly wishlist price-alert check from starting, so it never calls ISBNdb. For tests only — the test suite sets it; leave it unset in production |
 | `SHELF_DISABLE_RELEASE_RADAR` | *(unset)* | Stops the daily release-radar check from starting, so it never calls Hardcover. For tests only — the test suite sets it; leave it unset in production |
 | `SHELF_UPC_LOOKUP_URL` | *(unset)* | Overrides the UPC Item DB lookup endpoint. For the test suite only — the E2E gate points it at a local stub. Leave it unset in production; the trial endpoint is used and paced when it is |
+| `SHELF_MUSICBRAINZ_URL` | *(unset)* | Overrides the MusicBrainz API root. For the test suite only — every E2E server points it at a local stub. Leave it unset in production; the public service is used and paced when it is |
+| `SHELF_COVERART_URL` | *(unset)* | Overrides the Cover Art Archive root. For the test suite only — every E2E server points it at a local stub. Leave it unset in production; the public service is used when it is |
 | `SHELF_ISSN_PORTAL_URL` | *(unset)* | Overrides the ISSN Portal resource URL (a template with an `{issn}` placeholder). For the test suite only — the E2E gate points it at a local stub. Leave it unset in production |
 | `SHELF_CROSSREF_JOURNAL_URL` | *(unset)* | Overrides the fixed Crossref journal endpoint (an `{issn}` template) for isolated local tests. Every E2E server points this fallback at a local stub too. Leave it unset in production |
 

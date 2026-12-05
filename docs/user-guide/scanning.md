@@ -135,9 +135,9 @@ those modes file from then on gets the tag.
   would be editing an item you did not just file. Nor is a wishlist item a
   scan marks as owned.
 - It carries through everywhere an Add can finish: the [legacy-barcode
-  follow-up](#legacy-price-point-book-barcodes), [title search](#title-search-no-barcode),
-  and the [Add by hand](#add-by-hand) form — including the one a failed scan
-  offers.
+  follow-up](#legacy-price-point-book-barcodes), the choice of music
+  [pressings](#media-types), [title search](#title-search-no-barcode), and the
+  [Add by hand](#add-by-hand) form — including the one a failed scan offers.
 
 Tags are applied on the item page or its edit page, or in bulk from
 [Browse](browse-and-search.md#bulk-editing), and an owner renames, scopes and
@@ -356,8 +356,9 @@ the 'DVD / Blu-ray' hint to Book."* If it could not tell, it says that too
 rather than claiming a detection it did not make.
 
 A UPC scan brings back a synopsis, a year and cover art when TMDb (discs) or
-IGDB (games) is configured. Barcode databases store retail shelf titles rather
-than film or game titles — `Goodfellas [DVD]  Feature Thriller Drama …` — so
+IGDB (games) is configured. A music barcode is looked up on MusicBrainz,
+which needs no key (more on that below). Barcode databases store retail shelf
+titles rather than film or game titles — `Goodfellas [DVD]  Feature Thriller Drama …` — so
 Shelf strips format tags, platform suffixes and edition wording.
 
 For a disc, if that still finds nothing it retries with progressively shorter
@@ -376,7 +377,44 @@ matches, Shelf adds the game under its barcode title with a "no IGDB match for
 this barcode" notice. Fix it with the game title search below the barcode
 field, or edit the item.
 
-For one class of scan it does not search at all. When the retail title names
+**Music barcodes are looked up on MusicBrainz.** This covers CD, vinyl,
+cassette and digital music. On MusicBrainz a barcode names an exact release,
+so Shelf searches by the barcode itself, not by the retail title. When Shelf
+asks depends on the dropdown:
+
+- **Vinyl, Cassette, CD or Digital Music** — MusicBrainz is asked first,
+  before the barcode database.
+- **Auto** — MusicBrainz is asked once the product record shows the barcode is
+  music (the audio wording above). It is also asked when the barcode database
+  has no record of the barcode at all. In that case Shelf takes the answer only
+  if the release is a music format.
+
+Shelf asks MusicBrainz at most once per scan.
+
+When one release has the barcode, Shelf files that exact release. It is the
+same item [Explore → Music](music.md) adds: title, artist, label, year, track
+lists and the cover from Cover Art Archive.
+
+When several pressings share the barcode, Shelf files nothing yet. The card
+lists each pressing with its country, date, format, label and catalogue
+number. Choose **Add** on the one in your hand. Shelf never picks one for you,
+because each pressing is a different release. The item you add keeps the
+barcode, the location and any tags you set before the scan. The list works the
+same way in Wishlist mode and in [Shelf Fill](shelf-fill.md).
+
+This does not need the Music feature turned on. With Music off, the scan still
+files the release, and turning Music on later shows its release detail.
+
+When MusicBrainz has no match, cannot be reached, or is busy, the item is
+still filed under its barcode title, and the card says which of these
+happened. If the barcode database has no title either, you get the **Not
+found** card instead.
+
+A release that someone in another library on this server has already
+catalogued is filed with its title, artist and cover, but without the release
+detail.
+
+For one class of scan Shelf does not search at all. When the retail title names
 console hardware — a console, controller or headset **together with** a
 platform name *or* a known peripheral brand (Logitech, SteelSeries, Corsair,
 Sony, …), as in `PlayStation 5 Console`, `Nintendo Switch Pro Controller` or
@@ -423,12 +461,11 @@ different responses:
 - **a provider returned an error** — wait and re-scan. The provider was
   reached but answered with a server error, so this may not be a genuine miss.
   The card names the provider when it knows which one failed.
-- **Shelf has no metadata source for this format yet** — nothing to fix. CDs
-  are the case today: there is no music provider wired up, so a scanned CD is
-  filed under its barcode title. That now happens on **Auto** — the CD is
-  detected rather than needing the dropdown — and it is still filed silently,
-  with no film database asked. This one is decided by the *format*; the
-  hardware case above is decided by the *title*.
+- **Shelf has no metadata source for this format yet** — nothing to fix. The
+  format has no provider for a barcode lookup, so the item is filed under its
+  barcode title and no film database is asked. Music is not one of these
+  formats: a music barcode goes to MusicBrainz, as described above. This one is
+  decided by the *format*; the hardware case above is decided by the *title*.
 - **the provider had no match** — nothing to fix either. It was asked, and it
   genuinely does not have this edition.
 

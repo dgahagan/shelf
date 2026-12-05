@@ -119,6 +119,9 @@ function shelfFillPage() {
                 var results = document.getElementById('shelf-fill-results');
                 results.insertAdjacentHTML('afterbegin', html);
                 if (results.firstElementChild) htmx.process(results.firstElementChild);
+                // insertAdjacentHTML fires no htmx:afterSwap (see app.js).
+                syncDefaultTags();
+                syncDefaultReadingStatus();
 
                 var tmp = document.createElement('div');
                 tmp.innerHTML = html;

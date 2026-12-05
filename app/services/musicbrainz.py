@@ -19,12 +19,11 @@ from typing import Any
 
 import httpx
 
+from app import config
 from app.services import outbound, provider_result
 
 logger = logging.getLogger(__name__)
 
-MUSICBRAINZ_BASE = "https://musicbrainz.org/ws/2"
-COVER_ART_BASE = "https://coverartarchive.org"
 USER_AGENT = "Shelf/1.0 (https://github.com/dgahagan/shelf)"
 
 _RELEASE_INCLUDES = "artist-credits+labels+recordings+release-groups"
@@ -153,6 +152,7 @@ async def _request_json(
     *,
     params: dict[str, str] | None = None,
     provider: str = "musicbrainz",
+    follow_redirects: bool = False,
 ) -> provider_result.ProviderResult:
     try:
         resp = await outbound.fetch(
@@ -162,6 +162,7 @@ async def _request_json(
             params=params,
             headers=_headers(),
             timeout=15,
+            follow_redirects=follow_redirects,
         )
     except (httpx.ConnectError, httpx.TimeoutException):
         return provider_result.transport_failed(provider)
@@ -202,7 +203,7 @@ async def search_releases(
 
     result = await _request_json(
         client,
-        f"{MUSICBRAINZ_BASE}/release/",
+        f"{config.musicbrainz_url()}/release/",
         params={
             "query": " AND ".join(clauses),
             "fmt": "json",
@@ -211,6 +212,8 @@ async def search_releases(
     )
     if not result.found:
         return result
+    if not isinstance(result.payload, dict):
+        return provider_result.transport_failed("musicbrainz")
     releases = result.payload.get("releases") or []
     return result.with_payload([
         _search_summary(r) for r in releases if isinstance(r, dict)
@@ -243,7 +246,7 @@ async def lookup_release(
         return provider_result.no_match("musicbrainz")
     result = await _request_json(
         client,
-        f"{MUSICBRAINZ_BASE}/release/{release_id}",
+        f"{config.musicbrainz_url()}/release/{release_id}",
         params={"inc": _RELEASE_INCLUDES, "fmt": "json"},
     )
     if not result.found:
@@ -251,6 +254,14 @@ async def lookup_release(
     if not isinstance(result.payload, dict) or not result.payload.get("id"):
         return provider_result.no_match("musicbrainz")
     return result.with_payload(normalise_release(result.payload))
+
+
+def _https(url):
+    """The archive's JSON names its images over `http://`; the cover
+    allowlist accepts https only, and the archive serves both."""
+    if isinstance(url, str) and url.startswith("http://"):
+        return "https://" + url[len("http://"):]
+    return url
 
 
 async def cover_art(
@@ -262,8 +273,10 @@ async def cover_art(
         return provider_result.no_match("coverartarchive")
     result = await _request_json(
         client,
-        f"{COVER_ART_BASE}/release/{release_id}",
+        f"{config.coverart_url()}/release/{release_id}",
         provider="coverartarchive",
+        # The archive answers 307 to its Internet Archive item (index.json).
+        follow_redirects=True,
     )
     if not result.found:
         if result.status == 404:
@@ -277,12 +290,18 @@ async def cover_art(
             continue
         thumbnails = image.get("thumbnails") or {}
         full = image.get("image")
-        thumb = thumbnails.get("500") or thumbnails.get("250") or full
+        thumb = _https(thumbnails.get("500") or thumbnails.get("250") or full)
+        full = _https(full)
         if not full:
             continue
         candidates.append({
             "url": full,
             "thumbnail": thumb,
+            # What a cover downloads: an original can be tens of megabytes,
+            # past the cover cap and slow to fetch; 1200px is the archive's
+            # largest derivative (test drive, Observation 1).
+            "cover_url": _https(thumbnails.get("1200") or thumbnails.get("500")
+                                or thumbnails.get("large")) or full,
             "front": bool(image.get("front")),
             "back": bool(image.get("back")),
             "types": [str(v) for v in image.get("types") or []],

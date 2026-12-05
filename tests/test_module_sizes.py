@@ -68,6 +68,7 @@ _ROUTE_PER_MODULE = {
     "items_catalog": "/api/games/search",
     "item_copies": "/api/items/{item_id}/copies",
     "scan_copy": "/api/items/{item_id}/scan-copy",
+    "items_music_scan": "/api/music/scan-add",
 }
 
 

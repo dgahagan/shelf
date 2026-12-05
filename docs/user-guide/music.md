@@ -17,6 +17,8 @@ Shelf searches MusicBrainz **releases**, not only release groups, so different p
 
 Choose the matching result, confirm the Shelf format and optional physical location, then add it.
 
+You can also scan the barcode on the **Scan** tab. Shelf looks the barcode up on MusicBrainz and files the exact release. When several pressings share the barcode, the scan card asks you to choose one. Scanning works with the Music feature turned off. See [Scanning → Media types](scanning.md#media-types).
+
 ## Track lists and multi-disc releases
 
 The Music detail page keeps the MusicBrainz medium hierarchy. Multi-disc releases remain separated by medium and vinyl-style track positions such as `A1`, `A2`, `B1` are stored as text instead of being forced into simple integers.

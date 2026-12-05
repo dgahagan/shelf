@@ -1,0 +1,65 @@
+{
+  "id": "c0de0000-0000-4000-8000-000000000b01",
+  "score": 100,
+  "count": 1,
+  "title": "Paper Meridian Tide",
+  "status": "Official",
+  "packaging": "Digipak",
+  "artist-credit": [
+    {
+      "name": "Moss and Marrow",
+      "artist": {
+        "id": "7f000000-0000-4000-8000-000000000b01",
+        "name": "Moss and Marrow",
+        "sort-name": "Moss and Marrow"
+      }
+    }
+  ],
+  "release-group": {
+    "id": "9e000000-0000-4000-8000-000000000b00",
+    "title": "Paper Meridian Tide",
+    "primary-type": "Album"
+  },
+  "date": "2011-09-02",
+  "country": "DE",
+  "release-events": [
+    {
+      "date": "2011-09-02",
+      "area": {
+        "name": "DE",
+        "iso-3166-1-codes": [
+          "DE"
+        ]
+      }
+    }
+  ],
+  "barcode": "5050505050524",
+  "label-info": [
+    {
+      "catalog-number": "LGA 202",
+      "label": {
+        "id": "4c000000-0000-4000-8000-000000000b01",
+        "name": "Lindgren Audio"
+      }
+    }
+  ],
+  "track-count": 1,
+  "media": [
+    {
+      "position": 1,
+      "format": "CD",
+      "track-count": 1,
+      "tracks": [
+        {
+          "position": 1,
+          "title": "Lantern Song",
+          "length": 201000,
+          "recording": {
+            "id": "5d000000-0000-4000-8000-000000000b01",
+            "title": "Lantern Song"
+          }
+        }
+      ]
+    }
+  ]
+}

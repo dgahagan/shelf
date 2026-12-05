@@ -1558,16 +1558,19 @@ class TestAMediaTypeWithNoProvider:
     request still going out.
     """
 
-    def test_a_cd_renders_the_no_provider_copy_and_is_still_filed(
+    def test_a_cd_musicbrainz_does_not_know_renders_the_no_match_copy_and_is_still_filed(
         self, editor_client, db, monkeypatch, stub_upc
     ):
+        """Since #251 a CD asks MusicBrainz, so the notice names it: the
+        autouse stub answers `no_match`, and the UPC Item DB title is filed."""
         stub_upc("Kind of Blue - Miles Davis")
         _set_tmdb_key(monkeypatch)
 
         resp = editor_client.post("/api/scan", data={"isbn": DVD_UPC, "media_type": "cd"})
 
         assert resp.status_code == 200
-        assert "Shelf has no metadata source for this format yet" in resp.text
+        assert "no MusicBrainz match for this barcode" in resp.text
+        assert "Shelf has no metadata source for this format yet" not in resp.text
         row = db.execute("SELECT * FROM items WHERE upc IS NOT NULL").fetchone()
         assert row is not None
         assert row["media_type"] == "cd"
@@ -2535,7 +2538,9 @@ class TestAnAutoScannedCDIsFiledAsACDAndAsksNobody:
     in `tests/test_detect.py`) resolve a scanned album to `cd` before
     `_scan_upc` ever reaches the metadata fork, so `no_metadata_provider`
     (`items_common.py:558`) declines the TMDb ladder the same way a
-    recognised console does above.
+    recognised console does above. Since #251 the music fork
+    (`items_music_scan.route_after_lookup`) files it before that line, after
+    asking MusicBrainz — and still never TMDb.
 
     `G46`'s stub warning applies exactly as it did for #43: a TMDb stub that
     answers `no_match` for every query leaves a CD's stored title identical
@@ -2643,7 +2648,8 @@ class TestAnAutoScannedCDIsFiledAsACDAndAsksNobody:
         assert row["publish_year"] is None
         assert row["title"] == upcitemdb.search_queries(title)[0]
         assert cd_tmdb_calls == []
-        assert "Shelf has no metadata source for this format yet" in resp.text
+        # MusicBrainz (the autouse stub) had nothing, so the card says so (#251).
+        assert "no MusicBrainz match for this barcode" in resp.text
         assert self._WRONG_FILM["title"] not in resp.text
 
     def test_a_deliberate_dvd_hint_still_loses_to_the_title_tag(

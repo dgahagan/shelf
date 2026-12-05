@@ -1098,41 +1098,34 @@ def _watch_csp_violations(pg):
     return violations
 
 
-def test_a_cd_hinted_upc_scan_files_title_only_with_a_no_provider_notice(
+def test_a_cd_hinted_upc_scan_files_title_only_with_a_musicbrainz_no_match_notice(
     live_server, authed_page, upc_stub
 ):
-    """#44, driven for real through `/api/scan` — not a rendered fixture.
+    """#44, then #251, driven for real through `/api/scan` — not a rendered fixture.
 
-    G31 rules out `_render_card(enrich_status="no_provider", ...)` here: the
-    thing this test has to catch is `items_common.py` *deciding* the state,
-    and a hand-built context can't fail when that decision changes. This
-    report's G31 mutation check proves it the other way: reverting T4's
-    `no_metadata_provider` short-circuit (items_common.py:560, "Stop
-    searching a CD on a film database") turns this test red.
+    G31 rules out `_render_card(enrich_status="no_match", ...)` here: the
+    thing this test has to catch is the scan path *deciding* the state, and a
+    hand-built context can't fail when that decision changes. The mutation
+    check: make `items_music_scan.route_after_lookup`'s title-only branch
+    return `None` (plan issue-251), and the scan falls through to the old
+    `no_metadata_provider` card, turning this test red.
 
-    Reaching `no_provider` needs a real *title* to file under — an empty UPC
-    Item DB product record short-circuits to not_found before enrich_status
-    is ever computed (items_common.py:596-610: `search_queries("")` is `[]`,
-    and `if not queries` returns first). So unlike the not_found tests above,
-    which deliberately pick a barcode UPC Item DB rejects on format, this one
-    needs the product lookup to actually resolve the barcode. Since #123 it
-    does so **offline**: `upc_stub` (tests/e2e/conftest.py) answers
-    "000000000000" from the recorded placeholder record in
-    tests/fixtures/upcitemdb_lookup_000000000000.json — title "ORGANIC BLUE
-    CORN TORTILLA CHIPS", category Food/Snacks. That title carries no
-    video-game/DVD marker, so `detect_media_type`'s tier 4 keeps the scanned
-    "cd" hint exactly as sent (app/services/detect.py) — a CD has no
-    barcode-side detection signal of its own; the dropdown is the only
-    evidence it will ever have.
+    Since #251 a CD asks MusicBrainz by barcode first. Every E2E server points
+    MusicBrainz at the shared stub (`SHELF_MUSICBRAINZ_URL`), which does not
+    know this barcode, so the answer is a miss and the item is filed under its
+    UPC Item DB title with the "no MusicBrainz match" notice.
 
-    Still the deterministic half of the state machine: the *second* outbound
-    call the film branch would otherwise make — to TMDb — never happens.
-    items_common.py:557's "no outbound request at all" is about that second
-    call, not the UPC Item DB product lookup this test does depend on.
+    Filing under a title needs the product lookup to resolve the barcode — an
+    empty UPC Item DB record short-circuits to not_found. `upc_stub`
+    (tests/e2e/conftest.py) answers "000000000000" from the recorded
+    placeholder record in tests/fixtures/upcitemdb_lookup_000000000000.json —
+    title "ORGANIC BLUE CORN TORTILLA CHIPS", category Food/Snacks. That title
+    carries no video-game/DVD marker, so `detect_media_type`'s tier 4 keeps
+    the scanned "cd" hint exactly as sent (app/services/detect.py).
 
-    This test no longer reaches api.upcitemdb.com, and neither does any other
-    test on the gate; that the live endpoint still serves this record is
-    checked by `make test-contract`, which is off every gate (#123, G94).
+    TMDb is never asked; neither api.upcitemdb.com nor musicbrainz.org is
+    reached by any test on the gate. That the live UPC Item DB still serves
+    this record is checked by `make test-contract`, off every gate (#123, G94).
     """
     csp_violations = _watch_csp_violations(authed_page)
 
@@ -1145,15 +1138,21 @@ def test_a_cd_hinted_upc_scan_files_title_only_with_a_no_provider_notice(
 
     scan_result = authed_page.locator(".scan-result").first
     expect(scan_result).to_contain_text(
-        "Shelf has no metadata source for this format yet", timeout=20_000
+        "no MusicBrainz match for this barcode", timeout=20_000
     )
     expect(scan_result).to_contain_text("added")
     expect(scan_result).to_contain_text("CD")
 
     # The product lookup really went out through the seam. Without this, a
-    # future short-circuit that answered `no_provider` without ever looking
-    # the product up would pass this test for the wrong reason.
+    # future short-circuit that answered without ever looking the product up
+    # would pass this test for the wrong reason.
     assert ("/lookup", "000000000000") in upc_stub["requests"]
+    # And MusicBrainz was asked for this barcode, through the stub (G141:
+    # filter on path and barcode, never the list's total length).
+    assert [
+        path for path, code in upc_stub["requests"]
+        if path.startswith("/musicbrainz/") and code == "000000000000"
+    ], upc_stub["requests"]
 
     assert csp_violations == [], csp_violations
     assert_page_clean(authed_page)

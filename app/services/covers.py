@@ -33,8 +33,9 @@ ALLOWED_COVER_DOMAINS = {
 }
 
 # Suffix-matched domains (subdomain rotates): covers.openlibrary.org serves
-# images via redirects to Internet Archive hosts like ia800505.us.archive.org.
-ALLOWED_COVER_SUFFIXES = (".us.archive.org",)
+# images via redirects to Internet Archive hosts like ia800505.us.archive.org;
+# Cover Art Archive's images now land on hosts like dn710309.ca.archive.org.
+ALLOWED_COVER_SUFFIXES = (".us.archive.org", ".ca.archive.org")
 
 
 async def download_cover(item_id: int, isbn: str | None, cover_url: str | None, cover_id: int | None, client: httpx.AsyncClient, hardcover_cover_url: str | None = None) -> str | None:
