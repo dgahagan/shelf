@@ -155,6 +155,12 @@ that a CSV import could go wrong.
   closed could make the whole import fail with no reason. Shelf now tells you
   the usual cause, and imports nothing from that file.
 
+- **Browse grid cover size.** A native slider reflows the grid from 50–200%,
+  with 100% retaining the existing layout. The numeric choice stays in this
+  browser, separately for each account and Shelf URL mount; unavailable storage
+  or an unconfirmed restored sign-in leaves sizing usable on the current page.
+  List view, text, controls, artwork proportions, printing and results are unchanged.
+
 ## [0.127.4] - 2026-12-13
 
 A chart of books could show fractions on its axis: 2.50 and 7.50 books. And on
