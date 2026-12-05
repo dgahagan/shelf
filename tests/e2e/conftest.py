@@ -120,6 +120,11 @@ _UPC_STUB_TABLE = {
     ),
 }
 
+# Two invented film discs for the TMDb scan pin (#252): one agrees with exactly
+# one film, the other ("Sealed" is seller noise) with two same-titled films.
+for _code in ("404040404048", "414141414143"):
+    _UPC_STUB_TABLE[_code] = (200, {}, (_UPC_FIXTURES / f"upcitemdb_lookup_{_code}.json").read_bytes())
+
 # A well-formed code the API does not know answers 200 with an empty list, and
 # `lookup` files that as `no_match`. Mirroring it means a future test that
 # scans a fresh throwaway code gets the card it would get live, with no request
@@ -143,6 +148,18 @@ _MUSICBRAINZ_RELEASE = {
 }
 _MUSICBRAINZ_MISS = b'{"releases": [], "count": 0}'
 
+# TMDb (#252): search query -> result page, film id -> details. Invented titles
+# and ids, every `poster_path` null (a poster would build an image.tmdb.org URL,
+# a live call). A query the table does not know answers the real miss shape.
+_TMDB_SEARCH = {
+    "Lantern Harbor Chronicle": _UPC_FIXTURES / "tmdb_search_lantern_harbor_chronicle.json",
+    "Copper Meridian": _UPC_FIXTURES / "tmdb_search_copper_meridian.json",
+}
+_TMDB_MOVIE = {
+    movie_id: _UPC_FIXTURES / f"tmdb_movie_{movie_id}.json" for movie_id in ("920001", "920002", "920003")
+}
+_TMDB_MISS = b'{"results": [], "total_results": 0}'
+
 
 class _UpcStubHandler(http.server.BaseHTTPRequestHandler):
     """Answers the one endpoint `app/services/upcitemdb.py` calls; any other path (e.g. `/issn/...`) is a 404."""
@@ -164,6 +181,11 @@ class _UpcStubHandler(http.server.BaseHTTPRequestHandler):
             status, headers, body = 200, {}, fixture.read_bytes() if fixture else _MUSICBRAINZ_MISS
         elif mb_release and mb_release.group(1) in _MUSICBRAINZ_RELEASE:
             status, headers, body = 200, {}, _MUSICBRAINZ_RELEASE[mb_release.group(1)].read_bytes()
+        elif parts.path == "/tmdb/search/movie":
+            fixture = _TMDB_SEARCH.get(params.get("query", [""])[0])
+            status, headers, body = 200, {}, fixture.read_bytes() if fixture else _TMDB_MISS
+        elif re.fullmatch(r"/tmdb/movie/(\d+)", parts.path) and parts.path.rsplit("/", 1)[1] in _TMDB_MOVIE:
+            status, headers, body = 200, {}, _TMDB_MOVIE[parts.path.rsplit("/", 1)[1]].read_bytes()
         elif parts.path != "/lookup":
             status, headers, body = 404, {}, b'{"code":"NOT_FOUND"}'
         else:
@@ -254,6 +276,9 @@ def _boot_server(
         "SHELF_TRUSTED_PROXY_AUTH",
         "SHELF_PROXY_AUTH_HEADER",
         "SHELF_PROXY_AUTH_ADMINS",
+        # A host TMDb key must not reach an E2E server (R4); `env_extra` is
+        # applied last, so a test that wants one still sets it.
+        "TMDB_API_KEY",
     }
     env = {k: v for k, v in os.environ.items() if k not in set(clear_env) | _always_clear}
     env.update({
@@ -281,6 +306,8 @@ def _boot_server(
         # which the client reads as no_match / found([]), so E2E stays offline.
         "SHELF_MUSICBRAINZ_URL": f"{upc_stub_url}/musicbrainz",
         "SHELF_COVERART_URL": f"{upc_stub_url}/coverart",
+        # TMDb: the stub answers 404 off its known paths; no E2E server has a key.
+        "SHELF_TMDB_URL": f"{upc_stub_url}/tmdb",
         # A genuine Portal404 now asks Crossref. Keep that fallback local too;
         # this fixed block applies to every server, including prefix walks.
         "SHELF_CROSSREF_JOURNAL_URL": f"{upc_stub_url}/crossref/{{issn}}",

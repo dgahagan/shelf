@@ -1,5 +1,23 @@
+{# Film candidates: TMDb title-search results, or the choice a scan asks for
+   when no one film's title is the disc's whole title (#252). A scan's choice
+   carries the barcode, location and mode in hidden fields so the pick still
+   stores them, posts to `pick_action` (Shelf Fill sends its own), and ends
+   with a button that files the cleaned title without details. A title-search
+   result syncs location, tags and status from the Scan page. Every `from_scan`
+   addition is whitespace-controlled so the title-search markup is unchanged
+   byte for byte (tests/test_scan_film.py). Every value is escaped; no |safe
+   (G58). -#}
 {% if results %}
-<div class="space-y-2">
+<div class="space-y-2{{ ' scan-result' if from_scan }}"
+{%- if from_scan %} data-dvd-results data-scan-status="{{ status }}"{% endif %}>
+    {%- if from_scan %}
+    {# G62: the typed-scan toast reads only declared attributes. Nothing is
+       filed yet, so the toast says what to do instead of "Done", and the
+       camera overlays read the badge rather than falling back to "shelved". #}
+    <span class="sr-only" data-scan-error>{{ _('Choose the matching film below') }}</span>
+    <span class="sr-only" data-scan-badge>{{ _('choose film') }}</span>
+    <p class="text-sm text-shelf-muted">{{ _('Which film is barcode %(upc)s?', upc=upc) }}</p>
+    {%- endif %}
     {% for movie in results %}
     <div class="bg-shelf-bg rounded-lg border border-shelf-border p-3 flex items-center gap-4">
         {% if movie.cover_url %}
@@ -14,14 +32,21 @@
                 {% if movie.description %} &middot; {{ movie.description[:80] }}{% if movie.description|length > 80 %}...{% endif %}{% endif %}
             </p>
         </div>
-        <form hx-post="{{ base_path }}/api/dvds/add" hx-target="#scan-results" hx-swap="afterbegin"
-              data-after-request="clear-title-search">
+        <form hx-post="{{ base_path }}{{ pick_action|default('/api/dvds/add', true) }}" hx-target="{{ 'closest [data-dvd-results]' if from_scan else '#scan-results' }}" hx-swap="{{ 'outerHTML' if from_scan else 'afterbegin' }}"{# base-path: ok — pick_action stays prefix-free (shelf_fill.py passes its own); base_path is prepended outside it #}
+              {%- if not from_scan %}
+              data-after-request="clear-title-search"{% endif %}>
             <input type="hidden" name="tmdb_id" value="{{ movie.tmdb_id }}">
             <input type="hidden" name="title" value="{{ movie.title }}">
             <input type="hidden" name="description" value="{{ movie.description or '' }}">
             <input type="hidden" name="publish_year" value="{{ movie.publish_year or '' }}">
             <input type="hidden" name="cover_url" value="{{ movie.cover_url or '' }}">
+            {%- if from_scan %}
+            <input type="hidden" name="upc" value="{{ upc }}">
+            <input type="hidden" name="mode" value="{{ mode }}">
+            <input type="hidden" name="location_id" value="{{ location_id }}">
+            {%- else %}
             <input type="hidden" name="location_id" class="dvd-loc-sync" value="">
+            {%- endif %}
             <input type="hidden" name="tags" class="tags-sync" value="">
             <input type="hidden" name="reading_status" class="reading-status-sync" value="">
             <button type="submit"
@@ -31,6 +56,21 @@
         </form>
     </div>
     {% endfor %}
+    {%- if from_scan %}
+    {# None of these: file the cleaned title with the barcode and no TMDb id. #}
+    <form hx-post="{{ base_path }}{{ pick_action|default('/api/dvds/add', true) }}" hx-target="closest [data-dvd-results]" hx-swap="outerHTML">{# base-path: ok — pick_action stays prefix-free (shelf_fill.py passes its own); base_path is prepended outside it #}
+        <input type="hidden" name="title" value="{{ fallback_title }}">
+        <input type="hidden" name="upc" value="{{ upc }}">
+        <input type="hidden" name="mode" value="{{ mode }}">
+        <input type="hidden" name="location_id" value="{{ location_id }}">
+        <input type="hidden" name="tags" class="tags-sync" value="">
+        <input type="hidden" name="reading_status" class="reading-status-sync" value="">
+        <button type="submit"
+                class="px-3 py-1.5 bg-shelf-card border border-shelf-border text-shelf-text rounded-lg text-xs font-medium hover:border-shelf-accent transition-colors">
+            {{ _('File as "%(title)s" without details', title=fallback_title) }}
+        </button>
+    </form>
+    {%- endif %}
 </div>
 {% elif search_status %}
 {% include "fragments/search_status_notice.html" %}

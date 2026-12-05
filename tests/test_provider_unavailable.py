@@ -24,11 +24,12 @@ import pytest
 
 from app.routers import items_common
 from app.services import (
-    audnexus, covers, dnb, googlebooks, hardcover, igdb, openlibrary, outbound, release_radar, tmdb, upcitemdb,
+    audnexus, covers, dnb, googlebooks, hardcover, igdb, openlibrary, outbound, release_radar, upcitemdb,
 )
 from app.services import locations as location_svc
 from app.services import provider_result as pr
 from tests.conftest import _insert_item
+from tests.test_scan_upc_enrichment import _stub_tmdb_search
 
 
 ISBN13 = "9780441172719"
@@ -180,7 +181,7 @@ class TestTheEnrichmentLeg:
         async def _lookup_by_title(*a, **kw):
             return pr.transport_failed("tmdb", status=503)
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         monkeypatch.setenv("TMDB_API_KEY", "0123456789abcdef0123456789abcdef")
 
         resp = editor_client.post("/api/scan", data={"isbn": DVD_UPC, "media_type": "dvd"})

@@ -1709,6 +1709,15 @@ python -m pytest tests/test_items.py -k round_trip -q   # must FAIL; then revert
   was read only by five `patch(...)` strings). Before deleting one, grep
   `tests/` for `<module>.<name>`; if found, retarget the patch to the
   defining module, never `# noqa` the import (`f355b72`, 2026-11-13).
+  **Proving a module-object call with a mutation needs the module imported
+  first.** A module that is itself imported lazily (`items_film_scan`,
+  `items_music_scan`, pulled in by `_scan_upc`'s deferred import) binds a
+  module-level `from items_common import _find_upc_row` at its first import —
+  and if that import happens inside the patched test, it binds the *fake* and
+  the mutation stays green. Run the guarding test after another test has
+  scanned (whole file, `-n 8`), and make the mutation at module level: a
+  from-import inside the function re-resolves per call and also stays green
+  (`de3f5c3a`, 2026-12-05, #252 T4).
 - **Evidence:** called out in the `intake-covers` plan review (Codex R2) and
   written into the plan's test text before it could bite; the same reasoning
   drove the `_lookup_metadata` patches in

@@ -19,10 +19,11 @@ from app import i18n
 from app.auth import require_role
 from app.config import HTTP_TIMEOUT, MEDIA_TYPES, canonical_media_type
 from app.database import get_db, get_game_platforms, get_setting
-from app.routers import items_board_games, items_common
+from app.routers import items_board_games, items_common, items_film_scan
 from app.services import audnexus, covers, igdb, item_write, openlibrary, restore_report, scan_outcome, tmdb
 from app.services import tags as tags_svc
 from app.services import isbn as isbn_svc
+from app.services import upc as upc_svc
 from app.services.item_write import ItemValueError, insert_item, update_item_fields, validated_location_id
 
 logger = logging.getLogger(__name__)
@@ -429,12 +430,40 @@ async def add_dvd_from_search(
     publish_year: str = Form(""),
     cover_url: str = Form(""),
     location_id: int | None = Form(None),
+    upc: str = Form(""),
+    mode: str = Form("add"),
     tags: str = Form(""),
     reading_status: str = Form(""),
     _=Depends(require_role("editor")),
 ):
-    """Add a DVD/Blu-ray to the collection from a TMDb search result."""
+    """Add a DVD/Blu-ray to the collection from a TMDb search result.
+
+    With a barcode (a scan's choice card) the pick files through
+    `items_film_scan.pick_film`: deduped on the barcode, no toast (G62).
+    """
     templates = request.app.state.templates
+
+    if upc.strip() and upc_svc.detect_barcode_type(upc) == "upc":
+        return await items_film_scan.pick_film(
+            request, templates, tmdb_id=tmdb_id, title=title, description=description,
+            publish_year=publish_year, cover_url=cover_url, upc=upc, location_id=location_id,
+            mode=mode, tags=tags, reading_status=reading_status)
+
+    authors = duration_mins = None
+    if tmdb_id > 0:
+        with get_db() as db:
+            tmdb_key = get_setting(db, "tmdb_api_key")
+        if tmdb_key:
+            async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
+                details = await tmdb.movie_details(tmdb_id, tmdb_key, client)
+            if details.found and isinstance(details.payload, dict):
+                d = details.payload
+                title = d.get("title") or title
+                description = d.get("description") or description
+                publish_year = str(d.get("publish_year") or publish_year)
+                cover_url = d.get("cover_url") or cover_url
+                authors = d.get("directors")
+                duration_mins = d.get("duration_mins")
 
     title = (title or "").strip()
     if not title:
@@ -487,6 +516,8 @@ async def add_dvd_from_search(
                         description=description or None,
                         media_type="dvd",
                         publish_year=year,
+                        authors=authors,
+                        duration_mins=duration_mins,
                         location_id=loc_id,
                         source="tmdb",
                     )

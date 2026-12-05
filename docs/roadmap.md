@@ -109,11 +109,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.110.0](https://github.com/dgahagan/shelf/releases/tag/v0.110.0) | **A scanned DVD or Blu-ray is matched to the right film.** TMDb's details are filed only when a film's title is the disc's whole title, now with director and runtime; when it could be more than one film, you choose from a list. Reported by @g4g4. |
+| [0.109.0](https://github.com/dgahagan/shelf/releases/tag/v0.109.0) | **Scanned CDs are looked up on MusicBrainz.** A music barcode now files the exact release with artist, label, year, tracks and cover art; when one barcode covers several pressings you pick yours from a list. Releases added from Explore → Music now get their cover art too. Reported by @g4g4. |
 | [0.108.0](https://github.com/dgahagan/shelf/releases/tag/v0.108.0) | **Share links that expire and say who made them.** Choose Never, 7, 30 or 90 days, or a year when you create a link; an expired link answers like a revoked one and stays listed until you revoke it. |
 | [0.107.0](https://github.com/dgahagan/shelf/releases/tag/v0.107.0) | **Archive import shows which library an archive came from**, and two owners exporting or importing at the same time each get their own library. A preview now belongs to the person and library that made it. |
 | [0.106.0](https://github.com/dgahagan/shelf/releases/tag/v0.106.0) | **Ask to borrow from another library, search all your libraries, rate what you read, and hide an item from viewers.** Each library's notifications now go to its own people, sign-in can come from your reverse proxy, Trash restores many items at once, and archives keep your location tree. A label-sheet fix from @sudo-rpaisley. |
-| [0.105.0](https://github.com/dgahagan/shelf/releases/tag/v0.105.0) | **Change label stock and starting position on the printable sheet**, plus three corrections: Cover Review counts items with a blank cover path, a bulk update reports how many items it actually changed, and Upcoming hides Series controls when Series is off. All four from @sudo-rpaisley. |
-| [0.104.0](https://github.com/dgahagan/shelf/releases/tag/v0.104.0) | **One Shelf library per Audiobookshelf library.** On a server with several libraries, each Audiobookshelf library now syncs into the one a server admin picks, rather than into all of them, and cross-format links never join two libraries. A server with one library sees no change. |
 ---
 
 ## Suggesting something

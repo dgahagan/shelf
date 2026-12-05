@@ -50,9 +50,14 @@ _NOISE_PHRASES = [
     "Special Edition", "Collector's Edition", "Anniversary Edition",
     "Combo Pack", "Digital Copy", "Steelbook",
     "Widescreen", "Fullscreen",
+    # Seller condition text. Never bare "New": it would eat New Moon.
+    "Brand New", "Still Sealed", "Factory Sealed", "Sealed",
     "Blu-ray", "Bluray", "DVD", "4K", "UHD",
 ]
 
+# Seller emphasis such as "**BRAND NEW**": the asterisks and what they wrap.
+# Issue #252's probe title carried "Appleseed [import Allemand] Sealed".
+_STARRED = re.compile(r"\*\*[^*]*\*\*")
 _BRACKETED = re.compile(r"[\[(][^\])]*[\])]")
 _TRAILING_PLATFORM = re.compile(
     r"\s+[-–]\s*(?:" + "|".join(re.escape(p) for p in _PLATFORM_SUFFIXES) + r")\s*$",
@@ -97,6 +102,7 @@ def clean_title(raw: str) -> str:
         if stripped == text:
             break
         text = stripped
+    text = _STARRED.sub(" ", text)
     text = _NOISE.sub(" ", text)
     text = re.sub(r"\s+", " ", text).strip()
     return text.strip(_EDGE_PUNCT)
@@ -142,6 +148,17 @@ def search_queries(raw: str) -> list[str]:
 # A retail game title carries its fields separated by two-plus spaces or " | ":
 # "Call of Duty: Black Ops III  Activision  PlayStation 4  047875874589".
 _FIELD_BREAK = re.compile(r"\s{2,}|\s\|\s")
+
+
+def film_queries(raw: str) -> list[str]:
+    """`search_queries` over a retail film title's **first field** only.
+
+    Listings append genre words after a double space ("Goodfellas [DVD]  Feature
+    Thriller Drama  Action"); the film's whole-title agreement (#252) must
+    judge the title, not the genre list. The same split #191's
+    `game_title_fields` makes for games.
+    """
+    return search_queries(_FIELD_BREAK.split((raw or "").strip())[0])
 
 # Console names, anywhere in a title. Ported verbatim from the probe's PLAT.
 _GAME_PLATFORM_WORDS = re.compile(

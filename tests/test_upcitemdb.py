@@ -155,6 +155,40 @@ class TestSearchQueries:
         assert upcitemdb.search_queries("[DVD]") == []
 
 
+class TestConditionText:
+    def test_the_252_probe_title_reduces_to_the_work(self):
+        assert upcitemdb.search_queries("Appleseed [import Allemand] Sealed") == ["Appleseed"]
+
+    @pytest.mark.parametrize("phrase", [
+        "Brand New", "Still Sealed", "Factory Sealed", "Sealed", "**BRAND NEW**",
+        "brand new", "STILL SEALED", "factory sealed", "sealed", "**Brand New**",
+        "**UNOPENED COPY**",  # absent from _NOISE_PHRASES: only _STARRED removes it
+    ])
+    def test_seller_condition_text_is_dropped(self, phrase):
+        assert upcitemdb.clean_title(f"Appleseed {phrase}") == "Appleseed"
+        assert upcitemdb.clean_title(f"{phrase} Appleseed") == "Appleseed"
+
+    def test_a_title_with_inner_asterisks_keeps_them(self):
+        assert upcitemdb.search_queries("M*A*S*H [DVD]")[0] == "M*A*S*H"
+
+    def test_a_title_that_starts_with_new_keeps_it(self):
+        assert upcitemdb.search_queries("New Moon")[0] == "New Moon"
+        assert "New Moon" in upcitemdb.search_queries("The Twilight Saga: New Moon")[0]
+        assert upcitemdb.search_queries("New Jack City")[0] == "New Jack City"
+
+    def test_detection_reads_the_raw_title_and_is_unchanged(self):
+        from app.services import detect
+        # Expected values computed from the raw call before the phrases were added.
+        cases = [
+            ("Appleseed [import Allemand] Sealed", "DVD", "dvd", "none"),
+            ("Alien Blu-ray Brand New", "Movies", "dvd", "detected"),
+            ("Zelda - Switch **FACTORY SEALED**", "Video Games", "dvd", "none"),
+        ]
+        for raw, cat, media, signal in cases:
+            d = detect.detect_media_type("upc", "auto", raw, cat)
+            assert (d.media_type, d.signal) == (media, signal)
+
+
 class TestGameQueries:
     COD = "Call of Duty: Black Ops III  Activision  PlayStation 4  047875874589"
     WII = "Nintendo Wii Fit Plus - Game Only (Wii)"
@@ -326,3 +360,19 @@ def test_the_module_does_not_import_the_provider_clients():
     source = inspect.getsource(upcitemdb)
     assert "import tmdb" not in source
     assert "import igdb" not in source
+
+
+class TestFilmQueries:
+    """Test drive #252, Observation 1: a film's ladder is its first field."""
+
+    def test_genre_words_after_a_double_space_are_not_the_title(self):
+        raw = "Goodfellas [DVD]  Feature Thriller Drama  Action  Suspense"
+        assert upcitemdb.film_queries(raw) == ["Goodfellas"]
+
+    def test_a_single_field_title_is_its_search_queries(self):
+        raw = "Big Momma s House (DVD) (Box Art Edition) [2000]"
+        assert upcitemdb.film_queries(raw) == upcitemdb.search_queries(raw)
+
+    def test_an_empty_title_has_no_queries(self):
+        assert upcitemdb.film_queries("") == []
+        assert upcitemdb.film_queries(None) == []

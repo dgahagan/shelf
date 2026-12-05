@@ -25,6 +25,12 @@ the barcode title's first field, or when its platform-stripped form equals the
 barcode's stripped form. Its two extra rules, `&` read as "and" and the
 platform/"game only" strip, are justified by the #191 sample alone, which is
 why `titles_match_exactly` is left untouched.
+
+`film_title_agrees` is the **UPC film-scan** guard (#252), on the same key. A
+TMDb candidate agrees only when its key equals the barcode's whole cleaned
+title, or, when that title has no ": subtitle", when the candidate's text
+before its first ":" does (retail listings drop subtitles). Never the shorter
+ladder rung that found it: "The Matrix" is a rung of "The Matrix Reloaded".
 """
 
 import difflib
@@ -215,6 +221,66 @@ def game_title_agrees(candidate: str, f1: str, stripped: str | None) -> bool:
             want_stripped = _game_key(stripped)
             cand_stripped = _game_key(upcitemdb.strip_game_words(candidate))
             return bool(want_stripped) and bool(cand_stripped) and cand_stripped == want_stripped
+        return False
+    except Exception:  # pragma: no cover - fail closed on anything unexpected
+        return False
+
+
+def _film_key(title: str) -> str:
+    """`_game_key`, with a lone "s" joined onto the word before it.
+
+    Retail listings often write a dropped apostrophe as a space ("Big Momma s
+    House"); TMDb's "Big Momma's House" keys to "big mommas house". Films only:
+    the game and ISBN guards keep their own keys.
+    """
+    out: list[str] = []
+    for tok in _game_key(title).split():
+        if tok == "s" and out:
+            out[-1] += "s"
+        else:
+            out.append(tok)
+    return " ".join(out)
+
+
+def film_title_equal(candidate: str, query: str) -> bool:
+    """`film_title_agrees` without the subtitle allowance: the keys are equal.
+
+    `select_film` prefers these, so a bare "Goodfellas" files *GoodFellas*
+    rather than tying with *GoodFellas: Behind Closed Doors*. Fails closed.
+    """
+    try:
+        if not isinstance(candidate, str) or not isinstance(query, str):
+            return False
+        want = _film_key(query)
+        return bool(want) and _film_key(candidate) == want
+    except Exception:  # pragma: no cover - fail closed on anything unexpected
+        return False
+
+
+def film_title_agrees(candidate: str, query: str) -> bool:
+    """True when a TMDb film's title is the barcode's whole cleaned title (#252).
+
+    `query` is always the **whole** cleaned title (`queries[0]`), never the
+    shortened rung that happened to answer: a short rung that equals another
+    film's whole title ("Tom & Jerry", "The Matrix") must not file it.
+
+    Agrees when the two keys (`_game_key`: fold, `&` as "and", roman
+    numerals) are equal. When `query` has no ":", the candidate's part before
+    its first ":" may also equal it, so a bare "Star Wars" reaches "Star Wars:
+    A New Hope". Equality, not a similarity score, on purpose: a threshold
+    that admits "Aliens" for "Alien" scores both above any usable cutoff.
+    Fails closed: an empty key or non-str input is a refusal.
+    """
+    try:
+        if not isinstance(candidate, str) or not isinstance(query, str):
+            return False
+        want = _film_key(query)
+        if not want:
+            return False
+        if _film_key(candidate) == want:
+            return True
+        if ":" not in query and ":" in candidate:
+            return _film_key(candidate.split(":", 1)[0]) == want
         return False
     except Exception:  # pragma: no cover - fail closed on anything unexpected
         return False

@@ -12,10 +12,11 @@ import pytest
 
 from app import household
 from app.database import get_db
-from app.services import musicbrainz, provider_result, tmdb, upcitemdb
+from app.services import musicbrainz, provider_result, upcitemdb
 from app.services import lists
 from app.services import upc as upc_svc
 from tests.conftest import _assert_ownership_partition, _insert_item
+from tests.test_scan_upc_enrichment import _stub_tmdb_search
 
 CODE = "0098707418228"
 KEY = upc_svc.normalize_upc(CODE)
@@ -293,7 +294,7 @@ def test_an_explicit_cd_whose_record_is_a_dvd_runs_the_film_path(editor_client, 
         return provider_result.found("tmdb", {"title": "Goodfellas", "description": "Mob.",
                                               "publish_year": 1990, "cover_url": None})
 
-    monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+    _stub_tmdb_search(monkeypatch, _lookup_by_title)
 
     resp = _scan(editor_client, "cd")
 

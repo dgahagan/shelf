@@ -61,35 +61,42 @@ def stub_upc(monkeypatch):
 
 
 class TestDvdScanClimbsTheLadder:
-    def test_a_second_rung_hit_files_the_tmdb_metadata(
+    def test_a_genre_noisy_listing_files_the_tmdb_metadata(
         self, editor_client, db, monkeypatch, stub_upc
     ):
+        """The listing's first field is the film's title, so it agrees.
+
+        UPC Item DB appends genre words after a double space. Until the #252
+        test drive the ladder searched (and judged agreement against) the whole
+        noisy string, so this real listing asked instead of filing. The film
+        ladder now uses the first field, as #191's game path does
+        (test-drive Observation 1). Climbing the ladder is pinned by the
+        Blade Runner test below.
+        """
         stub_upc(GOODFELLAS)
         seen = []
 
         async def _lookup_by_title(query, key, client):
             seen.append(query)
-            if len(seen) == 1:
-                return provider_result.no_match("tmdb")
             return provider_result.found("tmdb", {
-                "title": "Goodfellas",
+                "title": "GoodFellas",
                 "description": "Henry Hill rises through the mob.",
                 "publish_year": 1990,
                 "cover_url": None,
             })
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
 
         resp = editor_client.post("/api/scan", data={"isbn": DVD_UPC, "media_type": "dvd"})
 
         assert resp.status_code == 200
-        assert seen == upcitemdb.search_queries(GOODFELLAS)[:2]
+        assert seen == ["Goodfellas"]
+        assert 'data-scan-status="added"' in resp.text
         row = db.execute("SELECT * FROM items WHERE upc IS NOT NULL").fetchone()
-        assert row["title"] == "Goodfellas"
-        assert row["description"] == "Henry Hill rises through the mob."
+        assert row["title"] == "GoodFellas"
+        assert row["source"] == "tmdb"
         assert row["publish_year"] == 1990
-        assert "HX-Trigger" not in resp.headers
 
     def test_the_raw_retail_title_is_never_sent(
         self, editor_client, db, monkeypatch, stub_upc
@@ -101,7 +108,7 @@ class TestDvdScanClimbsTheLadder:
             seen.append(query)
             return provider_result.no_match("tmdb")
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
 
         editor_client.post("/api/scan", data={"isbn": DVD_UPC, "media_type": "dvd"})
@@ -117,14 +124,14 @@ class TestDvdScanClimbsTheLadder:
         async def _lookup_by_title(query, key, client):
             return provider_result.no_match("tmdb")
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
 
         resp = editor_client.post("/api/scan", data={"isbn": DVD_UPC, "media_type": "dvd"})
 
         assert "added" in resp.text.lower()
         row = db.execute("SELECT * FROM items WHERE upc IS NOT NULL").fetchone()
-        assert row["title"] == upcitemdb.search_queries(GOODFELLAS)[0]
+        assert row["title"] == upcitemdb.film_queries(GOODFELLAS)[0]
         assert row["description"] is None
 
     def test_a_coin_flip_word_is_never_sent_and_never_files_a_wrong_film(
@@ -149,7 +156,7 @@ class TestDvdScanClimbsTheLadder:
                 })
             return provider_result.no_match("tmdb")
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
 
         resp = editor_client.post("/api/scan", data={"isbn": DVD_UPC, "media_type": "dvd"})
@@ -170,7 +177,7 @@ class TestDvdScanClimbsTheLadder:
         async def _lookup_by_title(query, key, client):
             return provider_result.rejected("tmdb", status=401)
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
 
         resp = editor_client.post("/api/scan", data={"isbn": DVD_UPC, "media_type": "dvd"})
@@ -178,7 +185,7 @@ class TestDvdScanClimbsTheLadder:
         assert resp.status_code == 200
         assert "added" in resp.text.lower()
         row = db.execute("SELECT * FROM items WHERE upc IS NOT NULL").fetchone()
-        assert row["title"] == upcitemdb.search_queries(GOODFELLAS)[0]
+        assert row["title"] == upcitemdb.film_queries(GOODFELLAS)[0]
         assert row["description"] is None
 
     def test_no_key_configured_searches_nothing_and_files_the_cleaned_title(
@@ -191,14 +198,14 @@ class TestDvdScanClimbsTheLadder:
             called.append(query)
             return provider_result.no_match("tmdb")
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         monkeypatch.delenv("TMDB_API_KEY", raising=False)
 
         editor_client.post("/api/scan", data={"isbn": DVD_UPC, "media_type": "dvd"})
 
         assert called == []
         row = db.execute("SELECT * FROM items WHERE upc IS NOT NULL").fetchone()
-        assert row["title"] == upcitemdb.search_queries(GOODFELLAS)[0]
+        assert row["title"] == upcitemdb.film_queries(GOODFELLAS)[0]
 
 
 def _game(title, **extra):
@@ -494,7 +501,7 @@ class TestUnresolvableAndTitlelessProducts:
             called.append(query)
             return provider_result.no_match("igdb")
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         monkeypatch.setattr(igdb, "search_games", _search_games)
         _set_tmdb_key(monkeypatch)
         _set_igdb_creds(monkeypatch)
@@ -536,7 +543,7 @@ class TestTheProductIsFetchedOnce:
             return provider_result.no_match("igdb")
 
         monkeypatch.setattr(upcitemdb, "lookup", _lookup)
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         monkeypatch.setattr(igdb, "search_games", _search_games)
         _set_tmdb_key(monkeypatch)
         _set_igdb_creds(monkeypatch)
@@ -758,7 +765,7 @@ class TestScanIntegrityErrorGuard:
             return provider_result.no_match("igdb")
 
         monkeypatch.setattr(upcitemdb, "lookup", _lookup_then_race)
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         monkeypatch.setattr(igdb, "search_games", _search_games)
         _set_tmdb_key(monkeypatch)
         _set_igdb_creds(monkeypatch)
@@ -837,7 +844,7 @@ class TestUpcRaceAlsoPromotesTheWishlist:
             return provider_result.no_match("igdb")
 
         monkeypatch.setattr(upcitemdb, "lookup", _lookup_then_race)
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         monkeypatch.setattr(igdb, "search_games", _search_games)
         _set_tmdb_key(monkeypatch)
         _set_igdb_creds(monkeypatch)
@@ -909,7 +916,7 @@ class TestTheProductRecordOutranksTheDropdown:
             seen["igdb"].append(query)
             return provider_result.no_match("igdb")
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         monkeypatch.setattr(igdb, "search_games", _search_games)
         _set_tmdb_key(monkeypatch)
         _set_igdb_creds(monkeypatch)
@@ -1030,7 +1037,7 @@ class TestEnrichmentNoticeSlot:
             called.append(query)
             return provider_result.no_match("tmdb")
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         monkeypatch.delenv("TMDB_API_KEY", raising=False)
 
         resp = editor_client.post("/api/scan", data={"isbn": DVD_UPC, "media_type": "dvd"})
@@ -1050,7 +1057,7 @@ class TestEnrichmentNoticeSlot:
         async def _lookup_by_title(query, key, client):
             return provider_result.rejected("tmdb", status=401)
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
 
         resp = editor_client.post("/api/scan", data={"isbn": DVD_UPC, "media_type": "dvd"})
@@ -1069,7 +1076,7 @@ class TestEnrichmentNoticeSlot:
         async def _lookup_by_title(query, key, client):
             return provider_result.no_match("tmdb")
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
 
         resp = editor_client.post("/api/scan", data={"isbn": DVD_UPC, "media_type": "dvd"})
@@ -1088,7 +1095,7 @@ class TestEnrichmentNoticeSlot:
         async def _lookup_by_title(query, key, client):
             return provider_result.no_match("tmdb")
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
 
         resp = editor_client.post(
@@ -1103,7 +1110,10 @@ class TestEnrichmentNoticeSlot:
     def test_metadata_found_shows_no_notice_at_all(
         self, editor_client, db, monkeypatch, stub_upc
     ):
-        stub_upc(GOODFELLAS)
+        # Rung 1 is "Goodfellas", the whole cleaned title, so the one film
+        # agrees and is filed (triage R5). GOODFELLAS' genre noise would make
+        # this the choice card and the assertions below vacuous.
+        stub_upc("Goodfellas [DVD]")
 
         async def _lookup_by_title(query, key, client):
             return provider_result.found("tmdb", {
@@ -1111,12 +1121,13 @@ class TestEnrichmentNoticeSlot:
                 "publish_year": 1990, "cover_url": None,
             })
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
 
         resp = editor_client.post("/api/scan", data={"isbn": DVD_UPC, "media_type": "dvd"})
 
         assert resp.status_code == 200
+        assert 'data-scan-status="added"' in resp.text
         assert "Added with title only" not in resp.text
 
 
@@ -1140,7 +1151,7 @@ class TestFilmBranchProvenance:
         async def _lookup_by_title(query, key, client):
             raise AssertionError("must not be called without a key")
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         monkeypatch.delenv("TMDB_API_KEY", raising=False)
 
         resp = editor_client.post("/api/scan", data={"isbn": DVD_UPC, "media_type": "dvd"})
@@ -1158,7 +1169,7 @@ class TestFilmBranchProvenance:
         async def _lookup_by_title(query, key, client):
             return provider_result.rejected("tmdb", status=401)
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
 
         resp = editor_client.post("/api/scan", data={"isbn": DVD_UPC, "media_type": "dvd"})
@@ -1175,7 +1186,7 @@ class TestFilmBranchProvenance:
         async def _lookup_by_title(query, key, client):
             return provider_result.no_match("tmdb")
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
 
         resp = editor_client.post("/api/scan", data={"isbn": DVD_UPC, "media_type": "dvd"})
@@ -1188,7 +1199,10 @@ class TestFilmBranchProvenance:
         self, editor_client, db, monkeypatch, stub_upc
     ):
         """The other half — the fix must not blank out honest provenance."""
-        stub_upc(GOODFELLAS)
+        # Rung 1 is "Goodfellas", the whole cleaned title, so the one film
+        # agrees and is filed (triage R5). GOODFELLAS' genre noise would make
+        # this the choice card and the assertions below vacuous.
+        stub_upc("Goodfellas [DVD]")
 
         async def _lookup_by_title(query, key, client):
             return provider_result.found("tmdb", {
@@ -1196,7 +1210,7 @@ class TestFilmBranchProvenance:
                 "publish_year": 1990, "cover_url": None,
             })
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
 
         resp = editor_client.post("/api/scan", data={"isbn": DVD_UPC, "media_type": "dvd"})
@@ -1372,7 +1386,7 @@ class TestQuotaNotice:
         async def _lookup_by_title(query, key, client):
             return provider_result.rate_limited("tmdb")
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
 
         resp = editor_client.post("/api/scan", data={"isbn": DVD_UPC, "media_type": "dvd"})
@@ -1403,7 +1417,7 @@ class TestQuotaNotice:
             calls.append(query)
             return provider_result.rate_limited("tmdb")
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
 
         resp = editor_client.post("/api/scan", data={"isbn": DVD_UPC, "media_type": "dvd"})
@@ -1427,7 +1441,7 @@ class TestQuotaNotice:
             calls.append(query)
             return provider_result.rejected("tmdb", status=401)
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
 
         resp = editor_client.post("/api/scan", data={"isbn": DVD_UPC, "media_type": "dvd"})
@@ -1459,7 +1473,7 @@ class TestQuotaNotice:
             calls.append(query)
             return provider_result.transport_failed("tmdb")
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
 
         resp = editor_client.post("/api/scan", data={"isbn": DVD_UPC, "media_type": "dvd"})
@@ -1483,7 +1497,7 @@ class TestQuotaNotice:
         async def _lookup_by_title(query, key, client):
             return provider_result.no_match("tmdb")
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
 
         resp = editor_client.post("/api/scan", data={"isbn": DVD_UPC, "media_type": "dvd"})
@@ -1590,7 +1604,7 @@ class TestAMediaTypeWithNoProvider:
             calls.append(query)
             return provider_result.no_match("tmdb")
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
 
         resp = editor_client.post("/api/scan", data={"isbn": DVD_UPC, "media_type": "cd"})
@@ -1609,7 +1623,7 @@ class TestAMediaTypeWithNoProvider:
             calls.append(query)
             return provider_result.no_match("tmdb")
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
 
         resp = editor_client.post("/api/scan", data={"isbn": DVD_UPC, "media_type": "dvd"})
@@ -1804,7 +1818,7 @@ class TestARecognisedHardwareScanAsksNobody:
                  "publish_year": 2016, "cover_url": None},
             )
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
         return calls
 
@@ -1960,8 +1974,13 @@ class TestARecognisedHardwareScanAsksNobody:
         scan. Probe 1 measured what that costs: `Blade Runner 2049 4-Disc
         Ultimate Collector Edition` is a genuine disc whose useful rung is the
         **second**, so the cap would have traded one visible wrong title for a
-        silent class of missing enrichment. It must still reach rung 2 and
-        still file the TMDb metadata.
+        silent class of missing enrichment. It must still reach rung 2.
+
+        Since #252 it no longer files from rung 2: "Blade Runner 2049" is the
+        rung, not the whole cleaned title, and agreement is checked against
+        the whole title (triage R1, Dan's call). So the scan answers the
+        `film_choice` card with this film among the choices, one tap away,
+        and files nothing rather than risk a short rung naming another film.
         """
         calls = []
 
@@ -1975,17 +1994,17 @@ class TestARecognisedHardwareScanAsksNobody:
                 )
             return provider_result.no_match("tmdb")
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
-        self._scan(
+        resp = self._scan(
             monkeypatch, editor_client,
             "Blade Runner 2049 4-Disc Ultimate Collector Edition",
         )
 
         assert "Blade Runner 2049" in calls, f"never reached rung 2: {calls}"
-        row = self._stored(db)
-        assert row["title"] == "Blade Runner 2049"
-        assert row["source"] == "tmdb"
+        assert 'data-scan-status="film_choice"' in resp.text
+        assert 'name="title" value="Blade Runner 2049"' in resp.text
+        assert self._stored(db) is None
 
 
 class TestATaggedHardwareTitleStillAsksNobody:
@@ -2054,7 +2073,7 @@ class TestATaggedHardwareTitleStillAsksNobody:
                  "publish_year": 2016, "cover_url": None},
             )
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
         return calls
 
@@ -2332,7 +2351,7 @@ class TestABrandNamedHardwareScanAsksNobody:
                  "publish_year": 2016, "cover_url": None},
             )
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
         return calls
 
@@ -2514,22 +2533,22 @@ class TestABrandNamedHardwareScanAsksNobody:
         carries the brand `Turtle Beach` and no `console`/`controller`/
         `headset` word, so `_is_hardware_title`'s conjunction is false and
         tier 2's own format arm decides normally — the row must still climb
-        the ladder and still take TMDb's confident wrong answer, exactly as
-        every other DVD-tagged title in this suite does. Without this row,
-        a defect that suppressed the ladder for any title merely
-        *containing* a listed brand word — hardware or not — would pass
-        every other test here silently.
+        the ladder. Without this row, a defect that suppressed the ladder for
+        any title merely *containing* a listed brand word — hardware or not —
+        would pass every other test here silently.
+
+        #252 changed the second half: TMDb's answer is the class's deliberate
+        wrong film, which does not agree with the whole title, so the scan now
+        asks (`film_choice`) and files nothing, where it used to file the wrong
+        film. Reaching TMDb is still the point of the control.
         """
         resp = self._scan(monkeypatch, editor_client, "Turtle Beach [DVD]")
 
         assert resp.status_code == 200
         assert tmdb_calls, "a non-hardware brand-named DVD never reached TMDb"
-
-        row = self._stored(db)
-        assert row is not None
-        assert row["title"] == self._WRONG_FILM
-        assert row["media_type"] == "dvd"
-        assert row["source"] == "tmdb"
+        assert 'data-scan-status="film_choice"' in resp.text
+        assert self._WRONG_FILM in resp.text
+        assert self._stored(db) is None
 
 
 class TestAnAutoScannedCDIsFiledAsACDAndAsksNobody:
@@ -2614,7 +2633,7 @@ class TestAnAutoScannedCDIsFiledAsACDAndAsksNobody:
             calls.append(query)
             return provider_result.found("tmdb", dict(self._WRONG_FILM))
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
         return calls
 
@@ -2692,7 +2711,7 @@ class TestAnAutoScannedCDIsFiledAsACDAndAsksNobody:
             calls["igdb"].append(query)
             return provider_result.found("igdb", [dict(self._WRONG_GAME)])
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         monkeypatch.setattr(igdb, "search_games", _search_games)
         _set_tmdb_key(monkeypatch)
         _set_igdb_creds(monkeypatch)
@@ -2754,7 +2773,7 @@ class TestAnAutoScannedCDIsFiledAsACDAndAsksNobody:
             calls.append(query)
             return provider_result.no_match("tmdb")
 
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
 
         resp = editor_client.post("/api/scan", data={"isbn": DVD_UPC, "media_type": "auto"})
@@ -2763,6 +2782,34 @@ class TestAnAutoScannedCDIsFiledAsACDAndAsksNobody:
         row = db.execute("SELECT * FROM items WHERE upc IS NOT NULL").fetchone()
         assert row["media_type"] == "dvd"
         assert calls, "the disc bundle never reached TMDb"
+
+
+def _stub_tmdb_search(monkeypatch, answer):
+    """Stub the film ladder's TMDb search with a test's per-query `answer`.
+
+    `answer(query, key, client)` keeps the shape the scan tests always had:
+    one `ProviderResult` per rung, a `found` carrying one film dict. The scan
+    now walks `tmdb.search_movies`, whose `found` payload is a **list** (G45),
+    so a `found` dict is wrapped as a one-film list with a stable positive
+    `tmdb_id`; any other outcome passes through. Patched on the defining
+    module (G37), with the client's signature (G61). Returns the list of
+    queries asked.
+    """
+    import zlib
+
+    seen: list[str] = []
+
+    async def _search_movies(query, api_key, client, **kwargs):
+        seen.append(query)
+        result = await answer(query, api_key, client)
+        if result.found and isinstance(result.payload, dict):
+            film = dict(result.payload)
+            film.setdefault("tmdb_id", zlib.crc32((film.get("title") or "").encode()) % 1_000_000 + 1)
+            return provider_result.found("tmdb", [film])
+        return result
+
+    monkeypatch.setattr(tmdb, "search_movies", _search_movies)
+    return seen
 
 
 def _set_tmdb_key(monkeypatch, key="0123456789abcdef0123456789abcdef"):

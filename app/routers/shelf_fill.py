@@ -7,8 +7,9 @@ from app.auth import require_role
 from app.features import require_feature
 from app.config import MEDIA_TYPES
 from app.database import get_db, get_game_platforms
-from app.routers import items, items_common, items_music_scan, items_scan_modes
+from app.routers import items, items_common, items_film_scan, items_music_scan, items_scan_modes
 from app.services import item_copies, locations as location_svc
+from app.services import upc as upc_svc
 from app.services.item_write import update_item_fields
 
 router = APIRouter()
@@ -352,6 +353,12 @@ async def shelf_fill_scan(
             request, request.app.state.templates, upc_norm=context["upc"],
             releases=context["releases"], media_types=context["media_types"],
             location_id=location_id, mode="add", pick_action="/api/shelf-fill/music-pick")
+    if status == "film_choice":
+        # Same reason as above (G103): the pick returns to Shelf Fill's route.
+        return items_film_scan._choice_card(
+            request, request.app.state.templates, upc_norm=context["upc"],
+            choices=context["results"], fallback_title=context["fallback_title"],
+            location_id=location_id, mode="add", pick_action="/api/shelf-fill/film-pick")
     return _place_and_render(request, response, raw, location_id)
 
 
@@ -391,5 +398,36 @@ async def shelf_fill_music_pick(
     response = await items_music_scan.pick_release(
         request, request.app.state.templates, release_id=release_id, upc=upc,
         media_type=media_type, location_id=location_id, mode="add", tags=tags,
+        reading_status=reading_status)
+    return _place_and_render(request, response, upc.strip(), location_id)
+
+
+@router.post("/api/shelf-fill/film-pick")
+async def shelf_fill_film_pick(
+    request: Request,
+    location_id: int = Form(...),
+    tmdb_id: int = Form(0),
+    title: str = Form(""),
+    description: str = Form(""),
+    publish_year: str = Form(""),
+    cover_url: str = Form(""),
+    upc: str = Form(""),
+    tags: str = Form(""),
+    reading_status: str = Form(""),
+    _=Depends(require_role("editor")),
+    __=Depends(require_feature("shelf_fill")),
+):
+    """The film chosen on Shelf Fill's choice card: file it, then place it."""
+    try:
+        with get_db() as db:
+            _location(db, location_id)
+    except ValueError as exc:
+        return _render_error(request, upc.strip(), str(exc))
+    if upc_svc.detect_barcode_type(upc.strip()) != "upc":
+        return _render_error(request, upc.strip(), i18n.gettext("Scan the disc's barcode again"))
+    response = await items_film_scan.pick_film(
+        request, request.app.state.templates, tmdb_id=tmdb_id, title=title,
+        description=description, publish_year=publish_year, cover_url=cover_url,
+        upc=upc, location_id=location_id, mode="add", tags=tags,
         reading_status=reading_status)
     return _place_and_render(request, response, upc.strip(), location_id)

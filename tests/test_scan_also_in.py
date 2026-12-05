@@ -19,11 +19,13 @@ import pytest
 from app import household
 from app.database import get_db
 from app.routers import items_common
-from app.services import cross_library, igdb, provider_result, tmdb, upcitemdb
+from app.services import cross_library, igdb, provider_result, upcitemdb
 from app.services import upc as upc_svc
 from tests.conftest import _add_member, _insert_item, _insert_location, signed_in
 from tests.test_board_games import CATAN_EAN, CASCADIA_EAN, board_game_stubs  # noqa: F401 (fixture)
-from tests.test_scan_upc_enrichment import DVD_UPC, GAME_UPC, _product, _set_igdb_creds, _set_tmdb_key
+from tests.test_scan_upc_enrichment import (
+    DVD_UPC, GAME_UPC, _product, _set_igdb_creds, _set_tmdb_key, _stub_tmdb_search,
+)
 
 LINE = 'data-testid="scan-also-in"'
 OTHER = "Riverside"
@@ -179,7 +181,7 @@ def _stub_upc(monkeypatch, title, race_type=None):
         return provider_result.no_match("igdb")
 
     monkeypatch.setattr(upcitemdb, "lookup", lookup)
-    monkeypatch.setattr(tmdb, "lookup_by_title", by_title)
+    _stub_tmdb_search(monkeypatch, by_title)
     monkeypatch.setattr(igdb, "search_games", games)
     _set_tmdb_key(monkeypatch)
     _set_igdb_creds(monkeypatch)

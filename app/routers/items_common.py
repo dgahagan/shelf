@@ -458,7 +458,7 @@ async def _scan_upc(request: Request, templates, upc_code: str, media_type: str,
     # always, Auto once board games are set up (see `route_scan`). Below the
     # duplicate check, so a game already on the shelf costs no lookup. A music
     # pick asks MusicBrainz first (#251). Deferred: both routers import this module.
-    from app.routers import items_board_games, items_music_scan
+    from app.routers import items_board_games, items_film_scan, items_music_scan
     routed = await items_board_games.route_scan(request, templates, upc_norm, media_type, location_id, mode=mode)
     if routed is not None:
         return routed
@@ -512,190 +512,12 @@ async def _scan_upc(request: Request, templates, upc_code: str, media_type: str,
             product_result=product_result,
         )
 
-    # A recognised console: file it, ask nobody. The ladder below climbs to
-    # "PlayStation", which TMDb answers with a confident match for another
-    # film (#43; `G46` — missing enrichment is recoverable, wrong is not).
-    # Below the fork, not above: hardware always resolves to `dvd`, so
-    # threading this into `_scan_upc_game` gives it no consumer (`G47`).
-    is_hardware = detection.signal == "hardware"
-
-    # A type with no metadata provider is filed under its cleaned title with no
-    # outbound request (#44). Music forks above (#251); only a titleless miss lands here.
-    no_metadata_provider = media_type not in UPC_METADATA_PROVIDERS
-
-    # Get TMDb API key
-    with get_db() as db:
-        tmdb_key = get_setting(db, "tmdb_api_key")
-
-    metadata = None
-    # Seeded, not left unset: the ladder below runs only when a key is
-    # configured and the type has a provider, so this is what the card
-    # projects from when it does not.
-    tmdb_result = provider_result.no_credential("tmdb")
-    # A 200 can still carry a missing, blank or format-only title ("[DVD]"),
-    # which normalises to no queries at all. That is a not_found, not an index
-    # error on queries[0].
-    queries: list[str] = upcitemdb.search_queries((product or {}).get("title") or "")
-    if queries and tmdb_key and not no_metadata_provider and not is_hardware:
-        # No transport handler here, deliberately: `tmdb.lookup_by_title`
-        # returns `transport_failed` as a `ProviderResult`, never a raise, so
-        # a handler here would be dead code that reads as live (`G47`). A TMDb
-        # 5xx renders the result card's `unavailable` arm (#190); the
-        # connectivity card is the product lookup's.
-        async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
-            tmdb_result, _matched = await _first_hit(
-                queries,
-                lambda q: title_lookup.lookup_by_title(
-                    q, "dvd", client, creds={"tmdb_api_key": tmdb_key}),
-            )
-            if tmdb_result.outcome == "rejected":
-                # The item is still filed, title-only, as before.
-                logger.warning(
-                    "TMDb rejected the configured key for UPC %s — filing title only",
-                    upc_norm,
-                )
-            if tmdb_result.found:
-                metadata = tmdb_result.payload
-
-    if not queries:
-        # A 429 on the *product* lookup lands here, not on the ladder below:
-        # `upcitemdb.lookup`'s payload is None for any non-200, so there is no
-        # title to build a query from and this branch returns before `enrich_status`
-        # is ever computed. Without the state below, a rate-limited barcode is
-        # rendered as an unknown one — the same dishonesty as #44, one phase
-        # earlier. The `not_found` card renders it beside the message.
-        state = scan_outcome.not_found_status(product_result)
-        _log_scan(upc_norm, media_type, "error" if state == "unavailable" else "not_found", mode=mode)
-        return templates.TemplateResponse(
-            request, "fragments/scan_result.html",
-            {"status": "not_found", "isbn": upc_norm, "media_type": media_type,
-             "message": i18n.gettext("Not found — add manually below"), "preview_cover": None,
-             "enrich_status": state, "enrich_provider": scan_outcome.provider_label(product_result),
-             "locations": _manual_form_locations()},
-        )
-
-    # The thin-metadata notice, as a *state*, not as markup — the copy lives
-    # in the template (G58). Projected from the enrichment record alone.
-    #
-    # **`product_result` is deliberately NOT folded in with `combine`.** On
-    # this path it is always `found` by construction — `queries` comes from
-    # `product["title"]` and the ladder is reached only when `queries` is
-    # non-empty — so found-wins would return the product record and this would
-    # answer `None`, filing every TMDb miss, rejection and 429 as a clean hit
-    # with no notice at all. That is #44 and #42 reintroduced. The rule itself
-    # is right and pinned: `test_provider_result.py`'s
-    # `test_a_hit_beside_a_rejection_is_still_a_hit`. The product record's only
-    # failure channel is the `if not queries:` early return above, which
-    # projects from it instead.
-    # `no_lookup` is assigned, never projected: `enrich_status` reads a
-    # `ProviderResult` and a hardware scan has none — nothing was asked.
-    enrich_status = "no_lookup" if is_hardware else scan_outcome.enrich_status(
-        tmdb_result, has_provider=not no_metadata_provider
+    return await items_film_scan.scan_film(
+        request, templates, upc_norm=upc_norm, upc_key=upc_key, product=product,
+        product_result=product_result, media_type=media_type, detection=detection,
+        detect_reason=detect_reason, detect_overrode=detect_overrode,
+        location_id=location_id, mode=mode,
     )
-    # `None` so no arm can interpolate a provider name that does not exist:
-    # the template's `no_provider` arm names none, and this router cannot
-    # reach an arm that does. A hardware scan names nobody, one step stronger.
-    enrich_provider = None if (no_metadata_provider or is_hardware) else "TMDb"
-
-    # Provenance, decided before the placeholder below overwrites `metadata`.
-    # `tmdb` is a claim that TMDb answered — it must not be stamped on a row
-    # filed from the UPC title because there was no key, the key was rejected,
-    # or TMDb had nothing. The game branch has always done this (`source =
-    # "igdb" if metadata else "upc"` below); the film branch hard-coded
-    # `"tmdb"`, which the T5 notice turned into a card that argues with itself:
-    # "DVD / Blu-ray via tmdb" directly above "Add a TMDb API key".
-    source = "tmdb" if metadata else "upc"
-
-    if metadata is None:
-        # No provider hit, or no key: file the *cleaned* title rather than the
-        # raw retail string. The item is still created when enrichment yields
-        # nothing — that has always been the contract.
-        metadata = {
-            "title": queries[0], "description": None,
-            "publish_year": None, "cover_url": None,
-        }
-
-    # --- Duplicate check, part 2 of 2: media_type-keyed, under the write lock.
-    #
-    # `G18` — this is a guard-then-write route. The barcode-alone pre-check at
-    # the top ran *before* the whole lookup window, so a rival scan of the same
-    # barcode has had every one of those milliseconds to commit. BEGIN
-    # IMMEDIATE takes the write lock before the guard query, so the check and
-    # the insert see one consistent state, and the IntegrityError catch turns
-    # a lost race into the duplicate card rather than a 500 — matching
-    # `add_manual_item` (`items.py`, `TestIntegrityErrorGuard`).
-    existing = None
-    item_id = None
-    value_error = None
-    with get_db() as db:
-        db.execute("BEGIN IMMEDIATE")
-        existing = _find_upc_row(db, upc_key, media_type)
-        if existing is None:
-            try:
-                item_id = insert_item(
-                    db,
-                    title=metadata["title"],
-                    description=metadata.get("description"),
-                    media_type=media_type,
-                    publish_year=metadata.get("publish_year"),
-                    location_id=location_id,
-                    upc=upc_key,
-                    source=source,
-                    # Was a follow-up UPDATE in a second transaction; owned is
-                    # an item-creation field, so it belongs in the insert.
-                    owned=0 if mode == "wishlist" else 1,
-                    wishlisted=(mode == "wishlist"),
-                )
-            except ItemValueError as e:  # a stale location (#54)
-                value_error = str(e)
-            except sqlite3.IntegrityError:
-                existing = _find_upc_row(db, upc_key, media_type)
-                if existing is None:
-                    raise
-        promoted = bool(existing) and mode != "wishlist" and item_write.promote_wishlisted(db, existing["id"])
-
-    # _log_scan opens its own connection, so it must run outside the write
-    # transaction above or it blocks on the lock that block still holds.
-    if value_error:
-        _log_scan(upc_norm, media_type, "error", None, mode)
-        return templates.TemplateResponse(
-            request, "fragments/scan_result.html",
-            {"status": "error", "isbn": upc_norm, "message": value_error},
-        )
-    if existing:
-        return _duplicate_card(request, templates, upc_norm, media_type, existing, promoted, mode, upc=upc_key)
-
-    # Download cover — skipped entirely on a restored row that already has
-    # one, so the user's own cover survives the re-add (and no outbound call
-    # is made for a cover we would then discard).
-    cover_path = None
-    if metadata.get("cover_url") and not restore_report.keeps_stored_cover(item_id):
-        async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
-            cover_path = await covers._download_to_item(item_id, metadata["cover_url"], client)
-        if cover_path:
-            with get_db() as db:
-                covers.set_item_cover(db, item_id, cover_path, touch=False)
-
-    status = restore_report.restored_status(item_id, "wishlisted" if mode == "wishlist" else "added")
-    _log_scan(upc_norm, media_type, status, item_id, mode)
-
-    resp = templates.TemplateResponse(
-        request, "fragments/scan_result.html",
-        {
-            "status": status, "isbn": upc_norm,
-            **({"title": metadata["title"], "authors": None,
-                "cover_path": cover_path}
-               if status != "restored" else restore_report.restored_card(item_id)),
-            "item_id": item_id,
-            "source": source, "media_type_label": i18n.gettext(MEDIA_TYPES.get(media_type, media_type)),
-            "media_type": media_type,
-            # T5 renders these; T4 only has to carry them.
-            "detect_reason": detect_reason, "detect_overrode": detect_overrode,
-            "enrich_status": enrich_status, "enrich_provider": enrich_provider,
-            "also_in": _also_in(request, upc=upc_key),
-        },
-    )
-    return resp
 
 async def _first_hit(queries, search):
     """Try each query in turn; return `(ProviderResult, query | None)`.

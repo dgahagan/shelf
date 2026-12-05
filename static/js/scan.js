@@ -480,7 +480,7 @@ function scanPage() {
                 // typed digits. Stop scanning so another frame cannot enqueue
                 // a second unresolved choice and swap the card out from
                 // under the user.
-                if (outcome && (outcome.status === 'legacy_ambiguous' || outcome.status === 'legacy_incomplete' || outcome.status === 'board_game_choice' || outcome.status === 'music_choice')) {
+                if (outcome && (outcome.status === 'legacy_ambiguous' || outcome.status === 'legacy_incomplete' || outcome.status === 'board_game_choice' || outcome.status === 'music_choice' || outcome.status === 'film_choice')) {
                     if (this.scanner) {
                         try { await this.scanner.stop(); } catch (e) {}
                         this.scanner = false;
@@ -491,8 +491,9 @@ function scanPage() {
                     this.scanResult = false;
                     showToast(outcome.status === 'board_game_choice' ? t('Choose the matching game below')
                         : outcome.status === 'music_choice' ? t('Choose the matching release below')
+                        : outcome.status === 'film_choice' ? t('Choose the matching film below')
                         : outcome.status === 'legacy_ambiguous' ? t('Choose the matching book below') : t('Type the five digits below'),
-                        outcome.status === 'music_choice' ? 'info' : 'warning');
+                        (outcome.status === 'music_choice' || outcome.status === 'film_choice') ? 'info' : 'warning');
                     return;
                 }
 

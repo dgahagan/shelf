@@ -220,7 +220,11 @@ time:
   [Scanning → Media types](user-guide/scanning.md#media-types).
 - **"no TMDb match for this barcode."** — nothing to fix. The provider
   genuinely has no record for that title; **Find cover** or **Edit** it by
-  hand.
+  hand. A card that lists films and asks which one is in your hand is not
+  an error: TMDb found films, but not exactly one whose title is the
+  disc's. Nothing is filed until you choose one, or choose
+  **File as "…" without details** (see
+  [Scanning → Media types](user-guide/scanning.md#media-types)).
 
 **Games make the same distinctions.** A rejected Twitch credential used to be
 indistinguishable from a genuine miss — IGDB's search returned an empty list

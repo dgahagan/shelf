@@ -1,0 +1,20 @@
+{
+  "page": 1,
+  "total_results": 2,
+  "results": [
+    {
+      "id": 920002,
+      "title": "Copper Meridian",
+      "overview": "An invented earlier film.",
+      "release_date": "1951-03-02",
+      "poster_path": null
+    },
+    {
+      "id": 920003,
+      "title": "Copper Meridian",
+      "overview": "An invented remake.",
+      "release_date": "1987-09-18",
+      "poster_path": null
+    }
+  ]
+}

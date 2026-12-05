@@ -15,7 +15,7 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit"
 
-#: static/js/app.js:75 static/js/app.js:118 static/js/app.js:128
+#: static/js/app.js:77 static/js/app.js:120 static/js/app.js:130
 #: static/js/browse.js:31
 msgid "Done"
 msgstr "完成"
@@ -979,22 +979,26 @@ msgid "Choose the matching release below"
 msgstr ""
 
 #: static/js/scan.js:494
+msgid "Choose the matching film below"
+msgstr ""
+
+#: static/js/scan.js:495
 msgid "Choose the matching book below"
 msgstr "请在下方选择匹配的图书"
 
-#: static/js/scan.js:494
+#: static/js/scan.js:495
 msgid "Type the five digits below"
 msgstr "请在下方输入五位数字"
 
-#: static/js/scan.js:503
+#: static/js/scan.js:504
 msgid "done"
 msgstr "已完成"
 
-#: static/js/scan.js:514 static/js/shelf-fill.js:138
+#: static/js/scan.js:515 static/js/shelf-fill.js:138
 msgid "error"
 msgstr "错误"
 
-#: static/js/scan.js:514 static/js/shelf-fill.js:138
+#: static/js/scan.js:515 static/js/shelf-fill.js:138
 msgid "Scan failed"
 msgstr "扫码失败"
 

@@ -159,7 +159,7 @@ msgstr "eBook"
 msgid "Magazine"
 msgstr "Rivista"
 
-#: app/config.py:20 app/routers/items_catalog.py:526
+#: app/config.py:20 app/routers/items_catalog.py:557
 msgid "DVD / Blu-ray"
 msgstr "DVD / Blu-ray"
 
@@ -187,8 +187,8 @@ msgstr "Fumetto / Graphic novel"
 msgid "Manga"
 msgstr "Manga"
 
-#: app/config.py:27 app/routers/items_catalog.py:186
-#: app/routers/items_common.py:877
+#: app/config.py:27 app/routers/items_catalog.py:187
+#: app/routers/items_common.py:699
 msgid "Video Game"
 msgstr "Videogioco"
 
@@ -1033,7 +1033,7 @@ msgstr "Utente eliminato"
 #: app/routers/borrow_requests.py:87 app/routers/borrow_requests.py:91
 #: app/routers/checkouts.py:201 app/routers/hardcover.py:251
 #: app/routers/item_copies.py:176 app/routers/item_copies.py:233
-#: app/routers/items.py:1457 app/routers/items_catalog.py:547
+#: app/routers/items.py:1457 app/routers/items_catalog.py:578
 #: app/routers/items_scan_modes.py:103 app/routers/related_media.py:44
 #: app/routers/related_media.py:80 app/routers/related_media.py:103
 #: app/routers/related_media.py:120 app/routers/scan_copy.py:55
@@ -1196,7 +1196,7 @@ msgid "Not in your collection"
 msgstr "Non è nella tua collezione"
 
 #: app/routers/items.py:480 app/routers/items.py:710
-#: app/routers/items_catalog.py:279
+#: app/routers/items_catalog.py:280
 msgid "Invalid ISBN"
 msgstr "ISBN non valido"
 
@@ -1205,7 +1205,7 @@ msgid "Network error during lookup — check connectivity"
 msgstr "Errore di rete durante la ricerca: controlla la connessione"
 
 #: app/routers/items.py:588 app/routers/items_board_games.py:285
-#: app/routers/items_common.py:572 app/routers/items_common.py:759
+#: app/routers/items_common.py:581 app/routers/items_film_scan.py:125
 msgid "Not found — add manually below"
 msgstr "Non trovato: aggiungilo a mano qui sotto"
 
@@ -1214,11 +1214,12 @@ msgctxt "tag"
 msgid "Unresolved"
 msgstr ""
 
-#: app/routers/items.py:681 app/routers/items_catalog.py:443
+#: app/routers/items.py:681 app/routers/items_catalog.py:472
+#: app/routers/items_film_scan.py:302
 msgid "Title is required"
 msgstr "Il titolo è obbligatorio"
 
-#: app/routers/items.py:721 app/routers/items_catalog.py:451
+#: app/routers/items.py:721 app/routers/items_catalog.py:480
 msgid "Invalid publish year"
 msgstr "Anno di pubblicazione non valido"
 
@@ -1302,49 +1303,49 @@ msgstr "Impossibile raggiungere BoardGameGeek: controlla la connessione e riprov
 msgid "Updated from BoardGameGeek"
 msgstr "Aggiornato da BoardGameGeek"
 
-#: app/routers/items_catalog.py:93
+#: app/routers/items_catalog.py:94
 msgid "Unrecognised game platform — pick one and try again"
 msgstr "Piattaforma di gioco non riconosciuta: scegline una e riprova"
 
-#: app/routers/items_catalog.py:110
+#: app/routers/items_catalog.py:111
 msgid "Failed to fetch game details from IGDB"
 msgstr "Impossibile recuperare i dettagli del gioco da IGDB"
 
-#: app/routers/items_catalog.py:271
+#: app/routers/items_catalog.py:272
 msgid "Unrecognised media type — pick one and try again"
 msgstr "Tipo di media non riconosciuto: scegline uno e riprova"
 
-#: app/routers/items_catalog.py:323
+#: app/routers/items_catalog.py:324
 msgid "Could not fetch metadata for this ISBN"
 msgstr "Impossibile recuperare i dati per questo ISBN"
 
-#: app/routers/items_catalog.py:556
+#: app/routers/items_catalog.py:587
 msgid "This item has no ASIN to look up."
 msgstr "Questo elemento non ha un ASIN da cercare."
 
-#: app/routers/items_catalog.py:564
+#: app/routers/items_catalog.py:595
 #, python-format
 msgid "Not in the Audible catalogue for the %(region)s marketplace. Check Settings → Library → Audible marketplace."
 msgstr "Non è nel catalogo Audible del marketplace %(region)s. Controlla Impostazioni → Biblioteca → Marketplace Audible."
 
-#: app/routers/items_catalog.py:569
+#: app/routers/items_catalog.py:600
 msgid "The Audible catalogue is rate-limiting requests. Try again in a minute."
 msgstr "Il catalogo Audible sta limitando le richieste. Riprova tra un minuto."
 
-#: app/routers/items_catalog.py:572
+#: app/routers/items_catalog.py:603
 msgid "Could not reach the Audible catalogue (Audnexus)."
 msgstr "Impossibile raggiungere il catalogo Audible (Audnexus)."
 
-#: app/routers/items_catalog.py:577
+#: app/routers/items_catalog.py:608
 msgid "Nothing to fill — every detail Audible has is already set."
 msgstr "Niente da compilare: tutti i dettagli che Audible conosce sono già impostati."
 
-#: app/routers/items_catalog.py:583
+#: app/routers/items_catalog.py:614
 #, python-format
 msgid "Audible's details could not be saved: %(error)s"
 msgstr "Impossibile salvare i dettagli di Audible: %(error)s"
 
-#: app/routers/items_catalog.py:585
+#: app/routers/items_catalog.py:616
 #, python-format
 msgid "Filled %(count)s field from Audible: %(fields)s."
 msgid_plural "Filled %(count)s fields from Audible: %(fields)s."
@@ -1385,7 +1386,7 @@ msgstr "File troppo grande (massimo 50 MB)"
 msgid "The file is not UTF-8 text. Re-export it as UTF-8 (in a spreadsheet app: Save As → CSV UTF-8) and upload it again."
 msgstr "Il file non è testo UTF-8. Esportalo di nuovo in UTF-8 (in un foglio di calcolo: Salva con nome → CSV UTF-8) e caricalo ancora."
 
-#: app/routers/items_music_scan.py:318 app/routers/items_music_scan.py:322
+#: app/routers/items_music_scan.py:326 app/routers/items_music_scan.py:330
 msgid "Could not fetch this release from MusicBrainz"
 msgstr ""
 
@@ -1555,40 +1556,40 @@ msgstr "Posizione non trovata"
 msgid "Invalid sort order"
 msgstr "Ordinamento non valido"
 
-#: app/routers/music.py:253
+#: app/routers/music.py:268
 msgid "This release is already in another library on this server."
 msgstr ""
 
-#: app/routers/music.py:295
+#: app/routers/music.py:310
 msgid "Choose a music format before adding this release"
 msgstr "Scegli un formato musicale prima di aggiungere quest'uscita"
 
-#: app/routers/music.py:307
+#: app/routers/music.py:322
 msgid "Selected location no longer exists"
 msgstr "La posizione scelta non esiste più"
 
-#: app/routers/music.py:375 app/routers/music.py:428 app/routers/music.py:507
-#: app/routers/music.py:544
+#: app/routers/music.py:390 app/routers/music.py:443 app/routers/music.py:522
+#: app/routers/music.py:559
 msgid "Music release not found"
 msgstr "Uscita musicale non trovata"
 
-#: app/routers/music.py:379
+#: app/routers/music.py:394
 msgid "MusicBrainz release ID is missing"
 msgstr "Manca l'ID dell'uscita MusicBrainz"
 
-#: app/routers/music.py:436
+#: app/routers/music.py:451
 msgid "Editor role required"
 msgstr "Serve il ruolo di editor"
 
-#: app/routers/music.py:509
+#: app/routers/music.py:524
 msgid "Discogs is not configured"
 msgstr "Discogs non è configurato"
 
-#: app/routers/music.py:514 app/routers/music.py:516
+#: app/routers/music.py:529 app/routers/music.py:531
 msgid "Invalid Discogs release id"
 msgstr "ID dell'uscita Discogs non valido"
 
-#: app/routers/music.py:525
+#: app/routers/music.py:540
 msgid "Discogs did not return a concrete release"
 msgstr "Discogs non ha restituito un'uscita precisa"
 
@@ -1859,17 +1860,21 @@ msgstr ""
 msgid "That invite no longer exists."
 msgstr ""
 
-#: app/routers/shelf_fill.py:22
+#: app/routers/shelf_fill.py:23
 msgid "Shelf location no longer exists"
 msgstr "La posizione dello scaffale non esiste più"
 
-#: app/routers/shelf_fill.py:73
+#: app/routers/shelf_fill.py:74
 msgid "Item no longer exists"
 msgstr "L'elemento non esiste più"
 
-#: app/routers/shelf_fill.py:267
+#: app/routers/shelf_fill.py:268
 msgid "Enter or scan a barcode"
 msgstr "Scrivi o scansiona un codice a barre"
+
+#: app/routers/shelf_fill.py:427
+msgid "Scan the disc's barcode again"
+msgstr ""
 
 #: app/routers/store.py:44
 msgctxt "item"
@@ -4530,7 +4535,7 @@ msgstr "Tag predefiniti, es. Ricettario; Autografato"
 #: app/templates/fragments/audit_report.html:118
 #: app/templates/fragments/board_game_search_results.html:48
 #: app/templates/fragments/book_search_results.html:31
-#: app/templates/fragments/dvd_search_results.html:29
+#: app/templates/fragments/dvd_search_results.html:54
 #: app/templates/fragments/game_search_results.html:31
 #: app/templates/fragments/music_scan_choices.html:30
 #: app/templates/fragments/settings/library.html:178
@@ -6558,7 +6563,7 @@ msgstr "Nessun gioco da tavolo trovato. Prova un altro titolo."
 
 #: app/templates/fragments/board_game_search_results.html:63
 #: app/templates/fragments/book_search_results.html:48
-#: app/templates/fragments/dvd_search_results.html:43
+#: app/templates/fragments/dvd_search_results.html:83
 #: app/templates/fragments/game_search_results.html:45
 #: app/templates/fragments/scan_result.html:105
 #: app/templates/fragments/scan_result.html:289
@@ -6673,7 +6678,25 @@ msgstr "Carica"
 msgid "Remove cover"
 msgstr "Rimuovi copertina"
 
-#: app/templates/fragments/dvd_search_results.html:38
+#: app/templates/fragments/dvd_search_results.html:17
+msgid "Choose the matching film below"
+msgstr ""
+
+#: app/templates/fragments/dvd_search_results.html:18
+msgid "choose film"
+msgstr ""
+
+#: app/templates/fragments/dvd_search_results.html:19
+#, python-format
+msgid "Which film is barcode %(upc)s?"
+msgstr ""
+
+#: app/templates/fragments/dvd_search_results.html:70
+#, python-format
+msgid "File as \"%(title)s\" without details"
+msgstr ""
+
+#: app/templates/fragments/dvd_search_results.html:78
 #, python-format
 msgid "No movies found for \"%(query)s\". Try a different search."
 msgstr "Nessun film trovato per \"%(query)s\". Prova una ricerca diversa."

@@ -25,13 +25,13 @@ from app.services import (
     musicbrainz,
     provider_result,
     romm_records,
-    tmdb,
     upcitemdb,
 )
 from tests.conftest import _assert_ownership_partition, _insert_item
 from tests.test_komga_records import _candidate as _komga_candidate
 from tests.test_reading_imports import GOODREADS_HEADER, _gr_row, _post_csv
 from tests.test_romm_records import _candidate as _romm_candidate
+from tests.test_scan_upc_enrichment import _stub_tmdb_search
 
 DVD_UPC = "085391163121"
 GOODFELLAS = (
@@ -104,7 +104,7 @@ class TestFilmUpcWishlistMode:
 
         async def _lookup_by_title(query, key, client):
             return provider_result.no_match("tmdb")
-        monkeypatch.setattr(tmdb, "lookup_by_title", _lookup_by_title)
+        _stub_tmdb_search(monkeypatch, _lookup_by_title)
         _set_tmdb_key(monkeypatch)
 
         resp = editor_client.post(

@@ -24,11 +24,13 @@ would silently stop landing (GOTCHAS G37).
 """
 
 import logging
+import re
 from collections.abc import Callable
+from dataclasses import dataclass, field
 
 import httpx
 
-from app.services import covers, igdb, provider_result, tmdb
+from app.services import covers, igdb, provider_result, title_match, tmdb, upcitemdb
 
 logger = logging.getLogger(__name__)
 
@@ -117,7 +119,7 @@ async def lookup_by_title(
     the UPC game scan. A non-`found` result is returned as it stands and
     `accept` is not called on it. If `accept` raises, the result is
     `transport_failed`, like any other exception below. The TMDb branch
-    ignores `accept`.
+    ignores `accept`; the UPC film scan uses `film_ladder` instead.
 
     **Log outcomes and titles, never a URL** (GOTCHAS G76). TMDb's v3 key
     travels as `?api_key=` in the query string, and only the `httpx` logger
@@ -172,3 +174,99 @@ async def lookup_by_title(
     # title-only, not 500 a bulk confirm.
     logger.warning("No lookup branch for metadata provider %s — filing title only", provider)
     return provider_result.no_match(provider)
+
+
+# A bracketed year on the RAW barcode title ("Appleseed (2004) [DVD]").
+# `clean_title` strips brackets, so this must run on the raw title.
+_BRACKET_YEAR = re.compile(r"[\[(]((?:19|20)\d{2})[\])]")
+
+
+@dataclass(frozen=True)
+class FilmMatch:
+    """What `film_ladder` decided.
+
+    `result` is the record `enrich_status` projects from. `pick` is the one
+    film to file, or None. `choices` is the films for the choice card,
+    agreeing ones first. `query` is the rung that answered, or None.
+    """
+
+    result: provider_result.ProviderResult
+    pick: dict | None = None
+    choices: list[dict] = field(default_factory=list)
+    query: str | None = None
+
+
+def select_film(
+    results: list[dict], whole_title: str, raw_title: str,
+) -> tuple[dict | None, list[dict]]:
+    """Pure. Pick the one film whose title is `whole_title`, whole (#252).
+
+    `whole_title` is the whole cleaned title, never the rung. Exactly one
+    agreeing candidate is the pick. Two or more are a pick only when
+    `raw_title` carries exactly one bracketed 4-digit year and exactly one
+    agreeing candidate has that `publish_year`. Choices are the agreeing
+    candidates, then the rest, in TMDb's order.
+    """
+    agreeing = [r for r in results if title_match.film_title_agrees(r.get("title"), whole_title)]
+    # A film whose whole title is the barcode's outranks one that agrees only
+    # by dropping its ": subtitle" (test drive #252: "Goodfellas" also
+    # matched "GoodFellas: Behind Closed Doors", a documentary).
+    exact = [r for r in agreeing if title_match.film_title_equal(r.get("title"), whole_title)]
+    if exact:
+        agreeing = exact
+    rest = [r for r in results if not any(r is a for a in agreeing)]
+    choices = agreeing + rest
+    pick = None
+    if len(agreeing) == 1:
+        pick = agreeing[0]
+    elif len(agreeing) > 1:
+        years = _BRACKET_YEAR.findall(upcitemdb._STARRED.sub(" ", raw_title or ""))
+        if len(years) == 1:
+            same = [r for r in agreeing if r.get("publish_year") == int(years[0])]
+            if len(same) == 1:
+                pick = same[0]
+    if pick is not None:
+        choices = [pick] + [r for r in choices if r is not pick]
+    return pick, choices
+
+
+async def film_ladder(
+    queries: list[str],
+    raw_title: str,
+    client: httpx.AsyncClient,
+    *,
+    api_key: str,
+) -> FilmMatch:
+    """Walk the film search ladder and decide which film, if any, to file.
+
+    Each rung is a `tmdb.search_movies` call for the whole first page
+    (`limit=None`). The ladder stops at the **first rung whose search is
+    `found`**, whether or not a film agrees. `rejected`, `rate_limited` and
+    `transport_failed` stop it with that record, as `items_common._first_hit`
+    does. Every rung missing folds to `provider_result.combine`.
+
+    Agreement is always against `queries[0]`, the whole cleaned title, never
+    the rung that answered (#252). **The payload of `result` on a hit is the
+    rung's list**, unwrapped once into `pick` / `choices` here (G45). Callers
+    read `pick` and `choices`, never `result.payload`. Never raises.
+    """
+    whole_title = queries[0] if queries else ""
+    results = []
+    for query in queries:
+        try:
+            result = await tmdb.search_movies(query, api_key, client, limit=None)
+        except Exception:
+            # No exc_info: an httpx error can carry the URL, and a v3 key
+            # rides in its query string (G76).
+            logger.debug("TMDb film rung raised for %s", query)
+            result = provider_result.transport_failed("tmdb")
+        if result.found and result.payload:
+            pick, choices = select_film(list(result.payload), whole_title, raw_title)
+            return FilmMatch(result=result, pick=pick, choices=choices, query=query)
+        if result.found:
+            # G45: a `found` carrying nothing is the miss it is.
+            result = provider_result.no_match("tmdb", status=result.status)
+        results.append(result)
+        if result.outcome in ("rejected", "rate_limited", "transport_failed"):
+            return FilmMatch(result=result)
+    return FilmMatch(result=provider_result.combine(results, provider="ladder"))

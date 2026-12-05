@@ -8,7 +8,7 @@ may change; these rows may not.
 
 import pytest
 
-from app.services.title_match import game_title_agrees, titles_agree, titles_match_exactly
+from app.services.title_match import film_title_agrees, game_title_agrees, titles_agree, titles_match_exactly
 
 
 # Matrix row label -> (row title, catalog title, must accept).
@@ -306,3 +306,52 @@ class TestGameTitleAgrees:
 
     def test_intake_guard_is_not_widened(self):
         assert titles_match_exactly("Doctors & Nurses", "Doctors and Nurses") is False
+
+
+class TestFilmTitleAgrees:
+    """#252: a TMDb film is accepted only when its title is the whole title."""
+
+    @pytest.mark.parametrize(
+        "candidate, query",
+        [
+            ("Appleseed", "Appleseed"),
+            ("Fast & Furious", "Fast and Furious"),
+            ("Rocky II", "Rocky 2"),
+            ("Amélie", "Amelie"),
+            # the query has no subtitle, so the candidate's subtitle is ignored
+            ("Star Wars: A New Hope", "Star Wars"),
+            # a listing that wrote the apostrophe as a space (test-drive Obs. 1)
+            ("Big Momma's House", "Big Momma s House"),
+            ("Ocean's Eleven", "Oceans Eleven"),
+        ],
+    )
+    def test_agrees(self, candidate, query):
+        assert film_title_agrees(candidate, query) is True
+
+    @pytest.mark.parametrize(
+        "candidate, query",
+        [
+            ("Aliens", "Alien"),
+            ("Alien", "Alien: Covenant"),
+            ("Alien: Covenant", "Alien: Resurrection"),
+            ("The Matrix Reloaded", "The Matrix"),
+        ],
+    )
+    def test_refuses(self, candidate, query):
+        assert film_title_agrees(candidate, query) is False
+
+    @pytest.mark.parametrize(
+        "candidate, query",
+        [("", ""), ("Alien", ""), ("", "Alien"), (None, "Alien"), ("Alien", None), (1, 2)],
+    )
+    def test_fails_closed(self, candidate, query):
+        assert film_title_agrees(candidate, query) is False
+
+
+
+def test_a_lone_s_joins_only_the_word_before_it():
+    """The film key joins a lone "s" onto the token before it, nothing more."""
+    from app.services import title_match
+    assert title_match._film_key("Big Momma s House") == "big mommas house"
+    assert title_match._film_key("s Club 7") == "s club 7"  # nothing before it
+    assert not film_title_agrees("Big Mommas House", "Big Momma s")

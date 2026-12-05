@@ -371,6 +371,18 @@ def musicbrainz_url() -> str:
     return os.environ.get("SHELF_MUSICBRAINZ_URL") or MUSICBRAINZ_URL_DEFAULT
 
 
+TMDB_URL_DEFAULT = "https://api.themoviedb.org/3"
+
+
+def tmdb_url() -> str:
+    """The TMDb API root: `SHELF_TMDB_URL`, else the public one.
+
+    For the test suite only (E2E points it at the local stub); leave it unset
+    in production. Read at call time, so a test can set it after import.
+    """
+    return os.environ.get("SHELF_TMDB_URL") or TMDB_URL_DEFAULT
+
+
 def coverart_url() -> str:
     """The Cover Art Archive root: `SHELF_COVERART_URL`, else the public one."""
     return os.environ.get("SHELF_COVERART_URL") or COVERART_URL_DEFAULT

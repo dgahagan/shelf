@@ -6,6 +6,50 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.110.0] - 2026-12-05
+
+A scanned DVD or Blu-ray was often filed with the wrong film, or with only
+the seller's listing title and no cover. Shelf searched TMDb with shorter and
+shorter versions of the listing title and filed whatever came back first, so
+*Appleseed* could become any of several films of that name. Now a scanned
+film is filed with TMDb's details only when its title really is the disc's
+title, and you choose when it could be more than one film
+([#252](https://github.com/dgahagan/shelf/issues/252)).
+
+### Added
+
+- **Choose the film when a barcode could be more than one.** When several
+  films share the disc's title, or TMDb finds none whose title matches it
+  exactly, the scan shows a list of films and files nothing until you pick
+  one. The pick keeps the barcode, the location, your default tags and
+  status. The last button, **File as "…" without details**, files the disc
+  under its listing title when none of the films is right. It works in
+  Wishlist mode and in Shelf Fill, where the pick is shelved at the next
+  position like any other scan. See
+  [Scanning](docs/user-guide/scanning.md#media-types).
+- **Films get their director and runtime.** A film filed from a scan, a
+  pick or the TMDb title search now records its director (shown as the
+  creator) and its running time. If TMDb cannot give the details at that
+  moment, the film is still filed from the search result.
+
+### Changed
+
+- **A film is filed automatically only on a whole-title match.** "Close" is
+  not enough: *Aliens* is not *Alien*, and a shortened search such as
+  `The Matrix` never files *The Matrix* for a *The Matrix Reloaded* disc.
+  A bracketed year on the listing, such as `(2004)`, picks between films of
+  the same name. Some discs that used to be filed at once now ask; the right
+  film is one tap away, and nothing wrong is filed.
+- **Seller wording is ignored when searching.** `Sealed`, `Brand New`,
+  `Still Sealed`, `Factory Sealed` and `**starred**` emphasis no longer
+  reach the search. For a disc, only the listing's title is used, not the
+  genre words some listings add after it, so a title-only filing stores
+  `Goodfellas` rather than `Goodfellas Feature Thriller Drama …`.
+- **A film picked from a scan is matched to your shelf by its barcode, not
+  its title.** Picking the same disc again answers "Already in collection",
+  while a different film of the same name, such as a remake on its own
+  disc, is filed beside it.
+
 ## [0.109.0] - 2026-12-05
 
 A scanned CD was filed under the seller's listing title, such as
@@ -7392,6 +7436,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.110.0]: https://github.com/dgahagan/shelf/releases/tag/v0.110.0
 [0.109.0]: https://github.com/dgahagan/shelf/releases/tag/v0.109.0
 [0.108.0]: https://github.com/dgahagan/shelf/releases/tag/v0.108.0
 [0.107.0]: https://github.com/dgahagan/shelf/releases/tag/v0.107.0

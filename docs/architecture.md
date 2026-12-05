@@ -1636,7 +1636,8 @@ title names console hardware. `detect._is_hardware_title` requires a member of
 what keeps `Console Wars` and `Air Traffic Controller` out — a hardware word
 alone is a film title. Such a
 scan resolves to `dvd` like any other unrecognised disc, so the provider map
-above would happily send it to TMDb; `_scan_upc` declines instead, because the
+above would happily send it to TMDb; the film tail
+(`items_film_scan.scan_film`) declines instead, because the
 `search_queries` ladder's shortest rung for `PlayStation 5 Console` is
 `PlayStation`, and TMDb answers that with a confident match for an unrelated
 film (`G46` — missing enrichment is recoverable, wrong enrichment is not). The
@@ -1746,6 +1747,46 @@ only a candidate whose whole title agrees with the barcode's
 (`title_match.game_title_agrees`). When none agrees it files the game
 title-only under the title field. "First hit wins" therefore no longer holds
 on the game path: the first *agreeing* candidate wins.
+
+The film path no longer takes the first hit either. `_scan_upc` hands
+everything that files like a film to `routers/items_film_scan.py`
+(`scan_film`), below the video-game fork: the hardware decline, the
+no-provider types and the TMDb ladder. Its rungs are
+`upcitemdb.film_queries`: `search_queries` over the retail title's first
+field (split on `_FIELD_BREAK`, as `game_title_fields` does), because listings
+append genre words after a double space. The ladder is
+`title_lookup.film_ladder`. It asks `tmdb.search_movies` for each rung's whole
+first page and stops at the **first rung with results**, whether or not any of
+them agrees. `title_lookup.select_film` then applies
+`title_match.film_title_agrees`, which compares each candidate with
+`queries[0]`, the whole cleaned title, **never the rung that answered**: a
+short rung can be another film's whole title (`The Matrix` is a rung of `The
+Matrix Reloaded`). Agreement is key equality (`_film_key`: `_game_key`, with a lone `s` joined
+onto the word before it, since listings write *Momma's* as `Momma s`), not a
+similarity score, because
+*Aliens* scores close to *Alien*. A query with no `:` also agrees with the part
+of a candidate before its first `:`, because retail listings drop subtitles;
+when any candidate's whole title is equal (`film_title_equal`), only those
+count, so `Goodfellas` does not tie with *GoodFellas: Behind Closed Doors*.
+Exactly one agreeing film is filed; several agreeing films are narrowed by a
+single bracketed year on the raw retail title (`(2004)`), read before
+`clean_title` strips brackets. Anything else renders the `film_choice` card
+(`fragments/dvd_search_results.html` with `from_scan`) and files nothing,
+for the same reason the music path's choice card does (`G46`, `G74`). The
+card lists agreeing films first, and its last button files `queries[0]` with
+no TMDb id. A picked film gets `tmdb.movie_details` (`/movie/{id}` with
+credits), which fills `authors` from the directors and `duration_mins` from
+the runtime. A details failure keeps the search hit's own fields and adds no
+notice: the film itself was found. The card's **Add** posts to `POST
+/api/dvds/add`, which with a barcode calls `items_film_scan.pick_film` and so
+dedupes on the barcode like any scan; from Shelf Fill it posts to `POST
+/api/shelf-fill/film-pick`, which calls the same function and then places the
+item, so the pick keeps its shelf position. `/api/dvds/add` with no barcode
+(the title search) also stores director and runtime from `movie_details`.
+Seller condition wording (`Sealed`, `Brand New`, `Still Sealed`, `Factory
+Sealed`, and `**starred**` emphasis) is in `upcitemdb.clean_title`'s noise
+list, so it never reaches a rung; bare `New` is not, or it would eat *New
+Moon*.
 TMDb accepts either credential type: a 32-hex v3 API Key authenticates as a
 query parameter, anything else as a Bearer token, decided in one helper that
 the Settings key test shares. A credential rejection is distinguishable from
@@ -2640,6 +2681,9 @@ item that already exists (lend, return, move, lookup, quick-rate; Inventory
 has its own module, `scan_inventory.py`, since 0.70.0) as plain handlers taking everything but the database and the scan log as arguments;
 `services/item_merge.py` is the same shape for merge. Split on 2026-09-07, when
 two independent changes together pushed the module past the cap.
+`items_film_scan.py` is a third of this shape: the film tail of the UPC scan,
+moved out of `items_common.py` at that module's own size cap. It declares no
+router; `/api/dvds/add` and `/api/shelf-fill/film-pick` call its `pick_film`.
 
 `reparent_children` moves every child record of the merged-away row onto the
 kept one before the `DELETE`, because each child table is `ON DELETE CASCADE`.
@@ -3164,8 +3208,13 @@ music scan in E2E asks the stub rather than MusicBrainz or Cover Art Archive.
 Both serial paths answer404, so a977 scan in E2E degrades to the manual-title
 card rather than reaching either provider. Dedicated tests use synthetic local
 journal envelopes for success and verify dispatch under a URL prefix too.
-TMDb and IGDB need no equivalent: they are
-credential-gated and skip cleanly when no key is configured.
+`SHELF_TMDB_URL` is in that block as well, and the stub answers TMDb's search
+and movie-details paths from recorded fixtures with invented titles and no
+posters. No shared E2E server has a TMDb key (`TMDB_API_KEY` is cleared from
+the inherited environment), so every other DVD scan stays credential-gated;
+`tests/e2e/test_scan_film.py` boots its own server with a key to drive the
+film scan against the stub. IGDB needs no equivalent: it is credential-gated
+and skips cleanly when no credentials are configured.
 
 **The `live` marker and `tests/contract/`.** A test that really does call a
 third party is marked `live` and lives in `tests/contract/`, which every

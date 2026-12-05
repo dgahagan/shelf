@@ -1,0 +1,20 @@
+{
+  "id": 920001,
+  "title": "Lantern Harbor Chronicle",
+  "overview": "An invented harbor drama.",
+  "release_date": "1994-05-06",
+  "runtime": 117,
+  "poster_path": null,
+  "credits": {
+    "crew": [
+      {
+        "name": "Odalys Verrimont",
+        "job": "Director"
+      },
+      {
+        "name": "Tobin Quillfeather",
+        "job": "Producer"
+      }
+    ]
+  }
+}

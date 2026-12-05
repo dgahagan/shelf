@@ -12,7 +12,7 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit"
 
-#: static/js/app.js:75 static/js/app.js:118 static/js/app.js:128
+#: static/js/app.js:77 static/js/app.js:120 static/js/app.js:130
 #: static/js/browse.js:31
 msgid "Done"
 msgstr "Fatto"
@@ -976,22 +976,26 @@ msgid "Choose the matching release below"
 msgstr ""
 
 #: static/js/scan.js:494
+msgid "Choose the matching film below"
+msgstr ""
+
+#: static/js/scan.js:495
 msgid "Choose the matching book below"
 msgstr "Scegli il libro corrispondente qui sotto"
 
-#: static/js/scan.js:494
+#: static/js/scan.js:495
 msgid "Type the five digits below"
 msgstr "Scrivi le cinque cifre qui sotto"
 
-#: static/js/scan.js:503
+#: static/js/scan.js:504
 msgid "done"
 msgstr "fatto"
 
-#: static/js/scan.js:514 static/js/shelf-fill.js:138
+#: static/js/scan.js:515 static/js/shelf-fill.js:138
 msgid "error"
 msgstr "errore"
 
-#: static/js/scan.js:514 static/js/shelf-fill.js:138
+#: static/js/scan.js:515 static/js/shelf-fill.js:138
 msgid "Scan failed"
 msgstr "Scansione non riuscita"
 

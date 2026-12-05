@@ -53,6 +53,26 @@ def musicbrainz_barcode_calls(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def tmdb_details_calls(monkeypatch):
+    """Keep the unit suite offline for TMDb film details (plan issue-252).
+
+    Answers `no_match` and records each `tmdb_id` in the returned list. A test
+    wanting an answer patches over it with
+    `monkeypatch.setattr(tmdb, "movie_details", ...)`.
+    """
+    from app.services import provider_result, tmdb
+
+    calls: list = []
+
+    async def _stub(tmdb_id, api_key, client, **kwargs):
+        calls.append(tmdb_id)
+        return provider_result.no_match("tmdb")
+
+    monkeypatch.setattr(tmdb, "movie_details", _stub)
+    return calls
+
+
+@pytest.fixture(autouse=True)
 def _isolated_db(tmp_path, monkeypatch):
     """Redirect all DB and filesystem operations to a temp directory."""
     data_dir = tmp_path / "data"
@@ -97,6 +117,7 @@ def _isolated_db(tmp_path, monkeypatch):
     monkeypatch.delenv("SHELF_ISSN_PORTAL_URL", raising=False)
     monkeypatch.delenv("SHELF_MUSICBRAINZ_URL", raising=False)
     monkeypatch.delenv("SHELF_COVERART_URL", raising=False)
+    monkeypatch.delenv("SHELF_TMDB_URL", raising=False)
     # Nor one that sets the translated UI: a shell exporting `off` would fail
     # tests/test_i18n.py, which proves the default.
     monkeypatch.delenv("SHELF_I18N", raising=False)

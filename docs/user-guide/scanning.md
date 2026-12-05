@@ -176,7 +176,8 @@ pre-ISBN books, retro game cartridges, discs with a scuffed UPC:
 - **Books** — Open Library search; pick an edition from the results and add
   it directly. The preferred language set in Settings → Library → Collection
   ranks matching editions first.
-- **Movies** — TMDb title search (needs a TMDb key).
+- **Movies** — TMDb title search (needs a TMDb key). A film you add gets its
+  director and runtime too.
 - **Video games** — IGDB title search (needs IGDB credentials); filter by
   platform for "Super Mario Bros." ambiguity. The same goes for scanning:
   choose the platform **before** you scan, and Shelf searches only that
@@ -356,15 +357,43 @@ the 'DVD / Blu-ray' hint to Book."* If it could not tell, it says that too
 rather than claiming a detection it did not make.
 
 A UPC scan brings back a synopsis, a year and cover art when TMDb (discs) or
-IGDB (games) is configured. A music barcode is looked up on MusicBrainz,
+IGDB (games) is configured. A disc also gets its director and runtime. A music
+barcode is looked up on MusicBrainz,
 which needs no key (more on that below). Barcode databases store retail shelf
 titles rather than film or game titles — `Goodfellas [DVD]  Feature Thriller Drama …` — so
-Shelf strips format tags, platform suffixes and edition wording.
+Shelf strips format tags, platform suffixes and edition wording. It also
+ignores seller wording such as `Sealed`, `Brand New`, `Still Sealed`,
+`Factory Sealed` and anything in `**starred**` emphasis. For a disc it reads
+only the title's first part, so the genre words some listings add after it
+(`Feature Thriller Drama …`) are not taken for the film's title, and a
+listing that writes `Momma s` for *Momma's* still matches.
 
 For a disc, if that still finds nothing it retries with progressively shorter
 versions of the title. It stops short of searching a single short word,
 because a one-word search comes back with a *different* film rather than
-nothing.
+nothing. It stops at the first search that finds any films.
+
+**A disc is filed with TMDb's details only when the film's title is the
+barcode's whole title.** "Close" is not enough: *Aliens* is not *Alien*. A
+shorter search does not change this. If only the shortened `The Matrix` finds
+anything, it still does not match a *The Matrix Reloaded* barcode. A barcode
+title with no subtitle also matches a film with one, so `Star Wars` matches
+*Star Wars: A New Hope*. When several films share the title, a year in
+brackets on the barcode title, such as `(2004)`, picks between them.
+
+When Shelf cannot tell which film it is, it files nothing yet. This happens
+when several films share the title, or when TMDb found only films whose titles
+do not match. The card lists the films, the matching ones first, each with an
+**Add** button. Choose the one in your hand. If none is right, the last button,
+**File as "…" without details**, files the disc under its barcode title. The
+item you add keeps the barcode, the location and any tags you set before the
+scan. The list works the same way in Wishlist mode and in
+[Shelf Fill](shelf-fill.md), where the film you choose also gets its place on
+the shelf.
+
+Director and runtime come from a second TMDb request. If that request fails,
+the film is still filed with the title, synopsis, year and cover from the
+search.
 
 A game is matched more strictly, and it is never shortened. Shelf searches
 IGDB for the barcode's title as it stands, and again with the brand, platform

@@ -4,9 +4,10 @@ import re
 
 import httpx
 
+from app import config
 from app.services import outbound, provider_result
 
-TMDB_SEARCH_URL = "https://api.themoviedb.org/3/search/movie"
+TMDB_SEARCH_URL = f"{config.TMDB_URL_DEFAULT}/search/movie"
 TMDB_IMAGE_ROOT = "https://image.tmdb.org/t/p"
 # Kept as its own constant — app/services/covers.py's cover-allowlist comment
 # names it by this name, and callers that only ever wanted the default poster
@@ -39,6 +40,11 @@ def _auth(api_key: str) -> tuple[dict, dict]:
     return {}, {"Authorization": f"Bearer {api_key}"}
 
 
+def _search_url() -> str:
+    """The search endpoint under the current base URL (read at call time)."""
+    return f"{config.tmdb_url()}/search/movie"
+
+
 def image_url(file_path: str, size: str = "w500") -> str:
     """Build a full TMDb image URL from a `file_path` (e.g. `/abc.jpg`) and a
     size token (e.g. `w500`, `original`). `file_path` carries TMDb's leading
@@ -67,7 +73,7 @@ async def lookup_by_title(
     try:
         resp = await outbound.fetch(
             client, "GET",
-            TMDB_SEARCH_URL,
+            _search_url(),
             params={"query": title, **extra_params},
             headers=headers,
             timeout=10,
@@ -85,7 +91,7 @@ async def lookup_by_title(
             return provider_result.no_match("tmdb", status=resp.status_code)
         movie = results[0]
         cover_url = image_url(movie["poster_path"]) if movie.get("poster_path") else None
-        year = movie.get("release_date", "")[:4]
+        year = (movie.get("release_date") or "")[:4]
         return provider_result.found("tmdb", {
             "title": movie.get("title", ""),
             "description": movie.get("overview"),
@@ -97,7 +103,8 @@ async def lookup_by_title(
 
 
 async def search_movies(
-    query: str, api_key: str, client: httpx.AsyncClient, limit: int = 10,
+    query: str, api_key: str, client: httpx.AsyncClient,
+    limit: int | None = 10,
 ) -> provider_result.ProviderResult:
     """Search TMDb by title, returning a `ProviderResult` (`provider="tmdb"`)
     whose payload is a **list** of movie dicts — unlike `lookup_by_title`,
@@ -111,12 +118,15 @@ async def search_movies(
     parsed movie list is empty or for any other non-200 that is not a 5xx (a 5xx is
     `transport_failed` carrying its status), and `found` for a
     200 with at least one movie — payload the `list[dict]` built below.
+
+    `limit=None` returns the whole page unsliced; an int keeps the first
+    `limit` results.
     """
     extra_params, headers = _auth(api_key)
     try:
         resp = await outbound.fetch(
             client, "GET",
-            TMDB_SEARCH_URL,
+            _search_url(),
             params={"query": query, **extra_params},
             headers=headers,
             timeout=10,
@@ -129,14 +139,16 @@ async def search_movies(
         return classified
 
     try:
-        results = resp.json().get("results", [])[:limit]
+        results = resp.json().get("results", [])
+        if limit is not None:
+            results = results[:limit]
         movies = []
         for movie in results:
             title = movie.get("title")
             if not title:
                 continue
             cover_url = image_url(movie["poster_path"]) if movie.get("poster_path") else None
-            year = movie.get("release_date", "")[:4]
+            year = (movie.get("release_date") or "")[:4]
             movies.append({
                 "tmdb_id": movie.get("id"),
                 "title": title,
@@ -147,6 +159,62 @@ async def search_movies(
         if not movies:
             return provider_result.no_match("tmdb", status=resp.status_code)
         return provider_result.found("tmdb", movies, status=resp.status_code)
+    except Exception:
+        return provider_result.no_match("tmdb", status=resp.status_code)
+
+
+async def movie_details(
+    tmdb_id: int, api_key: str, client: httpx.AsyncClient,
+) -> provider_result.ProviderResult:
+    """Fetch one film's details (director, runtime) from TMDb (`provider="tmdb"`).
+
+    Calls `/movie/{id}` with `append_to_response=credits`. `found`'s payload is
+    a **dict**: `tmdb_id`, `title`, `description`, `publish_year`, `cover_url`,
+    `duration_mins` (`runtime` when a positive int, else `None`) and
+    `directors` (crew with `job == "Director"` joined by ", ", else `None`).
+
+    Failure contract, every exit: a non-int (or bool) or non-positive `tmdb_id`
+    is `no_match` with no request made; 401/403 is `rejected`; 429 is
+    `rate_limited`; a 5xx is `transport_failed` carrying its status; any other
+    non-200 (404 included) is `no_match`; a parse error is `no_match`; any
+    exception from the request is `transport_failed`. A failure never stops the
+    caller filing the search hit's own fields. Logs nothing: the v3 key rides
+    in the query string, so neither URL nor params may reach a log line.
+    """
+    if not isinstance(tmdb_id, int) or isinstance(tmdb_id, bool) or tmdb_id <= 0:
+        return provider_result.no_match("tmdb")
+    extra_params, headers = _auth(api_key)
+    try:
+        resp = await outbound.fetch(
+            client, "GET",
+            f"{config.tmdb_url()}/movie/{tmdb_id}",
+            params={"append_to_response": "credits", **extra_params},
+            headers=headers,
+            timeout=10,
+        )
+    except Exception:
+        return provider_result.transport_failed("tmdb")
+
+    classified = provider_result.classify_response("tmdb", resp, auth_statuses=_AUTH_STATUSES)
+    if classified is not None:
+        return classified
+
+    try:
+        data = resp.json()
+        runtime = data.get("runtime")
+        duration = runtime if isinstance(runtime, int) and not isinstance(runtime, bool) and 0 < runtime < 10_000 else None
+        crew = (data.get("credits") or {}).get("crew") or []
+        names = [c["name"] for c in crew if c.get("job") == "Director" and c.get("name")]
+        year = (data.get("release_date") or "")[:4]
+        return provider_result.found("tmdb", {
+            "tmdb_id": tmdb_id,
+            "title": data.get("title", ""),
+            "description": data.get("overview"),
+            "publish_year": int(year) if year.isdigit() else None,
+            "cover_url": image_url(data["poster_path"]) if data.get("poster_path") else None,
+            "duration_mins": duration,
+            "directors": ", ".join(names) or None,
+        }, status=resp.status_code)
     except Exception:
         return provider_result.no_match("tmdb", status=resp.status_code)
 
@@ -173,7 +241,7 @@ async def search_posters(tmdb_id: int, api_key: str, client: httpx.AsyncClient, 
     try:
         resp = await outbound.fetch(
             client, "GET",
-            f"https://api.themoviedb.org/3/movie/{tmdb_id}/images",
+            f"{config.tmdb_url()}/movie/{tmdb_id}/images",
             params=extra_params,
             headers=headers,
             timeout=10,
@@ -211,7 +279,7 @@ async def test_key(api_key: str, client: httpx.AsyncClient) -> dict:
     try:
         resp = await outbound.fetch(
             client, "GET",
-            TMDB_SEARCH_URL,
+            _search_url(),
             params={"query": "The Matrix", **extra_params},
             headers=headers,
             timeout=10,
