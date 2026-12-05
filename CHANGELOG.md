@@ -6,6 +6,39 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.108.0] - 2026-12-04
+
+A share link lived until someone remembered to revoke it. A wishlist link
+handed out for one birthday kept working until revoked, and the Sharing card
+could not say who in a household had made which link. Share links can now
+expire, and each one says who made it.
+
+### Added
+
+- **Choose when a share link expires.** The Sharing card in Settings → Data
+  has a new **Expires** choice when you create a link: **Never** (the
+  default), 7 days, 30 days, 90 days or 1 year. Once it passes, the link
+  answers exactly like a revoked one, so whoever has the URL sees "Not
+  found", and its covers stop loading too. An expiry cannot be changed: to
+  give a link longer life, make a new one. See
+  [Sharing](docs/user-guide/sharing.md#properties).
+- **Each link says who made it and when it expires.** Every row in the
+  Sharing card shows the maker's name and, for an expiring link, its
+  expiry date and time in UTC. A link whose maker's account is deleted
+  keeps working and shows no name.
+
+### Changed
+
+- **Expired links stay listed until you revoke them.** An expired link is
+  marked **Expired** in the Sharing card and keeps its **Revoke** button, so
+  the card stays a record of what you handed out. Nothing deletes an expired
+  link on a timer.
+- **Turning Sharing off counts only live links.** The warning that names how
+  many links stop working no longer counts links that have already expired.
+- **Existing links are unchanged.** Links made before this release never
+  expire and show no maker. Two new columns are added on upgrade; there is
+  nothing to do.
+
 ## [0.107.0] - 2026-12-04
 
 A portable archive could reach the wrong library. Shelf wrote every archive
@@ -7310,6 +7343,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.108.0]: https://github.com/dgahagan/shelf/releases/tag/v0.108.0
 [0.107.0]: https://github.com/dgahagan/shelf/releases/tag/v0.107.0
 [0.106.0]: https://github.com/dgahagan/shelf/releases/tag/v0.106.0
 [0.105.0]: https://github.com/dgahagan/shelf/releases/tag/v0.105.0

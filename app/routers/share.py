@@ -2,7 +2,8 @@
 
 /share/<token> is the app's only intentionally unauthenticated page. It is
 GET-only, rate-limited, marked noindex, and renders a deliberately minimal
-field set — never locations, loans, valuations, notes, or ISBNs.
+field set — never locations, loans, valuations, notes, or ISBNs. A link may
+carry an expiry, after which it answers exactly as an unknown token does.
 """
 import secrets
 
@@ -19,6 +20,9 @@ from app.services import covers, lists
 router = APIRouter()
 
 SCOPES = ("wishlist", "collection")
+# The expiry choices: a fixed set of durations, computed server-side as a
+# SQLite modifier — never a timestamp from the client (design: no date picker).
+EXPIRY_CHOICES = {"": None, "7": "+7 days", "30": "+30 days", "90": "+90 days", "365": "+365 days"}
 # Items per share page, not a cap on the list: every item stays reachable by
 # Previous/Next. It bounds the size of each anonymous response, which is why it
 # is not a setting (#209) — a setting would make that size a function of the
@@ -46,15 +50,25 @@ def _not_found() -> HTMLResponse:
 
 
 def _link(db, token: str):
-    """The share link for `token`, or None — also None while Sharing is off.
+    """The share link for `token`, or None — also None while Sharing is off,
+    and None once the link has expired.
 
     With Sharing turned off, every token takes the unknown-token path: the
     same statement, so the same bytes. An anonymous visitor must not learn
-    that sharing exists and is off (the design's decision f).
+    that sharing exists and is off (the design's decision f). An expired link
+    takes the same path, through the same `if not link` branch in both
+    routes, so a visitor cannot tell expired, revoked, unknown and sharing-off
+    apart. Expiry is tested here, in the read, and never by a sweep: there is
+    no window in which an expired row still serves. `expires_at` is compared
+    on SQLite's clock, the same clock that wrote it.
     """
     if not features.feature_enabled("share"):
         return None
-    return db.execute("SELECT * FROM share_links WHERE token = ?", (token,)).fetchone()
+    return db.execute(
+        "SELECT * FROM share_links WHERE token = ? "
+        "AND (expires_at IS NULL OR expires_at > datetime('now'))",
+        (token,),
+    ).fetchone()
 
 
 def _scope_where(link) -> str:
@@ -158,19 +172,35 @@ async def share_cover(token: str, item_id: int):
 async def create_share_link(
     scope: str = Form("wishlist"),
     label: str = Form(""),
-    _=Depends(require_role("admin")),
+    expires_in: str = Form(""),
+    user=Depends(require_role("admin")),
     __=Depends(features.require_feature("share")),
 ):
     if scope not in SCOPES:
         return JSONResponse(
             {"ok": False, "message": i18n.gettext("Invalid share scope")}, status_code=400
         )
+    if expires_in not in EXPIRY_CHOICES:
+        return JSONResponse(
+            {"ok": False, "message": i18n.gettext("Invalid share expiry")}, status_code=400
+        )
+    modifier = EXPIRY_CHOICES[expires_in]
     token = secrets.token_urlsafe(16)
     with get_db() as db:
-        db.execute(
-            "INSERT INTO share_links (token, scope, label, household_id) VALUES (?, ?, ?, ?)",
-            (token, scope, label.strip()[:100] or None, household.scope_id(db)),
-        )
+        params = (token, scope, label.strip()[:100] or None, household.scope_id(db), user["id"])
+        if modifier is None:
+            # Never expires: NULL bound directly, not datetime('now', NULL).
+            db.execute(
+                "INSERT INTO share_links (token, scope, label, household_id, created_by, "
+                "expires_at) VALUES (?, ?, ?, ?, ?, NULL)",
+                params,
+            )
+        else:
+            db.execute(
+                "INSERT INTO share_links (token, scope, label, household_id, created_by, "
+                "expires_at) VALUES (?, ?, ?, ?, ?, datetime('now', ?))",
+                params + (modifier,),
+            )
     return RedirectResponse(url="/settings", status_code=303)
 
 

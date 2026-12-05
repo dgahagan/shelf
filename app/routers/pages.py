@@ -764,7 +764,10 @@ async def settings(request: Request, user=Depends(require_settings_access())):
                 "GROUP BY b.id ORDER BY b.name"
             ).fetchall()
             share_links = db.execute(
-                "SELECT * FROM share_links_live ORDER BY created_at DESC"
+                "SELECT s.*, (s.expires_at IS NOT NULL AND s.expires_at <= datetime('now')) "
+                "AS expired, COALESCE(NULLIF(u.display_name, ''), u.username) AS creator_name "
+                "FROM share_links_live s LEFT JOIN users u ON u.id = s.created_by "
+                "ORDER BY s.created_at DESC"
             ).fetchall()
             tags = tags_svc.list_tags_with_counts(db)
         ctx.update({

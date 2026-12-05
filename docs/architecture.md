@@ -344,8 +344,14 @@ be turned off.
 - **The share page is gated inline.** `/share/{token}` has no user, so a
   disabled Sharing feature takes the same statement as an unknown token and
   answers byte for byte like one: an anonymous visitor cannot tell that
-  sharing exists and is off. Its cover route, `/share/{token}/cover/{id}`, is
-  gated the same way and answers every miss with those same bytes. The `lend` and `return` scan modes refuse inside
+  sharing exists and is off. **An expired link takes the same path.**
+  `_link()` (`app/routers/share.py`) tests `expires_at` inside its one SQL
+  read, against SQLite's clock, the clock that wrote it. No sweep is
+  involved, so there is no window in which an expired row still serves.
+  Both anonymous routes read the link only through `_link()`, so an expired,
+  revoked, unknown or sharing-off token cannot be told apart. Its cover route,
+  `/share/{token}/cover/{id}`, is gated the same way and answers every miss
+  with those same bytes. The `lend` and `return` scan modes refuse inside
   `items_scan_modes.py` through the scan card's existing error arm.
 - **The registry lint** (`tests/test_features.py`) walks `app.routes` like the
   nav census: every route in a feature's module is gated by it or listed in
@@ -829,7 +835,10 @@ CASCADE`), `user_item_state` (one user's `reading_status`, `date_started`,
 role, and single-use invite links stored as a SHA-256 hash with `role`,
 `label`, `expires_at`, `used_at`, and `created_by`/`used_by`
 `ON DELETE SET NULL`), `settings` (k/v, secrets encrypted),
-`share_links`, `scan_log`, `game_platforms`, `valuation_history`,
+`share_links` (a public link's token, scope and library, plus an optional
+`expires_at`, past which `_link()` refuses it, and `created_by`
+`ON DELETE SET NULL`, where `NULL` means unknown or deleted; an expired row
+stays until revoked), `scan_log`, `game_platforms`, `valuation_history`,
 `price_history` (append-only list-price observations for wishlisted books,
 one row per lookup, a `NULL` price recording a miss),
 `cover_queue`, `lists` (named lists — one seeded row, `wishlist`) +
@@ -3183,7 +3192,7 @@ visitor reaches only the link's own scope, through
 `/share/{token}/cover/{id}`: the route looks the item up in `items_live` under
 the link's scope, serves the file the row names (never a path built from the
 URL), and answers every miss — out of scope, in Trash, private, no cover,
-unknown or revoked token, Sharing off — with the unknown-token bytes. Its
+unknown, revoked or expired token, Sharing off — with the unknown-token bytes. Its
 connection opens inside `public_scope()`, so `items_live` hides a private
 item whoever is signed in on that browser. It is exempt from
 the share limiter because a page holds up to 500 covers; the 128-bit token is

@@ -35,8 +35,18 @@ signed in.
   every cover.
 - **Revoke** any link from the same card; the URL dies immediately. Create a
   new one whenever you like.
+- When you create a link you can choose an expiry: **Never** (the default),
+  7 days, 30 days, 90 days or 1 year. An expired link answers exactly like a
+  revoked one, so whoever has the URL sees "Not found". An expiry cannot be
+  changed: to give a link longer life, make a new one.
+- The card lists every link you have not revoked, expired ones included.
+  An expired link is marked **Expired** and stays listed until you revoke it.
+  Each row says who made the link and when it expires, in UTC. A link made
+  before Shelf recorded its maker, or whose maker's account was deleted,
+  shows no name.
 - Links are live: the page reflects your library at view time, so a
-  wishlist link you sent in November is still right in December.
+  wishlist link you sent in November is still right in December, unless it
+  has expired.
 - A long list is split into pages of 500, with **Previous** and **Next**
   links above and below the covers. Every item is reachable from the one
   link, and the count at the top is the whole list, not the page. A page

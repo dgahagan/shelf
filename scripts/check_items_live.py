@@ -829,14 +829,16 @@ DIRECT_TABLES: frozenset[str] = frozenset(
 TENANT_READ_ALLOWLIST: dict[str, dict[str, dict[str, int]]] = {
     "share_links": {
         "app/routers/share.py": {
-            # _link — the token lookup. It runs before any household exists:
-            # an anonymous visitor has none until the link names it.
+            # _link — the token lookup, which also refuses an expired link.
+            # It runs before any household exists: an anonymous visitor has
+            # none until the link names it.
             # [class 4: an instance-wide number or lookup]
             "SELECT * FROM share_links WHERE token = ?": 1,
         },
         "app/features.py": {
             # _probe_share_links — the count behind the instance-wide Sharing
-            # toggle's "turning this off hides N links" note.
+            # toggle's "turning this off hides N links" note. It counts only
+            # links that have not expired.
             # [class 4: an instance-wide number or lookup]
             "SELECT COUNT(*) FROM share_links": 1,
         },

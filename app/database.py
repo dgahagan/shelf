@@ -770,6 +770,18 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
     (108, "Add borrowers user",
      "ALTER TABLE borrowers ADD COLUMN user_id INTEGER "
      "REFERENCES users(id) ON DELETE SET NULL"),
+    # Share-link expiry and creator. Both columns are nullable. A NULL
+    # expires_at means the link never expires. A NULL created_by means only
+    # that the creator is unknown or deleted, and nothing else (G146).
+    # Deleting the creator nulls created_by and leaves the link serving. In
+    # the MIGRATION_TABLES CREATE both lines sit after created_at and carry
+    # no inline SQL comment: bootstrap_sql_before's strip regexes stop at
+    # the first comma (G193).
+    (109, "Add share_links expiry",
+     "ALTER TABLE share_links ADD COLUMN expires_at TEXT"),
+    (110, "Add share_links creator",
+     "ALTER TABLE share_links ADD COLUMN created_by INTEGER "
+     "REFERENCES users(id) ON DELETE SET NULL"),
 )
 
 MIGRATION_TABLES = """
@@ -848,7 +860,9 @@ CREATE TABLE IF NOT EXISTS share_links (
     scope      TEXT NOT NULL DEFAULT 'wishlist',
     label      TEXT,
     household_id INTEGER NOT NULL DEFAULT 1,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    expires_at TEXT,
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL
 );
 
 CREATE TABLE IF NOT EXISTS valuation_history (

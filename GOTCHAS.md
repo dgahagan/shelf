@@ -5494,6 +5494,15 @@ print('OK')"
   with `copy_old`/`copy_new`), and the pre-pass asserts the new text is present
   before swapping it back. A new rebuild step that edits a copy without those
   attributes leaves every pre-`n` fixture built with the new key.
+- **The derivation defeats a "delete the migration entry" mutation.** Because
+  the strip list comes from `MIGRATIONS`, deleting entry `n` to prove an
+  upgrade test also stops the helper stripping that column, so the "legacy"
+  fixture already has it and the test fails on its precondition, not on the
+  missing column — red, but for the wrong reason (G31). A fixture that backs a
+  mutation of its own entry also strips the column lines by name (a no-op
+  while the entry exists), and a separate test pins the helper alone.
+  Evidence: `2e81bd4f` (2026-12-04, plan `share-links-expiry` T1,
+  `tests/test_share_links_migration.py::_bootstrap_sql_before_109`).
 - **Status:** documented. Not a lint candidate — which cutoff a fixture is
   claiming to represent is intent, not a grep.
 
@@ -7019,6 +7028,14 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   tests over-claim it. The #210 impl plan's T3 did exactly that; the plan
   review caught it before the run.
 - **Evidence:** plan-triage codex-R2, `ad426fc3` (2026-11-28).
+- **The converse trap: an expected 4xx is a console error.** A browser
+  `page.goto` that answers the 404 a test expects makes Chromium log a
+  `console` message of type `error` ("Failed to load resource"), so the same
+  test's empty-console assertion goes red. Check an expected miss with
+  `context.request.get(url)` (no document load), as
+  `tests/e2e/test_item_visibility.py` does, and attach the console/5xx
+  collectors only to the page that must be clean. Evidence: plan-review
+  codex-R3, `abd9f3d5` (2026-12-04, `tests/e2e/test_share.py`).
 - **Status:** documented. Lint candidate: a test whose docstring says "CSP" or
   "console" and calls only `assert_page_clean`.
 

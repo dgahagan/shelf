@@ -158,7 +158,7 @@ key material.
 - Checkout system — lend to borrowers and track who has what, with overdue badges and an optional daily reminder digest (ntfy/webhook), sent to whoever lent the item when they have their own notification URL, else to the server-wide URL for a library a server admin belongs to
 - Borrow requests — a viewer asks to borrow an item, with a note; an owner or member approves (recording the loan) or declines with a reply, and a Borrowing page shows each person their requests and loans across their libraries
 - Wishlist — a list of what you want, alongside your catalog; an item can also be neither owned nor wished for, keeping its reading history
-- Public share links — read-only wishlist or collection pages for gift ideas, revocable anytime; a link never shows an item marked private
+- Public share links — read-only wishlist or collection pages for gift ideas, revocable anytime, optionally expiring; a link never shows an item marked private
 - Goodreads, StoryGraph, LibraryThing, Libib & Audible (audible-cli or Libation) import — upload your export as-is (LibraryThing and Libib in beta); format auto-detected, covers fetched automatically, and Goodreads, StoryGraph and LibraryThing star ratings fill in where you have none
 - Custom tags — free-form tags (`signed`, `first-edition`, …) on the item and edit pages or applied in bulk from Browse, with a tag filter and an optional Tags column on Browse, a tag manager in Settings (rename, scope, delete, counts), and default tags for a scanning session on Scan, Shelf Fill or Photo Intake
 - Bulk editing — select items in Browse to move them, change type or status, add to or remove from the wishlist, set and clear series, add and remove a tag, or mark them private in one go

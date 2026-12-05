@@ -33,6 +33,13 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.108.0
+
+**Share links can expire, and each one records who made it.** Migrations
+109–110 add two empty columns to share links. Existing links never expire
+and show no maker. There is nothing to do. See
+[Sharing](user-guide/sharing.md#properties).
+
 ### After upgrading to 0.107.0
 
 **Each library's portable archive is kept apart from every other.** No

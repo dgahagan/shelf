@@ -273,6 +273,14 @@
             <div class="flex items-center gap-2 bg-shelf-bg rounded-lg px-4 py-2 flex-wrap" data-testid="share-link-row">
                 <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium {% if sl.scope == 'wishlist' %}bg-shelf-warning/90 text-black{% else %}bg-shelf-accent/80 text-white{% endif %} uppercase">{{ sl.scope }}</span>
                 <span class="text-sm">{{ sl.label or _('Untitled link') }}</span>
+                {% if sl.creator_name %}
+                <span class="text-xs text-shelf-muted wrap-anywhere" data-testid="share-link-creator">{{ _('by %(name)s', name=sl.creator_name) }}</span>
+                {% endif %}
+                {% if sl.expired %}
+                <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-error/20 text-shelf-error uppercase" data-testid="share-link-expired">{{ _('Expired') }}</span>
+                {% elif sl.expires_at %}
+                <span class="text-xs text-shelf-muted" data-testid="share-link-expiry">{{ _('Expires %(date)s', date=sl.expires_at[:16] ~ ' UTC') }}</span>
+                {% endif %}
                 <code class="text-xs text-shelf-muted truncate max-w-[220px]">{{ base_path }}/share/{{ sl.token }}</code>
                 {% if feature_on('share') %}
                 <div class="ml-auto flex items-center gap-2">
@@ -299,6 +307,13 @@
             <select name="scope" class="bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text">
                 <option value="wishlist">{{ _('Wishlist') }}</option>
                 <option value="collection">{{ _('Collection') }}</option>
+            </select>
+            <select name="expires_in" aria-label="{{ _('Expires') }}" data-testid="share-expires" class="bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text">
+                <option value="" selected>{{ _('Never') }}</option>
+                <option value="7">{{ _('7 days') }}</option>
+                <option value="30">{{ _('30 days') }}</option>
+                <option value="90">{{ _('90 days') }}</option>
+                <option value="365">{{ _('1 year') }}</option>
             </select>
             <input type="text" name="label" placeholder="Label (e.g. Dan's gift ideas)..." maxlength="100"
                    class="flex-1 min-w-[200px] bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">

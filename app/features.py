@@ -89,8 +89,12 @@ def _plural(n: int, word: str) -> str:
 def _probe_share_links() -> tuple[int, str]:
     from app.database import get_db
     with get_db() as db:
-        # No revoked or expiry column exists: every row is an active link.
-        n = db.execute("SELECT COUNT(*) FROM share_links").fetchone()[0]
+        # An expired link is already dead, so it is not counted: only links
+        # that would still serve stop working when Sharing is turned off.
+        n = db.execute(
+            "SELECT COUNT(*) FROM share_links "
+            "WHERE expires_at IS NULL OR expires_at > datetime('now')"
+        ).fetchone()[0]
     verb = "stops" if n == 1 else "stop"
     return n, f"{_plural(n, 'active share link')} {verb} working for the people you sent them to."
 
