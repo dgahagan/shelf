@@ -2,6 +2,14 @@ function coverDrop() {
     return {
         dragging: false,
         preview: false,
+        ownedPreview: '',
+        releasePreview() {
+            if (this.ownedPreview) URL.revokeObjectURL(this.ownedPreview);
+            this.ownedPreview = '';
+        },
+        destroy() {
+            this.releasePreview();
+        },
         handleDrop(e) {
             this.dragging = false;
             var file = e.dataTransfer.files[0];
@@ -9,12 +17,17 @@ function coverDrop() {
                 var dt = new DataTransfer();
                 dt.items.add(file);
                 this.$refs.coverInput.files = dt.files;
-                this.preview = URL.createObjectURL(file);
+                this.handleFile({target: this.$refs.coverInput});
             }
         },
         handleFile(e) {
             var file = e.target.files[0];
-            if (file) this.preview = URL.createObjectURL(file);
+            this.releasePreview();
+            this.preview = false;
+            if (file) {
+                this.ownedPreview = URL.createObjectURL(file);
+                this.preview = this.ownedPreview;
+            }
         }
     };
 }

@@ -6,6 +6,14 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Edit-page upload previews release replaced images.** Picking or dropping a
+  replacement no longer retains the previous browser object URL until the page
+  closes. Clearing the file selection restores the ordinary cover preview, and
+  removing the editor releases its final temporary URL. Upload-on-save and the
+  immediate **Use URL** action are unchanged.
+
 ## [0.110.0] - 2026-12-05
 
 A scanned DVD or Blu-ray was often filed with the wrong film, or with only
