@@ -2,7 +2,7 @@ from datetime import date, datetime, timedelta
 import json
 
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from app import browse_filters, features, i18n, nav
 from app.auth import require_role, require_server_admin, require_settings_access
@@ -37,6 +37,15 @@ from app.services import locations as location_svc
 from app.services.home_dashboard import dashboard_summary
 
 router = APIRouter()
+
+
+@router.get("/api/ui/cover-size-owner")
+async def cover_size_owner(request: Request, user=Depends(require_role("viewer"))):
+    """Confirm a restored Browse shell's owner; never read or save preferences."""
+    return JSONResponse(
+        {"account": str(user["id"]), "mount": request.scope.get("root_path", "")},
+        headers={"Cache-Control": "no-store", "Vary": "Cookie"},
+    )
 
 
 @router.get("/")

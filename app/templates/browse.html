@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ _('Browse') }} — Shelf{% endblock %}
+{% block html_attrs %} data-cover-size-account="{{ user.id|forceescape }}" data-cover-size-mount="{{ request.scope.get('root_path', '')|forceescape }}"{% endblock %}
 {% block content %}
 <div x-data="browsePage" data-initial-query="{{ initial_query or '' }}" class="flex flex-col">
     <!-- Bulk Action Bar. order-last + sticky, not fixed: it takes its own height in the
@@ -182,6 +183,9 @@
                     </button>
                 </div>
             </div>
+        </div>
+        <div x-show="viewMode === 'grid'" class="min-w-0 max-w-full no-print">
+            {% include "fragments/cover_size_control.html" %}
         </div>
         <!-- Filters: shown inline on large screens, collapsible on small -->
         <div class="flex items-center gap-2 sm:hidden">
@@ -436,4 +440,5 @@
 {# The list-view column set, declared once in app/browse_columns.py. #}
 <script type="application/json" id="browse-column-config">{{ browse_column_config() | tojson }}</script>
 <script src="{{ base_path }}/static/js/browse.js"></script>
+<script src="{{ base_path }}/static/js/cover-size.js"></script>
 {% endblock %}
