@@ -7,6 +7,7 @@ from typing import Callable, Sequence
 
 from app import household
 from app.config import DATABASE_PATH, COVERS_DIR
+from app.services import series_names
 
 logger = logging.getLogger(__name__)
 
@@ -2010,18 +2011,18 @@ def gc_orphaned_series_meta(db, *names: str | None) -> None:
     for name in names:
         if not name:
             continue
-        key = name.strip().casefold()
+        key = series_names.key(name)
         if not key or key in seen:
             continue
         seen.add(key)
         db.execute(
-            "DELETE FROM series_meta WHERE name = ? COLLATE NOCASE "
+            f"DELETE FROM series_meta WHERE {series_names.MATCH_SQL.format(col='name')} "
             "AND household_id = (SELECT household_id FROM temp._scope) "
             "AND NOT EXISTS ("
-            "SELECT 1 FROM items WHERE series_name = ? COLLATE NOCASE "
+            f"SELECT 1 FROM items WHERE {series_names.MATCH_SQL.format(col='series_name')} "
             "AND household_id = (SELECT household_id FROM temp._scope)"
             ")",
-            (name, name),
+            (key, key),
         )
 
 

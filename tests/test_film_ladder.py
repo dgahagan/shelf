@@ -366,3 +366,48 @@ async def test_a_bracketed_year_may_pick_a_page_2_film(monkeypatch):
     m = await ladder(["Appleseed"], "Appleseed (2004) [DVD]")
     assert m.pick is new
     assert m.choices[0] is new
+
+
+class _Reply:
+    """A TMDb reply as `outbound.fetch` returns it; `body=None` cannot be read as JSON."""
+
+    def __init__(self, status_code=200, body=None):
+        self.status_code = status_code
+        self._body = body
+        self.headers = {}
+
+    def json(self):
+        if self._body is None:
+            raise ValueError("not json")
+        return self._body
+
+
+def _page(films, total_pages=1):
+    return _Reply(200, {"results": [
+        {"id": f["tmdb_id"], "title": f["title"], "release_date": f"{f['publish_year']}-01-01"}
+        for f in films
+    ], "total_pages": total_pages})
+
+
+async def test_an_unreadable_page_2_through_the_real_client_files_nothing(monkeypatch):
+    """G31: drive the real `tmdb.search_movies`, so its parse exit is the one under test."""
+    from unittest.mock import AsyncMock
+    heat = film("Heat", 1995, tmdb_id=949)
+    fetch = AsyncMock(side_effect=[_page([heat], total_pages=2), _Reply(200, None)])
+    monkeypatch.setattr("app.services.outbound.fetch", fetch)
+    m = await ladder(["Heat"], "Heat [DVD]")
+    assert m.pick is None
+    assert [c["tmdb_id"] for c in m.choices] == [949]
+    assert m.result.outcome == "found"
+    assert fetch.await_count == 2
+
+
+async def test_an_unreadable_rung_1_through_the_real_client_stops_the_ladder(monkeypatch):
+    from unittest.mock import AsyncMock
+    fetch = AsyncMock(return_value=_Reply(200, None))
+    monkeypatch.setattr("app.services.outbound.fetch", fetch)
+    m = await ladder(["Heat", "Heat Heat"], "Heat [DVD]")
+    assert m.pick is None
+    assert m.result.outcome == "transport_failed"
+    assert m.result.status == 200
+    assert fetch.await_count == 1

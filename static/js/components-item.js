@@ -159,11 +159,14 @@ document.addEventListener('alpine:init', function () {
                 this.renameError = '';
             },
             get mergeTarget() {
-                // NOCASE on the server, so match case-insensitively here too.
-                // The card's own name is a no-op rename, not a merge.
-                var draft = this.renameDraft.trim().toLowerCase();
-                if (!draft || draft === this.seriesName.trim().toLowerCase()) return '';
-                return this.seriesNames.find(n => n.trim().toLowerCase() === draft) || '';
+                // The server's identity is TRIM + NOCASE: outer spaces trimmed,
+                // ASCII A-Z folded, nothing else (so Élan and élan differ).
+                // Match the same way here. The card's own name is a no-op
+                // rename, not a merge.
+                var fold = function (s) { return s.trim().replace(/[A-Z]/g, c => c.toLowerCase()); };
+                var draft = fold(this.renameDraft);
+                if (!draft || draft === fold(this.seriesName)) return '';
+                return this.seriesNames.find(n => fold(n) === draft) || '';
             },
             get renameLabel() {
                 if (this.renameSaving) return t('Saving…');

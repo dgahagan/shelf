@@ -187,7 +187,7 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # series_meta row alive.
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, gated]
-        "SELECT 1 FROM items WHERE series_name = ? COLLATE NOCASE": 1,
+        "SELECT 1 FROM items WHERE {series_names.MATCH_SQL.format(col='series_name')}": 1,
         # _retire_kids_book's unlocked short-circuit and its re-read under
         # the lock. A trashed kids_book row must be rewritten too: leaving
         # one behind means a row whose media_type the write funnel refuses

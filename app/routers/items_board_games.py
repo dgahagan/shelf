@@ -284,7 +284,9 @@ async def scan_upc(request: Request, templates, upc_raw: str, location_id: int |
         {"status": "not_found", "isbn": upc_raw, "media_type": MEDIA_TYPE,
          "message": i18n.gettext("Not found — add manually below"), "preview_cover": None,
          "enrich_status": search_status or scan_outcome.not_found_status(upc_result),
-         "enrich_provider": "GameUPC",
+         # search_status is set only by a failed BGG name search, so it names
+         # whose state the card shows (#267). A display label, not bgg.PROVIDER.
+         "enrich_provider": "BGG" if search_status else "GameUPC",
          "locations": items_common._manual_form_locations()},
     )
 

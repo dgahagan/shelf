@@ -91,11 +91,17 @@ has a barcode for this).
   Every book source reaches that card: Hardcover, Google Books and the DNB
   catalog used to turn an unreachable network into a plain "not found", so a
   Shelf that was simply offline reported the books as unknown. The SBN
-  catalog, which answers Italian ISBNs, reaches it too.
+  catalog, which answers Italian ISBNs, reaches it too. One music scan does
+  not: with CD, Vinyl, Cassette or Digital Music picked, a scan whose
+  MusicBrainz lookup also failed shows MusicBrainz's **Not found** card
+  instead, with the form to add the item by hand (see the MusicBrainz bullet
+  below).
 - A card that says **"<provider> returned an error — this may not be a
   genuine miss"**, or a **try again** badge on the camera overlay, is a
   provider outage. Shelf reached the provider and it answered with an HTTP
-  5xx server error, so the barcode may well be catalogued. Wait a little and
+  5xx server error, so the barcode may well be catalogued. TMDb counts as
+  failing in the same way in two more cases: it refused the search (an HTTP
+  4xx such as 400 or 422), or it sent an answer Shelf could not read. Wait a little and
   re-scan, or add the item by hand from the same card. The scan is logged as
   `error`, not `not_found`. The server log names the cause: a WARNING line
   `No metadata for ISBN …` lists each source and its outcome with its HTTP
@@ -103,7 +109,8 @@ has a barcode for this).
 - A music **Not found** card that names **MusicBrainz** — *"MusicBrainz is
   rate-limiting us right now"*, *"Could not reach MusicBrainz"* or
   *"MusicBrainz returned an error"* — means MusicBrainz did not answer, and the
-  barcode database had no title to file the item under. Nothing was filed, so
+  barcode database had no title to file the item under, or could not be
+  reached. Nothing was filed, so
   the barcode may well be catalogued. Try the scan again later, or add the
   item by hand from the same card.
 - **Italian books quietly stop enriching** — titles still file, but with no
@@ -214,7 +221,8 @@ time:
   happening.
 - **"Added with title only — <provider> returned an error. Add the details on
   its edit page."** — the provider answered with a server error (HTTP 5xx).
-  Nothing is wrong with your key or the item. The item is already filed. Add
+  For TMDb this also means it refused the search or sent an answer Shelf could
+  not read. Nothing is wrong with your key or the item. The item is already filed. Add
   its details on the edit page the card links to.
 - **"the title names console hardware, so no film or game lookup was
   attempted."** — nothing to fix. The shortened title Shelf would have
@@ -287,9 +295,10 @@ usually means one of three things:
   wait and try again; nothing is wrong with your key or the item.
 - **Shelf could not reach the provider.** *"Could not reach TMDb — check
   connectivity"*: DNS, no route, or a timeout. Not a missing record.
-- **The provider answered with a server error.** *"TMDb returned an error —
-  this may not be a genuine miss. Try again shortly."* Shelf reached the
-  provider and it failed on its side. Wait and search again.
+- **The provider answered with a server error, or sent an answer Shelf could
+  not read.** *"TMDb returned an error — this may not be a genuine miss. Try
+  again shortly."* Shelf reached the provider and it failed on its side. A
+  search TMDb refused gives the same message. Wait and search again.
 - **The game's platform is narrowing the search.** A game searches IGDB with
   the platform recorded on the item, so a title IGDB does not list for that
   platform returns nothing — and typing a different query does not lift the

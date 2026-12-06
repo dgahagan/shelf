@@ -30,7 +30,7 @@
               class="space-y-3">
         {% else %}
         <form hx-post="{{ base_path }}/api/items/manual" hx-target="closest .scan-result" hx-swap="outerHTML"
-              hx-include="#default-tags, #default-reading-status" enctype="multipart/form-data"
+              hx-include="#scan-mode, #default-tags, #default-reading-status" enctype="multipart/form-data"
               class="border-t border-shelf-border pt-3 space-y-3">
         {% endif %}
             {% if manual_host == 'panel' %}

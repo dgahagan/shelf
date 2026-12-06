@@ -9,9 +9,11 @@ This file boots its own server, with a TMDb key. The key stays out of the
 shared env block on purpose: with it, every existing E2E DVD scan would reach
 the stub and change its arm.
 
-Each test gets its own console and 5xx collectors from the `film_page` fixture,
-asserted empty in its teardown (G168): `assert_page_clean` covers only uncaught
-page errors. Each test also has its own barcode, so any one runs alone.
+Each test's console errors and 5xx responses come from the page guard, which
+records from page creation (so the login and Home load are covered), and the
+`film_page` fixture asserts them empty in its teardown with `assert_page_quiet`
+(G168): `assert_page_clean` covers only uncaught page errors.
+Each test also has its own barcode, so any one runs alone.
 """
 import re
 import sqlite3
@@ -19,7 +21,7 @@ import sqlite3
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import _boot_server, _run_setup_wizard, assert_page_clean
+from tests.e2e.conftest import _boot_server, _run_setup_wizard, assert_page_clean, assert_page_quiet
 
 pytestmark = pytest.mark.e2e
 
@@ -43,14 +45,9 @@ def setup_admin(live_server, browser):
 
 @pytest.fixture
 def film_page(authed_page):
-    """`authed_page` plus console-error and 5xx collectors, asserted empty at teardown (G168)."""
-    console_errors: list[str] = []
-    server_errors: list[tuple[str, int]] = []
-    authed_page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
-    authed_page.on("response", lambda r: server_errors.append((r.url, r.status)) if r.status >= 500 else None)
+    """`authed_page`, asserted free of console errors and 5xx at teardown (G168)."""
     yield authed_page
-    assert console_errors == [], console_errors
-    assert server_errors == [], server_errors
+    assert_page_quiet(authed_page)
 
 
 def _scan(page, live_server, barcode: str):

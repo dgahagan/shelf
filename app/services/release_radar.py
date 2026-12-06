@@ -6,8 +6,9 @@ across an `await` (G3, G112). No module-level state (G13). Every read of
 `items` goes through `items_live` (G105).
 
 A row is *held* when the library already has the book, owned or wishlisted:
-by `hardcover_book_id` anywhere in the library, or by casefolded title within
-the watched series (the completeness check's rule, `series.py`). A held row
+by `hardcover_book_id` anywhere in the library, or by casefolded title of a
+book-family item within the watched series (the completeness check's rule,
+`series.py`). A held row
 is never inserted, never digested, and hidden from `/upcoming`.
 """
 
@@ -15,8 +16,9 @@ import json
 import logging
 from datetime import date, datetime, timedelta, timezone
 
+from app.config import BOOK_MEDIA_TYPES
 from app.database import get_db, get_setting
-from app.services import hardcover, lists, notify
+from app.services import hardcover, lists, notify, series_names
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +33,11 @@ VISIBLE_LIMIT = 500
 
 # A pass ends on these: every further call would be refused too.
 _ENDING_OUTCOMES = ("rejected", "rate_limited", "no_credential")
+
+# The book family, as `series.py`'s BOOK_FAMILY_TYPES: an owned tie-in game
+# titled like an announced novel does not hold it (#271, diff-review gemini-F6).
+_BOOK_TYPES = tuple(sorted(BOOK_MEDIA_TYPES))
+_BOOK_TYPES_IN = "(" + ", ".join("?" * len(_BOOK_TYPES)) + ")"
 
 
 def get_cap(db) -> int:
@@ -49,7 +56,7 @@ def select_watches(db, cap: int) -> list:
     return db.execute(
         "SELECT w.id, w.series_name FROM release_watches_live w "
         "WHERE EXISTS (SELECT 1 FROM items_live i "
-        "WHERE i.series_name = w.series_name COLLATE NOCASE) "
+        f"WHERE {series_names.JOIN_SQL.format(a='i.series_name', b='w.series_name')}) "
         "ORDER BY w.checked_at IS NOT NULL, w.checked_at ASC, w.id ASC "
         "LIMIT ?",
         (cap,),
@@ -61,7 +68,7 @@ def _title_key(title) -> str:
 
 
 def held_keys(db, series_name: str) -> tuple[set, set]:
-    """`(hardcover ids held anywhere, casefolded titles held in this series)`.
+    """`(hardcover ids held anywhere, casefolded book titles held in this series)`.
 
     Held means owned or wishlisted; an item that is neither does not hold.
     """
@@ -75,8 +82,9 @@ def held_keys(db, series_name: str) -> tuple[set, set]:
     titles = {
         _title_key(r[0]) for r in db.execute(
             f"SELECT i.title FROM items_live i "
-            f"WHERE i.series_name = ? COLLATE NOCASE AND {held}",
-            (series_name,),
+            f"WHERE {series_names.MATCH_SQL.format(col='i.series_name')} "
+            f"AND i.media_type IN {_BOOK_TYPES_IN} AND {held}",
+            (series_names.key(series_name), *_BOOK_TYPES),
         ).fetchall()
     }
     return ids, titles
@@ -143,7 +151,7 @@ def _unheld(db, rows) -> list[dict]:
     out = []
     for r in rows:
         series = r["series_name"]
-        key = series.casefold()
+        key = series_names.key(series)
         if key not in keys_by_series:
             keys_by_series[key] = held_keys(db, series)
         if not _is_held(keys_by_series[key], r["hc_book_id"], r["title"]):

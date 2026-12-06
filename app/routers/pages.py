@@ -28,6 +28,7 @@ from app.services import tags as tags_svc
 from app.services import price_alerts
 from app.services import buy_links as buy_links_svc
 from app.services import release_radar
+from app.services import series_completeness
 from app.services import wrapups
 from app.services.rating import stars_text as rating_stars_text
 from app.database import get_db, get_setting, get_game_platforms, get_reading_history
@@ -394,10 +395,15 @@ async def item_detail(
             whole = [int(p) for p in positions
                      if p is not None and float(p).is_integer() and float(p) >= 1]
             meta = db.execute(
-                "SELECT hc_total, hc_missing, hc_checked_at FROM series_meta_live "
+                "SELECT hc_total, hc_books FROM series_meta_live "
                 "WHERE name = ? COLLATE NOCASE",
                 (item["series_name"],),
             ).fetchone()
+            # A malformed stored list reads as never checked, as on /series
+            # (#273); a NULL one is a pre-0.113.0 check and keeps its count.
+            if meta and meta["hc_books"] is not None \
+                    and series_completeness.parse_stored_books(meta["hc_books"]) is None:
+                meta = None
             series_progress = {
                 "count": len(siblings),
                 "owned": sum(1 for r in siblings if r["owned"]),

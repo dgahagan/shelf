@@ -9,6 +9,13 @@ This file boots its own server with a TMDb key (the same override as
 `test_scan_film.py`): without the key the film ladder is skipped and the disc is
 filed at once instead of offering the choice card. The disc, shelves and titles
 are invented. Each test has its own console and 5xx collectors (G168).
+
+The camera path (#268) follows the same rule. `onScan` fetches the scan itself
+and inserts the reply by hand, so htmx never sees the out-of-band summary in it:
+shelf-fill.js must take that summary out of the card list, put it in the panel
+when it is the picker's shelf, and otherwise refuse it and re-fetch the panel.
+`onScan` is driven through `Alpine.$data`, as `test_scan.py`'s camera tests do;
+the scanned barcode is an owned book's invented ISBN, so the scan places it.
 """
 import sqlite3
 import time
@@ -16,7 +23,7 @@ import time
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import _boot_server, _run_setup_wizard
+from tests.e2e.conftest import _boot_server, _run_setup_wizard, insert_item
 
 pytestmark = pytest.mark.e2e
 
@@ -222,3 +229,98 @@ def test_a_late_pick_with_the_picker_cleared_leaves_the_panel_empty(live_server,
     expect(_summary(page)).to_have_attribute("data-location-id", "")
     expect(_summary(page).locator("[data-testid=shelf-fill-summary-counts]")).to_have_count(0)
     assert len(summary_gets) == sent_before_pick, summary_gets  # no recovery GET with nothing chosen
+
+
+_ON_SCAN = """(code) => {
+    const el = document.querySelector('[x-data="shelfFillPage"]');
+    return Alpine.$data(el).onScan(code);
+}"""
+
+
+def _copy_shelves(live_server, item_id: int) -> list[int | None]:
+    conn = _db(live_server)
+    try:
+        return [r[0] for r in conn.execute(
+            "SELECT location_id FROM item_copies WHERE item_id = ?", (item_id,))]
+    finally:
+        conn.close()
+
+
+def _open_on(page, live_server, shelf: int):
+    page.goto(f"{live_server['url']}/shelf-fill")
+    page.wait_for_load_state("networkidle")
+    page.select_option("#shelf-fill-location", str(shelf))
+    expect(_summary(page)).to_have_attribute("data-location-id", str(shelf))
+    expect(page.locator(".htmx-added")).to_have_count(0)  # the panel swap has settled (G189)
+
+
+def test_a_camera_scan_updates_the_summary_of_the_shelf_it_filed_to(live_server, fill_page):
+    page = fill_page
+    shelf_a = _shelf(live_server, "T5 Camera Shelf A")
+    _shelf(live_server, "T5 Camera Shelf B")
+    isbn = "9780992688011"  # invented, valid check digit
+    item_id = insert_item(live_server["data_dir"], title="Camera Same Shelf Book", isbn=isbn)
+    _open_on(page, live_server, shelf_a)
+    expect(_summary(page)).to_contain_text("Empty shelf")
+
+    page.evaluate("async (code) => { await (%s)(code); }" % _ON_SCAN, isbn)
+
+    card = page.locator("#shelf-fill-results .scan-result[data-scan-status='moved']")
+    expect(card).to_have_count(1)
+    expect(card).to_contain_text("Camera Same Shelf Book")
+    # The reply's summary went to the panel, not into the card list.
+    expect(page.locator("#shelf-fill-summary")).to_have_count(1)
+    expect(page.locator("#shelf-fill-results #shelf-fill-summary")).to_have_count(0)
+    expect(_summary(page)).to_have_attribute("data-location-id", str(shelf_a))
+    expect(_summary(page)).to_contain_text("1 item on this shelf")
+    assert _copy_shelves(live_server, item_id) == [shelf_a]
+
+
+def test_a_late_camera_scan_leaves_the_current_shelfs_summary_alone(live_server, fill_page):
+    page = fill_page
+    shelf_a = _shelf(live_server, "T5 Late Camera Shelf A")
+    shelf_b = _shelf(live_server, "T5 Late Camera Shelf B")
+    isbn = "9780992688028"  # invented, valid check digit
+    item_id = insert_item(live_server["data_dir"], title="Camera Late Scan Book", isbn=isbn)
+    _open_on(page, live_server, shelf_a)
+
+    held: list = []
+    page.route("**/api/shelf-fill/scan", lambda route: held.append(route))
+    # Not awaited: the scan's POST is held until the picker has moved to B.
+    page.evaluate("(code) => { (%s)(code); }" % _ON_SCAN, isbn)
+    deadline = time.monotonic() + 10
+    while not held and time.monotonic() < deadline:
+        page.wait_for_timeout(50)
+    assert held, "the camera scan's POST was never sent"
+
+    page.select_option("#shelf-fill-location", str(shelf_b))
+    expect(_summary(page)).to_have_attribute("data-location-id", str(shelf_b))
+    expect(_summary(page)).to_contain_text("Empty shelf")
+    expect(page.locator(".htmx-added")).to_have_count(0)
+
+    # Watch the panel from here: A's summary must never reach it, even briefly
+    # (the recovery GET would put B back, so an end-state check cannot see it).
+    page.evaluate("""() => {
+        window.__sawA = false;
+        new MutationObserver(() => {
+            const el = document.getElementById('shelf-fill-summary');
+            if (el && el.getAttribute('data-location-id') === %s) window.__sawA = true;
+        }).observe(document.body, {childList: true, subtree: true, attributes: true});
+    }""" % repr(str(shelf_a)))
+    # Arm the waiter for the recovery GET before releasing the scan (G83).
+    with page.expect_response(
+        lambda r: _is_summary_get(r) and f"location_id={shelf_b}" in r.url, timeout=10_000
+    ) as refetch:
+        held[0].continue_()
+    assert refetch.value.ok
+
+    card = page.locator("#shelf-fill-results .scan-result[data-scan-status='moved']")
+    expect(card).to_have_count(1)
+    expect(card).to_contain_text("Camera Late Scan Book")
+    expect(page.locator("#shelf-fill-summary")).to_have_count(1)
+    expect(page.locator("#shelf-fill-results #shelf-fill-summary")).to_have_count(0)
+    expect(_summary(page)).to_have_attribute("data-location-id", str(shelf_b))
+    expect(_summary(page)).to_contain_text("Empty shelf")
+    assert page.evaluate("window.__sawA") is False, "shelf A's summary reached the panel"
+    assert _copy_shelves(live_server, item_id) == [shelf_a]
+    page.unroute("**/api/shelf-fill/scan")

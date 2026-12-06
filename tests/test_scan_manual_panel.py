@@ -128,8 +128,19 @@ class TestPanelFields:
                 data={"isbn": "9780000999931", "media_type": "book", "mode": "add"},
             )
         form = re.search(r'<form hx-post="/api/items/manual"[^>]*>', resp.text, re.S).group(0)
-        assert 'hx-include="#default-tags, #default-reading-status"' in form
+        assert 'hx-include="#scan-mode, #default-tags, #default-reading-status"' in form
         assert 'name="tags"' not in resp.text
+
+    def test_not_found_card_manual_add_in_wishlist_mode_is_a_wish(self, admin_client, db):
+        """codex-F3: the card's form carries #scan-mode, so the route sees the
+        mode it posts; wishlist mode files a wish, not an owned copy."""
+        resp = admin_client.post(
+            "/api/items/manual",
+            data={"title": "Wish Book", "isbn": "", "media_type": "book", "mode": "wishlist"},
+        )
+        assert resp.status_code == 200
+        row = db.execute("SELECT owned FROM items WHERE title = 'Wish Book'").fetchone()
+        assert row["owned"] == 0
 
     def test_panel_has_no_skip_button(self, admin_client):
         """"Skip" sets showForm = false, which on the panel would hide the

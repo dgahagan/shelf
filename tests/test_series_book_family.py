@@ -153,7 +153,7 @@ class TestWatch:
 
             def execute(self, sql, *args, **kwargs):
                 result = self._conn.execute(sql, *args, **kwargs)
-                if "SELECT EXISTS(SELECT 1 FROM items_live WHERE series_name = ? COLLATE NOCASE AND media_type IN" in sql:
+                if f"SELECT EXISTS(SELECT 1 FROM items_live WHERE {series_mod._MATCH_SERIES} AND media_type IN" in sql:
                     rival = sqlite3.connect(str(app.config.DATABASE_PATH), timeout=0)
                     try:
                         rival.execute("BEGIN IMMEDIATE")
@@ -220,7 +220,7 @@ class TestWatchAll:
 
             def execute(self, sql, *args, **kwargs):
                 result = self._conn.execute(sql, *args, **kwargs)
-                if "SELECT COUNT(*) FROM series_meta_live m WHERE m.hc_missing = 0" in sql:
+                if "SELECT m.name, m.household_id, m.hc_books FROM series_meta_live m WHERE m.hc_missing = 0" in sql:
                     rival = sqlite3.connect(str(app.config.DATABASE_PATH), timeout=0)
                     try:
                         rival.execute("BEGIN IMMEDIATE")

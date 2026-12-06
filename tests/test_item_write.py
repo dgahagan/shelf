@@ -81,8 +81,8 @@ RAW_UPDATE_ALLOWLIST: dict[str, set[str]] = {
     # Series rename/disband is keyed by series *name*, a bulk system cascade
     # over every item in the group, not a single item's user-edited field.
     "app/routers/series.py": {
-        "series_name = ? WHERE series_name",
-        "series_name = NULL WHERE series_name",
+        "series_name = ? WHERE {_MATCH_SERIES}",
+        "series_name = NULL WHERE {_MATCH_SERIES}",
     },
     # Archive import of a private item: insert_item stamps updated_at, then the
     # visibility tighten through update_item_fields restamps it; this puts the

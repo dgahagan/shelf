@@ -6,6 +6,12 @@ each volume's position and a cover strip. Each series also has
 your wishlist, or are missing. It is the fastest way to answer
 "which Discworld am I missing?"
 
+Series names match when they differ only in the case of the letters A–Z or
+in spaces at either end. So `Dune Saga` and ` dune saga ` are one series.
+Names that differ in the case of an accented or non-English letter, such as
+`Élan` and `élan`, are two series. To merge them, rename one onto the other
+(see [Fixing series data](#fixing-series-data)).
+
 Series can be turned off in Settings → **Features**. While it is off, an item
 page still shows its series name and position as plain text, but the name is
 no longer a link and the "you own N of …" read-out goes. Home's **Series**
@@ -21,7 +27,8 @@ shortcut goes too.
   `2.5` or `3.10` fill no whole position.
 - **Complete** — mark a series finished so it stops nagging about gaps; the
   badge shows on the card.
-- **Synopsis** — write one inline, or **Fetch from Hardcover**.
+- **Synopsis** — write one inline, or **Fetch from Hardcover**. The fetch
+  is offered for a book series only.
 - **Unassigned** — a block at the bottom for items with no series at all
   (with the true count; these are not a series, just the remainder).
 - **Search** — type in the search box and press **Search** to list only the
@@ -37,7 +44,8 @@ Hardcover is a book database, so the check is offered only for a book
 series. That is a series with at least one book, audiobook, ebook, comic or
 manga in it. A series of games alone has no **Check completeness** button. A
 franchise with both games and novels keeps the button, and Hardcover's list
-then covers its books. On the Series page, the volumes you don't own
+then covers its books. Only the books are compared with that list, so a game
+never fills a novel's place. On the Series page, the volumes you don't own
 then appear under the card, each with a **+ Wishlist** button. On a
 [series' own page](#a-series-own-page) they show without a click, from the
 list the last check stored. This is the feature that turns a wishlist into a
@@ -101,8 +109,9 @@ can tell you when a new book in a series is announced.
 - **Watch all complete series** — a button in the Series page header that
   watches every series whose last **Check completeness** found nothing
   missing. A series that has never been checked is not included, so run the
-  check first. A series with no books in it is skipped. Nothing is watched
-  automatically.
+  check first. A series with no books in it is skipped. A series whose
+  stored list is damaged is skipped too, until it is checked again. Nothing
+  is watched automatically.
 - **Not found on Hardcover** — shown under a watched series' name when
   Hardcover has no series by that name. Rename the series to Hardcover's
   spelling to fix it.
@@ -133,6 +142,8 @@ leave you with two cards for one series. On the card, or on the series' own
 page, open the **⋮** menu:
 
 - **Rename series** — renaming onto an existing name **merges** the two.
+  The box reads **Merge into** when the name you type matches an existing
+  series by the rule at the top of this page.
 - **Remove all books** (disband) — clears the series from every item in it
   (items stay).
 - Per-item position and name are edited on the item page or in bulk from

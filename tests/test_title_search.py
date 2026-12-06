@@ -248,6 +248,68 @@ class TestTmdbSearchMovies:
 
     @respx.mock
     @pytest.mark.asyncio
+    async def test_search_unreadable_200_is_transport_failed(self):
+        respx.get("https://api.themoviedb.org/3/search/movie").mock(
+            return_value=httpx.Response(200, content=b"<html>not json</html>")
+        )
+        async with httpx.AsyncClient() as client:
+            result = await search_movies("test", "key", client)
+        assert result.outcome == "transport_failed"
+        assert result.status == 200
+
+    @respx.mock
+    @pytest.mark.asyncio
+    async def test_search_results_that_are_not_dicts_is_transport_failed(self):
+        respx.get("https://api.themoviedb.org/3/search/movie").mock(
+            return_value=httpx.Response(200, json={"results": "x"})
+        )
+        async with httpx.AsyncClient() as client:
+            result = await search_movies("test", "key", client)
+        assert result.outcome == "transport_failed"
+        assert result.status == 200
+
+    @pytest.mark.parametrize("body", [{}, {"results": None}])
+    @respx.mock
+    @pytest.mark.asyncio
+    async def test_search_200_without_a_results_list_is_transport_failed(self, body):
+        respx.get("https://api.themoviedb.org/3/search/movie").mock(
+            return_value=httpx.Response(200, json=body)
+        )
+        async with httpx.AsyncClient() as client:
+            result = await search_movies("test", "key", client)
+        assert result.outcome == "transport_failed"
+        assert result.status == 200
+
+    @pytest.mark.parametrize("status", [400, 404, 422])
+    @respx.mock
+    @pytest.mark.asyncio
+    async def test_search_refused_query_is_transport_failed_with_its_status(self, status):
+        respx.get("https://api.themoviedb.org/3/search/movie").mock(
+            return_value=httpx.Response(status)
+        )
+        async with httpx.AsyncClient() as client:
+            result = await search_movies("test", "key", client)
+        assert result.outcome == "transport_failed"
+        assert result.status == status
+
+    @respx.mock
+    @pytest.mark.asyncio
+    async def test_a_raising_on_total_pages_is_transport_failed(self):
+        movies = [{"id": 1, "title": "A", "release_date": "2020-01-01"}]
+        respx.get("https://api.themoviedb.org/3/search/movie").mock(
+            return_value=httpx.Response(200, json={"results": movies, "total_pages": 2})
+        )
+
+        def boom(_total):
+            raise RuntimeError("callback failed")
+
+        async with httpx.AsyncClient() as client:
+            result = await search_movies("x", "key", client, on_total_pages=boom)
+        assert result.outcome == "transport_failed"
+        assert result.status == 200
+
+    @respx.mock
+    @pytest.mark.asyncio
     async def test_search_respects_limit(self):
         movies = [{"id": i, "title": f"Movie {i}", "release_date": "2020-01-01"} for i in range(20)]
         respx.get("https://api.themoviedb.org/3/search/movie").mock(

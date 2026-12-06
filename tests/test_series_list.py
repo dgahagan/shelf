@@ -1,5 +1,7 @@
 """Contract tests for app.services.series_list.series_list."""
-from app.database import get_db
+from unittest.mock import patch
+
+from app.database import gc_orphaned_series_meta, get_db
 from app.services.item_write import trash_item
 from app.services.series_list import find_gaps, series_list
 from tests.conftest import _insert_item
@@ -123,3 +125,107 @@ def test_q_filter_matches_wildcards_literally(db):
     with get_db() as d:
         assert [e["name"] for e in series_list(d, q="50%")] == ["50% Off"]
         assert [e["name"] for e in series_list(d, q="a_b")] == ["a_b"]
+
+
+# --- #272: one series is one TRIM + ASCII-NOCASE identity (series_names.key) ---
+# NOTE: q="élan" still finds "Élan Saga" (test_q_filter_folds_case_beyond_ascii).
+
+
+def test_unicode_case_twins_are_two_series(db):
+    _insert_item(db, title="A", isbn=_isbn(1), series_name="Élan", series_position=1)
+    _insert_item(db, title="B", isbn=_isbn(2), series_name="élan", series_position=1)
+    db.commit()
+    with get_db() as d:
+        assert sorted(e["name"] for e in series_list(d)) == ["Élan", "élan"]
+
+
+def test_sharp_s_and_strasse_are_two_series(db):
+    _insert_item(db, title="A", isbn=_isbn(1), series_name="Straße", series_position=1)
+    _insert_item(db, title="B", isbn=_isbn(2), series_name="STRASSE", series_position=1)
+    db.commit()
+    with get_db() as d:
+        assert len(series_list(d)) == 2
+
+
+def test_padded_and_clean_names_are_one_card_with_a_clean_name(db):
+    _insert_item(db, title="A", isbn=_isbn(1), series_name=" Dune Saga ", series_position=1)
+    _insert_item(db, title="B", isbn=_isbn(2), series_name="Dune Saga", series_position=2)
+    db.commit()
+    with get_db() as d:
+        out = series_list(d)
+    assert len(out) == 1
+    assert out[0]["name"] == "Dune Saga"
+    assert len(out[0]["items"]) == 2
+
+
+def test_watch_on_clean_name_marks_padded_items_watched(db):
+    _insert_item(db, title="A", isbn=_isbn(1), series_name=" Dune Saga ", series_position=1)
+    db.execute("INSERT INTO release_watches (series_name) VALUES ('Dune Saga')")
+    db.commit()
+    with get_db() as d:
+        assert series_list(d)[0]["watched"] is True
+
+
+def test_meta_row_reaches_a_padded_case_variant(db):
+    _insert_item(db, title="A", isbn=_isbn(1), series_name=" dune saga ", series_position=1)
+    db.execute("INSERT INTO series_meta (name, hc_total) VALUES ('Dune Saga', 3)")
+    db.commit()
+    with get_db() as d:
+        assert series_list(d)[0]["hc_total"] == 3
+
+
+def test_moving_a_padded_item_to_the_clean_name_does_not_run_the_gc(editor_client, db):
+    item_id = _insert_item(db, title="A", isbn=_isbn(1), series_name=" Dune Saga ")
+    other = _insert_item(db, title="B", isbn=_isbn(2), series_name="Arrakis")
+    db.commit()
+    with patch("app.routers.items.gc_orphaned_series_meta") as gc:
+        editor_client.post(f"/api/items/{item_id}", data={"series_name": "Dune Saga"},
+                           follow_redirects=False)
+        gc.assert_not_called()
+        editor_client.post(f"/api/items/{other}", data={"series_name": "Elsewhere"},
+                           follow_redirects=False)
+        gc.assert_called_once()
+
+
+def test_editing_the_sole_item_to_a_unicode_case_twin_runs_the_gc(editor_client, db):
+    """gemini-F2: `Élan` -> `élan` is a move to another series (NOCASE folds ASCII
+    only), so `Élan`'s meta row goes."""
+    item_id = _insert_item(db, title="A", isbn=_isbn(1), series_name="Élan")
+    db.execute("INSERT INTO series_meta (name, hc_total) VALUES ('Élan', 3)")
+    db.commit()
+    editor_client.post(f"/api/items/{item_id}", data={"series_name": "élan"},
+                       follow_redirects=False)
+    assert db.execute("SELECT series_name FROM items WHERE id = ?",
+                      (item_id,)).fetchone()[0] == "élan"
+    assert [r[0] for r in db.execute("SELECT name FROM series_meta")] == []
+
+
+def test_gc_deletes_both_unicode_case_twins(db):
+    """gemini-F2: the GC's dedupe keys by `series_names.key`, not casefold."""
+    db.execute("INSERT INTO series_meta (name, hc_total) VALUES ('Élan', 3)")
+    db.execute("INSERT INTO series_meta (name, hc_total) VALUES ('élan', 2)")
+    db.commit()
+    with get_db() as d:
+        gc_orphaned_series_meta(d, "Élan", "élan")
+    assert db.execute("SELECT COUNT(*) FROM series_meta").fetchone()[0] == 0
+
+
+def test_gc_deletes_a_legacy_padded_meta_row_by_its_clean_name(db):
+    """gemini-F2: the GC's DELETE trims the stored name."""
+    db.execute("INSERT INTO series_meta (name, hc_total) VALUES (' Dune Saga ', 3)")
+    db.commit()
+    with get_db() as d:
+        gc_orphaned_series_meta(d, "Dune Saga")
+    assert db.execute("SELECT COUNT(*) FROM series_meta").fetchone()[0] == 0
+
+
+def test_gc_keeps_meta_while_a_padded_item_still_holds_the_series(db):
+    """gemini-R1: the clean item leaves; the padded one keeps the merged card's meta."""
+    clean = _insert_item(db, title="A", isbn=_isbn(1), series_name="Dune Saga")
+    _insert_item(db, title="B", isbn=_isbn(2), series_name=" Dune Saga ")
+    db.execute("INSERT INTO series_meta (name, hc_total) VALUES ('Dune Saga', 3)")
+    db.execute("UPDATE items SET series_name = NULL WHERE id = ?", (clean,))
+    db.commit()
+    with get_db() as d:
+        gc_orphaned_series_meta(d, "Dune Saga")
+    assert db.execute("SELECT COUNT(*) FROM series_meta").fetchone()[0] == 1

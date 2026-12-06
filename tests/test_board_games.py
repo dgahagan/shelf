@@ -438,3 +438,48 @@ class TestEditForm:
                                   follow_redirects=False)
         assert "error=invalid_number" in resp.headers["location"]
         assert db.execute("SELECT min_players FROM items_live WHERE id = ?", (item_id,)).fetchone()[0] == 2
+
+
+class TestNotFoundCardNamesTheFailedProvider:
+    """#267: the not-found card names BGG when BGG's name search failed."""
+
+    NAME_ONLY = {"name": "Catan", "verified": False, "candidates": []}
+
+    def _name_only(self, board_game_stubs, monkeypatch, result):
+        board_game_stubs["gameupc"] = provider_result.found("gameupc", self.NAME_ONLY)
+        calls = []
+
+        async def _search(query, token, client, *, limit=10):
+            calls.append(query)
+            return result
+        monkeypatch.setattr(bgg, "search_games", _search)
+        return calls
+
+    def test_a_rejected_bgg_search_names_bgg(self, editor_client, db, board_game_stubs, monkeypatch):
+        self._name_only(board_game_stubs, monkeypatch, provider_result.rejected("bgg", status=401))
+        resp = _scan(editor_client, CATAN_EAN)
+        assert 'data-scan-status="not_found"' in resp.text
+        assert "BGG rejected the configured key" in resp.text
+        assert "GameUPC rejected" not in resp.text
+        row = db.execute("SELECT result FROM scan_log ORDER BY id DESC LIMIT 1").fetchone()
+        assert row["result"] == "not_found"
+
+    def test_a_failed_bgg_search_names_bgg(self, editor_client, board_game_stubs, monkeypatch):
+        self._name_only(board_game_stubs, monkeypatch, provider_result.transport_failed("bgg", status=503))
+        resp = _scan(editor_client, CATAN_EAN)
+        assert "BGG returned an error" in resp.text
+        assert "GameUPC returned an error" not in resp.text
+
+    def test_a_rejected_gameupc_names_gameupc_and_skips_bgg(self, editor_client, board_game_stubs, monkeypatch):
+        calls = self._name_only(board_game_stubs, monkeypatch, provider_result.no_match("bgg"))
+        board_game_stubs["gameupc"] = provider_result.rejected("gameupc", status=401)
+        resp = _scan(editor_client, CATAN_EAN)
+        assert "GameUPC rejected the configured key" in resp.text
+        assert calls == []
+
+    def test_a_bgg_miss_names_neither_as_rejecting(self, editor_client, board_game_stubs, monkeypatch):
+        self._name_only(board_game_stubs, monkeypatch, provider_result.no_match("bgg", status=200))
+        resp = _scan(editor_client, CATAN_EAN)
+        assert 'data-scan-status="not_found"' in resp.text
+        assert "rejected the configured key" not in resp.text
+        assert "returned an error" not in resp.text

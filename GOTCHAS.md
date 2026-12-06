@@ -7026,13 +7026,16 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 
 ## G168 — When an E2E test claims "no console error, no CSP violation, no 5xx"
 
-- **Rule:** `attach_page_guard` + `assert_page_clean` (`tests/e2e/conftest.py`)
-  fail only on **uncaught page errors** (`pageerror`). A CSP violation and a
-  `console.error` are console messages, and a 5xx is a response — none of them
-  reaches that list. A test that needs those channels collects them itself:
-  `page.on("console", …)` for `type == "error"` and `page.on("response", …)` for
-  `status >= 500`, then asserts both lists empty (pattern:
-  `tests/e2e/test_scan.py:243-257`, `tests/e2e/test_cover_review.py`'s refused-paste test).
+- **Rule:** `attach_page_guard` records console errors and 5xx responses from
+  page creation, but `assert_page_clean` fails only on **uncaught page errors**
+  (`pageerror`) — a CSP violation and a `console.error` are console messages,
+  and a 5xx is a response. A test that claims "no console error, no 5xx" calls
+  `assert_page_quiet(pg)` (`tests/e2e/conftest.py`) instead of attaching its own
+  `page.on("console", …)` / `page.on("response", …)` collectors late; the
+  guard's recorders also see the login and first page load. Pattern:
+  `tests/e2e/test_scan_film.py`'s `film_page` fixture. The 18 older hand-rolled
+  handlers stay as they are. Revisit trigger: a second file adopting
+  `assert_page_quiet` means auditing those 18 before making it the default.
 - **Why:** the helper's name reads like a whole-page health check, so plans and
   tests over-claim it. The #210 impl plan's T3 did exactly that; the plan
   review caught it before the run.
@@ -7045,6 +7048,13 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   `tests/e2e/test_item_visibility.py` does, and attach the console/5xx
   collectors only to the page that must be clean. Evidence: plan-review
   codex-R3, `abd9f3d5` (2026-12-04, `tests/e2e/test_share.py`).
+- **Evidence (helper):** #266, `15d22263` (2026-12-06).
+- **A 5xx pin must assert on the 5xx recorder's own line, not the status
+  number.** A 5xx *document* load also logs a Chromium console error whose text
+  contains "status of 503", so a test asserting only `"503" in message` stays
+  green with the 5xx recorder removed. Assert on `f"503 {url}"`, the recorder's
+  `status url` line. Evidence: #266 mutation run, `15d22263`
+  (`test_component_load_guard.py::test_quiet_records_a_5xx_response`).
 - **Status:** documented. Lint candidate: a test whose docstring says "CSP" or
   "console" and calls only `assert_page_clean`.
 
@@ -7587,6 +7597,13 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Verify:** `grep -n "resolve_borrower" app/services/archive_apply.py`
   finds the call. `tests/test_archive_borrow_links.py::test_the_preview_claims_rows_as_apply_does_across_ascii_case_twins`
   and `test_the_preview_folds_ascii_only_as_apply_does` pin it.
+- **The same holds for JS and for series names.** JavaScript's
+  `toLowerCase()` folds `É` like Python's `lower()`, so a client label that
+  predicts a NOCASE match (`seriesCard.mergeTarget`) folds with
+  `replace(/[A-Z]/g, …)` after `trim()`. Series identity is
+  `app/services/series_names.py` (`key()`, `MATCH_SQL`, `JOIN_SQL`): TRIM of
+  spaces plus ASCII NOCASE; compare series names only through it. Evidence:
+  #272, plan-triage gemini-R2, `2c103491`, `4d15ef57` (2026-12-06).
 - **Status:** documented.
 
 ## G195 — When a page renders free text a user typed, up to a length limit
@@ -7887,3 +7904,20 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   on the path whose table lacks the column instead of failing silently — but it
   cannot prevent it.
 
+## G204 — When a raw SQL statement named in a source-text allowlist becomes an f-string
+
+- **Rule:** two lints key their allowlists on the statement's *source text*,
+  not its rendered SQL: `tests/test_item_write.py`'s `RAW_UPDATE_ALLOWLIST`
+  (raw `UPDATE items SET …`) and `scripts/check_items_live.py`'s physical-table
+  read allowlist. Rewriting an allowlisted statement to build its predicate from
+  a constant (`f"… WHERE {_MATCH_SERIES}"`) changes the key: update the entry to
+  the new source text (`"series_name = ? WHERE {_MATCH_SERIES}"`) in the same
+  commit. A plan that says "existing tests unedited" does not exempt these two.
+- **Why:** the stale entry fails the lint (`test_raw_update_allowlist_has_no_stale_entries`,
+  `make check-deleted`), and the new text is flagged as an unlisted raw write or
+  read. Neither failure says "you renamed the predicate".
+- **Evidence:** issues-270-273-series-followups T2 (`28d89a82`, the allowlist
+  in `test_item_write.py`) and T3 (`4d15ef57`, `check_items_live.py:190`),
+  2026-12-06.
+- **Verify:** `python -m pytest tests/test_item_write.py -q && make check-deleted`.
+- **Status:** documented.

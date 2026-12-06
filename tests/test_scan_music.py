@@ -79,10 +79,12 @@ def mb(monkeypatch):
 @pytest.fixture
 def upc(monkeypatch):
     """Patch `upcitemdb.lookup`; `upc["title"]` is the record's title (None → unknown)."""
-    state = {"title": None, "category": None, "calls": []}
+    state = {"title": None, "category": None, "calls": [], "offline": False}
 
     async def _lookup(code, client):
         state["calls"].append(code)
+        if state["offline"]:
+            return provider_result.transport_failed("upcitemdb")
         if state["title"] is None:
             return provider_result.no_match("upcitemdb")
         return provider_result.found("upcitemdb", {"title": state["title"], "category": state["category"],
@@ -529,3 +531,41 @@ def test_a_lost_race_after_a_partial_insert_commits_nothing_and_answers_the_dupl
     assert resp.status_code == 200
     assert 'data-scan-status="duplicate"' in resp.text
     assert calls["n"] == 2
+
+
+# 6c — #269: UPC Item DB unreachable too. A failed MusicBrainz search keeps its
+# card (and the manual form); a clean miss or Auto keeps the connectivity card.
+@_MB_FAILURES
+def test_upc_offline_and_a_failed_musicbrainz_shows_the_musicbrainz_card(
+    editor_client, db, mb, upc, answer, copy, logged
+):
+    mb["search"] = answer
+    upc["offline"] = True
+
+    resp = _scan(editor_client, "cd")
+
+    assert resp.status_code == 200
+    assert 'data-scan-status="not_found"' in resp.text
+    assert copy in resp.text
+    assert 'name="title"' in resp.text
+    assert "check connectivity" not in resp.text
+    assert [r["result"] for r in db.execute("SELECT result FROM scan_log WHERE isbn = ?", (KEY,))] == ["error"]
+
+
+def test_upc_offline_and_a_clean_musicbrainz_miss_keeps_the_connectivity_card(editor_client, db, mb, upc):
+    mb["search"] = provider_result.no_match("musicbrainz")
+    upc["offline"] = True
+
+    resp = _scan(editor_client, "cd")
+
+    assert "check connectivity" in resp.text
+    assert [r["result"] for r in db.execute("SELECT result FROM scan_log WHERE isbn = ?", (KEY,))] == ["error"]
+
+
+def test_upc_offline_with_auto_keeps_the_connectivity_card_and_never_asks_musicbrainz(editor_client, mb, upc):
+    upc["offline"] = True
+
+    resp = _scan(editor_client, "auto")
+
+    assert "check connectivity" in resp.text
+    assert mb["search_calls"] == []

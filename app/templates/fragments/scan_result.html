@@ -135,10 +135,10 @@
                not be reached for a barcode with no retail title (#253). Every
                other branch projects the product lookup first and renders the
                connectivity card for `offline`. One caller can still hand this
-               card `offline` for a leg it does not name: the Board Game
-               branch passes the literal provider `GameUPC` while the state
-               came from BoardGameGeek. So the `offline` paragraph, and the
-               provider-named `quota` sentence, render only under
+               card `offline` for a leg it does not name, so the Board Game
+               branch now names the provider whose state it is (BGG after a
+               failed name search, else GameUPC). The `offline` paragraph, and
+               the provider-named `quota` sentence, stay flag-gated and render only under
                `musicbrainz_not_found`, a flag only `_provider_miss_card` sets
                (triage codex-R2). Without it `offline` renders nothing here, as
                it did before, and `quota` keeps the generic sentence.

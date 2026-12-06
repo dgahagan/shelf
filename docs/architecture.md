@@ -828,7 +828,12 @@ completeness: the counts `hc_total`/`hc_missing` and `hc_books`, the raw book
 list Hardcover returned, as JSON with no status labels. Labels are computed
 on render against the viewer's own scope, through
 `app/services/series_completeness.py` — one classifier serves the check route
-and the series page, so they cannot disagree. `hc_books` is a cache and is
+and the series page, so they cannot disagree, and it is given book rows only.
+Every reader parses `hc_books` through `series_completeness.parse_stored_books`,
+and a list of the wrong shape reads as never checked. A series is identified by
+`app/services/series_names.py` — spaces trimmed at either end, ASCII `A–Z`
+folded, nothing else — and every series route, the card grouping, the
+orphaned-meta GC and Release radar compare names through it. `hc_books` is a cache and is
 deliberately not archived; a failed lookup never overwrites it, and a check
 whose series was removed during the Hardcover call stores nothing), `reading_log` (with `user_id`, whose entry it is, `ON DELETE
 CASCADE`), `user_item_state` (one user's `reading_status`, `date_started`,

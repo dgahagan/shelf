@@ -1,3 +1,21 @@
+// The page's shelf picker. Read from the DOM, never from component state (G2).
+function picker() { return document.getElementById('shelf-fill-location'); }
+
+// One rule for whether a shelf summary from a scan reply may replace the panel,
+// shared by the typed path (htmx's out-of-band swap, #255) and the camera path
+// (onScan, #268), so the two cannot drift. A summary tagged with another shelf
+// than the picker's is refused, and the panel is re-fetched through the picker.
+// It reads the picker's DOM value, never component state (G2), and it is
+// module-level because the rule is about the page, not one instance (G91).
+function summaryMaySwap(incoming) {
+    var sel = picker();
+    if (!sel) return true;
+    var tag = incoming.getAttribute('data-location-id') || '';
+    if (!tag || tag === sel.value) return true;
+    if (sel.value) htmx.trigger(sel, 'shelf-fill-summary-refresh');
+    return false;
+}
+
 function shelfFillPage() {
     return {
         // The badge's fallback word; a CSP-build expression can't call t().
@@ -117,15 +135,33 @@ function shelfFillPage() {
                 if (!resp.ok) throw new Error('HTTP ' + resp.status);
                 var html = await resp.text();
                 var results = document.getElementById('shelf-fill-results');
-                results.insertAdjacentHTML('afterbegin', html);
-                if (results.firstElementChild) htmx.process(results.firstElementChild);
-                // insertAdjacentHTML fires no htmx:afterSwap (see app.js).
+                // Parse once. The reply's out-of-band summary is not a card:
+                // take it out before the rest goes into the results list, and
+                // let it replace the panel only under the #255 rule (#268).
+                var tpl = document.createElement('template');
+                tpl.innerHTML = html;
+                var incoming = tpl.content.querySelector('#shelf-fill-summary');
+                if (incoming) {
+                    incoming.remove();
+                    incoming.removeAttribute('hx-swap-oob');
+                }
+                // Read before insertion: the card root IS .scan-result, and
+                // inserting empties the fragment.
+                var outcome = scanCardOutcome(tpl.content.querySelector('.scan-result'));
+                var card = tpl.content.firstElementChild;
+                results.insertBefore(tpl.content, results.firstChild);
+                if (card) htmx.process(card);
+                // Inserting by hand fires no htmx:afterSwap (see app.js, G201).
                 syncDefaultTags();
                 syncDefaultReadingStatus();
+                if (incoming && summaryMaySwap(incoming)) {
+                    var panel = document.getElementById('shelf-fill-summary');
+                    if (panel) {
+                        panel.replaceWith(incoming);
+                        htmx.process(incoming);
+                    }
+                }
 
-                var tmp = document.createElement('div');
-                tmp.innerHTML = html;
-                var outcome = scanCardOutcome(tmp.querySelector('.scan-result'));
                 this.scanResult = {
                     ok: outcome && outcome.ok,
                     warn: outcome && outcome.warn,
@@ -148,7 +184,8 @@ document.addEventListener('alpine:init', function () {
 
 // A placing scan answers with the summary of ITS shelf, out of band. A late
 // answer (a pick made on a choice card for shelf A, after the picker moved to
-// B) must not replace B's summary (#255). These listeners are module-level
+// B) must not replace B's summary (#255). summaryMaySwap above holds the rule;
+// onScan applies the same one to camera scans (#268). These listeners are module-level
 // because the check is about the page, not one component instance (G91), and
 // they read the picker's DOM value, never component state (G2).
 //
@@ -157,8 +194,6 @@ document.addEventListener('alpine:init', function () {
 // ("this:queue last") makes its own change request and this refresh one queue, so
 // two GETs can never both hold the same swap target.
 (function () {
-    function picker() { return document.getElementById('shelf-fill-location'); }
-
     // An emptied picker sends "", which the summary route's integer argument
     // refuses; send 0 ("no shelf") so the panel empties instead of going stale.
     document.addEventListener('htmx:configRequest', function (evt) {
@@ -169,16 +204,14 @@ document.addEventListener('alpine:init', function () {
 
     document.addEventListener('htmx:oobBeforeSwap', function (evt) {
         var frag = evt.detail.fragment;
-        var sel = picker();
-        if (!sel || !frag) return;
+        if (!frag) return;
         var incoming = frag.id === 'shelf-fill-summary' ? frag
             : (frag.querySelector && frag.querySelector('#shelf-fill-summary'));
         if (!incoming) return;
-        var tag = incoming.getAttribute('data-location-id') || '';
-        if (!tag || tag === sel.value) return;
-        evt.detail.shouldSwap = false;
-        evt.preventDefault();
-        if (sel.value) htmx.trigger(sel, 'shelf-fill-summary-refresh');
+        if (!summaryMaySwap(incoming)) {
+            evt.detail.shouldSwap = false;
+            evt.preventDefault();
+        }
     });
 
     // A direct GET into the panel (the picker's change request, the recovery

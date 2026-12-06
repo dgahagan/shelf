@@ -68,7 +68,7 @@ msgid "checked {date}"
 msgstr "geprüft am {date}"
 
 #: static/js/components-item.js:96 static/js/components-item.js:100
-#: static/js/components-item.js:169 static/js/components-settings.js:1050
+#: static/js/components-item.js:172 static/js/components-settings.js:1050
 #: static/js/location-order.js:67
 msgid "Saving…"
 msgstr "Wird gespeichert …"
@@ -91,9 +91,9 @@ msgstr "Auf neue Bände beobachten"
 
 #: static/js/components-item.js:119 static/js/components-item.js:125
 #: static/js/components-item.js:142 static/js/components-item.js:148
-#: static/js/components-item.js:360 static/js/components-item.js:363
-#: static/js/components-item.js:396 static/js/components-item.js:399
-#: static/js/components-item.js:494
+#: static/js/components-item.js:363 static/js/components-item.js:366
+#: static/js/components-item.js:399 static/js/components-item.js:402
+#: static/js/components-item.js:497
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
@@ -113,89 +113,89 @@ msgstr "Als vollständig markiert"
 msgid "Completeness cleared"
 msgstr "Vollständigkeit zurückgesetzt"
 
-#: static/js/components-item.js:170
+#: static/js/components-item.js:173
 #, python-brace-format
 msgid "Merge into {name}"
 msgstr "Mit {name} zusammenführen"
 
-#: static/js/components-item.js:170
+#: static/js/components-item.js:173
 msgid "Rename"
 msgstr "Umbenennen"
 
-#: static/js/components-item.js:187 static/js/components-item.js:203
+#: static/js/components-item.js:190 static/js/components-item.js:206
 msgid "Rename failed"
 msgstr "Umbenennen fehlgeschlagen"
 
-#: static/js/components-item.js:191
+#: static/js/components-item.js:194
 #, python-brace-format
 msgid "Merged {books} into {name}"
 msgstr "{books} mit {name} zusammengeführt"
 
-#: static/js/components-item.js:192
+#: static/js/components-item.js:195
 #, python-brace-format
 msgid "Series renamed to {name}"
 msgstr "Reihe umbenannt in {name}"
 
-#: static/js/components-item.js:230 static/js/components-item.js:241
+#: static/js/components-item.js:233 static/js/components-item.js:244
 msgid "Remove failed"
 msgstr "Entfernen fehlgeschlagen"
 
-#: static/js/components-item.js:233
+#: static/js/components-item.js:236
 #, python-brace-format
 msgid "Removed {books} from the series"
 msgstr "{books} aus der Reihe entfernt"
 
-#: static/js/components-item.js:244
+#: static/js/components-item.js:247
 msgid "1 book"
 msgstr "1 Buch"
 
-#: static/js/components-item.js:244
+#: static/js/components-item.js:247
 #, python-brace-format
 msgid "{count} books"
 msgstr "{count} Bücher"
 
-#: static/js/components-item.js:273
+#: static/js/components-item.js:276
 msgid "Synopsis saved"
 msgstr "Zusammenfassung gespeichert"
 
-#: static/js/components-item.js:275 static/js/components-item.js:278
+#: static/js/components-item.js:278 static/js/components-item.js:281
 #: static/js/components-settings.js:226 static/js/komga-settings.js:55
 #: static/js/komga-settings.js:131 static/js/romm-settings.js:45
 #: static/js/romm-settings.js:93
 msgid "Save failed"
 msgstr "Speichern fehlgeschlagen"
 
-#: static/js/components-item.js:292
+#: static/js/components-item.js:295
 msgid "Synopsis fetched from Hardcover"
 msgstr "Zusammenfassung von Hardcover geladen"
 
-#: static/js/components-item.js:300
+#: static/js/components-item.js:303
 msgid "No synopsis found"
 msgstr "Keine Zusammenfassung gefunden"
 
-#: static/js/components-item.js:303
+#: static/js/components-item.js:306
 msgid "Fetch failed"
 msgstr "Laden fehlgeschlagen"
 
-#: static/js/components-item.js:333
+#: static/js/components-item.js:336
 msgid "Check failed"
 msgstr "Prüfen fehlgeschlagen"
 
-#: static/js/components-item.js:358 static/js/components-item.js:392
-#: static/js/components-item.js:493
+#: static/js/components-item.js:361 static/js/components-item.js:395
+#: static/js/components-item.js:496
 msgid "Restored from Trash"
 msgstr "Aus dem Papierkorb wiederhergestellt"
 
-#: static/js/components-item.js:358 static/js/components-item.js:392
-#: static/js/components-item.js:493
+#: static/js/components-item.js:361 static/js/components-item.js:395
+#: static/js/components-item.js:496
 msgid "Added to wishlist"
 msgstr "Auf die Wunschliste gesetzt"
 
-#: static/js/components-item.js:469
+#: static/js/components-item.js:472
 msgid "Synced to Hardcover"
 msgstr "Mit Hardcover abgeglichen"
 
-#: static/js/components-item.js:470 static/js/components-settings.js:143
+#: static/js/components-item.js:473 static/js/components-settings.js:143
 #: static/js/components-settings.js:285 static/js/components-settings.js:366
 #: static/js/components-settings.js:408 static/js/components-settings.js:430
 #: static/js/components-settings.js:452 static/js/components.js:171
@@ -203,11 +203,11 @@ msgstr "Mit Hardcover abgeglichen"
 msgid "Connection failed"
 msgstr "Verbindung fehlgeschlagen"
 
-#: static/js/components-item.js:587 static/js/intake.js:400
+#: static/js/components-item.js:590 static/js/intake.js:400
 msgid "Author(s)"
 msgstr "Autor(en)"
 
-#: static/js/components-item.js:628 static/js/components-item.js:632
+#: static/js/components-item.js:631 static/js/components-item.js:635
 msgid "Could not copy from that item."
 msgstr "Von diesem Eintrag konnte nichts übernommen werden."
 
@@ -994,23 +994,23 @@ msgstr "Gib unten die fünf Ziffern ein"
 msgid "done"
 msgstr "erledigt"
 
-#: static/js/scan.js:515 static/js/shelf-fill.js:138
+#: static/js/scan.js:515 static/js/shelf-fill.js:174
 msgid "error"
 msgstr "Fehler"
 
-#: static/js/scan.js:515 static/js/shelf-fill.js:138
+#: static/js/scan.js:515 static/js/shelf-fill.js:174
 msgid "Scan failed"
 msgstr "Scannen fehlgeschlagen"
 
-#: static/js/shelf-fill.js:4
+#: static/js/shelf-fill.js:22
 msgid "shelved"
 msgstr "einsortiert"
 
-#: static/js/shelf-fill.js:33 static/js/shelf-fill.js:51
+#: static/js/shelf-fill.js:51 static/js/shelf-fill.js:69
 msgid "Choose a shelf location first"
 msgstr "Wähle zuerst einen Regal-Ort"
 
-#: static/js/shelf-fill.js:70
+#: static/js/shelf-fill.js:88
 msgid "Camera access failed. Check browser permissions and HTTPS."
 msgstr "Kamerazugriff fehlgeschlagen. Prüfe die Browser-Berechtigungen und HTTPS."
 

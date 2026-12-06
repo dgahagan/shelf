@@ -23,7 +23,7 @@ from app.routers import items_common
 from app.routers import items_scan_modes, scan_inventory
 from app.routers import periodicals as periodicals_router
 from app.services import isbn as isbn_svc
-from app.services import rating, series_number
+from app.services import rating, series_names, series_number
 from app.services import browse_counts
 from app.services import browse_query
 from app.services import cross_library
@@ -1339,7 +1339,7 @@ async def update_item(request: Request, item_id: int, _=Depends(require_role("ed
         # (a cover-only or partial POST omits it entirely).
         if "series_name" in fields and old_series_name:
             new_series_name = fields["series_name"]
-            if old_series_name.strip().casefold() != (new_series_name or "").strip().casefold():
+            if series_names.key(old_series_name) != series_names.key(new_series_name or ""):
                 gc_orphaned_series_meta(db, old_series_name)
 
         # Inside the block: a failed write rolls the row update back (G118).

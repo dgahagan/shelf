@@ -1,6 +1,6 @@
 """The series list — one query for the /series page and the v1 API."""
 from app.config import BOOK_MEDIA_TYPES
-from app.services import lists, series_number
+from app.services import lists, series_completeness, series_names, series_number
 
 
 def find_gaps(positions: list) -> list[int]:
@@ -26,8 +26,9 @@ def series_list(db, *, name: str | None = None, q: str | None = None) -> list[di
 
     `name` keeps only the series whose name, outer spaces trimmed, equals it,
     ignoring ASCII case. `q` keeps only the series whose name contains it as
-    a literal substring, ignoring case in full Unicode (`str.casefold`, the
-    same key the grouping below uses, so `élan` finds `Élan`); it is applied
+    a literal substring, ignoring case in full Unicode (`str.casefold`, so
+    `élan` finds `Élan`; the grouping below uses `series_names.key`, which
+    folds ASCII only, so this search is looser than identity); it is applied
     in Python after grouping, not as SQL LIKE, which folds ASCII only and
     treats `%`/`_` as wildcards. A blank `name` or `q` counts as absent. Both
     callers, the /series page and the v1 API (`api_v1.py:618`, which
@@ -42,8 +43,8 @@ def series_list(db, *, name: str | None = None, q: str | None = None) -> list[di
     params: list = []
     if name is not None:
         # TRIM: a legacy row stored with outer spaces still opens its page.
-        where += "AND TRIM(i.series_name) = ? COLLATE NOCASE "
-        params.append(name)
+        where += "AND " + series_names.MATCH_SQL.format(col="i.series_name") + " "
+        params.append(series_names.key(name))
     rows = db.execute(
         "SELECT i.id, i.title, i.authors, i.cover_path, i.series_name, "
         "i.series_position, i.series_label, i.owned, i.reading_status, i.media_type, "
@@ -54,43 +55,50 @@ def series_list(db, *, name: str | None = None, q: str | None = None) -> list[di
         params,
     ).fetchall()
     meta_rows = {
-        r["name"]: dict(r)
+        series_names.key(r["name"]): dict(r)
         for r in db.execute(
-            "SELECT name, description, complete, hc_total, hc_missing, hc_checked_at "
+            "SELECT name, description, complete, hc_total, hc_missing, hc_checked_at, hc_books "
             "FROM series_meta_live"
         ).fetchall()
     }
+    for meta in meta_rows.values():
+        # A NULL hc_books is a check from before 0.113.0 stored the list, and
+        # keeps its counts. A non-NULL value that fails the shape check reads
+        # as never checked: no counts, no ✓ Complete — the same definition the
+        # series page and Watch all use (#273).
+        raw = meta.pop("hc_books")
+        if raw is not None and series_completeness.parse_stored_books(raw) is None:
+            meta["hc_total"] = meta["hc_missing"] = meta["hc_checked_at"] = None
     watches = {
-        r["series_name"].casefold(): r["check_state"]
+        series_names.key(r["series_name"]): r["check_state"]
         for r in db.execute("SELECT series_name, check_state FROM release_watches_live").fetchall()
     }
 
-    # Group by NOCASE identity, not raw spelling: series_meta.name, the rename
-    # and disband endpoints, /api/series/check and the item detail page's
-    # progress line are all case-insensitive, so grouping by raw spelling here
-    # was the odd one out — it split "Dune Saga" / "dune saga" into two cards
-    # that every other surface treats as one series.
+    # One series is one TRIM + ASCII-NOCASE identity (`series_names.key`), the
+    # same as every series route (#272). "Dune Saga", "dune saga" and
+    # " Dune Saga " are one card; "Élan" and "élan" are two.
     series: dict[str, dict] = {}
     for r in rows:
+        spelling = r["series_name"].strip(" ")
         entry = series.setdefault(
-            r["series_name"].casefold(),
-            {"name": r["series_name"], "items": [], "_spellings": {}},
+            series_names.key(spelling),
+            {"name": spelling, "items": [], "_spellings": {}},
         )
-        entry["_spellings"][r["series_name"]] = entry["_spellings"].get(r["series_name"], 0) + 1
+        entry["_spellings"][spelling] = entry["_spellings"].get(spelling, 0) + 1
         entry["items"].append(dict(r))
 
     if q is not None:
         needle = q.casefold()
-        series = {key: entry for key, entry in series.items() if needle in key}
+        series = {
+            k: entry for k, entry in series.items()
+            if needle in entry["name"].strip(" ").casefold()
+        }
 
     for entry in series.values():
         # Display spelling: the most common variant, ties broken by binary sort
         # order so the choice is deterministic across runs.
         spellings = entry.pop("_spellings")
         entry["name"] = min(spellings.items(), key=lambda kv: (-kv[1], kv[0]))[0]
-
-    # series_meta.name is COLLATE NOCASE, so match case-insensitively here too
-    meta_ci = {name.casefold(): meta for name, meta in meta_rows.items()}
 
     for entry in series.values():
         # Natural order (3.9 < 3.10, 44 < 44a); stable, so the SQL title order
@@ -103,13 +111,13 @@ def series_list(db, *, name: str | None = None, q: str | None = None) -> list[di
         entry["owned_count"] = sum(1 for i in entry["items"] if i["owned"])
         entry["wishlist_count"] = sum(1 for i in entry["items"] if i["wishlisted"])
         entry["gaps"] = find_gaps([i["series_position"] for i in entry["items"]])
-        meta = meta_ci.get(entry["name"].casefold())
+        key = series_names.key(entry["name"])
+        meta = meta_rows.get(key)
         entry["description"] = meta["description"] if meta else None
         entry["complete"] = meta["complete"] if meta else None
         entry["hc_total"] = meta["hc_total"] if meta else None
         entry["hc_missing"] = meta["hc_missing"] if meta else None
         entry["hc_checked_at"] = meta["hc_checked_at"] if meta else None
-        key = entry["name"].casefold()
         entry["book_family"] = any(i["media_type"] in BOOK_MEDIA_TYPES for i in entry["items"])
         entry["watched"] = key in watches
         entry["watch_state"] = watches.get(key) or ""

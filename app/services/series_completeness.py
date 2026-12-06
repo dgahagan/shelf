@@ -4,8 +4,12 @@ This module is pure — no database and no network. The caller reads the local
 rows and fetches (or loads) Hardcover's list; this module only compares them.
 The check route (`/api/series/check`) and the series page both classify
 through it, so they cannot disagree about which volume is owned, wishlisted or
-missing.
+missing. `parse_stored_books` is the one definition of a well-formed stored
+list: the series page, the /series cards, Watch all and the item page read
+through it (#273).
 """
+import json
+import math
 from dataclasses import asdict
 
 from app.services import buy_links
@@ -33,7 +37,8 @@ def classify(books, local) -> list[str]:
     `books` is Hardcover's list (each with `hardcover_book_id`, `title` and
     `series_position`). `local` is any sequence of mappings with `id`,
     `title`, `owned`, `wishlisted`, `hardcover_book_id` and `series_position`.
-    Neither is modified.
+    Neither is modified. Callers pass book rows only: Hardcover lists books,
+    so a game row is never a correct match (#271).
     """
     by_hc_id = {r["hardcover_book_id"]: r for r in local if r["hardcover_book_id"]}
     by_title = {title_key(r["title"]): r for r in local}
@@ -110,3 +115,47 @@ def build_result(name, books, local, cfg) -> dict:
     return {"ok": True, "series": name, "total": len(out), "missing": missing,
             "wishlisted": wishlisted,
             "books": out, "buy_links_disclosure": disclosure}
+
+
+def parse_stored_books(raw) -> list | None:
+    """The stored Hardcover list, or None when it is not the shape a check
+    writes (a hand-edited database or an older build): the page then reads as
+    never checked, and the next check overwrites the value instead of a 500."""
+    try:
+        books = json.loads(raw)
+    except (json.JSONDecodeError, UnicodeDecodeError, TypeError):
+        return None
+    if not isinstance(books, list):
+        return None
+    for b in books:
+        if not isinstance(b, dict) or "hardcover_book_id" not in b:
+            return None
+        try:
+            hash(b["hardcover_book_id"])
+        except TypeError:
+            return None
+        if not isinstance(b.get("title"), str) or "series_position" not in b:
+            return None
+        # build_result reads `b.get("authors") or ""`, and Hardcover sends
+        # None for a book with no credited author, so None is a valid value.
+        if b.get("authors") is not None and not isinstance(b["authors"], str):
+            return None
+        # classify reads `float(series_position)`; an oversized int raises
+        # OverflowError and a NaN/inf would sort wrongly, so only None or a
+        # finite, float-safe number passes.
+        if b["series_position"] is not None:
+            try:
+                if not math.isfinite(float(b["series_position"])):
+                    return None
+            except (TypeError, ValueError, OverflowError):
+                return None
+        # The check never stores `buy_links` (build_result adds them at read
+        # time), so a stored key is foreign. The card iterates it as a list of
+        # {store, ...} dicts; anything else is rejected, not stripped, like
+        # every other wrong shape here.
+        if "buy_links" in b and not (
+                isinstance(b["buy_links"], list)
+                and all(isinstance(l, dict) and isinstance(l.get("store"), str)
+                        for l in b["buy_links"])):
+            return None
+    return books

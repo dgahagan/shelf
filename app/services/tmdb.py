@@ -41,6 +41,28 @@ def _auth(api_key: str) -> tuple[dict, dict]:
     return {}, {"Authorization": f"Bearer {api_key}"}
 
 
+def _refused(
+    classified: provider_result.ProviderResult, *, miss_statuses: tuple[int, ...] = (),
+) -> provider_result.ProviderResult:
+    """Turn a refused query into "TMDb could not answer", keep a true miss a miss.
+
+    `provider_result.classify_response` maps any non-200, non-5xx, non-auth,
+    non-429 status (400, 404, 422, ...) to `no_match`. For a search endpoint
+    that is wrong: a search has no "no such record" 404, so a refused query
+    means TMDb did not answer, and filing the title bare as "no such film"
+    would hide that. Such a `no_match` becomes `transport_failed` carrying the
+    status (`scan_outcome.enrich_status` reads it as "unavailable").
+    `miss_statuses` names the statuses that really are a miss: `movie_details`
+    passes `(404,)`, because a deleted TMDb id is "no such film".
+
+    `classify_response` stays shared and untouched: other providers' 404 on a
+    by-id lookup is a genuine miss. Every other outcome passes through as is.
+    """
+    if classified.outcome == "no_match" and classified.status not in miss_statuses:
+        return provider_result.transport_failed("tmdb", status=classified.status)
+    return classified
+
+
 def _search_url() -> str:
     """The search endpoint under the current base URL (read at call time)."""
     return f"{config.tmdb_url()}/search/movie"
@@ -65,10 +87,11 @@ async def lookup_by_title(
     classification so a rejected key still wins over a quota signal on the
     same response (`provider_result.classify_response`'s own ordering).
     `transport_failed` for a dead socket or any other exception raised by the
-    request itself; `no_match` for an empty result set, a malformed body, or
-    any other non-200 that is not a 5xx (a 5xx is `transport_failed` carrying
-    its status). Only the request and the parse sit inside their own
-    catch-all handlers, so the auth/rate-limit signal cannot be eaten by them.
+    request itself, and — carrying the status — for a 5xx, any other refused
+    query (a 400, 404 or 422: a search has no "no such record" 404, see
+    `_refused`) and a 200 whose body cannot be read. `no_match` only for a 200
+    with an empty result set. Only the request and the parse sit inside their
+    own catch-all handlers, so the auth/rate-limit signal cannot be eaten.
     """
     extra_params, headers = _auth(api_key)
     try:
@@ -84,10 +107,12 @@ async def lookup_by_title(
 
     classified = provider_result.classify_response("tmdb", resp, auth_statuses=_AUTH_STATUSES)
     if classified is not None:
-        return classified
+        return _refused(classified)
 
     try:
-        results = resp.json().get("results", [])
+        results = resp.json()["results"]
+        if not isinstance(results, list):
+            raise ValueError("tmdb results is not a list")
         if not results:
             return provider_result.no_match("tmdb", status=resp.status_code)
         movie = results[0]
@@ -100,7 +125,7 @@ async def lookup_by_title(
             "cover_url": cover_url,
         }, status=resp.status_code)
     except Exception:
-        return provider_result.no_match("tmdb", status=resp.status_code)
+        return provider_result.transport_failed("tmdb", status=resp.status_code)
 
 
 async def search_movies(
@@ -117,9 +142,10 @@ async def search_movies(
     `rejected` for 401/403 (`_AUTH_STATUSES`), `rate_limited` for a 429 (both
     via `provider_result.classify_response`, auth outranking the rate-limit
     signal on the same response), `transport_failed` for a dead socket or any
-    other exception raised by the request itself, `no_match` for a 200 whose
-    parsed movie list is empty or for any other non-200 that is not a 5xx (a 5xx is
-    `transport_failed` carrying its status), and `found` for a
+    other exception raised by the request itself, `transport_failed` carrying the
+    status for a 5xx, any other refused query (400, 404, 422 — see `_refused`)
+    and a 200 whose body cannot be read, `no_match` only for a 200 whose parsed
+    movie list is empty (or whose entries all lack a title), and `found` for a
     200 with at least one movie — payload the `list[dict]` built below.
 
     `limit=None` returns the whole page unsliced; an int keeps the first
@@ -132,7 +158,7 @@ async def search_movies(
     `no_match`, `rejected`, `rate_limited` or `transport_failed`. The page
     count travels beside the payload, through `on_total_pages`, never inside
     it (G45). The callback runs inside the parse `try`, so a callback that
-    raises lands in the existing `no_match` exit (one failure contract, G47).
+    raises lands in the parse exit, `transport_failed` (one failure contract, G47).
     Logs nothing: neither URL nor params may reach a log line (G76).
     """
     extra_params, headers = _auth(api_key)
@@ -152,11 +178,13 @@ async def search_movies(
 
     classified = provider_result.classify_response("tmdb", resp, auth_statuses=_AUTH_STATUSES)
     if classified is not None:
-        return classified
+        return _refused(classified)
 
     try:
         body = resp.json()
-        results = body.get("results", [])
+        results = body["results"]
+        if not isinstance(results, list):
+            raise ValueError("tmdb results is not a list")
         if limit is not None:
             results = results[:limit]
         movies = []
@@ -180,7 +208,7 @@ async def search_movies(
             on_total_pages(total if isinstance(total, int) and not isinstance(total, bool) and total >= 1 else 1)
         return provider_result.found("tmdb", movies, status=resp.status_code)
     except Exception:
-        return provider_result.no_match("tmdb", status=resp.status_code)
+        return provider_result.transport_failed("tmdb", status=resp.status_code)
 
 
 async def movie_details(
@@ -195,9 +223,10 @@ async def movie_details(
 
     Failure contract, every exit: a non-int (or bool) or non-positive `tmdb_id`
     is `no_match` with no request made; 401/403 is `rejected`; 429 is
-    `rate_limited`; a 5xx is `transport_failed` carrying its status; any other
-    non-200 (404 included) is `no_match`; a parse error is `no_match`; any
-    exception from the request is `transport_failed`. A failure never stops the
+    `rate_limited`; a 5xx, any other refused query (400, 422) and a parse error are
+    `transport_failed` carrying the status (`_refused`); a 404 alone is `no_match`
+    (a deleted TMDb id is "no such film"); any exception from the request is
+    `transport_failed`. A failure never stops the
     caller filing the search hit's own fields. Logs nothing: the v3 key rides
     in the query string, so neither URL nor params may reach a log line.
     """
@@ -217,7 +246,7 @@ async def movie_details(
 
     classified = provider_result.classify_response("tmdb", resp, auth_statuses=_AUTH_STATUSES)
     if classified is not None:
-        return classified
+        return _refused(classified, miss_statuses=(404,))
 
     try:
         data = resp.json()
@@ -236,7 +265,7 @@ async def movie_details(
             "directors": ", ".join(names) or None,
         }, status=resp.status_code)
     except Exception:
-        return provider_result.no_match("tmdb", status=resp.status_code)
+        return provider_result.transport_failed("tmdb", status=resp.status_code)
 
 
 async def search_posters(tmdb_id: int, api_key: str, client: httpx.AsyncClient, limit: int = 12) -> list[dict]:

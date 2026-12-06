@@ -92,10 +92,13 @@ import pytest
 
 from tests.e2e.conftest import (
     _ALPINE_WARNINGS_ATTR,
+    _CONSOLE_ERRORS_ATTR,
     _PAGE_ERRORS_ATTR,
     _REQUEST_FAILURES_ATTR,
     _RESPONSE_ERRORS_ATTR,
+    _SERVER_ERRORS_ATTR,
     assert_page_clean,
+    assert_page_quiet,
     attach_page_guard,
     insert_item,
 )
@@ -562,7 +565,7 @@ def test_manual_add_form_swap_reports_and_toasts_once(live_server, browser, setu
 
 
 def _clear_guard_lists(pg):
-    """Clear all four recorder lists conftest's page guard stashes on `pg`.
+    """Clear all six recorder lists conftest's page guard stashes on `pg`.
 
     Distinct from `_finish`: these two tests call `assert_page_clean`
     directly (to inspect the AssertionError it raises), rather than through
@@ -575,6 +578,8 @@ def _clear_guard_lists(pg):
     getattr(pg, _ALPINE_WARNINGS_ATTR).clear()
     getattr(pg, _REQUEST_FAILURES_ATTR).clear()
     getattr(pg, _RESPONSE_ERRORS_ATTR).clear()
+    getattr(pg, _CONSOLE_ERRORS_ATTR).clear()
+    getattr(pg, _SERVER_ERRORS_ATTR).clear()
 
 
 # ---------------------------------------------------------------------------
@@ -747,3 +752,54 @@ def test_assert_page_clean_ignores_a_non_js_404_from_an_unrelated_failure(
     _clear_guard_lists(pg)
     assert_page_clean(pg)
     ctx.close()
+
+
+# ---------------------------------------------------------------------------
+# assert_page_quiet (#266, G168): console errors and 5xx, recorded from creation
+# ---------------------------------------------------------------------------
+
+
+def test_quiet_records_a_console_error_logged_before_any_test_code_runs(
+    live_server, browser
+):
+    """The init script runs during the first navigation, before a test could
+    attach a listener of its own: only a guard that records from page
+    creation sees it."""
+    ctx = browser.new_context()
+    pg = attach_page_guard(ctx.new_page())
+    ctx.add_init_script("console.error('quiet-probe')")
+    pg.goto(f"{live_server['url']}/login")
+    with pytest.raises(AssertionError) as exc_info:
+        assert_page_quiet(pg)
+    assert "quiet-probe" in str(exc_info.value)
+    ctx.close()
+
+
+def test_quiet_records_a_5xx_response(live_server, browser):
+    ctx = browser.new_context()
+    pg = attach_page_guard(ctx.new_page())
+    pg.route(
+        "**/quiet-probe-5xx", lambda r: r.fulfill(status=503, body="x")
+    )
+    url = f"{live_server['url']}/quiet-probe-5xx"
+    pg.goto(url)
+    with pytest.raises(AssertionError) as exc_info:
+        assert_page_quiet(pg)
+    # The 503 document load also logs a console error ("status of 503"), so
+    # assert on the 5xx recorder's own `status url` line, which that text lacks.
+    assert f"503 {url}" in str(exc_info.value)
+    ctx.close()
+
+
+def test_quiet_passes_on_a_clean_page_and_refuses_an_unguarded_one(
+    live_server, browser
+):
+    ctx = browser.new_context()
+    pg = attach_page_guard(ctx.new_page())
+    pg.goto(f"{live_server['url']}/login")
+    assert_page_quiet(pg)
+    ctx.close()
+
+    # object() has no recorder attr: never a bare ctx.new_page() (G44 lint).
+    with pytest.raises(AssertionError, match="unguarded page"):
+        assert_page_quiet(object())

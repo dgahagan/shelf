@@ -95,6 +95,18 @@ class TestSelectWatches:
         _watch(db, "Dune")  # case-insensitive match to the item's series
         assert self._names(release_radar.select_watches(db, 10)) == ["Dune"]
 
+    def test_watch_on_a_padded_only_series_is_selected(self, db):
+        """gemini-R7: the item is stored with outer spaces, the watch is clean."""
+        _series_item(db, " Dune ", 1)
+        _watch(db, "Dune")
+        assert self._names(release_radar.select_watches(db, 10)) == ["Dune"]
+
+    def test_held_keys_reach_a_padded_item(self, db):
+        _series_item(db, " Dune ", 1, title="Dune Messiah")
+        db.execute("UPDATE items SET owned = 1")
+        _, titles = release_radar.held_keys(db, "Dune")
+        assert titles == {"dune messiah"}
+
 
 class TestQualifies:
     @pytest.mark.parametrize("row,expected", [
@@ -127,6 +139,27 @@ class TestHeld:
         db.execute("UPDATE items SET deleted_at = datetime('now') WHERE id = ?", (gone,))
         ids, titles = release_radar.held_keys(db, "Dune")
         assert 5 not in ids and "heretics" not in titles
+
+
+    def test_owned_game_titled_like_a_novel_does_not_hold_it(self, db):
+        """gemini-F6: only a book-family item holds an announced book (#271)."""
+        _series_item(db, "Witcher", 1, title="The Last Wish", owned=1)
+        _series_item(db, "Witcher", 2, title="Crossroads of Ravens", owned=1,
+                     media_type="video_game")
+        _, titles = release_radar.held_keys(db, "Witcher")
+        assert titles == {"the last wish"}
+
+    def test_unicode_case_twins_keep_separate_held_sets(self, db):
+        """gemini-F3: `Élan` and `élan` are two series; owning a title in one
+        does not hide the other's announcement of the same title."""
+        _series_item(db, "Élan", 2, title="Volume 2", owned=1)
+        _series_item(db, "élan", 1, title="Volume 1", owned=1)
+        upper, lower = _watch(db, "Élan"), _watch(db, "élan")
+        release_radar.upsert_rows(db, upper, [_hc(1, "Volume 3", "2026-12-01", pos=3.0)])
+        release_radar.upsert_rows(db, lower, [_hc(2, "Volume 2", "2026-12-01", pos=2.0)])
+        db.commit()
+        visible = [(r["series_name"], r["title"]) for r in release_radar.visible_rows(db)]
+        assert visible == [("Élan", "Volume 3"), ("élan", "Volume 2")]
 
 
 class TestUpsert:

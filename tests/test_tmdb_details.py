@@ -83,12 +83,13 @@ async def test_no_director_is_none(fake_fetch):
 @pytest.mark.parametrize("status,outcome", [
     (401, "rejected"), (403, "rejected"), (429, "rate_limited"),
     (503, "transport_failed"), (404, "no_match"),
+    (400, "transport_failed"), (422, "transport_failed"),
 ])
 async def test_statuses(fake_fetch, status, outcome):
     r = await _details(fake_fetch, StubResponse(status))
     assert r.outcome == outcome
-    if status == 503:
-        assert r.status == 503
+    if status in (503, 400, 422):
+        assert r.status == status
 
 
 async def test_exception_is_transport_failed(fake_fetch):
@@ -97,11 +98,13 @@ async def test_exception_is_transport_failed(fake_fetch):
     assert r.outcome == "transport_failed"
 
 
-async def test_unparseable_body_is_no_match(fake_fetch):
+async def test_unparseable_body_is_transport_failed(fake_fetch):
     class Bad(StubResponse):
         def json(self):
             raise ValueError("nope")
-    assert (await _details(fake_fetch, Bad(200))).outcome == "no_match"
+    r = await _details(fake_fetch, Bad(200))
+    assert r.outcome == "transport_failed"
+    assert r.status == 200
 
 
 @pytest.mark.parametrize("bad", [0, -1, "603", None, True, 1.5])

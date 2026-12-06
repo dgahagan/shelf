@@ -510,6 +510,11 @@ _ALPINE_WARNINGS_ATTR = "_shelf_alpine_warnings"
 # touching the pageerror/warning lists that are the actual subject under test.
 _REQUEST_FAILURES_ATTR = "_shelf_request_failures"
 _RESPONSE_ERRORS_ATTR = "_shelf_response_errors"
+# #266 (G168): console errors and 5xx responses, recorded from page creation so
+# a test that wants "no console error, no 5xx" does not attach its own late
+# collectors. Read only by assert_page_quiet(); assert_page_clean() ignores them.
+_CONSOLE_ERRORS_ATTR = "_shelf_console_errors"
+_SERVER_ERRORS_ATTR = "_shelf_server_errors"
 
 
 def attach_page_guard(pg):
@@ -517,16 +522,27 @@ def attach_page_guard(pg):
 
     Written to wrap the constructor at the call site:
     `pg = attach_page_guard(ctx.new_page())`.
+
+    The guard records from page creation. `assert_page_clean` asserts uncaught
+    page errors only; `assert_page_quiet` is the opt-in assertion for console
+    errors and 5xx responses (G168).
     """
     errors: list[str] = []
     warnings: list[str] = []
     request_failures: list[str] = []
     response_errors: list[str] = []
+    console_errors: list[str] = []
+    server_errors: list[tuple[str, int]] = []
 
     def _on_console(msg):
         text = msg.text
         if "Alpine Expression Error" in text:
             warnings.append(text)
+        try:
+            if msg.type == "error":
+                console_errors.append(text)
+        except Exception:
+            pass
 
     # Each entry is (url, display line). The url is kept separately because
     # _diagnostics_block() TRIGGERS on `.js` only, and re-parsing a URL back
@@ -546,6 +562,8 @@ def attach_page_guard(pg):
     def _on_response(response):
         try:
             status = response.status
+            if status >= 500:
+                server_errors.append((response.url, status))
             if (200 <= status < 300) or status == 304:
                 return
             response_errors.append((response.url, f"{status} {response.url}"))
@@ -560,6 +578,8 @@ def attach_page_guard(pg):
     setattr(pg, _ALPINE_WARNINGS_ATTR, warnings)
     setattr(pg, _REQUEST_FAILURES_ATTR, request_failures)
     setattr(pg, _RESPONSE_ERRORS_ATTR, response_errors)
+    setattr(pg, _CONSOLE_ERRORS_ATTR, console_errors)
+    setattr(pg, _SERVER_ERRORS_ATTR, server_errors)
     return pg
 
 
@@ -763,6 +783,36 @@ def assert_page_clean(pg):
     message = f"{len(errors)} uncaught page error(s) on {pg.url}:\n{detail}"
     message += _diagnostics_block(pg)
     raise AssertionError(message)
+
+
+def assert_page_quiet(pg):
+    """Fail if the page logged a console error or answered a 5xx since creation (G168).
+
+    Opt-in and stricter than `assert_page_clean`, which it does not replace.
+    An *expected* 4xx is a console error too ("Failed to load resource"), so
+    check an expected miss with `context.request.get(url)`, not `page.goto`.
+    """
+    console_errors = getattr(pg, _CONSOLE_ERRORS_ATTR, None)
+    server_errors = getattr(pg, _SERVER_ERRORS_ATTR, None)
+    if console_errors is None or server_errors is None:
+        raise AssertionError(
+            "assert_page_quiet() on an unguarded page — call "
+            "attach_page_guard() immediately after ctx.new_page()."
+        )
+    pg.wait_for_timeout(250)
+    if not console_errors and not server_errors:
+        return
+    lines = []
+    if console_errors:
+        lines.append(f"{len(console_errors)} console error(s):")
+        lines += [f"  - {e}" for e in console_errors]
+    if server_errors:
+        lines.append(f"{len(server_errors)} 5xx response(s):")
+        lines += [f"  - {status} {url}" for url, status in server_errors]
+    lines.append(
+        "(An expected 4xx is a console error too — see G168's converse trap.)"
+    )
+    raise AssertionError(f"page not quiet on {pg.url}:\n" + "\n".join(lines))
 
 
 def _run_setup_wizard(browser, base_url: str, profile: str = "everything") -> dict:

@@ -120,7 +120,7 @@ class TestWatchToggle:
 
             def execute(self, sql, *args, **kwargs):
                 result = self._conn.execute(sql, *args, **kwargs)
-                if "FROM items_live WHERE series_name" in sql:
+                if f"FROM items_live WHERE {series_mod._MATCH_SERIES}" in sql:
                     rival = sqlite3.connect(str(app.config.DATABASE_PATH), timeout=0)
                     try:
                         rival.execute("BEGIN IMMEDIATE")
@@ -190,6 +190,29 @@ class TestWatchAll:
         assert _toast(resp)["message"] == (
             "No checked, complete series to add — run Check completeness first")
         assert _watched(db) == []
+
+    def test_padded_meta_does_not_add_a_second_watch(self, editor_client, db):
+        """gemini-F4: a legacy padded meta name is the clean series already watched."""
+        _series(db, " Dune Saga ")
+        _meta(db, " Dune Saga ", 0)
+        db.execute("INSERT INTO release_watches (series_name) VALUES ('Dune Saga')")
+        db.commit()
+        resp = self._post(editor_client)
+        assert "HX-Refresh" not in resp.headers
+        assert _toast(resp)["message"] == "All 1 complete series are already watched"
+        assert _watched(db) == ["Dune Saga"]
+
+    def test_padded_and_clean_meta_count_as_one_series(self, editor_client, db):
+        """gemini-F4: one watch, stored trimmed, and one series in the count."""
+        _series(db, " Dune Saga ")
+        _series(db, "Dune Saga")
+        _meta(db, " Dune Saga ", 0)
+        _meta(db, "Dune Saga", 0)
+        db.commit()
+        assert _toast(self._post(editor_client))["message"] == "Watching 1 more series"
+        assert _watched(db) == ["Dune Saga"]
+        assert _toast(self._post(editor_client))["message"] == (
+            "All 1 complete series are already watched")
 
     def test_route_order_reaches_the_watch_all_handler(self, client):
         from starlette.routing import Match

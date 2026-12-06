@@ -4,8 +4,9 @@
    `has_hardcover`, `radar_on` from the host; derives `can_edit` and `radar`
    itself because the page host does not set them. The page host also passes
    `stored`: the labelled Hardcover list, or None when none is stored.
-   `s.book_family` gates the Hardcover check and the watch toggle (#263). A
-   watched non-book series keeps its toggle so the watch can be stopped. #}
+   `s.book_family` gates the Hardcover check and the watch toggle (#263), and
+   Fetch synopsis (#270). A watched non-book series keeps its toggle so the
+   watch can be stopped. #}
 {% set can_edit = user and user.role in ('admin', 'editor') %}
 {% set radar = radar_on and has_hardcover %}
 {% set on_page = series_host|default('list') == 'page' %}
@@ -66,7 +67,7 @@
                 {% elif radar and s.watched %}
                 <span class="inline-block whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-medium bg-shelf-accent/20 text-shelf-accent2" data-testid="watching-pill">{{ _('Watching') }}</span>
                 {% endif %}
-                {% if has_hardcover and can_edit %}
+                {% if has_hardcover and can_edit and s.book_family %}
                 <button @click="fetchDescription"
                         :disabled="fetching"
                         class="px-3 py-1.5 bg-shelf-card border border-shelf-border text-shelf-muted rounded-lg text-xs hover:text-shelf-text hover:border-shelf-accent/50 transition-colors disabled:opacity-50"

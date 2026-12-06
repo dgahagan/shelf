@@ -479,6 +479,11 @@ async def _scan_upc(request: Request, templates, upc_code: str, media_type: str,
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         product_result = await upcitemdb.lookup(upc_norm, client)
     if scan_outcome.enrich_status(product_result) == "offline":  # a 5xx falls through (#190)
+        # A failed MusicBrainz search wins over the connectivity card (#269).
+        card = items_music_scan.offline_lookup_card(request, templates, upc_norm=upc_norm,
+                                                    media_type=media_type, mode=mode)
+        if card is not None:
+            return card
         return _upc_lookup_error(request, templates, upc_norm, media_type, mode, product_result)
     product = product_result.payload
 

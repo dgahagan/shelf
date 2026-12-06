@@ -185,7 +185,9 @@ pre-ISBN books, retro game cartridges, discs with a scuffed UPC:
 
 An empty result box tells you *why* it is empty, in the same words the scan
 card uses: a rejected key, a provider that is rate-limiting us, a provider that
-answered with a server error, or a provider Shelf could not reach at all. "No books found for …" now means only what it
+answered with a server error, or a provider Shelf could not reach at all.
+A movie search that TMDb refused, or whose answer Shelf could not read, shows
+the server-error notice too. "No books found for …" now means only what it
 says — the provider answered and genuinely had nothing.
 
 An item added from the results takes the [default tags](#default-tags) and
@@ -392,8 +394,8 @@ brackets on the barcode title, such as `(2004)`, picks between them.
 TMDb returns its results in pages. Before Shelf files a film, it checks
 TMDb's next page when there is one. If that page holds a second film with the
 same title, Shelf asks you which one it is. If TMDb does not answer for that
-page (a rate limit, an error or no connection), Shelf asks too, rather than
-guess.
+page (a rate limit, an error, an answer Shelf cannot read or no connection),
+Shelf asks too, rather than guess.
 
 When Shelf cannot tell which film it is, it files nothing yet. This happens
 when several films share the title, when TMDb found only films whose titles
@@ -454,12 +456,17 @@ files the release, and turning Music on later shows its release detail.
 
 When MusicBrainz has no match, cannot be reached, or is busy, the item is
 still filed under its barcode title, and the card says which of these
-happened. If the barcode database has no title either, nothing is filed and
-you get the **Not found** card instead. When MusicBrainz failed, that card
-names MusicBrainz and says what went wrong: it was rate-limiting us, Shelf
+happened. If the barcode database has no title either, or cannot be reached,
+nothing is filed. When MusicBrainz failed, you get the **Not found** card, and
+it names MusicBrainz and says what went wrong: it was rate-limiting us, Shelf
 could not reach it, or it returned an error. That miss may not be genuine, so
-try the scan again later. When MusicBrainz answered and had no match, the
-card is the plain **Not found** card.
+try the scan again later, or add the item by hand from the same card. When
+MusicBrainz answered and had no match, the card is the plain **Not found**
+card. One case differs. When the barcode database cannot be reached and
+MusicBrainz was not asked or answered with no match, you get the
+connectivity card, which names neither provider. On **Auto**, MusicBrainz is
+not asked before the barcode database, so an unreachable barcode database
+always gives the connectivity card.
 
 A release that someone in another library on this server has already
 catalogued is filed with its title, artist and cover, but without the release
@@ -513,8 +520,9 @@ different responses:
   the provider at all, and the card names it. Add the details on the item's
   edit page; the card links to it.
 - **a provider returned an error** — the item is filed. The provider was
-  reached but answered with a server error. Add the details on the item's edit
-  page; the card links to it. The card names the provider when it knows which
+  reached but answered with a server error. For TMDb this also covers a
+  refused search and an answer Shelf could not read. Add the details on the
+  item's edit page; the card links to it. The card names the provider when it knows which
   one failed.
 - **Shelf has no metadata source for this format yet** — nothing to fix. The
   format has no provider for a barcode lookup, so the item is filed under its

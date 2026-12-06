@@ -128,6 +128,35 @@ class TestLookupByTitleAuthSignal:
         result = await tmdb.lookup_by_title("Dune", V4_TOKEN, object())
         assert result.outcome == "transport_failed"
 
+    async def test_a_200_that_is_not_json_is_transport_failed(self, fake_fetch):
+        class Bad(StubResponse):
+            def json(self):
+                raise ValueError("not json")
+        fake_fetch.return_value = Bad(200)
+        result = await tmdb.lookup_by_title("Dune", V4_TOKEN, object())
+        assert result.outcome == "transport_failed"
+        assert result.status == 200
+
+    async def test_a_200_whose_results_are_not_dicts_is_transport_failed(self, fake_fetch):
+        fake_fetch.return_value = StubResponse(200, json_data={"results": "x"})
+        result = await tmdb.lookup_by_title("Dune", V4_TOKEN, object())
+        assert result.outcome == "transport_failed"
+        assert result.status == 200
+
+    @pytest.mark.parametrize("body", [{}, {"results": None}])
+    async def test_a_200_without_a_results_list_is_transport_failed(self, fake_fetch, body):
+        fake_fetch.return_value = StubResponse(200, json_data=body)
+        result = await tmdb.lookup_by_title("Dune", V4_TOKEN, object())
+        assert result.outcome == "transport_failed"
+        assert result.status == 200
+
+    @pytest.mark.parametrize("status", [400, 404, 422])
+    async def test_a_refused_query_is_transport_failed_with_its_status(self, fake_fetch, status):
+        fake_fetch.return_value = StubResponse(status)
+        result = await tmdb.lookup_by_title("Dune", V4_TOKEN, object())
+        assert result.outcome == "transport_failed"
+        assert result.status == status
+
     async def test_a_hit_is_found_and_carries_the_metadata_dict(self, fake_fetch):
         fake_fetch.return_value = StubResponse(200, json_data={"results": [{
             "title": "The Matrix",

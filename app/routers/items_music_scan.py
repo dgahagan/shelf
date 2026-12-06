@@ -162,7 +162,8 @@ async def route_after_lookup(request: Request, templates, upc_norm: str, hint: s
 
 
 def _provider_miss_card(request: Request, templates, *, upc_norm: str, media_type: str,
-                        mb: provider_result.ProviderResult, mode: str):
+                        mb: provider_result.ProviderResult, mode: str,
+                        product_offline: bool = False):
     """The not-found card naming MusicBrainz when it could not answer, or `None`.
 
     A barcode with no retail title has nothing to file, so a failed search
@@ -173,10 +174,11 @@ def _provider_miss_card(request: Request, templates, *, upc_norm: str, media_typ
     stays in the template (G58). A clean miss returns `None`, so today's card
     renders. No `HX-Trigger`: the card is the toast's input (G62).
 
-    MusicBrainz's state wins over the product lookup's: the product record can
-    only be a clean miss or a non-`offline` failure by now (`offline` already
-    took the connectivity card in `items_common._scan_upc`), and "MusicBrainz
-    could not answer" is true either way.
+    MusicBrainz's failed state wins over the product lookup's, including an
+    unreachable product lookup (#269, `offline_lookup_card`): the user picked
+    a music type, both cards give connectivity advice, and only this one keeps
+    the manual-add form. `product_offline` says the product lookup was
+    unreachable too, so the scan logs `error` whatever MusicBrainz's state.
     """
     state = scan_outcome.not_found_status(mb)
     if state not in ("quota", "offline", "unavailable"):
@@ -184,7 +186,8 @@ def _provider_miss_card(request: Request, templates, *, upc_norm: str, media_typ
     # An unreachable provider logs `error`, as every other path does
     # (`items_common._upc_lookup_error`); a rate limit is still a miss.
     items_common._log_scan(upc_norm, media_type,
-                           "error" if state in ("unavailable", "offline") else "not_found", mode=mode)
+                           "error" if product_offline or state in ("unavailable", "offline")
+                           else "not_found", mode=mode)
     return templates.TemplateResponse(
         request, "fragments/scan_result.html",
         {"status": "not_found", "isbn": upc_norm, "media_type": media_type,
@@ -192,6 +195,22 @@ def _provider_miss_card(request: Request, templates, *, upc_norm: str, media_typ
          "enrich_status": state, "enrich_provider": PROVIDER, "musicbrainz_not_found": True,
          "locations": items_common._manual_form_locations()},
     )
+
+
+def offline_lookup_card(request: Request, templates, *, upc_norm: str, media_type: str,
+                        mode: str):
+    """The MusicBrainz card for a scan whose UPC Item DB lookup was unreachable, or `None`.
+
+    Called only from `items_common._scan_upc`'s `offline` return. `None` means
+    the connectivity card stands: MusicBrainz was not asked (`scan_musicbrainz`
+    is set only for an explicit music type, so Auto keeps the connectivity
+    card) or it answered cleanly. Otherwise `_provider_miss_card` decides.
+    """
+    mb = getattr(request.state, "scan_musicbrainz", None)
+    if mb is None:
+        return None
+    return _provider_miss_card(request, templates, upc_norm=upc_norm, media_type=media_type,
+                               mb=mb, mode=mode, product_offline=True)
 
 
 async def _resolve(request: Request, templates, *, upc_norm: str, releases: list[dict],

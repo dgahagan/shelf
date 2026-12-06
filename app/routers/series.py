@@ -6,7 +6,6 @@ can be added to the wishlist via the existing add-to-shelf endpoint.
 """
 import json
 import logging
-import math
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
@@ -18,7 +17,7 @@ from app.config import BOOK_MEDIA_TYPES
 from app.database import gc_orphaned_series_meta, get_db, get_setting
 from app.routers import items_common
 from app.services import lists
-from app.services import buy_links, hardcover, series_completeness
+from app.services import buy_links, hardcover, series_completeness, series_names
 from app.services.series_list import find_gaps, series_list  # noqa: F401  find_gaps re-exported: pages.py:28, tests/test_series.py:8
 
 logger = logging.getLogger(__name__)
@@ -41,28 +40,45 @@ _BOOK_FAMILY_IN = "(" + ", ".join("?" * len(BOOK_FAMILY_TYPES)) + ")"
 # Covers shown in the Unassigned strip; the heading always shows the true total.
 UNASSIGNED_STRIP_CAP = 12
 
+# One name equivalence for every series comparison (#272): TRIM plus ASCII
+# NOCASE, defined in app/services/series_names.py. MATCH_SQL does not trim its
+# bound parameter, so every route strips its `name` before it binds it.
+_MATCH_SERIES = series_names.MATCH_SQL.format(col="series_name")
+_MATCH_META = series_names.MATCH_SQL.format(col="name")
+# Whether series `name` has any live item. tests/test_series_check_race.py
+# keys its lock probe on this text (G106); _is_book_family's query differs
+# from it after the match, so the probe cannot fire on that unlocked read.
+_EXISTS_SQL = f"SELECT EXISTS(SELECT 1 FROM items_live WHERE {_MATCH_SERIES})"
+
+
+def _series_exists(db, name: str) -> bool:
+    """Whether any live item belongs to series `name` (`name` already stripped)."""
+    return bool(db.execute(_EXISTS_SQL, (name,)).fetchone()[0])
+
 
 def _is_book_family(db, name: str) -> bool:
     """Whether any live item in series `name` is a book type (#263).
 
-    Matches the series the way the check and watch routes read it
-    (`COLLATE NOCASE`, no TRIM), so the guard and the read agree on what
-    "this series" is.
+    Matches the series with `_MATCH_SERIES` (TRIM plus NOCASE), the same
+    fragment the check and watch routes read with, so the guard and the read
+    agree on what "this series" is.
     """
     return bool(db.execute(
-        "SELECT EXISTS(SELECT 1 FROM items_live WHERE series_name = ? COLLATE NOCASE "
+        f"SELECT EXISTS(SELECT 1 FROM items_live WHERE {_MATCH_SERIES} "
         f"AND media_type IN {_BOOK_FAMILY_IN})",
         (name, *BOOK_FAMILY_TYPES),
     ).fetchone()[0])
 
 
 def _all_series_names(db) -> list[str]:
-    """Every live series name, one per case-folded group. rename's merge
-    warning reads this, so it is never narrowed by a search."""
+    """Every live series name, one per series (TRIM plus NOCASE group), in
+    its trimmed spelling. rename's merge warning reads this, so it is never
+    narrowed by a search."""
     return [r[0] for r in db.execute(
-        "SELECT series_name FROM items_live "
+        "SELECT MIN(TRIM(series_name)) FROM items_live "
         "WHERE series_name IS NOT NULL AND TRIM(series_name) != '' "
-        "GROUP BY series_name COLLATE NOCASE ORDER BY series_name COLLATE NOCASE"
+        "GROUP BY TRIM(series_name) COLLATE NOCASE "
+        "ORDER BY TRIM(series_name) COLLATE NOCASE"
     ).fetchall()]
 
 
@@ -75,7 +91,7 @@ async def series_page(request: Request, q: str = "", _=Depends(require_role("vie
     unassigned_items: list[dict] = []
     with get_db() as db:
         series = series_list(db, q=q or None)
-        series_names = _all_series_names(db) if q else [s["name"] for s in series]
+        all_series_names = _all_series_names(db) if q else [s["name"] for s in series]
         has_hardcover = bool(get_setting(db, "hardcover_token"))
         if not q:
             _unassigned_where = (
@@ -98,7 +114,7 @@ async def series_page(request: Request, q: str = "", _=Depends(require_role("vie
         request, "series.html",
         {
             "series_list": series,
-            "series_names": series_names,
+            "series_names": all_series_names,
             "q": q,
             "has_hardcover": has_hardcover,
             # The radar needs both flags; every watch control hides otherwise.
@@ -127,24 +143,25 @@ async def series_detail_page(request: Request, name: str, _=Depends(require_role
         if not entries:
             raise HTTPException(status_code=404, detail="Series not found")
         entry = entries[0]
-        # The check route's `local` read, matched on TRIM like series_list's
-        # name filter, so a legacy padded name opens its page with its items.
+        # The check route's `local` read, on the same name fragment, so a
+        # legacy padded name opens its page with its items.
+        # Book rows only, as in the check route (#271).
         local = db.execute(
             "SELECT id, title, owned, hardcover_book_id, series_position, "
             f"{lists.WISHLISTED_SQL} AS wishlisted FROM items_live i "
-            "WHERE TRIM(series_name) = ? COLLATE NOCASE",
-            (name,),
+            f"WHERE {_MATCH_SERIES} AND i.media_type IN {_BOOK_FAMILY_IN}",
+            (name, *BOOK_FAMILY_TYPES),
         ).fetchall()
         row = db.execute(
-            "SELECT hc_books FROM series_meta_live WHERE TRIM(name) = ? COLLATE NOCASE",
+            f"SELECT hc_books FROM series_meta_live WHERE {_MATCH_META}",
             (name,),
         ).fetchone()
         # rename's merge warning reads every series name, not only this one.
-        series_names = _all_series_names(db)
+        all_series_names = _all_series_names(db)
         has_hardcover = bool(get_setting(db, "hardcover_token"))
         cfg = buy_links.configured(db) if feature_enabled("buy_links") else None
 
-    books = _parse_stored_books(row["hc_books"]) if row is not None and row["hc_books"] else None
+    books = series_completeness.parse_stored_books(row["hc_books"]) if row is not None and row["hc_books"] else None
     stored = series_completeness.build_result(entry["name"], books, local, cfg) if books is not None else None
 
     return templates.TemplateResponse(
@@ -154,53 +171,9 @@ async def series_detail_page(request: Request, name: str, _=Depends(require_role
             "stored": stored,
             "has_hardcover": has_hardcover,
             "radar_on": feature_enabled("release_radar") and feature_enabled("hardcover"),
-            "series_names": series_names,
+            "series_names": all_series_names,
         },
     )
-
-
-def _parse_stored_books(raw) -> list | None:
-    """The stored Hardcover list, or None when it is not the shape a check
-    writes (a hand-edited database or an older build): the page then reads as
-    never checked, and the next check overwrites the value instead of a 500."""
-    try:
-        books = json.loads(raw)
-    except (json.JSONDecodeError, UnicodeDecodeError, TypeError):
-        return None
-    if not isinstance(books, list):
-        return None
-    for b in books:
-        if not isinstance(b, dict) or "hardcover_book_id" not in b:
-            return None
-        try:
-            hash(b["hardcover_book_id"])
-        except TypeError:
-            return None
-        if not isinstance(b.get("title"), str) or "series_position" not in b:
-            return None
-        # build_result reads `b.get("authors") or ""`, and Hardcover sends
-        # None for a book with no credited author, so None is a valid value.
-        if b.get("authors") is not None and not isinstance(b["authors"], str):
-            return None
-        # classify reads `float(series_position)`; an oversized int raises
-        # OverflowError and a NaN/inf would sort wrongly, so only None or a
-        # finite, float-safe number passes.
-        if b["series_position"] is not None:
-            try:
-                if not math.isfinite(float(b["series_position"])):
-                    return None
-            except (TypeError, ValueError, OverflowError):
-                return None
-        # The check never stores `buy_links` (build_result adds them at read
-        # time), so a stored key is foreign. The card iterates it as a list of
-        # {store, ...} dicts; anything else is rejected, not stripped, like
-        # every other wrong shape here.
-        if "buy_links" in b and not (
-                isinstance(b["buy_links"], list)
-                and all(isinstance(l, dict) and isinstance(l.get("store"), str)
-                        for l in b["buy_links"])):
-            return None
-    return books
 
 
 @router.get("/api/series/check")
@@ -217,11 +190,14 @@ async def check_series(name: str = "", _=Depends(require_role("viewer")),
             return {"ok": False, "message": i18n.gettext("Hardcover integration not configured")}
         on = feature_enabled("buy_links")
         cfg = buy_links.configured(db) if on else None
+        # `local` holds book rows only: Hardcover lists books, so no game row
+        # can be a correct match at any pass of classify, not even a tie-in
+        # whose title equals a novel's (#271).
         local = db.execute(
             "SELECT id, title, owned, hardcover_book_id, series_position, "
             f"{lists.WISHLISTED_SQL} AS wishlisted FROM items_live i "
-            "WHERE series_name = ? COLLATE NOCASE",
-            (name,),
+            f"WHERE {_MATCH_SERIES} AND i.media_type IN {_BOOK_FAMILY_IN}",
+            (name, *BOOK_FAMILY_TYPES),
         ).fetchall()
         # Row 14d: a viewer's `local` omits private items, so its missing
         # count is a viewer's count, not the library's. Read here, on the
@@ -229,9 +205,10 @@ async def check_series(name: str = "", _=Depends(require_role("viewer")),
         sees_private = db.execute(f"SELECT {household.SEES_PRIVATE_SQL}").fetchone()[0] == 1
         # Hardcover is a book database: a series whose live items are all
         # games (an IGDB franchise) is refused before any request goes out
-        # (#263). A name with no live items keeps today's answer, which
-        # stores nothing.
-        if local and not _is_book_family(db, name):
+        # (#263). `local` is book rows only, so "live items, none of them
+        # books" is an empty `local` for a name that exists. A name with no
+        # live items keeps today's answer, which stores nothing.
+        if not local and _series_exists(db, name):
             return JSONResponse({"ok": False, "message": i18n.gettext(
                 "Only a series with a book in it can be checked on Hardcover.")},
                 status_code=409)
@@ -257,16 +234,12 @@ async def check_series(name: str = "", _=Depends(require_role("viewer")),
     # during the Hardcover await, and a row written after it would outlive the
     # series (#262, G18). Only "the series is gone" skips the write; a volume
     # added during the await does not, and the next check absorbs it. The
-    # re-check matches the way `local` was read (no TRIM), so the guard and
-    # the read agree on what "this series" is.
+    # re-check and the `local` read share `_MATCH_SERIES` (TRIM plus NOCASE),
+    # so the guard and the read agree on what "this series" is.
     if local and sees_private:
         with get_db() as db:
             db.execute("BEGIN IMMEDIATE")
-            still_there = db.execute(
-                "SELECT 1 FROM items_live WHERE series_name = ? COLLATE NOCASE LIMIT 1",
-                (name,),
-            ).fetchone()
-            if still_there is None:
+            if not _series_exists(db, name):
                 db.rollback()
             else:
                 _upsert_series_check(db, name, result["total"], result["missing"],
@@ -289,24 +262,45 @@ async def watch_all_complete_series(_=Depends(require_role("editor")),
     `hx-swap="none"`, G54), a toast, and a refresh when anything was added.
     A series with no book item never qualifies, even with an old
     `hc_missing = 0` row from before game franchises were refused (#263).
+    A stored list of the wrong shape never qualifies either: it reads as never
+    checked, as on the card (#273). A NULL list (a check from before 0.113.0)
+    still does.
     """
     candidates = (
         "FROM series_meta_live m WHERE m.hc_missing = 0 "
         "AND EXISTS (SELECT 1 FROM items_live i "
-        "WHERE i.series_name = m.name COLLATE NOCASE "
+        f"WHERE {series_names.JOIN_SQL.format(a='i.series_name', b='m.name')} "
         f"AND i.media_type IN {_BOOK_FAMILY_IN})"
     )
     with get_db() as db:
         # One locked transaction for the count and the insert, so the toast
         # describes the set the insert acted on (G18, diff-review codex-M3).
         db.execute("BEGIN IMMEDIATE")
-        eligible = db.execute("SELECT COUNT(*) " + candidates, BOOK_FAMILY_TYPES).fetchone()[0]
-        cur = db.execute(
-            "INSERT OR IGNORE INTO release_watches (series_name, household_id) "
-            "SELECT m.name, m.household_id " + candidates,
-            BOOK_FAMILY_TYPES,
-        )
-        added = cur.rowcount
+        # The shape check is Python's, not SQL's: one definition of a
+        # malformed list (#273). The rows counted are the rows inserted.
+        rows = [
+            r for r in db.execute(
+                "SELECT m.name, m.household_id, m.hc_books " + candidates,
+                BOOK_FAMILY_TYPES,
+            ).fetchall()
+            if r["hc_books"] is None
+            or series_completeness.parse_stored_books(r["hc_books"]) is not None
+        ]
+        # One series per identity key: a legacy padded meta name (" Dune Saga ")
+        # and a clean one are the same series (#272, diff-review gemini-F4).
+        kept = {}
+        for r in rows:
+            kept.setdefault((r["household_id"], series_names.key(r["name"])), r)
+        eligible = len(kept)
+        added = 0
+        for r in kept.values():
+            # Stored trimmed: the watch's UNIQUE key is NOCASE without TRIM, so a
+            # padded insert would sit beside an existing clean watch.
+            added += db.execute(
+                "INSERT OR IGNORE INTO release_watches (series_name, household_id) "
+                "VALUES (?, ?)",
+                (r["name"].strip(" "), r["household_id"]),
+            ).rowcount
         db.commit()
     if not added:
         # rowcount 0 means either nothing qualifies or everything that does is
@@ -372,7 +366,7 @@ def _gc_empty_series_meta(db, name: str) -> None:
     check date and no stored Hardcover list).
     """
     db.execute(
-        "DELETE FROM series_meta WHERE name = ? COLLATE NOCASE "
+        f"DELETE FROM series_meta WHERE {_MATCH_META} "
         "AND household_id = (SELECT household_id FROM temp._scope) "
         "AND description IS NULL AND complete IS NULL "
         "AND hc_total IS NULL AND hc_missing IS NULL AND hc_checked_at IS NULL "
@@ -425,7 +419,7 @@ async def set_series_description(name: str, description: str = Form(""),
         else:
             db.execute(
                 "UPDATE series_meta SET description = NULL, source = NULL, "
-                "updated_at = datetime('now') WHERE name = ? COLLATE NOCASE "
+                f"updated_at = datetime('now') WHERE {_MATCH_META} "
                 "AND household_id = (SELECT household_id FROM temp._scope)",
                 (name,),
             )
@@ -481,7 +475,7 @@ async def set_series_complete(name: str, complete: str = Form(...),
 
     with get_db() as db:
         count = db.execute(
-            "SELECT COUNT(*) AS c FROM items_live WHERE series_name = ? COLLATE NOCASE",
+            f"SELECT COUNT(*) AS c FROM items_live WHERE {_MATCH_SERIES}",
             (name,),
         ).fetchone()["c"]
         if not count:
@@ -525,7 +519,7 @@ async def set_series_watch(request: Request, name: str, watch: str = Form(...),
             # Guard-then-write: take the write lock first (G18).
             db.execute("BEGIN IMMEDIATE")
             count = db.execute(
-                "SELECT COUNT(*) AS c FROM items_live WHERE series_name = ? COLLATE NOCASE",
+                f"SELECT COUNT(*) AS c FROM items_live WHERE {_MATCH_SERIES}",
                 (name,),
             ).fetchone()["c"]
             if not count:
@@ -548,7 +542,7 @@ async def set_series_watch(request: Request, name: str, watch: str = Form(...),
             # No live-series guard: an item edit can empty a watched series,
             # and /upcoming still shows its rows, so Stop watching must work.
             db.execute(
-                "DELETE FROM release_watches WHERE series_name = ? COLLATE NOCASE "
+                f"DELETE FROM release_watches WHERE {_MATCH_SERIES} "
                 "AND household_id = (SELECT household_id FROM temp._scope)",
                 (name,),
             )
@@ -588,16 +582,17 @@ async def rename_series(name: str, new_name: str = Form(""),
     if len(new_name) > MAX_SERIES_NAME:
         return {"ok": False,
                 "message": i18n.gettext("Series name too long (max %(max)s chars)") % {"max": MAX_SERIES_NAME}}
-    # NOCASE is how every other series lookup matches, so a case-only edit is
-    # a no-op at the database level rather than a rename.
-    if name.casefold() == new_name.casefold():
+    # Two names with one series_names.key() are one series to every lookup,
+    # so an ASCII-case-only edit is a no-op rather than a rename. `Élan` to
+    # `élan` is a real rename (a merge): NOCASE folds ASCII only.
+    if series_names.key(name) == series_names.key(new_name):
         return {"ok": False, "message": i18n.gettext("That is already the series name")}
 
     with get_db() as db:
         # One write lock over the guards and the writes (G18).
         db.execute("BEGIN IMMEDIATE")
         count = db.execute(
-            "SELECT COUNT(*) AS c FROM items_live WHERE series_name = ? COLLATE NOCASE",
+            f"SELECT COUNT(*) AS c FROM items_live WHERE {_MATCH_SERIES}",
             (name,),
         ).fetchone()["c"]
         if not count:
@@ -605,22 +600,22 @@ async def rename_series(name: str, new_name: str = Form(""),
         # Both reads happen before the UPDATE, while the two names still
         # describe distinct sets of items.
         merged = bool(db.execute(
-            "SELECT 1 FROM items_live WHERE series_name = ? COLLATE NOCASE LIMIT 1",
+            f"SELECT 1 FROM items_live WHERE {_MATCH_SERIES} LIMIT 1",
             (new_name,),
         ).fetchone())
         src_meta = db.execute(
             "SELECT description, source, complete, hc_total, hc_missing, hc_checked_at, "
-            "hc_books FROM series_meta_live WHERE name = ? COLLATE NOCASE",
+            f"hc_books FROM series_meta_live WHERE {_MATCH_META}",
             (name,),
         ).fetchone()
         dst_meta = db.execute(
             "SELECT description, complete, hc_total, hc_missing, hc_checked_at "
-            "FROM series_meta_live WHERE name = ? COLLATE NOCASE",
+            f"FROM series_meta_live WHERE {_MATCH_META}",
             (new_name,),
         ).fetchone()
 
         db.execute(
-            "UPDATE items SET series_name = ? WHERE series_name = ? COLLATE NOCASE AND household_id = (SELECT household_id FROM temp._scope)",
+            f"UPDATE items SET series_name = ? WHERE {_MATCH_SERIES} AND household_id = (SELECT household_id FROM temp._scope)",
             (new_name, name),
         )
 
@@ -660,12 +655,12 @@ async def rename_series(name: str, new_name: str = Form(""),
         # cascade), so the target's snapshot survives.
         db.execute(
             "UPDATE OR IGNORE release_watches SET series_name = ? "
-            "WHERE series_name = ? COLLATE NOCASE "
+            f"WHERE {_MATCH_SERIES} "
             "AND household_id = (SELECT household_id FROM temp._scope)",
             (new_name, name),
         )
         db.execute(
-            "DELETE FROM release_watches WHERE series_name = ? COLLATE NOCASE "
+            f"DELETE FROM release_watches WHERE {_MATCH_SERIES} "
             "AND household_id = (SELECT household_id FROM temp._scope)",
             (name,),
         )
@@ -690,7 +685,7 @@ async def remove_all_from_series(name: str, _=Depends(require_role("editor")),
 
     with get_db() as db:
         cur = db.execute(
-            "UPDATE items SET series_name = NULL WHERE series_name = ? COLLATE NOCASE AND household_id = (SELECT household_id FROM temp._scope)",
+            f"UPDATE items SET series_name = NULL WHERE {_MATCH_SERIES} AND household_id = (SELECT household_id FROM temp._scope)",
             (name,),
         )
         count = cur.rowcount
@@ -702,7 +697,7 @@ async def remove_all_from_series(name: str, _=Depends(require_role("editor")),
         # watch (its announced rows cascade).
         gc_orphaned_series_meta(db, name)
         db.execute(
-            "DELETE FROM release_watches WHERE series_name = ? COLLATE NOCASE "
+            f"DELETE FROM release_watches WHERE {_MATCH_SERIES} "
             "AND household_id = (SELECT household_id FROM temp._scope)",
             (name,),
         )
@@ -717,7 +712,9 @@ async def fetch_series_description(name: str, _=Depends(require_role("editor")),
 
     Mirrors check_series's token lookup. Never writes a row on failure — a
     missing token, an unfound series, or an empty/failed lookup all just
-    return {"ok": False, ...}.
+    return {"ok": False, ...}. A series with live items, none of them books,
+    is refused with a 409 before any request goes out (#270), and a series
+    removed during the lookup is never written.
     """
     name = name.strip()
     if not name:
@@ -727,6 +724,14 @@ async def fetch_series_description(name: str, _=Depends(require_role("editor")),
         token = get_setting(db, "hardcover_token")
         if not token:
             return {"ok": False, "message": i18n.gettext("Hardcover integration not configured")}
+        # Hardcover is a book database: a series whose live items are all
+        # games is refused before any request goes out, as the check route
+        # does (#263, #270). A name with no live items keeps today's answer.
+        had_items = _series_exists(db, name)
+        if had_items and not _is_book_family(db, name):
+            return JSONResponse({"ok": False, "message": i18n.gettext(
+                "Only a series with a book in it can be fetched from Hardcover.")},
+                status_code=409)
 
     description = await hardcover.get_series_description(name, token)
     if not description:
@@ -736,7 +741,17 @@ async def fetch_series_description(name: str, _=Depends(require_role("editor")),
         return {"ok": False, "empty": True,
                 "message": i18n.gettext("Hardcover has no synopsis for this series — add one below")}
 
+    # Same shape and reason as the check route's guard: Remove all can run
+    # during the Hardcover await, and a row written after it would outlive the
+    # series (#262, #270, G18). So the re-check and the write share one locked
+    # transaction. `had_items` false keeps today's behaviour for a name with no
+    # items: the synopsis is stored without a re-check.
     with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if had_items and not _series_exists(db, name):
+            db.rollback()
+            return {"ok": False, "message": i18n.gettext("This series no longer exists.")}
         _upsert_series_description(db, name, description, "hardcover")
+        db.commit()
 
     return {"ok": True, "description": description}

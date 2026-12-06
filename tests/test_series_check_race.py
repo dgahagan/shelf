@@ -8,6 +8,7 @@ import sqlite3
 from contextlib import contextmanager
 from unittest.mock import AsyncMock, patch
 
+from app.routers import series
 from tests.conftest import _insert_item
 
 NAME = "Dune Saga"
@@ -17,9 +18,11 @@ BOOKS = [
     {"hardcover_book_id": 102, "title": "Dune Messiah", "authors": "Frank Herbert",
      "cover_url": None, "year": 1969, "series_position": 2},
 ]
-# The re-check's own text. G106: narrow enough that no other statement in
-# check_series matches it (the `local` read says `FROM items_live i WHERE`).
-RECHECK_SQL = "FROM items_live WHERE series_name = ? COLLATE NOCASE LIMIT 1"
+# The re-check's own text, imported rather than retyped (G106). It is the
+# whole `_series_exists` statement, so neither the `local` read nor
+# `_is_book_family`'s unlocked query (which continues `AND media_type IN`)
+# matches it (triage gemini-R5).
+RECHECK_SQL = series._EXISTS_SQL
 
 
 def _seed(db):

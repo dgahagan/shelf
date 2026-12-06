@@ -33,6 +33,16 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.113.1
+
+**Some series cards may merge or split.** No migration runs, and no stored
+name changes. Series names now match one way everywhere: the case of A–Z and
+spaces at either end are ignored, nothing else. A series name that was saved
+with a stray space at either end now joins the card of the same name. Two
+names that differ only in an accented letter's case, such as `Élan` and
+`élan`, now show as two cards; rename one onto the other to merge them. See
+[Series](user-guide/series.md).
+
 ### After upgrading to 0.111.0
 
 **Each series has its own page, which shows the last completeness check.**

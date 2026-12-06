@@ -23,17 +23,17 @@ msgstr ""
 msgid "Title"
 msgstr "标题"
 
-#: app/browse_columns.py:63 app/browse_filters.py:338 app/config.py:159
+#: app/browse_columns.py:63 app/browse_filters.py:358 app/config.py:159
 #: app/templates/valuation_report.html:80
 msgid "Author"
 msgstr "作者"
 
-#: app/browse_columns.py:64 app/browse_filters.py:324
+#: app/browse_columns.py:64 app/browse_filters.py:344
 #: app/templates/valuation_report.html:82
 msgid "Type"
 msgstr "类型"
 
-#: app/browse_columns.py:65 app/browse_filters.py:328
+#: app/browse_columns.py:65 app/browse_filters.py:348
 #: app/templates/fragments/item_copy_edit.html:37
 #: app/templates/fragments/labels_scope.html:12
 #: app/templates/fragments/manual_add_form.html:160
@@ -42,12 +42,12 @@ msgstr "类型"
 msgid "Location"
 msgstr "位置"
 
-#: app/browse_columns.py:66 app/browse_filters.py:330
+#: app/browse_columns.py:66 app/browse_filters.py:350
 #: app/templates/item_detail.html:255 app/templates/item_edit.html:147
 msgid "Status"
 msgstr "状态"
 
-#: app/browse_columns.py:67 app/browse_filters.py:331
+#: app/browse_columns.py:67 app/browse_filters.py:351
 msgid "Rating"
 msgstr ""
 
@@ -82,7 +82,7 @@ msgstr "年份"
 msgid "Pages"
 msgstr "页数"
 
-#: app/browse_columns.py:73 app/browse_filters.py:339
+#: app/browse_columns.py:73 app/browse_filters.py:359
 #: app/templates/account.html:32 app/templates/browse.html:65
 #: app/templates/item_edit.html:132
 msgid "Language"
@@ -112,38 +112,38 @@ msgstr "标签"
 msgid "Choose distinct known media types, without combining single and multiple type filters."
 msgstr ""
 
-#: app/browse_filters.py:323 app/templates/browse.html:415
+#: app/browse_filters.py:343 app/templates/browse.html:415
 #: app/templates/fragments/periodical_scan_result.html:29
 #: app/templates/logs.html:32 app/templates/series.html:25
 msgid "Search"
 msgstr "搜索"
 
-#: app/browse_filters.py:325
+#: app/browse_filters.py:345
 msgid "Types"
 msgstr ""
 
-#: app/browse_filters.py:326 app/templates/fragments/item_copy_edit.html:67
+#: app/browse_filters.py:346 app/templates/fragments/item_copy_edit.html:67
 msgid "Source"
 msgstr "来源"
 
-#: app/browse_filters.py:327
+#: app/browse_filters.py:347
 #: app/templates/fragments/romm_platform_filter.html:3
 msgid "RomM platform"
 msgstr ""
 
-#: app/browse_filters.py:329
+#: app/browse_filters.py:349
 msgid "Sort"
 msgstr "排序"
 
-#: app/browse_filters.py:334 app/templates/browse.html:83
+#: app/browse_filters.py:354 app/templates/browse.html:83
 msgid "Tag"
 msgstr "标签"
 
-#: app/browse_filters.py:341
+#: app/browse_filters.py:361
 msgid "Players"
 msgstr "玩家人数"
 
-#: app/browse_filters.py:342
+#: app/browse_filters.py:362
 msgid "Play time"
 msgstr "游戏时长"
 
@@ -192,7 +192,7 @@ msgid "Manga"
 msgstr "日漫"
 
 #: app/config.py:27 app/routers/items_catalog.py:187
-#: app/routers/items_common.py:699
+#: app/routers/items_common.py:704
 msgid "Video Game"
 msgstr "电子游戏"
 
@@ -220,7 +220,7 @@ msgstr "已读"
 msgid "Want to Watch"
 msgstr "想看"
 
-#: app/config.py:57 app/templates/fragments/series_card.html:67
+#: app/config.py:57 app/templates/fragments/series_card.html:68
 msgid "Watching"
 msgstr "在看"
 
@@ -1209,8 +1209,8 @@ msgid "Network error during lookup — check connectivity"
 msgstr "查询时网络出错 — 请检查网络连接"
 
 #: app/routers/items.py:588 app/routers/items_board_games.py:285
-#: app/routers/items_common.py:581 app/routers/items_film_scan.py:125
-#: app/routers/items_music_scan.py:191
+#: app/routers/items_common.py:586 app/routers/items_film_scan.py:125
+#: app/routers/items_music_scan.py:194
 msgid "Not found — add manually below"
 msgstr "未找到 — 请在下方手动添加"
 
@@ -1287,24 +1287,24 @@ msgstr "Client ID 和 Client Secret 均为必填项"
 msgid "No title for this game"
 msgstr "这款游戏没有标题"
 
-#: app/routers/items_board_games.py:354 app/routers/items_board_games.py:423
+#: app/routers/items_board_games.py:356 app/routers/items_board_games.py:425
 msgid "Failed to fetch game details from BoardGameGeek"
 msgstr "无法从 BoardGameGeek 获取游戏详情"
 
-#: app/routers/items_board_games.py:403
+#: app/routers/items_board_games.py:405
 msgid "Add a BoardGameGeek token in Settings first"
 msgstr "请先在设置中添加 BoardGameGeek 令牌"
 
-#: app/routers/items_board_games.py:417
+#: app/routers/items_board_games.py:419
 #, python-format
 msgid "BoardGameGeek has no single game called “%(title)s” — use Find cover, or correct the title"
 msgstr "BoardGameGeek 上没有唯一一款名为“%(title)s”的游戏——请使用「查找封面」，或更正标题"
 
-#: app/routers/items_board_games.py:421
+#: app/routers/items_board_games.py:423
 msgid "Could not reach BoardGameGeek — check connectivity and try again."
 msgstr "无法连接 BoardGameGeek——请检查网络后重试。"
 
-#: app/routers/items_board_games.py:442
+#: app/routers/items_board_games.py:444
 msgid "Updated from BoardGameGeek"
 msgstr "已从 BoardGameGeek 更新"
 
@@ -1390,7 +1390,7 @@ msgstr "文件过大（最大 50 MB）"
 msgid "The file is not UTF-8 text. Re-export it as UTF-8 (in a spreadsheet app: Save As → CSV UTF-8) and upload it again."
 msgstr "该文件不是 UTF-8 文本。请重新导出为 UTF-8（在电子表格软件中：另存为 → CSV UTF-8）后再上传。"
 
-#: app/routers/items_music_scan.py:363 app/routers/items_music_scan.py:367
+#: app/routers/items_music_scan.py:382 app/routers/items_music_scan.py:386
 msgid "Could not fetch this release from MusicBrainz"
 msgstr ""
 
@@ -1596,67 +1596,67 @@ msgstr "无效的 Discogs 发行版 ID"
 msgid "Discogs did not return a concrete release"
 msgstr "Discogs 未返回具体的发行版"
 
-#: app/routers/pages.py:504
+#: app/routers/pages.py:510
 msgctxt "month abbreviation"
 msgid "Jan"
 msgstr ""
 
-#: app/routers/pages.py:505
+#: app/routers/pages.py:511
 msgctxt "month abbreviation"
 msgid "Feb"
 msgstr ""
 
-#: app/routers/pages.py:506
+#: app/routers/pages.py:512
 msgctxt "month abbreviation"
 msgid "Mar"
 msgstr ""
 
-#: app/routers/pages.py:507
+#: app/routers/pages.py:513
 msgctxt "month abbreviation"
 msgid "Apr"
 msgstr ""
 
-#: app/routers/pages.py:508
+#: app/routers/pages.py:514
 msgctxt "month abbreviation"
 msgid "May"
 msgstr ""
 
-#: app/routers/pages.py:509
+#: app/routers/pages.py:515
 msgctxt "month abbreviation"
 msgid "Jun"
 msgstr ""
 
-#: app/routers/pages.py:510
+#: app/routers/pages.py:516
 msgctxt "month abbreviation"
 msgid "Jul"
 msgstr ""
 
-#: app/routers/pages.py:511
+#: app/routers/pages.py:517
 msgctxt "month abbreviation"
 msgid "Aug"
 msgstr ""
 
-#: app/routers/pages.py:512
+#: app/routers/pages.py:518
 msgctxt "month abbreviation"
 msgid "Sep"
 msgstr ""
 
-#: app/routers/pages.py:513
+#: app/routers/pages.py:519
 msgctxt "month abbreviation"
 msgid "Oct"
 msgstr ""
 
-#: app/routers/pages.py:514
+#: app/routers/pages.py:520
 msgctxt "month abbreviation"
 msgid "Nov"
 msgstr ""
 
-#: app/routers/pages.py:515
+#: app/routers/pages.py:521
 msgctxt "month abbreviation"
 msgid "Dec"
 msgstr ""
 
-#: app/routers/pages.py:660
+#: app/routers/pages.py:666
 msgid "No books finished in the last 12 months"
 msgstr ""
 
@@ -1748,63 +1748,71 @@ msgstr "原在 %(old)s，已更新为 %(new)s"
 msgid "Was at %(old)s, updated to %(new)s"
 msgstr "原在 %(old)s，已更新为 %(new)s"
 
-#: app/routers/series.py:212 app/routers/series.py:418
-#: app/routers/series.py:475 app/routers/series.py:585
-#: app/routers/series.py:689 app/routers/series.py:724
+#: app/routers/series.py:185 app/routers/series.py:412
+#: app/routers/series.py:469 app/routers/series.py:579
+#: app/routers/series.py:684 app/routers/series.py:721
 msgid "Series name required"
 msgstr "系列名称为必填项"
 
-#: app/routers/series.py:217 app/routers/series.py:729
+#: app/routers/series.py:190 app/routers/series.py:726
 msgid "Hardcover integration not configured"
 msgstr "尚未配置 Hardcover 集成"
 
-#: app/routers/series.py:236
+#: app/routers/series.py:213
 msgid "Only a series with a book in it can be checked on Hardcover."
 msgstr ""
 
-#: app/routers/series.py:241
+#: app/routers/series.py:218
 msgid "Series not found on Hardcover (or lookup failed)"
 msgstr "在 Hardcover 上未找到该系列（或查询失败）"
 
-#: app/routers/series.py:479
+#: app/routers/series.py:473
 msgid "complete must be '0' or '1'"
 msgstr "complete 必须为 '0' 或 '1'"
 
-#: app/routers/series.py:488 app/routers/series.py:604
-#: app/routers/series.py:698
+#: app/routers/series.py:482 app/routers/series.py:599
+#: app/routers/series.py:693
 msgid "Series not found"
 msgstr "未找到系列"
 
-#: app/routers/series.py:538
+#: app/routers/series.py:532
 msgid "Only a series with a book in it can be watched."
 msgstr ""
 
-#: app/routers/series.py:558
+#: app/routers/series.py:552
 #, python-format
 msgid "Watching %(name)s"
 msgstr "已关注 %(name)s"
 
-#: app/routers/series.py:558
+#: app/routers/series.py:552
 #, python-format
 msgid "Stopped watching %(name)s"
 msgstr "已取消关注 %(name)s"
 
-#: app/routers/series.py:587
+#: app/routers/series.py:581
 msgid "New series name required"
 msgstr "新系列名称为必填项"
 
-#: app/routers/series.py:590
+#: app/routers/series.py:584
 #, python-format
 msgid "Series name too long (max %(max)s chars)"
 msgstr "系列名称过长（最多 %(max)s 个字符）"
 
-#: app/routers/series.py:594
+#: app/routers/series.py:589
 msgid "That is already the series name"
 msgstr "这已经是当前的系列名称"
 
-#: app/routers/series.py:737
+#: app/routers/series.py:733
+msgid "Only a series with a book in it can be fetched from Hardcover."
+msgstr ""
+
+#: app/routers/series.py:742
 msgid "Hardcover has no synopsis for this series — add one below"
 msgstr "Hardcover 上没有该系列的简介——请在下方添加"
+
+#: app/routers/series.py:753
+msgid "This series no longer exists."
+msgstr ""
 
 #: app/routers/settings.py:106
 msgid "No API key configured"
@@ -3356,7 +3364,7 @@ msgstr "自动（跟随浏览器语言）"
 #: app/templates/account.html:48 app/templates/account.html:186
 #: app/templates/account.html:247
 #: app/templates/fragments/item_copy_edit.html:105
-#: app/templates/fragments/series_card.html:177
+#: app/templates/fragments/series_card.html:178
 #: app/templates/fragments/settings/buy_links.html:46
 #: app/templates/fragments/settings/discogs.html:22
 #: app/templates/fragments/settings/integrations.html:103
@@ -4006,7 +4014,7 @@ msgstr "全部"
 
 #: app/templates/browse.html:255
 #: app/templates/fragments/filter_counts_oob.html:30
-#: app/templates/fragments/series_card.html:238 app/templates/home.html:53
+#: app/templates/fragments/series_card.html:239 app/templates/home.html:53
 #: app/templates/stats.html:16
 msgid "Owned"
 msgstr "已拥有"
@@ -4015,7 +4023,7 @@ msgstr "已拥有"
 #: app/templates/fragments/filter_counts_oob.html:31
 #: app/templates/fragments/item_card.html:7
 #: app/templates/fragments/item_row.html:57
-#: app/templates/fragments/series_card.html:204
+#: app/templates/fragments/series_card.html:205
 #: app/templates/fragments/settings/data.html:308 app/templates/home.html:8
 #: app/templates/home.html:57 app/templates/item_detail.html:65
 #: app/templates/series.html:83 app/templates/stats.html:20
@@ -4481,9 +4489,9 @@ msgid "Capture"
 msgstr "拍摄"
 
 #: app/templates/fragments/item_copy_edit.html:109
-#: app/templates/fragments/series_card.html:128
-#: app/templates/fragments/series_card.html:142
-#: app/templates/fragments/series_card.html:181 app/templates/intake.html:49
+#: app/templates/fragments/series_card.html:129
+#: app/templates/fragments/series_card.html:143
+#: app/templates/fragments/series_card.html:182 app/templates/intake.html:49
 #: app/templates/item_edit.html:419
 msgid "Cancel"
 msgstr "取消"
@@ -4718,12 +4726,12 @@ msgstr "%(date)s 时为 %(price)s"
 msgid "Buy:"
 msgstr "购买："
 
-#: app/templates/fragments/series_card.html:262
+#: app/templates/fragments/series_card.html:263
 #: app/templates/item_detail.html:69
 msgid "Affiliate links carrying your own tags (Settings &rarr; Library &rarr; Buy links)."
 msgstr "附带你自己联盟标签的推广链接（设置 &rarr; 书库 &rarr; 购买链接）。"
 
-#: app/templates/fragments/series_card.html:263
+#: app/templates/fragments/series_card.html:264
 #: app/templates/item_detail.html:69
 msgid "Bookshop.org supports independent bookstores."
 msgstr "Bookshop.org 支持独立书店。"
@@ -4822,7 +4830,7 @@ msgstr "展开"
 msgid "Show less"
 msgstr "收起"
 
-#: app/templates/fragments/series_card.html:74
+#: app/templates/fragments/series_card.html:75
 #: app/templates/item_detail.html:163
 msgid "Fetch synopsis"
 msgstr "获取简介"
@@ -5935,7 +5943,7 @@ msgstr "还没有系列"
 msgid "Items gain a series when metadata lookup finds one, or when you set it manually while editing."
 msgstr "当元数据查询找到所属系列，或你在编辑时手动设置后，条目就会归入系列。"
 
-#: app/templates/fragments/series_card.html:44 app/templates/series.html:52
+#: app/templates/fragments/series_card.html:45 app/templates/series.html:52
 msgid "Complete"
 msgstr "已集齐"
 
@@ -6285,7 +6293,7 @@ msgstr "这并不代表没有新卷：Hardcover 可能还没收录。"
 msgid "announced — date TBA"
 msgstr "已公布——日期待定"
 
-#: app/templates/fragments/series_card.html:252 app/templates/upcoming.html:43
+#: app/templates/fragments/series_card.html:253 app/templates/upcoming.html:43
 msgid "+ Wishlist"
 msgstr "+ 心愿单"
 
@@ -7603,140 +7611,140 @@ msgstr "无法连接 %(provider)s &mdash; 请检查网络后重试。"
 msgid "%(provider)s returned an error &mdash; this may not be a genuine miss. Try again shortly."
 msgstr "%(provider)s 返回了错误 &mdash; 这可能不是真的查不到。请稍后重试。"
 
-#: app/templates/fragments/series_card.html:50
+#: app/templates/fragments/series_card.html:51
 #, python-format
 msgid "%(n)s owned"
 msgstr "已拥有 %(n)s"
 
-#: app/templates/fragments/series_card.html:50
+#: app/templates/fragments/series_card.html:51
 #, python-format
 msgid "%(n)s wishlisted"
 msgstr "心愿单 %(n)s"
 
-#: app/templates/fragments/series_card.html:52
+#: app/templates/fragments/series_card.html:53
 msgid "possibly missing"
 msgstr "可能缺失"
 
-#: app/templates/fragments/series_card.html:54
+#: app/templates/fragments/series_card.html:55
 #, python-format
 msgid "+%(n)s more"
 msgstr "还有 %(n)s 个"
 
-#: app/templates/fragments/series_card.html:58
+#: app/templates/fragments/series_card.html:59
 msgid "Not found on Hardcover"
 msgstr "在 Hardcover 上未找到"
 
-#: app/templates/fragments/series_card.html:75
+#: app/templates/fragments/series_card.html:76
 msgid "Fetching…"
 msgstr "获取中…"
 
-#: app/templates/fragments/series_card.html:83
+#: app/templates/fragments/series_card.html:84
 msgid "Refresh"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:83
+#: app/templates/fragments/series_card.html:84
 msgid "Check completeness"
 msgstr "检查完整度"
 
-#: app/templates/fragments/series_card.html:84
+#: app/templates/fragments/series_card.html:85
 msgid "Checking…"
 msgstr "检查中…"
 
-#: app/templates/fragments/series_card.html:90
+#: app/templates/fragments/series_card.html:91
 msgid "Series actions"
 msgstr "系列操作"
 
-#: app/templates/fragments/series_card.html:103
+#: app/templates/fragments/series_card.html:104
 msgid "Rename series…"
 msgstr "重命名系列…"
 
-#: app/templates/fragments/series_card.html:106
+#: app/templates/fragments/series_card.html:107
 msgid "Remove all books…"
 msgstr "移出全部图书…"
 
-#: app/templates/fragments/series_card.html:116
+#: app/templates/fragments/series_card.html:117
 msgid "Rename this series. Typing the name of another series merges the two."
 msgstr "重命名此系列。输入另一个系列的名称会将两者合并。"
 
-#: app/templates/fragments/series_card.html:117
+#: app/templates/fragments/series_card.html:118
 msgid "Series name"
 msgstr "系列名称"
 
-#: app/templates/fragments/series_card.html:121
+#: app/templates/fragments/series_card.html:122
 msgid "Both series' books will be combined under"
 msgstr "两个系列的图书将合并到"
 
-#: app/templates/fragments/series_card.html:121
+#: app/templates/fragments/series_card.html:122
 msgid ", keeping their positions as-is."
 msgstr "，各自的序号保持不变。"
 
-#: app/templates/fragments/series_card.html:136
+#: app/templates/fragments/series_card.html:137
 msgid "Remove all books from this series?"
 msgstr "要将所有图书移出此系列吗？"
 
-#: app/templates/fragments/series_card.html:138
+#: app/templates/fragments/series_card.html:139
 #, python-format
 msgid "will no longer belong to &ldquo;%(name)s&rdquo;. The books stay in your library."
 msgstr "将不再属于 &ldquo;%(name)s&rdquo;。这些图书仍保留在书库中。"
 
-#: app/templates/fragments/series_card.html:146
+#: app/templates/fragments/series_card.html:147
 msgid "Remove books"
 msgstr "移出图书"
 
-#: app/templates/fragments/series_card.html:147
+#: app/templates/fragments/series_card.html:148
 msgid "Removing…"
 msgstr "移除中…"
 
-#: app/templates/fragments/series_card.html:163
+#: app/templates/fragments/series_card.html:164
 msgid "Edit synopsis"
 msgstr "编辑简介"
 
-#: app/templates/fragments/series_card.html:164
+#: app/templates/fragments/series_card.html:165
 msgid "+ Add synopsis"
 msgstr "+ 添加简介"
 
-#: app/templates/fragments/series_card.html:170
+#: app/templates/fragments/series_card.html:171
 msgid "What is this series about?"
 msgstr "这个系列讲的是什么？"
 
-#: app/templates/fragments/series_card.html:178
+#: app/templates/fragments/series_card.html:179
 #: app/templates/fragments/settings/integrations.html:209
 msgid "Saving…"
 msgstr "正在保存…"
 
-#: app/templates/fragments/series_card.html:218
+#: app/templates/fragments/series_card.html:219
 msgid "Hardcover lists"
 msgstr "Hardcover 列出"
 
-#: app/templates/fragments/series_card.html:218
+#: app/templates/fragments/series_card.html:219
 msgid "volumes —"
 msgstr "卷——"
 
-#: app/templates/fragments/series_card.html:219
+#: app/templates/fragments/series_card.html:220
 msgid "you have them all!"
 msgstr "你已全部拥有！"
 
-#: app/templates/fragments/series_card.html:220
+#: app/templates/fragments/series_card.html:221
 msgid "none missing;"
 msgstr "没有缺卷；"
 
-#: app/templates/fragments/series_card.html:220
+#: app/templates/fragments/series_card.html:221
 msgid "on your wishlist."
 msgstr "在心愿单中。"
 
-#: app/templates/fragments/series_card.html:221
+#: app/templates/fragments/series_card.html:222
 msgid "missing:"
 msgstr "缺少："
 
-#: app/templates/fragments/series_card.html:239
+#: app/templates/fragments/series_card.html:240
 msgid "On wishlist"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:240
+#: app/templates/fragments/series_card.html:241
 msgid "Missing"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:254
+#: app/templates/fragments/series_card.html:255
 msgid "Wishlisted"
 msgstr "已加入心愿单"
 

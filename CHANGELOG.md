@@ -6,13 +6,84 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.113.1] - 2026-12-06
+
+This release fixes follow-ups from 0.113.0's scan, film and series work, and
+one Browse bug. A TMDb reply Shelf could not read was reported as "not
+found". Shelf Fill's camera scan left a second, stale shelf summary. Series
+names were matched differently by the cards and by the actions on them, so a
+name with stray spaces could not be renamed or removed. A copy filed on a
+second shelf was missing from that shelf in Browse; that fix was contributed
+by @eliaswendt.
+
+### Changed
+
+- **Series names match one way everywhere, so some cards merge or split.** A
+  series name saved with spaces at either end got a card that Check
+  completeness, Watch, Complete, Rename and Remove all books could not
+  reach; it now joins the card of the same name. Names that differ only in
+  an accented letter's case, such as `Élan` and `élan`, shared one card that
+  no action could use; they are now two cards, and renaming one onto the
+  other merges them. The rule everywhere is: the case of A–Z and outer
+  spaces are ignored, nothing else. Release radar checks a watch on a padded
+  name, and the rename box's **Merge into** label follows the same rule
+  ([#272](https://github.com/dgahagan/shelf/issues/272)).
+
 ### Fixed
 
+- **A TMDb answer Shelf cannot read no longer reads as "not found".** TMDb
+  sometimes sends a reply Shelf cannot read, or refuses the search. A disc
+  scan, a Catalog DVD search and **Find cover** now say TMDb returned an
+  error, so you know the miss may not be genuine. When TMDb's second page of
+  results cannot be read, the scan now offers the films on the choice card
+  instead of filing the first-page film
+  ([#265](https://github.com/dgahagan/shelf/issues/265)).
+- **The test suite now catches errors on a film scan's first page load.** The
+  end-to-end film-scan tests record console errors and server errors from the
+  moment the page opens, including sign-in. This changes nothing in the app
+  ([#266](https://github.com/dgahagan/shelf/issues/266)).
+- **A board-game scan names BGG when BGG is the one that failed.** When
+  GameUPC found only the game's name and the BoardGameGeek search then
+  failed, the Not found card blamed GameUPC. For example, a rejected BGG key
+  read "GameUPC rejected the configured key". The card now names BGG
+  ([#267](https://github.com/dgahagan/shelf/issues/267)).
+- **Shelf Fill's camera scan keeps one, correct shelf summary.** A scan from
+  the camera used to add a second, stale shelf summary to the results. After
+  a quick change of shelf, it could also show another shelf's counts. The
+  camera scan now updates the summary the same way a typed scan does
+  ([#268](https://github.com/dgahagan/shelf/issues/268)).
+- **A music scan with MusicBrainz and UPC Item DB both unreachable keeps the
+  manual form.** This applies to a scan with CD, Vinyl, Cassette or Digital
+  Music picked. It used to show only a bare connectivity error. It now shows
+  MusicBrainz's Not found card, which says what went wrong and lets you add
+  the item by hand
+  ([#269](https://github.com/dgahagan/shelf/issues/269)).
+- **Fetch synopsis is offered for a book series only.** Hardcover is a book
+  database. A series of games alone could get the description of an
+  unrelated book series. The series card now shows the button only for a
+  series with at least one book in it. A fetch for a series removed while
+  Hardcover answered no longer stores a synopsis for it
+  ([#270](https://github.com/dgahagan/shelf/issues/270)).
+- **A game no longer counts as a novel in a completeness check.** In a
+  franchise with both games and novels, a game at a novel's position could
+  mark that novel as owned and hide it from Missing. The check and the
+  series' own page now compare only the books with Hardcover's list.
+  Release radar likewise no longer treats a game you own as the novel of
+  the same title
+  ([#271](https://github.com/dgahagan/shelf/issues/271)).
+- **A damaged stored Hardcover list reads as never checked.** A series whose
+  stored list Shelf could not read still showed counts and a ✓ Complete
+  mark on its card, and Watch all complete series added it. The item page
+  also showed "N in series (Hardcover)" from it. These now treat the series
+  as never checked, so check it again to fill the list in
+  ([#273](https://github.com/dgahagan/shelf/issues/273)).
 - **Browse finds an item under every shelf a copy of it sits on.** A second
   copy filed at another location was missing from that location's filter and
   count, and the list view named only the first copy's place. The Location
   filter, its counts and the Location column now read every copy; "No location"
-  lists only items with no place at all.
+  lists only items with no place at all. Contributed by
+  [@eliaswendt](https://github.com/eliaswendt) in
+  [#275](https://github.com/dgahagan/shelf/pull/275).
 
 ## [0.113.0] - 2026-12-06
 
@@ -7595,6 +7666,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.113.1]: https://github.com/dgahagan/shelf/releases/tag/v0.113.1
 [0.113.0]: https://github.com/dgahagan/shelf/releases/tag/v0.113.0
 [0.112.0]: https://github.com/dgahagan/shelf/releases/tag/v0.112.0
 [0.111.0]: https://github.com/dgahagan/shelf/releases/tag/v0.111.0
