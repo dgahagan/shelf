@@ -38,10 +38,13 @@ _ROW_SELECT = (
     # Every place the item sits: the seam (primary) plus each live copy's
     # location, de-duplicated. `location_name` stays the primary's alone,
     # for readers that pair it with `location_id` (the v1 API).
-    "(SELECT GROUP_CONCAT(n, ', ') FROM (SELECT DISTINCT l2.name AS n FROM locations_live l2"
+    # No derived table: SQLite before 3.54 cannot see the outer `i` from a
+    # subquery in FROM. Each location row appears once, so no DISTINCT is
+    # needed; ordering inside the aggregate needs SQLite 3.44+.
+    "(SELECT GROUP_CONCAT(l2.name, ', ' ORDER BY l2.id = i.location_id DESC, l2.name)"
+    " FROM locations_live l2"
     " WHERE l2.id = i.location_id"
-    " OR l2.id IN (SELECT c.location_id FROM copies_live c WHERE c.item_id = i.id)"
-    " ORDER BY l2.id = i.location_id DESC, l2.name)) AS location_names, "
+    " OR l2.id IN (SELECT c.location_id FROM copies_live c WHERE c.item_id = i.id)) AS location_names, "
     "(SELECT b.name FROM checkouts_live c JOIN borrowers_live b ON c.borrower_id = b.id "
     " WHERE c.item_id = i.id AND c.checked_in IS NULL LIMIT 1) AS lent_to, "
     "(SELECT 1 FROM checkouts_live c WHERE c.item_id = i.id AND {overdue} LIMIT 1) AS lent_overdue, "
