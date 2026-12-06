@@ -99,16 +99,23 @@ def filter_counts(db, values: dict, total: int) -> dict:
 
     loc_where, loc_params = _count_where("location_filter")
     _loc_join = " AND" if loc_where else " WHERE"
+    # One item counts once under every place a copy of it sits (and under its
+    # seam), matching `browse_filters.LOCATED_AT_SQL`: the number beside a
+    # location is what selecting it yields, so the counts may sum past the total.
     location_counts = {
-        row["location_id"]: row["c"]
+        row["loc"]: row["c"]
         for row in db.execute(
-            f"SELECT location_id, COUNT(*) as c FROM items_live i {loc_where}"
-            f"{_loc_join} location_id IS NOT NULL GROUP BY location_id",
-            loc_params,
+            "SELECT loc, COUNT(DISTINCT item_id) AS c FROM ("
+            f"SELECT i.id AS item_id, i.location_id AS loc FROM items_live i {loc_where}"
+            " UNION"
+            " SELECT i.id AS item_id, c.location_id AS loc FROM items_live i"
+            f" JOIN copies_live c ON c.item_id = i.id {loc_where}"
+            ") WHERE loc IS NOT NULL GROUP BY loc",
+            loc_params + loc_params,
         ).fetchall()
     }
     no_location_count = db.execute(
-        f"SELECT COUNT(*) as c FROM items_live i {loc_where}{_loc_join} location_id IS NULL",
+        f"SELECT COUNT(*) as c FROM items_live i {loc_where}{_loc_join} {browse_filters.UNLOCATED_SQL}",
         loc_params,
     ).fetchone()["c"]
 
