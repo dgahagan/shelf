@@ -138,6 +138,7 @@ SURFACES = [
     ("/api/search?tag=Sundry", True),
     ("/api/items/suggest?q=Vesper", False),
     ("/series", True),
+    ("/series/Brightwater", True),
     ("/stats", True),
     ("/stats/wrapup", True),
     ("/api/store/data", True),
@@ -395,6 +396,7 @@ CONTAINER_PARAMS = {"location_id", "publication_id"}
 UNWALKED = {
     "/covers/{name}": "a file name, not an id: test_the_cover_file_is_refused_to_a_viewer",
     "/audits/{audit_id}": "editor-gated; an owner and a member see private items anyway",
+    "/series/{name:path}": "a series name, not an id: walked by hand as /series/Brightwater in SURFACES",
 }
 
 

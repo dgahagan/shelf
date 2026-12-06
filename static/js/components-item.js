@@ -39,8 +39,19 @@ document.addEventListener('alpine:init', function () {
             complete: false, hcMissing: null, hcCheckedAt: '', markingComplete: false,
             // Release radar: whether this series is watched for new volumes.
             watched: false, watchState: '', watching: false,
+            // The single-series page (data-series-host="page") rather than
+            // one card of many on /series (G91): every page-only behaviour
+            // below is gated on it.
+            onPage: false,
             init() {
                 rootEl = this.$el;
+                this.onPage = rootEl.dataset.seriesHost === 'page';
+                // The page embeds the stored, server-labelled Hardcover list so
+                // it can show what is missing with no click. Only the page
+                // host carries the attribute; an absent one leaves result null.
+                if (this.onPage) {
+                    this.result = JSON.parse(rootEl.dataset.storedResult || 'null');
+                }
                 this.seriesName = this.$el.dataset.seriesName || '';
                 this.description = this.$el.dataset.description || '';
                 this.itemCount = parseInt(this.$el.dataset.itemCount || '0', 10);
@@ -48,6 +59,10 @@ document.addEventListener('alpine:init', function () {
                 var missing = this.$el.dataset.hcMissing;
                 this.hcMissing = missing === '' || missing === undefined
                     ? null : parseInt(missing, 10);
+                // On the page the stored list is labelled on each load, so its
+                // own count is the current one; the stored hc_missing is only
+                // as new as the last check (QA Observation 1).
+                if (this.onPage && this.result) this.hcMissing = this.result.missing;
                 this.hcCheckedAt = this.$el.dataset.hcCheckedAt || '';
                 this.watched = this.$el.dataset.watched === '1';
                 this.watchState = this.$el.dataset.watchState || '';
@@ -175,10 +190,15 @@ document.addEventListener('alpine:init', function () {
                         showToast(d.merged
                             ? t('Merged {books} into {name}').replace('{books}', self._books(d.count)).replace('{name}', d.name)
                             : t('Series renamed to {name}').replace('{name}', d.name));
-                        // The card list is server-rendered and the grouping
-                        // just changed — reload rather than regroup client-side
-                        // (same call bulkUpdate() makes).
-                        setTimeout(() => location.reload(), 600);
+                        // On the page, land on the new name's own page; d.name
+                        // is the server's trimmed name, not the draft. On the
+                        // list the grouping just changed — reload rather than
+                        // regroup client-side (same call bulkUpdate() makes).
+                        if (self.onPage) {
+                            setTimeout(() => { location.href = shelfUrl('/series/' + encodeURIComponent(d.name)); }, 600);
+                        } else {
+                            setTimeout(() => location.reload(), 600);
+                        }
                     })
                     .catch(() => { self.renameSaving = false; self.renameError = t('Rename failed'); });
             },
@@ -211,7 +231,12 @@ document.addEventListener('alpine:init', function () {
                             return;
                         }
                         showToast(t('Removed {books} from the series').replace('{books}', self._books(d.count)));
-                        setTimeout(() => location.reload(), 600);
+                        // The page's series no longer exists: land on the list.
+                        if (self.onPage) {
+                            setTimeout(() => { location.href = shelfUrl('/series'); }, 600);
+                        } else {
+                            setTimeout(() => location.reload(), 600);
+                        }
                     })
                     .catch(() => { self.removing = false; self.removeError = t('Remove failed'); });
             },
@@ -280,6 +305,11 @@ document.addEventListener('alpine:init', function () {
             get missingBooks() {
                 return this.result ? this.result.books.filter(x => x.status === 'missing') : [];
             },
+            // The page shows every Hardcover book with its status; a list card
+            // shows only the missing ones.
+            get shownBooks() {
+                return this.onPage ? (this.result ? this.result.books : []) : this.missingBooks;
+            },
             check() {
                 this.checking = true; this.error = false;
                 var self = this;
@@ -303,13 +333,33 @@ document.addEventListener('alpine:init', function () {
                     .catch(() => { self.checking = false; self.error = t('Check failed'); });
             },
             addToWishlist(b) {
+                var self = this;
                 fetch(shelfUrl('/api/hardcover/add-to-shelf'), {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() },
                     body: JSON.stringify({ title: b.title, authors: b.authors, cover_url: b.cover_url, hardcover_book_id: b.hardcover_book_id, series_name: b.series_name, series_position: b.series_position })
                 })
                     .then(r => r.json())
-                    .then(d => { if (d.ok || d.item_id) { this.added[b.hardcover_book_id] = true; showToast(d.restored ? t('Restored from Trash') : t('Added to wishlist')); } else { showToast(d.message || t('Failed'), 'error'); } })
+                    .then(d => {
+                        if (d.ok || d.item_id) {
+                            self.added[b.hardcover_book_id] = true;
+                            // The page shows every row's status and the summary
+                            // counts, so move this row from missing to wishlist
+                            // there (diff triage codex-m1). A list card shows
+                            // missing rows only and keeps the row, marked
+                            // Wishlisted, until reload. `b` and `self` were
+                            // captured before the await (G2).
+                            if (self.onPage && b.status === 'missing' && self.result) {
+                                b.status = 'wishlist';
+                                self.result.missing = Math.max(0, self.result.missing - 1);
+                                self.result.wishlisted = (self.result.wishlisted || 0) + 1;
+                                self.hcMissing = self.result.missing;
+                            }
+                            showToast(d.restored ? t('Restored from Trash') : t('Added to wishlist'));
+                        } else {
+                            showToast(d.message || t('Failed'), 'error');
+                        }
+                    })
                     .catch(() => showToast(t('Failed'), 'error'));
             }
         };

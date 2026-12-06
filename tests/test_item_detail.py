@@ -273,7 +273,7 @@ class TestSeriesProgress:
         without = _insert_item(db, title="Unlinked", isbn="9789000020294", owned=1)
         db.commit()
 
-        assert 'href="/series"' in viewer_client.get(f"/item/{with_series}").text
+        assert 'href="/series/Link%20Saga"' in viewer_client.get(f"/item/{with_series}").text
         html = viewer_client.get(f"/item/{without}").text
         assert 'data-testid="series-progress"' not in html
         assert "Series:" not in html

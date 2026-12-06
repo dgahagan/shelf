@@ -88,7 +88,7 @@ def _versions(conn):
 
 
 def test_migrations_109_and_110_are_the_share_link_entries():
-    got = [(v, d) for v, d, _ in MIGRATIONS if v >= 109]
+    got = [(v, d) for v, d, _ in MIGRATIONS if 109 <= v <= 110]
     assert got == [
         (109, "Add share_links expiry"),
         (110, "Add share_links creator"),

@@ -4,10 +4,10 @@
 /api/series/check consults Hardcover for the full series so missing volumes
 can be added to the wishlist via the existing add-to-shelf endpoint.
 """
+import json
 import logging
-from dataclasses import asdict
 
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import Response
 
 from app import household, i18n
@@ -17,7 +17,7 @@ from app.config import BOOK_MEDIA_TYPES
 from app.database import gc_orphaned_series_meta, get_db, get_setting
 from app.routers import items_common
 from app.services import lists
-from app.services import buy_links, hardcover
+from app.services import buy_links, hardcover, series_completeness
 from app.services.series_list import find_gaps, series_list  # noqa: F401  find_gaps re-exported: pages.py:28, tests/test_series.py:8
 
 logger = logging.getLogger(__name__)
@@ -36,33 +36,50 @@ UNASSIGNED_MEDIA_TYPES = tuple(sorted(BOOK_MEDIA_TYPES))
 UNASSIGNED_STRIP_CAP = 12
 
 
+def _all_series_names(db) -> list[str]:
+    """Every live series name, one per case-folded group. rename's merge
+    warning reads this, so it is never narrowed by a search."""
+    return [r[0] for r in db.execute(
+        "SELECT series_name FROM items_live "
+        "WHERE series_name IS NOT NULL AND TRIM(series_name) != '' "
+        "GROUP BY series_name COLLATE NOCASE ORDER BY series_name COLLATE NOCASE"
+    ).fetchall()]
+
+
 @router.get("/series")
-async def series_page(request: Request, _=Depends(require_role("viewer")),
+async def series_page(request: Request, q: str = "", _=Depends(require_role("viewer")),
                       __=Depends(require_feature("series"))):
     templates = request.app.state.templates
+    q = q.strip()[:MAX_SERIES_NAME]
+    unassigned_total = 0
+    unassigned_items: list[dict] = []
     with get_db() as db:
-        series = series_list(db)
+        series = series_list(db, q=q or None)
+        series_names = _all_series_names(db) if q else [s["name"] for s in series]
         has_hardcover = bool(get_setting(db, "hardcover_token"))
-        _unassigned_where = (
-            "(series_name IS NULL OR TRIM(series_name) = '') "
-            f"AND media_type IN ({','.join('?' * len(UNASSIGNED_MEDIA_TYPES))})"
-        )
-        unassigned_total = db.execute(
-            f"SELECT COUNT(*) FROM items_live WHERE {_unassigned_where}",
-            UNASSIGNED_MEDIA_TYPES,
-        ).fetchone()[0]
-        unassigned_items = [dict(r) for r in db.execute(
-            "SELECT id, title, authors, cover_path, series_name, series_position, "
-            f"series_label, owned, reading_status, {lists.WISHLISTED_SQL} AS wishlisted "
-            f"FROM items_live i WHERE {_unassigned_where} "
-            "ORDER BY title COLLATE NOCASE LIMIT ?",
-            (*UNASSIGNED_MEDIA_TYPES, UNASSIGNED_STRIP_CAP),
-        ).fetchall()]
+        if not q:
+            _unassigned_where = (
+                "(series_name IS NULL OR TRIM(series_name) = '') "
+                f"AND media_type IN ({','.join('?' * len(UNASSIGNED_MEDIA_TYPES))})"
+            )
+            unassigned_total = db.execute(
+                f"SELECT COUNT(*) FROM items_live WHERE {_unassigned_where}",
+                UNASSIGNED_MEDIA_TYPES,
+            ).fetchone()[0]
+            unassigned_items = [dict(r) for r in db.execute(
+                "SELECT id, title, authors, cover_path, series_name, series_position, "
+                f"series_label, owned, reading_status, {lists.WISHLISTED_SQL} AS wishlisted "
+                f"FROM items_live i WHERE {_unassigned_where} "
+                "ORDER BY title COLLATE NOCASE LIMIT ?",
+                (*UNASSIGNED_MEDIA_TYPES, UNASSIGNED_STRIP_CAP),
+            ).fetchall()]
 
     return templates.TemplateResponse(
         request, "series.html",
         {
             "series_list": series,
+            "series_names": series_names,
+            "q": q,
             "has_hardcover": has_hardcover,
             # The radar needs both flags; every watch control hides otherwise.
             "radar_on": feature_enabled("release_radar") and feature_enabled("hardcover"),
@@ -72,21 +89,60 @@ async def series_page(request: Request, _=Depends(require_role("viewer")),
     )
 
 
-_TYPOGRAPHIC = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"'})
+@router.get("/series/{name:path}")
+async def series_detail_page(request: Request, name: str, _=Depends(require_role("viewer")),
+                             __=Depends(require_feature("series"))):
+    """One series: its items, its actions, and the stored Hardcover list.
 
+    The labels on the stored list are computed here, on the viewer's own
+    scoped connection, so a private volume the viewer cannot see never reads
+    as owned (design §2). The route makes no outbound call.
+    """
+    name = name.strip()
+    if not name:
+        raise HTTPException(status_code=404, detail="Series not found")
+    templates = request.app.state.templates
+    with get_db() as db:
+        entries = series_list(db, name=name)
+        if not entries:
+            raise HTTPException(status_code=404, detail="Series not found")
+        entry = entries[0]
+        # The check route's `local` read, matched on TRIM like series_list's
+        # name filter, so a legacy padded name opens its page with its items.
+        local = db.execute(
+            "SELECT id, title, owned, hardcover_book_id, series_position, "
+            f"{lists.WISHLISTED_SQL} AS wishlisted FROM items_live i "
+            "WHERE TRIM(series_name) = ? COLLATE NOCASE",
+            (name,),
+        ).fetchall()
+        row = db.execute(
+            "SELECT hc_books FROM series_meta_live WHERE TRIM(name) = ? COLLATE NOCASE",
+            (name,),
+        ).fetchone()
+        # rename's merge warning reads every series name, not only this one.
+        series_names = _all_series_names(db)
+        has_hardcover = bool(get_setting(db, "hardcover_token"))
+        cfg = buy_links.configured(db) if feature_enabled("buy_links") else None
 
-def _title_key(title: str) -> str:
-    """A title as the completeness check compares it: case-folded, trimmed,
-    and with typographic quotes folded to straight ones, so `Ender’s Game`
-    from one provider meets `Ender's Game` from Hardcover."""
-    return (title or "").translate(_TYPOGRAPHIC).casefold().strip()
+    stored = None
+    if row is not None and row["hc_books"]:
+        try:
+            books = json.loads(row["hc_books"])
+        except json.JSONDecodeError:
+            books = None
+        if books is not None:
+            stored = series_completeness.build_result(entry["name"], books, local, cfg)
 
-
-def _position(value) -> float | None:
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return None
+    return templates.TemplateResponse(
+        request, "series_detail.html",
+        {
+            "series": entry,
+            "stored": stored,
+            "has_hardcover": has_hardcover,
+            "radar_on": feature_enabled("release_radar") and feature_enabled("hardcover"),
+            "series_names": series_names,
+        },
+    )
 
 
 @router.get("/api/series/check")
@@ -118,59 +174,7 @@ async def check_series(name: str = "", _=Depends(require_role("viewer")),
     if books is None:
         return {"ok": False, "message": i18n.gettext("Series not found on Hardcover (or lookup failed)")}
 
-    by_hc_id = {r["hardcover_book_id"]: r for r in local if r["hardcover_book_id"]}
-    by_title = {_title_key(r["title"]): r for r in local}
-    # Position fallback: a volume catalogued from another provider (ISBN scan,
-    # CSV import, a different-language edition) has no hardcover_book_id and a
-    # title that may differ from Hardcover's, so neither key above finds it and
-    # an owned volume reads as missing (#166). The position it was shelved at
-    # is still a series fact.
-    by_pos: dict[float, list] = {}
-    for r in local:
-        pos = _position(r["series_position"])
-        if pos is not None:
-            by_pos.setdefault(pos, []).append(r)
-
-    # Pass 1: id and title matches. They run over every book before any
-    # position fallback, so a row a later book matches by id or title is
-    # already claimed when the fallback looks for a candidate — one local
-    # book cannot fill two positions, whatever order Hardcover lists them in.
-    matches = [by_hc_id.get(b["hardcover_book_id"]) or by_title.get(_title_key(b["title"])) for b in books]
-    claimed = {m["id"] for m in matches if m}
-
-    # Pass 2: the position fallback. An owned row wins a shared position over
-    # an unowned one, and that rule holds for a position an id/title match
-    # filled with a row you do not own, wishlisted or not: an owned omnibus
-    # shelved at #1 still answers "owned" for book 1 beside a single edition
-    # you only wishlisted.
-    for i, b in enumerate(books):
-        if matches[i] is not None and matches[i]["owned"]:
-            continue
-        pos = _position(b["series_position"])
-        free = [r for r in by_pos.get(pos, ()) if r["id"] not in claimed] if pos is not None else []
-        candidate = next((r for r in free if r["owned"]), None)
-        if candidate is None and matches[i] is None:
-            candidate = free[0] if free else None
-        if candidate is not None:
-            matches[i] = candidate
-            claimed.add(candidate["id"])
-
-    out = []
-    for b, match in zip(books, matches):
-        if match:
-            status = "owned" if match["owned"] else "wishlist" if match["wishlisted"] else "missing"
-        else:
-            status = "missing"
-        row = {**b, "status": status, "series_name": name}
-        if status == "missing":
-            row["buy_links"] = [
-                asdict(l) for l in buy_links.for_book(
-                    cfg, title=b["title"], authors=b.get("authors") or "", isbn13=None)
-            ] if cfg else []
-        out.append(row)
-
-    missing = sum(1 for b in out if b["status"] == "missing")
-    wishlisted = sum(1 for b in out if b["status"] == "wishlist")
+    result = series_completeness.build_result(name, books, local, cfg)
 
     # Cache the result only for a series the library actually holds. This is a
     # viewer-role GET, so without the guard any name Hardcover recognises would
@@ -181,18 +185,14 @@ async def check_series(name: str = "", _=Depends(require_role("viewer")),
     # item stores it (row 14d, triage gemini-R1): a viewer's check of a series
     # with a private volume still answers, and does not overwrite the owner's
     # stored `hc_missing` with a count that leaves that volume out.
+    # The list stored is `books` as get_series_books returned it, not the
+    # labelled rows: status is recomputed against the library at read time.
     if local and sees_private:
         with get_db() as db:
-            _upsert_series_check(db, name, len(out), missing)
+            _upsert_series_check(db, name, result["total"], result["missing"],
+                                 json.dumps(books))
 
-    # The CSP build refuses arrow functions, so the template cannot ask
-    # "does any row carry a Bookshop link"; the server answers it here.
-    links = [l for b in out for l in b.get("buy_links", ())]
-    disclosure = {"bookshop": any(l["store"] == "bookshop" for l in links)} if links else None
-
-    return {"ok": True, "series": name, "total": len(out), "missing": missing,
-            "wishlisted": wishlisted,
-            "books": out, "buy_links_disclosure": disclosure}
+    return result
 
 
 @router.post("/api/series/watch-all")
@@ -233,33 +233,43 @@ async def watch_all_complete_series(_=Depends(require_role("editor")),
     })
 
 
-def _upsert_series_check(db, name: str, hc_total: int, hc_missing: int) -> None:
+def _upsert_series_check(db, name: str, hc_total: int, hc_missing: int,
+                         hc_books_json: str) -> None:
     """Persist a Hardcover series-check result (check_series's cache fill).
 
     Deliberately separate from _upsert_series_description: this write only
     happens on a successful Hardcover lookup and must never disturb the
     human-authored synopsis (description/source) or the manual completeness
-    override (complete) — it sets ONLY hc_total, hc_missing, hc_checked_at.
+    override (complete) — it sets ONLY hc_total, hc_missing, hc_checked_at
+    and hc_books.
+
+    `hc_books_json` is Hardcover's list as get_series_books returned it, JSON
+    encoded, with no per-row status. check_series calls this only after its
+    `books is None` return, so a failed lookup never overwrites a stored list
+    (G137) — keep the store below that return.
     """
-    _upsert_series_check_row(db, name, hc_total, hc_missing, None)
+    _upsert_series_check_row(db, name, hc_total, hc_missing, None, hc_books_json)
 
 
-def _upsert_series_check_row(db, name: str, hc_total, hc_missing, checked_at) -> None:
+def _upsert_series_check_row(db, name: str, hc_total, hc_missing, checked_at,
+                             hc_books_json=None) -> None:
     """_upsert_series_check with an explicit check timestamp.
 
     `checked_at=None` stamps the write as happening now (a fresh check). A
-    rename carrying an existing result across passes the original timestamp,
-    so the card keeps saying when the series was really checked.
+    rename carrying an existing result across passes the original timestamp
+    and the stored list, so the card keeps saying when the series was really
+    checked and what Hardcover listed then.
     """
     db.execute(
-        "INSERT INTO series_meta (name, hc_total, hc_missing, hc_checked_at, household_id) "
-        "VALUES (?, ?, ?, COALESCE(?, datetime('now')), ?) "
+        "INSERT INTO series_meta (name, hc_total, hc_missing, hc_checked_at, hc_books, household_id) "
+        "VALUES (?, ?, ?, COALESCE(?, datetime('now')), ?, ?) "
         "ON CONFLICT(household_id, name) DO UPDATE SET "
         "hc_total = excluded.hc_total, "
         "hc_missing = excluded.hc_missing, "
-        "hc_checked_at = excluded.hc_checked_at "
+        "hc_checked_at = excluded.hc_checked_at, "
+        "hc_books = excluded.hc_books "
         "WHERE series_meta.household_id = excluded.household_id",
-        (name, hc_total, hc_missing, checked_at, household.scope_id(db)),
+        (name, hc_total, hc_missing, checked_at, hc_books_json, household.scope_id(db)),
     )
 
 
@@ -269,13 +279,15 @@ def _gc_empty_series_meta(db, name: str) -> None:
     Distinct from database.gc_orphaned_series_meta, which drops rows no item
     references any more. This one drops rows whose every meaningful column is
     empty — the state a cleared synopsis leaves behind on a series that was
-    never marked complete and never checked against Hardcover.
+    never marked complete and never checked against Hardcover (no counts, no
+    check date and no stored Hardcover list).
     """
     db.execute(
         "DELETE FROM series_meta WHERE name = ? COLLATE NOCASE "
         "AND household_id = (SELECT household_id FROM temp._scope) "
         "AND description IS NULL AND complete IS NULL "
-        "AND hc_total IS NULL AND hc_missing IS NULL AND hc_checked_at IS NULL",
+        "AND hc_total IS NULL AND hc_missing IS NULL AND hc_checked_at IS NULL "
+        "AND hc_books IS NULL",
         (name,),
     )
 
@@ -500,8 +512,8 @@ async def rename_series(name: str, new_name: str = Form(""),
             (new_name,),
         ).fetchone())
         src_meta = db.execute(
-            "SELECT description, source, complete, hc_total, hc_missing, hc_checked_at "
-            "FROM series_meta_live WHERE name = ? COLLATE NOCASE",
+            "SELECT description, source, complete, hc_total, hc_missing, hc_checked_at, "
+            "hc_books FROM series_meta_live WHERE name = ? COLLATE NOCASE",
             (name,),
         ).fetchone()
         dst_meta = db.execute(
@@ -536,13 +548,15 @@ async def rename_series(name: str, new_name: str = Form(""),
             _upsert_series_complete(db, new_name, src_meta["complete"])
 
         # Cached Hardcover check: carried as one unit — a total without its
-        # matching missing count and check date is not a usable result. On a
-        # merge the counts describe the destination's own listing, so they only
-        # move across when the destination has never been checked.
+        # matching missing count, check date and stored Hardcover list is not
+        # a usable result. On a merge the counts and the list describe the
+        # destination's own listing, so they only move across when the
+        # destination has never been checked.
         if src_meta and src_meta["hc_checked_at"] is not None and (
                 not dst_meta or dst_meta["hc_checked_at"] is None):
             _upsert_series_check_row(db, new_name, src_meta["hc_total"],
-                                     src_meta["hc_missing"], src_meta["hc_checked_at"])
+                                     src_meta["hc_missing"], src_meta["hc_checked_at"],
+                                     src_meta["hc_books"])
 
         # The watch follows the series. Onto an already-watched name the
         # UPDATE is a no-op and the DELETE drops the source watch (its rows

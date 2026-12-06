@@ -57,7 +57,8 @@ msgstr "Valore"
 #: app/templates/fragments/manual_add_form.html:155 app/templates/home.html:89
 #: app/templates/item_edit.html:87 app/templates/item_edit.html:238
 #: app/templates/item_edit.html:242 app/templates/series.html:2
-#: app/templates/series.html:7 app/templates/upcoming.html:6
+#: app/templates/series.html:7 app/templates/series_detail.html:2
+#: app/templates/upcoming.html:6
 msgid "Series"
 msgstr "Serie"
 
@@ -110,7 +111,7 @@ msgstr ""
 
 #: app/browse_filters.py:323 app/templates/browse.html:415
 #: app/templates/fragments/periodical_scan_result.html:29
-#: app/templates/logs.html:32
+#: app/templates/logs.html:32 app/templates/series.html:25
 msgid "Search"
 msgstr "Ricerca"
 
@@ -216,7 +217,7 @@ msgstr "letto"
 msgid "Want to Watch"
 msgstr "Da vedere"
 
-#: app/config.py:57 app/templates/series.html:89
+#: app/config.py:57 app/templates/fragments/series_card.html:65
 msgid "Watching"
 msgstr "In visione"
 
@@ -1681,53 +1682,53 @@ msgstr "era in %(old)s, spostato in %(new)s"
 msgid "Was at %(old)s, updated to %(new)s"
 msgstr "Era in %(old)s, spostato in %(new)s"
 
-#: app/routers/series.py:98 app/routers/series.py:317 app/routers/series.py:374
-#: app/routers/series.py:476 app/routers/series.py:578
-#: app/routers/series.py:613
+#: app/routers/series.py:152 app/routers/series.py:327
+#: app/routers/series.py:384 app/routers/series.py:486
+#: app/routers/series.py:590 app/routers/series.py:625
 msgid "Series name required"
 msgstr "Il nome della serie è obbligatorio"
 
-#: app/routers/series.py:103 app/routers/series.py:618
+#: app/routers/series.py:157 app/routers/series.py:630
 msgid "Hardcover integration not configured"
 msgstr "L'integrazione con Hardcover non è configurata"
 
-#: app/routers/series.py:119
+#: app/routers/series.py:173
 msgid "Series not found on Hardcover (or lookup failed)"
 msgstr "Serie non trovata su Hardcover (o ricerca non riuscita)"
 
-#: app/routers/series.py:378
+#: app/routers/series.py:388
 msgid "complete must be '0' or '1'"
 msgstr "complete deve essere '0' o '1'"
 
-#: app/routers/series.py:387 app/routers/series.py:495
-#: app/routers/series.py:587
+#: app/routers/series.py:397 app/routers/series.py:505
+#: app/routers/series.py:599
 msgid "Series not found"
 msgstr "Serie non trovata"
 
-#: app/routers/series.py:449
+#: app/routers/series.py:459
 #, python-format
 msgid "Watching %(name)s"
 msgstr "Segui %(name)s"
 
-#: app/routers/series.py:449
+#: app/routers/series.py:459
 #, python-format
 msgid "Stopped watching %(name)s"
 msgstr "Non segui più %(name)s"
 
-#: app/routers/series.py:478
+#: app/routers/series.py:488
 msgid "New series name required"
 msgstr "Il nuovo nome della serie è obbligatorio"
 
-#: app/routers/series.py:481
+#: app/routers/series.py:491
 #, python-format
 msgid "Series name too long (max %(max)s chars)"
 msgstr "Nome della serie troppo lungo (massimo %(max)s caratteri)"
 
-#: app/routers/series.py:485
+#: app/routers/series.py:495
 msgid "That is already the series name"
 msgstr "La serie si chiama già così"
 
-#: app/routers/series.py:626
+#: app/routers/series.py:638
 msgid "Hardcover has no synopsis for this series — add one below"
 msgstr "Hardcover non ha una sinossi per questa serie: aggiungila qui sotto"
 
@@ -3278,6 +3279,7 @@ msgstr "Automatica (lingua del browser)"
 #: app/templates/account.html:48 app/templates/account.html:186
 #: app/templates/account.html:247
 #: app/templates/fragments/item_copy_edit.html:105
+#: app/templates/fragments/series_card.html:175
 #: app/templates/fragments/settings/buy_links.html:46
 #: app/templates/fragments/settings/discogs.html:22
 #: app/templates/fragments/settings/integrations.html:103
@@ -3297,7 +3299,7 @@ msgstr "Automatica (lingua del browser)"
 #: app/templates/fragments/settings/price_alerts.html:36
 #: app/templates/fragments/settings/release_radar.html:28
 #: app/templates/fragments/settings/romm.html:32
-#: app/templates/item_edit.html:416 app/templates/series.html:199
+#: app/templates/item_edit.html:416
 msgid "Save"
 msgstr "Salva"
 
@@ -3825,7 +3827,7 @@ msgstr "Scrivi o scegli una serie..."
 
 #: app/templates/browse.html:61 app/templates/browse.html:76
 #: app/templates/fragments/trash_list.html:70 app/templates/logs.html:63
-#: app/templates/music.html:36
+#: app/templates/music.html:36 app/templates/series.html:26
 msgid "Clear"
 msgstr "Rimuovi"
 
@@ -3923,12 +3925,13 @@ msgstr "Tutte le posizioni"
 
 #: app/templates/browse.html:254
 #: app/templates/fragments/filter_counts_oob.html:29
-#: app/templates/series.html:33
+#: app/templates/series.html:49
 msgid "All"
 msgstr "Tutti"
 
 #: app/templates/browse.html:255
-#: app/templates/fragments/filter_counts_oob.html:30 app/templates/home.html:32
+#: app/templates/fragments/filter_counts_oob.html:30
+#: app/templates/fragments/series_card.html:236 app/templates/home.html:32
 #: app/templates/stats.html:16
 msgid "Owned"
 msgstr "Posseduti"
@@ -3937,10 +3940,10 @@ msgstr "Posseduti"
 #: app/templates/fragments/filter_counts_oob.html:31
 #: app/templates/fragments/item_card.html:7
 #: app/templates/fragments/item_row.html:57
+#: app/templates/fragments/series_card.html:202
 #: app/templates/fragments/settings/data.html:308 app/templates/home.html:36
 #: app/templates/home.html:118 app/templates/item_detail.html:65
-#: app/templates/series.html:226 app/templates/series.html:304
-#: app/templates/stats.html:20
+#: app/templates/series.html:83 app/templates/stats.html:20
 msgid "Wishlist"
 msgstr "Lista desideri"
 
@@ -4394,9 +4397,11 @@ msgstr "Lettura in corso…"
 msgid "Capture"
 msgstr "Scatta"
 
-#: app/templates/fragments/item_copy_edit.html:109 app/templates/intake.html:49
-#: app/templates/item_edit.html:419 app/templates/series.html:150
-#: app/templates/series.html:164 app/templates/series.html:203
+#: app/templates/fragments/item_copy_edit.html:109
+#: app/templates/fragments/series_card.html:126
+#: app/templates/fragments/series_card.html:140
+#: app/templates/fragments/series_card.html:179 app/templates/intake.html:49
+#: app/templates/item_edit.html:419
 msgid "Cancel"
 msgstr "Annulla"
 
@@ -4630,11 +4635,13 @@ msgstr "era %(price)s il %(date)s"
 msgid "Buy:"
 msgstr "Acquista:"
 
-#: app/templates/item_detail.html:69 app/templates/series.html:276
+#: app/templates/fragments/series_card.html:260
+#: app/templates/item_detail.html:69
 msgid "Affiliate links carrying your own tags (Settings &rarr; Library &rarr; Buy links)."
 msgstr "Link di affiliazione con i tuoi tag (Impostazioni &rarr; Biblioteca &rarr; Link di acquisto)."
 
-#: app/templates/item_detail.html:69 app/templates/series.html:277
+#: app/templates/fragments/series_card.html:261
+#: app/templates/item_detail.html:69
 msgid "Bookshop.org supports independent bookstores."
 msgstr "Bookshop.org sostiene le librerie indipendenti."
 
@@ -4732,7 +4739,8 @@ msgstr "Mostra di più"
 msgid "Show less"
 msgstr "Mostra meno"
 
-#: app/templates/item_detail.html:163 app/templates/series.html:96
+#: app/templates/fragments/series_card.html:72
+#: app/templates/item_detail.html:163
 msgid "Fetch synopsis"
 msgstr "Recupera sinossi"
 
@@ -5827,169 +5835,59 @@ msgid "Watch all complete series"
 msgstr "Segui tutte le serie complete"
 
 #: app/templates/series.html:23
+msgid "Search series"
+msgstr ""
+
+#: app/templates/series.html:29
+#, python-format
+msgid "%(num)s series matches “%(q)s”"
+msgid_plural "%(num)s series match “%(q)s”"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/templates/series.html:35
+msgid "No series match your search."
+msgstr ""
+
+#: app/templates/series.html:39
 msgid "No series yet"
 msgstr "Ancora nessuna serie"
 
-#: app/templates/series.html:24
+#: app/templates/series.html:40
 msgid "Items gain a series when metadata lookup finds one, or when you set it manually while editing."
 msgstr "Un elemento entra in una serie quando la ricerca dei dati ne trova una, o quando la imposti a mano modificandolo."
 
-#: app/templates/series.html:36 app/templates/series.html:66
+#: app/templates/fragments/series_card.html:42 app/templates/series.html:52
 msgid "Complete"
 msgstr "Completa"
 
-#: app/templates/series.html:39
+#: app/templates/series.html:55
 msgid "Incomplete"
 msgstr "Incompleta"
 
-#: app/templates/series.html:72
-#, python-format
-msgid "%(n)s owned"
-msgstr "%(n)s posseduti"
-
-#: app/templates/series.html:72
-#, python-format
-msgid "%(n)s wishlisted"
-msgstr "%(n)s in lista desideri"
-
-#: app/templates/series.html:74
-msgid "possibly missing"
-msgstr "forse mancano"
-
-#: app/templates/series.html:76
-#, python-format
-msgid "+%(n)s more"
-msgstr "+%(n)s altri"
-
-#: app/templates/series.html:80
-msgid "Not found on Hardcover"
-msgstr "Non trovata su Hardcover"
-
-#: app/templates/series.html:97
-msgid "Fetching…"
-msgstr "Recupero in corso…"
-
-#: app/templates/series.html:105
-msgid "Check completeness"
-msgstr "Verifica completezza"
-
-#: app/templates/series.html:106
-msgid "Checking…"
-msgstr "Verifica in corso…"
-
-#: app/templates/series.html:112
-msgid "Series actions"
-msgstr "Azioni sulla serie"
-
-#: app/templates/series.html:125
-msgid "Rename series…"
-msgstr "Rinomina serie…"
-
-#: app/templates/series.html:128
-msgid "Remove all books…"
-msgstr "Rimuovi tutti i libri…"
-
-#: app/templates/series.html:138
-msgid "Rename this series. Typing the name of another series merges the two."
-msgstr "Rinomina questa serie. Se scrivi il nome di un'altra serie, le due vengono unite."
-
-#: app/templates/series.html:139
-msgid "Series name"
-msgstr "Nome della serie"
-
-#: app/templates/series.html:143
-msgid "Both series' books will be combined under"
-msgstr "I libri di entrambe le serie verranno riuniti sotto"
-
-#: app/templates/series.html:143
-msgid ", keeping their positions as-is."
-msgstr ", mantenendo le loro posizioni."
-
-#: app/templates/series.html:158
-msgid "Remove all books from this series?"
-msgstr "Rimuovere tutti i libri da questa serie?"
-
-#: app/templates/series.html:160
-#, python-format
-msgid "will no longer belong to &ldquo;%(name)s&rdquo;. The books stay in your library."
-msgstr "non apparterranno più a &ldquo;%(name)s&rdquo;. I libri restano nella tua biblioteca."
-
-#: app/templates/series.html:168
-msgid "Remove books"
-msgstr "Rimuovi i libri"
-
-#: app/templates/series.html:169
-msgid "Removing…"
-msgstr "Rimozione in corso…"
-
-#: app/templates/series.html:185
-msgid "Edit synopsis"
-msgstr "Modifica sinossi"
-
-#: app/templates/series.html:186
-msgid "+ Add synopsis"
-msgstr "+ Aggiungi sinossi"
-
-#: app/templates/series.html:192
-msgid "What is this series about?"
-msgstr "Di cosa parla questa serie?"
-
-#: app/templates/fragments/settings/integrations.html:209
-#: app/templates/series.html:200
-msgid "Saving…"
-msgstr "Salvataggio…"
-
-#: app/templates/series.html:240
-msgid "Hardcover lists"
-msgstr "Hardcover elenca"
-
-#: app/templates/series.html:240
-msgid "volumes —"
-msgstr "volumi:"
-
-#: app/templates/series.html:241
-msgid "you have them all!"
-msgstr "li hai tutti!"
-
-#: app/templates/series.html:242
-msgid "none missing;"
-msgstr "nessuno mancante;"
-
-#: app/templates/series.html:242
-msgid "on your wishlist."
-msgstr "nella lista desideri."
-
-#: app/templates/series.html:243
-msgid "missing:"
-msgstr "mancanti:"
-
-#: app/templates/series.html:266 app/templates/upcoming.html:43
-msgid "+ Wishlist"
-msgstr "+ Lista desideri"
-
-#: app/templates/series.html:268
-msgid "Wishlisted"
-msgstr "In lista desideri"
-
-#: app/templates/series.html:287
+#: app/templates/series.html:66
 msgid "Unassigned"
 msgstr "Senza serie"
 
-#: app/templates/series.html:289
+#: app/templates/series.html:68
 #, python-format
 msgid "%(num)s book with no series"
 msgid_plural "%(num)s books with no series"
 msgstr[0] "%(num)s libro senza serie"
 msgstr[1] "%(num)s libri senza serie"
 
-#: app/templates/series.html:290
+#: app/templates/series.html:69
 #, python-format
 msgid "showing %(n)s"
 msgstr "ne vedi %(n)s"
 
-#: app/templates/series.html:291
+#: app/templates/series.html:70
 msgid "These books don't belong to a series yet. Open one and set a series on its edit page to move it into a series card."
 msgstr "Questi libri non appartengono ancora a una serie. Aprine uno e imposta la serie nella pagina di modifica per spostarlo in una scheda serie."
+
+#: app/templates/series_detail.html:5
+msgid "All series"
+msgstr ""
 
 #: app/templates/setup.html:7
 msgid "Welcome"
@@ -6296,6 +6194,10 @@ msgstr "Non significa che non arrivi nulla: Hardcover potrebbe non elencare anco
 #: app/templates/upcoming.html:39
 msgid "announced — date TBA"
 msgstr "annunciato, data da definire"
+
+#: app/templates/fragments/series_card.html:250 app/templates/upcoming.html:43
+msgid "+ Wishlist"
+msgstr "+ Lista desideri"
 
 #: app/templates/fragments/trash_nag.html:18 app/templates/upcoming.html:46
 msgid "Dismiss"
@@ -7608,6 +7510,143 @@ msgstr "Impossibile raggiungere %(provider)s: controlla la connessione e riprova
 #, python-format
 msgid "%(provider)s returned an error &mdash; this may not be a genuine miss. Try again shortly."
 msgstr "%(provider)s ha restituito un errore, quindi il risultato potrebbe non essere affidabile. Riprova tra poco."
+
+#: app/templates/fragments/series_card.html:48
+#, python-format
+msgid "%(n)s owned"
+msgstr "%(n)s posseduti"
+
+#: app/templates/fragments/series_card.html:48
+#, python-format
+msgid "%(n)s wishlisted"
+msgstr "%(n)s in lista desideri"
+
+#: app/templates/fragments/series_card.html:50
+msgid "possibly missing"
+msgstr "forse mancano"
+
+#: app/templates/fragments/series_card.html:52
+#, python-format
+msgid "+%(n)s more"
+msgstr "+%(n)s altri"
+
+#: app/templates/fragments/series_card.html:56
+msgid "Not found on Hardcover"
+msgstr "Non trovata su Hardcover"
+
+#: app/templates/fragments/series_card.html:73
+msgid "Fetching…"
+msgstr "Recupero in corso…"
+
+#: app/templates/fragments/series_card.html:81
+msgid "Refresh"
+msgstr ""
+
+#: app/templates/fragments/series_card.html:81
+msgid "Check completeness"
+msgstr "Verifica completezza"
+
+#: app/templates/fragments/series_card.html:82
+msgid "Checking…"
+msgstr "Verifica in corso…"
+
+#: app/templates/fragments/series_card.html:88
+msgid "Series actions"
+msgstr "Azioni sulla serie"
+
+#: app/templates/fragments/series_card.html:101
+msgid "Rename series…"
+msgstr "Rinomina serie…"
+
+#: app/templates/fragments/series_card.html:104
+msgid "Remove all books…"
+msgstr "Rimuovi tutti i libri…"
+
+#: app/templates/fragments/series_card.html:114
+msgid "Rename this series. Typing the name of another series merges the two."
+msgstr "Rinomina questa serie. Se scrivi il nome di un'altra serie, le due vengono unite."
+
+#: app/templates/fragments/series_card.html:115
+msgid "Series name"
+msgstr "Nome della serie"
+
+#: app/templates/fragments/series_card.html:119
+msgid "Both series' books will be combined under"
+msgstr "I libri di entrambe le serie verranno riuniti sotto"
+
+#: app/templates/fragments/series_card.html:119
+msgid ", keeping their positions as-is."
+msgstr ", mantenendo le loro posizioni."
+
+#: app/templates/fragments/series_card.html:134
+msgid "Remove all books from this series?"
+msgstr "Rimuovere tutti i libri da questa serie?"
+
+#: app/templates/fragments/series_card.html:136
+#, python-format
+msgid "will no longer belong to &ldquo;%(name)s&rdquo;. The books stay in your library."
+msgstr "non apparterranno più a &ldquo;%(name)s&rdquo;. I libri restano nella tua biblioteca."
+
+#: app/templates/fragments/series_card.html:144
+msgid "Remove books"
+msgstr "Rimuovi i libri"
+
+#: app/templates/fragments/series_card.html:145
+msgid "Removing…"
+msgstr "Rimozione in corso…"
+
+#: app/templates/fragments/series_card.html:161
+msgid "Edit synopsis"
+msgstr "Modifica sinossi"
+
+#: app/templates/fragments/series_card.html:162
+msgid "+ Add synopsis"
+msgstr "+ Aggiungi sinossi"
+
+#: app/templates/fragments/series_card.html:168
+msgid "What is this series about?"
+msgstr "Di cosa parla questa serie?"
+
+#: app/templates/fragments/series_card.html:176
+#: app/templates/fragments/settings/integrations.html:209
+msgid "Saving…"
+msgstr "Salvataggio…"
+
+#: app/templates/fragments/series_card.html:216
+msgid "Hardcover lists"
+msgstr "Hardcover elenca"
+
+#: app/templates/fragments/series_card.html:216
+msgid "volumes —"
+msgstr "volumi:"
+
+#: app/templates/fragments/series_card.html:217
+msgid "you have them all!"
+msgstr "li hai tutti!"
+
+#: app/templates/fragments/series_card.html:218
+msgid "none missing;"
+msgstr "nessuno mancante;"
+
+#: app/templates/fragments/series_card.html:218
+msgid "on your wishlist."
+msgstr "nella lista desideri."
+
+#: app/templates/fragments/series_card.html:219
+msgid "missing:"
+msgstr "mancanti:"
+
+#: app/templates/fragments/series_card.html:237
+msgid "On wishlist"
+msgstr ""
+
+#: app/templates/fragments/series_card.html:238
+msgid "Missing"
+msgstr ""
+
+#: app/templates/fragments/series_card.html:252
+msgid "Wishlisted"
+msgstr "In lista desideri"
 
 #: app/templates/fragments/sharing_invites.html:5
 msgid "Invite links"

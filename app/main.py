@@ -9,7 +9,7 @@ import time
 from collections import OrderedDict
 from contextlib import asynccontextmanager
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from fastapi import Depends, FastAPI
 
@@ -1142,6 +1142,10 @@ templates.env.globals["i18n_enabled"] = i18n.enabled
 templates.env.filters["strip_html"] = strip_html
 templates.env.filters["money"] = format_money
 templates.env.filters["series_number"] = series_number.for_row
+# One opaque path segment: unlike `|urlencode`, it encodes "/" too, so a
+# name with a dot segment ("A/../B") is not normalised by the browser into
+# another series' URL. Matches the JS rename landing's encodeURIComponent.
+templates.env.filters["path_segment"] = lambda v: quote(str(v), safe="")
 templates.env.globals["currency"] = get_currency
 templates.env.globals["currencies"] = CURRENCIES
 templates.env.globals["search_langs"] = SEARCH_LANGS

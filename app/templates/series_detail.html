@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ series.name }} — {{ _('Series') }} — Shelf{% endblock %}
+{% block content %}
+<div class="mb-6">
+    <a href="{{ base_path }}/series" class="text-shelf-muted hover:text-shelf-text text-sm mb-4 inline-block" data-testid="series-back">&larr; {{ _('All series') }}</a>
+    <h1 class="text-2xl font-bold wrap-anywhere" data-testid="series-title">{{ series.name }}</h1>
+</div>
+
+{% set s = series %}
+{% set series_host = 'page' %}
+{% include "fragments/series_card.html" %}
+
+{# rename's merge warning reads every series name in the library, not only
+   this page's one (components-item.js, seriesCard.mergeTarget). #}
+<datalist id="series-names">
+    {% for n in series_names %}<option value="{{ n }}"></option>{% endfor %}
+</datalist>
+{% endblock %}

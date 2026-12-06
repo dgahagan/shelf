@@ -293,7 +293,8 @@ page already reads. `app/services/browse_query.py` pages the Browse item set
 for `/browse`, `/api/search` and `/api/v1/items` alike — so a new
 `BrowseFilter` reaches all three, and the v1 list refuses (`422`) any query
 key the registry does not name. `app/services/series_list.py` serves `/series`
-and `/api/v1/series`; `checkouts.get_open_loans` shares `OVERDUE_CONDITION`
+(and its `q` search), each series' own page `/series/{name}`, and
+`/api/v1/series`; `checkouts.get_open_loans` shares `OVERDUE_CONDITION`
 with the overdue list and the stats count.
 
 **The schema.** FastAPI's own `/docs`, `/redoc` and `/openapi.json` are off
@@ -756,9 +757,12 @@ order:
   allowlisted physical read in `scripts/check_items_live.py` states its
   decision in a `[visibility: …]` tag (see *Reading items and copies*).
 - **Stored library facts stay the library's.** `check_series`
-  (`routers/series.py`) stores Hardcover's `hc_total` and `hc_missing` only
-  from a connection with `sees_private = 1`. A viewer's check answers from
-  their own view of the series and stores nothing.
+  (`routers/series.py`) stores Hardcover's `hc_total`, `hc_missing` and
+  `hc_books` only from a connection with `sees_private = 1`. A viewer's check
+  answers from their own view of the series and stores nothing. The stored
+  `hc_books` list carries no labels: the series page (`series_detail_page`)
+  labels it on each render against the viewer's own scoped `items_live`, so a
+  private volume the viewer cannot see reads as missing for them.
 - **Writes.** The update funnel accepts `visibility` (`item_write.VISIBILITIES`)
   and refuses anything else; `insert_item` refuses the field, so every new
   item is `household`. The edit form sends `original_visibility`, the value
@@ -820,7 +824,12 @@ every loan made before the column existed, and every loan an archive
 imports), `borrow_requests` (below), `tags` (`name` unique NOCASE within a household, plus a
 nullable `media_type` **scope**) + `item_tags`, `authors` + `item_authors`
 (the author index, below), `series_meta` (Hardcover
-completeness), `reading_log` (with `user_id`, whose entry it is, `ON DELETE
+completeness: the counts `hc_total`/`hc_missing` and `hc_books`, the raw book
+list Hardcover returned, as JSON with no status labels. Labels are computed
+on render against the viewer's own scope, through
+`app/services/series_completeness.py` — one classifier serves the check route
+and the series page, so they cannot disagree. `hc_books` is a cache and is
+deliberately not archived; a failed lookup never overwrites it), `reading_log` (with `user_id`, whose entry it is, `ON DELETE
 CASCADE`), `user_item_state` (one user's `reading_status`, `date_started`,
 `date_finished`, `hardcover_user_book_id` and `rating` for one item, keyed
 `(user_id, item_id)`, both `ON DELETE CASCADE`; the same five columns on

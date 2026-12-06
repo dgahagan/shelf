@@ -33,6 +33,14 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.111.0
+
+**Each series has its own page, which shows the last completeness check.**
+One migration runs. Migration 111 adds a column that stores the book list a
+series completeness check found. There is nothing to do. A series checked
+before the upgrade shows its counts but no list until you press **Check
+completeness** on its page. See [Series → A series' own page](user-guide/series.md#a-series-own-page).
+
 ### After upgrading to 0.108.0
 
 **Share links can expire, and each one records who made it.** Migrations

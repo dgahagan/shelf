@@ -782,6 +782,17 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
     (110, "Add share_links creator",
      "ALTER TABLE share_links ADD COLUMN created_by INTEGER "
      "REFERENCES users(id) ON DELETE SET NULL"),
+    # Hardcover's book list for a series, cached by the completeness check.
+    # The column is JSON: Hardcover's raw list exactly as get_series_books
+    # returns it, with no status labels. NULL means "no list stored" (never
+    # checked, checked before 111, or imported from an archive), and nothing
+    # else. It is deliberately not archived, because it is a cache. In
+    # MIGRATION_TABLES and _COPY_SERIES_META_NEW it sits after hc_checked_at
+    # and before the PRIMARY KEY constraint; in _COPY_SERIES_META_OLD it is
+    # the last column. No copy carries an inline SQL comment on the line:
+    # bootstrap_sql_before's strip regexes stop at the first comma (G193).
+    (111, "Add series_meta Hardcover book list",
+     "ALTER TABLE series_meta ADD COLUMN hc_books TEXT"),
 )
 
 MIGRATION_TABLES = """
@@ -1065,6 +1076,7 @@ CREATE TABLE IF NOT EXISTS series_meta (
     hc_total      INTEGER DEFAULT NULL,
     hc_missing    INTEGER DEFAULT NULL,
     hc_checked_at TEXT DEFAULT NULL,
+    hc_books      TEXT DEFAULT NULL,
     PRIMARY KEY (household_id, name)
 );
 
@@ -1411,7 +1423,8 @@ _COPY_SERIES_META_OLD = """CREATE TABLE IF NOT EXISTS series_meta (
     complete      INTEGER DEFAULT NULL,
     hc_total      INTEGER DEFAULT NULL,
     hc_missing    INTEGER DEFAULT NULL,
-    hc_checked_at TEXT DEFAULT NULL
+    hc_checked_at TEXT DEFAULT NULL,
+    hc_books      TEXT DEFAULT NULL
 );"""
 _COPY_SERIES_META_NEW = """CREATE TABLE IF NOT EXISTS series_meta (
     name          TEXT COLLATE NOCASE,
@@ -1423,6 +1436,7 @@ _COPY_SERIES_META_NEW = """CREATE TABLE IF NOT EXISTS series_meta (
     hc_total      INTEGER DEFAULT NULL,
     hc_missing    INTEGER DEFAULT NULL,
     hc_checked_at TEXT DEFAULT NULL,
+    hc_books      TEXT DEFAULT NULL,
     PRIMARY KEY (household_id, name)
 );"""
 

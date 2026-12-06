@@ -6,13 +6,56 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.111.0] - 2026-12-06
+
+A series could only be seen as one card among all the others on the Series
+page. Nothing linked to a single series, and with dozens of series the list
+was hard to search. A completeness check also forgot its answer: the missing
+books showed only until you left the page. Now every series has its own page,
+which keeps the last check's book list, and the Series list has a search box
+([#241](https://github.com/dgahagan/shelf/issues/241)). This release also
+carries a fix from @sudo-rpaisley.
+
+### Added
+
+- **A page for each series.** Click the series name on a book's page, or a
+  card title on **Series**, to open it. The page shows the series' books and
+  every action the card has: check completeness, watch, synopsis, mark
+  complete, rename and remove. See
+  [Series](docs/user-guide/series.md#a-series-own-page).
+- **The series page lists every Hardcover volume with a label.** After a
+  **Check completeness**, the page lists each book Hardcover knows in the
+  series as **Owned**, **On wishlist** or **Missing**. Missing books have
+  **+ Wishlist** and store links. The list is stored, so it is there the next
+  time you open the page, with no new lookup. The labels are worked out each
+  time the page loads, so a book you scan since then reads **Owned** at once.
+- **Search the Series list.** A search box filters series by name, in any
+  case. The **Complete** and **Incomplete** buttons filter within the
+  results. It works without JavaScript.
+
+### Changed
+
+- **The book page's series name is now a link** to that series' page, not
+  to the whole Series list.
+- **Renaming or removing a series on its own page** takes you to the
+  renamed series' page, or back to the Series list. On the Series list
+  itself, both still reload the list.
+- **Bulk edit trims the series name.** Spaces typed before or after it are
+  no longer stored. A series name saved with them before this release still
+  opens its page.
+- **Series checked before this release** show their counts but no book list
+  until you press **Check completeness** again. One migration runs on start
+  to make room for the list. Nothing else needs doing.
+
 ### Fixed
 
 - **Edit-page upload previews release replaced images.** Picking or dropping a
   replacement no longer retains the previous browser object URL until the page
   closes. Clearing the file selection restores the ordinary cover preview, and
   removing the editor releases its final temporary URL. Upload-on-save and the
-  immediate **Use URL** action are unchanged.
+  immediate **Use URL** action are unchanged. Contributed by
+  [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#260](https://github.com/dgahagan/shelf/pull/260).
 
 ## [0.110.0] - 2026-12-05
 
@@ -7444,6 +7487,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.111.0]: https://github.com/dgahagan/shelf/releases/tag/v0.111.0
 [0.110.0]: https://github.com/dgahagan/shelf/releases/tag/v0.110.0
 [0.109.0]: https://github.com/dgahagan/shelf/releases/tag/v0.109.0
 [0.108.0]: https://github.com/dgahagan/shelf/releases/tag/v0.108.0

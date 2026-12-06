@@ -11,10 +11,10 @@ the wishlist.
 Put an item on the wishlist by:
 
 - **Wishlist** scan mode — in a bookstore, scan what you want.
-- **Series → Check completeness → Add to wishlist** for missing volumes. A
-  volume you already track but neither own nor want counts as missing here,
-  and the button adds that item to the wishlist rather than a second copy of
-  it.
+- **Series → Check completeness → + Wishlist** for missing volumes, on the
+  Series page or on a series' own page. A volume you already track but
+  neither own nor want counts as missing here, and the button adds that item
+  to the wishlist rather than a second copy of it.
 - Ticking **On my wishlist** on an item's edit page.
 - **Browse → select items → Wishlist: Add to wishlist**.
 - Importing from Goodreads / StoryGraph with "Import 'to read' books as
@@ -94,7 +94,8 @@ They appear in two places, and nowhere else:
 
 - a **wishlisted book's page**, under the title;
 - the **missing volumes** of a series, after **Check completeness** on the
-  [Series](series.md#with-hardcover-connected) page.
+  [Series](series.md#with-hardcover-connected) page, and on
+  [the series' own page](series.md#a-series-own-page).
 
 Owned items, Browse, share links and Store Mode never show them. Wishlisted
 items that are not books — games, discs, music — get none.

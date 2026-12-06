@@ -57,145 +57,145 @@ msgstr "{count} Einträge in den Papierkorb legen?"
 msgid "Moved {count} items to Trash"
 msgstr "{count} Einträge in den Papierkorb gelegt"
 
-#: static/js/components-item.js:75
+#: static/js/components-item.js:86
 #, python-brace-format
 msgid "{count} missing"
 msgstr "{count} fehlen"
 
-#: static/js/components-item.js:78
+#: static/js/components-item.js:89
 #, python-brace-format
 msgid "checked {date}"
 msgstr "geprüft am {date}"
 
-#: static/js/components-item.js:81 static/js/components-item.js:85
-#: static/js/components-item.js:154 static/js/components-settings.js:1050
+#: static/js/components-item.js:92 static/js/components-item.js:96
+#: static/js/components-item.js:165 static/js/components-settings.js:1050
 #: static/js/location-order.js:67
 msgid "Saving…"
 msgstr "Wird gespeichert …"
 
-#: static/js/components-item.js:82
+#: static/js/components-item.js:93
 msgid "Unmark complete"
 msgstr "Nicht mehr als vollständig markieren"
 
-#: static/js/components-item.js:82
+#: static/js/components-item.js:93
 msgid "Mark complete"
 msgstr "Als vollständig markieren"
 
-#: static/js/components-item.js:86
+#: static/js/components-item.js:97
 msgid "Watching"
 msgstr "Wird beobachtet"
 
-#: static/js/components-item.js:86
+#: static/js/components-item.js:97
 msgid "Watch for new volumes"
 msgstr "Auf neue Bände beobachten"
 
-#: static/js/components-item.js:104 static/js/components-item.js:110
-#: static/js/components-item.js:127 static/js/components-item.js:133
-#: static/js/components-item.js:312 static/js/components-item.js:313
-#: static/js/components-item.js:346 static/js/components-item.js:349
-#: static/js/components-item.js:444
+#: static/js/components-item.js:115 static/js/components-item.js:121
+#: static/js/components-item.js:138 static/js/components-item.js:144
+#: static/js/components-item.js:338 static/js/components-item.js:339
+#: static/js/components-item.js:372 static/js/components-item.js:375
+#: static/js/components-item.js:470
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
-#: static/js/components-item.js:106
+#: static/js/components-item.js:117
 msgid "Watching for new volumes"
 msgstr "Wird auf neue Bände beobachtet"
 
-#: static/js/components-item.js:106
+#: static/js/components-item.js:117
 msgid "Stopped watching"
 msgstr "Nicht mehr beobachtet"
 
-#: static/js/components-item.js:128
+#: static/js/components-item.js:139
 msgid "Marked complete"
 msgstr "Als vollständig markiert"
 
-#: static/js/components-item.js:128
+#: static/js/components-item.js:139
 msgid "Completeness cleared"
 msgstr "Vollständigkeit zurückgesetzt"
 
-#: static/js/components-item.js:155
+#: static/js/components-item.js:166
 #, python-brace-format
 msgid "Merge into {name}"
 msgstr "Mit {name} zusammenführen"
 
-#: static/js/components-item.js:155
+#: static/js/components-item.js:166
 msgid "Rename"
 msgstr "Umbenennen"
 
-#: static/js/components-item.js:172 static/js/components-item.js:183
+#: static/js/components-item.js:183 static/js/components-item.js:199
 msgid "Rename failed"
 msgstr "Umbenennen fehlgeschlagen"
 
-#: static/js/components-item.js:176
+#: static/js/components-item.js:187
 #, python-brace-format
 msgid "Merged {books} into {name}"
 msgstr "{books} mit {name} zusammengeführt"
 
-#: static/js/components-item.js:177
+#: static/js/components-item.js:188
 #, python-brace-format
 msgid "Series renamed to {name}"
 msgstr "Reihe umbenannt in {name}"
 
-#: static/js/components-item.js:210 static/js/components-item.js:216
+#: static/js/components-item.js:226 static/js/components-item.js:237
 msgid "Remove failed"
 msgstr "Entfernen fehlgeschlagen"
 
-#: static/js/components-item.js:213
+#: static/js/components-item.js:229
 #, python-brace-format
 msgid "Removed {books} from the series"
 msgstr "{books} aus der Reihe entfernt"
 
-#: static/js/components-item.js:219
+#: static/js/components-item.js:240
 msgid "1 book"
 msgstr "1 Buch"
 
-#: static/js/components-item.js:219
+#: static/js/components-item.js:240
 #, python-brace-format
 msgid "{count} books"
 msgstr "{count} Bücher"
 
-#: static/js/components-item.js:248
+#: static/js/components-item.js:269
 msgid "Synopsis saved"
 msgstr "Zusammenfassung gespeichert"
 
-#: static/js/components-item.js:250 static/js/components-item.js:253
+#: static/js/components-item.js:271 static/js/components-item.js:274
 #: static/js/components-settings.js:226 static/js/komga-settings.js:55
 #: static/js/komga-settings.js:131 static/js/romm-settings.js:45
 #: static/js/romm-settings.js:93
 msgid "Save failed"
 msgstr "Speichern fehlgeschlagen"
 
-#: static/js/components-item.js:267
+#: static/js/components-item.js:288
 msgid "Synopsis fetched from Hardcover"
 msgstr "Zusammenfassung von Hardcover geladen"
 
-#: static/js/components-item.js:275
+#: static/js/components-item.js:296
 msgid "No synopsis found"
 msgstr "Keine Zusammenfassung gefunden"
 
-#: static/js/components-item.js:278
+#: static/js/components-item.js:299
 msgid "Fetch failed"
 msgstr "Laden fehlgeschlagen"
 
-#: static/js/components-item.js:303
+#: static/js/components-item.js:329
 msgid "Check failed"
 msgstr "Prüfen fehlgeschlagen"
 
-#: static/js/components-item.js:312 static/js/components-item.js:342
-#: static/js/components-item.js:443
+#: static/js/components-item.js:338 static/js/components-item.js:368
+#: static/js/components-item.js:469
 msgid "Restored from Trash"
 msgstr "Aus dem Papierkorb wiederhergestellt"
 
-#: static/js/components-item.js:312 static/js/components-item.js:342
-#: static/js/components-item.js:443
+#: static/js/components-item.js:338 static/js/components-item.js:368
+#: static/js/components-item.js:469
 msgid "Added to wishlist"
 msgstr "Auf die Wunschliste gesetzt"
 
-#: static/js/components-item.js:419
+#: static/js/components-item.js:445
 msgid "Synced to Hardcover"
 msgstr "Mit Hardcover abgeglichen"
 
-#: static/js/components-item.js:420 static/js/components-settings.js:143
+#: static/js/components-item.js:446 static/js/components-settings.js:143
 #: static/js/components-settings.js:285 static/js/components-settings.js:366
 #: static/js/components-settings.js:408 static/js/components-settings.js:430
 #: static/js/components-settings.js:452 static/js/components.js:171
@@ -203,11 +203,11 @@ msgstr "Mit Hardcover abgeglichen"
 msgid "Connection failed"
 msgstr "Verbindung fehlgeschlagen"
 
-#: static/js/components-item.js:537 static/js/intake.js:400
+#: static/js/components-item.js:563 static/js/intake.js:400
 msgid "Author(s)"
 msgstr "Autor(en)"
 
-#: static/js/components-item.js:578 static/js/components-item.js:582
+#: static/js/components-item.js:604 static/js/components-item.js:608
 msgid "Could not copy from that item."
 msgstr "Von diesem Eintrag konnte nichts übernommen werden."
 
@@ -608,7 +608,7 @@ msgstr ""
 msgid "No camera found. Use Choose photo instead."
 msgstr "Keine Kamera gefunden. Nutze stattdessen Foto auswählen."
 
-#: static/js/intake.js:187 static/js/item_edit.js:55 static/js/item_edit.js:142
+#: static/js/intake.js:187 static/js/item_edit.js:68 static/js/item_edit.js:155
 #: static/js/scan.js:386
 msgid "Camera access denied. Check browser permissions for this site."
 msgstr "Kein Zugriff auf die Kamera. Prüfe die Browser-Berechtigungen für diese Seite."
@@ -630,27 +630,27 @@ msgstr "{count} Einträge hinzugefügt"
 msgid "Add failed"
 msgstr "Hinzufügen fehlgeschlagen"
 
-#: static/js/item_edit.js:28 static/js/item_edit.js:46
+#: static/js/item_edit.js:41 static/js/item_edit.js:59
 msgid "Point the camera at a 978 or 979 ISBN barcode."
 msgstr "Halte die Kamera auf einen ISBN-Barcode, der mit 978 oder 979 beginnt."
 
-#: static/js/item_edit.js:34 static/js/item_edit.js:121
+#: static/js/item_edit.js:47 static/js/item_edit.js:134
 msgid "Starting camera…"
 msgstr "Kamera startet …"
 
-#: static/js/item_edit.js:53 static/js/item_edit.js:140 static/js/scan.js:384
+#: static/js/item_edit.js:66 static/js/item_edit.js:153 static/js/scan.js:384
 msgid "Camera requires HTTPS. Open Shelf through an HTTPS reverse proxy, or leave SHELF_TLS on."
 msgstr "Die Kamera braucht HTTPS. Öffne Shelf über einen HTTPS-Reverse-Proxy oder lass SHELF_TLS an."
 
-#: static/js/item_edit.js:71
+#: static/js/item_edit.js:84
 msgid "That barcode is not a 978/979 ISBN. Try again."
 msgstr "Dieser Barcode ist keine ISBN mit 978/979. Versuch es noch einmal."
 
-#: static/js/item_edit.js:115 static/js/item_edit.js:133
+#: static/js/item_edit.js:128 static/js/item_edit.js:146
 msgid "Point the camera at a UPC-A or EAN-13 retail barcode."
 msgstr "Halte die Kamera auf einen EAN-13- oder UPC-A-Barcode."
 
-#: static/js/item_edit.js:158
+#: static/js/item_edit.js:171
 msgid "That is not a valid UPC-A / EAN-13 retail barcode. Try again."
 msgstr "Das ist kein gültiger EAN-13- / UPC-A-Barcode. Versuch es noch einmal."
 

@@ -91,7 +91,9 @@ What marking an item private does **not** hide:
   that Shelf stores, and it includes private items. A series' Hardcover counts
   on the Series page are stored for the library too: a viewer sees the numbers
   an owner's or member's **Check completeness** wrote. A viewer can still
-  check a series, but their check does not change the stored counts.
+  check a series, but their check does not change the stored counts or the
+  stored book list. On a series' own page the labels on that list follow
+  what you can see, so a private item you cannot see reads **Missing**.
 - **Copies already on a device.** Store Mode keeps an offline copy of the
   catalog. A device that fetched it while the item was visible keeps the item
   until its next refresh. A Store Mode result already on screen keeps the

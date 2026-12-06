@@ -1705,3 +1705,147 @@ class TestHardcoverSearchFragment:
 
         assert "#3" in html
         assert "#3.0" not in html
+
+
+class TestSeriesCheckStoresHardcoverList:
+    """T2 of series-detail-page: a check stores Hardcover's list, raw, in
+    series_meta.hc_books, on the same rules that guard the counts."""
+
+    _HC = [
+        {"hardcover_book_id": 101, "title": "Dune", "authors": "Frank Herbert",
+         "cover_url": None, "year": 1965, "series_position": 1},
+        {"hardcover_book_id": 102, "title": "Dune Messiah", "authors": "Frank Herbert",
+         "cover_url": None, "year": 1969, "series_position": 2},
+    ]
+    # A later listing that differs from _HC, so "unchanged" cannot be met by
+    # writing the same list twice.
+    _HC_LATER = _HC + [
+        {"hardcover_book_id": 103, "title": "Children of Dune", "authors": "Frank Herbert",
+         "cover_url": None, "year": 1976, "series_position": 3},
+    ]
+
+    def _check(self, client, books, name="Dune Saga"):
+        with patch("app.services.hardcover.get_series_books",
+                   new=AsyncMock(return_value=books)):
+            return client.get("/api/series/check", params={"name": name}).json()
+
+    def _stored(self, db, name="Dune Saga"):
+        return db.execute(
+            "SELECT hc_total, hc_missing, hc_books FROM series_meta "
+            "WHERE name = ? COLLATE NOCASE",
+            (name,),
+        ).fetchone()
+
+    def test_an_owners_check_stores_the_raw_list(self, admin_client, db):
+        import json
+        _insert_item(db, title="Dune", isbn="9789000009909", series_name="Dune Saga",
+                     series_position=1, hardcover_book_id=101)
+        db.execute("INSERT INTO settings (key, value) VALUES ('hardcover_token', 'tok')")
+        db.execute("COMMIT")
+
+        assert self._check(admin_client, self._HC)["ok"] is True
+
+        stored = json.loads(self._stored(db)["hc_books"])
+        # No label first: the store must hold what Hardcover said, not the
+        # labelled rows the response carries.
+        assert not any(k in row for row in stored
+                       for k in ("status", "series_name", "buy_links"))
+        assert stored == self._HC
+
+    def test_a_viewers_check_stores_nothing(self, client, db):
+        import json
+        from tests.conftest import _create_user, signed_in
+        owner = _create_user("owner", "password123", "Owner", "admin")
+        viewer = _create_user("viewer", "password123", "Viewer", "viewer")
+        _insert_item(db, title="Saga One", isbn="9780000000501", owned=1,
+                     series_name="Dune Saga", series_position=1, hardcover_book_id=101)
+        _insert_item(db, title="Saga Two", isbn="9780000000502", owned=1,
+                     series_name="Dune Saga", series_position=2, hardcover_book_id=102,
+                     visibility="private")
+        db.execute("INSERT INTO settings (key, value) VALUES ('hardcover_token', 'tok')")
+        db.commit()
+
+        signed_in(client, owner)
+        assert self._check(client, self._HC)["missing"] == 0
+        before = tuple(self._stored(db))
+        assert json.loads(before[2]) == self._HC
+
+        signed_in(client, viewer)
+        data = self._check(client, self._HC_LATER)
+        assert data["ok"] is True
+        assert tuple(self._stored(db)) == before
+
+    def test_a_failed_lookup_leaves_the_stored_list(self, admin_client, db):
+        """G137: cache an answer, never a failure."""
+        import json
+        _insert_item(db, title="Dune", isbn="9789000009916", series_name="Dune Saga",
+                     series_position=1, hardcover_book_id=101)
+        db.execute("INSERT INTO settings (key, value) VALUES ('hardcover_token', 'tok')")
+        db.execute("COMMIT")
+        self._check(admin_client, self._HC)
+        before = tuple(self._stored(db))
+
+        assert self._check(admin_client, None)["ok"] is False
+
+        after = self._stored(db)
+        assert json.loads(after["hc_books"]) == self._HC
+        assert tuple(after) == before
+
+
+class TestSeriesRenameCarriesHardcoverList:
+    def _rename(self, client, name, new_name):
+        from urllib.parse import quote
+        return client.post(f"/api/series/{quote(name)}/rename",
+                           data={"new_name": new_name})
+
+    def _seed_check(self, db, name, hc_books, checked_at="2026-08-01 10:00:00"):
+        db.execute(
+            "INSERT INTO series_meta (name, hc_total, hc_missing, hc_checked_at, hc_books) "
+            "VALUES (?, 2, 1, ?, ?)",
+            (name, checked_at, hc_books),
+        )
+        db.execute("COMMIT")
+
+    def _hc_books(self, db, name):
+        row = db.execute(
+            "SELECT hc_books FROM series_meta WHERE name = ? COLLATE NOCASE", (name,)
+        ).fetchone()
+        return row["hc_books"] if row else None
+
+    def test_plain_rename_carries_the_list(self, admin_client, db):
+        _insert_item(db, title="Dune", isbn="9789000009923", series_name="Dune Saga")
+        self._seed_check(db, "Dune Saga", '[{"title": "Dune"}]')
+
+        assert self._rename(admin_client, "Dune Saga", "Dune Chronicles").json()["ok"] is True
+
+        assert self._hc_books(db, "Dune Saga") is None
+        assert self._hc_books(db, "Dune Chronicles") == '[{"title": "Dune"}]'
+
+    def test_merge_keeps_the_destinations_list(self, admin_client, db):
+        _insert_item(db, title="Hyperion", isbn="9789000009930", series_name="Hyperion Cantos")
+        _insert_item(db, title="Endymion", isbn="9789000009947", series_name="Cantos Dupe")
+        self._seed_check(db, "Hyperion Cantos", '[{"title": "Hyperion"}]')
+        self._seed_check(db, "Cantos Dupe", '[{"title": "Endymion"}]')
+
+        assert self._rename(admin_client, "Cantos Dupe", "Hyperion Cantos").json()["merged"] is True
+
+        assert self._hc_books(db, "Hyperion Cantos") == '[{"title": "Hyperion"}]'
+
+
+class TestArchiveSeriesColumnsUnchanged:
+    def test_export_row_keys_are_unchanged_and_format_is_3(self, db):
+        """The archive does not carry hc_books (T2 leaves archive_export.py
+        alone). A later edit that exports it goes red here, and must bump the
+        format with it."""
+        from app.services import archive_export, archive_format
+        db.execute(
+            "INSERT INTO series_meta (name, hc_total, hc_missing, hc_checked_at, hc_books) "
+            "VALUES ('Dune Saga', 2, 1, '2026-08-01 10:00:00', '[]')"
+        )
+        db.execute("COMMIT")
+
+        rows = archive_export._fetch_series(db)
+        assert len(rows) == 1
+        assert set(rows[0]) == {"name", "description", "source", "complete", "hc_total",
+                                "hc_missing", "hc_checked_at", "updated_at"}
+        assert archive_format.FORMAT_VERSION == 3

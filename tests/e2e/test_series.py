@@ -305,3 +305,30 @@ def test_a_long_series_label_stays_inside_its_tile(live_server, authed_page, wid
     owner = badge.locator("xpath=..")
     b, o = badge.bounding_box(), owner.bounding_box()
     assert b["x"] >= o["x"] and b["x"] + b["width"] <= o["x"] + o["width"] + 0.5, (b, o)
+
+
+def test_series_search_then_complete_chip_filters_within_results(live_server, authed_page):
+    """/series?q= narrows the list, and the chips filter within the matches."""
+    data_dir = live_server["data_dir"]
+    insert_item(data_dir, title="Quillfeather Done 1", isbn="9789020002017",
+                series_name="Quillfeather Done", series_position=1)
+    insert_item(data_dir, title="Quillfeather Open 1", isbn="9789020002024",
+                series_name="Quillfeather Open", series_position=1)
+    insert_item(data_dir, title="Other Vol 1", isbn="9789020002031",
+                series_name="Unrelated Saga", series_position=1)
+    _insert_series_meta(data_dir, "Quillfeather Done", complete=1)
+
+    authed_page.goto(f"{live_server['url']}/series?q=quillfeather")
+    authed_page.wait_for_load_state("networkidle")
+
+    done = authed_page.get_by_test_id("series-card").filter(has_text="Quillfeather Done")
+    open_ = authed_page.get_by_test_id("series-card").filter(has_text="Quillfeather Open")
+    other = authed_page.get_by_test_id("series-card").filter(has_text="Unrelated Saga")
+    expect(done).to_be_visible()
+    expect(open_).to_be_visible()
+    expect(other).to_have_count(0)
+
+    authed_page.get_by_test_id("filter-complete").click()
+    expect(done).to_be_visible()
+    expect(open_).to_be_hidden()
+    expect(other).to_have_count(0)

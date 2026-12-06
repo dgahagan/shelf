@@ -20,16 +20,34 @@ def find_gaps(positions: list) -> list[int]:
     return [n for n in range(1, max(ints) + 1) if n not in ints]
 
 
-def series_list(db) -> list[dict]:
-    """Every series in the library, largest first, with its items and metadata."""
+def series_list(db, *, name: str | None = None, q: str | None = None) -> list[dict]:
+    """Every series in the library, largest first, with its items and metadata.
+
+    `name` keeps only the series whose name, outer spaces trimmed, equals it,
+    ignoring ASCII case. `q` keeps only the series whose name contains it as
+    a literal substring, ignoring case in full Unicode (`str.casefold`, the
+    same key the grouping below uses, so `élan` finds `Élan`); it is applied
+    in Python after grouping, not as SQL LIKE, which folds ASCII only and
+    treats `%`/`_` as wildcards. A blank `name` or `q` counts as absent. Both
+    callers, the /series page and the v1 API (`api_v1.py:618`, which
+    deliberately takes no filter), keep the default and see every series.
+    """
+    name = (name or "").strip() or None
+    q = (q or "").strip() or None
+    where = "WHERE i.series_name IS NOT NULL AND TRIM(i.series_name) != '' "
+    params: list = []
+    if name is not None:
+        # TRIM: a legacy row stored with outer spaces still opens its page.
+        where += "AND TRIM(i.series_name) = ? COLLATE NOCASE "
+        params.append(name)
     rows = db.execute(
         "SELECT i.id, i.title, i.authors, i.cover_path, i.series_name, "
         "i.series_position, i.series_label, i.owned, i.reading_status, i.media_type, "
         f"{lists.WISHLISTED_SQL} AS wishlisted "
-        "FROM items_live i WHERE i.series_name IS NOT NULL "
-        "AND TRIM(i.series_name) != '' "
+        "FROM items_live i " + where +
         "ORDER BY i.series_name COLLATE NOCASE, "
-        "i.series_position IS NULL, i.series_position, i.title COLLATE NOCASE"
+        "i.series_position IS NULL, i.series_position, i.title COLLATE NOCASE",
+        params,
     ).fetchall()
     meta_rows = {
         r["name"]: dict(r)
@@ -56,6 +74,10 @@ def series_list(db) -> list[dict]:
         )
         entry["_spellings"][r["series_name"]] = entry["_spellings"].get(r["series_name"], 0) + 1
         entry["items"].append(dict(r))
+
+    if q is not None:
+        needle = q.casefold()
+        series = {key: entry for key, entry in series.items() if needle in key}
 
     for entry in series.values():
         # Display spelling: the most common variant, ties broken by binary sort

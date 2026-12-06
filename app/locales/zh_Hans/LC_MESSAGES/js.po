@@ -57,145 +57,145 @@ msgstr "将 {count} 个条目移到回收站？"
 msgid "Moved {count} items to Trash"
 msgstr "已将 {count} 个条目移到回收站"
 
-#: static/js/components-item.js:75
+#: static/js/components-item.js:86
 #, python-brace-format
 msgid "{count} missing"
 msgstr "缺少 {count} 卷"
 
-#: static/js/components-item.js:78
+#: static/js/components-item.js:89
 #, python-brace-format
 msgid "checked {date}"
 msgstr "检查于 {date}"
 
-#: static/js/components-item.js:81 static/js/components-item.js:85
-#: static/js/components-item.js:154 static/js/components-settings.js:1050
+#: static/js/components-item.js:92 static/js/components-item.js:96
+#: static/js/components-item.js:165 static/js/components-settings.js:1050
 #: static/js/location-order.js:67
 msgid "Saving…"
 msgstr "正在保存…"
 
-#: static/js/components-item.js:82
+#: static/js/components-item.js:93
 msgid "Unmark complete"
 msgstr "取消已集齐标记"
 
-#: static/js/components-item.js:82
+#: static/js/components-item.js:93
 msgid "Mark complete"
 msgstr "标记为已集齐"
 
-#: static/js/components-item.js:86
+#: static/js/components-item.js:97
 msgid "Watching"
 msgstr "已关注"
 
-#: static/js/components-item.js:86
+#: static/js/components-item.js:97
 msgid "Watch for new volumes"
 msgstr "关注新卷"
 
-#: static/js/components-item.js:104 static/js/components-item.js:110
-#: static/js/components-item.js:127 static/js/components-item.js:133
-#: static/js/components-item.js:312 static/js/components-item.js:313
-#: static/js/components-item.js:346 static/js/components-item.js:349
-#: static/js/components-item.js:444
+#: static/js/components-item.js:115 static/js/components-item.js:121
+#: static/js/components-item.js:138 static/js/components-item.js:144
+#: static/js/components-item.js:338 static/js/components-item.js:339
+#: static/js/components-item.js:372 static/js/components-item.js:375
+#: static/js/components-item.js:470
 msgid "Failed"
 msgstr "失败"
 
-#: static/js/components-item.js:106
+#: static/js/components-item.js:117
 msgid "Watching for new volumes"
 msgstr "已关注新卷"
 
-#: static/js/components-item.js:106
+#: static/js/components-item.js:117
 msgid "Stopped watching"
 msgstr "已取消关注"
 
-#: static/js/components-item.js:128
+#: static/js/components-item.js:139
 msgid "Marked complete"
 msgstr "已标记为集齐"
 
-#: static/js/components-item.js:128
+#: static/js/components-item.js:139
 msgid "Completeness cleared"
 msgstr "已清除集齐标记"
 
-#: static/js/components-item.js:155
+#: static/js/components-item.js:166
 #, python-brace-format
 msgid "Merge into {name}"
 msgstr "合并到 {name}"
 
-#: static/js/components-item.js:155
+#: static/js/components-item.js:166
 msgid "Rename"
 msgstr "重命名"
 
-#: static/js/components-item.js:172 static/js/components-item.js:183
+#: static/js/components-item.js:183 static/js/components-item.js:199
 msgid "Rename failed"
 msgstr "重命名失败"
 
-#: static/js/components-item.js:176
+#: static/js/components-item.js:187
 #, python-brace-format
 msgid "Merged {books} into {name}"
 msgstr "已将 {books} 合并到 {name}"
 
-#: static/js/components-item.js:177
+#: static/js/components-item.js:188
 #, python-brace-format
 msgid "Series renamed to {name}"
 msgstr "系列已重命名为 {name}"
 
-#: static/js/components-item.js:210 static/js/components-item.js:216
+#: static/js/components-item.js:226 static/js/components-item.js:237
 msgid "Remove failed"
 msgstr "移除失败"
 
-#: static/js/components-item.js:213
+#: static/js/components-item.js:229
 #, python-brace-format
 msgid "Removed {books} from the series"
 msgstr "已将 {books} 移出该系列"
 
-#: static/js/components-item.js:219
+#: static/js/components-item.js:240
 msgid "1 book"
 msgstr "1 本书"
 
-#: static/js/components-item.js:219
+#: static/js/components-item.js:240
 #, python-brace-format
 msgid "{count} books"
 msgstr "{count} 本书"
 
-#: static/js/components-item.js:248
+#: static/js/components-item.js:269
 msgid "Synopsis saved"
 msgstr "简介已保存"
 
-#: static/js/components-item.js:250 static/js/components-item.js:253
+#: static/js/components-item.js:271 static/js/components-item.js:274
 #: static/js/components-settings.js:226 static/js/komga-settings.js:55
 #: static/js/komga-settings.js:131 static/js/romm-settings.js:45
 #: static/js/romm-settings.js:93
 msgid "Save failed"
 msgstr "保存失败"
 
-#: static/js/components-item.js:267
+#: static/js/components-item.js:288
 msgid "Synopsis fetched from Hardcover"
 msgstr "已从 Hardcover 获取简介"
 
-#: static/js/components-item.js:275
+#: static/js/components-item.js:296
 msgid "No synopsis found"
 msgstr "未找到简介"
 
-#: static/js/components-item.js:278
+#: static/js/components-item.js:299
 msgid "Fetch failed"
 msgstr "获取失败"
 
-#: static/js/components-item.js:303
+#: static/js/components-item.js:329
 msgid "Check failed"
 msgstr "检查失败"
 
-#: static/js/components-item.js:312 static/js/components-item.js:342
-#: static/js/components-item.js:443
+#: static/js/components-item.js:338 static/js/components-item.js:368
+#: static/js/components-item.js:469
 msgid "Restored from Trash"
 msgstr "已从回收站恢复"
 
-#: static/js/components-item.js:312 static/js/components-item.js:342
-#: static/js/components-item.js:443
+#: static/js/components-item.js:338 static/js/components-item.js:368
+#: static/js/components-item.js:469
 msgid "Added to wishlist"
 msgstr "已加入心愿单"
 
-#: static/js/components-item.js:419
+#: static/js/components-item.js:445
 msgid "Synced to Hardcover"
 msgstr "已同步到 Hardcover"
 
-#: static/js/components-item.js:420 static/js/components-settings.js:143
+#: static/js/components-item.js:446 static/js/components-settings.js:143
 #: static/js/components-settings.js:285 static/js/components-settings.js:366
 #: static/js/components-settings.js:408 static/js/components-settings.js:430
 #: static/js/components-settings.js:452 static/js/components.js:171
@@ -203,11 +203,11 @@ msgstr "已同步到 Hardcover"
 msgid "Connection failed"
 msgstr "连接失败"
 
-#: static/js/components-item.js:537 static/js/intake.js:400
+#: static/js/components-item.js:563 static/js/intake.js:400
 msgid "Author(s)"
 msgstr "作者"
 
-#: static/js/components-item.js:578 static/js/components-item.js:582
+#: static/js/components-item.js:604 static/js/components-item.js:608
 msgid "Could not copy from that item."
 msgstr "无法从该条目复制。"
 
@@ -608,7 +608,7 @@ msgstr "无法将截取的画面编码为 JPEG。"
 msgid "No camera found. Use Choose photo instead."
 msgstr "未找到摄像头。请改用“选择照片”。"
 
-#: static/js/intake.js:187 static/js/item_edit.js:55 static/js/item_edit.js:142
+#: static/js/intake.js:187 static/js/item_edit.js:68 static/js/item_edit.js:155
 #: static/js/scan.js:386
 msgid "Camera access denied. Check browser permissions for this site."
 msgstr "摄像头访问被拒绝。请检查此网站的浏览器权限。"
@@ -630,27 +630,27 @@ msgstr "已添加 {count} 个条目"
 msgid "Add failed"
 msgstr "添加失败"
 
-#: static/js/item_edit.js:28 static/js/item_edit.js:46
+#: static/js/item_edit.js:41 static/js/item_edit.js:59
 msgid "Point the camera at a 978 or 979 ISBN barcode."
 msgstr "请将摄像头对准 978 或 979 开头的 ISBN 条码。"
 
-#: static/js/item_edit.js:34 static/js/item_edit.js:121
+#: static/js/item_edit.js:47 static/js/item_edit.js:134
 msgid "Starting camera…"
 msgstr "正在启动摄像头…"
 
-#: static/js/item_edit.js:53 static/js/item_edit.js:140 static/js/scan.js:384
+#: static/js/item_edit.js:66 static/js/item_edit.js:153 static/js/scan.js:384
 msgid "Camera requires HTTPS. Open Shelf through an HTTPS reverse proxy, or leave SHELF_TLS on."
 msgstr "摄像头需要 HTTPS。请通过 HTTPS 反向代理打开 Shelf，或保持 SHELF_TLS 开启。"
 
-#: static/js/item_edit.js:71
+#: static/js/item_edit.js:84
 msgid "That barcode is not a 978/979 ISBN. Try again."
 msgstr "该条码不是 978/979 开头的 ISBN，请重试。"
 
-#: static/js/item_edit.js:115 static/js/item_edit.js:133
+#: static/js/item_edit.js:128 static/js/item_edit.js:146
 msgid "Point the camera at a UPC-A or EAN-13 retail barcode."
 msgstr "请将摄像头对准 UPC-A 或 EAN-13 商品条码。"
 
-#: static/js/item_edit.js:158
+#: static/js/item_edit.js:171
 msgid "That is not a valid UPC-A / EAN-13 retail barcode. Try again."
 msgstr "这不是有效的 UPC-A / EAN-13 商品条码，请重试。"
 

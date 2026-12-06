@@ -1007,6 +1007,10 @@ async def bulk_update(request: Request, _=Depends(require_role("admin"))):
             filtered["series_name"] = None
         elif not str(filtered["series_name"]).strip():
             return {"ok": False, "message": i18n.gettext("Series name cannot be empty")}
+        else:
+            # Stored stripped, as every other series write does: the detail
+            # page strips the URL name, so a padded name would list but 404.
+            filtered["series_name"] = str(filtered["series_name"]).strip()
 
     if "language" in filtered:
         lang = str(filtered["language"] or "").strip()

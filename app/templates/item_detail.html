@@ -105,7 +105,7 @@
                     {% if item.series_name %}
                     <div><span class="text-shelf-muted">{{ _('Series:') }}</span>
                         {% if feature_on('series') %}
-                        <a href="{{ base_path }}/series" class="text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ item.series_name }}</a>{% if item.series_position is not none %} #{{ item|series_number }}{% endif %}
+                        <a href="{{ base_path }}/series/{{ item.series_name|path_segment }}" class="text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ item.series_name }}</a>{% if item.series_position is not none %} #{{ item|series_number }}{% endif %}
                         {% else %}
                         <span data-testid="series-name">{{ item.series_name }}</span>{% if item.series_position is not none %} #{{ item|series_number }}{% endif %}
                         {% endif %}

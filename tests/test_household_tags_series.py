@@ -358,3 +358,12 @@ def test_the_kids_retire_creates_one_tag_per_household(db, h2):
     assert rows == [(1, None), (2, None)]  # one per household (Households 1b)
     assert _raw("SELECT media_type FROM items WHERE id IN (?, ?) ORDER BY id", (a, b)) == [
         ("book",), ("book",)]
+
+
+def test_the_series_page_answers_only_for_the_scoped_households_series(world, h2_client):
+    """GET /series/{name} reads through the scoped views: household 1's series
+    is not a series here, household 2's own is."""
+    assert h2_client.get(f"/series/{world[1]['series']}").status_code == 404
+    resp = h2_client.get(f"/series/{world[2]['series']}")
+    assert resp.status_code == 200
+    assert "Book Two" in resp.text and "Book One" not in resp.text

@@ -1,7 +1,9 @@
 # Series
 
 The **Series** page (under **Explore** in the nav) groups your library by series name, sorted by size, with
-each volume's position and a cover strip. It is the fastest way to answer
+each volume's position and a cover strip. Each series also has
+[its own page](#a-series-own-page), which lists the books you own, have on
+your wishlist, or are missing. It is the fastest way to answer
 "which Discworld am I missing?"
 
 Series can be turned off in Settings → **Features**. While it is off, an item
@@ -22,13 +24,19 @@ shortcut goes too.
 - **Synopsis** — write one inline, or **Fetch from Hardcover**.
 - **Unassigned** — a block at the bottom for items with no series at all
   (with the true count; these are not a series, just the remainder).
+- **Search** — type in the search box and press **Search** to list only the
+  series whose name contains what you typed, in any case. **Complete** and
+  **Incomplete** then narrow the results further. The **Unassigned** block
+  is hidden while a search is active. **Clear** shows every series again.
 
 ## With Hardcover connected
 
 Hardcover knows how many books a series has. **Check completeness** compares your
-shelf against Hardcover's list: volumes you don't own appear with covers and
-an **Add to wishlist** button — one click per missing volume, or all of
-them. This is the feature that turns a wishlist into a completion list.
+shelf against Hardcover's list. On the Series page, the volumes you don't own
+then appear under the card, each with a **+ Wishlist** button. On a
+[series' own page](#a-series-own-page) they show without a click, from the
+list the last check stored. This is the feature that turns a wishlist into a
+completion list.
 A volume counts as yours when it matches Hardcover's book ID or its title,
 or, failing both, the **series position** you gave it, so a translated
 edition or a volume added by ISBN scan is still found. Each of your volumes
@@ -36,6 +44,40 @@ fills one position at most.
 When [buy links](wishlist-and-store-mode.md#buy-links) are set up, each
 missing volume also carries Bookshop.org and Amazon search links that use
 your own affiliate tags.
+
+## A series' own page
+
+Each series has its own page. To open it, click the series name on an item
+page, or the series name on a card on the Series page. **All series** takes
+you back. The page has the same covers and actions as the series' card.
+
+After a completeness check, the page lists every book in Hardcover's list
+for the series. Each book has a label: **Owned**, **On wishlist** or
+**Missing**. A missing book has a **+ Wishlist** button. When
+[buy links](wishlist-and-store-mode.md#buy-links) are set up, it also has
+its store links.
+
+The list is the one stored by the last **Check completeness** or **Refresh**.
+The page shows it without asking Hardcover again. Shelf works out the labels
+each time the page loads, against your library as it is then. So when you
+scan a missing book, it reads **Owned** the next time you open the page, with
+no new check. The page's **N missing** badge counts the same list, so the
+two always agree. On the **Series** list, a card's badge keeps the count from
+the last check until you press **Refresh**.
+
+- **Refresh** asks Hardcover again and stores the new list. The button reads
+  **Check completeness** while no list is stored.
+- A series checked before the upgrade that added this page shows its counts
+  but no list. Press **Check completeness** once to fill it in.
+- Without Hardcover connected, a stored list still shows, but there is no
+  button.
+- The labels follow what you can see. A private item you cannot see reads
+  **Missing** for you.
+- A viewer can press **Refresh** too. The answer shows on their screen, but
+  Shelf stores nothing. The next load shows the library's stored list again.
+
+When you rename the series on its page, you land on the page for the new
+name. When you remove all its books, you land on the Series list.
 
 ## Watching for new volumes
 
@@ -75,10 +117,12 @@ not mean nothing is coming — Hardcover may not list the next volume yet.
 ## Fixing series data
 
 Metadata sources disagree about names ("The Expanse" vs "Expanse") and
-leave you with two cards for one series. On the card:
+leave you with two cards for one series. On the card, or on the series' own
+page, open the **⋮** menu:
 
-- **Rename** — renaming onto an existing name **merges** the two.
-- **Disband** — clears the series from every item in it (items stay).
+- **Rename series** — renaming onto an existing name **merges** the two.
+- **Remove all books** (disband) — clears the series from every item in it
+  (items stay).
 - Per-item position and name are edited on the item page or in bulk from
   Browse (**Set series**).
 

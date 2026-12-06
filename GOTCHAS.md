@@ -7712,6 +7712,33 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Status:** documented. Lint candidate: `insertAdjacentHTML` in a scan
   script without `syncDefaultTags` within the next few lines.
 
+## G202 — A new viewer GET with a path parameter that is not an id
+
+- **Rule:** add it to `UNWALKED` in `tests/test_item_visibility_surfaces.py`
+  with a reason, and walk it by hand with a concrete row in `SURFACES`. Never
+  add its parameter to `ITEM_PARAMS` or `CONTAINER_PARAMS`: those sets are
+  shared by every route, and `/covers/{name}` already uses `name`.
+- **Why:** `test_every_keyed_get_is_walked_or_named` asserts every keyed
+  viewer GET is either walked by an id set or named in `UNWALKED`. A
+  `SURFACES` row alone does not satisfy it. Widening a param set to make it
+  pass silently starts walking unrelated routes with item ids.
+- **Evidence:** plan `series-detail-page` T5, `32e95e63` (2026-12-05). The
+  triage brief said an `UNWALKED` row was wrong; the census test needed it.
+- **Verify:** `grep -n "UNWALKED = {" -A12 tests/test_item_visibility_surfaces.py`
+  — every non-id keyed GET has a row with a reason.
+- **Status:** enforced by the census test; documented for the right fix.
+
+## G203 — A test that pins a migration entry by number
+
+- **Rule:** select the entries it checks with an exact range
+  (`109 <= v <= 110`, `v == 111`), never an open bound (`v >= 109`).
+- **Why:** `MIGRATIONS` is append-only, so an open-bound test goes red on the
+  next plan's migration, in a file that plan never touched.
+- **Evidence:** `tests/test_share_links_migration.py` broke when migration 111
+  landed; bounded in `64b63096` (2026-12-05).
+- **Verify:** `grep -nE "v >= [0-9]+" tests/test_*migration*.py` is empty.
+- **Status:** documented. Lint candidate: the grep above in `make check-tests`.
+
 ## Graveyard
 
 Retired entries land here with a one-line reason (refactored away, lint

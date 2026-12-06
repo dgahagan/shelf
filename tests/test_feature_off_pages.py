@@ -105,7 +105,7 @@ class TestSeriesOnItemPage:
 
         assert 'data-testid="series-name"' in html
         assert "Sweep Saga" in html
-        assert 'href="/series"' not in html
+        assert 'href="/series/' not in html
         assert 'data-testid="series-progress"' not in html
 
     def test_series_on_shows_link_and_progress(self, editor_client, db):
@@ -113,7 +113,7 @@ class TestSeriesOnItemPage:
 
         html = editor_client.get(f"/item/{item_id}").text
 
-        assert 'href="/series"' in html
+        assert 'href="/series/Sweep%20Saga"' in html
         assert 'data-testid="series-progress"' in html
 
 

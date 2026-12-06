@@ -36,7 +36,9 @@ ALLOWLIST = {
     "app/templates/fragments/periodical_assisted_results.html":
         "provider search result for periodicals: never a music cover",
     "app/templates/series.html":
-        "series are book-family, and the page's SELECT carries no media_type",
+        "the unassigned strip's covers are book-family, and its SELECT "
+        "carries no media_type (the series cards moved to "
+        "fragments/series_card.html, which is shaped)",
     "app/templates/scan.html":
         "the camera overlay's image is width-only (no height class, so its "
         "intrinsic aspect) and its Alpine state carries no media type",
