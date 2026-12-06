@@ -58,7 +58,7 @@ Shelf opens on **Home** — a read-only overview of your collection. Click
 | **Series** (under Explore) | Library grouped by series with gap detection. [Series](series.md) |
 | **Music** (under Explore) | Your releases, and MusicBrainz search to add more. [Music](music.md) |
 | **Periodicals** (under Explore) | Magazine publications and their issues. [Periodicals](periodicals.md) |
-| **Stats** (under Explore) | Charts: read per year, growth, top authors, value over time. [Stats & valuation](stats-and-valuation.md) |
+| **Stats** (under Explore) | Charts: read per year and per month, growth, top authors, value over time. [Stats & valuation](stats-and-valuation.md) |
 | **Photo Intake** (under Tools) | Bulk-add from a shelf photo (appears once a vision provider is configured). [Photo Intake](photo-intake.md) |
 | **Store** | Offline bookstore mode. [Wishlist & Store Mode](wishlist-and-store-mode.md) |
 | **Discover** | Hardcover-powered recommendations (appears with a Hardcover token) |

@@ -362,3 +362,151 @@ def test_the_title_search_rendering_is_unchanged():
     )
 
     assert html == _MAIN_ONE_RESULT
+
+
+# --- #259 / #256 (plan film-scan-followups T3) ------------------------------
+
+@pytest.fixture
+def paged_search(monkeypatch):
+    """Install a TMDb search answering `{query: {page: (result, total_pages)}}`.
+
+    Unlike `_stub_tmdb_search`, it reports each answer's page count through
+    `on_total_pages`, so the ladder's page-2 check runs. A query or page not
+    named answers `no_match`. Returns the `(query, page)` pairs asked.
+    """
+    def _install(by_query):
+        asked = []
+
+        async def _search_movies(query, api_key, client, limit=10, **kwargs):
+            page = kwargs.get("page", 1)
+            asked.append((query, page))
+            result, pages = by_query.get(query, {}).get(
+                page, (provider_result.no_match("tmdb"), 1))
+            if result.found and kwargs.get("on_total_pages") is not None:
+                kwargs["on_total_pages"](pages)
+            return result
+
+        _set_tmdb_key(monkeypatch)
+        monkeypatch.setattr(tmdb, "search_movies", _search_movies)
+        return asked
+    return _install
+
+
+# 11
+def test_a_publisher_prefix_asks_with_the_tail_film_on_the_card(
+    editor_client, db, stub_upc, paged_search, tmdb_details_calls
+):
+    stub_upc("Mill Creek - Fight Club [BLU-RAY]")
+    asked = paged_search({
+        "Mill Creek": {1: (provider_result.found("tmdb", [
+            _film(601, "Mill Creek Massacre", 2010),
+            _film(602, "Mill Creek Murders", 2015)]), 1)},
+        "Fight Club": {1: (provider_result.found("tmdb", [_film(550, "Fight Club", 1999)]), 1)},
+    })
+
+    resp = _scan(editor_client)
+
+    assert resp.status_code == 200
+    assert 'data-scan-status="film_choice"' in resp.text
+    assert "Fight Club" in resp.text
+    assert 'name="tmdb_id" value="550"' in resp.text
+    assert resp.text.count('name="tmdb_id"') == 3
+    assert [q for q, _ in asked] == ["Mill Creek - Fight Club", "Mill Creek", "Fight Club"]
+    assert _item_count(db) == 0
+    assert _scan_log_count(db) == 0
+    assert tmdb_details_calls == []
+
+
+# 12
+def test_a_same_titled_film_on_page_2_asks_and_files_nothing(
+    editor_client, db, stub_upc, paged_search, tmdb_details_calls
+):
+    stub_upc("Alien [DVD]")
+    asked = paged_search({"Alien": {
+        1: (provider_result.found("tmdb", [_film(348, "Alien", 1979),
+                                           _film(679, "Aliens", 1986)]), 2),
+        2: (provider_result.found("tmdb", [_film(9001, "Alien", 2023)]), 2),
+    }})
+
+    resp = _scan(editor_client)
+
+    assert resp.status_code == 200
+    assert 'data-scan-status="film_choice"' in resp.text
+    assert 'name="tmdb_id" value="348"' in resp.text
+    assert 'name="tmdb_id" value="9001"' in resp.text
+    assert asked == [("Alien", 1), ("Alien", 2)]
+    assert _item_count(db) == 0
+    assert _scan_log_count(db) == 0
+    assert tmdb_details_calls == []
+
+
+# --- #256 (plan film-scan-followups T4) -------------------------------------
+
+def test_the_scan_choice_card_shows_the_full_title(editor_client, db, stub_upc, search):
+    import html
+    import re
+    prefix = 'Tom & "Jerry": ' + "The Very Long Shared Prefix " * 3 + "Collection "
+    titles = [prefix + "Part One", prefix + "Part Two"]
+    assert len(titles[0]) >= 90
+    stub_upc("Copper Meridian [DVD]")
+    search(provider_result.found("tmdb", [_film(701, titles[0], 1999),
+                                          _film(702, titles[1], 1999)]))
+
+    resp = _scan(editor_client)
+
+    assert 'data-scan-status="film_choice"' in resp.text
+    paras = re.findall(r'<p class="font-medium ([^"]*)" title="([^"]*)">([^<]*)</p>', resp.text)
+    assert len(paras) == 2
+    for classes, _, _ in paras:
+        assert "wrap-anywhere" in classes
+        assert "truncate" not in classes
+    assert [html.unescape(tooltip) for _, tooltip, _ in paras] == titles
+    assert [html.unescape(text) for _, _, text in paras] == titles
+
+
+# --- diff-review C3 / C2 ----------------------------------------------------
+
+def test_a_whole_title_tail_film_after_a_publisher_prefix_asks(
+    editor_client, db, stub_upc, paged_search, tmdb_details_calls
+):
+    """C3: the head→tail union offers a whole-title tail film, never files it."""
+    stub_upc("Mill Creek - Fight Club [BLU-RAY]")
+    asked = paged_search({
+        "Mill Creek": {1: (provider_result.found("tmdb", [
+            _film(601, "Mill Creek Murders", 2010)]), 1)},
+        "Fight Club": {1: (provider_result.found("tmdb", [
+            _film(604, "Mill Creek: Fight Club", 2010)]), 1)},
+    })
+
+    resp = _scan(editor_client)
+
+    assert resp.status_code == 200
+    assert 'data-scan-status="film_choice"' in resp.text
+    assert 'name="tmdb_id" value="604"' in resp.text
+    assert 'name="tmdb_id" value="601"' in resp.text
+    assert [q for q, _ in asked] == ["Mill Creek - Fight Club", "Mill Creek", "Fight Club"]
+    assert _item_count(db) == 0
+    assert _scan_log_count(db) == 0
+    assert tmdb_details_calls == []
+
+
+def test_a_page_2_exact_title_after_a_page_1_subtitle_pick_asks(
+    editor_client, db, stub_upc, paged_search, tmdb_details_calls
+):
+    """C2: page 2 confirms the pick or asks; it never swaps in another film."""
+    stub_upc("Alien [DVD]")
+    asked = paged_search({"Alien": {
+        1: (provider_result.found("tmdb", [_film(348, "Alien: The Special Edition", 1979)]), 2),
+        2: (provider_result.found("tmdb", [_film(9001, "Alien", 2023)]), 2),
+    }})
+
+    resp = _scan(editor_client)
+
+    assert resp.status_code == 200
+    assert 'data-scan-status="film_choice"' in resp.text
+    assert 'name="tmdb_id" value="348"' in resp.text
+    assert 'name="tmdb_id" value="9001"' in resp.text
+    assert asked == [("Alien", 1), ("Alien", 2)]
+    assert _item_count(db) == 0
+    assert _scan_log_count(db) == 0
+    assert tmdb_details_calls == []

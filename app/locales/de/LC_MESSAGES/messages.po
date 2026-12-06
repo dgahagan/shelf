@@ -220,7 +220,7 @@ msgstr "gelesen"
 msgid "Want to Watch"
 msgstr "Möchte ich sehen"
 
-#: app/config.py:57 app/templates/fragments/series_card.html:65
+#: app/config.py:57 app/templates/fragments/series_card.html:67
 msgid "Watching"
 msgstr "Schaue ich gerade"
 
@@ -746,8 +746,8 @@ msgid "Browse"
 msgstr "Sammlung"
 
 #: app/nav.py:44 app/templates/scan.html:2 app/templates/scan.html:107
-#: app/templates/scan.html:184 app/templates/shelf_fill.html:88
-#: app/templates/shelf_fill.html:96
+#: app/templates/scan.html:184 app/templates/shelf_fill.html:89
+#: app/templates/shelf_fill.html:97
 msgid "Scan"
 msgstr "Scannen"
 
@@ -1088,7 +1088,7 @@ msgstr "Nicht gefunden"
 msgid "Title required"
 msgstr "Titel erforderlich"
 
-#: app/routers/hardcover.py:202 app/templates/fragments/scan_result.html:238
+#: app/routers/hardcover.py:202 app/templates/fragments/scan_result.html:255
 msgid "Added to wishlist"
 msgstr "Zur Wunschliste hinzugefügt"
 
@@ -1210,6 +1210,7 @@ msgstr "Netzwerkfehler bei der Suche – prüfe die Verbindung"
 
 #: app/routers/items.py:588 app/routers/items_board_games.py:285
 #: app/routers/items_common.py:581 app/routers/items_film_scan.py:125
+#: app/routers/items_music_scan.py:191
 msgid "Not found — add manually below"
 msgstr "Nicht gefunden – unten von Hand eintragen"
 
@@ -1390,7 +1391,7 @@ msgstr ""
 msgid "The file is not UTF-8 text. Re-export it as UTF-8 (in a spreadsheet app: Save As → CSV UTF-8) and upload it again."
 msgstr ""
 
-#: app/routers/items_music_scan.py:326 app/routers/items_music_scan.py:330
+#: app/routers/items_music_scan.py:363 app/routers/items_music_scan.py:367
 msgid "Could not fetch this release from MusicBrainz"
 msgstr ""
 
@@ -1597,6 +1598,70 @@ msgstr ""
 msgid "Discogs did not return a concrete release"
 msgstr ""
 
+#: app/routers/pages.py:504
+msgctxt "month abbreviation"
+msgid "Jan"
+msgstr ""
+
+#: app/routers/pages.py:505
+msgctxt "month abbreviation"
+msgid "Feb"
+msgstr ""
+
+#: app/routers/pages.py:506
+msgctxt "month abbreviation"
+msgid "Mar"
+msgstr ""
+
+#: app/routers/pages.py:507
+msgctxt "month abbreviation"
+msgid "Apr"
+msgstr ""
+
+#: app/routers/pages.py:508
+msgctxt "month abbreviation"
+msgid "May"
+msgstr ""
+
+#: app/routers/pages.py:509
+msgctxt "month abbreviation"
+msgid "Jun"
+msgstr ""
+
+#: app/routers/pages.py:510
+msgctxt "month abbreviation"
+msgid "Jul"
+msgstr ""
+
+#: app/routers/pages.py:511
+msgctxt "month abbreviation"
+msgid "Aug"
+msgstr ""
+
+#: app/routers/pages.py:512
+msgctxt "month abbreviation"
+msgid "Sep"
+msgstr ""
+
+#: app/routers/pages.py:513
+msgctxt "month abbreviation"
+msgid "Oct"
+msgstr ""
+
+#: app/routers/pages.py:514
+msgctxt "month abbreviation"
+msgid "Nov"
+msgstr ""
+
+#: app/routers/pages.py:515
+msgctxt "month abbreviation"
+msgid "Dec"
+msgstr ""
+
+#: app/routers/pages.py:660
+msgid "No books finished in the last 12 months"
+msgstr ""
+
 #: app/routers/periodicals.py:107
 msgid "Not a valid periodical barcode"
 msgstr ""
@@ -1685,53 +1750,61 @@ msgstr "war in %(old)s, geändert zu %(new)s"
 msgid "Was at %(old)s, updated to %(new)s"
 msgstr "War in %(old)s, geändert zu %(new)s"
 
-#: app/routers/series.py:154 app/routers/series.py:329
-#: app/routers/series.py:386 app/routers/series.py:488
-#: app/routers/series.py:592 app/routers/series.py:627
+#: app/routers/series.py:212 app/routers/series.py:418
+#: app/routers/series.py:475 app/routers/series.py:585
+#: app/routers/series.py:689 app/routers/series.py:724
 msgid "Series name required"
 msgstr "Name der Reihe erforderlich"
 
-#: app/routers/series.py:159 app/routers/series.py:632
+#: app/routers/series.py:217 app/routers/series.py:729
 msgid "Hardcover integration not configured"
 msgstr "Hardcover-Anbindung nicht eingerichtet"
 
-#: app/routers/series.py:175
+#: app/routers/series.py:236
+msgid "Only a series with a book in it can be checked on Hardcover."
+msgstr ""
+
+#: app/routers/series.py:241
 msgid "Series not found on Hardcover (or lookup failed)"
 msgstr "Reihe auf Hardcover nicht gefunden (oder Abfrage fehlgeschlagen)"
 
-#: app/routers/series.py:390
+#: app/routers/series.py:479
 msgid "complete must be '0' or '1'"
 msgstr "complete muss '0' oder '1' sein"
 
-#: app/routers/series.py:399 app/routers/series.py:507
-#: app/routers/series.py:601
+#: app/routers/series.py:488 app/routers/series.py:604
+#: app/routers/series.py:698
 msgid "Series not found"
 msgstr "Reihe nicht gefunden"
 
-#: app/routers/series.py:461
+#: app/routers/series.py:538
+msgid "Only a series with a book in it can be watched."
+msgstr ""
+
+#: app/routers/series.py:558
 #, python-format
 msgid "Watching %(name)s"
 msgstr "%(name)s wird beobachtet"
 
-#: app/routers/series.py:461
+#: app/routers/series.py:558
 #, python-format
 msgid "Stopped watching %(name)s"
 msgstr "%(name)s wird nicht mehr beobachtet"
 
-#: app/routers/series.py:490
+#: app/routers/series.py:587
 msgid "New series name required"
 msgstr "Neuer Name der Reihe erforderlich"
 
-#: app/routers/series.py:493
+#: app/routers/series.py:590
 #, python-format
 msgid "Series name too long (max %(max)s chars)"
 msgstr "Name der Reihe zu lang (max. %(max)s Zeichen)"
 
-#: app/routers/series.py:497
+#: app/routers/series.py:594
 msgid "That is already the series name"
 msgstr "So heißt die Reihe schon"
 
-#: app/routers/series.py:640
+#: app/routers/series.py:737
 msgid "Hardcover has no synopsis for this series — add one below"
 msgstr "Hardcover hat keine Zusammenfassung für diese Reihe – füge unten eine hinzu"
 
@@ -1864,19 +1937,23 @@ msgstr ""
 msgid "That invite no longer exists."
 msgstr ""
 
-#: app/routers/shelf_fill.py:23
+#: app/routers/shelf_fill.py:27
 msgid "Shelf location no longer exists"
 msgstr "Der Regal-Ort existiert nicht mehr"
 
-#: app/routers/shelf_fill.py:74
+#: app/routers/shelf_fill.py:78
 msgid "Item no longer exists"
 msgstr "Der Eintrag existiert nicht mehr"
 
-#: app/routers/shelf_fill.py:268
+#: app/routers/shelf_fill.py:272
 msgid "Enter or scan a barcode"
 msgstr "Barcode eingeben oder scannen"
 
-#: app/routers/shelf_fill.py:427
+#: app/routers/shelf_fill.py:421
+msgid "Shelf could not save its place on the shelf."
+msgstr ""
+
+#: app/routers/shelf_fill.py:474
 msgid "Scan the disc's barcode again"
 msgstr ""
 
@@ -3282,7 +3359,7 @@ msgstr "Automatisch (Browsersprache)"
 #: app/templates/account.html:48 app/templates/account.html:186
 #: app/templates/account.html:247
 #: app/templates/fragments/item_copy_edit.html:105
-#: app/templates/fragments/series_card.html:175
+#: app/templates/fragments/series_card.html:177
 #: app/templates/fragments/settings/buy_links.html:46
 #: app/templates/fragments/settings/discogs.html:22
 #: app/templates/fragments/settings/integrations.html:103
@@ -3934,7 +4011,7 @@ msgstr "Alle"
 
 #: app/templates/browse.html:255
 #: app/templates/fragments/filter_counts_oob.html:30
-#: app/templates/fragments/series_card.html:236 app/templates/home.html:53
+#: app/templates/fragments/series_card.html:238 app/templates/home.html:53
 #: app/templates/stats.html:16
 msgid "Owned"
 msgstr "Im Besitz"
@@ -3943,7 +4020,7 @@ msgstr "Im Besitz"
 #: app/templates/fragments/filter_counts_oob.html:31
 #: app/templates/fragments/item_card.html:7
 #: app/templates/fragments/item_row.html:57
-#: app/templates/fragments/series_card.html:202
+#: app/templates/fragments/series_card.html:204
 #: app/templates/fragments/settings/data.html:308 app/templates/home.html:8
 #: app/templates/home.html:57 app/templates/item_detail.html:65
 #: app/templates/series.html:83 app/templates/stats.html:20
@@ -4110,7 +4187,7 @@ msgstr ""
 
 #: app/templates/copy_locator.html:24
 #: app/templates/fragments/settings/library.html:129
-#: app/templates/fragments/shelf_fill_summary.html:16
+#: app/templates/fragments/shelf_fill_summary.html:18
 msgid "Arrange"
 msgstr "Ordnen"
 
@@ -4257,7 +4334,7 @@ msgid "and"
 msgstr "und"
 
 #: app/templates/duplicates.html:89
-#: app/templates/fragments/scan_result.html:232
+#: app/templates/fragments/scan_result.html:249
 #: app/templates/fragments/settings/data.html:355
 #: app/templates/fragments/trash_list.html:115
 #: app/templates/fragments/trash_list.html:163
@@ -4409,9 +4486,9 @@ msgid "Capture"
 msgstr "Aufnehmen"
 
 #: app/templates/fragments/item_copy_edit.html:109
-#: app/templates/fragments/series_card.html:126
-#: app/templates/fragments/series_card.html:140
-#: app/templates/fragments/series_card.html:179 app/templates/intake.html:49
+#: app/templates/fragments/series_card.html:128
+#: app/templates/fragments/series_card.html:142
+#: app/templates/fragments/series_card.html:181 app/templates/intake.html:49
 #: app/templates/item_edit.html:419
 msgid "Cancel"
 msgstr "Abbrechen"
@@ -4535,12 +4612,12 @@ msgstr "Am Cover erkannt, nicht gelesen – bitte prüfen"
 msgid "recognized"
 msgstr "erkannt"
 
-#: app/templates/intake.html:194 app/templates/shelf_fill.html:28
+#: app/templates/intake.html:194 app/templates/shelf_fill.html:29
 msgid "Media type"
 msgstr "Medientyp"
 
 #: app/templates/intake.html:212 app/templates/scan.html:196
-#: app/templates/shelf_fill.html:51
+#: app/templates/shelf_fill.html:52
 msgid "Default tags"
 msgstr "Standard-Schlagwörter"
 
@@ -4646,12 +4723,12 @@ msgstr "am %(date)s: %(price)s"
 msgid "Buy:"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:260
+#: app/templates/fragments/series_card.html:262
 #: app/templates/item_detail.html:69
 msgid "Affiliate links carrying your own tags (Settings &rarr; Library &rarr; Buy links)."
 msgstr ""
 
-#: app/templates/fragments/series_card.html:261
+#: app/templates/fragments/series_card.html:263
 #: app/templates/item_detail.html:69
 msgid "Bookshop.org supports independent bookstores."
 msgstr ""
@@ -4750,7 +4827,7 @@ msgstr "Weiterlesen"
 msgid "Show less"
 msgstr "Weniger anzeigen"
 
-#: app/templates/fragments/series_card.html:72
+#: app/templates/fragments/series_card.html:74
 #: app/templates/item_detail.html:163
 msgid "Fetch synopsis"
 msgstr "Inhaltsangabe laden"
@@ -5722,12 +5799,12 @@ msgstr ""
 msgid "Signed in at your proxy as %(name)s."
 msgstr ""
 
-#: app/templates/scan.html:40 app/templates/shelf_fill.html:67
+#: app/templates/scan.html:40 app/templates/shelf_fill.html:68
 #: app/templates/store.html:38
 msgid "Scan with Camera"
 msgstr "Mit Kamera scannen"
 
-#: app/templates/scan.html:40 app/templates/shelf_fill.html:67
+#: app/templates/scan.html:40 app/templates/shelf_fill.html:68
 msgid "Stop Camera"
 msgstr "Kamera stoppen"
 
@@ -5735,7 +5812,7 @@ msgstr "Kamera stoppen"
 msgid "Looking up barcode..."
 msgstr "Barcode wird gesucht …"
 
-#: app/templates/scan.html:85 app/templates/shelf_fill.html:77
+#: app/templates/scan.html:85 app/templates/shelf_fill.html:78
 msgid "Scan Next"
 msgstr "Nächsten scannen"
 
@@ -5764,7 +5841,7 @@ msgstr "Person auswählen …"
 msgid "No borrowers yet. Add them in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 underline\">Settings</a>."
 msgstr "Noch keine Personen. Lege sie in den <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 underline\">Einstellungen</a> an."
 
-#: app/templates/scan.html:200 app/templates/shelf_fill.html:54
+#: app/templates/scan.html:200 app/templates/shelf_fill.html:55
 msgid "e.g. Cookbook; Signed"
 msgstr "z. B. Kochbuch; Signiert"
 
@@ -5868,7 +5945,7 @@ msgstr "Noch keine Reihen"
 msgid "Items gain a series when metadata lookup finds one, or when you set it manually while editing."
 msgstr "Einträge bekommen eine Reihe, wenn die Datensuche eine findet oder wenn du sie beim Bearbeiten selbst setzt."
 
-#: app/templates/fragments/series_card.html:42 app/templates/series.html:52
+#: app/templates/fragments/series_card.html:44 app/templates/series.html:52
 msgid "Complete"
 msgstr "Vollständig"
 
@@ -5978,43 +6055,43 @@ msgid "Shelf location"
 msgstr "Regal-Ort"
 
 #: app/templates/fragments/labels_scope.html:15
-#: app/templates/shelf_fill.html:21
+#: app/templates/shelf_fill.html:22
 msgid "Choose a location…"
 msgstr "Ort auswählen …"
 
-#: app/templates/shelf_fill.html:32
+#: app/templates/shelf_fill.html:33
 msgid "Auto — detect from barcode"
 msgstr "Automatisch – am Barcode erkennen"
 
-#: app/templates/shelf_fill.html:37
+#: app/templates/shelf_fill.html:38
 msgid "Game platform"
 msgstr "Spieleplattform"
 
-#: app/templates/shelf_fill.html:41
+#: app/templates/shelf_fill.html:42
 msgid "Any / unknown"
 msgstr "Beliebig / unbekannt"
 
-#: app/templates/shelf_fill.html:57
+#: app/templates/shelf_fill.html:58
 msgid "Added to every item filed this session. Separate several with <code>;</code>."
 msgstr "Wird jedem Eintrag hinzugefügt, der in dieser Sitzung einsortiert wird. Mehrere mit <code>;</code> trennen."
 
-#: app/templates/shelf_fill.html:59
+#: app/templates/shelf_fill.html:60
 msgid "Choose a physical location before scanning."
 msgstr "Wähle vor dem Scannen einen Ort aus."
 
-#: app/templates/shelf_fill.html:75
+#: app/templates/shelf_fill.html:76
 msgid "Filing item…"
 msgstr "Eintrag wird einsortiert …"
 
-#: app/templates/shelf_fill.html:90
+#: app/templates/shelf_fill.html:91
 msgid "ISBN / UPC / copy barcode"
 msgstr "ISBN / UPC / Exemplar-Barcode"
 
-#: app/templates/shelf_fill.html:92
+#: app/templates/shelf_fill.html:93
 msgid "Scan or type a barcode…"
 msgstr "Barcode scannen oder eintippen …"
 
-#: app/templates/shelf_fill.html:102
+#: app/templates/shelf_fill.html:103
 msgid "Filed this session"
 msgstr "In dieser Sitzung einsortiert"
 
@@ -6052,39 +6129,55 @@ msgstr "Ohne ISBN"
 msgid "Books Read per Year"
 msgstr "Gelesene Bücher pro Jahr"
 
-#: app/templates/stats.html:50
-msgid "Your Ratings"
+#: app/templates/stats.html:51
+msgid "Books Read per Month"
 msgstr ""
 
 #: app/templates/stats.html:54
+#, python-format
+msgid "%(num)s book in the last 12 months"
+msgid_plural "%(num)s books in the last 12 months"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/templates/stats.html:54
+#, python-format
+msgid "%(avg)s a month on average"
+msgstr ""
+
+#: app/templates/stats.html:60
+msgid "Your Ratings"
+msgstr ""
+
+#: app/templates/stats.html:64
 msgid "Collection Growth"
 msgstr "Wachstum der Sammlung"
 
-#: app/templates/stats.html:58
+#: app/templates/stats.html:68
 msgid "Top Authors"
 msgstr "Häufigste Autoren"
 
-#: app/templates/stats.html:63
+#: app/templates/stats.html:73
 msgid "Collection Value Over Time"
 msgstr "Wert der Sammlung im Zeitverlauf"
 
-#: app/templates/stats.html:67
+#: app/templates/stats.html:77
 msgid "Run batch valuations (Settings &rarr; Integrations &rarr; ISBNdb) at least twice to see value history."
 msgstr "Führe die Sammelbewertung (Einstellungen &rarr; Integrationen &rarr; ISBNdb) mindestens zweimal aus, um den Wertverlauf zu sehen."
 
-#: app/templates/stats.html:76
+#: app/templates/stats.html:86
 msgid "By Media Type"
 msgstr "Nach Medientyp"
 
-#: app/templates/stats.html:92 app/templates/stats.html:114
+#: app/templates/stats.html:102 app/templates/stats.html:124
 msgid "No items yet"
 msgstr "Noch keine Einträge"
 
-#: app/templates/stats.html:98
+#: app/templates/stats.html:108
 msgid "By Location"
 msgstr "Nach Ort"
 
-#: app/templates/stats.html:122
+#: app/templates/stats.html:132
 msgid "Recently Added (Last 30 Days)"
 msgstr "Zuletzt hinzugefügt (letzte 30 Tage)"
 
@@ -6206,7 +6299,7 @@ msgstr "Das heißt nicht, dass nichts kommt: Hardcover listet einen Band viellei
 msgid "announced — date TBA"
 msgstr "angekündigt – Datum offen"
 
-#: app/templates/fragments/series_card.html:250 app/templates/upcoming.html:43
+#: app/templates/fragments/series_card.html:252 app/templates/upcoming.html:43
 msgid "+ Wishlist"
 msgstr "+ Wunschliste"
 
@@ -6367,7 +6460,7 @@ msgid "Mark missing"
 msgstr "Als fehlend markieren"
 
 #: app/templates/fragments/audit_report.html:120
-#: app/templates/fragments/scan_result.html:219
+#: app/templates/fragments/scan_result.html:236
 msgid "Open Trash"
 msgstr "Papierkorb öffnen"
 
@@ -6479,7 +6572,7 @@ msgstr "Keine Brettspiele gefunden. Versuch einen anderen Titel."
 #: app/templates/fragments/dvd_search_results.html:83
 #: app/templates/fragments/game_search_results.html:45
 #: app/templates/fragments/scan_result.html:105
-#: app/templates/fragments/scan_result.html:289
+#: app/templates/fragments/scan_result.html:306
 msgid "Add it by hand"
 msgstr "Von Hand hinzufügen"
 
@@ -7163,22 +7256,22 @@ msgid "%(status)s %(count)s times"
 msgstr "%(count)s-mal %(status)s"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:366
+#: app/templates/fragments/scan_result.html:383
 msgid "added"
 msgstr "hinzugefügt"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:352
+#: app/templates/fragments/scan_result.html:369
 msgid "wishlisted"
 msgstr "auf Wunschliste"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:367
+#: app/templates/fragments/scan_result.html:384
 msgid "duplicate"
 msgstr "doppelt"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:368
+#: app/templates/fragments/scan_result.html:385
 msgid "copy added"
 msgstr "Exemplar dazu"
 
@@ -7187,7 +7280,7 @@ msgid "promoted"
 msgstr "jetzt im Besitz"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:351
+#: app/templates/fragments/scan_result.html:368
 msgid "restored"
 msgstr "wiederhergestellt"
 
@@ -7196,32 +7289,32 @@ msgid "checked_out"
 msgstr "verliehen"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:355
+#: app/templates/fragments/scan_result.html:372
 msgid "returned"
 msgstr "zurückgegeben"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:356
+#: app/templates/fragments/scan_result.html:373
 msgid "moved"
 msgstr "verschoben"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:357
+#: app/templates/fragments/scan_result.html:374
 msgid "confirmed"
 msgstr "bestätigt"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:358
+#: app/templates/fragments/scan_result.html:375
 msgid "relocated"
 msgstr "umgezogen"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:360
+#: app/templates/fragments/scan_result.html:377
 msgid "found"
 msgstr "gefunden"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:359
+#: app/templates/fragments/scan_result.html:376
 msgid "elsewhere"
 msgstr "woanders"
 
@@ -7250,7 +7343,7 @@ msgid "in_trash"
 msgstr "im Papierkorb"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:369
+#: app/templates/fragments/scan_result.html:386
 msgid "error"
 msgstr "Fehler"
 
@@ -7372,133 +7465,144 @@ msgstr "Nicht lesbar? Scanne stattdessen die gedruckte ISBN, oder"
 msgid "(cover found on Amazon)"
 msgstr "(Cover bei Amazon gefunden)"
 
-#: app/templates/fragments/scan_result.html:149
+#: app/templates/fragments/scan_result.html:158
 #, python-format
 msgid "%(provider)s rejected the configured key &mdash; this may not be a genuine miss. Check it in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Settings</a> &rarr; Integrations, or add it below."
 msgstr "%(provider)s hat den hinterlegten Schlüssel abgelehnt &mdash; der Eintrag fehlt vielleicht gar nicht. Prüfe ihn unter <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Einstellungen</a> &rarr; Dienste oder trage den Eintrag unten ein."
 
-#: app/templates/fragments/scan_result.html:151
+#: app/templates/fragments/scan_result.html:161
+#, python-format
+msgid "%(provider)s is rate-limiting us right now &mdash; this may not be a genuine miss. Try again later, or add it below."
+msgstr ""
+
+#: app/templates/fragments/scan_result.html:163
 msgid "A metadata source is rate-limiting us right now &mdash; this may not be a genuine miss. Try again later, or add it below."
 msgstr "Eine Datenquelle bremst gerade die Anfragen &mdash; der Eintrag fehlt vielleicht gar nicht. Versuch es später noch einmal oder trage ihn unten ein."
 
-#: app/templates/fragments/scan_result.html:153
+#: app/templates/fragments/scan_result.html:167
+#, python-format
+msgid "Could not reach %(provider)s &mdash; this may not be a genuine miss. Check connectivity and try again, or add it below."
+msgstr ""
+
+#: app/templates/fragments/scan_result.html:170
 #, python-format
 msgid "%(provider)s returned an error &mdash; this may not be a genuine miss. Try again shortly, or add it below."
 msgstr "%(provider)s hat einen Fehler gemeldet &mdash; vielleicht ist das kein echter Fehltreffer. Versuche es gleich noch einmal oder füge es unten hinzu."
 
-#: app/templates/fragments/scan_result.html:157
+#: app/templates/fragments/scan_result.html:174
 msgid "try again"
 msgstr "erneut versuchen"
 
-#: app/templates/fragments/scan_result.html:157
-#: app/templates/fragments/scan_result.html:361
+#: app/templates/fragments/scan_result.html:174
+#: app/templates/fragments/scan_result.html:378
 msgid "not found"
 msgstr "nicht gefunden"
 
-#: app/templates/fragments/scan_result.html:172
+#: app/templates/fragments/scan_result.html:189
 msgid "Save anyway"
 msgstr "Trotzdem speichern"
 
-#: app/templates/fragments/scan_result.html:174
+#: app/templates/fragments/scan_result.html:191
 msgid "as “Unresolved”, to complete later"
 msgstr "als „Ungeklärt“, zum späteren Ergänzen"
 
-#: app/templates/fragments/scan_result.html:212
+#: app/templates/fragments/scan_result.html:229
 msgid "Restored from Trash"
 msgstr "Aus dem Papierkorb wiederhergestellt"
 
-#: app/templates/fragments/scan_result.html:217
+#: app/templates/fragments/scan_result.html:234
 #, python-format
 msgid "Copy %(n)s is in Trash &mdash; restore it from the Trash page"
 msgstr "Exemplar %(n)s liegt im Papierkorb &mdash; stelle es auf der Papierkorb-Seite wieder her"
 
-#: app/templates/fragments/scan_result.html:221
+#: app/templates/fragments/scan_result.html:238
 #, python-format
 msgid "In Trash since %(date)s &mdash; restore it to lend, move or rate it"
 msgstr "Seit %(date)s im Papierkorb &mdash; zum Verleihen, Verschieben oder Bewerten erst wiederherstellen"
 
-#: app/templates/fragments/scan_result.html:236
-#: app/templates/fragments/scan_result.html:238
+#: app/templates/fragments/scan_result.html:253
+#: app/templates/fragments/scan_result.html:255
 #, python-format
 msgid "%(type)s via %(source)s"
 msgstr "%(type)s über %(source)s"
 
-#: app/templates/fragments/scan_result.html:240
+#: app/templates/fragments/scan_result.html:257
 msgid "Now owned &mdash; was on your wishlist"
 msgstr "Jetzt im Besitz &mdash; stand auf deiner Wunschliste"
 
-#: app/templates/fragments/scan_result.html:242
+#: app/templates/fragments/scan_result.html:259
 msgid "Already in collection"
 msgstr "Schon in der Sammlung"
 
-#: app/templates/fragments/scan_result.html:251
+#: app/templates/fragments/scan_result.html:268
 msgid "+ Another copy"
 msgstr "+ Weiteres Exemplar"
 
-#: app/templates/fragments/scan_result.html:298
+#: app/templates/fragments/scan_result.html:315
 #, python-format
 msgid "Also in %(libraries)s"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:317
+#: app/templates/fragments/scan_result.html:334
 msgid "Added with title only &mdash; the title names console hardware, so no film or game lookup was attempted. Change the type on the item if that's wrong."
 msgstr "Nur mit Titel hinzugefügt &mdash; der Titel nennt Konsolen-Hardware, daher wurde nicht nach Film oder Spiel gesucht. Ändere den Typ am Eintrag, wenn das falsch ist."
 
-#: app/templates/fragments/scan_result.html:319
+#: app/templates/fragments/scan_result.html:336
 #, python-format
 msgid "Added with title only. Add an %(provider)s API key in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Settings</a> &rarr; Integrations for descriptions and cover art."
 msgstr "Nur mit Titel hinzugefügt. Hinterlege den API-Schlüssel für %(provider)s unter <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Einstellungen</a> &rarr; Dienste, um Beschreibungen und Cover zu bekommen."
 
-#: app/templates/fragments/scan_result.html:319
+#: app/templates/fragments/scan_result.html:336
 #, python-format
 msgid "Added with title only. Add a %(provider)s API key in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Settings</a> &rarr; Integrations for descriptions and cover art."
 msgstr "Nur mit Titel hinzugefügt. Hinterlege den API-Schlüssel für %(provider)s unter <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Einstellungen</a> &rarr; Dienste, um Beschreibungen und Cover zu bekommen."
 
-#: app/templates/fragments/scan_result.html:321
+#: app/templates/fragments/scan_result.html:338
 #, python-format
 msgid "Added with title only &mdash; %(provider)s rejected the configured key."
 msgstr "Nur mit Titel hinzugefügt &mdash; %(provider)s hat den hinterlegten Schlüssel abgelehnt."
 
-#: app/templates/fragments/scan_result.html:323
-msgid "Added with title only &mdash; a metadata provider is rate-limiting us right now. Re-scan later to fill it in."
-msgstr "Nur mit Titel hinzugefügt &mdash; eine Datenquelle bremst gerade die Anfragen. Scanne später noch einmal, um den Rest zu ergänzen."
-
-#: app/templates/fragments/scan_result.html:325
+#: app/templates/fragments/scan_result.html:340
 #, python-format
-msgid "Added with title only &mdash; could not reach %(provider)s. Check connectivity and re-scan later to fill it in."
-msgstr "Nur mit Titel hinzugefügt &mdash; %(provider)s war nicht erreichbar. Prüfe die Verbindung und scanne später noch einmal."
+msgid "Added with title only &mdash; a metadata provider is rate-limiting us right now. Add the details on its <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">edit page</a>."
+msgstr ""
 
-#: app/templates/fragments/scan_result.html:327
+#: app/templates/fragments/scan_result.html:342
 #, python-format
-msgid "Added with title only &mdash; %(provider)s returned an error. Re-scan later to fill it in."
-msgstr "Nur mit Titel hinzugefügt &mdash; %(provider)s hat einen Fehler gemeldet. Scanne später noch einmal, um den Rest zu ergänzen."
+msgid "Added with title only &mdash; could not reach %(provider)s. Add the details on its <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">edit page</a>."
+msgstr ""
 
-#: app/templates/fragments/scan_result.html:329
+#: app/templates/fragments/scan_result.html:344
+#, python-format
+msgid "Added with title only &mdash; %(provider)s returned an error. Add the details on its <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">edit page</a>."
+msgstr ""
+
+#: app/templates/fragments/scan_result.html:346
 msgid "Added with title only &mdash; Shelf has no metadata source for this format yet."
 msgstr "Nur mit Titel hinzugefügt &mdash; für dieses Format hat Shelf noch keine Datenquelle."
 
-#: app/templates/fragments/scan_result.html:331
+#: app/templates/fragments/scan_result.html:348
 #, python-format
 msgid "Added with title only &mdash; no %(provider)s match for this barcode."
 msgstr "Nur mit Titel hinzugefügt &mdash; %(provider)s kennt diesen Barcode nicht."
 
-#: app/templates/fragments/scan_result.html:353
+#: app/templates/fragments/scan_result.html:370
 msgid "owned"
 msgstr "im Besitz"
 
-#: app/templates/fragments/scan_result.html:354
+#: app/templates/fragments/scan_result.html:371
 msgid "lent"
 msgstr "verliehen"
 
-#: app/templates/fragments/scan_result.html:363
+#: app/templates/fragments/scan_result.html:380
 msgid "already lent"
 msgstr "schon verliehen"
 
-#: app/templates/fragments/scan_result.html:364
+#: app/templates/fragments/scan_result.html:381
 msgid "not lent"
 msgstr "nicht verliehen"
 
-#: app/templates/fragments/scan_result.html:365
+#: app/templates/fragments/scan_result.html:382
 msgid "in Trash"
 msgstr "im Papierkorb"
 
@@ -7522,140 +7626,140 @@ msgstr "%(provider)s war nicht erreichbar &mdash; prüfe die Verbindung und vers
 msgid "%(provider)s returned an error &mdash; this may not be a genuine miss. Try again shortly."
 msgstr "%(provider)s hat einen Fehler gemeldet &mdash; vielleicht ist das kein echter Fehltreffer. Versuche es gleich noch einmal."
 
-#: app/templates/fragments/series_card.html:48
+#: app/templates/fragments/series_card.html:50
 #, python-format
 msgid "%(n)s owned"
 msgstr "%(n)s im Besitz"
 
-#: app/templates/fragments/series_card.html:48
+#: app/templates/fragments/series_card.html:50
 #, python-format
 msgid "%(n)s wishlisted"
 msgstr "%(n)s auf der Wunschliste"
 
-#: app/templates/fragments/series_card.html:50
+#: app/templates/fragments/series_card.html:52
 msgid "possibly missing"
 msgstr "fehlen vielleicht"
 
-#: app/templates/fragments/series_card.html:52
+#: app/templates/fragments/series_card.html:54
 #, python-format
 msgid "+%(n)s more"
 msgstr "+%(n)s weitere"
 
-#: app/templates/fragments/series_card.html:56
+#: app/templates/fragments/series_card.html:58
 msgid "Not found on Hardcover"
 msgstr "Bei Hardcover nicht gefunden"
 
-#: app/templates/fragments/series_card.html:73
+#: app/templates/fragments/series_card.html:75
 msgid "Fetching…"
 msgstr "Wird geladen …"
 
-#: app/templates/fragments/series_card.html:81
+#: app/templates/fragments/series_card.html:83
 msgid "Refresh"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:81
+#: app/templates/fragments/series_card.html:83
 msgid "Check completeness"
 msgstr "Vollständigkeit prüfen"
 
-#: app/templates/fragments/series_card.html:82
+#: app/templates/fragments/series_card.html:84
 msgid "Checking…"
 msgstr "Wird geprüft …"
 
-#: app/templates/fragments/series_card.html:88
+#: app/templates/fragments/series_card.html:90
 msgid "Series actions"
 msgstr "Aktionen für die Reihe"
 
-#: app/templates/fragments/series_card.html:101
+#: app/templates/fragments/series_card.html:103
 msgid "Rename series…"
 msgstr "Reihe umbenennen …"
 
-#: app/templates/fragments/series_card.html:104
+#: app/templates/fragments/series_card.html:106
 msgid "Remove all books…"
 msgstr "Alle Bücher entfernen …"
 
-#: app/templates/fragments/series_card.html:114
+#: app/templates/fragments/series_card.html:116
 msgid "Rename this series. Typing the name of another series merges the two."
 msgstr "Benenne diese Reihe um. Gibst du den Namen einer anderen Reihe ein, werden beide zusammengeführt."
 
-#: app/templates/fragments/series_card.html:115
+#: app/templates/fragments/series_card.html:117
 msgid "Series name"
 msgstr "Name der Reihe"
 
-#: app/templates/fragments/series_card.html:119
+#: app/templates/fragments/series_card.html:121
 msgid "Both series' books will be combined under"
 msgstr "Die Bücher beider Reihen werden zusammengefasst unter"
 
-#: app/templates/fragments/series_card.html:119
+#: app/templates/fragments/series_card.html:121
 msgid ", keeping their positions as-is."
 msgstr ", ihre Bandnummern bleiben wie sie sind."
 
-#: app/templates/fragments/series_card.html:134
+#: app/templates/fragments/series_card.html:136
 msgid "Remove all books from this series?"
 msgstr "Alle Bücher aus dieser Reihe entfernen?"
 
-#: app/templates/fragments/series_card.html:136
+#: app/templates/fragments/series_card.html:138
 #, python-format
 msgid "will no longer belong to &ldquo;%(name)s&rdquo;. The books stay in your library."
 msgstr "gehören nicht mehr zu &bdquo;%(name)s&ldquo;. Die Bücher bleiben in deiner Bibliothek."
 
-#: app/templates/fragments/series_card.html:144
+#: app/templates/fragments/series_card.html:146
 msgid "Remove books"
 msgstr "Bücher entfernen"
 
-#: app/templates/fragments/series_card.html:145
+#: app/templates/fragments/series_card.html:147
 msgid "Removing…"
 msgstr "Wird entfernt …"
 
-#: app/templates/fragments/series_card.html:161
+#: app/templates/fragments/series_card.html:163
 msgid "Edit synopsis"
 msgstr "Zusammenfassung bearbeiten"
 
-#: app/templates/fragments/series_card.html:162
+#: app/templates/fragments/series_card.html:164
 msgid "+ Add synopsis"
 msgstr "+ Zusammenfassung hinzufügen"
 
-#: app/templates/fragments/series_card.html:168
+#: app/templates/fragments/series_card.html:170
 msgid "What is this series about?"
 msgstr "Worum geht es in dieser Reihe?"
 
-#: app/templates/fragments/series_card.html:176
+#: app/templates/fragments/series_card.html:178
 #: app/templates/fragments/settings/integrations.html:209
 msgid "Saving…"
 msgstr "Wird gespeichert …"
 
-#: app/templates/fragments/series_card.html:216
+#: app/templates/fragments/series_card.html:218
 msgid "Hardcover lists"
 msgstr "Hardcover listet"
 
-#: app/templates/fragments/series_card.html:216
+#: app/templates/fragments/series_card.html:218
 msgid "volumes —"
 msgstr "Bände —"
 
-#: app/templates/fragments/series_card.html:217
+#: app/templates/fragments/series_card.html:219
 msgid "you have them all!"
 msgstr "du hast alle!"
 
-#: app/templates/fragments/series_card.html:218
+#: app/templates/fragments/series_card.html:220
 msgid "none missing;"
 msgstr "keiner fehlt;"
 
-#: app/templates/fragments/series_card.html:218
+#: app/templates/fragments/series_card.html:220
 msgid "on your wishlist."
 msgstr "auf deiner Wunschliste."
 
-#: app/templates/fragments/series_card.html:219
+#: app/templates/fragments/series_card.html:221
 msgid "missing:"
 msgstr "fehlen:"
 
-#: app/templates/fragments/series_card.html:237
+#: app/templates/fragments/series_card.html:239
 msgid "On wishlist"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:238
+#: app/templates/fragments/series_card.html:240
 msgid "Missing"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:252
+#: app/templates/fragments/series_card.html:254
 msgid "Wishlisted"
 msgstr "Auf der Wunschliste"
 
@@ -7794,26 +7898,38 @@ msgstr "Position in diesem Regal"
 msgid "shelved"
 msgstr "einsortiert"
 
-#: app/templates/fragments/shelf_fill_summary.html:10
+#: app/templates/fragments/shelf_fill_summary.html:12
 msgid "Empty shelf — the next scan goes to position 1."
 msgstr "Leeres Regal – der nächste Scan kommt auf Position 1."
 
-#: app/templates/fragments/shelf_fill_summary.html:12
+#: app/templates/fragments/shelf_fill_summary.html:14
 #, python-format
 msgid "<strong class=\"text-shelf-text\">%(num)s</strong> item on this shelf"
 msgid_plural "<strong class=\"text-shelf-text\">%(num)s</strong> items on this shelf"
 msgstr[0] "<strong class=\"text-shelf-text\">%(num)s</strong> Eintrag in diesem Regal"
 msgstr[1] "<strong class=\"text-shelf-text\">%(num)s</strong> Einträge in diesem Regal"
 
-#: app/templates/fragments/shelf_fill_summary.html:12
+#: app/templates/fragments/shelf_fill_summary.html:14
 #, python-format
 msgid "next scan goes to position <strong class=\"text-shelf-text\">%(n)s</strong>"
 msgstr "der nächste Scan kommt auf Position <strong class=\"text-shelf-text\">%(n)s</strong>"
 
-#: app/templates/fragments/shelf_fill_summary.html:12
+#: app/templates/fragments/shelf_fill_summary.html:14
 #, python-format
 msgid "%(n)s not yet ordered"
 msgstr "%(n)s noch nicht geordnet"
+
+#: app/templates/fragments/shelf_fill_unplaced.html:14
+msgid "Filed, but Shelf Fill could not finish shelving it in order"
+msgstr ""
+
+#: app/templates/fragments/shelf_fill_unplaced.html:16
+msgid "Choose a shelf and scan it again to finish placing it."
+msgstr ""
+
+#: app/templates/fragments/shelf_fill_unplaced.html:18
+msgid "placement incomplete"
+msgstr ""
 
 #: app/templates/fragments/trash_list.html:15
 msgid "Show all"

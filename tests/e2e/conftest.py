@@ -122,7 +122,7 @@ _UPC_STUB_TABLE = {
 
 # Two invented film discs for the TMDb scan pin (#252): one agrees with exactly
 # one film, the other ("Sealed" is seller noise) with two same-titled films.
-for _code in ("404040404048", "414141414143"):
+for _code in ("404040404048", "414141414143", "424242424248", "434343434343"):
     _UPC_STUB_TABLE[_code] = (200, {}, (_UPC_FIXTURES / f"upcitemdb_lookup_{_code}.json").read_bytes())
 
 # A well-formed code the API does not know answers 200 with an empty list, and

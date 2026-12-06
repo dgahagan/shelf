@@ -257,6 +257,64 @@ class TestTmdbSearchMovies:
             result = await search_movies("movie", "key", client, limit=5)
         assert len(result.payload) == 5
 
+    @respx.mock
+    @pytest.mark.asyncio
+    async def test_on_total_pages_reports_count_beside_payload(self):
+        movies = [{"id": 1, "title": "A", "release_date": "2020-01-01"},
+                  {"id": 2, "title": "B", "release_date": "2021-01-01"}]
+        respx.get("https://api.themoviedb.org/3/search/movie").mock(
+            return_value=httpx.Response(200, json={"results": movies, "total_pages": 3})
+        )
+        seen = []
+        async with httpx.AsyncClient() as client:
+            result = await search_movies("x", "key", client, on_total_pages=seen.append)
+        assert seen == [3]
+        assert isinstance(result.payload, list) and len(result.payload) == 2
+        assert all("total_pages" not in m for m in result.payload)
+
+    @pytest.mark.parametrize("extra", [{}, {"total_pages": 0}, {"total_pages": "2"}])
+    @respx.mock
+    @pytest.mark.asyncio
+    async def test_on_total_pages_defaults_to_one(self, extra):
+        respx.get("https://api.themoviedb.org/3/search/movie").mock(
+            return_value=httpx.Response(200, json={
+                "results": [{"id": 1, "title": "A", "release_date": "2020-01-01"}], **extra,
+            })
+        )
+        seen = []
+        async with httpx.AsyncClient() as client:
+            await search_movies("x", "key", client, on_total_pages=seen.append)
+        assert seen == [1]
+
+    @respx.mock
+    @pytest.mark.asyncio
+    async def test_page_param_sent_only_when_not_one(self):
+        route = respx.get("https://api.themoviedb.org/3/search/movie").mock(
+            return_value=httpx.Response(200, json={
+                "results": [{"id": 1, "title": "A", "release_date": "2020-01-01"}],
+            })
+        )
+        async with httpx.AsyncClient() as client:
+            await search_movies("x", "key", client)
+            await search_movies("x", "key", client, page=2)
+        assert "page" not in route.calls[0].request.url.params
+        assert route.calls[1].request.url.params["page"] == "2"
+
+    @pytest.mark.parametrize("response", [
+        httpx.Response(200, json={"results": [], "total_pages": 4}),
+        httpx.Response(401),
+        httpx.Response(429),
+    ])
+    @respx.mock
+    @pytest.mark.asyncio
+    async def test_on_total_pages_not_called_without_found(self, response):
+        respx.get("https://api.themoviedb.org/3/search/movie").mock(return_value=response)
+        seen = []
+        async with httpx.AsyncClient() as client:
+            result = await search_movies("x", "key", client, on_total_pages=seen.append)
+        assert result.outcome != "found"
+        assert seen == []
+
 
 class TestTmdbLookupByTitle:
     @respx.mock

@@ -114,9 +114,11 @@ async def route_after_lookup(request: Request, templates, upc_norm: str, hint: s
     """Entries 2 and 3, after UPC Item DB and detection: the card, or `None`.
 
     Detected music asks MusicBrainz unless entry 1 already did. A miss files
-    the UPC Item DB title, or — with no title — returns `None` so today's
-    not-found card renders. Auto with no UPC Item DB record asks once and
-    keeps only music releases.
+    the UPC Item DB title. With no title, a *failed* MusicBrainz (rate-limited,
+    unreachable or a server error) renders the not-found card naming
+    MusicBrainz (`_provider_miss_card`, #253); only a clean miss returns `None`
+    so today's not-found card renders. Auto with no UPC Item DB record asks
+    once and keeps only music releases, with the same rule when none survive.
     """
     queries = upcitemdb.search_queries((product_result.payload or {}).get("title") or "")
     explicit = hint if hint in MUSIC_MEDIA_TYPES else None
@@ -131,7 +133,8 @@ async def route_after_lookup(request: Request, templates, upc_norm: str, hint: s
                                   title=queries[0] if queries else None,
                                   location_id=location_id, mode=mode, **detect)
         if not queries:
-            return None
+            return _provider_miss_card(request, templates, upc_norm=upc_norm,
+                                       media_type=detection.media_type, mb=mb, mode=mode)
         return await file_scan(request, templates, release=None, title=queries[0],
                                media_type=detection.media_type, upc_norm=upc_norm,
                                location_id=location_id, mode=mode,
@@ -141,7 +144,8 @@ async def route_after_lookup(request: Request, templates, upc_norm: str, hint: s
         page = mb.payload if mb.found else []
         releases = [r for r in page if release_media_type(r)]
         if not releases:
-            return None
+            return _provider_miss_card(request, templates, upc_norm=upc_norm,
+                                       media_type=detection.media_type, mb=mb, mode=mode)
         if len(page) >= SEARCH_LIMIT:
             # A full first page may hide more pressings on page 2, so a lone
             # music survivor is not known to be the only one (G74, codex-B1).
@@ -155,6 +159,39 @@ async def route_after_lookup(request: Request, templates, upc_norm: str, hint: s
                               explicit_type=None, fallback_type="cd", title=None,
                               location_id=location_id, mode=mode)
     return None
+
+
+def _provider_miss_card(request: Request, templates, *, upc_norm: str, media_type: str,
+                        mb: provider_result.ProviderResult, mode: str):
+    """The not-found card naming MusicBrainz when it could not answer, or `None`.
+
+    A barcode with no retail title has nothing to file, so a failed search
+    used to fall through to the film path's not-found card, which reads the
+    *product* lookup's state and drops MusicBrainz's (#253). Here a
+    `quota`, `offline` or `unavailable` search renders that card itself, with
+    the state, the bare provider name and `musicbrainz_not_found` — the copy
+    stays in the template (G58). A clean miss returns `None`, so today's card
+    renders. No `HX-Trigger`: the card is the toast's input (G62).
+
+    MusicBrainz's state wins over the product lookup's: the product record can
+    only be a clean miss or a non-`offline` failure by now (`offline` already
+    took the connectivity card in `items_common._scan_upc`), and "MusicBrainz
+    could not answer" is true either way.
+    """
+    state = scan_outcome.not_found_status(mb)
+    if state not in ("quota", "offline", "unavailable"):
+        return None
+    # An unreachable provider logs `error`, as every other path does
+    # (`items_common._upc_lookup_error`); a rate limit is still a miss.
+    items_common._log_scan(upc_norm, media_type,
+                           "error" if state in ("unavailable", "offline") else "not_found", mode=mode)
+    return templates.TemplateResponse(
+        request, "fragments/scan_result.html",
+        {"status": "not_found", "isbn": upc_norm, "media_type": media_type,
+         "message": i18n.gettext("Not found — add manually below"), "preview_cover": None,
+         "enrich_status": state, "enrich_provider": PROVIDER, "musicbrainz_not_found": True,
+         "locations": items_common._manual_form_locations()},
+    )
 
 
 async def _resolve(request: Request, templates, *, upc_norm: str, releases: list[dict],

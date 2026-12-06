@@ -371,7 +371,15 @@ listing that writes `Momma s` for *Momma's* still matches.
 For a disc, if that still finds nothing it retries with progressively shorter
 versions of the title. It stops short of searching a single short word,
 because a one-word search comes back with a *different* film rather than
-nothing. It stops at the first search that finds any films.
+nothing. It stops shortening at the first search that finds any films. After
+that it may make one or two more searches, described below.
+
+Some listings put the publisher before the film, as in `Mill Creek - Fight
+Club`. The search for the part before the dash, *Mill Creek*, can find films,
+but none of them is the disc. In that case Shelf also searches for the part
+after the dash, *Fight Club*. It adds those films to the list on the choice
+card below. It never files one of them on its own: you pick. For that reason
+the part after the dash is searched even when it is one short word.
 
 **A disc is filed with TMDb's details only when the film's title is the
 barcode's whole title.** "Close" is not enough: *Aliens* is not *Alien*. A
@@ -381,17 +389,27 @@ title with no subtitle also matches a film with one, so `Star Wars` matches
 *Star Wars: A New Hope*. When several films share the title, a year in
 brackets on the barcode title, such as `(2004)`, picks between them.
 
+TMDb returns its results in pages. Before Shelf files a film, it checks
+TMDb's next page when there is one. If that page holds a second film with the
+same title, Shelf asks you which one it is. If TMDb does not answer for that
+page (a rate limit, an error or no connection), Shelf asks too, rather than
+guess.
+
 When Shelf cannot tell which film it is, it files nothing yet. This happens
-when several films share the title, or when TMDb found only films whose titles
-do not match. The card lists the films, the matching ones first, each with an
-**Add** button. Choose the one in your hand. If none is right, the last button,
+when several films share the title, when TMDb found only films whose titles
+do not match, when the next-page check above finds a second film or TMDb
+does not answer it, and when the films come from the part after a dash. The card lists
+the films, the matching ones first, each with an **Add** button. A long title
+wraps onto more lines, and you can hover over it to see it whole. Choose the
+one in your hand. If none is right, the last button,
 **File as "…" without details**, files the disc under its barcode title. The
 item you add keeps the barcode, the location and any tags you set before the
 scan. The list works the same way in Wishlist mode and in
 [Shelf Fill](shelf-fill.md), where the film you choose also gets its place on
 the shelf.
 
-Director and runtime come from a second TMDb request. If that request fails,
+Director and runtime come from a separate TMDb request, made after the film is
+chosen. If that request fails,
 the film is still filed with the title, synopsis, year and cover from the
 search.
 
@@ -436,8 +454,12 @@ files the release, and turning Music on later shows its release detail.
 
 When MusicBrainz has no match, cannot be reached, or is busy, the item is
 still filed under its barcode title, and the card says which of these
-happened. If the barcode database has no title either, you get the **Not
-found** card instead.
+happened. If the barcode database has no title either, nothing is filed and
+you get the **Not found** card instead. When MusicBrainz failed, that card
+names MusicBrainz and says what went wrong: it was rate-limiting us, Shelf
+could not reach it, or it returned an error. That miss may not be genuine, so
+try the scan again later. When MusicBrainz answered and had no match, the
+card is the plain **Not found** card.
 
 A release that someone in another library on this server has already
 catalogued is filed with its title, artist and cover, but without the release
@@ -477,7 +499,7 @@ When no provider matches, the item is still added under its own title — use
 **Retry cover** or **Find cover** on the item page, or edit the title and type
 directly in the item editor, to fill it in.
 
-**And the card says why it was thin**, because the seven reasons need seven
+**And the card says why it was thin**, because the eight reasons need eight
 different responses:
 
 - **no lookup was attempted** — nothing to fix. The title named console
@@ -485,11 +507,15 @@ different responses:
   Correct the type or the title on the item page if it read the title wrong.
 - **no key configured** — add one in Settings → Integrations.
 - **the key was rejected** — fix it. The provider answered, and said no.
-- **a provider is rate-limiting us** — wait and re-scan. This may not be a
-  genuine miss, so it is worth trying again before adding anything by hand.
-- **a provider returned an error** — wait and re-scan. The provider was
-  reached but answered with a server error, so this may not be a genuine miss.
-  The card names the provider when it knows which one failed.
+- **a provider is rate-limiting us** — the item is filed. Add its details on
+  its edit page; the card links to it.
+- **could not reach the provider** — the item is filed. Shelf could not reach
+  the provider at all, and the card names it. Add the details on the item's
+  edit page; the card links to it.
+- **a provider returned an error** — the item is filed. The provider was
+  reached but answered with a server error. Add the details on the item's edit
+  page; the card links to it. The card names the provider when it knows which
+  one failed.
 - **Shelf has no metadata source for this format yet** — nothing to fix. The
   format has no provider for a barcode lookup, so the item is filed under its
   barcode title and no film database is asked. Music is not one of these
@@ -498,14 +524,21 @@ different responses:
 - **the provider had no match** — nothing to fix either. It was asked, and it
   genuinely does not have this edition.
 
-The card never names *which* provider is rate-limiting, because a book lookup
-consults up to four and any subset of them can be starved at once. Naming one
-would be a guess. See
+For the rate-limit, unreachable and server-error cases, do not re-scan. The
+barcode is already in your library, so a second scan answers **Already in
+collection** and asks no provider.
+
+The title-only card never names *which* provider is rate-limiting, because a
+book lookup consults up to four and any subset of them can be starved at once.
+Naming one would be a guess. See
 [Troubleshooting](../troubleshooting.md#a-scan-added-only-a-title).
 
 A **Not found** card can carry the rate-limit line too. That one matters: it
 means the barcode may well be catalogued, and typing the book in by hand is
-probably wasted effort. Try again later first.
+probably wasted effort. Nothing was filed, so a later scan asks the providers
+again. Try again later first. A music scan's **Not found** card names
+MusicBrainz when MusicBrainz was the one that failed (see
+[Media types](#media-types)).
 
 When a provider answered with a server error, the **Not found** card keeps its
 add-by-hand form and says the miss may not be genuine. Its badge reads **try

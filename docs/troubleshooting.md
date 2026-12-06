@@ -100,6 +100,12 @@ has a barcode for this).
   `error`, not `not_found`. The server log names the cause: a WARNING line
   `No metadata for ISBN …` lists each source and its outcome with its HTTP
   status, for example `google=transport_failed(503)`.
+- A music **Not found** card that names **MusicBrainz** — *"MusicBrainz is
+  rate-limiting us right now"*, *"Could not reach MusicBrainz"* or
+  *"MusicBrainz returned an error"* — means MusicBrainz did not answer, and the
+  barcode database had no title to file the item under. Nothing was filed, so
+  the barcode may well be catalogued. Try the scan again later, or add the
+  item by hand from the same card.
 - **Italian books quietly stop enriching** — titles still file, but with no
   author, publisher or year, and the lookup falls back to Open Library. The
   SBN endpoint is undocumented and reverse-engineered, so ICCU can move or
@@ -159,7 +165,8 @@ from URL** takes a public HTTPS link to an image you found yourself.
 were a bug, not a missing key.** TMDb rejected the credential type the setup
 docs told you to paste, and retail barcode titles were sent to the provider
 verbatim. Both are fixed; the affected items are not rewritten in place, so
-delete them and re-scan. Check Settings → Integrations → TMDb → **Test key**
+delete them, have an owner **Delete permanently** from Trash, and re-scan. A
+re-scan of an item still in Trash restores it as it was. Check Settings → Integrations → TMDb → **Test key**
 first: it now fails for a key that cannot work, where it used to pass.
 
 Setting a preferred language
@@ -191,18 +198,24 @@ time:
 
 - **"Add a TMDb API key in Settings → Integrations…"** — no credential is
   configured. Add one; the item is already filed and will fill in on a
-  **Retry cover** / **Fetch synopsis**, or delete and re-scan.
+  **Retry cover** / **Fetch synopsis**, or add the details on its edit page.
 - **"TMDb rejected the configured key."** — a credential is set and the
   provider refused it. Settings → Integrations → **Test key**. Pasting the
   wrong one of TMDb's two credential types is the usual cause.
-- **"a metadata provider is rate-limiting us right now. Re-scan later to fill
-  it in."** — nothing is broken. The provider answered with HTTP 429. Wait and
-  re-scan; the item is already filed. No provider is named because a book
-  lookup consults up to four and any subset can be starved at once.
-- **"Added with title only — <provider> returned an error. Re-scan later to
-  fill it in."** — the provider answered with a server error (HTTP 5xx).
-  Nothing is wrong with your key or the item. Wait and re-scan; the item is
-  already filed.
+- **"Added with title only — a metadata provider is rate-limiting us right
+  now. Add the details on its edit page."** — nothing is broken. The provider
+  answered with HTTP 429. The item is already filed. Add its details on the
+  edit page the card links to. No provider is named because a book lookup
+  consults up to four and any subset can be starved at once.
+- **"Added with title only — could not reach <provider>. Add the details on
+  its edit page."** — Shelf could not reach the provider at all (DNS, no
+  route, a timeout). The item is already filed. Add its details on the edit
+  page the card links to, and check the container's network if it keeps
+  happening.
+- **"Added with title only — <provider> returned an error. Add the details on
+  its edit page."** — the provider answered with a server error (HTTP 5xx).
+  Nothing is wrong with your key or the item. The item is already filed. Add
+  its details on the edit page the card links to.
 - **"the title names console hardware, so no film or game lookup was
   attempted."** — nothing to fix. The shortened title Shelf would have
   searched on is just `PlayStation` or `Nintendo`, or a brand name such as
@@ -221,10 +234,18 @@ time:
 - **"no TMDb match for this barcode."** — nothing to fix. The provider
   genuinely has no record for that title; **Find cover** or **Edit** it by
   hand. A card that lists films and asks which one is in your hand is not
-  an error: TMDb found films, but not exactly one whose title is the
-  disc's. Nothing is filed until you choose one, or choose
+  an error. TMDb found films, but Shelf could not be sure which one is the
+  disc. Several films may share the title, maybe on TMDb's next page of
+  results. TMDb may not have answered for that next page. Or the listing
+  put a publisher first (`Mill Creek - Fight Club`), and the films are for the
+  part after the dash. Nothing is filed until you choose one, or choose
   **File as "…" without details** (see
   [Scanning → Media types](user-guide/scanning.md#media-types)).
+
+A re-scan does not fill in a title-only item. The barcode is already in your
+library, so the second scan answers **Already in collection** and asks no
+provider. Use the item's edit page, or **Retry cover** and **Fetch synopsis**
+on its item page.
 
 **Games make the same distinctions.** A rejected Twitch credential used to be
 indistinguishable from a genuine miss — IGDB's search returned an empty list
@@ -509,8 +530,10 @@ request with the same 429 until it resets. Shelf does not wait one out: it
 gives up at once so a scan isn't held for about a minute per lookup.
 
 Wait for the daily reset, then **Retry Missing Covers** (Settings) or
-re-scan the barcode. For a provider with a paid tier, add a key in Settings
-to raise or remove the limit.
+re-scan the barcode. A re-scan helps only when the scan filed nothing. An item
+that was filed with its title only is already in your library, so add its
+details on its edit page instead. For a provider with a paid tier, add a key
+in Settings to raise or remove the limit.
 
 The scan card says so too now: a **Not found** card whose lookup was
 rate-limited carries "A metadata source is rate-limiting us right now — this

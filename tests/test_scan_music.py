@@ -281,6 +281,74 @@ def test_each_failure_files_title_only_with_a_named_notice_and_asks_once(
     assert row["title"] == upcitemdb.search_queries("Kind of Blue - Miles Davis")[0]
     assert _release_rows(db, row["id"]) == []
     assert mb["search_calls"] == [CODE]
+    if answer.outcome != "no_match":
+        # #253: a re-scan answers "Already in collection" and asks nobody, so
+        # the card points at the edit page instead.
+        assert "re-scan" not in resp.text.lower()
+        assert f'/item/{row["id"]}/edit' in resp.text
+
+
+# 6b — #253: no retail title and a failed MusicBrainz → the not-found card
+# names MusicBrainz and its state, files nothing, and asks once.
+_MB_FAILURES = pytest.mark.parametrize("answer, copy, logged", [
+    (provider_result.rate_limited("musicbrainz"), "MusicBrainz is rate-limiting us right now", "not_found"),
+    (provider_result.transport_failed("musicbrainz"), "Could not reach MusicBrainz", "error"),
+    (provider_result.transport_failed("musicbrainz", status=503), "MusicBrainz returned an error", "error"),
+], ids=["quota", "offline", "unavailable"])
+
+_MB_FAILURE_COPY = ("MusicBrainz is rate-limiting", "Could not reach MusicBrainz",
+                    "MusicBrainz returned an error")
+
+
+@_MB_FAILURES
+@pytest.mark.parametrize("hint", ["cd", "auto"])
+def test_no_title_and_a_failed_musicbrainz_renders_a_not_found_card_naming_it(
+    editor_client, db, mb, upc, hint, answer, copy, logged
+):
+    mb["search"] = answer
+    upc["title"] = None
+
+    resp = _scan(editor_client, hint)
+
+    assert resp.status_code == 200
+    assert 'data-scan-status="not_found"' in resp.text
+    assert copy in resp.text
+    assert "this may not be a genuine miss" in resp.text
+    assert "HX-Trigger" not in resp.headers  # G62
+    assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 0
+    assert mb["search_calls"] == [CODE]
+    results = [r["result"] for r in db.execute("SELECT result FROM scan_log WHERE isbn = ?", (KEY,))]
+    assert results == [logged]
+
+
+def test_no_title_and_a_clean_musicbrainz_miss_keeps_todays_not_found_card(
+    editor_client, db, mb, upc, monkeypatch
+):
+    """Today's card is the film path's: the music router hands back `None`.
+
+    A MusicBrainz card with no state renders the same words, so the copy
+    alone cannot tell the two apart — the spy on the fall-through can.
+    """
+    from app.routers import items_film_scan
+
+    mb["search"] = provider_result.no_match("musicbrainz")
+    upc["title"] = None
+    real_scan_film, film_calls = items_film_scan.scan_film, []
+
+    async def _spy(*args, **kwargs):
+        film_calls.append(kwargs.get("upc_norm"))
+        return await real_scan_film(*args, **kwargs)
+
+    monkeypatch.setattr(items_film_scan, "scan_film", _spy)
+
+    resp = _scan(editor_client, "cd")
+
+    assert resp.status_code == 200
+    assert 'data-scan-status="not_found"' in resp.text
+    for line in _MB_FAILURE_COPY:
+        assert line not in resp.text
+    assert film_calls == [KEY]
+    assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 0
 
 
 # 7

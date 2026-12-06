@@ -50,8 +50,11 @@ ENRICH_STATES = (
 # `fragments/scan_result.html` is two cards, not one, and their arm sets differ.
 # A state with no arm in the branch that was reached renders *nothing* —
 # silently. The template's own comments argue each omission; these tuples are
-# what a test can check. G65.
-NOT_FOUND_ARMS: tuple[str, ...] = ("rejected", "quota", "unavailable")
+# what a test can check. G65. `offline` reaches the not-found card from one
+# branch, `items_music_scan._provider_miss_card` (MusicBrainz unreachable for a
+# barcode with no retail title, #253), and that arm renders only under the
+# flag that helper sets.
+NOT_FOUND_ARMS: tuple[str, ...] = ("rejected", "quota", "offline", "unavailable")
 RESULT_CARD_ARMS: tuple[str, ...] = ENRICH_STATES
 
 # How each `ProviderResult.provider` identifier is spelled on the card. The
@@ -160,6 +163,9 @@ def not_found_status(
     provider that answered with a server error (`unavailable`) all mean the
     miss may not be a real one, which is the whole reason these branches carry
     a notice. `offline` and `unavailable` therefore pass straight through.
+    Most branches that call this have already sent `offline` to the
+    connectivity card; `items_music_scan._provider_miss_card` is the one that
+    renders it on the not-found card, for an unreachable MusicBrainz (#253).
     """
     state = enrich_status(result, has_provider=has_provider)
     return None if state == "no_match" else state

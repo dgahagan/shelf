@@ -721,8 +721,9 @@ columns on your phone leaves the desktop alone.
 DVDs and video games you scanned before this release were filed with a bare
 title and no synopsis, year or cover. **They are not rewritten in place** —
 rewriting a record you may since have edited by hand would be the wrong
-default — so delete and re-scan the ones you want filled in. New scans pick up
-the metadata on their own.
+default. To fill one in, delete it, have an owner **Delete permanently** from
+Trash, and re-scan it: a re-scan of an item still in Trash restores it as it
+was. New scans pick up the metadata on their own.
 
 This release also fixes a credential that was being written to the container
 log (your Twitch client secret on every IGDB token refresh, your TMDb key on

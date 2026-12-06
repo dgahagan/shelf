@@ -10,7 +10,14 @@ year (see [Wrap-ups](#wrap-ups)). The page shows:
   watched · played; a part with nothing in it is left out
 - **Books read per year** — finished books by year, from status dates. Only
   books, audiobooks, ebooks, comics and manga count here; a finished film,
-  game, album or magazine does not
+  game, album or magazine does not. Only your own reading counts
+- **Books read per month** — finished books in each of the last 12 months,
+  ending with this month. A month with nothing finished shows as zero. Above
+  the chart, a line gives how many books you finished in those 12 months and
+  the average per month. The same media types count as in the year chart.
+  Only your own reading counts: another member sees theirs. With nothing
+  finished in the 12 months, the card says "No books finished in the last 12
+  months"
 - **Your ratings** — how many items you have rated at each half-star, from
   ½ to 5, across every media type. Only your own ratings count: another
   member sees theirs

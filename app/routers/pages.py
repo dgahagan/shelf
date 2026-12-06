@@ -498,9 +498,40 @@ def _today() -> date:
     return date.today()
 
 
+def _month_abbr(month: int) -> str:
+    """Short month name for a chart label, translated at request time (G154)."""
+    names = (
+        i18n.pgettext("month abbreviation", "Jan"),
+        i18n.pgettext("month abbreviation", "Feb"),
+        i18n.pgettext("month abbreviation", "Mar"),
+        i18n.pgettext("month abbreviation", "Apr"),
+        i18n.pgettext("month abbreviation", "May"),
+        i18n.pgettext("month abbreviation", "Jun"),
+        i18n.pgettext("month abbreviation", "Jul"),
+        i18n.pgettext("month abbreviation", "Aug"),
+        i18n.pgettext("month abbreviation", "Sep"),
+        i18n.pgettext("month abbreviation", "Oct"),
+        i18n.pgettext("month abbreviation", "Nov"),
+        i18n.pgettext("month abbreviation", "Dec"),
+    )
+    return names[month - 1]
+
+
+def _last_12_month_keys(today: date) -> list[str]:
+    """The 12 `YYYY-MM` keys ending with today's month, oldest first."""
+    keys = []
+    for back in range(11, -1, -1):
+        total = today.year * 12 + (today.month - 1) - back
+        keys.append(f"{total // 12:04d}-{total % 12 + 1:02d}")
+    return keys
+
+
 @router.get("/stats")
 async def stats(request: Request, _=Depends(require_role("viewer")),
                 __=Depends(require_feature("stats"))):
+    today = _today()
+    current_year = str(today.year)
+    month_keys = _last_12_month_keys(today)
     with get_db() as db:
         by_type = db.execute(
             "SELECT media_type, COUNT(*) as c FROM items_live GROUP BY media_type ORDER BY c DESC"
@@ -536,6 +567,16 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
             "WHERE reading_status = 'read' AND date_finished IS NOT NULL "
             "GROUP BY y, media_type ORDER BY y"
         ).fetchall()
+        read_by_month = db.execute(
+            "SELECT substr(date_finished, 1, 7) AS m, COUNT(*) AS c "
+            "FROM items_live "
+            "WHERE reading_status = 'read' "
+            "AND date_finished IS NOT NULL "
+            "AND media_type IN (" + ",".join("?" for _ in BOOK_MEDIA_TYPES) + ") "
+            "AND substr(date_finished, 1, 7) BETWEEN ? AND ? "
+            "GROUP BY m ORDER BY m",
+            (*BOOK_MEDIA_TYPES, month_keys[0], month_keys[-1]),
+        ).fetchall()
         rating_rows = db.execute(
             "SELECT rating, COUNT(*) AS c FROM items_live WHERE rating IS NOT NULL GROUP BY rating"
         ).fetchall()
@@ -554,9 +595,6 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
         # The valuation concerns what you own (#125) — owned = 1.
         current_value = collection_value.owned_total(db)
 
-    today = _today()
-    current_year = str(today.year)
-
     by_key: dict[str, dict[str, int]] = {}
     book_by_year: dict[str, int] = {}
     for r in read_by_year:
@@ -572,6 +610,14 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
         for k, labels in (("read", READ_LABELS), ("watch", WATCH_LABELS), ("play", PLAY_LABELS))
     ]
     finished_this_year = [(n, word) for n, word in finished_this_year if n > 0]
+
+    # Zero-filled from the 12 keys, so a month with nothing finished keeps its
+    # column; a partial date ("2025") passes the BETWEEN but matches no key, so
+    # it is in neither the bars nor the figures.
+    month_counts = {r["m"]: r["c"] for r in read_by_month}
+    read_month_pairs = [(_month_abbr(int(k[5:])), month_counts.get(k, 0)) for k in month_keys]
+    read_month_count = sum(v for _, v in read_month_pairs)
+    read_month_avg = round(read_month_count / 12, 1)
 
     running = 0
     growth_pairs = []
@@ -609,6 +655,11 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
         if len(valuation_pairs) >= 2 else None
     )
 
+    chart_read_month = charts.column_chart(
+        read_month_pairs,
+        empty_message=i18n.gettext("No books finished in the last 12 months"),
+    )
+
     return request.app.state.templates.TemplateResponse(
         request,
         "stats.html",
@@ -626,6 +677,9 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
             "current_year": current_year,
             "current_value": current_value,
             "chart_read": chart_read,
+            "chart_read_month": chart_read_month,
+            "read_month_count": read_month_count,
+            "read_month_avg": read_month_avg,
             "chart_rating": chart_rating,
             "chart_growth": chart_growth,
             "chart_authors": chart_authors,

@@ -829,7 +829,8 @@ list Hardcover returned, as JSON with no status labels. Labels are computed
 on render against the viewer's own scope, through
 `app/services/series_completeness.py` — one classifier serves the check route
 and the series page, so they cannot disagree. `hc_books` is a cache and is
-deliberately not archived; a failed lookup never overwrites it), `reading_log` (with `user_id`, whose entry it is, `ON DELETE
+deliberately not archived; a failed lookup never overwrites it, and a check
+whose series was removed during the Hardcover call stores nothing), `reading_log` (with `user_id`, whose entry it is, `ON DELETE
 CASCADE`), `user_item_state` (one user's `reading_status`, `date_started`,
 `date_finished`, `hardcover_user_book_id` and `rating` for one item, keyed
 `(user_id, item_id)`, both `ON DELETE CASCADE`; the same five columns on
@@ -1745,7 +1746,8 @@ A retail title is not a search query —
 `Goodfellas [DVD]  Feature Thriller Drama …` matches nothing — so the same
 module normalises it (format tags, platform suffixes, edition noise) and
 builds a short **ladder** of progressively shorter queries, tried in order
-until a provider answers. Only the film path climbs that ladder. The game path
+until a provider answers (the film path can then send up to two follow-up
+requests, below). Only the film path climbs that ladder. The game path
 sends at most two queries (`upcitemdb.game_queries`: the title field, and the
 field with brand, platform and "game" words removed) and no shortened rung. It
 asks IGDB for up to ten candidates per query, filtered by platform alone when
@@ -1763,10 +1765,17 @@ everything that files like a film to `routers/items_film_scan.py`
 no-provider types and the TMDb ladder. Its rungs are
 `upcitemdb.film_queries`: `search_queries` over the retail title's first
 field (split on `_FIELD_BREAK`, as `game_title_fields` does), because listings
-append genre words after a double space. The ladder is
+append genre words after a double space. When the cleaned first field has a
+spaced dash (`' - '` or `' – '`, never `:` or `' / '`), `film_queries` appends a
+**tail rung** last: the text after the first dash
+(`upcitemdb.film_head_and_tail`; `Fight Club` in `Mill Creek - Fight Club`,
+where listings put a publisher first, #259). It is film-only — games and music
+share `search_queries` and never see it — and it is not subject to the
+`MIN_SOLO_WORD` floor, because nothing it finds can be filed on it alone (see
+the union below). The ladder is
 `title_lookup.film_ladder`. It asks `tmdb.search_movies` for each rung's whole
-first page and stops at the **first rung with results**, whether or not any of
-them agrees. `title_lookup.select_film` then applies
+first page and stops climbing at the **first rung with results**, whether or
+not any of them agrees. `title_lookup.select_film` then applies
 `title_match.film_title_agrees`, which compares each candidate with
 `queries[0]`, the whole cleaned title, **never the rung that answered**: a
 short rung can be another film's whole title (`The Matrix` is a rung of `The
@@ -1779,7 +1788,44 @@ when any candidate's whole title is equal (`film_title_equal`), only those
 count, so `Goodfellas` does not tie with *GoodFellas: Behind Closed Doors*.
 Exactly one agreeing film is filed; several agreeing films are narrowed by a
 single bracketed year on the raw retail title (`(2004)`), read before
-`clean_title` strips brackets. Anything else renders the `film_choice` card
+`clean_title` strips brackets.
+
+Two follow-up requests can run after the climb stops, each at most once per
+scan, each through `tmdb.search_movies` and so paced by `outbound.fetch` like
+the rungs (+1 TMDb request each, on top of the rungs):
+
+- **Head-rung union (#259).** The *head* is the text before the whole title's
+  first spaced dash (`film_head_and_tail`), not rung 2: rung 2 also splits on
+  `:` and `' / '`, so for `Foo: Bar - Baz` rung 2 is `Foo`, the head is
+  `Foo: Bar`, and the union fires only if the first rung with results is the
+  one equal to the head (there, rung 3, and only after `Foo` found nothing). When the answering rung is the head, no film is picked, and
+  the tail has not been sent, the tail is searched and `select_film` re-runs
+  over the head's films then the tail's, deduplicated by `tmdb_id`
+  (`title_lookup._union`; a film with no id is always kept). The union is
+  **choice-only**: its films are ranked and *offered* on the choice card, and
+  none is filed, not even a tail film that agrees with the whole title
+  (`Mill Creek: Fight Club`), because the head already left the scan
+  undecided (`G46`). A tail reached as an ordinary rung, every earlier rung
+  having missed, still files an agreeing film (#252). A tail search that is
+  not a non-empty `found` leaves the head's choices.
+- **Page-2 confirmation (#256).** When there is a pick and its rung reported
+  `total_pages > 1`, page 2 of that rung is fetched and `select_film` re-runs
+  over page 1 plus page 2. A second agreeing film turns the pick into a choice
+  unless the bracketed year decides. Page 2 can confirm the pick but not
+  replace it: a pick that is not page 1's stands only when a unique bracketed
+  year chose it (`_year_decides`), so a page-2 exact title beside a page-1
+  subtitle match is a choice. `total_pages` reaches the ladder through
+  `search_movies`' `on_total_pages` callback, beside the list payload rather
+  than inside it (`G45`); a search that never reports it reads as one page.
+  Page 2 `no_match` or empty keeps the pick; `search_movies` also reports an
+  unreadable 200 body as `no_match`, so that keeps it too. Page 2 `rejected`,
+  `rate_limited`, `transport_failed` or raising **drops the pick** and renders
+  the choices from before the request: an unconfirmed pick is a doubtful one
+  (`G46`).
+
+In both cases `FilmMatch.result` stays the answering rung's page-1 record, so
+the card's `enrich_status` does not change. Anything else renders the
+`film_choice` card
 (`fragments/dvd_search_results.html` with `from_scan`) and files nothing,
 for the same reason the music path's choice card does (`G46`, `G74`). The
 card lists agreeing films first, and its last button files `queries[0]` with
@@ -1803,7 +1849,10 @@ an empty result set, and files the item title-only rather than silently. On both
 ladder stops at the first rung that reports a rejection, a rate limit or a
 transport failure instead of trying a shorter query — the same credential
 cannot answer differently on a shorter phrasing of the same request, and a
-host that just timed out costs another round trip per retry.
+host that just timed out costs another round trip per retry. The film path's
+two follow-up requests do not stop or re-route anything when they fail: a
+failed tail search leaves the head's choices, and a failed page 2 leaves no
+pick, as described above.
 
 **Covers** (`services/covers.py`) cascade: Open Library → Hardcover → DNB →
 Amazon → Google Books → PORBASE (Portuguese ISBNs only, last resort) → IGDB, with manual upload, a pasted image URL

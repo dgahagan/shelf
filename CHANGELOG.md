@@ -6,6 +6,87 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.113.0] - 2026-12-06
+
+This release finishes off rough edges left by the last few features, and adds
+one chart. Scanning a film sold under a budget label's name now finds the film.
+A scan that could only file a title now tells you where to add the details.
+Shelf Fill no longer shows another shelf's counts after a slow pick. Hardcover
+is asked only about book series. Stats gains a books-read-per-month chart,
+based on work by @UltraViolet33.
+
+### Added
+
+- **Stats shows books read per month.** A new chart sits after Books Read per
+  Year and covers the last 12 months, ending with this month. A month with
+  nothing finished shows as zero. Above the chart, the card gives how many
+  books you finished in those 12 months and the average per month. The figures
+  use the last 12 months rather than your whole history, so one book finished
+  years ago does not drag the average down. Only your own reading counts.
+  Based on work by [@UltraViolet33](https://github.com/UltraViolet33)
+  ([#180](https://github.com/dgahagan/shelf/issues/180)).
+
+### Changed
+
+- **A disc listed as "Publisher - Title" now offers the film itself.** Some
+  budget labels list a disc as, for example, "Mill Creek - Fight Club". The
+  scan used to search only "Mill Creek" and never showed *Fight Club*. It now
+  also searches the part after the dash and adds those films to the choice
+  card. It still files nothing until you pick
+  ([#259](https://github.com/dgahagan/shelf/issues/259)).
+- **A scanned film is checked against TMDb's next page before it is filed.**
+  When TMDb has more than one page of results, Shelf reads page 2 first. If
+  page 2 has a second film with the same title, or TMDb does not answer for
+  it, the scan asks instead of filing
+  ([#256](https://github.com/dgahagan/shelf/issues/256)).
+- **A title-only scan card now points to the item's edit page.** When a
+  provider was rate-limited, unreachable or failing, the scan files the item
+  under its retail title. The card used to say "Re-scan later", but a re-scan
+  only answers "Already in collection". It now links to the edit page, where
+  you can add the details
+  ([#253](https://github.com/dgahagan/shelf/issues/253)).
+- **A CD whose barcode has no title, scanned while MusicBrainz is failing,
+  now says so.** The Not found card names MusicBrainz and whether it was
+  rate-limiting, unreachable or returning errors. So you know the miss may
+  not be genuine, and you can try again later
+  ([#253](https://github.com/dgahagan/shelf/issues/253)).
+- **Check completeness and Watch are offered only for book series.** A
+  series counts as a book series when it has at least one book, audiobook,
+  ebook, comic or manga. A franchise of games alone used to be checked against
+  Hardcover, a book database. It now shows neither button, and Watch all
+  complete series skips it. A series that is already watched keeps its toggle,
+  so you can still stop the watch
+  ([#263](https://github.com/dgahagan/shelf/issues/263)).
+
+### Fixed
+
+- **Long film titles on the scan's choice card wrap instead of being cut
+  off**, and hovering shows the whole title, so two films with a shared long
+  prefix no longer look the same
+  ([#258](https://github.com/dgahagan/shelf/issues/258)).
+- **A MusicBrainz release with repeated or missing disc or track numbers
+  now saves.** It used to fail with a server error. Shelf keeps each usable
+  number and gives a missing or repeated one the next free number
+  ([#254](https://github.com/dgahagan/shelf/issues/254)).
+- **Shelf Fill says when it filed an item but could not finish shelving it in
+  order.** It used to show an error card, although the item had been filed.
+  The card now says "placement incomplete" and gives the reason. Scan the item
+  again on the right shelf to finish placing it
+  ([#255](https://github.com/dgahagan/shelf/issues/255)).
+- **A slow Shelf Fill pick no longer shows another shelf's summary.** If you
+  changed shelves while a disc pick was still saving, the panel could show the
+  old shelf's counts. Clearing the shelf picker now empties the panel instead
+  of leaving the old summary
+  ([#255](https://github.com/dgahagan/shelf/issues/255)).
+- **A completeness check that finishes after you remove a series no longer
+  brings its counts back.** If you used Remove all books while a check was
+  still waiting on Hardcover, the late answer used to be saved anyway. A new
+  series with the same name then showed the old counts
+  ([#262](https://github.com/dgahagan/shelf/issues/262)).
+- **A damaged stored Hardcover list no longer breaks the series page.** The
+  page now shows the series as not yet checked, and the next check replaces
+  the list ([#262](https://github.com/dgahagan/shelf/issues/262)).
+
 ## [0.112.0] - 2026-12-06
 
 Home showed what you own and what you added last, but not what you are in the
@@ -7506,6 +7587,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.113.0]: https://github.com/dgahagan/shelf/releases/tag/v0.113.0
 [0.112.0]: https://github.com/dgahagan/shelf/releases/tag/v0.112.0
 [0.111.0]: https://github.com/dgahagan/shelf/releases/tag/v0.111.0
 [0.110.0]: https://github.com/dgahagan/shelf/releases/tag/v0.110.0

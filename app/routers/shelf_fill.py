@@ -1,5 +1,8 @@
 """Rapidly place scanned physical copies into a selected Shelf location."""
 
+import logging
+import sqlite3
+
 from fastapi import APIRouter, Depends, Form, Request
 
 from app import i18n
@@ -13,6 +16,7 @@ from app.services import upc as upc_svc
 from app.services.item_write import update_item_fields
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 def _location(db, location_id: int):
@@ -362,18 +366,61 @@ async def shelf_fill_scan(
     return _place_and_render(request, response, raw, location_id)
 
 
+def _render_unplaced(request, context, reason, location_id):
+    """The card for an item that was filed but whose shelf position was not saved.
+
+    The scan funnel already wrote the chosen location to the item and its
+    primary copy (G118), so the item is on the shelf; only the position in
+    the shelf's order is missing. The shelf's summary rides along when it can
+    still be read, after the placement transaction rolled back.
+    """
+    summary = None
+    location_name = ""
+    try:
+        with get_db() as db:
+            location_name = _location(db, location_id)["name"]
+            summary = _shelf_summary(db, location_id)
+    except (ValueError, sqlite3.Error):
+        summary = None
+    return request.app.state.templates.TemplateResponse(
+        request,
+        "fragments/shelf_fill_unplaced.html",
+        {**context, "reason": reason, "summary": summary,
+         "location_id": location_id, "location_name": location_name,
+         "render_oob_summary": summary is not None},
+    )
+
+
 def _place_and_render(request, response, raw, location_id):
     """Place a filed item and render Shelf Fill's card; else `response` as is."""
     context = getattr(response, "context", None) or {}
     item_id = context.get("item_id")
     status = context.get("status")
     if item_id and status in {"added", "duplicate", "restored", "promoted"}:
+        # Placement is a second transaction: the scan funnel committed the item
+        # (with its location) before this block runs, so a failure here leaves
+        # a filed item whose position is unsaved. A fresh status says so instead
+        # of reading as a failure to file. One transaction was rejected (design
+        # #255a, G118); revisit if the filing funnel ever takes a caller's
+        # connection.
         try:
             with get_db() as db:
                 placed = _place_item(db, int(item_id), location_id)
                 note = items_scan_modes._stayed_behind_note(db, placed["item_id"])
-        except ValueError as exc:
-            return _render_error(request, raw, str(exc))
+        except (ValueError, sqlite3.Error) as exc:
+            if status == "duplicate":
+                if isinstance(exc, ValueError):
+                    return _render_error(request, raw, str(exc))
+                raise
+            logger.warning(
+                "Shelf Fill filed item %s but could not place it: %s",
+                item_id, type(exc).__name__,
+            )
+            reason = (
+                str(exc) if isinstance(exc, ValueError)
+                else i18n.gettext("Shelf could not save its place on the shelf.")
+            )
+            return _render_unplaced(request, context, reason, location_id)
         if status == "promoted":
             placed["was_wishlist"] = True
         return _render_result(request, placed, newly_added=status == "added",

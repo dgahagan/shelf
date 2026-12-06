@@ -335,6 +335,25 @@ def test_summary_endpoint_answers_for_a_chosen_shelf(editor_client, db):
     assert 'hx-swap-oob' not in resp.text
 
 
+def test_summary_carries_its_shelf_id_so_a_late_one_can_be_refused(editor_client, db):
+    # shelf-fill.js compares data-location-id with the picker (#255): both the
+    # directly loaded summary and the out-of-band one a placing scan returns
+    # must name the shelf they describe.
+    shelf = location_svc.create_location(db, "Tagged")
+    item_id = _item(db, title="Tagged Item")
+    db.commit()
+
+    loaded = editor_client.get(f"/api/shelf-fill/summary?location_id={shelf}")
+    assert f'data-location-id="{shelf}"' in loaded.text
+
+    placed = editor_client.post(
+        "/api/shelf-fill/place", data={"item_id": item_id, "location_id": shelf}
+    )
+    tag = re.search(r'<div id="shelf-fill-summary"[^>]*>', placed.text)
+    assert tag and 'hx-swap-oob="true"' in tag.group(0)
+    assert f'data-location-id="{shelf}"' in tag.group(0)
+
+
 def test_summary_endpoint_handles_no_selection_and_a_deleted_shelf(editor_client, db):
     empty = editor_client.get("/api/shelf-fill/summary?location_id=0")
     assert empty.status_code == 200

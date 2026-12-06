@@ -1,4 +1,5 @@
 """The series list — one query for the /series page and the v1 API."""
+from app.config import BOOK_MEDIA_TYPES
 from app.services import lists, series_number
 
 
@@ -31,6 +32,9 @@ def series_list(db, *, name: str | None = None, q: str | None = None) -> list[di
     treats `%`/`_` as wildcards. A blank `name` or `q` counts as absent. Both
     callers, the /series page and the v1 API (`api_v1.py:618`, which
     deliberately takes no filter), keep the default and see every series.
+
+    Each entry carries `book_family`: True when any of its items has a media
+    type in `BOOK_MEDIA_TYPES`. The card offers Check and Watch only then (#263).
     """
     name = (name or "").strip() or None
     q = (q or "").strip() or None
@@ -106,6 +110,7 @@ def series_list(db, *, name: str | None = None, q: str | None = None) -> list[di
         entry["hc_missing"] = meta["hc_missing"] if meta else None
         entry["hc_checked_at"] = meta["hc_checked_at"] if meta else None
         key = entry["name"].casefold()
+        entry["book_family"] = any(i["media_type"] in BOOK_MEDIA_TYPES for i in entry["items"])
         entry["watched"] = key in watches
         entry["watch_state"] = watches.get(key) or ""
 

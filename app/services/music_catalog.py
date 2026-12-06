@@ -18,8 +18,41 @@ def _now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
+_MAX_POSITION = 2**31  # above this a position is treated as malformed and renumbered
+
+
+def _assign_positions(given) -> list[int]:
+    """One unique 1-based position per entry, keeping the given ones when free.
+
+    A usable position is a positive int (or digit string) not already taken. A
+    missing, malformed or repeated one takes the next free position: the
+    highest used so far + 1.
+    """
+    used: set[int] = set()
+    out: list[int] = []
+    for value in given:
+        position = None
+        if isinstance(value, bool):
+            pass
+        elif isinstance(value, int):
+            position = value
+        elif isinstance(value, str) and value.strip().isdecimal():
+            text = value.strip()
+            # A longer run is past the cap anyway, and int() refuses a very long one.
+            position = int(text) if len(text) <= 10 else None
+        if position is None or not 1 <= position <= _MAX_POSITION or position in used:
+            position = (max(used) if used else 0) + 1
+        used.add(position)
+        out.append(position)
+    return out
+
+
 def save_release(db, item_id: int, release: dict) -> None:
-    """Upsert release metadata and replace its provider-owned media/track tree."""
+    """Upsert release metadata and replace its provider-owned media/track tree.
+
+    A missing or repeated medium or track position takes the next free one
+    (#254), so malformed provider data saves rather than raising.
+    """
     db.execute(
         """
         INSERT INTO music_releases (
@@ -69,7 +102,9 @@ def save_release(db, item_id: int, release: dict) -> None:
     # MusicBrainz owns this hierarchy. Replacing it is safer than diffing a
     # provider tracklist whose tracks may have been inserted or reordered.
     db.execute("DELETE FROM music_media WHERE item_id = ?", (item_id,))
-    for medium_index, medium in enumerate(release.get("media") or [], start=1):
+    media = release.get("media") or []
+    medium_positions = _assign_positions([m.get("position") for m in media])
+    for medium, medium_position in zip(media, medium_positions):
         cursor = db.execute(
             """
             INSERT INTO music_media (item_id, position, format, title, track_count)
@@ -77,14 +112,16 @@ def save_release(db, item_id: int, release: dict) -> None:
             """,
             (
                 item_id,
-                medium.get("position") or medium_index,
+                medium_position,
                 medium.get("format"),
                 medium.get("title"),
                 medium.get("track_count"),
             ),
         )
         medium_id = cursor.lastrowid
-        for track_index, track in enumerate(medium.get("tracks") or [], start=1):
+        tracks = medium.get("tracks") or []
+        track_positions = _assign_positions([t.get("position") for t in tracks])
+        for track, track_position in zip(tracks, track_positions):
             db.execute(
                 """
                 INSERT INTO music_tracks (
@@ -94,7 +131,7 @@ def save_release(db, item_id: int, release: dict) -> None:
                 """,
                 (
                     medium_id,
-                    track.get("position") or track_index,
+                    track_position,
                     track.get("number"),
                     track.get("title") or "Untitled",
                     track.get("artist_credit"),

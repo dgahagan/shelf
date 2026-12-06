@@ -68,6 +68,9 @@ _NOISE = re.compile(
     re.IGNORECASE,
 )
 _SEGMENT_BREAK = re.compile(r":|\s+-\s+|\s+–\s+|\s+/\s+")
+# A dash only: ':' and ' / ' separate a subtitle or a second title, not a
+# publisher, so the film-only tail rung does not split on them.
+_TAIL_BREAK = re.compile(r"\s+[-–]\s+")
 
 _LEADING_ARTICLES = {"the", "a", "an"}
 
@@ -150,15 +153,44 @@ def search_queries(raw: str) -> list[str]:
 _FIELD_BREAK = re.compile(r"\s{2,}|\s\|\s")
 
 
+def film_head_and_tail(base: str) -> tuple[str, str | None]:
+    """Split a **cleaned** film title at its first spaced dash into `(head, tail)`.
+
+    `head` is the text before the dash (the publisher in a publisher prefix),
+    `tail` the text after it, or `None` when there is no spaced ' - ' / ' – '
+    or either side is empty. Film-only: games and music share `search_queries`
+    and do not use the tail. #259: in "Mill Creek - Fight Club" the head is
+    "Mill Creek" and the tail "Fight Club", the film.
+    """
+    parts = _TAIL_BREAK.split(base or "", maxsplit=1)
+    if len(parts) < 2:
+        return base or "", None
+    head, tail = parts[0].strip(_EDGE_PUNCT), parts[1].strip(_EDGE_PUNCT)
+    return head, (tail or None) if head else None
+
+
 def film_queries(raw: str) -> list[str]:
-    """`search_queries` over a retail film title's **first field** only.
+    """`search_queries` over a retail film title's **first field** only, plus a tail rung.
 
     Listings append genre words after a double space ("Goodfellas [DVD]  Feature
     Thriller Drama  Action"); the film's whole-title agreement (#252) must
     judge the title, not the genre list. The same split #191's
     `game_title_fields` makes for games.
+
+    When the title has a spaced dash, the segment after it is appended as a
+    last rung (#259: "Mill Creek - Fight Club" -> ... , "Fight Club"), unless
+    it is already in the ladder. It is a search rung only: the agreement target
+    stays `queries[0]` (G46). `title_lookup.film_ladder` is what makes the rung
+    useful, by searching it when the head's films do not agree.
     """
-    return search_queries(_FIELD_BREAK.split((raw or "").strip())[0])
+    first_field = _FIELD_BREAK.split((raw or "").strip())[0]
+    ladder = search_queries(first_field)
+    base = clean_title(first_field)
+    _, tail = film_head_and_tail(base)
+    if tail and tail not in ladder:
+        ladder.append(tail)
+    return ladder
+
 
 # Console names, anywhere in a title. Ported verbatim from the probe's PLAT.
 _GAME_PLATFORM_WORDS = re.compile(

@@ -32,7 +32,12 @@ shortcut goes too.
 ## With Hardcover connected
 
 Hardcover knows how many books a series has. **Check completeness** compares your
-shelf against Hardcover's list. On the Series page, the volumes you don't own
+shelf against Hardcover's list.
+Hardcover is a book database, so the check is offered only for a book
+series. That is a series with at least one book, audiobook, ebook, comic or
+manga in it. A series of games alone has no **Check completeness** button. A
+franchise with both games and novels keeps the button, and Hardcover's list
+then covers its books. On the Series page, the volumes you don't own
 then appear under the card, each with a **+ Wishlist** button. On a
 [series' own page](#a-series-own-page) they show without a click, from the
 list the last check stored. This is the feature that turns a wishlist into a
@@ -67,6 +72,8 @@ the last check until you press **Refresh**.
 
 - **Refresh** asks Hardcover again and stores the new list. The button reads
   **Check completeness** while no list is stored.
+- The button shows only for a book series, as on the card. A series of games
+  alone has no button, but a list stored by an earlier check still shows.
 - A series checked before the upgrade that added this page shows its counts
   but no list. Press **Check completeness** once to fill it in.
 - Without Hardcover connected, a stored list still shows, but there is no
@@ -84,13 +91,18 @@ name. When you remove all its books, you land on the Series list.
 With Hardcover connected and **Release radar** on (Settings → Features), Shelf
 can tell you when a new book in a series is announced.
 
-- **Watch for new volumes** — a button on each series card (members and owners). It reads
-  **Watching** once the series is watched; press it again to stop. Viewers see
-  a **Watching** badge instead.
+- **Watch for new volumes** — a button on each book series card (members
+  and owners). A book series has at least one book, audiobook, ebook, comic
+  or manga in it. It reads **Watching** once the series is watched; press it
+  again to stop. Viewers see a **Watching** badge instead.
+- A series of games alone has no **Watch for new volumes** button. If such a
+  series was watched before, its button still reads **Watching**, and
+  pressing it stops the watch.
 - **Watch all complete series** — a button in the Series page header that
   watches every series whose last **Check completeness** found nothing
   missing. A series that has never been checked is not included, so run the
-  check first. Nothing is watched automatically.
+  check first. A series with no books in it is skipped. Nothing is watched
+  automatically.
 - **Not found on Hardcover** — shown under a watched series' name when
   Hardcover has no series by that name. Rename the series to Hardcover's
   spelling to fix it.

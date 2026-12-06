@@ -46,6 +46,16 @@
         <h2 class="text-lg font-semibold mb-3">{{ _('Books Read per Year') }}</h2>
         {{ chart_read|safe }}
     </div>
+    <div class="bg-shelf-card border border-shelf-border rounded-lg p-5"
+        data-testid="chart-read-month">
+        <h2 class="text-lg font-semibold mb-3">{{ _('Books Read per Month') }}</h2>
+        {% if read_month_count %}
+        <p class="text-sm text-shelf-muted mb-3" data-testid="stats-read-month-figures">
+            {{ ngettext('%(num)s book in the last 12 months', '%(num)s books in the last 12 months', read_month_count) }} &middot; {{ _('%(avg)s a month on average', avg='%.1f'|format(read_month_avg)) }}
+        </p>
+        {% endif %}
+        {{ chart_read_month|safe }}
+    </div>
     <div class="bg-shelf-card border border-shelf-border rounded-lg p-5" data-testid="chart-rating">
         <h2 class="text-lg font-semibold mb-3">{{ _('Your Ratings') }}</h2>
         {{ chart_rating|safe }}

@@ -230,6 +230,43 @@ def select_film(
     return pick, choices
 
 
+def _year_decides(pick: dict, films: list[dict], whole_title: str, raw_title: str) -> bool:
+    """Pure. True when `raw_title`'s one bracketed year singles out `pick` (C2).
+
+    That is: the raw title carries exactly one bracketed year, `pick` has it,
+    and no other film in `films` that agrees with `whole_title` has it.
+    """
+    years = _BRACKET_YEAR.findall(upcitemdb._STARRED.sub(" ", raw_title or ""))
+    if len(years) != 1 or pick.get("publish_year") != int(years[0]):
+        return False
+    same = [r for r in films if r.get("publish_year") == int(years[0])
+            and title_match.film_title_agrees(r.get("title"), whole_title)]
+    return len(same) == 1 and same[0] is pick
+
+
+def _union(first: list[dict], second: list[dict]) -> list[dict]:
+    """Pure. `first`, then each film of `second` not already in it (#259, #256).
+
+    Deduplicated by `tmdb_id`, `first`'s copy kept. A film with no `tmdb_id`
+    is always kept: two id-less films are never the same film by default.
+    """
+    seen = {f.get("tmdb_id") for f in first if f.get("tmdb_id") is not None}
+    merged = list(first)
+    for film in second:
+        tmdb_id = film.get("tmdb_id")
+        if tmdb_id is not None:
+            if tmdb_id in seen:
+                continue
+            seen.add(tmdb_id)
+        merged.append(film)
+    return merged
+
+
+# A search that failed rather than missed: it stops the ladder on a rung,
+# and leaves a page-1 pick unconfirmed on page 2 (#256).
+_FAILED = ("rejected", "rate_limited", "transport_failed")
+
+
 async def film_ladder(
     queries: list[str],
     raw_title: str,
@@ -249,24 +286,93 @@ async def film_ladder(
     the rung that answered (#252). **The payload of `result` on a hit is the
     rung's list**, unwrapped once into `pick` / `choices` here (G45). Callers
     read `pick` and `choices`, never `result.payload`. Never raises.
+
+    Two extra requests, each at most once per scan, each paced through
+    `outbound.fetch` like the rungs:
+
+    - **Tail union (#259).** When the rung that is `found` is the whole
+      title's head (`upcitemdb.film_head_and_tail`: "Mill Creek" in
+      "Mill Creek - Fight Club"), no film is picked, and the tail has not been
+      sent, the tail is searched and `select_film` ranks the head's films
+      then the tail's, deduplicated by `tmdb_id` (`_union`). The union is
+      **choice-only**: it adds rows and never files one, not even a tail
+      film equal to the whole title (G46). (A tail reached as an ordinary
+      rung, every earlier rung having missed, still picks, per #252.) A tail
+      search that is not a non-empty `found` leaves the head's choices.
+      `result` stays the head's record.
+    - **Page-2 check (#256).** When there is a pick and the rung it came from
+      reported `total_pages > 1` (through `on_total_pages`; a search that
+      never reports reads as one page), page 2 of that rung is searched and
+      `select_film` re-runs over page 1 + page 2. A second agreeing film
+      turns the pick into a choice unless the bracketed year decides. Page 2
+      may confirm the pick but not replace it: a pick that is not the page-1
+      pick stands only when a unique bracketed year chose it
+      (`_year_decides`); otherwise no pick, with the merged choices. Page 2
+      `no_match` or empty leaves the pick. Page 2 `rejected`, `rate_limited`,
+      `transport_failed` or raising leaves **no pick** and the choices from
+      before the request: an unconfirmed pick is a doubtful one (G46).
+      `result` stays the rung's page-1 record.
+
+    Every request sits in the same `try`/`except` → `transport_failed`.
     """
     whole_title = queries[0] if queries else ""
-    results = []
-    for query in queries:
+    head, tail = upcitemdb.film_head_and_tail(whole_title)
+    sent: set[str] = set()
+    total_pages: dict[str, int] = {}
+
+    async def search(query: str, page: int = 1) -> provider_result.ProviderResult:
+        kwargs: dict = {}
+        if page == 1:
+            sent.add(query)
+
+            def record(n: int, query: str = query) -> None:
+                total_pages[query] = n
+
+            kwargs["on_total_pages"] = record
+        else:
+            kwargs["page"] = page
         try:
-            result = await tmdb.search_movies(query, api_key, client, limit=None)
+            return await tmdb.search_movies(query, api_key, client, limit=None, **kwargs)
         except Exception:
             # No exc_info: an httpx error can carry the URL, and a v3 key
             # rides in its query string (G76).
             logger.debug("TMDb film rung raised for %s", query)
-            result = provider_result.transport_failed("tmdb")
+            return provider_result.transport_failed("tmdb")
+
+    results = []
+    for query in queries:
+        if query in sent:
+            continue
+        result = await search(query)
         if result.found and result.payload:
-            pick, choices = select_film(list(result.payload), whole_title, raw_title)
+            films = list(result.payload)
+            pick, choices = select_film(films, whole_title, raw_title)
+            if pick is None and query == head and tail and tail not in sent:
+                tail_result = await search(tail)
+                if tail_result.found and tail_result.payload:
+                    # Choice-only: the union ranks the rows and never files
+                    # one, even a tail film equal to the whole title (C3).
+                    _, choices = select_film(
+                        _union(films, list(tail_result.payload)), whole_title, raw_title)
+            if pick is not None and total_pages.get(query, 1) > 1:
+                page2 = await search(query, page=2)
+                if page2.outcome in _FAILED:
+                    pick = None
+                elif page2.found and page2.payload:
+                    merged = _union(films, list(page2.payload))
+                    page1_pick = pick
+                    pick, choices = select_film(merged, whole_title, raw_title)
+                    # Page 2 may confirm the pick, not replace it: another
+                    # film stands only when a unique bracketed year chose it
+                    # (C2). Otherwise both are offered.
+                    if pick is not None and pick is not page1_pick and not _year_decides(
+                            pick, merged, whole_title, raw_title):
+                        pick = None
             return FilmMatch(result=result, pick=pick, choices=choices, query=query)
         if result.found:
             # G45: a `found` carrying nothing is the miss it is.
             result = provider_result.no_match("tmdb", status=result.status)
         results.append(result)
-        if result.outcome in ("rejected", "rate_limited", "transport_failed"):
+        if result.outcome in _FAILED:
             return FilmMatch(result=result)
     return FilmMatch(result=provider_result.combine(results, provider="ladder"))

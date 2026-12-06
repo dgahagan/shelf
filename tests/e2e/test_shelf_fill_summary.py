@@ -1,0 +1,224 @@
+"""E2E: a late pick on a Shelf Fill choice card cannot overwrite another shelf's summary (#255).
+
+A film disc is scanned onto shelf A and answers with a choice card. The picker
+then moves to shelf B, and the pick is made afterwards. The pick's response
+carries A's summary out of band; shelf-fill.js must refuse it and re-fetch the
+summary of the shelf the picker is on, through the picker itself.
+
+This file boots its own server with a TMDb key (the same override as
+`test_scan_film.py`): without the key the film ladder is skipped and the disc is
+filed at once instead of offering the choice card. The disc, shelves and titles
+are invented. Each test has its own console and 5xx collectors (G168).
+"""
+import sqlite3
+import time
+
+import pytest
+from playwright.sync_api import expect
+
+from tests.e2e.conftest import _boot_server, _run_setup_wizard
+
+pytestmark = pytest.mark.e2e
+
+DISC = "434343434343"  # "Copper Meridian Sealed": two films, 1951 and 1987 (TMDb 920003)
+FILM_PICK = "form[hx-post*='/api/shelf-fill/film-pick']"
+
+
+@pytest.fixture(scope="module")
+def live_server(upc_stub):
+    with _boot_server(
+        {"TMDB_API_KEY": "0123456789abcdef0123456789abcdef"},
+        clear_env=("SHELF_I18N",), upc_stub_url=upc_stub["url"],
+    ) as server:
+        yield server
+
+
+@pytest.fixture(scope="module")
+def setup_admin(live_server, browser):
+    return _run_setup_wizard(browser, live_server["url"])
+
+
+@pytest.fixture
+def fill_page(authed_page):
+    """`authed_page` plus console-error and 5xx collectors, asserted empty at teardown (G168)."""
+    console_errors: list[str] = []
+    server_errors: list[tuple[str, int]] = []
+    authed_page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
+    authed_page.on("response", lambda r: server_errors.append((r.url, r.status)) if r.status >= 500 else None)
+    yield authed_page
+    assert console_errors == [], console_errors
+    assert server_errors == [], server_errors
+
+
+def _db(live_server):
+    return sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
+
+
+def _shelf(live_server, name: str) -> int:
+    conn = _db(live_server)
+    try:
+        cur = conn.execute("INSERT INTO locations (name) VALUES (?)", (name,))
+        conn.commit()
+        return cur.lastrowid
+    finally:
+        conn.close()
+
+
+def _filed_at(live_server) -> list[int | None]:
+    conn = _db(live_server)
+    try:
+        return [r[0] for r in conn.execute(
+            "SELECT c.location_id FROM item_copies c JOIN items i ON i.id = c.item_id "
+            "WHERE i.upc IN (?, ?)", (DISC, "0" + DISC))]
+    finally:
+        conn.close()
+
+
+def _forget_disc(live_server):
+    """The disc is filed by every test's pick; clear it so the next scan offers the choice again."""
+    conn = _db(live_server)
+    try:
+        conn.execute("PRAGMA foreign_keys = ON")  # a raw connection has it off (G149)
+        ids = [r[0] for r in conn.execute("SELECT id FROM items WHERE upc IN (?, ?)", (DISC, "0" + DISC))]
+        for item_id in ids:
+            conn.execute("DELETE FROM scan_log WHERE item_id = ?", (item_id,))  # FK without a cascade
+            conn.execute("DELETE FROM item_copies WHERE item_id = ?", (item_id,))
+            conn.execute("DELETE FROM items WHERE id = ?", (item_id,))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _summary(page):
+    return page.locator("#shelf-fill-summary")
+
+
+def _is_summary_get(r):
+    return r.request.method == "GET" and "/api/shelf-fill/summary" in r.url
+
+
+def _scan_to_choice_card(page, live_server, shelf_a: int):
+    """Open Shelf Fill on shelf A, scan the disc, and wait for the film choice card."""
+    _forget_disc(live_server)
+    page.goto(f"{live_server['url']}/shelf-fill")
+    page.wait_for_load_state("networkidle")
+    page.select_option("#shelf-fill-location", str(shelf_a))
+    expect(_summary(page)).to_have_attribute("data-location-id", str(shelf_a))
+    page.fill("#shelf-fill-barcode", DISC)
+    page.get_by_test_id("shelf-fill-submit").click()
+    card = page.locator("#shelf-fill-results .scan-result").first
+    expect(card).to_have_attribute("data-scan-status", "film_choice", timeout=20_000)
+    expect(page.locator(".htmx-added")).to_have_count(0)  # htmx has bound the card's forms (G189)
+    return card
+
+
+def _pick(card, page):
+    card.locator(FILM_PICK, has=page.locator("input[name=tmdb_id][value='920003']")) \
+        .locator("button[type=submit]").click()
+
+
+def test_a_late_pick_leaves_the_current_shelfs_summary_alone(live_server, fill_page):
+    page = fill_page
+    shelf_a = _shelf(live_server, "T4 Summary Shelf A")
+    shelf_b = _shelf(live_server, "T4 Summary Shelf B")
+    card = _scan_to_choice_card(page, live_server, shelf_a)
+
+    page.select_option("#shelf-fill-location", str(shelf_b))
+    expect(_summary(page)).to_have_attribute("data-location-id", str(shelf_b))
+    expect(_summary(page)).to_contain_text("Empty shelf")
+    expect(page.locator(".htmx-added")).to_have_count(0)
+
+    # Arm the waiter for the recovery GET before the click (G83).
+    with page.expect_response(
+        lambda r: _is_summary_get(r) and f"location_id={shelf_b}" in r.url
+    ) as refetch:
+        _pick(card, page)
+    assert refetch.value.ok
+
+    added = page.locator("#shelf-fill-results .scan-result[data-scan-status='moved']").first
+    expect(added).to_be_visible(timeout=10_000)
+    expect(added).to_contain_text("Copper Meridian")
+    expect(page.locator("#shelf-fill-summary")).to_have_count(1)
+    expect(_summary(page)).to_have_attribute("data-location-id", str(shelf_b))
+    expect(_summary(page)).to_contain_text("Empty shelf")
+    assert _filed_at(live_server) == [shelf_a]
+
+    # The item is on shelf A: choosing A in the picker shows one item.
+    page.select_option("#shelf-fill-location", str(shelf_a))
+    expect(_summary(page)).to_have_attribute("data-location-id", str(shelf_a))
+    expect(_summary(page)).to_contain_text("1 item on this shelf")
+
+
+def test_a_held_recovery_does_not_beat_a_later_shelf_choice(live_server, fill_page):
+    page = fill_page
+    shelf_a = _shelf(live_server, "T4 Hold Shelf A")
+    shelf_b = _shelf(live_server, "T4 Hold Shelf B")
+    shelf_c = _shelf(live_server, "T4 Hold Shelf C")
+    card = _scan_to_choice_card(page, live_server, shelf_a)
+    page.select_option("#shelf-fill-location", str(shelf_b))
+    expect(_summary(page)).to_have_attribute("data-location-id", str(shelf_b))
+    expect(page.locator(".htmx-added")).to_have_count(0)
+
+    held: list = []
+
+    def hold_b(route):
+        if f"location_id={shelf_b}" in route.request.url:
+            held.append(route)
+        else:
+            route.continue_()
+
+    page.route("**/api/shelf-fill/summary*", hold_b)
+    _pick(card, page)
+    # B's recovery GET is now in flight and held.
+    deadline = time.monotonic() + 10
+    while not held and time.monotonic() < deadline:
+        page.wait_for_timeout(50)
+    assert held, "the recovery GET for shelf B was never sent"
+
+    page.select_option("#shelf-fill-location", str(shelf_c))
+    # C's request queues behind the held one (hx-sync); B's summary is still on screen.
+    expect(_summary(page)).to_have_attribute("data-location-id", str(shelf_b))
+
+    # Release B's response after the picker moved to C: it is dropped, and C's wins.
+    # Watch the panel from this moment: a fresh B summary must never replace it (it
+    # self-corrects once C's GET lands, so an end-state check cannot see it).
+    page.evaluate("""() => {
+        window.__sawB = false;
+        const shown = document.getElementById('shelf-fill-summary');  // B's, already on screen
+        new MutationObserver(() => {
+            const el = document.getElementById('shelf-fill-summary');
+            if (el && el !== shown && el.getAttribute('data-location-id') === %s) window.__sawB = true;
+        }).observe(document.body, {childList: true, subtree: true, attributes: true});
+    }""" % repr(str(shelf_b)))
+    for route in held:
+        route.continue_()
+    expect(_summary(page)).to_have_attribute("data-location-id", str(shelf_c))
+    page.wait_for_timeout(500)
+    assert page.evaluate("window.__sawB") is False, "shelf B's held summary reached the panel"
+    expect(page.locator("#shelf-fill-summary")).to_have_count(1)
+    expect(_summary(page)).to_have_attribute("data-location-id", str(shelf_c))
+    page.unroute("**/api/shelf-fill/summary*")
+
+
+def test_a_late_pick_with_the_picker_cleared_leaves_the_panel_empty(live_server, fill_page):
+    page = fill_page
+    shelf_a = _shelf(live_server, "T4 Clear Shelf A")
+    card = _scan_to_choice_card(page, live_server, shelf_a)
+
+    summary_gets: list[str] = []
+    page.on("request", lambda r: summary_gets.append(r.url)
+            if r.method == "GET" and "/api/shelf-fill/summary" in r.url else None)
+    page.select_option("#shelf-fill-location", "")
+    expect(_summary(page)).to_have_attribute("data-location-id", "")
+    expect(_summary(page).locator("[data-testid=shelf-fill-summary-counts]")).to_have_count(0)
+    expect(page.locator(".htmx-added")).to_have_count(0)
+    sent_before_pick = len(summary_gets)
+    assert summary_gets and "location_id=0" in summary_gets[-1]
+
+    _pick(card, page)
+    added = page.locator("#shelf-fill-results .scan-result[data-scan-status='moved']").first
+    expect(added).to_be_visible(timeout=10_000)
+    expect(page.locator("#shelf-fill-summary")).to_have_count(1)
+    expect(_summary(page)).to_have_attribute("data-location-id", "")
+    expect(_summary(page).locator("[data-testid=shelf-fill-summary-counts]")).to_have_count(0)
+    assert len(summary_gets) == sent_before_pick, summary_gets  # no recovery GET with nothing chosen

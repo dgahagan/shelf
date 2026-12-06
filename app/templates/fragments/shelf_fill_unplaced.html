@@ -1,0 +1,20 @@
+{# Shelf Fill filed this item but could not save its position on the shelf.
+   The item already holds the chosen shelf, so this is incomplete placement,
+   not "unshelved". The OOB summary rides along when the shelf could be read. #}
+<div class="scan-result bg-shelf-card rounded-lg border border-shelf-border p-4 flex items-center gap-4"
+     data-scan-status="{{ status }}" data-shelf-fill-unplaced>
+    {% if cover_path %}
+    <img src="{{ base_path }}/{{ cover_path }}" class="w-12 h-16 object-cover rounded-sm" alt="" data-scan-cover data-cover-shape="{{ cover_shape(media_type) }}">
+    {% else %}
+    <div class="w-12 h-16 bg-shelf-hover rounded-sm flex items-center justify-center text-shelf-muted text-xs">!</div>
+    {% endif %}
+    <div class="flex-1 min-w-0">
+        <p class="font-medium truncate" data-scan-title><a href="{{ base_path }}/item/{{ item_id }}" class="hover:text-shelf-accent2">{{ title }}</a></p>
+        {% if authors %}<p class="text-sm text-shelf-muted truncate" data-scan-authors>{{ authors }}</p>{% endif %}
+        <p class="text-xs text-shelf-muted" data-scan-detail>{{ _('Filed, but Shelf Fill could not finish shelving it in order') }}</p>
+        <p class="text-xs text-shelf-muted">{{ reason }}</p>
+        <p class="text-xs text-shelf-muted">{{ _('Choose a shelf and scan it again to finish placing it.') }}</p>
+    </div>
+    <span class="text-xs px-2 py-1 rounded-full shrink-0 bg-shelf-warning/20 text-shelf-warning" data-scan-badge>{{ _('placement incomplete') }}</span>
+</div>
+{% if summary %}{% include "fragments/shelf_fill_summary.html" %}{% endif %}

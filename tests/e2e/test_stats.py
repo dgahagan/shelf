@@ -100,8 +100,8 @@ def test_stats_dashboard_reflects_real_collection_and_links_back_to_item(
         # The wishlist disc's 15 no longer counts — the valuation is owned-only (#125).
         expect(page.get_by_text("Est. Value", exact=True).locator("..")).to_contain_text("40")
 
-        # All four promised dashboard charts are rendered server-side as SVG.
-        for test_id in ("chart-read", "chart-growth", "chart-authors", "chart-valuation"):
+        # All promised dashboard charts are rendered server-side as SVG.
+        for test_id in ("chart-read", "chart-read-month", "chart-growth", "chart-authors", "chart-valuation"):
             chart = page.locator(f'[data-testid="{test_id}"]')
             expect(chart.locator("svg")).to_have_count(1)
         expect(page.locator('[data-testid="chart-authors"]')).to_contain_text("Smoke Test Author")

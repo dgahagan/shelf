@@ -1,10 +1,33 @@
 """Tests for the stats dashboard: SVG chart builders and page aggregations."""
 import re
+from datetime import date
 from unittest.mock import AsyncMock, patch
+
+import pytest
 
 from app.currency import invalidate_cache
 from app.services.charts import area_chart, column_chart, hbar_chart, _nice_step
 from tests.conftest import _insert_item
+
+_CARD = 'data-testid="chart-read-month"'
+_MONTHS = ["Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan"]
+_isbn_seq = iter(range(9789030007000, 9789030008000))
+
+
+def _read_book(db, date_finished, media_type="book", **kw):
+    """One finished item with a unique ISBN; the window is pinned by the fixture."""
+    n = next(_isbn_seq)
+    return _insert_item(db, title=f"Read {n}", isbn=str(n), media_type=media_type,
+                        reading_status="read", date_finished=date_finished, **kw)
+
+
+def _month_card(html):
+    """The Books-read-per-month card, up to the start of the next card."""
+    return html.split(_CARD)[1].split('data-testid="chart-rating"')[0]
+
+
+def _card_text(html):
+    return re.sub(r"<[^>]+>", "", _month_card(html))
 
 
 def _kpi_text(html):
@@ -273,3 +296,91 @@ class TestValuationSnapshot:
         assert len(rows) == 1
         assert rows[0]["total_value"] == 12.5
         assert rows[0]["priced_count"] == 1
+
+
+class TestBooksReadPerMonth:
+    """The 12-month window is pinned to 2025-02 .. 2026-01, which crosses a year."""
+
+    @staticmethod
+    def _get(client, db):
+        db.commit()
+        return client.get("/stats").text
+
+    @pytest.fixture(autouse=True)
+    def _pin_today(self, monkeypatch):
+        from app.routers import pages
+        monkeypatch.setattr(pages, "_today", lambda: date(2026, 1, 15))
+
+    def test_twelve_labels_in_order_and_month_titles(self, admin_client, db):
+        _read_book(db, "2025-06-10")
+        card = _month_card(self._get(admin_client, db))
+        svg = card[card.index("<svg"):card.index("</svg>")]
+        # x-axis labels are the <text> nodes without a bar value; bar value labels
+        # (font-size 10, fill TEXT) also exist, so match by the muted label fill.
+        labels = re.findall(r'<text[^>]*font-size="10">([A-Za-z]{3})</text>', svg)
+        assert labels == _MONTHS
+        assert "<title>Jun: 1</title>" in svg
+
+    def test_empty_month_keeps_its_label_but_has_no_title(self, admin_client, db):
+        _read_book(db, "2025-06-10")
+        card = _month_card(self._get(admin_client, db))
+        svg = card[card.index("<svg"):card.index("</svg>")]
+        labels = re.findall(r'<text[^>]*font-size="10">([A-Za-z]{3})</text>', svg)
+        assert "Mar" in labels
+        assert "<title>Mar:" not in svg
+
+    def test_window_bounds(self, admin_client, db):
+        _read_book(db, "2025-01-31")   # 13 months back
+        _read_book(db, "2026-03-01")   # future; a different label from the window's first month
+        _read_book(db, "2025-02-01")   # first day of the window
+        html = self._get(admin_client, db)
+        card = _month_card(html)
+        assert "<title>Feb: 1</title>" in card
+        assert "<title>Jan:" not in card
+        assert "<title>Mar:" not in card
+        assert "1 book in the last 12 months" in _card_text(html)
+
+    def test_bare_year_counts_nowhere(self, admin_client, db):
+        _read_book(db, "2025")
+        _read_book(db, "2026")
+        html = self._get(admin_client, db)
+        assert "<title>" not in _month_card(html)
+        assert 'data-testid="stats-read-month-figures"' not in html
+        assert "No books finished in the last 12 months" in _card_text(html)
+
+    def test_book_family_only(self, admin_client, db):
+        _read_book(db, "2025-07-04", media_type="dvd")
+        _read_book(db, "2025-07-05", media_type="cd")
+        _read_book(db, "2025-08-04", media_type="audiobook")
+        _read_book(db, "2025-09-04", media_type="comic")
+        html = self._get(admin_client, db)
+        card = _month_card(html)
+        assert "<title>Jul:" not in card
+        assert "<title>Aug: 1</title>" in card
+        assert "<title>Sep: 1</title>" in card
+        assert "2 books in the last 12 months" in _card_text(html)
+
+    def test_per_user(self, admin_client, admin_user, editor_user, db):
+        _read_book(db, "2025-06-10", state_user=editor_user["id"])
+        html = self._get(admin_client, db)
+        assert "<title>Jun:" not in _month_card(html)
+        assert "No books finished in the last 12 months" in _card_text(html)
+
+    def test_figures_plural(self, admin_client, db):
+        for _ in range(18):
+            _read_book(db, "2025-10-10")
+        text = _card_text(self._get(admin_client, db))
+        assert "18 books in the last 12 months" in text
+        assert "1.5 a month on average" in text
+
+    def test_figures_singular(self, admin_client, db):
+        _read_book(db, "2025-10-10")
+        text = _card_text(self._get(admin_client, db))
+        assert "1 book in the last 12 months" in text
+        assert "1 books" not in text
+        assert "0.1 a month on average" in text
+
+    def test_empty(self, admin_client, db):
+        html = self._get(admin_client, db)
+        assert "No books finished in the last 12 months" in _card_text(html)
+        assert 'data-testid="stats-read-month-figures"' not in html

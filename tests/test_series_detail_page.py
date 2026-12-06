@@ -257,6 +257,54 @@ class TestStoredList:
         assert resp.status_code == 200
         assert "data-stored-result" not in resp.text
 
+    # #262 ride-along, widened by triage gemini-R1: every row must carry the
+    # fields build_result indexes, with types it can use. The valid case is
+    # test_the_page_labels_the_stored_list_with_no_outbound_call above.
+    @pytest.mark.parametrize("raw", [
+        '{"a": 1}',
+        '[1, 2]',
+        '[{"title": "x"}]',
+        '[{"hardcover_book_id": 1}]',
+        '[{"hardcover_book_id": 1, "title": "x"}]',
+        '[{"hardcover_book_id": [1], "title": "x", "series_position": 1}]',
+        '[{"hardcover_book_id": 1, "title": 123, "series_position": 1}]',
+        '[{"hardcover_book_id": 1, "title": "x", "series_position": 1, "authors": ["A"]}]',
+        '"text"',
+        'null',
+        # Diff-review codex-M1: three hand-edited shapes that parsed, then 500ed.
+        b'\xff[]',
+        '[{"hardcover_book_id": 1, "title": "x", "series_position": 1' + "0" * 400 + '}]',
+        '[{"hardcover_book_id": 1, "title": "x", "series_position": 1, "buy_links": 5}]',
+    ], ids=[
+        "obj", "list-of-ints", "no-id", "no-title", "no-position", "id-list", "title-int",
+        "authors-list", "string", "null", "invalid-utf8", "oversized-position",
+        "non-iterable-buy-links",
+    ])
+    def test_a_stored_list_of_the_wrong_shape_reads_as_never_checked(self, viewer_client, db, raw):
+        _ember(db)
+        _token(db)
+        # Buy links on, so the `authors` row reaches buy_links.for_book.
+        db.execute("INSERT INTO settings (key, value) VALUES ('buy_links_amazon_tag', 'shelf-20')")
+        db.execute("INSERT INTO series_meta (name, hc_total, hc_missing, "
+                   "hc_checked_at, hc_books) VALUES ('Ember Saga', 3, 2, "
+                   "'2026-12-01T00:00:00', ?)", (raw,))
+        db.commit()
+        resp = viewer_client.get("/series/Ember%20Saga")
+        assert resp.status_code == 200
+        assert "data-stored-result" not in resp.text
+        assert "Check completeness" in resp.text
+        assert "Refresh" not in resp.text
+
+    def test_a_stored_row_with_no_authors_still_renders(self, viewer_client, db):
+        """Hardcover sends `authors: None` for an uncredited book; that is a
+        valid stored row, not a wrong shape."""
+        _ember(db)
+        _token(db)
+        _store(db, "Ember Saga", books=[dict(b, authors=None) for b in BOOKS])
+        db.commit()
+        body = viewer_client.get("/series/Ember%20Saga").text
+        assert _statuses(body)[501] == "owned"
+
 
 class TestVisibility:
     def test_a_private_volume_reads_missing_to_a_viewer_and_owned_to_its_owner(self, client, db):

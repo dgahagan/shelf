@@ -330,3 +330,54 @@ def test_status_carrying_transport_failure_is_unavailable():
 def test_every_national_provider_has_a_label():
     names = {m.__name__.rsplit(".", 1)[-1] for m in national.PREFIX_PROVIDERS.values()}
     assert names <= PROVIDER_LABELS.keys()
+
+
+class TestTitleOnlyAndProviderMissCopy:
+    """#253: the copy each card gives for a temporary provider failure.
+
+    Rendered straight from the template, so each pin reads one arm and
+    nothing a router chose to send.
+    """
+
+    @staticmethod
+    def _render(**context):
+        import app.main as main
+        from app import i18n
+
+        token = i18n.current_locale.set("en")
+        try:
+            tpl = main.templates.env.get_template("fragments/scan_result.html")
+            # An empty base path, whatever the shell exports (G13).
+            return tpl.render(base_path="", **context)
+        finally:
+            i18n.current_locale.reset(token)
+
+    @pytest.mark.parametrize("state, cause", [
+        ("quota", "rate-limiting us right now"),
+        ("offline", "could not reach TMDb"),
+        ("unavailable", "TMDb returned an error"),
+    ])
+    def test_a_title_only_card_points_at_the_edit_page_not_a_rescan(self, state, cause):
+        """A re-scan answers "Already in collection" and asks no provider."""
+        html = self._render(status="added", item_id=7, title="T", isbn="012345678905",
+                            media_type="dvd", enrich_status=state, enrich_provider="TMDb")
+        assert "re-scan" not in html.lower()
+        assert cause in html
+        assert 'href="/item/7/edit"' in html
+
+    def test_the_not_found_quota_arm_names_nobody_without_the_flag(self):
+        html = self._render(status="not_found", isbn="012345678905", media_type="dvd",
+                            message="Not found", enrich_status="quota",
+                            enrich_provider="UPC Item DB", locations=[])
+        assert "A metadata source is rate-limiting us right now" in html
+        assert "UPC Item DB is rate-limiting" not in html
+
+    def test_the_not_found_offline_arm_names_nobody_without_the_flag(self):
+        """triage codex-R2: the Board Game branch hands this card the literal
+        `GameUPC` with a state that came from BoardGameGeek, so an unflagged
+        `offline` must not blame GameUPC."""
+        html = self._render(status="not_found", isbn="012345678905", media_type="board_game",
+                            message="Not found", enrich_status="offline",
+                            enrich_provider="GameUPC", locations=[])
+        assert "Could not reach GameUPC" not in html
+        assert "GameUPC" not in html

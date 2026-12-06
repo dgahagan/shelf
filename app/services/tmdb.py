@@ -1,6 +1,7 @@
 """TMDb API client for movie/TV metadata lookup."""
 
 import re
+from collections.abc import Callable
 
 import httpx
 
@@ -105,6 +106,8 @@ async def lookup_by_title(
 async def search_movies(
     query: str, api_key: str, client: httpx.AsyncClient,
     limit: int | None = 10,
+    *, page: int = 1,
+    on_total_pages: Callable[[int], None] | None = None,
 ) -> provider_result.ProviderResult:
     """Search TMDb by title, returning a `ProviderResult` (`provider="tmdb"`)
     whose payload is a **list** of movie dicts — unlike `lookup_by_title`,
@@ -121,13 +124,26 @@ async def search_movies(
 
     `limit=None` returns the whole page unsliced; an int keeps the first
     `limit` results.
+
+    `page` selects the TMDb result page; `page=1` sends no `page` key, so a
+    page-1 request is byte-identical to what it was before. `on_total_pages`,
+    when given, is called once with TMDb's `total_pages` (an int >= 1, else 1)
+    after the movie list is built and non-empty. It is never called on
+    `no_match`, `rejected`, `rate_limited` or `transport_failed`. The page
+    count travels beside the payload, through `on_total_pages`, never inside
+    it (G45). The callback runs inside the parse `try`, so a callback that
+    raises lands in the existing `no_match` exit (one failure contract, G47).
+    Logs nothing: neither URL nor params may reach a log line (G76).
     """
     extra_params, headers = _auth(api_key)
+    params = {"query": query, **extra_params}
+    if page != 1:
+        params["page"] = page
     try:
         resp = await outbound.fetch(
             client, "GET",
             _search_url(),
-            params={"query": query, **extra_params},
+            params=params,
             headers=headers,
             timeout=10,
         )
@@ -139,7 +155,8 @@ async def search_movies(
         return classified
 
     try:
-        results = resp.json().get("results", [])
+        body = resp.json()
+        results = body.get("results", [])
         if limit is not None:
             results = results[:limit]
         movies = []
@@ -158,6 +175,9 @@ async def search_movies(
             })
         if not movies:
             return provider_result.no_match("tmdb", status=resp.status_code)
+        if on_total_pages is not None:
+            total = body.get("total_pages")
+            on_total_pages(total if isinstance(total, int) and not isinstance(total, bool) and total >= 1 else 1)
         return provider_result.found("tmdb", movies, status=resp.status_code)
     except Exception:
         return provider_result.no_match("tmdb", status=resp.status_code)

@@ -376,3 +376,44 @@ class TestFilmQueries:
     def test_an_empty_title_has_no_queries(self):
         assert upcitemdb.film_queries("") == []
         assert upcitemdb.film_queries(None) == []
+
+
+class TestFilmTailRung:
+    """#259: the title after a publisher prefix is a film-only last rung."""
+
+    def test_publisher_prefix_adds_the_tail_rung(self):
+        assert upcitemdb.film_queries("Mill Creek - Fight Club [BLU-RAY]") == [
+            "Mill Creek - Fight Club",
+            "Mill Creek",
+            "Fight Club",
+        ]
+
+    def test_head_and_tail_split_at_the_first_spaced_dash(self):
+        assert upcitemdb.film_head_and_tail("Mill Creek - Fight Club") == ("Mill Creek", "Fight Club")
+        assert upcitemdb.film_head_and_tail("Mill Creek – Fight Club") == ("Mill Creek", "Fight Club")
+
+    def test_no_dash_break_means_no_tail(self):
+        assert upcitemdb.film_head_and_tail("Goodfellas")[1] is None
+        assert upcitemdb.film_queries("Goodfellas [DVD]  Feature Thriller Drama") == ["Goodfellas"]
+        # ':' and ' / ' are not publisher separators: no tail rung is added.
+        raw = "Tom & Jerry: Lost Dragon / Giant Adventure"
+        assert upcitemdb.film_queries(raw) == upcitemdb.search_queries(raw)
+
+    def test_a_hyphen_inside_a_word_is_not_a_break(self):
+        assert upcitemdb.film_head_and_tail("Spider-Man") == ("Spider-Man", None)
+        assert upcitemdb.film_head_and_tail("X-Men - The Last Stand") == ("X-Men", "The Last Stand")
+
+    def test_the_tail_is_not_duplicated_when_already_a_rung(self):
+        ladder = upcitemdb.film_queries("Fight Club - Fight Club")
+        assert ladder == ["Fight Club - Fight Club", "Fight Club"]
+
+    def test_other_ladders_are_unchanged(self):
+        # Literals computed on the code before #259.
+        assert upcitemdb.search_queries("Mill Creek - Fight Club") == ["Mill Creek - Fight Club", "Mill Creek"]
+        assert upcitemdb.search_queries("Kind of Blue - Miles Davis") == [
+            "Kind of Blue - Miles Davis",
+            "Kind of Blue",
+        ]
+        assert upcitemdb.search_queries(MARIO) == ["Super Mario: Odyssey", "Super Mario"]
+        assert upcitemdb.game_title_fields(MARIO, None) == ("Super Mario: Odyssey", "Super Mario: Odyssey")
+        assert upcitemdb.game_title_fields(MARIO, "Nintendo") == ("Super Mario: Odyssey", "Super Mario: Odyssey")

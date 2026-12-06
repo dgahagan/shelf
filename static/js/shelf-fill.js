@@ -145,3 +145,56 @@ function shelfFillPage() {
 document.addEventListener('alpine:init', function () {
     Alpine.data('shelfFillPage', shelfFillPage);
 });
+
+// A placing scan answers with the summary of ITS shelf, out of band. A late
+// answer (a pick made on a choice card for shelf A, after the picker moved to
+// B) must not replace B's summary (#255). These listeners are module-level
+// because the check is about the page, not one component instance (G91), and
+// they read the picker's DOM value, never component state (G2).
+//
+// The cancelled fragment is discarded by htmx. The panel is then re-fetched
+// through the picker itself, not with htmx.ajax: the picker's hx-sync
+// ("this:queue last") makes its own change request and this refresh one queue, so
+// two GETs can never both hold the same swap target.
+(function () {
+    function picker() { return document.getElementById('shelf-fill-location'); }
+
+    // An emptied picker sends "", which the summary route's integer argument
+    // refuses; send 0 ("no shelf") so the panel empties instead of going stale.
+    document.addEventListener('htmx:configRequest', function (evt) {
+        if (evt.detail.elt === picker() && !evt.detail.parameters['location_id']) {
+            evt.detail.parameters['location_id'] = '0';
+        }
+    });
+
+    document.addEventListener('htmx:oobBeforeSwap', function (evt) {
+        var frag = evt.detail.fragment;
+        var sel = picker();
+        if (!sel || !frag) return;
+        var incoming = frag.id === 'shelf-fill-summary' ? frag
+            : (frag.querySelector && frag.querySelector('#shelf-fill-summary'));
+        if (!incoming) return;
+        var tag = incoming.getAttribute('data-location-id') || '';
+        if (!tag || tag === sel.value) return;
+        evt.detail.shouldSwap = false;
+        evt.preventDefault();
+        if (sel.value) htmx.trigger(sel, 'shelf-fill-summary-refresh');
+    });
+
+    // A direct GET into the panel (the picker's change request, the recovery
+    // refresh) can be answered late, after the picker moved on. Its reply is
+    // tagged with its shelf: drop one that is not the picker's current shelf.
+    document.addEventListener('htmx:beforeSwap', function (evt) {
+        var target = evt.detail.target;
+        if (!target || target.id !== 'shelf-fill-summary') return;
+        var sel = picker();
+        if (!sel) return;
+        var tmp = document.createElement('div');
+        tmp.innerHTML = evt.detail.serverResponse || '';
+        var incoming = tmp.querySelector('#shelf-fill-summary');
+        if (!incoming) return;
+        var tag = incoming.getAttribute('data-location-id') || '';
+        if (!tag || tag === sel.value) return;
+        evt.detail.shouldSwap = false;
+    });
+})();

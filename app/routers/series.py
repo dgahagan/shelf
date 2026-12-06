@@ -6,9 +6,10 @@ can be added to the wishlist via the existing add-to-shelf endpoint.
 """
 import json
 import logging
+import math
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 
 from app import household, i18n
 from app.auth import require_role
@@ -32,8 +33,27 @@ MAX_SERIES_NAME = 1000
 # Media types that can belong to a series. Keep this derived from the canonical
 # config declaration so new book-family types cannot silently disappear here.
 UNASSIGNED_MEDIA_TYPES = tuple(sorted(BOOK_MEDIA_TYPES))
+# The media types Hardcover knows about. A series is book-family when at least
+# one live item in it has one of these types; only such a series is checked or
+# watched against Hardcover (#263). A game franchise is not.
+BOOK_FAMILY_TYPES = tuple(sorted(BOOK_MEDIA_TYPES))
+_BOOK_FAMILY_IN = "(" + ", ".join("?" * len(BOOK_FAMILY_TYPES)) + ")"
 # Covers shown in the Unassigned strip; the heading always shows the true total.
 UNASSIGNED_STRIP_CAP = 12
+
+
+def _is_book_family(db, name: str) -> bool:
+    """Whether any live item in series `name` is a book type (#263).
+
+    Matches the series the way the check and watch routes read it
+    (`COLLATE NOCASE`, no TRIM), so the guard and the read agree on what
+    "this series" is.
+    """
+    return bool(db.execute(
+        "SELECT EXISTS(SELECT 1 FROM items_live WHERE series_name = ? COLLATE NOCASE "
+        f"AND media_type IN {_BOOK_FAMILY_IN})",
+        (name, *BOOK_FAMILY_TYPES),
+    ).fetchone()[0])
 
 
 def _all_series_names(db) -> list[str]:
@@ -124,14 +144,8 @@ async def series_detail_page(request: Request, name: str, _=Depends(require_role
         has_hardcover = bool(get_setting(db, "hardcover_token"))
         cfg = buy_links.configured(db) if feature_enabled("buy_links") else None
 
-    stored = None
-    if row is not None and row["hc_books"]:
-        try:
-            books = json.loads(row["hc_books"])
-        except json.JSONDecodeError:
-            books = None
-        if books is not None:
-            stored = series_completeness.build_result(entry["name"], books, local, cfg)
+    books = _parse_stored_books(row["hc_books"]) if row is not None and row["hc_books"] else None
+    stored = series_completeness.build_result(entry["name"], books, local, cfg) if books is not None else None
 
     return templates.TemplateResponse(
         request, "series_detail.html",
@@ -143,6 +157,50 @@ async def series_detail_page(request: Request, name: str, _=Depends(require_role
             "series_names": series_names,
         },
     )
+
+
+def _parse_stored_books(raw) -> list | None:
+    """The stored Hardcover list, or None when it is not the shape a check
+    writes (a hand-edited database or an older build): the page then reads as
+    never checked, and the next check overwrites the value instead of a 500."""
+    try:
+        books = json.loads(raw)
+    except (json.JSONDecodeError, UnicodeDecodeError, TypeError):
+        return None
+    if not isinstance(books, list):
+        return None
+    for b in books:
+        if not isinstance(b, dict) or "hardcover_book_id" not in b:
+            return None
+        try:
+            hash(b["hardcover_book_id"])
+        except TypeError:
+            return None
+        if not isinstance(b.get("title"), str) or "series_position" not in b:
+            return None
+        # build_result reads `b.get("authors") or ""`, and Hardcover sends
+        # None for a book with no credited author, so None is a valid value.
+        if b.get("authors") is not None and not isinstance(b["authors"], str):
+            return None
+        # classify reads `float(series_position)`; an oversized int raises
+        # OverflowError and a NaN/inf would sort wrongly, so only None or a
+        # finite, float-safe number passes.
+        if b["series_position"] is not None:
+            try:
+                if not math.isfinite(float(b["series_position"])):
+                    return None
+            except (TypeError, ValueError, OverflowError):
+                return None
+        # The check never stores `buy_links` (build_result adds them at read
+        # time), so a stored key is foreign. The card iterates it as a list of
+        # {store, ...} dicts; anything else is rejected, not stripped, like
+        # every other wrong shape here.
+        if "buy_links" in b and not (
+                isinstance(b["buy_links"], list)
+                and all(isinstance(l, dict) and isinstance(l.get("store"), str)
+                        for l in b["buy_links"])):
+            return None
+    return books
 
 
 @router.get("/api/series/check")
@@ -169,6 +227,14 @@ async def check_series(name: str = "", _=Depends(require_role("viewer")),
         # count is a viewer's count, not the library's. Read here, on the
         # connection whose scope answered `local`.
         sees_private = db.execute(f"SELECT {household.SEES_PRIVATE_SQL}").fetchone()[0] == 1
+        # Hardcover is a book database: a series whose live items are all
+        # games (an IGDB franchise) is refused before any request goes out
+        # (#263). A name with no live items keeps today's answer, which
+        # stores nothing.
+        if local and not _is_book_family(db, name):
+            return JSONResponse({"ok": False, "message": i18n.gettext(
+                "Only a series with a book in it can be checked on Hardcover.")},
+                status_code=409)
 
     books = await hardcover.get_series_books(name, token)
     if books is None:
@@ -187,10 +253,25 @@ async def check_series(name: str = "", _=Depends(require_role("viewer")),
     # stored `hc_missing` with a count that leaves that volume out.
     # The list stored is `books` as get_series_books returned it, not the
     # labelled rows: status is recomputed against the library at read time.
+    # The guard and the write share one locked transaction: Remove all can run
+    # during the Hardcover await, and a row written after it would outlive the
+    # series (#262, G18). Only "the series is gone" skips the write; a volume
+    # added during the await does not, and the next check absorbs it. The
+    # re-check matches the way `local` was read (no TRIM), so the guard and
+    # the read agree on what "this series" is.
     if local and sees_private:
         with get_db() as db:
-            _upsert_series_check(db, name, result["total"], result["missing"],
-                                 json.dumps(books))
+            db.execute("BEGIN IMMEDIATE")
+            still_there = db.execute(
+                "SELECT 1 FROM items_live WHERE series_name = ? COLLATE NOCASE LIMIT 1",
+                (name,),
+            ).fetchone()
+            if still_there is None:
+                db.rollback()
+            else:
+                _upsert_series_check(db, name, result["total"], result["missing"],
+                                     json.dumps(books))
+                db.commit()
 
     return result
 
@@ -206,19 +287,27 @@ async def watch_all_complete_series(_=Depends(require_role("editor")),
     only stored Hardcover fact about completeness; a manual "complete" flag
     does not count. Called by HTMX only: an empty body (the button carries
     `hx-swap="none"`, G54), a toast, and a refresh when anything was added.
+    A series with no book item never qualifies, even with an old
+    `hc_missing = 0` row from before game franchises were refused (#263).
     """
     candidates = (
         "FROM series_meta_live m WHERE m.hc_missing = 0 "
         "AND EXISTS (SELECT 1 FROM items_live i "
-        "WHERE i.series_name = m.name COLLATE NOCASE)"
+        "WHERE i.series_name = m.name COLLATE NOCASE "
+        f"AND i.media_type IN {_BOOK_FAMILY_IN})"
     )
     with get_db() as db:
-        eligible = db.execute("SELECT COUNT(*) " + candidates).fetchone()[0]
+        # One locked transaction for the count and the insert, so the toast
+        # describes the set the insert acted on (G18, diff-review codex-M3).
+        db.execute("BEGIN IMMEDIATE")
+        eligible = db.execute("SELECT COUNT(*) " + candidates, BOOK_FAMILY_TYPES).fetchone()[0]
         cur = db.execute(
             "INSERT OR IGNORE INTO release_watches (series_name, household_id) "
-            "SELECT m.name, m.household_id " + candidates
+            "SELECT m.name, m.household_id " + candidates,
+            BOOK_FAMILY_TYPES,
         )
         added = cur.rowcount
+        db.commit()
     if not added:
         # rowcount 0 means either nothing qualifies or everything that does is
         # already watched; the second must not send the user off to re-check.
@@ -442,6 +531,14 @@ async def set_series_watch(request: Request, name: str, watch: str = Form(...),
             if not count:
                 db.rollback()
                 return refuse("Series not found")
+            # Book-family only (#263), decided under the same lock. An HTMX
+            # caller gets a toast, since htmx never swaps a 4xx (G145).
+            if not _is_book_family(db, name):
+                db.rollback()
+                message = i18n.gettext("Only a series with a book in it can be watched.")
+                if is_htmx:
+                    return refuse(message)
+                return JSONResponse({"ok": False, "message": message}, status_code=409)
             db.execute(
                 "INSERT OR IGNORE INTO release_watches (series_name, household_id) VALUES (?, ?)",
                 (name, household.scope_id(db)),
