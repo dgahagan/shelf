@@ -50,3 +50,56 @@ def test_unauthenticated_root_still_uses_existing_login_redirect(client):
     response = client.get("/", follow_redirects=False)
     assert response.status_code in (302, 303, 307)
     assert response.headers["location"] in ("/login", "/setup")
+
+
+def _mark(db, user, item_id, status):
+    db.execute(
+        "INSERT INTO user_item_state (user_id, item_id, reading_status) VALUES (?, ?, ?)",
+        (user["id"], item_id, status),
+    )
+    db.commit()
+
+
+def test_reading_strips_absent_when_nothing_is_marked(admin_client, db):
+    _insert_item(db, title="Plain Item", media_type="book", owned=1, isbn="9780000000001")
+    db.commit()
+    html = admin_client.get("/").text
+    assert 'data-testid="home-in-progress"' not in html
+    assert 'data-testid="home-up-next"' not in html
+    assert 'data-testid="home-recent-items"' in html
+
+
+def test_reading_strips_list_own_items_with_see_all_links(admin_client, admin_user, db):
+    reading = _insert_item(db, title="Mid Book", media_type="book", owned=1, isbn="9780000000002")
+    wanted = _insert_item(db, title="Queued Book", media_type="book", owned=1, isbn="9780000000003")
+    _insert_item(db, title="Unmarked Book", media_type="book", owned=1, isbn="9780000000004")
+    _mark(db, admin_user, reading, "reading")
+    _mark(db, admin_user, wanted, "want_to_read")
+
+    html = admin_client.get("/").text
+    in_progress = html.split('data-testid="home-in-progress"')[1].split("</section>")[0]
+    up_next = html.split('data-testid="home-up-next"')[1].split("</section>")[0]
+    assert "Mid Book" in in_progress and "Queued Book" not in in_progress
+    assert "Queued Book" in up_next and "Mid Book" not in up_next
+    assert "Unmarked Book" not in in_progress + up_next
+    assert 'href="/browse?reading_status=reading"' in html
+    assert 'href="/browse?reading_status=want_to_read"' in html
+    assert 'data-testid="home-recent-items"' in html
+    assert "Unmarked Book" in html.split('data-testid="home-recent-items"')[1]
+
+
+def test_in_progress_dvd_caption_reads_watching(admin_client, admin_user, db):
+    dvd = _insert_item(db, title="Film Night", media_type="dvd", owned=1)
+    _mark(db, admin_user, dvd, "reading")
+    html = admin_client.get("/").text
+    in_progress = html.split('data-testid="home-in-progress"')[1].split("</section>")[0]
+    assert "Watching" in in_progress
+
+
+def test_browse_reading_status_filter_narrows_to_marked_items(admin_client, admin_user, db):
+    reading = _insert_item(db, title="Mid Book", media_type="book", owned=1, isbn="9780000000005")
+    _insert_item(db, title="Idle Book", media_type="book", owned=1, isbn="9780000000006")
+    _mark(db, admin_user, reading, "reading")
+    html = admin_client.get("/browse?reading_status=reading").text
+    assert "Mid Book" in html
+    assert "Idle Book" not in html

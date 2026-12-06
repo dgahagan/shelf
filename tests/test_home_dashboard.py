@@ -1,7 +1,12 @@
 """Tests for the presentation-neutral Home dashboard summary."""
 
+import pytest
+
+from app import household
+from app.database import get_db
 from app.services import home_dashboard
-from app.services.item_write import insert_item
+from app.services.item_write import insert_item, trash_item
+from tests.conftest import _create_user, _insert_item, _write_state
 
 
 def test_empty_library_summary_is_zeroed(db):
@@ -91,3 +96,137 @@ def test_a_dismissed_item_is_not_counted_as_missing_a_cover(db):
                (dismissed,))
 
     assert home_dashboard.dashboard_summary(db)["missing_cover_count"] == 1
+
+
+# --- In progress / Up next strips (issue #143) --------------------------------
+#
+# `items_live` reads the scope user's `user_item_state` row (G187), so each
+# test seeds state for a named user and reads the summary inside
+# `household.user_scope(<uid>)`. A bare `db` fixture has no user in scope.
+
+@pytest.fixture
+def alice():
+    return _create_user("alice", "password123", "Alice", "editor")
+
+
+def _summary_as(user_id, **kwargs):
+    with household.user_scope(user_id):
+        with get_db() as conn:
+            return home_dashboard.dashboard_summary(conn, **kwargs)
+
+
+def _ids(rows):
+    return [row["id"] for row in rows]
+
+
+def test_strips_show_only_the_scope_users_reading_and_want_to_read_rows(alice):
+    with get_db() as conn:
+        reading = _insert_item(conn, title="Reading", isbn=None)
+        wanted = _insert_item(conn, title="Wanted", isbn=None)
+        done = _insert_item(conn, title="Done", isbn=None)
+        _insert_item(conn, title="No status", isbn=None)
+        _write_state(conn, alice["id"], reading, {"reading_status": "reading"})
+        _write_state(conn, alice["id"], wanted, {"reading_status": "want_to_read"})
+        _write_state(conn, alice["id"], done, {"reading_status": "read"})
+
+    summary = _summary_as(alice["id"])
+    assert _ids(summary["in_progress_items"]) == [reading]
+    assert _ids(summary["up_next_items"]) == [wanted]
+    assert summary["in_progress_items"][0]["reading_status"] == "reading"
+    assert summary["up_next_items"][0]["reading_status"] == "want_to_read"
+    assert set(summary["in_progress_items"][0]) == {
+        "id", "title", "authors", "media_type", "cover_path", "owned",
+        "created_at", "wishlisted", "reading_status",
+    }
+
+
+def test_a_household_co_members_status_never_appears(alice):
+    bob = _create_user("bob", "password123", "Bob", "viewer")
+    with get_db() as conn:
+        bobs_reading = _insert_item(conn, title="Bob reads", isbn=None)
+        bobs_wanted = _insert_item(conn, title="Bob wants", isbn=None)
+        _write_state(conn, bob["id"], bobs_reading, {"reading_status": "reading"})
+        _write_state(conn, bob["id"], bobs_wanted, {"reading_status": "want_to_read"})
+
+    mine = _summary_as(alice["id"])
+    assert mine["in_progress_items"] == []
+    assert mine["up_next_items"] == []
+    theirs = _summary_as(bob["id"])
+    assert _ids(theirs["in_progress_items"]) == [bobs_reading]
+    assert _ids(theirs["up_next_items"]) == [bobs_wanted]
+
+
+def test_a_trashed_item_never_appears(alice):
+    with get_db() as conn:
+        kept = _insert_item(conn, title="Kept", isbn=None)
+        gone = _insert_item(conn, title="Trashed", isbn=None)
+        kept_next = _insert_item(conn, title="Kept next", isbn=None)
+        gone_next = _insert_item(conn, title="Trashed next", isbn=None)
+        for item_id, status in ((kept, "reading"), (gone, "reading"),
+                                (kept_next, "want_to_read"), (gone_next, "want_to_read")):
+            _write_state(conn, alice["id"], item_id, {"reading_status": status})
+        assert trash_item(conn, gone)
+        assert trash_item(conn, gone_next)
+
+    summary = _summary_as(alice["id"])
+    assert _ids(summary["in_progress_items"]) == [kept]
+    assert _ids(summary["up_next_items"]) == [kept_next]
+
+
+def test_any_media_type_is_included(alice):
+    with get_db() as conn:
+        disc = _insert_item(conn, title="A Film", isbn=None, media_type="dvd")
+        game = _insert_item(conn, title="A Game", isbn=None, media_type="video_game")
+        _write_state(conn, alice["id"], disc, {"reading_status": "reading"})
+        _write_state(conn, alice["id"], game, {"reading_status": "want_to_read"})
+
+    summary = _summary_as(alice["id"])
+    assert [(r["id"], r["media_type"]) for r in summary["in_progress_items"]] == [(disc, "dvd")]
+    assert [(r["id"], r["media_type"]) for r in summary["up_next_items"]] == [(game, "video_game")]
+
+
+def test_strips_are_ordered_and_capped_at_eight(alice):
+    with get_db() as conn:
+        # In progress: latest start first, undated last, id breaks ties.
+        reading = [_insert_item(conn, title=f"R{n}", isbn=None) for n in range(10)]
+        starts = ["2026-01-05", "2026-03-01", None, "2026-02-10", "2026-03-01",
+                  "2025-12-31", None, "2026-01-20", "2026-02-28", "2025-06-01"]
+        for item_id, started in zip(reading, starts):
+            _write_state(conn, alice["id"], item_id,
+                         {"reading_status": "reading", "date_started": started})
+        # Up next: newest-added first, id breaks ties.
+        wanted = [_insert_item(conn, title=f"W{n}", isbn=None) for n in range(10)]
+        added = ["2026-01-01 00:00:00", "2026-05-01 00:00:00", "2026-03-01 00:00:00",
+                 "2026-05-01 00:00:00", "2025-01-01 00:00:00", "2026-04-01 00:00:00",
+                 "2026-02-01 00:00:00", "2026-06-01 00:00:00", "2024-01-01 00:00:00",
+                 "2026-01-15 00:00:00"]
+        for item_id, created in zip(wanted, added):
+            conn.execute("UPDATE items SET created_at = ? WHERE id = ?", (created, item_id))
+            _write_state(conn, alice["id"], item_id, {"reading_status": "want_to_read"})
+
+    summary = _summary_as(alice["id"])
+    r = reading
+    assert _ids(summary["in_progress_items"]) == [
+        r[4], r[1], r[8], r[3], r[7], r[0], r[5], r[9],   # r[6], r[2] (undated) cut
+    ]
+    w = wanted
+    assert _ids(summary["up_next_items"]) == [
+        w[7], w[3], w[1], w[5], w[2], w[6], w[9], w[0],   # w[4], w[8] (oldest) cut
+    ]
+    # A larger limit shows the undated tail, highest id first.
+    wide = _summary_as(alice["id"], strip_limit=20)
+    assert _ids(wide["in_progress_items"])[-2:] == [r[6], r[2]]
+
+
+def test_strip_limit_zero_returns_empty_lists(alice):
+    with get_db() as conn:
+        reading = _insert_item(conn, title="Reading", isbn=None)
+        wanted = _insert_item(conn, title="Wanted", isbn=None)
+        _write_state(conn, alice["id"], reading, {"reading_status": "reading"})
+        _write_state(conn, alice["id"], wanted, {"reading_status": "want_to_read"})
+
+    summary = _summary_as(alice["id"], strip_limit=0)
+    assert summary["in_progress_items"] == []
+    assert summary["up_next_items"] == []
+    assert summary["total_count"] == 2
+    assert _summary_as(alice["id"], strip_limit=-3)["in_progress_items"] == []

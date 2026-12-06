@@ -57,7 +57,7 @@ msgstr "价值"
 
 #: app/browse_columns.py:69 app/features.py:175 app/nav.py:45
 #: app/services/audnexus.py:210 app/templates/browse.html:49
-#: app/templates/fragments/manual_add_form.html:155 app/templates/home.html:89
+#: app/templates/fragments/manual_add_form.html:155 app/templates/home.html:110
 #: app/templates/item_edit.html:87 app/templates/item_edit.html:238
 #: app/templates/item_edit.html:242 app/templates/series.html:2
 #: app/templates/series.html:7 app/templates/series_detail.html:2
@@ -252,7 +252,7 @@ msgstr "已玩"
 msgid "Want to"
 msgstr "想要"
 
-#: app/config.py:60 app/templates/scan.html:219
+#: app/config.py:60 app/templates/home.html:127 app/templates/scan.html:219
 msgid "In progress"
 msgstr "进行中"
 
@@ -549,7 +549,7 @@ msgstr "把条目借给借阅人、跟踪借出情况并发送逾期提醒。"
 msgid "Track series, find gaps and mark series complete."
 msgstr "跟踪系列、找出缺卷并标记系列已集齐。"
 
-#: app/features.py:184 app/templates/home.html:17 app/templates/home.html:95
+#: app/features.py:184 app/templates/home.html:38 app/templates/home.html:116
 msgid "Statistics"
 msgstr "统计"
 
@@ -741,7 +741,7 @@ msgid "Tools"
 msgstr "工具"
 
 #: app/nav.py:43 app/templates/browse.html:2 app/templates/browse.html:410
-#: app/templates/home.html:84
+#: app/templates/home.html:105
 msgid "Browse"
 msgstr "浏览"
 
@@ -1037,7 +1037,7 @@ msgstr "用户已删除"
 #: app/routers/borrow_requests.py:87 app/routers/borrow_requests.py:91
 #: app/routers/checkouts.py:201 app/routers/hardcover.py:251
 #: app/routers/item_copies.py:176 app/routers/item_copies.py:233
-#: app/routers/items.py:1457 app/routers/items_catalog.py:578
+#: app/routers/items.py:1461 app/routers/items_catalog.py:578
 #: app/routers/items_scan_modes.py:103 app/routers/related_media.py:44
 #: app/routers/related_media.py:80 app/routers/related_media.py:103
 #: app/routers/related_media.py:120 app/routers/scan_copy.py:55
@@ -1076,7 +1076,7 @@ msgstr "该借出记录已归还"
 #: app/routers/cover_review.py:254 app/routers/cover_review_actions.py:70
 #: app/routers/cover_review_actions.py:125
 #: app/routers/cover_review_actions.py:225 app/routers/items.py:907
-#: app/routers/items.py:1261 app/routers/items.py:1359
+#: app/routers/items.py:1265 app/routers/items.py:1363
 #: app/routers/items_covers.py:180 app/routers/items_covers.py:241
 #: app/routers/items_covers.py:279 app/routers/items_covers.py:311
 #: app/routers/items_covers.py:360 app/routers/items_rating.py:54
@@ -1231,7 +1231,7 @@ msgstr "无效的出版年份"
 msgid "No items or updates specified"
 msgstr "未指定条目或更新内容"
 
-#: app/routers/items.py:998 app/routers/items.py:1063 app/routers/items.py:1091
+#: app/routers/items.py:998 app/routers/items.py:1067 app/routers/items.py:1095
 #: app/routers/tags.py:71 app/routers/tags.py:76
 msgid "Invalid item IDs"
 msgstr "无效的条目 ID"
@@ -1244,41 +1244,41 @@ msgstr "没有可更新的有效字段"
 msgid "Series name cannot be empty"
 msgstr "系列名称不能为空"
 
-#: app/routers/items.py:1065 app/routers/tags.py:78
+#: app/routers/items.py:1069 app/routers/tags.py:78
 msgid "No items selected"
 msgstr "未选择条目"
 
-#: app/routers/items.py:1094
+#: app/routers/items.py:1098
 msgid "Specify keep_id and merge_ids"
 msgstr "请指定 keep_id 和 merge_ids"
 
-#: app/routers/items.py:1101
+#: app/routers/items.py:1105
 msgid "Cannot merge an item into itself"
 msgstr "不能将条目合并到其自身"
 
-#: app/routers/items.py:1106
+#: app/routers/items.py:1110
 msgid "Primary item not found"
 msgstr "未找到主条目"
 
-#: app/routers/items.py:1122
+#: app/routers/items.py:1126
 #, python-format
 msgid "Cannot merge items that are both on loan: %(titles)s. Check one in first."
 msgstr "无法合并都在借出中的条目：%(titles)s。请先归还其中一个。"
 
-#: app/routers/items.py:1154
+#: app/routers/items.py:1158
 #, python-format
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "无法合并“%(title)s”（#%(id)s）：%(reason)s"
 
-#: app/routers/items.py:1471
+#: app/routers/items.py:1475
 msgid "No synopsis found"
 msgstr "未找到简介"
 
-#: app/routers/items.py:1527
+#: app/routers/items.py:1531
 msgid "Synopsis backfill failed — check server logs"
 msgstr "简介补全失败——请查看服务器日志"
 
-#: app/routers/items.py:1590
+#: app/routers/items.py:1594
 msgid "Both Client ID and Client Secret are required"
 msgstr "Client ID 和 Client Secret 均为必填项"
 
@@ -1683,53 +1683,53 @@ msgstr "原在 %(old)s，已更新为 %(new)s"
 msgid "Was at %(old)s, updated to %(new)s"
 msgstr "原在 %(old)s，已更新为 %(new)s"
 
-#: app/routers/series.py:152 app/routers/series.py:327
-#: app/routers/series.py:384 app/routers/series.py:486
-#: app/routers/series.py:590 app/routers/series.py:625
+#: app/routers/series.py:154 app/routers/series.py:329
+#: app/routers/series.py:386 app/routers/series.py:488
+#: app/routers/series.py:592 app/routers/series.py:627
 msgid "Series name required"
 msgstr "系列名称为必填项"
 
-#: app/routers/series.py:157 app/routers/series.py:630
+#: app/routers/series.py:159 app/routers/series.py:632
 msgid "Hardcover integration not configured"
 msgstr "尚未配置 Hardcover 集成"
 
-#: app/routers/series.py:173
+#: app/routers/series.py:175
 msgid "Series not found on Hardcover (or lookup failed)"
 msgstr "在 Hardcover 上未找到该系列（或查询失败）"
 
-#: app/routers/series.py:388
+#: app/routers/series.py:390
 msgid "complete must be '0' or '1'"
 msgstr "complete 必须为 '0' 或 '1'"
 
-#: app/routers/series.py:397 app/routers/series.py:505
-#: app/routers/series.py:599
+#: app/routers/series.py:399 app/routers/series.py:507
+#: app/routers/series.py:601
 msgid "Series not found"
 msgstr "未找到系列"
 
-#: app/routers/series.py:459
+#: app/routers/series.py:461
 #, python-format
 msgid "Watching %(name)s"
 msgstr "已关注 %(name)s"
 
-#: app/routers/series.py:459
+#: app/routers/series.py:461
 #, python-format
 msgid "Stopped watching %(name)s"
 msgstr "已取消关注 %(name)s"
 
-#: app/routers/series.py:488
+#: app/routers/series.py:490
 msgid "New series name required"
 msgstr "新系列名称为必填项"
 
-#: app/routers/series.py:491
+#: app/routers/series.py:493
 #, python-format
 msgid "Series name too long (max %(max)s chars)"
 msgstr "系列名称过长（最多 %(max)s 个字符）"
 
-#: app/routers/series.py:495
+#: app/routers/series.py:497
 msgid "That is already the series name"
 msgstr "这已经是当前的系列名称"
 
-#: app/routers/series.py:638
+#: app/routers/series.py:640
 msgid "Hardcover has no synopsis for this series — add one below"
 msgstr "Hardcover 上没有该系列的简介——请在下方添加"
 
@@ -3929,7 +3929,7 @@ msgstr "全部"
 
 #: app/templates/browse.html:255
 #: app/templates/fragments/filter_counts_oob.html:30
-#: app/templates/fragments/series_card.html:236 app/templates/home.html:32
+#: app/templates/fragments/series_card.html:236 app/templates/home.html:53
 #: app/templates/stats.html:16
 msgid "Owned"
 msgstr "已拥有"
@@ -3939,8 +3939,8 @@ msgstr "已拥有"
 #: app/templates/fragments/item_card.html:7
 #: app/templates/fragments/item_row.html:57
 #: app/templates/fragments/series_card.html:202
-#: app/templates/fragments/settings/data.html:308 app/templates/home.html:36
-#: app/templates/home.html:118 app/templates/item_detail.html:65
+#: app/templates/fragments/settings/data.html:308 app/templates/home.html:8
+#: app/templates/home.html:57 app/templates/item_detail.html:65
 #: app/templates/series.html:83 app/templates/stats.html:20
 msgid "Wishlist"
 msgstr "心愿单"
@@ -4272,88 +4272,96 @@ msgstr "开启 %(feature)s"
 msgid "Ask your administrator to turn it on."
 msgstr "请联系管理员开启。"
 
-#: app/templates/home.html:2 app/templates/home.html:7
+#: app/templates/home.html:2 app/templates/home.html:28
 msgid "Home"
 msgstr "首页"
 
-#: app/templates/home.html:8
+#: app/templates/home.html:29
 msgid "A quick view of your collection. Use Browse when you want to search, filter or organise it."
 msgstr "藏品概览。如需搜索、筛选或整理，请前往「浏览」。"
 
-#: app/templates/home.html:11
+#: app/templates/home.html:32
 msgid "Browse collection"
 msgstr "浏览藏品"
 
-#: app/templates/home.html:13
+#: app/templates/home.html:34
 msgid "Scan item"
 msgstr "扫码添加"
 
-#: app/templates/home.html:14 app/templates/scan.html:267
+#: app/templates/home.html:35 app/templates/scan.html:267
 msgid "Add by hand"
 msgstr "手动添加"
 
-#: app/templates/home.html:28 app/templates/music.html:7
+#: app/templates/home.html:49 app/templates/music.html:7
 #: app/templates/periodicals.html:7
 msgid "Catalogue"
 msgstr "目录"
 
-#: app/templates/home.html:41
+#: app/templates/home.html:62
 msgid "Lent out"
 msgstr "已借出"
 
-#: app/templates/home.html:46
+#: app/templates/home.html:67
 msgid "Missing covers"
 msgstr "缺少封面"
 
-#: app/templates/home.html:50
+#: app/templates/home.html:71
 msgid "Media types"
 msgstr "媒体类型"
 
-#: app/templates/home.html:58
+#: app/templates/home.html:79
 msgid "Collection mix"
 msgstr "藏品构成"
 
-#: app/templates/home.html:59
+#: app/templates/home.html:80
 msgid "Browse all"
 msgstr "浏览全部"
 
-#: app/templates/home.html:76
+#: app/templates/home.html:97
 msgid "Your collection is empty."
 msgstr "你的藏品还是空的。"
 
-#: app/templates/home.html:81
+#: app/templates/home.html:102
 msgid "Useful places"
 msgstr "常用入口"
 
-#: app/templates/home.html:85
+#: app/templates/home.html:106
 msgid "Search, filter, sort and bulk-edit the full catalogue."
 msgstr "对全部藏品进行搜索、筛选、排序和批量编辑。"
 
-#: app/templates/home.html:90
+#: app/templates/home.html:111
 msgid "See runs, gaps and completeness without crowding Browse."
 msgstr "查看连续卷、缺卷与完整度，不挤占浏览页。"
 
-#: app/templates/home.html:96
+#: app/templates/home.html:117
 msgid "Open the deeper collection dashboard and charts."
 msgstr "打开更详细的藏品仪表盘和图表。"
 
-#: app/templates/home.html:106
+#: app/templates/home.html:128 app/templates/home.html:142
+msgid "See all"
+msgstr ""
+
+#: app/templates/home.html:141
+msgid "Up next"
+msgstr ""
+
+#: app/templates/home.html:155
 msgid "Recently added"
 msgstr "最近添加"
 
-#: app/templates/home.html:107
+#: app/templates/home.html:156
 msgid "The latest items to enter your catalogue."
 msgstr "最新加入目录的条目。"
 
-#: app/templates/home.html:109
+#: app/templates/home.html:158
 msgid "See more"
 msgstr "查看更多"
 
-#: app/templates/home.html:138
+#: app/templates/home.html:169
 msgid "No items yet."
 msgstr "还没有条目。"
 
-#: app/templates/home.html:138
+#: app/templates/home.html:169
 msgid "Start scanning"
 msgstr "开始扫码"
 

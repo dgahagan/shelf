@@ -1,6 +1,27 @@
 {% extends "base.html" %}
 {% block title %}{{ _('Home') }} — Shelf{% endblock %}
 {% block content %}
+{% macro item_card(item, caption_tail) %}
+<a href="{{ base_path }}/item/{{ item.id }}" class="group relative">
+    <div class="cover-card bg-shelf-card rounded-lg overflow-hidden border border-shelf-border group-hover:border-shelf-accent/50 transition-colors shadow-lg" data-cover-shape="{{ cover_shape(item.media_type) }}">
+        {% if item.wishlisted %}
+        <div class="absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-warning/90 text-black shadow-sm">{{ _('Wishlist') }}</div>
+        {% endif %}
+        {% if item.cover_path %}
+        <img src="{{ base_path }}/{{ item.cover_path }}" alt="{{ item.title }}" loading="lazy">
+        {% else %}
+        <div class="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-linear-to-br from-shelf-card to-shelf-hover">
+            <p class="text-shelf-text text-sm font-medium leading-tight mb-1">{{ item.title[:60] }}</p>
+            {% if item.authors %}<p class="text-shelf-muted text-xs">{{ item.authors[:40] }}</p>{% endif %}
+        </div>
+        {% endif %}
+    </div>
+    <div class="mt-2">
+        <p class="text-sm font-medium truncate">{{ item.title }}</p>
+        <p class="text-xs text-shelf-muted truncate">{% if item.authors %}{{ item.authors }} · {% endif %}{{ caption_tail }}</p>
+    </div>
+</a>
+{% endmacro %}
 <div>
     <div class="flex flex-wrap items-center justify-between gap-4 mb-8">
         <div>
@@ -100,6 +121,34 @@
         </section>
     </div>
 
+    {% if in_progress_items %}
+    <section class="mb-8">
+        <div class="flex items-center justify-between gap-4 mb-4">
+            <h2 class="text-lg font-semibold">{{ _('In progress') }}</h2>
+            <a href="{{ base_path }}/browse?reading_status=reading" class="text-sm text-shelf-accent2 hover:text-shelf-accent">{{ _('See all') }}</a>
+        </div>
+        <div class="cover-grid" data-testid="home-in-progress">
+            {% for item in in_progress_items %}
+            {{ item_card(item, _(status_labels(item.media_type).label(item.reading_status))) }}
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    {% if up_next_items %}
+    <section class="mb-8">
+        <div class="flex items-center justify-between gap-4 mb-4">
+            <h2 class="text-lg font-semibold">{{ _('Up next') }}</h2>
+            <a href="{{ base_path }}/browse?reading_status=want_to_read" class="text-sm text-shelf-accent2 hover:text-shelf-accent">{{ _('See all') }}</a>
+        </div>
+        <div class="cover-grid" data-testid="home-up-next">
+            {% for item in up_next_items %}
+            {{ item_card(item, _(status_labels(item.media_type).label(item.reading_status))) }}
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
     <section>
         <div class="flex items-center justify-between gap-4 mb-4">
             <div>
@@ -112,25 +161,7 @@
         {% if recent_items %}
         <div class="cover-grid" data-testid="home-recent-items">
             {% for item in recent_items %}
-            <a href="{{ base_path }}/item/{{ item.id }}" class="group relative">
-                <div class="cover-card bg-shelf-card rounded-lg overflow-hidden border border-shelf-border group-hover:border-shelf-accent/50 transition-colors shadow-lg" data-cover-shape="{{ cover_shape(item.media_type) }}">
-                    {% if item.wishlisted %}
-                    <div class="absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-warning/90 text-black shadow-sm">{{ _('Wishlist') }}</div>
-                    {% endif %}
-                    {% if item.cover_path %}
-                    <img src="{{ base_path }}/{{ item.cover_path }}" alt="{{ item.title }}" loading="lazy">
-                    {% else %}
-                    <div class="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-linear-to-br from-shelf-card to-shelf-hover">
-                        <p class="text-shelf-text text-sm font-medium leading-tight mb-1">{{ item.title[:60] }}</p>
-                        {% if item.authors %}<p class="text-shelf-muted text-xs">{{ item.authors[:40] }}</p>{% endif %}
-                    </div>
-                    {% endif %}
-                </div>
-                <div class="mt-2">
-                    <p class="text-sm font-medium truncate">{{ item.title }}</p>
-                    <p class="text-xs text-shelf-muted truncate">{% if item.authors %}{{ item.authors }} · {% endif %}{{ _(media_type_labels.get(item.media_type, item.media_type)) }}</p>
-                </div>
-            </a>
+            {{ item_card(item, _(media_type_labels.get(item.media_type, item.media_type))) }}
             {% endfor %}
         </div>
         {% else %}

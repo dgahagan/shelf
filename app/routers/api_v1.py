@@ -81,7 +81,7 @@ async def stats(
     __=Depends(require_feature("api")),
 ):
     with get_db() as db:
-        summary = dashboard_summary(db, recent_limit=0)
+        summary = dashboard_summary(db, recent_limit=0, strip_limit=0)
         items = ItemsSection(
             total=summary["total_count"],
             owned=summary["owned_count"],

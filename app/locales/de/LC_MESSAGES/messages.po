@@ -57,7 +57,7 @@ msgstr "Wert"
 
 #: app/browse_columns.py:69 app/features.py:175 app/nav.py:45
 #: app/services/audnexus.py:210 app/templates/browse.html:49
-#: app/templates/fragments/manual_add_form.html:155 app/templates/home.html:89
+#: app/templates/fragments/manual_add_form.html:155 app/templates/home.html:110
 #: app/templates/item_edit.html:87 app/templates/item_edit.html:238
 #: app/templates/item_edit.html:242 app/templates/series.html:2
 #: app/templates/series.html:7 app/templates/series_detail.html:2
@@ -252,7 +252,7 @@ msgstr "gespielt"
 msgid "Want to"
 msgstr "Geplant"
 
-#: app/config.py:60 app/templates/scan.html:219
+#: app/config.py:60 app/templates/home.html:127 app/templates/scan.html:219
 msgid "In progress"
 msgstr "In Arbeit"
 
@@ -549,7 +549,7 @@ msgstr "Einträge an Personen verleihen, Ausleihen verfolgen und an überfällig
 msgid "Track series, find gaps and mark series complete."
 msgstr "Reihen verfolgen, Lücken finden und Reihen als vollständig markieren."
 
-#: app/features.py:184 app/templates/home.html:17 app/templates/home.html:95
+#: app/features.py:184 app/templates/home.html:38 app/templates/home.html:116
 msgid "Statistics"
 msgstr "Statistik"
 
@@ -741,7 +741,7 @@ msgid "Tools"
 msgstr "Werkzeuge"
 
 #: app/nav.py:43 app/templates/browse.html:2 app/templates/browse.html:410
-#: app/templates/home.html:84
+#: app/templates/home.html:105
 msgid "Browse"
 msgstr "Sammlung"
 
@@ -1037,7 +1037,7 @@ msgstr ""
 #: app/routers/borrow_requests.py:87 app/routers/borrow_requests.py:91
 #: app/routers/checkouts.py:201 app/routers/hardcover.py:251
 #: app/routers/item_copies.py:176 app/routers/item_copies.py:233
-#: app/routers/items.py:1457 app/routers/items_catalog.py:578
+#: app/routers/items.py:1461 app/routers/items_catalog.py:578
 #: app/routers/items_scan_modes.py:103 app/routers/related_media.py:44
 #: app/routers/related_media.py:80 app/routers/related_media.py:103
 #: app/routers/related_media.py:120 app/routers/scan_copy.py:55
@@ -1076,7 +1076,7 @@ msgstr "Ausleihe wurde schon zurückgegeben"
 #: app/routers/cover_review.py:254 app/routers/cover_review_actions.py:70
 #: app/routers/cover_review_actions.py:125
 #: app/routers/cover_review_actions.py:225 app/routers/items.py:907
-#: app/routers/items.py:1261 app/routers/items.py:1359
+#: app/routers/items.py:1265 app/routers/items.py:1363
 #: app/routers/items_covers.py:180 app/routers/items_covers.py:241
 #: app/routers/items_covers.py:279 app/routers/items_covers.py:311
 #: app/routers/items_covers.py:360 app/routers/items_rating.py:54
@@ -1231,7 +1231,7 @@ msgstr "Ungültiges Erscheinungsjahr"
 msgid "No items or updates specified"
 msgstr "Keine Einträge oder Änderungen angegeben"
 
-#: app/routers/items.py:998 app/routers/items.py:1063 app/routers/items.py:1091
+#: app/routers/items.py:998 app/routers/items.py:1067 app/routers/items.py:1095
 #: app/routers/tags.py:71 app/routers/tags.py:76
 msgid "Invalid item IDs"
 msgstr "Ungültige Eintrags-IDs"
@@ -1244,41 +1244,41 @@ msgstr "Keine gültigen Felder zum Ändern"
 msgid "Series name cannot be empty"
 msgstr "Der Name der Reihe darf nicht leer sein"
 
-#: app/routers/items.py:1065 app/routers/tags.py:78
+#: app/routers/items.py:1069 app/routers/tags.py:78
 msgid "No items selected"
 msgstr "Keine Einträge ausgewählt"
 
-#: app/routers/items.py:1094
+#: app/routers/items.py:1098
 msgid "Specify keep_id and merge_ids"
 msgstr "keep_id und merge_ids angeben"
 
-#: app/routers/items.py:1101
+#: app/routers/items.py:1105
 msgid "Cannot merge an item into itself"
 msgstr "Ein Eintrag kann nicht mit sich selbst zusammengeführt werden"
 
-#: app/routers/items.py:1106
+#: app/routers/items.py:1110
 msgid "Primary item not found"
 msgstr "Haupteintrag nicht gefunden"
 
-#: app/routers/items.py:1122
+#: app/routers/items.py:1126
 #, python-format
 msgid "Cannot merge items that are both on loan: %(titles)s. Check one in first."
 msgstr "Einträge, die beide verliehen sind, können nicht zusammengeführt werden: %(titles)s. Nimm zuerst einen zurück."
 
-#: app/routers/items.py:1154
+#: app/routers/items.py:1158
 #, python-format
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "„%(title)s“ (#%(id)s) kann nicht zusammengeführt werden: %(reason)s"
 
-#: app/routers/items.py:1471
+#: app/routers/items.py:1475
 msgid "No synopsis found"
 msgstr ""
 
-#: app/routers/items.py:1527
+#: app/routers/items.py:1531
 msgid "Synopsis backfill failed — check server logs"
 msgstr ""
 
-#: app/routers/items.py:1590
+#: app/routers/items.py:1594
 msgid "Both Client ID and Client Secret are required"
 msgstr ""
 
@@ -1685,53 +1685,53 @@ msgstr "war in %(old)s, geändert zu %(new)s"
 msgid "Was at %(old)s, updated to %(new)s"
 msgstr "War in %(old)s, geändert zu %(new)s"
 
-#: app/routers/series.py:152 app/routers/series.py:327
-#: app/routers/series.py:384 app/routers/series.py:486
-#: app/routers/series.py:590 app/routers/series.py:625
+#: app/routers/series.py:154 app/routers/series.py:329
+#: app/routers/series.py:386 app/routers/series.py:488
+#: app/routers/series.py:592 app/routers/series.py:627
 msgid "Series name required"
 msgstr "Name der Reihe erforderlich"
 
-#: app/routers/series.py:157 app/routers/series.py:630
+#: app/routers/series.py:159 app/routers/series.py:632
 msgid "Hardcover integration not configured"
 msgstr "Hardcover-Anbindung nicht eingerichtet"
 
-#: app/routers/series.py:173
+#: app/routers/series.py:175
 msgid "Series not found on Hardcover (or lookup failed)"
 msgstr "Reihe auf Hardcover nicht gefunden (oder Abfrage fehlgeschlagen)"
 
-#: app/routers/series.py:388
+#: app/routers/series.py:390
 msgid "complete must be '0' or '1'"
 msgstr "complete muss '0' oder '1' sein"
 
-#: app/routers/series.py:397 app/routers/series.py:505
-#: app/routers/series.py:599
+#: app/routers/series.py:399 app/routers/series.py:507
+#: app/routers/series.py:601
 msgid "Series not found"
 msgstr "Reihe nicht gefunden"
 
-#: app/routers/series.py:459
+#: app/routers/series.py:461
 #, python-format
 msgid "Watching %(name)s"
 msgstr "%(name)s wird beobachtet"
 
-#: app/routers/series.py:459
+#: app/routers/series.py:461
 #, python-format
 msgid "Stopped watching %(name)s"
 msgstr "%(name)s wird nicht mehr beobachtet"
 
-#: app/routers/series.py:488
+#: app/routers/series.py:490
 msgid "New series name required"
 msgstr "Neuer Name der Reihe erforderlich"
 
-#: app/routers/series.py:491
+#: app/routers/series.py:493
 #, python-format
 msgid "Series name too long (max %(max)s chars)"
 msgstr "Name der Reihe zu lang (max. %(max)s Zeichen)"
 
-#: app/routers/series.py:495
+#: app/routers/series.py:497
 msgid "That is already the series name"
 msgstr "So heißt die Reihe schon"
 
-#: app/routers/series.py:638
+#: app/routers/series.py:640
 msgid "Hardcover has no synopsis for this series — add one below"
 msgstr "Hardcover hat keine Zusammenfassung für diese Reihe – füge unten eine hinzu"
 
@@ -3934,7 +3934,7 @@ msgstr "Alle"
 
 #: app/templates/browse.html:255
 #: app/templates/fragments/filter_counts_oob.html:30
-#: app/templates/fragments/series_card.html:236 app/templates/home.html:32
+#: app/templates/fragments/series_card.html:236 app/templates/home.html:53
 #: app/templates/stats.html:16
 msgid "Owned"
 msgstr "Im Besitz"
@@ -3944,8 +3944,8 @@ msgstr "Im Besitz"
 #: app/templates/fragments/item_card.html:7
 #: app/templates/fragments/item_row.html:57
 #: app/templates/fragments/series_card.html:202
-#: app/templates/fragments/settings/data.html:308 app/templates/home.html:36
-#: app/templates/home.html:118 app/templates/item_detail.html:65
+#: app/templates/fragments/settings/data.html:308 app/templates/home.html:8
+#: app/templates/home.html:57 app/templates/item_detail.html:65
 #: app/templates/series.html:83 app/templates/stats.html:20
 msgid "Wishlist"
 msgstr "Wunschliste"
@@ -4277,88 +4277,96 @@ msgstr "%(feature)s einschalten"
 msgid "Ask your administrator to turn it on."
 msgstr "Bitte deine Administratorin oder deinen Administrator, es einzuschalten."
 
-#: app/templates/home.html:2 app/templates/home.html:7
+#: app/templates/home.html:2 app/templates/home.html:28
 msgid "Home"
 msgstr "Start"
 
-#: app/templates/home.html:8
+#: app/templates/home.html:29
 msgid "A quick view of your collection. Use Browse when you want to search, filter or organise it."
 msgstr "Ein schneller Überblick über deine Sammlung. Zum Suchen, Filtern und Ordnen geht es zur Sammlung."
 
-#: app/templates/home.html:11
+#: app/templates/home.html:32
 msgid "Browse collection"
 msgstr "Sammlung ansehen"
 
-#: app/templates/home.html:13
+#: app/templates/home.html:34
 msgid "Scan item"
 msgstr "Eintrag scannen"
 
-#: app/templates/home.html:14 app/templates/scan.html:267
+#: app/templates/home.html:35 app/templates/scan.html:267
 msgid "Add by hand"
 msgstr "Von Hand hinzufügen"
 
-#: app/templates/home.html:28 app/templates/music.html:7
+#: app/templates/home.html:49 app/templates/music.html:7
 #: app/templates/periodicals.html:7
 msgid "Catalogue"
 msgstr "Katalog"
 
-#: app/templates/home.html:41
+#: app/templates/home.html:62
 msgid "Lent out"
 msgstr "Verliehen"
 
-#: app/templates/home.html:46
+#: app/templates/home.html:67
 msgid "Missing covers"
 msgstr "Fehlende Cover"
 
-#: app/templates/home.html:50
+#: app/templates/home.html:71
 msgid "Media types"
 msgstr "Medientypen"
 
-#: app/templates/home.html:58
+#: app/templates/home.html:79
 msgid "Collection mix"
 msgstr "Zusammensetzung"
 
-#: app/templates/home.html:59
+#: app/templates/home.html:80
 msgid "Browse all"
 msgstr "Alle ansehen"
 
-#: app/templates/home.html:76
+#: app/templates/home.html:97
 msgid "Your collection is empty."
 msgstr "Deine Sammlung ist noch leer."
 
-#: app/templates/home.html:81
+#: app/templates/home.html:102
 msgid "Useful places"
 msgstr "Nützliche Seiten"
 
-#: app/templates/home.html:85
+#: app/templates/home.html:106
 msgid "Search, filter, sort and bulk-edit the full catalogue."
 msgstr "Den ganzen Katalog durchsuchen, filtern, sortieren und gemeinsam bearbeiten."
 
-#: app/templates/home.html:90
+#: app/templates/home.html:111
 msgid "See runs, gaps and completeness without crowding Browse."
 msgstr "Reihen, Lücken und Vollständigkeit auf einen Blick."
 
-#: app/templates/home.html:96
+#: app/templates/home.html:117
 msgid "Open the deeper collection dashboard and charts."
 msgstr "Ausführliche Auswertungen und Diagramme zur Sammlung."
 
-#: app/templates/home.html:106
+#: app/templates/home.html:128 app/templates/home.html:142
+msgid "See all"
+msgstr ""
+
+#: app/templates/home.html:141
+msgid "Up next"
+msgstr ""
+
+#: app/templates/home.html:155
 msgid "Recently added"
 msgstr "Zuletzt hinzugefügt"
 
-#: app/templates/home.html:107
+#: app/templates/home.html:156
 msgid "The latest items to enter your catalogue."
 msgstr "Die neuesten Einträge in deinem Katalog."
 
-#: app/templates/home.html:109
+#: app/templates/home.html:158
 msgid "See more"
 msgstr "Mehr anzeigen"
 
-#: app/templates/home.html:138
+#: app/templates/home.html:169
 msgid "No items yet."
 msgstr "Noch keine Einträge."
 
-#: app/templates/home.html:138
+#: app/templates/home.html:169
 msgid "Start scanning"
 msgstr "Jetzt scannen"
 

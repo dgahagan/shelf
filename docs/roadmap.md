@@ -109,11 +109,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.112.0](https://github.com/dgahagan/shelf/releases/tag/v0.112.0) | **Home shows what you are reading and what is up next.** Two strips, In progress and Up next, each with your own status across every media type. Requested by @victor-marino. |
 | [0.111.0](https://github.com/dgahagan/shelf/releases/tag/v0.111.0) | **Each series has its own page, and the Series list is searchable.** The page lists every Hardcover volume as owned, on your wishlist or missing, kept from the last check. Requested by @morcousw. Also an edit-page memory fix contributed by @sudo-rpaisley. |
 | [0.110.0](https://github.com/dgahagan/shelf/releases/tag/v0.110.0) | **A scanned DVD or Blu-ray is matched to the right film.** TMDb's details are filed only when a film's title is the disc's whole title, now with director and runtime; when it could be more than one film, you choose from a list. Reported by @g4g4. |
 | [0.109.0](https://github.com/dgahagan/shelf/releases/tag/v0.109.0) | **Scanned CDs are looked up on MusicBrainz.** A music barcode now files the exact release with artist, label, year, tracks and cover art; when one barcode covers several pressings you pick yours from a list. Releases added from Explore → Music now get their cover art too. Reported by @g4g4. |
 | [0.108.0](https://github.com/dgahagan/shelf/releases/tag/v0.108.0) | **Share links that expire and say who made them.** Choose Never, 7, 30 or 90 days, or a year when you create a link; an expired link answers like a revoked one and stays listed until you revoke it. |
-| [0.107.0](https://github.com/dgahagan/shelf/releases/tag/v0.107.0) | **Archive import shows which library an archive came from**, and two owners exporting or importing at the same time each get their own library. A preview now belongs to the person and library that made it. |
 ---
 
 ## Suggesting something

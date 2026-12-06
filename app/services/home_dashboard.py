@@ -12,8 +12,14 @@ from __future__ import annotations
 from app.services import lists
 
 
-def dashboard_summary(db, *, recent_limit: int = 8) -> dict:
-    """Return stable, presentation-neutral metrics for the Home page."""
+def dashboard_summary(db, *, recent_limit: int = 8, strip_limit: int = 8) -> dict:
+    """Return stable, presentation-neutral metrics for the Home page.
+
+    `in_progress_items` and `up_next_items` are the scope user's own reading
+    state: `items_live` carries the scope user's `user_item_state` row in the
+    personal columns, so a caller must enter `household.user_scope(<uid>)`
+    around its `get_db()` (G187). With no user in scope both lists are empty.
+    """
     total = db.execute("SELECT COUNT(*) AS c FROM items_live").fetchone()["c"]
     owned = db.execute(
         "SELECT COUNT(*) AS c FROM items_live WHERE owned = 1"
@@ -58,6 +64,34 @@ def dashboard_summary(db, *, recent_limit: int = 8) -> dict:
             ).fetchall()
         ]
 
+    strip = max(0, min(int(strip_limit), 50))
+    in_progress = []
+    up_next = []
+    if strip:
+        columns = (
+            "SELECT i.id, i.title, i.authors, i.media_type, i.cover_path, i.owned, "
+            f"i.created_at, {lists.WISHLISTED_SQL} AS wishlisted, i.reading_status "
+            "FROM items_live i "
+        )
+        in_progress = [
+            dict(row)
+            for row in db.execute(
+                columns + "WHERE i.reading_status = 'reading' "
+                "ORDER BY i.date_started IS NULL, i.date_started DESC, i.id DESC LIMIT ?",
+                (strip,),
+            ).fetchall()
+        ]
+        # `items_live` exposes only the personal columns of `user_item_state`,
+        # not its `updated_at`, so "newest" here is when the item was added.
+        up_next = [
+            dict(row)
+            for row in db.execute(
+                columns + "WHERE i.reading_status = 'want_to_read' "
+                "ORDER BY i.created_at DESC, i.id DESC LIMIT ?",
+                (strip,),
+            ).fetchall()
+        ]
+
     return {
         "total_count": total,
         "owned_count": owned,
@@ -66,4 +100,6 @@ def dashboard_summary(db, *, recent_limit: int = 8) -> dict:
         "missing_cover_count": missing_cover,
         "media_types": media_types,
         "recent_items": recent,
+        "in_progress_items": in_progress,
+        "up_next_items": up_next,
     }

@@ -6,6 +6,25 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.112.0] - 2026-12-06
+
+Home showed what you own and what you added last, but not what you are in the
+middle of. To find the book you are reading, or to choose the next one, you had
+to open Browse and set a status filter. Now Home shows both
+([#143](https://github.com/dgahagan/shelf/issues/143), requested by @victor-marino).
+
+### Added
+
+- **Home has an In progress strip and an Up next strip.** In progress lists up
+  to eight items you are reading, watching or playing, the most recently
+  started first. Up next lists up to eight items you marked as want to read,
+  watch or play, the most recently added first. Each card shows that type's own
+  word, so a DVD in progress reads "Watching". **See all** opens Browse filtered
+  to that status.
+- **The strips are yours alone.** They show your own status, not other people's
+  in your household. A strip with nothing in it does not appear, so Home looks
+  the same as before until you mark something.
+
 ## [0.111.0] - 2026-12-06
 
 A series could only be seen as one card among all the others on the Series
@@ -7487,6 +7506,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.112.0]: https://github.com/dgahagan/shelf/releases/tag/v0.112.0
 [0.111.0]: https://github.com/dgahagan/shelf/releases/tag/v0.111.0
 [0.110.0]: https://github.com/dgahagan/shelf/releases/tag/v0.110.0
 [0.109.0]: https://github.com/dgahagan/shelf/releases/tag/v0.109.0

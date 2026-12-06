@@ -12,7 +12,11 @@ Home shows:
 - the media types currently present in the collection;
 - a media-type breakdown;
 - recent additions;
+- an **In progress** strip: up to eight items you are currently reading, watching or playing, newest start date first. **See all** opens Browse filtered to that status;
+- an **Up next** strip: up to eight items you marked want to read (or want to watch or play), most recently added first. **See all** opens Browse filtered to that status;
 - direct links to Browse, Series and Statistics.
+
+Each strip covers every media type. A strip appears only when you have items with that status. Each card shows that type's own status word, so a DVD in progress reads "Watching". The strips show your own status, not your household's.
 
 Members and owners also get a **Scan item** shortcut. Viewers see the same read-only overview without mutation controls.
 
