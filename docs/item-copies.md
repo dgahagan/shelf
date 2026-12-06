@@ -135,10 +135,17 @@ Since 0.38.0 (upstream issue #116) these read `item_copies` directly:
   alone), while Lend, Return and Quick Rate act on its item;
 - the portable archive, which carries a `copies` array per item.
 
-These still read the `items.location_id` seam: **Browse**, Scan's **Move** mode,
+**Browse** reads the copies too: its Location filter matches an item when the
+seam *or any live copy* names the location (`browse_filters.LOCATED_AT_SQL`),
+the count beside each location counts an item once per place it sits (so the
+counts may sum past the total), "No location" means no place at all, and the
+list view's Location column names every place (`location_names`). An item is
+still one row — a copy is not a second grid entry.
+
+These still read the `items.location_id` seam: Scan's **Move** mode,
 the **valuation report** (`app/routers/valuation.py`) and the Stats dashboard's
-**By Location** panel (`app/routers/pages.py`). The first two are deliberate
-exemptions with their own planned work. The last two are a decision rather than
+**By Location** panel (`app/routers/pages.py`). Move is a deliberate
+exemption with its own planned work. The last two are a decision rather than
 an oversight: emitting one row per physical copy would change the totals of an
 insurance report, and that question — is a second copy valued separately, or is
 value per title? — deserves answering on its own rather than as a side effect.

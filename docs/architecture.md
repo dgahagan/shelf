@@ -1287,9 +1287,12 @@ table — see the read invariant below — except the archive export, which carr
 Trash and so reads the physical table.)
 Where an item has no copy rows at all — the conservative backfill leaves
 wishlist rows without one — those readers fall back to the seam, which is then
-the only answer there is. Browse, Scan's Move mode, the valuation report and
-the Stats dashboard still group by the seam, deliberately: per-copy totals would
-change the numbers on an insurance report, which is its own decision.
+the only answer there is. Browse's Location filter, its counts and its list
+view's Location column read every live copy as well as the seam, so an item is
+found under each place it sits (still one row per item). Scan's Move mode, the
+valuation report and the Stats dashboard still group by the seam, deliberately:
+per-copy totals would change the numbers on an insurance report, which is its
+own decision.
 
 **`item_copies` has a write funnel.** `insert_copy` and `update_copy` in
 `app/services/item_copies.py` are the only way a row reaches or changes in the
