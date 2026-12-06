@@ -126,12 +126,32 @@ def _column(column: str, cast: Callable[[str], object] = str) -> ConditionBuilde
 NO_LOCATION = "none"
 
 
+#: An item is *at* a location when its seam names it or any live copy sits
+#: there. The seam alone names the primary copy only, so a second copy on
+#: another shelf was invisible under that shelf's filter. The seam stays in
+#: the test for items with no copy row (the wishlist rows the backfill left).
+LOCATED_AT_SQL = (
+    "(i.location_id = ? OR EXISTS (SELECT 1 FROM copies_live c "
+    "WHERE c.item_id = i.id AND c.location_id = ?))"
+)
+
+#: An item with no location anywhere: neither the seam nor any live copy.
+UNLOCATED_SQL = (
+    "(i.location_id IS NULL AND NOT EXISTS (SELECT 1 FROM copies_live c "
+    "WHERE c.item_id = i.id AND c.location_id IS NOT NULL))"
+)
+
+
 def _location(value):
     """A location id, or `none` for items that have no location (the ones to
-    pick when tagging a library's locations after the fact)."""
+    pick when tagging a library's locations after the fact). Matches by every
+    copy's location, not only the primary's — see `LOCATED_AT_SQL`."""
     if value == NO_LOCATION:
-        return "i.location_id IS NULL", []
-    return _column("i.location_id", cast=int)(value)
+        return UNLOCATED_SQL, []
+    built = _column("i.location_id", cast=int)(value)
+    if built == _NEVER:
+        return _NEVER
+    return LOCATED_AT_SQL, built[1] * 2
 
 
 def _search(value):

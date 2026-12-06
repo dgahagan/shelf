@@ -6,6 +6,14 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Browse finds an item under every shelf a copy of it sits on.** A second
+  copy filed at another location was missing from that location's filter and
+  count, and the list view named only the first copy's place. The Location
+  filter, its counts and the Location column now read every copy; "No location"
+  lists only items with no place at all.
+
 ## [0.113.0] - 2026-12-06
 
 This release finishes off rough edges left by the last few features, and adds

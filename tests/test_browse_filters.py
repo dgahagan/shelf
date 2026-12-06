@@ -131,8 +131,9 @@ class TestBuildWhere:
         assert bf.build_where({"author_filter": value}) == ("WHERE 1 = 0", [])
 
     def test_location_is_cast_to_int(self):
+        # Bound twice: once for the seam, once for the copies (LOCATED_AT_SQL).
         _where, params = bf.build_where({"location_filter": "7"})
-        assert params == [7]
+        assert params == [7, 7]
 
     @pytest.mark.parametrize("value", ["abc", "1.5", "7,8", "-", "9" * 22])
     def test_an_uncastable_location_matches_nothing(self, value):
@@ -151,7 +152,7 @@ class TestBuildWhere:
         # "none" is not an id: it must not reach int(), which would make it
         # an uncastable value that matches nothing.
         assert bf.build_where({"location_filter": "none"}) == (
-            "WHERE i.location_id IS NULL", [],
+            f"WHERE {bf.UNLOCATED_SQL}", [],
         )
 
     def test_owned_is_tri_state(self):
