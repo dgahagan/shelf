@@ -6,6 +6,20 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.115.2] - 2026-12-07
+
+A maintenance release with no change to the app or its Docker image. Two
+development tools Shelf's contributors install had published security
+advisories: `uv`, which builds the dependency locks, had a critical advisory
+about how it trusts HTTPS certificates. Both are now updated.
+
+### Changed
+
+- **For contributors: the development tools are updated to fixed versions.**
+  `uv` is now 0.13.13 and `filelock` is 4.3.3, with a few other test-only
+  packages. Run `make setup` again to pick them up. The packages inside the
+  Docker image are unchanged.
+
 ## [0.115.1] - 2026-12-07
 
 On a computer, the `/` keyboard shortcut for "Focus search" did nothing on
@@ -7758,6 +7772,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.115.2]: https://github.com/dgahagan/shelf/releases/tag/v0.115.2
 [0.115.1]: https://github.com/dgahagan/shelf/releases/tag/v0.115.1
 [0.115.0]: https://github.com/dgahagan/shelf/releases/tag/v0.115.0
 [0.114.0]: https://github.com/dgahagan/shelf/releases/tag/v0.114.0

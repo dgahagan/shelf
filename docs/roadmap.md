@@ -112,11 +112,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.115.1](https://github.com/dgahagan/shelf/releases/tag/v0.115.1) | **The `/` shortcut focuses the search box on desktop Browse.** It used to pick the hidden phone-sized copy, so nothing happened. |
 | [0.115.0](https://github.com/dgahagan/shelf/releases/tag/v0.115.0) | **Gift mode: chosen viewers claim wishlist presents in secret.** An owner ticks a viewer on the Sharing page; that viewer gets a Gift ideas tab, claims what they will buy and sees other gifters' claims. The household never sees a claim. |
 | [0.114.0](https://github.com/dgahagan/shelf/releases/tag/v0.114.0) | **Store Mode names your other libraries on a miss, even offline.** A book another of your libraries owns reads *Also in* and that library's name in a shop with no signal; only ISBNs and library names are cached, never titles. |
 | [0.113.1](https://github.com/dgahagan/shelf/releases/tag/v0.113.1) | **Series cards and their actions agree on a series' name, and a copy on a second shelf shows up there in Browse.** A name with stray spaces can be renamed and removed again; a damaged Hardcover list no longer reads as complete. The Browse fix was contributed by @eliaswendt. |
 | [0.113.0](https://github.com/dgahagan/shelf/releases/tag/v0.113.0) | **Stats shows books read per month, and scanning gets smoother.** A 12-month chart with your monthly average, based on work by @UltraViolet33. Budget-label films are found, title-only scans point you to the edit page, and Hardcover is asked only about book series. |
-| [0.112.0](https://github.com/dgahagan/shelf/releases/tag/v0.112.0) | **Home shows what you are reading and what is up next.** Two strips, In progress and Up next, each with your own status across every media type. Requested by @victor-marino. |
 ---
 
 ## Suggesting something
