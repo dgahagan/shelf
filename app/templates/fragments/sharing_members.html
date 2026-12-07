@@ -15,6 +15,10 @@
 <div class="mb-3 bg-shelf-error/10 border border-shelf-error/30 text-shelf-error text-sm rounded-lg px-4 py-2" role="alert" data-testid="sharing-error">
     {{ _('Choose Owner, Member or Viewer.') }}
 </div>
+{% elif error == 'not_viewer' %}
+<div class="mb-3 bg-shelf-error/10 border border-shelf-error/30 text-shelf-error text-sm rounded-lg px-4 py-2" role="alert" data-testid="sharing-error">
+    {{ _('Only a viewer can see gift ideas.') }}
+</div>
 {% endif %}
 <ul class="bg-shelf-card border border-shelf-border rounded-xl divide-y divide-shelf-border" data-testid="sharing-member-list">
     {% for m in members %}
@@ -22,6 +26,22 @@
         <div class="min-w-0">
             <p class="font-medium truncate">{{ m.display_name }}{% if m.id == me %} <span class="text-xs text-shelf-muted">({{ _('you') }})</span>{% endif %}</p>
             <p class="text-xs text-shelf-muted truncate">{{ m.username }}</p>
+            {# A viewer row only, decided by {% if %}: an x-show'n box would still
+               post (G90). Unticked, the box posts no `on`, which the route reads as off. #}
+            {% if m.role == 'viewer' and feature_on('gifts') %}
+            <div class="mt-2">
+                <label class="inline-flex items-center gap-2 text-sm" for="gifts-{{ m.id }}">
+                    <input type="checkbox" id="gifts-{{ m.id }}" name="on" value="1" data-testid="sharing-gifts"
+                           {% if m.can_see_wishlist %}checked{% endif %}
+                           aria-describedby="gifts-help-{{ m.id }}"
+                           hx-post="{{ base_path }}/api/library/members/{{ m.id }}/wishlist" hx-trigger="change"
+                           hx-target="#sharing-members" hx-swap="innerHTML"
+                           class="rounded-sm border-shelf-border bg-shelf-bg text-shelf-accent focus:ring-shelf-accent">
+                    {{ _('Can see gift ideas') }}
+                </label>
+                <p id="gifts-help-{{ m.id }}" class="text-xs text-shelf-muted">{{ _('Lets this viewer see your wishlist as gift ideas and claim items. You never see their claims.') }}</p>
+            </div>
+            {% endif %}
         </div>
         <div class="flex items-center gap-2">
             <label class="sr-only" for="role-{{ m.id }}">{{ _('Role') }}</label>

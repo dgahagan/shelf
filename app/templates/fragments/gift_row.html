@@ -1,0 +1,69 @@
+{# One wishlisted item on the Gift ideas page. Expects `item` (a row from
+   app.services.gifts.wishlist or gifts.row) and `me` (the signed-in user's
+   id). After a claim or a release the route also passes `item_id` and
+   `error` (an outcome code: taken, gone or not_yours). The copy lives here,
+   the router sends only state (G58).
+
+   `item` is none when the item is no longer on the visible wishlist (private,
+   trashed, owned, removed). That row names nothing: no title, no link, no
+   controls, only the message (codex-R8). It keeps its id so the swap lands.
+
+   Every control settles its own destination (G54): it replaces this row. No
+   `[`/`]` in any hx-* attribute (G32).
+
+   Focus (G188, codex-M2): Claim and Release share one stable id,
+   `gift-action-<id>`, so after the outerHTML swap htmx puts keyboard focus
+   back on whichever of the two the new row shows. data-busy-keep-enabled
+   keeps the busy handler (app.js) from disabling the button, which would
+   drop focus before htmx can record it. G188 allows that only on an
+   idempotent control: a repeat claim by the holder answers *Claimed by you*
+   (codex-m1), and a repeat release writes nothing. A repeat release would
+   still say "You can only release your own claim.", and htmx 2 by default
+   queues a second click made while the first is in flight, so
+   hx-sync="this:drop" drops it instead, as the disabled button did. #}
+{% set error = error|default(none) %}
+{% if item is none %}
+<li id="gift-{{ item_id }}" data-testid="gift-hidden" class="px-4 py-3 text-sm">
+    <p class="text-xs text-shelf-error" data-testid="gift-error" role="alert">
+        {%- if error == 'not_yours' %}{{ _('You can only release your own claim.') }}
+        {%- else %}{{ _('This item is no longer on the wishlist.') }}{% endif -%}
+    </p>
+</li>
+{% else %}
+<li id="gift-{{ item.id }}" data-testid="gift-row" data-item-id="{{ item.id }}" class="px-4 py-3 text-sm">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <span class="min-w-0 wrap-anywhere">
+            <a href="{{ base_path }}/item/{{ item.id }}" class="font-medium text-shelf-text hover:underline">{{ item.title }}</a>
+            {% if item.authors %}<span class="text-shelf-muted"> · {{ item.authors }}</span>{% endif %}
+        </span>
+        <span class="flex flex-wrap items-baseline gap-2">
+        <span class="text-xs text-shelf-muted wrap-anywhere" data-testid="gift-state"
+              data-state="{% if item.claimed_by is none %}unclaimed{% elif item.claimed_by == me %}mine{% else %}other{% endif %}">
+            {% if item.claimed_by is none %}{{ _('Unclaimed') }}
+            {% elif item.claimed_by == me %}{{ _('Claimed by you') }}
+            {% else %}{{ _('Claimed by %(name)s', name=item.claimer_name) }}{% endif %}
+        </span>
+        {% if item.claimed_by is none %}
+        <button type="button" id="gift-action-{{ item.id }}" data-testid="gift-claim" data-busy-keep-enabled
+                hx-post="{{ base_path }}/api/gifts/{{ item.id }}/claim"
+                hx-sync="this:drop"
+                hx-target="#gift-{{ item.id }}" hx-swap="outerHTML"
+                class="min-h-11 sm:min-h-0 px-3 py-1 rounded-lg text-xs font-medium bg-shelf-accent text-white hover:opacity-90">{{ _('Claim') }}</button>
+        {% elif item.claimed_by == me %}
+        <button type="button" id="gift-action-{{ item.id }}" data-testid="gift-release" data-busy-keep-enabled
+                hx-post="{{ base_path }}/api/gifts/{{ item.id }}/release"
+                hx-sync="this:drop"
+                hx-target="#gift-{{ item.id }}" hx-swap="outerHTML"
+                class="min-h-11 sm:min-h-0 px-3 py-1 rounded-lg text-xs font-medium border border-shelf-border text-shelf-text hover:bg-shelf-border">{{ _('Release') }}</button>
+        {% endif %}
+        </span>
+    </div>
+    {% if error %}
+    <p class="mt-1 text-xs text-shelf-error" data-testid="gift-error" role="alert">
+        {%- if error == 'taken' %}{{ _('Someone else claimed this first.') }}
+        {%- elif error == 'not_yours' %}{{ _('You can only release your own claim.') }}
+        {%- else %}{{ _('This item is no longer on the wishlist.') }}{% endif -%}
+    </p>
+    {% endif %}
+</li>
+{% endif %}

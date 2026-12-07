@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from app import i18n
 from app import features
 from app import household
+from app import live_user
 from app.auth import require_role
 from app.database import get_db
 from app.services import covers, lists
@@ -187,6 +188,10 @@ async def create_share_link(
     modifier = EXPIRY_CHOICES[expires_in]
     token = secrets.token_urlsafe(16)
     with get_db() as db:
+        # The INSERT names the caller (created_by): re-read them under the
+        # write lock the helper takes, so a deleted account answers as an
+        # expired session rather than a foreign-key 500.
+        live_user.require_live_user(db, user["id"])
         params = (token, scope, label.strip()[:100] or None, household.scope_id(db), user["id"])
         if modifier is None:
             # Never expires: NULL bound directly, not datetime('now', NULL).

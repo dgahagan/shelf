@@ -343,18 +343,24 @@ def resolve_memberships(db, user_id: int, wanted: int | None) -> dict:
     `household_id` None and `role` None, which every gate refuses.
     """
     rows = db.execute(
-        "SELECT m.household_id, m.role, h.name FROM household_members m "
+        "SELECT m.household_id, m.role, m.can_see_wishlist, h.name FROM household_members m "
         "JOIN households h ON h.id = m.household_id "
         "WHERE m.user_id = ? ORDER BY m.household_id",
         (user_id,),
     ).fetchall()
-    households = [{"id": r["household_id"], "name": r["name"], "role": r["role"]} for r in rows]
+    # The gift-ideas flag counts only for a viewer (gift wishlists, decision 9).
+    households = [
+        {"id": r["household_id"], "name": r["name"], "role": r["role"],
+         "can_see_wishlist": bool(r["can_see_wishlist"]) and r["role"] == "viewer"}
+        for r in rows
+    ]
     active = next((h for h in households if h["id"] == wanted), households[0] if households else None)
     return {
         "household_id": active["id"] if active else None,
         "household_name": active["name"] if active else None,
         "household_role": active["role"] if active else None,
         "role": MEMBER_TO_GATE[active["role"]] if active else None,
+        "can_see_wishlist": active["can_see_wishlist"] if active else False,
         "households": households,
     }
 
@@ -591,15 +597,25 @@ def require_settings_access():
     return _dependency
 
 
-def _raise_auth_required(request: Request):
-    """Raise appropriate response for unauthenticated requests."""
+def auth_required_response(request: Request) -> Response:
+    """The expired-session answer: 401 with `HX-Redirect: /login` for htmx,
+    401 `Unauthorized` for `/api/`, otherwise a 303 to `/login`.
+
+    One builder for both callers: a dependency that finds no user, and the
+    `live_user.UserGone` handler in `app/main.py` (a user deleted mid-request).
+    """
     if request.headers.get("HX-Request"):
         resp = HTMLResponse(status_code=401)
         resp.headers["HX-Redirect"] = "/login"
-        raise _ResponseException(resp)
+        return resp
     if request.url.path.startswith("/api/"):
-        raise _ResponseException(HTMLResponse("Unauthorized", status_code=401))
-    raise _ResponseException(RedirectResponse(url="/login", status_code=303))
+        return HTMLResponse("Unauthorized", status_code=401)
+    return RedirectResponse(url="/login", status_code=303)
+
+
+def _raise_auth_required(request: Request):
+    """Raise appropriate response for unauthenticated requests."""
+    raise _ResponseException(auth_required_response(request))
 
 
 def _raise_insufficient_role(request: Request):

@@ -37,6 +37,12 @@ _TAB_FEATURE = {tab: key for key, f in FEATURES.items() for tab in f.nav_tabs}
 # Members of a group must be contiguous here, since `nav_row` places the
 # disclosure at its first member's position. Labels stay in `N_()` and are
 # translated by the template, never at module level.
+#
+# `flag: "<user key>"` is one more condition, after the role: the tab shows
+# only when the resolved user dict carries that key truthy. It is read from
+# the per-request user (`auth.resolve_memberships`), never from the cached
+# settings, so a change takes effect on the next request. Gift ideas uses it:
+# only a viewer the owner allowed (`can_see_wishlist`) sees the tab.
 NAV_GROUPS = {"explore": N_("Explore"), "tools": N_("Tools")}
 
 NAV_TABS = [
@@ -52,6 +58,8 @@ NAV_TABS = [
     {"key": "shelf-fill", "label": N_("Shelf Fill"), "path": "/shelf-fill",
      "roles": ("admin", "editor"), "group": "tools"},
     {"key": "store", "label": N_("Store"), "path": "/store"},
+    {"key": "gifts", "label": N_("Gift ideas"), "path": "/gifts", "roles": ("viewer",),
+     "flag": "can_see_wishlist"},
     {"key": "discover", "label": N_("Discover"), "path": "/discover", "requires": "hardcover"},
     {"key": "trash", "label": N_("Trash"), "path": "/trash", "roles": ("admin", "editor"),
      "menu": "account", "heading": N_("Library")},
@@ -199,7 +207,7 @@ def hidden_keys(settings: dict[str, str] | None = None) -> set[str]:
 
 
 def visible_tabs(user: dict | None) -> list[dict]:
-    """The tabs this user should see: role AND integration AND not hidden."""
+    """The tabs this user should see: role AND flag AND integration AND not hidden."""
     settings = _nav_settings()
     hidden = hidden_keys(settings)
     role = (user or {}).get("role")
@@ -211,6 +219,9 @@ def visible_tabs(user: dict | None) -> list[dict]:
         # `roles` it shows to server admins only.
         allowed = (role in roles) if roles else not tab.get("server_admin")
         if (roles or tab.get("server_admin")) and not (allowed or (tab.get("server_admin") and server_admin)):
+            continue
+        flag = tab.get("flag")
+        if flag and not (user or {}).get(flag):
             continue
         requires = tab.get("requires")
         if requires and not _is_configured(requires, settings):

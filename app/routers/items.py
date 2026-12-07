@@ -9,7 +9,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.responses import StreamingResponse
 
 from app import browse_filters
-from app import household, i18n
+from app import household, i18n, live_user
 from app.i18n import NC_
 from app import nav
 from app.auth import require_role, require_server_admin
@@ -1373,10 +1373,14 @@ async def set_reading_status(request: Request, item_id: int, status: str = Form(
             updates["date_finished"] = now_date
             if not old["date_started"]:
                 updates["date_started"] = now_date
-            # Log the completed read
+            # Log the completed read. A reader deleted since auth answers as an
+            # expired session (`UserGone`), not as a foreign-key 500.
+            reader = household.scope_user(db)
+            if reader is not None:
+                live_user.require_live_user(db, reader)
             db.execute(
                 "INSERT INTO reading_log (item_id, status, date_started, date_finished, user_id) VALUES (?, 'read', ?, ?, ?)",
-                (item_id, old["date_started"], now_date, household.scope_user(db)),
+                (item_id, old["date_started"], now_date, reader),
             )
         elif status == "":
             updates["date_started"] = None

@@ -8,6 +8,7 @@ import hashlib
 import secrets
 import sqlite3
 
+from app import live_user
 from app.auth import resolve_memberships
 from app.database import get_db
 
@@ -49,8 +50,10 @@ def create(db, user_id: int, name: str, *, household_id: int) -> dict | None:
     call site that forgot it fails loudly rather than binding the token to some
     other library. One INSERT ... SELECT ... WHERE (count) < MAX statement, so
     the cap has no read-then-write gap (G18). The raw token is in the returned
-    dict only.
+    dict only. A ``user_id`` whose account was deleted since the request
+    authenticated raises ``live_user.UserGone`` before the INSERT.
     """
+    live_user.require_live_user(db, user_id)
     raw = generate()
     cur = db.execute(
         "INSERT INTO api_tokens (user_id, household_id, name, token_hash, prefix) "

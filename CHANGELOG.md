@@ -6,6 +6,54 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.115.0] - 2026-12-07
+
+A shared library has one wishlist, and before this release everyone saw the
+same thing: what the household wants. Nobody could say "I'm buying that one"
+without telling the person it was for. Gift mode lets an owner name the
+viewers who shop for the household, such as grandparents or friends. Those
+viewers can claim a wishlist item as a present they will buy. The other
+gifters see the claim, and the household never does. This completes
+multi-user households
+([#48](https://github.com/dgahagan/shelf/issues/48)).
+
+### Added
+
+- **Gift ideas: viewers can claim wishlist items as presents.** On the
+  **Sharing** page, an owner ticks **Can see gift ideas** for a viewer. That
+  viewer gets a **Gift ideas** tab listing the library's wishlist. **Claim**
+  marks an item as yours to buy, and **Release** gives it back. Other
+  gifters see *Claimed by* and the claimer's name. If two gifters claim the
+  same item at once, the second is told someone else got there first.
+- **The household never sees a claim.** Owners, members and viewers without
+  the box see no claim anywhere: not on Browse, the item page, the logs,
+  exports, Store Mode or a public share link. For them **Gift ideas** is a
+  page that does not exist.
+- **Claims follow the item.** When the household buys a claimed item, or
+  removes it from the wishlist, the claimer sees it under **No longer on the
+  wishlist** and can release it. When two duplicate items are merged, the
+  claim moves to the kept item.
+- **Gift ideas is a feature you can turn off.** It is in the Standard
+  profile and on by default, but it does nothing until an owner ticks a box.
+
+### Changed
+
+- **A role change clears the gift box.** Only viewers can be gifters.
+  Making a gifter a member or owner clears the box, and making them a
+  viewer again does not tick it back. Their claims are kept.
+- **The portable archive does not carry gift claims.** The owner exports
+  the archive, and an owner must never see claims. A raw database backup
+  from Settings does contain them, so keep it private.
+
+### Fixed
+
+- **A user deleted while signed in now gets the sign-in page, not an
+  error.** If an admin deleted a user while that user was saving something
+  (a share link, an invite, a loan, a borrow request, an API token, account
+  settings, a reading status, a CSV or archive import, or a gift claim), the
+  save failed with a server error. It now answers as an expired session and
+  writes nothing.
+
 ## [0.114.0] - 2026-12-06
 
 If you belong to more than one library, the Scan page already said *Also
@@ -7698,6 +7746,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.115.0]: https://github.com/dgahagan/shelf/releases/tag/v0.115.0
 [0.114.0]: https://github.com/dgahagan/shelf/releases/tag/v0.114.0
 [0.113.1]: https://github.com/dgahagan/shelf/releases/tag/v0.113.1
 [0.113.0]: https://github.com/dgahagan/shelf/releases/tag/v0.113.0

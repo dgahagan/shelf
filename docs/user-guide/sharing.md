@@ -14,6 +14,10 @@ server.
 | **Wishlist** | Your wishlist items: title, author, cover, series. For gift ideas |
 | **Collection** | Your owned items, same fields. For "what do you have?" |
 
+A wishlist link shows no gift claims, and nobody can claim through it. To let
+chosen people claim presents in secret, use
+[gift ideas](wishlist-and-store-mode.md#gift-ideas) instead.
+
 What a link **never** shows: locations, loans, values, notes, ISBNs, tags,
 reading status, ratings, or anything about users. It's a cover wall with titles.
 

@@ -6186,6 +6186,11 @@ grep -cE '(http|\{scheme\})://testserver/' tests/test_auth_cookie_secure.py test
   needed" — true for that page and silent on its sibling `GET /labels/sheet`,
   which went red and took an `EXEMPT` reason in T7 (`a0f2198`). Enumerate
   every new unparameterised `GET`, not just the one the nav links.
+- **A new `NAV_TABS` entry also needs a line in `static/js/page-launcher.js`.**
+  The launcher keeps its own `allowed` map of every nav path, and
+  `tests/test_page_launcher.py::test_launcher_is_request_storage_and_interpreter_free`
+  pins one `shelfUrl('<path>')` per tab. `feat/gift-wishlists` T5 (2026-12-07)
+  added the `gifts` tab without it and the gate went red (fixed in `8266c728`).
 - **Why:** each test fails with a clear message, but only when `make test`
   runs. A plan that leaves the file out of the touch-set leaves the builder a
   red gate on a file it was not given, as with G80.
@@ -7974,4 +7979,65 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   `shelf-store-elsewhere:1:1` (500 B) stayed cached.
 - **Verify:** `grep -rn "Storage.prototype.setItem" tests/e2e/` — check that any
   quota mock models total stored size rather than rejecting one key prefix.
+- **Status:** documented.
+
+## G208 — When a new table is a cascading child of `items`
+
+- **Rule:** decide its **duplicate-merge rule** in the same task that adds the
+  table. `item_merge.reparent_children` moves every child of the merged-away
+  item to the keeper before the hard delete; a child it does not move is
+  dropped by `ON DELETE CASCADE` with no error. Add a `reparent(db, keep, other)`
+  in the table's own service module and call it from `reparent_children`, so
+  the module that owns the table stays the only one that names it.
+- **Why:** the merge is silent. `lists.reparent` moves the item's wishlist
+  membership to the keeper, so a cascade-dropped claim left a wished-for item
+  unclaimed: a second gifter could claim the same present, and the first
+  claimer lost theirs without being told.
+- **Evidence:** `feat/gift-wishlists`, plan-review codex R2 (2026-12-07); fixed
+  in T7 `4e4f417b` with `gifts.reparent` (`UPDATE OR IGNORE`, one claim per
+  item) and `tests/test_gifts_merge.py`.
+- **Verify:** `grep -n "REFERENCES items(id) ON DELETE CASCADE" app/database.py`
+  — each table it lists has a line in `item_merge.reparent_children` or a
+  comment there saying why it is dropped.
+- **Status:** documented. Lint candidate: compare the cascading children of
+  `items` against the calls in `reparent_children`.
+
+## G209 — When a plan enumerates the writers of a column that names a user
+
+- **Rule:** grep for the scope user as well as for the column. A census of
+  `REFERENCES users` writers built from `INSERT … (created_by…)` call sites
+  misses two shapes: a write whose value is `household.SCOPE_USER_SQL` (the
+  user is read inside SQL, so no Python argument names them), and a second
+  writer that upserts the same table outside the funnel
+  (`item_write.fill_personal_if_unset`). Search
+  `grep -rn "SCOPE_USER_SQL\|scope_user(" app/` and every `INSERT INTO <table>`
+  of each class table.
+- **Why:** both shapes hit the same foreign-key 500 the census exists to close,
+  and nothing fails until a user is deleted mid-request.
+- **Evidence:** `feat/gift-wishlists` plan-review codex R1
+  (`borrow_requests.decline_pending_for_items` writes `decided_by =
+  SCOPE_USER_SQL`; reached from trash, privacy edits and merge) and R3
+  (`fill_personal_if_unset`). Fixed in T9 `2efa1274` and T10 `1b7dfab9`; the guard
+  moved into `item_write._personal_user` so every personal writer shares it.
+- **Verify:** `grep -rn "require_live_user" app/ | wc -l` against
+  `grep -rn "SCOPE_USER_SQL" app/services/*.py` — every write site is guarded.
+- **Status:** documented.
+
+## G210 — When a test deletes the signed-in user to reach a route's write
+
+- **Rule:** deleting the user cascades away their `household_members` rows
+  **before** any route dependency that reads membership. A gate that checks
+  membership (`require_gifter`, a borrow request's role check, a cancel's
+  cross-library lookup) then refuses first (404 or 403), and the route's own
+  in-transaction re-check is never reached. Either make the refusal answer
+  `UserGone` when the user row is gone (`routers/gifts.py::require_gifter`), or
+  pin the inner check with a second test that overrides the gate
+  (`app.dependency_overrides`) and deletes the user after it.
+- **Why:** a mutation that removes the inner `require_live_user` stays green
+  under a `ghost_user` test alone — the gate's 404 hides it (G108).
+- **Evidence:** `feat/gift-wishlists` T6 `4dcdb439` (the claim's re-check needed
+  the override test) and T10 `1b7dfab9` (borrow cancel keeps its 404; its
+  requests cascade with the user too). `tests/conftest.py::ghost_user` deletes
+  inside `app.auth.identify`, once per user.
+- **Verify:** `grep -n "def ghost_user" tests/conftest.py`
 - **Status:** documented.

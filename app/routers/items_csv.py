@@ -12,7 +12,7 @@ import os
 
 from fastapi import APIRouter, Depends, Request
 
-from app import i18n
+from app import household, i18n, live_user
 from app.auth import require_role
 from app.database import get_db
 from app.routers import items_common
@@ -169,6 +169,14 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
     _CSV_MAX_TEXT = 1000
 
     with get_db() as db:
+        # Personal fields (rating, reading status) land on the importing user. A
+        # user deleted since auth answers as an expired session here, once,
+        # before any row: inside the loop the per-row `except Exception`
+        # would record it as a row error and commit the rows before it.
+        # This also takes the write lock for the whole import.
+        actor = household.scope_user(db)
+        if actor is not None:
+            live_user.require_live_user(db, actor)
         locs = csv_import.RowLocations(db)
         for i, row in enumerate(reader, start=2):
             try:

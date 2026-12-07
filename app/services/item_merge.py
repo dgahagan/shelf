@@ -33,7 +33,7 @@ own conflict rule, and getting one wrong raises ``IntegrityError`` mid-merge:
 """
 
 from app import household
-from app.services import borrow_requests, item_copies, lists
+from app.services import borrow_requests, gifts, item_copies, lists
 
 # The fields a merge fills on the kept row from the merged-away one when the
 # kept row has none. The merge route applies it; the Duplicates page reads it too.
@@ -248,3 +248,4 @@ def reparent_children(db, keep_id: int, other_id: int) -> None:
     _reparent_links(db, keep_id, other_id)
     _reparent_copies(db, keep_id, other_id)
     lists.reparent(db, keep_id, other_id)
+    gifts.reparent(db, keep_id, other_id)

@@ -31,7 +31,7 @@ library data.
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import JSONResponse
 
-from app import i18n
+from app import i18n, live_user
 from app.auth import may_set_notify_url, require_role
 from app.database import get_db
 from app.features import require_feature
@@ -109,6 +109,9 @@ async def save_hardcover_token(
             user_settings.clear(db, user["id"], "hardcover_token")
             message = i18n.gettext("Hardcover token removed")
         elif token:
+            # Re-checked at the route, not in `user_settings.put`: the
+            # background loops call `put` too and have no request to answer.
+            live_user.require_live_user(db, user["id"])
             user_settings.put(db, user["id"], "hardcover_token", token)
             message = i18n.gettext("Hardcover token saved")
         else:
@@ -165,6 +168,7 @@ async def save_notify_url(
             user_settings.clear(db, user["id"], "notify_format")
             message = i18n.gettext("Notification URL removed")
         else:
+            live_user.require_live_user(db, user["id"])  # as above
             if url:
                 user_settings.put(db, user["id"], "notify_url", url)
             user_settings.put(db, user["id"], "notify_format", fmt)

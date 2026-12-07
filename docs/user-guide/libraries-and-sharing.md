@@ -22,7 +22,7 @@ and a viewer of another.
 |---|---|
 | **Owner** | Everything a member can do, plus manage the library's members, invites and name, and the library's own cards in Settings. See [Users & roles](users-and-roles.md) for the full list |
 | **Member** | Add and edit items, scan, lend, approve or decline borrow requests, delete to Trash and restore, and mark items private |
-| **Viewer** | Look, but not change the catalog: Browse, search, Series, Stats, Store Mode's verdicts, export CSV, set their own status (read, watched, played) and rating on an item, and [ask to borrow](lending.md#borrow-requests) an item. A viewer does not see items marked private |
+| **Viewer** | Look, but not change the catalog: Browse, search, Series, Stats, Store Mode's verdicts, export CSV, set their own status (read, watched, played) and rating on an item, and [ask to borrow](lending.md#borrow-requests) an item. An owner can also let a viewer see [gift ideas](#gift-ideas). A viewer does not see items marked private |
 
 A viewer's request to borrow goes to the library's owners and members, who
 approve or decline it. They see the viewer's display name and note, and
@@ -120,6 +120,22 @@ their role. An owner can:
 
 Shelf refuses to demote or remove the library's last owner. Make someone else
 an owner first.
+
+### Gift ideas
+
+A viewer's row also has a **Can see gift ideas** box. Tick it to let that
+viewer see the library's wishlist as gift ideas and claim items. You never see
+their claims. See [Wishlist & Store Mode → Gift ideas](wishlist-and-store-mode.md#gift-ideas).
+
+- The box is on **viewer** rows only. An owner or member would see the claims
+  on their own wishlist, so they cannot have it.
+- **Untick** the box to take the page away from that viewer. Their claims are
+  kept, and other gifters still see them. Tick the box again and the viewer
+  sees their claims as before.
+- **Changing the role** away from viewer clears the box. Changing it back to
+  viewer does not tick it again.
+- The box shows only while the **Gift ideas** feature is on (Settings →
+  **Features**). It is on by default.
 
 ## Switching between libraries
 
@@ -226,5 +242,8 @@ notification URL are yours too, set on your
 **Tags, the wishlist** and the rest of the catalog belong to the library:
 every member sees the same ones. A
 [private item](users-and-roles.md#private-items) is the one exception: owners
-and members see it, and viewers do not. See
+and members see it, and viewers do not. A
+[gift claim](wishlist-and-store-mode.md#gift-ideas) on a wishlist item is the
+other way round: only the library's gifters see it, never its owners or
+members. See
 [Users & roles → What's per-user today](users-and-roles.md#whats-per-user-today).

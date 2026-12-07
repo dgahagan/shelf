@@ -1044,7 +1044,7 @@ def scoped_connect(db_path, household_id: int = 1, user_id: int | None = None):
 HIDEABLE_KEYS = (
     "scan", "intake", "store", "series", "discover", "stats", "logs",
     "music", "periodicals", "shelf-fill", "trash", "labels", "audits", "duplicates",
-    "borrow_requests",
+    "borrow_requests", "gifts",
 )
 
 

@@ -55,7 +55,7 @@ msgstr ""
 msgid "Value"
 msgstr "价值"
 
-#: app/browse_columns.py:69 app/features.py:175 app/nav.py:45
+#: app/browse_columns.py:69 app/features.py:175 app/nav.py:51
 #: app/services/audnexus.py:210 app/templates/browse.html:49
 #: app/templates/fragments/manual_add_form.html:155 app/templates/home.html:110
 #: app/templates/item_edit.html:87 app/templates/item_edit.html:238
@@ -575,259 +575,268 @@ msgstr "分享"
 msgid "Public read-only links to your collection."
 msgstr "藏品的公开只读链接。"
 
-#: app/features.py:214
+#: app/features.py:216 app/nav.py:61 app/templates/gifts.html:2
+#: app/templates/gifts.html:6
+msgid "Gift ideas"
+msgstr ""
+
+#: app/features.py:217
+msgid "Let chosen viewers see your wishlist as gift ideas and claim items, without you ever seeing who claimed what."
+msgstr ""
+
+#: app/features.py:224
 msgid "Valuation"
 msgstr "估值"
 
-#: app/features.py:215
+#: app/features.py:225
 msgid "Price lookups and the insurance valuation report."
 msgstr "价格查询与保险估值报告。"
 
-#: app/features.py:224 app/templates/fragments/settings/price_alerts.html:7
+#: app/features.py:234 app/templates/fragments/settings/price_alerts.html:7
 msgid "Price alerts"
 msgstr "降价提醒"
 
-#: app/features.py:225
+#: app/features.py:235
 msgid "Watch wishlist list prices nightly and send a drop digest."
 msgstr "每晚检查心愿单的标价，降价时发送汇总。"
 
-#: app/features.py:232 app/templates/fragments/settings/buy_links.html:7
+#: app/features.py:242 app/templates/fragments/settings/buy_links.html:7
 msgid "Buy links"
 msgstr "购买链接"
 
-#: app/features.py:233
+#: app/features.py:243
 msgid "Bookshop.org and Amazon links on wishlisted books and missing series volumes, carrying your own affiliate tags."
 msgstr "在心愿单图书和系列缺卷上显示 Bookshop.org 与 Amazon 链接，并附带你自己的联盟标签。"
 
-#: app/features.py:239 app/nav.py:46 app/templates/music.html:2
+#: app/features.py:249 app/nav.py:52 app/templates/music.html:2
 #: app/templates/music.html:8 app/templates/music_item.html:2
 msgid "Music"
 msgstr "音乐"
 
-#: app/features.py:240
+#: app/features.py:250
 msgid "Music releases with Discogs details."
 msgstr "音乐发行版，附 Discogs 详细信息。"
 
-#: app/features.py:247 app/nav.py:47
+#: app/features.py:257 app/nav.py:53
 #: app/templates/periodical_publication.html:2 app/templates/periodicals.html:2
 #: app/templates/periodicals.html:8
 msgid "Periodicals"
 msgstr "期刊"
 
-#: app/features.py:248
+#: app/features.py:258
 msgid "Magazines and other periodicals, grouped by publication."
 msgstr "杂志等期刊，按刊物分组。"
 
-#: app/features.py:260 app/nav.py:52 app/templates/shelf_fill.html:2
+#: app/features.py:270 app/nav.py:58 app/templates/shelf_fill.html:2
 #: app/templates/shelf_fill.html:9
 msgid "Shelf Fill"
 msgstr "定位上架"
 
-#: app/features.py:261
+#: app/features.py:271
 msgid "Place items on shelves and see how full each location is."
 msgstr "将条目上架，并查看各位置的占用情况。"
 
-#: app/features.py:268 app/services/browse_counts.py:33
+#: app/features.py:278 app/services/browse_counts.py:33
 #: app/templates/intake.html:2 app/templates/intake.html:5
 #: app/templates/intake.html:11
 msgid "Photo Intake"
 msgstr "拍照入库"
 
-#: app/features.py:269
+#: app/features.py:279
 msgid "Add many books at once from a photo of a shelf."
 msgstr "拍一张书架照片，一次添加多本书。"
 
-#: app/features.py:278
+#: app/features.py:288
 msgid "Hardcover"
 msgstr "Hardcover"
 
-#: app/features.py:279
+#: app/features.py:289
 msgid "Discover, reading-status sync and transfers with Hardcover."
 msgstr "「发现」、阅读状态同步，以及与 Hardcover 互相导入导出。"
 
-#: app/features.py:304
+#: app/features.py:314
 msgid "Audiobookshelf sync"
 msgstr "Audiobookshelf 同步"
 
-#: app/features.py:305
+#: app/features.py:315
 msgid "Import and link items from Audiobookshelf libraries."
 msgstr "从 Audiobookshelf 媒体库导入并关联条目。"
 
-#: app/features.py:318
+#: app/features.py:328
 msgid "Komga"
 msgstr "Komga"
 
-#: app/features.py:319
+#: app/features.py:329
 msgid "Link comics and manga to a Komga server."
 msgstr "将漫画关联到 Komga 服务器。"
 
-#: app/features.py:333
+#: app/features.py:343
 msgid "RomM"
 msgstr "RomM"
 
-#: app/features.py:334
+#: app/features.py:344
 msgid "Link video games to a RomM server."
 msgstr "将电子游戏关联到 RomM 服务器。"
 
-#: app/features.py:348
+#: app/features.py:358
 msgid "Collector tools"
 msgstr "收藏工具"
 
-#: app/features.py:349
+#: app/features.py:359
 msgid "Copy barcode labels, shelf audits and the duplicate finder."
 msgstr "册条码标签、书架盘点与重复项查找。"
 
-#: app/features.py:361 app/templates/fragments/settings/release_radar.html:8
+#: app/features.py:371 app/templates/fragments/settings/release_radar.html:8
 msgid "Release radar"
 msgstr "新卷雷达"
 
-#: app/features.py:362
+#: app/features.py:372
 msgid "Watch series for newly announced volumes and send a daily digest."
 msgstr "关注系列的新卷公告，每天发送汇总。"
 
-#: app/features.py:375 app/templates/account.html:92
+#: app/features.py:385 app/templates/account.html:92
 #: app/templates/fragments/settings/users.html:83
 msgid "API tokens"
 msgstr "API 令牌"
 
-#: app/features.py:376
+#: app/features.py:386
 msgid "Read-only API tokens for dashboards and scripts, and the /api/v1 endpoints they read."
 msgstr "供仪表盘和脚本使用的只读 API 令牌，以及它们读取的 /api/v1 接口。"
 
-#: app/features.py:387
+#: app/features.py:397
 msgid "Minimal"
 msgstr "精简"
 
-#: app/features.py:387
+#: app/features.py:397
 msgid "Scan, catalogue and browse. Nothing optional."
 msgstr "扫码、编目和浏览，不含任何可选功能。"
 
-#: app/features.py:388
+#: app/features.py:398
 msgid "Standard"
 msgstr "标准"
 
-#: app/features.py:388
+#: app/features.py:398
 msgid "The everyday extras for a home library."
 msgstr "家庭书库的日常扩展功能。"
 
-#: app/features.py:390
+#: app/features.py:400
 msgid "Everything"
 msgstr "全部"
 
-#: app/features.py:391
+#: app/features.py:401
 msgid "Every feature, including sharing, valuation, photo intake and the integrations."
 msgstr "所有功能，包括分享、估值、拍照入库和各项集成。"
 
-#: app/features.py:534 app/features.py:563
+#: app/features.py:544 app/features.py:573
 msgid "Turn it off anyway?"
 msgstr "仍要关闭吗？"
 
-#: app/features.py:590
+#: app/features.py:600
 #, python-format
 msgid "Apply %(profile)s anyway?"
 msgstr "仍要应用 %(profile)s 吗？"
 
-#: app/features.py:596 app/templates/feature_disabled.html:7
+#: app/features.py:606 app/templates/feature_disabled.html:7
 #, python-format
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s 在此 Shelf 上已关闭。"
 
-#: app/nav.py:40
+#: app/nav.py:46
 msgid "Explore"
 msgstr "探索"
 
-#: app/nav.py:40
+#: app/nav.py:46
 msgid "Tools"
 msgstr "工具"
 
-#: app/nav.py:43 app/templates/browse.html:2 app/templates/browse.html:410
+#: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:410
 #: app/templates/home.html:105
 msgid "Browse"
 msgstr "浏览"
 
-#: app/nav.py:44 app/templates/scan.html:2 app/templates/scan.html:107
+#: app/nav.py:50 app/templates/scan.html:2 app/templates/scan.html:107
 #: app/templates/scan.html:184 app/templates/shelf_fill.html:89
 #: app/templates/shelf_fill.html:97
 msgid "Scan"
 msgstr "扫码"
 
-#: app/nav.py:49 app/templates/stats.html:2 app/templates/stats_wrapup.html:10
+#: app/nav.py:55 app/templates/stats.html:2 app/templates/stats_wrapup.html:10
 msgid "Stats"
 msgstr "统计"
 
-#: app/nav.py:50
+#: app/nav.py:56
 msgid "Intake"
 msgstr "拍照入库"
 
-#: app/nav.py:54
+#: app/nav.py:60
 msgid "Store"
 msgstr "书店模式"
 
-#: app/nav.py:55 app/templates/discover.html:2
+#: app/nav.py:63 app/templates/discover.html:2
 msgid "Discover"
 msgstr "发现"
 
-#: app/nav.py:56 app/templates/fragments/settings/library.html:335
+#: app/nav.py:64 app/templates/fragments/settings/library.html:335
 #: app/templates/trash.html:2 app/templates/trash.html:6
 msgid "Trash"
 msgstr "回收站"
 
-#: app/nav.py:57 app/nav.py:59 app/nav.py:61 app/nav.py:63 app/nav.py:65
+#: app/nav.py:65 app/nav.py:67 app/nav.py:69 app/nav.py:71 app/nav.py:73
 #: app/templates/fragments/settings/sidebar.html:6
 #: app/templates/fragments/settings/users.html:55 app/templates/setup.html:61
 msgid "Library"
 msgstr "书库"
 
-#: app/nav.py:58 app/templates/labels.html:2
+#: app/nav.py:66 app/templates/labels.html:2
 msgid "Labels"
 msgstr "条码标签"
 
-#: app/nav.py:60 app/templates/audit.html:6 app/templates/audits.html:2
+#: app/nav.py:68 app/templates/audit.html:6 app/templates/audits.html:2
 #: app/templates/audits.html:6
 msgid "Audits"
 msgstr "盘点记录"
 
-#: app/nav.py:62 app/templates/borrow_requests.html:2
+#: app/nav.py:70 app/templates/borrow_requests.html:2
 #: app/templates/borrow_requests.html:6
 msgid "Borrow requests"
 msgstr ""
 
-#: app/nav.py:64 app/templates/duplicates.html:2
+#: app/nav.py:72 app/templates/duplicates.html:2
 #: app/templates/duplicates.html:7
 msgid "Duplicates"
 msgstr "重复项"
 
-#: app/nav.py:68 app/templates/fragments/settings/page_header.html:3
+#: app/nav.py:76 app/templates/fragments/settings/page_header.html:3
 #: app/templates/intake.html:11 app/templates/settings.html:2
 msgid "Settings"
 msgstr "设置"
 
-#: app/nav.py:69 app/nav.py:71
+#: app/nav.py:77 app/nav.py:79
 #: app/templates/fragments/settings/page_header.html:2
 msgid "Administration"
 msgstr "管理"
 
-#: app/nav.py:70 app/templates/logs.html:2 app/templates/logs.html:16
+#: app/nav.py:78 app/templates/logs.html:2 app/templates/logs.html:16
 msgid "Logs"
 msgstr "日志"
 
-#: app/nav.py:144
+#: app/nav.py:152
 msgid "a vision provider"
 msgstr "视觉识别服务"
 
-#: app/nav.py:145
+#: app/nav.py:153
 msgid "a Hardcover token"
 msgstr "Hardcover 令牌"
 
-#: app/nav.py:285
+#: app/nav.py:296
 msgid "Back to series"
 msgstr "返回系列"
 
-#: app/nav.py:286
+#: app/nav.py:297
 msgid "Back to stats"
 msgstr "返回统计"
 
-#: app/nav.py:288
+#: app/nav.py:299
 msgid "Back to collection"
 msgstr "返回藏品"
 
@@ -1080,7 +1089,7 @@ msgstr "该借出记录已归还"
 #: app/routers/items_covers.py:180 app/routers/items_covers.py:241
 #: app/routers/items_covers.py:279 app/routers/items_covers.py:311
 #: app/routers/items_covers.py:360 app/routers/items_rating.py:54
-#: app/routers/items_rating.py:67 app/routers/share.py:48
+#: app/routers/items_rating.py:67 app/routers/share.py:49
 msgid "Not found"
 msgstr "未找到"
 
@@ -1911,35 +1920,37 @@ msgstr "无效的数据库文件——必须是有效的 Shelf SQLite 数据库"
 msgid "Database restored. All sessions invalidated. Restart the container to apply."
 msgstr "数据库已恢复。所有会话均已失效。请重启容器以生效。"
 
-#: app/routers/share.py:181
+#: app/routers/share.py:182
 msgid "Invalid share scope"
 msgstr "无效的分享范围"
 
-#: app/routers/share.py:185
+#: app/routers/share.py:186
 msgid "Invalid share expiry"
 msgstr ""
 
-#: app/routers/share.py:217
+#: app/routers/share.py:222
 msgid "Share link not found"
 msgstr "未找到分享链接"
 
-#: app/routers/sharing.py:44
+#: app/routers/sharing.py:45
 msgid "Everything a member can do, plus managing members, invites and the library's name."
 msgstr ""
 
-#: app/routers/sharing.py:45
+#: app/routers/sharing.py:46
 msgid "Add and edit items. Cannot manage who is in the library."
 msgstr ""
 
-#: app/routers/sharing.py:46
+#: app/routers/sharing.py:47
 msgid "Browse only. Cannot change anything."
 msgstr ""
 
-#: app/routers/sharing.py:124 app/routers/sharing.py:148
+#: app/routers/sharing.py:122 app/routers/sharing.py:134
+#: app/routers/sharing.py:154 app/routers/sharing.py:165
+#: app/routers/sharing.py:186
 msgid "That person is not in this library."
 msgstr ""
 
-#: app/routers/sharing.py:195
+#: app/routers/sharing.py:233
 msgid "That invite no longer exists."
 msgstr ""
 
@@ -3353,7 +3364,7 @@ msgstr "显示名称"
 
 #: app/templates/account.html:26 app/templates/fragments/settings/users.html:61
 #: app/templates/fragments/sharing_invites.html:36
-#: app/templates/fragments/sharing_members.html:27
+#: app/templates/fragments/sharing_members.html:47
 msgid "Role"
 msgstr "角色"
 
@@ -3528,7 +3539,7 @@ msgstr "已连接为"
 #: app/templates/fragments/settings/library.html:133
 #: app/templates/fragments/settings/library.html:207
 #: app/templates/fragments/settings/library.html:242
-#: app/templates/fragments/sharing_members.html:40
+#: app/templates/fragments/sharing_members.html:60
 msgid "Remove"
 msgstr "移除"
 
@@ -4356,6 +4367,19 @@ msgstr "开启 %(feature)s"
 #: app/templates/feature_disabled.html:14
 msgid "Ask your administrator to turn it on."
 msgstr "请联系管理员开启。"
+
+#: app/templates/gifts.html:7
+#, python-format
+msgid "Things %(library)s would like. Claim one so nobody else buys it too. %(library)s never sees who claimed what."
+msgstr ""
+
+#: app/templates/gifts.html:17
+msgid "Nothing on the wishlist right now."
+msgstr ""
+
+#: app/templates/gifts.html:22
+msgid "No longer on the wishlist"
+msgstr ""
 
 #: app/templates/home.html:2 app/templates/home.html:28
 msgid "Home"
@@ -6701,6 +6725,46 @@ msgstr "没有找到“%(query)s”相关的电影，请换个关键词。"
 msgid "No games found. Try a different title or remove the platform filter."
 msgstr "未找到游戏。请换个标题或移除平台筛选。"
 
+#: app/templates/fragments/gift_gone_row.html:12
+msgid "An item you claimed is no longer on the wishlist."
+msgstr ""
+
+#: app/templates/fragments/gift_gone_row.html:18
+#: app/templates/fragments/gift_row.html:44
+msgid "Release"
+msgstr ""
+
+#: app/templates/fragments/gift_row.html:17
+#: app/templates/fragments/gift_row.html:51
+msgid "You can only release your own claim."
+msgstr ""
+
+#: app/templates/fragments/gift_row.html:18
+#: app/templates/fragments/gift_row.html:52
+msgid "This item is no longer on the wishlist."
+msgstr ""
+
+#: app/templates/fragments/gift_row.html:31
+msgid "Unclaimed"
+msgstr ""
+
+#: app/templates/fragments/gift_row.html:32
+msgid "Claimed by you"
+msgstr ""
+
+#: app/templates/fragments/gift_row.html:33
+#, python-format
+msgid "Claimed by %(name)s"
+msgstr ""
+
+#: app/templates/fragments/gift_row.html:39
+msgid "Claim"
+msgstr ""
+
+#: app/templates/fragments/gift_row.html:50
+msgid "Someone else claimed this first."
+msgstr ""
+
 #: app/templates/fragments/hardcover_export.html:4
 msgid "Export to Hardcover"
 msgstr "导出到 Hardcover"
@@ -7834,11 +7898,23 @@ msgstr ""
 msgid "This library"
 msgstr ""
 
-#: app/templates/fragments/sharing_members.html:23
+#: app/templates/fragments/sharing_members.html:20
+msgid "Only a viewer can see gift ideas."
+msgstr ""
+
+#: app/templates/fragments/sharing_members.html:27
 msgid "you"
 msgstr ""
 
-#: app/templates/fragments/sharing_members.html:38
+#: app/templates/fragments/sharing_members.html:40
+msgid "Can see gift ideas"
+msgstr ""
+
+#: app/templates/fragments/sharing_members.html:42
+msgid "Lets this viewer see your wishlist as gift ideas and claim items. You never see their claims."
+msgstr ""
+
+#: app/templates/fragments/sharing_members.html:58
 #, python-format
 msgid "Remove %(name)s from this library?"
 msgstr ""

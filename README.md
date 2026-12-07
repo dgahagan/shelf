@@ -3,8 +3,8 @@
 [![Release](https://img.shields.io/github/v/release/dgahagan/shelf)](https://github.com/dgahagan/shelf/releases)
 [![Docker Pulls](https://img.shields.io/docker/pulls/dangahagan/shelf)](https://hub.docker.com/r/dangahagan/shelf)
 [![CI](https://github.com/dgahagan/shelf/actions/workflows/test.yml/badge.svg)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
-[![Unit tests](https://img.shields.io/badge/unit%20tests-10775%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
-[![E2E tests](https://img.shields.io/badge/e2e%20tests-587%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
+[![Unit tests](https://img.shields.io/badge/unit%20tests-10920%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
+[![E2E tests](https://img.shields.io/badge/e2e%20tests-588%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
 [![License: AGPL-3.0](https://img.shields.io/github/license/dgahagan/shelf)](LICENSE)
 [![Translation status](https://hosted.weblate.org/widget/shelf-library/svg-badge.svg)](https://hosted.weblate.org/engage/shelf-library/)
 
@@ -222,6 +222,7 @@ each option before anything is sent.
 - **Release radar** — watch a book series (or every complete one at once) and Shelf checks Hardcover daily for newly announced volumes: an Upcoming releases page lists them by date with one-click wishlisting, and a daily digest goes to each owner's and member's own ntfy or webhook URL. See [Series → Watching for new volumes](docs/user-guide/series.md#watching-for-new-volumes)
 - **Bulk editing** — select multiple items in Browse to move them, change type or status, add them to or remove them from the wishlist, set and clear their series, add and remove a tag, or mark them private in one go
 - **Private items** — owners and members can mark an item *Owners and members only*, one at a time or from the Browse bulk bar. The library's viewers, public share links and API tokens then never see it; owners and members see a Private badge. See [Users & roles → Private items](docs/user-guide/users-and-roles.md#private-items)
+- **Gift mode** — let chosen family see your wishlist as gift ideas and claim presents, without you ever seeing who claimed what. An owner ticks **Can see gift ideas** for a viewer on the Sharing page; claims never show to the library's owners or members, on any page, export or API. See [Gift ideas](docs/user-guide/wishlist-and-store-mode.md#gift-ideas)
 - **Choose your columns** — Browse's list view has a column picker (rating, value, series, publisher, year, pages, language, added date, platform, ISBN/UPC, and more), on top of the author/type/location/status shown by default; the choice is remembered per browser, not per account
 - **Valuation report** — location-grouped, print-ready report of your collection's list-price value for insurance documentation ([print view](screenshots/valuation-report-print.png)); prices via ISBNdb
 - **Price alerts** — Shelf checks the list price of wishlisted books nightly through ISBNdb and sends each library's owners and members a digest when one drops past your threshold; list price, not used-market price. See [Price alerts](docs/user-guide/wishlist-and-store-mode.md#price-alerts)
@@ -286,6 +287,8 @@ covers only for its own items.
 Links are unguessable 128-bit tokens, rate-limited, marked `noindex`, and
 revocable at any time. A link can also expire after 7, 30 or 90 days or a
 year, if you choose that when you create it.
+To let family claim presents without you seeing who claimed what, use
+[gift ideas](docs/user-guide/wishlist-and-store-mode.md#gift-ideas) instead.
 
 ### Administration
 - **Role-based access** — owner, member and viewer roles in each library, plus a server-admin flag for accounts, integrations, backups and logs
@@ -312,7 +315,7 @@ year, if you choose that when you create it.
 |------|--------|
 | **Owner** | Everything a member can, plus: members and invites, the library's name, locations, borrowers, tag rename/scope/delete, bulk ops, duplicates, CSV and archive import, share links, delete permanently / empty Trash |
 | **Member** | Add/edit items, delete to Trash and restore, scan (all modes), covers (find/upload/paste URL/remove, and the cover review queue), checkout/checkin, approve or decline borrow requests, apply tags and mark items private (one item or a Browse selection) |
-| **Viewer** | Browse, search, set their own status (read, watched, played) and rating, ask to borrow an item, export CSV, view stats — never an item marked private |
+| **Viewer** | Browse, search, set their own status (read, watched, played) and rating, ask to borrow an item, export CSV, view stats, and see gift ideas if an owner allows it — never an item marked private |
 
 Roles are per library. A **server admin** (a flag on the account, not a role) runs the server: server-wide settings, integrations, features, users, libraries, backups and logs. It grants no access to a library's items. Upgrading turns every admin into a server admin and owner, every editor into a member. See [Users & roles](docs/user-guide/users-and-roles.md).
 

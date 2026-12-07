@@ -1,0 +1,20 @@
+{# One claim whose item is no longer on the visible wishlist. Expects `g`
+   (a row from app.services.gifts.gone). Link on `g.live_item_id`, never
+   `g.item_id` (G114). With no live id the row names nothing: no title, no
+   link, no cover (G196, G187). Release answers an empty 200, so the swap
+   removes the row. No `[`/`]` in any hx-* attribute (G32). #}
+<li id="gift-{{ g.item_id }}" data-testid="gift-gone-row" class="px-4 py-3 text-sm">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <span class="min-w-0 wrap-anywhere">
+            {% if g.live_item_id %}
+            <a href="{{ base_path }}/item/{{ g.live_item_id }}" class="font-medium text-shelf-text hover:underline">{{ g.title }}</a>
+            {% else %}
+            {{ _('An item you claimed is no longer on the wishlist.') }}
+            {% endif %}
+        </span>
+        <button type="button" data-testid="gift-release"
+                hx-post="{{ base_path }}/api/gifts/{{ g.item_id }}/release"
+                hx-target="#gift-{{ g.item_id }}" hx-swap="outerHTML"
+                class="min-h-11 sm:min-h-0 px-3 py-1 rounded-lg text-xs font-medium border border-shelf-border text-shelf-text hover:bg-shelf-border">{{ _('Release') }}</button>
+    </div>
+</li>

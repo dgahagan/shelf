@@ -3,7 +3,7 @@ from datetime import date, timedelta
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from app import household, i18n
+from app import household, i18n, live_user
 from app.auth import require_role
 from app.database import get_db, get_setting
 from app.features import require_feature
@@ -215,6 +215,9 @@ async def checkout_item(
             )
 
         # The lender is whoever made the loan (D19): their own digest gets it.
+        # Re-read under this lock: an account deleted since auth answers as
+        # an expired session, not a foreign-key 500.
+        live_user.require_live_user(db, request.state.user["id"])
         db.execute(
             "INSERT INTO checkouts (item_id, borrower_id, due_date, notes, lent_by) VALUES (?, ?, ?, ?, ?)",
             (item_id, borrower_id, due, notes.strip() or None, request.state.user["id"]),

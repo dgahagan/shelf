@@ -81,7 +81,7 @@ from app.services import borrow_notify
 from app.services import rating
 from app.services.browse_counts import source_label
 from app.database import init_db, get_db
-from app.routers import pages, items, item_copies, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_board_games, items_music_scan, scan_copy, locations, location_order, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing, account
+from app.routers import pages, items, item_copies, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_board_games, items_music_scan, scan_copy, locations, location_order, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing, account, gifts
 from app.routers import auth_routes
 # Aliased: `api_tokens` inside the middlewares is the service module.
 from app.routers import api_tokens as api_token_routes
@@ -1100,11 +1100,24 @@ if app_config.BASE_PATH:
 app.add_middleware(PeerCapture)
 
 # Exception handler for auth dependency responses
-from app.auth import _ResponseException
+from app.auth import _ResponseException, auth_required_response
 
 @app.exception_handler(_ResponseException)
 async def auth_exception_handler(request: Request, exc: _ResponseException):
     return exc.response
+
+
+# A write that names the signed-in user found the row gone (deleted after the
+# request authenticated): answer as for an expired session. Catches only the
+# helper's own exception, never a foreign-key IntegrityError, so a real FK bug
+# still surfaces (design: gift wishlists, "Writes that name a user deleted
+# mid-request").
+from app.live_user import UserGone
+
+
+@app.exception_handler(UserGone)
+async def user_gone_handler(request: Request, exc: UserGone):
+    return auth_required_response(request)
 
 # Templates
 templates_dir = Path(__file__).parent / "templates"
@@ -1406,6 +1419,8 @@ app.include_router(sync.router)
 app.include_router(checkouts.router)
 app.include_router(borrow_requests.router)
 app.include_router(borrow_requests.page_router)
+app.include_router(gifts.router)
+app.include_router(gifts.page_router)
 app.include_router(valuation.router)
 app.include_router(hardcover.router)
 app.include_router(store.router)

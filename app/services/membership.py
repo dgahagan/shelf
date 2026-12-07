@@ -52,6 +52,10 @@ class AlreadyMember(MembershipError):
     """The user is already in that library."""
 
 
+class NotAViewer(MembershipError):
+    """Only a viewer can be allowed to see gift ideas (gift wishlists)."""
+
+
 def _need_transaction(db) -> None:
     if not db.in_transaction:
         raise RuntimeError(
@@ -90,7 +94,7 @@ def _guard_last_owner(db, household_id: int, user_id: int) -> None:
 def members(db, household_id: int) -> list[dict]:
     """The library's members, owners first, then by name."""
     rows = db.execute(
-        "SELECT u.id, u.username, u.display_name, m.role, m.created_at "
+        "SELECT u.id, u.username, u.display_name, m.role, m.created_at, m.can_see_wishlist "
         "FROM household_members m JOIN users u ON u.id = m.user_id "
         "WHERE m.household_id = ? "
         "ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'member' THEN 1 ELSE 2 END, "
@@ -98,7 +102,9 @@ def members(db, household_id: int) -> list[dict]:
         (household_id,),
     ).fetchall()
     return [
-        {"id": r[0], "username": r[1], "display_name": r[2] or r[1], "role": r[3], "since": r[4]}
+        {"id": r[0], "username": r[1], "display_name": r[2] or r[1], "role": r[3], "since": r[4],
+         # The flag means something only for a viewer (decision 9).
+         "can_see_wishlist": bool(r[5]) and r[3] == "viewer"}
         for r in rows
     ]
 
@@ -140,11 +146,44 @@ def set_role(db, household_id: int, user_id: int, role: str) -> None:
         return
     if current == "owner":
         _guard_last_owner(db, household_id, user_id)
+    # A change away from viewer clears the gift-ideas flag, so a person made a
+    # viewer again later does not silently regain it (gift wishlists design,
+    # § Schema). The unchanged-role return above keeps a viewer's flag.
     db.execute(
-        "UPDATE household_members SET role = ? WHERE household_id = ? AND user_id = ?",
-        (role, household_id, user_id),
+        "UPDATE household_members SET role = ?, "
+        "can_see_wishlist = CASE WHEN ? = 'viewer' THEN can_see_wishlist ELSE 0 END "
+        "WHERE household_id = ? AND user_id = ?",
+        (role, role, household_id, user_id),
     )
     sync_legacy_role(db, user_id)
+
+
+def set_wishlist_access(db, household_id: int, user_id: int, on: bool) -> None:
+    """Allow or stop a viewer seeing the library's gift ideas.
+
+    Only a viewer can hold the flag. Revoking it never touches their claims:
+    they stay, hidden from everyone until the flag returns (design § Granting).
+    """
+    _need_transaction(db)
+    current = role_of(db, household_id, user_id)
+    if current is None:
+        raise NotAMember(f"user {user_id} is not in library {household_id}")
+    if current != "viewer":
+        raise NotAViewer(f"user {user_id} is a {current} of library {household_id}")
+    db.execute(
+        "UPDATE household_members SET can_see_wishlist = ? "
+        "WHERE household_id = ? AND user_id = ? AND role = 'viewer'",
+        (int(bool(on)), household_id, user_id),
+    )
+
+
+def can_see_wishlist(db, household_id: int, user_id: int) -> bool:
+    """Is the user a viewer of that library who may see its gift ideas?"""
+    return db.execute(
+        "SELECT 1 FROM household_members WHERE household_id = ? AND user_id = ? "
+        "AND role = 'viewer' AND can_see_wishlist = 1",
+        (household_id, user_id),
+    ).fetchone() is not None
 
 
 def remove_member(db, household_id: int, user_id: int) -> None:

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Gift ideas') }} — Shelf{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto" data-testid="gifts-page">
+    <div class="mb-6">
+        <h1 class="text-2xl font-bold">{{ _('Gift ideas') }}</h1>
+        <p class="text-sm text-shelf-muted mt-1 wrap-anywhere">{{ _('Things %(library)s would like. Claim one so nobody else buys it too. %(library)s never sees who claimed what.', library=library) }}</p>
+    </div>
+
+    {% if items %}
+    <ul data-testid="gift-list" class="divide-y divide-shelf-border bg-shelf-card border border-shelf-border rounded-xl">
+        {% for item in items %}
+        {% include "fragments/gift_row.html" %}
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-sm text-shelf-muted" data-testid="gift-empty">{{ _('Nothing on the wishlist right now.') }}</p>
+    {% endif %}
+
+    {% if gone %}
+    <section class="mt-8" data-testid="gift-gone">
+        <h2 class="text-lg font-semibold mb-2">{{ _('No longer on the wishlist') }}</h2>
+        <ul class="divide-y divide-shelf-border bg-shelf-card border border-shelf-border rounded-xl">
+            {% for g in gone %}
+            {% include "fragments/gift_gone_row.html" %}
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

@@ -802,6 +802,7 @@ TENANT_VIEWS: dict[str, str] = {
     "authors": "authors_live",
     "periodical_publications": "periodical_publications_live",
     "borrow_requests": "borrow_requests_live",
+    "wishlist_claims": "wishlist_claims_live",
 }
 
 #: Tables that carry `household_id`: rules 2 and 3 apply to them.
@@ -821,6 +822,7 @@ DIRECT_TABLES: frozenset[str] = frozenset(
         "household_members",
         "household_invites",
         "borrow_requests",
+        "wishlist_claims",
     }
 )
 
@@ -848,6 +850,26 @@ TENANT_READ_ALLOWLIST: dict[str, dict[str, dict[str, int]]] = {
             # get_db — the checkouts_live view definition itself.
             # [class 3: seam definition, boot or migration step over every household]
             "SELECT c.* FROM checkouts c JOIN items i": 1,
+        },
+    },
+    "wishlist_claims": {
+        "app/database.py": {
+            # get_db — the wishlist_claims_live view definition itself, whose
+            # predicate is the claim-secrecy rule (only a flagged viewer of
+            # the library reads its claims).
+            # [class 3: seam definition, boot or migration step over every household]
+            "SELECT c.* FROM wishlist_claims c": 1,
+        },
+        "app/services/gifts.py": {
+            # _claim_holder — claim's uniqueness prediction for
+            # UNIQUE (item_id). Physical because the constraint is (G107):
+            # the view filters on the reader's household and flag, the
+            # constraint on nothing, so a slot the view hid would read empty
+            # and the INSERT would collide. claim reads it only after
+            # items_live showed the item in this library, and answers only
+            # "held or not".
+            # [class 2: predicts a per-item UNIQUE; names no other household's row]
+            "SELECT claimed_by FROM wishlist_claims WHERE item_id = ?": 1,
         },
     },
     # `authors` rows are global: the view shows one only where this

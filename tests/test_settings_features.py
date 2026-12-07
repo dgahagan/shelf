@@ -164,7 +164,7 @@ def test_disabled_feature_can_be_turned_on_from_settings(admin_client):
 
 # --- Profiles row ---
 
-_STANDARD = {"lending", "series", "stats", "store", "music", "periodicals", "shelf_fill"}
+_STANDARD = {"lending", "series", "stats", "store", "gifts", "music", "periodicals", "shelf_fill"}
 
 
 def _profiles_block(page):
@@ -340,7 +340,7 @@ def test_profile_cards_name_what_applying_turns_on(admin_client):
     admin_client.post("/api/settings/profile", data={"profile": "minimal"},
                       follow_redirects=False)
     page = admin_client.get("/settings").text
-    assert "Turns on: Lending, Series, Statistics, Store Mode, Music, " \
+    assert "Turns on: Lending, Series, Statistics, Store Mode, Gift ideas, Music, " \
         "Periodicals, Shelf Fill" in _visible(page, "standard")
     assert "Turns off:" not in _visible(page, "standard")
     minimal = _visible(page, "minimal")

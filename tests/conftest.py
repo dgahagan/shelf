@@ -425,6 +425,44 @@ def server_admin_viewer_client(client, server_admin_viewer):
     return signed_in(client, server_admin_viewer)
 
 
+@pytest.fixture
+def ghost_user(monkeypatch):
+    """Arm "this user is deleted after auth, before the route's write".
+
+    Call it with the user dict to sign in as (sign the client in first). It
+    patches `app.auth.identify` on the module, which AuthMiddleware and
+    `join._session` both re-resolve per request (G37, G186). The wrapper runs
+    the real `identify`, and when it resolves that user it deletes their row
+    on a `get_db()` connection, so the foreign-key cascades fire (G149), then
+    hands back the identity. The middleware and `require_role` therefore admit
+    the request on the resolved dict, and the route's write meets a missing
+    user. The deletion happens once: a later request by the same session is
+    anonymous. `monkeypatch` undoes the patch at teardown; the row stays gone.
+    """
+    import app.auth as auth_mod
+    from app.database import get_db
+
+    real_identify = auth_mod.identify
+    armed: set[int] = set()
+
+    def _identify(request):
+        identity = real_identify(request)
+        user = identity.user
+        if user and user["id"] in armed:
+            armed.discard(user["id"])
+            with get_db() as db:
+                db.execute("DELETE FROM users WHERE id = ?", (user["id"],))
+        return identity
+
+    monkeypatch.setattr(auth_mod, "identify", _identify)
+
+    def _arm(user):
+        armed.add(user["id"])
+        return user
+
+    return _arm
+
+
 def has_bare_attribute(html: str, name: str) -> bool:
     """Is `name` an attribute in its own right, and not merely the prefix of a
     longer one?

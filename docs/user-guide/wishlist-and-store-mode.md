@@ -31,9 +31,77 @@ mode: Shelf marks the existing record owned and takes it off the wishlist
 (the scan card says *Now owned — was on your wishlist*) instead of
 duplicating it. Scanning it in **Wishlist** mode changes nothing.
 
-Share it as a gift list with a public link — see [Sharing](sharing.md). A
-wishlisted book can also carry [buy links](#buy-links), and its list price
-can be watched for [price alerts](#price-alerts).
+Share it as a gift list with a public link — see [Sharing](sharing.md). Or
+let chosen viewers of your library see it as [gift ideas](#gift-ideas) and
+claim presents. A wishlisted book can also carry [buy links](#buy-links), and
+its list price can be watched for [price alerts](#price-alerts).
+
+## Gift ideas
+
+Gift ideas let family and friends see your wishlist and claim presents, so
+two people do not buy the same thing. You never see who claimed what.
+
+**No one in the owning library ever sees a claim.** Not an owner, not a
+member, and not a viewer whose box is not ticked. No page, export, share link
+or API shows a claim to them. The item stays on your wishlist, unchanged.
+
+### Who can see gift ideas
+
+A gifter is a **viewer** of your library whose owner ticked **Can see gift
+ideas** for them. An owner does this on the **Sharing** page. See
+[Libraries & members → Members](libraries-and-sharing.md#members). Owners and
+members cannot be gifters: they would see the claims on their own wishlist.
+
+To make someone a gifter, invite them as a viewer, then tick their box.
+
+### What a gifter sees
+
+A gifter gets a **Gift ideas** tab in the nav (or opens `/gifts`). The page
+lists every item on the library's wishlist that a viewer can see. A private
+item is not listed. Each row shows the title and author, and one of three
+states:
+
+- **Unclaimed**, with a **Claim** button.
+- **Claimed by you**, with a **Release** button.
+- **Claimed by** and another gifter's name. There is no button. Only the
+  person who claimed an item can release it.
+
+Click **Claim** to say you will buy it. Other gifters then see your name on
+it. Click **Release** if you change your mind.
+
+If two people click **Claim** at the same time, one wins. The other sees
+*Someone else claimed this first.*
+
+Anyone else who opens `/gifts` gets the same *not found* page as for an
+address that does not exist. This includes owners, members and viewers
+without the box ticked. The page does not tell them whether gift ideas exist.
+
+### When an item leaves the wishlist
+
+Your claim stays when the item leaves the wishlist. That happens when the
+owner buys it, takes it off the wishlist, marks it private, or deletes it.
+Such a claim moves to a group called **No longer on the wishlist** at the
+bottom of the page, with a **Release** button.
+
+If the item is now private or in Trash, the row has no title. It reads *An
+item you claimed is no longer on the wishlist.* You can still release it.
+
+If the library merges two duplicate items, a claim on the removed copy moves
+to the kept one. If both had a claim, only the kept item's claim stays.
+
+### One library at a time
+
+The page shows the gift ideas of the library you are looking at. If you are a
+gifter in more than one library, switch library to see another library's
+ideas. See
+[Libraries & members → Switching between libraries](libraries-and-sharing.md#switching-between-libraries).
+
+### Turning it off
+
+Gift ideas need the **Gift ideas** feature, which is on by default (Settings →
+**Features**). It does nothing until an owner ticks a viewer's box. When a
+server admin turns it off, the page and the boxes go away, and every claim is
+kept for when it is turned on again.
 
 ## Price alerts
 

@@ -13,7 +13,7 @@ Each flag is one `settings` row, `feature.<key>`. Only the exact value "0"
 disables a feature: an absent row (every upgraded install) or any other value
 means enabled, so an upgrade changes nothing until an admin turns something
 off. Flags are rows only; no env var overrides them. A new install writes all
-nineteen rows explicitly, from the profile chosen at setup; an upgraded
+twenty rows explicitly, from the profile chosen at setup; an upgraded
 install has none, and reads as Everything.
 
 `nav.py` imports this module, never the reverse at module level.
@@ -209,6 +209,16 @@ FEATURES: dict[str, Feature] = {
             ("GET", "/share/{token}"): "anonymous: answers exactly like an unknown token",
             ("GET", "/share/{token}/cover/{item_id}"): "anonymous: answers exactly like an unknown token",
         },
+    ),
+    # On for every upgraded install (no row reads on, G135) and inert until
+    # an owner ticks a viewer's box, so no data migration starts it off.
+    "gifts": Feature(
+        label=N_("Gift ideas"),
+        description=N_("Let chosen viewers see your wishlist as gift ideas and claim items, without you ever seeing who claimed what."),
+        profile="standard",
+        nav_tabs=("gifts",),
+        modules=("app.routers.gifts",),
+        routes=(("POST", "/api/library/members/{user_id}/wishlist"),),
     ),
     "valuation": Feature(
         label=N_("Valuation"),

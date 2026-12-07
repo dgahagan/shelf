@@ -42,6 +42,10 @@ restore; only an owner sees **Delete permanently**, **Empty expired** and the
 banner that says when Trash holds rows past the retention window. Viewers
 cannot delete, so they have no Trash.
 
+An owner can also let a viewer see the library's wishlist as **gift ideas**
+and claim presents, without the owner ever seeing the claims. See
+[Libraries & members → Gift ideas](libraries-and-sharing.md#gift-ideas).
+
 Every library always has at least one owner. Shelf refuses to demote, remove
 or delete its last one.
 
@@ -154,9 +158,12 @@ each one belongs to and the role in each. From here a server admin can:
   and you cannot delete your own account. Deleting a user doesn't touch any
   catalog: an item stays in its library whoever added it. It does delete
   that user's API tokens, their reading status, dates, ratings and history, and their
-  saved Hardcover token and notification URL, and the borrow requests they
-  made. Loans they made stay, with no lender recorded. A loan to them stays
-  too, under the borrower's name, with no account linked.
+  saved Hardcover token and notification URL, the borrow requests they
+  made, and their [gift claims](wishlist-and-store-mode.md#gift-ideas). Loans they made stay, with no lender recorded. A loan to them stays
+  too, under the borrower's name, with no account linked. If the person is
+  using Shelf at that moment, their next click takes them to the sign-in
+  page, as when a session expires. A save they had already sent is refused
+  the same way, with nothing half-saved.
 
 **Sign-in by your proxy.** When an authenticating proxy (Authelia,
 Authentik) signs people in, it names each person in a header, and Shelf signs
@@ -277,4 +284,6 @@ yours, and Browse's bulk **Set status** sets yours only.
 Everything else in a library is shared by its members: the items, their
 copies, tags, the wishlist, locations, loans and series. The one exception is
 an item marked [private](#private-items): its library's viewers do not see
-it.
+it. A [gift claim](wishlist-and-store-mode.md#gift-ideas) is the other way
+round: only the library's gifters see it, and its owners and members never
+do.

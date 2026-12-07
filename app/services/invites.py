@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import secrets
 
+from app import live_user
 from app.services import membership
 from app.services.api_tokens import hash_token
 
@@ -111,6 +112,10 @@ def create(
       no caller transaction (G18).
     - A ``household_id`` that does not exist: ``sqlite3.IntegrityError`` from
       the foreign key. Routes pass the active library, which exists.
+    - A ``created_by`` whose ``users`` row is gone (deleted after the request
+      was authenticated): ``live_user.UserGone``, after validation and before
+      the INSERT, so the caller's transaction rolls back whole. A creator-less
+      call (``created_by=None``) skips the check.
 
     A blank label is stored as ``NULL``. The returned dict is the only place
     the raw token appears: ``{"id", "token", "role", "label", "expires_at"}``.
@@ -123,6 +128,8 @@ def create(
     label = (label or "").strip() or None
     if label is not None and len(label) > MAX_LABEL:
         raise BadInvite(f"a label is at most {MAX_LABEL} characters")
+    if created_by is not None:
+        live_user.require_live_user(db, created_by)
     raw = generate()
     cur = db.execute(
         "INSERT INTO household_invites "
@@ -183,6 +190,9 @@ def consume(db, raw, user_id: int) -> dict:
       AND expires_at > now`` changes a row count other than 1 — a rival
       consumed or the invite expired between the read and the write:
       ``Invalid``. Nothing was written.
+    - ``user_id`` has no ``users`` row (deleted after the request was
+      authenticated): ``live_user.UserGone``, just before the consuming
+      ``UPDATE``. Nothing was written by this call.
 
     On ``Invalid`` or ``AlreadyMember`` nothing has been written by this call,
     but the caller still rolls back its own transaction if it wrote earlier
@@ -197,6 +207,7 @@ def consume(db, raw, user_id: int) -> dict:
     invite_id, household_id, role, name = row[0], row[1], row[2], row[3]
     if membership.role_of(db, household_id, user_id) is not None:
         raise membership.AlreadyMember(f"user {user_id} is already in library {household_id}")
+    live_user.require_live_user(db, user_id)
     cur = db.execute(
         "UPDATE household_invites SET used_at = datetime('now'), used_by = ? "
         "WHERE id = ? AND household_id = ? AND used_at IS NULL "

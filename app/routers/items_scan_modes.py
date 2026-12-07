@@ -13,6 +13,7 @@ were"; this is that split.
 
 from app import i18n
 from app import features
+from app import live_user
 from app.config import status_labels
 from app.database import get_db
 from app.routers import items_common
@@ -113,6 +114,9 @@ def _scan_mode_lend(request, templates, item: dict, borrower_id: int | None, raw
             if borrower:
                 # Read here, not above: only a loan needs the lender (D19).
                 lent_by = request.state.user["id"]
+                # An account deleted since auth answers as an expired
+                # session, not a foreign-key 500.
+                live_user.require_live_user(db, lent_by)
                 db.execute(
                     "INSERT INTO checkouts (item_id, borrower_id, checked_out, lent_by) "
                     "VALUES (?, ?, datetime('now'), ?)",

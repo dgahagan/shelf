@@ -26,6 +26,7 @@ from fastapi.responses import Response
 from app import i18n
 from app.auth import clear_library_cookie, require_role
 from app.database import get_db
+from app.features import require_feature
 from app.i18n import N_
 from app.routers.auth_routes import _log_name
 from app.routers.items_common import _toast_header
@@ -84,6 +85,13 @@ def _name_fragment(request: Request, user: dict, *, error: str | None = None, sa
     })
 
 
+def _storable(row_id: int) -> bool:
+    """Whether `row_id` fits SQLite's signed 64-bit INTEGER. A path id outside
+    it can name no row, and binding it raises `OverflowError` (a 500), so the
+    route answers it as the missing member it is (as `routers/gifts.py`)."""
+    return -(2 ** 63) <= row_id < 2 ** 63
+
+
 def _missing(message: str):
     """A row that is not in this library: a 404 whose toast is the visible channel (G145)."""
     return Response(status_code=404, headers={"HX-Trigger": _toast_header(message, "error")})
@@ -110,6 +118,8 @@ async def change_role(user_id: int, request: Request, role: str = Form(""),
                       user=Depends(require_role("admin"))):
     if role not in membership.ROLES:
         return _members_fragment(request, user, error="bad_role")
+    if not _storable(user_id):
+        return _missing(i18n.gettext("That person is not in this library."))
     outcome, last_name = "ok", None
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
@@ -129,6 +139,34 @@ async def change_role(user_id: int, request: Request, role: str = Form(""),
     if user_id == user["id"] and role != "owner":
         # The caller just gave up this page: leave it.
         return Response(status_code=200, headers={"HX-Redirect": "/"})
+    return _members_fragment(request, user)
+
+
+@router.post("/members/{user_id}/wishlist")
+async def set_wishlist_access(user_id: int, request: Request, on: str = Form(""),
+                              user=Depends(require_role("admin")),
+                              __=Depends(require_feature("gifts"))):
+    """Allow (`on=1`) or stop (no `on`: an unticked box posts nothing) a viewer
+    seeing the library's gift ideas. Only a viewer can hold it: a member or
+    owner is refused inline (G145). No user id lands in an FK column, so this
+    is outside the `created_by` class and needs no live-user re-read."""
+    if not _storable(user_id):
+        return _missing(i18n.gettext("That person is not in this library."))
+    outcome = "ok"
+    with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            membership.set_wishlist_access(db, user["household_id"], user_id, on == "1")
+        except membership.NotAMember:
+            outcome = "missing"
+        except membership.NotAViewer:
+            outcome = "not_viewer"
+    if outcome == "missing":
+        return _missing(i18n.gettext("That person is not in this library."))
+    if outcome == "not_viewer":
+        return _members_fragment(request, user, error="not_viewer")
+    logger.info("Library %s: %s turned gift ideas %s for user %s", user["household_id"],
+                _log_name(user["username"]), "on" if on == "1" else "off", user_id)
     return _members_fragment(request, user)
 
 

@@ -794,6 +794,37 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
     # bootstrap_sql_before's strip regexes stop at the first comma (G193).
     (111, "Add series_meta Hardcover book list",
      "ALTER TABLE series_meta ADD COLUMN hc_books TEXT"),
+    # Gift wishlists. can_see_wishlist lets one viewer of a library see its
+    # wishlist as gift ideas and claim items. It is meaningful only while the
+    # role is 'viewer', and set_role clears it on any change away from
+    # viewer. Added by ALTER; in the MIGRATION_TABLES CREATE it sits after
+    # created_at and before the PRIMARY KEY constraint.
+    # wishlist_claims is a direct tenant table (household_id is the item's
+    # library, stamped at insert). It is read only through
+    # wishlist_claims_live, whose predicate is the claim-secrecy rule: only
+    # a flagged viewer of the library reads its claims, and owners and
+    # members never do. That view is built in get_db(), not from
+    # _DIRECT_TENANT_TABLES, because a stock view made first would win.
+    # claimed_by cascades, and is never SET NULL: a claim without its
+    # claimer could be released by nobody (G146). 113 and 114 are numbered
+    # entries *and* identical MIGRATION_TABLES copies, as 104-107 are.
+    # No column line in any copy carries an inline SQL comment:
+    # bootstrap_sql_before's strip regexes stop at the first comma (G193).
+    (112, "Add household_members wishlist access",
+     "ALTER TABLE household_members ADD COLUMN can_see_wishlist "
+     "INTEGER NOT NULL DEFAULT 0"),
+    (113, "Add wishlist claims",
+     """CREATE TABLE IF NOT EXISTS wishlist_claims (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id  INTEGER NOT NULL,
+    item_id       INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    claimed_by    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (item_id)
+)"""),
+    (114, "Index wishlist claims by household",
+     "CREATE INDEX IF NOT EXISTS idx_wishlist_claims_household "
+     "ON wishlist_claims(household_id, claimed_by)"),
 )
 
 MIGRATION_TABLES = """
@@ -810,6 +841,7 @@ CREATE TABLE IF NOT EXISTS household_members (
     user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     role         TEXT NOT NULL CHECK (role IN ('owner', 'member', 'viewer')),
     created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    can_see_wishlist INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (household_id, user_id)
 );
 
@@ -1310,6 +1342,22 @@ CREATE TABLE IF NOT EXISTS borrow_requests (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_borrow_requests_pending ON borrow_requests(item_id, requester_id) WHERE status = 'pending';
 CREATE INDEX IF NOT EXISTS idx_borrow_requests_household ON borrow_requests(household_id, status);
 CREATE INDEX IF NOT EXISTS idx_borrow_requests_requester ON borrow_requests(requester_id);
+
+-- Gift wishlists: a flagged viewer's claim on a wishlist item. A direct
+-- tenant table; household_id is the item's library. Read only through
+-- wishlist_claims_live (built in get_db()), which shows claims to flagged
+-- viewers and never to owners or members. Also created by migrations 113
+-- and 114 for upgrades, which this copy must equal. claimed_by cascades:
+-- a claim without its claimer could be released by nobody (G146).
+CREATE TABLE IF NOT EXISTS wishlist_claims (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id  INTEGER NOT NULL,
+    item_id       INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    claimed_by    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (item_id)
+);
+CREATE INDEX IF NOT EXISTS idx_wishlist_claims_household ON wishlist_claims(household_id, claimed_by);
 """
 
 # The tables MIGRATION_TABLES creates, matched by exact name in
@@ -2254,6 +2302,27 @@ def get_db():
         "SELECT c.* FROM checkouts c JOIN items i ON i.id = c.item_id "
         f"WHERE i.household_id = {household.SCOPE_SQL} "
         f"AND {household.visible_sql('i')}"
+    )
+    # Gift claims (gift wishlists). The invariant: owners and members never
+    # read a claim, and with no user in scope the view is empty. A claim is
+    # visible only to a person who is, in this library, a viewer whose
+    # can_see_wishlist flag is set. The role test is here, not only in
+    # membership.set_role, so a stray flag on an owner or member row opens
+    # nothing. sees_private is deliberately not consulted: its open default
+    # (1 with no user) must not open this view (G187). Under public_scope()
+    # a flagged viewer still in scope reads the claims they are entitled to;
+    # no public surface reads this view.
+    # Not a stock view from _DIRECT_TENANT_TABLES: each stock view is
+    # CREATE TEMP VIEW IF NOT EXISTS, so one made first would silently win
+    # over this one and show every claim to the whole household.
+    conn.execute(
+        "CREATE TEMP VIEW IF NOT EXISTS wishlist_claims_live AS "
+        "SELECT c.* FROM wishlist_claims c "
+        f"WHERE c.household_id = {household.SCOPE_SQL} "
+        "AND EXISTS (SELECT 1 FROM household_members m "
+        "WHERE m.household_id = c.household_id "
+        f"AND m.user_id = {household.SCOPE_USER_SQL} "
+        "AND m.role = 'viewer' AND m.can_see_wishlist = 1)"
     )
     # Global rows, visible where at least one of this household's items uses
     # them. Authors stay global: an author is not a household's. Only a

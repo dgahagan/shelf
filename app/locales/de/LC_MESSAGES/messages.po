@@ -55,7 +55,7 @@ msgstr ""
 msgid "Value"
 msgstr "Wert"
 
-#: app/browse_columns.py:69 app/features.py:175 app/nav.py:45
+#: app/browse_columns.py:69 app/features.py:175 app/nav.py:51
 #: app/services/audnexus.py:210 app/templates/browse.html:49
 #: app/templates/fragments/manual_add_form.html:155 app/templates/home.html:110
 #: app/templates/item_edit.html:87 app/templates/item_edit.html:238
@@ -575,259 +575,268 @@ msgstr "Teilen"
 msgid "Public read-only links to your collection."
 msgstr "Öffentliche Nur-Lesen-Links zu deiner Sammlung."
 
-#: app/features.py:214
+#: app/features.py:216 app/nav.py:61 app/templates/gifts.html:2
+#: app/templates/gifts.html:6
+msgid "Gift ideas"
+msgstr ""
+
+#: app/features.py:217
+msgid "Let chosen viewers see your wishlist as gift ideas and claim items, without you ever seeing who claimed what."
+msgstr ""
+
+#: app/features.py:224
 msgid "Valuation"
 msgstr "Wertermittlung"
 
-#: app/features.py:215
+#: app/features.py:225
 msgid "Price lookups and the insurance valuation report."
 msgstr "Preisabfragen und der Versicherungsbericht."
 
-#: app/features.py:224 app/templates/fragments/settings/price_alerts.html:7
+#: app/features.py:234 app/templates/fragments/settings/price_alerts.html:7
 msgid "Price alerts"
 msgstr "Preisalarme"
 
-#: app/features.py:225
+#: app/features.py:235
 msgid "Watch wishlist list prices nightly and send a drop digest."
 msgstr "Listenpreise der Wunschliste jede Nacht prüfen und eine Übersicht der Preissenkungen senden."
 
-#: app/features.py:232 app/templates/fragments/settings/buy_links.html:7
+#: app/features.py:242 app/templates/fragments/settings/buy_links.html:7
 msgid "Buy links"
 msgstr ""
 
-#: app/features.py:233
+#: app/features.py:243
 msgid "Bookshop.org and Amazon links on wishlisted books and missing series volumes, carrying your own affiliate tags."
 msgstr ""
 
-#: app/features.py:239 app/nav.py:46 app/templates/music.html:2
+#: app/features.py:249 app/nav.py:52 app/templates/music.html:2
 #: app/templates/music.html:8 app/templates/music_item.html:2
 msgid "Music"
 msgstr "Musik"
 
-#: app/features.py:240
+#: app/features.py:250
 msgid "Music releases with Discogs details."
 msgstr "Musikveröffentlichungen mit Details von Discogs."
 
-#: app/features.py:247 app/nav.py:47
+#: app/features.py:257 app/nav.py:53
 #: app/templates/periodical_publication.html:2 app/templates/periodicals.html:2
 #: app/templates/periodicals.html:8
 msgid "Periodicals"
 msgstr "Zeitschriften"
 
-#: app/features.py:248
+#: app/features.py:258
 msgid "Magazines and other periodicals, grouped by publication."
 msgstr "Zeitschriften und andere Periodika, nach Titel gruppiert."
 
-#: app/features.py:260 app/nav.py:52 app/templates/shelf_fill.html:2
+#: app/features.py:270 app/nav.py:58 app/templates/shelf_fill.html:2
 #: app/templates/shelf_fill.html:9
 msgid "Shelf Fill"
 msgstr "Regal füllen"
 
-#: app/features.py:261
+#: app/features.py:271
 msgid "Place items on shelves and see how full each location is."
 msgstr "Einträge in Regale stellen und sehen, wie voll jeder Ort ist."
 
-#: app/features.py:268 app/services/browse_counts.py:33
+#: app/features.py:278 app/services/browse_counts.py:33
 #: app/templates/intake.html:2 app/templates/intake.html:5
 #: app/templates/intake.html:11
 msgid "Photo Intake"
 msgstr "Foto-Erfassung"
 
-#: app/features.py:269
+#: app/features.py:279
 msgid "Add many books at once from a photo of a shelf."
 msgstr "Viele Bücher auf einmal aus einem Foto eines Regals hinzufügen."
 
-#: app/features.py:278
+#: app/features.py:288
 msgid "Hardcover"
 msgstr "Hardcover"
 
-#: app/features.py:279
+#: app/features.py:289
 msgid "Discover, reading-status sync and transfers with Hardcover."
 msgstr "Entdecken, Abgleich des Lesestatus und Übertragungen mit Hardcover."
 
-#: app/features.py:304
+#: app/features.py:314
 msgid "Audiobookshelf sync"
 msgstr "Audiobookshelf-Abgleich"
 
-#: app/features.py:305
+#: app/features.py:315
 msgid "Import and link items from Audiobookshelf libraries."
 msgstr "Einträge aus Audiobookshelf-Bibliotheken importieren und verknüpfen."
 
-#: app/features.py:318
+#: app/features.py:328
 msgid "Komga"
 msgstr "Komga"
 
-#: app/features.py:319
+#: app/features.py:329
 msgid "Link comics and manga to a Komga server."
 msgstr "Comics und Manga mit einem Komga-Server verknüpfen."
 
-#: app/features.py:333
+#: app/features.py:343
 msgid "RomM"
 msgstr "RomM"
 
-#: app/features.py:334
+#: app/features.py:344
 msgid "Link video games to a RomM server."
 msgstr "Videospiele mit einem RomM-Server verknüpfen."
 
-#: app/features.py:348
+#: app/features.py:358
 msgid "Collector tools"
 msgstr "Sammler-Werkzeuge"
 
-#: app/features.py:349
+#: app/features.py:359
 msgid "Copy barcode labels, shelf audits and the duplicate finder."
 msgstr "Barcode-Etiketten für Exemplare, Regal-Inventuren und die Duplikatsuche."
 
-#: app/features.py:361 app/templates/fragments/settings/release_radar.html:8
+#: app/features.py:371 app/templates/fragments/settings/release_radar.html:8
 msgid "Release radar"
 msgstr "Neuerscheinungen"
 
-#: app/features.py:362
+#: app/features.py:372
 msgid "Watch series for newly announced volumes and send a daily digest."
 msgstr "Reihen auf neu angekündigte Bände beobachten und eine tägliche Übersicht senden."
 
-#: app/features.py:375 app/templates/account.html:92
+#: app/features.py:385 app/templates/account.html:92
 #: app/templates/fragments/settings/users.html:83
 msgid "API tokens"
 msgstr "API-Tokens"
 
-#: app/features.py:376
+#: app/features.py:386
 msgid "Read-only API tokens for dashboards and scripts, and the /api/v1 endpoints they read."
 msgstr "Nur-Lesen-API-Tokens für Dashboards und Skripte, und die /api/v1-Endpunkte, die sie lesen."
 
-#: app/features.py:387
+#: app/features.py:397
 msgid "Minimal"
 msgstr ""
 
-#: app/features.py:387
+#: app/features.py:397
 msgid "Scan, catalogue and browse. Nothing optional."
 msgstr ""
 
-#: app/features.py:388
+#: app/features.py:398
 msgid "Standard"
 msgstr ""
 
-#: app/features.py:388
+#: app/features.py:398
 msgid "The everyday extras for a home library."
 msgstr ""
 
-#: app/features.py:390
+#: app/features.py:400
 msgid "Everything"
 msgstr ""
 
-#: app/features.py:391
+#: app/features.py:401
 msgid "Every feature, including sharing, valuation, photo intake and the integrations."
 msgstr ""
 
-#: app/features.py:534 app/features.py:563
+#: app/features.py:544 app/features.py:573
 msgid "Turn it off anyway?"
 msgstr "Trotzdem ausschalten?"
 
-#: app/features.py:590
+#: app/features.py:600
 #, python-format
 msgid "Apply %(profile)s anyway?"
 msgstr "%(profile)s trotzdem anwenden?"
 
-#: app/features.py:596 app/templates/feature_disabled.html:7
+#: app/features.py:606 app/templates/feature_disabled.html:7
 #, python-format
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s ist in diesem Shelf ausgeschaltet."
 
-#: app/nav.py:40
+#: app/nav.py:46
 msgid "Explore"
 msgstr "Stöbern"
 
-#: app/nav.py:40
+#: app/nav.py:46
 msgid "Tools"
 msgstr "Werkzeuge"
 
-#: app/nav.py:43 app/templates/browse.html:2 app/templates/browse.html:410
+#: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:410
 #: app/templates/home.html:105
 msgid "Browse"
 msgstr "Sammlung"
 
-#: app/nav.py:44 app/templates/scan.html:2 app/templates/scan.html:107
+#: app/nav.py:50 app/templates/scan.html:2 app/templates/scan.html:107
 #: app/templates/scan.html:184 app/templates/shelf_fill.html:89
 #: app/templates/shelf_fill.html:97
 msgid "Scan"
 msgstr "Scannen"
 
-#: app/nav.py:49 app/templates/stats.html:2 app/templates/stats_wrapup.html:10
+#: app/nav.py:55 app/templates/stats.html:2 app/templates/stats_wrapup.html:10
 msgid "Stats"
 msgstr "Statistik"
 
-#: app/nav.py:50
+#: app/nav.py:56
 msgid "Intake"
 msgstr "Foto-Erfassung"
 
-#: app/nav.py:54
+#: app/nav.py:60
 msgid "Store"
 msgstr "Laden"
 
-#: app/nav.py:55 app/templates/discover.html:2
+#: app/nav.py:63 app/templates/discover.html:2
 msgid "Discover"
 msgstr "Entdecken"
 
-#: app/nav.py:56 app/templates/fragments/settings/library.html:335
+#: app/nav.py:64 app/templates/fragments/settings/library.html:335
 #: app/templates/trash.html:2 app/templates/trash.html:6
 msgid "Trash"
 msgstr "Papierkorb"
 
-#: app/nav.py:57 app/nav.py:59 app/nav.py:61 app/nav.py:63 app/nav.py:65
+#: app/nav.py:65 app/nav.py:67 app/nav.py:69 app/nav.py:71 app/nav.py:73
 #: app/templates/fragments/settings/sidebar.html:6
 #: app/templates/fragments/settings/users.html:55 app/templates/setup.html:61
 msgid "Library"
 msgstr "Bibliothek"
 
-#: app/nav.py:58 app/templates/labels.html:2
+#: app/nav.py:66 app/templates/labels.html:2
 msgid "Labels"
 msgstr "Etiketten"
 
-#: app/nav.py:60 app/templates/audit.html:6 app/templates/audits.html:2
+#: app/nav.py:68 app/templates/audit.html:6 app/templates/audits.html:2
 #: app/templates/audits.html:6
 msgid "Audits"
 msgstr "Inventuren"
 
-#: app/nav.py:62 app/templates/borrow_requests.html:2
+#: app/nav.py:70 app/templates/borrow_requests.html:2
 #: app/templates/borrow_requests.html:6
 msgid "Borrow requests"
 msgstr ""
 
-#: app/nav.py:64 app/templates/duplicates.html:2
+#: app/nav.py:72 app/templates/duplicates.html:2
 #: app/templates/duplicates.html:7
 msgid "Duplicates"
 msgstr "Duplikate"
 
-#: app/nav.py:68 app/templates/fragments/settings/page_header.html:3
+#: app/nav.py:76 app/templates/fragments/settings/page_header.html:3
 #: app/templates/intake.html:11 app/templates/settings.html:2
 msgid "Settings"
 msgstr "Einstellungen"
 
-#: app/nav.py:69 app/nav.py:71
+#: app/nav.py:77 app/nav.py:79
 #: app/templates/fragments/settings/page_header.html:2
 msgid "Administration"
 msgstr "Verwaltung"
 
-#: app/nav.py:70 app/templates/logs.html:2 app/templates/logs.html:16
+#: app/nav.py:78 app/templates/logs.html:2 app/templates/logs.html:16
 msgid "Logs"
 msgstr "Protokolle"
 
-#: app/nav.py:144
+#: app/nav.py:152
 msgid "a vision provider"
 msgstr "einen Bilderkennungsdienst"
 
-#: app/nav.py:145
+#: app/nav.py:153
 msgid "a Hardcover token"
 msgstr "ein Hardcover-Token"
 
-#: app/nav.py:285
+#: app/nav.py:296
 msgid "Back to series"
 msgstr "Zurück zur Reihe"
 
-#: app/nav.py:286
+#: app/nav.py:297
 msgid "Back to stats"
 msgstr "Zurück zur Statistik"
 
-#: app/nav.py:288
+#: app/nav.py:299
 msgid "Back to collection"
 msgstr "Zurück zur Sammlung"
 
@@ -1080,7 +1089,7 @@ msgstr "Ausleihe wurde schon zurückgegeben"
 #: app/routers/items_covers.py:180 app/routers/items_covers.py:241
 #: app/routers/items_covers.py:279 app/routers/items_covers.py:311
 #: app/routers/items_covers.py:360 app/routers/items_rating.py:54
-#: app/routers/items_rating.py:67 app/routers/share.py:48
+#: app/routers/items_rating.py:67 app/routers/share.py:49
 msgid "Not found"
 msgstr "Nicht gefunden"
 
@@ -1913,35 +1922,37 @@ msgstr ""
 msgid "Database restored. All sessions invalidated. Restart the container to apply."
 msgstr ""
 
-#: app/routers/share.py:181
+#: app/routers/share.py:182
 msgid "Invalid share scope"
 msgstr "Ungültiger Freigabeumfang"
 
-#: app/routers/share.py:185
+#: app/routers/share.py:186
 msgid "Invalid share expiry"
 msgstr ""
 
-#: app/routers/share.py:217
+#: app/routers/share.py:222
 msgid "Share link not found"
 msgstr "Freigabelink nicht gefunden"
 
-#: app/routers/sharing.py:44
+#: app/routers/sharing.py:45
 msgid "Everything a member can do, plus managing members, invites and the library's name."
 msgstr ""
 
-#: app/routers/sharing.py:45
+#: app/routers/sharing.py:46
 msgid "Add and edit items. Cannot manage who is in the library."
 msgstr ""
 
-#: app/routers/sharing.py:46
+#: app/routers/sharing.py:47
 msgid "Browse only. Cannot change anything."
 msgstr ""
 
-#: app/routers/sharing.py:124 app/routers/sharing.py:148
+#: app/routers/sharing.py:122 app/routers/sharing.py:134
+#: app/routers/sharing.py:154 app/routers/sharing.py:165
+#: app/routers/sharing.py:186
 msgid "That person is not in this library."
 msgstr ""
 
-#: app/routers/sharing.py:195
+#: app/routers/sharing.py:233
 msgid "That invite no longer exists."
 msgstr ""
 
@@ -3356,7 +3367,7 @@ msgstr "Anzeigename"
 
 #: app/templates/account.html:26 app/templates/fragments/settings/users.html:61
 #: app/templates/fragments/sharing_invites.html:36
-#: app/templates/fragments/sharing_members.html:27
+#: app/templates/fragments/sharing_members.html:47
 msgid "Role"
 msgstr "Rolle"
 
@@ -3531,7 +3542,7 @@ msgstr ""
 #: app/templates/fragments/settings/library.html:133
 #: app/templates/fragments/settings/library.html:207
 #: app/templates/fragments/settings/library.html:242
-#: app/templates/fragments/sharing_members.html:40
+#: app/templates/fragments/sharing_members.html:60
 msgid "Remove"
 msgstr "Entfernen"
 
@@ -4361,6 +4372,19 @@ msgstr "%(feature)s einschalten"
 #: app/templates/feature_disabled.html:14
 msgid "Ask your administrator to turn it on."
 msgstr "Bitte deine Administratorin oder deinen Administrator, es einzuschalten."
+
+#: app/templates/gifts.html:7
+#, python-format
+msgid "Things %(library)s would like. Claim one so nobody else buys it too. %(library)s never sees who claimed what."
+msgstr ""
+
+#: app/templates/gifts.html:17
+msgid "Nothing on the wishlist right now."
+msgstr ""
+
+#: app/templates/gifts.html:22
+msgid "No longer on the wishlist"
+msgstr ""
 
 #: app/templates/home.html:2 app/templates/home.html:28
 msgid "Home"
@@ -6719,6 +6743,46 @@ msgstr "Keine Filme für „%(query)s“ gefunden. Versuch eine andere Suche."
 msgid "No games found. Try a different title or remove the platform filter."
 msgstr "Keine Spiele gefunden. Versuch einen anderen Titel oder entferne den Plattformfilter."
 
+#: app/templates/fragments/gift_gone_row.html:12
+msgid "An item you claimed is no longer on the wishlist."
+msgstr ""
+
+#: app/templates/fragments/gift_gone_row.html:18
+#: app/templates/fragments/gift_row.html:44
+msgid "Release"
+msgstr ""
+
+#: app/templates/fragments/gift_row.html:17
+#: app/templates/fragments/gift_row.html:51
+msgid "You can only release your own claim."
+msgstr ""
+
+#: app/templates/fragments/gift_row.html:18
+#: app/templates/fragments/gift_row.html:52
+msgid "This item is no longer on the wishlist."
+msgstr ""
+
+#: app/templates/fragments/gift_row.html:31
+msgid "Unclaimed"
+msgstr ""
+
+#: app/templates/fragments/gift_row.html:32
+msgid "Claimed by you"
+msgstr ""
+
+#: app/templates/fragments/gift_row.html:33
+#, python-format
+msgid "Claimed by %(name)s"
+msgstr ""
+
+#: app/templates/fragments/gift_row.html:39
+msgid "Claim"
+msgstr ""
+
+#: app/templates/fragments/gift_row.html:50
+msgid "Someone else claimed this first."
+msgstr ""
+
 #: app/templates/fragments/hardcover_export.html:4
 msgid "Export to Hardcover"
 msgstr ""
@@ -7857,11 +7921,23 @@ msgstr ""
 msgid "This library"
 msgstr ""
 
-#: app/templates/fragments/sharing_members.html:23
+#: app/templates/fragments/sharing_members.html:20
+msgid "Only a viewer can see gift ideas."
+msgstr ""
+
+#: app/templates/fragments/sharing_members.html:27
 msgid "you"
 msgstr ""
 
-#: app/templates/fragments/sharing_members.html:38
+#: app/templates/fragments/sharing_members.html:40
+msgid "Can see gift ideas"
+msgstr ""
+
+#: app/templates/fragments/sharing_members.html:42
+msgid "Lets this viewer see your wishlist as gift ideas and claim items. You never see their claims."
+msgstr ""
+
+#: app/templates/fragments/sharing_members.html:58
 #, python-format
 msgid "Remove %(name)s from this library?"
 msgstr ""

@@ -35,7 +35,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from app import household
+from app import household, live_user
 from app.database import after_commit, commit_hook_pending, get_db
 from app.services import cross_library, membership
 
@@ -127,6 +127,10 @@ def create(db, user: dict, item_id: int, note: str | None) -> Result:
     with `info["new"]` false.
     """
     db.execute("BEGIN IMMEDIATE")
+    # The requester is named in `requester_id`. An account deleted since auth
+    # answers as an expired session (`UserGone`), not as the 403 its lost
+    # membership would give below.
+    live_user.require_live_user(db, user["id"])
     item = db.execute(
         "SELECT id, title, owned FROM items_live WHERE id = ?", (item_id,)
     ).fetchone()
@@ -254,6 +258,9 @@ def approve(db, approver: dict, request_id: int, due_days: int) -> Result:
     if membership.role_of(db, hid, req["requester_id"]) is None:
         return _refuse(db, NOT_MEMBER)
 
+    # The approver is named in `lent_by` and `decided_by`: an account deleted
+    # since auth answers as an expired session, not a foreign-key 500.
+    live_user.require_live_user(db, approver["id"])
     borrower_id = _borrower_for(db, hid, req["requester_id"])
     checkout_id = db.execute(
         "INSERT INTO checkouts (item_id, borrower_id, due_date, lent_by) VALUES (?, ?, ?, ?)",
@@ -293,6 +300,7 @@ def decline(db, decider: dict, request_id: int, reply: str | None) -> Result:
     if refusal == NOT_FOUND:
         return _refuse(db, NOT_FOUND)
     reply = _bounded(reply)
+    live_user.require_live_user(db, decider["id"])
     cur = db.execute(
         "UPDATE borrow_requests SET status = 'declined', reply = ?, decided_by = ?, "
         "decided_at = datetime('now') "
@@ -353,6 +361,10 @@ def cancel(user: dict, request_id: int) -> Result:
     lib = found[0][0]
     with household.household_scope(lib["id"]), household.user_scope(user["id"]), \
             get_db() as db:
+        # `decided_by` names the requester. A user deleted before the lookup
+        # above has lost their memberships and requests, so they get
+        # `not_found`; this covers one deleted between the lookup and here.
+        live_user.require_live_user(db, user["id"])
         cur = db.execute(
             "UPDATE borrow_requests SET status = 'cancelled', decided_by = ?, "
             "decided_at = datetime('now') "
@@ -403,6 +415,13 @@ def decline_pending_for_items(db, item_ids) -> list[Result]:
     notice per requester and library.
     """
     ids = list(dict.fromkeys(int(i) for i in item_ids))
+    if ids:
+        # `decided_by` names the scope user: one deleted since auth answers
+        # as an expired session (`UserGone`), and the caller's hiding write
+        # rolls back with it. A connection with no scope user writes NULL.
+        actor = household.scope_user(db)
+        if actor is not None:
+            live_user.require_live_user(db, actor)
     rows = []
     for start in range(0, len(ids), _DECLINE_CHUNK):
         chunk = ids[start:start + _DECLINE_CHUNK]

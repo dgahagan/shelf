@@ -66,7 +66,10 @@ the item (`household.PERSONAL_ITEM_COLUMNS`). All three funnels still accept
 them, validate them with the rest, then take them out of the `items`
 statement and upsert them into `user_item_state` for the connection's scope
 user. A personal value with no user in scope raises
-`household.UserScopeMissing` before anything is written. The physical
+`household.UserScopeMissing` before anything is written, and a scope user
+whose account has been deleted since the request authenticated raises
+`live_user.UserGone`, also before anything is written (`_personal_user`).
+`get_db()` rolls back what the connection wrote before the call. The physical
 columns on `items` are frozen: nothing here writes them, and `items_live`
 reads the scope user's row in their place.
 
@@ -87,7 +90,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any, Iterable, Mapping
 
-from app import household, i18n
+from app import household, i18n, live_user
 from app.config import MEDIA_TYPES, STATUS_MEDIA_TYPES, canonical_media_type
 from app.database import get_game_platforms
 from app.services import author_index
@@ -372,11 +375,26 @@ def _pop_personal(values: dict[str, Any]) -> dict[str, Any]:
             if name in values}
 
 
-def _personal_user(db, personal: Mapping[str, Any]) -> int | None:
-    """The user a personal write lands on, or `UserScopeMissing`.
+def _personal_user(db, personal: Mapping[str, Any], *, check_live: bool = True) -> int | None:
+    """The user a personal write lands on, or `UserScopeMissing`, or `UserGone`.
 
     Called before the funnel's first write (G85), so a refusal leaves the
     database as it was. No personal field means no user is needed.
+
+    Every personal writer gets its user here — both `_write_personal`
+    callers and `fill_personal_if_unset` — so this is where a user deleted
+    since the request authenticated is caught: `live_user.require_live_user`
+    raises `UserGone` before the `user_item_state` upsert can fail on its
+    foreign key, and before the item statement that precedes it. It takes
+    the write lock when the connection has none (G18). `get_db()` then rolls
+    back whatever this connection had already written, and a request answers
+    as an expired session. Callers that catch `Exception` per record (the
+    importers, `archive_history`, the Hardcover pull) record it as that
+    record's error and carry on, which is their existing contract.
+
+    `check_live=False` is for `preflight_write` only: it writes nothing and
+    runs in the archive preview, which must not take the write lock. The
+    funnel checks again at the write.
     """
     if not personal:
         return None
@@ -386,6 +404,8 @@ def _personal_user(db, personal: Mapping[str, Any]) -> int | None:
             f"personal field(s) {sorted(personal)} need a user in scope; "
             "open the connection inside household.user_scope(user_id)"
         )
+    if check_live:
+        live_user.require_live_user(db, user_id)
     return user_id
 
 
@@ -486,7 +506,7 @@ def preflight_write(db, fields: Mapping[str, Any], *, item_id: int | None = None
         _validated_names(db, values, _MANAGED_ON_UPDATE, "update_item_fields")
         values = validate_item_fields(db, values)
         personal = _pop_personal(values)
-    _personal_user(db, personal)
+    _personal_user(db, personal, check_live=False)
 
 
 def _apply_membership(db, item_ids: Iterable[int], wishlisted: bool | None,

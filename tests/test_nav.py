@@ -39,10 +39,10 @@ VIEWER = {"id": 3, "username": "viewer", "role": "viewer"}
 
 # --- Registry shape ---------------------------------------------------------
 
-def test_registry_covers_the_seventeen_tabs():
+def test_registry_covers_the_eighteen_tabs():
     assert [t["key"] for t in NAV_TABS] == [
         "browse", "scan", "series", "music", "periodicals", "stats", "intake",
-        "shelf-fill", "store", "discover", "trash", "labels", "audits",
+        "shelf-fill", "store", "gifts", "discover", "trash", "labels", "audits",
         "borrow_requests", "duplicates", "settings", "logs",
     ]
     for tab in NAV_TABS:
@@ -116,6 +116,41 @@ def test_admin_sees_settings_and_logs(db):
 def test_anonymous_sees_only_ungated_tabs(db):
     keys = _keys(None)
     assert keys == ["browse", "series", "music", "periodicals", "stats", "store"]
+
+
+# --- The `flag` condition (gift wishlists) ---------------------------------
+
+GIFTER = {**VIEWER, "can_see_wishlist": True}
+
+
+def test_a_flagged_viewer_sees_gift_ideas(db):
+    assert "gifts" in _keys(GIFTER)
+
+
+@pytest.mark.parametrize("user", [
+    VIEWER,
+    {**VIEWER, "can_see_wishlist": False},
+    EDITOR,
+    ADMIN,
+    # A stray flag on an owner's or member's dict opens nothing: the role
+    # check runs first.
+    {**ADMIN, "can_see_wishlist": True},
+    {**EDITOR, "can_see_wishlist": True},
+    None,
+])
+def test_no_one_but_a_flagged_viewer_sees_gift_ideas(db, user):
+    assert "gifts" not in _keys(user)
+
+
+def test_gift_ideas_tab_is_gone_with_the_feature_off(db):
+    _set_feature("gifts", False)
+    assert "gifts" not in _keys(GIFTER)
+
+
+def test_only_gift_ideas_carries_a_flag():
+    assert [(t["key"], t["flag"]) for t in NAV_TABS if t.get("flag")] == [
+        ("gifts", "can_see_wishlist"),
+    ]
 
 
 # --- Integration requirements ----------------------------------------------

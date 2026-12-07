@@ -207,7 +207,7 @@ every user's API tokens. See [Users & roles](user-guide/users-and-roles.md) and
 Server admins only. A switch applies to every library on the server.
 
 Turn optional parts of Shelf on or off: Lending, Series, Statistics, Store
-Mode, Sharing, Valuation, Price alerts, Buy links, Music, Periodicals, Shelf Fill, Photo
+Mode, Gift ideas, Sharing, Valuation, Price alerts, Buy links, Music, Periodicals, Shelf Fill, Photo
 Intake, Hardcover, Release radar, Audiobookshelf sync, Komga, RomM,
 Collector tools and API tokens. An
 upgrade leaves every existing feature as it was. A feature new in a release
@@ -223,13 +223,18 @@ Scanning, Browse, items, locations, tags, Trash, settings, users, backups and
 logs are core and cannot be turned off.
 Buy links can be on and still show nothing: no link appears until a tag is
 saved under Library → **Buy links**.
+**Gift ideas** is in the Standard profile and starts on, also on an upgrade.
+It does nothing until a library owner ticks **Can see gift ideas** for a
+viewer on the **Sharing** page. Only those viewers ever see its page; for
+everyone else `/gifts` is *not found*, whether the feature is on or off. See
+[Wishlist & Store Mode → Gift ideas](user-guide/wishlist-and-store-mode.md#gift-ideas).
 
 **Profiles.** A profile is a starting set of features:
 
 | Profile | Features on |
 |---|---|
 | **Minimal** | None — only the core above |
-| **Standard** | Lending, Series, Statistics, Store Mode, Music, Periodicals, Shelf Fill |
+| **Standard** | Lending, Series, Statistics, Store Mode, Gift ideas, Music, Periodicals, Shelf Fill |
 | **Everything** | Standard, plus Sharing, Valuation, Price alerts, Buy links, Photo Intake, Hardcover, Release radar, Audiobookshelf sync, Komga, RomM, Collector tools and API tokens |
 
 The **Profiles** row at the top of Features applies one in a single step and

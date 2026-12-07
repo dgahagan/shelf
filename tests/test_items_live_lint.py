@@ -819,6 +819,7 @@ def test_tenant_reads_and_writes_are_clean_on_the_real_tree():
     'db.execute("select * from share_links")\n',
     'db.execute(rb"SELECT * FROM share_links")\n',
     'db.execute("SELECT l.id FROM x JOIN share_links l ON 1")\n',
+    'db.execute("SELECT * FROM wishlist_claims WHERE item_id = ?")\n',
 ])
 def test_a_physical_read_of_a_mapped_table_fails(tmp_path, source):
     _write_tree(tmp_path, {"app/probe.py": "def f(db, x):\n    " + source})

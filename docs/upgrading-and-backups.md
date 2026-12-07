@@ -33,6 +33,26 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.115.0
+
+**Owners can let viewers see the wishlist as gift ideas.** Three migrations
+run. Migration 112 adds a **Can see gift ideas** column to each library
+member. It starts off for everyone. Migration 113 adds a table for gift
+claims, and migration 114 indexes it. There is nothing to do.
+
+Nothing changes until an owner ticks the box for a viewer on the **Sharing**
+page. Roles, sign-ins, invites and share links work as before. The new
+**Gift ideas** feature starts on, in the Standard profile. See
+[Wishlist & Store Mode → Gift ideas](user-guide/wishlist-and-store-mode.md#gift-ideas).
+
+- **The portable archive does not carry gift claims.** This is by design. An
+  archive is the owner's, and an owner never sees claims. After a move,
+  gifters claim again on the new server.
+- **A database backup does carry them.** The Settings backup and a copy of
+  `data/` hold the claims table. A server admin who opens that file could
+  read who claimed what. Shelf itself never shows a claim to an owner or
+  member.
+
 ### After upgrading to 0.113.1
 
 **Some series cards may merge or split.** No migration runs, and no stored
@@ -754,7 +774,7 @@ Everything is in the `data/` directory:
 
 | Path | Contains | Needed to restore? |
 |---|---|---|
-| `shelf.db` (+ `-wal`, `-shm`) | Every library's catalog, users and their library memberships, settings, loans, every person's reading status and reading log, encrypted credentials (each person's own Hardcover token and notification URL included) | Yes |
+| `shelf.db` (+ `-wal`, `-shm`) | Every library's catalog, users and their library memberships, settings, loans, gift claims, every person's reading status and reading log, encrypted credentials (each person's own Hardcover token and notification URL included) | Yes |
 | `covers/` | Cover images | Optional — covers re-fetch, but "Retry missing covers" on a big library takes a while |
 | `certs/` | Self-signed TLS cert | Optional — regenerated if missing (re-trust on devices) |
 | `encryption.key` | Decrypts stored API credentials | Only if you want to keep them; otherwise re-enter keys in Settings |
@@ -779,7 +799,8 @@ Settings → Data → **Backup & Restore** downloads `shelf.db`. Tick the
 passphrase option and the download is AES-encrypted — safe to store off-site.
 Restore from the same card, then **restart the container** — the restored
 file is picked up on the next start. Note this contains password hashes and encrypted
-credentials, but **no covers**. It also carries which features are turned on
+credentials, but **no covers**. It holds every library's gift claims too,
+which Shelf shows to no owner or member; keep the file private. It also carries which features are turned on
 or off in Settings → **Features**, because those switches are settings: a
 restore brings them back as they were when the backup was taken.
 
@@ -847,6 +868,10 @@ too, and is not rebuilt — the receiving server starts recording prices afresh.
   other formats, related items and adaptations. Link them again on the new
   server.
 - **Shelf audits** and the missing marks they set.
+- **Gift claims** (`wishlist_claims`) — by design, not as a gap. The archive
+  is the owner's, and the owner never sees who claimed what. A database
+  backup does hold them, so a server admin with the backup file could read
+  them. See [Wishlist & Store Mode → Gift ideas](user-guide/wishlist-and-store-mode.md#gift-ideas).
 
 A sensible routine: an automated copy of `data/` (e.g. nightly via your
 backup tool), plus a portable archive before any big change.

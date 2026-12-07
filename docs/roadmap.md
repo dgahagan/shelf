@@ -61,8 +61,7 @@ chosen people at chosen access levels.
   Borrowing page listing your requests and loans in every library. Each
   library's notifications now go to its own people. See
   [Lending → Borrow requests](user-guide/lending.md#borrow-requests).
-- **Still to come.** Whole locations marked private, and wishlists visible
-  for gift-buying with secret claims.
+- **Still to come.** Whole locations marked private.
 
 ## More sources and languages
 
@@ -109,11 +108,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.114.0](https://github.com/dgahagan/shelf/releases/tag/v0.114.0) | **Store Mode names your other libraries on a miss, even offline.** A book another of your libraries owns reads *Also in* and that library's name in a shop with no signal; only ISBNs and library names are cached, never titles. |
 | [0.113.1](https://github.com/dgahagan/shelf/releases/tag/v0.113.1) | **Series cards and their actions agree on a series' name, and a copy on a second shelf shows up there in Browse.** A name with stray spaces can be renamed and removed again; a damaged Hardcover list no longer reads as complete. The Browse fix was contributed by @eliaswendt. |
 | [0.113.0](https://github.com/dgahagan/shelf/releases/tag/v0.113.0) | **Stats shows books read per month, and scanning gets smoother.** A 12-month chart with your monthly average, based on work by @UltraViolet33. Budget-label films are found, title-only scans point you to the edit page, and Hardcover is asked only about book series. |
 | [0.112.0](https://github.com/dgahagan/shelf/releases/tag/v0.112.0) | **Home shows what you are reading and what is up next.** Two strips, In progress and Up next, each with your own status across every media type. Requested by @victor-marino. |
 | [0.111.0](https://github.com/dgahagan/shelf/releases/tag/v0.111.0) | **Each series has its own page, and the Series list is searchable.** The page lists every Hardcover volume as owned, on your wishlist or missing, kept from the last check. Requested by @morcousw. Also an edit-page memory fix contributed by @sudo-rpaisley. |
-| [0.110.0](https://github.com/dgahagan/shelf/releases/tag/v0.110.0) | **A scanned DVD or Blu-ray is matched to the right film.** TMDb's details are filed only when a film's title is the disc's whole title, now with director and runtime; when it could be more than one film, you choose from a list. Reported by @g4g4. |
 ---
 
 ## Suggesting something

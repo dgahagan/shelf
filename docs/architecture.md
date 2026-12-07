@@ -426,6 +426,29 @@ migrations replay, the `no such table` is forgiven (it is a
 `stats` does not gate `/api/v1/stats`; its sections are `null` when
 `lending`, `valuation`, or `release_radar`/`hardcover` are off.
 
+**Gift ideas** (`gifts`, Standard profile) owns `app/routers/gifts.py`, two
+routers: the unprefixed page (`GET /gifts`) and the API under `/api/gifts/`
+(`POST /api/gifts/{item_id}/claim` and `/release`). It also owns the Sharing
+page's toggle, `POST /api/library/members/{user_id}/wishlist` (admin, then
+the feature), listed in its `routes`. Every `gifts.py` route declares three
+dependencies in this order: `require_role("viewer")`, then `require_gifter`,
+then `require_feature("gifts")`. `require_gifter` reads the membership row
+and answers a bare `HTTPException(404)` unless the user is a viewer of the
+active library with `can_see_wishlist` set. It runs **before** the feature
+gate, so an owner, a member or an unflagged viewer gets the same 404 as an
+unknown path whether the feature is on or off, never the disabled page. A
+user whose account was deleted after Auth resolved it gets the expired-session
+answer instead (`UserGone`, below), as the in-lock re-check gives. The
+role check still comes first, as the registry lint requires. Claim and
+release take `BEGIN IMMEDIATE` as their first statement, then re-check the
+user (`live_user.require_live_user`, below) and the flag under the lock. A
+refusal a gifter can act on (taken, gone, not yours) answers 200 with the
+row and an inline message. The nav tab carries `"flag": "can_see_wishlist"`,
+and `visible_tabs` shows it only when the user dict has that key true
+(`resolve_memberships` puts the active library's flag there). The feature has
+no flag row on an upgraded install, so it reads on (G135). It is inert until
+an owner ticks a box, so no migration starts it off.
+
 **Trash** is two routers in `app/routers/trash.py`, registered separately: the
 unprefixed page (`GET /trash`, editor) and the API under `/api/trash/` —
 restore an item or copy (editor), delete permanently, **Empty expired** and
@@ -552,7 +575,7 @@ unscoped connection reads nothing.**
   steps (migrations, `author_index.rebuild_all`) cover every household on
   purpose.
 - **The views.** `items_live` and `copies_live` add the household to their
-  existing trash predicate. Every other tenant table has a view that
+  existing trash predicate. Every other tenant table but one has a view that
   filters on household only, never on `deleted_at`: `locations_live`,
   `tags_live`, `borrowers_live`, `series_meta_live`, `share_links_live`,
   `release_watches_live`, `audit_sessions_live`, `valuation_history_live`,
@@ -562,6 +585,12 @@ unscoped connection reads nothing.**
   `authors_live` (global rows, visible where one of this household's items
   uses them). `items_live`, `copies_live`, `checkouts_live` and `authors_live`
   also take the item visibility predicate (see *Item visibility* below).
+  One view has a predicate of its own: `wishlist_claims_live` adds to the
+  household filter that the user in scope is a viewer of that household with
+  `can_see_wishlist = 1`. Owners and members read it empty. It is built in
+  `get_db()` beside `copies_live`, not from `_DIRECT_TENANT_TABLES`: each stock
+  view is `CREATE TEMP VIEW IF NOT EXISTS`, so a stock view made first would
+  win. See *The claim-secrecy invariant* below.
 - **Writes.** `insert_item` stamps the connection's household (no caller
   can pass one), and an `INSERT` into any other direct table names
   `household_id`. Every `UPDATE` and `DELETE` on a direct table carries the
@@ -656,6 +685,50 @@ unscoped connection reads nothing.**
   and the request to be theirs and pending. It opens its own connections, so
   the route holds none (G112). Every other borrow-request write (ask,
   approve, decline) runs on the active library's connection.
+
+**The claim-secrecy invariant: no one in the owning library reads a gift
+claim.** A `wishlist_claims` row says that a gifter claimed a wishlist item.
+Only the library's gifters may read it: viewers whose `household_members` row
+has `can_see_wishlist = 1`. Owners and members never read it, on any page,
+export, share link, API or log.
+
+- **Enforced in the view, not the routes.** `wishlist_claims_live` (above)
+  keeps a claim only when the scope's user is a flagged viewer of the claim's
+  household. So a read that slipped past every route gate would still show an
+  owner or member no claim.
+- **It fails closed.** With no user in scope — a share page, a background
+  loop, a migration — the `EXISTS` finds no membership and the view is empty.
+  This is the opposite of the item visibility default, which is open with no
+  user.
+- **`public_scope()` does not empty it for a flagged viewer.** `open_scope`
+  copies `current_user` even under `public_scope()`, and both
+  `cross_library.each_library` and a bearer request run that way. A flagged
+  viewer in scope is entitled to the claims, so the view still serves them.
+  For no user, and for an owner or member, it is empty under `public_scope()`
+  too. No public surface reads the view.
+- **One reader.** `app/services/gifts.py` is the only code that names
+  `wishlist_claims_live`, and every read there serves a gifter's request.
+  Its one physical read is `_claim_holder`, the uniqueness prediction for
+  `UNIQUE (item_id)` (G107), which answers only "held or not" and never names
+  the holder. `tests/test_gift_secrecy.py` pins the census, and walks every
+  parameterless `GET`, the item page, the CSV and archive exports,
+  `/api/v1/items` and a share page as owner and member before and after a
+  claim.
+- **Nothing logs a claim.** Claim and release write no `logger` line, because
+  `log_entries` is readable at `/logs` by a server admin, usually the owner.
+- **What it does not cover:** the raw database. A database backup from
+  Settings and a copy of `data/` hold the `wishlist_claims` table, and a
+  server admin with the file can read it. The portable archive does not carry
+  claims (see *Data*).
+- **Claims outlive the flag.** Unticking a viewer, or a role change away from
+  viewer (`membership.set_role` clears the flag), hides the page from that
+  person and keeps their claims; other gifters still see them. Deleting the
+  account deletes them (`claimed_by` is `ON DELETE CASCADE`, never `SET NULL`:
+  a claim with no claimer could be released by nobody, G146). Purging the
+  item deletes its claim; Trash keeps it. A duplicate merge moves the merged-away item's claim
+  to the kept item (`gifts.reparent`, called from
+  `item_merge.reparent_children`), and drops it when the kept item already has
+  one.
 
 **Personal state: the scope's user.** Five item columns are each user's own,
 not the item's: `reading_status`, `date_started`, `date_finished`,
@@ -860,7 +933,8 @@ CASCADE`), `user_item_state` (one user's `reading_status`, `date_started`,
 `is_server_admin`, the instance flag, and `role`, a legacy mirror; see
 *Households*), `households` +
 `household_members` + `household_invites` (libraries, who is in each in which
-role, and single-use invite links stored as a SHA-256 hash with `role`,
+role — plus `household_members.can_see_wishlist`, the gift-ideas flag, read
+as true only with `role = 'viewer'` — and single-use invite links stored as a SHA-256 hash with `role`,
 `label`, `expires_at`, `used_at`, and `created_by`/`used_by`
 `ON DELETE SET NULL`), `settings` (k/v, secrets encrypted),
 `share_links` (a public link's token, scope and library, plus an optional
@@ -882,7 +956,11 @@ radar, under *Background tasks*), `api_tokens` and `user_identities`
 (both below), and `duplicate_dismissals` (one row per pair of records
 the user called *not duplicates*, stored `(min id, max id)` under a `CHECK`;
 both ids `ON DELETE CASCADE`, so a purge removes the rows and a trash keeps
-them).
+them), and `wishlist_claims` (one gifter's claim on one wishlist item: a
+direct tenant table with `household_id`, `item_id` and `claimed_by`, both
+`ON DELETE CASCADE`, and `UNIQUE (item_id)`, so an item has at most one
+claim; read only through `wishlist_claims_live` — see *Households → The
+claim-secrecy invariant*).
 
 **Borrow requests: approval is the loan.** A `borrow_requests` row is one
 viewer's ask for one item: a direct tenant table whose `household_id` is the
@@ -961,7 +1039,9 @@ delete. The table is not in the portable archive. Neither are
 `household_members`, `household_invites` nor `user_identities`: like users
 and API tokens they are instance data, and a database backup carries them.
 Nor are `borrow_requests` and `borrowers.user_id`: user ids are not portable
-between servers, and a request is transient workflow state. The export
+between servers, and a request is transient workflow state. Nor is
+`wishlist_claims`, by decision: the archive is the owner's, and the owner
+never reads claims. The archive format stays 3. The export
 selects a borrower's `name` only, and the import resolves an archive
 borrower name against rows with `user_id IS NULL` only
 (`archive_apply._get_or_create_borrower`; the preview walks the same names
@@ -2779,6 +2859,10 @@ it just inherited, since owning a thing and wanting it cannot both be true.
 `borrow_requests` move too, pending and decided: one requester pending on
 both rows would collide on the pending key, so `UPDATE OR IGNORE` keeps the
 kept row's and the leftover is deleted, the `_reparent_tags` way.
+Gift claims move through `gifts.reparent`, so that `app/services/gifts.py`
+stays the one module naming `wishlist_claims`: `UPDATE OR IGNORE` moves the
+merged-away item's claim, and when the keeper already holds one the other's
+claim is left to the cascade (`UNIQUE (item_id)`, one claim per item).
 `romm_records`, `komga_records`, `periodical_issues` and the `music_*` tables
 are deliberately left to the cascade — each keys a single item by design.
 
@@ -3324,7 +3408,9 @@ write-only credential fields, allow-listed image hosts for cover downloads,
 `noindex` + unguessable tokens on share links and invite links, per-library
 roles checked against the membership on every request, and an item visibility
 rule read into every connection's scope, so viewers, share links and API
-tokens never read a private item ([Item visibility](#item-visibility)).
+tokens never read a private item ([Item visibility](#item-visibility)), and
+a gift-claim view that no owner or member of the library can read (*The
+claim-secrecy invariant*, under Households).
 
 **A member's notification URL is a server-side POST to an address they
 choose.** The personal URL on the Account page (`POST /api/account/notify`,
@@ -3412,6 +3498,28 @@ install, direct or behind a proxy, is covered.
 logged as `repr(username[:64])`, marked when truncated, so neither its length
 nor a control character reaches `log_entries`, and the table keeps at most its
 newest 50,000 rows (pruned hourly or every 1,000 records).
+
+**A write that names the request's user re-reads that user under the write
+lock.** Auth resolves the user at the start of a request. An admin can delete
+that account before the route writes, and a write of the id into a column
+with `REFERENCES users(id)` would then raise a foreign-key error and answer
+500. `app/live_user.py` closes the window: `require_live_user(db, user_id)`
+takes `BEGIN IMMEDIATE` when `db` has no open transaction, reads the `users`
+row on the caller's own connection, and raises `UserGone` when it is gone.
+`get_db()` rolls the transaction back, so nothing is written. `app/main.py`
+registers one handler for `UserGone`, which returns
+`auth.auth_required_response`: the expired-session answer (htmx: 401 with
+`HX-Redirect: /login`; `/api/`: 401; a page: 303 to `/login`). It catches
+only this exception, never every `IntegrityError`. The module imports
+nothing of the app, so `item_write` and the services call it without a
+cycle. The writers that call it: share links, invites (create and consume),
+checkouts and the scan **Lend** mode, borrow-request create, approve and
+decline (cancel answers 404 instead: the requests cascade with the user),
+`borrow_requests.decline_pending_for_items` (trash, privacy edits, merge) when
+a user is in scope, API tokens, the Account page's saves, reading status, the
+personal-state funnel (`item_write._personal_user`, which also covers
+`fill_personal_if_unset`), CSV import (checked once at the top of the import
+connection), and gift claims.
 
 **bcrypt never runs on the event loop.** Every hash and verify in a route goes
 through the thread pool, and never while a write transaction is open, so a
