@@ -602,14 +602,16 @@ unscoped connection reads nothing.**
   through that library's `*_live` views with `sees_private = 0` whatever the
   requester's role there — in `each_library`, in the active library too, so
   an owner reading their own library through it does not see its private
-  items — and a private or trashed item never crosses. The search callers
-  select a fixed minimal field set from **owned rows only**: title, authors
-  and media type (`search`), or the bare fact of a match (`owners`), plus the
-  library's name. No item id, cover, location or loan state leaves the
-  connection. Nothing is written, logged per library or cached. A request
+  items — and a private or trashed item never crosses. The search and Store
+  Mode callers select a fixed minimal field set from **owned rows only**: title, authors
+  and media type (`search`), the bare fact of a match (`owners`), or the
+  ISBN match codes of every coded row (`owned_codes`), plus the library's
+  name. No item id, cover, location or loan state leaves the
+  connection. Nothing is written, logged per library or cached on the
+  server (Store Mode's browser keeps its codes; see the PWA section). A request
   that already carries `current_public` (a bearer token or a share link)
   reads nothing: both loops return `[]`. A server admin reads only the
-  libraries they are a member of. Three consumers:
+  libraries they are a member of. Four consumers:
   - **Browse's "Search all my libraries"** (`browse_context`, called by
     `/browse` in `routers/pages.py` and `/api/search` in `routers/items.py`).
     Its `all_libraries=1` parameter is a scope, not a filter: it is the one
@@ -624,6 +626,17 @@ unscoped connection reads nothing.**
     the `not_owned` card, called after the route's own `get_db()` block has
     closed. It is best-effort: a `sqlite3.Error` is swallowed with one
     warning and the card renders without the line.
+  - **Store Mode's offline dataset** (`owned_codes`, called by
+    `GET /api/store/data` in `routers/store.py` after its own `get_db()`
+    block has closed). Each other library's owned rows with an ISBN are
+    reduced to the sorted union of their `isbn.match_codes` — the same
+    expansion the dataset uses for its own items — and returned as
+    `elsewhere: [{"name", "codes"}]`, one entry per library that has any.
+    No title, author or item id. It is best-effort per library like
+    `owners`: a `sqlite3.Error` in one library's read drops that library,
+    one at connection open drops them all, and one warning is logged after
+    every scoped connection has closed. The dataset itself never fails
+    for it.
   - **The Borrowing page** (`borrow_requests.borrowing`, through
     `each_library`, for `GET /borrowing`). Per library it reads the user's
     own requests and the open loans of borrower rows whose `user_id` is the
@@ -2694,7 +2707,13 @@ queue locally and flush via `/api/store/queue`. **Both are per library.** The
 page carries the identity it was rendered for (`data-household-id`,
 `data-user-id`); the dataset lives under `shelf-store-data:<household>:<user>`,
 and every other `shelf-store-data*` key is removed on load, so a switch of
-library or user never reads another's titles. A queue entry is
+library or user never reads another's titles. The dataset's `elsewhere`
+list (the other libraries' owned codes, above) is stored apart, under
+`shelf-store-elsewhere:<household>:<user>`, and swept on load the same way.
+It is written after the own dataset and, if that write fails for storage,
+removed alone: an offline reload then shows no "Also in" note rather than
+a stale one, and the own dataset is kept. The note names those libraries
+on a `NOT IN LIBRARY` verdict only; the scan is still queued. A queue entry is
 `{isbn, at, household_id}`, deduplicated on `(household_id, isbn)`; an entry
 queued before libraries existed is stamped with the current library on first
 load. The flush sends one library's entries per batch, the current library's

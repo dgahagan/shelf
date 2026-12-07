@@ -132,8 +132,8 @@ to it, Browse lists its items, Stats counts it. Shelf remembers the choice in
 this browser. A different browser or device opens the oldest library you
 belong to until you switch there too.
 
-Three things look into your other libraries without switching. Two only
-read; the third, **Borrowing**, also lets you cancel a request of your own.
+Four things look into your other libraries without switching. Three only
+read; the fourth, **Borrowing**, also lets you cancel a request of your own.
 See [What your other libraries show](#what-your-other-libraries-show).
 
 ## What your other libraries show
@@ -147,6 +147,10 @@ from the one you are looking at:
 - **Scanning.** A scan card says *Also in* and names another of your
   libraries that owns the same barcode. See
   [Scanning](scanning.md#also-in-another-library).
+- **Store Mode.** Its offline cache holds which of your other libraries own
+  a book with an ISBN, by library name only — no titles, no private items.
+  A *Not in library* scan of such a book says *Also in* and names them. See
+  [Wishlist & Store Mode](wishlist-and-store-mode.md#more-than-one-library).
 - **Borrowing.** Account menu → **Borrowing** lists your own borrow requests
   and the loans to you in every library you belong to, the one you are
   looking at included. See [Lending → The Borrowing page](lending.md#the-borrowing-page).
@@ -154,6 +158,8 @@ from the one you are looking at:
 In search and scans, Shelf shows only the **title, author and type** of an
 item another library **owns**, and the library's name. No cover, location,
 loan, tag, note, rating or link crosses over, and nothing is changed there.
+Store Mode carries less: only the ISBNs another library owns and that
+library's name, never a title.
 The Borrowing page shows the title and authors of an item you asked for or
 have on loan, with the dates, the status and the library's reply. It never
 shows a cover, location, link or another person's name. Cancelling your own
@@ -166,9 +172,9 @@ Borrowing page leaves it out even in a library you own.
 
 So when you share a library with someone, and they also belong to a library of
 their own, they can see these few facts about your library's items from
-theirs: in their search, in their scans, and on their Borrowing page for
-their own requests and loans. They see nothing that they could
-not already see by switching to your library. A person outside your library
+theirs: in their search, in their scans, in their Store Mode cache, and on
+their Borrowing page for their own requests and loans. They see nothing
+that they could not already see by switching to your library. A person outside your library
 sees nothing of it, and neither does a server admin who is not a member. A
 [public share link](sharing.md) and an API token read one library only.
 

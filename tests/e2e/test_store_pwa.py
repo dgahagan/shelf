@@ -416,8 +416,10 @@ def test_flush_drains_a_51_code_queue_in_two_rounds(live_server, browser, setup_
             " JSON.stringify(codes.map(c => ({isbn: c, at: new Date().toISOString()}))))",
             codes,
         )
-        pg.reload()
-        expect(pg.get_by_test_id("queue-count")).to_have_text("0", timeout=10_000)
+        with pg.expect_response(lambda r: _queue_post(r) and len(bodies) == 2) as info:
+            pg.reload()
+        assert info.value.status == 200, info.value.status
+        expect(pg.get_by_test_id("queue-count")).to_have_text("0")
         assert [len(x["isbns"]) for x in bodies] == [50, 1], [len(x["isbns"]) for x in bodies]
         assert_page_clean(pg)
     finally:
@@ -434,10 +436,22 @@ OTHER_LIBRARY_BOOK = "9789050000040"
 HINT = "These scans were made in another library. Switch to it to sync them."
 
 
-def _seed_queue(pg, entries):
+def _queue_post(r):
+    return r.url.endswith("/api/store/queue") and r.request.method == "POST"
+
+
+def _seed_queue(pg, entries, posts=None):
+    """Seed the queue and reload. With `posts` (the stub's bodies list and the
+    number of POSTs the flush makes), wait on the last one rather than a clock."""
     # G52: seed after load and reload; no add_init_script.
     pg.evaluate("(q) => localStorage.setItem('shelf-store-queue', JSON.stringify(q))", entries)
-    pg.reload()
+    if posts is None:
+        pg.reload()
+        return
+    bodies, n = posts
+    # The stub picks each answer (200 or 409), so the wait is on arrival only.
+    with pg.expect_response(lambda r: _queue_post(r) and len(bodies) == n):
+        pg.reload()
 
 
 def test_mixed_queue_files_each_library_under_its_own_id(live_server, browser, setup_admin):
@@ -470,8 +484,8 @@ def test_mixed_queue_files_each_library_under_its_own_id(live_server, browser, s
             {"isbn": MIXED_A, "at": now, "household_id": 1},
             {"isbn": MIXED_A, "at": now, "household_id": 2},
             {"isbn": MIXED_LEGACY, "at": now},
-        ])
-        expect(pg.get_by_test_id("queue-count")).to_have_text("2", timeout=10_000)
+        ], posts=(bodies, 2))
+        expect(pg.get_by_test_id("queue-count")).to_have_text("2")
         expect(pg.locator("#sync-hint")).to_have_text(HINT)
         assert {(b["household_id"], tuple(b["isbns"])) for b in bodies} == {
             (1, (MIXED_A, MIXED_LEGACY)), (2, (MIXED_B, MIXED_A))}, bodies
@@ -501,18 +515,28 @@ def test_switching_library_keeps_the_scan_and_the_dataset_per_library(live_serve
     ctx = browser.new_context()
     try:
         pg = _store_loaded(live_server, ctx, setup_admin)  # library A (id 1)
+        elsewhere_keys = ("() => Object.keys(localStorage)"
+                          ".filter(k => k.indexOf('shelf-store-elsewhere') === 0)")
+        assert pg.evaluate(elsewhere_keys) == [f"shelf-store-elsewhere:1:{user_id}"]
+        # Another user's note left on this device: the next load sweeps it.
+        pg.evaluate("() => localStorage.setItem('shelf-store-elsewhere:9:9', '[]')")
         # A reload in library A would sync the scan, so switch before the reload.
         pg.evaluate(
             "(q) => localStorage.setItem('shelf-store-queue', JSON.stringify(q))",
             [{"isbn": SWITCH_ISBN, "at": "2026-01-01T00:00:00.000Z", "household_id": 1}])
         pg.evaluate("() => { document.cookie = 'shelf_library=2; path=/'; }")
-        pg.reload()
-        expect(pg.locator("#sync-hint")).to_have_text(HINT, timeout=10_000)
+        with pg.expect_response(_queue_post) as info:
+            pg.reload()
+        assert info.value.status == 409, info.value.status
+        expect(pg.locator("#sync-hint")).to_have_text(HINT)
         expect(pg.get_by_test_id("queue-count")).to_have_text("1")
         expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
         keys = pg.evaluate(
             "() => Object.keys(localStorage).filter(k => k.indexOf('shelf-store-data') === 0)")
         assert len(keys) == 1 and keys[0].startswith("shelf-store-data:2:"), keys
+        # gemini F3: library 1's codes are the note now, under library 2's key;
+        # the seeded foreign key and library 1's own note key are swept.
+        assert pg.evaluate(elsewhere_keys) == [f"shelf-store-elsewhere:2:{user_id}"]
 
         conn = sqlite3.connect(db_path)
         try:
@@ -523,8 +547,10 @@ def test_switching_library_keeps_the_scan_and_the_dataset_per_library(live_serve
 
         # Back in library A the same scan syncs.
         pg.evaluate("() => { document.cookie = 'shelf_library=1; path=/'; }")
-        pg.reload()
-        expect(pg.get_by_test_id("queue-count")).to_have_text("0", timeout=10_000)
+        with pg.expect_response(_queue_post) as info:
+            pg.reload()
+        assert info.value.ok, info.value.status
+        expect(pg.get_by_test_id("queue-count")).to_have_text("0")
         conn = sqlite3.connect(db_path)
         try:
             row = conn.execute("SELECT household_id FROM items WHERE isbn = ?",
@@ -532,9 +558,11 @@ def test_switching_library_keeps_the_scan_and_the_dataset_per_library(live_serve
         finally:
             conn.close()
         assert row is not None and row[0] == 1
+        expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
         keys = pg.evaluate(
             "() => Object.keys(localStorage).filter(k => k.indexOf('shelf-store-data') === 0)")
         assert len(keys) == 1 and keys[0].startswith("shelf-store-data:1:"), keys
+        assert pg.evaluate(elsewhere_keys) == [f"shelf-store-elsewhere:1:{user_id}"]
         assert_page_clean(pg)
     finally:
         ctx.close()
@@ -585,6 +613,9 @@ def test_a_switch_without_reload_adopts_the_servers_library(live_server, browser
         data_keys = ("() => Object.keys(localStorage)"
                      ".filter(k => k.indexOf('shelf-store-data') === 0)")
         assert pg.evaluate(data_keys) == [f"shelf-store-data:1:{user_id}"]
+        elsewhere_keys = ("() => Object.keys(localStorage)"
+                          ".filter(k => k.indexOf('shelf-store-elsewhere') === 0)")
+        assert pg.evaluate(elsewhere_keys) == [f"shelf-store-elsewhere:1:{user_id}"]
 
         # Switch library without reloading this page, then let it refresh.
         pg.evaluate("() => { document.cookie = 'shelf_library=2; path=/'; }")
@@ -593,6 +624,8 @@ def test_a_switch_without_reload_adopts_the_servers_library(live_server, browser
         expect(pg.locator("body")).to_have_attribute("data-household-id", "2", timeout=10_000)
 
         assert pg.evaluate(data_keys) == [f"shelf-store-data:2:{user_id}"]
+        # gemini F3: the note moves to library 2's key, library 1's is dropped.
+        assert pg.evaluate(elsewhere_keys) == [f"shelf-store-elsewhere:2:{user_id}"]
         stored = pg.evaluate(f"() => JSON.parse(localStorage.getItem('shelf-store-data:2:{user_id}'))")
         assert stored["household_id"] == 2
 
@@ -650,8 +683,8 @@ def test_a_round_that_removes_nothing_does_not_loop(live_server, browser, setup_
         _seed_queue(pg, [
             {"isbn": STUCK_ISBN, "at": now, "household_id": 1},
             {"isbn": DRAINS_ISBN, "at": now, "household_id": 2},
-        ])
-        expect(pg.get_by_test_id("queue-count")).to_have_text("1", timeout=10_000)
+        ], posts=(bodies, 2))
+        expect(pg.get_by_test_id("queue-count")).to_have_text("1")
         pg.wait_for_timeout(1000)  # room for a looping flush to show itself
         assert [b["household_id"] for b in bodies] == [1, 2], bodies
         left = pg.evaluate("() => JSON.parse(localStorage.getItem('shelf-store-queue'))")
@@ -659,3 +692,191 @@ def test_a_round_that_removes_nothing_does_not_loop(live_server, browser, setup_
         assert_page_clean(pg)
     finally:
         ctx.close()
+
+
+# --- Offline "Also in <library>" note ----------------------------------------
+
+LONG_LIBRARY_NAME = "W" * 60 + "$&WW"  # G195: one unbroken word at length; G206: a literal $&
+ELSEWHERE_ISBN = "9789050000086"
+PRIVATE_ELSEWHERE_ISBN = "9789050000093"
+FRESH_OWN_ISBN = "9789050000109"
+
+
+def _join_library_two(db_path, username, name):
+    conn = sqlite3.connect(db_path)
+    try:
+        user_id = conn.execute("SELECT id FROM users WHERE username = ?",
+                               (username,)).fetchone()[0]
+        conn.execute("INSERT OR IGNORE INTO households (id, name) VALUES (2, ?)", (name,))
+        conn.execute("INSERT OR IGNORE INTO household_members (household_id, user_id, role) "
+                     "VALUES (2, ?, 'owner')", (user_id,))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _drop_library_two(db_path):
+    conn = sqlite3.connect(db_path)
+    try:
+        conn.execute("DELETE FROM items WHERE household_id = 2")
+        conn.execute("DELETE FROM household_members WHERE household_id = 2")
+        conn.execute("DELETE FROM households WHERE id = 2")
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _scan(pg, code):
+    pg.get_by_test_id("isbn-input").fill(code)
+    pg.get_by_test_id("check-button").click()
+
+
+def test_offline_miss_names_the_other_library_that_owns_it(live_server, browser, setup_admin):
+    db_path = str(live_server["data_dir"] / "shelf.db")
+    _join_library_two(db_path, setup_admin["username"], LONG_LIBRARY_NAME)
+    insert_item(live_server["data_dir"], title="Elsewhere Book", isbn=ELSEWHERE_ISBN,
+                household_id=2)
+    insert_item(live_server["data_dir"], title="Elsewhere Private Book",
+                isbn=PRIVATE_ELSEWHERE_ISBN, household_id=2, visibility="private")
+
+    ctx = browser.new_context()
+    try:
+        pg = _store_loaded(live_server, ctx, setup_admin)  # library 1
+        _wait_for_sw_control(pg)
+
+        ctx.set_offline(True)
+        pg.reload()
+        expect(pg.get_by_test_id("status-line")).to_contain_text("offline", timeout=10_000)
+        expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached")
+
+        also_in = pg.get_by_test_id("verdict-also-in")
+        _scan(pg, ELSEWHERE_ISBN)
+        expect(pg.get_by_test_id("verdict")).to_contain_text("NOT IN LIBRARY")
+        expect(also_in).to_have_text(f"Also in {LONG_LIBRARY_NAME}")
+        expect(also_in).to_be_visible()
+        expect(pg.get_by_test_id("queue-count")).to_have_text("1")
+
+        # G195: the unbroken name must not widen the page, phone or desktop.
+        for width, height in ((390, 844), (1280, 800)):
+            pg.set_viewport_size({"width": width, "height": height})
+            expect(also_in).to_be_visible()
+            assert pg.evaluate(
+                "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"
+            ), f"page scrolls sideways at {width}px"
+
+        _scan(pg, BASELINE_ISBN)
+        expect(pg.get_by_test_id("verdict")).to_contain_text("OWNED")
+        expect(also_in).to_be_hidden()
+
+        _scan(pg, PRIVATE_ELSEWHERE_ISBN)
+        expect(pg.get_by_test_id("verdict")).to_contain_text("NOT IN LIBRARY")
+        expect(also_in).to_be_hidden()
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+        _drop_library_two(db_path)
+
+
+def test_a_full_storage_drops_only_the_other_libraries_codes(live_server, browser, setup_admin):
+    db_path = str(live_server["data_dir"] / "shelf.db")
+    _join_library_two(db_path, setup_admin["username"], "Second")
+    insert_item(live_server["data_dir"], title="Elsewhere Book", isbn=ELSEWHERE_ISBN,
+                household_id=2)
+
+    ctx = browser.new_context()
+    try:
+        pg = _store_loaded(live_server, ctx, setup_admin)  # library 1
+        _wait_for_sw_control(pg)
+        keys_js = ("(p) => Object.keys(localStorage).filter(k => k.indexOf(p) === 0)")
+        assert len(pg.evaluate(keys_js, "shelf-store-elsewhere")) == 1
+        before_count = int(
+            pg.get_by_test_id("status-line").inner_text().split(" titles cached")[0].split()[-1])
+
+        insert_item(live_server["data_dir"], title="Fresh Own Book", isbn=FRESH_OWN_ISBN)
+        pg.evaluate(
+            "() => { const orig = Storage.prototype.setItem;"
+            " Storage.prototype.setItem = function (k, v) {"
+            "   if (k.indexOf('shelf-store-elsewhere') === 0) throw new Error('quota');"
+            "   return orig.call(this, k, v); }; }")
+        with pg.expect_response("**/api/store/data"):
+            pg.evaluate("() => window.dispatchEvent(new Event('online'))")
+        # The write happens in a later .then: wait on the DOM, not the response.
+        expect(pg.get_by_test_id("status-line")).to_contain_text(
+            f"{before_count + 1} titles cached", timeout=10_000)
+        assert pg.evaluate(keys_js, "shelf-store-elsewhere") == []
+        assert len(pg.evaluate(keys_js, "shelf-store-data")) == 1
+
+        ctx.set_offline(True)
+        pg.reload()
+        expect(pg.get_by_test_id("status-line")).to_contain_text("offline", timeout=10_000)
+        also_in = pg.get_by_test_id("verdict-also-in")
+        _scan(pg, FRESH_OWN_ISBN)
+        expect(pg.get_by_test_id("verdict")).to_contain_text("OWNED")
+        _scan(pg, ELSEWHERE_ISBN)
+        expect(pg.get_by_test_id("verdict")).to_contain_text("NOT IN LIBRARY")
+        expect(also_in).to_be_hidden()
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+        _drop_library_two(db_path)
+
+
+QUOTA_OWN_ISBN = "9789050000116"
+QUOTA_ELSEWHERE_ISBNS = ("9789050000123", "9789050000130", "9789050000147", "9789050000154",
+                         "9789050000161", "9789050000178", "9789050000185", "9789050000208",
+                         "9789050000215", "9789050000222")
+
+
+def test_a_stored_note_never_blocks_the_own_dataset_under_a_shared_quota(
+        live_server, browser, setup_admin):
+    """gemini F1, G207: the quota is one budget for the whole origin. A note
+    stored by an earlier visit must not make the own dataset's next write
+    fail for good — the note's bytes are the ones given up."""
+    db_path = str(live_server["data_dir"] / "shelf.db")
+    _join_library_two(db_path, setup_admin["username"], "Second")
+    for n, code in enumerate(QUOTA_ELSEWHERE_ISBNS):
+        insert_item(live_server["data_dir"], title=f"Quota Elsewhere {n}", isbn=code,
+                    household_id=2)
+
+    ctx = browser.new_context()
+    try:
+        pg = _store_loaded(live_server, ctx, setup_admin)  # library 1
+        _wait_for_sw_control(pg)
+        keys_js = ("(p) => Object.keys(localStorage).filter(k => k.indexOf(p) === 0)")
+        assert len(pg.evaluate(keys_js, "shelf-store-elsewhere")) == 1
+        before_count = int(
+            pg.get_by_test_id("status-line").inner_text().split(" titles cached")[0].split()[-1])
+
+        # A budget of exactly what is stored now: the grown own dataset fits
+        # only once the note's bytes are freed (the note outweighs one title).
+        insert_item(live_server["data_dir"], title="Quota Own Book", isbn=QUOTA_OWN_ISBN)
+        pg.evaluate(
+            "() => { const size = (k, v) => k.length + v.length;"
+            " let budget = 0;"
+            " for (let i = 0; i < localStorage.length; i++) {"
+            "   const k = localStorage.key(i); budget += size(k, localStorage.getItem(k)); }"
+            " const orig = Storage.prototype.setItem;"
+            " Storage.prototype.setItem = function (k, v) {"
+            "   let total = size(k, String(v));"
+            "   for (let i = 0; i < this.length; i++) {"
+            "     const o = this.key(i); if (o !== k) total += size(o, this.getItem(o)); }"
+            "   if (total > budget) throw new DOMException('quota', 'QuotaExceededError');"
+            "   return orig.call(this, k, v); }; }")
+        with pg.expect_response("**/api/store/data"):
+            pg.evaluate("() => window.dispatchEvent(new Event('online'))")
+        # G205: the write happens in a later .then; wait on the DOM.
+        expect(pg.get_by_test_id("status-line")).to_contain_text(
+            f"{before_count + 1} titles cached", timeout=10_000)
+        assert pg.evaluate(keys_js, "shelf-store-elsewhere") == []
+        assert len(pg.evaluate(keys_js, "shelf-store-data")) == 1
+
+        ctx.set_offline(True)
+        pg.reload()
+        expect(pg.get_by_test_id("status-line")).to_contain_text("offline", timeout=10_000)
+        expect(pg.get_by_test_id("status-line")).to_contain_text(f"{before_count + 1} titles cached")
+        _scan(pg, QUOTA_OWN_ISBN)
+        expect(pg.get_by_test_id("verdict")).to_contain_text("OWNED")
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+        _drop_library_two(db_path)

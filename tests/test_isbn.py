@@ -10,6 +10,7 @@ from app.services.isbn import (
     validate_isbn13,
     canonical_isbn_pair,
     clean_asin,
+    match_codes,
 )
 from app.services.upc import detect_barcode_type, validate_upc
 
@@ -236,3 +237,38 @@ class TestCleanAsin:
 
     def test_non_string(self):
         assert clean_asin(1234567890) is None
+
+
+def test_match_codes_isbn13_only():
+    assert match_codes("9780306406157") == ["0306406152", "9780306406157"]
+
+
+def test_match_codes_isbn10_only():
+    assert match_codes("0306406152") == ["0306406152", "9780306406157"]
+
+
+def test_match_codes_both_and_duplicates_collapse():
+    assert match_codes("978-0-306-40615-7", "0-306-40615-2", "9780306406157") == [
+        "0306406152", "9780306406157"]
+
+
+def test_match_codes_979_has_no_isbn10():
+    assert match_codes("9791032305690") == ["9791032305690"]
+
+
+def test_match_codes_no_isbn_characters_and_nones():
+    assert match_codes("---") == []
+    assert match_codes(None, "", None) == []
+    assert match_codes() == []
+
+
+def test_match_codes_non_convertible_digits_kept():
+    assert match_codes("12345") == ["12345"]
+
+
+def test_isbn13_to_isbn10_non_digit_is_none():
+    assert isbn13_to_isbn10("97800000X0001") is None
+
+
+def test_match_codes_non_digit_13_char_value_does_not_raise():
+    assert match_codes("97800000X0001") == ["97800000X0001"]

@@ -1965,17 +1965,17 @@ msgstr ""
 msgid "Scan the disc's barcode again"
 msgstr ""
 
-#: app/routers/store.py:44
+#: app/routers/store.py:45
 msgctxt "item"
 msgid "Unreadable barcode"
 msgstr "Unlesbarer Barcode"
 
-#: app/routers/store.py:45
+#: app/routers/store.py:46
 msgctxt "item"
 msgid "Not a book barcode (ISBN)"
 msgstr "Kein Buch-Barcode (ISBN)"
 
-#: app/routers/store.py:169
+#: app/routers/store.py:167
 msgid "Invalid JSON body"
 msgstr ""
 
@@ -6266,19 +6266,19 @@ msgstr "ISBN eintippen oder einfügen …"
 msgid "Check"
 msgstr "Prüfen"
 
-#: app/templates/store.html:63
+#: app/templates/store.html:64
 msgid "Pending sync ("
 msgstr "Ausstehender Abgleich ("
 
-#: app/templates/store.html:66
+#: app/templates/store.html:67
 msgid "Sync now"
 msgstr "Jetzt abgleichen"
 
-#: app/templates/store.html:82
+#: app/templates/store.html:83
 msgid "Install Shelf on this device"
 msgstr "Shelf auf diesem Gerät installieren"
 
-#: app/templates/store.html:86
+#: app/templates/store.html:87
 msgid "Scans of books not in your library are added to your wishlist automatically when you're back online."
 msgstr "Gescannte Bücher, die nicht in deiner Bibliothek sind, kommen automatisch auf die Wunschliste, sobald du wieder online bist."
 

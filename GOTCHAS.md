@@ -7921,3 +7921,57 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   2026-12-06.
 - **Verify:** `python -m pytest tests/test_item_write.py -q && make check-deleted`.
 - **Status:** documented.
+
+## G205 — When an E2E test reads `localStorage` right after `expect_response`
+
+- **Rule:** wait on a DOM change the same handler makes (the Store Mode
+  `status-line` reaching `"N titles cached"`) before `pg.evaluate` reads
+  `localStorage`. `with pg.expect_response(...)` returns when the HTTP response
+  arrives; the page writes storage later, inside `r.json().then(...)`. When the
+  page also drops keys on load (`dropForeignDatasets`) and fetches only after a
+  queue flush, a key-count assertion can run against an empty store.
+- **Why:** the read races the write and passes or fails by scheduling, so it
+  looks like a flake (#264's second race) — worse under `make test-e2e-par`.
+- **Evidence:** store-offline-also-in plan-review gemini R2/R3; T4 (`320ee514`)
+  and T5 (`9ba54bb3`), `tests/e2e/test_store_pwa.py`, 2026-12-06.
+- **Verify:** `grep -n "expect_response" -A4 tests/e2e/test_store_pwa.py` — each
+  `localStorage` read after one is preceded by a `status-line` expect.
+- **Status:** documented.
+
+## G206 — When JS fills a `t('…{x}…')` placeholder with text a user typed
+
+- **Rule:** pass the value through a function —
+  `.replace('{x}', function () { return value; })` — not as the replacement
+  string. A string replacement expands `$&`, `$'`, `` $` `` and `$$`, so a title
+  or library name containing `$&` renders mangled.
+- **Why:** `String.prototype.replace` treats a string second argument as a
+  pattern. Numbers and server-generated codes are safe; free text is not.
+- **Evidence:** store-offline-also-in T3 (`946b024c`, `store.js` "Also in"
+  note), 2026-12-06. Pre-existing instances with user text remain, e.g.
+  `static/js/duplicates.js:153` (`{title}`); 47 `.replace('{…}', <var>)`
+  call sites in `static/js/` at that commit, most with numbers.
+- **Verify:** `grep -rn "\.replace('{[a-z_]*}', [a-zA-Z]" static/js | grep -v vendor`
+  and check which arguments carry user text.
+- **Status:** documented; lint candidate (flag a string-variable replacement
+  for placeholders known to carry user text).
+
+## G207 — When an E2E test simulates `localStorage` quota exhaustion
+
+- **Rule:** enforce a **total-bytes budget across all stored keys** in the
+  `Storage.prototype.setItem` stub (summing every other key's `k.length + v.length`
+  plus the incoming write), and populate the optional key *before* growing the
+  primary key. Never simulate quota failure solely with a key-prefix check like
+  `if (k.startsWith('optional-prefix')) throw`.
+- **Why:** real browsers enforce one shared per-origin quota across all keys. A
+  prefix-only throw exercises the optional key's `catch` branch but is blind to
+  a previously stored optional key consuming the quota needed by the primary
+  key's next update — leaving the primary cache permanently stuck while the
+  optional cache stays stored.
+- **Evidence:** `store-offline-also-in` diff review F1, fixed `60ce022a` (2026-12-06):
+  `test_a_full_storage_drops_only_the_other_libraries_codes` passed with a
+  prefix-only stub, while a 733-byte total-quota probe left `shelf-store-data:1:1`
+  stuck on 1 title (newly owned book answered `NOT IN LIBRARY` offline) while
+  `shelf-store-elsewhere:1:1` (500 B) stayed cached.
+- **Verify:** `grep -rn "Storage.prototype.setItem" tests/e2e/` — check that any
+  quota mock models total stored size rather than rejecting one key prefix.
+- **Status:** documented.

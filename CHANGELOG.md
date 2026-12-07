@@ -6,6 +6,38 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.114.0] - 2026-12-06
+
+If you belong to more than one library, the Scan page already said *Also
+in* and named another of your libraries that owned the book. Store Mode, the
+offline checker you take into a shop, only knew your active library, so with
+no signal it could not warn you that the family already had a book. Store
+Mode now carries the other libraries' owned ISBNs with it, so the note works
+there too, online or offline.
+
+### Added
+
+- **Store Mode names your other libraries on a miss, offline too.** If you
+  belong to more than one library, a **Not in library** scan of a book
+  another of your libraries owns now says *Also in* and names it, online or
+  offline. The scan is still queued for your wishlist: the note tells you,
+  it does not decide for you. The cache holds only those libraries' ISBNs
+  and names, never a title, and leaves out their private and trashed items
+  and their wishlists. A library you leave drops out of the note at the next
+  refresh.
+- **Your own library's cache always comes first.** If the device runs out
+  of storage, Store Mode drops the other libraries' ISBNs and keeps your own
+  library's cache, so its verdicts keep working; the note is what you lose.
+
+### Fixed
+
+- **A malformed ISBN-13 no longer breaks Store Mode's download.** A stored
+  ISBN-13 starting `978` with a letter in it made the Store Mode dataset
+  fail to load. It is now kept as typed, with no ISBN-10 form.
+- **A flaky Store Mode test now waits on the sync instead of a clock.** This
+  changes nothing in the app
+  ([#264](https://github.com/dgahagan/shelf/issues/264)).
+
 ## [0.113.1] - 2026-12-06
 
 This release fixes follow-ups from 0.113.0's scan, film and series work, and
@@ -7666,6 +7698,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.114.0]: https://github.com/dgahagan/shelf/releases/tag/v0.114.0
 [0.113.1]: https://github.com/dgahagan/shelf/releases/tag/v0.113.1
 [0.113.0]: https://github.com/dgahagan/shelf/releases/tag/v0.113.0
 [0.112.0]: https://github.com/dgahagan/shelf/releases/tag/v0.112.0

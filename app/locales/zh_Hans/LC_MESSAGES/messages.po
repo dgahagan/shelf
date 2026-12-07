@@ -1963,17 +1963,17 @@ msgstr ""
 msgid "Scan the disc's barcode again"
 msgstr ""
 
-#: app/routers/store.py:44
+#: app/routers/store.py:45
 msgctxt "item"
 msgid "Unreadable barcode"
 msgstr "条码无法识别"
 
-#: app/routers/store.py:45
+#: app/routers/store.py:46
 msgctxt "item"
 msgid "Not a book barcode (ISBN)"
 msgstr "不是图书条码（ISBN）"
 
-#: app/routers/store.py:169
+#: app/routers/store.py:167
 msgid "Invalid JSON body"
 msgstr "无效的 JSON 请求体"
 
@@ -6252,19 +6252,19 @@ msgstr "输入或粘贴 ISBN..."
 msgid "Check"
 msgstr "查询"
 
-#: app/templates/store.html:63
+#: app/templates/store.html:64
 msgid "Pending sync ("
 msgstr "待同步 ("
 
-#: app/templates/store.html:66
+#: app/templates/store.html:67
 msgid "Sync now"
 msgstr "立即同步"
 
-#: app/templates/store.html:82
+#: app/templates/store.html:83
 msgid "Install Shelf on this device"
 msgstr "在此设备上安装 Shelf"
 
-#: app/templates/store.html:86
+#: app/templates/store.html:87
 msgid "Scans of books not in your library are added to your wishlist automatically when you're back online."
 msgstr "扫到书库中没有的图书，会在恢复联网后自动加入心愿单。"
 

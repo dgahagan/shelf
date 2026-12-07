@@ -61,7 +61,7 @@ def validate_isbn13(s: str) -> bool:
 
 
 def isbn13_to_isbn10(isbn13: str) -> str | None:
-    if len(isbn13) != 13 or not isbn13.startswith("978"):
+    if len(isbn13) != 13 or not isbn13.isdigit() or not isbn13.startswith("978"):
         return None
     body = isbn13[3:12]
     total = sum(int(d) * (10 - i) for i, d in enumerate(body))
@@ -98,3 +98,25 @@ def clean_asin(value) -> str | None:
         return None
     v = value.strip(" \t").upper()
     return v if re.fullmatch(r"[A-Z0-9]{10}", v) else None
+
+
+def match_codes(*values) -> list[str]:
+    """Every barcode form an item can be matched by: each value normalized,
+    plus its ISBN-13/ISBN-10 conversion when one exists. Sorted, deduplicated.
+
+    Shared by `store.store_data` (the offline verdict dataset) and
+    `cross_library.owned_codes` (the "Also in" note) so both match the same
+    codes. No checksum validation: a non-convertible digit string is kept as is.
+    """
+    codes = set()
+    for value in values:
+        if not value:
+            continue
+        c = normalize_isbn(value)
+        if not c:
+            continue
+        codes.add(c)
+        conv = isbn13_to_isbn10(c) if len(c) == 13 else isbn10_to_isbn13(c)
+        if conv:
+            codes.add(conv)
+    return sorted(codes)

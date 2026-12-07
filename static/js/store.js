@@ -3,6 +3,12 @@
  * Library data lives in localStorage (fetched from /api/store/data whenever
  * online); scans are matched against it entirely client-side. Unknown scans
  * queue in localStorage and flush to /api/store/queue when back online.
+ *
+ * The cache holds two things: the active library's dataset (titles, authors,
+ * owned/wishlist) under DATA_KEY, and — under ELSEWHERE_KEY — the owned codes
+ * of the user's other libraries, by library name only (no titles). The second
+ * only adds an "Also in <library>" line to a miss; it is written after the
+ * first and is the one dropped when storage runs out.
  */
 (function () {
     'use strict';
@@ -22,13 +28,18 @@
     // on this device never reads the other's titles; the queue is one list
     // whose entries each carry the library they were scanned in.
     var DATA_PREFIX = 'shelf-store-data';
+    // Must not start with DATA_PREFIX: the sweep below and the E2E tests
+    // count shelf-store-data* keys as the one dataset.
+    var ELSEWHERE_PREFIX = 'shelf-store-elsewhere';
     var QUEUE_KEY = 'shelf-store-queue';
     var HOUSEHOLD_ID = parseInt(document.body.getAttribute('data-household-id'), 10);
     var USER_ID = parseInt(document.body.getAttribute('data-user-id'), 10);
     if (isNaN(HOUSEHOLD_ID)) HOUSEHOLD_ID = null;
     var DATA_KEY = DATA_PREFIX + ':' + HOUSEHOLD_ID + ':' + (isNaN(USER_ID) ? '' : USER_ID);
+    var ELSEWHERE_KEY = ELSEWHERE_PREFIX + ':' + HOUSEHOLD_ID + ':' + (isNaN(USER_ID) ? '' : USER_ID);
 
     var index = {};            // normalized code -> {title, authors, owned}
+    var elsewhere = {};        // normalized code -> [other library name, ...]
     var dataMeta = { generated_at: null, count: 0 };
     var scanner = null;
     var lastScan = { code: null, at: 0 };
@@ -58,6 +69,17 @@
         dataMeta = { generated_at: data.generated_at, count: data.count || 0 };
     }
 
+    // Rebuilt whole from each answer, never merged: a library the user left,
+    // or a copy since traded away, must not linger in the note.
+    function buildElsewhere(list) {
+        elsewhere = {};
+        (list || []).forEach(function (lib) {
+            (lib.codes || []).forEach(function (code) {
+                (elsewhere[code] = elsewhere[code] || []).push(lib.name);
+            });
+        });
+    }
+
     // Every dataset but this library's, for this user, goes: the legacy
     // unkeyed one and any other library's or user's. localStorage is small
     // and a stale copy of another library's titles is worse than none.
@@ -67,6 +89,7 @@
             for (var i = 0; i < localStorage.length; i++) {
                 var k = localStorage.key(i);
                 if (k && k.indexOf(DATA_PREFIX) === 0 && k !== DATA_KEY) doomed.push(k);
+                else if (k && k.indexOf(ELSEWHERE_PREFIX) === 0 && k !== ELSEWHERE_KEY) doomed.push(k);
             }
             doomed.forEach(function (k) { localStorage.removeItem(k); });
         } catch (e) { /* storage unavailable */ }
@@ -91,6 +114,11 @@
             var raw = localStorage.getItem(DATA_KEY);
             if (raw) buildIndex(JSON.parse(raw));
         } catch (e) { /* corrupted cache — refresh will replace it */ }
+        // Its own try: a corrupt note cache must not cost the own index.
+        try {
+            var rawElsewhere = localStorage.getItem(ELSEWHERE_KEY);
+            if (rawElsewhere) buildElsewhere(JSON.parse(rawElsewhere));
+        } catch (e) { /* corrupted cache — refresh will replace it */ }
     }
 
     // The page's library and user are those it was rendered for, which a
@@ -111,6 +139,7 @@
         HOUSEHOLD_ID = hid;
         USER_ID = uid;
         DATA_KEY = DATA_PREFIX + ':' + HOUSEHOLD_ID + ':' + USER_ID;
+        ELSEWHERE_KEY = ELSEWHERE_PREFIX + ':' + HOUSEHOLD_ID + ':' + USER_ID;
         document.body.setAttribute('data-household-id', String(HOUSEHOLD_ID));
         document.body.setAttribute('data-user-id', String(USER_ID));
         dropForeignDatasets();
@@ -123,8 +152,36 @@
             .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
             .then(function (data) {
                 var switched = adoptIdentity(data);
-                localStorage.setItem(DATA_KEY, JSON.stringify(data));
-                buildIndex(data);
+                var others = data.elsewhere || [];
+                var own = {};
+                Object.keys(data).forEach(function (k) { if (k !== 'elsewhere') own[k] = data[k]; });
+                // The own dataset first, failing as it always has (into the
+                // catch below). The other libraries' codes come second and,
+                // if storage is full, are the ones dropped: a later offline
+                // reload then shows no note rather than a stale one.
+                // The quota is one budget for the whole origin, so the other
+                // libraries' codes stored by an earlier visit can be what
+                // makes this write throw. Those are the expendable bytes:
+                // free them and retry once, or the own dataset would stay
+                // stale on every later refresh while the note kept its space.
+                // A second throw goes to the catch below, as before.
+                var ownJson = JSON.stringify(own);
+                try { localStorage.setItem(DATA_KEY, ownJson); }
+                catch (e) {
+                    localStorage.removeItem(ELSEWHERE_KEY);
+                    localStorage.setItem(DATA_KEY, ownJson);
+                }
+                buildIndex(own);
+                // A fresh answer for this page's life, even if storing it fails.
+                buildElsewhere(others);
+                if (others.length) {
+                    try { localStorage.setItem(ELSEWHERE_KEY, JSON.stringify(others)); }
+                    catch (e) {
+                        try { localStorage.removeItem(ELSEWHERE_KEY); } catch (e2) { /* storage unavailable */ }
+                    }
+                } else {
+                    localStorage.removeItem(ELSEWHERE_KEY);
+                }
                 if (switched && currentCode) renderVerdict(currentCode);
                 updateStatus();
             })
@@ -349,6 +406,12 @@
         var title = $('verdict-title');
         var authors = $('verdict-authors');
         var note = $('verdict-note');
+        var alsoIn = $('verdict-also-in');
+
+        // Cleared on every call: a flush re-renders currentCode, and a note
+        // for one code must never survive onto another code's card.
+        alsoIn.textContent = '';
+        alsoIn.classList.add('hidden');
 
         card.classList.remove('hidden', 'border-shelf-success', 'border-shelf-warning', 'border-shelf-border',
                               'bg-shelf-success/10', 'bg-shelf-warning/10', 'bg-shelf-card');
@@ -373,6 +436,13 @@
             label.classList.add('text-shelf-muted');
             label.textContent = t('NOT IN LIBRARY');
             title.textContent = t('ISBN {code}').replace('{code}', code);
+            var names = elsewhere[code];
+            if (names && names.length) {
+                alsoIn.textContent = t('Also in {libraries}').replace('{libraries}', function () {
+                    return names.join(', ');   // a function: a '$&' in a name stays literal
+                });
+                alsoIn.classList.remove('hidden');
+            }
         }
         return !!hit;
     }

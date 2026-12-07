@@ -585,7 +585,10 @@ there to stop a second purchase of a book the family already has.
   in that library.
 - **What it never reads:** a [copy label](#scanning-a-copy-label) or a
   periodical issue. Those belong to one library.
-- **Not in Store Mode**, Inventory or Shelf Fill.
+- **Not in Inventory or Shelf Fill.** [Store Mode](wishlist-and-store-mode.md)
+  has its own offline version: a *Not in library* scan of a book another of
+  your libraries owns says *Also in* too. See
+  [More than one library](wishlist-and-store-mode.md#more-than-one-library).
 
 The line names the library and nothing more. It changes nothing in either
 library and adds nothing to Recent scans. If Shelf cannot read the other

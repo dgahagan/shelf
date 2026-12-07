@@ -129,7 +129,7 @@ answers from that cache:
 |---|---|
 | **Owned** | Already on your shelf (shows where) |
 | **On wishlist** | You wanted it — buy it |
-| **Not in library** | New to you. It's queued on the device |
+| **Not in library** | New to you. It's queued on the device. If another of your libraries owns it, the card says so — see [More than one library](#more-than-one-library) |
 
 The cache holds what you own and what you want. An item you track but
 neither own nor want reads **Not in library** too, and scanning it queues it
@@ -188,5 +188,14 @@ in.
   are looking at now. The sync line says *These scans were made in another
   library. Switch to it to sync them.* Switch back, open the store page, and
   they sync. Scans from the library you are looking at still sync as normal.
+- **Your other libraries are noted on a miss.** If you belong to other
+  libraries, the cache also holds which of them own a book — by library name
+  only, with no titles. Offline, a **Not in library** scan of a book another
+  of your libraries owns adds *Also in Grandma's Books*, naming every such
+  library. The scan is still queued for your wishlist here, because owning it
+  there does not put it on this shelf. Other libraries' private items never
+  count. This part of the cache refreshes with the rest of it. If the device
+  runs out of storage, Shelf keeps your own library's cache and drops the
+  note.
 - Two people who share one phone each get their own cache: signing in as
   someone else does not show them your titles.

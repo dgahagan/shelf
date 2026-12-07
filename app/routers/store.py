@@ -22,6 +22,7 @@ from app.features import require_feature
 from app.config import HTTP_TIMEOUT
 from app.database import get_db, get_setting
 from app.services import covers
+from app.services import cross_library
 from app.services import isbn as isbn_svc
 from app.services import lists
 from app.services import restore_report
@@ -66,7 +67,11 @@ async def store_data(request: Request, _=Depends(require_role("viewer")),
     plus all barcode forms it can be matched by (stored ISBN/ISBN-10 and
     their conversions). A row that is neither owned nor wishlisted is not in
     the library on this device either — scanning it in a shop means "I want
-    this", which the flush below turns into wishlist membership."""
+    this", which the flush below turns into wishlist membership.
+
+    `elsewhere` lists the user's other libraries that own a coded item, each as
+    `{"name", "codes"}` from `cross_library.owned_codes` (no titles), so an
+    offline miss can say "Also in <library>"; a failed read of one leaves it out."""
     with get_db() as db:
         rows = db.execute(
             "SELECT i.title, i.authors, i.owned, i.isbn, i.isbn10 FROM items_live i "
@@ -76,33 +81,26 @@ async def store_data(request: Request, _=Depends(require_role("viewer")),
 
     items = []
     for r in rows:
-        codes = set()
-        for code in (r["isbn"], r["isbn10"]):
-            if not code:
-                continue
-            c = isbn_svc.normalize_isbn(code)
-            if not c:
-                continue
-            codes.add(c)
-            conv = isbn_svc.isbn13_to_isbn10(c) if len(c) == 13 else isbn_svc.isbn10_to_isbn13(c)
-            if conv:
-                codes.add(conv)
+        codes = isbn_svc.match_codes(r["isbn"], r["isbn10"])
         if not codes:
             continue
         items.append({
             "title": r["title"],
             "authors": r["authors"],
             "owned": bool(r["owned"]),
-            "codes": sorted(codes),
+            "codes": codes,
         })
 
     user = request.state.user
+    # Opens its own scoped connections, so only after the block above closed (G112).
+    elsewhere = cross_library.owned_codes(user)
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "household_id": user["household_id"],
         "user_id": user["id"],
         "count": len(items),
         "items": items,
+        "elsewhere": elsewhere,
     }
 
 
