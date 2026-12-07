@@ -6,6 +6,18 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.115.1] - 2026-12-07
+
+On a computer, the `/` keyboard shortcut for "Focus search" did nothing on
+Browse: it picked the copy of the search box meant for phones, which is hidden
+on a wide screen. It now picks the search box you can see.
+
+### Fixed
+
+- **The `/` shortcut focuses the search box on desktop Browse.** It
+  picked a hidden copy of the box, so pressing it seemed to do nothing. While
+  the shortcut help is open, `/` now does nothing.
+
 ## [0.115.0] - 2026-12-07
 
 A shared library has one wishlist, and before this release everyone saw the
@@ -7746,6 +7758,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.115.1]: https://github.com/dgahagan/shelf/releases/tag/v0.115.1
 [0.115.0]: https://github.com/dgahagan/shelf/releases/tag/v0.115.0
 [0.114.0]: https://github.com/dgahagan/shelf/releases/tag/v0.114.0
 [0.113.1]: https://github.com/dgahagan/shelf/releases/tag/v0.113.1

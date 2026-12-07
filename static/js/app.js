@@ -244,7 +244,20 @@ document.body.addEventListener('showToast', function(e) {
         // One deliberate exception lives in page-launcher.js: Ctrl/Cmd+K opens
         // Go to page, the launcher convention, and only outside edit fields.
         if (e.ctrlKey || e.metaKey || e.altKey) return;
-        if (e.key === '/' ) { e.preventDefault(); var q = document.querySelector('[name="q"]'); if (q) q.focus(); }
+        if (e.key === '/' ) {
+            e.preventDefault();
+            // Shortcut help is a fixed overlay: keep focus out from under it.
+            if (modal && !modal.classList.contains('hidden')) return;
+            // Browse renders two [name="q"] inputs and hides one per breakpoint;
+            // a closed <details> keeps a rect but refuses focus. Take the first
+            // candidate that is rendered and actually takes focus.
+            var qs = document.querySelectorAll('[name="q"]');
+            for (var i = 0; i < qs.length; i++) {
+                if (!qs[i].getClientRects().length) continue;
+                qs[i].focus();
+                if (document.activeElement === qs[i]) break;
+            }
+        }
         else if (e.key === 's') { window.location.href = shelfUrl('/scan'); }
         else if (e.key === 'b') { window.location.href = shelfUrl('/browse'); }
         else if (e.key === '?') { toggleHelp(); }

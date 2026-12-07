@@ -164,6 +164,52 @@ def test_global_slash_ignores_modifiers(authed_page, live_server):
     assert page.evaluate(focused) == "INPUT"
 
 
+def test_global_slash_focuses_the_visible_search_box_on_desktop(authed_page, live_server):
+    page = authed_page
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto(f"{live_server['url']}/browse")
+    page.wait_for_load_state("networkidle")
+    search = page.locator("[data-testid='search-input']:visible")
+    modal = page.locator("#shortcut-modal")
+    focused = "document.activeElement.tagName"
+    assert page.evaluate(focused) == "BODY"
+
+    # With the shortcut help open, / must not move focus under the overlay.
+    page.keyboard.press("?")
+    expect(modal).to_be_visible()
+    page.keyboard.press("/")
+    assert page.evaluate(focused) == "BODY"
+    page.keyboard.press("Escape")
+    expect(modal).to_be_hidden()
+
+    # The first [name=q] in the DOM is hidden on desktop; / must find the rendered one.
+    page.keyboard.press("/")
+    expect(search).to_be_focused()
+    expect(search).to_have_value("")
+    # Focus is in the field now, so the handler stays out of the way.
+    with page.expect_response(lambda r: "/api/search" in r.url):
+        page.keyboard.press("/")
+    expect(search).to_have_value("/")
+
+
+def test_global_slash_skips_a_search_box_that_refuses_focus(authed_page, live_server):
+    """A closed <details> keeps a client rect but refuses focus: / moves on."""
+    page = authed_page
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto(f"{live_server['url']}/browse")
+    page.wait_for_load_state("networkidle")
+    # Stand in for Scan's closed magazine card ahead of an open search box.
+    rects = page.evaluate(
+        "() => { const d = document.createElement('details');"
+        " d.innerHTML = '<summary>closed</summary><input name=\"q\" id=\"closed-q\">';"
+        " document.querySelector('main').prepend(d);"
+        " return document.getElementById('closed-q').getClientRects().length; }"
+    )
+    assert rects > 0, "precondition: the closed-details input must keep a rect"
+    page.keyboard.press("/")
+    expect(page.locator("[data-testid='search-input']:visible")).to_be_focused()
+
+
 def test_global_question_mark_ignores_modifiers(authed_page, live_server):
     page = authed_page
     _open_browse(page, live_server)
