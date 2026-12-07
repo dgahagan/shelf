@@ -6,6 +6,46 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.116.0] - 2026-12-07
+
+Shelf had three reading states: want to read, reading and read. A book you
+set aside, or gave up on, had nowhere honest to go. Left on "reading", it sat
+on Home's In progress strip for good. Marked "read", it counted as finished in
+your stats and wrap-ups. Hardcover's own Paused and Did Not Finish were bent
+the same way, into reading and read. This release adds both states, and keeps
+both out of your finished counts.
+
+### Added
+
+- **Paused and Did not finish.** On an item's page, two smaller buttons,
+  **Paused** and **Did not finish**, appear while the item is in progress.
+  **Reading** resumes a paused book. Films say **Stopped watching** and games
+  say **Dropped**. Neither state sets or clears a date, and neither counts as
+  a finished read. They do not appear in "Read N times", the finished figures
+  in Stats, the wrap-ups, or Home's In progress strip.
+- **Set them anywhere a status is set.** The edit form, Browse's bulk
+  **Set status**, the Browse **Status** filter (with counts) and the Scan
+  page's default status all offer the two new states. Card and list markers
+  show them: a grey dot for paused, a hollow ring for did not finish.
+- **Imports carry them.** A StoryGraph `did-not-finish` row and a Libib
+  `Abandoned` row now import as did not finish. Before, they had no status.
+  They get no finish date: the date in the file is when you stopped.
+  StoryGraph's `paused` still imports with no status, because no sample
+  export has confirmed the value.
+
+### Changed
+
+- **Hardcover's Paused and Did Not Finish now sync exactly, both ways.**
+  Before, Shelf stored Paused as reading and Did Not Finish as read. After you
+  upgrade, the first Hardcover sync moves each linked book that is Paused or
+  Did Not Finish there to the matching state here. Such a book leaves Home's
+  In progress strip, and a did-not-finish book leaves the finished counts. A
+  status you set in Shelf now reaches Hardcover as Paused or Did Not Finish.
+- **The API's `reading_status` has two more values**, `paused` and `dnf`.
+  Code that assumed three values should handle five.
+- **The wrap-up year picker no longer offers a year with no finished reads**,
+  where only an unfinished item carried a date in that year.
+
 ## [0.115.2] - 2026-12-07
 
 A maintenance release with no change to the app or its Docker image. Two
@@ -7772,6 +7812,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.116.0]: https://github.com/dgahagan/shelf/releases/tag/v0.116.0
 [0.115.2]: https://github.com/dgahagan/shelf/releases/tag/v0.115.2
 [0.115.1]: https://github.com/dgahagan/shelf/releases/tag/v0.115.1
 [0.115.0]: https://github.com/dgahagan/shelf/releases/tag/v0.115.0

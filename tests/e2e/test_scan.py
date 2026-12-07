@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 
 import pytest
+from app.config import READING_STATUSES
 from playwright.sync_api import expect
 
 from tests.e2e.conftest import (
@@ -2416,10 +2417,10 @@ _STATUS_SELECT = "#default-reading-status"
 
 
 def _status_words(page) -> list:
-    """The three option texts, read one option at a time (G51, G70)."""
+    """The five option texts, read one option at a time (G51, G70)."""
     return [
         page.locator(f'{_STATUS_SELECT} option[value="{v}"]').text_content().strip()
-        for v in ("want_to_read", "reading", "read")
+        for v in READING_STATUSES
     ]
 
 
@@ -2460,6 +2461,25 @@ def test_default_reading_status_persists_across_reload(live_server, authed_page)
     assert_page_clean(authed_page)
 
 
+def test_stored_paused_default_is_selected_on_first_paint(
+    browser, setup_admin, live_server
+):
+    """G52: seed localStorage before the first navigation, with its own login.
+    `paused` is a server status value, so the stored default survives init()."""
+    ctx = browser.new_context()
+    ctx.add_init_script("localStorage.setItem('shelf_reading_status', 'paused')")
+    page = attach_page_guard(ctx.new_page())
+    page.goto(f"{live_server['url']}/login")
+    page.fill("input[name=username]", setup_admin["username"])
+    page.fill("input[name=password]", setup_admin["password"])
+    page.click("button[type=submit]")
+    page.wait_for_url(f"{live_server['url']}/", timeout=10_000)
+    _open_scan(page, live_server)
+    expect(page.locator(_STATUS_SELECT)).to_have_value("paused")
+    assert_page_clean(page)
+    ctx.close()
+
+
 def test_default_reading_status_words_follow_the_media_type(
     live_server, authed_page
 ):
@@ -2467,13 +2487,17 @@ def test_default_reading_status_words_follow_the_media_type(
     select = authed_page.locator(_STATUS_SELECT)
 
     expect(select.locator('option[value="want_to_read"]')).to_have_text("Want to")
-    assert _status_words(authed_page) == ["Want to", "In progress", "Finished"]
+    assert _status_words(authed_page) == [
+        "Want to", "In progress", "Paused", "Did not finish", "Finished",
+    ]
 
     authed_page.select_option("#media-type", "dvd")
     expect(select.locator('option[value="want_to_read"]')).to_have_text(
         "Want to Watch"
     )
-    assert _status_words(authed_page) == ["Want to Watch", "Watching", "Watched"]
+    assert _status_words(authed_page) == [
+        "Want to Watch", "Watching", "Paused", "Stopped watching", "Watched",
+    ]
     expect(select).to_be_enabled()
 
     authed_page.select_option("#media-type", "vinyl")
@@ -2481,7 +2505,9 @@ def test_default_reading_status_words_follow_the_media_type(
 
     authed_page.select_option("#media-type", "auto")
     expect(select).to_be_enabled()
-    assert _status_words(authed_page) == ["Want to", "In progress", "Finished"]
+    assert _status_words(authed_page) == [
+        "Want to", "In progress", "Paused", "Did not finish", "Finished",
+    ]
     assert_page_clean(authed_page)
 
 

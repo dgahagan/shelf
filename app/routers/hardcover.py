@@ -24,15 +24,6 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/hardcover")
 
-# Hardcover status IDs
-HC_STATUSES = {
-    1: "Want to Read",
-    2: "Currently Reading",
-    3: "Read",
-    4: "Paused",
-    5: "Did Not Finish",
-}
-
 
 @router.post("/test")
 async def test_hardcover(request: Request, _=Depends(require_server_admin())):

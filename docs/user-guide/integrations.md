@@ -12,8 +12,10 @@ and their notification URL.
 [hardcover.app](https://hardcover.app) — free, community-run Goodreads
 alternative with an excellent data model.
 
-**Adds:** bidirectional reading-status sync (and your Hardcover rating on
-books you have not rated in Shelf), richer metadata and synopses on
+**Adds:** bidirectional reading-status sync — every Hardcover status,
+Paused and Did Not Finish included, maps to a Shelf state of its own, both
+ways (see [Reading status vs. Hardcover](items.md#reading-status-vs-hardcover))
+— and your Hardcover rating on books you have not rated in Shelf, richer metadata and synopses on
 lookup, series completeness checks and one-click "add missing volumes to
 wishlist", import of your Hardcover library, export of your Shelf library to
 Hardcover, the **Discover** tab (recommendations), and the **release radar**

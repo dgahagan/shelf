@@ -33,6 +33,26 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.116.0
+
+**Paused and did-not-finish are reading states of their own.** No migration
+runs, and no item you have changes on its own. Two things can move:
+
+- **Books linked to Hardcover.** Earlier versions stored Hardcover's
+  **Paused** as reading and its **Did Not Finish** as read. The sync now maps
+  both exactly, and it overwrites a local status that differs. So on the
+  first Hardcover sync after the upgrade, each linked book that is Paused or
+  Did Not Finish on Hardcover changes here from reading or read to paused or
+  did not finish. It leaves Home's **In progress** strip, and a
+  did-not-finish book leaves the finished counts in Stats and the wrap-ups.
+  Its dates are kept.
+- **Imports.** A StoryGraph `did-not-finish` row and a Libib `Abandoned` row
+  now import as did not finish, with no finish date. Earlier versions imported
+  them with no status. A file you imported before is not re-read.
+
+See [Items → Status](user-guide/items.md#whats-on-the-page) for what the two
+states do.
+
 ### After upgrading to 0.115.0
 
 **Owners can let viewers see the wishlist as gift ideas.** Three migrations

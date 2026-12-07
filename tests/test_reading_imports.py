@@ -276,8 +276,16 @@ class TestNormalizeStorygraph:
     def test_missing_owned_defaults_owned(self):
         assert normalize_storygraph(self._row(**{"owned?": ""}))["owned"] is True
 
-    def test_did_not_finish_has_no_status(self):
-        assert normalize_storygraph(self._row(read_status="did-not-finish"))["reading_status"] is None
+    def test_did_not_finish_imports_as_dnf(self):
+        assert normalize_storygraph(self._row(read_status="did-not-finish"))["reading_status"] == "dnf"
+
+    def test_did_not_finish_carries_no_finish_date(self):
+        n = normalize_storygraph(self._row(read_status="did-not-finish", last_date_read="2023-02-20"))
+        assert n["date_finished"] is None
+
+    def test_read_keeps_its_finish_date(self):
+        n = normalize_storygraph(self._row(read_status="read", last_date_read="2023-02-20"))
+        assert n["date_finished"] == "2023-02-20"
 
     def test_audio_format(self):
         assert normalize_storygraph(self._row(format="audio"))["media_type"] == "audiobook"

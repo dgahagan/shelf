@@ -76,9 +76,9 @@
         hx-include="{{ filter_includes('reading_status') }}"
         class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
     <option value="" {{ 'selected' if not active_reading_status else '' }}>{{ _('All Statuses') }}</option>
-    <option value="want_to_read" {{ 'selected' if active_reading_status == 'want_to_read' else '' }}>{{ _(sl.want) }}{% if rsc.get('want_to_read') %} ({{ rsc.want_to_read }}){% endif %}</option>
-    <option value="reading" {{ 'selected' if active_reading_status == 'reading' else '' }}>{{ _(sl.doing) }}{% if rsc.get('reading') %} ({{ rsc.reading }}){% endif %}</option>
-    <option value="read" {{ 'selected' if active_reading_status == 'read' else '' }}>{{ _(sl.done) }}{% if rsc.get('read') %} ({{ rsc.read }}){% endif %}</option>
+    {% for value, word in sl.options() %}
+    <option value="{{ value }}" {{ 'selected' if active_reading_status == value else '' }}>{{ _(word) }}{% if rsc.get(value) %} ({{ rsc[value] }}){% endif %}</option>
+    {% endfor %}
 </select>
 {% endif %}
 {% endif %}

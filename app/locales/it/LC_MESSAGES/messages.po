@@ -20,7 +20,7 @@ msgstr ""
 msgid "Title"
 msgstr "Titolo"
 
-#: app/browse_columns.py:63 app/browse_filters.py:358 app/config.py:159
+#: app/browse_columns.py:63 app/browse_filters.py:358 app/config.py:188
 #: app/templates/valuation_report.html:80
 msgid "Author"
 msgstr "Autore"
@@ -197,258 +197,274 @@ msgstr "Videogioco"
 msgid "Board Game"
 msgstr "Gioco da tavolo"
 
-#: app/config.py:56 app/templates/fragments/hardcover_import.html:13
+#: app/config.py:74 app/templates/fragments/hardcover_import.html:13
 msgid "Want to Read"
 msgstr "Da leggere"
 
-#: app/config.py:56 app/templates/fragments/hardcover_import.html:17
+#: app/config.py:74 app/templates/fragments/hardcover_import.html:17
 msgid "Reading"
 msgstr "In lettura"
 
-#: app/config.py:56 app/templates/fragments/hardcover_import.html:21
+#: app/config.py:74 app/templates/fragments/hardcover_import.html:21
 msgid "Read"
 msgstr "Letto"
 
-#: app/config.py:56
+#: app/config.py:74
 msgid "read"
 msgstr "letto"
 
-#: app/config.py:57
+#: app/config.py:75 app/config.py:79 app/config.py:83 app/config.py:88
+#: app/templates/fragments/hardcover_import.html:25
+msgid "Paused"
+msgstr "In pausa"
+
+#: app/config.py:75 app/config.py:88
+msgid "Did not finish"
+msgstr ""
+
+#: app/config.py:78
 msgid "Want to Watch"
 msgstr "Da vedere"
 
-#: app/config.py:57 app/templates/fragments/series_card.html:68
+#: app/config.py:78 app/templates/fragments/series_card.html:68
 msgid "Watching"
 msgstr "In visione"
 
-#: app/config.py:57
+#: app/config.py:78
 msgid "Watched"
 msgstr "Visto"
 
-#: app/config.py:57
+#: app/config.py:78
 msgid "watched"
 msgstr "visto"
 
-#: app/config.py:58
+#: app/config.py:79
+msgid "Stopped watching"
+msgstr ""
+
+#: app/config.py:82
 msgid "Want to Play"
 msgstr "Da giocare"
 
-#: app/config.py:58
+#: app/config.py:82
 msgid "Playing"
 msgstr "In gioco"
 
-#: app/config.py:58
+#: app/config.py:82
 msgid "Played"
 msgstr "Giocato"
 
-#: app/config.py:58
+#: app/config.py:82
 msgid "played"
 msgstr "giocato"
 
-#: app/config.py:60 app/templates/scan.html:218
+#: app/config.py:83
+msgid "Dropped"
+msgstr ""
+
+#: app/config.py:87
 msgid "Want to"
 msgstr "Da iniziare"
 
-#: app/config.py:60 app/templates/home.html:127 app/templates/scan.html:219
+#: app/config.py:87 app/templates/home.html:127
 msgid "In progress"
 msgstr "In corso"
 
-#: app/config.py:60 app/templates/scan.html:220
-#: app/templates/stats_wrapup.html:36
+#: app/config.py:87 app/templates/stats_wrapup.html:36
 msgid "Finished"
 msgstr "Finito"
 
-#: app/config.py:60
+#: app/config.py:87
 msgid "finished"
 msgstr "finito"
 
-#: app/config.py:126
+#: app/config.py:155
 msgid "Author(s)"
 msgstr "Autore/i"
 
-#: app/config.py:129
+#: app/config.py:158
 msgid "Developer"
 msgstr "Sviluppatore"
 
-#: app/config.py:130
+#: app/config.py:159
 msgid "Designer"
 msgstr "Autore"
 
-#: app/config.py:131
+#: app/config.py:160
 msgid "Director"
 msgstr "Regista"
 
-#: app/config.py:134 app/templates/fragments/music_discogs.html:74
+#: app/config.py:163 app/templates/fragments/music_discogs.html:74
 #: app/templates/music.html:22 app/templates/music.html:23
 msgid "Artist"
 msgstr "Artista"
 
-#: app/config.py:170
+#: app/config.py:199
 msgctxt "tag"
 msgid "Rock"
 msgstr "Rock"
 
-#: app/config.py:170
+#: app/config.py:199
 msgctxt "tag"
 msgid "Pop"
 msgstr "Pop"
 
-#: app/config.py:170
+#: app/config.py:199
 msgctxt "tag"
 msgid "Jazz"
 msgstr "Jazz"
 
-#: app/config.py:170
+#: app/config.py:199
 msgctxt "tag"
 msgid "Classical"
 msgstr "Classica"
 
-#: app/config.py:170
+#: app/config.py:199
 msgctxt "tag"
 msgid "Hip-hop"
 msgstr "Hip-hop"
 
-#: app/config.py:170
+#: app/config.py:199
 msgctxt "tag"
 msgid "Country"
 msgstr "Country"
 
-#: app/config.py:171
+#: app/config.py:200
 msgctxt "tag"
 msgid "Electronic"
 msgstr "Elettronica"
 
-#: app/config.py:171
+#: app/config.py:200
 msgctxt "tag"
 msgid "Folk"
 msgstr "Folk"
 
-#: app/config.py:171
+#: app/config.py:200
 msgctxt "tag"
 msgid "Soundtrack"
 msgstr "Colonna sonora"
 
-#: app/config.py:171 app/config.py:174 app/config.py:176 app/config.py:177
+#: app/config.py:200 app/config.py:203 app/config.py:205 app/config.py:206
 msgctxt "tag"
 msgid "Kids"
 msgstr "Bambini"
 
-#: app/config.py:174
+#: app/config.py:203
 msgctxt "tag"
 msgid "Fiction"
 msgstr "Narrativa"
 
-#: app/config.py:174
+#: app/config.py:203
 msgctxt "tag"
 msgid "Non-fiction"
 msgstr "Saggistica"
 
-#: app/config.py:174
+#: app/config.py:203
 msgctxt "tag"
 msgid "Cookbook"
 msgstr "Ricettario"
 
-#: app/config.py:174
+#: app/config.py:203
 msgctxt "tag"
 msgid "Reference"
 msgstr "Consultazione"
 
-#: app/config.py:175
+#: app/config.py:204
 msgctxt "tag"
 msgid "Signed"
 msgstr "Autografato"
 
-#: app/config.py:175
+#: app/config.py:204
 msgctxt "tag"
 msgid "First edition"
 msgstr "Prima edizione"
 
-#: app/config.py:175
+#: app/config.py:204
 msgctxt "tag"
 msgid "Book club"
 msgstr "Gruppo di lettura"
 
-#: app/config.py:176
+#: app/config.py:205
 msgctxt "tag"
 msgid "Movie"
 msgstr "Film"
 
-#: app/config.py:176
+#: app/config.py:205
 msgctxt "tag"
 msgid "TV series"
 msgstr "Serie TV"
 
-#: app/config.py:176
+#: app/config.py:205
 msgctxt "tag"
 msgid "Documentary"
 msgstr "Documentario"
 
-#: app/config.py:176
+#: app/config.py:205
 msgctxt "tag"
 msgid "Blu-ray"
 msgstr "Blu-ray"
 
-#: app/config.py:176
+#: app/config.py:205
 msgctxt "tag"
 msgid "4K"
 msgstr "4K"
 
-#: app/config.py:177
+#: app/config.py:206
 msgctxt "tag"
 msgid "Multiplayer"
 msgstr "Multigiocatore"
 
-#: app/config.py:177
+#: app/config.py:206
 msgctxt "tag"
 msgid "Co-op"
 msgstr "Cooperativo"
 
-#: app/config.py:177
+#: app/config.py:206
 msgctxt "tag"
 msgid "Collector's edition"
 msgstr "Edizione da collezione"
 
-#: app/config.py:177
+#: app/config.py:206
 msgctxt "tag"
 msgid "Sealed"
 msgstr "Sigillato"
 
-#: app/config.py:178
+#: app/config.py:207
 msgctxt "tag"
 msgid "Family"
 msgstr "Famiglia"
 
-#: app/config.py:178
+#: app/config.py:207
 msgctxt "tag"
 msgid "Strategy"
 msgstr "Strategia"
 
-#: app/config.py:178
+#: app/config.py:207
 msgctxt "tag"
 msgid "Party Game"
 msgstr "Party game"
 
-#: app/config.py:178
+#: app/config.py:207
 msgctxt "tag"
 msgid "Puzzle"
 msgstr "Puzzle"
 
-#: app/config.py:179
+#: app/config.py:208
 msgctxt "tag"
 msgid "Cooperative"
 msgstr "Cooperativo"
 
-#: app/config.py:179
+#: app/config.py:208
 msgctxt "tag"
 msgid "Children's Game"
 msgstr "Gioco per bambini"
 
-#: app/config.py:180
+#: app/config.py:209
 msgctxt "tag"
 msgid "Two-player"
 msgstr "Due giocatori"
 
-#: app/config.py:180
+#: app/config.py:209
 msgctxt "tag"
 msgid "Expansion"
 msgstr "Espansione"
@@ -841,7 +857,7 @@ msgstr "Torna alla collezione"
 msgid "Only an owner or member of a library can set a notification URL"
 msgstr ""
 
-#: app/routers/account.py:106 app/routers/account.py:139
+#: app/routers/account.py:106 app/routers/account.py:142
 msgid "Invalid token"
 msgstr ""
 
@@ -849,32 +865,32 @@ msgstr ""
 msgid "Hardcover token removed"
 msgstr ""
 
-#: app/routers/account.py:113
+#: app/routers/account.py:116
 msgid "Hardcover token saved"
 msgstr ""
 
-#: app/routers/account.py:115
+#: app/routers/account.py:118
 msgid "No change — your saved token is kept"
 msgstr ""
 
-#: app/routers/account.py:137 app/routers/hardcover.py:47
+#: app/routers/account.py:140 app/routers/hardcover.py:47
 msgid "No token provided"
 msgstr "Nessun token indicato"
 
-#: app/routers/account.py:159 app/routers/account.py:206
+#: app/routers/account.py:162 app/routers/account.py:210
 #: app/routers/settings.py:179
 msgid "Unknown notification format"
 msgstr "Formato di notifica sconosciuto"
 
-#: app/routers/account.py:166
+#: app/routers/account.py:169
 msgid "Notification URL removed"
 msgstr ""
 
-#: app/routers/account.py:171
+#: app/routers/account.py:175
 msgid "Notification settings saved"
 msgstr ""
 
-#: app/routers/account.py:191 app/routers/account.py:196
+#: app/routers/account.py:195 app/routers/account.py:200
 #: app/routers/komga.py:50 app/routers/komga.py:52 app/routers/komga.py:71
 #: app/routers/komga.py:73 app/routers/komga.py:97 app/routers/romm.py:50
 #: app/routers/romm.py:52 app/routers/romm.py:71 app/routers/romm.py:73
@@ -884,15 +900,15 @@ msgstr ""
 msgid "Invalid request"
 msgstr "Richiesta non valida"
 
-#: app/routers/account.py:204 app/routers/settings.py:452
+#: app/routers/account.py:208 app/routers/settings.py:452
 msgid "No URL provided"
 msgstr "Nessun URL indicato"
 
-#: app/routers/account.py:212 app/routers/settings.py:457
+#: app/routers/account.py:216 app/routers/settings.py:457
 msgid "Test notification sent"
 msgstr "Notifica di prova inviata"
 
-#: app/routers/account.py:213 app/routers/settings.py:457
+#: app/routers/account.py:217 app/routers/settings.py:457
 msgid "Send failed — check the URL and server logs"
 msgstr "Invio non riuscito: controlla l'URL e i log del server"
 
@@ -1043,8 +1059,8 @@ msgstr "Utente eliminato"
 #: app/routers/borrow_requests.py:87 app/routers/borrow_requests.py:91
 #: app/routers/checkouts.py:201 app/routers/hardcover.py:251
 #: app/routers/item_copies.py:176 app/routers/item_copies.py:233
-#: app/routers/items.py:1461 app/routers/items_catalog.py:578
-#: app/routers/items_scan_modes.py:103 app/routers/related_media.py:44
+#: app/routers/items.py:1465 app/routers/items_catalog.py:578
+#: app/routers/items_scan_modes.py:104 app/routers/related_media.py:44
 #: app/routers/related_media.py:80 app/routers/related_media.py:103
 #: app/routers/related_media.py:120 app/routers/scan_copy.py:55
 #: app/routers/tags.py:120 app/routers/tags.py:136
@@ -1067,15 +1083,15 @@ msgstr "La data di scadenza non è valida"
 msgid "Already checked out"
 msgstr "Già in prestito"
 
-#: app/routers/checkouts.py:214 app/routers/items_scan_modes.py:136
+#: app/routers/checkouts.py:214 app/routers/items_scan_modes.py:140
 msgid "Borrower not found"
 msgstr "Persona non trovata"
 
-#: app/routers/checkouts.py:239
+#: app/routers/checkouts.py:242
 msgid "Checkout not found"
 msgstr "Prestito non trovato"
 
-#: app/routers/checkouts.py:243 app/routers/checkouts.py:253
+#: app/routers/checkouts.py:246 app/routers/checkouts.py:256
 msgid "Checkout already checked in"
 msgstr "Prestito già chiuso"
 
@@ -1201,7 +1217,7 @@ msgstr "Al momento non è possibile verificare con certezza il codice a barre di
 msgid "Older book barcode recognized, but no unique book match was found — scan the printed ISBN instead"
 msgstr "Codice a barre del libro vecchio riconosciuto, ma non corrisponde a un solo libro: scansiona invece l'ISBN stampato"
 
-#: app/routers/items.py:389 app/routers/items_scan_modes.py:261
+#: app/routers/items.py:389 app/routers/items_scan_modes.py:265
 msgid "Not in your collection"
 msgstr "Non è nella tua collezione"
 
@@ -1277,15 +1293,15 @@ msgstr "Non puoi unire elementi se entrambi sono in prestito: %(titles)s. Prima 
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "Impossibile unire \"%(title)s\" (#%(id)s): %(reason)s"
 
-#: app/routers/items.py:1475
+#: app/routers/items.py:1479
 msgid "No synopsis found"
 msgstr "Nessuna sinossi trovata"
 
-#: app/routers/items.py:1531
+#: app/routers/items.py:1535
 msgid "Synopsis backfill failed — check server logs"
 msgstr "Recupero delle sinossi non riuscito: controlla i log del server"
 
-#: app/routers/items.py:1594
+#: app/routers/items.py:1598
 msgid "Both Client ID and Client Secret are required"
 msgstr "Servono sia il Client ID sia il Client Secret"
 
@@ -1414,52 +1430,52 @@ msgstr ""
 msgid "Rated %(stars)s"
 msgstr ""
 
-#: app/routers/items_scan_modes.py:47 app/routers/items_scan_modes.py:198
-#: app/routers/items_scan_modes.py:273 app/routers/scan_copy.py:85
+#: app/routers/items_scan_modes.py:48 app/routers/items_scan_modes.py:202
+#: app/routers/items_scan_modes.py:277 app/routers/scan_copy.py:85
 #: app/routers/scan_inventory.py:208
 #: app/templates/fragments/audit_report.html:81
 msgid "no location"
 msgstr "nessuna posizione"
 
-#: app/routers/items_scan_modes.py:74
+#: app/routers/items_scan_modes.py:75
 #, python-format
 msgid "Primary copy only — %(num)s other copy stayed where it is. Scan a copy's own label to move it."
 msgid_plural "Primary copy only — %(num)s other copies stayed where they are. Scan a copy's own label to move it."
 msgstr[0] "Solo la copia principale — %(num)s altra copia è rimasta dov'era. Scansiona l'etichetta di una copia per spostare quella."
 msgstr[1] "Solo la copia principale — %(num)s altre copie sono rimaste dove erano. Scansiona l'etichetta di una copia per spostare quella."
 
-#: app/routers/items_scan_modes.py:85 app/routers/items_scan_modes.py:155
+#: app/routers/items_scan_modes.py:86 app/routers/items_scan_modes.py:159
 msgid "Lending is turned off on this Shelf."
 msgstr "I prestiti sono disattivati su questo Shelf."
 
-#: app/routers/items_scan_modes.py:90
+#: app/routers/items_scan_modes.py:91
 msgid "No borrower selected"
 msgstr "Nessuna persona selezionata per il prestito"
 
-#: app/routers/items_scan_modes.py:131
+#: app/routers/items_scan_modes.py:135
 #, python-format
 msgid "Already lent to %(name)s"
 msgstr "Già in prestito presso %(name)s"
 
-#: app/routers/items_scan_modes.py:145
+#: app/routers/items_scan_modes.py:149
 #, python-format
 msgid "Lent to %(name)s"
 msgstr "In prestito presso %(name)s"
 
-#: app/routers/items_scan_modes.py:169
+#: app/routers/items_scan_modes.py:173
 msgid "Not currently checked out"
 msgstr "Al momento non è in prestito"
 
-#: app/routers/items_scan_modes.py:183
+#: app/routers/items_scan_modes.py:187
 #, python-format
 msgid "Returned from %(name)s"
 msgstr "Restituito da %(name)s"
 
-#: app/routers/items_scan_modes.py:193
+#: app/routers/items_scan_modes.py:197
 msgid "No target location selected"
 msgstr "Nessuna posizione di destinazione selezionata"
 
-#: app/routers/items_scan_modes.py:200 app/routers/scan_inventory.py:211
+#: app/routers/items_scan_modes.py:204 app/routers/scan_inventory.py:211
 #: app/templates/browse.html:241
 #: app/templates/fragments/filter_counts_oob.html:42
 #: app/templates/fragments/item_copies.html:91
@@ -1471,36 +1487,36 @@ msgstr "Nessuna posizione di destinazione selezionata"
 msgid "No location"
 msgstr "Nessuna posizione"
 
-#: app/routers/items_scan_modes.py:223
+#: app/routers/items_scan_modes.py:227
 #, python-format
 msgid "Copy %(n)s is no longer in the collection"
 msgstr "La copia %(n)s non è più nella collezione"
 
-#: app/routers/items_scan_modes.py:238 app/routers/scan_inventory.py:181
+#: app/routers/items_scan_modes.py:242 app/routers/scan_inventory.py:181
 #: app/templates/item_edit.html:135
 msgid "Unknown"
 msgstr "Sconosciuto"
 
-#: app/routers/items_scan_modes.py:241
+#: app/routers/items_scan_modes.py:245
 #, python-format
 msgid "Copy %(n)s: %(detail)s"
 msgstr "Copia %(n)s: %(detail)s"
 
-#: app/routers/items_scan_modes.py:274
+#: app/routers/items_scan_modes.py:278
 #, python-format
 msgid "Copy %(n)s · %(place)s"
 msgstr "Copia %(n)s · %(place)s"
 
-#: app/routers/items_scan_modes.py:279
+#: app/routers/items_scan_modes.py:283
 msgid "No location set"
 msgstr "Nessuna posizione impostata"
 
-#: app/routers/items_scan_modes.py:281
+#: app/routers/items_scan_modes.py:285
 #, python-format
 msgid "Location: %(place)s"
 msgstr "Posizione: %(place)s"
 
-#: app/routers/items_scan_modes.py:309
+#: app/routers/items_scan_modes.py:313
 #, python-format
 msgid "Marked as %(status)s"
 msgstr "Segnato come %(status)s"
@@ -1604,67 +1620,67 @@ msgstr "ID dell'uscita Discogs non valido"
 msgid "Discogs did not return a concrete release"
 msgstr "Discogs non ha restituito un'uscita precisa"
 
-#: app/routers/pages.py:510
+#: app/routers/pages.py:511
 msgctxt "month abbreviation"
 msgid "Jan"
 msgstr ""
 
-#: app/routers/pages.py:511
+#: app/routers/pages.py:512
 msgctxt "month abbreviation"
 msgid "Feb"
 msgstr ""
 
-#: app/routers/pages.py:512
+#: app/routers/pages.py:513
 msgctxt "month abbreviation"
 msgid "Mar"
 msgstr ""
 
-#: app/routers/pages.py:513
+#: app/routers/pages.py:514
 msgctxt "month abbreviation"
 msgid "Apr"
 msgstr ""
 
-#: app/routers/pages.py:514
+#: app/routers/pages.py:515
 msgctxt "month abbreviation"
 msgid "May"
 msgstr ""
 
-#: app/routers/pages.py:515
+#: app/routers/pages.py:516
 msgctxt "month abbreviation"
 msgid "Jun"
 msgstr ""
 
-#: app/routers/pages.py:516
+#: app/routers/pages.py:517
 msgctxt "month abbreviation"
 msgid "Jul"
 msgstr ""
 
-#: app/routers/pages.py:517
+#: app/routers/pages.py:518
 msgctxt "month abbreviation"
 msgid "Aug"
 msgstr ""
 
-#: app/routers/pages.py:518
+#: app/routers/pages.py:519
 msgctxt "month abbreviation"
 msgid "Sep"
 msgstr ""
 
-#: app/routers/pages.py:519
+#: app/routers/pages.py:520
 msgctxt "month abbreviation"
 msgid "Oct"
 msgstr ""
 
-#: app/routers/pages.py:520
+#: app/routers/pages.py:521
 msgctxt "month abbreviation"
 msgid "Nov"
 msgstr ""
 
-#: app/routers/pages.py:521
+#: app/routers/pages.py:522
 msgctxt "month abbreviation"
 msgid "Dec"
 msgstr ""
 
-#: app/routers/pages.py:666
+#: app/routers/pages.py:667
 msgid "No books finished in the last 12 months"
 msgstr ""
 
@@ -2098,7 +2114,7 @@ msgstr "Nessun prezzo trovato"
 msgid "Valuation failed — check server logs"
 msgstr "Valutazione non riuscita: controlla i log del server"
 
-#: app/services/archive_plan.py:85 app/services/item_write.py:319
+#: app/services/archive_plan.py:85 app/services/item_write.py:328
 #, python-format
 msgid "Invalid visibility: %(value)r"
 msgstr ""
@@ -2932,45 +2948,45 @@ msgstr "L'ID dell'uscita Discogs deve essere un intero positivo"
 msgid "Discogs selection requires an existing music release"
 msgstr "La scelta Discogs richiede un'uscita musicale esistente"
 
-#: app/services/item_write.py:259
+#: app/services/item_write.py:268
 #, python-format
 msgid "Invalid ISBN: %(value)s"
 msgstr "ISBN non valido: %(value)s"
 
-#: app/services/item_write.py:271
+#: app/services/item_write.py:280
 #, python-format
 msgid "Unknown media type: %(value)r"
 msgstr "Tipo di media sconosciuto: %(value)r"
 
-#: app/services/item_write.py:293
+#: app/services/item_write.py:302
 #, python-format
 msgid "Unknown game platform: %(value)r"
 msgstr "Piattaforma di gioco sconosciuta: %(value)r"
 
-#: app/services/item_write.py:341
+#: app/services/item_write.py:350
 msgid "Owned must be 0 or 1"
 msgstr "\"Posseduto\" deve essere 0 o 1"
 
-#: app/services/item_write.py:359
+#: app/services/item_write.py:368
 msgid "Wishlisted must be true or false"
 msgstr "\"In lista desideri\" deve essere vero o falso"
 
-#: app/services/item_write.py:440 app/services/item_write.py:445
-#: app/services/item_write.py:454
+#: app/services/item_write.py:466 app/services/item_write.py:471
+#: app/services/item_write.py:480
 msgid "An owned item cannot be on the wishlist"
 msgstr "Un elemento posseduto non può essere nella lista desideri"
 
-#: app/services/item_write.py:736
+#: app/services/item_write.py:762
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this %(field)s. Restore it from Trash, or delete it permanently, before adding this item."
 msgstr "“%(title)s” è nel cestino e usa già questo %(field)s. Ripristinalo dal cestino o eliminalo definitivamente prima di aggiungere questo elemento."
 
-#: app/services/item_write.py:908
+#: app/services/item_write.py:934
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this ISBN. Restore it from Trash, or delete it permanently, before using this ISBN here."
 msgstr "“%(title)s” è nel cestino e usa già questo ISBN. Ripristinalo dal cestino o eliminalo definitivamente prima di usare qui questo ISBN."
 
-#: app/services/item_write.py:925
+#: app/services/item_write.py:951
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this UPC. Restore it from Trash, or delete it permanently, before using this UPC here."
 msgstr "“%(title)s” è nel cestino e usa già questo UPC. Ripristinalo dal cestino o eliminalo definitivamente prima di usare qui questo UPC."
@@ -4728,7 +4744,7 @@ msgstr "Trova copertina"
 msgid "Update from BGG"
 msgstr "Aggiorna da BGG"
 
-#: app/templates/fragments/item_card.html:26
+#: app/templates/fragments/item_card.html:29
 #: app/templates/fragments/item_row.html:52 app/templates/item_detail.html:65
 msgid "Private"
 msgstr ""
@@ -6745,38 +6761,38 @@ msgid "An item you claimed is no longer on the wishlist."
 msgstr ""
 
 #: app/templates/fragments/gift_gone_row.html:18
-#: app/templates/fragments/gift_row.html:44
+#: app/templates/fragments/gift_row.html:57
 msgid "Release"
 msgstr ""
 
-#: app/templates/fragments/gift_row.html:17
-#: app/templates/fragments/gift_row.html:51
+#: app/templates/fragments/gift_row.html:28
+#: app/templates/fragments/gift_row.html:64
 msgid "You can only release your own claim."
 msgstr ""
 
-#: app/templates/fragments/gift_row.html:18
-#: app/templates/fragments/gift_row.html:52
+#: app/templates/fragments/gift_row.html:29
+#: app/templates/fragments/gift_row.html:65
 msgid "This item is no longer on the wishlist."
 msgstr ""
 
-#: app/templates/fragments/gift_row.html:31
+#: app/templates/fragments/gift_row.html:42
 msgid "Unclaimed"
 msgstr ""
 
-#: app/templates/fragments/gift_row.html:32
+#: app/templates/fragments/gift_row.html:43
 msgid "Claimed by you"
 msgstr ""
 
-#: app/templates/fragments/gift_row.html:33
+#: app/templates/fragments/gift_row.html:44
 #, python-format
 msgid "Claimed by %(name)s"
 msgstr ""
 
-#: app/templates/fragments/gift_row.html:39
+#: app/templates/fragments/gift_row.html:51
 msgid "Claim"
 msgstr ""
 
-#: app/templates/fragments/gift_row.html:50
+#: app/templates/fragments/gift_row.html:63
 msgid "Someone else claimed this first."
 msgstr ""
 
@@ -6821,10 +6837,6 @@ msgstr "· Errori:"
 #: app/templates/fragments/hardcover_import.html:7
 msgid "Import Library from Hardcover"
 msgstr "Importa la biblioteca da Hardcover"
-
-#: app/templates/fragments/hardcover_import.html:25
-msgid "Paused"
-msgstr "In pausa"
 
 #: app/templates/fragments/hardcover_import.html:29
 msgid "Did Not Finish"
@@ -6881,7 +6893,7 @@ msgstr "Non nella tua biblioteca"
 
 #: app/templates/fragments/item_card.html:12
 #: app/templates/fragments/item_row.html:63
-#: app/templates/fragments/item_row.html:80
+#: app/templates/fragments/item_row.html:81
 #, python-format
 msgid "Loaned to %(name)s"
 msgstr "In prestito presso %(name)s"
@@ -6898,13 +6910,13 @@ msgstr "In prestito"
 msgid "To: %(name)s"
 msgstr "A: %(name)s"
 
-#: app/templates/fragments/item_card.html:22
+#: app/templates/fragments/item_card.html:25
 #: app/templates/fragments/item_copy_edit.html:52
 #: app/templates/fragments/item_row.html:68
 msgid "New"
 msgstr "Nuovo"
 
-#: app/templates/fragments/item_card.html:58
+#: app/templates/fragments/item_card.html:61
 msgid "Open in RomM"
 msgstr "Apri in RomM"
 
@@ -7309,17 +7321,17 @@ msgstr ""
 msgid "Clear status"
 msgstr "Rimuovi stato"
 
-#: app/templates/fragments/reading_status.html:30
+#: app/templates/fragments/reading_status.html:50
 #, python-format
 msgid "Started: %(date)s"
 msgstr "Iniziato: %(date)s"
 
-#: app/templates/fragments/reading_status.html:32
+#: app/templates/fragments/reading_status.html:52
 #, python-format
 msgid "Finished: %(date)s"
 msgstr "Finito: %(date)s"
 
-#: app/templates/fragments/reading_status.html:37
+#: app/templates/fragments/reading_status.html:57
 #, python-format
 msgid "%(status)s %(count)s times"
 msgstr "%(status)s %(count)s volte"

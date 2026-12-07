@@ -28,9 +28,9 @@
             {% set bsl = status_labels(none) %}
             <select x-model="bulkStatusVal" class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text">
                 <option value="">{{ _('Set status...') }}</option>
-                <option value="want_to_read">{{ _(bsl.want) }}</option>
-                <option value="reading">{{ _(bsl.doing) }}</option>
-                <option value="read">{{ _(bsl.done) }}</option>
+                {% for value, word in bsl.options() %}
+                <option value="{{ value }}">{{ _(word) }}</option>
+                {% endfor %}
                 <option value="__clear__">{{ _('Clear Status') }}</option>
             </select>
             <button @click="bulkUpdate({reading_status: bulkStatusVal === '__clear__' ? '' : bulkStatusVal})" x-show="bulkStatusVal"
@@ -276,9 +276,9 @@
                     class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
                 <option value="" {{ 'selected' if not f.reading_status else '' }}>{{ _('All Statuses') }}</option>
                 {% set rsc = reading_status_counts or {} %}
-                <option value="want_to_read" {{ 'selected' if f.reading_status == 'want_to_read' else '' }}>{{ _(sl.want) }}{% if rsc.get('want_to_read') %} ({{ rsc.want_to_read }}){% endif %}</option>
-                <option value="reading" {{ 'selected' if f.reading_status == 'reading' else '' }}>{{ _(sl.doing) }}{% if rsc.get('reading') %} ({{ rsc.reading }}){% endif %}</option>
-                <option value="read" {{ 'selected' if f.reading_status == 'read' else '' }}>{{ _(sl.done) }}{% if rsc.get('read') %} ({{ rsc.read }}){% endif %}</option>
+                {% for value, word in sl.options() %}
+                <option value="{{ value }}" {{ 'selected' if f.reading_status == value else '' }}>{{ _(word) }}{% if rsc.get(value) %} ({{ rsc[value] }}){% endif %}</option>
+                {% endfor %}
             </select>
 
             <!-- Your rating filter: at least N stars, or unrated. No counts. -->

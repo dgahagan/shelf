@@ -238,13 +238,14 @@ async def scan(
 
 
 def _status_label_sets():
-    """The Scan card's default-status words per media type: `auto` gets the
-    neutral set, and every status-capable type its own. The keys other than
-    `auto` are the types the control is enabled for."""
-    def words(labels):
-        return [i18n.gettext(labels.want), i18n.gettext(labels.doing), i18n.gettext(labels.done)]
-    sets = {t: words(status_labels(t)) for t in sorted(STATUS_MEDIA_TYPES)}
-    return {"auto": words(status_labels(None)), **sets}
+    """The Scan card's default-status options per media type, as ordered
+    `[value, word]` pairs in `READING_STATUSES` order: `auto` gets the neutral
+    set, and every status-capable type its own. The keys other than `auto`
+    are the types the control is enabled for."""
+    def pairs(labels):
+        return [[value, i18n.gettext(word)] for value, word in labels.options()]
+    sets = {t: pairs(status_labels(t)) for t in sorted(STATUS_MEDIA_TYPES)}
+    return {"auto": pairs(status_labels(None)), **sets}
 
 
 @router.get("/intake")

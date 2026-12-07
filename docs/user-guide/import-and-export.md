@@ -187,7 +187,12 @@ summary names the format it detected.
 
 **Goodreads and StoryGraph.** Shelf maps:
 
-- shelves / statuses → want-to-read, reading, read (+ dates)
+- shelves / statuses → want-to-read, reading, read (+ dates), and
+  StoryGraph's `did-not-finish` → did not finish (its Last Date Read is not
+  kept as a finish date). Goodreads maps only its
+  read, currently-reading and to-read shelves. Any other status imports with
+  no status — including a StoryGraph `paused`, which no sample export has
+  confirmed yet
 - owned copies (Goodreads) / "Owned?" (StoryGraph) → owned or not owned
 - to-read + not owned → wishlist, with the option above on
 - everything else not owned — a book you read or are reading but don't own
@@ -236,7 +241,8 @@ member's status or rating on the same book is left alone.
   re-importing the file skips or updates them rather than adding them twice.
   A 12-digit UPC in the file matches a disc you scanned as a 13-digit EAN.
 - creators → authors, group → series, plus publisher, year, pages (books
-  only), status (Completed → read, In progress → reading) and tags.
+  only), status (Completed → read, In progress → reading, Abandoned → did
+  not finish, with no finish date; Not begun imports with no status) and tags.
 - every row is owned — Libib catalogues what you have.
 - a game's platform is not imported; it is listed under **Not imported**.
 

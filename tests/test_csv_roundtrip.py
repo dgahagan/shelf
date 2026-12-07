@@ -565,6 +565,32 @@ class TestTagsRoundTrip:
         assert tags_svc.get_item_tags(db, item["id"]) == []
 
 
+class TestStoryGraphDidNotFinish:
+    """A DNF row imports as `dnf` and carries no finish date."""
+
+    def test_storygraph_did_not_finish_row_stores_dnf_for_the_importer(self, admin_client, db):
+        from tests.test_reading_imports import STORYGRAPH_HEADER
+
+        row = (
+            "Piranesi,Susanna Clarke,,9781635575637,digital,did-not-finish,2023-01-15,"
+            "2023-02-20,,0,,,,Yes"
+        )
+        result = _import(admin_client, STORYGRAPH_HEADER + "\n" + row)
+
+        assert result["imported"] == 1
+        assert result["errors"] == []
+        item = db.execute("SELECT id FROM items WHERE isbn = '9781635575637'").fetchone()
+        uid = db.execute("SELECT MIN(id) FROM users").fetchone()[0]
+        state = db.execute(
+            "SELECT user_id, reading_status FROM user_item_state WHERE item_id = ?",
+            (item["id"],),
+        ).fetchall()
+        assert [(r["user_id"], r["reading_status"]) for r in state] == [(uid, "dnf")]
+        assert db.execute(
+            "SELECT date_finished FROM user_item_state WHERE item_id = ?", (item["id"],)
+        ).fetchone()[0] is None
+
+
 class TestUploadReadIsBounded:
     """G55: bound the read before validating. `items_csv.py` used to call
     `await csv_file.read()` with no argument, buffering the entire upload

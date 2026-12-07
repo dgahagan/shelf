@@ -248,7 +248,9 @@ def test_scan_page_and_results_are_translated(admin_client):
     page = admin_client.get("/scan").text
     assert "Scansiona con la fotocamera" in page and "Automatico (dal codice a barre)" in page
     assert '"Recently Added": "Aggiunti di recente"' in page  # the results heading getter
-    assert '"auto": ["Da iniziare", "In corso", "Finito"]' in page  # default-status words
+    # Default-status words, as [value, word] pairs in READING_STATUSES order.
+    assert '"auto": [["want_to_read", "Da iniziare"], ["reading", "In corso"]' in page
+    assert '["read", "Finito"]]' in page
     # Both manual-entry toggle labels are server-rendered, not an x-text literal.
     assert "Aggiungi a mano" in page and "Nascondi inserimento manuale" in page
     assert "'Hide manual entry'" not in page

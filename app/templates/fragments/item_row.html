@@ -76,14 +76,19 @@
         {%- elif col.name == 'media_type' %}{{ _(media_types[item.media_type]) if item.media_type in media_types else (item.media_type or '—') }}
         {%- elif col.name == 'location' %}{{ item.location_names or item.location_name or '—' }}
         {%- elif col.name == 'status' %}
+        {% set status_word = _(status_labels(item.media_type).label(item.reading_status)) if item.reading_status else '' %}
         {% if item.lent_to and feature_on('lending') %}
         <span class="w-2.5 h-2.5 rounded-full bg-orange-500 inline-block" data-testid="loan-dot" title="{{ _('Loaned to %(name)s', name=item.lent_to) }}"></span>
         {% elif item.reading_status == 'read' %}
-        <span class="w-2.5 h-2.5 rounded-full bg-shelf-success inline-block"></span>
+        <span class="w-2.5 h-2.5 rounded-full bg-shelf-success inline-block" title="{{ status_word }}"></span>
         {% elif item.reading_status == 'reading' %}
-        <span class="w-2.5 h-2.5 rounded-full bg-shelf-accent2 inline-block"></span>
+        <span class="w-2.5 h-2.5 rounded-full bg-shelf-accent2 inline-block" title="{{ status_word }}"></span>
+        {% elif item.reading_status == 'paused' %}
+        <span class="w-2.5 h-2.5 rounded-full bg-shelf-muted inline-block" title="{{ status_word }}"></span>
+        {% elif item.reading_status == 'dnf' %}
+        <span class="w-2.5 h-2.5 rounded-full bg-shelf-card ring-2 ring-inset ring-shelf-muted inline-block" title="{{ status_word }}"></span>
         {% elif item.reading_status == 'want_to_read' %}
-        <span class="w-2.5 h-2.5 rounded-full bg-shelf-warning inline-block"></span>
+        <span class="w-2.5 h-2.5 rounded-full bg-shelf-warning inline-block" title="{{ status_word }}"></span>
         {% endif %}
         {%- elif col.name == 'rating' %}{% if item.rating %}★ {{ stars_text(item.rating) }}{% else %}—{% endif %}
         {%- elif col.name == 'value' %}

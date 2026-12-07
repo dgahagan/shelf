@@ -2940,7 +2940,7 @@ either ISBN column rewrites **both** from the canonical 13/10 pair
 (`isbn.canonical_isbn_pair`, a 979 has no ISBN-10); `media_type` must be a
 `MEDIA_TYPES` key; a `location_id` must exist; a `platform` must be a
 configured game platform; `reading_status` is one of `want_to_read`,
-`reading`, `read`; `owned` is 0 or 1. A field an update does not carry is not
+`reading`, `paused`, `dnf`, `read`; `owned` is 0 or 1. A field an update does not carry is not
 validated, so touching `notes` never reads `isbn`; `rating` is an integer
 from 1 to 10 (`rating.validate`). The five personal columns
 pass the same validation and are then written to the scope user's

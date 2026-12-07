@@ -91,7 +91,16 @@ from contextvars import ContextVar
 from typing import Any, Iterable, Mapping
 
 from app import household, i18n, live_user
-from app.config import MEDIA_TYPES, STATUS_MEDIA_TYPES, canonical_media_type
+# READING_STATUSES (the reading-status domain, in display order —
+# `StatusLabels.options()` follows it) is declared in `app.config`, beside its
+# words, because `app.config` cannot import this module. The funnel validates
+# against it, and callers may still import it from here.
+from app.config import (
+    MEDIA_TYPES,
+    READING_STATUSES,
+    STATUS_MEDIA_TYPES,
+    canonical_media_type,
+)
 from app.database import get_game_platforms
 from app.services import author_index
 from app.services import borrow_requests
@@ -108,9 +117,6 @@ from app.services.write_targets import (  # noqa: F401 — re-exported
     validated_location_id,
 )
 
-#: The reading-status domain. `items.py` and `reading_imports.py` used to each
-#: spell this out; it is declared once here and read from both.
-READING_STATUSES = ("want_to_read", "reading", "read")
 
 #: The visibility states a caller may write (row 14d). The column's CHECK also
 #: allows `public`, which is refused here until item 15 gives it a meaning.

@@ -202,7 +202,7 @@ def earliest_year(db, today: date) -> int:
     row = db.execute(
         "SELECT MIN(y) AS y FROM ("
         "SELECT substr(created_at, 1, 4) AS y FROM items_live WHERE created_at IS NOT NULL "
-        "UNION ALL SELECT substr(date_finished, 1, 4) FROM items_live WHERE date_finished IS NOT NULL)"
+        "UNION ALL SELECT substr(date_finished, 1, 4) FROM items_live WHERE date_finished IS NOT NULL AND reading_status = 'read')"
     ).fetchone()
     try:
         return min(int(row["y"]), today.year)

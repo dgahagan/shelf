@@ -871,6 +871,12 @@ class TestPlatformStatusOwned:
         item_id = insert_item(db, title="X", reading_status=status)
         assert personal_state(db, item_id)["reading_status"] == status
 
+    @pytest.mark.parametrize("status", ["paused", "dnf"])
+    def test_paused_and_dnf_are_stored(self, reader, db, status):
+        """Named outright, so the pin cannot pass on a tuple that lost them."""
+        item_id = insert_item(db, title="X", reading_status=status)
+        assert personal_state(db, item_id)["reading_status"] == status
+
     def test_blank_reading_status_stores_none(self, reader, db):
         item_id = insert_item(db, title="X", reading_status="")
         assert personal_state(db, item_id)["reading_status"] is None
@@ -889,6 +895,18 @@ class TestPlatformStatusOwned:
 
 
 class TestUpdateItemFields:
+    @pytest.mark.parametrize("status", ["paused", "dnf"])
+    def test_paused_and_dnf_are_accepted(self, reader, db, status):
+        item_id = insert_item(db, title="X", reading_status="reading")
+        update_item_fields(db, item_id, {"reading_status": status})
+        assert personal_state(db, item_id)["reading_status"] == status
+
+    def test_out_of_domain_reading_status_raises(self, reader, db):
+        item_id = insert_item(db, title="X", reading_status="reading")
+        with pytest.raises(InvalidReadingStatus):
+            update_item_fields(db, item_id, {"reading_status": "done"})
+        assert personal_state(db, item_id)["reading_status"] == "reading"
+
     def test_changing_isbn_rewrites_isbn10(self, db):
         """#54's edit repro at the funnel level."""
         item_id = _insert_item(db, isbn="9780000000002", isbn10="0000000027")

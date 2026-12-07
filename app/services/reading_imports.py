@@ -18,7 +18,7 @@ Each normalizer returns the shelf-native shape consumed by the CSV import:
         "series_name": str | None,
         "series_position": float | None,
         "series_label": str | None,   # generic only — the number as typed (#206)
-        "reading_status": str | None,   # read / reading / want_to_read
+        "reading_status": str | None,   # want_to_read / reading / paused / dnf / read
         "date_finished": str | None,    # ISO date
         "rating": int | None,        # half-stars 1-10, or None. Goodreads,
                                       # StoryGraph and LibraryThing read it
@@ -206,7 +206,9 @@ _STORYGRAPH_STATUS = {
     "read": "read",
     "currently-reading": "reading",
     "to-read": "want_to_read",
-    # did-not-finish intentionally maps to no status
+    "did-not-finish": "dnf",
+    # "paused" is unconfirmed as a StoryGraph read_status value (no sample
+    # export in the repo), so it stays unmapped.
 }
 
 
@@ -259,7 +261,9 @@ def normalize_storygraph(row: dict) -> dict:
         "series_name": None,
         "series_position": None,
         "reading_status": status,
-        "date_finished": _clean_date(row.get("last_date_read")),
+        # A DNF row's Last Date Read is where the reader stopped, not a finish
+        # (design: paused/DNF set no date). Other rows keep it, as before.
+        "date_finished": None if status == "dnf" else _clean_date(row.get("last_date_read")),
         "rating": rating_svc.from_stars(row.get("star_rating")),
         # Only an explicit "No" marks the book as not owned (wishlist)
         "owned": owned_raw != "no",
@@ -612,12 +616,12 @@ _LIBIB_MEDIA_TYPE_MAP = {
     "games": "video_game",
 }
 
-# Completed -> read, In progress -> reading. Not begun and Abandoned (and
-# anything else) map to no status, mirroring StoryGraph's did-not-finish
-# rule (_STORYGRAPH_STATUS).
+# Completed -> read, In progress -> reading, Abandoned -> dnf. Not begun (and
+# anything else) maps to no status.
 _LIBIB_STATUS = {
     "completed": "read",
     "in progress": "reading",
+    "abandoned": "dnf",
 }
 
 
@@ -675,7 +679,11 @@ def normalize_libib(row: dict) -> dict:
         "series_name": (row.get("group") or "").strip() or None,
         "series_position": None,
         "reading_status": status,
-        "date_finished": _clean_date(row.get("completed") or row.get("completed_date")),
+        # Abandoned (dnf) carries no finish date; other rows keep it, as before.
+        "date_finished": (
+            None if status == "dnf"
+            else _clean_date(row.get("completed") or row.get("completed_date"))
+        ),
         "rating": None,
         "owned": True,
         "wishlisted": None,

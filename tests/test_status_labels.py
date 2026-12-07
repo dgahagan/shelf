@@ -7,6 +7,7 @@ from app.config import (
     NEUTRAL_LABELS,
     PLAY_LABELS,
     READ_LABELS,
+    READING_STATUSES,
     STATUS_MEDIA_TYPES,
     STATUS_VERBS,
     WATCH_LABELS,
@@ -45,6 +46,49 @@ def test_label_maps_each_stored_value():
     assert WATCH_LABELS.label("read") == "Watched"
     assert WATCH_LABELS.label(None) == ""
     assert WATCH_LABELS.label("bogus") == ""
+
+
+_ALL_SETS = [READ_LABELS, WATCH_LABELS, PLAY_LABELS, NEUTRAL_LABELS]
+
+
+def test_the_domain_is_five_values_in_lifecycle_order():
+    assert READING_STATUSES == ("want_to_read", "reading", "paused", "dnf", "read")
+
+
+def test_item_write_re_exports_the_same_domain():
+    from app.services import item_write
+
+    assert item_write.READING_STATUSES is READING_STATUSES
+
+
+@pytest.mark.parametrize("labels", _ALL_SETS, ids=lambda s: s.key)
+def test_options_yield_every_status_in_domain_order(labels):
+    # Spelled out rather than read from READING_STATUSES, so a value dropped
+    # from the tuple reds here instead of shrinking both sides alike (G108).
+    assert [value for value, _word in labels.options()] == [
+        "want_to_read", "reading", "paused", "dnf", "read",
+    ]
+
+
+@pytest.mark.parametrize("labels", _ALL_SETS, ids=lambda s: s.key)
+def test_options_pair_each_value_with_its_word(labels):
+    assert labels.options() == [
+        ("want_to_read", labels.want), ("reading", labels.doing),
+        ("paused", labels.paused), ("dnf", labels.dnf), ("read", labels.done),
+    ]
+
+
+@pytest.mark.parametrize("labels,paused,dnf", [
+    (READ_LABELS, "Paused", "Did not finish"),
+    (WATCH_LABELS, "Paused", "Stopped watching"),
+    (PLAY_LABELS, "Paused", "Dropped"),
+    (NEUTRAL_LABELS, "Paused", "Did not finish"),
+], ids=["read", "watch", "play", "neutral"])
+def test_label_words_for_paused_and_dnf(labels, paused, dnf):
+    assert labels.label("paused") == paused
+    assert labels.label("dnf") == dnf
+    assert labels.label("bogus") == ""
+    assert labels.label(None) == ""
 
 
 def test_the_words_are_pinned():

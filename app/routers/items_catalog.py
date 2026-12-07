@@ -347,7 +347,7 @@ async def add_book_from_search(
                 {"status": "duplicate", "isbn": isbn13, "title": existing["title"], "item_id": existing["id"]},
             )
         except ItemValueError as e:
-            # A reading_status outside the three values raises on block entry,
+            # A reading_status outside READING_STATUSES raises on block entry,
             # before any insert, so nothing was filed.
             return templates.TemplateResponse(
                 request, "fragments/scan_result.html",

@@ -215,9 +215,9 @@
                         :disabled="statusDisabled"
                         class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2.5 text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden disabled:opacity-50">
                     <option value="">{{ _('None') }}</option>
-                    <option value="want_to_read" x-text="statusWant">{{ _('Want to') }}</option>
-                    <option value="reading" x-text="statusDoing">{{ _('In progress') }}</option>
-                    <option value="read" x-text="statusDone">{{ _('Finished') }}</option>
+                    {% for value, word in status_labels(none).options() %}
+                    <option value="{{ value }}" x-text="statusWords.{{ value }}">{{ _(word) }}</option>
+                    {% endfor %}
                 </select>
                 <p class="text-xs text-shelf-muted mt-1">{{ _('Set on every new item. No dates are recorded.') }}</p>
             </div>

@@ -24,6 +24,26 @@
         </button>
         {% endif %}
     </div>
+    {#- Pause and Did not finish are things done to a book in progress, and five
+        equal buttons wrap unevenly on a phone, so they show as a smaller second
+        row only while the status is reading, paused or dnf. From any other
+        state they stay reachable through the edit form and bulk update. -#}
+    {% if rs in ('reading', 'paused', 'dnf') %}
+    <div class="mt-2 flex flex-wrap items-center gap-2">
+        <button id="status-paused-{{ item.id }}" data-testid="status-paused" aria-pressed="{{ 'true' if rs == 'paused' else 'false' }}"
+                hx-post="{{ base_path }}/api/items/{{ item.id }}/reading-status" hx-vals='{"status":"paused"}' hx-target="#reading-status-section" hx-swap="outerHTML"
+                class="px-2.5 py-1 rounded-full text-xs font-medium border transition-colors
+                {% if rs == 'paused' %}bg-shelf-muted/20 text-shelf-text border-shelf-muted/40{% else %}bg-shelf-card text-shelf-muted border-shelf-border hover:border-shelf-muted/40{% endif %}">
+            {{ _(sl.paused) }}
+        </button>
+        <button id="status-dnf-{{ item.id }}" data-testid="status-dnf" aria-pressed="{{ 'true' if rs == 'dnf' else 'false' }}"
+                hx-post="{{ base_path }}/api/items/{{ item.id }}/reading-status" hx-vals='{"status":"dnf"}' hx-target="#reading-status-section" hx-swap="outerHTML"
+                class="px-2.5 py-1 rounded-full text-xs font-medium border transition-colors
+                {% if rs == 'dnf' %}bg-shelf-muted/20 text-shelf-text border-shelf-muted/40{% else %}bg-shelf-card text-shelf-muted border-shelf-border hover:border-shelf-muted/40{% endif %}">
+            {{ _(sl.dnf) }}
+        </button>
+    </div>
+    {% endif %}
     {% include "fragments/rating_control.html" %}
     {% if item.date_started or item.date_finished %}
     <div class="mt-2 text-xs text-shelf-muted">

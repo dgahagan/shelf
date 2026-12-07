@@ -5406,6 +5406,11 @@ python -m pytest tests/test_copies_live_contract.py -q
   scan/manual finding, with each test's docstring naming which kind of pin it
   is), `c56015e` (the archive pair), `144d4a7` (the trashed twin, and the
   malformed `NULLIF` mutation).
+  `feat/reading-life-dnf-paused`, 2026-12-07 — `f8cedbb5`: a test that
+  `options()` yields `READING_STATUSES` in order, written against the tuple
+  itself, stayed green when the mutation dropped `"dnf"` from that tuple —
+  the expectation shrank with the code. Pinning a **domain** against itself
+  is the same shape: compare to a spelled-out literal list.
 - **Verify:** judgement. When a mutation comes back green, ask which of the
   three shapes above it is before writing anything down.
 - **A later fix can disarm an earlier pin, so re-run its mutation after.** On
@@ -7760,6 +7765,26 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   landed; bounded in `64b63096` (2026-12-05).
 - **Verify:** `grep -nE "v >= [0-9]+" tests/test_*migration*.py` is empty.
 - **Status:** documented. Lint candidate: the grep above in `make check-tests`.
+
+## G211 — When an importer maps a source status to a non-finished reading state
+
+- **Rule:** check every date column the normaliser emits beside the status
+  (`last_date_read`, `completed`, `date_read`) and drop `date_finished` for
+  `dnf` and `paused`. Adding a key to `_STORYGRAPH_STATUS` / `_LIBIB_STATUS`
+  is not a one-line change. Keep the guard to the new state: rows with any
+  other status kept their date before, and narrowing them is a separate
+  behaviour change.
+- **Why:** StoryGraph exports `Last Date Read` on `did-not-finish` rows (the
+  day reading stopped), and Libib fills `completed` on Abandoned. Passed
+  through, it renders `Finished: <date>` under **Did not finish** and reaches
+  any query that tests `date_finished IS NOT NULL` without the status.
+- **Evidence:** `feat/reading-life-dnf-paused`, 2026-12-07 — diff review
+  gemini F1; fixed in `fcf204e1`. The branch's own CSV round-trip row carried
+  `2023-02-20` on a `did-not-finish` row and never asserted the date. A first
+  fix guarded on `status == "read"` and had to edit two older Libib tests —
+  the sign it had widened.
+- **Verify:** `python -c "from app.services.reading_imports import normalize_storygraph; assert normalize_storygraph({'title':'X','read_status':'did-not-finish','last_date_read':'2023/02/20'})['date_finished'] is None"`
+- **Status:** documented.
 
 ## Graveyard
 

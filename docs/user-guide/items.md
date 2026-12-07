@@ -83,10 +83,27 @@ its home.
   and "Robin", and editing it to `Robin Williams` makes it one. An `&` or an
   `and` inside a name is never split, so a duo such as `Simon & Garfunkel`
   stays one artist.
-- **Status** — with start and finish dates, in words that fit the item:
-  books, audiobooks, ebooks, comics and manga are read (Want to read /
-  Reading / Read), DVDs and Blu-rays are watched (Want to watch / Watching /
-  Watched), and video games are played (Want to play / Playing / Played).
+- **Status** — with start and finish dates, in words that fit the item.
+  There are five states: want to, in progress, paused, did not finish, and
+  finished. Books, audiobooks, ebooks, comics and manga are read (Want to
+  read / Reading / Paused / Did not finish / Read), DVDs and Blu-rays are
+  watched (Want to watch / Watching / Paused / Stopped watching / Watched),
+  and video games and board games are played (Want to play / Playing /
+  Paused / Dropped / Played).
+
+  The item page shows Want to, the in-progress word and the finished word as
+  the main buttons. **Paused** and **Did not finish** (Stopped watching,
+  Dropped) appear as a smaller second row only while the item is in
+  progress, paused or stopped. Press the in-progress word (Reading,
+  Watching, Playing) to resume a paused item. Pausing or stopping does not
+  set or clear a start or finish date, and neither counts as a finished
+  read: stopping adds no entry to the "Read N times" history, and neither
+  state is in the [Stats](stats-and-valuation.md) finished counts or the
+  wrap-ups, and neither state
+  appears on Home's **In progress** or **Up next** strips. From any other
+  state, set paused or did not finish with **Edit**, or for many items at
+  once with Browse's [bulk edit](browse-and-search.md#bulk-editing).
+
   The status, its dates and the reading history under it are **yours**:
   each member of the library sees and sets their own. Viewers can set theirs
   too: their status and rating are the only things they can change. Music and
@@ -331,7 +348,10 @@ account or not at all. With your account connected, status changes sync both
 ways on the schedule a server admin sets — Shelf is the source of truth for
 *owning*, Hardcover for *reading*, and the sync reconciles the reading side.
 A status you change in Shelf is also pushed to your Hardcover account at once
-when the item is already linked to it. Hardcover is for books, so only books,
+when the item is already linked to it. Every Shelf state has a Hardcover
+status of its own, so the sync maps them exactly, both ways: want to read ↔
+Want to Read, reading ↔ Currently Reading, paused ↔ Paused, did not finish ↔
+Did Not Finish, and read ↔ Read. Hardcover is for books, so only books,
 audiobooks, ebooks, comics and manga sync. A disc's, game's, album's or
 magazine's status stays in Shelf: it is never sent to Hardcover and never
 overwritten from it, even when the item was once a book linked to Hardcover.

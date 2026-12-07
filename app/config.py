@@ -36,8 +36,15 @@ MEDIA_TYPES = {
 BOOK_MEDIA_TYPES = frozenset({"book", "audiobook", "ebook", "comic", "manga"})
 
 
-# The words a stored reading_status value is shown as. The stored values stay
-# want_to_read / reading / read for every type; only the words change. A Python
+# The reading-status domain: every value a stored reading_status may hold.
+# The order is the display order, and StatusLabels.options() follows it.
+# Declared here so StatusLabels can read it; app.services.item_write, which
+# validates against it, re-exports it.
+READING_STATUSES = ("want_to_read", "reading", "paused", "dnf", "read")
+
+
+# The words a stored reading_status value is shown as. The stored values in
+# READING_STATUSES are the same for every type; only the words change. A Python
 # map rather than a Jinja macro because plan-wrapups renders the same words in
 # Python.
 @dataclass(frozen=True)
@@ -47,17 +54,39 @@ class StatusLabels:
     doing: str
     done: str
     done_lower: str
+    paused: str
+    dnf: str
+
+    def options(self):
+        """[(stored value, word)] for every reading status, in READING_STATUSES order."""
+        words = {
+            "want_to_read": self.want, "reading": self.doing, "paused": self.paused,
+            "dnf": self.dnf, "read": self.done,
+        }
+        return [(value, words[value]) for value in READING_STATUSES]
 
     def label(self, value):
         """The word for a stored reading_status value; "" for None or unknown."""
-        return {"want_to_read": self.want, "reading": self.doing, "read": self.done}.get(value, "")
+        return dict(self.options()).get(value, "")
 
 
-READ_LABELS = StatusLabels("read", N_("Want to Read"), N_("Reading"), N_("Read"), N_("read"))
-WATCH_LABELS = StatusLabels("watch", N_("Want to Watch"), N_("Watching"), N_("Watched"), N_("watched"))
-PLAY_LABELS = StatusLabels("play", N_("Want to Play"), N_("Playing"), N_("Played"), N_("played"))
+READ_LABELS = StatusLabels(
+    "read", N_("Want to Read"), N_("Reading"), N_("Read"), N_("read"),
+    N_("Paused"), N_("Did not finish"),
+)
+WATCH_LABELS = StatusLabels(
+    "watch", N_("Want to Watch"), N_("Watching"), N_("Watched"), N_("watched"),
+    N_("Paused"), N_("Stopped watching"),
+)
+PLAY_LABELS = StatusLabels(
+    "play", N_("Want to Play"), N_("Playing"), N_("Played"), N_("played"),
+    N_("Paused"), N_("Dropped"),
+)
 # For places that show several types at once.
-NEUTRAL_LABELS = StatusLabels("neutral", N_("Want to"), N_("In progress"), N_("Finished"), N_("finished"))
+NEUTRAL_LABELS = StatusLabels(
+    "neutral", N_("Want to"), N_("In progress"), N_("Finished"), N_("finished"),
+    N_("Paused"), N_("Did not finish"),
+)
 
 # Overrides only, as CREATOR_LABELS does; every other type reads.
 STATUS_VERBS = {"dvd": WATCH_LABELS, "video_game": PLAY_LABELS, "board_game": PLAY_LABELS}

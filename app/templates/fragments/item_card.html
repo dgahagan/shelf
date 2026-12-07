@@ -16,7 +16,10 @@
         <div class="absolute top-2 right-2 z-10 w-3 h-3 rounded-full shadow
             {% if item.reading_status == 'read' %}bg-shelf-success
             {% elif item.reading_status == 'reading' %}bg-shelf-accent2
-            {% elif item.reading_status == 'want_to_read' %}bg-shelf-warning{% endif %}"></div>
+            {% elif item.reading_status == 'paused' %}bg-shelf-muted
+            {% elif item.reading_status == 'dnf' %}bg-shelf-card ring-2 ring-inset ring-shelf-muted
+            {% elif item.reading_status == 'want_to_read' %}bg-shelf-warning{% endif %}"
+             title="{{ _(status_labels(item.media_type).label(item.reading_status)) }}"></div>
         {% endif %}
         {% if item.created_at and item.created_at >= seven_days_ago %}
         <div class="absolute top-2 {% if item.wishlisted or (item.lent_to and feature_on('lending')) or item.reading_status %}right-2 top-8{% else %}right-2{% endif %} z-10 px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-accent/80 text-white shadow-sm">{{ _('New') }}</div>

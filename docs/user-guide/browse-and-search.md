@@ -74,7 +74,7 @@ Filter chips along the top, all combinable:
 | **Type** | Book, audiobook, eBook, DVD / Blu-ray, CD, comic, Manga, video game |
 | **Select multiple types** | An alternative to Type: show any of the selected canonical types, combined with all other filters |
 | **Location** | Any location, or "no location" |
-| **Status** | Follows the Type filter: Want to read / Reading / Read for books, Want to watch / Watching / Watched for DVDs, Want to play / Playing / Played for video games. With no type chosen it shows Want to / In progress / Finished, and one Finished choice spans every type |
+| **Status** | Follows the Type filter: Want to read / Reading / Paused / Did not finish / Read for books, Want to watch / Watching / Paused / Stopped watching / Watched for DVDs, Want to play / Playing / Paused / Dropped / Played for video and board games. With no type chosen it shows Want to / In progress / Paused / Did not finish / Finished, and each choice spans every type — one Did not finish choice finds stopped films and dropped games too |
 | **Rating** | Your own rating: 5★, 4★ or more, 3★ or more, 2★ or more, 1★ or more, or Unrated. "4★ or more" includes 4½ |
 | **Owned** | All / Owned / Wishlist / Not owned or wishlisted |
 | **Lent out** | Items currently checked out |
@@ -185,7 +185,7 @@ bar appears with actions:
 
 - **Move** to a location
 - **Change type**
-- **Set status** — Want to / In progress / Finished, or clear it
+- **Set status** — Want to / In progress / Paused / Did not finish / Finished, or clear it
 - **Add to / remove from wishlist**
 - **Set series** (or clear it)
 - **Set language** (or clear it) — pick from the same list as the item edit

@@ -149,10 +149,12 @@ Started a stack, or cataloguing a shelf you have already read? Pick it once in
 **Default status**, just below Default tags, and every item **Add** or
 **Wishlist** files from then on takes that status — no second edit per item.
 
-- **Choices:** None, or the three statuses. **The words follow the media
-  type**, as on the item page: Want to Read / Reading / Read for books, Want
-  to Watch / Watching / Watched for discs, Want to Play / Playing / Played
-  for games. Under **Auto** it shows neutral words until the scan says what
+- **Choices:** None, or any of the five statuses. **The words follow the
+  media type**, as on the item page: Want to Read / Reading / Paused / Did
+  not finish / Read for books, Want to Watch / Watching / Paused / Stopped
+  watching / Watched for discs, Want to Play / Playing / Paused / Dropped /
+  Played for games. Under **Auto** it shows neutral words (Want to / In
+  progress / Paused / Did not finish / Finished) until the scan says what
   the item is.
 - **Disabled where it would do nothing:** in every mode other than Add and
   Wishlist, and for a type with no reading status (music, magazines…). Under

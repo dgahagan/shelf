@@ -633,7 +633,8 @@ class TestLibibStatus:
         ("In Progress", "reading"),
         ("in progress", "reading"),
         ("Not begun", None),
-        ("Abandoned", None),
+        ("Abandoned", "dnf"),
+        ("abandoned", "dnf"),
         ("", None),
         ("Something else entirely", None),
     ])
@@ -644,6 +645,11 @@ class TestLibibStatus:
     def test_date_finished_from_completed(self):
         norm = normalize_libib(_libib_row(completed="2023/08/15"))
         assert norm["date_finished"] == "2023-08-15"
+
+    def test_abandoned_carries_no_finish_date(self):
+        norm = normalize_libib(_libib_row(status="Abandoned", completed="2023/08/15"))
+        assert norm["reading_status"] == "dnf"
+        assert norm["date_finished"] is None
 
     def test_date_finished_falls_back_to_completed_date(self):
         norm = normalize_libib(_libib_row(completed="", completed_date="2023/08/15"))

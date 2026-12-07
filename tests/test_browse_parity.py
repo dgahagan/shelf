@@ -47,14 +47,14 @@ def seeded_library(db):
     )
     _insert_item(
         db, title="Book Two", isbn="9780000010025", media_type="book",
-        location_id=loc_b, rating=8,
+        location_id=loc_b, rating=8, reading_status="paused",
     )
     _insert_item(
         db, title="Book Unlocated", isbn="9780000010032", media_type="book",
     )
     _insert_item(
         db, title="DVD One", isbn="9780000020017", media_type="dvd",
-        location_id=loc_a,
+        location_id=loc_a, reading_status="dnf",
     )
     _insert_item(
         db, title="DVD Two", isbn="9780000020024", media_type="dvd",
@@ -100,6 +100,8 @@ QUERYSTRINGS = [
     "media_type_filter=dvd",
     # location_filter is filled in per-test from the seeded loc_a id.
     "reading_status=read",
+    "reading_status=paused",
+    "reading_status=dnf",
     "owned=1&media_type_filter=book",
     # `language`, `tag` and `lent_out` narrow the where-clause exactly as the
     # four dropdown filters do, so they move the counts too. `sort` and `view`

@@ -19,15 +19,17 @@ function scanPage() {
         platform: localStorage.getItem('shelf_platform') || '',
         location: localStorage.getItem('shelf_location') || '',
         readingStatus: (function () {
-            var v = localStorage.getItem('shelf_reading_status') || '';
-            return ['', 'want_to_read', 'reading', 'read'].indexOf(v) === -1 ? '' : v;
+            // Validated against the server's status values in init(), once
+            // data-status-labels has been parsed.
+            return localStorage.getItem('shelf_reading_status') || '';
         })(),
         // The default-status words for the current media type, and whether
         // that type carries a status at all (refreshStatusLabels).
         statusLabelSets: {},
-        statusWant: t('Want to'),
-        statusDoing: t('In progress'),
-        statusDone: t('Finished'),
+        statusWords: {
+            want_to_read: t('Want to'), reading: t('In progress'),
+            paused: t('Paused'), dnf: t('Did not finish'), read: t('Finished')
+        },
         statusTypeOk: true,
         statusDisabled: false,
         borrowerId: '',
@@ -155,17 +157,24 @@ function scanPage() {
             localStorage.setItem('shelf_reading_status', this.readingStatus);
         },
 
+        // The neutral pairs, for a page whose data-status-labels is missing
+        // or malformed (G91): the control must still offer every state.
+        statusFallbackPairs() {
+            return [['want_to_read', t('Want to')], ['reading', t('In progress')],
+                    ['paused', t('Paused')], ['dnf', t('Did not finish')],
+                    ['read', t('Finished')]];
+        },
+
         // Auto gets the neutral words; a type outside the map has no status,
         // so the control is disabled and keeps the neutral words.
         refreshStatusLabels() {
             var sets = this.statusLabelSets;
-            var words = sets[this.mediaType] || sets.auto ||
-                [t('Want to'), t('In progress'), t('Finished')];
+            var pairs = sets[this.mediaType] || sets.auto || this.statusFallbackPairs();
             this.statusTypeOk = this.mediaType === 'auto' || !!sets[this.mediaType];
-            if (!this.statusTypeOk) words = sets.auto || [t('Want to'), t('In progress'), t('Finished')];
-            this.statusWant = words[0];
-            this.statusDoing = words[1];
-            this.statusDone = words[2];
+            if (!this.statusTypeOk) pairs = sets.auto || this.statusFallbackPairs();
+            var words = {};
+            pairs.forEach(function (p) { words[p[0]] = p[1]; });
+            this.statusWords = words;
             this.statusDisabled = (this.mode !== 'add' && this.mode !== 'wishlist') || !this.statusTypeOk;
         },
 
@@ -215,6 +224,11 @@ function scanPage() {
             } catch (err) {
                 this.statusLabelSets = {};
             }
+            // The stored default must be one of the server's status values;
+            // anything else (an old or hand-edited value) becomes none.
+            var okPairs = this.statusLabelSets.auto || this.statusFallbackPairs();
+            var okValues = [''].concat(okPairs.map(function (p) { return p[0]; }));
+            if (okValues.indexOf(this.readingStatus) === -1) this.readingStatus = '';
 
             // ...but `mode` is restored from localStorage above, and six of
             // the eight modes hide the panel AND its only toggle. Without

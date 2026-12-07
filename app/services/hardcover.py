@@ -339,8 +339,7 @@ async def get_user_books(
                     cover_url = ed_image_url
 
         # Map status_id to Shelf reading_status
-        status_map = {1: "want_to_read", 2: "reading", 3: "read", 4: "reading", 5: "read"}
-        reading_status = status_map.get(ub.get("status_id"))
+        reading_status = HC_TO_STATUS.get(ub.get("status_id"))
 
         results.append({
             "title": book["title"],
@@ -449,15 +448,13 @@ async def search_books(query_str: str, client: httpx.AsyncClient, token: str | N
 
 # --- Mutations (Phase 3: Export to Hardcover) ---
 
-# Shelf reading_status -> Hardcover status_id
-STATUS_TO_HC = {
-    "want_to_read": 1,
-    "reading": 2,
-    "read": 3,
-}
-
 # Hardcover status_id -> Shelf reading_status
-HC_TO_STATUS = {1: "want_to_read", 2: "reading", 3: "read", 4: "reading", 5: "read"}
+HC_TO_STATUS = {1: "want_to_read", 2: "reading", 3: "read", 4: "paused", 5: "dnf"}
+
+# Shelf reading_status -> Hardcover status_id. The map is one-to-one now
+# (Hardcover's Paused and Did Not Finish have Shelf states of their own), so
+# the inverse is derived rather than kept in step by hand.
+STATUS_TO_HC = {v: k for k, v in HC_TO_STATUS.items()}
 
 
 async def find_book_id_by_isbn(isbn: str, token: str, client: httpx.AsyncClient) -> int | None:
