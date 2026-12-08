@@ -76,7 +76,7 @@ function scanPage() {
             return (this.mediaType === 'video_game' || this.mediaType === 'board_game') ? t('Scan UPC barcode...') : t('Scan or type ISBN...');
         },
         get titlePlaceholder() {
-            return {auto: t('Title or author...'), video_game: t('Game title...'), board_game: t('Game title...'), dvd: t('Movie title...')}[this.mediaType] ||
+            return {auto: t('Title or author...'), video_game: t('Game title...'), board_game: t('Game title...'), dvd: t('Movie or TV title...')}[this.mediaType] ||
                 t('Book title or author...');
         },
         get resultsHeading() {
@@ -505,7 +505,7 @@ function scanPage() {
                     this.scanResult = false;
                     showToast(outcome.status === 'board_game_choice' ? t('Choose the matching game below')
                         : outcome.status === 'music_choice' ? t('Choose the matching release below')
-                        : outcome.status === 'film_choice' ? t('Choose the matching film below')
+                        : outcome.status === 'film_choice' ? t('Choose the matching title below')
                         : outcome.status === 'legacy_ambiguous' ? t('Choose the matching book below') : t('Type the five digits below'),
                         (outcome.status === 'music_choice' || outcome.status === 'film_choice') ? 'info' : 'warning');
                     return;

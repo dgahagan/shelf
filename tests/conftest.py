@@ -73,6 +73,30 @@ def tmdb_details_calls(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def tmdb_tv_calls(monkeypatch):
+    """Keep the unit suite offline for TMDb TV lookups (plan tmdb-tv-and-identity).
+
+    Stubs `search_tv`, `tv_details` and `season_details` to answer `no_match`
+    and records `(name, args)` in the returned list. A test wanting an answer
+    patches over it with `monkeypatch.setattr(tmdb, "search_tv", ...)`; the
+    real functions are bound at import in `tests/test_tmdb_tv.py`.
+    """
+    from app.services import provider_result, tmdb
+
+    calls: list = []
+
+    def _make(name):
+        async def _stub(*args, **kwargs):
+            calls.append((name, args))
+            return provider_result.no_match("tmdb")
+        return _stub
+
+    for name in ("search_tv", "tv_details", "season_details"):
+        monkeypatch.setattr(tmdb, name, _make(name))
+    return calls
+
+
+@pytest.fixture(autouse=True)
 def _isolated_db(tmp_path, monkeypatch):
     """Redirect all DB and filesystem operations to a temp directory."""
     data_dir = tmp_path / "data"

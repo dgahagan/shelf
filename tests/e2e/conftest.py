@@ -122,7 +122,7 @@ _UPC_STUB_TABLE = {
 
 # Two invented film discs for the TMDb scan pin (#252): one agrees with exactly
 # one film, the other ("Sealed" is seller noise) with two same-titled films.
-for _code in ("404040404048", "414141414143", "424242424248", "434343434343"):
+for _code in ("404040404048", "414141414143", "424242424248", "434343434343", "444444444448"):
     _UPC_STUB_TABLE[_code] = (200, {}, (_UPC_FIXTURES / f"upcitemdb_lookup_{_code}.json").read_bytes())
 
 # A well-formed code the API does not know answers 200 with an empty list, and
@@ -159,6 +159,16 @@ _TMDB_MOVIE = {
     movie_id: _UPC_FIXTURES / f"tmdb_movie_{movie_id}.json" for movie_id in ("920001", "920002", "920003")
 }
 _TMDB_MISS = b'{"results": [], "total_results": 0}'
+# TMDb TV: search query -> result page, series id -> details, (series id, season) -> season.
+# Invented series "Lantern Tide Station" (id 930001, seasons 0-2); every body's `id` /
+# `season_number` equals the path value (the client's identity rule).
+_TMDB_SEARCH_TV = {
+    "Lantern Tide Station": _UPC_FIXTURES / "tmdb_search_tv_lantern_tide_station.json",
+}
+_TMDB_TV = {"930001": _UPC_FIXTURES / "tmdb_tv_930001.json"}
+_TMDB_TV_SEASON = {
+    ("930001", season): _UPC_FIXTURES / f"tmdb_tv_930001_season_{season}.json" for season in ("1", "2")
+}
 
 
 class _UpcStubHandler(http.server.BaseHTTPRequestHandler):
@@ -184,6 +194,13 @@ class _UpcStubHandler(http.server.BaseHTTPRequestHandler):
         elif parts.path == "/tmdb/search/movie":
             fixture = _TMDB_SEARCH.get(params.get("query", [""])[0])
             status, headers, body = 200, {}, fixture.read_bytes() if fixture else _TMDB_MISS
+        elif parts.path == "/tmdb/search/tv":
+            fixture = _TMDB_SEARCH_TV.get(params.get("query", [""])[0])
+            status, headers, body = 200, {}, fixture.read_bytes() if fixture else _TMDB_MISS
+        elif re.fullmatch(r"/tmdb/tv/(\d+)", parts.path) and parts.path.rsplit("/", 1)[1] in _TMDB_TV:
+            status, headers, body = 200, {}, _TMDB_TV[parts.path.rsplit("/", 1)[1]].read_bytes()
+        elif (tv_season := re.fullmatch(r"/tmdb/tv/(\d+)/season/(\d+)", parts.path)) and tv_season.groups() in _TMDB_TV_SEASON:
+            status, headers, body = 200, {}, _TMDB_TV_SEASON[tv_season.groups()].read_bytes()
         elif re.fullmatch(r"/tmdb/movie/(\d+)", parts.path) and parts.path.rsplit("/", 1)[1] in _TMDB_MOVIE:
             status, headers, body = 200, {}, _TMDB_MOVIE[parts.path.rsplit("/", 1)[1]].read_bytes()
         elif parts.path != "/lookup":

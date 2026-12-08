@@ -376,3 +376,273 @@ async def film_ladder(
         if result.outcome in _FAILED:
             return FilmMatch(result=result)
     return FilmMatch(result=provider_result.combine(results, provider="ladder"))
+
+
+# --- TV series and seasons (#276) -------------------------------------------
+#
+# A season files as a `dvd` item through the same funnel as a film (design § 2).
+# Every function below calls the TMDb client through the module object (G37),
+# and every request sits in a `try`/`except` -> `transport_failed` with no
+# `exc_info`: an httpx error can carry the URL, and a v3 key rides in its query
+# string (G76).
+
+# The filed suffix of a whole series. A literal English string, like every
+# other filed title: it keeps a series apart from a same-titled film in the
+# no-barcode Catalog duplicate guard (`items_catalog.py`, keyed on title +
+# media_type), which the bare series name would collide with (codex-R2).
+_SERIES_SUFFIX = " (TV series)"
+
+
+def _text(value) -> str | None:
+    """Pure. `value` when it is a non-blank string, else None."""
+    return value if isinstance(value, str) and value.strip() else None
+
+
+def tv_fields(series: dict, season: dict | None) -> dict:
+    """Pure. The filing fields for a whole series or one of its seasons.
+
+    `series` is a `tmdb.tv_details` payload; `season` is a `season_details`
+    payload or one entry of the series' `seasons` list, or None for the whole
+    series. Each field prefers the season and falls back to the series:
+
+    - `title` — whole series: `"<series> (TV series)"`. Season:
+      `"<series> — <season name>"`, or the season name alone when it already
+      starts with the series title (case-insensitive). A season with no name
+      is `"Season <n>"`.
+    - `publish_year`, `cover_url` — season's, else series'.
+    - `description` — season overview, else series overview; a blank string
+      counts as absent.
+    - `duration_mins` — the season's (already None unless every episode
+      carries a runtime); always None for a whole series.
+    - `authors` — the series' `creators`.
+
+    Plus `kind` (`"season"` / `"tv"`), `tmdb_id` (always the **series** id)
+    and `season_number` (None for a whole series).
+    """
+    series_title = (_text(series.get("title")) or "").strip()
+    if season is None:
+        return {
+            "kind": "tv",
+            "tmdb_id": series.get("tmdb_id"),
+            "season_number": None,
+            # An unnamed series files no title: a bare "(TV series)" would
+            # read as a real one.
+            "title": f"{series_title}{_SERIES_SUFFIX}" if series_title else "",
+            "description": _text(series.get("description")),
+            "publish_year": series.get("publish_year"),
+            "cover_url": series.get("cover_url"),
+            "duration_mins": None,
+            "authors": series.get("creators"),
+        }
+    number = season.get("season_number")
+    name = _text(season.get("name"))
+    name = name.strip() if name else f"Season {number}"
+    if not series_title or name.casefold().startswith(series_title.casefold()):
+        title = name
+    else:
+        title = f"{series_title} — {name}"
+    return {
+        "kind": "season",
+        "tmdb_id": series.get("tmdb_id"),
+        "season_number": number,
+        "title": title,
+        "description": _text(season.get("description")) or _text(series.get("description")),
+        "publish_year": season.get("publish_year") or series.get("publish_year"),
+        "cover_url": season.get("cover_url") or series.get("cover_url"),
+        "duration_mins": season.get("duration_mins"),
+        "authors": series.get("creators"),
+    }
+
+
+_ROW_KEYS = ("kind", "tmdb_id", "season_number", "title", "description",
+             "publish_year", "cover_url")
+
+
+def tv_rows(series: dict) -> list[dict]:
+    """Pure. Choice-card rows for one `tmdb.tv_details` payload.
+
+    One `kind="season"` row per season, by `season_number` ascending with
+    season 0 (TMDb's "Specials") last, then the `kind="tv"` whole-series row.
+    Each row is `{kind, tmdb_id (series id), season_number, title,
+    description, publish_year, cover_url}`; titles, years and covers are what
+    `tv_fields` would file. A season row's `description` is None (the series'
+    season list carries no overview); the whole-series row's is the series'.
+    """
+    seasons = [s for s in series.get("seasons") or [] if isinstance(s, dict)]
+    seasons.sort(key=lambda s: (s.get("season_number") == 0, s.get("season_number")))
+    rows = []
+    for season in seasons:
+        row = {k: v for k, v in tv_fields(series, season).items() if k in _ROW_KEYS}
+        row["description"] = None
+        rows.append(row)
+    rows.append({k: v for k, v in tv_fields(series, None).items() if k in _ROW_KEYS})
+    return rows
+
+
+def _series_row(show: dict) -> dict:
+    """Pure. A `kind="tv"` card row from one `tmdb.search_tv` entry.
+
+    Titled as `tv_fields` files a whole series, so a row filed from its own
+    posted fields (when the pick route's re-fetch fails) is still not a film.
+    """
+    return {
+        "kind": "tv",
+        "tmdb_id": show.get("tmdb_id"),
+        "season_number": None,
+        "title": f"{(_text(show.get('title')) or '').strip()}{_SERIES_SUFFIX}",
+        "description": show.get("description"),
+        "publish_year": show.get("publish_year"),
+        "cover_url": show.get("cover_url"),
+    }
+
+
+async def _tv_call(name: str, *args, **kwargs) -> provider_result.ProviderResult:
+    """Call `tmdb.<name>` through the module object; an exception is `transport_failed`."""
+    try:
+        return await getattr(tmdb, name)(*args, **kwargs)
+    except Exception:
+        # No exc_info (G76).
+        logger.debug("TMDb %s raised", name)
+        return provider_result.transport_failed("tmdb")
+
+
+async def tv_match(
+    series_title: str,
+    season_number: int | None,
+    complete: bool,
+    client: httpx.AsyncClient,
+    *,
+    api_key: str,
+    raw_title: str,
+) -> FilmMatch:
+    """Match a season-marked disc title to a TMDb series, and maybe a season.
+
+    The TV analogue of `film_ladder`, for a title `upcitemdb.season_marker`
+    recognised. At most three requests: `search_tv(series_title)` for the
+    whole first page, then for one confirmed series `tv_details`, then for a
+    season pick `season_details`.
+
+    Agreement is `title_match.film_title_agrees(row title, series_title)`;
+    when any agreeing series is `film_title_equal`, only those agree (as
+    `select_film`). A series is **confirmed** only when exactly one agrees
+    **and** the search reported `total_pages == 1` — an agreeing series on
+    page 1 of several is unconfirmed (#256), and a search that never reports
+    a page count is unconfirmed too (fail closed, G46).
+
+    - Confirmed → `tv_details`. `complete` → pick the whole series. A
+      `season_number` (never 0) that the series' `seasons` lists →
+      `season_details` → pick the season. Otherwise, or when
+      `season_details` is not `found`, no pick and `choices = tv_rows`.
+      With a pick, `choices` is still `tv_rows`.
+    - Not confirmed (none agree, two or more agree, or more than one page) →
+      no `tv_details` call; `choices` are the search's series as `kind="tv"`
+      rows, agreeing ones first, then the rest in TMDb's order. Never a pick.
+    - The search or `tv_details` not `found` (a `found` with an empty
+      payload is `no_match`, G45) → `FilmMatch(result=<that record>)` with
+      no pick and no choices.
+
+    `pick` is a complete `tv_fields` filing dict (R2: the caller files it
+    with no further request). `result` is the search's record, except when
+    `tv_details` failed. `raw_title` is accepted for symmetry with
+    `film_ladder` and not read. Never raises.
+    """
+    pages: list[int] = []
+    result = await _tv_call(
+        "search_tv", series_title, api_key, client, limit=None,
+        on_total_pages=pages.append,
+    )
+    if not result.found:
+        return FilmMatch(result=result, query=series_title)
+    if not result.payload:
+        return FilmMatch(result=provider_result.no_match("tmdb", status=result.status),
+                         query=series_title)
+
+    shows = [s for s in result.payload if isinstance(s, dict)]
+    agreeing = [s for s in shows if title_match.film_title_agrees(s.get("title"), series_title)]
+    exact = [s for s in agreeing if title_match.film_title_equal(s.get("title"), series_title)]
+    if exact:
+        agreeing = exact
+
+    if len(agreeing) != 1 or pages != [1]:
+        rest = [s for s in shows if not any(s is a for a in agreeing)]
+        return FilmMatch(result=result, choices=[_series_row(s) for s in agreeing + rest],
+                         query=series_title)
+
+    details = await _tv_call("tv_details", agreeing[0].get("tmdb_id"), api_key, client)
+    if not details.found or not isinstance(details.payload, dict):
+        return FilmMatch(result=details, query=series_title)
+    series = details.payload
+    rows = tv_rows(series)
+
+    if complete:
+        return FilmMatch(result=result, pick=tv_fields(series, None), choices=rows,
+                         query=series_title)
+    listed = {s.get("season_number") for s in series.get("seasons") or [] if isinstance(s, dict)}
+    if season_number and season_number in listed:
+        season = await _tv_call(
+            "season_details", series.get("tmdb_id"), season_number, api_key, client)
+        if season.found and isinstance(season.payload, dict):
+            return FilmMatch(result=result, pick=tv_fields(series, season.payload),
+                             choices=rows, query=series_title)
+    return FilmMatch(result=result, choices=rows, query=series_title)
+
+
+async def tv_unmarked_rows(
+    title: str, client: httpx.AsyncClient, *, api_key: str,
+) -> FilmMatch:
+    """Offer TMDb series for a title with no season marker — never pick one.
+
+    One `search_tv(title, limit=10)`. `choices` are its series as `kind="tv"`
+    rows in TMDb's order; `pick` is **always** None, even for one exact match:
+    a film sharing a series' name is the common case ("Fargo"), and the film
+    ladder has already searched films by the time this runs (design § 3,
+    G46). A search that is not a non-empty `found` gives no choices and its
+    own record (an empty `found` is `no_match`, G45). Never raises.
+    """
+    result = await _tv_call("search_tv", title, api_key, client, limit=10)
+    if result.found and not result.payload:
+        result = provider_result.no_match("tmdb", status=result.status)
+    if not result.found:
+        return FilmMatch(result=result, query=title)
+    rows = [_series_row(s) for s in result.payload if isinstance(s, dict)]
+    return FilmMatch(result=result, choices=rows, query=title)
+
+
+async def tv_metadata(
+    kind: str,
+    tmdb_id: int,
+    season_number: int | None,
+    base: dict,
+    client: httpx.AsyncClient,
+    *,
+    api_key: str,
+) -> dict:
+    """The filing fields for a TV row picked on the card (R2's re-fetch).
+
+    `kind="tv"` → `tv_details` → `tv_fields(series, None)`. `kind="season"` →
+    `tv_details` + `season_details(tmdb_id, season_number)` →
+    `tv_fields(series, season)`. `tmdb_id` is the **series** id. An empty field of the
+    details never overwrites the posted row's. Any call that
+    is not `found`, or any other `kind`, returns `base` — the posted row's own
+    fields — unchanged, as `_film_metadata` keeps a film hit's fields. Never
+    raises.
+    """
+    if kind not in ("tv", "season"):
+        return base
+    details = await _tv_call("tv_details", tmdb_id, api_key, client)
+    if not details.found or not isinstance(details.payload, dict):
+        return base
+    if kind == "tv":
+        fields = tv_fields(details.payload, None)
+    else:
+        season = await _tv_call("season_details", tmdb_id, season_number, api_key, client)
+        if not season.found or not isinstance(season.payload, dict):
+            return base
+        fields = tv_fields(details.payload, season.payload)
+    # An empty field never clobbers the posted row's own, as `_film_metadata`.
+    merged = dict(base)
+    for key, value in fields.items():
+        if key in base and value in (None, ""):
+            continue
+        merged[key] = value
+    return merged

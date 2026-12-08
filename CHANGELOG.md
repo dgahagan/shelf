@@ -6,6 +6,56 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.118.0] - 2026-12-08
+
+Shelf looked up every DVD and Blu-ray as a film. A box set of one TV
+season either matched a film with the same name or matched nothing, and
+title search could not find a TV series at all. This release adds TMDb's
+TV series and seasons to scanning and title search. It also stops Shelf
+from filing details from a TMDb answer that describes a different title.
+
+### Added
+
+- **A box whose barcode title names a season is filed as that TV
+  season.** Shelf reads a marker at the end of the title (`Season 1`,
+  `Season Two`, `Complete Second Season`, `Series 3`) and looks up the
+  series on TMDb. It files *Series — Season N* with the season's year,
+  synopsis, poster, the series' creators and, when TMDb lists every
+  episode's runtime, the season's running time. A box titled *The Complete
+  Series* files the whole series as *Name (TV series)*. Requested by
+  [@g4g4](https://github.com/g4g4) in
+  [#276](https://github.com/dgahagan/shelf/issues/276).
+- **Title search lists TV series beside films.** On the Scan page the
+  DVD/Blu-ray results come in two groups, **Films** and **TV series**. Each
+  series has a **Seasons** button that lists its seasons, each with its own
+  **Add**, and a last row that adds the whole series.
+- **The "Which title is it?" card offers TV series and seasons.** When
+  Shelf cannot settle a disc on one title, the card now lists the matching
+  seasons and series as well as films. Each row says whether it is a
+  **Film**, a **TV series** or a **Season**. Shelf Fill offers the same
+  choices.
+
+### Changed
+
+- **A film is never filed for a box whose title names a season.** A
+  season's title often matches a compilation film, so those films are
+  offered on the card instead. A marker must end the title, so *Season of
+  the Witch* is still a film.
+- **A disc whose title names no season still files as a film when one film
+  matches.** Shelf searches TV series for such a title only when no film
+  matches or it has to ask which one. It then adds the series to the card,
+  but never files one by itself: a film and a series often share a name.
+
+### Fixed
+
+- **Shelf no longer files details from a TMDb answer about a different
+  title.** Before, an answer with no usable fields counted as found, so an
+  item could get an empty or wrong record. Shelf now checks that the film,
+  series or season TMDb returned is the one it asked for. If it is not,
+  Shelf ignores that answer, as it does when TMDb does not answer: a film
+  keeps what the search found, without its director and running time.
+  ([#279](https://github.com/dgahagan/shelf/issues/279))
+
 ## [0.117.0] - 2026-12-07
 
 Shelf pushes your reading status to Hardcover, but it did not know which
@@ -7900,6 +7950,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.118.0]: https://github.com/dgahagan/shelf/releases/tag/v0.118.0
 [0.117.0]: https://github.com/dgahagan/shelf/releases/tag/v0.117.0
 [0.116.1]: https://github.com/dgahagan/shelf/releases/tag/v0.116.1
 [0.116.0]: https://github.com/dgahagan/shelf/releases/tag/v0.116.0

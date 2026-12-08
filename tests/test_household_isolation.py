@@ -49,6 +49,8 @@ NOT_WALKED = {
     "/api/synopses/backfill/stream", "/api/covers/bulk-retry/stream",
     "/api/sync/audiobookshelf/stream", "/api/valuate/stream",
     "/api/hardcover/export/stream", "/api/hardcover/import/stream",
+    # An external TMDb id, not a household row: nothing tenant-scoped to leak.
+    "/api/dvds/tv/{tv_id}/seasons",
     "/api/romm/sync/stream", "/api/komga/sync/stream", "/api/export/archive",
 }
 

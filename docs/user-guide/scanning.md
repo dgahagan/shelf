@@ -178,8 +178,14 @@ pre-ISBN books, retro game cartridges, discs with a scuffed UPC:
 - **Books** — Open Library search; pick an edition from the results and add
   it directly. The preferred language set in Settings → Library → Collection
   ranks matching editions first.
-- **Movies** — TMDb title search (needs a TMDb key). A film you add gets its
-  director and runtime too.
+- **Movies and TV** — TMDb title search (needs a TMDb key). Results come in
+  two groups, **Films** and **TV series**. A film you add gets its director
+  and runtime too. A series row has a **Seasons** button instead of **Add**:
+  it opens that series' seasons, each with its own **Add**, and a last row
+  that adds the whole series. A season files as a DVD with the season's year,
+  synopsis and poster; a whole series files as *Name (TV series)*. If TMDb
+  lists no seasons for a series, the panel shows only the whole-series row;
+  it says so only when TMDb has no such series.
 - **Video games** — IGDB title search (needs IGDB credentials); filter by
   platform for "Super Mario Bros." ambiguity. The same goes for scanning:
   choose the platform **before** you scan, and Shelf searches only that
@@ -189,7 +195,9 @@ An empty result box tells you *why* it is empty, in the same words the scan
 card uses: a rejected key, a provider that is rate-limiting us, a provider that
 answered with a server error, or a provider Shelf could not reach at all.
 A movie search that TMDb refused, or whose answer Shelf could not read, shows
-the server-error notice too. "No books found for …" now means only what it
+the server-error notice too. The two groups are separate searches, so a
+failure in one shows its notice in that group and leaves the other's results
+in place. "No books found for …" now means only what it
 says — the provider answered and genuinely had nothing.
 
 An item added from the results takes the [default tags](#default-tags) and
@@ -399,23 +407,52 @@ same title, Shelf asks you which one it is. If TMDb does not answer for that
 page (a rate limit, an error, an answer Shelf cannot read or no connection),
 Shelf asks too, rather than guess.
 
-When Shelf cannot tell which film it is, it files nothing yet. This happens
+**A TV box is looked up as TV.** When the barcode's title ends in a season
+marker — `Season 1`, `Season Two`, `Complete Second Season`, `Series 3` —
+or in `The Complete Series`, Shelf also searches TMDb's TV series for the
+title before the marker. It files the season (or, for *The Complete
+Series*, the whole series) only when exactly one series has that title and
+TMDb's TV results fit on one page. A film the film search found is never
+filed for a marked title: a season box's title often matches a compilation
+film, so those films are offered on the card instead. A marker must end the
+title, so *Season of the Witch* is a film.
+
+A disc whose title names no season is still filed as a film when one film
+matches, and no TV search is made. When no film matches, or Shelf has to ask
+which one, it also searches TMDb's TV series for the title and adds them to
+the card. It never files a series on its own for such a title, even one
+whose name matches exactly: a film and a series often share a name.
+
+When Shelf cannot tell which title it is, it files nothing yet. This happens
 when several films share the title, when TMDb found only films whose titles
 do not match, when the next-page check above finds a second film or TMDb
-does not answer it, and when the films come from the part after a dash. The card lists
-the films, the matching ones first, each with an **Add** button. A long title
-wraps onto more lines, and you can hover over it to see it whole. Choose the
-one in your hand. If none is right, the last button,
+does not answer it, when the films come from the part after a dash, and when
+a season box does not settle on one series and one season. The card asks
+*Which title is barcode …?* and lists the candidates, each with an **Add**
+button. For a season box the TV rows come first — the one matching series'
+seasons and then the whole series, or every series TMDb found when it is not
+clear which — then any films; otherwise the matching films come first, then any
+series. Each row says whether it is a **Film**, a **TV series** or a
+**Season**. A long title wraps onto more lines, and you can hover over it to
+see it whole. Choose the one in your hand. If none is right, the last button,
 **File as "…" without details**, files the disc under its barcode title. The
 item you add keeps the barcode, the location and any tags you set before the
 scan. The list works the same way in Wishlist mode and in
-[Shelf Fill](shelf-fill.md), where the film you choose also gets its place on
-the shelf.
+[Shelf Fill](shelf-fill.md), where the title you choose also gets its place
+on the shelf.
 
 Director and runtime come from a separate TMDb request, made after the film is
 chosen. If that request fails,
 the film is still filed with the title, synopsis, year and cover from the
-search.
+search. A TV season or series files as a DVD, the same type as a film. It is
+titled *Series — Season 1* (or the season's own name when that already
+starts with the series name), or *Name (TV series)* for the whole series,
+so it never collides with a film of the same name. A season's year, synopsis
+and poster are the season's own, falling back to the series' when TMDb has
+none. Its runtime is the sum of its episodes', and only when TMDb gives a
+runtime for every episode; otherwise it is left blank rather than
+undercounted. The series' creators take the director's place. A whole
+series gets no runtime.
 
 A game is matched more strictly, and it is never shortened. Shelf searches
 IGDB for the barcode's title as it stands, and again with the brand, platform

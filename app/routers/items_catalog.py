@@ -21,7 +21,7 @@ from app.auth import require_role
 from app.config import HTTP_TIMEOUT, MEDIA_TYPES, canonical_media_type
 from app.database import get_db, get_game_platforms, get_setting
 from app.routers import items_board_games, items_common, items_film_scan
-from app.services import audnexus, covers, igdb, item_write, openlibrary, restore_report, scan_outcome, tmdb
+from app.services import audnexus, covers, igdb, item_write, openlibrary, restore_report, scan_outcome, title_lookup, tmdb
 from app.services import tags as tags_svc
 from app.services import isbn as isbn_svc
 from app.services import upc as upc_svc
@@ -403,23 +403,61 @@ async def search_dvds(
         tmdb_key = get_setting(db, "tmdb_api_key")
 
     if not tmdb_key:
-        return HTMLResponse(
-            '<p class="text-sm text-shelf-error">TMDb API key not configured. '
-            'Add it in <a href="' + app_config.BASE_PATH + '/settings" class="text-shelf-accent2 underline">Settings</a>.</p>'
-        )
+        return _tmdb_not_configured()
 
+    # Films and TV are separate lookups: a failure of one is that group's
+    # notice and never hides the other (G65).
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         result = await tmdb.search_movies(q.strip(), tmdb_key, client, limit=10)
+        tv_result = await tmdb.search_tv(q.strip(), tmdb_key, client, limit=10)
 
-    results = result.payload or []
-    search_status = scan_outcome.not_found_status(result)
-    search_provider = scan_outcome.provider_label(result)
     return templates.TemplateResponse(
         request, "fragments/dvd_search_results.html",
         {
-            "results": results, "query": q.strip(),
-            "search_status": search_status, "search_provider": search_provider,
+            "results": result.payload or [], "query": q.strip(),
+            "search_status": scan_outcome.not_found_status(result),
+            "search_provider": scan_outcome.provider_label(result),
+            "tv_results": tv_result.payload or [],
+            "tv_status": scan_outcome.not_found_status(tv_result),
+            "tv_provider": scan_outcome.provider_label(tv_result),
         },
+    )
+
+def _tmdb_not_configured() -> HTMLResponse:
+    return HTMLResponse(
+        '<p class="text-sm text-shelf-error">TMDb API key not configured. '
+        'Add it in <a href="' + app_config.BASE_PATH + '/settings" class="text-shelf-accent2 underline">Settings</a>.</p>'
+    )
+
+@router.get("/dvds/tv/{tv_id}/seasons")
+async def tv_seasons(
+    request: Request,
+    tv_id: RowId,
+    _=Depends(require_role("editor")),
+):
+    """One TV series' seasons plus the whole series, as Add rows (HTMX fragment).
+
+    Reuses the title-search row markup (no `query`, no `from_scan`). Always 200:
+    a failure is a notice in the fragment (G145).
+    """
+    with get_db() as db:
+        tmdb_key = get_setting(db, "tmdb_api_key")
+    if not tmdb_key:
+        return _tmdb_not_configured()
+
+    async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
+        result = await tmdb.tv_details(tv_id, tmdb_key, client)
+
+    ctx = {}
+    if result.found:
+        ctx["results"] = title_lookup.tv_rows(result.payload)
+    else:
+        ctx["search_status"] = scan_outcome.not_found_status(result)
+        ctx["search_provider"] = scan_outcome.provider_label(result)
+        # `no_match` has no status arm (G65); say so rather than render nothing.
+        ctx["seasons_missing"] = ctx["search_status"] is None
+    return request.app.state.templates.TemplateResponse(
+        request, "fragments/dvd_search_results.html", ctx,
     )
 
 @router.post("/dvds/add")
@@ -435,6 +473,8 @@ async def add_dvd_from_search(
     mode: str = Form("add"),
     tags: str = Form(""),
     reading_status: str = Form(""),
+    kind: str = Form("movie"),
+    season_number: str = Form(""),
     _=Depends(require_role("editor")),
 ):
     """Add a DVD/Blu-ray to the collection from a TMDb search result.
@@ -448,13 +488,25 @@ async def add_dvd_from_search(
         return await items_film_scan.pick_film(
             request, templates, tmdb_id=tmdb_id, title=title, description=description,
             publish_year=publish_year, cover_url=cover_url, upc=upc, location_id=location_id,
-            mode=mode, tags=tags, reading_status=reading_status)
+            mode=mode, tags=tags, reading_status=reading_status,
+            kind=kind, season_number=season_number)
+
+    kind = items_film_scan.normalise_kind(kind)
+    season = None
+    if kind == "season":
+        season = items_film_scan.parse_season_number(season_number)
+        if season is None:
+            return templates.TemplateResponse(
+                request, "fragments/scan_result.html",
+                {"status": "error", "isbn": "",
+                 "message": i18n.gettext("Choose the season again")},
+            )
 
     authors = duration_mins = None
     if tmdb_id > 0:
         with get_db() as db:
             tmdb_key = get_setting(db, "tmdb_api_key")
-        if tmdb_key:
+        if tmdb_key and kind == "movie":
             async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
                 details = await tmdb.movie_details(tmdb_id, tmdb_key, client)
             if details.found and isinstance(details.payload, dict):
@@ -465,6 +517,22 @@ async def add_dvd_from_search(
                 cover_url = d.get("cover_url") or cover_url
                 authors = d.get("directors")
                 duration_mins = d.get("duration_mins")
+        elif tmdb_key:
+            year_raw = (publish_year or "").strip()
+            base = {
+                "title": (title or "").strip(), "description": description or None,
+                "publish_year": int(year_raw) if year_raw.isdigit() else None,
+                "cover_url": cover_url or None, "authors": None, "duration_mins": None,
+            }
+            async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
+                meta = await title_lookup.tv_metadata(
+                    kind, tmdb_id, season, base, client, api_key=tmdb_key)
+            title = meta.get("title") or title
+            description = meta.get("description") or description
+            publish_year = str(meta.get("publish_year") or publish_year)
+            cover_url = meta.get("cover_url") or cover_url
+            authors = meta.get("authors")
+            duration_mins = meta.get("duration_mins")
 
     title = (title or "").strip()
     if not title:

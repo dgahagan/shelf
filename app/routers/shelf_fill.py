@@ -479,6 +479,8 @@ async def shelf_fill_film_pick(
     upc: str = Form(""),
     tags: str = Form(""),
     reading_status: str = Form(""),
+    kind: str = Form("movie"),
+    season_number: str = Form(""),
     _=Depends(require_role("editor")),
     __=Depends(require_feature("shelf_fill")),
 ):
@@ -494,5 +496,5 @@ async def shelf_fill_film_pick(
         request, request.app.state.templates, tmdb_id=tmdb_id, title=title,
         description=description, publish_year=publish_year, cover_url=cover_url,
         upc=upc, location_id=location_id, mode="add", tags=tags,
-        reading_status=reading_status)
+        reading_status=reading_status, kind=kind, season_number=season_number)
     return _place_and_render(request, response, upc.strip(), location_id)

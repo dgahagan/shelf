@@ -1,24 +1,15 @@
-{# Film candidates: TMDb title-search results, or the choice a scan asks for
-   when no one film's title is the disc's whole title (#252). A scan's choice
+{# Title candidates (films, TV series, seasons): TMDb title-search results, or
+   the choice a scan asks for when no one title is the disc's whole title (#252).
+   Every row posts its `kind` (movie/tv/season; a season row also its
+   `season_number`) so the pick files by kind. A scan's choice
    carries the barcode, location and mode in hidden fields so the pick still
    stores them, posts to `pick_action` (Shelf Fill sends its own), and ends
    with a button that files the cleaned title without details. A title-search
    result syncs location, tags and status from the Scan page. Every `from_scan`
-   addition is whitespace-controlled so the title-search markup is unchanged
-   byte for byte (tests/test_scan_film.py). Every value is escaped; no |safe
+   addition is whitespace-controlled so the title-search markup moves only by
+   the kind label and hidden field (the byte pin in tests/test_scan_film.py). Every value is escaped; no |safe
    (G58). -#}
-{% if results %}
-<div class="space-y-2{{ ' scan-result' if from_scan }}"
-{%- if from_scan %} data-dvd-results data-scan-status="{{ status }}"{% endif %}>
-    {%- if from_scan %}
-    {# G62: the typed-scan toast reads only declared attributes. Nothing is
-       filed yet, so the toast says what to do instead of "Done", and the
-       camera overlays read the badge rather than falling back to "shelved". #}
-    <span class="sr-only" data-scan-error>{{ _('Choose the matching film below') }}</span>
-    <span class="sr-only" data-scan-badge>{{ _('choose film') }}</span>
-    <p class="text-sm text-shelf-muted">{{ _('Which film is barcode %(upc)s?', upc=upc) }}</p>
-    {%- endif %}
-    {% for movie in results %}
+{% macro row(movie, seasons_button=false) -%}
     <div class="bg-shelf-bg rounded-lg border border-shelf-border p-3 flex items-center gap-4">
         {% if movie.cover_url %}
         <img src="{{ movie.cover_url }}" class="w-12 h-16 object-cover rounded-sm shrink-0" alt="">
@@ -26,12 +17,21 @@
         <div class="w-12 h-16 bg-shelf-hover rounded-sm flex items-center justify-center text-shelf-muted text-xs shrink-0">?</div>
         {% endif %}
         <div class="flex-1 min-w-0">
-            <p class="font-medium {{ 'wrap-anywhere' if from_scan else 'truncate' }}"{% if from_scan %} title="{{ movie.title }}"{% endif %}>{{ movie.title }}</p>
+            <p class="font-medium {{ 'wrap-anywhere' if (from_scan or movie.kind in ('tv', 'season')) else 'truncate' }}"{% if from_scan or movie.kind in ('tv', 'season') %} title="{{ movie.title }}"{% endif %}>{{ movie.title }}</p>
             <p class="text-xs text-shelf-muted truncate">
-                {% if movie.publish_year %}{{ movie.publish_year }}{% endif %}
+                {% if movie.kind == 'tv' %}{{ _('TV series') }}{% elif movie.kind == 'season' %}{{ _('Season') }}{% else %}{{ _('Film') }}{% endif %}
+                {% if movie.publish_year %}&middot; {{ movie.publish_year }}{% endif %}
                 {% if movie.description %} &middot; {{ movie.description[:80] }}{% if movie.description|length > 80 %}...{% endif %}{% endif %}
             </p>
         </div>
+        {%- if seasons_button %}
+        <button type="button"
+                hx-get="{{ base_path }}/api/dvds/tv/{{ movie.tmdb_id }}/seasons"
+                hx-target="#tv-seasons-{{ movie.tmdb_id }}" hx-swap="innerHTML"
+                class="px-3 py-1.5 bg-shelf-accent text-white rounded-lg text-xs font-medium hover:bg-shelf-accent2 transition-colors whitespace-nowrap">
+            {{ _('Seasons') }}
+        </button>
+        {%- else %}
         <form hx-post="{{ base_path }}{{ pick_action|default('/api/dvds/add', true) }}" hx-target="{{ 'closest [data-dvd-results]' if from_scan else '#scan-results' }}" hx-swap="{{ 'outerHTML' if from_scan else 'afterbegin' }}"{# base-path: ok — pick_action stays prefix-free (shelf_fill.py passes its own); base_path is prepended outside it #}
               {%- if not from_scan %}
               data-after-request="clear-title-search"{% endif %}>
@@ -40,6 +40,10 @@
             <input type="hidden" name="description" value="{{ movie.description or '' }}">
             <input type="hidden" name="publish_year" value="{{ movie.publish_year or '' }}">
             <input type="hidden" name="cover_url" value="{{ movie.cover_url or '' }}">
+            <input type="hidden" name="kind" value="{{ movie.kind or 'movie' }}">
+            {%- if movie.kind == 'season' %}
+            <input type="hidden" name="season_number" value="{{ movie.season_number }}">
+            {%- endif %}
             {%- if from_scan %}
             <input type="hidden" name="upc" value="{{ upc }}">
             <input type="hidden" name="mode" value="{{ mode }}">
@@ -54,7 +58,25 @@
                 {{ _('Add') }}
             </button>
         </form>
+        {%- endif %}
     </div>
+{%- endmacro -%}
+{%- set catalog = query and not from_scan -%}
+{%- if catalog -%}
+<section data-dvd-group="films"><h3 class="text-sm font-semibold text-shelf-muted mb-2">{{ _('Films') }}</h3>{% endif -%}
+{% if results %}
+<div class="space-y-2{{ ' scan-result' if from_scan }}"
+{%- if from_scan %} data-dvd-results data-scan-status="{{ status }}"{% endif %}>
+    {%- if from_scan %}
+    {# G62: the typed-scan toast reads only declared attributes. Nothing is
+       filed yet, so the toast says what to do instead of "Done", and the
+       camera overlays read the badge rather than falling back to "shelved". #}
+    <span class="sr-only" data-scan-error>{{ _('Choose the matching title below') }}</span>
+    <span class="sr-only" data-scan-badge>{{ _('choose title') }}</span>
+    <p class="text-sm text-shelf-muted">{{ _('Which title is barcode %(upc)s?', upc=upc) }}</p>
+    {%- endif %}
+    {% for movie in results %}
+    {{ row(movie) }}
     {% endfor %}
     {%- if from_scan %}
     {# None of these: file the cleaned title with the barcode and no TMDb id. #}
@@ -74,6 +96,8 @@
 </div>
 {% elif search_status %}
 {% include "fragments/search_status_notice.html" %}
+{% elif seasons_missing %}
+<p class="text-sm text-shelf-muted" data-seasons-missing>{{ _('TMDb has no seasons for this series.') }}</p>
 {% elif query %}
 <p class="text-sm text-shelf-muted">{{ _('No movies found for "%(query)s". Try a different search.', query=query) }}</p>
 <button type="button" data-manual-add
@@ -83,3 +107,24 @@
     {{ _('Add it by hand') }}
 </button>
 {% endif %}
+{%- if catalog %}
+</section>
+<section data-dvd-group="tv" class="mt-4">
+    <h3 class="text-sm font-semibold text-shelf-muted mb-2">{{ _('TV series') }}</h3>
+    {%- if tv_results %}
+    <div class="space-y-2">
+        {%- for s in tv_results %}
+        <div>
+            {{ row(s, true) }}
+            {# Below the row's flex line, so season rows take the full width (320/390). #}
+            <div data-tv-seasons id="tv-seasons-{{ s.tmdb_id }}" class="mt-2 ml-4"></div>
+        </div>
+        {%- endfor %}
+    </div>
+    {%- elif tv_status %}
+    {% with search_status=tv_status, search_provider=tv_provider %}{% include "fragments/search_status_notice.html" %}{% endwith %}
+    {%- else %}
+    <p class="text-sm text-shelf-muted">{{ _('No TV series found for "%(query)s".', query=query) }}</p>
+    {%- endif %}
+</section>
+{%- endif %}

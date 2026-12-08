@@ -12,6 +12,8 @@ autouse `tmdb_details_calls` stub (`tests/conftest.py`). All patched on the
 defining module (G37).
 """
 
+import re
+
 import pytest
 
 from app.services import lists, provider_result, tmdb, upcitemdb
@@ -172,9 +174,9 @@ def test_two_same_titled_films_ask_and_file_nothing(
     # normalises it to the stored key.
     assert f'name="upc" value="{upc_svc.normalize_barcode(DVD_UPC)}"' in resp.text
     assert 'File as "Appleseed" without details' in resp.text
-    assert "data-scan-error>Choose the matching film below</span>" in resp.text
+    assert "data-scan-error>Choose the matching title below</span>" in resp.text
     # R2: the camera overlays read the badge, not "shelved".
-    assert "data-scan-badge>choose film</span>" in resp.text
+    assert "data-scan-badge>choose title</span>" in resp.text
     assert 'hx-post="/api/dvds/add"' in resp.text
     assert "HX-Trigger" not in resp.headers
     assert _item_count(db) == 0
@@ -327,7 +329,8 @@ _MAIN_ONE_RESULT = (
     '        <div class="flex-1 min-w-0">\n'
     '            <p class="font-medium truncate">Alien &amp; Co</p>\n'
     '            <p class="text-xs text-shelf-muted truncate">\n'
-    '                1979\n'
+    '                Film\n'
+    '                &middot; 1979\n'
     '                 &middot; In space.\n'
     '            </p>\n'
     '        </div>\n'
@@ -338,6 +341,7 @@ _MAIN_ONE_RESULT = (
     '            <input type="hidden" name="description" value="In space.">\n'
     '            <input type="hidden" name="publish_year" value="1979">\n'
     '            <input type="hidden" name="cover_url" value="https://image.tmdb.org/t/p/w500/x.jpg">\n'
+    '            <input type="hidden" name="kind" value="movie">\n'
     '            <input type="hidden" name="location_id" class="dvd-loc-sync" value="">\n'
     '            <input type="hidden" name="tags" class="tags-sync" value="">\n'
     '            <input type="hidden" name="reading_status" class="reading-status-sync" value="">\n'
@@ -510,3 +514,360 @@ def test_a_page_2_exact_title_after_a_page_1_subtitle_pick_asks(
     assert _item_count(db) == 0
     assert _scan_log_count(db) == 0
     assert tmdb_details_calls == []
+
+
+# --- #276: a season box routes to TV (plan tmdb-tv-and-identity T6) ---------
+#
+# The TV calls are patched over the autouse `tmdb_tv_calls` recorder
+# (`tests/conftest.py`) on the defining module (G37), and record into it.
+
+GITS_RAW = "Ghost in the Shell: Stand Alone Complex - Season 1 [DVD]"
+GITS_NAME = "Ghost in the Shell: Stand Alone Complex"
+SERIES_POSTER = "https://image.tmdb.org/t/p/w500/series.jpg"
+SEASON_POSTER = "https://image.tmdb.org/t/p/w500/season1.jpg"
+GITS_SERIES = {
+    "tmdb_id": 1095, "title": GITS_NAME, "description": "Section 9.",
+    "publish_year": 2002, "cover_url": SERIES_POSTER, "creators": "Kenji Kamiyama",
+    "seasons": [
+        {"season_number": n, "name": name, "publish_year": year, "cover_url": None,
+         "episode_count": 26}
+        for n, name, year in ((0, "Specials", 2005), (1, "Season 1", 2002), (2, "2nd GIG", 2004))
+    ],
+}
+GITS_SEASON_1 = {"season_number": 1, "name": "Season 1", "description": "The Laughing Man case.",
+                 "publish_year": 2003, "cover_url": SEASON_POSTER, "episode_count": 26,
+                 "duration_mins": 624}
+# The compilation films the reporter's barcode drew from /search/movie. Neither
+# title is the whole cleaned title, so the ladder never picks one.
+LAUGHING_MAN = _film(4400, f"{GITS_NAME} - The Laughing Man", 2005)
+INDIVIDUAL_ELEVEN = _film(4401, f"{GITS_NAME} - Individual Eleven", 2006)
+
+
+def _show(tmdb_id, title, year=2000):
+    return {"kind": "tv", "tmdb_id": tmdb_id, "title": title, "description": "A show.",
+            "publish_year": year, "cover_url": None}
+
+
+def _tv(monkeypatch, calls, *, search, pages=1, details=None, season=None):
+    """Patch the three TV calls; each records into the autouse recorder.
+
+    `search` answers every `search_tv`, and a `found` reports `pages` through
+    `on_total_pages` (`tv_match` fails closed without it). `details` /
+    `season` answer `tv_details` / `season_details` when given.
+    """
+    async def _search_tv(query, api_key, client, limit=10, *, on_total_pages=None):
+        calls.append(("search_tv", (query,)))
+        if search.found and on_total_pages is not None:
+            on_total_pages(pages)
+        return search
+
+    monkeypatch.setattr(tmdb, "search_tv", _search_tv)
+    if details is not None:
+        async def _details_stub(tv_id, api_key, client):
+            calls.append(("tv_details", (tv_id,)))
+            return details
+        monkeypatch.setattr(tmdb, "tv_details", _details_stub)
+    if season is not None:
+        async def _season(tv_id, number, api_key, client):
+            calls.append(("season_details", (tv_id, number)))
+            return season
+        monkeypatch.setattr(tmdb, "season_details", _season)
+
+
+@pytest.fixture
+def cover_urls(monkeypatch):
+    """Record each cover download's URL; download nothing."""
+    from app.services import covers
+
+    urls = []
+
+    async def _download(item_id, url, client):
+        urls.append(url)
+        return None
+
+    monkeypatch.setattr(covers, "_download_to_item", _download)
+    return urls
+
+
+# (a) the reporter's case — and the same box with every film rung missing,
+# where R1 is visible: the ladder's `no_match` must not reach the card.
+@pytest.mark.parametrize("films", [
+    pytest.param(provider_result.found("tmdb", [LAUGHING_MAN, INDIVIDUAL_ELEVEN]), id="compilations"),
+    pytest.param(provider_result.no_match("tmdb"), id="ladder_miss"),
+])
+def test_a_season_box_files_its_tmdb_season(
+    editor_client, db, monkeypatch, stub_upc, search, tmdb_details_calls, tmdb_tv_calls, cover_urls,
+    films
+):
+    stub_upc(GITS_RAW)
+    search(films)
+    _tv(monkeypatch, tmdb_tv_calls,
+        search=provider_result.found("tmdb", [_show(1095, GITS_NAME, 2002)]),
+        details=provider_result.found("tmdb", GITS_SERIES),
+        season=provider_result.found("tmdb", GITS_SEASON_1))
+
+    resp = _scan(editor_client)
+
+    assert resp.status_code == 200
+    assert 'data-scan-status="added"' in resp.text
+    assert "film_choice" not in resp.text
+    assert _item_count(db) == 1
+    row = _row(db)
+    assert row["title"] == f"{GITS_NAME} — Season 1"
+    assert row["publish_year"] == 2003
+    assert row["duration_mins"] == 624
+    assert row["authors"] == "Kenji Kamiyama"
+    assert row["source"] == "tmdb"
+    assert cover_urls == [SEASON_POSTER]
+    assert tmdb_details_calls == []
+    assert tmdb_tv_calls == [("search_tv", (GITS_NAME,)), ("tv_details", (1095,)),
+                             ("season_details", (1095, 1))]
+    # R1: the card projects from the TV record, so no "TMDb found nothing".
+    assert "no TMDb match" not in resp.text
+    assert "HX-Trigger" not in resp.headers
+
+
+# (b)
+def test_a_marked_title_never_files_its_agreeing_film(
+    editor_client, db, stub_upc, search, tmdb_details_calls, tmdb_tv_calls
+):
+    """The reporter's rule: on a season box the film ladder's pick is demoted."""
+    stub_upc("Fargo: Season 1 [DVD]")
+    search(provider_result.found("tmdb", [_film(9011, "Fargo: Season 1", 2014)]))
+
+    resp = _scan(editor_client)
+
+    assert resp.status_code == 200
+    assert 'data-scan-status="film_choice"' in resp.text
+    assert 'name="tmdb_id" value="9011"' in resp.text
+    assert 'name="kind" value="movie"' in resp.text
+    assert _item_count(db) == 0
+    assert _scan_log_count(db) == 0
+    assert tmdb_details_calls == []
+    assert [c[0] for c in tmdb_tv_calls] == ["search_tv"]
+
+
+# (c)
+def test_an_unmarked_pick_asks_tmdb_tv_nothing(
+    editor_client, db, stub_upc, search, tmdb_tv_calls
+):
+    stub_upc("Goodfellas [DVD]")
+    search(provider_result.found("tmdb", [_film(769, "Goodfellas", 1990)]))
+
+    resp = _scan(editor_client)
+
+    assert 'data-scan-status="added"' in resp.text
+    assert _row(db)["title"] == "Goodfellas"
+    assert tmdb_tv_calls == []
+
+
+# (d) — and its "Fargo" shape: a series whose name is the disc's whole title
+# is still only offered (design § 3, G46).
+@pytest.mark.parametrize("raw, films, show", [
+    pytest.param(APPLESEED_RAW, [APPLESEED_1988, APPLESEED_2004], _show(7001, "Appleseed XIII", 2011),
+                 id="appleseed"),
+    pytest.param("Fargo [DVD]", [_film(275, "Fargo", 1996), _film(276, "Fargo", 2003)],
+                 _show(60622, "Fargo", 2014), id="fargo"),
+])
+def test_an_unmarked_doubtful_scan_offers_the_series_too(
+    editor_client, db, monkeypatch, stub_upc, search, tmdb_details_calls, tmdb_tv_calls,
+    raw, films, show
+):
+    stub_upc(raw)
+    search(provider_result.found("tmdb", films))
+    _tv(monkeypatch, tmdb_tv_calls, search=provider_result.found("tmdb", [show]))
+
+    resp = _scan(editor_client)
+
+    assert resp.status_code == 200
+    assert 'data-scan-status="film_choice"' in resp.text
+    ids = re.findall(r'name="tmdb_id" value="(\d+)"', resp.text)
+    kinds = re.findall(r'name="kind" value="(\w+)"', resp.text)
+    # Film rows first, then the series (R3).
+    assert ids == [str(films[0]["tmdb_id"]), str(films[1]["tmdb_id"]), str(show["tmdb_id"])]
+    assert kinds == ["movie", "movie", "tv"]
+    assert f'{show["title"]} (TV series)' in resp.text
+    assert _item_count(db) == 0
+    assert _scan_log_count(db) == 0
+    assert tmdb_details_calls == []
+    assert tmdb_tv_calls == [("search_tv", (upcitemdb.film_queries(raw)[0],))]
+
+
+# (e)
+def test_an_unmarked_ladder_miss_with_a_series_asks(
+    editor_client, db, monkeypatch, stub_upc, search, tmdb_tv_calls
+):
+    stub_upc("Copper Meridian [DVD]")
+    search(provider_result.no_match("tmdb"))
+    _tv(monkeypatch, tmdb_tv_calls,
+        search=provider_result.found("tmdb", [_show(8800, "Copper Meridian", 2019)]))
+
+    resp = _scan(editor_client)
+
+    assert resp.status_code == 200
+    assert 'data-scan-status="film_choice"' in resp.text
+    assert 'name="tmdb_id" value="8800"' in resp.text
+    assert 'name="kind" value="tv"' in resp.text
+    assert 'File as "Copper Meridian" without details' in resp.text
+    assert _item_count(db) == 0
+    assert _scan_log_count(db) == 0
+
+
+# (f)
+def test_an_unmarked_ladder_miss_with_a_failed_tv_search_files_the_title(
+    editor_client, db, monkeypatch, stub_upc, search, tmdb_tv_calls
+):
+    stub_upc("Goodfellas [DVD]")
+    search(provider_result.no_match("tmdb"))
+    _tv(monkeypatch, tmdb_tv_calls, search=provider_result.transport_failed("tmdb", status=503))
+
+    resp = _scan(editor_client)
+
+    assert resp.status_code == 200
+    assert 'data-scan-status="added"' in resp.text
+    # Today's arm: the film ladder's record, not the TV search's (R1).
+    assert "no TMDb match for this barcode" in resp.text
+    assert "TMDb returned an error" not in resp.text
+    row = _row(db)
+    assert (row["title"], row["source"]) == ("Goodfellas", "upc")
+    assert tmdb_tv_calls == [("search_tv", ("Goodfellas",))]
+
+
+@pytest.mark.parametrize("result", [
+    pytest.param(provider_result.rejected("tmdb", status=401), id="rejected"),
+    pytest.param(provider_result.rate_limited("tmdb"), id="rate_limited"),
+    pytest.param(provider_result.transport_failed("tmdb", status=503), id="transport_failed"),
+])
+def test_an_unmarked_failed_ladder_asks_tmdb_tv_nothing(
+    editor_client, db, stub_upc, search, tmdb_tv_calls, result
+):
+    stub_upc("Goodfellas [DVD]")
+    search(result)
+
+    resp = _scan(editor_client)
+
+    assert 'data-scan-status="added"' in resp.text
+    assert (_row(db)["title"], _row(db)["source"]) == ("Goodfellas", "upc")
+    assert tmdb_tv_calls == []
+
+
+@pytest.mark.parametrize("result", [
+    pytest.param(provider_result.rejected("tmdb", status=401), id="rejected"),
+    pytest.param(provider_result.rate_limited("tmdb"), id="rate_limited"),
+    pytest.param(provider_result.transport_failed("tmdb", status=503), id="transport_failed"),
+])
+def test_a_marked_failed_ladder_asks_tmdb_tv_nothing(
+    editor_client, db, stub_upc, search, tmdb_tv_calls, result
+):
+    stub_upc("Fargo: Season 1 [DVD]")
+    search(result)
+
+    resp = _scan(editor_client)
+
+    assert resp.status_code == 200
+    assert _item_count(db) == 1
+    assert tmdb_tv_calls == []
+
+
+# (g)
+def test_a_marked_title_whose_tv_search_failed_still_asks_with_its_film(
+    editor_client, db, monkeypatch, stub_upc, search, tmdb_details_calls, tmdb_tv_calls
+):
+    stub_upc("Fargo: Season 1 [DVD]")
+    search(provider_result.found("tmdb", [_film(9011, "Fargo: Season 1", 2014)]))
+    _tv(monkeypatch, tmdb_tv_calls, search=provider_result.transport_failed("tmdb", status=503))
+
+    resp = _scan(editor_client)
+
+    assert resp.status_code == 200
+    assert 'data-scan-status="film_choice"' in resp.text
+    assert re.findall(r'name="tmdb_id" value="(\d+)"', resp.text) == ["9011"]
+    assert _item_count(db) == 0
+    assert _scan_log_count(db) == 0
+    assert tmdb_details_calls == []
+
+
+# (h) — rev 2 (codex-R7, G36): post what the series row rendered, not a subset.
+def test_a_shelf_fill_series_row_posts_back_and_files_the_series(
+    editor_client, db, monkeypatch, stub_upc, search, tmdb_details_calls, tmdb_tv_calls
+):
+    import html
+
+    from app.services import locations as location_svc
+
+    room = location_svc.create_location(db, "Room")
+    shelf = location_svc.create_location(db, "Shelf 1", parent_id=room)
+    db.commit()
+    stub_upc(APPLESEED_RAW)
+    search(provider_result.found("tmdb", [APPLESEED_1988, APPLESEED_2004]))
+    series = {"tmdb_id": 7001, "title": "Appleseed XIII", "description": "Olympus.",
+              "publish_year": 2011, "cover_url": None, "creators": "Shinji Aramaki",
+              "seasons": [{"season_number": 1, "name": "Season 1", "publish_year": 2011,
+                           "cover_url": None, "episode_count": 13}]}
+    _tv(monkeypatch, tmdb_tv_calls,
+        search=provider_result.found("tmdb", [_show(7001, "Appleseed XIII", 2011)]),
+        details=provider_result.found("tmdb", series))
+
+    card = _scan(editor_client, url="/api/shelf-fill/scan", location_id=shelf)
+
+    assert 'data-scan-status="film_choice"' in card.text
+    assert _item_count(db) == 0
+    forms = re.findall(r'<form hx-post="([^"]+)"[^>]*>(.*?)</form>', card.text, re.DOTALL)
+    rows = [(action, body) for action, body in forms if 'name="kind" value="tv"' in body]
+    assert len(rows) == 1
+    action, body = rows[0]
+    assert action == "/api/shelf-fill/film-pick"
+    fields = {name: html.unescape(value) for name, value in re.findall(
+        r'<input type="hidden" name="([^"]+)"[^>]*?value="([^"]*)"', body)}
+    assert fields["kind"] == "tv" and fields["tmdb_id"] == "7001"
+    assert fields["location_id"] == str(shelf)
+
+    resp = editor_client.post(action, data=fields)
+
+    assert resp.status_code == 200
+    assert 'data-scan-status="moved"' in resp.text
+    row = _row(db)
+    assert row["title"] == "Appleseed XIII (TV series)"
+    assert row["authors"] == "Shinji Aramaki"
+    assert row["source"] == "tmdb"
+    placed = db.execute("SELECT location_id, position_order FROM item_copies WHERE item_id = ?",
+                        (row["id"],)).fetchall()
+    assert [c["location_id"] for c in placed] == [shelf]
+    assert placed[0]["position_order"] is not None
+    assert ("tv_details", (7001,)) in tmdb_tv_calls
+    assert tmdb_details_calls == []
+
+
+def test_a_marked_title_with_no_season_pick_lists_tv_rows_then_films(
+    editor_client, db, monkeypatch, stub_upc, search, tmdb_tv_calls
+):
+    """R3: the series' seasons (0 last), the series, then the ladder's films."""
+    stub_upc(GITS_RAW.replace("Season 1", "Season 5"))
+    search(provider_result.found("tmdb", [LAUGHING_MAN, INDIVIDUAL_ELEVEN]))
+    _tv(monkeypatch, tmdb_tv_calls,
+        search=provider_result.found("tmdb", [_show(1095, GITS_NAME, 2002)]),
+        details=provider_result.found("tmdb", GITS_SERIES))
+
+    resp = _scan(editor_client)
+
+    assert 'data-scan-status="film_choice"' in resp.text
+    assert re.findall(r'name="kind" value="(\w+)"', resp.text) == [
+        "season", "season", "season", "tv", "movie", "movie"]
+    assert re.findall(r'name="season_number" value="(\d+)"', resp.text) == ["1", "2", "0"]
+    assert re.findall(r'name="tmdb_id" value="(\d+)"', resp.text) == [
+        "1095", "1095", "1095", "1095", "4400", "4401"]
+    assert _item_count(db) == 0
+    assert [c[0] for c in tmdb_tv_calls] == ["search_tv", "tv_details"]
+
+
+def test_card_rows_appear_once_per_kind_id_and_season():
+    from app.routers.items_film_scan import _merge_rows
+
+    film = _film(10, "X", 2000)
+    season = {"kind": "season", "tmdb_id": 10, "season_number": 1, "title": "X — Season 1"}
+    series = {"kind": "tv", "tmdb_id": 10, "season_number": None, "title": "X (TV series)"}
+    idless = {"title": "No id"}
+
+    merged = _merge_rows([season, series, film, idless], [dict(film), dict(season), idless])
+
+    assert merged == [season, series, film, idless, idless]

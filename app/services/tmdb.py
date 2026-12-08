@@ -68,6 +68,11 @@ def _search_url() -> str:
     return f"{config.tmdb_url()}/search/movie"
 
 
+def _tv_search_url() -> str:
+    """The TV search endpoint under the current base URL (read at call time)."""
+    return f"{config.tmdb_url()}/search/tv"
+
+
 def image_url(file_path: str, size: str = "w500") -> str:
     """Build a full TMDb image URL from a `file_path` (e.g. `/abc.jpg`) and a
     size token (e.g. `w500`, `original`). `file_path` carries TMDb's leading
@@ -211,6 +216,18 @@ async def search_movies(
         return provider_result.transport_failed("tmdb", status=resp.status_code)
 
 
+def _identified(data, field: str, expected: int) -> bool:
+    """True only when `data` is a dict whose `field` is an int (not a bool) equal to `expected`.
+
+    A detail call answers `found` only for the record it asked for: a 200
+    whose body names another record, or none, is not that record's details.
+    """
+    if not isinstance(data, dict):
+        return False
+    value = data.get(field)
+    return isinstance(value, int) and not isinstance(value, bool) and value == expected
+
+
 async def movie_details(
     tmdb_id: int, api_key: str, client: httpx.AsyncClient,
 ) -> provider_result.ProviderResult:
@@ -226,7 +243,10 @@ async def movie_details(
     `rate_limited`; a 5xx, any other refused query (400, 422) and a parse error are
     `transport_failed` carrying the status (`_refused`); a 404 alone is `no_match`
     (a deleted TMDb id is "no such film"); any exception from the request is
-    `transport_failed`. A failure never stops the
+    `transport_failed`. A 200 is `found` only when the body's `id` is an int
+    equal to the requested `tmdb_id` (`_identified`): an empty body, a body with
+    no `id`, a different or non-int `id`, or a non-dict body is `transport_failed`
+    carrying the 200. The payload's `tmdb_id` is the id the body returned. A failure never stops the
     caller filing the search hit's own fields. Logs nothing: the v3 key rides
     in the query string, so neither URL nor params may reach a log line.
     """
@@ -250,19 +270,238 @@ async def movie_details(
 
     try:
         data = resp.json()
+        if not _identified(data, "id", tmdb_id):
+            return provider_result.transport_failed("tmdb", status=resp.status_code)
         runtime = data.get("runtime")
         duration = runtime if isinstance(runtime, int) and not isinstance(runtime, bool) and 0 < runtime < 10_000 else None
         crew = (data.get("credits") or {}).get("crew") or []
         names = [c["name"] for c in crew if c.get("job") == "Director" and c.get("name")]
         year = (data.get("release_date") or "")[:4]
         return provider_result.found("tmdb", {
-            "tmdb_id": tmdb_id,
+            "tmdb_id": data["id"],
             "title": data.get("title", ""),
             "description": data.get("overview"),
             "publish_year": int(year) if year.isdigit() else None,
             "cover_url": image_url(data["poster_path"]) if data.get("poster_path") else None,
             "duration_mins": duration,
             "directors": ", ".join(names) or None,
+        }, status=resp.status_code)
+    except Exception:
+        return provider_result.transport_failed("tmdb", status=resp.status_code)
+
+
+def _is_int(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _valid_id(value) -> bool:
+    return _is_int(value) and value > 0
+
+
+async def search_tv(
+    query: str, api_key: str, client: httpx.AsyncClient,
+    limit: int | None = 10,
+    *, on_total_pages: Callable[[int], None] | None = None,
+) -> provider_result.ProviderResult:
+    """Search TMDb TV series by title (`provider="tmdb"`); payload is a **list** (G45).
+
+    Each entry is `{kind: "tv", tmdb_id, title (name), description (overview),
+    publish_year (first_air_date), cover_url}`. Entries without a `name` are
+    dropped. `limit=None` returns the whole page unsliced.
+
+    Failure contract, every exit: 401/403 is `rejected`; 429 is `rate_limited`;
+    a dead socket or any exception from the request is `transport_failed`; a 5xx,
+    any other refused query (400, 404, 422 — `_refused`), a body whose `results`
+    is missing or not a list, and any parse error are `transport_failed`
+    carrying the status; a 200 with no usable entry is `no_match`; otherwise
+    `found`. `on_total_pages`, when given, is called once with TMDb's
+    `total_pages` (an int >= 1, else 1), only on a non-empty `found`, inside the
+    parse `try` (a raising callback lands in `transport_failed`). There is no
+    `page` parameter. Logs nothing: the v3 key rides in the query string (G76).
+    """
+    extra_params, headers = _auth(api_key)
+    try:
+        resp = await outbound.fetch(
+            client, "GET",
+            _tv_search_url(),
+            params={"query": query, **extra_params},
+            headers=headers,
+            timeout=10,
+        )
+    except Exception:
+        return provider_result.transport_failed("tmdb")
+
+    classified = provider_result.classify_response("tmdb", resp, auth_statuses=_AUTH_STATUSES)
+    if classified is not None:
+        return _refused(classified)
+
+    try:
+        body = resp.json()
+        results = body["results"]
+        if not isinstance(results, list):
+            raise ValueError("tmdb results is not a list")
+        if limit is not None:
+            results = results[:limit]
+        shows = []
+        for show in results:
+            name = show.get("name")
+            if not isinstance(name, str) or not name.strip():
+                continue
+            if not _valid_id(show.get("id")):
+                # No usable id: neither the seasons panel nor the pick
+                # route's re-fetch can address it.
+                continue
+            year = (show.get("first_air_date") or "")[:4]
+            shows.append({
+                "kind": "tv",
+                "tmdb_id": show.get("id"),
+                "title": name,
+                "description": show.get("overview"),
+                "publish_year": int(year) if year.isdigit() else None,
+                "cover_url": image_url(show["poster_path"]) if show.get("poster_path") else None,
+            })
+        if not shows:
+            return provider_result.no_match("tmdb", status=resp.status_code)
+        if on_total_pages is not None:
+            total = body.get("total_pages")
+            on_total_pages(total if _is_int(total) and total >= 1 else 1)
+        return provider_result.found("tmdb", shows, status=resp.status_code)
+    except Exception:
+        return provider_result.transport_failed("tmdb", status=resp.status_code)
+
+
+async def tv_details(
+    tv_id: int, api_key: str, client: httpx.AsyncClient,
+) -> provider_result.ProviderResult:
+    """Fetch one TV series' details from TMDb `/tv/{id}` (`provider="tmdb"`).
+
+    `found`'s payload is a **dict**: `tmdb_id` (the id the body returned),
+    `title`, `description`, `publish_year` (`first_air_date`), `cover_url`,
+    `creators` (`created_by[].name` joined ", ", else `None`) and `seasons`, a
+    list of `{season_number, name, publish_year (air_date), cover_url,
+    episode_count}` (entries without an int `season_number` skipped, season 0
+    kept; a non-list `seasons` is `[]`).
+
+    Failure contract, every exit: a non-int (or bool) or non-positive `tv_id` is
+    `no_match` with no request made; 401/403 is `rejected`; 429 is
+    `rate_limited`; a 5xx, any other refused query (400, 422) and a parse error
+    are `transport_failed` carrying the status (`_refused`); a 404 alone is
+    `no_match`; an exception from the request is `transport_failed`. A 200 is
+    `found` only when the body's `id` is an int equal to `tv_id` (`_identified`);
+    anything else (`{}`, no id, another id, a string id, a non-dict) is
+    `transport_failed` carrying the 200. Logs nothing: the v3 key rides in the
+    query string (G76).
+    """
+    if not _valid_id(tv_id):
+        return provider_result.no_match("tmdb")
+    extra_params, headers = _auth(api_key)
+    try:
+        resp = await outbound.fetch(
+            client, "GET",
+            f"{config.tmdb_url()}/tv/{tv_id}",
+            params=extra_params,
+            headers=headers,
+            timeout=10,
+        )
+    except Exception:
+        return provider_result.transport_failed("tmdb")
+
+    classified = provider_result.classify_response("tmdb", resp, auth_statuses=_AUTH_STATUSES)
+    if classified is not None:
+        return _refused(classified, miss_statuses=(404,))
+
+    try:
+        data = resp.json()
+        if not _identified(data, "id", tv_id):
+            return provider_result.transport_failed("tmdb", status=resp.status_code)
+        creators = data.get("created_by")
+        names = [c["name"] for c in creators if isinstance(c, dict) and c.get("name")] if isinstance(creators, list) else []
+        raw_seasons = data.get("seasons")
+        seasons = []
+        for season in raw_seasons if isinstance(raw_seasons, list) else []:
+            if (not isinstance(season, dict) or not _is_int(season.get("season_number"))
+                    or season["season_number"] < 0):
+                continue
+            year = (season.get("air_date") or "")[:4]
+            seasons.append({
+                "season_number": season["season_number"],
+                "name": season["name"] if isinstance(season.get("name"), str) else None,
+                "publish_year": int(year) if year.isdigit() else None,
+                "cover_url": image_url(season["poster_path"]) if season.get("poster_path") else None,
+                "episode_count": season.get("episode_count"),
+            })
+        year = (data.get("first_air_date") or "")[:4]
+        return provider_result.found("tmdb", {
+            "tmdb_id": data["id"],
+            "title": data["name"] if isinstance(data.get("name"), str) else "",
+            "description": data.get("overview"),
+            "publish_year": int(year) if year.isdigit() else None,
+            "cover_url": image_url(data["poster_path"]) if data.get("poster_path") else None,
+            "creators": ", ".join(names) or None,
+            "seasons": seasons,
+        }, status=resp.status_code)
+    except Exception:
+        return provider_result.transport_failed("tmdb", status=resp.status_code)
+
+
+async def season_details(
+    tv_id: int, season_number: int, api_key: str, client: httpx.AsyncClient,
+) -> provider_result.ProviderResult:
+    """Fetch one season from TMDb `/tv/{id}/season/{n}` (`provider="tmdb"`).
+
+    `found`'s payload is a **dict**: `season_number`, `name`, `description`,
+    `publish_year` (`air_date`), `cover_url`, `episode_count` (`len(episodes)`
+    when a list, else `None`) and `duration_mins` — the sum of `episodes[].runtime`
+    only when every episode has a positive int runtime under 10_000, else
+    `None` (a partial sum is a wrong number, G46).
+
+    Failure contract, every exit: a bad `tv_id` (as `tv_details`) or a
+    `season_number` that is not an int (or bool) `>= 0` is `no_match` with no
+    request made; 401/403 is `rejected`; 429 is `rate_limited`; a 5xx, any other
+    refused query and a parse error are `transport_failed` carrying the status;
+    a 404 alone is `no_match`; an exception from the request is
+    `transport_failed`. A 200 is `found` only when the body's `season_number`
+    is an int equal to the requested one (`_identified`); anything else is
+    `transport_failed` carrying the 200. Logs nothing (G76).
+    """
+    if not _valid_id(tv_id) or not _is_int(season_number) or season_number < 0:
+        return provider_result.no_match("tmdb")
+    extra_params, headers = _auth(api_key)
+    try:
+        resp = await outbound.fetch(
+            client, "GET",
+            f"{config.tmdb_url()}/tv/{tv_id}/season/{season_number}",
+            params=extra_params,
+            headers=headers,
+            timeout=10,
+        )
+    except Exception:
+        return provider_result.transport_failed("tmdb")
+
+    classified = provider_result.classify_response("tmdb", resp, auth_statuses=_AUTH_STATUSES)
+    if classified is not None:
+        return _refused(classified, miss_statuses=(404,))
+
+    try:
+        data = resp.json()
+        if not _identified(data, "season_number", season_number):
+            return provider_result.transport_failed("tmdb", status=resp.status_code)
+        episodes = data.get("episodes")
+        count = len(episodes) if isinstance(episodes, list) else None
+        duration = None
+        if isinstance(episodes, list) and episodes:
+            runtimes = [e.get("runtime") if isinstance(e, dict) else None for e in episodes]
+            if all(_is_int(r) and 0 < r < 10_000 for r in runtimes):
+                duration = sum(runtimes)
+        year = (data.get("air_date") or "")[:4]
+        return provider_result.found("tmdb", {
+            "season_number": data["season_number"],
+            "name": data["name"] if isinstance(data.get("name"), str) else None,
+            "description": data.get("overview"),
+            "publish_year": int(year) if year.isdigit() else None,
+            "cover_url": image_url(data["poster_path"]) if data.get("poster_path") else None,
+            "episode_count": count,
+            "duration_mins": duration,
         }, status=resp.status_code)
     except Exception:
         return provider_result.transport_failed("tmdb", status=resp.status_code)

@@ -417,3 +417,44 @@ class TestFilmTailRung:
         assert upcitemdb.search_queries(MARIO) == ["Super Mario: Odyssey", "Super Mario"]
         assert upcitemdb.game_title_fields(MARIO, None) == ("Super Mario: Odyssey", "Super Mario: Odyssey")
         assert upcitemdb.game_title_fields(MARIO, "Nintendo") == ("Super Mario: Odyssey", "Super Mario: Odyssey")
+
+
+class TestSeasonMarker:
+    """#276: an end-of-title season marker names the series and the season."""
+
+    @pytest.mark.parametrize(
+        ("cleaned", "expected"),
+        [
+            ("GitS: SAC - Season 1", ("GitS: SAC", 1, False)),
+            ("Firefly: The Complete Series", ("Firefly", None, True)),
+            ("Firefly Complete Series", ("Firefly", None, True)),
+            ("X: Complete Second Season", ("X", 2, False)),
+            ("X: The Complete First Season", ("X", 1, False)),
+            ("X - Series 3", ("X", 3, False)),
+            ("X Season Two", ("X", 2, False)),
+            ("X - 3rd Season", ("X", 3, False)),
+            ("X - season 12", ("X", 12, False)),
+            ("X, Twentieth Season", ("X", 20, False)),
+            ("Fight Club", None),
+            ("Season 1", None),
+            ("Complete Series", None),
+            ("The Complete First Season", None),
+            ("Season of the Witch", None),
+            ("Season 1 of Something", None),
+            # A non-empty prefix: only the `\s*$` anchor refuses these, since
+            # the empty-head guard absorbs the index-0 cases above (G108).
+            ("X: Season 1 of Something", None),
+            ("X: Complete Series Guide", None),
+            ("", None),
+        ],
+    )
+    def test_marker_table(self, cleaned, expected):
+        assert upcitemdb.season_marker(cleaned) == expected
+
+    def test_reporters_title_through_film_queries(self):
+        raw = "Ghost in the Shell: Stand Alone Complex - Season 1 [DVD]"
+        assert upcitemdb.season_marker(upcitemdb.film_queries(raw)[0]) == (
+            "Ghost in the Shell: Stand Alone Complex",
+            1,
+            False,
+        )

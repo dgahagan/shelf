@@ -1724,7 +1724,7 @@ one rendered it, so a resolution inside Shelf Fill keeps its shelf position. A
 publisher prefix the module does not recognise is not intercepted at all.
 
 UPCs go to **UPC Item DB** (`services/upcitemdb.py`) for a retail product,
-then TMDb (film), IGDB (game) or MusicBrainz (music). The endpoint is
+then TMDb (film or TV), IGDB (game) or MusicBrainz (music). The endpoint is
 `config.upc_lookup_url()`, read at call time and overridable with `SHELF_UPC_LOOKUP_URL`; pacing is keyed
 on the URL's *host*, so an override to a local address is unpaced by design.
 The E2E suite exercises this leg against a local stub rather than the live
@@ -1974,6 +1974,78 @@ dedupes on the barcode like any scan; from Shelf Fill it posts to `POST
 /api/shelf-fill/film-pick`, which calls the same function and then places the
 item, so the pick keeps its shelf position. `/api/dvds/add` with no barcode
 (the title search) also stores director and runtime from `movie_details`.
+
+**The TV branch (#276).** A TV season or series files as a `dvd` item through
+the same `file_film` funnel; there is no TV media type and no schema change.
+`tmdb.py` adds `search_tv` (`/search/tv`, a list payload, `total_pages` through
+the same `on_total_pages` callback), `tv_details` (`/tv/{id}`, with the
+creators and the season list) and `season_details` (`/tv/{id}/season/{n}`,
+whose `duration_mins` is the sum of the episodes' runtimes only when every
+episode has one — a partial sum is a wrong number, `G46`). The film ladder
+always runs first; what follows depends on the title:
+
+- **A season marker.** `upcitemdb.season_marker` reads an end-of-title
+  marker off `queries[0]` (`Season 1`, `Season Two`, `Complete Second Season`,
+  `Series 3`, `The Complete Series`; *Season of the Witch* has none, because
+  the marker must end the title). `title_lookup.tv_match` then makes at most
+  three requests: `search_tv` for the series title's whole first page; for a
+  **confirmed** series, `tv_details`; for a season pick, `season_details`. A
+  series is confirmed only when exactly one result agrees
+  (`film_title_agrees`, narrowed by `film_title_equal` as `select_film` does)
+  **and** the search reported `total_pages == 1`; a search that never reports
+  a page count is unconfirmed (fail closed). A confirmed series picks the
+  whole series for *The Complete Series*, or the marked season when the
+  series lists it (season 0, TMDb's Specials, is never a marker's pick). A TV
+  pick files with no further request, and the card projects from the TV
+  search's record. With no TV pick **the film ladder's pick is demoted to a
+  choice**: on a marked title only a TV pick files, since a season box's
+  title often agrees with a compilation film. The card lists the TV rows (the
+  series' seasons and then the whole series when confirmed, else every
+  series found, agreeing ones first), then the ladder's films.
+- **No marker.** A film pick files exactly as before, with no TV request.
+  Only a ladder that ended with choices, or whose every rung missed
+  (`no_match`), asks one `title_lookup.tv_unmarked_rows` (`search_tv`, ten
+  results), and its series join the card after the films as **choice-only**
+  rows — never a pick, even for one exact match, because a film sharing a
+  series' name is the common case. A failed ladder (`rejected`,
+  `rate_limited`, `transport_failed`) asks no TV search: the same key would
+  fail the same way.
+
+Card rows are merged by `(kind, tmdb_id, season_number)` once each
+(`items_film_scan._merge_rows`; a film row has no `kind` and counts as
+`movie`). A TV record that is not `found` never replaces the ladder's record
+and never hides a film row. Every row posts its `kind` (`movie`, `tv`,
+`season`) and a season row its `season_number`; `pick_film` and
+`/api/dvds/add` dispatch on it — `movie` re-fetches `movie_details`, `tv` and
+`season` re-fetch through `title_lookup.tv_metadata` (`tv_details`, plus
+`season_details` for a season), and any failure files the posted row's own
+fields. An unknown `kind` (an old cached page) files as a film; a `season`
+row without a usable number answers *Choose the season again* and files
+nothing. `title_lookup.tv_fields` builds the filing dict: a season is titled
+`<series> — <season name>` (the season name alone when it already starts
+with the series title), a whole series `<series> (TV series)`. That suffix is
+load-bearing: the no-barcode Catalog duplicate guard keys on title plus
+media type, and the bare series name would collide with a same-named film.
+Year, synopsis and poster prefer the season and fall back to the series;
+`authors` is the series' creators; a whole series has no `duration_mins`.
+
+Title search (`GET /api/dvds/search`) runs `search_movies` and `search_tv` as
+two separate lookups and renders them as a **Films** group and a **TV
+series** group, each with its own status notice, so a failure of one never
+hides the other. A series row carries a **Seasons** button instead of
+**Add**; it fetches `GET /api/dvds/tv/{id}/seasons`, which answers one
+`tv_details` as `title_lookup.tv_rows` — one row per season, by number with
+season 0 last, then the whole series — reusing the same row markup. A miss
+there says *TMDb has no seasons for this series.*; a failure is the usual
+notice; the route always answers 200.
+
+**The detail-call identity invariant.** `movie_details`, `tv_details` and
+`season_details` answer `found` only when the body names the record that was
+requested: the body's `id` (a season's `season_number`) must be an int, not a
+bool, equal to the requested one (`tmdb._identified`). An empty body, a body
+with no id, another id, a string id or a non-dict body is `transport_failed`
+carrying the 200, so a misrouted or cached answer for another record is never
+filed under this one. The payload's id is the one the body returned.
 Seller condition wording (`Sealed`, `Brand New`, `Still Sealed`, `Factory
 Sealed`, and `**starred**` emphasis) is in `upcitemdb.clean_title`'s noise
 list, so it never reaches a rung; bare `New` is not, or it would eat *New
@@ -2019,7 +2091,9 @@ Open Library / Google Books), recording that edition's ISBN and language
 with the cover.
 
 The **picker is a separate, human-driven path** and dispatches on the item's
-media type (`covers.search_covers`): `dvd` → TMDb's poster set for the film,
+media type (`covers.search_covers`): `dvd` → TMDb's poster set for the film
+(films only: a TV season or series searches `search_movies` by its filed title
+too, so it finds a film's posters or none — TV posters are not searched),
 `video_game` → IGDB cover art and artwork, and everything else — including an
 unrecognised `media_type`, which the schema does not constrain — → book cover
 search over Google Books and Open Library. The book search asks both sources
@@ -2192,8 +2266,8 @@ Every metadata client answers with a `ProviderResult`
 value: one of `found`, `no_match`, `no_credential`, `rejected`, `rate_limited`
 or `transport_failed`, carrying the provider that answered and the HTTP
 status where there is one. This is not only the ISBN and UPC *lookups*: the
-three catalog **search** functions (`openlibrary.search_books`,
-`tmdb.search_movies`, `igdb.search_games`), `igdb.search_game_art` and
+four catalog **search** functions (`openlibrary.search_books`,
+`tmdb.search_movies`, `tmdb.search_tv`, `igdb.search_games`), `igdb.search_game_art` and
 `covers.search_covers` answer the same type, with a **list** payload rather
 than a dict (G45 — the outer type is uniform, the inner one is not). IGDB's
 search leg classifies 401/403 through its own `_SEARCH_AUTH_STATUSES`, which
@@ -3412,12 +3486,16 @@ music scan in E2E asks the stub rather than MusicBrainz or Cover Art Archive.
 Both serial paths answer404, so a977 scan in E2E degrades to the manual-title
 card rather than reaching either provider. Dedicated tests use synthetic local
 journal envelopes for success and verify dispatch under a URL prefix too.
-`SHELF_TMDB_URL` is in that block as well, and the stub answers TMDb's search
-and movie-details paths from recorded fixtures with invented titles and no
-posters. No shared E2E server has a TMDb key (`TMDB_API_KEY` is cleared from
+`SHELF_TMDB_URL` is in that block as well, and the stub answers TMDb's film
+search and movie-details paths, and its TV search, series and season paths
+(`/search/tv`, `/tv/{id}`, `/tv/{id}/season/{n}`; one invented series whose
+every body's `id` or `season_number` matches its path, per the identity
+invariant), from recorded fixtures with invented titles and no posters. An
+unknown search query answers an empty result page. No shared E2E server has a TMDb key (`TMDB_API_KEY` is cleared from
 the inherited environment), so every other DVD scan stays credential-gated;
 `tests/e2e/test_scan_film.py` boots its own server with a key to drive the
-film scan against the stub. IGDB needs no equivalent: it is credential-gated
+film scan, a season box's scan and the title search's **Seasons** panel
+against the stub. IGDB needs no equivalent: it is credential-gated
 and skips cleanly when no credentials are configured.
 
 **The `live` marker and `tests/contract/`.** A test that really does call a

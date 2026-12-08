@@ -5395,6 +5395,13 @@ python -m pytest tests/test_copies_live_contract.py -q
   - **The scenario lacked the state.** Pointing `_retire_kids_book`'s twin
     lookup at `items_live` passed, because the suite had a trashed *kids row*
     and no trashed *twin* — the one case the physical read exists for (G107).
+  - **A parse guard absorbs an identity check.** `feat/tmdb-tv-and-identity`
+    T1/T2 (`a9038a71`, `f8795d27`): with `_identified` removed from
+    `tmdb.movie_details` / `tv_details`, the `{}`, no-`id` and list-body pins
+    stayed green — the payload then reads `data["id"]`, and the parse
+    `except` turns the `KeyError` into the same `transport_failed`. Only the
+    other-id and string-id pins depend on the check; record the mutation that
+    way, not as "five pins red".
 - **And a mutation that reds for the wrong reason proves nothing either.**
   Deleting the `NULLIF`s from the same step's `UPDATE` left
   `SET media_type = 'book', WHERE id = ?` — a syntax error — and reddened 11
@@ -7844,6 +7851,37 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Verify:** `grep -n '_NOT_IMPORTED = ' app/services/archive_plan.py` lists
   every provider-account id column in `PERSONAL_ITEM_COLUMNS`.
 - **Status:** documented.
+
+## G215 — When a new route's path parameter is an external provider's id, not a household row
+
+- **Rule:** classify the route in `tests/test_household_isolation.py` in the
+  same task: a path parameter outside `PARAM_KIND` fails
+  `test_every_route_is_classified`, and `_fill` raises `KeyError` on it. An id
+  that names a record at a provider (a TMDb series id) has no household to
+  isolate, so the route goes in `NOT_WALKED` with a one-line reason — it is
+  never added to `PARAM_KIND`, which would make the walker invent a row for it.
+- **Why:** the census is written for row ids (`RowId` path params are almost
+  always household rows), so a correct provider-id route reads as an
+  unclassified hole and turns the gate red after the code is done.
+- **Evidence:** `feat/tmdb-tv-and-identity`, 2026-12-08 — plan-review codex R4;
+  `GET /api/dvds/tv/{tv_id}/seasons` added to `NOT_WALKED` in `2fcca2cb`.
+- **Verify:** `grep -n "dvds/tv/{tv_id}/seasons" tests/test_household_isolation.py`
+- **Status:** documented.
+
+## G216 — When an E2E test types into an input whose htmx trigger is `keyup`
+
+- **Rule:** type with `locator.press_sequentially(...)`, not `page.fill(...)`.
+  `fill` sets the value and fires `input`, but no `keyup`, so a debounced
+  `hx-trigger="keyup changed delay:…"` search never sends and the test times
+  out waiting for results that were never asked for.
+- **Why:** the failure reads as a slow or broken route, not as a test that
+  never triggered it.
+- **Evidence:** `feat/tmdb-tv-and-identity` T8 `ad5e25b8`
+  (`tests/e2e/test_scan_film.py::test_catalog_seasons_expand_and_add`, the DVD
+  title search); the same pattern in `tests/e2e/test_busy_controls.py:143`.
+- **Verify:** `grep -rn "press_sequentially" tests/e2e/test_scan_film.py`
+- **Status:** documented. Lint candidate: flag `.fill(` on a selector whose
+  template element carries a `keyup` trigger.
 
 ## Graveyard
 

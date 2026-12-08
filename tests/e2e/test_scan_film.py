@@ -145,3 +145,63 @@ def test_rescanning_the_picked_disc_is_a_duplicate_and_files_nothing_new(live_se
     expect(card).to_have_attribute("data-scan-status", "duplicate", timeout=20_000)
     assert _rows(live_server, RESCAN_BARCODE) == before
     assert_page_clean(film_page)
+
+
+SEASON_BARCODE = "444444444448"     # "Lantern Tide Station - Season 1 [DVD]": one series, a season marker
+
+
+def test_a_season_box_files_its_season(live_server, film_page, upc_stub):
+    card = _scan(film_page, live_server, SEASON_BARCODE)
+
+    expect(card).to_have_attribute("data-scan-status", "added", timeout=20_000)
+    expect(card).to_contain_text("Lantern Tide Station")
+    expect(card).to_contain_text("Season 1")
+    assert "/tmdb/tv/930001/season/1" in _tmdb_paths(upc_stub, "/tmdb/tv/"), upc_stub["requests"]
+
+    rows = _rows(live_server, SEASON_BARCODE)
+    assert [(r[1], r[2]) for r in rows] == [("Lantern Tide Station — Season 1", "dvd")]
+    assert_page_clean(film_page)
+
+
+def test_catalog_seasons_expand_and_add(live_server, film_page):
+    page = film_page
+    page.goto(f"{live_server['url']}/scan")
+    page.wait_for_load_state("networkidle")
+    page.select_option("#media-type", "dvd")
+    with page.expect_response(lambda r: r.url.split("?")[0].endswith("/api/title-search")):
+        page.locator("#title-search-input").press_sequentially("Lantern Tide Station")
+    group = page.locator("[data-dvd-group='tv']")
+    expect(group.locator("p.font-medium", has_text="Lantern Tide Station")).to_be_visible(timeout=10_000)
+    expect(page.locator(".htmx-added")).to_have_count(0)  # htmx has bound the swapped-in button (G189)
+
+    with page.expect_response(lambda r: r.url.split("?")[0].endswith("/seasons")):
+        group.get_by_role("button", name="Seasons").click()
+    seasons = group.locator("[data-tv-seasons]")
+    season_two = seasons.locator("div.flex", has=page.locator("p.font-medium", has_text="Season 2")).first
+    expect(season_two).to_be_visible(timeout=10_000)
+    expect(page.locator(".htmx-added")).to_have_count(0)  # G189
+
+    # No season row runs past the viewport at phone widths (codex-R8).
+    for width in (320, 390):
+        page.set_viewport_size({"width": width, "height": 800})
+        rows = seasons.locator("div.flex.items-center")
+        assert rows.count() >= 3
+        for i in range(rows.count()):
+            box = rows.nth(i).bounding_box()
+            assert box and box["x"] >= 0 and box["x"] + box["width"] <= width, (width, i, box)
+    page.set_viewport_size({"width": 1280, "height": 800})
+
+    with page.expect_response(lambda r: r.url.split("?")[0].endswith("/api/dvds/add")):
+        season_two.get_by_role("button", name="Add").click()
+    added = page.locator(".scan-result[data-scan-status='added']").first
+    expect(added).to_be_visible(timeout=10_000)
+    expect(added).to_contain_text("Lantern Tide Station")
+
+    conn = sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
+    try:
+        titles = [r[0] for r in conn.execute(
+            "SELECT title FROM items WHERE title = ? AND media_type = 'dvd'", ("Lantern Tide Station — Season 2",))]
+    finally:
+        conn.close()
+    assert titles == ["Lantern Tide Station — Season 2"]
+    assert_page_clean(page)

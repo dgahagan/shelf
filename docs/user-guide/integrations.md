@@ -183,7 +183,10 @@ copy Client ID and generate a Client Secret → paste both.
 [themoviedb.org](https://www.themoviedb.org) — free API key.
 
 **Adds:** film metadata and posters from UPC scans, movie title search, and
-the title lookup a Photo Intake row typed DVD runs when you confirm it.
+the title lookup a Photo Intake row typed DVD runs when you confirm it. The
+same key also serves TV series and season metadata: a season box's scan, the
+TV series offered on a disc's choice card, and the **TV series** group and
+**Seasons** list in title search. Nothing extra to set up.
 
 **Setup:** TMDb account → Settings → API → request access → paste **either**
 credential the API page shows: the 32-character **API Key (v3 auth)** or the

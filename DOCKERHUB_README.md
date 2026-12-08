@@ -115,7 +115,7 @@ key material.
 - **Camera barcode scanning** on mobile — tap to scan ISBNs and UPCs, on iPhone and iPad as well as Android (EAN-13, EAN-8, UPC-A, UPC-E, and Code 128 copy labels). Also available from an item's edit form, for correcting a single wrong ISBN
 - **USB/Bluetooth scanner support** — works with any scanner that sends Enter after the barcode
 - **Photo intake** — bulk-add from a photo of your shelves; a vision model (Anthropic API, any OpenAI-compatible endpoint, or fully local Ollama) reads the spines and you confirm before import. Rows typed DVD or Video Game are looked up on TMDb or IGDB at confirm, on an exact title match
-- **Title search** — search Open Library, TMDb, IGDB, or BoardGameGeek by title when you don't have a barcode
+- **Title search** — search Open Library, TMDb (movies and TV, with each series' seasons), IGDB, or BoardGameGeek by title when you don't have a barcode
 - **Add by hand** — a title is the only field required, for anything no lookup can find: a self-published book, a burned CD, a niche import, something you made yourself. Every media type, no barcode needed, and reachable from Home, from an empty title search, from a mistyped barcode, and from any item's page
 - **Cascading metadata lookup** — Open Library, Hardcover, Google Books, and more, with national libraries consulted first for German, French, Italian, Dutch, Portuguese, Polish, Hungarian and Chinese-language ISBNs; audiobook covers and details by ASIN from Audnexus
 - **Cover art pipeline** — automatically fetches covers from multiple sources, with manual upload or a pasted image URL as a fallback, plus a cover review queue for everything the automatic sweep cannot reach (discs, games, music) with a remembered "not available" verdict
@@ -194,7 +194,7 @@ Shelf works fully out of the box with no API keys. These optional integrations a
 | [Komga](https://komga.org) | Sync a self-hosted Komga server's digital comics and manga | Yes |
 | [BoardGameGeek](https://boardgamegeek.com) | Board game metadata and box art — on barcode scan (with [GameUPC](https://gameupc.com)), title search and cover search | Yes |
 | [Discogs](https://www.discogs.com/settings/developers) | Pick the exact pressing of a Music item | Yes |
-| [TMDb](https://www.themoviedb.org) | DVD/Blu-ray metadata — from UPC barcodes, title search, and Photo Intake confirm | Yes |
+| [TMDb](https://www.themoviedb.org) | DVD/Blu-ray metadata for films, TV series and seasons — from UPC barcodes and title search; films also on Photo Intake confirm | Yes |
 | [ISBNdb](https://isbndb.com) | Collection valuation with market prices; wishlist price alerts | Paid |
 | [Anthropic](https://console.anthropic.com) | Photo Intake spine recognition (best accuracy) | Pay-per-use |
 | [OpenAI-compatible](https://platform.openai.com) | Photo Intake via any OpenAI Chat Completions endpoint (OpenAI, OpenRouter, vLLM, LM Studio…) | Pay-per-use / free |

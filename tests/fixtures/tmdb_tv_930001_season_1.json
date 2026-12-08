@@ -1,0 +1,12 @@
+{
+  "id": 930001,
+  "season_number": 1,
+  "name": "Season 1",
+  "overview": "An invented season 1.",
+  "air_date": "2011-09-14",
+  "poster_path": null,
+  "episodes": [
+    {"episode_number": 1, "name": "First Light", "runtime": 44},
+    {"episode_number": 2, "name": "Slack Water", "runtime": 46}
+  ]
+}

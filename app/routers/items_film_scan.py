@@ -17,6 +17,19 @@ left is everything that files a film, or a type that files like one:
    (`fragments/dvd_search_results.html` with `from_scan`) and files nothing
    (#252). A failure is a `ProviderResult`, never a raise (G47); the card
    carries it as a state, and the copy lives in the template (G58).
+   **TV (#276).** The ladder always runs first. A title that
+   `upcitemdb.season_marker` recognises ("… - Season 1", "The Complete
+   Series") then goes to `title_lookup.tv_match`: its pick (a season or the
+   whole series) is filed as is, and the card projects from the TV search's
+   record. With no TV pick the film pick is **demoted**: the card lists the TV
+   rows, then the ladder's films, each `(kind, tmdb_id, season_number)` once.
+   An unmarked title never files a series (a film sharing a series' name is
+   the common case, G46): only a ladder that ends with choices or misses
+   outright asks `title_lookup.tv_unmarked_rows`, whose series join the card
+   after the films. A ladder that failed (`rejected`, `rate_limited`,
+   `transport_failed`) asks no TV search on an unmarked title. A TV record
+   that is not `found` never replaces the ladder's record and never hides a
+   film row.
 4. **The media-type guard and the filed card** (`file_film`). The
    media_type-keyed duplicate check runs under the write lock beside the
    insert, so a rival scan that committed during the lookup gets the
@@ -99,14 +112,42 @@ async def scan_film(request: Request, templates, *, upc_norm: str, upc_key: str,
                     "TMDb rejected the configured key for UPC %s — filing title only",
                     upc_norm,
                 )
-            if match.pick is not None:
+            marker = upcitemdb.season_marker(queries[0])
+            choices: list[dict] = []
+            if marker is not None and tmdb_result.outcome not in (
+                    "rejected", "rate_limited", "transport_failed"):
+                # A failed ladder asks nothing more (as the unmarked branch).
+                # A season box (#276). The ladder's films stay legitimate card
+                # rows, but its pick is demoted: on a marked title only a TV
+                # pick files. `tv.pick` is the complete filing dict (R2), so
+                # no `_film_metadata`; the card projects from the TV search's
+                # record (R1). A TV record that is not `found` changes nothing.
+                series, number, complete = marker
+                tv = await title_lookup.tv_match(
+                    series, number, complete, client, api_key=tmdb_key,
+                    raw_title=(product or {}).get("title") or "",
+                )
+                if tv.pick is not None:
+                    metadata = tv.pick
+                    tmdb_result = tv.result
+                else:
+                    # `match.choices` already leads with the ladder's pick.
+                    choices = _merge_rows(tv.choices, match.choices)
+            elif match.pick is not None:
+                # An unmarked pick files exactly as before, with no TV request.
                 metadata = await _film_metadata(match.pick, tmdb_key, client)
-            elif match.choices:
-                # Doubtful: TMDb answered, but not with exactly one film whose
-                # title is this disc's whole title. Ask; never file `[0]`
-                # (G74, G46). Nothing is filed, so nothing is logged (G65).
+            elif match.choices or tmdb_result.outcome == "no_match":
+                # Doubtful or missed: offer TMDb's series too, choice-only
+                # (design § 3, G46). A failed ladder asks nothing more: the
+                # same key would fail the same way.
+                tv = await title_lookup.tv_unmarked_rows(queries[0], client, api_key=tmdb_key)
+                choices = _merge_rows(match.choices, tv.choices)
+            if choices:
+                # Doubtful: TMDb answered, but not with exactly one title that
+                # is this disc's. Ask; never file `[0]` (G74, G46). Nothing is
+                # filed, so nothing is logged (G65).
                 return _choice_card(
-                    request, templates, upc_norm=upc_norm, choices=match.choices,
+                    request, templates, upc_norm=upc_norm, choices=choices,
                     fallback_title=queries[0], location_id=location_id, mode=mode,
                 )
 
@@ -266,9 +307,22 @@ async def file_film(request: Request, templates, *, metadata: dict, source: str,
     return resp
 
 
+def normalise_kind(kind: str | None) -> str:
+    """A card row's kind; anything unknown (an old cached page) files a film."""
+    kind = (kind or "").strip()
+    return kind if kind in ("tv", "season") else "movie"
+
+
+def parse_season_number(raw: str | None) -> int | None:
+    """A season row's number, or None when absent or not a non-negative integer."""
+    raw = (raw or "").strip()
+    return int(raw) if raw.isascii() and raw.isdigit() else None
+
+
 async def pick_film(request: Request, templates, *, tmdb_id: int, title: str, description: str,
                     publish_year: str, cover_url: str, upc: str, location_id: int | None,
-                    mode: str, tags: str, reading_status: str):
+                    mode: str, tags: str, reading_status: str,
+                    kind: str = "movie", season_number: str = ""):
     """File the film a choice card's Add button named, with the card's barcode.
 
     Shared by `POST /api/dvds/add` (a scan with a barcode) and Shelf Fill's
@@ -292,12 +346,22 @@ async def pick_film(request: Request, templates, *, tmdb_id: int, title: str, de
         "publish_year": int(year_raw) if year_raw.isdigit() else None,
         "cover_url": cover_url or None, "authors": None, "duration_mins": None,
     }
+    kind = normalise_kind(kind)
+    season = None
+    if kind == "season":
+        season = parse_season_number(season_number)
+        if season is None:
+            return error(i18n.gettext("Choose the season again"))
     with get_db() as db:
         tmdb_key = get_setting(db, "tmdb_api_key")
     if tmdb_id > 0 and tmdb_key:
         async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
-            metadata = await _film_metadata(
-                {"tmdb_id": tmdb_id, **metadata}, tmdb_key, client)
+            if kind == "movie":
+                metadata = await _film_metadata(
+                    {"tmdb_id": tmdb_id, **metadata}, tmdb_key, client)
+            else:
+                metadata = await title_lookup.tv_metadata(
+                    kind, tmdb_id, season, metadata, client, api_key=tmdb_key)
     if not (metadata["title"] or "").strip():
         return error(i18n.gettext("Title is required"))
     try:
@@ -332,6 +396,24 @@ async def _film_metadata(pick: dict, tmdb_key: str, client: httpx.AsyncClient) -
         metadata["authors"] = d.get("directors")
         metadata["duration_mins"] = d.get("duration_mins")
     return metadata
+
+
+def _merge_rows(first: list[dict], second: list[dict]) -> list[dict]:
+    """Pure. `first`, then `second`, each `(kind, tmdb_id, season_number)` once (R3).
+
+    A film row carries no `kind` and counts as `movie`. A row with no
+    `tmdb_id` is always kept: two id-less rows are never the same title.
+    """
+    seen = set()
+    merged = []
+    for row in [*first, *second]:
+        if row.get("tmdb_id") is not None:
+            key = (normalise_kind(row.get("kind")), row.get("tmdb_id"), row.get("season_number"))
+            if key in seen:
+                continue
+            seen.add(key)
+        merged.append(row)
+    return merged
 
 
 def _choice_card(request: Request, templates, *, upc_norm: str, choices: list[dict],

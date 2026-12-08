@@ -160,7 +160,7 @@ msgstr "eBook"
 msgid "Magazine"
 msgstr "Rivista"
 
-#: app/config.py:20 app/routers/items_catalog.py:558
+#: app/config.py:20 app/routers/items_catalog.py:626
 msgid "DVD / Blu-ray"
 msgstr "DVD / Blu-ray"
 
@@ -885,7 +885,7 @@ msgstr ""
 msgid "No change — your saved token is kept"
 msgstr ""
 
-#: app/routers/account.py:140 app/routers/hardcover.py:39
+#: app/routers/account.py:140 app/routers/hardcover.py:51
 msgid "No token provided"
 msgstr "Nessun token indicato"
 
@@ -1069,9 +1069,9 @@ msgid "User deleted"
 msgstr "Utente eliminato"
 
 #: app/routers/borrow_requests.py:83 app/routers/checkouts.py:202
-#: app/routers/hardcover.py:252 app/routers/item_copies.py:176
-#: app/routers/item_copies.py:233 app/routers/items.py:1465
-#: app/routers/items_catalog.py:579 app/routers/items_scan_modes.py:104
+#: app/routers/hardcover.py:264 app/routers/item_copies.py:176
+#: app/routers/item_copies.py:233 app/routers/items.py:1437
+#: app/routers/items_catalog.py:647 app/routers/items_scan_modes.py:104
 #: app/routers/related_media.py:45 app/routers/related_media.py:81
 #: app/routers/related_media.py:104 app/routers/related_media.py:121
 #: app/routers/scan_copy.py:56 app/routers/tags.py:121 app/routers/tags.py:137
@@ -1110,46 +1110,46 @@ msgstr "Prestito già chiuso"
 msgid "You can only release your own claim."
 msgstr ""
 
-#: app/routers/hardcover.py:85
+#: app/routers/hardcover.py:97
 msgid "Title required"
 msgstr "Il titolo è obbligatorio"
 
-#: app/routers/hardcover.py:194 app/templates/fragments/scan_result.html:255
+#: app/routers/hardcover.py:206 app/templates/fragments/scan_result.html:255
 msgid "Added to wishlist"
 msgstr "Aggiunto alla lista desideri"
 
-#: app/routers/hardcover.py:196
+#: app/routers/hardcover.py:208
 msgid "Already in your library"
 msgstr "Già nella tua biblioteca"
 
-#: app/routers/hardcover.py:221 app/routers/sync.py:338
+#: app/routers/hardcover.py:233 app/routers/sync.py:338
 msgid "Invalid sync interval"
 msgstr "Intervallo di sincronizzazione non valido"
 
-#: app/routers/hardcover.py:240 app/routers/hardcover.py:288
-#: app/routers/hardcover.py:408
+#: app/routers/hardcover.py:252 app/routers/hardcover.py:300
+#: app/routers/hardcover.py:430
 #: app/templates/fragments/settings/hardcover_connect.html:10
 msgid "Connect your Hardcover account"
 msgstr ""
 
-#: app/routers/hardcover.py:247 app/routers/hardcover.py:312
-#: app/routers/hardcover.py:434
+#: app/routers/hardcover.py:259 app/routers/hardcover.py:325
+#: app/routers/hardcover.py:457
 msgid "Could not get Hardcover user ID"
 msgstr "Impossibile ottenere l'ID utente di Hardcover"
 
-#: app/routers/hardcover.py:318 app/routers/hardcover.py:448
+#: app/routers/hardcover.py:332 app/routers/hardcover.py:472
 msgid "Could not read your Hardcover library"
 msgstr ""
 
-#: app/routers/hardcover.py:335
+#: app/routers/hardcover.py:350
 msgid "Your Hardcover account changed during the export — start it again"
 msgstr ""
 
-#: app/routers/hardcover.py:383
+#: app/routers/hardcover.py:405
 msgid "Export failed — check server logs"
 msgstr "Esportazione non riuscita: controlla i log del server"
 
-#: app/routers/hardcover.py:503
+#: app/routers/hardcover.py:537
 msgid "Import failed — check server logs"
 msgstr "Importazione non riuscita: controlla i log del server"
 
@@ -1244,7 +1244,7 @@ msgid "Network error during lookup — check connectivity"
 msgstr "Errore di rete durante la ricerca: controlla la connessione"
 
 #: app/routers/items.py:588 app/routers/items_board_games.py:286
-#: app/routers/items_common.py:586 app/routers/items_film_scan.py:125
+#: app/routers/items_common.py:586 app/routers/items_film_scan.py:164
 #: app/routers/items_music_scan.py:194
 msgid "Not found — add manually below"
 msgstr "Non trovato: aggiungilo a mano qui sotto"
@@ -1254,12 +1254,12 @@ msgctxt "tag"
 msgid "Unresolved"
 msgstr ""
 
-#: app/routers/items.py:681 app/routers/items_catalog.py:473
-#: app/routers/items_film_scan.py:302
+#: app/routers/items.py:681 app/routers/items_catalog.py:541
+#: app/routers/items_film_scan.py:364
 msgid "Title is required"
 msgstr "Il titolo è obbligatorio"
 
-#: app/routers/items.py:721 app/routers/items_catalog.py:481
+#: app/routers/items.py:721 app/routers/items_catalog.py:549
 msgid "Invalid publish year"
 msgstr "Anno di pubblicazione non valido"
 
@@ -1306,15 +1306,15 @@ msgstr "Non puoi unire elementi se entrambi sono in prestito: %(titles)s. Prima 
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "Impossibile unire \"%(title)s\" (#%(id)s): %(reason)s"
 
-#: app/routers/items.py:1479
+#: app/routers/items.py:1451
 msgid "No synopsis found"
 msgstr "Nessuna sinossi trovata"
 
-#: app/routers/items.py:1535
+#: app/routers/items.py:1507
 msgid "Synopsis backfill failed — check server logs"
 msgstr "Recupero delle sinossi non riuscito: controlla i log del server"
 
-#: app/routers/items.py:1598
+#: app/routers/items.py:1570
 msgid "Both Client ID and Client Secret are required"
 msgstr "Servono sia il Client ID sia il Client Secret"
 
@@ -1359,33 +1359,37 @@ msgstr "Tipo di media non riconosciuto: scegline uno e riprova"
 msgid "Could not fetch metadata for this ISBN"
 msgstr "Impossibile recuperare i dati per questo ISBN"
 
-#: app/routers/items_catalog.py:588
+#: app/routers/items_catalog.py:502 app/routers/items_film_scan.py:352
+msgid "Choose the season again"
+msgstr ""
+
+#: app/routers/items_catalog.py:656
 msgid "This item has no ASIN to look up."
 msgstr "Questo elemento non ha un ASIN da cercare."
 
-#: app/routers/items_catalog.py:596
+#: app/routers/items_catalog.py:664
 #, python-format
 msgid "Not in the Audible catalogue for the %(region)s marketplace. Check Settings → Library → Audible marketplace."
 msgstr "Non è nel catalogo Audible del marketplace %(region)s. Controlla Impostazioni → Biblioteca → Marketplace Audible."
 
-#: app/routers/items_catalog.py:601
+#: app/routers/items_catalog.py:669
 msgid "The Audible catalogue is rate-limiting requests. Try again in a minute."
 msgstr "Il catalogo Audible sta limitando le richieste. Riprova tra un minuto."
 
-#: app/routers/items_catalog.py:604
+#: app/routers/items_catalog.py:672
 msgid "Could not reach the Audible catalogue (Audnexus)."
 msgstr "Impossibile raggiungere il catalogo Audible (Audnexus)."
 
-#: app/routers/items_catalog.py:609
+#: app/routers/items_catalog.py:677
 msgid "Nothing to fill — every detail Audible has is already set."
 msgstr "Niente da compilare: tutti i dettagli che Audible conosce sono già impostati."
 
-#: app/routers/items_catalog.py:615
+#: app/routers/items_catalog.py:683
 #, python-format
 msgid "Audible's details could not be saved: %(error)s"
 msgstr "Impossibile salvare i dettagli di Audible: %(error)s"
 
-#: app/routers/items_catalog.py:617
+#: app/routers/items_catalog.py:685
 #, python-format
 msgid "Filled %(count)s field from Audible: %(fields)s."
 msgid_plural "Filled %(count)s fields from Audible: %(fields)s."
@@ -1997,7 +2001,7 @@ msgstr "Scrivi o scansiona un codice a barre"
 msgid "Shelf could not save its place on the shelf."
 msgstr ""
 
-#: app/routers/shelf_fill.py:492
+#: app/routers/shelf_fill.py:494
 msgid "Scan the disc's barcode again"
 msgstr ""
 
@@ -4677,7 +4681,7 @@ msgstr "Tag predefiniti, es. Ricettario; Autografato"
 #: app/templates/fragments/audit_report.html:118
 #: app/templates/fragments/board_game_search_results.html:48
 #: app/templates/fragments/book_search_results.html:31
-#: app/templates/fragments/dvd_search_results.html:54
+#: app/templates/fragments/dvd_search_results.html:58
 #: app/templates/fragments/game_search_results.html:31
 #: app/templates/fragments/music_scan_choices.html:30
 #: app/templates/fragments/settings/library.html:178
@@ -5927,8 +5931,8 @@ msgid "For cartridges or games without a barcode — search IGDB by name and pla
 msgstr "Per cartucce o giochi senza codice a barre: cerca su IGDB per nome e piattaforma."
 
 #: app/templates/scan.html:237
-msgid "Search TMDb for movies by title."
-msgstr "Cerca film su TMDb per titolo."
+msgid "Search TMDb for movies and TV series by title."
+msgstr ""
 
 #: app/templates/scan.html:238
 msgid "Search BoardGameGeek for board games by title."
@@ -6618,7 +6622,7 @@ msgstr "Nessun gioco da tavolo trovato. Prova un altro titolo."
 
 #: app/templates/fragments/board_game_search_results.html:63
 #: app/templates/fragments/book_search_results.html:48
-#: app/templates/fragments/dvd_search_results.html:83
+#: app/templates/fragments/dvd_search_results.html:107
 #: app/templates/fragments/game_search_results.html:45
 #: app/templates/fragments/scan_result.html:105
 #: app/templates/fragments/scan_result.html:306
@@ -6733,28 +6737,58 @@ msgstr "Carica"
 msgid "Remove cover"
 msgstr "Rimuovi copertina"
 
-#: app/templates/fragments/dvd_search_results.html:17
-msgid "Choose the matching film below"
+#: app/templates/fragments/dvd_search_results.html:22
+#: app/templates/fragments/dvd_search_results.html:113
+msgid "TV series"
 msgstr ""
 
-#: app/templates/fragments/dvd_search_results.html:18
-msgid "choose film"
+#: app/templates/fragments/dvd_search_results.html:22
+msgid "Season"
 msgstr ""
 
-#: app/templates/fragments/dvd_search_results.html:19
+#: app/templates/fragments/dvd_search_results.html:22
+msgid "Film"
+msgstr ""
+
+#: app/templates/fragments/dvd_search_results.html:32
+msgid "Seasons"
+msgstr ""
+
+#: app/templates/fragments/dvd_search_results.html:66
+msgid "Films"
+msgstr ""
+
+#: app/templates/fragments/dvd_search_results.html:74
+msgid "Choose the matching title below"
+msgstr ""
+
+#: app/templates/fragments/dvd_search_results.html:75
+msgid "choose title"
+msgstr ""
+
+#: app/templates/fragments/dvd_search_results.html:76
 #, python-format
-msgid "Which film is barcode %(upc)s?"
+msgid "Which title is barcode %(upc)s?"
 msgstr ""
 
-#: app/templates/fragments/dvd_search_results.html:70
+#: app/templates/fragments/dvd_search_results.html:92
 #, python-format
 msgid "File as \"%(title)s\" without details"
 msgstr ""
 
-#: app/templates/fragments/dvd_search_results.html:78
+#: app/templates/fragments/dvd_search_results.html:100
+msgid "TMDb has no seasons for this series."
+msgstr ""
+
+#: app/templates/fragments/dvd_search_results.html:102
 #, python-format
 msgid "No movies found for \"%(query)s\". Try a different search."
 msgstr "Nessun film trovato per \"%(query)s\". Prova una ricerca diversa."
+
+#: app/templates/fragments/dvd_search_results.html:127
+#, python-format
+msgid "No TV series found for \"%(query)s\"."
+msgstr ""
 
 #: app/templates/fragments/game_search_results.html:40
 msgid "No games found. Try a different title or remove the platform filter."

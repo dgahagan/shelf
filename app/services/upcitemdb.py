@@ -192,6 +192,61 @@ def film_queries(raw: str) -> list[str]:
     return ladder
 
 
+_NUMBER_WORDS = (
+    "one two three four five six seven eight nine ten eleven twelve thirteen "
+    "fourteen fifteen sixteen seventeen eighteen nineteen twenty"
+).split()
+_ORDINAL_WORDS = (
+    "first second third fourth fifth sixth seventh eighth ninth tenth eleventh "
+    "twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth "
+    "nineteenth twentieth"
+).split()
+_SEASON_MARKER = re.compile(
+    r"(?<!\w)(?:the\s+)?(?:complete\s+)?(?:"
+    r"(?:season|series)\s+(?P<num>\d+|" + "|".join(_NUMBER_WORDS) + r")"
+    r"|(?P<ord>\d+(?:st|nd|rd|th)|" + "|".join(_ORDINAL_WORDS) + r")\s+season"
+    r")\s*$"
+    r"|(?<!\w)(?:the\s+)?(?P<all>complete\s+series)\s*$",
+    re.IGNORECASE,
+)
+_TITLE_TRAILER = re.compile(r"(?:\s+|^)(?:the|complete)\s*$", re.IGNORECASE)
+
+
+def season_marker(cleaned: str) -> tuple[str, int | None, bool] | None:
+    """Find an end-of-title season marker in a **cleaned** film title.
+
+    Returns `(series_title, season_number, complete)`: `("GitS: SAC", 1, False)`
+    for "GitS: SAC - Season 1", `("Firefly", None, True)` for "Firefly: The
+    Complete Series", `None` when there is no marker, when it is not at the end
+    ("Season of the Witch"), or when no series title is left ("Season 1" is no
+    title to search, G46).
+    """
+    text = (cleaned or "").strip()
+    match = _SEASON_MARKER.search(text)
+    if not match:
+        return None
+    head = text[: match.start()].strip(_EDGE_PUNCT)
+    while True:
+        trimmed = _TITLE_TRAILER.sub("", head).strip(_EDGE_PUNCT)
+        if trimmed == head:
+            break
+        head = trimmed
+    if not head:
+        return None
+    if match.group("all"):
+        return head, None, True
+    raw = (match.group("num") or match.group("ord")).lower()
+    if raw.isdigit():
+        number = int(raw)
+    elif raw[0].isdigit():
+        number = int(raw[:-2])
+    elif raw in _NUMBER_WORDS:
+        number = _NUMBER_WORDS.index(raw) + 1
+    else:
+        number = _ORDINAL_WORDS.index(raw) + 1
+    return head, number, False
+
+
 # Console names, anywhere in a title. Ported verbatim from the probe's PLAT.
 _GAME_PLATFORM_WORDS = re.compile(
     r"(?<!\w)(?:nintendo\s*(?:switch|wii u|wii|3ds|ds)?|playstation\s*\d?|ps\s?[1-5]"

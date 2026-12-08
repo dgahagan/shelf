@@ -19,7 +19,7 @@ its home.
   |---|---|---|
   | Audiobooks with an ASIN | the Audible edition's own cover first, by ASIN, then everything books search | `Audible · ASIN match` for the Audible tile; the rest as for books |
   | Books, ebooks, audiobooks, comics | Google Books and Open Library — the exact ISBN edition first, followed by the other editions of the same work Open Library knows; title matches only when neither source has that edition | by source and match (`Open Library · ISBN match`, `Google Books · Check edition`); another edition's tile reads `Open Library · Check edition` with a second line giving its year, publisher and (when known) language, e.g. `1965 · Chilton Book Company` |
-  | DVDs and Blu-rays | the film's poster set on TMDb | by language (`TMDb · EN`) — the same film's posters differ mostly by language |
+  | DVDs and Blu-rays | the film's poster set on TMDb — films only, so a TV season or series gets the posters of a film found by its title, or none; use **Upload** or **Use image from URL** for those | by language (`TMDb · EN`) — the same film's posters differ mostly by language |
   | Video games | IGDB cover art **and** key artwork, as separate tiles | by game and kind (`IGDB · Portal · cover`) |
 
   For **books and comics**, the default search uses the item's stored ISBN
@@ -481,8 +481,17 @@ multi-platform title may need the platform set by hand afterwards.
 
 ## DVDs / Blu-rays
 
-Looked up through TMDb — title, year, poster — either by UPC scan or from a
-[Photo Intake](photo-intake.md) row you typed DVD, matched by title when you
-confirm. The intake path takes an exact title match only and marks the row
-**declined** rather than file a confidently wrong film. Shelf doesn't
-distinguish DVD from Blu-ray — it's one type; use a tag if you care.
+Looked up through TMDb — title, year, poster — either by UPC scan, by title
+search on the Scan page, or from a [Photo Intake](photo-intake.md) row you
+typed DVD, matched by title when you confirm. The intake path takes an exact
+title match only and marks the row **declined** rather than file a
+confidently wrong film. Shelf doesn't distinguish DVD from Blu-ray — it's one
+type; use a tag if you care.
+
+A TV season or a whole TV series on disc is a DVD too; there is no separate
+type. A scan of a box whose title names a season files that season, and
+title search lists TV series beside films, with a **Seasons** button on each
+series (see [Scanning](scanning.md#title-search-no-barcode)). A season is
+titled *Series — Season 1*, a whole series *Name (TV series)*, and the
+series' creators are stored where a film's director goes. Photo Intake looks
+up films only.

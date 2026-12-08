@@ -107,6 +107,25 @@ async def test_unparseable_body_is_transport_failed(fake_fetch):
     assert r.status == 200
 
 
+@pytest.mark.parametrize("body", [
+    {},
+    {k: v for k, v in DETAILS.items() if k != "id"},
+    {**DETAILS, "id": 604},
+    {**DETAILS, "id": "603"},
+    [DETAILS],
+], ids=["empty", "no-id", "other-id", "string-id", "list"])
+async def test_body_not_naming_the_requested_record_is_transport_failed(fake_fetch, body):
+    r = await _details(fake_fetch, StubResponse(200, body))
+    assert r.outcome == "transport_failed"
+    assert r.status == 200
+
+
+async def test_matching_id_is_found_and_reported(fake_fetch):
+    r = await _details(fake_fetch)
+    assert r.outcome == "found"
+    assert r.payload["tmdb_id"] == 603
+
+
 @pytest.mark.parametrize("bad", [0, -1, "603", None, True, 1.5])
 async def test_bad_id_makes_no_request(fake_fetch, bad):
     r = await real_movie_details(bad, V3_KEY, object())

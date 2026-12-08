@@ -240,13 +240,17 @@ time:
   looked up on MusicBrainz, on **Auto** too. See
   [Scanning → Media types](user-guide/scanning.md#media-types).
 - **"no TMDb match for this barcode."** — nothing to fix. The provider
-  genuinely has no record for that title; **Find cover** or **Edit** it by
-  hand. A card that lists films and asks which one is in your hand is not
-  an error. TMDb found films, but Shelf could not be sure which one is the
-  disc. Several films may share the title, maybe on TMDb's next page of
-  results. TMDb may not have answered for that next page. Or the listing
-  put a publisher first (`Mill Creek - Fight Club`), and the films are for the
-  part after the dash. Nothing is filed until you choose one, or choose
+  genuinely has no record for that title, as a film or as a TV series;
+  **Find cover** or **Edit** it by hand. A card that lists films, TV series
+  or seasons and asks which one is in your hand is not an error. TMDb found
+  candidates, but Shelf could not be sure which one is the disc. Several
+  films may share the title, maybe on TMDb's next page of results. TMDb may
+  not have answered for that next page. The listing may have put a publisher
+  first (`Mill Creek - Fight Club`), and the films are for the part after the
+  dash. A film and a TV series may share the name, and Shelf never files a
+  series for a title that names no season. Or the box names a season, and
+  TMDb has more than one series by that name, or no such season. Nothing is
+  filed until you choose one, or choose
   **File as "…" without details** (see
   [Scanning → Media types](user-guide/scanning.md#media-types)).
 
@@ -304,6 +308,11 @@ usually means one of three things:
   platform returns nothing — and typing a different query does not lift the
   filter, because the platform comes from the item, not the search box. Clear
   or correct the platform with **Edit** if the search should be wider.
+
+For a TV season or series the picker searches TMDb's *films* by the item's
+title, so it finds nothing, or a film's posters. It does not search TV
+posters. Use **Upload** or **Use image from URL** instead; a season filed
+from a scan or from title search usually has its poster already.
 
 For a book the picker is unchanged: it always combines the item's stored
 author with your query, so a wrong author on the record finds nothing whatever
