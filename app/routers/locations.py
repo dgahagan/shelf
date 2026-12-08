@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, Form
 from fastapi.responses import RedirectResponse
 
+from app.row_ids import RowId
 from app.auth import require_role
 from app.database import get_db
 from app.services import item_copies
@@ -44,7 +45,7 @@ async def create_location(
 
 @router.post("/{location_id}/update")
 async def update_location(
-    location_id: int,
+    location_id: RowId,
     name: str = Form(...),
     sort_order: int = Form(0),
     parent_id: int | None = Form(None),
@@ -71,7 +72,7 @@ async def update_location(
 
 
 @router.post("/{location_id}/delete")
-async def delete_location(location_id: int):
+async def delete_location(location_id: RowId):
     try:
         with get_db() as db:
             # Keep Shelf's long-standing system cascade explicit at the route

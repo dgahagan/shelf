@@ -1,0 +1,28 @@
+{# The Gift ideas page's two sections: the live wishlist and the claims whose
+   item left it. Expects `items` and `gone` (app.services.gifts.wishlist/gone)
+   and `me`. Both containers always render, so an out-of-band reply has
+   something to replace; `gift_oob` adds hx-swap-oob to both. The page and the
+   gone-row Release reply render this one markup. #}
+<div id="gift-live-section"{% if gift_oob %} hx-swap-oob="true"{% endif %}>
+    {% if items %}
+    <ul data-testid="gift-list" class="divide-y divide-shelf-border bg-shelf-card border border-shelf-border rounded-xl">
+        {% for item in items %}
+        {% include "fragments/gift_row.html" %}
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-sm text-shelf-muted" data-testid="gift-empty">{{ _('Nothing on the wishlist right now.') }}</p>
+    {% endif %}
+</div>
+<div id="gift-gone-section"{% if gift_oob %} hx-swap-oob="true"{% endif %}>
+    {% if gone %}
+    <section class="mt-8" data-testid="gift-gone">
+        <h2 class="text-lg font-semibold mb-2">{{ _('No longer on the wishlist') }}</h2>
+        <ul class="divide-y divide-shelf-border bg-shelf-card border border-shelf-border rounded-xl">
+            {% for g in gone %}
+            {% include "fragments/gift_gone_row.html" %}
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+</div>

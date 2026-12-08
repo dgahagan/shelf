@@ -20,17 +20,17 @@ msgstr ""
 msgid "Title"
 msgstr "Titolo"
 
-#: app/browse_columns.py:63 app/browse_filters.py:358 app/config.py:188
+#: app/browse_columns.py:63 app/browse_filters.py:352 app/config.py:188
 #: app/templates/valuation_report.html:80
 msgid "Author"
 msgstr "Autore"
 
-#: app/browse_columns.py:64 app/browse_filters.py:344
+#: app/browse_columns.py:64 app/browse_filters.py:338
 #: app/templates/valuation_report.html:82
 msgid "Type"
 msgstr "Tipo"
 
-#: app/browse_columns.py:65 app/browse_filters.py:348
+#: app/browse_columns.py:65 app/browse_filters.py:342
 #: app/templates/fragments/item_copy_edit.html:37
 #: app/templates/fragments/labels_scope.html:12
 #: app/templates/fragments/manual_add_form.html:160
@@ -39,12 +39,12 @@ msgstr "Tipo"
 msgid "Location"
 msgstr "Posizione"
 
-#: app/browse_columns.py:66 app/browse_filters.py:350
+#: app/browse_columns.py:66 app/browse_filters.py:344
 #: app/templates/item_detail.html:255 app/templates/item_edit.html:147
 msgid "Status"
 msgstr "Stato"
 
-#: app/browse_columns.py:67 app/browse_filters.py:351
+#: app/browse_columns.py:67 app/browse_filters.py:345
 msgid "Rating"
 msgstr ""
 
@@ -79,7 +79,7 @@ msgstr "Anno"
 msgid "Pages"
 msgstr "Pagine"
 
-#: app/browse_columns.py:73 app/browse_filters.py:359
+#: app/browse_columns.py:73 app/browse_filters.py:353
 #: app/templates/account.html:32 app/templates/browse.html:65
 #: app/templates/item_edit.html:132
 msgid "Language"
@@ -105,42 +105,42 @@ msgstr "ISBN/UPC"
 msgid "Tags"
 msgstr "Tag"
 
-#: app/browse_filters.py:56
+#: app/browse_filters.py:52
 msgid "Choose distinct known media types, without combining single and multiple type filters."
 msgstr ""
 
-#: app/browse_filters.py:343 app/templates/browse.html:415
+#: app/browse_filters.py:337 app/templates/browse.html:415
 #: app/templates/fragments/periodical_scan_result.html:29
 #: app/templates/logs.html:32 app/templates/series.html:25
 msgid "Search"
 msgstr "Ricerca"
 
-#: app/browse_filters.py:345
+#: app/browse_filters.py:339
 msgid "Types"
 msgstr ""
 
-#: app/browse_filters.py:346 app/templates/fragments/item_copy_edit.html:67
+#: app/browse_filters.py:340 app/templates/fragments/item_copy_edit.html:67
 msgid "Source"
 msgstr "Origine"
 
-#: app/browse_filters.py:347
+#: app/browse_filters.py:341
 #: app/templates/fragments/romm_platform_filter.html:3
 msgid "RomM platform"
 msgstr ""
 
-#: app/browse_filters.py:349
+#: app/browse_filters.py:343
 msgid "Sort"
 msgstr "Ordinamento"
 
-#: app/browse_filters.py:354 app/templates/browse.html:83
+#: app/browse_filters.py:348 app/templates/browse.html:83
 msgid "Tag"
 msgstr "Tag"
 
-#: app/browse_filters.py:361
+#: app/browse_filters.py:355
 msgid "Players"
 msgstr "Giocatori"
 
-#: app/browse_filters.py:362
+#: app/browse_filters.py:356
 msgid "Play time"
 msgstr "Durata"
 
@@ -160,7 +160,7 @@ msgstr "eBook"
 msgid "Magazine"
 msgstr "Rivista"
 
-#: app/config.py:20 app/routers/items_catalog.py:557
+#: app/config.py:20 app/routers/items_catalog.py:558
 msgid "DVD / Blu-ray"
 msgstr "DVD / Blu-ray"
 
@@ -188,7 +188,7 @@ msgstr "Fumetto / Graphic novel"
 msgid "Manga"
 msgstr "Manga"
 
-#: app/config.py:27 app/routers/items_catalog.py:187
+#: app/config.py:27 app/routers/items_catalog.py:188
 #: app/routers/items_common.py:704
 msgid "Video Game"
 msgstr "Videogioco"
@@ -754,6 +754,18 @@ msgstr "Applicare %(profile)s comunque?"
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s è disattivato su questo Shelf."
 
+#: app/main.py:1142 app/routers/cover_review.py:255
+#: app/routers/cover_review_actions.py:71
+#: app/routers/cover_review_actions.py:126
+#: app/routers/cover_review_actions.py:226 app/routers/items.py:907
+#: app/routers/items.py:1265 app/routers/items.py:1363
+#: app/routers/items_covers.py:181 app/routers/items_covers.py:242
+#: app/routers/items_covers.py:280 app/routers/items_covers.py:312
+#: app/routers/items_covers.py:361 app/routers/items_rating.py:55
+#: app/routers/items_rating.py:68 app/routers/share.py:50
+msgid "Not found"
+msgstr "Non trovato"
+
 #: app/nav.py:46
 msgid "Explore"
 msgstr "Esplora"
@@ -873,7 +885,7 @@ msgstr ""
 msgid "No change — your saved token is kept"
 msgstr ""
 
-#: app/routers/account.py:140 app/routers/hardcover.py:47
+#: app/routers/account.py:140 app/routers/hardcover.py:39
 msgid "No token provided"
 msgstr "Nessun token indicato"
 
@@ -891,10 +903,10 @@ msgid "Notification settings saved"
 msgstr ""
 
 #: app/routers/account.py:195 app/routers/account.py:200
-#: app/routers/komga.py:50 app/routers/komga.py:52 app/routers/komga.py:71
-#: app/routers/komga.py:73 app/routers/komga.py:97 app/routers/romm.py:50
-#: app/routers/romm.py:52 app/routers/romm.py:71 app/routers/romm.py:73
-#: app/routers/romm.py:97 app/routers/settings.py:94 app/routers/settings.py:96
+#: app/routers/komga.py:51 app/routers/komga.py:53 app/routers/komga.py:72
+#: app/routers/komga.py:74 app/routers/komga.py:98 app/routers/romm.py:51
+#: app/routers/romm.py:53 app/routers/romm.py:72 app/routers/romm.py:74
+#: app/routers/romm.py:98 app/routers/settings.py:94 app/routers/settings.py:96
 #: app/routers/settings.py:100 app/routers/settings.py:433
 #: app/routers/settings.py:435 app/routers/settings.py:443
 msgid "Invalid request"
@@ -912,21 +924,21 @@ msgstr "Notifica di prova inviata"
 msgid "Send failed — check the URL and server logs"
 msgstr "Invio non riuscito: controlla l'URL e i log del server"
 
-#: app/routers/api_tokens.py:63
+#: app/routers/api_tokens.py:64
 msgid "Give the token a name"
 msgstr "Dai un nome al token"
 
-#: app/routers/api_tokens.py:66
+#: app/routers/api_tokens.py:67
 #, python-format
 msgid "Keep the name to %(max)s characters or fewer"
 msgstr "Il nome può avere al massimo %(max)s caratteri"
 
-#: app/routers/api_tokens.py:74
+#: app/routers/api_tokens.py:75
 #, python-format
 msgid "You already have %(max)s tokens — revoke one first"
 msgstr "Hai già %(max)s token: revocane uno prima"
 
-#: app/routers/api_tokens.py:92
+#: app/routers/api_tokens.py:93
 msgid "Token not found"
 msgstr "Token non trovato"
 
@@ -944,199 +956,191 @@ msgstr "Nessun file caricato"
 msgid "This plan was reviewed under a different mode — preview it again."
 msgstr "Questo piano è stato controllato con un'altra modalità: rifai l'anteprima."
 
-#: app/routers/audits.py:286
+#: app/routers/audits.py:287
 msgid "Audit not found"
 msgstr "Inventario non trovato"
 
-#: app/routers/auth_routes.py:89 app/routers/auth_routes.py:96
+#: app/routers/auth_routes.py:90 app/routers/auth_routes.py:97
 msgid "Invalid username or password"
 msgstr "Nome utente o password non validi"
 
-#: app/routers/auth_routes.py:168 app/routers/auth_routes.py:249
-#: app/routers/auth_routes.py:338 app/templates/join.html:58
+#: app/routers/auth_routes.py:169 app/routers/auth_routes.py:250
+#: app/routers/auth_routes.py:339 app/templates/join.html:58
 msgid "Password must be at least 8 characters"
 msgstr "La password deve contenere almeno 8 caratteri"
 
-#: app/routers/auth_routes.py:170 app/templates/account.html:75
+#: app/routers/auth_routes.py:171 app/templates/account.html:75
 #: app/templates/join.html:59 app/templates/join.html:95
 #: app/templates/setup.html:55
 msgid "Passwords do not match"
 msgstr "Le password non coincidono"
 
-#: app/routers/auth_routes.py:172 app/routers/auth_routes.py:251
+#: app/routers/auth_routes.py:173 app/routers/auth_routes.py:252
 #: app/templates/join.html:57
 msgid "Username must be at least 2 characters"
 msgstr "Il nome utente deve contenere almeno 2 caratteri"
 
-#: app/routers/auth_routes.py:174
+#: app/routers/auth_routes.py:175
 msgid "Choose how much of Shelf to start with"
 msgstr "Scegli la configurazione iniziale di Shelf"
 
-#: app/routers/auth_routes.py:176 app/routers/libraries.py:89
+#: app/routers/auth_routes.py:177 app/routers/libraries.py:90
 #, python-format
 msgid "A library name is 1 to %(max)s characters."
 msgstr ""
 
-#: app/routers/auth_routes.py:247
+#: app/routers/auth_routes.py:248
 msgid "Invalid role"
 msgstr "Ruolo non valido"
 
-#: app/routers/auth_routes.py:262
+#: app/routers/auth_routes.py:263
 msgid "Library not found"
 msgstr ""
 
-#: app/routers/auth_routes.py:279 app/templates/join.html:60
+#: app/routers/auth_routes.py:280 app/templates/join.html:60
 msgid "Username already exists"
 msgstr "Il nome utente esiste già"
 
-#: app/routers/auth_routes.py:282
+#: app/routers/auth_routes.py:283
 #, python-format
 msgid "User '%(name)s' created"
 msgstr "Utente '%(name)s' creato"
 
-#: app/routers/auth_routes.py:300 app/routers/auth_routes.py:344
-#: app/routers/auth_routes.py:452
+#: app/routers/auth_routes.py:301 app/routers/auth_routes.py:345
+#: app/routers/auth_routes.py:453
 msgid "User not found"
 msgstr "Utente non trovato"
 
-#: app/routers/auth_routes.py:302
+#: app/routers/auth_routes.py:303
 msgid "Cannot demote the last admin"
 msgstr "Non puoi togliere il ruolo all'ultimo amministratore"
 
-#: app/routers/auth_routes.py:313
+#: app/routers/auth_routes.py:314
 msgid "No change"
 msgstr ""
 
-#: app/routers/auth_routes.py:317 app/routers/auth_routes.py:324
+#: app/routers/auth_routes.py:318 app/routers/auth_routes.py:325
 msgid "Updated — user's sessions have been invalidated"
 msgstr ""
 
-#: app/routers/auth_routes.py:351
+#: app/routers/auth_routes.py:352
 msgid "Password updated — user's sessions have been invalidated"
 msgstr "Password aggiornata: le sessioni dell'utente sono state invalidate"
 
-#: app/routers/auth_routes.py:364
+#: app/routers/auth_routes.py:365
 msgid "New password must be at least 8 characters"
 msgstr "La nuova password deve contenere almeno 8 caratteri"
 
-#: app/routers/auth_routes.py:370 app/routers/auth_routes.py:385
+#: app/routers/auth_routes.py:371 app/routers/auth_routes.py:386
 msgid "Current password is incorrect"
 msgstr "La password attuale non è corretta"
 
-#: app/routers/auth_routes.py:391
+#: app/routers/auth_routes.py:392
 msgid "Password changed"
 msgstr "Password modificata"
 
-#: app/routers/auth_routes.py:406
+#: app/routers/auth_routes.py:407
 msgid "Display name cannot be empty"
 msgstr "Il nome visualizzato non può essere vuoto"
 
-#: app/routers/auth_routes.py:417
+#: app/routers/auth_routes.py:418
 msgid "Display name updated"
 msgstr "Nome visualizzato aggiornato"
 
-#: app/routers/auth_routes.py:430
+#: app/routers/auth_routes.py:431
 msgid "Unknown language"
 msgstr "Lingua sconosciuta"
 
-#: app/routers/auth_routes.py:443
+#: app/routers/auth_routes.py:444
 msgid "Cannot delete your own account"
 msgstr "Non puoi eliminare il tuo account"
 
-#: app/routers/auth_routes.py:454
+#: app/routers/auth_routes.py:455
 msgid "Cannot delete the last admin"
 msgstr "Non puoi eliminare l'ultimo amministratore"
 
-#: app/routers/auth_routes.py:457
+#: app/routers/auth_routes.py:458
 #, python-format
 msgid "Cannot delete the last owner of the library “%(name)s”"
 msgstr ""
 
-#: app/routers/auth_routes.py:460
+#: app/routers/auth_routes.py:461
 msgid "User deleted"
 msgstr "Utente eliminato"
 
-#: app/routers/borrow_requests.py:87 app/routers/borrow_requests.py:91
-#: app/routers/checkouts.py:201 app/routers/hardcover.py:251
-#: app/routers/item_copies.py:176 app/routers/item_copies.py:233
-#: app/routers/items.py:1465 app/routers/items_catalog.py:578
-#: app/routers/items_scan_modes.py:104 app/routers/related_media.py:44
-#: app/routers/related_media.py:80 app/routers/related_media.py:103
-#: app/routers/related_media.py:120 app/routers/scan_copy.py:55
-#: app/routers/tags.py:120 app/routers/tags.py:136
+#: app/routers/borrow_requests.py:83 app/routers/checkouts.py:202
+#: app/routers/hardcover.py:243 app/routers/item_copies.py:176
+#: app/routers/item_copies.py:233 app/routers/items.py:1465
+#: app/routers/items_catalog.py:579 app/routers/items_scan_modes.py:104
+#: app/routers/related_media.py:45 app/routers/related_media.py:81
+#: app/routers/related_media.py:104 app/routers/related_media.py:121
+#: app/routers/scan_copy.py:56 app/routers/tags.py:121 app/routers/tags.py:137
 #: app/services/item_copies.py:324 app/services/item_copies.py:414
 #: app/services/periodical_records.py:97
 msgid "Item not found"
 msgstr "Elemento non trovato"
 
-#: app/routers/borrow_requests.py:109 app/routers/borrow_requests.py:113
-#: app/routers/borrow_requests.py:128 app/routers/borrow_requests.py:132
-#: app/routers/borrow_requests.py:150 app/routers/borrow_requests.py:153
+#: app/routers/borrow_requests.py:103 app/routers/borrow_requests.py:120
+#: app/routers/borrow_requests.py:139
 msgid "Borrow request not found"
 msgstr ""
 
-#: app/routers/checkouts.py:190
+#: app/routers/checkouts.py:191
 msgid "Due date is out of range"
 msgstr "La data di scadenza non è valida"
 
-#: app/routers/checkouts.py:207
+#: app/routers/checkouts.py:208
 msgid "Already checked out"
 msgstr "Già in prestito"
 
-#: app/routers/checkouts.py:214 app/routers/items_scan_modes.py:140
+#: app/routers/checkouts.py:215 app/routers/items_scan_modes.py:140
 msgid "Borrower not found"
 msgstr "Persona non trovata"
 
-#: app/routers/checkouts.py:242
+#: app/routers/checkouts.py:243
 msgid "Checkout not found"
 msgstr "Prestito non trovato"
 
-#: app/routers/checkouts.py:246 app/routers/checkouts.py:256
+#: app/routers/checkouts.py:247 app/routers/checkouts.py:257
 msgid "Checkout already checked in"
 msgstr "Prestito già chiuso"
 
-#: app/routers/cover_review.py:254 app/routers/cover_review_actions.py:70
-#: app/routers/cover_review_actions.py:125
-#: app/routers/cover_review_actions.py:225 app/routers/items.py:907
-#: app/routers/items.py:1265 app/routers/items.py:1363
-#: app/routers/items_covers.py:180 app/routers/items_covers.py:241
-#: app/routers/items_covers.py:279 app/routers/items_covers.py:311
-#: app/routers/items_covers.py:360 app/routers/items_rating.py:54
-#: app/routers/items_rating.py:67 app/routers/share.py:49
-msgid "Not found"
-msgstr "Non trovato"
+#: app/routers/gifts.py:179 app/templates/fragments/gift_row.html:28
+#: app/templates/fragments/gift_row.html:64
+msgid "You can only release your own claim."
+msgstr ""
 
-#: app/routers/hardcover.py:93
+#: app/routers/hardcover.py:85
 msgid "Title required"
 msgstr "Il titolo è obbligatorio"
 
-#: app/routers/hardcover.py:202 app/templates/fragments/scan_result.html:255
+#: app/routers/hardcover.py:194 app/templates/fragments/scan_result.html:255
 msgid "Added to wishlist"
 msgstr "Aggiunto alla lista desideri"
 
-#: app/routers/hardcover.py:204
+#: app/routers/hardcover.py:196
 msgid "Already in your library"
 msgstr "Già nella tua biblioteca"
 
-#: app/routers/hardcover.py:229 app/routers/sync.py:338
+#: app/routers/hardcover.py:221 app/routers/sync.py:338
 msgid "Invalid sync interval"
 msgstr "Intervallo di sincronizzazione non valido"
 
-#: app/routers/hardcover.py:249 app/routers/hardcover.py:277
-#: app/routers/hardcover.py:364
+#: app/routers/hardcover.py:241 app/routers/hardcover.py:269
+#: app/routers/hardcover.py:356
 #: app/templates/fragments/settings/hardcover_connect.html:10
 msgid "Connect your Hardcover account"
 msgstr ""
 
-#: app/routers/hardcover.py:339
+#: app/routers/hardcover.py:331
 msgid "Export failed — check server logs"
 msgstr "Esportazione non riuscita: controlla i log del server"
 
-#: app/routers/hardcover.py:387
+#: app/routers/hardcover.py:379
 msgid "Could not get Hardcover user ID"
 msgstr "Impossibile ottenere l'ID utente di Hardcover"
 
-#: app/routers/hardcover.py:451
+#: app/routers/hardcover.py:443
 msgid "Import failed — check server logs"
 msgstr "Importazione non riuscita: controlla i log del server"
 
@@ -1189,11 +1193,11 @@ msgstr "Codice a barre già usato da “%(title)s” (elemento %(id)s)."
 
 #: app/routers/item_copies.py:191 app/routers/item_copies.py:297
 #: app/routers/item_copies.py:371 app/routers/item_copies.py:390
-#: app/routers/location_order.py:22
+#: app/routers/location_order.py:23
 msgid "Copy not found"
 msgstr "Copia non trovata"
 
-#: app/routers/item_copies.py:249 app/routers/scan_copy.py:64
+#: app/routers/item_copies.py:249 app/routers/scan_copy.py:65
 msgid "Could not add that copy."
 msgstr "Impossibile aggiungere la copia."
 
@@ -1222,7 +1226,7 @@ msgid "Not in your collection"
 msgstr "Non è nella tua collezione"
 
 #: app/routers/items.py:480 app/routers/items.py:710
-#: app/routers/items_catalog.py:280
+#: app/routers/items_catalog.py:281
 msgid "Invalid ISBN"
 msgstr "ISBN non valido"
 
@@ -1230,7 +1234,7 @@ msgstr "ISBN non valido"
 msgid "Network error during lookup — check connectivity"
 msgstr "Errore di rete durante la ricerca: controlla la connessione"
 
-#: app/routers/items.py:588 app/routers/items_board_games.py:285
+#: app/routers/items.py:588 app/routers/items_board_games.py:286
 #: app/routers/items_common.py:586 app/routers/items_film_scan.py:125
 #: app/routers/items_music_scan.py:194
 msgid "Not found — add manually below"
@@ -1241,12 +1245,12 @@ msgctxt "tag"
 msgid "Unresolved"
 msgstr ""
 
-#: app/routers/items.py:681 app/routers/items_catalog.py:472
+#: app/routers/items.py:681 app/routers/items_catalog.py:473
 #: app/routers/items_film_scan.py:302
 msgid "Title is required"
 msgstr "Il titolo è obbligatorio"
 
-#: app/routers/items.py:721 app/routers/items_catalog.py:480
+#: app/routers/items.py:721 app/routers/items_catalog.py:481
 msgid "Invalid publish year"
 msgstr "Anno di pubblicazione non valido"
 
@@ -1255,7 +1259,7 @@ msgid "No items or updates specified"
 msgstr "Nessun elemento o modifica specificati"
 
 #: app/routers/items.py:998 app/routers/items.py:1067 app/routers/items.py:1095
-#: app/routers/tags.py:71 app/routers/tags.py:76
+#: app/routers/tags.py:72 app/routers/tags.py:77
 msgid "Invalid item IDs"
 msgstr "ID elemento non validi"
 
@@ -1267,7 +1271,7 @@ msgstr "Nessun campo valido da aggiornare"
 msgid "Series name cannot be empty"
 msgstr "Il nome della serie non può essere vuoto"
 
-#: app/routers/items.py:1069 app/routers/tags.py:78
+#: app/routers/items.py:1069 app/routers/tags.py:79
 msgid "No items selected"
 msgstr "Nessun elemento selezionato"
 
@@ -1305,74 +1309,74 @@ msgstr "Recupero delle sinossi non riuscito: controlla i log del server"
 msgid "Both Client ID and Client Secret are required"
 msgstr "Servono sia il Client ID sia il Client Secret"
 
-#: app/routers/items_board_games.py:112
+#: app/routers/items_board_games.py:113
 msgid "No title for this game"
 msgstr "Questo gioco non ha un titolo"
 
-#: app/routers/items_board_games.py:356 app/routers/items_board_games.py:425
+#: app/routers/items_board_games.py:357 app/routers/items_board_games.py:426
 msgid "Failed to fetch game details from BoardGameGeek"
 msgstr "Impossibile recuperare i dettagli del gioco da BoardGameGeek"
 
-#: app/routers/items_board_games.py:405
+#: app/routers/items_board_games.py:406
 msgid "Add a BoardGameGeek token in Settings first"
 msgstr "Aggiungi prima un token BoardGameGeek nelle Impostazioni"
 
-#: app/routers/items_board_games.py:419
+#: app/routers/items_board_games.py:420
 #, python-format
 msgid "BoardGameGeek has no single game called “%(title)s” — use Find cover, or correct the title"
 msgstr "BoardGameGeek non ha un unico gioco chiamato “%(title)s”: usa Trova copertina o correggi il titolo"
 
-#: app/routers/items_board_games.py:423
+#: app/routers/items_board_games.py:424
 msgid "Could not reach BoardGameGeek — check connectivity and try again."
 msgstr "Impossibile raggiungere BoardGameGeek: controlla la connessione e riprova."
 
-#: app/routers/items_board_games.py:444
+#: app/routers/items_board_games.py:445
 msgid "Updated from BoardGameGeek"
 msgstr "Aggiornato da BoardGameGeek"
 
-#: app/routers/items_catalog.py:94
+#: app/routers/items_catalog.py:95
 msgid "Unrecognised game platform — pick one and try again"
 msgstr "Piattaforma di gioco non riconosciuta: scegline una e riprova"
 
-#: app/routers/items_catalog.py:111
+#: app/routers/items_catalog.py:112
 msgid "Failed to fetch game details from IGDB"
 msgstr "Impossibile recuperare i dettagli del gioco da IGDB"
 
-#: app/routers/items_catalog.py:272
+#: app/routers/items_catalog.py:273
 msgid "Unrecognised media type — pick one and try again"
 msgstr "Tipo di media non riconosciuto: scegline uno e riprova"
 
-#: app/routers/items_catalog.py:324
+#: app/routers/items_catalog.py:325
 msgid "Could not fetch metadata for this ISBN"
 msgstr "Impossibile recuperare i dati per questo ISBN"
 
-#: app/routers/items_catalog.py:587
+#: app/routers/items_catalog.py:588
 msgid "This item has no ASIN to look up."
 msgstr "Questo elemento non ha un ASIN da cercare."
 
-#: app/routers/items_catalog.py:595
+#: app/routers/items_catalog.py:596
 #, python-format
 msgid "Not in the Audible catalogue for the %(region)s marketplace. Check Settings → Library → Audible marketplace."
 msgstr "Non è nel catalogo Audible del marketplace %(region)s. Controlla Impostazioni → Biblioteca → Marketplace Audible."
 
-#: app/routers/items_catalog.py:600
+#: app/routers/items_catalog.py:601
 msgid "The Audible catalogue is rate-limiting requests. Try again in a minute."
 msgstr "Il catalogo Audible sta limitando le richieste. Riprova tra un minuto."
 
-#: app/routers/items_catalog.py:603
+#: app/routers/items_catalog.py:604
 msgid "Could not reach the Audible catalogue (Audnexus)."
 msgstr "Impossibile raggiungere il catalogo Audible (Audnexus)."
 
-#: app/routers/items_catalog.py:608
+#: app/routers/items_catalog.py:609
 msgid "Nothing to fill — every detail Audible has is already set."
 msgstr "Niente da compilare: tutti i dettagli che Audible conosce sono già impostati."
 
-#: app/routers/items_catalog.py:614
+#: app/routers/items_catalog.py:615
 #, python-format
 msgid "Audible's details could not be saved: %(error)s"
 msgstr "Impossibile salvare i dettagli di Audible: %(error)s"
 
-#: app/routers/items_catalog.py:616
+#: app/routers/items_catalog.py:617
 #, python-format
 msgid "Filled %(count)s field from Audible: %(fields)s."
 msgid_plural "Filled %(count)s fields from Audible: %(fields)s."
@@ -1383,20 +1387,20 @@ msgstr[1] "Compilati %(count)s campi da Audible: %(fields)s."
 msgid "Metadata lookup failed — check connectivity"
 msgstr "Ricerca dei dati non riuscita: controlla la connessione"
 
-#: app/routers/items_covers.py:76 app/routers/valuation.py:110
+#: app/routers/items_covers.py:77 app/routers/valuation.py:111
 #: app/templates/fragments/book_search_results.html:35
 msgid "No ISBN"
 msgstr "Nessun ISBN"
 
-#: app/routers/items_covers.py:89
+#: app/routers/items_covers.py:90
 msgid "No cover found"
 msgstr "Nessuna copertina trovata"
 
-#: app/routers/items_covers.py:105
+#: app/routers/items_covers.py:106
 msgid "Board game cover search needs a BoardGameGeek token — add one in Settings → Integrations."
 msgstr "Per cercare le copertine dei giochi da tavolo serve un token BoardGameGeek: aggiungilo in Impostazioni → Integrazioni."
 
-#: app/routers/items_covers.py:468
+#: app/routers/items_covers.py:469
 msgid "Cover retry failed — check server logs"
 msgstr "Nuovo tentativo sulle copertine non riuscito: controlla i log del server"
 
@@ -1417,21 +1421,21 @@ msgstr "Il file non è testo UTF-8. Esportalo di nuovo in UTF-8 (in un foglio di
 msgid "Could not fetch this release from MusicBrainz"
 msgstr ""
 
-#: app/routers/items_rating.py:61
+#: app/routers/items_rating.py:62
 msgid "Choose from half a star to five stars"
 msgstr ""
 
-#: app/routers/items_rating.py:71
+#: app/routers/items_rating.py:72
 msgid "Rating cleared"
 msgstr ""
 
-#: app/routers/items_rating.py:73
+#: app/routers/items_rating.py:74
 #, python-format
 msgid "Rated %(stars)s"
 msgstr ""
 
 #: app/routers/items_scan_modes.py:48 app/routers/items_scan_modes.py:202
-#: app/routers/items_scan_modes.py:277 app/routers/scan_copy.py:85
+#: app/routers/items_scan_modes.py:277 app/routers/scan_copy.py:86
 #: app/routers/scan_inventory.py:208
 #: app/templates/fragments/audit_report.html:81
 msgid "no location"
@@ -1521,211 +1525,211 @@ msgstr "Posizione: %(place)s"
 msgid "Marked as %(status)s"
 msgstr "Segnato come %(status)s"
 
-#: app/routers/komga.py:62
+#: app/routers/komga.py:63
 msgid "Komga settings saved"
 msgstr "Impostazioni di Komga salvate"
 
-#: app/routers/komga.py:79 app/services/komga_libraries.py:102
+#: app/routers/komga.py:80 app/services/komga_libraries.py:102
 msgid "Could not connect to Komga"
 msgstr "Impossibile connettersi a Komga"
 
-#: app/routers/komga.py:80 app/routers/sync.py:73
+#: app/routers/komga.py:81 app/routers/sync.py:73
 #, python-format
 msgid "Connected — %(n)s library(ies) found"
 msgstr "Connesso: librerie trovate: %(n)s"
 
-#: app/routers/komga.py:102
+#: app/routers/komga.py:103
 msgid "Komga library selection saved"
 msgstr "Selezione delle librerie Komga salvata"
 
-#: app/routers/komga.py:133
+#: app/routers/komga.py:134
 msgid "Komga sync failed — check server logs"
 msgstr "Sincronizzazione Komga non riuscita: controlla i log del server"
 
-#: app/routers/labels.py:45
+#: app/routers/labels.py:46
 msgid "Unknown scope"
 msgstr "Ambito sconosciuto"
 
-#: app/routers/labels.py:97
+#: app/routers/labels.py:98
 msgid "Choose a location"
 msgstr "Scegli una posizione"
 
-#: app/routers/libraries.py:48 app/templates/fragments/settings/users.html:13
+#: app/routers/libraries.py:49 app/templates/fragments/settings/users.html:13
 #: app/templates/fragments/settings/users.html:65 app/templates/join.html:22
 msgid "Owner"
 msgstr ""
 
-#: app/routers/libraries.py:48 app/templates/fragments/settings/users.html:13
+#: app/routers/libraries.py:49 app/templates/fragments/settings/users.html:13
 #: app/templates/fragments/settings/users.html:64 app/templates/join.html:22
 msgid "Member"
 msgstr ""
 
-#: app/routers/libraries.py:48 app/templates/fragments/settings/users.html:13
+#: app/routers/libraries.py:49 app/templates/fragments/settings/users.html:13
 #: app/templates/fragments/settings/users.html:63 app/templates/join.html:22
 msgid "Viewer"
 msgstr "Visualizzatore"
 
-#: app/routers/libraries.py:129
+#: app/routers/libraries.py:130
 #, python-format
 msgid "You are the last owner of %(name)s. Make someone else an owner before you leave."
 msgstr ""
 
-#: app/routers/location_order.py:80
+#: app/routers/location_order.py:81
 msgid "Invalid copy order"
 msgstr "Ordine delle copie non valido"
 
-#: app/routers/location_order.py:83 app/routers/location_order.py:106
+#: app/routers/location_order.py:84 app/routers/location_order.py:107
 #: app/services/item_copies.py:309 app/services/locations.py:46
 msgid "Location not found"
 msgstr "Posizione non trovata"
 
-#: app/routers/location_order.py:103
+#: app/routers/location_order.py:104
 msgid "Invalid sort order"
 msgstr "Ordinamento non valido"
 
-#: app/routers/music.py:268
+#: app/routers/music.py:269
 msgid "This release is already in another library on this server."
 msgstr ""
 
-#: app/routers/music.py:310
+#: app/routers/music.py:311
 msgid "Choose a music format before adding this release"
 msgstr "Scegli un formato musicale prima di aggiungere quest'uscita"
 
-#: app/routers/music.py:322
+#: app/routers/music.py:323
 msgid "Selected location no longer exists"
 msgstr "La posizione scelta non esiste più"
 
-#: app/routers/music.py:390 app/routers/music.py:443 app/routers/music.py:522
-#: app/routers/music.py:559
+#: app/routers/music.py:391 app/routers/music.py:444 app/routers/music.py:523
+#: app/routers/music.py:560
 msgid "Music release not found"
 msgstr "Uscita musicale non trovata"
 
-#: app/routers/music.py:394
+#: app/routers/music.py:395
 msgid "MusicBrainz release ID is missing"
 msgstr "Manca l'ID dell'uscita MusicBrainz"
 
-#: app/routers/music.py:451
+#: app/routers/music.py:452
 msgid "Editor role required"
 msgstr "Serve il ruolo di editor"
 
-#: app/routers/music.py:524
+#: app/routers/music.py:525
 msgid "Discogs is not configured"
 msgstr "Discogs non è configurato"
 
-#: app/routers/music.py:529 app/routers/music.py:531
+#: app/routers/music.py:530 app/routers/music.py:532
 msgid "Invalid Discogs release id"
 msgstr "ID dell'uscita Discogs non valido"
 
-#: app/routers/music.py:540
+#: app/routers/music.py:541
 msgid "Discogs did not return a concrete release"
 msgstr "Discogs non ha restituito un'uscita precisa"
 
-#: app/routers/pages.py:511
+#: app/routers/pages.py:512
 msgctxt "month abbreviation"
 msgid "Jan"
 msgstr ""
 
-#: app/routers/pages.py:512
+#: app/routers/pages.py:513
 msgctxt "month abbreviation"
 msgid "Feb"
 msgstr ""
 
-#: app/routers/pages.py:513
+#: app/routers/pages.py:514
 msgctxt "month abbreviation"
 msgid "Mar"
 msgstr ""
 
-#: app/routers/pages.py:514
+#: app/routers/pages.py:515
 msgctxt "month abbreviation"
 msgid "Apr"
 msgstr ""
 
-#: app/routers/pages.py:515
+#: app/routers/pages.py:516
 msgctxt "month abbreviation"
 msgid "May"
 msgstr ""
 
-#: app/routers/pages.py:516
+#: app/routers/pages.py:517
 msgctxt "month abbreviation"
 msgid "Jun"
 msgstr ""
 
-#: app/routers/pages.py:517
+#: app/routers/pages.py:518
 msgctxt "month abbreviation"
 msgid "Jul"
 msgstr ""
 
-#: app/routers/pages.py:518
+#: app/routers/pages.py:519
 msgctxt "month abbreviation"
 msgid "Aug"
 msgstr ""
 
-#: app/routers/pages.py:519
+#: app/routers/pages.py:520
 msgctxt "month abbreviation"
 msgid "Sep"
 msgstr ""
 
-#: app/routers/pages.py:520
+#: app/routers/pages.py:521
 msgctxt "month abbreviation"
 msgid "Oct"
 msgstr ""
 
-#: app/routers/pages.py:521
+#: app/routers/pages.py:522
 msgctxt "month abbreviation"
 msgid "Nov"
 msgstr ""
 
-#: app/routers/pages.py:522
+#: app/routers/pages.py:523
 msgctxt "month abbreviation"
 msgid "Dec"
 msgstr ""
 
-#: app/routers/pages.py:667
+#: app/routers/pages.py:668
 msgid "No books finished in the last 12 months"
 msgstr ""
 
-#: app/routers/periodicals.py:107
+#: app/routers/periodicals.py:108
 msgid "Not a valid periodical barcode"
 msgstr "Non è un codice a barre di un periodico valido"
 
-#: app/routers/periodicals.py:120
+#: app/routers/periodicals.py:121
 msgid "This periodical issue is already in the collection"
 msgstr "Questo numero del periodico è già nella collezione"
 
-#: app/routers/periodicals.py:261
+#: app/routers/periodicals.py:262
 msgid "A valid periodical barcode and publication title are required"
 msgstr "Servono un codice a barre di periodico valido e il titolo della pubblicazione"
 
-#: app/routers/related_media.py:99
+#: app/routers/related_media.py:100
 msgid "An item cannot be related to itself"
 msgstr "Un elemento non può essere collegato a se stesso"
 
-#: app/routers/related_media.py:122
+#: app/routers/related_media.py:123
 msgid "Related-media link not found"
 msgstr "Collegamento non trovato"
 
-#: app/routers/romm.py:62
+#: app/routers/romm.py:63
 msgid "RomM settings saved"
 msgstr "Impostazioni di RomM salvate"
 
-#: app/routers/romm.py:79 app/services/romm_client.py:145
+#: app/routers/romm.py:80 app/services/romm_client.py:145
 msgid "Could not connect to RomM"
 msgstr "Impossibile connettersi a RomM"
 
-#: app/routers/romm.py:80
+#: app/routers/romm.py:81
 #, python-format
 msgid "Connected — %(n)s platform(s) found"
 msgstr "Connesso: piattaforme trovate: %(n)s"
 
-#: app/routers/romm.py:102
+#: app/routers/romm.py:103
 msgid "RomM platform selection saved"
 msgstr "Selezione delle piattaforme RomM salvata"
 
-#: app/routers/romm.py:133
+#: app/routers/romm.py:134
 msgid "RomM sync failed — check server logs"
 msgstr "Sincronizzazione RomM non riuscita: controlla i log del server"
 
-#: app/routers/scan_copy.py:84
+#: app/routers/scan_copy.py:85
 #, python-format
 msgid "Copy #%(n)s · %(place)s"
 msgstr ""
@@ -1772,69 +1776,69 @@ msgstr "era in %(old)s, spostato in %(new)s"
 msgid "Was at %(old)s, updated to %(new)s"
 msgstr "Era in %(old)s, spostato in %(new)s"
 
-#: app/routers/series.py:185 app/routers/series.py:412
-#: app/routers/series.py:469 app/routers/series.py:579
-#: app/routers/series.py:684 app/routers/series.py:721
+#: app/routers/series.py:186 app/routers/series.py:482
+#: app/routers/series.py:542 app/routers/series.py:655
+#: app/routers/series.py:764 app/routers/series.py:801
 msgid "Series name required"
 msgstr "Il nome della serie è obbligatorio"
 
-#: app/routers/series.py:190 app/routers/series.py:726
+#: app/routers/series.py:191 app/routers/series.py:806
 msgid "Hardcover integration not configured"
 msgstr "L'integrazione con Hardcover non è configurata"
 
-#: app/routers/series.py:213
+#: app/routers/series.py:214
 msgid "Only a series with a book in it can be checked on Hardcover."
 msgstr ""
 
-#: app/routers/series.py:218
+#: app/routers/series.py:219
 msgid "Series not found on Hardcover (or lookup failed)"
 msgstr "Serie non trovata su Hardcover (o ricerca non riuscita)"
 
-#: app/routers/series.py:473
+#: app/routers/series.py:546
 msgid "complete must be '0' or '1'"
 msgstr "complete deve essere '0' o '1'"
 
-#: app/routers/series.py:482 app/routers/series.py:599
-#: app/routers/series.py:693
+#: app/routers/series.py:558 app/routers/series.py:675
+#: app/routers/series.py:773
 msgid "Series not found"
 msgstr "Serie non trovata"
 
-#: app/routers/series.py:532
+#: app/routers/series.py:608
 msgid "Only a series with a book in it can be watched."
 msgstr ""
 
-#: app/routers/series.py:552
+#: app/routers/series.py:628
 #, python-format
 msgid "Watching %(name)s"
 msgstr "Segui %(name)s"
 
-#: app/routers/series.py:552
+#: app/routers/series.py:628
 #, python-format
 msgid "Stopped watching %(name)s"
 msgstr "Non segui più %(name)s"
 
-#: app/routers/series.py:581
+#: app/routers/series.py:657
 msgid "New series name required"
 msgstr "Il nuovo nome della serie è obbligatorio"
 
-#: app/routers/series.py:584
+#: app/routers/series.py:660
 #, python-format
 msgid "Series name too long (max %(max)s chars)"
 msgstr "Nome della serie troppo lungo (massimo %(max)s caratteri)"
 
-#: app/routers/series.py:589
+#: app/routers/series.py:665
 msgid "That is already the series name"
 msgstr "La serie si chiama già così"
 
-#: app/routers/series.py:733
+#: app/routers/series.py:813
 msgid "Only a series with a book in it can be fetched from Hardcover."
 msgstr ""
 
-#: app/routers/series.py:742
+#: app/routers/series.py:822
 msgid "Hardcover has no synopsis for this series — add one below"
 msgstr "Hardcover non ha una sinossi per questa serie: aggiungila qui sotto"
 
-#: app/routers/series.py:753
+#: app/routers/series.py:835
 msgid "This series no longer exists."
 msgstr ""
 
@@ -1935,37 +1939,36 @@ msgstr "File di database non valido: deve essere un database SQLite di Shelf val
 msgid "Database restored. All sessions invalidated. Restart the container to apply."
 msgstr "Database ripristinato. Tutte le sessioni sono state invalidate. Riavvia il container per applicarlo."
 
-#: app/routers/share.py:182
+#: app/routers/share.py:183
 msgid "Invalid share scope"
 msgstr "Ambito di condivisione non valido"
 
-#: app/routers/share.py:186
+#: app/routers/share.py:187
 msgid "Invalid share expiry"
 msgstr ""
 
-#: app/routers/share.py:222
+#: app/routers/share.py:223
 msgid "Share link not found"
 msgstr "Link di condivisione non trovato"
 
-#: app/routers/sharing.py:45
+#: app/routers/sharing.py:46
 msgid "Everything a member can do, plus managing members, invites and the library's name."
 msgstr ""
 
-#: app/routers/sharing.py:46
+#: app/routers/sharing.py:47
 msgid "Add and edit items. Cannot manage who is in the library."
 msgstr ""
 
-#: app/routers/sharing.py:47
+#: app/routers/sharing.py:48
 msgid "Browse only. Cannot change anything."
 msgstr ""
 
-#: app/routers/sharing.py:122 app/routers/sharing.py:134
-#: app/routers/sharing.py:154 app/routers/sharing.py:165
-#: app/routers/sharing.py:186
+#: app/routers/sharing.py:126 app/routers/sharing.py:155
+#: app/routers/sharing.py:176
 msgid "That person is not in this library."
 msgstr ""
 
-#: app/routers/sharing.py:233
+#: app/routers/sharing.py:223
 msgid "That invite no longer exists."
 msgstr ""
 
@@ -2004,7 +2007,7 @@ msgid "Invalid JSON body"
 msgstr "Corpo JSON non valido"
 
 #: app/routers/sync.py:41 app/routers/sync.py:47 app/routers/sync.py:131
-#: app/routers/valuation.py:36 app/routers/valuation.py:40
+#: app/routers/valuation.py:37 app/routers/valuation.py:41
 msgid "Invalid request body"
 msgstr "Richiesta non valida"
 
@@ -2016,7 +2019,7 @@ msgstr "L'URL e il token sono obbligatori"
 msgid "Invalid or expired API token"
 msgstr "Token API non valido o scaduto"
 
-#: app/routers/sync.py:77 app/routers/valuation.py:72
+#: app/routers/sync.py:77 app/routers/valuation.py:73
 #, python-format
 msgid "Unexpected response: HTTP %(code)s"
 msgstr "Risposta inattesa: HTTP %(code)s"
@@ -2051,66 +2054,66 @@ msgstr "L'URL e il token API di Audiobookshelf vanno configurati nelle Impostazi
 msgid "Sync failed — check server logs"
 msgstr "Sincronizzazione non riuscita: controlla i log del server"
 
-#: app/routers/tags.py:82
+#: app/routers/tags.py:83
 msgid "No tag given"
 msgstr "Nessun tag indicato"
 
-#: app/routers/tags.py:99
+#: app/routers/tags.py:100
 #, python-format
 msgid "Added %(tags)s to %(count)s item(s)"
 msgstr "Tag aggiunto (%(tags)s). Elementi: %(count)s"
 
-#: app/routers/tags.py:101
+#: app/routers/tags.py:102
 #, python-format
 msgid "Removed %(tags)s from %(count)s item(s)"
 msgstr "Tag rimosso (%(tags)s). Elementi: %(count)s"
 
-#: app/routers/tags.py:110
+#: app/routers/tags.py:111
 msgid "Tag name required"
 msgstr "Il nome del tag è obbligatorio"
 
-#: app/routers/tags.py:140
+#: app/routers/tags.py:141
 msgid "Tag not found on item"
 msgstr "Tag non trovato sull'elemento"
 
-#: app/routers/trash.py:127
+#: app/routers/trash.py:125
 #, python-format
 msgid "Select at most %(n)s items to restore at once."
 msgstr ""
 
-#: app/routers/trash.py:128
+#: app/routers/trash.py:126
 msgid "That selection could not be read — reload Trash and try again."
 msgstr ""
 
-#: app/routers/trash.py:195
+#: app/routers/trash.py:193
 msgid "That item no longer exists"
 msgstr "L'elemento non esiste più"
 
-#: app/routers/valuation.py:56 app/routers/valuation.py:95
+#: app/routers/valuation.py:57 app/routers/valuation.py:96
 msgid "No key configured"
 msgstr "Nessuna chiave configurata"
 
-#: app/routers/valuation.py:68
+#: app/routers/valuation.py:69
 msgid "Key is valid"
 msgstr "La chiave è valida"
 
-#: app/routers/valuation.py:70
+#: app/routers/valuation.py:71
 msgid "Invalid or expired key"
 msgstr "Chiave non valida o scaduta"
 
-#: app/routers/valuation.py:74
+#: app/routers/valuation.py:75
 msgid "Connection failed — check network"
 msgstr "Connessione non riuscita: controlla la rete"
 
-#: app/routers/valuation.py:113 app/routers/valuation.py:164
+#: app/routers/valuation.py:114 app/routers/valuation.py:165
 msgid "ISBNdb API key not configured"
 msgstr "Chiave API di ISBNdb non configurata"
 
-#: app/routers/valuation.py:128
+#: app/routers/valuation.py:129
 msgid "No price found"
 msgstr "Nessun prezzo trovato"
 
-#: app/routers/valuation.py:248
+#: app/routers/valuation.py:249
 msgid "Valuation failed — check server logs"
 msgstr "Valutazione non riuscita: controlla i log del server"
 
@@ -2119,178 +2122,178 @@ msgstr "Valutazione non riuscita: controlla i log del server"
 msgid "Invalid visibility: %(value)r"
 msgstr ""
 
-#: app/services/archive_reader.py:246
+#: app/services/archive_reader.py:243
 msgid "library.json inside the archive has the wrong shape (a location is not an object)."
 msgstr ""
 
-#: app/services/archive_reader.py:251
+#: app/services/archive_reader.py:248
 msgid "library.json inside the archive has the wrong shape (a location has no name)."
 msgstr ""
 
-#: app/services/archive_reader.py:260
+#: app/services/archive_reader.py:257
 #, python-format
 msgid "The archive's location \"%(name)s\" has a sort order that is not a whole number."
 msgstr ""
 
-#: app/services/archive_reader.py:264
+#: app/services/archive_reader.py:261
 #, python-format
 msgid "The archive's location \"%(name)s\" has a sort order that is out of range."
 msgstr ""
 
-#: app/services/archive_reader.py:274
+#: app/services/archive_reader.py:271
 #, python-format
 msgid "The archive's location \"%(name)s\" carries only one of label and parent."
 msgstr ""
 
-#: app/services/archive_reader.py:279
+#: app/services/archive_reader.py:276
 #, python-format
 msgid "The archive's location \"%(name)s\" has no label."
 msgstr ""
 
-#: app/services/archive_reader.py:282
+#: app/services/archive_reader.py:279
 #, python-format
 msgid "The archive's location \"%(name)s\" has a parent that is not a name."
 msgstr ""
 
-#: app/services/archive_reader.py:293
+#: app/services/archive_reader.py:290
 #, python-format
 msgid "The archive lists the location \"%(name)s\" twice."
 msgstr ""
 
-#: app/services/archive_reader.py:308
+#: app/services/archive_reader.py:305
 #, python-format
 msgid "The archive's location \"%(name)s\" names a parent the archive does not list."
 msgstr ""
 
-#: app/services/archive_reader.py:324
+#: app/services/archive_reader.py:321
 #, python-format
 msgid "The archive's location \"%(name)s\" is its own ancestor."
 msgstr ""
 
-#: app/services/archive_reader.py:341
+#: app/services/archive_reader.py:338
 #, python-format
 msgid "The archive's location \"%(name)s\" does not match its parent and label."
 msgstr ""
 
-#: app/services/archive_reader.py:365
+#: app/services/archive_reader.py:362
 msgid "library.json inside the archive has the wrong shape (game_platforms is not a list)."
 msgstr ""
 
-#: app/services/archive_reader.py:372
+#: app/services/archive_reader.py:369
 msgid "library.json inside the archive has the wrong shape (a game platform is not an object)."
 msgstr ""
 
-#: app/services/archive_reader.py:377
+#: app/services/archive_reader.py:374
 msgid "library.json inside the archive has the wrong shape (a game platform has no slug)."
 msgstr ""
 
-#: app/services/archive_reader.py:382
+#: app/services/archive_reader.py:379
 #, python-format
 msgid "The archive's game platform \"%(slug)s\" has no name."
 msgstr ""
 
-#: app/services/archive_reader.py:389
+#: app/services/archive_reader.py:386
 #, python-format
 msgid "The archive's game platform \"%(slug)s\" has a sort order that is not a whole number."
 msgstr ""
 
-#: app/services/archive_reader.py:393
+#: app/services/archive_reader.py:390
 #, python-format
 msgid "The archive's game platform \"%(slug)s\" has a sort order that is out of range."
 msgstr ""
 
-#: app/services/archive_reader.py:397
+#: app/services/archive_reader.py:394
 #, python-format
 msgid "The archive lists the game platform \"%(slug)s\" twice."
 msgstr ""
 
-#: app/services/archive_reader.py:461
+#: app/services/archive_reader.py:458
 msgid "The uploaded file could not be read."
 msgstr "Impossibile leggere il file caricato."
 
-#: app/services/archive_reader.py:463
+#: app/services/archive_reader.py:460
 msgid "Archive is too large (max 500 MB)."
 msgstr "L'archivio è troppo grande (massimo 500 MB)."
 
-#: app/services/archive_reader.py:468
+#: app/services/archive_reader.py:465
 msgid "That file is not a zip archive."
 msgstr "Questo file non è un archivio zip."
 
-#: app/services/archive_reader.py:494
+#: app/services/archive_reader.py:491
 #, python-format
 msgid "Archive has too many entries (max %(max)s)."
 msgstr ""
 
-#: app/services/archive_reader.py:507
+#: app/services/archive_reader.py:504
 #, python-format
 msgid "Archive contains an %(reason)s — refusing to read it."
 msgstr "L'archivio contiene un %(reason)s: non viene letto."
 
-#: app/services/archive_reader.py:509
+#: app/services/archive_reader.py:506
 msgid "Archive contains a directory entry — refusing to read it."
 msgstr "L'archivio contiene una voce di cartella: non viene letto."
 
-#: app/services/archive_reader.py:513
+#: app/services/archive_reader.py:510
 msgid "Archive contains a symlink — refusing to read it."
 msgstr "L'archivio contiene un collegamento simbolico: non viene letto."
 
-#: app/services/archive_reader.py:515
+#: app/services/archive_reader.py:512
 msgid "Archive contains duplicate entries — refusing to read it."
 msgstr "L'archivio contiene voci duplicate: non viene letto."
 
-#: app/services/archive_reader.py:522 app/services/archive_reader.py:558
+#: app/services/archive_reader.py:519 app/services/archive_reader.py:555
 msgid "Archive is too large when uncompressed."
 msgstr "L'archivio decompresso è troppo grande."
 
-#: app/services/archive_reader.py:531
+#: app/services/archive_reader.py:528
 #, python-brace-format
 msgid "That zip is not a Shelf archive (no {} inside)."
 msgstr "Questo zip non è un archivio di Shelf (non contiene {})."
 
-#: app/services/archive_reader.py:537
+#: app/services/archive_reader.py:534
 msgid "That zip is not a Shelf portable archive."
 msgstr "Questo zip non è un archivio portabile di Shelf."
 
-#: app/services/archive_reader.py:540
+#: app/services/archive_reader.py:537
 msgid "Archive has an unrecognized format version."
 msgstr "L'archivio ha una versione di formato non riconosciuta."
 
-#: app/services/archive_reader.py:544
+#: app/services/archive_reader.py:541
 #, python-format
 msgid "This archive was made by a newer version of Shelf (format version %(version)s; this instance reads version %(current)s). Upgrade Shelf, then import it again."
 msgstr ""
 
-#: app/services/archive_reader.py:577
+#: app/services/archive_reader.py:574
 #, python-format
 msgid "%(what)s is too large — refusing to read it."
 msgstr ""
 
-#: app/services/archive_reader.py:583
+#: app/services/archive_reader.py:580
 #, python-format
 msgid "%(what)s could not be read — the archive is damaged."
 msgstr ""
 
-#: app/services/archive_reader.py:591
+#: app/services/archive_reader.py:588
 #, python-format
 msgid "%(name)s inside the archive is not valid JSON."
 msgstr ""
 
-#: app/services/archive_reader.py:593
+#: app/services/archive_reader.py:590
 #, python-format
 msgid "%(name)s inside the archive has the wrong shape."
 msgstr ""
 
-#: app/services/archive_reader.py:613
+#: app/services/archive_reader.py:610
 #, python-format
 msgid "library.json inside the archive has the wrong shape (%(key)s is not a list)."
 msgstr ""
 
-#: app/services/archive_reader.py:625
+#: app/services/archive_reader.py:622
 #, python-format
 msgid "library.json inside the archive has the wrong shape (entry %(n)s of %(key)s is not an object)."
 msgstr ""
 
-#: app/services/archive_reader.py:634
+#: app/services/archive_reader.py:631
 #, python-format
 msgid "library.json inside the archive has the wrong shape (the name of entry %(n)s of %(key)s is not text)."
 msgstr ""
@@ -4389,14 +4392,6 @@ msgstr "Chiedi ad un amministratore di attivarlo."
 #: app/templates/gifts.html:7
 #, python-format
 msgid "Things %(library)s would like. Claim one so nobody else buys it too. %(library)s never sees who claimed what."
-msgstr ""
-
-#: app/templates/gifts.html:17
-msgid "Nothing on the wishlist right now."
-msgstr ""
-
-#: app/templates/gifts.html:22
-msgid "No longer on the wishlist"
 msgstr ""
 
 #: app/templates/home.html:2 app/templates/home.html:28
@@ -6756,18 +6751,13 @@ msgstr "Nessun film trovato per \"%(query)s\". Prova una ricerca diversa."
 msgid "No games found. Try a different title or remove the platform filter."
 msgstr "Nessun gioco trovato. Prova un altro titolo o togli il filtro piattaforma."
 
-#: app/templates/fragments/gift_gone_row.html:12
+#: app/templates/fragments/gift_gone_row.html:13
 msgid "An item you claimed is no longer on the wishlist."
 msgstr ""
 
-#: app/templates/fragments/gift_gone_row.html:18
+#: app/templates/fragments/gift_gone_row.html:19
 #: app/templates/fragments/gift_row.html:57
 msgid "Release"
-msgstr ""
-
-#: app/templates/fragments/gift_row.html:28
-#: app/templates/fragments/gift_row.html:64
-msgid "You can only release your own claim."
 msgstr ""
 
 #: app/templates/fragments/gift_row.html:29
@@ -6794,6 +6784,14 @@ msgstr ""
 
 #: app/templates/fragments/gift_row.html:63
 msgid "Someone else claimed this first."
+msgstr ""
+
+#: app/templates/fragments/gift_sections.html:14
+msgid "Nothing on the wishlist right now."
+msgstr ""
+
+#: app/templates/fragments/gift_sections.html:20
+msgid "No longer on the wishlist"
 msgstr ""
 
 #: app/templates/fragments/hardcover_export.html:4

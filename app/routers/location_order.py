@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
+from app.row_ids import RowId
 from app import i18n
 from app.auth import require_role
 from app.database import get_db
@@ -13,7 +14,7 @@ router = APIRouter()
 
 
 @router.get("/item/{item_id}/copies/{copy_id}/locate")
-async def locate_copy(request: Request, item_id: int, copy_id: int,
+async def locate_copy(request: Request, item_id: RowId, copy_id: RowId,
                       _=Depends(require_role("viewer"))):
     with get_db() as db:
         db.execute("BEGIN")
@@ -28,7 +29,7 @@ async def locate_copy(request: Request, item_id: int, copy_id: int,
 @router.get("/locations/{location_id}/arrange")
 async def arrange_location(
     request: Request,
-    location_id: int,
+    location_id: RowId,
     user=Depends(require_role("viewer")),
 ):
     with get_db() as db:
@@ -68,7 +69,7 @@ def _integer_ids(value) -> list[int] | None:
 @router.post("/api/locations/{location_id}/order")
 async def save_location_order(
     request: Request,
-    location_id: int,
+    location_id: RowId,
     _=Depends(require_role("editor")),
 ):
     try:
@@ -91,7 +92,7 @@ async def save_location_order(
 @router.post("/api/locations/{location_id}/auto-order")
 async def auto_location_order(
     request: Request,
-    location_id: int,
+    location_id: RowId,
     _=Depends(require_role("editor")),
 ):
     try:

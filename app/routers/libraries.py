@@ -24,6 +24,7 @@ import logging
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
+from app.row_ids import RowId
 from app import i18n
 from app.auth import (
     _active_library_hint,
@@ -103,7 +104,7 @@ async def create_library(request: Request, name: str = Form(""),
 
 
 @router.post("/{library_id}/switch")
-async def switch_library(library_id: int, request: Request, user=Depends(require_role("viewer"))):
+async def switch_library(library_id: RowId, request: Request, user=Depends(require_role("viewer"))):
     if not _member_of(user, library_id):
         raise HTTPException(status_code=404, detail="Library not found")
     response = RedirectResponse(url="/", status_code=303)
@@ -112,7 +113,7 @@ async def switch_library(library_id: int, request: Request, user=Depends(require
 
 
 @router.post("/{library_id}/leave")
-async def leave_library(library_id: int, request: Request, user=Depends(require_role("viewer"))):
+async def leave_library(library_id: RowId, request: Request, user=Depends(require_role("viewer"))):
     missing, last_owner_of = False, None
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")

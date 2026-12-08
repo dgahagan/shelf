@@ -19,6 +19,7 @@ nothing to children, and every read reaches the index through `items_live`
 
 from collections.abc import Iterable
 
+from app.row_ids import fits_sqlite_int
 from app.services import authors as authors_svc
 
 
@@ -110,7 +111,7 @@ def name_for(db, author_id) -> str | None:
         author_id = int(author_id)
     except (TypeError, ValueError):
         return None
-    if not -(2 ** 63) <= author_id < 2 ** 63:
+    if not fits_sqlite_int(author_id):
         return None
     row = db.execute("SELECT name FROM authors_live WHERE id = ?", (author_id,)).fetchone()
     return row[0] if row else None

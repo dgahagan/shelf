@@ -9,6 +9,7 @@ import logging
 from fastapi import APIRouter, Depends, Request, Form
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
+from app.row_ids import RowId
 from app import i18n
 from app.auth import require_role
 from app.database import get_db
@@ -103,7 +104,7 @@ async def bulk_tags(request: Request, _=Depends(require_role("editor"))):
 
 
 @router.post("/items/{item_id}/tags")
-async def add_tag(request: Request, item_id: int, name: str = Form(...),
+async def add_tag(request: Request, item_id: RowId, name: str = Form(...),
                   _=Depends(require_role("editor"))):
     tag_name = tags_svc.normalize_tag(name)
     if not tag_name:
@@ -123,7 +124,7 @@ async def add_tag(request: Request, item_id: int, name: str = Form(...),
 
 
 @router.delete("/items/{item_id}/tags/{tag_id}")
-async def remove_tag(request: Request, item_id: int, tag_id: int,
+async def remove_tag(request: Request, item_id: RowId, tag_id: RowId,
                      _=Depends(require_role("editor"))):
     with get_db() as db:
         # The liveness check and the write share the write lock, or an item
@@ -166,7 +167,7 @@ def _error_code(exc: tags_svc.TagError) -> str:
 
 
 @router.post("/tags/{tag_id}/update")
-async def update_tag_route(tag_id: int, name: str = Form(""), media_type: str = Form(""),
+async def update_tag_route(tag_id: RowId, name: str = Form(""), media_type: str = Form(""),
                            _=Depends(require_role("admin"))):
     try:
         with get_db() as db:
@@ -177,7 +178,7 @@ async def update_tag_route(tag_id: int, name: str = Form(""), media_type: str = 
 
 
 @router.post("/tags/{tag_id}/delete")
-async def delete_tag_route(tag_id: int, _=Depends(require_role("admin"))):
+async def delete_tag_route(tag_id: RowId, _=Depends(require_role("admin"))):
     try:
         with get_db() as db:
             tags_svc.delete_tag(db, tag_id)

@@ -41,3 +41,11 @@ def test_account_menu_offers_the_existing_help_to_every_role(request, client_nam
 def test_help_action_is_absent_when_signed_out(client):
     html = client.get("/login").text
     assert 'id="account-menu-shortcuts"' not in html
+
+
+def test_page_launcher_uses_the_shared_focus_trap():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent / "static" / "js"
+    assert "window.shelfTrapTab = " in (root / "app.js").read_text()
+    assert "shelfTrapTab(" in (root / "page-launcher.js").read_text()

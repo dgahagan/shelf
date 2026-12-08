@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse
 from starlette.responses import StreamingResponse
 
+from app.row_ids import RowId
 from app import i18n
 from app.i18n import N_
 from app.auth import require_role
@@ -29,7 +30,7 @@ router = APIRouter(prefix="/api")
 MAX_COVER_POLLS = 2
 
 @router.get("/items/{item_id}/cover-status")
-async def cover_status(request: Request, item_id: int, attempt: int = 0, _=Depends(require_role("viewer"))):
+async def cover_status(request: Request, item_id: RowId, attempt: int = 0, _=Depends(require_role("viewer"))):
     """Fragment: the scan card's cover thumbnail, or the next poller.
 
     Scan queues its cover download, so the result card renders before the
@@ -57,7 +58,7 @@ async def cover_status(request: Request, item_id: int, attempt: int = 0, _=Depen
     )
 
 @router.post("/items/{item_id}/retry-cover")
-async def retry_cover(item_id: int, _=Depends(require_role("editor"))):
+async def retry_cover(item_id: RowId, _=Depends(require_role("editor"))):
     """Re-attempt cover download for an item.
 
     G29: only a book-family item goes through `resolve_missing_cover`. Its
@@ -163,7 +164,7 @@ def _cover_search_credentials(db, media_type: str | None) -> dict[str, str]:
 
 
 @router.get("/items/{item_id}/cover-search")
-async def cover_search(request: Request, item_id: int, query: str | None = None, _=Depends(require_role("editor"))):
+async def cover_search(request: Request, item_id: RowId, query: str | None = None, _=Depends(require_role("editor"))):
     """Search for cover candidates by title/author. Returns HTMX fragment."""
     templates = request.app.state.templates
     with get_db() as db:
@@ -203,7 +204,7 @@ async def cover_search(request: Request, item_id: int, query: str | None = None,
 @router.post("/items/{item_id}/cover-select")
 async def cover_select(
     request: Request,
-    item_id: int,
+    item_id: RowId,
     url: str = Form(...),
     edition_isbn: str | None = Form(None),
     edition_language: str | None = Form(None),
@@ -267,7 +268,7 @@ async def cover_select(
 
 @router.post("/items/{item_id}/cover-url")
 async def cover_from_url(
-    item_id: int,
+    item_id: RowId,
     url: str = Form(...),
     return_to: str | None = Form(None),
     _=Depends(require_role("editor")),
@@ -297,7 +298,7 @@ async def cover_from_url(
 
 
 @router.post("/items/{item_id}/cover-upload")
-async def cover_upload(request: Request, item_id: int, _=Depends(require_role("editor"))):
+async def cover_upload(request: Request, item_id: RowId, _=Depends(require_role("editor"))):
     """Save a user-supplied image as an item's cover. Returns no body.
 
     Both outcomes return an empty body on purpose: the picker's upload form is
@@ -337,7 +338,7 @@ async def cover_upload(request: Request, item_id: int, _=Depends(require_role("e
     return resp
 
 @router.post("/items/{item_id}/cover-remove")
-async def cover_remove(item_id: int, _=Depends(require_role("editor"))):
+async def cover_remove(item_id: RowId, _=Depends(require_role("editor"))):
     """Clear an item's cover. Returns no body.
 
     The file stays on disk — covers overwrite `{item_id}.jpg` in place, so

@@ -5,6 +5,7 @@ from fastapi import APIRouter, Form, Request, Depends
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
+from app.row_ids import RowId
 from app.auth import (
     TOKEN_VERSION_HIGH_WATER,
     hash_password, verify_password, create_token,
@@ -285,7 +286,7 @@ async def create_user(
 @router.post("/api/users/{user_id}/server-admin")
 async def set_user_server_admin(
     request: Request,
-    user_id: int,
+    user_id: RowId,
     server_admin: str = Form(...),
     _=Depends(require_server_admin()),
 ):
@@ -330,7 +331,7 @@ async def set_user_server_admin(
 @router.post("/api/users/{user_id}/password")
 async def reset_user_password(
     request: Request,
-    user_id: int,
+    user_id: RowId,
     password: str = Form(...),
     _=Depends(require_server_admin()),
 ):
@@ -437,7 +438,7 @@ async def change_language(
 
 
 @router.delete("/api/users/{user_id}")
-async def delete_user(request: Request, user_id: int, _=Depends(require_server_admin())):
+async def delete_user(request: Request, user_id: RowId, _=Depends(require_server_admin())):
     current_user = request.state.user
     if current_user["id"] == user_id:
         return {"ok": False, "message": i18n.gettext("Cannot delete your own account")}

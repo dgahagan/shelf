@@ -31,13 +31,15 @@ lock (G3).
 The router sends state; the templates hold the copy (G58).
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
-from app import live_user
+from app.row_ids import RowId
+from app import i18n, live_user
 from app.auth import require_role
 from app.database import get_db
 from app.features import require_feature
+from app.routers import items_common
 from app.services import gifts, membership
 
 router = APIRouter(prefix="/api/gifts")
@@ -78,12 +80,7 @@ async def gifts_page(
 ):
     """The active library's wishlist, each item with its claim state."""
     with get_db() as db:
-        # One read snapshot for both lists (codex-B2): as two autocommit reads,
-        # an item taken off the wishlist between them shows in both, and the
-        # page carries `#gift-<id>` twice. A deferred BEGIN takes no write lock.
-        db.execute("BEGIN")
-        items = gifts.wishlist(db)
-        gone = gifts.gone(db)
+        items, gone = _both_lists(db)
     resp = request.app.state.templates.TemplateResponse(request, "gifts.html", {
         "items": items,
         "gone": gone,
@@ -94,11 +91,25 @@ async def gifts_page(
     return resp
 
 
-def _storable(row_id: int) -> bool:
-    """Whether `row_id` fits SQLite's signed 64-bit INTEGER. A path id outside
-    it can name no row, and binding it raises `OverflowError` (a 500), so each
-    route answers it as the missing id it is (as `routers/borrow_requests.py`)."""
-    return -(2 ** 63) <= row_id < 2 ** 63
+def _both_lists(db):
+    """The wishlist and the gone claims from one read snapshot (codex-B2): as
+    two autocommit reads, an item taken off the wishlist between them shows in
+    both, and the page carries `#gift-<id>` twice. A deferred BEGIN takes no
+    write lock. Call it on a connection with no transaction open."""
+    db.execute("BEGIN")
+    return gifts.wishlist(db), gifts.gone(db)
+
+
+def _sections_response(request: Request, db, me: int, refusal: str | None = None):
+    """Both gift sections, out-of-band, for a release from the gone list. A
+    refusal rides along as an error toast (G145)."""
+    items, gone = _both_lists(db)
+    resp = request.app.state.templates.TemplateResponse(
+        request, "fragments/gift_sections.html",
+        {"items": items, "gone": gone, "me": me, "gift_oob": True})
+    if refusal:
+        resp.headers["HX-Trigger"] = items_common._toast_header(refusal, "error")
+    return resp
 
 
 def _row_response(request: Request, db, item_id: int, me: int, error: str | None):
@@ -126,7 +137,7 @@ def _locked_gifter(db, user: dict) -> None:
 @router.post("/{item_id}/claim")
 async def claim_gift(
     request: Request,
-    item_id: int,
+    item_id: RowId,
     user=Depends(require_role("viewer")),
     _=Depends(require_gifter),
     __=Depends(require_feature("gifts")),
@@ -134,8 +145,6 @@ async def claim_gift(
     """Claim a wishlisted item. 200 with the row: *Claimed by you*, or the
     winner's name with "Someone else claimed this first.", or the title-free
     row with "This item is no longer on the wishlist."."""
-    if not _storable(item_id):
-        raise HTTPException(status_code=404)
     with get_db() as db:
         _locked_gifter(db, user)
         outcome = gifts.claim(db, user["id"], item_id)
@@ -147,7 +156,8 @@ async def claim_gift(
 @router.post("/{item_id}/release")
 async def release_gift(
     request: Request,
-    item_id: int,
+    item_id: RowId,
+    source: str = Form(""),
     user=Depends(require_role("viewer")),
     _=Depends(require_gifter),
     __=Depends(require_feature("gifts")),
@@ -155,13 +165,18 @@ async def release_gift(
     """Release one's own claim. 200 with the row (*Unclaimed*), or with "You
     can only release your own claim." when it is not theirs. Releasing a
     claim whose item left the visible wishlist answers an empty 200, so the
-    swap removes the row."""
-    if not _storable(item_id):
-        raise HTTPException(status_code=404)
+    swap removes the row. With `source=gone` (the gone list's button) the
+    answer is both sections, out-of-band, so a row that came back to the
+    wishlist lands in the live list."""
     with get_db() as db:
         _locked_gifter(db, user)
         outcome = gifts.release(db, user["id"], item_id)
         db.commit()
+        if source == "gone":
+            return _sections_response(
+                request, db, user["id"],
+                None if outcome == gifts.RELEASED
+                else i18n.gettext("You can only release your own claim."))
         if outcome == gifts.RELEASED and gifts.row(db, item_id) is None:
             return HTMLResponse("")
         return _row_response(request, db, item_id, user["id"],

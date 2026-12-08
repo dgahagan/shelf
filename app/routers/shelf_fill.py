@@ -167,6 +167,21 @@ def _shelf_summary(db, location_id: int) -> dict:
     }
 
 
+def _fill_seq(request: Request) -> str | None:
+    """The page's request sequence number, echoed on the summary it renders (#278).
+
+    shelf-fill.js stamps every Shelf Fill request with ``X-Shelf-Fill-Seq`` and
+    refuses a summary older than the one it last applied for that shelf. Only
+    ASCII digits, at most 15 of them (inside JavaScript's safe-integer range),
+    are echoed; anything else renders no sequence, and the reply applies as it
+    did before the header existed.
+    """
+    raw = request.headers.get("x-shelf-fill-seq", "")
+    if raw and len(raw) <= 15 and raw.isascii() and raw.isdigit():
+        return raw
+    return None
+
+
 def _render_result(request: Request, placed: dict, *, newly_added: bool = False,
                    stayed_note: str = ""):
     with get_db() as db:
@@ -175,7 +190,8 @@ def _render_result(request: Request, placed: dict, *, newly_added: bool = False,
         request,
         "fragments/shelf_fill_result.html",
         {**placed, "newly_added": newly_added, "summary": summary,
-         "render_oob_summary": True, "stayed_note": stayed_note},
+         "render_oob_summary": True, "stayed_note": stayed_note,
+         "fill_seq": _fill_seq(request)},
     )
 
 
@@ -219,7 +235,8 @@ async def shelf_fill_summary(
     """
     if location_id <= 0:
         return request.app.state.templates.TemplateResponse(
-            request, "fragments/shelf_fill_summary.html", {"summary": None},
+            request, "fragments/shelf_fill_summary.html",
+            {"summary": None, "fill_seq": _fill_seq(request)},
         )
     with get_db() as db:
         try:
@@ -227,13 +244,13 @@ async def shelf_fill_summary(
         except ValueError as exc:
             return request.app.state.templates.TemplateResponse(
                 request, "fragments/shelf_fill_summary.html",
-                {"summary": None, "error": str(exc)},
+                {"summary": None, "error": str(exc), "fill_seq": _fill_seq(request)},
             )
         summary = _shelf_summary(db, location_id)
     return request.app.state.templates.TemplateResponse(
         request, "fragments/shelf_fill_summary.html",
         {"summary": summary, "location_name": location["name"],
-         "location_id": location_id},
+         "location_id": location_id, "fill_seq": _fill_seq(request)},
     )
 
 
@@ -387,7 +404,8 @@ def _render_unplaced(request, context, reason, location_id):
         "fragments/shelf_fill_unplaced.html",
         {**context, "reason": reason, "summary": summary,
          "location_id": location_id, "location_name": location_name,
-         "render_oob_summary": summary is not None},
+         "render_oob_summary": summary is not None,
+         "fill_seq": _fill_seq(request)},
     )
 
 

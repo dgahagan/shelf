@@ -27,6 +27,7 @@ import httpx
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse
 
+from app.row_ids import RowId
 from app import i18n
 from app.auth import require_role
 from app import config as app_config
@@ -385,7 +386,7 @@ def _refresh_reply(message: str, ok: bool, item_id: int):
 
 
 @router.post("/board-games/{item_id}/refresh")
-async def refresh_board_game(item_id: int, _=Depends(require_role("editor"))):
+async def refresh_board_game(item_id: RowId, _=Depends(require_role("editor"))):
     """Fill a board game in from BGG: empty fields and a missing cover.
 
     For a game typed in by hand, or one filed while BGG was down. A game with no BGG id is matched by its

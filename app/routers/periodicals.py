@@ -6,6 +6,7 @@ import httpx
 from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+from app.row_ids import RowId
 from app import i18n
 from app.auth import read_cookie, require_role
 from app.features import require_feature
@@ -367,7 +368,7 @@ async def periodicals_page(request: Request, _=Depends(require_role("viewer")),
 @router.get("/periodicals/{publication_id}")
 async def publication_page(
     request: Request,
-    publication_id: int,
+    publication_id: RowId,
     _=Depends(require_role("viewer")),
     __=Depends(require_feature("periodicals")),
 ):

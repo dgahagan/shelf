@@ -3,6 +3,7 @@ import re
 from fastapi import APIRouter, Depends, Form
 from fastapi.responses import RedirectResponse
 
+from app.row_ids import RowId
 from app.auth import require_server_admin
 from app.database import get_db
 
@@ -29,7 +30,7 @@ async def create_platform(name: str = Form(...)):
 
 
 @router.post("/{platform_id}/delete")
-async def delete_platform(platform_id: int):
+async def delete_platform(platform_id: RowId):
     with get_db() as db:
         row = db.execute("SELECT slug FROM game_platforms WHERE id = ?", (platform_id,)).fetchone()
         if row:

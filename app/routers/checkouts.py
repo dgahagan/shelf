@@ -3,6 +3,7 @@ from datetime import date, timedelta
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
+from app.row_ids import RowId
 from app import household, i18n, live_user
 from app.auth import require_role
 from app.database import get_db, get_setting
@@ -125,7 +126,7 @@ async def create_borrower(
 
 @router.post("/borrowers/{borrower_id}/delete")
 async def delete_borrower(
-    borrower_id: int,
+    borrower_id: RowId,
     _=Depends(require_role("admin")),
     __=Depends(require_feature("lending")),
 ):
@@ -174,7 +175,7 @@ async def delete_borrower(
 @router.post("/items/{item_id}/checkout")
 async def checkout_item(
     request: Request,
-    item_id: int,
+    item_id: RowId,
     borrower_id: int = Form(...),
     due_days: int = Form(14),
     notes: str = Form(""),
@@ -228,7 +229,7 @@ async def checkout_item(
 
 @router.post("/checkouts/{checkout_id}/checkin")
 async def checkin_item(
-    checkout_id: int,
+    checkout_id: RowId,
     _=Depends(require_role("editor")),
     __=Depends(require_feature("lending")),
 ):

@@ -6,6 +6,46 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.116.1] - 2026-12-07
+
+A bug-fix release. Six defects found in review are fixed. A few could show
+the wrong count or the wrong list after two actions overlapped. One kept a
+synopsis saved under a series name with stray spaces from being found. One
+could return a server error instead of "not found". None of them lost data.
+
+### Fixed
+
+- **A very large id in an address answers "not found".** Removing a member,
+  revoking an invite, or opening any page or API address with an id too big
+  for the database used to fail with a server error. It now answers 404,
+  like any other id that names nothing. An API address answers with the same
+  `not_found` error the API documents.
+- **Shelf Fill shows the newest count for the shelf.** When two scans
+  overlapped, such as a slow camera scan and a typed one, the older reply
+  could arrive last and put an out-of-date item count back on the panel. An
+  older reply is now dropped. When it came from a scan, the panel fetches the
+  shelf's count again, so the scan that finished last is still counted.
+- **Gift ideas: Release from the "No longer on the wishlist" list puts the
+  item back in the right place.** If the owner had put the item back on the
+  wishlist, the released row now moves to the live list with a working
+  **Claim** button. Before, it could stay in the wrong section until you
+  reloaded the page.
+- **The keyboard shortcut help keeps focus inside it.** Tab and Shift+Tab
+  stay in the dialog while it is open. Closing it returns focus to whatever
+  opened it.
+- **A series synopsis saved under a name with stray spaces is kept.** Older
+  versions could save series details under a name such as " Dune Saga ". A
+  later edit to "Dune Saga" then wrote a second copy beside it, and either one
+  could be shown. The next change you make to that series now merges the two
+  into one. Values on the clean name win, and the other copy fills only what
+  is empty.
+- **Checking a series against Hardcover counts only books.** The check
+  re-confirms that the series still holds a book before it writes its result,
+  so a series of games alone no longer gets a book count.
+- **A column named with an SQL keyword can no longer break the database.**
+  This could not happen with Shelf's own columns. It is a safeguard for
+  future changes.
+
 ## [0.116.0] - 2026-12-07
 
 Shelf had three reading states: want to read, reading and read. A book you
@@ -7812,6 +7852,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.116.1]: https://github.com/dgahagan/shelf/releases/tag/v0.116.1
 [0.116.0]: https://github.com/dgahagan/shelf/releases/tag/v0.116.0
 [0.115.2]: https://github.com/dgahagan/shelf/releases/tag/v0.115.2
 [0.115.1]: https://github.com/dgahagan/shelf/releases/tag/v0.115.1

@@ -53,7 +53,7 @@ from fastapi.templating import Jinja2Templates
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
-from starlette.responses import JSONResponse, PlainTextResponse, Response, RedirectResponse
+from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response, RedirectResponse
 
 from app import browse_columns, browse_filters, household, i18n
 from app import config as app_config
@@ -81,7 +81,7 @@ from app.services import borrow_notify
 from app.services import rating
 from app.services.browse_counts import source_label
 from app.database import init_db, get_db
-from app.routers import pages, items, item_copies, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_board_games, items_music_scan, scan_copy, locations, location_order, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing, account, gifts
+from app.routers import pages, items, items_common, item_copies, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_board_games, items_music_scan, scan_copy, locations, location_order, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing, account, gifts
 from app.routers import auth_routes
 # Aliased: `api_tokens` inside the middlewares is the service module.
 from app.routers import api_tokens as api_token_routes
@@ -1118,6 +1118,36 @@ from app.live_user import UserGone
 @app.exception_handler(UserGone)
 async def user_gone_handler(request: Request, exc: UserGone):
     return auth_required_response(request)
+
+
+# A path id outside SQLite's INTEGER range (`app/row_ids.RowId`, #281) names no
+# row, so it answers as an unknown id: 404. Only when every error is a range
+# error on a path parameter; anything else keeps FastAPI's 422, including a
+# non-numeric id and a static path that fell into a dynamic route (G119).
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+
+_PATH_RANGE_ERRORS = frozenset({"less_than_equal", "greater_than_equal"})
+
+
+@app.exception_handler(RequestValidationError)
+async def row_id_range_handler(request: Request, exc: RequestValidationError):
+    errors = exc.errors()
+    if not errors or not all(e["loc"][:1] == ("path",) and e["type"] in _PATH_RANGE_ERRORS
+                             for e in errors):
+        return await request_validation_exception_handler(request, exc)
+    path = request.url.path
+    if _is_v1(path):
+        return api_v1._not_found()
+    message = i18n.gettext("Not found")
+    if "/api/" in path:
+        resp = JSONResponse({"ok": False, "message": message}, status_code=404)
+    else:
+        resp = HTMLResponse(message, status_code=404)
+    if request.headers.get("HX-Request"):
+        # htmx swaps no 4xx body, so the toast is the visible channel (G145).
+        resp.headers["HX-Trigger"] = items_common._toast_header(message, "error")
+    return resp
 
 # Templates
 templates_dir = Path(__file__).parent / "templates"

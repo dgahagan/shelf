@@ -7786,6 +7786,49 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Verify:** `python -c "from app.services.reading_imports import normalize_storygraph; assert normalize_storygraph({'title':'X','read_status':'did-not-finish','last_date_read':'2023/02/20'})['date_finished'] is None"`
 - **Status:** documented.
 
+## G212 — When an htmx reply swaps out-of-band from a button that an earlier reply detached
+
+- **Rule:** do not rely on `hx-swap-oob` targets resolving from a request
+  whose source element may already be gone. Two in-flight requests from rows
+  of one list, where the first reply re-renders the list out-of-band, leave
+  the second reply resolving its OOB ids inside the detached subtree: nothing
+  swaps, with no error. Serialise such buttons page-wide (`hx-sync` on a
+  container that survives the swap) or re-render from a stable trigger.
+- **Why:** htmx resolves OOB targets against `getRootNode()` of the request's
+  context element. For a detached element that is the detached subtree, not
+  the document.
+- **Evidence:** `feat/defect-sweep-2026-12`, 2026-12-07 — plan-review codex
+  R6, mechanism confirmed in the vendored htmx; deferred, not fixed. The
+  gone-list Release (`fragments/gift_gone_row.html`, `1ad4657a`) re-renders
+  both gift sections OOB, so two Releases clicked before the first reply
+  lands show this: both commit, the second leaves the page stale until a
+  reload.
+  The diff review found a second instance (codex D3): a gone-list Release's
+  OOB swap of `#gift-live-section` detaches a concurrent live Claim's
+  `#gift-<id>` target, so the claim commits and the row still reads
+  Unclaimed. Shelf Fill's picker GET loses its `#shelf-fill-summary` target
+  the same way (codex D2, plan-review R5).
+- **Verify:** `grep -n 'hx-swap="none"' app/templates/fragments/gift_gone_row.html`
+  — while it matches with no page-wide `hx-sync`, the trap is live there.
+- **Status:** documented; open on the gift page.
+
+## G213 — When a table is keyed on an exact name but every read TRIM-matches it
+
+- **Rule:** a write to such a table must first fold rows whose `TRIM(name)`
+  equals the clean name into one row, inside the write's own transaction.
+  An `INSERT … ON CONFLICT(name)` alone writes a second row beside a legacy
+  padded one, and the TRIM read then picks either.
+- **Why:** `series_meta`'s key does not trim, but `_MATCH_META` reads with
+  TRIM plus NOCASE. Before 0.114.0 a card could post `' Dune Saga '`.
+- **Evidence:** `feat/defect-sweep-2026-12`, 2026-12-07 — #280, fixed in
+  `e8a792b9` (`_fold_padded_meta`, called by the three upserts and by rename
+  before its destination read). One writer is still outside it:
+  `app/services/archive_apply.py:_merge_series` matches `name = ? COLLATE
+  NOCASE` with no TRIM.
+- **Verify:** `grep -n '_fold_padded_meta(db' app/routers/series.py` shows the
+  definition and four call sites (five lines).
+- **Status:** documented; `archive_apply._merge_series` is the open sibling.
+
 ## Graveyard
 
 Retired entries land here with a one-line reason (refactored away, lint

@@ -25,6 +25,7 @@ import httpx
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse
 
+from app.row_ids import RowId
 from app import i18n
 from app.auth import require_role
 from app.config import HTTP_TIMEOUT
@@ -46,7 +47,7 @@ router = APIRouter()
 @router.post("/api/covers/review/{item_id}/cover-select")
 async def cover_review_select(
     request: Request,
-    item_id: int,
+    item_id: RowId,
     url: str = Form(...),
     edition_isbn: str | None = Form(None),
     edition_language: str | None = Form(None),
@@ -110,7 +111,7 @@ async def cover_review_select(
 @router.post("/api/covers/review/{item_id}/cover-upload")
 async def cover_review_upload(
     request: Request,
-    item_id: int,
+    item_id: RowId,
     _=Depends(require_role("editor")),
 ):
     """Save a user-supplied image, then advance to the next item.
@@ -160,7 +161,7 @@ async def cover_review_upload(
 @router.post("/api/covers/review/{item_id}/cover-url")
 async def cover_review_url(
     request: Request,
-    item_id: int,
+    item_id: RowId,
     url: str = Form(...),
     pos: int = Form(1),
     total: int = Form(0),
@@ -204,7 +205,7 @@ async def cover_review_url(
 @router.post("/api/covers/review/{item_id}/dismiss")
 async def cover_review_dismiss(
     request: Request,
-    item_id: int,
+    item_id: RowId,
     pos: int = Form(1),
     total: int = Form(0),
     _=Depends(require_role("editor")),

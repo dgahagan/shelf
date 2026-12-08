@@ -225,6 +225,28 @@ class TestTheItemsLiveViewExistsOnEveryConnection:
         after = {d[0] for d in db.execute("SELECT * FROM items_live").description}
         assert "_probe_col" in after
 
+    def test_the_view_quotes_column_names(self, db):
+        """A column named for an SQL keyword, or containing a `"`, still
+        joins the view: the column list is quoted when interpolated."""
+        assert db.execute(
+            "SELECT 1 FROM sqlite_master WHERE name = 'user_item_state'"
+        ).fetchone(), "the column branch of _items_live_sql would not run"
+        odd = 'we"ird'
+        db.execute('ALTER TABLE items ADD COLUMN "group" TEXT')
+        db.execute('ALTER TABLE items ADD COLUMN "we""ird" TEXT')
+        db.execute(
+            'INSERT INTO items (title, media_type, "group", "we""ird") '
+            "VALUES ('Quoted', 'book', 'g1', 'w1')"
+        )
+        db.commit()
+        with get_db() as nxt:
+            row = nxt.execute('SELECT "group", "we""ird" FROM items_live').fetchone()
+            assert tuple(row) == ("g1", "w1")
+            view_cols = [d[0] for d in nxt.execute("SELECT * FROM items_live").description]
+            table_cols = [r[1] for r in nxt.execute("PRAGMA table_info(items)")]
+        assert odd in view_cols
+        assert view_cols == table_cols
+
     def test_get_db_yields_outside_a_transaction(self, db):
         """`CREATE TEMP VIEW` is DDL, and under sqlite3's legacy transaction
         control DDL opens no implicit transaction (G16) — so adding it to

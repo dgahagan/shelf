@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.responses import StreamingResponse
 
+from app.row_ids import RowId
 from app import i18n
 from app.auth import require_role, require_server_admin
 from app.features import require_feature
@@ -229,7 +230,7 @@ async def set_hardcover_schedule(interval: str = Form("off"), _=Depends(require_
 
 
 @router.post("/push/{item_id}")
-async def push_to_hardcover(item_id: int, user=Depends(require_role("editor")),
+async def push_to_hardcover(item_id: RowId, user=Depends(require_role("editor")),
                             __=Depends(require_feature("hardcover"))):
     """Push a single item to Hardcover, on the caller's own account. Returns JSON result."""
     with get_db() as db:

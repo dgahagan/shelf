@@ -178,7 +178,7 @@ def test_global_slash_focuses_the_visible_search_box_on_desktop(authed_page, liv
     page.keyboard.press("?")
     expect(modal).to_be_visible()
     page.keyboard.press("/")
-    assert page.evaluate(focused) == "BODY"
+    expect(page.locator("#shortcut-modal-close")).to_be_focused()
     page.keyboard.press("Escape")
     expect(modal).to_be_hidden()
 
@@ -333,3 +333,48 @@ def test_account_menu_help_reuses_translated_dialog(live_server, browser, setup_
         assert_page_clean(page)
     finally:
         ctx.close()
+
+
+def test_shortcut_help_traps_focus_and_returns_it(authed_page, live_server):
+    page = authed_page
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto(f"{live_server['url']}/browse")
+    page.wait_for_load_state("networkidle")
+    modal = page.locator("#shortcut-modal")
+    close = page.locator("#shortcut-modal-close")
+    search = page.locator("[data-testid='search-input']:visible")
+
+    page.keyboard.press("?")
+    expect(modal).to_be_visible()
+    expect(close).to_be_focused()
+
+    inside = "document.getElementById('shortcut-modal').contains(document.activeElement)"
+    for key in ("Tab", "Shift+Tab"):
+        for _ in range(6):
+            page.keyboard.press(key)
+            assert page.evaluate(inside)
+    page.keyboard.press("Tab")
+    page.keyboard.type("zz")
+    expect(search).to_have_value("")
+
+    page.keyboard.press("Escape")
+    expect(modal).to_be_hidden()
+    assert page.evaluate("document.activeElement.tagName") == "BODY"
+
+    # Opened from the trigger button, Escape returns focus to the trigger.
+    trigger = page.locator("#shortcut-help-trigger")
+    trigger.focus()
+    page.keyboard.press("Enter")
+    expect(modal).to_be_visible()
+    expect(close).to_be_focused()
+    page.keyboard.press("Tab")
+    assert page.evaluate(inside)
+    page.keyboard.press("Escape")
+    expect(modal).to_be_hidden()
+    expect(trigger).to_be_focused()
+
+    # And after a mouse click on the trigger.
+    trigger.click()
+    expect(close).to_be_focused()
+    close.click()
+    expect(trigger).to_be_focused()

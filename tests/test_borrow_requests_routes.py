@@ -306,19 +306,20 @@ def test_with_lending_off_every_route_refuses_and_writes_nothing(client, people,
 # --- an id SQLite cannot hold -----------------------------------------------
 
 
-@pytest.mark.parametrize("who, template, message", [
-    ("viewer", "/api/items/{id}/borrow-request", "Item not found"),
-    ("owner", "/api/borrow-requests/{id}/approve", "Borrow request not found"),
-    ("owner", "/api/borrow-requests/{id}/decline", "Borrow request not found"),
-    ("viewer", "/api/borrow-requests/{id}/cancel", "Borrow request not found"),
+@pytest.mark.parametrize("who, template", [
+    ("viewer", "/api/items/{id}/borrow-request"),
+    ("owner", "/api/borrow-requests/{id}/approve"),
+    ("owner", "/api/borrow-requests/{id}/decline"),
+    ("viewer", "/api/borrow-requests/{id}/cancel"),
 ])
 @pytest.mark.parametrize("big", [2 ** 63, 10 ** 25, -(2 ** 63) - 1])
-def test_an_id_too_large_for_sqlite_is_a_missing_one(client, people, pending, who, template, message, big):
+def test_an_id_too_large_for_sqlite_is_a_missing_one(client, people, pending, who, template, big):
     """claude-m3: an id outside SQLite's 64-bit range answers 404, as a missing
-    id does, instead of a 500 from `OverflowError`."""
+    id does, instead of a 500 from `OverflowError`. `RowId` refuses it, and
+    the handler in `app/main.py` answers the generic "Not found"."""
     signed_in(client, people[who])
     resp = _post(client, template.format(id=big))
 
     assert resp.status_code == 404
-    assert resp.json() == {"ok": False, "message": message}
+    assert resp.json() == {"ok": False, "message": "Not found"}
     assert [r["status"] for r in _requests()] == ["pending"]

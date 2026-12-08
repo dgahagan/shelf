@@ -208,6 +208,36 @@ document.body.addEventListener('showToast', function(e) {
     });
 })();
 
+// --- Focus trap ---
+// Wraps Tab / Shift-Tab inside `container`. Returns true when it handled the
+// event (the key was Tab, unmodified, and focus was on the edge control).
+window.shelfTrapTab = function(container, event) {
+    if (event.key !== 'Tab' || event.ctrlKey || event.metaKey || event.altKey) return false;
+    var focusable = Array.from(container.querySelectorAll(
+        'button, input, a[href], [tabindex]:not([tabindex="-1"])'
+    )).filter(function(el) {
+        return !el.disabled && el.getClientRects().length > 0;
+    });
+    if (!focusable.length) {
+        event.preventDefault();
+        return true;
+    }
+    var first = focusable[0];
+    var last = focusable[focusable.length - 1];
+    var active = document.activeElement;
+    if (event.shiftKey && (active === first || !container.contains(active))) {
+        event.preventDefault();
+        last.focus();
+        return true;
+    }
+    if (!event.shiftKey && (active === last || !container.contains(active))) {
+        event.preventDefault();
+        first.focus();
+        return true;
+    }
+    return false;
+};
+
 // --- Keyboard shortcuts ---
 // The shortcut-help controls are bound here by id. Shelf's script-src 'self'
 // CSP refuses inline onclick handlers, so they cannot live in the template. The
@@ -226,9 +256,15 @@ document.body.addEventListener('showToast', function(e) {
         returnFocus = null;
     }
 
+    function openHelp() {
+        if (!returnFocus) returnFocus = document.activeElement;
+        modal.classList.remove('hidden');
+        if (close) close.focus();
+    }
+
     function toggleHelp() {
         if (!modal) return;
-        if (modal.classList.contains('hidden')) modal.classList.remove('hidden');
+        if (modal.classList.contains('hidden')) openHelp();
         else closeHelp();
     }
 
@@ -272,12 +308,14 @@ document.body.addEventListener('showToast', function(e) {
             // The menu action closes its dropdown. Return to its visible opener,
             // not to the now-hidden menu item, whichever dismissal is used.
             returnFocus = document.querySelector('[data-testid="account-menu-button"]');
-            modal.classList.remove('hidden');
-            if (close) close.focus();
+            openHelp();
         });
     }
 
     if (modal) {
+        modal.addEventListener('keydown', function(e) {
+            if (!modal.classList.contains('hidden')) window.shelfTrapTab(modal, e);
+        });
         modal.addEventListener('click', function(e) {
             if (e.target === modal) closeHelp();
         });

@@ -14,6 +14,7 @@ import httpx
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse
 
+from app.row_ids import RowId
 from app import config as app_config
 from app import i18n
 from app.auth import require_role
@@ -562,7 +563,7 @@ async def add_dvd_from_search(
 
 
 @router.post("/items/{item_id}/fill-from-audible")
-async def fill_from_audible(request: Request, item_id: int, _=Depends(require_role("editor"))):
+async def fill_from_audible(request: Request, item_id: RowId, _=Depends(require_role("editor"))):
     """Fill an audiobook's empty fields from the Audible catalogue, by ASIN.
 
     Never overwrites. Every outcome the user can act on answers 200 with an

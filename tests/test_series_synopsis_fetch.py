@@ -10,13 +10,14 @@ import sqlite3
 from contextlib import contextmanager
 from unittest.mock import AsyncMock, patch
 
+import pytest
+
 from app.routers import series
 from tests.conftest import _insert_item
 
-# The re-check's own text, imported rather than retyped (G106). It is the
-# whole `_series_exists` statement; `_is_book_family`'s query continues with
-# `AND media_type IN`, so it does not match.
-RECHECK_SQL = series._EXISTS_SQL
+# The re-check's own text, imported rather than retyped (G106). The route
+# runs it twice: the pre-await `_is_book_family` and the locked re-check.
+RECHECK_SQL = series._BOOK_FAMILY_SQL
 TEXT = "A desert planet saga."
 
 
@@ -106,7 +107,7 @@ def test_a_series_removed_during_the_await_stores_nothing(admin_client, db):
 def test_the_recheck_reads_under_the_write_lock(admin_client, db, monkeypatch):
     """G18: when the re-check runs, a rival writer is already locked out, so
     Remove all cannot land between the guard and the write. The first
-    `_series_exists` call is the pre-await read; the probe fires on the second."""
+    `_is_book_family` call is the pre-await read; the probe fires on the second."""
     import app.config
     import app.routers.series as series_mod
 
@@ -177,3 +178,37 @@ def test_the_card_offers_fetch_only_for_a_book_series(editor_client, db):
     assert 'data-testid="fetch-synopsis"' not in cards["Halo"]
     for name in ("Witcher", "Dune Saga"):
         assert 'data-testid="fetch-synopsis"' in cards[name], name
+
+
+def _book_leaves(name, how):
+    """The series' book is trashed or moved out, committed; the game stays."""
+    from app.database import get_db
+    sets = "deleted_at = datetime('now')" if how == "trashed" else "series_name = NULL"
+    with get_db() as conn:
+        conn.execute(
+            f"UPDATE items SET {sets} WHERE series_name = ? COLLATE NOCASE "
+            "AND media_type = 'book' "
+            "AND household_id = (SELECT household_id FROM temp._scope)",
+            (name,),
+        )
+        conn.commit()
+
+
+@pytest.mark.parametrize("how", ["trashed", "moved"])
+def test_the_last_book_leaving_during_the_await_stores_nothing(admin_client, db, how):
+    """A mixed series keeps a game after its book goes: the locked re-check
+    answers the same refusal as a removed series and stores nothing (#263)."""
+    _insert_item(db, title="Dune", isbn=None, series_name="Dune Saga")
+    _insert_item(db, title="Dune: The Game", isbn=None, media_type="video_game",
+                 series_name="Dune Saga")
+    _seed_token(db)
+
+    async def book_leaves_then_answer(name, token):
+        _book_leaves("Dune Saga", how)
+        return TEXT
+
+    resp, _ = _fetch(admin_client, "Dune Saga", side_effect=book_leaves_then_answer)
+    data = resp.json()
+    assert data["ok"] is False
+    assert data["message"] == "This series no longer exists."
+    assert _meta_rows(db, "Dune Saga") == []

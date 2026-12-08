@@ -23,6 +23,7 @@ with the fragment carrying an inline error, and a not-found answers 404 with an
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import Response
 
+from app.row_ids import RowId
 from app import i18n
 from app.auth import require_role
 from app.database import get_db
@@ -98,7 +99,7 @@ async def start_audit(
 @router.post("/{audit_id}/finish")
 async def finish_audit(
     request: Request,
-    audit_id: int,
+    audit_id: RowId,
     _=Depends(require_role("editor")),
 ):
     with get_db() as db:
@@ -131,7 +132,7 @@ def _report_response(request: Request, db, session: dict, error: str | None = No
 @router.post("/{audit_id}/resolve")
 async def resolve_elsewhere(
     request: Request,
-    audit_id: int,
+    audit_id: RowId,
     entry_id: str = Form(""),
     copy_id: str = Form(""),
     _=Depends(require_role("editor")),
@@ -194,7 +195,7 @@ async def resolve_elsewhere(
 @router.post("/{audit_id}/missing")
 async def mark_missing(
     request: Request,
-    audit_id: int,
+    audit_id: RowId,
     copy_id: list[int] = Form(...),
     _=Depends(require_role("editor")),
     __=Depends(require_feature("collector")),
@@ -222,7 +223,7 @@ def _notes_response(request: Request, session: dict, value: str, error: str | No
 @router.post("/{audit_id}/notes")
 async def save_notes(
     request: Request,
-    audit_id: int,
+    audit_id: RowId,
     notes: str = Form(""),
     _=Depends(require_role("editor")),
     __=Depends(require_feature("collector")),
@@ -246,7 +247,7 @@ async def save_notes(
 
 @router.delete("/{audit_id}")
 async def delete_audit(
-    audit_id: int,
+    audit_id: RowId,
     _=Depends(require_role("admin")),
     __=Depends(require_feature("collector")),
 ):
@@ -276,7 +277,7 @@ async def audits_page(
 @page_router.get("/audits/{audit_id}")
 async def audit_report_page(
     request: Request,
-    audit_id: int,
+    audit_id: RowId,
     _=Depends(require_role("editor")),
     __=Depends(require_feature("collector")),
 ):

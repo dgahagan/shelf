@@ -721,3 +721,79 @@ def test_an_unknown_game_upc_files_the_agreeing_igdb_title_and_places_it(
     assert copy["position_order"] == 1
     assert 'data-testid="shelf-fill-position"' in resp.text
     assert 'data-testid="shelf-fill-summary-counts"' in resp.text
+
+
+def _summary_tag(text):
+    tag = re.search(r'<div id="shelf-fill-summary"[^>]*>', text)
+    assert tag, text
+    return tag.group(0)
+
+
+def test_every_summary_echoes_the_requests_fill_sequence(editor_client, db):
+    # shelf-fill.js drops a summary older than the one it last applied for the
+    # same shelf (#278), so each route that renders the panel must echo the
+    # request's X-Shelf-Fill-Seq on it.
+    shelf = location_svc.create_location(db, "Sequenced")
+    placed_id = _item(db, title="Placed By Id")
+    scanned_id = _item(db, title="Placed By Scan", isbn="9780306406157")
+    db.commit()
+
+    loaded = editor_client.get(f"/api/shelf-fill/summary?location_id={shelf}",
+                               headers={"X-Shelf-Fill-Seq": "7"})
+    empty = editor_client.get("/api/shelf-fill/summary?location_id=0",
+                              headers={"X-Shelf-Fill-Seq": "8"})
+    placed = editor_client.post("/api/shelf-fill/place",
+                                data={"item_id": placed_id, "location_id": shelf},
+                                headers={"X-Shelf-Fill-Seq": "9"})
+    scanned = editor_client.post("/api/shelf-fill/scan",
+                                 data={"isbn": "9780306406157", "location_id": shelf},
+                                 headers={"X-Shelf-Fill-Seq": "123456789012345"})
+
+    assert 'data-fill-seq="7"' in _summary_tag(loaded.text)
+    assert 'data-fill-seq="8"' in _summary_tag(empty.text)
+    assert 'data-fill-seq="9"' in _summary_tag(placed.text)
+    scanned_tag = _summary_tag(scanned.text)
+    assert 'data-fill-seq="123456789012345"' in scanned_tag
+    assert 'hx-swap-oob="true"' in scanned_tag
+    assert db.execute("SELECT location_id FROM items WHERE id = ?",
+                      (scanned_id,)).fetchone()["location_id"] == shelf
+
+
+@pytest.mark.parametrize("header", [None, "", "abc", "12a", "-1", "1.5", " 7",
+                                    "1234567890123456"])
+def test_a_missing_or_malformed_fill_sequence_renders_none(editor_client, db, header):
+    shelf = location_svc.create_location(db, "Unsequenced")
+    item_id = _item(db, title="Unsequenced Item")
+    db.commit()
+    headers = {} if header is None else {"X-Shelf-Fill-Seq": header}
+
+    loaded = editor_client.get(f"/api/shelf-fill/summary?location_id={shelf}", headers=headers)
+    placed = editor_client.post("/api/shelf-fill/place",
+                                data={"item_id": item_id, "location_id": shelf}, headers=headers)
+
+    assert loaded.status_code == placed.status_code == 200
+    assert "data-fill-seq" not in loaded.text
+    assert "data-fill-seq" not in placed.text
+    # The shelf tag (#255) is unaffected.
+    assert f'data-location-id="{shelf}"' in _summary_tag(placed.text)
+
+
+def test_the_unplaced_card_echoes_the_fill_sequence_on_its_summary(editor_client, db, monkeypatch):
+    import sqlite3
+
+    from tests import test_shelf_fill_unplaced as unplaced
+
+    shelf = location_svc.create_location(db, "Unplaced Sequenced")
+    db.commit()
+    monkeypatch.setattr(shelf_fill, "_place_item",
+                        unplaced._raising(sqlite3.OperationalError("database is locked")))
+    with patch("app.routers.items_common._lookup_metadata",
+               new=AsyncMock(side_effect=unplaced._lookup)), \
+            patch("app.routers.items.cover_queue.enqueue"):
+        resp = editor_client.post(
+            "/api/shelf-fill/scan",
+            data={"isbn": unplaced.ISBN, "location_id": shelf, "media_type": "book"},
+            headers={"X-Shelf-Fill-Seq": "42"})
+
+    assert "Shelf could not save its place on the shelf." in resp.text
+    assert 'data-fill-seq="42"' in _summary_tag(resp.text)

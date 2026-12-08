@@ -10,6 +10,8 @@ Seeds commit before any request (G48), and each seed for library 2 names it
 (G200).
 """
 
+import json
+
 import pytest
 
 import app.auth as auth_mod
@@ -327,13 +329,14 @@ def test_another_librarys_viewer_answers_as_a_missing_one(client, owner, library
 @pytest.mark.parametrize("path", ["wishlist", "role"])
 def test_an_id_past_sqlite_integer_answers_as_a_missing_member(client, owner, path):
     """codex-R14: binding 2**63 raises OverflowError (a 500) unless the route
-    refuses it first, as the missing member it is."""
+    refuses it first. `RowId` refuses it, and the handler in `app/main.py`
+    answers the generic "Not found" toast."""
     signed_in(client, owner)
     data = {"on": "1"} if path == "wishlist" else {"role": "viewer"}
     huge = client.post(f"/api/library/members/{2 ** 63}/{path}", data=data, headers=HX)
-    mine = client.post(f"/api/library/members/999999/{path}", data=data, headers=HX)
-    assert huge.status_code == mine.status_code == 404
-    assert huge.headers["HX-Trigger"] == mine.headers["HX-Trigger"]
+    assert huge.status_code == 404
+    assert huge.headers["HX-Trigger"] == json.dumps(
+        {"showToast": {"message": "Not found", "type": "error"}})
 
 
 def test_with_gifts_off_the_box_is_gone_and_the_post_is_refused(client, english, owner, viewer):

@@ -4,6 +4,7 @@ import json
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+from app.row_ids import RowId
 from app import browse_filters, features, i18n, nav
 from app.auth import require_role, require_server_admin, require_settings_access
 from app.features import require_feature
@@ -270,7 +271,7 @@ async def intake(request: Request, _=Depends(require_role("editor")),
 @router.get("/item/{item_id}")
 async def item_detail(
     request: Request,
-    item_id: int,
+    item_id: RowId,
     from_: str = Query("", alias="from"),
     borrow: str = Query(""),
     user=Depends(require_role("viewer")),
@@ -457,7 +458,7 @@ async def item_detail(
 @router.get("/item/{item_id}/edit")
 async def item_edit(
     request: Request,
-    item_id: int,
+    item_id: RowId,
     from_: str = Query("", alias="from"),
     error: str | None = Query(None),
     trashed: int | None = Query(None),

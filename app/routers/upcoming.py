@@ -15,6 +15,7 @@ then features — the order the registry lint checks.
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 
+from app.row_ids import RowId
 from app.auth import require_role
 from app.database import get_db
 from app.features import require_feature
@@ -41,7 +42,7 @@ async def upcoming_page(
 
 @router.post("/{release_id}/dismiss")
 async def dismiss_release(
-    release_id: int,
+    release_id: RowId,
     _=Depends(require_role("editor")),
     __=Depends(require_feature("release_radar")),
     ___=Depends(require_feature("hardcover")),

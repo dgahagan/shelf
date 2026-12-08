@@ -9,6 +9,7 @@ import sqlite3
 
 from fastapi import APIRouter, Depends, Form, Request
 
+from app.row_ids import RowId
 from app import i18n
 from app.auth import require_role
 from app.database import get_db
@@ -23,7 +24,7 @@ router = APIRouter(prefix="/api")
 @router.post("/items/{item_id}/scan-copy")
 async def scan_add_copy(
     request: Request,
-    item_id: int,
+    item_id: RowId,
     location_id: str | None = Form(None),
     code: str | None = Form(None),
     mode: str | None = Form(None),

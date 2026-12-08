@@ -10,6 +10,7 @@ import httpx
 from fastapi import APIRouter, Depends, Request
 from starlette.responses import RedirectResponse, StreamingResponse
 
+from app.row_ids import RowId
 from app import household, i18n
 from app.auth import require_role, require_server_admin
 from app.features import require_feature
@@ -150,7 +151,7 @@ async def sync_stream():
 @router.get("/items/{item_id}/action", dependencies=[
     Depends(require_role("viewer")), Depends(require_feature("romm")),
 ])
-async def item_action(item_id: int):
+async def item_action(item_id: RowId):
     try:
         url = romm_sync.item_action(item_id)
     except Exception:
@@ -162,7 +163,7 @@ async def item_action(item_id: int):
 @router.get("/items/{item_id}/open", dependencies=[
     Depends(require_role("viewer")), Depends(require_feature("romm")),
 ])
-async def open_item(item_id: int):
+async def open_item(item_id: RowId):
     """Open a RomM-backed item without making Browse construct provider URLs.
 
     The browser requests this only when the user activates the card action, so

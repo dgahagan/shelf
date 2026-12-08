@@ -28,6 +28,7 @@ from typing import Callable, Mapping, Sequence
 from app import i18n
 from app.i18n import N_
 from app.config import MEDIA_TYPES
+from app.row_ids import fits_sqlite_int
 from app.services import lists
 from urllib.parse import quote
 
@@ -43,11 +44,6 @@ _NAME_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 # — used by presentation-only filters (sort, view) and by tri-state values.
 ConditionBuilder = Callable[[str], "tuple[str, list] | None"]
 
-
-#: SQLite's INTEGER is a signed 64-bit value, and `sqlite3` raises
-#: OverflowError at bind time for anything outside it — after the cast has
-#: already succeeded, because Python ints are arbitrary precision.
-_SQLITE_INT_MIN, _SQLITE_INT_MAX = -(2 ** 63), 2 ** 63 - 1
 
 #: A condition that matches no row, for a filter value that cannot address one.
 _NEVER: "tuple[str, list]" = ("1 = 0", [])
@@ -112,9 +108,7 @@ def _column(column: str, cast: Callable[[str], object] = str) -> ConditionBuilde
             return _NEVER
         # Range-checked separately: the cast succeeds for an over-large id and
         # then blows up in the driver, two layers further out.
-        if isinstance(cast_value, int) and not (
-            _SQLITE_INT_MIN <= cast_value <= _SQLITE_INT_MAX
-        ):
+        if isinstance(cast_value, int) and not fits_sqlite_int(cast_value):
             return _NEVER
         return f"{column} = ?", [cast_value]
     return build

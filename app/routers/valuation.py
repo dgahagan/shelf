@@ -6,6 +6,7 @@ import httpx
 from fastapi import APIRouter, Depends, Request
 from starlette.responses import StreamingResponse
 
+from app.row_ids import RowId
 from app import household, i18n
 from app.auth import require_role, require_server_admin
 from app.features import require_feature
@@ -99,7 +100,7 @@ async def test_tmdb_key(request: Request, _=Depends(require_server_admin())):
 
 
 @router.post("/valuate/{item_id:int}")
-async def valuate_item(item_id: int, _=Depends(require_role("admin")),
+async def valuate_item(item_id: RowId, _=Depends(require_role("admin")),
                        __=Depends(require_feature("valuation"))):
     """Look up price for a single item."""
     with get_db() as db:

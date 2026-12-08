@@ -33,7 +33,7 @@ import sqlite3
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse
 
-from app import i18n
+from app import i18n, row_ids
 from app.auth import require_role
 from app.database import get_db
 from app.routers import items_common
@@ -162,7 +162,7 @@ def _barcode_taken_message(row) -> str:
 @router.get("/items/{item_id}/copies")
 async def collapsed_block(
     request: Request,
-    item_id: int,
+    item_id: row_ids.RowId,
     _=Depends(require_role("editor")),
 ):
     """The collapsed Copies block. This is what Cancel calls — the panel
@@ -200,8 +200,8 @@ def _render_edit_panel(request: Request, db, item_id: int, copy_id: int,
 @router.get("/items/{item_id}/copies/{copy_id}/edit")
 async def edit_panel(
     request: Request,
-    item_id: int,
-    copy_id: int,
+    item_id: row_ids.RowId,
+    copy_id: row_ids.RowId,
     _=Depends(require_role("editor")),
 ):
     """The expanded edit panel for one copy — one request for the whole row.
@@ -216,7 +216,7 @@ async def edit_panel(
 @router.post("/items/{item_id}/copies")
 async def add_copy(
     request: Request,
-    item_id: int,
+    item_id: row_ids.RowId,
     location_id: int | None = Form(None),
     condition: str | None = Form(None),
     copy_barcode: str | None = Form(None),
@@ -260,8 +260,8 @@ async def add_copy(
 @router.post("/items/{item_id}/copies/{copy_id}")
 async def update_copy(
     request: Request,
-    item_id: int,
-    copy_id: int,
+    item_id: row_ids.RowId,
+    copy_id: row_ids.RowId,
     location_id: int | None = Form(None),
     condition: str | None = Form(None),
     acquired_date: str | None = Form(None),
@@ -347,8 +347,8 @@ async def update_copy(
 @router.delete("/items/{item_id}/copies/{copy_id}")
 async def remove_copy(
     request: Request,
-    item_id: int,
-    copy_id: int,
+    item_id: row_ids.RowId,
+    copy_id: row_ids.RowId,
     _=Depends(require_role("editor")),
 ):
     """Move one copy to Trash. Reversible from the Trash page, where it is
@@ -377,8 +377,8 @@ async def remove_copy(
 @router.post("/items/{item_id}/copies/{copy_id}/found")
 async def copy_found(
     request: Request,
-    item_id: int,
-    copy_id: int,
+    item_id: row_ids.RowId,
+    copy_id: row_ids.RowId,
     _=Depends(require_role("editor")),
 ):
     """Clear a copy's missing mark (core, not module-gated)."""

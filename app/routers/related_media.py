@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import HTMLResponse
 
+from app.row_ids import RowId
 from app import i18n, nav
 from app.auth import require_role
 from app.config import MEDIA_TYPES
@@ -62,7 +63,7 @@ def _both_items_exist(db, item_id: int, other_item_id: int) -> bool:
 @router.get("/api/related-media/items/{item_id}/panel")
 async def related_media_panel(
     request: Request,
-    item_id: int,
+    item_id: RowId,
     _=Depends(require_role("viewer")),
 ):
     return _render_panel(request, item_id)
@@ -71,7 +72,7 @@ async def related_media_panel(
 @router.get("/api/related-media/items/{item_id}/search")
 async def related_media_search(
     request: Request,
-    item_id: int,
+    item_id: RowId,
     q: str = Query("", max_length=120),
     _=Depends(require_role("editor")),
 ):
@@ -90,7 +91,7 @@ async def related_media_search(
 @router.post("/api/related-media/items/{item_id}/links")
 async def related_media_link(
     request: Request,
-    item_id: int,
+    item_id: RowId,
     other_item_id: int = Form(...),
     link_type: str = Form("related"),
     _=Depends(require_role("editor")),
@@ -111,8 +112,8 @@ async def related_media_link(
 @router.delete("/api/related-media/items/{item_id}/links/{other_item_id}")
 async def related_media_unlink(
     request: Request,
-    item_id: int,
-    other_item_id: int,
+    item_id: RowId,
+    other_item_id: RowId,
     _=Depends(require_role("editor")),
 ):
     with get_db() as db:

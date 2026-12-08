@@ -10,6 +10,8 @@ here and is re-signed between them (G173). Each seed for library 2 names it
 (G200). English assertions run with `SHELF_I18N=off` (G166).
 """
 
+import re
+
 import pytest
 
 from app import household
@@ -329,20 +331,78 @@ def test_another_gifters_gone_claim_does_not_show_in_my_group(client, gifter, ot
     assert "Bea's Gone" not in html
 
 
-def test_release_from_the_gone_group_answers_empty_and_deletes_the_claim(client, gifter, db):
+def _gone_release(client, gifter, item):
+    return signed_in(client, gifter).post(
+        f"/api/gifts/{item}/release", data={"source": "gone"},
+        headers={"HX-Request": "true"}, follow_redirects=False)
+
+
+def test_release_from_the_gone_group_deletes_the_claim_and_answers_both_sections(client, gifter, db):
     from app.services import lists
     item = _claimed(db, "Let Go", "9780000000206", gifter)
     with get_db() as d2:
         lists.set_membership(d2, "wishlist", [item], False)
         d2.commit()
 
-    resp = signed_in(client, gifter).post(
-        f"/api/gifts/{item}/release", headers={"HX-Request": "true"}, follow_redirects=False)
+    resp = _gone_release(client, gifter, item)
 
     assert resp.status_code == 200
-    assert resp.text == ""
+    assert resp.text.count('hx-swap-oob="true"') == 2
+    assert 'id="gift-live-section"' in resp.text and 'id="gift-gone-section"' in resp.text
+    assert 'data-testid="gift-empty"' in resp.text  # the wishlist is empty
+    assert f'id="gift-{item}"' not in resp.text
     with household.household_scope(None), get_db() as d3:
         assert d3.execute("SELECT COUNT(*) FROM wishlist_claims").fetchone()[0] == 0
+
+
+def test_gone_release_of_an_item_back_on_the_wishlist_lands_in_the_live_section(client, gifter, db):
+    from app.services import lists
+    item = _claimed(db, "Came Back", "9780000000220", gifter)
+    with get_db() as d2:
+        lists.set_membership(d2, "wishlist", [item], False)
+        d2.commit()
+    with get_db() as d2:
+        lists.set_membership(d2, "wishlist", [item], True)
+        d2.commit()
+
+    resp = _gone_release(client, gifter, item)
+
+    assert resp.status_code == 200
+    live, gone = resp.text.split('id="gift-gone-section"')
+    assert f'id="gift-{item}"' in live
+    assert 'data-testid="gift-claim"' in live
+    assert 'data-testid="gift-empty"' not in live
+    assert f'id="gift-{item}"' not in gone
+    assert "gift-gone-row" not in gone
+
+
+def test_a_refused_gone_release_still_renders_both_sections_and_toasts(client, gifter, other_gifter, db):
+    from app.services import lists
+    item = _claimed(db, "Not Mine", "9780000000221", other_gifter)
+    with get_db() as d2:
+        lists.set_membership(d2, "wishlist", [item], False)
+        d2.commit()
+
+    resp = _gone_release(client, gifter, item)
+
+    assert resp.status_code == 200
+    assert resp.text.count('hx-swap-oob="true"') == 2
+    assert "You can only release your own claim." in resp.headers["HX-Trigger"]
+
+
+def test_the_gone_release_button_sends_source_and_swaps_nothing(client, gifter, db):
+    from app.services import lists
+    item = _claimed(db, "Wired", "9780000000222", gifter)
+    with get_db() as d2:
+        lists.set_membership(d2, "wishlist", [item], False)
+        d2.commit()
+
+    html = signed_in(client, gifter).get("/gifts").text
+
+    tag = [t for t in re.findall(r"<button\b[^>]*>", html, re.S) if 'data-testid="gift-release"' in t][0]
+    assert """hx-vals='{"source": "gone"}'""" in tag
+    assert 'hx-swap="none"' in tag
+    assert "hx-target" not in tag
 
 
 def test_both_lists_read_one_snapshot(client, gifter, db, monkeypatch):

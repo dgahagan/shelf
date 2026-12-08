@@ -1,19 +1,59 @@
 // The page's shelf picker. Read from the DOM, never from component state (G2).
 function picker() { return document.getElementById('shelf-fill-location'); }
 
+// Every Shelf Fill request carries a page-wide sequence number in
+// X-Shelf-Fill-Seq (#278); the server echoes it on the summary it renders as
+// data-fill-seq. The htmx requests are stamped in the configRequest listener
+// below, the camera's fetch in onScan.
+var fillSeq = 0;
+function nextFillSeq() { fillSeq += 1; return String(fillSeq); }
+
+// The highest sequence applied to the panel, per shelf (data-location-id).
+var lastApplied = {};
+
+// The newer-reply half of the rule. A summary whose sequence is below the last
+// one applied for its shelf is older than what the panel shows, so it is
+// dropped. The sequence is stamped when a request is SENT, but a mutating
+// request commits when the server finishes it: a camera scan of an unknown
+// barcode awaits the whole Add pipeline and can commit after a later typed
+// scan. Its dropped reply may then describe a shelf state the panel has not
+// shown, so a dropped reply from a mutating request (scan, place, a pick)
+// re-fetches the panel once through the picker; a dropped GET re-fetches
+// nothing, because the newer reply it lost to already read the committed state.
+// A reply with no sequence applies, as before #278. Every applied sequence
+// is recorded here, so the caller must swap when this returns true.
+function summaryIsNewest(incoming, mutating) {
+    var tag = incoming.getAttribute('data-location-id') || '';
+    var raw = incoming.getAttribute('data-fill-seq');
+    if (!raw) return true;
+    var seq = parseInt(raw, 10);
+    if (isNaN(seq)) return true;
+    if (seq < (lastApplied[tag] || 0)) {
+        var sel = picker();
+        if (mutating && sel && sel.value) htmx.trigger(sel, 'shelf-fill-summary-refresh');
+        return false;
+    }
+    lastApplied[tag] = seq;
+    return true;
+}
+
 // One rule for whether a shelf summary from a scan reply may replace the panel,
 // shared by the typed path (htmx's out-of-band swap, #255) and the camera path
 // (onScan, #268), so the two cannot drift. A summary tagged with another shelf
 // than the picker's is refused, and the panel is re-fetched through the picker.
-// It reads the picker's DOM value, never component state (G2), and it is
-// module-level because the rule is about the page, not one instance (G91).
+// Then a summary older than the one shown for its shelf is refused (#278,
+// summaryIsNewest). Both are scan replies, so mutating. It reads the picker's
+// DOM value, never component state (G2), and it is module-level because the
+// rule is about the page, not one instance (G91).
 function summaryMaySwap(incoming) {
     var sel = picker();
     if (!sel) return true;
     var tag = incoming.getAttribute('data-location-id') || '';
-    if (!tag || tag === sel.value) return true;
-    if (sel.value) htmx.trigger(sel, 'shelf-fill-summary-refresh');
-    return false;
+    if (tag && tag !== sel.value) {
+        if (sel.value) htmx.trigger(sel, 'shelf-fill-summary-refresh');
+        return false;
+    }
+    return summaryIsNewest(incoming, true);
 }
 
 function shelfFillPage() {
@@ -129,7 +169,7 @@ function shelfFillPage() {
             try {
                 var resp = await fetch(shelfUrl('/api/shelf-fill/scan'), {
                     method: 'POST',
-                    headers: {'X-CSRF-Token': window.csrfToken()},
+                    headers: {'X-CSRF-Token': window.csrfToken(), 'X-Shelf-Fill-Seq': nextFillSeq()},
                     body: formData
                 });
                 if (!resp.ok) throw new Error('HTTP ' + resp.status);
@@ -200,6 +240,10 @@ document.addEventListener('alpine:init', function () {
         if (evt.detail.elt === picker() && !evt.detail.parameters['location_id']) {
             evt.detail.parameters['location_id'] = '0';
         }
+        // Stamp every Shelf Fill request, in the order htmx issues it (#278).
+        if ((evt.detail.path || '').indexOf(shelfUrl('/api/shelf-fill/')) !== -1) {
+            evt.detail.headers['X-Shelf-Fill-Seq'] = nextFillSeq();
+        }
     });
 
     document.addEventListener('htmx:oobBeforeSwap', function (evt) {
@@ -216,7 +260,10 @@ document.addEventListener('alpine:init', function () {
 
     // A direct GET into the panel (the picker's change request, the recovery
     // refresh) can be answered late, after the picker moved on. Its reply is
-    // tagged with its shelf: drop one that is not the picker's current shelf.
+    // tagged with its shelf: drop one that is not the picker's current shelf,
+    // without a re-fetch (the picker's own queued request is the newer one).
+    // Then drop one older than the summary shown for its shelf (#278); a GET
+    // changes nothing, so a dropped one re-fetches nothing.
     document.addEventListener('htmx:beforeSwap', function (evt) {
         var target = evt.detail.target;
         if (!target || target.id !== 'shelf-fill-summary') return;
@@ -227,7 +274,11 @@ document.addEventListener('alpine:init', function () {
         var incoming = tmp.querySelector('#shelf-fill-summary');
         if (!incoming) return;
         var tag = incoming.getAttribute('data-location-id') || '';
-        if (!tag || tag === sel.value) return;
-        evt.detail.shouldSwap = false;
+        if (tag && tag !== sel.value) {
+            evt.detail.shouldSwap = false;
+            return;
+        }
+        var verb = ((evt.detail.requestConfig || {}).verb || 'get').toLowerCase();
+        if (!summaryIsNewest(incoming, verb !== 'get')) evt.detail.shouldSwap = false;
     });
 })();

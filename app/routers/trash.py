@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.row_ids import RowId, fits_sqlite_int
 from app import config, i18n
 from app.auth import require_role
 from app.database import get_db
@@ -75,9 +76,6 @@ def _render_list(request: Request, db, *, status_code: int = 200, **state):
     )
 
 
-_SQLITE_INT_MAX = 2**63 - 1
-
-
 def _refuse(message: str) -> HTMLResponse:
     """A 400 whose only visible channel is the error toast: htmx never swaps
     a 4xx body, so the body is empty on purpose (G145)."""
@@ -97,7 +95,7 @@ def _parse_item_ids(values: list) -> list[int] | None:
                 and len(value) <= 19):
             return None
         parsed = int(value)
-        if parsed > _SQLITE_INT_MAX:
+        if not fits_sqlite_int(parsed):
             return None
         ids[parsed] = None
     return list(ids)
@@ -158,7 +156,7 @@ async def restore_items(
 @router.post("/items/{item_id}/restore")
 async def restore_item(
     request: Request,
-    item_id: int,
+    item_id: RowId,
     render: str = Form(""),
     isbn: str = Form(""),
     mode: str = Form(""),
@@ -206,7 +204,7 @@ async def restore_item(
 @router.post("/copies/{copy_id}/restore")
 async def restore_copy(
     request: Request,
-    copy_id: int,
+    copy_id: RowId,
     _=Depends(require_role("editor")),
 ):
     """Bring one copy back from Trash.
@@ -234,7 +232,7 @@ async def restore_copy(
 @router.delete("/items/{item_id}")
 async def purge_item(
     request: Request,
-    item_id: int,
+    item_id: RowId,
     _=Depends(require_role("admin")),
 ):
     """Delete one trashed item permanently. A live or missing item is a 404
@@ -253,7 +251,7 @@ async def purge_item(
 @router.delete("/copies/{copy_id}")
 async def purge_copy(
     request: Request,
-    copy_id: int,
+    copy_id: RowId,
     _=Depends(require_role("admin")),
 ):
     """Delete one trashed copy permanently; a live or missing copy is a 404."""

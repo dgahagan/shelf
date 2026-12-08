@@ -31,6 +31,7 @@ from app.i18n import N_
 from app.routers.auth_routes import _log_name
 from app.routers.items_common import _toast_header
 from app.routers.libraries import ROLE_LABELS
+from app.row_ids import RowId
 from app.services import invites, membership
 
 logger = logging.getLogger(__name__)
@@ -85,13 +86,6 @@ def _name_fragment(request: Request, user: dict, *, error: str | None = None, sa
     })
 
 
-def _storable(row_id: int) -> bool:
-    """Whether `row_id` fits SQLite's signed 64-bit INTEGER. A path id outside
-    it can name no row, and binding it raises `OverflowError` (a 500), so the
-    route answers it as the missing member it is (as `routers/gifts.py`)."""
-    return -(2 ** 63) <= row_id < 2 ** 63
-
-
 def _missing(message: str):
     """A row that is not in this library: a 404 whose toast is the visible channel (G145)."""
     return Response(status_code=404, headers={"HX-Trigger": _toast_header(message, "error")})
@@ -114,12 +108,10 @@ async def sharing_page(request: Request, user=Depends(require_role("admin"))):
 
 
 @router.post("/members/{user_id}/role")
-async def change_role(user_id: int, request: Request, role: str = Form(""),
+async def change_role(user_id: RowId, request: Request, role: str = Form(""),
                       user=Depends(require_role("admin"))):
     if role not in membership.ROLES:
         return _members_fragment(request, user, error="bad_role")
-    if not _storable(user_id):
-        return _missing(i18n.gettext("That person is not in this library."))
     outcome, last_name = "ok", None
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
@@ -143,15 +135,13 @@ async def change_role(user_id: int, request: Request, role: str = Form(""),
 
 
 @router.post("/members/{user_id}/wishlist")
-async def set_wishlist_access(user_id: int, request: Request, on: str = Form(""),
+async def set_wishlist_access(user_id: RowId, request: Request, on: str = Form(""),
                               user=Depends(require_role("admin")),
                               __=Depends(require_feature("gifts"))):
     """Allow (`on=1`) or stop (no `on`: an unticked box posts nothing) a viewer
     seeing the library's gift ideas. Only a viewer can hold it: a member or
     owner is refused inline (G145). No user id lands in an FK column, so this
     is outside the `created_by` class and needs no live-user re-read."""
-    if not _storable(user_id):
-        return _missing(i18n.gettext("That person is not in this library."))
     outcome = "ok"
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
@@ -171,7 +161,7 @@ async def set_wishlist_access(user_id: int, request: Request, on: str = Form("")
 
 
 @router.post("/members/{user_id}/remove")
-async def remove_member(user_id: int, request: Request, user=Depends(require_role("admin"))):
+async def remove_member(user_id: RowId, request: Request, user=Depends(require_role("admin"))):
     outcome, last_name = "ok", None
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
@@ -225,7 +215,7 @@ async def create_invite(request: Request, role: str = Form(""), label: str = For
 
 
 @router.post("/invites/{invite_id}/revoke")
-async def revoke_invite(invite_id: int, request: Request, user=Depends(require_role("admin"))):
+async def revoke_invite(invite_id: RowId, request: Request, user=Depends(require_role("admin"))):
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
         gone = invites.revoke(db, user["household_id"], invite_id)

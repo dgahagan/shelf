@@ -324,3 +324,129 @@ def test_a_late_camera_scan_leaves_the_current_shelfs_summary_alone(live_server,
     assert page.evaluate("window.__sawA") is False, "shelf A's summary reached the panel"
     assert _copy_shelves(live_server, item_id) == [shelf_a]
     page.unroute("**/api/shelf-fill/scan")
+
+
+# #278: a summary is applied only if it is the newest for its shelf. Each Shelf
+# Fill request carries X-Shelf-Fill-Seq and the summary echoes it, so a reply
+# sent earlier than the one on screen is dropped. The two submissions come
+# from two independent controls, the camera path and the typed form: htmx
+# queues two submissions of one form, so they could never be in flight together.
+
+
+def _hold_first_scan(page) -> list:
+    """Hold the first POST to /scan (the camera's) before the server sees it; pass the rest."""
+    held: list = []
+
+    def handler(route):
+        if not held and route.request.method == "POST":
+            held.append(route)
+        else:
+            route.continue_()
+
+    page.route("**/api/shelf-fill/scan", handler)
+    return held
+
+
+def _start_held_camera_scan(page, held: list, isbn: str):
+    # Not awaited: the camera scan's POST is held by the route.
+    page.evaluate("(code) => { (%s)(code); }" % _ON_SCAN, isbn)
+    deadline = time.monotonic() + 10
+    while not held and time.monotonic() < deadline:
+        page.wait_for_timeout(50)
+    assert held, "the camera scan's POST was never sent"
+
+
+def _typed_scan(page, isbn: str):
+    page.fill("#shelf-fill-barcode", isbn)
+    # Arm the waiter before the click (G83); the held camera POST has no response yet.
+    with page.expect_response(
+        lambda r: r.request.method == "POST" and "/api/shelf-fill/scan" in r.url
+    ):
+        page.get_by_test_id("shelf-fill-submit").click()
+
+
+def _watch_for_count(page, text: str):
+    """Record whether the panel ever shows `text` from now on (an end-state check cannot see a flash)."""
+    page.evaluate("""(text) => {
+        window.__sawStale = false;
+        new MutationObserver(() => {
+            const el = document.getElementById('shelf-fill-summary');
+            if (el && el.textContent.indexOf(text) !== -1) window.__sawStale = true;
+        }).observe(document.body, {childList: true, subtree: true, characterData: true});
+    }""", text)
+
+
+def test_an_older_camera_reply_does_not_replace_a_newer_typed_summary(live_server, fill_page):
+    """The camera scan commits first, but its reply is held until a typed scan's
+    newer summary is on screen: the camera's older count must never reach the panel."""
+    page = fill_page
+    shelf = _shelf(live_server, "T9 Older Reply Shelf")
+    camera_isbn, typed_isbn = "9780992688035", "9780992688042"  # invented, valid check digits
+    camera_id = insert_item(live_server["data_dir"], title="Seq Camera Book", isbn=camera_isbn)
+    typed_id = insert_item(live_server["data_dir"], title="Seq Typed Book", isbn=typed_isbn)
+    _open_on(page, live_server, shelf)
+    expect(_summary(page)).to_contain_text("Empty shelf")
+
+    held = _hold_first_scan(page)
+    _start_held_camera_scan(page, held, camera_isbn)
+    # The camera POST reaches the server now and commits; its reply (one item) is kept back.
+    camera_reply = held[0].fetch()
+    assert camera_reply.ok
+    assert _copy_shelves(live_server, camera_id) == [shelf]
+
+    _typed_scan(page, typed_isbn)
+    expect(_summary(page)).to_contain_text("2 items on this shelf")
+    assert _copy_shelves(live_server, typed_id) == [shelf]
+
+    _watch_for_count(page, "1 item on this shelf")
+    with page.expect_response(
+        lambda r: _is_summary_get(r) and f"location_id={shelf}" in r.url, timeout=10_000
+    ) as refetch:
+        held[0].fulfill(response=camera_reply)
+    assert refetch.value.ok
+
+    cards = page.locator("#shelf-fill-results .scan-result[data-scan-status='moved']")
+    expect(cards).to_have_count(2)
+    expect(page.locator("#shelf-fill-summary")).to_have_count(1)
+    expect(page.locator("#shelf-fill-results #shelf-fill-summary")).to_have_count(0)
+    expect(_summary(page)).to_have_attribute("data-location-id", str(shelf))
+    expect(_summary(page)).to_contain_text("2 items on this shelf")
+    assert page.evaluate("window.__sawStale") is False, "the camera's older summary reached the panel"
+    page.unroute("**/api/shelf-fill/scan")
+
+
+def test_a_camera_scan_that_commits_last_still_shows_its_count(live_server, fill_page):
+    """codex-R4: the camera's request is sent first but reaches the server only
+    after a typed scan has committed, so its dropped reply is the newer state.
+    The drop must re-fetch the panel, which then shows both items."""
+    page = fill_page
+    shelf = _shelf(live_server, "T9 Late Commit Shelf")
+    camera_isbn, typed_isbn = "9780992688059", "9780992688066"  # invented, valid check digits
+    camera_id = insert_item(live_server["data_dir"], title="Late Commit Camera Book", isbn=camera_isbn)
+    typed_id = insert_item(live_server["data_dir"], title="Late Commit Typed Book", isbn=typed_isbn)
+    _open_on(page, live_server, shelf)
+    expect(_summary(page)).to_contain_text("Empty shelf")
+
+    held = _hold_first_scan(page)
+    _start_held_camera_scan(page, held, camera_isbn)
+    assert _copy_shelves(live_server, camera_id) != [shelf]  # the server has not seen it
+
+    _typed_scan(page, typed_isbn)
+    expect(_summary(page)).to_contain_text("1 item on this shelf")
+    assert _copy_shelves(live_server, typed_id) == [shelf]
+
+    # Release the camera POST: it commits now and its reply (two items, but an
+    # older sequence) is dropped; one refresh GET brings the panel to two items.
+    with page.expect_response(
+        lambda r: _is_summary_get(r) and f"location_id={shelf}" in r.url, timeout=10_000
+    ) as refetch:
+        held[0].continue_()
+    assert refetch.value.ok
+
+    cards = page.locator("#shelf-fill-results .scan-result[data-scan-status='moved']")
+    expect(cards).to_have_count(2)
+    expect(page.locator("#shelf-fill-summary")).to_have_count(1)
+    expect(_summary(page)).to_have_attribute("data-location-id", str(shelf))
+    expect(_summary(page)).to_contain_text("2 items on this shelf")
+    assert _copy_shelves(live_server, camera_id) == [shelf]
+    page.unroute("**/api/shelf-fill/scan")

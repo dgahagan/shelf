@@ -45,10 +45,15 @@ UNASSIGNED_STRIP_CAP = 12
 # bound parameter, so every route strips its `name` before it binds it.
 _MATCH_SERIES = series_names.MATCH_SQL.format(col="series_name")
 _MATCH_META = series_names.MATCH_SQL.format(col="name")
-# Whether series `name` has any live item. tests/test_series_check_race.py
-# keys its lock probe on this text (G106); _is_book_family's query differs
-# from it after the match, so the probe cannot fire on that unlocked read.
+# Whether series `name` has any live item. The pre-lock reads use it.
 _EXISTS_SQL = f"SELECT EXISTS(SELECT 1 FROM items_live WHERE {_MATCH_SERIES})"
+# Whether series `name` has any live book-family item (`_is_book_family`).
+# The locked re-checks of the check and synopsis routes read it. Their lock
+# probes, and the watch route's, key on this text (G106).
+_BOOK_FAMILY_SQL = (
+    f"SELECT EXISTS(SELECT 1 FROM items_live WHERE {_MATCH_SERIES} "
+    f"AND media_type IN {_BOOK_FAMILY_IN})"
+)
 
 
 def _series_exists(db, name: str) -> bool:
@@ -63,11 +68,7 @@ def _is_book_family(db, name: str) -> bool:
     fragment the check and watch routes read with, so the guard and the read
     agree on what "this series" is.
     """
-    return bool(db.execute(
-        f"SELECT EXISTS(SELECT 1 FROM items_live WHERE {_MATCH_SERIES} "
-        f"AND media_type IN {_BOOK_FAMILY_IN})",
-        (name, *BOOK_FAMILY_TYPES),
-    ).fetchone()[0])
+    return bool(db.execute(_BOOK_FAMILY_SQL, (name, *BOOK_FAMILY_TYPES)).fetchone()[0])
 
 
 def _all_series_names(db) -> list[str]:
@@ -232,14 +233,17 @@ async def check_series(name: str = "", _=Depends(require_role("viewer")),
     # labelled rows: status is recomputed against the library at read time.
     # The guard and the write share one locked transaction: Remove all can run
     # during the Hardcover await, and a row written after it would outlive the
-    # series (#262, G18). Only "the series is gone" skips the write; a volume
-    # added during the await does not, and the next check absorbs it. The
-    # re-check and the `local` read share `_MATCH_SERIES` (TRIM plus NOCASE),
-    # so the guard and the read agree on what "this series" is.
+    # series (#262, G18). The re-check asks for a book in the series, not just
+    # an item: a series whose last book was trashed or moved out during the
+    # await, with a game left behind, is not one Hardcover can describe, and
+    # nothing is written (#263). A volume added during the await does not skip
+    # the write; the next check absorbs it. The re-check and the `local` read
+    # share `_MATCH_SERIES` (TRIM plus NOCASE), so the guard and the read
+    # agree on what "this series" is.
     if local and sees_private:
         with get_db() as db:
             db.execute("BEGIN IMMEDIATE")
-            if not _series_exists(db, name):
+            if not _is_book_family(db, name):
                 db.rollback()
             else:
                 _upsert_series_check(db, name, result["total"], result["missing"],
@@ -316,6 +320,77 @@ async def watch_all_complete_series(_=Depends(require_role("editor")),
     })
 
 
+# The column groups of a series_meta row (R6). A group is taken whole, so a
+# clean row never pairs its own description with another row's source. The
+# first column of each group is the one that says whether the group is set.
+_META_GROUPS = (
+    ("description", "source", "updated_at"),
+    ("hc_checked_at", "hc_total", "hc_missing", "hc_books"),
+    ("complete",),
+)
+
+
+def _meta_unset(value) -> bool:
+    """Whether a group's deciding column holds nothing: NULL or a blank string.
+    An archive import stores a `''` description verbatim, and the manual form
+    and rename both read blank as unset, so the fold does too (diff review D1)."""
+    return value is None or (isinstance(value, str) and not value.strip())
+
+
+def _fold_padded_meta(db, name: str) -> None:
+    """Fold this household's padded series_meta rows for `name` into its clean row (#280).
+
+    A legacy row named `' Dune Saga '` is the same series as `'Dune Saga'` to
+    every read (TRIM plus NOCASE), but the table's key does not trim, so an
+    upsert of the clean name would write a second row beside it. Each upsert
+    calls this first, on its own connection and transaction (G18).
+
+    With no clean row, the first padded row (by BINARY name order; the view
+    exposes no rowid) is renamed to `name` and becomes the clean row. Each
+    other padded row fills a group of `_META_GROUPS` the clean row lacks, and
+    is then deleted. The clean row's set groups win. `name` is already
+    stripped at every caller.
+    """
+    padded = db.execute(
+        f"SELECT * FROM series_meta_live WHERE {_MATCH_META} AND name <> ? "
+        "ORDER BY name COLLATE BINARY",
+        (name, name),
+    ).fetchall()
+    if not padded:
+        return
+    clean = db.execute(
+        "SELECT * FROM series_meta_live WHERE name = ?", (name,)
+    ).fetchone()
+    if clean is None:
+        first, padded = padded[0], padded[1:]
+        db.execute(
+            "UPDATE series_meta SET name = ? WHERE name = ? "
+            "AND household_id = (SELECT household_id FROM temp._scope)",
+            (name, first["name"]),
+        )
+        clean = first
+    clean = dict(clean)
+    for row in padded:
+        fill = {}
+        for group in _META_GROUPS:
+            if _meta_unset(clean[group[0]]) and not _meta_unset(row[group[0]]):
+                fill.update({col: row[col] for col in group})
+        if fill:
+            db.execute(
+                "UPDATE series_meta SET "
+                + ", ".join(f"{col} = ?" for col in fill)
+                + " WHERE name = ? "
+                "AND household_id = (SELECT household_id FROM temp._scope)",
+                (*fill.values(), name),
+            )
+            clean.update(fill)
+        db.execute(
+            "DELETE FROM series_meta WHERE name = ? "
+            "AND household_id = (SELECT household_id FROM temp._scope)",
+            (row["name"],),
+        )
+
+
 def _upsert_series_check(db, name: str, hc_total: int, hc_missing: int,
                          hc_books_json: str) -> None:
     """Persist a Hardcover series-check result (check_series's cache fill).
@@ -343,6 +418,7 @@ def _upsert_series_check_row(db, name: str, hc_total, hc_missing, checked_at,
     and the stored list, so the card keeps saying when the series was really
     checked and what Hardcover listed then.
     """
+    _fold_padded_meta(db, name)
     db.execute(
         "INSERT INTO series_meta (name, hc_total, hc_missing, hc_checked_at, hc_books, household_id) "
         "VALUES (?, ?, ?, COALESCE(?, datetime('now')), ?, ?) "
@@ -377,6 +453,7 @@ def _gc_empty_series_meta(db, name: str) -> None:
 
 def _upsert_series_description(db, name: str, description: str, source: str) -> None:
     """Shared upsert used by both the manual-edit and Hardcover-fetch endpoints."""
+    _fold_padded_meta(db, name)
     db.execute(
         "INSERT INTO series_meta (name, description, source, updated_at, household_id) "
         "VALUES (?, ?, ?, datetime('now'), ?) "
@@ -414,6 +491,8 @@ async def set_series_description(name: str, description: str = Form(""),
     description = (description or "").strip()
 
     with get_db() as db:
+        # The upsert's fold reads, then writes: one write lock (G18).
+        db.execute("BEGIN IMMEDIATE")
         if description:
             _upsert_series_description(db, name, description, "manual")
         else:
@@ -433,6 +512,7 @@ def _upsert_series_complete(db, name: str, complete: int | None) -> None:
     Independent of _upsert_series_description and _upsert_series_check —
     sets ONLY the complete column, never description/source/hc_*.
     """
+    _fold_padded_meta(db, name)
     db.execute(
         "INSERT INTO series_meta (name, complete, household_id) "
         "VALUES (?, ?, ?) "
@@ -474,6 +554,9 @@ async def set_series_complete(name: str, complete: str = Form(...),
     value = 1 if complete == "1" else None
 
     with get_db() as db:
+        # The guard, the upsert's fold read and the writes share one write
+        # lock (G18).
+        db.execute("BEGIN IMMEDIATE")
         count = db.execute(
             f"SELECT COUNT(*) AS c FROM items_live WHERE {_MATCH_SERIES}",
             (name,),
@@ -608,6 +691,10 @@ async def rename_series(name: str, new_name: str = Form(""),
             f"hc_books FROM series_meta_live WHERE {_MATCH_META}",
             (name,),
         ).fetchone()
+        # Fold the destination's padded rows first, so the TRIM read below
+        # meets one row and a value on a padded row counts as the
+        # destination's own (codex-R3).
+        _fold_padded_meta(db, new_name)
         dst_meta = db.execute(
             "SELECT description, complete, hc_total, hc_missing, hc_checked_at "
             f"FROM series_meta_live WHERE {_MATCH_META}",
@@ -744,11 +831,13 @@ async def fetch_series_description(name: str, _=Depends(require_role("editor")),
     # Same shape and reason as the check route's guard: Remove all can run
     # during the Hardcover await, and a row written after it would outlive the
     # series (#262, #270, G18). So the re-check and the write share one locked
-    # transaction. `had_items` false keeps today's behaviour for a name with no
+    # transaction. The re-check asks for a book in the series, so a series
+    # whose last book left during the await, with a game behind, stores
+    # nothing. `had_items` false keeps today's behaviour for a name with no
     # items: the synopsis is stored without a re-check.
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
-        if had_items and not _series_exists(db, name):
+        if had_items and not _is_book_family(db, name):
             db.rollback()
             return {"ok": False, "message": i18n.gettext("This series no longer exists.")}
         _upsert_series_description(db, name, description, "hardcover")

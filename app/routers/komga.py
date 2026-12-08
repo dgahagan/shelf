@@ -10,6 +10,7 @@ import httpx
 from fastapi import APIRouter, Depends, Request
 from starlette.responses import StreamingResponse
 
+from app.row_ids import RowId
 from app import household, i18n
 from app.auth import require_role, require_server_admin
 from app.features import require_feature
@@ -150,7 +151,7 @@ async def sync_stream():
 @router.get("/items/{item_id}/action", dependencies=[
     Depends(require_role("viewer")), Depends(require_feature("komga")),
 ])
-async def item_action(item_id: int):
+async def item_action(item_id: RowId):
     try:
         url = komga_sync.item_action(item_id)
     except Exception:

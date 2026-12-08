@@ -8,6 +8,7 @@ import httpx
 from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+from app.row_ids import RowId
 from app import i18n
 from app.auth import require_role
 from app.features import require_feature
@@ -353,7 +354,7 @@ async def add_music_release(
 @router.get("/music/item/{item_id}")
 async def music_item_page(
     request: Request,
-    item_id: int,
+    item_id: RowId,
     restored: int = 0,
     _=Depends(require_role("viewer")),
     __=Depends(require_feature("music")),
@@ -377,7 +378,7 @@ async def music_item_page(
 
 @router.post("/api/music/items/{item_id}/refresh")
 async def refresh_music_release(
-    item_id: int,
+    item_id: RowId,
     _=Depends(require_role("editor")),
     __=Depends(require_feature("music")),
 ):
@@ -420,7 +421,7 @@ async def refresh_music_release(
 @router.get("/api/music/items/{item_id}/discogs")
 async def discogs_panel(
     request: Request,
-    item_id: int,
+    item_id: RowId,
     search: int = Query(0),
     details: int = Query(0),
     q: str = Query(""),
@@ -506,7 +507,7 @@ async def discogs_panel(
 
 @router.post("/api/music/items/{item_id}/discogs/select")
 async def select_discogs_release(
-    item_id: int,
+    item_id: RowId,
     release_id: str = Form(...),
     _=Depends(require_role("editor")),
     __=Depends(require_feature("music")),
@@ -546,7 +547,7 @@ async def select_discogs_release(
 
 @router.post("/api/music/items/{item_id}/discogs/clear")
 async def clear_discogs_release(
-    item_id: int,
+    item_id: RowId,
     _=Depends(require_role("editor")),
     __=Depends(require_feature("music")),
 ):

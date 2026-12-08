@@ -153,7 +153,7 @@ class TestWatch:
 
             def execute(self, sql, *args, **kwargs):
                 result = self._conn.execute(sql, *args, **kwargs)
-                if f"SELECT EXISTS(SELECT 1 FROM items_live WHERE {series_mod._MATCH_SERIES} AND media_type IN" in sql:
+                if series_mod._BOOK_FAMILY_SQL in sql:
                     rival = sqlite3.connect(str(app.config.DATABASE_PATH), timeout=0)
                     try:
                         rival.execute("BEGIN IMMEDIATE")

@@ -8,6 +8,8 @@ import sqlite3
 from contextlib import contextmanager
 from unittest.mock import AsyncMock, patch
 
+import pytest
+
 from app.routers import series
 from tests.conftest import _insert_item
 
@@ -18,11 +20,10 @@ BOOKS = [
     {"hardcover_book_id": 102, "title": "Dune Messiah", "authors": "Frank Herbert",
      "cover_url": None, "year": 1969, "series_position": 2},
 ]
-# The re-check's own text, imported rather than retyped (G106). It is the
-# whole `_series_exists` statement, so neither the `local` read nor
-# `_is_book_family`'s unlocked query (which continues `AND media_type IN`)
-# matches it (triage gemini-R5).
-RECHECK_SQL = series._EXISTS_SQL
+# The re-check's own text, imported rather than retyped (G106). The check
+# route calls `_is_book_family` only under the lock, and the `local` read is
+# a different statement, so the probe fires on the re-check alone.
+RECHECK_SQL = series._BOOK_FAMILY_SQL
 
 
 def _seed(db):
@@ -137,3 +138,30 @@ def test_the_recheck_reads_under_the_write_lock(admin_client, db, monkeypatch):
     assert _check(admin_client)["ok"] is True
     assert probe_results, "re-check query never ran — the probe did not fire"
     assert all(r.startswith("locked") for r in probe_results), probe_results
+
+
+def _book_leaves(name, how):
+    """The series' book is trashed or moved out, committed; the game stays."""
+    from app.database import get_db
+    sets = "deleted_at = datetime('now')" if how == "trashed" else "series_name = NULL"
+    with get_db() as conn:
+        conn.execute(
+            f"UPDATE items SET {sets} WHERE series_name = ? COLLATE NOCASE "
+            "AND media_type = 'book' "
+            "AND household_id = (SELECT household_id FROM temp._scope)",
+            (name,),
+        )
+        conn.commit()
+
+
+@pytest.mark.parametrize("how", ["trashed", "moved"])
+def test_the_last_book_leaving_during_the_await_stores_nothing(admin_client, db, how):
+    """A mixed series keeps a game after its book goes: not book-family any
+    more, so the locked re-check stores nothing (#263)."""
+    _seed(db)
+    _insert_item(db, title="Dune: The Game", isbn=None, media_type="video_game",
+                 series_name=NAME)
+    db.commit()
+    data = _check(admin_client, during_await=lambda: _book_leaves(NAME, how))
+    assert data["ok"] is True
+    assert _meta(db) is None

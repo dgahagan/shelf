@@ -9,7 +9,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.responses import StreamingResponse
 
 from app import browse_filters
-from app import household, i18n, live_user
+from app import household, i18n, live_user, row_ids
 from app.i18n import NC_
 from app import nav
 from app.auth import require_role, require_server_admin
@@ -894,7 +894,7 @@ async def suggest_items(q: str = "", _=Depends(require_role("editor"))):
 
 
 @router.get("/items/{item_id}/copy-template")
-async def copy_template(item_id: int, _=Depends(require_role("editor"))):
+async def copy_template(item_id: row_ids.RowId, _=Depends(require_role("editor"))):
     """Copyable-field subset of an item for manual-add prefill (#19).
 
     The field set is `item_template.COPYABLE_FIELDS`, which /scan's `?from={id}`
@@ -1063,7 +1063,7 @@ async def bulk_visibility(request: Request, _=Depends(require_role("editor"))):
     # Strict ids, as bulk-tags: a JSON `true` is not item 1 (G182). Each must
     # fit a SQLite INTEGER and the list the variable limit, or it is a 500 (DR1).
     if not isinstance(raw_ids, list) or len(raw_ids) > BULK_VISIBILITY_MAX or not all(
-            isinstance(i, int) and not isinstance(i, bool) and 0 < i <= 2**63 - 1 for i in raw_ids):
+            isinstance(i, int) and not isinstance(i, bool) and 0 < i and row_ids.fits_sqlite_int(i) for i in raw_ids):
         return JSONResponse({"ok": False, "message": i18n.gettext("Invalid item IDs")}, status_code=400)
     if not raw_ids:
         return JSONResponse({"ok": False, "message": i18n.gettext("No items selected")}, status_code=400)
@@ -1175,7 +1175,7 @@ async def merge_items(request: Request, _=Depends(require_role("admin"))):
 
 
 @router.post("/items/{item_id}")
-async def update_item(request: Request, item_id: int, _=Depends(require_role("editor"))):
+async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(require_role("editor"))):
     form = await request.form()
     back_key = nav.back_target(form.get("from"))["key"]
     redirect_url = f"/item/{item_id}" + (f"?from={back_key}" if back_key else "")
@@ -1350,7 +1350,7 @@ async def update_item(request: Request, item_id: int, _=Depends(require_role("ed
 
 
 @router.post("/items/{item_id}/reading-status")
-async def set_reading_status(request: Request, item_id: int, status: str = Form(""), _=Depends(require_role("viewer"))):
+async def set_reading_status(request: Request, item_id: row_ids.RowId, status: str = Form(""), _=Depends(require_role("viewer"))):
     """Quick-toggle reading status from detail or browse page."""
     templates = request.app.state.templates
     # `""` is the clear action; anything else is the funnel's to judge (#54).
@@ -1453,7 +1453,7 @@ async def _push_status_to_hardcover(item_id: int, status: str):
 
 
 @router.post("/items/{item_id}/fetch-synopsis")
-async def fetch_synopsis(item_id: int, _=Depends(require_role("editor"))):
+async def fetch_synopsis(item_id: row_ids.RowId, _=Depends(require_role("editor"))):
     """Look up a description for an item that's missing one."""
     with get_db() as db:
         item = db.execute(
@@ -1550,7 +1550,7 @@ async def backfill_synopses_stream(request: Request, _=Depends(require_role("adm
 
 
 @router.delete("/items/{item_id}")
-async def delete_item(item_id: int, _=Depends(require_role("editor"))):
+async def delete_item(item_id: row_ids.RowId, _=Depends(require_role("editor"))):
     """Move one item to Trash. Reversible from the Trash page: its copies,
     loans, tags, links and scan history stay attached and return with it.
     A second call on the same id is a no-op and still answers 200."""

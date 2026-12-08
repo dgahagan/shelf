@@ -2,8 +2,10 @@
    swapped out-of-band after every scan, so the count and the next position stay
    true without the page reloading. data-location-id is what shelf-fill.js
    compares against the picker, so a late result for another shelf cannot
-   replace the summary of the shelf now chosen (#255). #}
-<div id="shelf-fill-summary" class="text-xs text-shelf-muted mt-3" data-location-id="{{ location_id or '' }}"{% if render_oob_summary %} hx-swap-oob="true"{% endif %}>
+   replace the summary of the shelf now chosen (#255). data-fill-seq echoes the
+   request's X-Shelf-Fill-Seq, so an older reply for the same shelf cannot
+   replace a newer one (#278). #}
+<div id="shelf-fill-summary" class="text-xs text-shelf-muted mt-3" data-location-id="{{ location_id or '' }}"{% if fill_seq %} data-fill-seq="{{ fill_seq }}"{% endif %}{% if render_oob_summary %} hx-swap-oob="true"{% endif %}>
     {% if error %}
     <span class="text-shelf-error">{{ error }}</span>
     {% elif summary %}

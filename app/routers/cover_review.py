@@ -37,6 +37,7 @@ import httpx
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
 
+from app.row_ids import RowId
 from app import i18n
 from app.auth import require_role
 from app.config import HTTP_TIMEOUT
@@ -230,7 +231,7 @@ async def cover_review_next(
 @router.get("/api/covers/review/{item_id}/cover-search")
 async def cover_review_search(
     request: Request,
-    item_id: int,
+    item_id: RowId,
     query: str | None = None,
     pos: int = 1,
     total: int = 0,

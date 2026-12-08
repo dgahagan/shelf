@@ -10,6 +10,7 @@ import secrets
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
+from app.row_ids import RowId
 from app import i18n
 from app import features
 from app import household
@@ -141,7 +142,7 @@ async def share_page(request: Request, token: str, page: str = ""):
 
 # GET and HEAD, as the /covers/ StaticFiles mount answered both (codex-R2).
 @router.api_route("/share/{token}/cover/{item_id}", methods=["GET", "HEAD"])
-async def share_cover(token: str, item_id: int):
+async def share_cover(token: str, item_id: RowId):
     """One cover from a share page, only if the item is in this link's scope.
 
     Every miss — unknown token, Sharing off, out of scope, in Trash, no cover,
@@ -210,7 +211,7 @@ async def create_share_link(
 
 
 @router.post("/api/share/{link_id}/delete")
-async def revoke_share_link(link_id: int, _=Depends(require_role("admin")),
+async def revoke_share_link(link_id: RowId, _=Depends(require_role("admin")),
                             __=Depends(features.require_feature("share"))):
     with get_db() as db:
         cursor = db.execute(

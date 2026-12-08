@@ -17,6 +17,7 @@ import logging
 
 from fastapi import APIRouter, Depends, Form, Request
 
+from app.row_ids import RowId
 from app import i18n
 from app.auth import require_role, require_server_admin
 from app.database import get_db
@@ -80,7 +81,7 @@ async def mint_token(
 @router.delete("/{token_id}")
 async def revoke_token(
     request: Request,
-    token_id: int,
+    token_id: RowId,
     _=Depends(require_role("viewer")),
     __=Depends(require_feature("api")),
 ):

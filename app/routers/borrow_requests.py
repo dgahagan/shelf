@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from starlette.background import BackgroundTask
 
+from app.row_ids import RowId
 from app import i18n
 from app.auth import require_role
 from app.database import get_db
@@ -45,13 +46,6 @@ def _not_found(message: str) -> JSONResponse:
     return JSONResponse({"ok": False, "message": message}, status_code=404)
 
 
-def _storable(row_id: int) -> bool:
-    """Whether `row_id` fits SQLite's signed 64-bit INTEGER. A path id outside
-    it can name no row, and binding it raises `OverflowError` (a 500), so each
-    route answers it as the missing id it is (claude-m3)."""
-    return -(2 ** 63) <= row_id < 2 ** 63
-
-
 def _notification(result: br.Result):
     """The notification seam: what to send once the response has gone.
 
@@ -72,7 +66,7 @@ def _redirect(url: str, result: br.Result) -> RedirectResponse:
 
 @router.post("/items/{item_id}/borrow-request")
 async def request_item(
-    item_id: int,
+    item_id: RowId,
     note: str = Form(""),
     user=Depends(require_role("viewer")),
     _=Depends(require_feature("lending")),
@@ -83,8 +77,6 @@ async def request_item(
     looks the item up before the role, so an owner or member gets 403 only
     for an item that exists here (decision 2).
     """
-    if not _storable(item_id):
-        return _not_found(i18n.gettext("Item not found"))
     with get_db() as db:
         result = br.create(db, user, item_id, note)
     if result.code == br.NOT_FOUND:
@@ -99,14 +91,12 @@ async def request_item(
 
 @router.post("/borrow-requests/{request_id}/approve")
 async def approve_request(
-    request_id: int,
+    request_id: RowId,
     due_days: int = Form(14),
     user=Depends(require_role("editor")),
     _=Depends(require_feature("lending")),
 ):
     """Approve a pending request; the loan is recorded in the same transaction."""
-    if not _storable(request_id):
-        return _not_found(i18n.gettext("Borrow request not found"))
     with get_db() as db:
         result = br.approve(db, user, request_id, due_days)
     if result.code == br.NOT_FOUND:
@@ -118,14 +108,12 @@ async def approve_request(
 
 @router.post("/borrow-requests/{request_id}/decline")
 async def decline_request(
-    request_id: int,
+    request_id: RowId,
     reply: str = Form(""),
     user=Depends(require_role("editor")),
     _=Depends(require_feature("lending")),
 ):
     """Decline a pending request, with an optional reply to the requester."""
-    if not _storable(request_id):
-        return _not_found(i18n.gettext("Borrow request not found"))
     with get_db() as db:
         result = br.decline(db, user, request_id, reply)
     if result.code == br.NOT_FOUND:
@@ -137,7 +125,7 @@ async def decline_request(
 
 @router.post("/borrow-requests/{request_id}/cancel")
 async def cancel_request(
-    request_id: int,
+    request_id: RowId,
     user=Depends(require_role("viewer")),
     _=Depends(require_feature("lending")),
 ):
@@ -146,8 +134,6 @@ async def cancel_request(
     The service opens its own connections (G112), so none is open here. A
     request that is not the user's answers as a missing one.
     """
-    if not _storable(request_id):
-        return _not_found(i18n.gettext("Borrow request not found"))
     result = br.cancel(user, request_id)
     if result.code == br.NOT_FOUND:
         return _not_found(i18n.gettext("Borrow request not found"))

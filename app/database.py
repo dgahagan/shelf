@@ -2155,6 +2155,11 @@ _DIRECT_TENANT_TABLES = (
 )
 
 
+def _ident(name: str) -> str:
+    """`name` as a quoted SQL identifier."""
+    return '"' + name.replace('"', '""') + '"'
+
+
 def _items_live_sql(conn: sqlite3.Connection) -> str:
     """The body of the `items_live` view for this connection.
 
@@ -2215,9 +2220,9 @@ def _items_live_sql(conn: sqlite3.Connection) -> str:
         )
     personal = set(household.PERSONAL_ITEM_COLUMNS)
     select = ", ".join(
-        f"(SELECT s.{name} FROM user_item_state s WHERE s.item_id = i.id "
-        f"AND s.user_id = {household.SCOPE_USER_SQL}) AS {name}"
-        if name in personal else f"i.{name} AS {name}"
+        f"(SELECT s.{_ident(name)} FROM user_item_state s WHERE s.item_id = i.id "
+        f"AND s.user_id = {household.SCOPE_USER_SQL}) AS {_ident(name)}"
+        if name in personal else f"i.{_ident(name)} AS {_ident(name)}"
         for name in columns
     )
     return (

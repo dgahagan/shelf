@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from app import i18n
+from app.row_ids import fits_sqlite_int
 from app.services import archive_format
 from app.services.covers import MAX_COVER_SIZE, MIN_COVER_SIZE, _looks_like_image
 
@@ -189,17 +190,13 @@ _ASCII_FOLD = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstu
 # An echoed archive name is capped so a hostile file cannot fill the refusal.
 _ECHO_LIMIT = 80
 
-# SQLite's INTEGER range. `json.loads` returns an int of any size, and
-# `sqlite3` refuses one outside this range with `OverflowError` at the write
-# — from apply's top-level location pass, outside every per-record `try`, a
-# 500 instead of a refusal. So the reader bounds what it accepts.
-_SQLITE_INT_MIN = -(1 << 63)
-_SQLITE_INT_MAX = (1 << 63) - 1
-
-
+# `json.loads` returns an int of any size, and `sqlite3` refuses one outside
+# SQLite's INTEGER range with `OverflowError` at the write — from apply's
+# top-level location pass, outside every per-record `try`, a 500 instead of a
+# refusal. So the reader bounds what it accepts.
 def _sqlite_int(value) -> bool:
     """True for an `int` (never a `bool`) that SQLite can store."""
-    return type(value) is int and _SQLITE_INT_MIN <= value <= _SQLITE_INT_MAX
+    return type(value) is int and fits_sqlite_int(value)
 
 
 def _echo(name: str) -> str:

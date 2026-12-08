@@ -12,6 +12,7 @@ import re
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse
 
+from app.row_ids import RowId
 from app import i18n
 from app.auth import require_role
 from app.database import get_db
@@ -32,7 +33,7 @@ def _refusal(message: str, status_code: int) -> HTMLResponse:
 
 
 @router.post("/items/{item_id}/rating")
-async def set_rating(request: Request, item_id: int, rating: str = Form(""),
+async def set_rating(request: Request, item_id: RowId, rating: str = Form(""),
                      id_prefix: str = Form(""), _=Depends(require_role("viewer"))):
     """Set or clear the signed-in reader's rating; `""` clears.
 

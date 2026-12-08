@@ -195,3 +195,66 @@ def test_grant_claim_and_the_owner_sees_nothing(live_server, browser, setup_admi
         for ctx in (o_ctx, a_ctx, b_ctx):
             if ctx:
                 ctx.close()
+
+
+def test_release_from_the_gone_list_moves_the_row_to_the_live_list(live_server, browser, setup_admin, gifting):
+    """#282: claim, owner takes the item off the wishlist, gifter reloads,
+    owner re-adds it, gifter releases from the gone list. The item lands in
+    the live section with a working Claim, and the gone section is empty."""
+    base = live_server["url"]
+    item_id, a = gifting["item_id"], gifting["a"]
+    conn = scoped_connect(gifting["db_path"], household_id=1)
+    try:
+        conn.execute("UPDATE household_members SET can_see_wishlist = 1 WHERE user_id = ?", (a["id"],))
+        conn.commit()
+    finally:
+        conn.close()
+    a_ctx, gifter = _login(browser, base, a)
+    try:
+        gifter.goto(f"{base}/gifts")
+        row = _row(gifter, item_id)
+        _bound(gifter)
+        with gifter.expect_response(lambda r: r.url.endswith(f"/api/gifts/{item_id}/claim")):
+            row.get_by_test_id("gift-claim").click()
+        expect(row.get_by_test_id("gift-state")).to_have_text("Claimed by you")
+
+        # The owner takes it off the wishlist; the gifter reloads and sees it gone.
+        conn = scoped_connect(gifting["db_path"], household_id=1)
+        try:
+            conn.execute("DELETE FROM list_items WHERE item_id = ?", (item_id,))
+            conn.commit()
+        finally:
+            conn.close()
+        gifter.reload()
+        expect(gifter.locator("#gift-gone-section").get_by_test_id("gift-gone-row")).to_have_count(1)
+        # This item's row only: the session server's wishlist can hold other
+        # tests' items, so the section need not be empty.
+        expect(gifter.locator(f"#gift-live-section #gift-{item_id}")).to_have_count(0)
+
+        # The owner puts it back.
+        conn = scoped_connect(gifting["db_path"], household_id=1)
+        try:
+            conn.execute("INSERT INTO list_items (list_id, item_id) SELECT id, ? FROM lists WHERE slug = 'wishlist'",
+                         (item_id,))
+            conn.commit()
+        finally:
+            conn.close()
+
+        _bound(gifter)
+        with gifter.expect_response(lambda r: r.url.endswith(f"/api/gifts/{item_id}/release")):
+            gifter.locator("#gift-gone-section").get_by_test_id("gift-release").click()
+        live_row = gifter.locator("#gift-live-section").locator(f"#gift-{item_id}")
+        expect(live_row.get_by_test_id("gift-claim")).to_be_visible()
+        expect(gifter.locator("#gift-gone-section").get_by_test_id("gift-gone-row")).to_have_count(0)
+        expect(gifter.locator("#gift-gone-section #gift-" + str(item_id))).to_have_count(0)
+
+        # The moved row works: Claim answers and the row says so (G189, G83).
+        _bound(gifter)
+        with gifter.expect_response(lambda r: r.url.endswith(f"/api/gifts/{item_id}/claim")):
+            live_row.get_by_test_id("gift-claim").click()
+        expect(live_row.get_by_test_id("gift-state")).to_have_text("Claimed by you")
+
+        assert_page_clean(gifter)
+        assert_page_quiet(gifter)
+    finally:
+        a_ctx.close()

@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
+from app.row_ids import RowId
 from app import browse_filters
 from app import config as app_config
 from app.auth import require_role
@@ -452,7 +453,7 @@ def _not_found() -> JSONResponse:
     responses={404: {"description": "No live item has this id"}},
 )
 async def get_item(
-    item_id: int,
+    item_id: RowId,
     response: Response,
     _=Depends(require_role("viewer")),
     __=Depends(require_feature("api")),
@@ -497,7 +498,7 @@ async def get_item(
                404: {"description": "No live item has this id, or it has no cover"}},
 )
 async def get_item_cover(
-    item_id: int,
+    item_id: RowId,
     _=Depends(require_role("viewer")),
     __=Depends(require_feature("api")),
 ):

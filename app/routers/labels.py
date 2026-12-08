@@ -17,6 +17,7 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 
+from app.row_ids import RowId
 from app import i18n
 from app.auth import require_role
 from app.database import get_db
@@ -204,8 +205,8 @@ async def labels_sheet(
 @item_router.post("/items/{item_id}/copies/{copy_id}/assign-code")
 async def assign_copy_code(
     request: Request,
-    item_id: int,
-    copy_id: int,
+    item_id: RowId,
+    copy_id: RowId,
     _=Depends(require_role("editor")),
     __=Depends(require_feature("collector")),
 ):

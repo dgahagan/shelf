@@ -18,6 +18,8 @@ _ALLOWED_APP_IMPORTS = {
     "app.services.covers.MAX_COVER_SIZE",
     "app.services.covers.MIN_COVER_SIZE",
     "app.services.covers._looks_like_image",
+    "app.row_ids",  # the SQLite INTEGER bound only; imports typing and fastapi.Path
+    "app.row_ids.fits_sqlite_int",
 }
 _FORBIDDEN_STDLIB = {"sqlite3"}
 

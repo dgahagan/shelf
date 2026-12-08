@@ -92,17 +92,8 @@
         // Keep global single-letter/search/help shortcuts out of this modal,
         // including when a result link rather than the input has focus.
         event.stopPropagation();
-        if (event.key === 'Tab' && !event.ctrlKey && !event.metaKey && !event.altKey) {
-            var focusable = Array.from(dialog.querySelectorAll('button, input, a[href]'));
-            var first = focusable[0];
-            var last = focusable[focusable.length - 1];
-            if (event.shiftKey && document.activeElement === first) {
-                event.preventDefault();
-                last.focus();
-            } else if (!event.shiftKey && document.activeElement === last) {
-                event.preventDefault();
-                first.focus();
-            }
+        if (event.key === 'Tab') {
+            window.shelfTrapTab(dialog, event);
             return;
         }
         if (event.defaultPrevented || event.isComposing || event.keyCode === 229 ||

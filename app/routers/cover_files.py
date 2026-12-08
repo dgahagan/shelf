@@ -33,7 +33,7 @@ import os
 from fastapi import APIRouter, Request
 from fastapi.responses import PlainTextResponse
 
-from app import household
+from app import household, row_ids
 from app.database import get_db
 from app.services import covers
 
@@ -63,7 +63,7 @@ async def cover(request: Request, name: str):
         return _not_found()
     # An id SQLite cannot hold (a signed 64-bit INTEGER) is no row: answer it
     # as a miss before binding it, not as a 500 (diff review DR2).
-    if not name.startswith("preview_") and (len(name) > 23 or int(name[:-4]) > 2**63 - 1):
+    if not name.startswith("preview_") and (len(name) > 23 or not row_ids.fits_sqlite_int(int(name[:-4]))):
         return _not_found()
     if not name.startswith("preview_"):
         with get_db() as db:
