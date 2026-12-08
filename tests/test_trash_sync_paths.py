@@ -401,8 +401,10 @@ class TestHardcoverImportLeavesATrashedTwinAlone:
     def _import(self, book, title_index=None):
         from app.routers import hardcover as hc_router
 
+        from tests.conftest import hardcover_bound
+
         return hc_router._import_single_book_metadata(
-            book, False, title_index or {})
+            book, False, title_index or {}, **hardcover_bound())
 
     def test_a_trashed_hardcover_id_is_counted_in_trash(self, db):
         item_id = insert_item(db, title="HC Book", source="hardcover",

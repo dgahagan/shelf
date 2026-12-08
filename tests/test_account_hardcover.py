@@ -169,6 +169,8 @@ def test_a_personal_token_without_an_instance_token_shows_push_and_runs_the_stre
     _give_token(owner["id"])
     monkeypatch.setattr(hc_svc, "push_item_to_hardcover", AsyncMock(return_value={
         "ok": True, "status": "added", "hardcover_book_id": 1, "hardcover_user_book_id": 2}))
+    monkeypatch.setattr(hc_svc, "get_user_id", AsyncMock(return_value=1))
+    monkeypatch.setattr(hc_svc, "get_user_books", AsyncMock(return_value=[]))
     signed_in(client, owner)
 
     assert PUSH in client.get(f"/item/{item_id}").text
@@ -342,6 +344,7 @@ async def test_with_hardcover_off_a_status_change_pushes_nothing(monkeypatch):
                    "hardcover_user_book_id) VALUES (?, ?, 'reading', 55)", (reader["id"], item_id))
     update = AsyncMock(return_value={"ok": True})
     monkeypatch.setattr(hc_svc, "update_user_book", update)
+    monkeypatch.setattr(hc_svc, "get_user_id", AsyncMock(return_value=1))
     _set_feature("hardcover", False)
     with household.user_scope(reader["id"]):
         await _push_status_to_hardcover(item_id, "read")

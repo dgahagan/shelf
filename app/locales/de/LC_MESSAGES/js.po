@@ -1002,23 +1002,23 @@ msgstr "Gib unten die fünf Ziffern ein"
 msgid "done"
 msgstr "erledigt"
 
-#: static/js/scan.js:529 static/js/shelf-fill.js:174
+#: static/js/scan.js:529 static/js/shelf-fill.js:214
 msgid "error"
 msgstr "Fehler"
 
-#: static/js/scan.js:529 static/js/shelf-fill.js:174
+#: static/js/scan.js:529 static/js/shelf-fill.js:214
 msgid "Scan failed"
 msgstr "Scannen fehlgeschlagen"
 
-#: static/js/shelf-fill.js:22
+#: static/js/shelf-fill.js:62
 msgid "shelved"
 msgstr "einsortiert"
 
-#: static/js/shelf-fill.js:51 static/js/shelf-fill.js:69
+#: static/js/shelf-fill.js:91 static/js/shelf-fill.js:109
 msgid "Choose a shelf location first"
 msgstr "Wähle zuerst einen Regal-Ort"
 
-#: static/js/shelf-fill.js:88
+#: static/js/shelf-fill.js:128
 msgid "Camera access failed. Check browser permissions and HTTPS."
 msgstr "Kamerazugriff fehlgeschlagen. Prüfe die Browser-Berechtigungen und HTTPS."
 

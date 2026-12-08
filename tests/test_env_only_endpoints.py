@@ -173,6 +173,7 @@ class TestHardcoverPushEndpoint:
             "ok": True, "hardcover_book_id": 1, "hardcover_user_book_id": 2,
         })
         monkeypatch.setattr(hardcover, "push_item_to_hardcover", stub)
+        monkeypatch.setattr(hardcover, "get_user_id", AsyncMock(return_value=1))
 
         resp = admin_client.post(f"/api/hardcover/push/{item_id}")
 
@@ -193,6 +194,8 @@ class TestHardcoverExportStreamEndpoint:
             "ok": True, "status": "added", "hardcover_book_id": 1, "hardcover_user_book_id": 2,
         })
         monkeypatch.setattr(hardcover, "push_item_to_hardcover", stub)
+        monkeypatch.setattr(hardcover, "get_user_id", AsyncMock(return_value=1))
+        monkeypatch.setattr(hardcover, "get_user_books", AsyncMock(return_value=[]))
 
         resp = admin_client.get("/api/hardcover/export/stream")
 
@@ -266,6 +269,7 @@ class TestPerAccountWorkNeedsTheCallersOwnToken:
         db.commit()
         stub = AsyncMock(return_value={"ok": True, "hardcover_book_id": 1, "hardcover_user_book_id": 2})
         monkeypatch.setattr(hardcover, "push_item_to_hardcover", stub)
+        monkeypatch.setattr(hardcover, "get_user_id", AsyncMock(return_value=1))
 
         editor_client.post(f"/api/hardcover/push/{item_id}")
 

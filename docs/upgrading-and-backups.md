@@ -33,6 +33,24 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.117.0
+
+**Hardcover links now belong to one Hardcover account.** No migration runs,
+and you need to do nothing.
+
+- **Your links are kept.** The first time you push, import or export, or
+  change the status of a linked book, Shelf records which Hardcover account
+  your token belongs to.
+- **You can switch accounts.** Save another account's token on your Account
+  page. Your next Hardcover action drops the links to the old account's
+  library, and your next push or export links each book again from the new
+  account's library. See
+  [Users & roles → The Account page](user-guide/users-and-roles.md#the-account-page).
+- **A portable archive no longer carries Hardcover links.** An export leaves
+  them out. An import ignores them, also from an archive made before this
+  upgrade, and keeps the links you already have. Your next push or export
+  links the books again. See [Portable archive](#3-portable-archive).
+
 ### After upgrading to 0.116.0
 
 **Paused and did-not-finish are reading states of their own.** No migration
@@ -858,7 +876,12 @@ from an earlier Shelf has none of these three: its locations arrive as a flat
 list and its items arrive visible to everyone.
 **An archive carries one person's reading state:** the status, dates, rating
 and reading log of the person who exports it, and nobody else's. Importing gives
-that state to the person who imports it. Loans arrive with no lender, so their
+that state to the person who imports it. **It does not carry Hardcover links.**
+A link to a book in your Hardcover library belongs to one Hardcover account,
+and an archive cannot say which account. An import never adds one and never
+changes one you already have. After a move, your next **Push to Hardcover**
+or **Export to Hardcover** finds each book in your Hardcover library and
+links it again, so no book is added twice. Loans arrive with no lender, so their
 overdue reminders go to the server-wide URL, and only while a server admin
 owns or is a member of the receiving library. A database backup is the way to
 move every member's reading state.

@@ -8,7 +8,7 @@ from app import household
 from app.database import get_db
 from app.routers import hardcover as hc_router
 from app.services import hardcover as hc
-from tests.conftest import _create_user, _insert_item, personal_state
+from tests.conftest import _create_user, _insert_item, hardcover_bound, personal_state
 
 
 def _pull(monkeypatch, records, user_id):
@@ -57,7 +57,7 @@ def test_periodic_pull_writes_nothing_for_an_unusable_rating(reader, db, monkeyp
 def test_stream_import_of_a_new_book_is_rated(reader, db):
     result, _ = hc_router._import_single_book_metadata(
         {"title": "New Rated", "isbn": "9780000000132", "hardcover_book_id": 4, "rating": 4.5},
-        overwrite=False, title_index={},
+        overwrite=False, title_index={}, **hardcover_bound(reader["id"]),
     )
     assert result == "added"
     item = db.execute("SELECT id FROM items WHERE title = 'New Rated'").fetchone()["id"]
@@ -74,7 +74,7 @@ def test_stream_import_never_overwrites_a_rating_but_fills_a_missing_one(reader,
         hc_router._import_single_book_metadata(
             {"title": title, "isbn": isbn, "hardcover_book_id": bid, "rating": 5.0,
              "reading_status": "read"},
-            overwrite=overwrite, title_index={},
+            overwrite=overwrite, title_index={}, **hardcover_bound(reader["id"]),
         )
     assert _rating(rated, reader["id"]) == 4
     assert _rating(unrated, reader["id"]) == 10
@@ -92,14 +92,14 @@ def test_stream_import_counts_a_rating_only_fill_as_updated(reader, db):
     db.commit()
     result, _ = hc_router._import_single_book_metadata(
         {"title": "Only A Rating", "isbn": "9780000000163", "rating": 3.0},
-        overwrite=False, title_index={},
+        overwrite=False, title_index={}, **hardcover_bound(reader["id"]),
     )
     assert _rating(item, reader["id"]) == 6
     assert result == "updated"
     # The same pull again fills nothing, so it is a skip.
     again, _ = hc_router._import_single_book_metadata(
         {"title": "Only A Rating", "isbn": "9780000000163", "rating": 3.0},
-        overwrite=False, title_index={},
+        overwrite=False, title_index={}, **hardcover_bound(reader["id"]),
     )
     assert again == "skipped"
 

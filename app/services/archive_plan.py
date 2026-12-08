@@ -202,6 +202,13 @@ def _archive_asin(item: dict) -> tuple:
     return raw_asin, isbn_svc.clean_asin(raw_asin)
 
 
+#: Columns of `archive_format._ITEM_COLUMNS` an import never writes, from any
+#: archive however old. `hardcover_user_book_id` is an id in one Hardcover
+#: account's library (#285); the archive cannot say which account, so a
+#: create stores none and an update keeps the recipient's own link.
+_NOT_IMPORTED = frozenset({"hardcover_user_book_id"})
+
+
 def _create_fields(db, item_norm: dict) -> dict:
     """The `insert_item` fields for a created record, all but `location_id`
     (resolved only once the record has passed its preflight)."""
@@ -211,7 +218,8 @@ def _create_fields(db, item_norm: dict) -> dict:
     updated_at = item_norm.get("updated_at")
     if not _present(updated_at):
         updated_at = created_at
-    fields = {col: item_norm.get(col) for col in archive_format._ITEM_COLUMNS}
+    fields = {col: item_norm.get(col) for col in archive_format._ITEM_COLUMNS
+              if col not in _NOT_IMPORTED}
     # `cover_review_dismissed` is NOT NULL DEFAULT 0 (migration 32), but every
     # archive written before it lacks the key entirely and the comprehension
     # above turns an absent key into an explicit NULL — which insert_item
@@ -236,7 +244,7 @@ def _update_fields(item_norm: dict) -> dict:
     """
     updates: dict[str, object] = {}
     for col in archive_format._ITEM_COLUMNS:
-        if col in ("created_at", "updated_at"):
+        if col in ("created_at", "updated_at") or col in _NOT_IMPORTED:
             continue
         val = item_norm.get(col)
         if isinstance(val, str):

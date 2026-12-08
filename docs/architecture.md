@@ -736,7 +736,9 @@ not the item's: `reading_status`, `date_started`, `date_finished`,
 They live in `user_item_state`, one row per `(user_id, item_id)`. That tuple
 is the one declaration: the view, the write funnel, the merge fold and the
 archive all derive from it, so a sixth personal column needs no hand edit in
-any of them. (`scripts/check_items_live.py` keeps a literal copy, which
+any of them. The archive has one exception: it never carries
+`hardcover_user_book_id` (see the binding bullet below).
+(`scripts/check_items_live.py` keeps a literal copy, which
 `tests/test_items_live_lint.py` pins equal to it.)
 
 - **Reads need no change at the call site.** `items_live` is built per
@@ -776,7 +778,38 @@ any of them. (`scripts/check_items_live.py` keeps a literal copy, which
   part of the write and no read sits between check and change. It needs a
   user in scope, and a trashed or out-of-scope item matches no row. The
   portable archive is not a fill-only importer: its update path overwrites a
-  personal column with any non-empty archive value, like every other field.
+  personal column with any non-empty archive value, like every other field —
+  except `hardcover_user_book_id`, which it never writes (next bullet).
+- **A stored `hardcover_user_book_id` is bound to one Hardcover account.** It
+  is an id in one account's library, and it is used only under the account
+  recorded in the reader's `user_settings.hardcover_account_id` (that
+  account's `me.id`). `hardcover.bind_account(token, user_id)` checks this
+  before every per-account use of a stored id: the single push, the export
+  stream, the import stream and the status-toggle push
+  (`hardcover.push_status_change`). With no binding yet it stores the token's
+  account and keeps the ids. With the same account it writes nothing. With a
+  different account it clears every one of the reader's ids in every
+  household (`item_write.clear_hardcover_user_book_ids`, deliberately
+  unscoped by household and including trashed items) and stores the new
+  account, in one transaction. `me` unreadable → `None`, and the caller
+  refuses the run. A run binds once, at its start, so every place a run
+  stores an id first asks `hardcover.ids_still_bound(db, user_id, hc_id)`
+  under its own write lock, and drops the id when another run has rebound
+  since. The export takes its item snapshot and that check on one connection
+  and refuses the run on a mismatch. **Adopt before create:**
+  `push_item_to_hardcover` with no stored id looks the book up in the
+  account's library first — the export's `book_id → user_book_id` map from
+  one `get_user_books`, then `hardcover.find_user_book` on a miss — and
+  updates the entry it finds. It creates one only when Hardcover answers that
+  the book is absent; a failed look-up refuses that item, so nothing is added
+  twice. `get_user_books` answers `None` for a library it could not read,
+  never `[]`, and the import, the export and the scheduled sync stop on it.
+  The scheduled sync matches on the account-free `hardcover_book_id` and does
+  not bind. The portable archive exports the id as null and its import
+  ignores it, old archives included (`archive_plan._NOT_IMPORTED`): the
+  archive cannot say which account the id belongs to. A create stores none,
+  an update keeps the recipient's own, and the link is recovered on the
+  recipient's next push or export.
 - **Rating is half-stars, 1-10.** `app/services/rating.py` holds the scale:
   `validate` (the funnel's check: an `int` or a one- or two-digit string in
   range, never a `bool` or a float; blank clears), `from_stars` (an
@@ -928,8 +961,10 @@ CASCADE`), `user_item_state` (one user's `reading_status`, `date_started`,
 `items` are frozen pre-upgrade copies, `rating` always NULL there — see *Households → Personal state*),
 `user_settings` (per-user key/value: the personal `hardcover_token` and
 `notify_url`, encrypted with the same key and functions as the sensitive
-`settings` rows, plus `notify_format`, `hc_last_sync` and
-`loan_reminder_last_sent`; `app/services/user_settings.py`), `users` (with
+`settings` rows, plus `notify_format`, `hc_last_sync`,
+`loan_reminder_last_sent` and `hardcover_account_id`, the Hardcover account
+the reader's stored user-book ids belong to — see *Households → Personal
+state*; `app/services/user_settings.py`), `users` (with
 `is_server_admin`, the instance flag, and `role`, a legacy mirror; see
 *Households*), `households` +
 `household_members` + `household_invites` (libraries, who is in each in which
@@ -3519,7 +3554,15 @@ decline (cancel answers 404 instead: the requests cascade with the user),
 a user is in scope, API tokens, the Account page's saves, reading status, the
 personal-state funnel (`item_write._personal_user`, which also covers
 `fill_personal_if_unset`), CSV import (checked once at the top of the import
-connection), and gift claims.
+connection), gift claims, and the Hardcover binding (`hardcover.bind_account`,
+`hardcover.ids_still_bound`).
+**A stream cannot answer 401 once its `200` is sent.** The Hardcover import
+and export streams (`routers/hardcover.py`) therefore catch `UserGone`
+themselves and end with one `{"type": "session_ended"}` frame instead of
+`done` or `error`; the settings component then sends the page to `/login`.
+Both check the reader again before `done`, and the import also before its
+cover phase and before each cover write. A per-item failure does not swallow
+`UserGone`: it re-raises past the item loop's `except Exception`.
 
 **bcrypt never runs on the event loop.** Every hash and verify in a route goes
 through the thread pool, and never while a write transaction is open, so a

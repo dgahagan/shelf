@@ -12,7 +12,7 @@ import asyncio
 from app.routers import hardcover as hc_router
 from app.services import hardcover as hc_svc
 from app.services.item_write import InvalidIsbn, READING_STATUSES
-from tests.conftest import _assert_ownership_partition, _insert_item, personal_state
+from tests.conftest import _assert_ownership_partition, _insert_item, hardcover_bound, personal_state
 from tests.test_intake import _install_lock_probe
 
 ASIN = "B00EXAMPLE"
@@ -287,6 +287,7 @@ class TestImportMetadataIsbnPreclean:
     def test_new_book_drops_an_asin_shaped_isbn(self, db):
         result, cover_job = hc_router._import_single_book_metadata(
             {"title": "ASIN Import", "isbn": ASIN}, overwrite=False, title_index={},
+            **hardcover_bound(),
         )
 
         assert result == "added"

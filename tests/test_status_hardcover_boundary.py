@@ -88,6 +88,7 @@ def _push_as(user_id, item_id, monkeypatch):
 
     stub = AsyncMock()
     monkeypatch.setattr(hardcover_service, "update_user_book", stub)
+    monkeypatch.setattr(hardcover_service, "get_user_id", AsyncMock(return_value=1))
     with household.household_scope(1), household.user_scope(user_id):
         asyncio.run(_push_status_to_hardcover(item_id, "read"))
     return stub

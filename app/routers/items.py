@@ -33,7 +33,7 @@ from app.services.item_write import (IdentifierInTrash, ItemValueError,
                                      update_items_fields, validate_item_fields,
                                      validated_location_id)
 from app.services import item_write  # _coerce_owned (bulk update), promote_wishlisted (scan), trash_item (delete)
-from app.services import hardcover, covers, user_settings
+from app.services import hardcover, covers
 from app.services import detect
 from app.services import cover_queue
 from app.services import legacy_book
@@ -1421,35 +1421,7 @@ async def set_reading_status(request: Request, item_id: row_ids.RowId, status: s
 async def _push_status_to_hardcover(item_id: int, status: str):
     """Background task: push a status change to the toggling user's Hardcover account.
     Inherits the request's household and user scope (asyncio.create_task copies context)."""
-    from app.features import feature_enabled
-    if not feature_enabled("hardcover"):
-        return  # turned off: no outbound call, whoever's token it is (diff review M5)
-    try:
-        with get_db() as db:
-            token = user_settings.effective_hardcover_token(db, household.scope_user(db)) or None
-            item = db.execute(
-                "SELECT hardcover_user_book_id, hardcover_book_id FROM items_live WHERE id = ?", (item_id,)
-            ).fetchone()
-        if not token or not item or not item["hardcover_user_book_id"]:
-            return
-
-        hc_status_id = hardcover.STATUS_TO_HC.get(status)
-        await hardcover.update_user_book(token, item["hardcover_user_book_id"], status_id=hc_status_id)
-        logger.debug("Pushed status '%s' to Hardcover for item %d", status, item_id)
-    except Exception:
-        logger.warning("Failed to push status to Hardcover for item %d", item_id, exc_info=True)
-
-
-
-
-
-
-
-
-
-
-
-
+    await hardcover.push_status_change(item_id, status)
 
 
 @router.post("/items/{item_id}/fetch-synopsis")

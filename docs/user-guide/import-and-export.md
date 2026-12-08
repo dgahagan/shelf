@@ -373,7 +373,10 @@ has a value, as every other field does; where it has none, yours stays. That
 differs from the reading-tracker imports above, which only fill in a missing
 rating: the archive is Shelf's own record of you, not another app's. A rating
 outside ½ to 5 stars means the file was damaged, so that item is refused and
-named in the import's errors. Loans travel without their lender,
+named in the import's errors. Your Hardcover links are not in the archive: a
+link belongs to one Hardcover account, and the archive cannot say which. An
+import keeps the links you already have, and your next push or export to
+Hardcover links the other books again. Loans travel without their lender,
 so after an import their overdue reminders go to the server-wide
 notification URL, and only while a server admin owns or is a member of the
 library you imported into. Moving everyone's reading state at once takes a

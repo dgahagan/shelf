@@ -1072,7 +1072,7 @@ msgid "User deleted"
 msgstr ""
 
 #: app/routers/borrow_requests.py:83 app/routers/checkouts.py:202
-#: app/routers/hardcover.py:243 app/routers/item_copies.py:176
+#: app/routers/hardcover.py:252 app/routers/item_copies.py:176
 #: app/routers/item_copies.py:233 app/routers/items.py:1465
 #: app/routers/items_catalog.py:579 app/routers/items_scan_modes.py:104
 #: app/routers/related_media.py:45 app/routers/related_media.py:81
@@ -1129,21 +1129,30 @@ msgstr "Schon in deiner Bibliothek"
 msgid "Invalid sync interval"
 msgstr ""
 
-#: app/routers/hardcover.py:241 app/routers/hardcover.py:269
-#: app/routers/hardcover.py:356
+#: app/routers/hardcover.py:240 app/routers/hardcover.py:288
+#: app/routers/hardcover.py:408
 #: app/templates/fragments/settings/hardcover_connect.html:10
 msgid "Connect your Hardcover account"
 msgstr ""
 
-#: app/routers/hardcover.py:331
-msgid "Export failed — check server logs"
-msgstr ""
-
-#: app/routers/hardcover.py:379
+#: app/routers/hardcover.py:247 app/routers/hardcover.py:312
+#: app/routers/hardcover.py:434
 msgid "Could not get Hardcover user ID"
 msgstr ""
 
-#: app/routers/hardcover.py:443
+#: app/routers/hardcover.py:318 app/routers/hardcover.py:448
+msgid "Could not read your Hardcover library"
+msgstr ""
+
+#: app/routers/hardcover.py:335
+msgid "Your Hardcover account changed during the export — start it again"
+msgstr ""
+
+#: app/routers/hardcover.py:383
+msgid "Export failed — check server logs"
+msgstr ""
+
+#: app/routers/hardcover.py:503
 msgid "Import failed — check server logs"
 msgstr ""
 
@@ -1779,13 +1788,13 @@ msgstr "war in %(old)s, geändert zu %(new)s"
 msgid "Was at %(old)s, updated to %(new)s"
 msgstr "War in %(old)s, geändert zu %(new)s"
 
-#: app/routers/series.py:186 app/routers/series.py:482
-#: app/routers/series.py:542 app/routers/series.py:655
-#: app/routers/series.py:764 app/routers/series.py:801
+#: app/routers/series.py:186 app/routers/series.py:489
+#: app/routers/series.py:549 app/routers/series.py:662
+#: app/routers/series.py:771 app/routers/series.py:808
 msgid "Series name required"
 msgstr "Name der Reihe erforderlich"
 
-#: app/routers/series.py:191 app/routers/series.py:806
+#: app/routers/series.py:191 app/routers/series.py:813
 msgid "Hardcover integration not configured"
 msgstr "Hardcover-Anbindung nicht eingerichtet"
 
@@ -1797,51 +1806,51 @@ msgstr ""
 msgid "Series not found on Hardcover (or lookup failed)"
 msgstr "Reihe auf Hardcover nicht gefunden (oder Abfrage fehlgeschlagen)"
 
-#: app/routers/series.py:546
+#: app/routers/series.py:553
 msgid "complete must be '0' or '1'"
 msgstr "complete muss '0' oder '1' sein"
 
-#: app/routers/series.py:558 app/routers/series.py:675
-#: app/routers/series.py:773
+#: app/routers/series.py:565 app/routers/series.py:682
+#: app/routers/series.py:780
 msgid "Series not found"
 msgstr "Reihe nicht gefunden"
 
-#: app/routers/series.py:608
+#: app/routers/series.py:615
 msgid "Only a series with a book in it can be watched."
 msgstr ""
 
-#: app/routers/series.py:628
+#: app/routers/series.py:635
 #, python-format
 msgid "Watching %(name)s"
 msgstr "%(name)s wird beobachtet"
 
-#: app/routers/series.py:628
+#: app/routers/series.py:635
 #, python-format
 msgid "Stopped watching %(name)s"
 msgstr "%(name)s wird nicht mehr beobachtet"
 
-#: app/routers/series.py:657
+#: app/routers/series.py:664
 msgid "New series name required"
 msgstr "Neuer Name der Reihe erforderlich"
 
-#: app/routers/series.py:660
+#: app/routers/series.py:667
 #, python-format
 msgid "Series name too long (max %(max)s chars)"
 msgstr "Name der Reihe zu lang (max. %(max)s Zeichen)"
 
-#: app/routers/series.py:665
+#: app/routers/series.py:672
 msgid "That is already the series name"
 msgstr "So heißt die Reihe schon"
 
-#: app/routers/series.py:813
+#: app/routers/series.py:820
 msgid "Only a series with a book in it can be fetched from Hardcover."
 msgstr ""
 
-#: app/routers/series.py:822
+#: app/routers/series.py:829
 msgid "Hardcover has no synopsis for this series — add one below"
 msgstr "Hardcover hat keine Zusammenfassung für diese Reihe – füge unten eine hinzu"
 
-#: app/routers/series.py:835
+#: app/routers/series.py:842
 msgid "This series no longer exists."
 msgstr ""
 
@@ -1983,15 +1992,15 @@ msgstr "Der Regal-Ort existiert nicht mehr"
 msgid "Item no longer exists"
 msgstr "Der Eintrag existiert nicht mehr"
 
-#: app/routers/shelf_fill.py:272
+#: app/routers/shelf_fill.py:289
 msgid "Enter or scan a barcode"
 msgstr "Barcode eingeben oder scannen"
 
-#: app/routers/shelf_fill.py:421
+#: app/routers/shelf_fill.py:439
 msgid "Shelf could not save its place on the shelf."
 msgstr ""
 
-#: app/routers/shelf_fill.py:474
+#: app/routers/shelf_fill.py:492
 msgid "Scan the disc's barcode again"
 msgstr ""
 
@@ -4225,7 +4234,7 @@ msgstr ""
 
 #: app/templates/copy_locator.html:24
 #: app/templates/fragments/settings/library.html:129
-#: app/templates/fragments/shelf_fill_summary.html:18
+#: app/templates/fragments/shelf_fill_summary.html:20
 msgid "Arrange"
 msgstr "Ordnen"
 
@@ -7992,23 +8001,23 @@ msgstr "Position in diesem Regal"
 msgid "shelved"
 msgstr "einsortiert"
 
-#: app/templates/fragments/shelf_fill_summary.html:12
+#: app/templates/fragments/shelf_fill_summary.html:14
 msgid "Empty shelf — the next scan goes to position 1."
 msgstr "Leeres Regal – der nächste Scan kommt auf Position 1."
 
-#: app/templates/fragments/shelf_fill_summary.html:14
+#: app/templates/fragments/shelf_fill_summary.html:16
 #, python-format
 msgid "<strong class=\"text-shelf-text\">%(num)s</strong> item on this shelf"
 msgid_plural "<strong class=\"text-shelf-text\">%(num)s</strong> items on this shelf"
 msgstr[0] "<strong class=\"text-shelf-text\">%(num)s</strong> Eintrag in diesem Regal"
 msgstr[1] "<strong class=\"text-shelf-text\">%(num)s</strong> Einträge in diesem Regal"
 
-#: app/templates/fragments/shelf_fill_summary.html:14
+#: app/templates/fragments/shelf_fill_summary.html:16
 #, python-format
 msgid "next scan goes to position <strong class=\"text-shelf-text\">%(n)s</strong>"
 msgstr "der nächste Scan kommt auf Position <strong class=\"text-shelf-text\">%(n)s</strong>"
 
-#: app/templates/fragments/shelf_fill_summary.html:14
+#: app/templates/fragments/shelf_fill_summary.html:16
 #, python-format
 msgid "%(n)s not yet ordered"
 msgstr "%(n)s noch nicht geordnet"

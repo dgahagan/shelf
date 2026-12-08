@@ -217,7 +217,12 @@ belongs to a library.
   **Remove**. Reading-status sync, **Push to Hardcover**, and Hardcover import
   and export run on this account. A token with a line break in it is refused.
   While the Hardcover feature is off, the section says so and has no **Test**;
-  you can still save a token for later. See
+  you can still save a token for later. You can switch to another Hardcover
+  account by saving its token. The first time you push, import or export, or
+  change the status of a linked book, under the new account, Shelf drops your
+  links to the old account's library, in every library you belong to. On your
+  next push or export, Shelf finds each book in the new account's library and
+  links it again, so no book is added twice. See
   [Integrations → Hardcover](integrations.md#hardcover).
 - **Hardcover import and export** — for owners and members, with the
   Hardcover feature on. **Import from Hardcover** and **Export to Hardcover**

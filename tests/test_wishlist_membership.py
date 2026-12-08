@@ -27,7 +27,7 @@ from app.services import (
     romm_records,
     upcitemdb,
 )
-from tests.conftest import _assert_ownership_partition, _insert_item
+from tests.conftest import _assert_ownership_partition, _insert_item, hardcover_bound
 from tests.test_komga_records import _candidate as _komga_candidate
 from tests.test_reading_imports import GOODREADS_HEADER, _gr_row, _post_csv
 from tests.test_romm_records import _candidate as _romm_candidate
@@ -219,7 +219,7 @@ class TestHardcoverWishlistMembership:
     def test_sync_want_to_read_book_is_a_member(self, reader, db):
         result, _cover_job = hc_router._import_single_book_metadata(
             {"title": "Sync Want To Read", "reading_status": "want_to_read"},
-            overwrite=False, title_index={},
+            overwrite=False, title_index={}, **hardcover_bound(reader["id"]),
         )
         assert result == "added"
 
@@ -233,7 +233,7 @@ class TestHardcoverWishlistMembership:
     def test_sync_read_book_is_not_a_member(self, reader, db):
         result, _cover_job = hc_router._import_single_book_metadata(
             {"title": "Sync Already Read", "reading_status": "read"},
-            overwrite=False, title_index={},
+            overwrite=False, title_index={}, **hardcover_bound(reader["id"]),
         )
         assert result == "added"
 

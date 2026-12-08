@@ -559,6 +559,26 @@ def personal_state(db, item_id, user_id=None):
     return dict(row) if row else dict.fromkeys(_PERSONAL)
 
 
+def hardcover_bound(user_id=None, hc_id=1):
+    """Bind a reader to Hardcover account `hc_id`; return the keywords
+    `_import_single_book_metadata` requires (`user_id`, `hc_id`).
+
+    `user_id` defaults to the lowest-id user, creating one on a database
+    with none. Written and committed on its own connection, so call it only
+    after the test has committed its own seed (G48).
+    """
+    from app.database import get_db
+    from app.services import user_settings
+    if user_id is None:
+        with get_db() as conn:
+            user_id = _lowest_user_id(conn)
+        if user_id is None:
+            user_id = _create_user("hc-reader", "password123", "HC Reader", "editor")["id"]
+    with get_db() as conn:
+        user_settings.put(conn, user_id, "hardcover_account_id", str(hc_id))
+    return {"user_id": user_id, "hc_id": hc_id}
+
+
 @pytest.fixture
 def reader():
     """A member of household 1 whose id is the ambient `current_user`.

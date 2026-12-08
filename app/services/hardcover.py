@@ -1,13 +1,15 @@
 """Hardcover.app GraphQL API client for book metadata and library sync."""
 
+import asyncio
 import logging
 from datetime import date
 
 import httpx
 
+from app import live_user
 from app.config import BOOK_MEDIA_TYPES
 from app.services import authors as authors_svc
-from app.services import outbound, provider_result
+from app.services import item_write, outbound, provider_result, user_settings
 from app.services.isbn import isbn13_to_isbn10
 from app.services import rating as rating_svc
 from app.services.item_write import fill_personal_if_unset, update_item_fields
@@ -234,13 +236,83 @@ async def get_user_id(token: str) -> int | None:
     return None
 
 
+_ACCOUNT_KEY = "hardcover_account_id"
+
+
+async def bind_account(token: str, user_id: int) -> int | None:
+    """The Hardcover account (`me.id`) `token` answers for, bound to the reader.
+
+    A stored `hardcover_user_book_id` is an id in one Hardcover account's
+    library. `user_settings.hardcover_account_id` names that account. Every
+    per-account path calls this before it reads a stored id (#285):
+
+    - no binding yet → store `me.id`, keep the ids (every reader on upgrade);
+    - the same account → write nothing;
+    - a different account → clear every one of the reader's user-book ids,
+      in every household, and store the new `me.id` — one transaction.
+
+    Returns `None` when `me` cannot be read; the caller refuses the run.
+    Raises `live_user.UserGone` for a deleted reader.
+
+    The network call comes before any connection opens, and the log after
+    the write commits (G3). It opens its own connection, so call it outside
+    any `with get_db()` block of the caller's (G112). Never logs the token.
+    """
+    from app.database import get_db
+
+    hc_id = await get_user_id(token)
+    if hc_id is None:
+        return None
+
+    cleared = 0
+    with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        live_user.require_live_user(db, user_id)
+        # A plain key: no decrypt, so nothing logs under the lock.
+        bound = user_settings.get(db, user_id, _ACCOUNT_KEY)
+        if bound == str(hc_id):
+            return hc_id
+        if bound:
+            cleared = item_write.clear_hardcover_user_book_ids(db, user_id)
+        user_settings.put(db, user_id, _ACCOUNT_KEY, str(hc_id))
+
+    if bound:
+        logger.info(
+            "Hardcover account changed for user %s (%s -> %s): cleared %d stored user-book ids",
+            user_id, bound, hc_id, cleared,
+        )
+    return hc_id
+
+
+def ids_still_bound(db, user_id: int, hc_id: int) -> bool:
+    """Whether the reader's binding still names `hc_id`, on the caller's
+    connection (it opens none).
+
+    A run binds once, at its start; a second run under another account can
+    rebind while it is still writing. Every place a run stores a
+    `hardcover_user_book_id` asks this first, under its write lock, and drops
+    the id when the answer is no (plan R2). Raises `live_user.UserGone` for a
+    deleted reader rather than answering no.
+    """
+    live_user.require_live_user(db, user_id)
+    return user_settings.get(db, user_id, _ACCOUNT_KEY) == str(hc_id)
+
+
 async def get_user_books(
     token: str,
     user_id: int,
     status_ids: list[int] | None = None,
     client: httpx.AsyncClient | None = None,
-) -> list[dict]:
-    """Fetch a user's library from Hardcover. Returns list of book dicts with reading status."""
+) -> list[dict] | None:
+    """Fetch a user's library from Hardcover.
+
+    Returns a list of book dicts with reading status when Hardcover answered
+    with a `user_books` list: an empty list means the account really has no
+    matching books. Returns `None` when the library could not be read at all
+    (no credential, rejected token, rate limit, dead socket, a GraphQL error,
+    or a reply with no `user_books` list). Callers must treat `None` as a
+    failure, never as an empty library (G87).
+    """
     # Build where clause — filter by status if requested
     # Validate inputs are integers to prevent GraphQL injection
     where_parts = [f'user_id: {{ _eq: {int(user_id)} }}']
@@ -280,9 +352,10 @@ async def get_user_books(
     }}
     """
 
-    data = await _graphql(query, token=token, client=client)
-    if not data or not data.get("user_books"):
-        return []
+    outcome = await _graphql_outcome(query, token=token, client=client)
+    data = outcome.payload if outcome.found else None
+    if not isinstance(data, dict) or not isinstance(data.get("user_books"), list):
+        return None
 
     results = []
     for ub in data["user_books"]:
@@ -491,7 +564,13 @@ async def create_user_book(token: str, book_id: int, status_id: int | None = Non
 
 
 async def update_user_book(token: str, user_book_id: int, status_id: int | None = None) -> dict:
-    """Update a book in the user's Hardcover library. Returns {ok} or {ok, message}."""
+    """Update a book in the user's Hardcover library. Returns {ok} or {ok, message}.
+
+    ok only when the reply carries an ``id`` equal to ``user_book_id``: Hardcover
+    answers an update on a row the token does not own with ``null``, and a
+    truthy reply for some other row is not this update either. The reply may be
+    a dict or a one-element list (the Hasura shape ``create_user_book`` reads).
+    """
     obj_parts = []
     if status_id is not None:
         # Coerce to int to prevent injection if callers ever pass non-integer values
@@ -508,17 +587,85 @@ async def update_user_book(token: str, user_book_id: int, status_id: int | None 
     }}
     """
     data = await _graphql(query, token=token)
-    if data and data.get("update_user_book"):
-        return {"ok": True}
+    result = data.get("update_user_book") if data else None
+    if isinstance(result, list):
+        result = result[0] if result else None
+    if isinstance(result, dict) and result.get("id") is not None:
+        try:
+            if int(result["id"]) == int(user_book_id):
+                return {"ok": True}
+        except (TypeError, ValueError):
+            pass
     return {"ok": False, "message": "Failed to update book on Hardcover"}
+
+
+async def find_user_book(
+    token: str,
+    hc_user_id: int,
+    book_id: int,
+    client: httpx.AsyncClient | None = None,
+) -> provider_result.ProviderResult:
+    """Look one book up in a Hardcover account's library (plan R5).
+
+    Three answers, and callers must keep them apart:
+
+    - `found` with an `int` payload — the account already holds this book;
+      adopt that user-book id;
+    - `found` with a `None` payload — Hardcover answered and the book is not
+      in this library; creating an entry is safe;
+    - anything else (no credential, rejected token, rate limit, dead socket,
+      a GraphQL error, a reply with no `user_books` list) — the library could
+      not be read; refuse rather than create, or the book is added twice.
+
+    Both ids are `int()`-coerced and sent as GraphQL variables, never
+    interpolated into the query text.
+    """
+    variables = {"uid": int(hc_user_id), "bid": int(book_id)}
+    query = """
+    query ($uid: Int!, $bid: Int!) {
+      user_books(where: {user_id: {_eq: $uid}, book_id: {_eq: $bid}}, limit: 1) {
+        id
+      }
+    }
+    """
+    outcome = await _graphql_outcome(query, variables, token=token, client=client)
+    if not outcome.found:
+        return outcome
+    data = outcome.payload
+    rows = data.get("user_books") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        return provider_result.no_match("hardcover", status=outcome.status)
+    if not rows:
+        return outcome.with_payload(None)
+    first = rows[0]
+    try:
+        return outcome.with_payload(int(first["id"]))
+    except (TypeError, KeyError, ValueError):
+        return provider_result.no_match("hardcover", status=outcome.status)
 
 
 async def push_item_to_hardcover(
     token: str,
     item: dict,
     client: httpx.AsyncClient,
+    *,
+    hc_user_id: int,
+    library: dict | None = None,
 ) -> dict:
-    """Push a single Shelf item to Hardcover. Returns {ok, status, hardcover_book_id, hardcover_user_book_id} or {ok, message}."""
+    """Push a single Shelf item to `hc_user_id`'s Hardcover library.
+
+    Returns {ok, status, hardcover_book_id, hardcover_user_book_id} or
+    {ok, message}.
+
+    `hc_user_id` is the account the caller bound (`bind_account`), so a
+    stored `hardcover_user_book_id` is that account's. With a stored id the
+    entry is updated. Without one, the book is adopted before it is created
+    (#285): looked up in `library` (a `book_id -> user_book_id` map the
+    export built from one `get_user_books`), and on a miss there, or with no
+    map, by `find_user_book`. A book already in the library is updated on
+    the adopted id; a book Hardcover says is absent is created; a look-up
+    that failed refuses the push and creates nothing.
+    """
     hc_book_id = item.get("hardcover_book_id")
     hc_user_book_id = item.get("hardcover_user_book_id")
     isbn = item.get("isbn")
@@ -533,7 +680,17 @@ async def push_item_to_hardcover(
         if not hc_book_id:
             return {"ok": False, "message": "Book not found on Hardcover"}
 
-    # Step 2: Create or update user_book
+    # Step 2: Adopt the account's own entry before creating one (#285)
+    if not hc_user_book_id:
+        adopted = library.get(int(hc_book_id)) if library is not None else None
+        if adopted is None:
+            found = await find_user_book(token, hc_user_id, hc_book_id, client)
+            if not found.found:
+                return {"ok": False, "message": "Could not read your Hardcover library"}
+            adopted = found.payload
+        hc_user_book_id = adopted
+
+    # Step 3: Create or update user_book
     if hc_user_book_id:
         result = await update_user_book(token, hc_user_book_id, status_id=hc_status_id)
         return {
@@ -566,6 +723,9 @@ async def sync_reading_statuses(token: str) -> dict:
 
     async with httpx.AsyncClient(timeout=30) as client:
         hc_books = await get_user_books(token, user_id, client=client)
+
+    if hc_books is None:
+        return {"updated": 0, "unchanged": 0, "total": 0, "error": "Could not read Hardcover library"}
 
     # Build lookup: hardcover_book_id -> hc reading status
     hc_status_map = {}
@@ -942,3 +1102,80 @@ async def get_series_description(series_name: str, token: str, client: httpx.Asy
         if isinstance(description, str) and description.strip():
             return description.strip()
     return None
+
+
+# One lock per (user, item): pushes for one entry reach Hardcover in turn.
+# A lock is dropped once nobody holds or waits for it, so the dict holds only
+# entries with a push in flight and stays bounded by concurrent toggles.
+_status_locks: dict[tuple, asyncio.Lock] = {}
+_status_waiters: dict[tuple, int] = {}
+
+
+class _status_lock:
+    """`async with _status_lock(key)`: serialise per key, discard idle locks."""
+
+    def __init__(self, key):
+        self.key = key
+
+    async def __aenter__(self):
+        _status_waiters[self.key] = _status_waiters.get(self.key, 0) + 1
+        lock = _status_locks.setdefault(self.key, asyncio.Lock())
+        try:
+            await lock.acquire()
+        except BaseException:
+            self._leave()
+            raise
+
+    async def __aexit__(self, *exc):
+        _status_locks[self.key].release()
+        self._leave()
+
+    def _leave(self):
+        n = _status_waiters[self.key] - 1
+        if n:
+            _status_waiters[self.key] = n
+        else:
+            del _status_waiters[self.key]
+            _status_locks.pop(self.key, None)
+
+
+async def push_status_change(item_id: int, status: str) -> None:
+    """Push a reading-status change to the toggling user's Hardcover account.
+
+    Order matters (#285): the stored id is read only after `bind_account`
+    has checked that the token's account is the one the id came from, so a
+    token swapped since the id was stored cannot update another account's
+    entry. Never raises; a failure is logged.
+    """
+    from app import household
+    from app.database import get_db
+    from app.features import feature_enabled
+    if not feature_enabled("hardcover"):
+        return  # turned off: no outbound call, whoever's token it is (diff review M5)
+    try:
+        with get_db() as db:
+            uid = household.scope_user(db)
+            token = user_settings.effective_hardcover_token(db, uid) or None
+        if not token:
+            return
+        # Own connection, outside the one above (G112): the token read is closed first.
+        if await bind_account(token, uid) is None:
+            return
+        # Two quick toggles race through the awaits above. Take the per-entry
+        # lock, then send the item's *current* status, not the captured one,
+        # so the last toggle wins whatever order the tasks arrive in. No
+        # connection is held across an await: the read closes before the send.
+        async with _status_lock((uid, item_id)):
+            with get_db() as db:
+                item = db.execute(
+                    "SELECT hardcover_user_book_id, reading_status FROM items_live "
+                    "WHERE id = ?", (item_id,)
+                ).fetchone()
+            if not item or not item["hardcover_user_book_id"]:
+                return
+            status = item["reading_status"]
+            await update_user_book(token, item["hardcover_user_book_id"],
+                                   status_id=STATUS_TO_HC.get(status))
+        logger.debug("Pushed status '%s' to Hardcover for item %d", status, item_id)
+    except Exception:
+        logger.warning("Failed to push status to Hardcover for item %d", item_id, exc_info=True)

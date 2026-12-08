@@ -119,7 +119,7 @@ document.addEventListener('alpine:init', function () {
     // Write-only: the page learns whether one is saved, never its value.
     Alpine.data('hardcoverAccount', function () {
         return {
-            token: '', saved: false, effective: false,
+            token: '', saved: false, effective: false, gen: 0,
             saving: false, testing: false, result: false, testResult: false,
             placeholderSaved: '', placeholderEmpty: '',
             init() {
@@ -128,11 +128,18 @@ document.addEventListener('alpine:init', function () {
                 this.effective = d.hcEffective === '1';
                 this.placeholderSaved = d.placeholderSaved || '';
                 this.placeholderEmpty = d.placeholderEmpty || '';
+                // An edit makes any test in flight stale (G39): drop its reply
+                // and free the Test button the dropped reply would have freed.
+                this.$watch('token', () => { this.gen++; this.testResult = false; this.testing = false; });
             },
             get placeholder() { return this.saved ? this.placeholderSaved : this.placeholderEmpty; },
             // Blank tests the token in effect for this reader.
             get canTest() { return !!this.token.trim() || this.effective; },
-            async submit(form) {
+            async submit(form, sent) {
+                // A Test in flight is stale the moment Save or Remove starts (G39);
+                // `gen` then marks the field as sent, and an edit bumps it again.
+                this.gen++; this.testing = false;
+                var gen = this.gen;
                 this.saving = true; this.result = false; this.testResult = false;
                 // A refusal can be plain text (a CSRF 403), not our JSON.
                 // A dropped request rejects the fetch itself: still reset `saving`,
@@ -141,9 +148,14 @@ document.addEventListener('alpine:init', function () {
                     .catch(() => null);
                 const data = r ? await r.json().catch(() => null) : null;
                 this.saving = false;
-                this.result = data || { ok: false, message: t('Request failed') };
+                // An error is about the value that was sent: drop it beside a newer one.
+                if ((data && data.ok) || gen === this.gen) {
+                    this.result = data || { ok: false, message: t('Request failed') };
+                }
                 if (data && data.ok) {
-                    this.token = ''; this.saved = !!data.saved; this.effective = !!data.effective;
+                    // Clear the field only if the reader has not edited it since.
+                    if (this.token === sent) this.token = '';
+                    this.saved = !!data.saved; this.effective = !!data.effective;
                     // The import/export panel on this page follows the effective token.
                     window.dispatchEvent(new CustomEvent('hc-effective-changed', { detail: this.effective }));
                 }
@@ -152,22 +164,25 @@ document.addEventListener('alpine:init', function () {
                 if (!this.token.trim()) return;
                 const form = new FormData();
                 form.append('hardcover_token', this.token);
-                return this.submit(form);
+                return this.submit(form, this.token);
             },
             remove() {
                 const form = new FormData();
                 form.append('clear', 'on');
-                return this.submit(form);
+                return this.submit(form, '');
             },
             async test() {
                 if (!this.canTest) return;
+                var gen = ++this.gen;
                 this.testing = true; this.testResult = false;
                 const r = await fetch(shelfUrl('/api/account/hardcover-test'), {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() },
                     body: JSON.stringify({ token: this.token })
                 }).catch(() => null);
+                if (gen !== this.gen) return;
                 const data = r ? await r.json().catch(() => null) : null;
+                if (gen !== this.gen) return;
                 this.testResult = data || { ok: false, message: t('Connection failed') };
                 this.testing = false;
             }
@@ -178,7 +193,7 @@ document.addEventListener('alpine:init', function () {
     // Write-only: the page learns whether one is saved, never its value.
     Alpine.data('notifyAccount', function () {
         return {
-            url: '', format: 'ntfy', saved: false,
+            url: '', format: 'ntfy', saved: false, gen: 0,
             saving: false, testing: false, result: false, testResult: false,
             placeholderSaved: '', placeholderEmpty: '',
             init() {
@@ -187,20 +202,35 @@ document.addEventListener('alpine:init', function () {
                 this.format = d.notifyFormat || 'ntfy';
                 this.placeholderSaved = d.placeholderSaved || '';
                 this.placeholderEmpty = d.placeholderEmpty || '';
+                // An edit of either input makes a test in flight stale (G39).
+                this.$watch('url', () => { this.gen++; this.testResult = false; this.testing = false; });
+                this.$watch('format', () => { this.gen++; this.testResult = false; this.testing = false; });
             },
             get placeholder() { return this.saved ? this.placeholderSaved : this.placeholderEmpty; },
             // Blank tests the saved URL. The template's :disabled and test()'s
             // early return read this one getter, so the two guards move together (G49).
             get canTest() { return !!this.url.trim() || this.saved; },
             async submit(form) {
+                // A Test in flight is stale the moment Save or Remove starts (G39).
+                // Capture `gen` after the bump: an edit during the request bumps it again.
+                this.gen++; this.testing = false;
+                var gen = this.gen;
                 this.saving = true; this.result = false; this.testResult = false;
                 // A refusal can be plain text (a CSRF 403), not our JSON.
                 const r = await fetch(shelfUrl('/api/account/notify'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: form })
                     .catch(() => null);
                 const data = r ? await r.json().catch(() => null) : null;
                 this.saving = false;
-                this.result = data || { ok: false, message: t('Request failed') };
-                if (data && data.ok) { this.url = ''; this.saved = !!data.saved; this.format = data.format || this.format; }
+                // An error is about the inputs that were sent: drop it beside newer ones.
+                if ((data && data.ok) || gen === this.gen) {
+                    this.result = data || { ok: false, message: t('Request failed') };
+                }
+                if (data && data.ok) {
+                    this.saved = !!data.saved;
+                    // The server's format and the cleared field belong to the
+                    // inputs that were sent, not to what the reader typed since.
+                    if (gen === this.gen) { this.url = ''; this.format = data.format || this.format; }
+                }
             },
             save() {
                 const form = new FormData();
@@ -215,13 +245,16 @@ document.addEventListener('alpine:init', function () {
             },
             async test() {
                 if (!this.canTest) return;
+                var gen = ++this.gen;
                 this.testing = true; this.testResult = false;
                 const r = await fetch(shelfUrl('/api/account/notify-test'), {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() },
                     body: JSON.stringify({ url: this.url, format: this.format })
                 }).catch(() => null);
+                if (gen !== this.gen) return;
                 const data = r ? await r.json().catch(() => null) : null;
+                if (gen !== this.gen) return;
                 this.testResult = data || { ok: false, message: t('Request failed') };
                 this.testing = false;
             }

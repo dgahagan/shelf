@@ -1057,6 +1057,31 @@ def fill_personal_if_unset(db, item_id: int, name: str, value: Any) -> bool:
     return cursor.rowcount > 0
 
 
+def clear_hardcover_user_book_ids(db, user_id: int) -> int:
+    """Forget every Hardcover user-book id `user_id` holds; return how many.
+
+    Called by `hardcover.bind_account` when the reader's token now answers
+    for a different Hardcover account: each stored id names an entry in the
+    old account's library, and sending it under the new token would update
+    someone else's entry (#285).
+
+    Deliberately unscoped by household. `user_item_state` has no
+    `household_id`: the ids are the reader's own in every library they
+    belong to, so a switch must clear them all, not only the connection's
+    household. Trashed items' rows are cleared too — they hold the same
+    stale ids, and a restore would bring them back. The user is named
+    explicitly rather than read from the scope, and the caller has already
+    checked the user is live.
+    """
+    cursor = db.execute(
+        "UPDATE user_item_state SET hardcover_user_book_id = NULL, "
+        "updated_at = datetime('now') "
+        "WHERE user_id = ? AND hardcover_user_book_id IS NOT NULL",
+        (user_id,),
+    )
+    return cursor.rowcount
+
+
 def update_items_fields(db, item_ids: Iterable[int],
                         fields: Mapping[str, Any]) -> int:
     """Bulk form: validated once, returning the number of scoped targets.

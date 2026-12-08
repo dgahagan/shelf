@@ -18,12 +18,24 @@ from app.services import hardcover, covers, lists, restore_report, user_settings
 from app.services import isbn as isbn_svc
 from app.services import rating as rating_svc
 from app.services import item_write
+from app import live_user
 from app.services.item_write import (IdentifierInTrash, ItemValueError,
                                      insert_item, update_item_fields)
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/hardcover")
+
+
+def _require_reader_live(user_id: int) -> None:
+    """Raise `live_user.UserGone` when the stream's reader was deleted mid-run.
+
+    A stream cannot answer 401 once its 200 is sent, so the runs call this
+    before `done` (and before the import's cover writes) and end with
+    `session_ended` instead.
+    """
+    with get_db() as db:
+        live_user.require_live_user(db, user_id)
 
 
 @router.post("/test")
@@ -235,27 +247,46 @@ async def push_to_hardcover(item_id: RowId, user=Depends(require_role("editor"))
     """Push a single item to Hardcover, on the caller's own account. Returns JSON result."""
     with get_db() as db:
         token = user_settings.effective_hardcover_token(db, user["id"])
-        item = db.execute("SELECT * FROM items_live WHERE id = ?", (item_id,)).fetchone()
 
     if not token:
         return {"ok": False, "message": i18n.gettext("Connect your Hardcover account")}
+
+    # Bind the reader's stored ids to this token's account before the item's
+    # id is read (#285). Outside every `with get_db()`: it opens its own
+    # connection (G112).
+    hc_id = await hardcover.bind_account(token, user["id"])
+    if hc_id is None:
+        return {"ok": False, "message": i18n.gettext("Could not get Hardcover user ID")}
+
+    with get_db() as db:
+        item = db.execute("SELECT * FROM items_live WHERE id = ?", (item_id,)).fetchone()
     if not item:
         return {"ok": False, "message": i18n.gettext("Item not found")}
 
     async with httpx.AsyncClient(timeout=30) as client:
-        result = await hardcover.push_item_to_hardcover(token, dict(item), client)
+        result = await hardcover.push_item_to_hardcover(
+            token, dict(item), client, hc_user_id=hc_id)
 
     if result.get("ok"):
-        # Store Hardcover IDs back on the item
-        # Through the funnel: the book id is the item's, the user-book id is
-        # the caller's own row (Households 2b). It stamps updated_at.
-        with get_db() as db:
-            item_write.update_item_fields(db, item_id, {
-                "hardcover_book_id": result.get("hardcover_book_id"),
-                "hardcover_user_book_id": result.get("hardcover_user_book_id"),
-            })
+        _store_pushed_ids(item_id, result, user["id"], hc_id)
 
     return result
+
+
+def _store_pushed_ids(item_id: int, result: dict, user_id: int, hc_id: int) -> None:
+    """Store a push's Hardcover ids on the item, through the value funnel.
+
+    The book id is the item's; the user-book id is the reader's own row
+    (Households 2b), stored only while the reader's binding still names the
+    account the push ran under, checked under the write lock (plan R2, G18).
+    Nothing logs inside the block (G3).
+    """
+    updates = {"hardcover_book_id": result.get("hardcover_book_id")}
+    with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if hardcover.ids_still_bound(db, user_id, hc_id):
+            updates["hardcover_user_book_id"] = result.get("hardcover_user_book_id")
+        item_write.update_item_fields(db, item_id, updates)
 
 
 @router.get("/export/stream")
@@ -274,38 +305,75 @@ async def export_hardcover_stream(request: Request, user=Depends(require_role("e
 
     # Filter: only items with ISBN, optionally filter by owned
     owned_filter = request.query_params.get("owned", "")
-
-    with get_db() as db:
-        conditions = ["isbn IS NOT NULL"]
-        if owned_filter == "1":
-            conditions.append("owned = 1")
-        where = " AND ".join(conditions)
-        items = db.execute(
-            f"SELECT id, title, isbn, reading_status, hardcover_book_id, hardcover_user_book_id FROM items_live WHERE {where} ORDER BY title"
-        ).fetchall()
+    conditions = ["isbn IS NOT NULL"]
+    if owned_filter == "1":
+        conditions.append("owned = 1")
+    where = " AND ".join(conditions)
 
     queue: asyncio.Queue = asyncio.Queue()
+    user_id = user["id"]
 
     async def run_export():
-        stats = {"pushed": 0, "updated": 0, "skipped": 0, "not_found": 0, "errors": 0, "total": len(items)}
+        stats = {"pushed": 0, "updated": 0, "skipped": 0, "not_found": 0, "errors": 0, "total": 0}
         try:
+            # Bind the reader's stored ids to this token's account before
+            # any is read (#285). Outside every `with get_db()`: it opens
+            # its own connection (G112).
+            hc_id = await hardcover.bind_account(token, user_id)
+            if hc_id is None:
+                _require_reader_live(user_id)
+                await queue.put({"type": "error", "message": i18n.gettext("Could not get Hardcover user ID")})
+                return
+
             async with httpx.AsyncClient(timeout=30) as client:
+                books = await hardcover.get_user_books(token, hc_id, client=client)
+                if books is None:
+                    _require_reader_live(user_id)
+                    await queue.put({"type": "error", "message": i18n.gettext("Could not read your Hardcover library")})
+                    return
+
+                # The snapshot and the binding check share one connection:
+                # a rebind after `bind_account` (another run, another
+                # account) has cleared these ids, and a snapshot taken
+                # after it must not be pushed under this account (codex-R2).
+                # Snapshot first, check second: a rebind on either side of
+                # the snapshot is then seen by the check.
+                with get_db() as db:
+                    items = db.execute(
+                        "SELECT id, title, isbn, reading_status, hardcover_book_id, hardcover_user_book_id "
+                        f"FROM items_live WHERE {where} ORDER BY title"
+                    ).fetchall()
+                    bound = hardcover.ids_still_bound(db, user_id, hc_id)
+                if not bound:
+                    _require_reader_live(user_id)
+                    await queue.put({"type": "error", "message": i18n.gettext(
+                        "Your Hardcover account changed during the export — start it again")})
+                    return
+
+                # book_id -> user_book_id: the account's own entries, adopted
+                # before anything is created (#285). Every entry this run
+                # creates or adopts joins it, so two Shelf rows for one work
+                # create one entry (codex-R4).
+                library = {int(b["hardcover_book_id"]): b["hardcover_user_book_id"]
+                           for b in books
+                           if b.get("hardcover_book_id") and b.get("hardcover_user_book_id")}
+                stats["total"] = len(items)
+
                 for i, item in enumerate(items, 1):
+                    _require_reader_live(user_id)  # stop before the next push
                     title = item["title"]
                     try:
-                        result = await hardcover.push_item_to_hardcover(token, dict(item), client)
+                        result = await hardcover.push_item_to_hardcover(
+                            token, dict(item), client, hc_user_id=hc_id, library=library)
                         if result.get("ok"):
                             status = result.get("status", "pushed")
                             if status == "added":
                                 stats["pushed"] += 1
                             else:
                                 stats["updated"] += 1
-                            # Store IDs
-                            with get_db() as db:
-                                item_write.update_item_fields(db, item["id"], {
-                                    "hardcover_book_id": result.get("hardcover_book_id"),
-                                    "hardcover_user_book_id": result.get("hardcover_user_book_id"),
-                                })
+                            if result.get("hardcover_book_id") and result.get("hardcover_user_book_id"):
+                                library[int(result["hardcover_book_id"])] = result["hardcover_user_book_id"]
+                            _store_pushed_ids(item["id"], result, user_id, hc_id)
                         else:
                             if "not found" in result.get("message", "").lower():
                                 stats["not_found"] += 1
@@ -317,6 +385,8 @@ async def export_hardcover_stream(request: Request, user=Depends(require_role("e
                             "type": "progress", "current": i, "total": len(items),
                             "title": title, "status": status,
                         })
+                    except live_user.UserGone:
+                        raise
                     except Exception:
                         logger.exception("Error processing item during Hardcover export")
                         stats["errors"] += 1
@@ -325,7 +395,11 @@ async def export_hardcover_stream(request: Request, user=Depends(require_role("e
                             "title": title, "status": "error",
                         })
 
+            _require_reader_live(user_id)
             await queue.put({"type": "done", **stats})
+        except live_user.UserGone:
+            await queue.put({"type": "session_ended"})
+            return
         except Exception:
             logger.exception("Hardcover export failed")
             await queue.put({"type": "error", "message": i18n.gettext("Export failed — check server logs")})
@@ -336,7 +410,7 @@ async def export_hardcover_stream(request: Request, user=Depends(require_role("e
             while True:
                 msg = await queue.get()
                 yield f"data: {json.dumps(msg)}\n\n"
-                if msg["type"] in ("done", "error"):
+                if msg["type"] in ("done", "error", "session_ended"):
                     break
         finally:
             if not task.done():
@@ -368,14 +442,18 @@ async def import_hardcover_stream(request: Request, user=Depends(require_role("e
         selected_statuses = [int(s) for s in status_ids.split(",") if s.isdigit()]
 
     queue: asyncio.Queue = asyncio.Queue()
+    user_id = user["id"]
 
     async def run_import():
         stats = {"added": 0, "updated": 0, "skipped": 0, "in_trash": 0,
                  "errors": 0, "total": 0}
         try:
-            # Get user ID
-            user_id = await hardcover.get_user_id(token)
-            if not user_id:
+            # Bind the reader's stored ids to this token's account before
+            # any is read or written (#285). Outside every `with get_db()`:
+            # it opens its own connection (G112).
+            hc_id = await hardcover.bind_account(token, user_id)
+            if hc_id is None:
+                _require_reader_live(user_id)
                 await queue.put({"type": "error", "message": i18n.gettext("Could not get Hardcover user ID")})
                 return
 
@@ -384,13 +462,19 @@ async def import_hardcover_stream(request: Request, user=Depends(require_role("e
 
             async with httpx.AsyncClient(timeout=30) as client:
                 books = await hardcover.get_user_books(
-                    token, user_id,
+                    token, hc_id,
                     status_ids=selected_statuses or None,
                     client=client,
                 )
 
+            if books is None:
+                _require_reader_live(user_id)
+                await queue.put({"type": "error", "message": i18n.gettext("Could not read your Hardcover library")})
+                return
+
             stats["total"] = len(books)
             if not books:
+                _require_reader_live(user_id)
                 await queue.put({"type": "done", **stats})
                 return
 
@@ -400,9 +484,11 @@ async def import_hardcover_stream(request: Request, user=Depends(require_role("e
             # Phase 1: Process metadata (fast — no network calls)
             cover_jobs = []  # (item_id, isbn, cover_url) tuples for phase 2
             for i, book in enumerate(books, 1):
+                _require_reader_live(user_id)  # stop before the next book
                 title = book["title"]
                 try:
-                    result, cover_job = _import_single_book_metadata(book, overwrite, title_index)
+                    result, cover_job = _import_single_book_metadata(
+                        book, overwrite, title_index, user_id=user_id, hc_id=hc_id)
                     stats[result] += 1
                     if cover_job:
                         cover_jobs.append(cover_job)
@@ -410,6 +496,8 @@ async def import_hardcover_stream(request: Request, user=Depends(require_role("e
                         "type": "progress", "current": i, "total": len(books),
                         "title": title, "status": result,
                     })
+                except live_user.UserGone:
+                    raise
                 except Exception as e:
                     stats["errors"] += 1
                     await queue.put({
@@ -418,6 +506,7 @@ async def import_hardcover_stream(request: Request, user=Depends(require_role("e
                     })
 
             # Phase 2: Download covers in parallel batches
+            _require_reader_live(user_id)
             if cover_jobs:
                 await queue.put({"type": "progress", "current": 0, "total": len(cover_jobs), "title": f"Downloading {len(cover_jobs)} covers...", "status": "loading"})
                 batch_size = 5
@@ -431,13 +520,18 @@ async def import_hardcover_stream(request: Request, user=Depends(require_role("e
                             done_covers += 1
                             if isinstance(result, str) and result:
                                 with get_db() as db:
+                                    live_user.require_live_user(db, user_id)
                                     covers.set_item_cover(db, job["item_id"], result, touch=False)
                         await queue.put({
                             "type": "progress", "current": done_covers, "total": len(cover_jobs),
                             "title": f"Covers: {done_covers}/{len(cover_jobs)}", "status": "covers",
                         })
 
+            _require_reader_live(user_id)
             await queue.put({"type": "done", **stats})
+        except live_user.UserGone:
+            await queue.put({"type": "session_ended"})
+            return
         except Exception:
             logger.exception("Hardcover import failed")
             await queue.put({"type": "error", "message": i18n.gettext("Import failed — check server logs")})
@@ -448,7 +542,7 @@ async def import_hardcover_stream(request: Request, user=Depends(require_role("e
             while True:
                 msg = await queue.get()
                 yield f"data: {json.dumps(msg)}\n\n"
-                if msg["type"] in ("done", "error"):
+                if msg["type"] in ("done", "error", "session_ended"):
                     break
         finally:
             if not task.done():
@@ -547,10 +641,19 @@ _MERGE_FIELDS = ("subtitle", "description", "series_name", "series_position",
                  "publisher", "page_count", "publish_year", "authors")
 
 
-def _build_hc_id_updates(book: dict) -> dict:
-    """Build Hardcover ID fields to always update on an existing item."""
+def _build_hc_id_updates(book: dict, *, bound: bool) -> dict:
+    """Build Hardcover ID fields to always update on an existing item.
+
+    `bound` is `hardcover.ids_still_bound` for the run's account, asked under
+    the write lock: when the reader's binding has moved on, the run's
+    user-book id names an entry in another account's library and is not
+    stored (plan R2). The work-level ids are account-free and still are.
+    """
+    keys = ["hardcover_book_id", "hardcover_edition_id"]
+    if bound:
+        keys.append("hardcover_user_book_id")
     updates = {}
-    for key in ("hardcover_book_id", "hardcover_edition_id", "hardcover_user_book_id"):
+    for key in keys:
         if book.get(key):
             updates[key] = book[key]
     return updates
@@ -577,9 +680,20 @@ def _cover_job(item_id: int, book: dict) -> dict:
     return {"item_id": item_id, "isbn": book.get("isbn"), "cover_url": book.get("cover_url")}
 
 
-def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict) -> tuple[str, dict | None]:
-    """Import metadata for a single book (no network). Returns (status, cover_job_or_None)."""
+def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict, *,
+                                 user_id: int, hc_id: int) -> tuple[str, dict | None]:
+    """Import metadata for a single book (no network). Returns (status, cover_job_or_None).
+
+    `user_id` is the importing reader and `hc_id` the Hardcover account the
+    run bound at its start. Both are required: the book's user-book id is
+    stored only while the reader's binding still names `hc_id`, checked
+    under the same write lock as the write (plan R2, G18). Nothing logs
+    inside the write block (G3).
+    """
+    bad_isbn = None
     with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        bound = hardcover.ids_still_bound(db, user_id, hc_id)
         existing = _find_existing_item(db, book, title_index)
 
         # Live wins (claude-R4 / codex-R1). `hardcover_book_id` is a plain
@@ -593,7 +707,7 @@ def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict)
 
         if existing:
             if not overwrite:
-                updates = _build_hc_id_updates(book)
+                updates = _build_hc_id_updates(book, bound=bound)
                 item = db.execute("SELECT * FROM items_live WHERE id = ?", (existing["id"],)).fetchone()
                 for field in _MERGE_FIELDS:
                     if not item[field] and book.get(field):
@@ -606,7 +720,7 @@ def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict)
                 cover_job = None if existing["cover_path"] else _cover_job(existing["id"], book)
                 return ("updated" if updates or filled else "skipped", cover_job)
             else:
-                updates = _build_hc_id_updates(book)
+                updates = _build_hc_id_updates(book, bound=bound)
                 for field in (*_MERGE_FIELDS, "reading_status"):
                     if book.get(field) is not None:
                         updates[field] = book[field]
@@ -620,10 +734,7 @@ def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict)
         raw_isbn = book.get("isbn")
         isbn_pair = isbn_svc.canonical_isbn_pair(raw_isbn) if raw_isbn else None
         if raw_isbn and isbn_pair is None:
-            logger.warning(
-                "%s: %r is not a valid ISBN — stored without one",
-                f"Hardcover import ({book.get('title')})", raw_isbn,
-            )
+            bad_isbn = raw_isbn  # logged once the write lock is released (G3)
         isbn, isbn10 = isbn_pair or (None, None)
 
         is_owned = 0 if book.get("reading_status") == "want_to_read" else 1
@@ -649,7 +760,7 @@ def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict)
                 wishlisted=(is_owned == 0),
                 hardcover_book_id=book.get("hardcover_book_id"),
                 hardcover_edition_id=book.get("hardcover_edition_id"),
-                hardcover_user_book_id=book.get("hardcover_user_book_id"),
+                hardcover_user_book_id=book.get("hardcover_user_book_id") if bound else None,
                 rating=rating_svc.from_stars(book.get("rating")),
                 restore_trashed=False,
             )
@@ -657,6 +768,13 @@ def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict)
             # A trashed ISBN twin. Counted as its own outcome and refused
             # before any write — this arm must sit ahead of the caller's
             # broad `except Exception`, which would count it an error.
-            return ("in_trash", None)
+            outcome = ("in_trash", None)
+        else:
+            outcome = ("added", _cover_job(item_id, book))
 
-    return ("added", _cover_job(item_id, book))
+    if bad_isbn is not None:
+        logger.warning(
+            "%s: %r is not a valid ISBN — stored without one",
+            f"Hardcover import ({book.get('title')})", bad_isbn,
+        )
+    return outcome

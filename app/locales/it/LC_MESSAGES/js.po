@@ -999,23 +999,23 @@ msgstr "Scrivi le cinque cifre qui sotto"
 msgid "done"
 msgstr "fatto"
 
-#: static/js/scan.js:529 static/js/shelf-fill.js:174
+#: static/js/scan.js:529 static/js/shelf-fill.js:214
 msgid "error"
 msgstr "errore"
 
-#: static/js/scan.js:529 static/js/shelf-fill.js:174
+#: static/js/scan.js:529 static/js/shelf-fill.js:214
 msgid "Scan failed"
 msgstr "Scansione non riuscita"
 
-#: static/js/shelf-fill.js:22
+#: static/js/shelf-fill.js:62
 msgid "shelved"
 msgstr "sistemato"
 
-#: static/js/shelf-fill.js:51 static/js/shelf-fill.js:69
+#: static/js/shelf-fill.js:91 static/js/shelf-fill.js:109
 msgid "Choose a shelf location first"
 msgstr "Prima scegli la posizione dello scaffale"
 
-#: static/js/shelf-fill.js:88
+#: static/js/shelf-fill.js:128
 msgid "Camera access failed. Check browser permissions and HTTPS."
 msgstr "Accesso alla fotocamera non riuscito. Controlla i permessi del browser e l'HTTPS."
 

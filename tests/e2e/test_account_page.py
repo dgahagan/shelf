@@ -275,3 +275,230 @@ def test_a_notify_url_saves_tests_and_removes_from_the_page(
         assert_page_clean(page)
     finally:
         _drop_notify_url(live_server, setup_admin["username"])
+
+
+# --- #287: a late reply applies only to the input it was sent with -----------
+
+_DELAY_REPLIES = """
+    (() => {
+      const orig = window.fetch;
+      window.fetch = function (url) {
+        const p = orig.apply(this, arguments);
+        const u = typeof url === 'string' ? url : (url && url.url) || '';
+        if (u.indexOf(%r) !== -1) {
+          return p.then(r => new Promise(res => setTimeout(() => res(r), 1500)));
+        }
+        return p;
+      };
+    })();
+"""
+
+
+def _delay(page, path):
+    """Hold back the reply to `path` in the page, so the reader can edit first."""
+    page.add_init_script(_DELAY_REPLIES % path)
+
+
+def test_a_late_hardcover_test_reply_is_dropped_after_an_edit(live_server, authed_page, setup_admin):
+    page = authed_page
+    _delay(page, "/api/account/hardcover-test")
+    page.route("**/api/account/hardcover-test", lambda route: route.fulfill(
+        json={"ok": True, "username": "stale-reader"}))
+    _drop_personal_token(live_server, setup_admin["username"])
+    try:
+        page.goto(f"{live_server['url']}/account")
+        section = page.get_by_test_id("account-section-hardcover")
+        field = section.get_by_test_id("account-hardcover-token")
+        field.fill("first-token")
+        with page.expect_response("**/api/account/hardcover-test"):
+            section.get_by_test_id("account-hardcover-test").click()
+            expect(section.get_by_test_id("account-hardcover-test")).to_be_disabled()
+            field.fill("second-token")
+            expect(section.get_by_test_id("account-hardcover-test")).to_be_enabled()
+        page.wait_for_timeout(2000)
+        expect(section.get_by_test_id("account-hardcover-test-result")).to_be_hidden()
+        expect(section.get_by_test_id("account-hardcover-test")).to_be_enabled()
+        expect(field).to_have_value("second-token")
+    finally:
+        _drop_personal_token(live_server, setup_admin["username"])
+
+
+def test_a_late_hardcover_save_reply_keeps_the_edited_token(live_server, authed_page, setup_admin):
+    page = authed_page
+    _delay(page, "/api/account/hardcover")
+    page.route("**/api/account/hardcover", lambda route: route.fulfill(
+        json={"ok": True, "saved": True, "effective": True, "message": "Saved"}))
+    _drop_personal_token(live_server, setup_admin["username"])
+    try:
+        page.goto(f"{live_server['url']}/account")
+        section = page.get_by_test_id("account-section-hardcover")
+        field = section.get_by_test_id("account-hardcover-token")
+        field.fill("first-token")
+        with page.expect_response("**/api/account/hardcover"):
+            section.get_by_test_id("account-hardcover-save").click()
+            field.fill("second-token")
+        page.wait_for_timeout(2000)
+        expect(section.get_by_test_id("account-hardcover-result")).to_be_visible()
+        expect(field).to_have_value("second-token")
+    finally:
+        _drop_personal_token(live_server, setup_admin["username"])
+
+
+def test_a_late_notify_test_reply_is_dropped_after_an_edit(live_server, authed_page, setup_admin):
+    page = authed_page
+    _delay(page, "/api/account/notify-test")
+    page.route("**/api/account/notify-test", lambda route: route.fulfill(
+        json={"ok": True, "message": "stale"}))
+    _drop_notify_url(live_server, setup_admin["username"])
+    try:
+        page.goto(f"{live_server['url']}/account")
+        section = page.get_by_test_id("account-section-notify")
+        field = section.get_by_test_id("account-notify-url")
+        field.fill("http://127.0.0.1:1/first")
+        with page.expect_response("**/api/account/notify-test"):
+            section.get_by_test_id("account-notify-test").click()
+            expect(section.get_by_test_id("account-notify-test")).to_be_disabled()
+            field.fill("http://127.0.0.1:1/second")
+            expect(section.get_by_test_id("account-notify-test")).to_be_enabled()
+        page.wait_for_timeout(2000)
+        expect(section.get_by_test_id("account-notify-test-result")).to_be_hidden()
+        expect(section.get_by_test_id("account-notify-test")).to_be_enabled()
+        expect(field).to_have_value("http://127.0.0.1:1/second")
+    finally:
+        _drop_notify_url(live_server, setup_admin["username"])
+
+
+def test_a_late_notify_save_reply_keeps_the_edited_url(live_server, authed_page, setup_admin):
+    page = authed_page
+    _delay(page, "/api/account/notify")
+    page.route("**/api/account/notify", lambda route: route.fulfill(
+        json={"ok": True, "saved": True, "format": "ntfy", "message": "Saved"}))
+    _drop_notify_url(live_server, setup_admin["username"])
+    try:
+        page.goto(f"{live_server['url']}/account")
+        section = page.get_by_test_id("account-section-notify")
+        field = section.get_by_test_id("account-notify-url")
+        field.fill("http://127.0.0.1:1/first")
+        with page.expect_response("**/api/account/notify"):
+            section.get_by_test_id("account-notify-save").click()
+            field.fill("http://127.0.0.1:1/second")
+        page.wait_for_timeout(2000)
+        expect(section.get_by_test_id("account-notify-result")).to_be_visible()
+        expect(field).to_have_value("http://127.0.0.1:1/second")
+    finally:
+        _drop_notify_url(live_server, setup_admin["username"])
+
+
+def test_a_late_notify_save_reply_keeps_the_format_the_reader_chose(
+        live_server, authed_page, setup_admin):
+    """Codex-R5: a format-only edit during the save keeps the reader's choice
+    over the server's echo of the format that was sent."""
+    page = authed_page
+    _delay(page, "/api/account/notify")
+    page.route("**/api/account/notify", lambda route: route.fulfill(
+        json={"ok": True, "saved": True, "format": "ntfy", "message": "Saved"}))
+    _drop_notify_url(live_server, setup_admin["username"])
+    try:
+        page.goto(f"{live_server['url']}/account")
+        section = page.get_by_test_id("account-section-notify")
+        fmt = section.get_by_test_id("account-notify-format")
+        section.get_by_test_id("account-notify-url").fill("http://127.0.0.1:1/topic")
+        with page.expect_response("**/api/account/notify"):
+            section.get_by_test_id("account-notify-save").click()
+            fmt.select_option("webhook")
+        page.wait_for_timeout(2000)
+        expect(section.get_by_test_id("account-notify-result")).to_be_visible()
+        expect(fmt).to_have_value("webhook")
+    finally:
+        _drop_notify_url(live_server, setup_admin["username"])
+
+
+def test_a_late_rejected_hardcover_save_shows_no_error_beside_the_new_token(
+        live_server, authed_page, setup_admin):
+    """Codex-B3: a rejection belongs to the value that was sent."""
+    page = authed_page
+    _delay(page, "/api/account/hardcover")
+    page.route("**/api/account/hardcover", lambda route: route.fulfill(
+        json={"ok": False, "message": "Rejected old token"}))
+    _drop_personal_token(live_server, setup_admin["username"])
+    try:
+        page.goto(f"{live_server['url']}/account")
+        section = page.get_by_test_id("account-section-hardcover")
+        field = section.get_by_test_id("account-hardcover-token")
+        field.fill("first-token")
+        with page.expect_response("**/api/account/hardcover"):
+            section.get_by_test_id("account-hardcover-save").click()
+            field.fill("second-token")
+        page.wait_for_timeout(2000)
+        expect(section.get_by_test_id("account-hardcover-result")).to_be_hidden()
+        expect(section.get_by_text("Rejected old token")).to_have_count(0)
+        expect(field).to_have_value("second-token")
+    finally:
+        _drop_personal_token(live_server, setup_admin["username"])
+
+
+def test_a_late_rejected_notify_save_shows_no_error_beside_the_new_url(
+        live_server, authed_page, setup_admin):
+    page = authed_page
+    _delay(page, "/api/account/notify")
+    page.route("**/api/account/notify", lambda route: route.fulfill(
+        json={"ok": False, "message": "Rejected old url"}))
+    _drop_notify_url(live_server, setup_admin["username"])
+    try:
+        page.goto(f"{live_server['url']}/account")
+        section = page.get_by_test_id("account-section-notify")
+        field = section.get_by_test_id("account-notify-url")
+        field.fill("http://127.0.0.1:1/first")
+        with page.expect_response("**/api/account/notify"):
+            section.get_by_test_id("account-notify-save").click()
+            field.fill("http://127.0.0.1:1/second")
+        page.wait_for_timeout(2000)
+        expect(section.get_by_test_id("account-notify-result")).to_be_hidden()
+        expect(section.get_by_text("Rejected old url")).to_have_count(0)
+        expect(field).to_have_value("http://127.0.0.1:1/second")
+    finally:
+        _drop_notify_url(live_server, setup_admin["username"])
+
+
+def test_a_rejected_notify_save_with_no_edit_still_shows_its_error(
+        live_server, authed_page, setup_admin):
+    """The guard drops only a reply for a stale value, not the save's own."""
+    page = authed_page
+    page.route("**/api/account/notify", lambda route: route.fulfill(
+        json={"ok": False, "message": "Rejected plainly"}))
+    _drop_notify_url(live_server, setup_admin["username"])
+    try:
+        page.goto(f"{live_server['url']}/account")
+        section = page.get_by_test_id("account-section-notify")
+        section.get_by_test_id("account-notify-url").fill("http://127.0.0.1:1/x")
+        section.get_by_test_id("account-notify-save").click()
+        expect(section.get_by_test_id("account-notify-result")).to_be_visible()
+        expect(section.get_by_text("Rejected plainly")).to_be_visible()
+    finally:
+        _drop_notify_url(live_server, setup_admin["username"])
+
+
+def test_remove_while_a_blank_hardcover_test_is_pending_shows_no_success(
+        live_server, authed_page, setup_admin):
+    page = authed_page
+    _delay(page, "/api/account/hardcover-test")
+    page.route("**/api/account/hardcover-test", lambda route: route.fulfill(
+        json={"ok": True, "username": "removed-reader"}))
+    _drop_personal_token(live_server, setup_admin["username"])
+    try:
+        page.goto(f"{live_server['url']}/account")
+        section = page.get_by_test_id("account-section-hardcover")
+        field = section.get_by_test_id("account-hardcover-token")
+        field.fill("saved-token")
+        section.get_by_test_id("account-hardcover-save").click()
+        expect(section.get_by_test_id("account-hardcover-result")).to_be_visible()
+        expect(field).to_have_value("")
+        with page.expect_response("**/api/account/hardcover-test"):
+            section.get_by_test_id("account-hardcover-test").click()
+            expect(section.get_by_test_id("account-hardcover-test")).to_be_disabled()
+            section.get_by_test_id("account-hardcover-remove").click()
+        page.wait_for_timeout(2000)
+        expect(section.get_by_test_id("account-hardcover-test-result")).to_be_hidden()
+        expect(section.get_by_text("removed-reader")).to_have_count(0)
+    finally:
+        _drop_personal_token(live_server, setup_admin["username"])

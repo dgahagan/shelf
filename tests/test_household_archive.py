@@ -356,16 +356,25 @@ def _personal(item):
     return tuple(item[col] for col in PERSONAL_ITEM_COLUMNS)
 
 
+_HC_USER_BOOK = PERSONAL_ITEM_COLUMNS.index("hardcover_user_book_id")
+
+
+def _unlinked(state):
+    """`state` as it travels through an archive: the Hardcover user-book id
+    never does (#285 — it is bound to one Hardcover account)."""
+    return state[:_HC_USER_BOOK] + (None,) + state[_HC_USER_BOOK + 1:]
+
+
 def test_an_export_carries_the_exporters_state_and_history_only(two_readers, tmp_path):
     lib = _export(1, tmp_path / "a.zip", two_readers["a"])
     book = next(i for i in lib["items"] if i["title"] == "Book of 1")
-    assert _personal(book) == A_STATE
+    assert _personal(book) == _unlinked(A_STATE)
     notes = [r["notes"] for r in lib["reading_log"]]
     assert notes == ["note-1"]  # A's row from the seed, and not B's "b-log"
 
     lib_b = _export(1, tmp_path / "b.zip", two_readers["b"])
     book_b = next(i for i in lib_b["items"] if i["title"] == "Book of 1")
-    assert _personal(book_b) == B_STATE
+    assert _personal(book_b) == _unlinked(B_STATE)
     assert [r["notes"] for r in lib_b["reading_log"]] == ["b-log"]
 
 
@@ -386,7 +395,7 @@ def test_an_imported_archive_gives_its_state_to_the_importer_alone(two_readers, 
 
     with household.household_scope(None), get_db() as conn:
         new = _item_id(conn, 2, "Book of 1")
-        assert _state(conn, new) == {two_readers["c"]: A_STATE}
+        assert _state(conn, new) == {two_readers["c"]: _unlinked(A_STATE)}
         logs = conn.execute(
             "SELECT user_id, notes FROM reading_log WHERE item_id = ?", (new,)).fetchall()
         assert [tuple(r) for r in logs] == [(two_readers["c"], "note-1")]
@@ -418,7 +427,8 @@ def test_update_mode_writes_present_values_to_the_importers_row_only(two_readers
     with household.household_scope(None), get_db() as conn:
         # An empty archive value keeps the importer's own (the update rule).
         assert _state(conn, book) == {
-            c: ("read", "2024-05-05", "2025-06-06", 999, None),
+            # The archive's Hardcover link is not taken (#285); C had none.
+            c: ("read", "2024-05-05", "2025-06-06", None, None),
             d: ("want_to_read", None, None, 77, None),
         }
 
@@ -438,7 +448,8 @@ def test_an_archive_from_before_per_user_state_imports_onto_the_importer(two_rea
 
     with household.household_scope(None), get_db() as conn:
         new = _item_id(conn, 2, "Legacy Read")
-        assert _state(conn, new) == {two_readers["c"]: ("read", "2025-01-02", "2025-02-03", 4242, None)}
+        # An old archive's Hardcover link is not taken either (#285).
+        assert _state(conn, new) == {two_readers["c"]: ("read", "2025-01-02", "2025-02-03", None, None)}
         logs = conn.execute(
             "SELECT user_id, notes FROM reading_log WHERE item_id = ?", (new,)).fetchall()
         assert [tuple(r) for r in logs] == [(two_readers["c"], "legacy log")]
@@ -512,7 +523,7 @@ def test_a_rating_round_trips_through_the_archive(two_readers, tmp_path):
     assert result["imported"] == 1, result
     with household.household_scope(None), get_db() as conn:
         new = _item_id(conn, 2, "Book of 1")
-        assert _state(conn, new) == {two_readers["c"]: ("read", "2025-01-01", "2025-01-10", 111, 7)}
+        assert _state(conn, new) == {two_readers["c"]: ("read", "2025-01-01", "2025-01-10", None, 7)}
 
 
 def test_an_archive_without_a_rating_key_inserts_null_and_keeps_a_rating_on_update(

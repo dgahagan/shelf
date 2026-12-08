@@ -101,7 +101,9 @@ def _build_items(db) -> tuple[list[dict], dict[int, int], list[tuple[str, Path]]
     `user_item_state` value, read by a `LEFT JOIN` keyed on the scope user
     (Households 2b, D10). A trashed item's state rides with it. With no
     user in scope, or no row for that user, the personal fields export as null.
-    The archive carries one person's reading state.
+    The archive carries one person's reading state — except
+    `hardcover_user_book_id`, which always exports as null: it is bound to
+    one Hardcover account, and the archive cannot say which.
 
     `visibility` is exported beside `_ITEM_COLUMNS`, not in it: `insert_item`
     refuses the key, and the create path maps that tuple onto it. The read
@@ -136,6 +138,11 @@ def _build_items(db) -> tuple[list[dict], dict[int, int], list[tuple[str, Path]]
             obj[col] = row[col]
         for col in household.PERSONAL_ITEM_COLUMNS:
             obj[col] = row[f"personal_{col}"]
+        # A Hardcover user-book id names an entry in one Hardcover account's
+        # library (#285), and nothing in the archive says which account. The
+        # key stays, as null — the format's "no value" — and the link is
+        # recovered on the recipient's next push or export.
+        obj["hardcover_user_book_id"] = None
         # `wishlisted` and `deleted_at` are deliberately not in
         # _ITEM_COLUMNS. That whitelist is what apply_plan maps onto
         # insert_item/update_item_fields, and both write funnels refuse a

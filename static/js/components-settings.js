@@ -303,6 +303,8 @@ document.addEventListener('alpine:init', function () {
                         self.exportResult = d; self.exporting = false; es.close();
                     } else if (d.type === 'error') {
                         self.exportResult = {error: d.message}; self.exporting = false; es.close();
+                    } else if (d.type === 'session_ended') {
+                        es.close(); window.location.href = shelfUrl('/login');
                     }
                 };
                 es.onerror = function () { self.exportResult = {error: t('Connection lost')}; self.exporting = false; es.close(); };
@@ -330,6 +332,8 @@ document.addEventListener('alpine:init', function () {
                         self.importResult = d; self.importing = false; es.close();
                     } else if (d.type === 'error') {
                         self.importResult = {error: d.message}; self.importing = false; es.close();
+                    } else if (d.type === 'session_ended') {
+                        es.close(); window.location.href = shelfUrl('/login');
                     }
                 };
                 es.onerror = function () { self.importResult = {error: t('Connection lost')}; self.importing = false; es.close(); };

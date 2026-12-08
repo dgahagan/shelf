@@ -6,6 +6,54 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.117.0] - 2026-12-07
+
+Shelf pushes your reading status to Hardcover, but it did not know which
+Hardcover account its links belonged to. If you saved a token for a
+different account, Shelf kept pushing to the old account's entries. A
+failed read of your Hardcover library also looked like an empty one, so a
+sync could report success when nothing was read. This release ties your
+links to one Hardcover account and tells a failure from an empty library.
+
+### Added
+
+- **You can switch Hardcover accounts.** Save another account's token on your
+  Account page. The first push, import, export or status change under the new
+  account drops the links to the old account's library, in every library you
+  belong to. The next push or export finds each book in the new account's
+  library and links it again, so no book is added twice.
+
+### Changed
+
+- **A push or export links a book already in your Hardcover library instead
+  of adding it again.** Before, a book with no stored link was always added,
+  so a book you had added on Hardcover yourself could appear twice.
+- **A portable archive no longer carries Hardcover links.** A link belongs to
+  one Hardcover account, and the person importing the archive may use
+  another. An import never adds a link or changes one you have, including
+  from an older archive. Your next push or export links each book again.
+- **A Hardcover update counts as done only when Hardcover confirms the same
+  entry.** If a link points at an entry your account does not own, the push
+  now reports "Failed to update book on Hardcover" instead of success.
+  Shelf does not repair such a link by itself: switching to another account
+  and back clears it.
+
+### Fixed
+
+- **A failed read of your Hardcover library is reported as a failure.** The
+  import ends with an error instead of "done", and the scheduled sync does
+  not record a successful sync time. A library that is really empty still
+  imports as done.
+- **A Hardcover import or export stops when your account is deleted while
+  it runs.** The page goes to the sign-in screen instead of reporting
+  success.
+- **Two quick status changes reach Hardcover in the right order.** The last
+  status you set is the one Hardcover keeps.
+- **The Account page shows a Test or Save result only for the value you
+  sent.** If you edit the Hardcover token or the notification URL while a
+  Test or Save is still running, the late reply no longer shows its result
+  beside the new value or clears what you typed.
+
 ## [0.116.1] - 2026-12-07
 
 A bug-fix release. Six defects found in review are fixed. A few could show
@@ -7852,6 +7900,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.117.0]: https://github.com/dgahagan/shelf/releases/tag/v0.117.0
 [0.116.1]: https://github.com/dgahagan/shelf/releases/tag/v0.116.1
 [0.116.0]: https://github.com/dgahagan/shelf/releases/tag/v0.116.0
 [0.115.2]: https://github.com/dgahagan/shelf/releases/tag/v0.115.2

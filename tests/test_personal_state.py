@@ -391,6 +391,7 @@ class TestHardcoverPush:
             user_settings.put(db, b["id"], "hardcover_token", "bob-token")
         monkeypatch.setattr(hardcover, "push_item_to_hardcover", AsyncMock(return_value={
             "ok": True, "hardcover_book_id": 31, "hardcover_user_book_id": 32}))
+        monkeypatch.setattr(hardcover, "get_user_id", AsyncMock(return_value=1))
 
         resp = signed_in(client, a).post(f"/api/hardcover/push/{item_id}")
 
@@ -416,6 +417,8 @@ class TestHardcoverPush:
             user_settings.put(db, a["id"], "hardcover_token", "alice-token")
         monkeypatch.setattr(hardcover, "push_item_to_hardcover", AsyncMock(return_value={
             "ok": True, "status": "added", "hardcover_book_id": 31, "hardcover_user_book_id": 32}))
+        monkeypatch.setattr(hardcover, "get_user_id", AsyncMock(return_value=1))
+        monkeypatch.setattr(hardcover, "get_user_books", AsyncMock(return_value=[]))
 
         resp = signed_in(client, a).get("/api/hardcover/export/stream")
 

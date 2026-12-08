@@ -7829,6 +7829,22 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   definition and four call sites (five lines).
 - **Status:** documented; `archive_apply._merge_series` is the open sibling.
 
+## G214 — When adding a personal column that holds an id in someone's external account
+
+- **Rule:** decide at once whether the portable archive may carry it. An id
+  that means something only under one provider account (a Hardcover
+  user-book id) must not travel: add it to `archive_export`'s null-out and to
+  `archive_plan._NOT_IMPORTED`, so old archives are ignored too.
+- **Why:** the archive derives its personal columns from
+  `PERSONAL_ITEM_COLUMNS`, so a new column travels by default. The importer's
+  token may belong to another account, and the next push then updates a row
+  in a library it does not own.
+- **Evidence:** `feat/hardcover-account-integrity`, 2026-12-07 — plan-review
+  codex R1; fixed in `5b524687` (Dan chose to strip, not carry the account id).
+- **Verify:** `grep -n '_NOT_IMPORTED = ' app/services/archive_plan.py` lists
+  every provider-account id column in `PERSONAL_ITEM_COLUMNS`.
+- **Status:** documented.
+
 ## Graveyard
 
 Retired entries land here with a one-line reason (refactored away, lint
