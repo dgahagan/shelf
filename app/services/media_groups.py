@@ -61,7 +61,12 @@ def unlink_items(db, item_a_id: int, item_b_id: int) -> bool:
 
 
 def related_ids(db, item_id: int, *, include_self: bool = False) -> list[int]:
-    """Return the full transitive item-link component containing ``item_id``."""
+    """Return the live, visible item-link component containing ``item_id``.
+
+    Check every edge before traversing it, not only the hydrated result: an
+    unavailable intermediary must not connect two otherwise unrelated items.
+    Links stay stored, so restoring an item restores its relationships too.
+    """
     if not db.execute("SELECT 1 FROM items_live WHERE id = ?", (item_id,)).fetchone():
         return []
 
@@ -73,8 +78,10 @@ def related_ids(db, item_id: int, *, include_self: bool = False) -> list[int]:
                         WHEN il.item_a_id = connected.id THEN il.item_b_id
                         ELSE il.item_a_id
                       END
-               FROM item_links il
-               JOIN connected
+                FROM item_links il
+                JOIN items_live a ON a.id = il.item_a_id
+                JOIN items_live b ON b.id = il.item_b_id
+                JOIN connected
                  ON il.item_a_id = connected.id OR il.item_b_id = connected.id
            )
            SELECT id FROM connected ORDER BY id""",
