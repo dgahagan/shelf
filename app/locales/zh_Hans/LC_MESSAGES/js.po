@@ -265,11 +265,11 @@ msgstr "加载媒体库列表失败"
 
 #: static/js/components-settings.js:219
 msgid "Move to Trash the Shelf items from unchecked libraries, and the copies of each library held anywhere other than where it now syncs? Audiobookshelf itself is not touched, and you can restore them from each library's Trash. A later sync does not re-import an item that is in Trash: restore it first."
-msgstr ""
+msgstr "要把未勾选媒体库中的 Shelf 条目，以及各媒体库存放在其当前同步目标以外的册，移入回收站吗？Audiobookshelf 本身不受影响，你可以从各书库的回收站恢复它们。之后的同步不会重新导入回收站中的条目：请先恢复。"
 
 #: static/js/components-settings.js:233
 msgid "Cleanup failed"
-msgstr ""
+msgstr "清理失败"
 
 #: static/js/components-settings.js:246
 msgid "Import from Hardcover"
@@ -362,7 +362,7 @@ msgstr "{count} 个按 ISBN 匹配"
 #: static/js/components-settings.js:702
 #, python-brace-format
 msgid "{count} by UPC"
-msgstr ""
+msgstr "{count} 个按 UPC 匹配"
 
 #: static/js/components-settings.js:711
 #, python-brace-format
@@ -437,12 +437,12 @@ msgstr "另有 {list}。"
 #: static/js/components-settings.js:736
 #, python-brace-format
 msgid "These games are skipped because this server lacks their platform — a server admin must add it: {list}."
-msgstr ""
+msgstr "这些游戏已跳过，因为本服务器缺少对应的平台——需由服务器管理员添加：{list}。"
 
 #: static/js/components-settings.js:739
 #, python-brace-format
 msgid "New game platforms: {list}."
-msgstr ""
+msgstr "新游戏平台：{list}。"
 
 #: static/js/components-settings.js:747
 #, python-brace-format
@@ -780,11 +780,11 @@ msgstr "进行中"
 
 #: static/js/scan.js:31 static/js/scan.js:164
 msgid "Paused"
-msgstr ""
+msgstr "已暂停"
 
 #: static/js/scan.js:31 static/js/scan.js:164
 msgid "Did not finish"
-msgstr ""
+msgstr "弃读"
 
 #: static/js/scan.js:31 static/js/scan.js:165
 msgid "Finished"
@@ -868,7 +868,7 @@ msgstr "游戏名称..."
 
 #: static/js/scan.js:79
 msgid "Movie or TV title..."
-msgstr ""
+msgstr "电影或电视剧名称…"
 
 #: static/js/scan.js:80
 msgid "Book title or author..."
@@ -984,11 +984,11 @@ msgstr "请在下方选择匹配的游戏"
 
 #: static/js/scan.js:507
 msgid "Choose the matching release below"
-msgstr ""
+msgstr "请在下方选择匹配的发行版"
 
 #: static/js/scan.js:508
 msgid "Choose the matching title below"
-msgstr ""
+msgstr "请在下方选择匹配的作品"
 
 #: static/js/scan.js:509
 msgid "Choose the matching book below"
@@ -1024,7 +1024,7 @@ msgstr "摄像头访问失败。请检查浏览器权限和 HTTPS。"
 
 #: static/js/store.js:296
 msgid "These scans were made in another library. Switch to it to sync them."
-msgstr ""
+msgstr "这些扫码记录是在另一个书库中产生的。切换到该书库即可同步。"
 
 #: static/js/store.js:305
 msgid "Store Mode is turned off on this Shelf. Your queued scans are kept."
@@ -1084,7 +1084,7 @@ msgstr "ISBN {code}"
 #: static/js/store.js:441
 #, python-brace-format
 msgid "Also in {libraries}"
-msgstr ""
+msgstr "{libraries} 中也有"
 
 #: static/js/store.js:461 static/js/store.js:483
 msgid "Scan with Camera"
