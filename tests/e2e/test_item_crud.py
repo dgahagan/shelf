@@ -4,7 +4,7 @@ import sqlite3
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import insert_item, insert_reading_log
+from tests.e2e.conftest import insert_item, insert_read
 
 pytestmark = pytest.mark.e2e
 
@@ -406,7 +406,7 @@ def test_reading_history_survives_status_toggle(live_server, authed_page):
         media_type="book",
         isbn="9780000091239",
     )
-    insert_reading_log(live_server["data_dir"], item_id, count=2)
+    insert_read(live_server["data_dir"], item_id, count=2)
 
     authed_page.goto(f"{live_server['url']}/item/{item_id}")
     authed_page.wait_for_load_state("networkidle")
@@ -415,14 +415,17 @@ def test_reading_history_survives_status_toggle(live_server, authed_page):
     expect(history).to_be_visible()
     expect(history).to_contain_text("Read 2 times")
 
-    # "Want to Read" also contains "Read" — scope it and match exactly.
-    authed_page.locator("#reading-status-section").get_by_role(
-        "button", name="Read", exact=True
-    ).click()
+    # By what it posts, not by its words: the in-progress button reads
+    # "Read again" on a finished item, so labels move under the test.
+    section = authed_page.locator("#reading-status-section")
+    section.locator("""button[hx-vals='{"status":"read"}']""").click()
 
     # Locator auto-wait, not wait_for_function: the app's CSP refuses eval (G21).
     expect(authed_page.locator("[data-testid=reading-history]")).to_contain_text(
         "Read 3 times"
+    )
+    expect(section.locator("""button[hx-vals='{"status":"reading"}']""")).to_have_text(
+        "Read again"
     )
 
 

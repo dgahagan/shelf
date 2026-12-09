@@ -329,7 +329,7 @@ class TestArchiveRestoresAndStaysCommitted:
 
     def test_an_open_loan_is_not_doubled(self, db, tmp_path):
         """claude-R6. A trashed row keeps its loans (T2 writes nothing to
-        them), and the archive's history loop attaches reading_log and
+        them), and the archive's history loop attaches reads and
         checkouts to every id in `id_map` — "newly created items only". A
         restored id entering that map would attach the archive's copy of the
         same loan beside the row's own."""
@@ -629,7 +629,7 @@ class TestWhatARestoreCarries:
 
     def test_history_is_not_attached_and_copies_are_kept(self, db, tmp_path):
         """G27: the archive is not an undo, and a restored row kept its own
-        copies, reading log and loans through the trash."""
+        copies, reads and loans through the trash."""
         twin = self._trashed(db)
         item_copies.add_copy(db, twin)
         item_copies.add_copy(db, twin)
@@ -639,13 +639,13 @@ class TestWhatARestoreCarries:
 
         _plan, report = _plan_apply(db, _archive(tmp_path, {
             "items": [_rec(isbn=ISBN13, copies=[])],
-            "reading_log": [{"item_id": 1, "status": "read"}],
+            "reads": [{"item_id": 1, "outcome": "finished"}],
             "checkouts": [{"item_id": 1, "borrower": "Bea"}],
         }))
 
         assert report["restored"] == 1
         assert len(before) == 2 and _copy_numbers(db, twin) == before
-        for table in ("reading_log", "checkouts"):
+        for table in ("user_reads", "checkouts"):
             assert db.execute(
                 f"SELECT COUNT(*) AS n FROM {table} WHERE item_id = ?", (twin,)
             ).fetchone()["n"] == 0

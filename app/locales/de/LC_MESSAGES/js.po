@@ -411,12 +411,12 @@ msgstr ""
 
 #: static/js/components-settings.js:716
 #, python-brace-format
-msgid "{count} reading-log entry"
+msgid "{count} read"
 msgstr ""
 
 #: static/js/components-settings.js:716
 #, python-brace-format
-msgid "{count} reading-log entries"
+msgid "{count} reads"
 msgstr ""
 
 #: static/js/components-settings.js:717
@@ -510,12 +510,12 @@ msgstr ""
 
 #: static/js/components-settings.js:769
 #, python-brace-format
-msgid "Reading log: {count} row not imported (deselected)"
+msgid "{count} read not imported (deselected)"
 msgstr ""
 
 #: static/js/components-settings.js:769
 #, python-brace-format
-msgid "Reading log: {count} rows not imported (deselected)"
+msgid "{count} reads not imported (deselected)"
 msgstr ""
 
 #: static/js/components-settings.js:770

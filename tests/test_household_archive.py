@@ -40,9 +40,12 @@ def _seed(conn, hid, tag, loc, bor, series, isbn, *, trashed_isbn=None):
         "INSERT INTO borrowers (name, household_id) VALUES (?, ?) RETURNING id", (bor, hid)
     ).fetchone()[0]
     conn.execute("INSERT INTO checkouts (item_id, borrower_id) VALUES (?, ?)", (item, bor_id))
-    conn.execute("INSERT INTO reading_log (item_id, status, notes, user_id) VALUES (?, 'reading', ?, "
-                 "(SELECT MIN(user_id) FROM household_members WHERE household_id = ?))",
-                 (item, f"note-{hid}", hid))
+    # A finished read by the household's first member, if it has one; its
+    # `created_at` marks it, since an import never rewrites that column.
+    conn.execute("INSERT INTO user_reads (item_id, started_at, ended_at, outcome, created_at, user_id) "
+                 "SELECT ?, '2025-01-01', '2025-01-10', 'finished', ?, MIN(user_id) "
+                 "FROM household_members WHERE household_id = ? HAVING MIN(user_id) IS NOT NULL",
+                 (item, f"2001-01-0{hid} 00:00:00", hid))
     conn.execute("INSERT INTO series_meta (name, household_id) VALUES (?, ?)", (series, hid))
     conn.execute(
         "INSERT INTO valuation_history (total_value, priced_count, household_id) VALUES (?, 1, ?)",
@@ -76,7 +79,7 @@ def _member(conn, hid, name):
 @pytest.fixture
 def two():
     """Two households with one member each; returns {household id: user id}.
-    Each household's seeded reading-log row is its member's."""
+    Each household's seeded read is its member's."""
     with household.household_scope(None), get_db() as conn:
         conn.execute("INSERT INTO households (id, name) VALUES (2, 'Second')")
         members = {1: _member(conn, 1, "one"), 2: _member(conn, 2, "two")}
@@ -108,12 +111,12 @@ def _dump(hid):
 
 
 def test_an_export_carries_only_its_household(two, tmp_path):
-    # Exported as household 2's member: the reading log is the exporter's.
+    # Exported as household 2's member: the reads are the exporter's.
     lib = json.dumps(_export(2, tmp_path / "a.zip", two[2]))
-    for marker in ("Book of 1", "TagOne", "ShelfOne", "BorOne", "SeriesOne", "note-1",
+    for marker in ("Book of 1", "TagOne", "ShelfOne", "BorOne", "SeriesOne", "2001-01-01 00:00:00",
                    "1001", "Trashed of 1"):
         assert marker not in lib, marker
-    for marker in ("Book of 2", "TagTwo", "ShelfTwo", "BorTwo", "SeriesTwo", "note-2", "1002"):
+    for marker in ("Book of 2", "TagTwo", "ShelfTwo", "BorTwo", "SeriesTwo", "2001-01-02 00:00:00", "1002"):
         assert marker in lib, marker
 
 
@@ -158,7 +161,7 @@ def test_an_archive_imports_into_the_importing_household(two, tmp_path):
         _seed(conn, 3, "TagThree", "ShelfThree", "BorThree", "SeriesThree", "9789000500046")
     _export(3, tmp_path / "three.zip")
     with household.household_scope(None), get_db() as conn:
-        for table in ("checkouts", "reading_log", "item_tags", "item_copies"):
+        for table in ("checkouts", "user_reads", "item_tags", "item_copies"):
             conn.execute(f"DELETE FROM {table}")
         for table in ("items", "locations", "tags", "borrowers", "series_meta", "valuation_history"):
             conn.execute(f"DELETE FROM {table} WHERE household_id = 3")
@@ -192,7 +195,7 @@ def _hand_archive(tmp_path, library: dict):
 
 def _library(**overrides):
     lib = {"items": [], "locations": [], "tags": [], "borrowers": [], "series": [],
-           "reading_log": [], "checkouts": [], "valuation_history": []}
+           "reads": [], "checkouts": [], "valuation_history": []}
     lib.update(overrides)
     return lib
 
@@ -347,8 +350,8 @@ def two_readers(two):
         book = _item_id(conn, 1, "Book of 1")
         _set_state(conn, a, book, A_STATE)
         _set_state(conn, b, book, B_STATE)
-        conn.execute("INSERT INTO reading_log (item_id, status, notes, user_id) "
-                     "VALUES (?, 'reading', 'b-log', ?)", (book, b))
+        conn.execute("INSERT INTO user_reads (item_id, started_at, created_at, user_id) "
+                     "VALUES (?, '2025-03-01', '2002-02-02 00:00:00', ?)", (book, b))
     return {"a": a, "b": b, "c": c, "d": d}
 
 
@@ -369,20 +372,21 @@ def test_an_export_carries_the_exporters_state_and_history_only(two_readers, tmp
     lib = _export(1, tmp_path / "a.zip", two_readers["a"])
     book = next(i for i in lib["items"] if i["title"] == "Book of 1")
     assert _personal(book) == _unlinked(A_STATE)
-    notes = [r["notes"] for r in lib["reading_log"]]
-    assert notes == ["note-1"]  # A's row from the seed, and not B's "b-log"
+    marks = [r["created_at"] for r in lib["reads"]]
+    assert marks == ["2001-01-01 00:00:00"]  # A's read from the seed, and not B's
+    assert "reading_log" not in lib
 
     lib_b = _export(1, tmp_path / "b.zip", two_readers["b"])
     book_b = next(i for i in lib_b["items"] if i["title"] == "Book of 1")
     assert _personal(book_b) == _unlinked(B_STATE)
-    assert [r["notes"] for r in lib_b["reading_log"]] == ["b-log"]
+    assert [r["created_at"] for r in lib_b["reads"]] == ["2002-02-02 00:00:00"]
 
 
 def test_an_export_with_no_user_carries_no_personal_state(two_readers, tmp_path):
     lib = _export(1, tmp_path / "n.zip")
     book = next(i for i in lib["items"] if i["title"] == "Book of 1")
     assert _personal(book) == (None,) * len(PERSONAL_ITEM_COLUMNS)
-    assert lib["reading_log"] == []
+    assert lib["reads"] == []
 
 
 def test_an_imported_archive_gives_its_state_to_the_importer_alone(two_readers, tmp_path):
@@ -391,14 +395,17 @@ def test_an_imported_archive_gives_its_state_to_the_importer_alone(two_readers, 
     # The seed's ISBNs are not checksummed and household 1's valuation rows
     # meet household 2's: those errors are the seed's, not the state's.
     assert result["imported"] == 1, result  # "Trashed of 1" counts as trashed
-    assert not [e for e in result["errors"] if "reading_log" in e], result
+    assert not [e for e in result["errors"] if "reads" in e], result
 
     with household.household_scope(None), get_db() as conn:
         new = _item_id(conn, 2, "Book of 1")
         assert _state(conn, new) == {two_readers["c"]: _unlinked(A_STATE)}
-        logs = conn.execute(
-            "SELECT user_id, notes FROM reading_log WHERE item_id = ?", (new,)).fetchall()
-        assert [tuple(r) for r in logs] == [(two_readers["c"], "note-1")]
+        # A's one read, not a second one beside it from the imported status.
+        reads = conn.execute(
+            "SELECT user_id, outcome, started_at, ended_at, created_at FROM user_reads "
+            "WHERE item_id = ?", (new,)).fetchall()
+        assert [tuple(r) for r in reads] == [
+            (two_readers["c"], "finished", "2025-01-01", "2025-01-10", "2001-01-01 00:00:00")]
         # The frozen columns are not written.
         frozen = conn.execute(
             f"SELECT {', '.join(PERSONAL_ITEM_COLUMNS)} FROM items WHERE id = ?", (new,)
@@ -436,7 +443,7 @@ def test_update_mode_writes_present_values_to_the_importers_row_only(two_readers
 def test_an_archive_from_before_per_user_state_imports_onto_the_importer(two_readers, tmp_path):
     """The fixture is `main`'s own export (1d2b2fa9), written before
     user_item_state existed: the personal fields came from the item row, and
-    its log row carries no user."""
+    its log row carries no user. That row becomes one finished read."""
     src = _FIXTURES / "archive_v2_before_personal_state"
     path = tmp_path / "legacy.zip"
     with zipfile.ZipFile(path, "w") as zf:
@@ -450,9 +457,11 @@ def test_an_archive_from_before_per_user_state_imports_onto_the_importer(two_rea
         new = _item_id(conn, 2, "Legacy Read")
         # An old archive's Hardcover link is not taken either (#285).
         assert _state(conn, new) == {two_readers["c"]: ("read", "2025-01-02", "2025-02-03", None, None)}
-        logs = conn.execute(
-            "SELECT user_id, notes FROM reading_log WHERE item_id = ?", (new,)).fetchall()
-        assert [tuple(r) for r in logs] == [(two_readers["c"], "legacy log")]
+        reads = conn.execute(
+            "SELECT user_id, outcome, started_at, ended_at, created_at FROM user_reads "
+            "WHERE item_id = ?", (new,)).fetchall()
+        assert [tuple(r) for r in reads] == [
+            (two_readers["c"], "finished", "2025-01-02", "2025-02-03", "2025-02-03 10:00:00")]
 
 
 def test_an_archive_with_no_personal_fields_writes_no_state(two_readers, tmp_path):
@@ -466,7 +475,7 @@ def test_an_archive_with_no_personal_fields_writes_no_state(two_readers, tmp_pat
 
 def test_a_restored_twin_takes_none_of_the_archives_state_or_history(two_readers, tmp_path):
     """G27, unchanged: a twin restored from Trash is not newly created, so
-    the archive's log rows skip it; and a restore applies no caller value
+    the archive's reads skip it; and a restore applies no caller value
     (D5), so the importer's row keeps what survived the Trash."""
     c = two_readers["c"]
     with household.household_scope(None), get_db() as conn:
@@ -478,7 +487,7 @@ def test_a_restored_twin_takes_none_of_the_archives_state_or_history(two_readers
     path = _hand_archive(tmp_path, _library(
         items=[{"id": 1, "title": "Twin", "isbn": "9789000501052", "media_type": "book",
                 "reading_status": "read", "date_finished": "2025-07-07"}],
-        reading_log=[{"item_id": 1, "status": "read", "notes": "from-archive"}],
+        reads=[{"item_id": 1, "outcome": "finished", "created_at": "2003-03-03 00:00:00"}],
     ))
 
     result = _import(2, path, c)
@@ -487,22 +496,24 @@ def test_a_restored_twin_takes_none_of_the_archives_state_or_history(two_readers
     with household.household_scope(None), get_db() as conn:
         assert _state(conn, twin) == {c: ("reading", "2024-01-01", None, None, None)}
         assert conn.execute(
-            "SELECT COUNT(*) FROM reading_log WHERE item_id = ?", (twin,)).fetchone()[0] == 0
+            "SELECT COUNT(*) FROM user_reads WHERE item_id = ?", (twin,)).fetchone()[0] == 0
 
 
-def test_a_no_user_import_writes_no_ownerless_reading_log(two, tmp_path):
+def test_a_no_user_import_writes_no_ownerless_read(two, tmp_path):
     """Diff review (gemini m3): an item with no personal columns passes the
-    funnel with no user, but its log row would land NULL-owned and invisible.
-    It is refused as an error instead."""
+    funnel with no user, but its read would be nobody's. It is refused as
+    an error instead, and the item still lands."""
     path = _hand_archive(tmp_path, _library(
         items=[{"id": 1, "title": "Logged", "media_type": "book"}],
-        reading_log=[{"item_id": 1, "status": "read", "date_finished": "2025-01-01",
-                      "created_at": "2025-01-01 10:00:00", "notes": None}],
+        reads=[{"item_id": 1, "outcome": "finished", "ended_at": "2025-01-01",
+                "created_at": "2025-01-01 10:00:00"}],
     ))
     result = _import(2, path, None)
-    assert [e for e in result["errors"] if "reading_log" in e], result
+    assert [e for e in result["errors"] if "reads need a user in scope" in e], result
     with household.household_scope(None), get_db() as conn:
-        assert conn.execute("SELECT COUNT(*) FROM reading_log WHERE user_id IS NULL").fetchone()[0] == 0
+        logged = _item_id(conn, 2, "Logged")
+        assert conn.execute(
+            "SELECT COUNT(*) FROM user_reads WHERE item_id = ?", (logged,)).fetchone()[0] == 0
 
 
 # --- Reading life, T2: the rating rides the archive like the other personal fields

@@ -7883,6 +7883,54 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Status:** documented. Lint candidate: flag `.fill(` on a selector whose
   template element carries a `keyup` trigger.
 
+## G217 — When a set-based write must react to a value *changing*
+
+- **Rule:** a funnel that writes with one set-based statement (`INSERT … SELECT
+  … ON CONFLICT DO UPDATE`, an `UPDATE … WHERE <caller's clause>`) cannot tell
+  you the value it overwrote. When the follow-on behaviour is keyed on a
+  *change* (status moved, flag flipped), take a before-snapshot with the same
+  `WHERE` and the same household predicate **before** the write, and key on
+  `before != after`. Keying on the after-state alone cannot tell "pressed twice"
+  from "set". Gate the snapshot on the written columns, so unrelated writes pay
+  nothing.
+- **Why:** `item_write._write_personal` serves every status writer (toggle, edit
+  form, bulk, importers, Hardcover) through one upsert. The read hook
+  (`reading.reconcile`) needed "did the status change", and nothing on the write
+  path ever read the old status.
+- **Evidence:** plan `reading-life-reads` T2, `2928a7fc`, 2026-12-08 — the
+  snapshot in `_write_personal`; mutation "key on the after-status alone" turned
+  `test_read_written_twice_is_one_read` red.
+- **Verify:** `grep -n "before = None" app/services/item_write.py` shows the
+  snapshot ahead of the upsert, and
+  `python -m pytest tests/test_reading_reconcile.py -q -k twice` passes.
+- **Status:** documented.
+
+## G218 — When you retire a table that `MIGRATION_TABLES` creates
+
+- **Rule:** removing a table from `MIGRATION_TABLES` breaks every fresh install
+  on the old numbered entries that still `ALTER` or index it (`no such table`).
+  Retire it in three parts: (1) list it in `database.RETIRED_TABLES` with the
+  retiring entry's number, so `_is_benign_migration_error` forgives `no such
+  table: <name>` only for *earlier* entries (a typo, or a later entry naming it,
+  stays fatal); (2) give the Python step a `copy_edit = (CREATE_TEXT, MARKER)`
+  whose marker is a non-empty `--` line of its own (G193) left where the CREATE
+  stood, so `bootstrap_sql_before(<n)` can put the CREATE back for legacy
+  fixtures; (3) drop with `DROP TABLE` inside the step, never a hand rebuild
+  (G178).
+- **Why:** fresh installs run `MIGRATION_TABLES` first and then mark every
+  numbered entry applied, replaying the benign ones; an `ALTER TABLE` on a
+  retired name is the first thing to fail, and only on a fresh install, which
+  upgrade tests never exercise.
+- **Evidence:** plan `reading-life-reads` T9, `b36255c4`, 2026-12-09 —
+  `reading_log` retired by entry 119; mutation "remove the forgiveness" failed
+  the autouse boot of every test. `bootstrap_sql_before`'s old `new in sql`
+  check was vacuous for an empty marker and now asserts `sql.count(new) == 1`.
+- **Verify:** `python -m pytest tests/test_retire_reading_log_migration.py -q`
+  passes, and `python -c "from app.database import RETIRED_TABLES; print(RETIRED_TABLES)"`
+  lists every retired table.
+- **Status:** documented. Lint candidate: a table named in a numbered entry but
+  absent from both `MIGRATION_TABLES` and `RETIRED_TABLES`.
+
 ## Graveyard
 
 Retired entries land here with a one-line reason (refactored away, lint

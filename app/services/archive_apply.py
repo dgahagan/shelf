@@ -719,7 +719,7 @@ def apply_plan(db, reader: archive_reader.ArchiveReader, plan: dict, selection: 
     if (item_work or vh_can_write) and not db.in_transaction:
         db.execute("BEGIN IMMEDIATE")
     # Item work lands personal fields and reading history on the importing
-    # user (`reading_log.user_id`, `items_personal`). A user deleted since
+    # user (`user_reads.user_id`, `items_personal`). A user deleted since
     # auth answers as an expired session here, once, under the lock and
     # before any write: inside the record loop the per-record `except
     # Exception` would report it as a record error and commit the rest
@@ -778,9 +778,9 @@ def apply_plan(db, reader: archive_reader.ArchiveReader, plan: dict, selection: 
         # hands out again.
         _land(run, landed, item)
 
-    # reading_log / checkouts: newly created items only — attaching them to
+    # reads / checkouts: newly created items only — attaching them to
     # matched items would duplicate history on every re-import.
-    archive_history._merge_reading_log(run)
+    archive_history._merge_reads(run)
     archive_history._merge_checkouts(run)
     archive_history._merge_valuation_history(run)
 
@@ -983,7 +983,7 @@ def _apply_restore(run: ImportRun, twin, item_norm: dict, item_tag_names,
                 (twin_id, tag_id),
             )
     # Not entered in id_map and no `_import_copies`: a restored
-    # row kept its own copies, reading log and loans through the
+    # row kept its own copies, reads and loans through the
     # trash, so attaching the archive's would double them (G27 —
     # the archive is not an undo). The reasons are spelled out on
     # the create path's backstop below.
@@ -1106,7 +1106,7 @@ def _apply_create(run: ImportRun, item: dict, archive_id, title: str,
     # A restored row is treated as the `update` verdict treats an
     # existing row, minus the field overwrite: it is NOT newly
     # created, so it must not enter id_map. The history loops
-    # below attach the archive's reading_log and checkouts to
+    # below attach the archive's reads and checkouts to
     # "newly created items only", and a restored row kept its own
     # through the trash — mapping it would double an open loan,
     # which T13's lent-out badge would then count (claude-R6).
@@ -1165,7 +1165,7 @@ def _apply_create(run: ImportRun, item: dict, archive_id, title: str,
     elif trash_stamp is not None:
         # Last, because `trash_copy` above needs a live item. It
         # still gets its id_map entry: it is newly created, so its
-        # reading log and loans come with it.
+        # reads and loans come with it.
         item_write.trash_item(
             db, real_id,
             at=None if trash_stamp == archive_reader.DELETED_NOW else trash_stamp,
@@ -1208,7 +1208,7 @@ def merge_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip",
     matches; `mode="update"` refreshes metadata on the matched item.
     locations/tags/borrowers/series are get-or-create by NOCASE name and
     never overwritten; a borrower name matches only a row linked to no
-    account (`_get_or_create_borrower`). reading_log/checkouts install only for newly created
+    account (`_get_or_create_borrower`). reads/checkouts install only for newly created
     items. valuation_history installs only into an empty table.
 
     Covers changed in 0.7.0: an archive cover is installed only onto an item

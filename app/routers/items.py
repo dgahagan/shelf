@@ -9,15 +9,15 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.responses import StreamingResponse
 
 from app import browse_filters
-from app import household, i18n, live_user, row_ids
+from app import household, i18n, row_ids
 from app.i18n import NC_
 from app import nav
 from app.auth import require_role, require_server_admin
 
 logger = logging.getLogger(__name__)
 from app.config import MEDIA_TYPES, BOOK_MEDIA_TYPES, HTTP_TIMEOUT, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, MAX_PAGE, BULK_VISIBILITY_MAX, canonical_media_type, status_labels
-from app.database import (get_db, get_setting, gc_orphaned_series_meta,
-                          get_reading_history)
+from app.database import get_db, get_setting, gc_orphaned_series_meta
+from app.services import reading
 from app.routers.series import MAX_SERIES_NAME
 from app.routers import items_common
 from app.routers import items_scan_modes, scan_inventory
@@ -1355,43 +1355,28 @@ async def set_reading_status(request: Request, item_id: row_ids.RowId, status: s
     templates = request.app.state.templates
     # `""` is the clear action; anything else is the funnel's to judge (#54).
     reading_status = status or None
-    now_date = None
+    from datetime import date
+    today = date.today().isoformat()
 
     with get_db() as db:
+        # The write lock first (G18): the dates rest on `old` and the open read.
+        db.execute("BEGIN IMMEDIATE")
         old = db.execute("SELECT reading_status, date_started FROM items_live WHERE id = ?", (item_id,)).fetchone()
         if not old:
             return HTMLResponse(i18n.gettext("Not found"), status_code=404)
-
-        updates = {"reading_status": reading_status}
-
-        if status == "reading" and not old["date_started"]:
-            from datetime import date
-            updates["date_started"] = date.today().isoformat()
-        elif status == "read":
-            from datetime import date
-            now_date = date.today().isoformat()
-            updates["date_finished"] = now_date
-            if not old["date_started"]:
-                updates["date_started"] = now_date
-            # Log the completed read. A reader deleted since auth answers as an
-            # expired session (`UserGone`), not as a foreign-key 500.
-            reader = household.scope_user(db)
-            if reader is not None:
-                live_user.require_live_user(db, reader)
-            db.execute(
-                "INSERT INTO reading_log (item_id, status, date_started, date_finished, user_id) VALUES (?, 'read', ?, ?, ?)",
-                (item_id, old["date_started"], now_date, reader),
-            )
-        elif status == "":
-            updates["date_started"] = None
-            updates["date_finished"] = None
-
-        try:
-            update_item_fields(db, item_id, updates)
-        except ItemValueError as e:
-            # An HTMX fragment endpoint: no fragment to render, so the
-            # message is the body.
-            return HTMLResponse(str(e), status_code=400)
+        reader = household.scope_user(db)
+        updates = {"reading_status": reading_status, **reading.stamped_dates(
+            old["reading_status"], reading.has_open_read(db, reader, item_id), status, today,
+            started=old["date_started"])}
+        if (old["reading_status"] or None) != reading_status:  # the same status again writes nothing
+            try:
+                with reading.reconciled() as touched:
+                    update_item_fields(db, item_id, updates)
+            except ItemValueError as e:
+                # An HTMX fragment endpoint with no fragment: the message is the body.
+                return HTMLResponse(str(e), status_code=400)
+            if status == "dnf":  # the read this write closed or made, never an old one
+                reading.stamp_end(db, reader, touched.get(item_id), today)
 
         item = db.execute(
             "SELECT i.*, l.name as location_name FROM items_live i "
@@ -1399,11 +1384,9 @@ async def set_reading_status(request: Request, item_id: row_ids.RowId, status: s
             (item_id,),
         ).fetchone()
 
-        # Same connection as the reading_log INSERT above, and after it, so
-        # this read sees its own uncommitted write. The fragment is rendered
-        # from here as well as from pages.item_detail; both must pass the
-        # history or a status toggle swaps in a section whose history vanished.
-        reading_history = get_reading_history(db, item_id)
+        # The fragment is rendered from here as well as from
+        # pages.item_detail; both must pass the history (reading.history).
+        reading_history = reading.history(db, item_id)
 
     # Fire-and-forget: push to Hardcover if linked; a retyped disc or game keeps its IDs
     if item["hardcover_user_book_id"] and item["media_type"] in BOOK_MEDIA_TYPES:

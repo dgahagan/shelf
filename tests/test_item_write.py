@@ -243,6 +243,27 @@ class TestSingleWritePath:
             + "\n  ".join(offenders)
         )
 
+    def test_only_reading_writes_user_reads(self):
+        """Reading life 3a: `app/services/reading.py` is the one writer of
+        `user_reads`. A second writer is today's defect again — "a read
+        happened" recorded by some paths and not others.
+
+        The one other writer is migration 119 in `app/database.py`, which
+        moves `reading_log` into reads once: its copy, its backfill and its
+        "the summary wins" update, exactly three statements. A migration
+        must not call service code that keeps changing (plan R4)."""
+        writes = re.compile(
+            r"INSERT\s+(?:OR\s+\w+\s+)?INTO\s+user_reads\b|UPDATE\s+user_reads\b"
+            r"|DELETE\s+FROM\s+user_reads\b", re.I)
+        writers = {}
+        for path in APP_DIR.rglob("*.py"):
+            hits = len(writes.findall(path.read_text()))
+            if hits:
+                writers[str(path.relative_to(REPO_ROOT))] = hits
+        assert "app/services/reading.py" in writers, writers
+        assert writers.pop("app/database.py", 0) == 3, writers
+        assert set(writers) == {"app/services/reading.py"}, writers
+
     def test_item_write_holds_exactly_one_insert(self):
         src = (APP_DIR / "services" / "item_write.py").read_text()
         # The module docstring mentions the statement; count real code only.

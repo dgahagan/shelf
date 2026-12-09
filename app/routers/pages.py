@@ -22,6 +22,7 @@ from app.services import browse_counts
 from app.services import browse_query
 from app.services import cross_library
 from app.services import lists
+from app.services import reading
 from app.services import isbn as isbn_svc
 from app.services import upc as upc_svc
 from app.services import user_settings
@@ -32,7 +33,7 @@ from app.services import release_radar
 from app.services import series_completeness
 from app.services import wrapups
 from app.services.rating import stars_text as rating_stars_text
-from app.database import get_db, get_setting, get_game_platforms, get_reading_history
+from app.database import get_db, get_setting, get_game_platforms
 from app.routers.series import find_gaps
 from app.services import item_copies, item_template, item_write
 from app.services import locations as location_svc
@@ -378,7 +379,7 @@ async def item_detail(
         item_tags = get_item_tags(db, item_id)
         all_tags = get_all_tags(db, media_type=item["media_type"])
 
-        reading_history = get_reading_history(db, item_id)
+        reading_history = reading.history(db, item_id)
 
         item_authors = author_index.authors_for(db, item_id)
 

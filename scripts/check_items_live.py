@@ -145,6 +145,13 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # [class 3: seam definition, boot or migration step over every household]
         # [visibility: predicate]
         "SELECT 1 FROM item_authors ia JOIN items i ON i.id = ia.item_id": 1,
+        # The user_reads_live view CREATE in get_db() (reading life). Unlike
+        # checkouts_live it hides a trashed item's reads, so it spells
+        # `i.deleted_at IS NULL` on the physical join as copies_live does,
+        # beside the scope user's id and the item visibility predicate.
+        # [class 3: seam definition, boot or migration step over every household]
+        # [visibility: predicate]
+        "SELECT r.* FROM user_reads r JOIN items i ON i.id = r.item_id": 1,
         # Migration 87 (Households 1b): each publication takes the lowest
         # household among its issues' items, across every household on purpose.
         # [class 3: seam definition, boot or migration step over every household]
@@ -167,6 +174,17 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # [visibility: n/a, boot]
         "DELETE FROM reading_log WHERE user_id IS NULL AND item_id IN ( "
         "SELECT i.id FROM items i JOIN household_members m": 1,
+        # Migration 119 (_retire_reading_log_step): copy each owned
+        # reading_log row into user_reads, then backfill reads from the
+        # users' summaries; trashed items included, as in migration 99.
+        # [class 3: seam definition, boot or migration step over every household]
+        # [visibility: n/a, boot]
+        "'finished', r.created_at FROM reading_log r JOIN items i ON i.id = r.item_id "
+        "JOIN users u": 1,
+        # [class 3: seam definition, boot or migration step over every household]
+        # [visibility: n/a, boot]
+        "WHEN 'read' THEN 'finished' END, datetime('now') FROM user_item_state s "
+        "JOIN items i ON i.id = s.item_id": 1,
         # Migrations 20 and 21 (UPC re-filing) — the two statements share
         # this prefix and diverge after it, so one substring, two hits.
         # [class 3: seam definition, boot or migration step over every household]
@@ -249,6 +267,16 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # [class 1: this household's row the view hides]
         # [visibility: caller-guarded]
         "SELECT ?, id, {marks} FROM items WHERE ({where})": 1,
+        # _write_personal's before-state snapshot (reading life, R1): the
+        # summary of every item the upsert below it is about to write, so
+        # reading.reconcile can tell a status change from a repeat. It must
+        # match exactly the rows the upsert matches, trashed ones included,
+        # so it reads the physical table with the same WHERE and household
+        # predicate.
+        # [class 1: this household's row the view hides]
+        # [visibility: caller-guarded]
+        "FROM items i LEFT JOIN user_item_state s ON s.item_id = i.id AND s.user_id = ? "
+        "WHERE ({where}) AND i.household_id": 1,
     },
     "app/routers/music.py": {
         # _release_holder: musicbrainz_release_id is unique across every
@@ -534,9 +562,9 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         "AND s.user_id = (SELECT user_id FROM temp._scope) "
         "LEFT JOIN locations_live locations ON locations.id = i.location_id "
         "WHERE i.household_id = (SELECT household_id FROM temp._scope) ORDER BY i.id": 1,
-        # _copies_by_item's join to its items, and _fetch_reading_log's —
+        # _copies_by_item's join to its items, and _fetch_reads' —
         # physical and scoped to the household, so a trashed item's copies
-        # and reading history are exported with it (Households 1a, T7).
+        # and reads are exported with it (Households 1a, T7).
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, gated]
         "FROM item_copies c JOIN items i ON i.id = c.item_id "
@@ -544,7 +572,7 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # [class 1: this household's row the view hides]
         # Only the exporting user's rows (Households 2b, D10).
         # [visibility: sees-all, gated]
-        "FROM reading_log r JOIN items i ON i.id = r.item_id "
+        "FROM user_reads r JOIN items i ON i.id = r.item_id "
         "WHERE i.household_id = (SELECT household_id FROM temp._scope) "
         "AND r.user_id = (SELECT user_id FROM temp._scope)": 1,
     },
@@ -803,6 +831,7 @@ TENANT_VIEWS: dict[str, str] = {
     "periodical_publications": "periodical_publications_live",
     "borrow_requests": "borrow_requests_live",
     "wishlist_claims": "wishlist_claims_live",
+    "user_reads": "user_reads_live",
 }
 
 #: Tables that carry `household_id`: rules 2 and 3 apply to them.
@@ -850,6 +879,64 @@ TENANT_READ_ALLOWLIST: dict[str, dict[str, dict[str, int]]] = {
             # get_db — the checkouts_live view definition itself.
             # [class 3: seam definition, boot or migration step over every household]
             "SELECT c.* FROM checkouts c JOIN items i": 1,
+        },
+    },
+    "user_reads": {
+        "app/database.py": {
+            # get_db — the user_reads_live view definition itself.
+            # [class 3: seam definition, boot or migration step over every household]
+            "SELECT r.* FROM user_reads r JOIN items i": 1,
+            # Migration 119 (_retire_reading_log_step): the backfill's "no
+            # copied read yet" check and the latest copied read the summary's
+            # dates go to, for every user and item; trashed items included.
+            # [class 3: seam definition, boot or migration step over every household]
+            "SELECT 1 FROM user_reads c WHERE c.user_id = s.user_id": 1,
+            # [class 3: seam definition, boot or migration step over every household]
+            "(SELECT l.id FROM user_reads l WHERE l.user_id = s.user_id": 1,
+        },
+        "app/services/reading.py": {
+            # _open_reads — reconcile's "is there an open read" check, which
+            # predicts idx_user_reads_open (one open read per user and item)
+            # before an INSERT. Physical because the index is: a trashed
+            # item's open read still holds the slot, and the funnel writes
+            # trashed items' summaries too (G107). Keys on an explicit user
+            # and item from the funnel's household-scoped snapshot.
+            # [class 2: predicts a per-item UNIQUE; names no other household's row]
+            "SELECT id, started_at FROM user_reads "
+            "WHERE user_id = ? AND item_id = ? AND outcome IS NULL ORDER BY id": 1,
+            # _latest_read and _latest_closed_read — the read a summary
+            # projects to. Not the UNIQUE-prediction class: they exist to
+            # find the reads of a trashed item the funnel just wrote (the
+            # view hides them), and for fit_to_summary the reads of an
+            # explicit user who may not be the scope user (a merge, the boot
+            # merge). Keyed on an explicit user and item.
+            # [class 1: this household's row the view hides]
+            "SELECT id, started_at, ended_at, outcome FROM user_reads "
+            "WHERE user_id = ? AND item_id = ? ORDER BY": 1,
+            # [class 1: this household's row the view hides]
+            "SELECT id, started_at, ended_at, outcome FROM user_reads "
+            "WHERE user_id = ? AND item_id = ? AND outcome IS NOT NULL": 1,
+            # reparent — the merge's user enumeration and its open-read
+            # collision check. The merged-away item may be trashed (the view
+            # hides its reads, which must still move) and the merge may run
+            # as another member or, at boot, as nobody (codex-R2), so users
+            # come from physical rows on both items, never from the scope.
+            # Both items are the caller's, from its household-scoped merge.
+            # [class 1: this household's row the view hides]
+            "UNION SELECT user_id FROM user_reads WHERE item_id = ?": 1,
+            # [class 2: predicts a per-item UNIQUE; names no other household's row]
+            "AND user_id IN (SELECT user_id FROM user_reads ": 1,
+        },
+        "app/services/archive_export.py": {
+            # _fetch_reads — the portable archive carries Trash, so a trashed
+            # item's reads are exported with it. Physical, joined to the
+            # scope household's items, only the exporting user's reads
+            # (Households 2b, D10; codex-R13).
+            # [class 1: this household's row the view hides]
+            # [visibility: sees-all, gated]
+            "FROM user_reads r JOIN items i ON i.id = r.item_id "
+            "WHERE i.household_id = (SELECT household_id FROM temp._scope) "
+            "AND r.user_id = (SELECT user_id FROM temp._scope)": 1,
         },
     },
     "wishlist_claims": {

@@ -1,12 +1,13 @@
 """E2E: the five reading states, driven end to end at a desktop and a phone viewport.
 
 Item page (Reading shows Pause / Did not finish, Pause and DNF move, Reading
-resumes without touching the start date, Read hides them), keyboard, the
+after a DNF starts a new read with today's start, Read hides them), keyboard, the
 390px layout, the edit form, and Browse (bulk set, filter, card marker).
 
 Every page in the run is watched for console errors and 5xx (G168).
 """
 import sqlite3
+from datetime import date
 
 import pytest
 from playwright.sync_api import expect
@@ -71,13 +72,23 @@ def _db_status(data_dir, item_id):
     return personal_state(data_dir, item_id)["reading_status"]
 
 
+def _read_outcomes(db_path, item_id):
+    conn = sqlite3.connect(db_path)
+    try:
+        return [r[0] for r in conn.execute(
+            "SELECT outcome FROM user_reads WHERE item_id = ? ORDER BY id", (item_id,))]
+    finally:
+        conn.close()
+
+
 def _cleanup(db_path, ids):
     if not ids:
         return
     conn = sqlite3.connect(db_path)
     try:
         marks = ",".join("?" for _ in ids)
-        for table in ("reading_log", "user_item_state", "item_copies"):
+        # A raw connection has foreign keys off, so reads would orphan (G149).
+        for table in ("user_reads", "user_item_state", "item_copies"):
             conn.execute(f"DELETE FROM {table} WHERE item_id IN ({marks})", ids)
         conn.execute(f"DELETE FROM items WHERE id IN ({marks})", ids)
         conn.commit()
@@ -131,7 +142,9 @@ def test_reading_states_end_to_end(browser, live_server, setup_admin, context_kw
         expect(_pressed(page, "status-paused")).to_have_attribute("aria-pressed", "false")
         expect(_pressed(page, "status-dnf")).to_have_attribute("aria-pressed", "false")
         assert _db_status(data_dir, walk) == "reading"
-        assert personal_state(data_dir, walk)["date_started"] == started
+        # No open read to resume after a DNF: a new read, started today (R5).
+        assert personal_state(data_dir, walk)["date_started"] == date.today().isoformat()
+        assert _read_outcomes(str(data_dir / "shelf.db"), walk) == ["dnf", None]
 
         _set_status(page, _btn(page, "read"), label, "read")
         expect(_pressed(page, "status-paused")).to_have_count(0)

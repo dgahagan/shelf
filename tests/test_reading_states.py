@@ -1,7 +1,7 @@
 """Paused and did-not-finish (reading life, part 2; T4).
 
 Pins what the two states do on the item page and where they must not show:
-neither moves a date or writes a reading_log row, the Pause / Did not finish
+neither moves a summary date or records a finished read, the Pause / Did not finish
 row appears only while a book is in progress, every stored status has a
 marker on the card and the row, and neither counts as finished or as in
 progress. Each exclusion pin seeds a control row that must appear, so it
@@ -16,7 +16,8 @@ import pytest
 
 from app import household
 from app.config import READING_STATUSES
-from app.database import get_db, get_reading_history
+from app.database import get_db
+from app.services import reading
 from app.services import home_dashboard
 from app.services.wrapups import Period, latest_period, summarize
 from tests.conftest import (
@@ -34,8 +35,11 @@ def _toast(resp):
     return json.loads(resp.headers["HX-Trigger"])["showToast"]["message"]
 
 
-def _log_count(db, item_id):
-    return db.execute("SELECT COUNT(*) FROM reading_log WHERE item_id = ?", (item_id,)).fetchone()[0]
+def _reads(db, item_id):
+    """The item's reads, oldest first, as (outcome, started_at, ended_at)."""
+    return [tuple(r) for r in db.execute(
+        "SELECT outcome, started_at, ended_at FROM user_reads WHERE item_id = ? ORDER BY id",
+        (item_id,))]
 
 
 def _tag(html, testid):
@@ -48,24 +52,33 @@ def _tag(html, testid):
 
 class TestDatesAndLog:
 
-    def test_pause_stop_and_resume_keep_the_start_date_and_log_nothing(self, admin_client, db):
+    def test_pause_and_stop_keep_the_start_date_and_reading_again_starts_a_new_read(
+            self, admin_client, db):
+        """Paused and DNF move no summary date; DNF stamps today on the read's
+        `ended_at` only. Reading after a DNF has no open read to resume, so
+        it is a new read with today's start (R5)."""
+        today = date.today().isoformat()
         item_id = _insert_item(db, title="Paused Book", isbn=None,
                                reading_status="reading", date_started="2026-01-02")
         db.commit()
 
-        for status, toast in (("paused", "Status: Paused"), ("dnf", "Status: Did not finish")):
+        for status, toast, reads in (
+                ("paused", "Status: Paused", [(None, "2026-01-02", None)]),
+                ("dnf", "Status: Did not finish", [("dnf", "2026-01-02", today)])):
             resp = _post(admin_client, item_id, status)
             row = personal_state(db, item_id)
             assert row["reading_status"] == status
             assert row["date_started"] == "2026-01-02"
             assert row["date_finished"] is None
-            assert _log_count(db, item_id) == 0
+            assert _reads(db, item_id) == reads
             assert _toast(resp) == toast
 
         _post(admin_client, item_id, "reading")
         row = personal_state(db, item_id)
         assert row["reading_status"] == "reading"
-        assert row["date_started"] == "2026-01-02"
+        assert row["date_started"] == today
+        assert row["date_finished"] is None
+        assert _reads(db, item_id) == [("dnf", "2026-01-02", today), (None, today, None)]
 
     def test_read_to_dnf_keeps_the_finish_date(self, admin_client, db):
         item_id = _insert_item(db, title="Finished Then Not", isbn=None, reading_status="read",
@@ -78,7 +91,7 @@ class TestDatesAndLog:
         assert row["reading_status"] == "dnf"
         assert row["date_started"] == "2025-04-01"
         assert row["date_finished"] == "2025-05-05"
-        assert _log_count(db, item_id) == 0
+        assert _reads(db, item_id) == [("dnf", "2025-04-01", date.today().isoformat())]
 
 
 # --- the item-page control -------------------------------------------------------
@@ -251,8 +264,13 @@ class TestNotFinished:
         _post(admin_client, stopped, "dnf")
 
         with household.household_scope(1), household.user_scope(admin_user["id"]), get_db() as conn:
-            assert len(get_reading_history(conn, control)) == 1
-            assert get_reading_history(conn, stopped) == []
+            done = reading.history(conn, control)
+            gave_up = reading.history(conn, stopped)
+        # A DNF is listed in the history and never counted as finished.
+        assert [r["outcome"] for r in done["reads"]] == ["finished"]
+        assert done["finished"] == 1
+        assert [r["outcome"] for r in gave_up["reads"]] == ["dnf"]
+        assert gave_up["finished"] == 0
 
 
 # --- viewer and visibility -----------------------------------------------------------

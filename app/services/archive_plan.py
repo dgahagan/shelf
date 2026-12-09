@@ -935,10 +935,11 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
             continue
         created_refs.add(_ref_key(rec["ref"]))
 
-    # reading_log/checkouts attach to newly created items only (v1 contract),
-    # so anything pointing at a match or an errored item lands nowhere.
+    # reads/checkouts attach to newly created items only (v1 contract), so
+    # anything pointing at a match or an errored item lands nowhere. A
+    # non-empty `reads` wins over a legacy `reading_log` (R7).
     reading_log = sum(
-        1 for r in library.get("reading_log") or []
+        1 for r in library.get("reads") or library.get("reading_log") or []
         if isinstance(r, dict) and _ref_key(r.get("item_id")) in created_refs
     )
     checkouts = sum(

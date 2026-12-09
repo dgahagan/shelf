@@ -40,7 +40,7 @@ device last left in one of them opens in **Add**.
 | **Move** | Pick a location first; each scan relocates the item there. A copy's own label moves that exact copy. An item's ISBN or UPC moves only its primary copy, and the card says when other copies stayed where they are. A wishlisted item is moved but stays on the wishlist. To work along a shelf putting things away in order, use [Shelf Fill](shelf-fill.md) instead — it keeps the shelf selected and numbers each scan's position |
 | **Inventory** | Pick a location and scan what is physically there: each scan confirms the item, or moves it here. **Start audit** first to get a report — scans then count from any device, survive a reload, and **Finish audit** lists what was found, moved, seen elsewhere, on loan, missing and unexpected. See [Audits](audits.md). Counts *copies*, not records — see [Auditing a shelf with more than one copy](#auditing-a-shelf-with-more-than-one-copy) |
 | **Lookup** | Read-only: tells you whether the item is in your library (and where, and whether it's lent out). Changes nothing |
-| **Quick Rate** | Marks the item finished with today's date — Watched for a disc, Played for a game, Read otherwise — then shows your star rating on the result card, so you can rate it with the item in hand. Leaving the stars alone keeps any rating you already gave it |
+| **Quick Rate** | Marks the item finished with today's date — Watched for a disc, Played for a game, Read otherwise — then shows your star rating on the result card, so you can rate it with the item in hand. If you had not started it, today is its start date too. Scanning an item you have already finished changes no date, so a rescan to rate it keeps the day you finished. Leaving the stars alone keeps any rating you already gave it |
 
 The Scan tab is for members and owners; viewers don't see it.
 
@@ -164,8 +164,9 @@ Started a stack, or cataloguing a shelf you have already read? Pick it once in
   item a scan brings back from Trash *that has no status of its own*. A
   restored item that already had one keeps it. A duplicate never changes,
   nor does a wishlist item a scan marks as owned.
-- **No dates are recorded.** Setting Read here does not stamp a finish date
-  or add a reading-log entry; set dates on the item page if you want them.
+- **No dates are recorded.** Setting Read here does not stamp a finish date.
+  The item's history gets a read with no dates; set them on the item page
+  if you want them.
 - It carries through the same places default tags do: the [legacy-barcode
   follow-up](#legacy-price-point-book-barcodes), [title search](#title-search-no-barcode),
   and the [Add by hand](#add-by-hand) form.

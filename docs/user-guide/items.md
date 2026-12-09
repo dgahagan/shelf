@@ -96,17 +96,63 @@ its home.
   Dropped) appear as a smaller second row only while the item is in
   progress, paused or stopped. Press the in-progress word (Reading,
   Watching, Playing) to resume a paused item. Pausing or stopping does not
-  set or clear a start or finish date, and neither counts as a finished
-  read: stopping adds no entry to the "Read N times" history, and neither
-  state is in the [Stats](stats-and-valuation.md) finished counts or the
-  wrap-ups, and neither state
-  appears on Home's **In progress** or **Up next** strips. From any other
-  state, set paused or did not finish with **Edit**, or for many items at
-  once with Browse's [bulk edit](browse-and-search.md#bulk-editing).
+  set or clear the start or finish date shown under the buttons, and neither
+  counts as a finished read: neither state is in the
+  [Stats](stats-and-valuation.md) finished counts or the wrap-ups, and
+  neither state appears on Home's **In progress** or **Up next** strips.
+  From any other state, set paused or did not finish with **Edit**, or for
+  many items at once with Browse's
+  [bulk edit](browse-and-search.md#bulk-editing).
+
+  The buttons stamp today's date where it fits. Pressing the in-progress
+  word on an item with no read in progress starts a new read today. Pressing
+  the finished word stamps today as the finish date; if you had not started
+  a read, today is the start date too. Pressing the button that is already
+  lit changes nothing, so pressing **Read** on a book you have read keeps
+  its dates.
+
+  **Every time you read an item is a read of its own.** On a finished item
+  the in-progress button reads **Read again** (Watch again, Play again).
+  Press it to start a new read with today as its start date. The earlier
+  read stays in the history, with its own dates. While the item is in
+  progress, paused, finished or stopped, the status and the dates under the
+  buttons describe your latest read. The one exception is a read you finish
+  with an end date earlier than another read's: the status keeps the dates
+  you gave, and editing them later changes that read, never the newer one.
+
+  **The history** appears under the status as soon as the item has one read.
+  Its heading counts your finished reads and names the years you finished
+  them — *Read 2 times · 2019, 2024* — or says **History** while none is
+  finished yet. Open it to see every read, newest first: each one is marked
+  with the finished word, the in-progress word or the did-not-finish word,
+  with its start and end dates.
+
+  - **Edit a read's dates** in its row and press **Save**. A read in
+    progress has a start date only. Dates are `YYYY-MM-DD`, and a start
+    date after the end date is refused, with the reason under the row.
+  - **Delete a read** with **Delete**; Shelf asks first.
+  - **Add a past read** with the form at the foot of the history: an end
+    date is required, and the start date is optional. An added read is
+    always a finished one. On an item with no reads yet, the form sits
+    under its own **Add a past read** heading.
+
+  When an edit or a delete changes which read is the latest, the status and
+  its dates follow the new latest read: deleting a re-read brings back the
+  earlier read's dates, and deleting the only read clears the status. A read
+  in progress that survives a delete keeps the item Paused if it was paused.
+  An item set to Want to read, or with no status, keeps its status: its
+  reads stay as history and are not turned back into a status.
+
+  **Did not finish records the day you stopped** on that read, in the
+  history. It is not a finish date, so the date under the buttons does not
+  change. The history lists a did-not-finish read but does not count it in
+  *Read N times*. Setting did not finish with **Edit** or bulk edit records
+  no stop date; add one by editing that read.
 
   The status, its dates and the reading history under it are **yours**:
   each member of the library sees and sets their own. Viewers can set theirs
-  too: their status and rating are the only things they can change. Music and
+  too: their status, their reads and their rating are the only things they
+  can change. Music and
   magazines don't carry one; the section appears on them only while a status
   or a rating is still set, so it can be cleared.
 - **Your rating** — five stars under the status, in half-stars, on every item
@@ -357,7 +403,9 @@ magazine's status stays in Shelf: it is never sent to Hardcover and never
 overwritten from it, even when the item was once a book linked to Hardcover.
 A status set at scan time, from the Scan page's
 [default reading status](scanning.md#default-reading-status), syncs like any
-other. Ratings move one way only: the sync fills in your Hardcover rating on
+other. A status the sync changes goes into your history like one you set by
+hand, but the sync stamps no date: it brings in a status, not the days you
+read. Ratings move one way only: the sync fills in your Hardcover rating on
 a book you have not rated in Shelf, and never sends a Shelf rating to
 Hardcover — see [Integrations](integrations.md#hardcover).
 
@@ -395,7 +443,11 @@ the kept record has a value for someone, theirs is kept; where that field is
 empty, the merged-away record's value fills it. So a kept record that has
 only your rating still takes your status and dates from the other. Only
 where both records hold a value for the same field does one give way: the
-kept record's wins.
+kept record's wins. **Every member's reads are kept**: the kept record's
+history gains the merged-away record's reads. A member who has a read in
+progress on both records keeps the kept record's, since only one read can
+be in progress. Each member's latest read is then made to match their
+merged status and dates.
 If any merged-away record is
 [private](users-and-roles.md#private-items), the kept record becomes private
 too, so a merge never shows viewers what was hidden from them. Shelf asks first,

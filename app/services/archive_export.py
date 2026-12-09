@@ -86,13 +86,13 @@ def _build_items(db) -> tuple[list[dict], dict[int, int], list[tuple[str, Path]]
     of (zip arcname, source path) cover files to copy in.
 
     Archive-local ids are assigned sequentially in real-id order — they
-    exist only so reading_log/checkouts can reference items within the
+    exist only so reads/checkouts can reference items within the
     archive; they are not preserved on import.
 
     Reads the items table directly, not its live view, so a trashed item
     is exported too (allowlisted in scripts/check_items_live.py — the
     portable archive carries Trash). `id_map` is built from these rows, so
-    a trashed item's tags, reading log and checkouts follow it into the
+    a trashed item's tags, reads and checkouts follow it into the
     archive with no edit of their own.
 
     The personal fields (`household.PERSONAL_ITEM_COLUMNS`) are the
@@ -235,14 +235,14 @@ def _fetch_series(db) -> list[dict]:
     return [dict(r) for r in rows]
 
 
-def _fetch_reading_log(db, id_map: dict[int, int]) -> list[dict]:
+def _fetch_reads(db, id_map: dict[int, int]) -> list[dict]:
     rows = db.execute(
-        "SELECT r.item_id AS item_id, r.status AS status, r.date_started AS date_started, "
-        "r.date_finished AS date_finished, r.notes AS notes, r.created_at AS created_at "
-        # The physical items, scoped: a trashed item's reading log rides
-        # with it, as the archive carries Trash. Only the exporting user's
-        # rows: the archive carries one person's history (Households 2b, D10).
-        "FROM reading_log r JOIN items i ON i.id = r.item_id "
+        "SELECT r.item_id AS item_id, r.started_at AS started_at, r.ended_at AS ended_at, "
+        "r.outcome AS outcome, r.created_at AS created_at "
+        # The physical tables, scoped: a trashed item's reads ride with it,
+        # as the archive carries Trash. Only the exporting user's reads: the
+        # archive carries one person's history (Households 2b, D10).
+        "FROM user_reads r JOIN items i ON i.id = r.item_id "
         "WHERE i.household_id = (SELECT household_id FROM temp._scope) "
         "AND r.user_id = (SELECT user_id FROM temp._scope) ORDER BY r.id"
     ).fetchall()
@@ -253,10 +253,9 @@ def _fetch_reading_log(db, id_map: dict[int, int]) -> list[dict]:
             continue  # shouldn't happen (FK-enforced), but stay defensive
         out.append({
             "item_id": archive_item_id,
-            "status": r["status"],
-            "date_started": r["date_started"],
-            "date_finished": r["date_finished"],
-            "notes": r["notes"],
+            "started_at": r["started_at"],
+            "ended_at": r["ended_at"],
+            "outcome": r["outcome"],
             "created_at": r["created_at"],
         })
     return out
@@ -309,7 +308,7 @@ def build_archive(db) -> Path:
         "tags": _fetch_tags(db),
         "borrowers": _fetch_borrowers(db),
         "series": _fetch_series(db),
-        "reading_log": _fetch_reading_log(db, id_map),
+        "reads": _fetch_reads(db, id_map),
         "checkouts": _fetch_checkouts(db, id_map),
         "valuation_history": _fetch_valuation_history(db),
         "game_platforms": _fetch_game_platforms(db, items),
@@ -334,7 +333,7 @@ def build_archive(db) -> Path:
             "tags": len(library["tags"]),
             "borrowers": len(library["borrowers"]),
             "series": len(library["series"]),
-            "reading_log": len(library["reading_log"]),
+            "reads": len(library["reads"]),
             "checkouts": len(library["checkouts"]),
             "valuation_history": len(library["valuation_history"]),
         },

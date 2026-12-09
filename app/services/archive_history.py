@@ -1,42 +1,72 @@
-"""Portable library archive — the history merges `apply_plan` runs after its item loop: reading log, checkouts, valuation history."""
+"""Portable library archive — the history merges `apply_plan` runs after its item loop: reads, checkouts, valuation history."""
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 from app import household
-from app.services import archive_format, archive_plan
+from app.services import archive_format, archive_plan, reading
 
 
-def _merge_reading_log(run: ImportRun) -> None:  # noqa: F821 — ImportRun lives in archive_apply, which this module must not import
+def _archived_reads(library: dict) -> list:
+    """The archive's reads (R7). A non-empty `reads` wins. Otherwise a legacy
+    `reading_log` is read as finished reads: new exports never write it, so a
+    non-empty one means an archive from before reads existed. The reader turns
+    an absent key into `[]`, so absent and empty are one answer here (G87)."""
+    if library.get("reads"):
+        return library["reads"]
+    return [
+        {"item_id": r.get("item_id"), "started_at": r.get("date_started"),
+         "ended_at": r.get("date_finished"), "outcome": "finished",
+         "created_at": r.get("created_at")}
+        for r in library.get("reading_log") or []
+    ]
+
+
+@contextmanager
+def _one_read(run: ImportRun, archive_id):  # noqa: F821 — ImportRun lives in archive_apply
+    """One read row in its own savepoint, nested in its item's: a bad row is
+    one error, and the same item's other rows still attach (codex-R4, G85)."""
+    try:
+        with run.savepoint("archive_read"):
+            yield
+    except archive_format.ArchiveSavepointError:
+        raise  # the machinery failed: abort the import, never report it per row
+    except Exception as e:
+        run.errors.append(f"reads for archive item {archive_id}: {e}")
+
+
+def _merge_reads(run: ImportRun) -> None:  # noqa: F821 — ImportRun lives in archive_apply, which this module must not import
+    """Give each item this import created the archive's reads, exactly
+    (`reading.replace_closed_reads`). A matched or restored item has no
+    `id_map` entry, so no archived read attaches to it (G27); its summary's
+    own read is the funnel's. The selection key stays `reading_log` (R7)."""
     db = run.db
-    for row in run.library.get("reading_log") or []:
+    by_item: dict[int, list] = {}
+    for row in _archived_reads(run.library):
         new_id = run.id_map.get(archive_plan._ref_key(row.get("item_id")))
         if new_id is None:
             continue
         if not run.sel["reading_log"]:
             run.deselected["reading_log"] += 1
             continue
+        by_item.setdefault(new_id, []).append(row)
+    for new_id, rows in by_item.items():
+        archive_id = rows[0].get("item_id")
         try:
             with run.savepoint("archive_history"):
-                # The importer's history: an archive carries one person's log,
-                # and it lands on whoever imports it (Households 2b, D10). With
-                # no user in scope the row would be NULL-owned and nobody could
-                # ever see it, so it is refused, as the funnel refuses personal
-                # state (diff review m3).
-                if household.scope_user(db) is None:
-                    raise household.UserScopeMissing("a reading_log row needs a user in scope")
-                db.execute(
-                    "INSERT INTO reading_log (item_id, status, date_started, date_finished, "
-                    "notes, created_at, user_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (
-                        new_id, row.get("status"), row.get("date_started"),
-                        row.get("date_finished"), row.get("notes"),
-                        row.get("created_at") if archive_plan._present(row.get("created_at")) else archive_plan._sql_now(db),
-                        household.scope_user(db),
-                    ),
-                )
+                # The importer's history: an archive carries one person's
+                # reads, and they land on whoever imports it (Households 2b,
+                # D10). With no user in scope they would be nobody's, so they
+                # are refused, as the funnel refuses personal state.
+                user_id = household.scope_user(db)
+                if user_id is None:
+                    raise household.UserScopeMissing("reads need a user in scope")
+                reading.replace_closed_reads(
+                    db, user_id, new_id, rows, lambda: _one_read(run, archive_id))
         except archive_format.ArchiveSavepointError:
             raise  # the machinery failed: abort the import, never report it per row
         except Exception as e:
-            run.errors.append(f"reading_log for archive item {row.get('item_id')}: {e}")
+            run.errors.append(f"reads for archive item {archive_id}: {e}")
 
 
 def _merge_checkouts(run: ImportRun) -> None:  # noqa: F821 — ImportRun lives in archive_apply, which this module must not import

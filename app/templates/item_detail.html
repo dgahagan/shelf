@@ -246,10 +246,11 @@
 
                 {# Status — the book family plus the types with their own verb (dvd,
                    video_game), or anything else while a status is still set so it can
-                   be cleared; likewise while a rating is set. The gate lives here, not
-                   in the fragment: the toggle route renders that without
+                   be cleared; likewise while a rating is set, or while the reader has
+                   a read of it (a retyped item keeps its history). The gate lives
+                   here, not in the fragment: the toggle route renders that without
                    status_media_types. #}
-                {% if item.media_type in status_media_types or item.reading_status or item.rating %}
+                {% if item.media_type in status_media_types or item.reading_status or item.rating or (reading_history and reading_history.reads) %}
                 <!-- Status -->
                 <div class="mb-6">
                     <p class="text-sm font-medium text-shelf-muted mb-2">{{ _('Status') }}</p>

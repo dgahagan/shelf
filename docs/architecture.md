@@ -819,15 +819,71 @@ any of them. The archive has one exception: it never carries
   (`routers/items_rating.py`, viewer and up), which refuses an item the
   caller cannot see through `items_live` with a 404 before writing. Nothing
   pushes a rating to Hardcover.
-- **Reading history is personal too.** `reading_log.user_id` names whose entry
-  it is; `get_reading_history` returns the scope user's rows only, and the
-  status toggle stamps the user. A merge folds `user_item_state` per user
+- **Reads are personal too, and the summary is a projection of them.**
+  `user_reads` holds one row per time a user read an item: `started_at`,
+  `ended_at`, and `outcome` — NULL while the read is open, else `finished`
+  or `dnf`. `idx_user_reads_open` (partial unique) allows one open read per
+  user and item. **The invariant:** a user's `user_item_state` summary is a
+  projection of one of their reads, *the summary's read*. `reading` /
+  `paused` mean that read is open, `date_started` is its start and
+  `date_finished` is NULL. `read` means a closed `finished` read whose dates
+  are the summary's. `dnf` means a closed `dnf` read with the summary's
+  start; its `ended_at` is the day the reader stopped and is never mirrored
+  into `date_finished`, which means *finished*. `want_to_read` or no status
+  means no open read. By default the summary's read is the latest read, but
+  a backdated close or a corrected summary (migration 119, a legacy archive)
+  may describe an older one: the summary the user wrote wins, and is never
+  re-projected from the reads. What must never happen is a summary edit
+  rewriting a read the summary did not describe. "Latest" has one order
+  key, `reading.LATEST_ORDER`: an open read first, then closed reads by the
+  day of `ended_at`, or of `created_at` when no end date is known, then by
+  id. Reads store `created_at` in local time, the clock the stamped days use.
+  **`app/services/reading.py` is the only writer of `user_reads`** (a test
+  pins it; the one other writer is migration 119, below). It is reached
+  from the funnel, not from call sites: when a write names a reading status
+  or date (`reading.READ_COLUMNS`), `item_write._write_personal` first
+  snapshots each matched item's summary for the user, runs its upsert, then
+  calls `reading.reconcile` with the snapshot. The upsert alone cannot say
+  whether the status *changed*, and `reconcile` is keyed on that. A status
+  that changes opens, closes or deletes a read. A write that leaves the
+  status as it was creates no read; its dates move the read the summary
+  described before the edit (`reading._summary_read`), or the latest read
+  when no read projected it, and a date edit that lands on another read's
+  exact dates moves none. So every
+  status writer — the toggle, the edit form, bulk edit, the CSV importers,
+  the Hardcover sync and import, the default scan status — records a read
+  with no code of its own. When a `reading` / `paused` summary is left
+  carrying a `date_finished`, `reconcile` returns a correction and the
+  funnel clears that date with one `UPDATE`. A rating-only write takes no snapshot.
+  `fill_personal_if_unset` refuses a `READ_COLUMNS` name, so it cannot
+  bypass the hook. Only the status toggle and Quick Rate stamp today's date,
+  through one function, `reading.stamped_dates`: the same status again
+  stamps nothing (Read twice, a Quick Rate rescan), and a new read starts
+  today. The toggle's `dnf` stamps the read's `ended_at` with
+  `reading.stamp_end` in the same transaction. The item page's history
+  (`reading.history`, through `user_reads_live`, the scope user's reads of
+  an untrashed item) is rendered by `pages.item_detail`, the toggle and the
+  read routes; a renderer that does not pass it shows no history.
+  Its add, edit and delete controls are `routers/items_reads.py`
+  (`POST /api/items/{id}/reads`, `…/reads/{read_id}`,
+  `…/reads/{read_id}/delete`, viewer and up): each writes the read through
+  `reading`, then writes the summary back through `update_item_fields` when
+  the latest read changed — and only from a projecting status, so a cleared
+  or `want_to_read` summary keeps its reads as history
+  (`reading.projected_summary`).
+  A merge folds `user_item_state` per user
   and **per column** (`item_merge._reparent_state`): for a user holding a row
   on both items, every personal column the kept row has NULL takes the other
   row's value, and the kept row wins a conflict, so nothing non-NULL on
   either row is lost unless both rows hold a different value for the same
   column. A user with a row on the other item only has it moved. The merge
-  moves every log row to the kept item, each keeping its user.
+  then moves every read to the kept item, each keeping its user
+  (`reading.reparent`); where a user has an open read on both, the kept
+  item's stays. `reading.fit_to_summary` then makes each user's reads fit
+  the folded summary, which it never changes: the summary wins. When a
+  closed read already has the summary's dates, it rewrites no read, so a
+  merge of two histories keeps both reads' dates. The archive import ends
+  with the same call.
 - **What stays the library's:** everything else on an item — tags, the
   wishlist (`list_items`), copies, loans, series. A status change still stamps
   `items.updated_at`, so one member's toggle moves the item in every member's
@@ -925,7 +981,8 @@ module — hand-written SQL, no ORM. `app/database.py` holds the full
 `SCHEMA` for fresh databases and an append-only, versioned `MIGRATIONS`
 tuple for upgrades, tracked in `schema_version`. Migrations are idempotent
 so an interrupted upgrade replays safely. An entry is one SQL statement or
-one Python step. A step (the per-household key rebuilds) runs in one
+one Python step. A step (the per-household key rebuilds, the reading-log
+retirement) runs in one
 transaction with `foreign_keys` off and `legacy_alter_table` on, because a
 table rename re-checks every view, the per-connection TEMP ones included;
 the step must not add a foreign-key violation. The boot runs `ANALYZE`
@@ -954,8 +1011,11 @@ and a list of the wrong shape reads as never checked. A series is identified by
 folded, nothing else — and every series route, the card grouping, the
 orphaned-meta GC and Release radar compare names through it. `hc_books` is a cache and is
 deliberately not archived; a failed lookup never overwrites it, and a check
-whose series was removed during the Hardcover call stores nothing), `reading_log` (with `user_id`, whose entry it is, `ON DELETE
-CASCADE`), `user_item_state` (one user's `reading_status`, `date_started`,
+whose series was removed during the Hardcover call stores nothing), `user_reads` (one row per
+read: `user_id`, `item_id`, `started_at`, `ended_at`, `outcome` NULL while open
+or `finished`/`dnf`, `created_at`; both keys `ON DELETE CASCADE`, at most one open
+read per user and item; it replaced `reading_log` in migration 119 — see
+*Households → Personal state*), `user_item_state` (one user's `reading_status`, `date_started`,
 `date_finished`, `hardcover_user_book_id` and `rating` for one item, keyed
 `(user_id, item_id)`, both `ON DELETE CASCADE`; the same five columns on
 `items` are frozen pre-upgrade copies, `rating` always NULL there — see *Households → Personal state*),
@@ -1146,7 +1206,7 @@ are not in the portable archive.
 archive.** The code is split six ways behind the `services/archive.py`
 facade: `archive_format` (the format contract), `archive_reader`,
 `archive_export`, `archive_plan` (reads only), `archive_apply` (the item
-writes) and `archive_history` (the reading-log, checkout and valuation-history
+writes) and `archive_history` (the reads, checkout and valuation-history
 merges `apply_plan` runs after its item loop; it never imports
 `archive_apply`, and reaches the run's savepoint through the run it is passed).
 Outside that chain, `archive_tmp` (imports only `app.config`) creates each
@@ -1250,14 +1310,32 @@ record's `id_map` entry and its cover are written only after `RELEASE`
 (`archive_apply._land`): SQLite hands a rolled-back id out again, so a cover
 file or history mapping written inside the savepoint would attach to the next
 item. `id_map` is keyed by `archive_plan._ref_key`, as pairing is. Each
-`reading_log` and `checkouts` row takes its own `SAVEPOINT archive_history`,
-and the `valuation_history` section takes one for the whole section — half a
-chart is worse than none. A savepoint needs an outer transaction (with none,
+`checkouts` row takes its own `SAVEPOINT archive_history`, and the
+`valuation_history` section takes one for the whole section — half a
+chart is worse than none. Reads go per created item: one `SAVEPOINT
+archive_history` per item, and inside it one `SAVEPOINT archive_read` per
+read, so a bad read is one error and the item's other reads still attach.
+A savepoint needs an outer transaction (with none,
 `RELEASE` commits — G16), so `apply_plan` takes `BEGIN IMMEDIATE` whenever a
 selected section can write, the valuation-only apply included, and takes no
 savepoint when nothing can. A failure of the savepoint machinery itself
 (`archive_format.ArchiveSavepointError`) is never reported per record: it
 aborts the import, and the request rolls everything back.
+
+**The archive carries `reads`**, the exporting user's reads of every exported
+item, Trash included, as `{item_id, started_at, ended_at, outcome,
+created_at}`, with no format-version bump: an older reader ignores the key and
+imports no history. On import a non-empty `reads` wins; otherwise a non-empty
+legacy `reading_log` is read as `finished` reads
+(`archive_history._archived_reads`) — the reader turns an absent key into
+`[]`, so absent and empty are one answer. Reads attach only to an item the
+import created (an `id_map` entry); a matched or restored item keeps its own.
+`reading.replace_closed_reads` deletes the closed reads the funnel's hook made
+from the imported summary, replaces the open one only when the archive carries
+one, inserts the archive's rows and ends with `fit_to_summary`, so the item
+carries exactly the archive's reads. The selection key, the preview count and
+the `deselected` counter are still named `reading_log`; only their visible
+words say reads.
 
 **`tags.media_type` is an advisory scope, not a constraint.** NULL means the
 tag is global. Nothing strips or refuses an association whose item is outside
@@ -1271,6 +1349,29 @@ the `deleted_at` columns below, and the difference is where the table is
 created — `tags` is created by `executescript(MIGRATION_TABLES)`, which runs
 *after* the migrations loop, so on a fresh database the ALTER is skipped as
 benign and only the CREATE can supply the column.
+
+**A migration step can retire a table.** Migration 119
+(`_retire_reading_log_step`) moves `reading_log` into `user_reads` and drops
+it, in one transaction: each log row with a live user and item becomes a
+`finished` read; every `reading` / `paused` summary loses its `date_finished`;
+every `reading` / `paused` summary gets an open read from its start, every
+`dnf` summary a `dnf` read with no end, and a `read` summary with no copied
+read a `finished` read from its dates; and on a `read` summary the latest read
+takes the summary's dates, even when that moves it behind an older log row:
+the summary is not re-projected, and that read stays the summary's read. It joins the physical `items` and `users`, so Trash
+keeps its history and a row whose user is gone (or was never named) is not
+carried. A retired table then breaks two things the replay and its tests rely
+on. First, older entries still name it — entry 97 is an `ALTER TABLE
+reading_log` — and on a fresh install the table never exists. `RETIRED_TABLES`
+(`{"reading_log": 119}`) makes `_is_benign_migration_error` forgive `no such
+table: reading_log` from an entry *older* than 119 only; a newer entry naming
+it, or a typo'd name, is still an error. Second,
+`tests/conftest.py::bootstrap_sql_before` rebuilds an older schema for the
+migration tests by undoing each later step's `copy_edit` on
+`MIGRATION_TABLES`. The table's CREATE moved into `READING_LOG_CREATE`, and
+`MIGRATION_TABLES` keeps a unique, non-empty `-- reading_log: retired by
+migration 119` line where it stood, so a schema before 119 gets the table
+back.
 
 **A boot-time step retires `kids_book`.** `_retire_kids_book(db)` runs beside
 `_seed_game_platforms` at the end of `_run_migrations` and rewrites every
@@ -3117,7 +3218,9 @@ inherit it.
   insert. It is set on a fresh row only when the caller passed no status and
   the type carries one (`STATUS_MEDIA_TYPES`), and on a restored row only when
   that row's status is NULL — a status is one value, and restore never
-  overwrites what the user left. It records no dates and no `reading_log` row.
+  overwrites what the user left. It records no dates. The funnel's hook still
+  records a read for it (an undated `finished` read for `read`), as for any
+  status write.
   Only the Scan page's sites open it: the scan wrapper, the three catalog adds
   and manual add. Shelf Fill passes an empty value through the scan wrapper,
   and Photo Intake does not open it.

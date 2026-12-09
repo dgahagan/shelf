@@ -10,7 +10,8 @@
         <button hx-post="{{ base_path }}/api/items/{{ item.id }}/reading-status" hx-vals='{"status":"reading"}' hx-target="#reading-status-section" hx-swap="outerHTML"
                 class="px-3 py-1.5 rounded-full text-xs font-medium border transition-colors
                 {% if rs == 'reading' %}bg-shelf-accent/20 text-shelf-accent2 border-shelf-accent/40{% else %}bg-shelf-card text-shelf-muted border-shelf-border hover:border-shelf-accent/40{% endif %}">
-            {{ _(sl.doing) }}
+            {#- On a finished item this button starts a new read: same post, other word. -#}
+            {{ _(sl.again) if rs == 'read' else _(sl.doing) }}
         </button>
         <button hx-post="{{ base_path }}/api/items/{{ item.id }}/reading-status" hx-vals='{"status":"read"}' hx-target="#reading-status-section" hx-swap="outerHTML"
                 class="px-3 py-1.5 rounded-full text-xs font-medium border transition-colors
@@ -52,16 +53,94 @@
         {% if item.date_finished %}{{ _('Finished: %(date)s', date=item.date_finished) }}{% endif %}
     </div>
     {% endif %}
-    {% if reading_history and reading_history|length >= 2 %}
-    <details class="mt-2" data-testid="reading-history">
-        <summary class="text-xs text-shelf-muted cursor-pointer hover:text-shelf-text">{{ _('%(status)s %(count)s times', status=_(sl.done), count=reading_history|length) }}</summary>
-        <div class="mt-2 space-y-1">
-            {% for r in reading_history %}
-            <div class="text-xs text-shelf-muted flex gap-2">
-                <span>{{ (r.date_started or '—')[:10] }}</span><span>→</span><span>{{ (r.date_finished or '—')[:10] }}</span>
+    {#- Every read of this item by the signed-in user, newest first, from the
+        first read on. The line counts finished reads only: a DNF or an open
+        read is listed, not counted. Each read's dates are edited and the read
+        deleted in place, and a past read is added below the list (T6). The
+        read routes render it open (history_open), so the error or the change
+        they answer with is not swapped in behind a closed disclosure; a
+        correctable error keeps the dates the reader typed (read_error).
+        The add form is the reader's whatever the read count (codex-B5). With
+        no read there is no history to list, so it sits in a disclosure of its
+        own: how a first past read is added, and one after the last is deleted.
+        Keyboard focus survives the swap (G188, codex-M1): Save keeps its id
+        and stays enabled while busy (a repeat save writes the same dates), so
+        htmx puts focus back on it. A deleted read's button is gone, so the
+        delete route asks for focus_after_delete and htmx's settle focuses the
+        [autofocus] summary that survives: the history's, or the add one's. -#}
+    {% if reading_history and user %}
+    {% set ctl = "bg-shelf-bg border border-shelf-border rounded-lg px-2 py-2 text-xs text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden" %}
+    {% set btn = "px-3 py-2 rounded-lg text-xs font-medium border border-shelf-border bg-shelf-card text-shelf-muted hover:text-shelf-text transition-colors" %}
+    {% set add_err = read_error if read_error and read_error.target == 'add' else none %}
+    {% set add_form %}
+        <form hx-post="{{ base_path }}/api/items/{{ item.id }}/reads" hx-target="#reading-status-section" hx-swap="outerHTML"
+              class="mt-3 text-xs text-shelf-muted" data-testid="read-add-form">
+            <p class="font-medium">{{ _('Add a past read') }}</p>
+            <div class="mt-1 flex flex-wrap items-end gap-2">
+                <label class="flex flex-col gap-0.5">
+                    <span>{{ _('Started') }}</span>
+                    <input type="date" name="started" id="read-add-started-{{ item.id }}" class="{{ ctl }}" value="{{ add_err.started if add_err else '' }}">
+                </label>
+                <label class="flex flex-col gap-0.5">
+                    <span>{{ _('Ended') }}</span>
+                    <input type="date" name="ended" id="read-add-ended-{{ item.id }}" required class="{{ ctl }}" value="{{ add_err.ended if add_err else '' }}">
+                </label>
+                <button type="submit" id="read-add-{{ item.id }}" data-testid="read-add" class="{{ btn }}">{{ _('Add') }}</button>
+            </div>
+            {% if add_err %}<p class="mt-1 text-shelf-error" role="alert" data-testid="read-error">{{ add_err.message }}</p>{% endif %}
+        </form>
+    {% endset %}
+    {% if reading_history.reads %}
+    <details class="mt-2" data-testid="reading-history"{% if history_open %} open{% endif %}>
+        <summary class="py-2 text-xs text-shelf-muted cursor-pointer hover:text-shelf-text" data-testid="reading-history-summary"{% if focus_after_delete %} autofocus{% endif %}>
+            {%- if reading_history.finished -%}
+            {{ ngettext('%(status)s %(num)s time', '%(status)s %(num)s times', reading_history.finished, status=_(sl.done)) }}{% if reading_history.years %} · {{ reading_history.years|join(', ') }}{% endif %}
+            {%- else -%}
+            {{ _('History') }}
+            {%- endif -%}
+        </summary>
+        <div class="mt-2 space-y-2">
+            {% for r in reading_history.reads %}
+            {% set err = read_error if read_error and read_error.target == r.id else none %}
+            <div class="text-xs text-shelf-muted" data-testid="read-row" data-read-id="{{ r.id }}">
+                <div class="flex gap-2">
+                    <span data-testid="read-outcome">{% if r.outcome == 'finished' %}{{ _(sl.done) }}{% elif r.outcome == 'dnf' %}{{ _(sl.dnf) }}{% else %}{{ _(sl.doing) }}{% endif %}</span>
+                    <span>{{ (r.started_at or '—')[:10] }}</span><span>→</span><span>{{ (r.ended_at or '—')[:10] }}</span>
+                </div>
+                <div class="mt-1 flex flex-wrap items-end gap-2">
+                    <form hx-post="{{ base_path }}/api/items/{{ item.id }}/reads/{{ r.id }}" hx-target="#reading-status-section" hx-swap="outerHTML"
+                          class="flex flex-wrap items-end gap-2" data-testid="read-edit-form">
+                        <label class="flex flex-col gap-0.5">
+                            <span>{{ _('Started') }}</span>
+                            <input type="date" name="started" id="read-started-{{ r.id }}" class="{{ ctl }}"
+                                   value="{{ err.started if err else (r.started_at or '')[:10] }}">
+                        </label>
+                        {#- An open read has no end: the field is not offered. -#}
+                        {% if r.outcome %}
+                        <label class="flex flex-col gap-0.5">
+                            <span>{{ _('Ended') }}</span>
+                            <input type="date" name="ended" id="read-ended-{{ r.id }}" class="{{ ctl }}"
+                                   value="{{ err.ended if err else (r.ended_at or '')[:10] }}">
+                        </label>
+                        {% endif %}
+                        <button type="submit" id="read-edit-{{ r.id }}" data-testid="read-save" data-busy-keep-enabled class="{{ btn }}">{{ _('Save') }}</button>
+                    </form>
+                    <button type="button" id="read-delete-{{ r.id }}" data-testid="read-delete"
+                            hx-post="{{ base_path }}/api/items/{{ item.id }}/reads/{{ r.id }}/delete" hx-target="#reading-status-section" hx-swap="outerHTML"
+                            hx-confirm="{{ _('Delete this read?') }}"
+                            class="{{ btn }} hover:text-shelf-error">{{ _('Delete') }}</button>
+                </div>
+                {% if err %}<p class="mt-1 text-shelf-error" role="alert" data-testid="read-error">{{ err.message }}</p>{% endif %}
             </div>
             {% endfor %}
         </div>
+        {{ add_form }}
     </details>
+    {% else %}
+    <details class="mt-2" data-testid="read-add-disclosure"{% if history_open %} open{% endif %}>
+        <summary class="py-2 text-xs text-shelf-muted cursor-pointer hover:text-shelf-text" data-testid="read-add-summary"{% if focus_after_delete %} autofocus{% endif %}>{{ _('Add a past read') }}</summary>
+        {{ add_form }}
+    </details>
+    {% endif %}
     {% endif %}
 </div>

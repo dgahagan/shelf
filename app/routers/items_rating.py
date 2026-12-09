@@ -39,7 +39,8 @@ async def set_rating(request: Request, item_id: RowId, rating: str = Form(""),
 
     Answers the rating control fragment alone: every star button targets
     its own `closest [data-rating-control]` (R9). No status change, no
-    reading-log row and no Hardcover push.
+    read (a rating-only write skips `reading.reconcile`) and no Hardcover
+    push.
     """
     templates = request.app.state.templates
     with get_db() as db:

@@ -44,7 +44,9 @@ READING_STATUSES = ("want_to_read", "reading", "paused", "dnf", "read")
 
 
 # The words a stored reading_status value is shown as. The stored values in
-# READING_STATUSES are the same for every type; only the words change. A Python
+# READING_STATUSES are the same for every type; only the words change. `again`
+# is the one word that names no stored value: it labels the in-progress button
+# on a finished item, so options() and label() leave it out. A Python
 # map rather than a Jinja macro because plan-wrapups renders the same words in
 # Python.
 @dataclass(frozen=True)
@@ -56,6 +58,9 @@ class StatusLabels:
     done_lower: str
     paused: str
     dnf: str
+    # The in-progress button's label while the status is "read": pressing it
+    # starts a new read of something already finished.
+    again: str
 
     def options(self):
         """[(stored value, word)] for every reading status, in READING_STATUSES order."""
@@ -72,20 +77,20 @@ class StatusLabels:
 
 READ_LABELS = StatusLabels(
     "read", N_("Want to Read"), N_("Reading"), N_("Read"), N_("read"),
-    N_("Paused"), N_("Did not finish"),
+    N_("Paused"), N_("Did not finish"), N_("Read again"),
 )
 WATCH_LABELS = StatusLabels(
     "watch", N_("Want to Watch"), N_("Watching"), N_("Watched"), N_("watched"),
-    N_("Paused"), N_("Stopped watching"),
+    N_("Paused"), N_("Stopped watching"), N_("Watch again"),
 )
 PLAY_LABELS = StatusLabels(
     "play", N_("Want to Play"), N_("Playing"), N_("Played"), N_("played"),
-    N_("Paused"), N_("Dropped"),
+    N_("Paused"), N_("Dropped"), N_("Play again"),
 )
 # For places that show several types at once.
 NEUTRAL_LABELS = StatusLabels(
     "neutral", N_("Want to"), N_("In progress"), N_("Finished"), N_("finished"),
-    N_("Paused"), N_("Did not finish"),
+    N_("Paused"), N_("Did not finish"), N_("Start again"),
 )
 
 # Overrides only, as CREATOR_LABELS does; every other type reads.

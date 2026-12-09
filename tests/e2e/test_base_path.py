@@ -11,7 +11,7 @@ from playwright.sync_api import expect
 
 from tests.e2e.conftest import (
     ADMIN_PASSWORD, ADMIN_USERNAME, _boot_server, _run_setup_wizard,
-    assert_page_clean, attach_page_guard, insert_item, insert_reading_log,
+    assert_page_clean, attach_page_guard, insert_item, insert_read,
 )
 
 pytestmark = pytest.mark.e2e
@@ -298,7 +298,7 @@ def test_wrapup_fonts_and_komga_action(server, browser):
     with pg.expect_response(lambda r: f"{PREFIX}/api/komga/items/{item}/action" in r.url) as resp:
         pg.reload()
     assert resp.value.status == 200
-    insert_reading_log(server["data_dir"], item)
+    insert_read(server["data_dir"], item)
     pg.goto(f"{server['url']}/stats/wrapup?period=2026")
     # wrapup.js loads two fonts by shelfUrl before drawing; the canvas records
     # which stack it drew in, so a font URL that left the prefix reads "fallback".

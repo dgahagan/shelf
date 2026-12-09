@@ -3,7 +3,7 @@
 ``items`` has five child tables declared ``ON DELETE CASCADE``. Deleting the
 merged row therefore destroys its loan history, tags, cross-format links and
 physical copies unless each one is re-pointed at the kept row first. Only
-``scan_log`` and ``reading_log`` ever were, so a merge looked like it worked
+``scan_log`` and the reading history ever were, so a merge looked like it worked
 and silently took the rest with it.
 
 ``item_copies`` became a casualty after the issue was written: first-class
@@ -33,7 +33,7 @@ own conflict rule, and getting one wrong raises ``IntegrityError`` mid-merge:
 """
 
 from app import household
-from app.services import borrow_requests, gifts, item_copies, lists
+from app.services import borrow_requests, gifts, item_copies, lists, reading
 
 # The fields a merge fills on the kept row from the merged-away one when the
 # kept row has none. The merge route applies it; the Duplicates page reads it too.
@@ -129,10 +129,19 @@ def _reparent_state(db, keep_id: int, other_id: int) -> None:
         f"WHERE o.item_id = :other AND o.user_id = user_item_state.user_id))"
         for c in household.PERSONAL_ITEM_COLUMNS
     )
+    both = (
+        "item_id = :keep AND EXISTS (SELECT 1 FROM user_item_state o "
+        "WHERE o.item_id = :other AND o.user_id = user_item_state.user_id)"
+    )
+    db.execute(f"UPDATE user_item_state SET {fill} WHERE {both}",
+               {"keep": keep_id, "other": other_id})
+    # The column fold can pair a `reading`/`paused` status with a finish date
+    # taken from the other row. An open read has no finish date, so clear it
+    # (a physical UPDATE, as the fold above is: this function has no scope).
     db.execute(
-        f"UPDATE user_item_state SET {fill} WHERE item_id = :keep "
-        "AND EXISTS (SELECT 1 FROM user_item_state o WHERE o.item_id = :other "
-        "AND o.user_id = user_item_state.user_id)",
+        "UPDATE user_item_state SET date_finished = NULL "
+        f"WHERE {both} AND reading_status IN ('reading', 'paused') "
+        "AND date_finished IS NOT NULL",
         {"keep": keep_id, "other": other_id},
     )
     db.execute(
@@ -227,7 +236,7 @@ def reparent_children(db, keep_id: int, other_id: int) -> None:
 
     ``user_item_state`` is moved too, per user (``_reparent_state``): each
     reader's reading state follows the kept row, and every user's
-    ``reading_log`` rows move with it.
+    ``user_reads`` rows move with it (``reading.reparent``).
 
     ``borrow_requests`` are moved, pending and decided alike
     (``_reparent_requests``). A pending request is a person waiting on an
@@ -240,11 +249,12 @@ def reparent_children(db, keep_id: int, other_id: int) -> None:
         (keep_id, other_id),
     )
     db.execute("UPDATE audit_entries SET item_id = ? WHERE item_id = ?", (keep_id, other_id))
-    db.execute("UPDATE reading_log SET item_id = ? WHERE item_id = ?", (keep_id, other_id))
     db.execute("UPDATE checkouts SET item_id = ? WHERE item_id = ?", (keep_id, other_id))
     _reparent_requests(db, keep_id, other_id)
     _reparent_tags(db, keep_id, other_id)
     _reparent_state(db, keep_id, other_id)
+    # After the state fold: the reads are fitted to the folded summary (G208).
+    reading.reparent(db, keep_id, other_id)
     _reparent_links(db, keep_id, other_id)
     _reparent_copies(db, keep_id, other_id)
     lists.reparent(db, keep_id, other_id)

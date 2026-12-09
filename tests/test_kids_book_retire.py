@@ -160,6 +160,7 @@ class TestBlankIdentifiers:
 class TestTheTwinMerge:
     def test_an_isbn_twin_absorbs_tags_copies_and_history(self, db):
         isbn = "9789000020065"
+        reader = _create_user("reader", "password123", "Reader", "editor")
         twin = _insert_item(db, title="The Book", isbn=isbn, media_type="book")
         kid = _kids(db, title="The Kids Book", isbn=isbn)
 
@@ -180,8 +181,14 @@ class TestTheTwinMerge:
             (isbn, kid),
         )
         db.execute(
-            "INSERT INTO reading_log (item_id, status) VALUES (?, 'finished')",
-            (kid,),
+            "INSERT INTO user_item_state (user_id, item_id, reading_status, "
+            "date_started, date_finished) VALUES (?, ?, 'read', '2026-01-01', '2026-01-09')",
+            (reader["id"], kid),
+        )
+        db.execute(
+            "INSERT INTO user_reads (user_id, item_id, started_at, ended_at, outcome) "
+            "VALUES (?, ?, '2026-01-01', '2026-01-09', 'finished')",
+            (reader["id"], kid),
         )
         db.commit()
 
@@ -198,9 +205,11 @@ class TestTheTwinMerge:
             assert fresh.execute(
                 "SELECT COUNT(*) AS c FROM scan_log WHERE item_id = ?", (twin,)
             ).fetchone()["c"] == 1
-            assert fresh.execute(
-                "SELECT COUNT(*) AS c FROM reading_log WHERE item_id = ?", (twin,)
-            ).fetchone()["c"] == 1
+            # A boot merge has no user in scope: the read follows the item
+            # and is not duplicated by the fit to the folded summary.
+            assert [tuple(r) for r in fresh.execute(
+                "SELECT user_id, outcome FROM user_reads WHERE item_id = ?", (twin,)
+            )] == [(reader["id"], "finished")]
 
     def test_reading_state_folds_per_user_with_no_user_at_boot(self, db):
         a = _create_user("alice", "password123", "Alice", "editor")

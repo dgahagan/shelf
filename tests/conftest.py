@@ -732,9 +732,13 @@ def bootstrap_sql_before(up_to: int) -> str:
         if edit is None:
             continue
         old, new = edit
-        assert new in sql, (
+        # Exactly once: an empty `new` is "in" any string and would replace
+        # between every character, and a repeated one would put `old` back
+        # twice (a retired table's marker, migration 119).
+        assert new and sql.count(new) == 1, (
             f"bootstrap_sql_before({up_to}): migration {version}'s copy edit is "
-            f"not in MIGRATION_TABLES, so the fixture would keep the new key (G98)."
+            f"not in MIGRATION_TABLES exactly once, so the fixture would keep "
+            f"the new key (G98)."
         )
         sql = sql.replace(new, old)
     for version, _description, statement in MIGRATIONS:
@@ -871,8 +875,6 @@ def two_households(client):
                 (f"MARK{tag}PUB issue", hid)).fetchone()[0]
             db.execute("INSERT INTO periodical_issues (item_id, publication_id) VALUES (?, ?)",
                        (mag, k["publication"]))
-            db.execute("INSERT INTO reading_log (item_id, status, notes) VALUES (?, 'reading', ?)",
-                       (k["item"], f"MARK{tag}NOTE"))
             # Integrations configured, so their handlers reach the holding
             # rather than short-circuiting on "not set up" (diff review M2).
             path = covers_mod.store_cover(f"{k['item']}.jpg", b"\xff\xd8\xff\xe0" + b"\x02" * 3000)
@@ -900,12 +902,17 @@ def two_households(client):
         second["id"], second["username"], second["role"], second["display_name"]))
     # Each library's member id (T10): its own admin, who sits in it alone.
     ids[1]["member"], ids[2]["member"] = admin["id"], second["id"]
-    # A reading-log row belongs to the reader who logged it (Households 2b):
-    # the rows seeded above predate the users, so hand each to its library's admin.
+    # A read belongs to its reader (Households 2b), and the users are made
+    # only now, after the library rows above.
     with get_db() as db:
         for hid, user in ((1, admin), (2, second)):
-            db.execute("UPDATE reading_log SET user_id = ? WHERE item_id = ?",
-                       (user["id"], ids[hid]["item"]))
+            # A read of its item, owned by that library's admin: the read
+            # routes' {read_id} (codex-R6). Closed, so it leaves the open-read
+            # index free for anything a census request opens.
+            ids[hid]["read"] = db.execute(
+                "INSERT INTO user_reads (user_id, item_id, started_at, ended_at, outcome) "
+                "VALUES (?, ?, '2020-01-01', '2020-02-01', 'finished') RETURNING id",
+                (user["id"], ids[hid]["item"])).fetchone()[0]
     # A pending borrow request per library, each from a viewer of that library
     # alone. Not either admin, and not a member of both: /borrowing shows a
     # requester their own rows from every library, which the walk would read

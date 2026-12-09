@@ -76,14 +76,14 @@ def _seed_item_with_cover(live_server, **kwargs) -> int:
     return item_id
 
 
-def _seed_reading_log(live_server, item_id: int, count: int = 1) -> None:
-    """Insert `count` reading_log rows against an already-seeded item."""
+def _seed_reads(live_server, item_id: int, count: int = 1) -> None:
+    """Insert `count` finished reads against an already-seeded item."""
     conn = sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
     try:
         for _ in range(count):
             conn.execute(
-                "INSERT INTO reading_log (item_id, status, date_started, date_finished, user_id) "
-                "VALUES (?, 'finished', '2026-01-01', '2026-01-15', (SELECT MIN(id) FROM users))",
+                "INSERT INTO user_reads (item_id, started_at, ended_at, outcome, user_id) "
+                "VALUES (?, '2026-01-01', '2026-01-15', 'finished', (SELECT MIN(id) FROM users))",
                 (item_id,),
             )
         conn.commit()
@@ -92,13 +92,15 @@ def _seed_reading_log(live_server, item_id: int, count: int = 1) -> None:
 
 
 def _wipe_library(live_server) -> None:
-    """Delete every item (and its dependent reading_log/checkouts rows) to
+    """Delete every item (and its dependent reads/checkouts rows) to
     put the target instance in the fresh-instance state a restore-style
     import expects — same harness convention as _seed_item_with_cover,
-    reaching the DB directly via sqlite3 rather than through the app."""
+    reaching the DB directly via sqlite3 rather than through the app. The
+    children go first and by name: a raw connection has foreign keys off,
+    so no cascade fires (G149)."""
     conn = sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
     try:
-        conn.execute("DELETE FROM reading_log")
+        conn.execute("DELETE FROM user_reads")
         conn.execute("DELETE FROM checkouts")
         conn.execute("DELETE FROM items")
         conn.commit()
@@ -114,10 +116,10 @@ def _item_count(live_server) -> int:
         conn.close()
 
 
-def _reading_log_count(live_server) -> int:
+def _reads_count(live_server) -> int:
     conn = sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
     try:
-        return conn.execute("SELECT COUNT(*) FROM reading_log").fetchone()[0]
+        return conn.execute("SELECT COUNT(*) FROM user_reads").fetchone()[0]
     finally:
         conn.close()
 
@@ -262,27 +264,27 @@ def test_archive_reimport_skip_then_update(live_server, authed_page):
     assert m and int(m.group(1)) >= 1, result_line
 
 
-def test_archive_preview_deselect_reading_log(live_server, authed_page):
-    """The design plan's preview scenario: seed items with reading-log rows,
+def test_archive_preview_deselect_reads(live_server, authed_page):
+    """The design plan's preview scenario: seed items with reads,
     export, restore into a fresh-instance target, preview the import,
-    untick the reading-log checkbox, and confirm. The items land but their
-    reading-log rows don't, and both the apply response and the on-screen
+    untick the reads checkbox, and confirm. The items land but their
+    reads don't, and both the apply response and the on-screen
     report say so. Also proves /plan itself writes nothing to the DB."""
     item_a = _seed_item_with_cover(
         live_server,
-        title="Reading Log Book A",
+        title="Reads Book A",
         media_type="book",
         isbn="9780007778010",
     )
     item_b = _seed_item_with_cover(
         live_server,
-        title="Reading Log Book B",
+        title="Reads Book B",
         media_type="book",
         isbn="9780007778027",
     )
-    _seed_reading_log(live_server, item_a, count=2)
-    _seed_reading_log(live_server, item_b, count=1)
-    total_reading_log_rows = 3
+    _seed_reads(live_server, item_a, count=2)
+    _seed_reads(live_server, item_b, count=1)
+    total_reads = 3
 
     _open_data_tab(authed_page, live_server)
     zip_path = _download_archive(authed_page)
@@ -316,41 +318,41 @@ def test_archive_preview_deselect_reading_log(live_server, authed_page):
     # The target is empty, so every archived item classifies as a create
     # regardless of mode.
     assert plan["summary"]["create"] == expected_item_count, plan
-    assert plan["summary"]["reading_log"] == total_reading_log_rows, plan
+    assert plan["summary"]["reading_log"] == total_reads, plan
 
     # Step 2 is showing (the plan panel rendered) — /plan must not have
     # written anything to the library yet.
     expect(apply_btn).to_be_visible()
     assert _item_count(live_server) == 0
 
-    reading_log_checkbox = authed_page.locator(
-        f"{_PANEL} label:has-text('reading-log entries') input[type=checkbox]"
+    reads_checkbox = authed_page.locator(
+        f"{_PANEL} label:has-text(' reads') input[type=checkbox]"
     )
-    expect(reading_log_checkbox).to_be_checked()
-    reading_log_checkbox.uncheck()
+    expect(reads_checkbox).to_be_checked()
+    reads_checkbox.uncheck()
 
     with authed_page.expect_response("**/api/import/archive/apply") as resp_info:
         apply_btn.click()
     apply_result = resp_info.value.json()
     assert apply_result.get("error") is None, apply_result
     assert apply_result["imported"] == expected_item_count, apply_result
-    assert apply_result["deselected"]["reading_log"] == total_reading_log_rows, apply_result
+    assert apply_result["deselected"]["reading_log"] == total_reads, apply_result
 
     # Items are present (including specifically the two seeded here), but
-    # no reading-log rows came in with them.
+    # no reads came in with them.
     assert _item_count(live_server) == expected_item_count
-    assert _reading_log_count(live_server) == 0
+    assert _reads_count(live_server) == 0
     conn = sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
     try:
         titles = {row[0] for row in conn.execute("SELECT title FROM items")}
     finally:
         conn.close()
-    assert "Reading Log Book A" in titles, titles
-    assert "Reading Log Book B" in titles, titles
+    assert "Reads Book A" in titles, titles
+    assert "Reads Book B" in titles, titles
 
     deselected_lines = authed_page.locator(f"{_PANEL} li").all_inner_texts()
     assert any(
-        "Reading log" in line and str(total_reading_log_rows) in line
+        "reads not imported" in line and str(total_reads) in line
         for line in deselected_lines
     ), deselected_lines
 

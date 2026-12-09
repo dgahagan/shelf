@@ -164,6 +164,118 @@ def _copy_reading_log_step(db: sqlite3.Connection) -> None:
     )
 
 
+#: The retired `reading_log` table and its index, as `MIGRATION_TABLES`
+#: spelled them before migration 119. Kept verbatim so a legacy test fixture
+#: can put them back (`copy_edit` below; tests/conftest.py,
+#: `bootstrap_sql_before`).
+READING_LOG_CREATE = """CREATE TABLE IF NOT EXISTS reading_log (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    item_id       INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    status        TEXT NOT NULL,
+    date_started  TEXT,
+    date_finished TEXT,
+    notes         TEXT,
+    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    user_id       INTEGER REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_reading_log_item ON reading_log(item_id);
+"""
+
+#: What `MIGRATION_TABLES` holds where `READING_LOG_CREATE` stood. Non-empty
+#: and unique, because `bootstrap_sql_before` replaces it with the CREATE.
+READING_LOG_RETIRED = "-- reading_log: retired by migration 119 (moved into user_reads)\n"
+
+#: Tables a migration step has dropped, each with the version that dropped
+#: it. `_is_benign_migration_error` forgives a `no such table` for one of
+#: them from an entry older than that version, exactly as it forgives a
+#: `MIGRATION_TABLES` name: on a fresh install entry 97's ALTER meets no
+#: `reading_log`, and that is correct.
+RETIRED_TABLES: dict[str, int] = {"reading_log": 119}
+
+
+def _retire_reading_log_step(db: sqlite3.Connection) -> None:
+    """Move `reading_log` into `user_reads`, then drop it (reading life 3a,
+    design § 5).
+
+    In order, in `_apply_callable`'s one transaction, so the copy and the
+    drop commit together or not at all:
+
+    1. **Copy.** Each log row with a user becomes a `finished` read with its
+       dates and `created_at`. A row with no user is not carried.
+    2. **Clear `date_finished`** on every `reading` / `paused` summary: an
+       open read has no end (R3). The old toggle kept the date on
+       read -> reading, so real databases hold such rows.
+    3. **Backfill from the summary.** `reading` / `paused` get an open read
+       from `date_started`; `dnf` a `dnf` read with no end; `read` with no
+       copied read a `finished` read from its dates. Each is created now.
+    4. **The summary wins.** For `read`, the latest copied read (the order
+       key `reading.LATEST_ORDER` names, spelled out here because a
+       migration must not depend on service code) takes the summary's dates.
+    5. **Drop** `reading_log` and its index.
+
+    The copy and the backfill join the physical `items` and `users`: a
+    trashed item keeps its history, as in migration 99, and a row whose item
+    or user is gone is not carried (G179). Returns at once when `reading_log` does not
+    exist: a fresh install, or a second run. Without a `users` table (a
+    database older than users) no row can name a user, so the step only
+    drops. Logs nothing (G3).
+    """
+    present = {
+        r[0] for r in db.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' "
+            "AND name IN ('reading_log', 'users')"
+        )
+    }
+    if "reading_log" not in present:
+        return
+    if "users" in present:
+        db.execute(
+            "INSERT INTO user_reads "
+            "(user_id, item_id, started_at, ended_at, outcome, created_at) "
+            "SELECT r.user_id, r.item_id, r.date_started, r.date_finished, "
+            "'finished', r.created_at FROM reading_log r "
+            "JOIN items i ON i.id = r.item_id JOIN users u ON u.id = r.user_id "
+            "ORDER BY r.id"
+        )
+        db.execute(
+            "UPDATE user_item_state SET date_finished = NULL, "
+            "updated_at = datetime('now') "
+            "WHERE reading_status IN ('reading', 'paused') "
+            "AND date_finished IS NOT NULL"
+        )
+        db.execute(
+            "INSERT INTO user_reads "
+            "(user_id, item_id, started_at, ended_at, outcome, created_at) "
+            "SELECT s.user_id, s.item_id, s.date_started, "
+            "CASE s.reading_status WHEN 'read' THEN s.date_finished END, "
+            "CASE s.reading_status WHEN 'dnf' THEN 'dnf' "
+            "WHEN 'read' THEN 'finished' END, datetime('now') "
+            "FROM user_item_state s "
+            "JOIN items i ON i.id = s.item_id JOIN users u ON u.id = s.user_id "
+            "WHERE s.reading_status IN ('reading', 'paused', 'dnf') "
+            "OR (s.reading_status = 'read' AND NOT EXISTS ("
+            "SELECT 1 FROM user_reads c "
+            "WHERE c.user_id = s.user_id AND c.item_id = s.item_id)) "
+            "ORDER BY s.user_id, s.item_id"
+        )
+        db.execute(
+            "UPDATE user_reads SET started_at = s.date_started, "
+            "ended_at = s.date_finished "
+            "FROM user_item_state s "
+            "WHERE s.reading_status = 'read' "
+            "AND s.user_id = user_reads.user_id AND s.item_id = user_reads.item_id "
+            "AND user_reads.id = (SELECT l.id FROM user_reads l "
+            "WHERE l.user_id = s.user_id AND l.item_id = s.item_id "
+            "ORDER BY (l.outcome IS NULL) DESC, "
+            "COALESCE(l.ended_at, l.created_at) DESC, l.id DESC LIMIT 1)"
+        )
+    db.execute("DROP INDEX IF EXISTS idx_reading_log_item")
+    db.execute("DROP TABLE reading_log")
+
+
+_retire_reading_log_step.copy_edit = (READING_LOG_CREATE, READING_LOG_RETIRED)  # type: ignore[attr-defined]
+
+
 MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]] = (
     (1,  "Add reading_status column",         "ALTER TABLE items ADD COLUMN reading_status TEXT DEFAULT NULL"),
     (2,  "Add date_started column",           "ALTER TABLE items ADD COLUMN date_started TEXT DEFAULT NULL"),
@@ -825,6 +937,39 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
     (114, "Index wishlist claims by household",
      "CREATE INDEX IF NOT EXISTS idx_wishlist_claims_household "
      "ON wishlist_claims(household_id, claimed_by)"),
+    # Reading life: user_reads holds one row per read, per user and item. A
+    # NULL outcome is an open read; 'finished' and 'dnf' close it. Paused is
+    # not an outcome: it is a state of the open read, kept in the summary's
+    # reading_status. ended_at is the day a read ended, whatever the outcome.
+    # Both dates may be NULL: an undated read. No household_id: a read
+    # belongs to its item's household, as a loan does, and is read through
+    # user_reads_live (built in get_db()). idx_user_reads_open allows one
+    # open read per user and item. 115-118 are numbered entries *and*
+    # identical MIGRATION_TABLES copies, as 113-114 are. No column line in
+    # any copy carries an inline SQL comment (G193).
+    (115, "Add user reads",
+     """CREATE TABLE IF NOT EXISTS user_reads (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    item_id     INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    started_at  TEXT,
+    ended_at    TEXT,
+    outcome     TEXT CHECK (outcome IN ('finished','dnf')),
+    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+)"""),
+    (116, "Index user reads by user and item",
+     "CREATE INDEX IF NOT EXISTS idx_user_reads_user_item "
+     "ON user_reads(user_id, item_id)"),
+    (117, "Index user reads by item",
+     "CREATE INDEX IF NOT EXISTS idx_user_reads_item ON user_reads(item_id)"),
+    (118, "Allow one open read per user and item",
+     "CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_open "
+     "ON user_reads(user_id, item_id) WHERE outcome IS NULL"),
+    # Copy reading_log into user_reads, backfill reads from the summaries,
+    # and drop the table (design § 5). It edits the
+    # MIGRATION_TABLES copy: the CREATE becomes READING_LOG_RETIRED, and
+    # RETIRED_TABLES keeps entry 97 benign on a fresh install.
+    (119, "Move the reading log into reads", _retire_reading_log_step),
 )
 
 MIGRATION_TABLES = """
@@ -878,6 +1023,22 @@ CREATE TABLE IF NOT EXISTS user_item_state (
 );
 CREATE INDEX IF NOT EXISTS idx_user_item_state_item ON user_item_state(item_id);
 
+-- Reading life. Also created by migrations 115-118 for upgrades. One row
+-- per read; a NULL outcome is an open read, and idx_user_reads_open allows
+-- one per user and item. Read through user_reads_live (get_db()).
+CREATE TABLE IF NOT EXISTS user_reads (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    item_id     INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    started_at  TEXT,
+    ended_at    TEXT,
+    outcome     TEXT CHECK (outcome IN ('finished','dnf')),
+    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_user_reads_user_item ON user_reads(user_id, item_id);
+CREATE INDEX IF NOT EXISTS idx_user_reads_item ON user_reads(item_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_open ON user_reads(user_id, item_id) WHERE outcome IS NULL;
+
 CREATE TABLE IF NOT EXISTS user_settings (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     key     TEXT NOT NULL,
@@ -885,17 +1046,7 @@ CREATE TABLE IF NOT EXISTS user_settings (
     PRIMARY KEY (user_id, key)
 );
 
-CREATE TABLE IF NOT EXISTS reading_log (
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    item_id       INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-    status        TEXT NOT NULL,
-    date_started  TEXT,
-    date_finished TEXT,
-    notes         TEXT,
-    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
-    user_id       INTEGER REFERENCES users(id) ON DELETE CASCADE
-);
-CREATE INDEX IF NOT EXISTS idx_reading_log_item ON reading_log(item_id);
+-- reading_log: retired by migration 119 (moved into user_reads)
 CREATE INDEX IF NOT EXISTS idx_items_reading_status ON items(reading_status);
 
 CREATE TABLE IF NOT EXISTS share_links (
@@ -1395,7 +1546,14 @@ def _is_benign_migration_error(version: int, exc: sqlite3.OperationalError) -> b
         # manages the ALTER is redundant by design and recording the version
         # is correct. A table it will not create is a typo or a removed
         # table; recording that would make the divergence permanent.
-        return match.group(1) in _MIGRATION_TABLE_NAMES
+        # The exception is a table a step retired (RETIRED_TABLES): an entry
+        # older than that step meets no such table on a fresh install, where
+        # the table never exists, so it has nothing to do.
+        # A newer entry naming it is a defect.
+        name = match.group(1)
+        if name in RETIRED_TABLES:
+            return version < RETIRED_TABLES[name]
+        return name in _MIGRATION_TABLE_NAMES
     return False
 
 
@@ -2013,30 +2171,6 @@ def get_game_platforms(db) -> dict[str, str]:
     return {r["slug"]: r["name"] for r in rows}
 
 
-def get_reading_history(db, item_id: int) -> list:
-    """Every reading_log row for an item, newest first.
-
-    Read-only; rendered by fragments/reading_status.html from BOTH of its
-    renderers — pages.item_detail and items.set_reading_status. Wiring only
-    one of them leaves the fragment's history silently empty after an HTMX
-    status toggle.
-
-    No LIMIT: the "Read N times" heading must be the true count, and a
-    per-item row count is bounded by human reading. Rows are not filtered by
-    status — the app only ever inserts 'read', and archive-imported rows
-    should render too. Indexed by idx_reading_log_item.
-
-    Only the scope user's rows: reading history is personal (Households 2b,
-    D9). A connection with no user matches none (`user_id = NULL`).
-    """
-    return db.execute(
-        "SELECT id, status, date_started, date_finished FROM reading_log "
-        "WHERE item_id = ? AND user_id = " + household.SCOPE_USER_SQL +
-        " ORDER BY date_finished DESC, id DESC",
-        (item_id,),
-    ).fetchall()
-
-
 def gc_orphaned_series_meta(db, *names: str | None) -> None:
     """Delete series_meta rows for any of the given series names that no
     longer have any item pointing at them (case-insensitive, matching the
@@ -2306,6 +2440,20 @@ def get_db():
         "CREATE TEMP VIEW IF NOT EXISTS checkouts_live AS "
         "SELECT c.* FROM checkouts c JOIN items i ON i.id = c.item_id "
         f"WHERE i.household_id = {household.SCOPE_SQL} "
+        f"AND {household.visible_sql('i')}"
+    )
+    # Reads (reading life): the scope user's own reads, on items of the scope
+    # household that are not trashed and that this connection may see. With
+    # no user in scope `r.user_id = NULL` matches nothing, so a share page or
+    # a background connection reads no one's reads. Trash writes nothing to
+    # reads; this view hides them with the item. Inherited, like
+    # checkouts_live: user_reads has no household_id.
+    conn.execute(
+        "CREATE TEMP VIEW IF NOT EXISTS user_reads_live AS "
+        "SELECT r.* FROM user_reads r JOIN items i ON i.id = r.item_id "
+        f"WHERE r.user_id = {household.SCOPE_USER_SQL} "
+        f"AND i.household_id = {household.SCOPE_SQL} "
+        "AND i.deleted_at IS NULL "
         f"AND {household.visible_sql('i')}"
     )
     # Gift claims (gift wishlists). The invariant: owners and members never

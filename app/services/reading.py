@@ -1,0 +1,689 @@
+"""Reads: the one writer of `user_reads` (reading life, part 3a).
+
+A read is one row per time a user read an item: an open read (`outcome`
+NULL) while they are reading or paused, closed as `finished` or `dnf`. This
+module is the only code that inserts, updates or deletes `user_reads`;
+`tests/test_item_write.py::TestSingleWritePath::test_only_reading_writes_user_reads`
+pins that.
+
+**The invariant.** For each user and item, the summary in `user_item_state`
+(`reading_status`, `date_started`, `date_finished`) is a projection of one
+of that user's reads, **the summary's read**:
+
+| summary status | the summary's read is | `date_started` | `date_finished` |
+|---|---|---|---|
+| `reading`, `paused` | open (exactly one) | = `started_at` | NULL |
+| `read` | closed `finished` | = `started_at` | = `ended_at` |
+| `dnf` | closed `dnf` | = `started_at` | outside the projection |
+| `want_to_read`, NULL | none; no read is open | outside | outside |
+
+By default the summary's read is the latest read (`LATEST_ORDER`). A
+backdated close, or a summary the user corrected (migration 119, a legacy
+archive), may describe an older read, and that is allowed: the summary the
+user wrote wins (R4), and no write of theirs is overridden from the reads.
+What must never happen is a summary edit rewriting a read the summary did not
+describe. So a date edit moves the read that projected the summary before
+the edit (`_summary_read`), never simply the latest one.
+
+A DNF read's `ended_at` is the day the reader stopped. It is never mirrored
+into the summary's `date_finished`, which means *finished* (G211).
+
+**"Latest" has one order key**, `LATEST_ORDER`: an open read first, then the
+closed reads by the day they ended, or by the day the row was made if no end
+date is known, then by id. The key compares days only: `created_at`
+(`YYYY-MM-DD HH:MM:SS`) is cut to its first 10 characters, because as text
+`'2026-12-09 07:00:00' > '2026-12-09'`, and an undated read made today would
+otherwise sort after a read that ended today. On the same day, the higher
+id (the later row) is the later read. Every read this module makes stores
+`created_at` in local time (`LOCAL_NOW`), the clock the stamped days use.
+
+**How it is reached.** `item_write._write_personal` snapshots the
+before-state of every item a status or date write touches, runs its upsert,
+and calls `reconcile`. Every writer of a reading status therefore records a
+read with no code at its own call site. `reconcile` is keyed on the status
+*changing*, so a write that leaves the status as it was creates no read.
+A status that changes is a transition, and makes or closes a read even when
+an existing read already projects the new summary (DNF -> Want to Read -> DNF
+is a second attempt); only a projection write-back (`writing_back`) is
+exempt. `reconciled` exposes the read each item's reconcile closed or made,
+so `stamp_end` stamps that read and no other.
+
+Every function here takes the caller's `db` and opens no connection of its
+own (G112). None takes the write lock: the funnel's `_personal_user` has
+already taken it through `live_user.require_live_user` (G18), and the
+toggle and Quick Rate take it before they read the state `stamped_dates`
+decides on. `stamp_end` re-checks its user through the same call. This module
+must not import `item_write` at module top, because `item_write` imports it.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
+
+from app import live_user
+
+#: The summary columns a read projects to. A write naming any of them is
+#: reconciled; `item_write.fill_personal_if_unset` refuses them.
+READ_COLUMNS = ("reading_status", "date_started", "date_finished")
+
+#: "The latest read" and "newest first", everywhere they are meant (R2).
+LATEST_ORDER = (
+    "(outcome IS NULL) DESC, substr(COALESCE(ended_at, created_at), 1, 10) DESC, id DESC"
+)
+
+#: Statuses whose summary's read is open.
+OPEN_STATUSES = ("reading", "paused")
+
+#: Statuses whose summary's read is closed, and the outcome that closes it.
+CLOSED_OUTCOMES = {"read": "finished", "dnf": "dnf"}
+
+#: One item's summary before a write: (status, date_started, date_finished),
+#: or None when the user had no `user_item_state` row for it.
+Before = tuple[str | None, str | None, str | None] | None
+
+
+def _summary(db, user_id: int, item_id: int) -> tuple:
+    """The user's (status, date_started, date_finished) for the item; all
+    None when they have no row."""
+    row = db.execute(
+        "SELECT reading_status, date_started, date_finished FROM user_item_state "
+        "WHERE user_id = ? AND item_id = ?",
+        (user_id, item_id),
+    ).fetchone()
+    return tuple(row) if row else (None, None, None)
+
+
+# The three reads below are on the physical table and key on an explicit
+# user and item, never on the connection's scope user. The funnel writes
+# trashed items' summaries too (`_execute_update` matches them), and the
+# merge and boot paths may run with another user or none in scope; the
+# scoped view would hide exactly the reads they must reconcile. The item ids
+# come from the funnel's household-scoped snapshot or from the caller.
+
+def _open_reads(db, user_id: int, item_id: int) -> list:
+    """The user's open reads of the item, lowest id first. At most one while
+    `idx_user_reads_open` holds; a trashed item's open read still holds it."""
+    return db.execute(
+        "SELECT id, started_at FROM user_reads "
+        "WHERE user_id = ? AND item_id = ? AND outcome IS NULL ORDER BY id",
+        (user_id, item_id),
+    ).fetchall()
+
+
+def _reads_newest_first(db, user_id: int, item_id: int) -> list:
+    """Every read of the item by the user, latest first by `LATEST_ORDER`.
+    No LIMIT: reads per item are bounded by a human's reading."""
+    return db.execute(
+        "SELECT id, started_at, ended_at, outcome FROM user_reads "
+        f"WHERE user_id = ? AND item_id = ? ORDER BY {LATEST_ORDER}",
+        (user_id, item_id),
+    ).fetchall()
+
+
+def _latest_read(db, user_id: int, item_id: int):
+    """The user's latest read of the item by `LATEST_ORDER`, or None."""
+    reads = _reads_newest_first(db, user_id, item_id)
+    return reads[0] if reads else None
+
+
+def _latest_closed_read(db, user_id: int, item_id: int):
+    """The user's latest closed read of the item, or None."""
+    return db.execute(
+        "SELECT id, started_at, ended_at, outcome FROM user_reads "
+        "WHERE user_id = ? AND item_id = ? AND outcome IS NOT NULL "
+        f"ORDER BY {LATEST_ORDER} LIMIT 1",
+        (user_id, item_id),
+    ).fetchone()
+
+
+#: A new read's `created_at`. The schema default is UTC (`datetime('now')`),
+#: but the day the toggle stamps is local (`date.today()`), and `LATEST_ORDER`
+#: compares the two: near midnight a UTC day sorts an undated read on the
+#: wrong side of a read that ended today. Every read made here is stamped in
+#: local time instead.
+LOCAL_NOW = "datetime('now', 'localtime')"
+
+
+def _insert_read(db, user_id: int, item_id: int, started_at, ended_at, outcome) -> int:
+    return db.execute(
+        "INSERT INTO user_reads (user_id, item_id, started_at, ended_at, outcome, created_at) "
+        f"VALUES (?, ?, ?, ?, ?, {LOCAL_NOW}) RETURNING id",
+        (user_id, item_id, started_at, ended_at, outcome),
+    ).fetchone()[0]
+
+
+def _set_read(db, read_id: int, **columns) -> None:
+    """Set the named columns of one read. Called only with names this module
+    spells, never with caller input."""
+    sets = ", ".join(f"{name} = ?" for name in columns)
+    db.execute(f"UPDATE user_reads SET {sets} WHERE id = ?", [*columns.values(), read_id])
+
+
+def _delete_read(db, read_id: int) -> None:
+    db.execute("DELETE FROM user_reads WHERE id = ?", (read_id,))
+
+
+def _projects(read, summary: tuple) -> bool:
+    """Whether `read` (one read, or None) projects to `summary`."""
+    status, started, finished = summary
+    is_open = read is not None and read["outcome"] is None
+    if status in OPEN_STATUSES:
+        return is_open and read["started_at"] == started and finished is None
+    if status in CLOSED_OUTCOMES:
+        if read is None or read["outcome"] != CLOSED_OUTCOMES[status]:
+            return False
+        if read["started_at"] != started:
+            return False
+        return status == "dnf" or read["ended_at"] == finished
+    return not is_open
+
+
+def _summary_read(db, user_id: int, item_id: int, summary: tuple):
+    """The read that `summary` projects: for an open status the open read
+    with the summary's start, for `read` a `finished` read with both its
+    dates, for `dnf` a `dnf` read with its start; the first by
+    `LATEST_ORDER` when several match. None when none does, or when the
+    status is not a projecting one (`want_to_read`, none)."""
+    if summary is None or summary[0] not in (*OPEN_STATUSES, *CLOSED_OUTCOMES):
+        return None
+    return next((read for read in _reads_newest_first(db, user_id, item_id)
+                 if _projects(read, summary)), None)
+
+
+#: Set inside `writing_back`: the funnel write is a projection of an
+#: existing read, not a transition.
+_write_back: ContextVar[bool] = ContextVar("reading_write_back", default=False)
+
+#: Set inside `reconciled`: item id -> the read its reconcile closed or made.
+_touched: ContextVar[dict[int, int] | None] = ContextVar("reading_touched", default=None)
+
+
+@contextmanager
+def writing_back() -> Iterator[None]:
+    """Within this block, a funnel write is the summary written back from a
+    read that already exists (`items_reads._project`, G96). Step 0 then
+    applies even when the status changed, so the write makes no read."""
+    token = _write_back.set(True)
+    try:
+        yield
+    finally:
+        _write_back.reset(token)
+
+
+@contextmanager
+def reconciled() -> Iterator[dict[int, int]]:
+    """Yield a dict that, after the block, maps each item a reconcile inside
+    the block closed or made a read for to that read's id. An item whose
+    reads were left as they were is absent. The toggle hands the id to
+    `stamp_end` (codex-B2)."""
+    touched: dict[int, int] = {}
+    token = _touched.set(touched)
+    try:
+        yield touched
+    finally:
+        _touched.reset(token)
+
+
+def _reconcile_one(db, user_id: int, item_id: int, before: Before) -> tuple[bool, int | None]:
+    """Make one item's reads fit the summary the funnel just wrote, per the
+    design's § 3 table. Returns whether the summary's `date_finished` must
+    be cleared (the R3 correction), and the id of the read a status change
+    closed or made (None when it touched none)."""
+    after = _summary(db, user_id, item_id)
+    status, started, finished = after
+    old_status = before[0] if before is not None else None
+    # Step 0 (R3): a summary one of the reads already projects to changes
+    # nothing, when the status is unchanged (Read pressed twice, a date edit
+    # that lands on a read's exact dates) or the write is a projection
+    # write-back (G96, a re-projection after a read edit or delete). A status
+    # that changes is a transition even when an old read projects the new
+    # summary: DNF -> Want to Read -> DNF, or Read -> Want to Read -> Read
+    # on one day, is a second read, never the old one reused (codex-B2).
+    if (old_status == status or _write_back.get()) and _summary_read(
+            db, user_id, item_id, after) is not None:
+        return False, None
+
+    opened = _open_reads(db, user_id, item_id)
+    open_read = opened[0] if opened else None
+
+    if old_status == status:
+        # Unchanged status, edited dates: the read the summary described
+        # before the edit follows it, and no other (codex-B1a). After a
+        # backdated close that is not the latest read. Only a summary no
+        # read projected (a raw seed, a pre-migration row) falls back to the
+        # latest read, when it is the read this status describes. No read is
+        # created, so a summary with no read behind it stays as it is.
+        target = _summary_read(db, user_id, item_id, before)
+        if target is None:
+            target = _latest_read(db, user_id, item_id)
+        if target is None:
+            return False, None
+        if status in OPEN_STATUSES and target["outcome"] is None:
+            _set_read(db, target["id"], started_at=started)
+            return finished is not None, None
+        if status == "read" and target["outcome"] == "finished":
+            _set_read(db, target["id"], started_at=started, ended_at=finished)
+        elif status == "dnf" and target["outcome"] == "dnf":
+            # A DNF read's ended_at is outside the projection.
+            _set_read(db, target["id"], started_at=started)
+        return False, None
+
+    if status in OPEN_STATUSES:
+        if open_read is not None:
+            # A resume: the same read continues.
+            _set_read(db, open_read["id"], started_at=started)
+            return finished is not None, open_read["id"]
+        # A new read; after a closed one this is a re-read.
+        return finished is not None, _insert_read(db, user_id, item_id, started, None, None)
+    if status in CLOSED_OUTCOMES:
+        outcome = CLOSED_OUTCOMES[status]
+        ended = finished if status == "read" else None
+        if open_read is None:
+            return False, _insert_read(db, user_id, item_id, started, ended, outcome)
+        if status == "read":
+            _set_read(db, open_read["id"], outcome=outcome, started_at=started,
+                      ended_at=ended)
+        else:
+            # dnf: the day the reader stopped is stamped separately, by
+            # the "I did this now" paths; the funnel invents no date.
+            _set_read(db, open_read["id"], outcome=outcome, started_at=started)
+        return False, open_read["id"]
+    # want_to_read, or cleared: an open read goes; closed reads stay.
+    if open_read is not None:
+        _delete_read(db, open_read["id"])
+    return False, None
+
+
+def reconcile(db, user_id: int, before: Mapping[int, Before]) -> dict[int, dict]:
+    """Reconcile `user_id`'s reads of every item in `before` with the summary
+    the funnel has just written.
+
+    `before` maps item id to that item's summary before the write, as
+    `(status, date_started, date_finished)`, or None when the user had no
+    row. Returns the R3 correction map, `{item_id: {"date_finished": None}}`,
+    for each item now `reading` or `paused` whose summary still carries a
+    finish date beside its open read; the funnel applies it. Inside
+    `reconciled`, records the read each item's status change closed or made.
+
+    Running it again with the same `before` changes nothing when the status
+    did not change, or inside `writing_back`. A status change run twice is
+    two transitions, so it makes a second read (codex-B2).
+    """
+    corrections: dict[int, dict] = {}
+    touched = _touched.get()
+    for item_id, prior in before.items():
+        clear, read_id = _reconcile_one(db, user_id, item_id, prior)
+        if clear:
+            corrections[item_id] = {"date_finished": None}
+        if touched is not None and read_id is not None:
+            touched[item_id] = read_id
+    return corrections
+
+
+def has_open_read(db, user_id: int | None, item_id: int) -> bool:
+    """Whether the user has an open read of the item. Physical, through
+    `_open_reads`, for the reason given there; False with no user."""
+    return user_id is not None and bool(_open_reads(db, user_id, item_id))
+
+
+def stamped_dates(old_status: str | None, open_read: bool, new_status: str | None,
+                  today: str, *, started: str | None) -> dict:
+    """The summary dates an "I did this now" tap stamps (R5): the status
+    toggle and Quick Rate, the only two paths that stamp a date.
+
+    `old_status` and `started` are the summary's status and `date_started`
+    before the tap; `open_read` is `has_open_read` for the same user. Read on
+    the caller's connection under the write lock (G18). Every other writer
+    lands exactly the dates it carries.
+
+    - The same status again moves no date: Read pressed twice is a no-op,
+      and a Quick Rate rescan of a `read` item keeps its finish date.
+    - `reading` with an open read is a resume; with none it is a new read
+      whose start is today, which replaces a stale start and clears the old
+      finish.
+    - `read` stamps today's finish, and today's start too unless an open
+      read with a start is being closed: a read without a start is a one-day
+      read, and the old start belonged to the old read.
+    - `dnf` stamps no summary date (G211); the caller stamps the read's
+      `ended_at` with `stamp_end` after the write.
+    - `""` or None clears both dates. `paused` and `want_to_read` stamp none.
+    """
+    old, new = old_status or None, new_status or None
+    if new == old:
+        return {}
+    if new == "reading":
+        return {} if open_read else {"date_started": today, "date_finished": None}
+    if new == "read":
+        if open_read and started:
+            return {"date_finished": today}
+        return {"date_started": today, "date_finished": today}
+    if new is None:
+        return {"date_started": None, "date_finished": None}
+    return {}
+
+
+def stamp_end(db, user_id: int, read_id: int | None, day: str) -> None:
+    """Stamp `day` as the day the user stopped reading: the `ended_at` of
+    read `read_id`, when it is that user's `dnf` read. A no-op otherwise,
+    and for None. No summary column moves (G211).
+
+    `read_id` is the read the toggle's status write closed or made, from
+    `reconciled`; never "the latest closed read", which after DNF -> Want to
+    Read -> DNF was the old attempt (codex-B2). Called on the same connection
+    and in the same transaction as that write (G118). Re-checks the user
+    first, so a reader deleted since auth answers `UserGone` rather than
+    writing (G209).
+    """
+    live_user.require_live_user(db, user_id)
+    if read_id is not None:
+        db.execute(
+            "UPDATE user_reads SET ended_at = ? "
+            "WHERE id = ? AND user_id = ? AND outcome = 'dnf'",
+            (day, read_id, user_id),
+        )
+
+
+def history(db, item_id: int) -> dict:
+    """The scope user's reads of one item, for `fragments/reading_status.html`.
+
+    Returns `{"reads": [...], "finished": n, "years": [...]}`:
+
+    - `reads` is every read, newest first by `LATEST_ORDER`, each as
+      `{id, outcome, started_at, ended_at}` with `outcome` None while open;
+    - `finished` counts the `finished` reads only. A DNF is listed, not
+      counted, and neither is an open read;
+    - `years` are the distinct years in which a finished read ended,
+      ascending. A finished read with no end date names no year.
+
+    The fragment is rendered by both `pages.item_detail` and
+    `items.set_reading_status`, and **both must pass this**: wiring only one
+    renderer leaves the history silently empty after an htmx status toggle.
+
+    Reads `user_reads_live`, so only the scope user's reads of a visible,
+    untrashed item; a connection with no user reads none. No LIMIT: the
+    count must be the true count, and reads per item are bounded by a
+    human's reading.
+    """
+    rows = db.execute(
+        "SELECT id, outcome, started_at, ended_at FROM user_reads_live "
+        f"WHERE item_id = ? ORDER BY {LATEST_ORDER}",
+        (item_id,),
+    ).fetchall()
+    reads = [dict(r) for r in rows]
+    finished = [r for r in reads if r["outcome"] == "finished"]
+    years = sorted({r["ended_at"][:4] for r in finished if r["ended_at"]})
+    return {"reads": reads, "finished": len(finished), "years": years}
+
+
+def fit_to_summary(db, user_id: int, item_id: int) -> None:
+    """Make `user_id`'s reads of `item_id` fit their summary. Never changes
+    the summary: the summary wins (R4).
+
+    For the merge (design § 7) and the archive import (§ 6), which both end
+    with a summary and a set of reads that may disagree:
+
+    - `reading` / `paused`: keep the open read with the lowest id (the
+      keeper's under a merge, whose rows were there first), delete any other,
+      and set its start to the summary's; with none, insert one.
+    - `read` / `dnf`: delete any open read. If a closed read already
+      projects the summary (`_summary_read`), rewrite no read: a merge then
+      keeps both users' histories' dates (codex-B3). Otherwise, if the
+      latest closed read has the matching outcome, set its dates to the
+      projection (a DNF's `ended_at` is left alone); otherwise insert a
+      closed read from the summary. The summary may then describe a read
+      older than the latest one (migration 119's corrected summaries, a
+      legacy archive); it is not re-projected (codex-B4).
+    - `want_to_read`, no status or no summary row: delete any open read.
+
+    Every read and write keys on the explicit `user_id` and `item_id`, on the
+    physical `user_reads` and `user_item_state`, never on the connection's
+    scope user. A merge may run with another user in scope, and the boot
+    merge with none, so the caller names whose reads these are.
+    """
+    status, started, finished = _summary(db, user_id, item_id)
+    opened = _open_reads(db, user_id, item_id)
+    if status in OPEN_STATUSES:
+        for extra in opened[1:]:
+            _delete_read(db, extra["id"])
+        if opened:
+            if opened[0]["started_at"] != started:
+                _set_read(db, opened[0]["id"], started_at=started)
+        else:
+            _insert_read(db, user_id, item_id, started, None, None)
+        return
+    for read in opened:
+        _delete_read(db, read["id"])
+    if status not in CLOSED_OUTCOMES:
+        return
+    if _summary_read(db, user_id, item_id, (status, started, finished)) is not None:
+        return
+    outcome = CLOSED_OUTCOMES[status]
+    latest = _latest_closed_read(db, user_id, item_id)
+    if latest is not None and latest["outcome"] == outcome:
+        if status == "read":
+            _set_read(db, latest["id"], started_at=started, ended_at=finished)
+        else:
+            _set_read(db, latest["id"], started_at=started)
+        return
+    _insert_read(db, user_id, item_id, started,
+                 finished if status == "read" else None, outcome)
+
+
+#: An archived read's outcome: open (None), or the two that close a read.
+ARCHIVED_OUTCOMES = (None, "finished", "dnf")
+
+
+def _archived_read(row: Mapping) -> tuple:
+    """One archive read row as `(started_at, ended_at, outcome, created_at)`.
+
+    Raises ValueError for an outcome that is not one of `ARCHIVED_OUTCOMES`,
+    a date that is neither text nor absent, or an end date on an open read.
+    A blank date is absent. A `created_at` that is not text is dropped, so
+    the row takes the database's local time, as an absent one does (codex-R4).
+    """
+    outcome = row.get("outcome")
+    if outcome not in ARCHIVED_OUTCOMES:
+        raise ValueError(f"unknown outcome {outcome!r}")
+    dates = []
+    for key in ("started_at", "ended_at"):
+        value = row.get(key)
+        if value is not None and not isinstance(value, str):
+            raise ValueError(f"{key} is not a date")
+        dates.append(value if value and value.strip() else None)
+    if outcome is None and dates[1] is not None:
+        raise ValueError("an open read has no end date")
+    created = row.get("created_at")
+    if not isinstance(created, str) or not created.strip():
+        created = None
+    return (*dates, outcome, created)
+
+
+def replace_closed_reads(db, user_id: int, item_id: int, rows: list, guard) -> None:
+    """Make an item the archive import just created carry the archive's
+    reads, exactly (design § 6, R7).
+
+    The import wrote the item's summary through the funnel, whose hook may
+    already have made a read from it. So: delete every closed read of the
+    item, delete the open read too when the archive carries one, insert
+    each row of `rows`, then `fit_to_summary`. Without the delete an
+    imported `read` item would carry its archived read twice.
+
+    Each row is inserted inside `with guard():`, which the importer makes a
+    savepoint that reports a bad row as one error and lets the rest attach
+    (G85). Physical rows keyed on the explicit user and item, as
+    `fit_to_summary`: a create that ends in Trash is trashed before this
+    runs, and the view would hide its reads.
+    """
+    live_user.require_live_user(db, user_id)
+    db.execute(
+        "DELETE FROM user_reads WHERE user_id = ? AND item_id = ? AND outcome IS NOT NULL",
+        (user_id, item_id),
+    )
+    if any(row.get("outcome") is None for row in rows):
+        for read in _open_reads(db, user_id, item_id):
+            _delete_read(db, read["id"])
+    for row in rows:
+        with guard():
+            started, ended, outcome, created = _archived_read(row)
+            db.execute(
+                "INSERT INTO user_reads (user_id, item_id, started_at, ended_at, outcome, "
+                f"created_at) VALUES (?, ?, ?, ?, ?, COALESCE(?, {LOCAL_NOW}))",
+                (user_id, item_id, started, ended, outcome, created),
+            )
+    fit_to_summary(db, user_id, item_id)
+
+
+def reparent(db, keep_id: int, other_id: int) -> None:
+    """Carry every user's reads of `other_id` onto `keep_id` (design § 7,
+    G208). Called from `item_merge.reparent_children` after `_reparent_state`,
+    because the reads are then fitted to the folded summary.
+
+    Where a user has an open read on both items the keeper's stays and the
+    other's is deleted (the open-read index allows one). Every read and write
+    is on the physical table: the "other" may be trashed, and the merge may
+    run with another member in scope (a web merge) or none (the boot merge in
+    `_retire_kids_book`). The users come from physical rows on both items,
+    never from the scope.
+    """
+    db.execute(
+        "DELETE FROM user_reads WHERE item_id = ? AND outcome IS NULL "
+        "AND user_id IN (SELECT user_id FROM user_reads "
+        "WHERE item_id = ? AND outcome IS NULL)",
+        (other_id, keep_id),
+    )
+    db.execute("UPDATE user_reads SET item_id = ? WHERE item_id = ?", (keep_id, other_id))
+    users = db.execute(
+        "SELECT user_id FROM user_item_state WHERE item_id = ? "
+        "UNION SELECT user_id FROM user_reads WHERE item_id = ?",
+        (keep_id, keep_id),
+    ).fetchall()
+    for row in users:
+        fit_to_summary(db, row["user_id"], keep_id)
+
+
+# --- The item page's history controls (T6) -----------------------------------
+#
+# Add a past read, edit a read's dates, delete a read: the three routes in
+# `app/routers/items_reads.py`. Each function re-checks its user first, so a
+# reader deleted since auth answers `UserGone` rather than a 404 or a foreign
+# key error (G209), and each finds the read through `user_reads_live`, so a
+# read id that is another member's, or on another item, is refused as unknown.
+# The caller holds the write lock and has already gated the item on
+# `items_live`; the caller also writes the summary back (`projected_summary`),
+# because this module must not import `item_write` at module top.
+
+#: The statuses whose summary is a projection of one read. A summary
+#: of `want_to_read` or none keeps closed reads as history and is never
+#: rewritten from them (codex-R5).
+PROJECTING = (*OPEN_STATUSES, *CLOSED_OUTCOMES)
+
+
+class OpenReadEnd(ValueError):
+    """An end date was given for an open read, which has none."""
+
+
+def _own_read(db, item_id: int, read_id: int):
+    """The scope user's read `read_id` of `item_id`, through the view, or None."""
+    return db.execute(
+        "SELECT id, started_at, ended_at, outcome FROM user_reads_live "
+        "WHERE id = ? AND item_id = ?",
+        (read_id, item_id),
+    ).fetchone()
+
+
+def owns_read(db, item_id: int, read_id: int) -> bool:
+    """Whether `read_id` is the scope user's read of `item_id`."""
+    return _own_read(db, item_id, read_id) is not None
+
+
+def latest(db, user_id: int, item_id: int) -> tuple | None:
+    """The user's latest read of the item as `(id, started_at, ended_at,
+    outcome)`, or None. A route compares it before and after a change to
+    know whether the summary may need to follow."""
+    row = _latest_read(db, user_id, item_id)
+    return tuple(row) if row is not None else None
+
+
+def add_read(db, user_id: int, item_id: int, started: str | None, ended: str | None) -> int:
+    """Add a past read: always a closed `finished` read (R6), with an end
+    date (the route refuses one without). Returns its id.
+
+    It sorts by `LATEST_ORDER` like any other read, so a dated past read
+    added behind an open read, or behind an undated read made today, is not
+    the latest one.
+    """
+    live_user.require_live_user(db, user_id)
+    return db.execute(
+        "INSERT INTO user_reads (user_id, item_id, started_at, ended_at, outcome, created_at) "
+        f"VALUES (?, ?, ?, ?, 'finished', {LOCAL_NOW}) RETURNING id",
+        (user_id, item_id, started, ended),
+    ).fetchone()[0]
+
+
+def edit_read(db, user_id: int, item_id: int, read_id: int,
+              started: str | None, ended: str | None) -> bool | None:
+    """Set one read's dates. None when the read is not the scope user's read
+    of this item. Raises `OpenReadEnd` for an end date on an open read,
+    before writing anything."""
+    live_user.require_live_user(db, user_id)
+    read = _own_read(db, item_id, read_id)
+    if read is None:
+        return None
+    if read["outcome"] is None:
+        if ended is not None:
+            raise OpenReadEnd(read_id)
+        _set_read(db, read_id, started_at=started)
+    else:
+        _set_read(db, read_id, started_at=started, ended_at=ended)
+    return True
+
+
+def delete_read(db, user_id: int, item_id: int, read_id: int) -> bool | None:
+    """Delete one read. None when it is not the scope user's read of this item."""
+    live_user.require_live_user(db, user_id)
+    if _own_read(db, item_id, read_id) is None:
+        return None
+    _delete_read(db, read_id)
+    return True
+
+
+def projected_summary(db, user_id: int, item_id: int) -> dict | None:
+    """The summary write that makes the user's summary the R3 projection of
+    their latest read again, or None when nothing must be written.
+
+    None when the summary already is that projection (step 0's test), and
+    None when the summary's status is not a projecting one: a cleared or
+    `want_to_read` summary keeps its closed reads as history, so deleting or
+    editing one of them must not bring `read` back (codex-R5).
+
+    Otherwise, by the latest read:
+
+    - none left: status and both dates cleared ("deleting the only read
+      clears the status", design § 4);
+    - open: its start, no finish, and the status kept when it is already
+      `paused` (a surviving open read stays Paused), else `reading`;
+    - `finished`: `read` with its dates;
+    - `dnf`: `dnf` with its start; `date_finished` is outside the
+      projection and is not named (G211).
+
+    Call it after the read change, so the latest read it projects is the new
+    one: an edited end date can move another read to the top.
+    """
+    summary = _summary(db, user_id, item_id)
+    status = summary[0]
+    if status not in PROJECTING:
+        return None
+    read = _latest_read(db, user_id, item_id)
+    if _projects(read, summary):
+        return None
+    if read is None:
+        return {"reading_status": None, "date_started": None, "date_finished": None}
+    if read["outcome"] is None:
+        return {"reading_status": status if status in OPEN_STATUSES else "reading",
+                "date_started": read["started_at"], "date_finished": None}
+    if read["outcome"] == "finished":
+        return {"reading_status": "read", "date_started": read["started_at"],
+                "date_finished": read["ended_at"]}
+    return {"reading_status": "dnf", "date_started": read["started_at"]}

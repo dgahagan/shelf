@@ -66,7 +66,7 @@ def _write_zip(path, entries, *, manifest=_MANIFEST, library=_LIBRARY):
 
 def _seed_full_library(db):
     """Seed one item exercising every derived/joined field the exporter
-    touches: location, tags, cover, series, reading_log, checkouts,
+    touches: location, tags, cover, series, reads, checkouts,
     valuation_history."""
     loc_id = _insert_location(db, name="Living Room")
     borrower_id = _insert_borrower(db, name="Alex")
@@ -113,10 +113,13 @@ def _seed_full_library(db):
         ("Dune Saga", "Epic sci-fi series", "manual", 0),
     )
 
+    # A closed read with no summary behind it: the import fits reads to the
+    # summary, and a NULL summary keeps closed reads as history. A read names
+    # a user, so a test with none seeds none.
     db.execute(
-        "INSERT INTO reading_log (item_id, status, date_started, notes, user_id) "
-        "VALUES (?, ?, ?, ?, (SELECT MIN(id) FROM users))",
-        (item_id, "reading", "2026-01-01", "started it"),
+        "INSERT INTO user_reads (user_id, item_id, started_at, ended_at, outcome) "
+        "SELECT MIN(id), ?, ?, ?, 'finished' FROM users HAVING MIN(id) IS NOT NULL",
+        (item_id, "2026-01-01", "2026-01-20"),
     )
 
     db.execute(
@@ -141,8 +144,8 @@ def _load_zip(content: bytes):
 
 class TestBuildArchive:
     def test_contract_shape(self, reader, db):
-        # The archive carries the exporting user's reading log (Households
-        # 2b, D10), so the export runs as the user the seed's log row names.
+        # The archive carries the exporting user's reads (Households 2b,
+        # D10), so the export runs as the user the seed's read names.
         _seed_full_library(db)
         path = build_archive(db)
         assert path.exists()
@@ -197,9 +200,10 @@ class TestBuildArchive:
         assert library["series"][0]["name"] == "Dune Saga"
         assert library["series"][0]["description"] == "Epic sci-fi series"
 
-        # reading_log / checkouts reference the archive-local item id
-        assert library["reading_log"][0]["item_id"] == item["id"]
-        assert library["reading_log"][0]["status"] == "reading"
+        # reads / checkouts reference the archive-local item id
+        assert library["reads"][0]["item_id"] == item["id"]
+        assert library["reads"][0]["outcome"] == "finished"
+        assert "reading_log" not in library
         assert library["checkouts"][0]["item_id"] == item["id"]
         assert library["checkouts"][0]["borrower"] == "Alex"
 
@@ -367,7 +371,7 @@ class TestBuildArchiveCarriesTrash:
 
     def test_trashed_item_exports_with_deleted_at_and_its_children(self, reader, db):
         """`_build_items`'s id_map is built from every row it reads, live or
-        trashed, so a trashed item's tags, reading log, checkout and copies
+        trashed, so a trashed item's tags, reads, checkout and copies
         follow it into the archive with no edit of their own."""
         item_id = _seed_full_library(db)
         assert item_write.trash_item(db, item_id) is True
@@ -381,7 +385,7 @@ class TestBuildArchiveCarriesTrash:
         assert item["deleted_at"] is not None
         assert item["tags"] == ["sci-fi"]
         assert item["copies"]
-        assert library["reading_log"][0]["item_id"] == item["id"]
+        assert library["reads"][0]["item_id"] == item["id"]
         assert library["checkouts"][0]["item_id"] == item["id"]
 
     def test_live_item_exports_deleted_at_none(self, db):
@@ -684,7 +688,7 @@ def _wipe_library(db):
     """Simulate moving to a fresh instance: clear every archive-covered
     table and the covers dir. users/settings/scan_log/etc. are out of scope
     for the archive format and are left alone."""
-    for table in ("item_tags", "checkouts", "reading_log", "valuation_history",
+    for table in ("item_tags", "checkouts", "user_reads", "valuation_history",
                   "items", "tags", "locations", "borrowers", "series_meta"):
         db.execute(f"DELETE FROM {table}")
     db.execute("COMMIT")
@@ -710,7 +714,7 @@ def _item_key(item: dict):
 def _normalize_library(library: dict) -> dict:
     """Make two library.json payloads comparable across an export -> import
     -> export round trip: archive-local ids are reassigned per run, so items
-    are keyed by their dedupe identity instead, and reading_log/checkouts
+    are keyed by their dedupe identity instead, and reads/checkouts
     reference that same key rather than a raw id. `cover` collapses to a
     presence flag — the round-trip test checks cover *bytes* separately.
 
@@ -742,7 +746,7 @@ def _normalize_library(library: dict) -> dict:
         "tags": sorted(library["tags"], key=lambda x: x["name"].casefold()),
         "borrowers": sorted(library["borrowers"], key=lambda x: x["name"].casefold()),
         "series": sorted(library["series"], key=lambda x: x["name"].casefold()),
-        "reading_log": remap(library["reading_log"]),
+        "reads": remap(library["reads"]),
         "checkouts": remap(library["checkouts"]),
         "valuation_history": sorted(
             library["valuation_history"], key=lambda x: json.dumps(x, sort_keys=True, default=str)
@@ -1071,10 +1075,10 @@ class TestArchiveBackwardsCompatibilityLanguage:
 
 
 class TestMergeSkipModeNonEmptyLibrary:
-    def test_dupe_skipped_history_and_cover_untouched(self, db, tmp_path):
+    def test_dupe_skipped_history_and_cover_untouched(self, reader, db, tmp_path):
         existing_id = _insert_item(db, title="Dune", authors="Frank Herbert", isbn="9780441013593")
-        db.execute("INSERT INTO reading_log (item_id, status, user_id) VALUES (?, ?, (SELECT MIN(id) FROM users))",
-                   (existing_id, "read"))
+        db.execute("INSERT INTO user_reads (item_id, outcome, user_id) VALUES (?, ?, (SELECT MIN(id) FROM users))",
+                   (existing_id, "finished"))
         borrower_id = _insert_borrower(db, name="Alex")
         db.execute("INSERT INTO checkouts (item_id, borrower_id) VALUES (?, ?)", (existing_id, borrower_id))
         config.COVERS_DIR.mkdir(parents=True, exist_ok=True)
@@ -1083,7 +1087,8 @@ class TestMergeSkipModeNonEmptyLibrary:
         db.execute("UPDATE items SET cover_path = ? WHERE id = ?", (f"covers/{existing_id}.jpg", existing_id))
         db.execute("COMMIT")
 
-        reading_log_count = db.execute("SELECT COUNT(*) c FROM reading_log").fetchone()["c"]
+        reads_count = db.execute("SELECT COUNT(*) c FROM user_reads").fetchone()["c"]
+        assert reads_count == 1
         checkouts_count = db.execute("SELECT COUNT(*) c FROM checkouts").fetchone()["c"]
         original_cover_bytes = cover_path.read_bytes()
 
@@ -1109,7 +1114,7 @@ class TestMergeSkipModeNonEmptyLibrary:
         assert row["notes"] is None
         assert row["cover_path"] == f"covers/{existing_id}.jpg"
         assert cover_path.read_bytes() == original_cover_bytes
-        assert db.execute("SELECT COUNT(*) c FROM reading_log").fetchone()["c"] == reading_log_count
+        assert db.execute("SELECT COUNT(*) c FROM user_reads").fetchone()["c"] == reads_count
         assert db.execute("SELECT COUNT(*) c FROM checkouts").fetchone()["c"] == checkouts_count
         assert db.execute("SELECT COUNT(*) c FROM items").fetchone()["c"] == 1
 
@@ -1397,7 +1402,7 @@ class TestImportArchiveEndpoint:
 
 _LIBRARY_TABLES = (
     "items", "item_tags", "locations", "tags", "borrowers", "series_meta",
-    "reading_log", "checkouts", "valuation_history",
+    "user_reads", "checkouts", "valuation_history",
 )
 
 
@@ -1448,7 +1453,7 @@ class TestPlanPurity:
             "tags": [{"name": "unreferenced-tag"}],
             "borrowers": [{"name": "Brand New Borrower"}],
             "series": [{"name": "Brand New Series", "description": "x"}],
-            "reading_log": [{"item_id": 2, "status": "read"}],
+            "reads": [{"item_id": 2, "outcome": "finished"}],
             "checkouts": [{"item_id": 2, "borrower": "Brand New Borrower"}],
             "valuation_history": [{"total_value": 99, "priced_count": 5}],
         }
@@ -1893,8 +1898,8 @@ class TestApplyPlanSelection:
                 {"id": 2, "title": "Brand New", "isbn": "9780000000309",
                  "media_type": "book", "cover": "covers/2.jpg"},
             ],
-            "reading_log": [{"item_id": 2, "status": "read"},
-                            {"item_id": 2, "status": "reading"}],
+            "reads": [{"item_id": 2, "outcome": "finished", "ended_at": "2020-01-01"},
+                      {"item_id": 2, "outcome": "finished"}],
             "checkouts": [{"item_id": 2, "borrower": "Sam"}],
             "valuation_history": [{"total_value": 99, "priced_count": 5}],
         }
@@ -1905,7 +1910,7 @@ class TestApplyPlanSelection:
         return item_id
 
     def test_everything_selected_is_the_full_merge(self, reader, db, tmp_path):
-        # `reader` before `db`: the log rows land on the importer, and an
+        # `reader` before `db`: the reads land on the importer, and an
         # import with no user in scope refuses them (diff review gemini m3).
         self._seed_match(db)
         path = _zip_for(tmp_path, self._mixed_library(), [("covers/2.jpg", _JPEG)])
@@ -1917,11 +1922,11 @@ class TestApplyPlanSelection:
         assert report["deselected"] == {"creates": 0, "updates": 0, "covers": 0,
                                         "reading_log": 0, "checkouts": 0,
                                         "valuation_history": 0}
-        assert db.execute("SELECT COUNT(*) c FROM reading_log").fetchone()["c"] == 2
+        assert db.execute("SELECT COUNT(*) c FROM user_reads").fetchone()["c"] == 2
         assert db.execute("SELECT COUNT(*) c FROM checkouts").fetchone()["c"] == 1
         assert db.execute("SELECT COUNT(*) c FROM valuation_history").fetchone()["c"] == 1
 
-    def test_reading_log_deselected_leaves_items_but_no_rows(self, db, tmp_path):
+    def test_reads_deselected_leave_items_but_no_archived_reads(self, db, tmp_path):
         self._seed_match(db)
         path = _zip_for(tmp_path, self._mixed_library(), [("covers/2.jpg", _JPEG)])
         _plan, report = _plan_and_apply(db, path, mode="update",
@@ -1930,7 +1935,7 @@ class TestApplyPlanSelection:
 
         assert report["imported"] == 1
         assert report["deselected"]["reading_log"] == 2
-        assert db.execute("SELECT COUNT(*) c FROM reading_log").fetchone()["c"] == 0
+        assert db.execute("SELECT COUNT(*) c FROM user_reads").fetchone()["c"] == 0
         assert db.execute(
             "SELECT COUNT(*) c FROM items WHERE title = 'Brand New'"
         ).fetchone()["c"] == 1
@@ -1948,10 +1953,10 @@ class TestApplyPlanSelection:
         assert db.execute("SELECT COUNT(*) c FROM items").fetchone()["c"] == 1
         assert db.execute("SELECT publisher FROM items WHERE id = ?",
                           (existing_id,)).fetchone()["publisher"] == "Updated Press"
-        # reading_log/checkouts hang off created items, so nothing lands and
+        # reads/checkouts hang off created items, so nothing lands and
         # nothing is blamed on their own toggles.
         assert report["deselected"]["reading_log"] == 0
-        assert db.execute("SELECT COUNT(*) c FROM reading_log").fetchone()["c"] == 0
+        assert db.execute("SELECT COUNT(*) c FROM user_reads").fetchone()["c"] == 0
 
     def test_updates_deselected_applies_creates_only(self, db, tmp_path):
         existing_id = self._seed_match(db)
@@ -2351,7 +2356,7 @@ class TestApplyEndpoint:
 
         with get_db() as check_db:
             assert check_db.execute("SELECT COUNT(*) c FROM items").fetchone()["c"] == 1
-            assert check_db.execute("SELECT COUNT(*) c FROM reading_log").fetchone()["c"] == 0
+            assert check_db.execute("SELECT COUNT(*) c FROM user_reads").fetchone()["c"] == 0
 
         # The staged pair is consumed on a successful apply too.
         assert _staged_files() == []
@@ -3640,7 +3645,7 @@ _KEPT_COPY_GONE_AT = "2026-02-02 02:02:02"
 
 
 def _seed_library_with_trash(db):
-    """A trashed item with tags, a reading log, an open loan and two copies —
+    """A trashed item with tags, a read, an open loan and two copies —
     one of them individually trashed before the item was — plus a live item
     with one trashed copy. Every stamp is explicit so the round trip can
     compare them exactly."""
@@ -3653,8 +3658,8 @@ def _seed_library_with_trash(db):
     item_copies.add_copy(db, gone)
     second = item_copies.add_copy(db, gone)
     tags_svc.attach_tags(db, gone, ["Signed"])
-    db.execute("INSERT INTO reading_log (item_id, status, user_id) VALUES (?, 'read', (SELECT MIN(id) FROM users))",
-               (gone,))
+    db.execute("INSERT INTO user_reads (item_id, outcome, user_id) "
+               "SELECT ?, 'finished', MIN(id) FROM users HAVING MIN(id) IS NOT NULL", (gone,))
     db.execute("INSERT INTO checkouts (item_id, borrower_id) VALUES (?, ?)", (gone, bea))
 
     kept = _insert_item(db, title="Kept", isbn="9780000000125",
@@ -3707,7 +3712,7 @@ class TestTrashRoundTripsIntoAFreshInstall:
             "SELECT COUNT(*) AS n FROM copies_live WHERE item_id = ?", (gone_id,)
         ).fetchone()["n"] == 0
         # Newly created, so its history came with it.
-        for table in ("reading_log", "checkouts"):
+        for table in ("user_reads", "checkouts"):
             assert db.execute(
                 f"SELECT COUNT(*) AS n FROM {table} WHERE item_id = ?", (gone_id,)
             ).fetchone()["n"] == 1
@@ -4235,7 +4240,7 @@ class TestManifestNamesLibrary:
         exported = manifest["counts"]["items"]
         assert exported >= 1
         with household.household_scope(None), get_db() as conn:
-            for table in ("checkouts", "reading_log", "item_tags", "item_copies",
+            for table in ("checkouts", "user_reads", "item_tags", "item_copies",
                           "valuation_history", "items", "locations", "tags",
                           "borrowers", "series_meta"):
                 conn.execute(f"DELETE FROM {table}")
@@ -4248,3 +4253,199 @@ class TestManifestNamesLibrary:
                 "SELECT authors, isbn FROM items_live WHERE title = 'Dune'").fetchone()
         assert row is not None
         assert (row["authors"], row["isbn"]) == ("Frank Herbert", "9780441013593")
+
+
+# ---------------------------------------------------------------------------
+# Reading life, part 3a (T8): the archive carries reads (design § 6, R7)
+# ---------------------------------------------------------------------------
+
+def _reads_of(db, item_id):
+    """Every read of the item, physical, oldest row first."""
+    return [tuple(r) for r in db.execute(
+        "SELECT started_at, ended_at, outcome, created_at FROM user_reads "
+        "WHERE item_id = ? ORDER BY id", (item_id,))]
+
+
+def _only_item(db, title):
+    return db.execute("SELECT id FROM items WHERE title = ?", (title,)).fetchone()["id"]
+
+
+def _apply(db, tmp_path, library, **kw):
+    _plan, report = _plan_and_apply(db, _zip_for(tmp_path, library), **kw)
+    db.execute("COMMIT")
+    return report
+
+
+class TestArchiveCarriesReads:
+    def test_reads_round_trip_exactly_onto_a_created_item(self, reader, db):
+        """A finished read, a DNF with the day it stopped, an undated read
+        and the open read leave and come back as they were, outcome, dates
+        and `created_at` included."""
+        item = _insert_item(db, title="Round", isbn="9780000000125")
+        db.execute(
+            "INSERT INTO user_item_state (user_id, item_id, reading_status, date_started) "
+            "VALUES (?, ?, 'reading', '2024-06-01')", (reader["id"], item))
+        seeded = [
+            ("2019-01-01", "2019-02-01", "finished", "2019-02-01 09:00:00"),
+            ("2020-01-01", "2020-03-01", "dnf", "2020-03-01 09:00:00"),
+            (None, None, "finished", "2018-05-05 00:00:00"),
+            ("2024-06-01", None, None, "2024-06-01 09:00:00"),
+        ]
+        for started, ended, outcome, created in seeded:
+            db.execute(
+                "INSERT INTO user_reads (user_id, item_id, started_at, ended_at, outcome, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?)", (reader["id"], item, started, ended, outcome, created))
+        db.execute("COMMIT")
+
+        path = build_archive(db)
+        with zipfile.ZipFile(path) as zf:
+            library = json.loads(zf.read("library.json"))
+            manifest = json.loads(zf.read("manifest.json"))
+        assert "reading_log" not in library and "reading_log" not in manifest["counts"]
+        assert manifest["counts"]["reads"] == 4
+        assert [(r["started_at"], r["ended_at"], r["outcome"], r["created_at"])
+                for r in library["reads"]] == seeded
+
+        _wipe_library(db)
+        with read_archive(path) as ar:
+            report = merge_archive(db, ar, mode="skip")
+        db.execute("COMMIT")
+        path.unlink()
+
+        assert report["errors"] == [] and report["imported"] == 1
+        assert _reads_of(db, _only_item(db, "Round")) == seeded
+
+    def test_an_imported_read_item_has_its_one_read_not_two(self, reader, db, tmp_path):
+        """Design § 6: the funnel made a read from the imported `read`
+        status; the archive's read replaces it rather than joining it."""
+        report = _apply(db, tmp_path, {
+            "items": [{"id": 1, "title": "Once", "isbn": "9780000000125", "media_type": "book",
+                       "reading_status": "read", "date_started": "2021-01-01",
+                       "date_finished": "2021-02-01"}],
+            "reads": [{"item_id": 1, "outcome": "finished", "started_at": "2021-01-01",
+                       "ended_at": "2021-02-01", "created_at": "2021-02-01 08:00:00"}],
+        })
+        assert report["errors"] == []
+        assert _reads_of(db, _only_item(db, "Once")) == [
+            ("2021-01-01", "2021-02-01", "finished", "2021-02-01 08:00:00")]
+
+    def test_a_legacy_reading_archive_keeps_its_open_read_beside_two_finishes(
+            self, reader, db, tmp_path):
+        """R7: a legacy `reading_log` row is a finished read, and the funnel's
+        open read for a `reading` status stays: two finished plus one open."""
+        report = _apply(db, tmp_path, {
+            "items": [{"id": 1, "title": "Again", "isbn": "9780000000125", "media_type": "book",
+                       "reading_status": "reading", "date_started": "2024-03-03"}],
+            "reading_log": [
+                {"item_id": 1, "status": "read", "date_started": "2019-01-01",
+                 "date_finished": "2019-02-02", "notes": None, "created_at": "2019-02-02 10:00:00"},
+                {"item_id": 1, "status": "read", "date_started": None,
+                 "date_finished": None, "notes": None, "created_at": "2020-05-05 10:00:00"},
+            ],
+        })
+        assert report["errors"] == []
+        reads = _reads_of(db, _only_item(db, "Again"))
+        assert [r[:3] for r in reads if r[2] == "finished"] == [
+            ("2019-01-01", "2019-02-02", "finished"), (None, None, "finished")]
+        assert [r[:3] for r in reads if r[2] is None] == [("2024-03-03", None, None)]
+        assert len(reads) == 3
+
+    def test_legacy_archive_rewrites_history(self, reader, db, tmp_path):
+        """codex-B4, owner's option A: a legacy `read` summary corrected to a
+        finish older than another log row wins. The latest log row takes the
+        corrected dates; the other keeps its own; the summary stays as
+        archived. A later summary date edit moves the corrected read only."""
+        from app.services import item_write
+        report = _apply(db, tmp_path, {
+            "items": [{"id": 1, "title": "Backdated", "isbn": "9780000000125",
+                       "media_type": "book", "reading_status": "read",
+                       "date_started": "2023-01-01", "date_finished": "2023-01-10"}],
+            "reading_log": [
+                {"item_id": 1, "status": "read", "date_started": "2024-01-01",
+                 "date_finished": "2024-01-10", "notes": None,
+                 "created_at": "2024-01-10 09:00:00"},
+                {"item_id": 1, "status": "read", "date_started": "2025-01-01",
+                 "date_finished": "2025-01-10", "notes": None,
+                 "created_at": "2025-01-10 09:00:00"},
+            ],
+        })
+        assert report["errors"] == []
+        item = _only_item(db, "Backdated")
+
+        def summary():
+            return tuple(db.execute(
+                "SELECT reading_status, date_started, date_finished FROM user_item_state "
+                "WHERE user_id = ? AND item_id = ?", (reader["id"], item)).fetchone())
+
+        assert summary() == ("read", "2023-01-01", "2023-01-10")
+        assert _reads_of(db, item) == [
+            ("2024-01-01", "2024-01-10", "finished", "2024-01-10 09:00:00"),
+            ("2023-01-01", "2023-01-10", "finished", "2025-01-10 09:00:00")]
+        item_write.update_item_fields(db, item, {"date_finished": "2023-01-12"})
+        assert summary() == ("read", "2023-01-01", "2023-01-12")
+        assert [r[:3] for r in _reads_of(db, item)] == [
+            ("2024-01-01", "2024-01-10", "finished"),
+            ("2023-01-01", "2023-01-12", "finished")]
+
+    def test_non_empty_reads_win_over_a_legacy_reading_log(self, reader, db, tmp_path):
+        """R7 / G87: an archive carrying both keys is read from `reads`, in
+        the preview count and in the apply."""
+        library = {
+            "items": [{"id": 1, "title": "Both", "isbn": "9780000000125", "media_type": "book"}],
+            "reads": [{"item_id": 1, "outcome": "dnf", "created_at": "2022-02-02 02:02:02"}],
+            "reading_log": [{"item_id": 1, "status": "read", "created_at": "2011-01-01 01:01:01"},
+                            {"item_id": 1, "status": "read", "created_at": "2012-01-01 01:01:01"}],
+        }
+        assert _plan(db, tmp_path, library, name="p.zip")["summary"]["reading_log"] == 1
+        report = _apply(db, tmp_path, library)
+        assert report["errors"] == []
+        assert _reads_of(db, _only_item(db, "Both")) == [
+            (None, None, "dnf", "2022-02-02 02:02:02")]
+
+    def test_a_matched_item_takes_no_archived_read_only_its_summarys(self, reader, db, tmp_path):
+        """G27, codex-R10: an update writes the archive's status to the
+        importer's summary through the funnel, which makes that status's
+        read; the archive's own read rows do not attach."""
+        existing = _insert_item(db, title="Matched", isbn="9780000000125")
+        db.execute("COMMIT")
+        report = _apply(db, tmp_path, {
+            "items": [{"id": 1, "title": "Matched", "isbn": "9780000000125", "media_type": "book",
+                       "reading_status": "read", "date_finished": "2023-03-03"}],
+            "reads": [{"item_id": 1, "outcome": "finished", "ended_at": "2001-01-01",
+                       "created_at": "2001-01-01 00:00:00"}],
+        }, mode="update")
+        assert report["updated"] == 1 and report["errors"] == []
+        reads = _reads_of(db, existing)
+        assert [r[:3] for r in reads] == [(None, "2023-03-03", "finished")]
+        assert reads[0][3] != "2001-01-01 00:00:00"
+
+    def test_deselected_reads_attach_no_archived_read_only_the_summarys(
+            self, reader, db, tmp_path):
+        """codex-R10: with the reads toggle off, the created item's summary
+        still has its one read; the archive's rows are counted, not landed."""
+        report = _apply(db, tmp_path, {
+            "items": [{"id": 1, "title": "Skipped Reads", "isbn": "9780000000125",
+                       "media_type": "book", "reading_status": "read",
+                       "date_finished": "2023-03-03"}],
+            "reads": [{"item_id": 1, "outcome": "finished", "ended_at": "2001-01-01",
+                       "created_at": "2001-01-01 00:00:00"},
+                      {"item_id": 1, "outcome": "dnf"}],
+        }, selection={"reading_log": False})
+        assert report["imported"] == 1 and report["deselected"]["reading_log"] == 2
+        reads = _reads_of(db, _only_item(db, "Skipped Reads"))
+        assert [r[:3] for r in reads] == [(None, "2023-03-03", "finished")]
+        assert reads[0][3] != "2001-01-01 00:00:00"
+
+    def test_a_create_that_lands_in_trash_takes_its_reads_exactly(self, reader, db, tmp_path):
+        """codex-R10: the create is trashed before the history pass, so its
+        reads are replaced and fitted on the physical rows the view hides."""
+        report = _apply(db, tmp_path, {
+            "items": [{"id": 1, "title": "Binned", "isbn": "9780000000125", "media_type": "book",
+                       "deleted_at": "2025-05-05 05:05:05", "reading_status": "read",
+                       "date_started": "2022-01-01", "date_finished": "2022-02-02"}],
+            "reads": [{"item_id": 1, "outcome": "finished", "started_at": "2022-01-01",
+                       "ended_at": "2022-02-02", "created_at": "2022-02-02 12:00:00"}],
+        })
+        assert report["trashed"] == 1 and report["errors"] == []
+        assert _reads_of(db, _only_item(db, "Binned")) == [
+            ("2022-01-01", "2022-02-02", "finished", "2022-02-02 12:00:00")]

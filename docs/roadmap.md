@@ -91,8 +91,9 @@ Library, and thinner otherwise.
 **In progress.** Ratings are in: each member gives their own half-star
 rating, and imports from Goodreads, StoryGraph, LibraryThing and Hardcover
 fill a missing one. Paused and did-not-finish states are in too, synced
-with Hardcover. Still planned: re-reads, a reading journal, yearly goals
-and an Up Next list.
+with Hardcover. Re-reads are in: each read is kept with its own dates, and
+the item page lists, edits and adds them. Still planned: a reading journal,
+yearly goals and an Up Next list.
 
 ## Alerts and discovery
 
@@ -113,11 +114,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.118.0](https://github.com/dgahagan/shelf/releases/tag/v0.118.0) | **TV seasons and series on DVD and Blu-ray.** A box whose title names a season files as that season, title search lists TV series with their seasons, and Shelf no longer files details from a TMDb answer about a different title. |
 | [0.117.0](https://github.com/dgahagan/shelf/releases/tag/v0.117.0) | **Switch Hardcover accounts safely.** Your Hardcover links now belong to one account: switching drops the old links and re-links each book from the new library, and a push adopts a book already there instead of adding it twice. |
 | [0.116.0](https://github.com/dgahagan/shelf/releases/tag/v0.116.0) | **Paused and Did not finish reading states.** Set a book aside or give up on it, and it leaves your in-progress strip without counting as finished. Hardcover's Paused and Did Not Finish now sync exactly. |
 | [0.115.1](https://github.com/dgahagan/shelf/releases/tag/v0.115.1) | **The `/` shortcut focuses the search box on desktop Browse.** It used to pick the hidden phone-sized copy, so nothing happened. |
 | [0.115.0](https://github.com/dgahagan/shelf/releases/tag/v0.115.0) | **Gift mode: chosen viewers claim wishlist presents in secret.** An owner ticks a viewer on the Sharing page; that viewer gets a Gift ideas tab, claims what they will buy and sees other gifters' claims. The household never sees a claim. |
-| [0.114.0](https://github.com/dgahagan/shelf/releases/tag/v0.114.0) | **Store Mode names your other libraries on a miss, even offline.** A book another of your libraries owns reads *Also in* and that library's name in a shop with no signal; only ISBNs and library names are cached, never titles. |
 ---
 
 ## Suggesting something

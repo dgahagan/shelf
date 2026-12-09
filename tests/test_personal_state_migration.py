@@ -5,6 +5,11 @@ The legacy fixture is a v94 database (14a shipped): `SCHEMA`, every entry up
 to 94, and the bootstrap tables as they stood then — `bootstrap_sql_before(94)`
 strips the two new columns itself, and `_before_95` strips the two new CREATEs
 and the new index (G98, G109). It is upgraded by `init_db()`.
+
+Every upgrade here stops short of migration 119, which moves `reading_log`
+into `user_reads` and drops it (`tests/test_retire_reading_log_migration.py`):
+these tests are about 95-100 and read `reading_log` after the upgrade. A fresh
+install compared with them is built from the bootstrap as it stood before 119.
 """
 
 import re
@@ -18,6 +23,7 @@ from app.database import MIGRATIONS, SCHEMA, init_db
 from tests.conftest import _insert_item, bootstrap_sql_before, replay_entry
 
 LAST = 94
+RETIRE = 119
 NEW_TABLES = ("user_item_state", "user_settings")
 NEW_COLUMNS = (("reading_log", "user_id"), ("checkouts", "lent_by"))
 
@@ -74,11 +80,18 @@ def _point_at(monkeypatch, path):
     monkeypatch.setattr(database, "DATABASE_PATH", path)
 
 
+def _short_of_retirement(monkeypatch):
+    """Every entry but 119, so `reading_log` survives the upgrade."""
+    monkeypatch.setattr(database, "MIGRATIONS",
+                        tuple(m for m in MIGRATIONS if m[0] != RETIRE))
+
+
 @pytest.fixture
 def v94(tmp_path, monkeypatch):
     path = tmp_path / "v94.db"
     conn = _build_v94(path)
     _point_at(monkeypatch, path)
+    _short_of_retirement(monkeypatch)
     return conn, path
 
 
@@ -138,9 +151,17 @@ def test_fresh_and_upgraded_have_the_same_shape(v94, tmp_path, monkeypatch):
     up = sqlite3.connect(path)
     fresh_path = tmp_path / "fresh.db"
     _point_at(monkeypatch, fresh_path)
+    # 119's copy edit reversed by hand: `bootstrap_sql_before` reads the
+    # capped MIGRATIONS, which no longer hold the step that carries it.
+    before_119 = database.MIGRATION_TABLES.replace(
+        database.READING_LOG_RETIRED, database.READING_LOG_CREATE)
+    monkeypatch.setattr(database, "MIGRATION_TABLES", before_119)
+    monkeypatch.setattr(database, "_MIGRATION_TABLE_NAMES", frozenset(
+        re.findall(r"CREATE TABLE IF NOT EXISTS (\w+)", before_119)))
     init_db()
     fresh = sqlite3.connect(fresh_path)
     for table in (*NEW_TABLES, "reading_log", "checkouts"):
+        assert _cols(up, table), table
         assert _cols(fresh, table) == _cols(up, table), table
         assert _fks(fresh, table) == _fks(up, table), table
     index = "SELECT sql FROM sqlite_master WHERE name = 'idx_user_item_state_item'"
@@ -188,13 +209,13 @@ def test_deleting_a_user_removes_their_rows_and_unsets_their_loans(db):
         _state(db, uid, item)
         db.execute("INSERT INTO user_settings (user_id, key, value) VALUES (?, 'notify_url', 'x')",
                    (uid,))
-        db.execute("INSERT INTO reading_log (item_id, status, user_id) VALUES (?, 'read', ?)",
-                   (item, uid))
+        db.execute("INSERT INTO user_reads (user_id, item_id, outcome) VALUES (?, ?, 'finished')",
+                   (uid, item))
     loan = _loan(db, item, ann)
 
     db.execute("DELETE FROM users WHERE id = ?", (ann,))
 
-    for table in ("user_item_state", "user_settings", "reading_log"):
+    for table in ("user_item_state", "user_settings", "user_reads"):
         assert _count(db, f"SELECT COUNT(*) FROM {table} WHERE user_id = ?", ann) == 0, table
         assert _count(db, f"SELECT COUNT(*) FROM {table} WHERE user_id = ?", bob) == 1, table
     row = db.execute("SELECT lent_by FROM checkouts WHERE id = ?", (loan,)).fetchone()
@@ -430,7 +451,8 @@ def test_a_fresh_install_runs_both_copies_as_no_ops(tmp_path, monkeypatch):
     applied = {r[0] for r in fresh.execute("SELECT version FROM schema_version")}
     assert {99, 100} <= applied
     assert fresh.execute("SELECT COUNT(*) FROM user_item_state").fetchone()[0] == 0
-    assert fresh.execute("SELECT COUNT(*) FROM reading_log").fetchone()[0] == 0
+    # A fresh install never has the log: migration 119 retired it.
+    assert "reading_log" not in _names(fresh)
 
 
 def test_an_orphan_membership_gets_nothing_and_does_not_stop_the_boot(v94):

@@ -283,7 +283,7 @@ def test_marking_an_item_read_as_a_deleted_viewer_answers_401_and_writes_nothing
     resp = client.post(f"/api/items/{book}/reading-status", data={"status": "read"},
                        follow_redirects=False)
     _assert_expired_api(resp)
-    assert _count("reading_log") == 0
+    assert _count("user_reads") == 0
     assert _count("user_item_state") == 0
     assert _rows("items", "id = ?", (book,)) == [before]
     assert _gone(viewer)
@@ -349,7 +349,7 @@ def test_an_archive_import_by_a_deleted_owner_answers_401_and_imports_nothing(
             {"id": 2, "title": "Personal archive row", "media_type": "book",
              "isbn": "9780000000309", "rating": 8},
         ],
-        "reading_log": [{"item_id": 1, "status": "read"}],
+        "reads": [{"item_id": 1, "outcome": "finished"}],
     }).read_bytes()
     form = {"mode": "skip"}
     if staged:
@@ -365,6 +365,6 @@ def test_an_archive_import_by_a_deleted_owner_answers_401_and_imports_nothing(
 
     _assert_expired_api(resp)
     assert _count("items") == items_before
-    assert _count("reading_log") == 0
+    assert _count("user_reads") == 0
     assert _count("user_item_state") == 0
     assert _gone(owner)

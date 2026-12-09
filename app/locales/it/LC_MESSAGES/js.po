@@ -408,13 +408,13 @@ msgstr "{count} persone nuove per i prestiti"
 
 #: static/js/components-settings.js:716
 #, python-brace-format
-msgid "{count} reading-log entry"
-msgstr "{count} voce del registro di lettura"
+msgid "{count} read"
+msgstr ""
 
 #: static/js/components-settings.js:716
 #, python-brace-format
-msgid "{count} reading-log entries"
-msgstr "{count} voci del registro di lettura"
+msgid "{count} reads"
+msgstr ""
 
 #: static/js/components-settings.js:717
 #, python-brace-format
@@ -507,13 +507,13 @@ msgstr "{count} copertine non installate (deselezionate)"
 
 #: static/js/components-settings.js:769
 #, python-brace-format
-msgid "Reading log: {count} row not imported (deselected)"
-msgstr "Registro di lettura: {count} riga non importata (deselezionata)"
+msgid "{count} read not imported (deselected)"
+msgstr ""
 
 #: static/js/components-settings.js:769
 #, python-brace-format
-msgid "Reading log: {count} rows not imported (deselected)"
-msgstr "Registro di lettura: {count} righe non importate (deselezionate)"
+msgid "{count} reads not imported (deselected)"
+msgstr ""
 
 #: static/js/components-settings.js:770
 #, python-brace-format

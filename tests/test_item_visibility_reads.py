@@ -209,7 +209,7 @@ def test_a_viewers_reading_status_on_a_private_item_is_404_and_writes_nothing(
         "SELECT COUNT(*) FROM user_item_state WHERE item_id = ?", (pair["hidden"],)
     ).fetchone()[0] == 0
     assert db.execute(
-        "SELECT COUNT(*) FROM reading_log WHERE item_id = ?", (pair["hidden"],)
+        "SELECT COUNT(*) FROM user_reads WHERE item_id = ?", (pair["hidden"],)
     ).fetchone()[0] == 0
 
 

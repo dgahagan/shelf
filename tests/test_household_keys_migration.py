@@ -137,8 +137,12 @@ def _sequences(conn, tables):
         f"SELECT name, seq FROM sqlite_sequence WHERE name IN ({', '.join('?' for _ in tables)})", tuple(tables)))
 
 
-def test_the_upgrade_keeps_every_row_index_and_referrer(legacy):
+def test_the_upgrade_keeps_every_row_index_and_referrer(legacy, monkeypatch):
     conn, referrers = legacy
+    # Short of migration 119, which moves reading_log (a cascade child of
+    # items, so a witness here) into user_reads and drops it.
+    monkeypatch.setattr(database, "MIGRATIONS",
+                        tuple(m for m in database.MIGRATIONS if m[0] != 119))
     # item_authors is a derived index the boot rebuilds from items.authors
     # (author_index.rebuild_all), not data the migration carries.
     tables = list(dict.fromkeys([*KEY_SPECS, *(t for t in referrers if t != "item_authors")]))

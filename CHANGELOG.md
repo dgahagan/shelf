@@ -6,14 +6,73 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.119.0] - 2026-12-09
+
+Shelf kept one reading status per item. When you finished a book a second
+time, the new dates replaced the first read's, and the history Shelf did
+keep was a log you could not see or change. Each time you read an item is
+now a read of its own. The item page lists every read with its dates, and
+you can add, correct and delete them. This release also carries two
+live-scope fixes from [@sudo-rpaisley](https://github.com/sudo-rpaisley)
+and a Chinese (Simplified) translation update from
+[@litong5969](https://github.com/litong5969).
+
+### Added
+
+- **Every read is kept.** On a finished item, the in-progress button reads
+  **Read again** (Watch again, Play again). It starts a new read with today
+  as its start, and the earlier read keeps its own dates.
+- **The item page shows your reading history.** Under the status, a heading
+  counts your finished reads and the years you finished them (*Read 2
+  times · 2019, 2024*). Open it to see every read, newest first, including
+  reads you did not finish. Each member of a library sees only their own
+  reads.
+- **You can correct the history.** Edit a read's start and end dates,
+  delete a read, or add a past read with **Add a past read**. A past read
+  needs an end date, and it is always a finished one. The form is there
+  even on an item with no reads yet.
+- **Did not finish records the day you stopped** on that read, in the
+  history. It is not a finish date, so the dates under the status do not
+  change, and the history does not count it as a finished read.
+- **The portable archive carries reads.** An export includes every read. An
+  archive made by an earlier Shelf still imports, and its reading-log
+  entries become finished reads.
+
+### Changed
+
+- **The first start after upgrading moves your reading log into reads.**
+  Each logged entry becomes a finished read, kept by the person who logged
+  it. An item with a status but no logged entry gets one read from its
+  status and dates. Entries that name no person are not carried. See
+  [Upgrading](docs/upgrading-and-backups.md).
+- **The status you set wins over the history.** If you finish a read with
+  an end date earlier than another read's, the status keeps the dates you
+  gave, and later edits to those dates change that read, not the newer one.
+  When you edit or delete a read in the history, the status follows the
+  latest read: deleting a re-read brings back the earlier read's dates, and
+  deleting the only read clears the status.
+- **Pressing a lit status button changes nothing.** Pressing **Read** on a
+  book you have read keeps its dates, and so does a Quick Rate rescan of a
+  finished item. An earlier Shelf restamped them.
+- **Merging two records keeps both records' reads** for every member, on
+  the record that is kept.
+
 ### Fixed
 
-- **Related media stays within the items you can see.** A trashed item or an
-  item in another library can no longer connect two items through the related
-  group, nor can a private item hidden from you. Links are retained, so
-  restoring a trashed intermediary restores its relationships.
-- **Cover selection checks the item before downloading.** Missing, trashed and
-  out-of-library targets are refused before fetching or replacing cover bytes.
+- **Related media stays within the items you can see.** A trashed item, an
+  item in another library or a private item hidden from you can no longer
+  connect two items through the related group. The links are kept, so
+  restoring a trashed item restores its connections. Contributed by
+  [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#289](https://github.com/dgahagan/shelf/pull/289)
+- **Choosing a cover checks the item first.** A missing, trashed or
+  out-of-library item is refused before any cover is downloaded or
+  replaced. Contributed by
+  [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#289](https://github.com/dgahagan/shelf/pull/289)
+- **Chinese (Simplified) covers the strings added since 0.99.0.**
+  Contributed by [@litong5969](https://github.com/litong5969) in
+  [#293](https://github.com/dgahagan/shelf/pull/293)
 
 ## [0.118.0] - 2026-12-08
 
@@ -7959,6 +8018,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.119.0]: https://github.com/dgahagan/shelf/releases/tag/v0.119.0
 [0.118.0]: https://github.com/dgahagan/shelf/releases/tag/v0.118.0
 [0.117.0]: https://github.com/dgahagan/shelf/releases/tag/v0.117.0
 [0.116.1]: https://github.com/dgahagan/shelf/releases/tag/v0.116.1

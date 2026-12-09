@@ -13,13 +13,14 @@ were"; this is that split.
 
 from app import i18n
 from app import features
-from app import live_user
+from app import household, live_user
 from app.config import status_labels
 from app.database import get_db
 from app.routers import items_common
 from app.services import audits
 from app.services import barcode_resolve
 from app.services import item_copies
+from app.services import reading
 from app.services.item_write import ItemValueError, update_item_fields
 
 
@@ -294,12 +295,22 @@ def _scan_mode_lookup(request, templates, item: dict | None, raw: str):
 
 
 def _scan_mode_quick_rate(request, templates, item: dict, raw: str):
-    """Handle quick rate mode: mark item as read/completed."""
+    """Handle quick rate mode: mark item as read/completed.
+
+    `item` is the barcode match, used for its id only: `barcode_resolve`
+    reads physical `items`, whose `reading_status` is frozen (codex-R1). The
+    dates rest on the scope user's summary, read under the lock (G18), so a
+    rescan of a `read` item keeps its finish date.
+    """
     from datetime import date
     with get_db() as db:
-        update_item_fields(db, item["id"], {
-            "reading_status": "read", "date_finished": date.today().isoformat(),
-        })
+        db.execute("BEGIN IMMEDIATE")
+        old = db.execute("SELECT reading_status, date_started FROM items_live WHERE id = ?",
+                         (item["id"],)).fetchone()
+        status, started = (old["reading_status"], old["date_started"]) if old else (None, None)
+        open_read = reading.has_open_read(db, household.scope_user(db), item["id"])
+        update_item_fields(db, item["id"], {"reading_status": "read", **reading.stamped_dates(
+            status, open_read, "read", date.today().isoformat(), started=started)})
         # Re-read so the control shows the reader's current rating.
         rating_item = db.execute("SELECT * FROM items_live WHERE id = ?", (item["id"],)).fetchone()
 

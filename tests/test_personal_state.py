@@ -17,7 +17,7 @@ import pytest
 from app import household
 from app.database import get_db
 from app.household import PERSONAL_ITEM_COLUMNS, UserScopeMissing
-from app.services import api_tokens, item_write, user_settings
+from app.services import api_tokens, item_write, reading, user_settings
 from tests.conftest import _create_user, _insert_item, personal_state, signed_in
 
 TITLE = "Isolation Book"
@@ -259,9 +259,12 @@ class TestTheFunnelWritesTheScopeUsersRow:
     def test_a_partial_update_keeps_the_other_columns(self, pair):
         a, _, item_id = pair
         hh, us = self._as(a)
+        # The seed is `dnf`, not `reading`: since reading life 3a a write that
+        # moves an item into `reading` clears a carried finish date (an open
+        # read has no end), which is not what this pin is about.
         with hh, us, get_db() as db:
             item_write.update_item_fields(db, item_id, {
-                "reading_status": "reading", "date_started": "2026-03-01",
+                "reading_status": "dnf", "date_started": "2026-03-01",
                 "date_finished": "2026-03-09", "hardcover_user_book_id": 7})
         hh, us = self._as(a)
         with hh, us, get_db() as db:
@@ -439,14 +442,17 @@ def test_a_write_through_the_view_still_fails(reader, db):
 class TestReadingHistoryIsPersonal:
 
     def test_a_reread_shows_to_the_reader_alone(self, client, pair):
+        """Read pressed twice is one read; a re-read (Read again, then Read)
+        is a second. Either way the history is the reader's alone."""
         a, b, item_id = pair
-        for _ in range(2):
+        for status in ("read", "read", "reading", "read"):
             assert signed_in(client, a).post(f"/api/items/{item_id}/reading-status",
-                                             data={"status": "read"}).status_code == 200
+                                             data={"status": status}).status_code == 200
         with get_db() as db:
-            rows = [r[0] for r in db.execute(
-                "SELECT user_id FROM reading_log WHERE item_id = ?", (item_id,))]
-        assert rows == [a["id"], a["id"]]
+            rows = [tuple(r) for r in db.execute(
+                "SELECT user_id, outcome FROM user_reads WHERE item_id = ? ORDER BY id",
+                (item_id,))]
+        assert rows == [(a["id"], "finished"), (a["id"], "finished")]
         mine = signed_in(client, a).get(f"/item/{item_id}").text
         assert 'data-testid="reading-history"' in mine
         assert "Read 2 times" in mine
@@ -454,18 +460,29 @@ class TestReadingHistoryIsPersonal:
         assert 'data-testid="reading-history"' not in theirs
         assert "Read 2 times" not in theirs
 
+    def test_read_pressed_twice_is_one_read(self, client, pair):
+        a, _b, item_id = pair
+        for _ in range(2):
+            assert signed_in(client, a).post(f"/api/items/{item_id}/reading-status",
+                                             data={"status": "read"}).status_code == 200
+        with household.household_scope(1), household.user_scope(a["id"]), get_db() as db:
+            history = reading.history(db, item_id)
+        assert history["finished"] == 1
+        assert [r["outcome"] for r in history["reads"]] == ["finished"]
+
     def test_the_history_helper_filters_on_the_scope_user(self, pair):
-        from app.database import get_reading_history
         a, b, item_id = pair
         with get_db() as db:
-            for user in (a, b):
-                db.execute("INSERT INTO reading_log (item_id, status, user_id) VALUES (?, 'read', ?)",
-                           (item_id, user["id"]))
-        for user, count in ((a, 1), (b, 1)):
+            for user, ended in ((a, "2025-01-20"), (b, "2026-02-10")):
+                db.execute("INSERT INTO user_reads (user_id, item_id, started_at, ended_at, outcome) "
+                           "VALUES (?, ?, NULL, ?, 'finished')", (user["id"], item_id, ended))
+        for user, ended in ((a, "2025-01-20"), (b, "2026-02-10")):
             with household.household_scope(1), household.user_scope(user["id"]), get_db() as db:
-                assert len(get_reading_history(db, item_id)) == count
+                history = reading.history(db, item_id)
+            assert [r["ended_at"] for r in history["reads"]] == [ended]
+            assert history["finished"] == 1
         with household.household_scope(1), household.user_scope(None), get_db() as db:
-            assert get_reading_history(db, item_id) == []
+            assert reading.history(db, item_id) == {"reads": [], "finished": 0, "years": []}
 
 
 class TestMergeFoldsStatePerUser:
@@ -498,8 +515,8 @@ class TestMergeFoldsStatePerUser:
             self._state(db, c, other, "read")
             # D has nothing on either
             for user in (a, b):
-                db.execute("INSERT INTO reading_log (item_id, status, user_id) VALUES (?, 'read', ?)",
-                           (other, user["id"]))
+                db.execute("INSERT INTO user_reads (user_id, item_id, outcome) "
+                           "VALUES (?, ?, 'finished')", (user["id"], other))
             with household.household_scope(1):
                 item_merge.reparent_children(db, keep, other)
             assert self._rows(db, keep) == {
@@ -507,8 +524,9 @@ class TestMergeFoldsStatePerUser:
             assert self._rows(db, other) == {}
             assert d["id"] not in self._rows(db, keep)
             assert {r[0] for r in db.execute(
-                "SELECT user_id FROM reading_log WHERE item_id = ?", (keep,))} == {a["id"], b["id"]}
-            assert db.execute("SELECT COUNT(*) FROM reading_log WHERE item_id = ?",
+                "SELECT user_id FROM user_reads WHERE item_id = ?", (keep,))} == {
+                a["id"], b["id"], c["id"]}  # C's `read` summary, no read: fitted
+            assert db.execute("SELECT COUNT(*) FROM user_reads WHERE item_id = ?",
                               (other,)).fetchone()[0] == 0
 
 

@@ -206,6 +206,13 @@ The statuses, dates and ratings an import brings in are **yours** — the
 person who runs it. Each member's reading state is their own, so another
 member's status or rating on the same book is left alone.
 
+**An imported status goes into the item's history too.** A read status
+becomes a finished read, with the file's start and finish dates, or with no
+dates when the file has none. A reading or paused status becomes a read in
+progress, and a did-not-finish status a did-not-finish read. Want to read
+makes no read. Importing the same file again adds no second read. See
+[Items → Status](items.md#whats-on-the-page) for the history.
+
 **LibraryThing** — the tab-separated export or the spreadsheet (CSV) export:
 
 - title, authors (primary, then secondary and other authors — LibraryThing's
@@ -359,13 +366,13 @@ imported**. Ratings are — see [Ratings](#ratings).
 ## Portable archive
 
 **Portable archive → Export** produces a zip of your items, tags, locations,
-series, reading log, checkouts, **your physical copies**, **which items are
+series, your reads, checkouts, **your physical copies**, **which items are
 on your wishlist**, **which items are private** and **the cover images**. No users, passwords, API
 credentials, [API tokens](../homelab-integration.md), settings or certificates — so it's safe to hand to someone else
 or keep in a shared drive.
 
 **The reading state in an archive is one person's: yours.** Reading status,
-start and finish dates, rating and the reading log are each member's own, and
+start and finish dates, rating and reads are each member's own, and
 the archive carries only those of the person who exports it. Importing it
 gives that state to the person who imports it. On an item you already have,
 the archive's status, dates and rating **replace** yours wherever the archive
@@ -382,6 +389,20 @@ notification URL, and only while a server admin owns or is a member of the
 library you imported into. Moving everyone's reading state at once takes a
 [database backup](../upgrading-and-backups.md#2-database-backup-from-settings),
 which carries every member's.
+
+**Your reads travel with the items the import creates.** The archive
+carries every read of yours, each with its dates and whether you finished
+it, stopped, or are still reading — Trash's items included. An item the
+import creates gets exactly the archive's reads. Where they disagree with
+the item's status, the status wins: the latest read is made to match the
+status and its dates. An item you already have, or one the import restores
+from Trash, keeps its own reads and gets none of the archive's; a status
+the archive changes on it is recorded like any other status change. An
+archive from a Shelf without re-reads carries a reading log instead, and
+each entry in it imports as a finished read. A Shelf from before re-reads
+ignores the reads in a newer archive: its items and statuses import, with
+no read history. In the preview, **reads** is a part you can uncheck, and
+the import's report counts the reads it left out.
 
 **Borrowers travel as plain names.** The archive carries each borrower's name
 and nothing that links a borrower to a Shelf account, and it carries no
@@ -463,7 +484,7 @@ restore**, and which game platforms it will add or cannot add. You can
 uncheck parts of the archive — leave out loans, say — before **Apply**
 writes anything. Restores are covered by the same checkbox as new items.
 
-A restored item keeps its own details, copies, reading log and loans; the
+A restored item keeps its own details, copies, reads and loans; the
 archive adds its tags, and its cover only if the item has none. The archive
 is **not an undo**: it never brings back history that was deleted along with
 an item.
@@ -506,8 +527,7 @@ apply. An item that passes every check and still cannot be written — a value
 only a hand-edited file can hold — is rolled back whole when its write fails,
 and named in the import's errors: no item, copy, tag, location, platform or
 cover is left behind for it, and the rest of the archive still applies. A
-reading-log entry or loan that cannot be written is skipped the same way, on
-its own. The valuation history is imported whole or not at all.
+read or loan that cannot be written is skipped the same way, on its own. The valuation history is imported whole or not at all.
 
 ## What an import does with Trash
 

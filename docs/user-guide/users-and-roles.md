@@ -17,7 +17,7 @@ are looking at. Someone can own one library and only view another.
 |---|---|
 | **Owner** | Everything a member can, plus: the library's members, invites and name (account menu → **Sharing**); locations, borrowers and tags (rename, scope, delete) in Settings; the owner-only Browse bulk actions (Move, Change type, Set status, wishlist, Set series, Set language); **find and merge duplicate records**; CSV import and the portable archive; public share links; the maintenance sweeps (retry covers, backfill synopses, re-run values); **delete permanently and empty expired Trash**; delete an audit |
 | **Member** | Add / edit items, delete them to Trash and restore them from Trash, all scan modes, covers, lend and return, approve or decline [borrow requests](lending.md#borrow-requests), apply tags (one item or a Browse selection), [mark items private](#private-items) (one item or a Browse selection) |
-| **Viewer** | Browse, search, Series, Stats, Store Mode, set their own status (read, watched, played) and rating on an item, [ask to borrow](lending.md#borrow-requests) an item, export CSV (without the items in Trash). A viewer never sees an item marked [private](#private-items) |
+| **Viewer** | Browse, search, Series, Stats, Store Mode, set their own status (read, watched, played), reads and rating on an item, [ask to borrow](lending.md#borrow-requests) an item, export CSV (without the items in Trash). A viewer never sees an item marked [private](#private-items) |
 
 Before libraries existed, Shelf had one global role per account. An upgrade
 maps each account's old role onto the first library:

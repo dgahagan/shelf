@@ -111,3 +111,21 @@ def test_registered_as_a_jinja_global():
     from app.main import templates  # G14: import inside the test
 
     assert templates.env.globals["status_labels"] is status_labels
+
+
+@pytest.mark.parametrize("labels,again", [
+    (READ_LABELS, "Read again"),
+    (WATCH_LABELS, "Watch again"),
+    (PLAY_LABELS, "Play again"),
+    (NEUTRAL_LABELS, "Start again"),
+], ids=["read", "watch", "play", "neutral"])
+def test_each_set_has_its_again_word(labels, again):
+    assert labels.again == again
+
+
+def test_again_names_no_stored_value():
+    """`again` labels a button; options() and label() still cover exactly
+    the five stored values."""
+    words = [word for _value, word in READ_LABELS.options()]
+    assert words == ["Want to Read", "Reading", "Paused", "Did not finish", "Read"]
+    assert READ_LABELS.label("again") == ""

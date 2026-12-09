@@ -4,6 +4,8 @@ from pathlib import Path
 
 import pytest
 
+from app import household
+from app.database import get_db
 from app.services.item_copies import insert_copy
 from app.services import user_settings
 from app.services.item_write import insert_item, update_item_fields
@@ -112,65 +114,125 @@ class TestIntegrationBlockAdminOnly:
 
 
 class TestReadingHistory:
-    """T2 — reading history, rendered by BOTH renderers of the fragment."""
+    """The read history (reading life 3a, T4): every read of the item by the
+    signed-in user, newest first, shown from the first read. The fragment is
+    rendered by BOTH `pages.item_detail` and `items.set_reading_status`.
+
+    Reads are made through the funnel (`update_item_fields` under the
+    reader's scope), so the hook makes them; nothing seeds `user_reads` by
+    hand here.
+    """
 
     @staticmethod
-    def _log(db, item_id, started, finished):
-        db.execute(
-            "INSERT INTO reading_log (item_id, status, date_started, date_finished, user_id) "
-            "VALUES (?, 'read', ?, ?, (SELECT MIN(id) FROM users))",
-            (item_id, started, finished),
-        )
+    def _steps(user_id, item_id, *steps):
+        """Write each (status, date_started, date_finished) through the funnel
+        as `user_id`, one transaction per step, as a reader would."""
+        for status, started, finished in steps:
+            with household.household_scope(1), household.user_scope(user_id), get_db() as conn:
+                update_item_fields(conn, item_id, {
+                    "reading_status": status, "date_started": started,
+                    "date_finished": finished,
+                })
 
-    def test_reading_history_lists_every_row(self, viewer_client, db):
+    # Two finished reads, 2025 and 2026: read, start again, read.
+    TWO_READS = (
+        ("read", "2025-01-01", "2025-01-20"),
+        ("reading", "2026-02-01", None),
+        ("read", "2026-02-01", "2026-02-10"),
+    )
+
+    @staticmethod
+    def _summary(html):
+        m = re.search(r'data-testid="reading-history-summary">(.*?)</summary>', html, re.S)
+        assert m, "no history summary rendered"
+        return m.group(1).strip()
+
+    @staticmethod
+    def _details(html):
+        m = re.search(r'<details[^>]*data-testid="reading-history".*?</details>', html, re.S)
+        return m.group(0) if m else None
+
+    def test_the_history_shows_from_the_first_read(self, viewer_client, viewer_user, db):
+        item_id = _insert_item(db, title="Read Once", isbn="9789000020102")
+        db.commit()
+        self._steps(viewer_user["id"], item_id, ("read", "2025-01-01", "2025-01-20"))
+
+        html = viewer_client.get(f"/item/{item_id}").text
+
+        assert self._summary(html) == "Read 1 time · 2025"
+        assert html.count('data-testid="read-row"') == 1
+
+    def test_reading_history_lists_every_read_newest_first(self, viewer_client, viewer_user, db):
         item_id = _insert_item(db, title="Reread Book", isbn="9789000020096")
-        self._log(db, item_id, "2025-01-01", "2025-01-20")
-        self._log(db, item_id, "2026-02-01", "2026-02-10")
         db.commit()
+        self._steps(viewer_user["id"], item_id, *self.TWO_READS)
 
         html = viewer_client.get(f"/item/{item_id}").text
 
-        assert 'data-testid="reading-history"' in html
-        assert "Read 2 times" in html
-        assert "2025-01-20" in html
-        assert "2026-02-10" in html
-
-    def test_a_game_history_says_played(self, viewer_client, db):
-        item_id = _insert_item(db, title="Replayed Game", isbn=None, media_type="video_game")
-        self._log(db, item_id, "2025-01-01", "2025-01-20")
-        self._log(db, item_id, "2026-02-01", "2026-02-10")
-        db.commit()
-
-        html = viewer_client.get(f"/item/{item_id}").text
-
-        assert "Played 2 times" in html
-        # newest first
+        assert self._summary(html) == "Read 2 times · 2025, 2026"
+        assert html.count('data-testid="read-row"') == 2
         assert html.index("2026-02-10") < html.index("2025-01-20")
 
-    def test_reading_history_suppressed_below_two_rows(self, viewer_client, db):
-        one_id = _insert_item(db, title="Read Once", isbn="9789000020102")
-        self._log(db, one_id, "2025-01-01", "2025-01-20")
-        none_id = _insert_item(db, title="Never Read", isbn="9789000020119")
+    def test_a_game_history_says_played(self, viewer_client, viewer_user, db):
+        item_id = _insert_item(db, title="Replayed Game", isbn=None, media_type="video_game")
         db.commit()
+        self._steps(viewer_user["id"], item_id, *self.TWO_READS)
 
-        assert 'data-testid="reading-history"' not in viewer_client.get(f"/item/{one_id}").text
-        assert 'data-testid="reading-history"' not in viewer_client.get(f"/item/{none_id}").text
+        html = viewer_client.get(f"/item/{item_id}").text
 
-    def test_reading_status_fragment_carries_history_after_marking_read(self, viewer_client, db):
-        """The two-renderer pin: fails if only pages.py is wired."""
-        item_id = _insert_item(db, title="Toggle Book", isbn="9789000020126")
-        self._log(db, item_id, "2025-01-01", "2025-01-20")
+        assert self._summary(html) == "Played 2 times · 2025, 2026"
+        assert html.index("2026-02-10") < html.index("2025-01-20")
+
+    def test_the_count_excludes_a_dnf_and_an_open_read(self, viewer_client, viewer_user, db):
+        item_id = _insert_item(db, title="Started Thrice", isbn="9789000020140")
         db.commit()
-
-        resp = viewer_client.post(
-            f"/api/items/{item_id}/reading-status", data={"status": "read"}
+        self._steps(
+            viewer_user["id"], item_id,
+            ("read", "2024-01-01", "2024-02-01"),   # finished: counted
+            ("reading", "2025-03-01", None),
+            ("dnf", "2025-03-01", None),             # dnf: listed, not counted
+            ("reading", "2026-01-01", None),         # open: listed, not counted
         )
 
-        assert resp.status_code == 200
-        assert 'data-testid="reading-history"' in resp.text
-        assert "Read 2 times" in resp.text
+        html = viewer_client.get(f"/item/{item_id}").text
 
-    def test_reading_status_fragment_without_history_still_renders(self, viewer_client, db):
+        assert self._summary(html) == "Read 1 time · 2024"
+        outcomes = re.findall(r'data-testid="read-outcome">([^<]*)<', html)
+        assert outcomes == ["Reading", "Did not finish", "Read"]
+
+    def test_the_years_name_each_finished_year_once_and_skip_undated(
+            self, viewer_client, viewer_user, db):
+        item_id = _insert_item(db, title="Yearly Book", isbn="9789000020157")
+        db.commit()
+        self._steps(
+            viewer_user["id"], item_id,
+            ("read", "2023-01-01", "2023-03-01"),
+            ("reading", "2023-05-01", None),
+            ("read", "2023-05-01", "2023-06-01"),
+            ("reading", "2019-01-01", None),
+            ("read", "2019-01-01", "2019-02-01"),
+            ("reading", None, None),
+            ("read", None, None),                    # finished, undated: no year
+        )
+
+        html = viewer_client.get(f"/item/{item_id}").text
+
+        assert self._summary(html) == "Read 4 times · 2019, 2023"
+
+    def test_no_history_before_the_first_read(self, viewer_client, viewer_user, db):
+        never = _insert_item(db, title="Never Read", isbn="9789000020119")
+        control = _insert_item(db, title="Read Control", isbn="9789000020164")
+        db.commit()
+        self._steps(viewer_user["id"], control, ("read", "2025-01-01", "2025-01-20"))
+
+        assert 'data-testid="reading-history"' in viewer_client.get(f"/item/{control}").text
+        never_html = viewer_client.get(f"/item/{never}").text
+        assert 'id="reading-status-section"' in never_html
+        assert 'data-testid="reading-history"' not in never_html
+
+    def test_marking_reading_starts_the_history(self, viewer_client, db):
+        """Was "Reading → no history": an open read is a read, so the history
+        shows from it, listed and not counted."""
         item_id = _insert_item(db, title="Fresh Book", isbn="9789000020133")
         db.commit()
 
@@ -179,8 +241,70 @@ class TestReadingHistory:
         )
 
         assert resp.status_code == 200
-        assert 'data-testid="reading-history"' not in resp.text
         assert f'hx-post="/api/items/{item_id}/reading-status"' in resp.text
+        assert self._summary(resp.text) == "History"
+        assert "0 times" not in resp.text
+        assert re.findall(r'data-testid="read-outcome">([^<]*)<', resp.text) == ["Reading"]
+
+    def test_the_toggle_and_the_page_render_the_same_history(self, viewer_client, viewer_user, db):
+        """The two-renderer pin: reds if either renderer stops passing the history."""
+        item_id = _insert_item(db, title="Toggle Book", isbn="9789000020126")
+        db.commit()
+        self._steps(viewer_user["id"], item_id, *self.TWO_READS)
+
+        toggled = viewer_client.post(
+            f"/api/items/{item_id}/reading-status", data={"status": "reading"}
+        )
+        assert toggled.status_code == 200
+        page = viewer_client.get(f"/item/{item_id}").text
+
+        from_toggle, from_page = self._details(toggled.text), self._details(page)
+        assert from_toggle is not None and from_page is not None
+        assert from_toggle == from_page
+        assert from_toggle.count('data-testid="read-row"') == 3
+        assert self._summary(from_toggle) == "Read 2 times · 2025, 2026"
+
+    def test_a_retyped_item_with_reads_keeps_its_status_section(self, viewer_client, viewer_user, db):
+        """A type outside status_media_types, with no status and no rating,
+        still renders the fragment while the reader has a read of it."""
+        kept = _insert_item(db, title="Was A Book", isbn=None)
+        control = _insert_item(db, title="Never A Read", isbn=None, media_type="cd")
+        db.commit()
+        self._steps(viewer_user["id"], kept, ("read", "2025-01-01", "2025-01-20"),
+                    (None, None, None))
+        with household.household_scope(1), household.user_scope(viewer_user["id"]), get_db() as conn:
+            update_item_fields(conn, kept, {"media_type": "cd"})
+
+        html = viewer_client.get(f"/item/{kept}").text
+        assert 'id="reading-status-section"' in html
+        assert 'data-testid="reading-history"' in html
+        assert 'id="reading-status-section"' not in viewer_client.get(f"/item/{control}").text
+
+    @staticmethod
+    def _doing_button(html):
+        """The label of the button that posts status "reading"."""
+        m = re.search(
+            r"""<button[^>]*hx-vals='\{"status":"reading"\}'[^>]*>(.*?)</button>""", html, re.S)
+        assert m, "no Reading button"
+        return m.group(1).strip()
+
+    @pytest.mark.parametrize("media_type,again,doing", [
+        ("book", "Read again", "Reading"),
+        ("dvd", "Watch again", "Watching"),
+        ("video_game", "Play again", "Playing"),
+    ], ids=["book", "dvd", "video_game"])
+    def test_read_again_shows_only_while_read(self, viewer_client, viewer_user, db,
+                                              media_type, again, doing):
+        ids = {status: _insert_item(db, title=f"Again {status}", isbn=None, media_type=media_type)
+               for status in ("read", "reading", "paused", "dnf", "want_to_read", None)}
+        db.commit()
+        for status, item_id in ids.items():
+            if status:
+                self._steps(viewer_user["id"], item_id, (status, None, None))
+
+        for status, item_id in ids.items():
+            label = self._doing_button(viewer_client.get(f"/item/{item_id}").text)
+            assert label == (again if status == "read" else doing), status
 
 
 class TestSeriesProgress:

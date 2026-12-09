@@ -713,7 +713,7 @@ document.addEventListener('alpine:init', function () {
                 if ((wc.locations || []).length) { parts.push(this.plural(wc.locations.length, t('{count} new location'), t('{count} new locations'))); }
                 if ((wc.tags || []).length) { parts.push(this.plural(wc.tags.length, t('{count} new tag'), t('{count} new tags'))); }
                 if ((wc.borrowers || []).length) { parts.push(this.plural(wc.borrowers.length, t('{count} new borrower'), t('{count} new borrowers'))); }
-                if (s.reading_log) { parts.push(this.plural(s.reading_log, t('{count} reading-log entry'), t('{count} reading-log entries'))); }
+                if (s.reading_log) { parts.push(this.plural(s.reading_log, t('{count} read'), t('{count} reads'))); }
                 if (s.checkouts) { parts.push(this.plural(s.checkouts, t('{count} loan'), t('{count} loans'))); }
                 return parts.length ? t('Plus {list}.').replace('{list}', parts.join(', ')) : '';
             },
@@ -766,7 +766,7 @@ document.addEventListener('alpine:init', function () {
                 if (d.creates) { lines.push(this.plural(d.creates, t('{count} new item not imported (deselected)'), t('{count} new items not imported (deselected)'))); }
                 if (d.updates) { lines.push(this.plural(d.updates, t('{count} item not updated (deselected)'), t('{count} items not updated (deselected)'))); }
                 if (d.covers) { lines.push(this.plural(d.covers, t('{count} cover not installed (deselected)'), t('{count} covers not installed (deselected)'))); }
-                if (d.reading_log) { lines.push(this.plural(d.reading_log, t('Reading log: {count} row not imported (deselected)'), t('Reading log: {count} rows not imported (deselected)'))); }
+                if (d.reading_log) { lines.push(this.plural(d.reading_log, t('{count} read not imported (deselected)'), t('{count} reads not imported (deselected)'))); }
                 if (d.checkouts) { lines.push(this.plural(d.checkouts, t('Loans: {count} row not imported (deselected)'), t('Loans: {count} rows not imported (deselected)'))); }
                 if (d.valuation_history) { lines.push(this.plural(d.valuation_history, t('Valuation history: {count} row not imported (deselected)'), t('Valuation history: {count} rows not imported (deselected)'))); }
                 return lines;

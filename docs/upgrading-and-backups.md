@@ -33,6 +33,38 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.119.0
+
+**Every time you read an item is now a read of its own.** A migration runs
+on the first start and moves the reading log into reads. You need to do
+nothing.
+
+- **Logged history becomes reads.** Each reading-log entry becomes a
+  finished read with its dates, kept by the person who logged it. Items in
+  Trash keep theirs. An entry that names no person is not carried.
+- **A status with no read behind it gets one.** A reading or paused item
+  gets a read in progress from its start date. A did-not-finish item gets a
+  did-not-finish read with no stop date. A read item with no logged entry
+  gets a finished read with its start and finish dates, or with no dates
+  when none were known.
+- **The status wins.** On a read item, the latest read takes the status's
+  start and finish dates. A reading or paused item that still carried a
+  finish date — an earlier Shelf kept it when you started reading again —
+  loses it, because a read in progress has no end.
+- **Three date stamps change.** Pressing **Read** on a book already read
+  changes no date. A Quick Rate rescan of a finished item changes no date.
+  **Read again** starts a new read with today as its start, where an
+  earlier Shelf kept the old start date.
+- **The portable archive carries reads.** An archive from before this
+  upgrade still imports: each reading-log entry in it becomes a finished
+  read. An older Shelf ignores the reads in a new archive and imports its
+  items with no read history. See [Portable archive](#3-portable-archive).
+
+The old reading log is gone after the migration, so rolling back needs the
+backup you took before upgrading. See
+[Items → Status](user-guide/items.md#whats-on-the-page) for the history and
+its controls.
+
 ### After upgrading to 0.117.0
 
 **Hardcover links now belong to one Hardcover account.** No migration runs,
@@ -573,7 +605,7 @@ first. Version 1 archives, taken before this upgrade, still import — every
 item in them arrives live.
 
 **The archive is still not an undo.** Importing an archive restores an item
-you have since moved to Trash, but it adds none of the archive's reading log
+you have since moved to Trash, but it adds none of the archive's reads
 or loans to an item that is already there — history that was lost stays lost.
 Trash itself is the way to undo a delete, and a database backup is the way to
 undo anything else.
@@ -812,7 +844,7 @@ Everything is in the `data/` directory:
 
 | Path | Contains | Needed to restore? |
 |---|---|---|
-| `shelf.db` (+ `-wal`, `-shm`) | Every library's catalog, users and their library memberships, settings, loans, gift claims, every person's reading status and reading log, encrypted credentials (each person's own Hardcover token and notification URL included) | Yes |
+| `shelf.db` (+ `-wal`, `-shm`) | Every library's catalog, users and their library memberships, settings, loans, gift claims, every person's reading status and reads, encrypted credentials (each person's own Hardcover token and notification URL included) | Yes |
 | `covers/` | Cover images | Optional — covers re-fetch, but "Retry missing covers" on a big library takes a while |
 | `certs/` | Self-signed TLS cert | Optional — regenerated if missing (re-trust on devices) |
 | `encryption.key` | Decrypts stored API credentials | Only if you want to keep them; otherwise re-enter keys in Settings |
@@ -846,7 +878,7 @@ restore brings them back as they were when the backup was taken.
 
 Settings → Data → **Portable archive** exports the library you are looking at
 as a zip with items, tags,
-locations, series, reading log, checkouts, physical copies **and cover
+locations, series, your reads, checkouts, physical copies **and cover
 images** — and no
 credentials, users, library members, invites, external sign-in links or
 instance-specific data. That includes the
@@ -875,8 +907,12 @@ have private, and no import ever makes a private item visible. An archive
 from an earlier Shelf has none of these three: its locations arrive as a flat
 list and its items arrive visible to everyone.
 **An archive carries one person's reading state:** the status, dates, rating
-and reading log of the person who exports it, and nobody else's. Importing gives
-that state to the person who imports it. **It does not carry Hardcover links.**
+and reads of the person who exports it, and nobody else's. Importing gives
+that state to the person who imports it. An item the import creates gets the
+archive's reads; an item already there keeps its own. An archive from before
+re-reads carries a reading log, which imports as finished reads, and a Shelf
+from before re-reads ignores an archive's reads and imports no history.
+**It does not carry Hardcover links.**
 A link to a book in your Hardcover library belongs to one Hardcover account,
 and an archive cannot say which account. An import never adds one and never
 changes one you already have. After a move, your next **Push to Hardcover**

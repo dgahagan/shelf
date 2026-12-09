@@ -25,7 +25,7 @@ def _user():
 
 
 def _merge_as_user(path, mode="skip"):
-    """Import under a real user scope: a reading-log row is refused without one."""
+    """Import under a real user scope: a read is refused without one."""
     uid = _user()
     with household.user_scope(uid), get_db() as conn, read_archive(path) as reader:
         report = merge_archive(conn, reader, mode=mode)
@@ -50,7 +50,7 @@ def test_string_id_record_imports_whole(tmp_path):
                 {"copy_number": 2, "location": "Attic", "is_primary": 0},
             ],
         }],
-        "reading_log": [{"item_id": "abc", "status": "reading", "notes": "n"}],
+        "reads": [{"item_id": "abc", "outcome": "finished", "ended_at": "2019-05-01"}],
     }
     uid, report = _merge_as_user(_zip_for(tmp_path, library))
     assert report["errors"] == []
@@ -61,25 +61,25 @@ def test_string_id_record_imports_whole(tmp_path):
     assert items[0][2].startswith("2020-01-02")
     assert _rows("SELECT COUNT(*) FROM item_tags WHERE item_id = ?", items[0][0]) == [(2,)]
     assert _rows("SELECT COUNT(*) FROM item_copies WHERE item_id = ?", items[0][0]) == [(2,)]
-    assert _rows("SELECT item_id, user_id FROM reading_log") == [(items[0][0], uid)]
+    assert _rows("SELECT item_id, user_id, ended_at FROM user_reads") == [(items[0][0], uid, "2019-05-01")]
 
 
 def test_int_history_row_does_not_attach_to_a_string_id(tmp_path):
     """Accepted consequence (design 3): "5" and 5 no longer join."""
     library = {
         "items": [{"id": "5", "title": "Five", "media_type": "book"}],
-        "reading_log": [{"item_id": 5, "status": "reading"}],
+        "reads": [{"item_id": 5, "outcome": "finished"}],
     }
     _uid, report = _merge_as_user(_zip_for(tmp_path, library))
     assert report["imported"] == 1
-    assert _rows("SELECT COUNT(*) FROM reading_log") == [(0,)]
+    assert _rows("SELECT COUNT(*) FROM user_reads") == [(0,)]
 
 
 def test_preview_and_apply_agree_on_history_counts_for_string_ids(db, tmp_path):
     library = {
         "items": [{"id": "abc", "title": "A", "media_type": "book"}],
-        "reading_log": [{"item_id": "abc", "status": "reading"},
-                        {"item_id": 7, "status": "reading"}],
+        "reads": [{"item_id": "abc", "outcome": "finished"},
+                  {"item_id": 7, "outcome": "finished"}],
         "checkouts": [{"item_id": "abc", "borrower": "Bo"}],
     }
     path = _zip_for(tmp_path, library)
@@ -93,9 +93,9 @@ def test_preview_and_apply_agree_on_history_counts_for_string_ids(db, tmp_path):
 def test_unhashable_history_item_id_is_a_non_match(db, tmp_path):
     library = {
         "items": [{"id": 1, "title": "A", "media_type": "book"}],
-        "reading_log": [{"item_id": [1], "status": "reading"},
-                        {"item_id": {"x": 1}, "status": "reading"},
-                        {"item_id": 1, "status": "reading"}],
+        "reads": [{"item_id": [1], "outcome": "finished"},
+                  {"item_id": {"x": 1}, "outcome": "finished"},
+                  {"item_id": 1, "outcome": "finished"}],
         "checkouts": [{"item_id": [1], "borrower": "Bo"}],
     }
     path = _zip_for(tmp_path, library)
@@ -105,14 +105,14 @@ def test_unhashable_history_item_id_is_a_non_match(db, tmp_path):
     assert (s["reading_log"], s["checkouts"]) == (1, 0)
     _uid, report = _merge_as_user(path)
     assert report["errors"] == []
-    assert _rows("SELECT COUNT(*) FROM reading_log") == [(1,)]
+    assert _rows("SELECT COUNT(*) FROM user_reads") == [(1,)]
     assert _rows("SELECT COUNT(*) FROM checkouts") == [(0,)]
 
 
 # -- T8: each record runs inside a savepoint ----------------------------------
 
 _TABLES = ("items", "item_copies", "item_tags", "locations", "game_platforms",
-           "borrowers", "reading_log", "checkouts", "valuation_history", "tags")
+           "borrowers", "user_reads", "checkouts", "valuation_history", "tags")
 
 
 def _physical(db):
@@ -241,7 +241,7 @@ def test_the_record_after_a_rolled_back_one_is_whole(db, tmp_path, monkeypatch, 
 
 def test_the_run_forgets_a_rolled_back_record(reader, db, tmp_path, monkeypatch):
     """Its ISBN warning, its counter, its `deselected` cover and its id_map
-    entry all go with it: a reading-log row naming it attaches to nothing,
+    entry all go with it: a read naming it attaches to nothing,
     not to the next item SQLite hands the reissued id."""
     _late_failure(monkeypatch)
     library = {
@@ -250,7 +250,7 @@ def test_the_run_forgets_a_rolled_back_record(reader, db, tmp_path, monkeypatch)
              "cover": "covers/1.jpg"},
             {"id": 2, "title": "Good", "media_type": "book"},
         ],
-        "reading_log": [{"item_id": 1, "status": "reading"}],
+        "reads": [{"item_id": 1, "outcome": "finished"}],
     }
     path = _zip_for(tmp_path, library, entries=[("covers/1.jpg", _JPEG)])
     with read_archive(path) as ar:
@@ -261,7 +261,7 @@ def test_the_run_forgets_a_rolled_back_record(reader, db, tmp_path, monkeypatch)
     assert (report["imported"], report["trashed"], report["restored"],
             report["skipped"], report["drifted"]) == (1, 0, 0, 0, 0)
     assert report["deselected"]["covers"] == 0
-    assert db.execute("SELECT COUNT(*) FROM reading_log").fetchone()[0] == 0
+    assert db.execute("SELECT COUNT(*) FROM user_reads").fetchone()[0] == 0
 
 
 def test_a_rolled_back_record_writes_no_cover_for_its_reissued_id(db, tmp_path, monkeypatch):
@@ -416,7 +416,7 @@ def test_a_rollback_that_fails_aborts_the_whole_import(tmp_path, monkeypatch):
 
 # -- T9: history rows and the valuation section take savepoints ---------------
 
-_HIST = ("items", "borrowers", "reading_log", "checkouts", "valuation_history")
+_HIST = ("items", "borrowers", "user_reads", "checkouts", "valuation_history")
 
 
 def _hist_counts():
@@ -428,17 +428,43 @@ def _book(id_=1, title="A"):
     return {"id": id_, "title": title, "media_type": "book"}
 
 
-def test_a_bad_reading_log_row_is_one_error_and_the_rest_attach(tmp_path):
+def test_a_bad_read_row_is_one_error_and_the_rest_attach(tmp_path):
+    """codex-R4: each row has its own savepoint inside its item's, so a bad
+    row is one error and the same item's good rows, before and after it,
+    still attach."""
     library = {
         "items": [_book(1, "A"), _book(2, "B")],
-        "reading_log": [{"item_id": 1, "status": "reading"},
-                        {"item_id": 1, "status": {"x": 1}},
-                        {"item_id": 2, "status": "read"}],
+        "reads": [{"item_id": 1, "outcome": "finished", "ended_at": "2020-01-01"},
+                  {"item_id": 1, "outcome": "finished", "ended_at": {"x": 1}},
+                  {"item_id": 1, "outcome": "reread"},
+                  {"item_id": 1, "outcome": "finished", "ended_at": "2021-01-01"},
+                  {"item_id": 2, "outcome": "dnf"}],
     }
     uid, report = _merge_as_user(_zip_for(tmp_path, library))
-    assert len(report["errors"]) == 1 and "reading_log for archive item 1" in report["errors"][0]
+    assert len(report["errors"]) == 2, report["errors"]
+    assert all(e.startswith("reads for archive item 1: ") for e in report["errors"])
     assert _hist_counts()["items"] == 2
-    assert _rows("SELECT status, user_id FROM reading_log ORDER BY id") == [("reading", uid), ("read", uid)]
+    assert _rows(
+        "SELECT i.title, r.ended_at, r.outcome, r.user_id FROM user_reads r "
+        "JOIN items i ON i.id = r.item_id ORDER BY r.id"
+    ) == [("A", "2020-01-01", "finished", uid), ("A", "2021-01-01", "finished", uid),
+          ("B", None, "dnf", uid)]
+
+
+def test_a_read_created_at_that_is_not_text_takes_the_database_time(tmp_path):
+    """codex-R4: `created_at` is bound only as text; anything else, like an
+    absent one, falls back to SQL time rather than refusing the row."""
+    library = {
+        "items": [_book(1)],
+        "reads": [{"item_id": 1, "outcome": "finished", "created_at": "2001-02-03 04:05:06"},
+                  {"item_id": 1, "outcome": "finished", "created_at": {"x": 1}},
+                  {"item_id": 1, "outcome": "finished"}],
+    }
+    _uid, report = _merge_as_user(_zip_for(tmp_path, library))
+    assert report["errors"] == []
+    stamps = [r[0] for r in _rows("SELECT created_at FROM user_reads ORDER BY id")]
+    assert stamps[0] == "2001-02-03 04:05:06"
+    assert all(isinstance(t, str) and t[:2] == "20" and t > "2025" for t in stamps[1:]), stamps
 
 
 def test_a_failed_checkout_rewinds_its_new_borrower(tmp_path):
@@ -502,8 +528,9 @@ def _failing_rollback(monkeypatch_ctx):
 
 
 @pytest.mark.parametrize("library", [
-    pytest.param({"items": [_book(1)], "reading_log": [{"item_id": 1, "status": {"x": 1}}]},
-                 id="reading_log"),
+    pytest.param({"items": [_book(1)], "reads": [{"item_id": 1, "ended_at": {"x": 1},
+                                                   "outcome": "finished"}]},
+                 id="reads"),
     pytest.param({"items": [_book(1)],
                   "checkouts": [{"item_id": 1, "borrower": "Bo", "checked_out": {"x": 1}}]},
                  id="checkouts"),

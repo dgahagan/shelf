@@ -73,6 +73,11 @@ whose account has been deleted since the request authenticated raises
 columns on `items` are frozen: nothing here writes them, and `items_live`
 reads the scope user's row in their place.
 
+**Reads** (reading life, part 3a). A write that names a reading status or
+date also reconciles the user's reads in `user_reads`, through
+`reading.reconcile`, on the same connection (`_write_personal`). Every
+status writer records a read that way, at no call site of its own.
+
 A field that is not present is not validated: an update that touches only
 `notes` never reads `isbn`. Callers that hold a *provider's* value (an
 Audiobookshelf ASIN, a Hardcover edition ISBN) pre-clean it with
@@ -108,6 +113,7 @@ from app.services import isbn as isbn_svc
 from app.services import item_copies
 from app.services import lists
 from app.services import rating as rating_svc
+from app.services import reading
 from app.services import tags
 from app.services import trash
 from app.services.write_targets import (  # noqa: F401 — re-exported
@@ -425,7 +431,30 @@ def _write_personal(db, user_id: int, personal: Mapping[str, Any],
     Reads the physical `items` table with the caller's own `WHERE` and the
     household predicate, so it reaches exactly the rows the item statement
     did — `_execute_update` matches trashed rows too.
+
+    When `personal` names a reading status or date (`reading.READ_COLUMNS`),
+    it first snapshots each matched item's summary for this user, then
+    upserts, then hands the snapshot to `reading.reconcile`, which is keyed
+    on the status *changing* and so needs the before-state the upsert
+    overwrites (plan R1). The R3 correction it returns (an item moved into
+    `reading` or `paused` whose summary still carries a finish date) is
+    applied here, so this module stays the only writer of `user_item_state`.
+    A rating-only or `hardcover_user_book_id`-only write takes no snapshot.
+    The write lock is already held: `_personal_user` took it (G18).
     """
+    before = None
+    if set(personal) & set(reading.READ_COLUMNS):
+        before = {
+            row["id"]: (None if row["user_id"] is None else
+                        (row["reading_status"], row["date_started"], row["date_finished"]))
+            for row in db.execute(
+                "SELECT i.id, s.user_id, s.reading_status, s.date_started, s.date_finished "
+                "FROM items i LEFT JOIN user_item_state s "
+                "ON s.item_id = i.id AND s.user_id = ? "
+                f"WHERE ({where}) AND i.household_id = {household.SCOPE_SQL}",
+                [user_id, *where_params],
+            )
+        }
     names = list(personal)
     cols = ", ".join(names)
     marks = ", ".join("?" for _ in names)
@@ -438,6 +467,14 @@ def _write_personal(db, user_id: int, personal: Mapping[str, Any],
         "updated_at = datetime('now')",
         [user_id, *(personal[n] for n in names), *where_params],
     )
+    if before is None:
+        return
+    for item_id in reading.reconcile(db, user_id, before):
+        db.execute(
+            "UPDATE user_item_state SET date_finished = NULL, updated_at = datetime('now') "
+            "WHERE user_id = ? AND item_id = ?",
+            (user_id, item_id),
+        )
 
 
 def _refuse_owned_wishlist(db, wishlisted: bool | None, values: Mapping[str, Any],
@@ -1037,10 +1074,19 @@ def fill_personal_if_unset(db, item_id: int, name: str, value: Any) -> bool:
     through the same validation as any funnel write, and a value that
     validates to `None` (`None`, `""`) writes nothing. Returns True when this call stored the value. Needs a user in
     scope (`UserScopeMissing`); a trashed item or one outside the household
-    matches no row and returns False.
+    matches no row and returns False. A reading column
+    (`reading.READ_COLUMNS`) raises `ValueError`: every caller fills
+    `rating`, and a status filled here would record no read.
     """
     if name not in household.PERSONAL_ITEM_COLUMNS:
         raise ValueError(f"{name!r} is not a personal item column")
+    if name in reading.READ_COLUMNS:
+        # A status or date filled here would bypass the reconciler, and the
+        # summary would describe a read that was never recorded (plan R1).
+        raise ValueError(
+            f"{name!r} is a reading column; write it through update_item_fields "
+            "so its read is recorded"
+        )
     values = validate_item_fields(db, {name: value})
     # After validation, not before: a blank string normalises to None, and
     # it must write nothing either (no all-NULL row, no `updated_at` bump).

@@ -29,6 +29,11 @@ Format contract (version 3; versions 1 and 2 still read):
                             value belongs to the boolean contract and the
                             write funnel judges it. Absent and present-invalid
                             are deliberately different answers (G87).
+                            A top-level `reads` list carries the exporter's
+                            reads, {item_id, started_at, ended_at, outcome,
+                            created_at}, with no version bump. An older
+                            archive's `reading_log` is read as finished reads
+                            only when `reads` is empty (R7).
     covers/<item id>.jpg    copy of each exported item's cover, keyed by that
                             same archive-local id
 
@@ -92,7 +97,7 @@ _COPY_TEXT_FIELDS = (
 
 _LIBRARY_KEYS = (
     "items", "locations", "tags", "borrowers", "series",
-    "reading_log", "checkouts", "valuation_history",
+    "reads", "reading_log", "checkouts", "valuation_history",
 )
 
 
