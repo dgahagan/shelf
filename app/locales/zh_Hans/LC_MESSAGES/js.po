@@ -415,12 +415,12 @@ msgstr "{count} 个新借阅人"
 #: static/js/components-settings.js:716
 #, python-brace-format
 msgid "{count} read"
-msgstr ""
+msgstr "{count} 条阅读记录"
 
 #: static/js/components-settings.js:716
 #, python-brace-format
 msgid "{count} reads"
-msgstr ""
+msgstr "{count} 条阅读记录"
 
 #: static/js/components-settings.js:717
 #, python-brace-format
@@ -514,12 +514,12 @@ msgstr "{count} 个封面未添加（未选中）"
 #: static/js/components-settings.js:769
 #, python-brace-format
 msgid "{count} read not imported (deselected)"
-msgstr ""
+msgstr "{count} 条阅读记录未导入（未选中）"
 
 #: static/js/components-settings.js:769
 #, python-brace-format
 msgid "{count} reads not imported (deselected)"
-msgstr ""
+msgstr "{count} 条阅读记录未导入（未选中）"
 
 #: static/js/components-settings.js:770
 #, python-brace-format

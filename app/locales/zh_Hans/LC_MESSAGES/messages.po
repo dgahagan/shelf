@@ -227,7 +227,7 @@ msgstr "弃读"
 
 #: app/config.py:80
 msgid "Read again"
-msgstr ""
+msgstr "再读一遍"
 
 #: app/config.py:83
 msgid "Want to Watch"
@@ -251,7 +251,7 @@ msgstr "弃看"
 
 #: app/config.py:84
 msgid "Watch again"
-msgstr ""
+msgstr "再看一遍"
 
 #: app/config.py:87
 msgid "Want to Play"
@@ -275,7 +275,7 @@ msgstr "弃玩"
 
 #: app/config.py:88
 msgid "Play again"
-msgstr ""
+msgstr "再玩一遍"
 
 #: app/config.py:92
 msgid "Want to"
@@ -295,7 +295,7 @@ msgstr "已完成"
 
 #: app/config.py:93
 msgid "Start again"
-msgstr ""
+msgstr "重新开始"
 
 #: app/config.py:160
 msgid "Author(s)"
@@ -1471,31 +1471,31 @@ msgstr "已评 %(stars)s 星"
 
 #: app/routers/items_reads.py:56
 msgid "Enter dates as YYYY-MM-DD"
-msgstr ""
+msgstr "日期请按 YYYY-MM-DD 格式填写"
 
 #: app/routers/items_reads.py:60
 msgid "The start date is after the end date"
-msgstr ""
+msgstr "开始日期晚于结束日期"
 
 #: app/routers/items_reads.py:117
 msgid "A past read needs an end date"
-msgstr ""
+msgstr "过去的记录需要填写结束日期"
 
 #: app/routers/items_reads.py:126
 msgid "Read added"
-msgstr ""
+msgstr "已添加记录"
 
 #: app/routers/items_reads.py:147
 msgid "A read in progress has no end date"
-msgstr ""
+msgstr "进行中的记录不能有结束日期"
 
 #: app/routers/items_reads.py:160
 msgid "Read updated"
-msgstr ""
+msgstr "已更新记录"
 
 #: app/routers/items_reads.py:178
 msgid "Read deleted"
-msgstr ""
+msgstr "已删除记录"
 
 #: app/routers/items_scan_modes.py:49 app/routers/items_scan_modes.py:203
 #: app/routers/items_scan_modes.py:278 app/routers/scan_copy.py:86
@@ -7406,17 +7406,17 @@ msgstr "完成：%(date)s"
 #: app/templates/fragments/reading_status.html:78
 #: app/templates/fragments/reading_status.html:141
 msgid "Add a past read"
-msgstr ""
+msgstr "添加一条过去的记录"
 
 #: app/templates/fragments/reading_status.html:81
 #: app/templates/fragments/reading_status.html:114
 msgid "Started"
-msgstr ""
+msgstr "开始"
 
 #: app/templates/fragments/reading_status.html:85
 #: app/templates/fragments/reading_status.html:121
 msgid "Ended"
-msgstr ""
+msgstr "结束"
 
 #: app/templates/fragments/reading_status.html:97
 #, python-format
@@ -7426,11 +7426,11 @@ msgstr[0] "%(status)s %(num)s 次"
 
 #: app/templates/fragments/reading_status.html:99
 msgid "History"
-msgstr ""
+msgstr "历史"
 
 #: app/templates/fragments/reading_status.html:130
 msgid "Delete this read?"
-msgstr ""
+msgstr "删除这条记录？"
 
 #: app/templates/fragments/recent_scans.html:2
 #: app/templates/fragments/scan_result.html:383
@@ -8550,7 +8550,7 @@ msgstr "个封面（仅限没有封面的条目）"
 
 #: app/templates/fragments/settings/data.html:447
 msgid "reads"
-msgstr ""
+msgstr "条阅读记录"
 
 #: app/templates/fragments/settings/data.html:451
 msgid "loans"
