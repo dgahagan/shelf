@@ -212,6 +212,13 @@ async def cover_select(
     _=Depends(require_role("editor")),
 ):
     """Download a selected cover URL and save it for an item."""
+    # The downloader can replace the cover file before any scoped UPDATE runs.
+    # Refuse an out-of-scope or non-live target before network/filesystem IO.
+    with get_db() as db:
+        item = db.execute("SELECT id FROM items_live WHERE id = ?", (item_id,)).fetchone()
+    if not item:
+        return HTMLResponse(i18n.gettext("Not found"), status_code=404)
+
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         cover_path = await covers._download_to_item(item_id, url, client)
 

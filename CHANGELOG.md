@@ -6,6 +6,15 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Related media stays within the items you can see.** A trashed item or an
+  item in another library can no longer connect two items through the related
+  group, nor can a private item hidden from you. Links are retained, so
+  restoring a trashed intermediary restores its relationships.
+- **Cover selection checks the item before downloading.** Missing, trashed and
+  out-of-library targets are refused before fetching or replacing cover bytes.
+
 ## [0.118.0] - 2026-12-08
 
 Shelf looked up every DVD and Blu-ray as a film. A box set of one TV
