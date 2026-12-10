@@ -16,7 +16,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 import pytest
 from playwright.sync_api import sync_playwright
@@ -514,9 +514,18 @@ def browser(playwright_instance):
 # a bare pageerror reports only "Cannot read property of null or undefined"
 # and a minified stack, which names nothing.
 #
-# No opt-out ships and no clearing mechanism is documented. If a future test
-# must expect an uncaught error, design an explicit scoped suppression
-# contract before adding that test.
+# No opt-out ships for tests. If a future test must expect an uncaught error,
+# design an explicit scoped suppression contract before adding that test.
+#
+# The guard itself discards one record, in one case only: a `goto` whose own
+# same-origin `/static/` file failed with an environment marker
+# (`_ENV_FAULT_MARKERS` — Chromium's `net::ERR_NETWORK_CHANGED` when a host
+# interface changes mid-run). `_guarded_goto` truncates every recorder back to
+# where that `goto` began and navigates once more. That is not a suppression:
+# the broken load is redone, its replacement is recorded in full, a second
+# hit is kept, and the retry is printed in the run's terminal summary
+# (`E2E environment retries`). Nothing else is ever retried — no other
+# method, no request after load, no test.
 
 _PAGE_ERRORS_ATTR = "_shelf_page_errors"
 _ALPINE_WARNINGS_ATTR = "_shelf_alpine_warnings"
@@ -532,6 +541,145 @@ _RESPONSE_ERRORS_ATTR = "_shelf_response_errors"
 # collectors. Read only by assert_page_quiet(); assert_page_clean() ignores them.
 _CONSOLE_ERRORS_ATTR = "_shelf_console_errors"
 _SERVER_ERRORS_ATTR = "_shelf_server_errors"
+# Mutating requests (anything but GET/HEAD/OPTIONS) as (url, display line),
+# the display naming the status, the failure, or "no response". Printed in a
+# failed test's page record, and a retry veto: a `goto` during which this list
+# grew is never redone (`_guarded_goto`), so no write is ever sent twice.
+_API_WRITES_ATTR = "_shelf_api_writes"
+_READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+# Every recorder list the guard stashes on a page. `_guarded_goto` snapshots
+# and truncates exactly these, so a new recorder joins the retry by being
+# named here.
+_RECORDER_ATTRS = (
+    _PAGE_ERRORS_ATTR,
+    _ALPINE_WARNINGS_ATTR,
+    _REQUEST_FAILURES_ATTR,
+    _RESPONSE_ERRORS_ATTR,
+    _CONSOLE_ERRORS_ATTR,
+    _SERVER_ERRORS_ATTR,
+    _API_WRITES_ATTR,
+)
+
+# Failure text that names the host, not the app. Read at call time by
+# `_env_faults` (a module-global lookup), so a self-test can widen it with
+# monkeypatch — `route.abort()` cannot produce ERR_NETWORK_CHANGED itself.
+_ENV_FAULT_MARKERS = ("net::ERR_NETWORK_CHANGED",)
+# Per page: one record per retry `_guarded_goto` made —
+# {"target", "marker", "failed_url", "hit_again"}.
+_ENV_RETRIES_ATTR = "_shelf_env_retries"
+
+# Pages guarded since the current test's setup began (R7): reset by
+# `pytest_runtest_setup`, appended by `attach_page_guard`. A page a session
+# fixture builds belongs to the test whose setup built it.
+_TEST_PAGES: list = []
+
+
+def _env_faults(pg) -> list[tuple[str, str, str]]:
+    """Recorded request failures whose failure text carries an environment
+    marker, as `(url, marker, display line)`."""
+    found = []
+    for url, display in getattr(pg, _REQUEST_FAILURES_ATTR, []):
+        for marker in _ENV_FAULT_MARKERS:
+            # The failure text ends the display line, and the URL before it
+            # may carry any text — match the end only (codex-B2).
+            if display.endswith(marker):
+                found.append((url, marker, display))
+                break
+    return found
+
+
+def _is_same_origin_static(url, origin) -> bool:
+    """`url` is served by `origin` (scheme + netloc) from a `/static/` path.
+
+    `in`, not `startswith`: under SHELF_BASE_PATH the files sit at
+    `<base>/static/` (test_base_path.py). No fixture's base path itself
+    contains `/static/`."""
+    try:
+        parts = urlsplit(url)
+        return (f"{parts.scheme}://{parts.netloc}" == origin
+                and "/static/" in parts.path)
+    except Exception:
+        return False
+
+
+def _env_retry_line(nodeid: str, record: dict) -> str:
+    """The terminal-summary line for one retry `_guarded_goto` made."""
+    line = (f"{nodeid}: goto {record['target']} retried after "
+            f"{record['marker']} on {record['failed_url']}")
+    if record.get("hit_again"):
+        line += " — the retry hit it again"
+    return line
+
+
+def _static_env_fault_since(pg, start: int, origin: str):
+    """First `(url, marker)` past index `start` of the request-failure record
+    that is an environment fault on a same-origin `/static/` file, else None."""
+    failures = getattr(pg, _REQUEST_FAILURES_ATTR, [])
+    for url, display in failures[start:]:
+        if not _is_same_origin_static(url, origin):
+            continue
+        for marker in _ENV_FAULT_MARKERS:
+            if display.endswith(marker):
+                return url, marker
+    return None
+
+
+def _install_guarded_goto(pg):
+    """Replace `pg.goto` with one that re-navigates once when that navigation
+    lost a same-origin `/static/` file to an environment marker.
+
+    Only `goto` is wrapped. What `goto` itself raises propagates unchanged
+    (the document request is never retried), and a second hit is kept on the
+    record — never a third call. A navigation that sent a write (the
+    `_API_WRITES_ATTR` list grew) is never redone: it keeps every record and
+    fails with its `ENVIRONMENT FAULT` label instead."""
+    real_goto = pg.goto
+
+    def _guarded_goto(*args, **kwargs):
+        lists = [getattr(pg, a) for a in _RECORDER_ATTRS]
+        marks = [len(lst) for lst in lists]
+        failures_mark = len(getattr(pg, _REQUEST_FAILURES_ATTR))
+        try:
+            target = args[0] if args else kwargs.get("url")
+            parts = urlsplit(urljoin(pg.url, target))
+            origin = f"{parts.scheme}://{parts.netloc}"
+        except Exception:
+            target, origin = None, None
+        resp = real_goto(*args, **kwargs)
+        try:
+            if origin is None:
+                return resp
+            hit = _static_env_fault_since(pg, failures_mark, origin)
+            if hit is None:
+                return resp
+            # Sync Playwright dispatches page events only while a call is in
+            # flight: drain the broken load's queued pageerrors (Alpine
+            # re-throws through setTimeout) before truncating, or they land
+            # after the truncation and the redone page still reads red.
+            pg.wait_for_timeout(250)
+            # Checked after the drain, so a write sent during it also counts:
+            # a load that wrote is never redone, whatever the write's answer.
+            writes = getattr(pg, _API_WRITES_ATTR)
+            if len(writes) > marks[_RECORDER_ATTRS.index(_API_WRITES_ATTR)]:
+                return resp
+            # In place: the listeners close over these list objects.
+            for lst, n in zip(lists, marks):
+                del lst[n:]
+            record = {"target": target, "marker": hit[1],
+                      "failed_url": hit[0], "hit_again": False}
+            getattr(pg, _ENV_RETRIES_ATTR).append(record)
+        except Exception:
+            return resp
+        resp = real_goto(*args, **kwargs)
+        try:
+            if _static_env_fault_since(pg, failures_mark, origin) is not None:
+                record["hit_again"] = True
+        except Exception:
+            pass
+        return resp
+
+    pg.goto = _guarded_goto
 
 
 def attach_page_guard(pg):
@@ -550,6 +698,30 @@ def attach_page_guard(pg):
     response_errors: list[str] = []
     console_errors: list[str] = []
     server_errors: list[tuple[str, int]] = []
+    api_writes: list[list[str]] = []
+    # Playwright request -> its api_writes entry, for writes not yet answered.
+    # Keyed by the request object itself (Playwright hands every event the
+    # same instance), so two same-URL writes answered out of order each get
+    # their own outcome (codex-M1).
+    pending_writes: dict = {}
+
+    def _settle_write(request, outcome):
+        try:
+            entry = pending_writes.pop(request, None)
+            if entry is not None:
+                entry[1] = f"{request.method} {request.url} {outcome}"
+        except Exception:
+            pass
+
+    def _on_request(request):
+        try:
+            if request.method in _READ_METHODS:
+                return
+            entry = [request.url, f"{request.method} {request.url} — no response"]
+            api_writes.append(entry)
+            pending_writes[request] = entry
+        except Exception:
+            pass
 
     def _on_console(msg):
         text = msg.text
@@ -575,8 +747,13 @@ def attach_page_guard(pg):
             )
         except Exception:
             pass
+        _settle_write(request, f"— {request.failure}")
 
     def _on_response(response):
+        try:
+            _settle_write(response.request, f"→ {response.status}")
+        except Exception:
+            pass
         try:
             status = response.status
             if status >= 500:
@@ -591,12 +768,17 @@ def attach_page_guard(pg):
     pg.on("console", _on_console)
     pg.on("requestfailed", _on_request_failed)
     pg.on("response", _on_response)
+    pg.on("request", _on_request)
     setattr(pg, _PAGE_ERRORS_ATTR, errors)
     setattr(pg, _ALPINE_WARNINGS_ATTR, warnings)
     setattr(pg, _REQUEST_FAILURES_ATTR, request_failures)
     setattr(pg, _RESPONSE_ERRORS_ATTR, response_errors)
     setattr(pg, _CONSOLE_ERRORS_ATTR, console_errors)
     setattr(pg, _SERVER_ERRORS_ATTR, server_errors)
+    setattr(pg, _API_WRITES_ATTR, api_writes)
+    setattr(pg, _ENV_RETRIES_ATTR, [])
+    _install_guarded_goto(pg)
+    _TEST_PAGES.append(pg)
     return pg
 
 
@@ -777,6 +959,69 @@ def _diagnostics_block(pg):
     return "\n".join(lines)
 
 
+def _env_fault_label(pg) -> str:
+    """`ENVIRONMENT FAULT: <marker> on <first url>` (+N more), or "" when the
+    page's request record carries no environment marker."""
+    try:
+        faults = _env_faults(pg)
+    except Exception:
+        return ""
+    if not faults:
+        return ""
+    url, marker, _ = faults[0]
+    label = f"ENVIRONMENT FAULT: {marker} on {url}"
+    if len(faults) > 1:
+        label += f" (+{len(faults) - 1} more)"
+    return label
+
+
+_EMPTY_PAGE_RECORD = "no failed request, no non-2xx response, no console error"
+
+
+def _page_record_sections(pages) -> list[tuple[str, str]]:
+    """One `(title, body)` report section per page: the environment label,
+    then each non-empty recorder list. Reads only the recorder lists and
+    `pg.url` — never `pg.evaluate`, since teardown may have closed the page.
+    Prints console errors and 5xx; asserts nothing (G168)."""
+    sections = []
+    for pg in pages:
+        try:
+            try:
+                url = pg.url
+            except Exception:
+                url = "(page closed)"
+            failures = getattr(pg, _REQUEST_FAILURES_ATTR, [])
+            responses = getattr(pg, _RESPONSE_ERRORS_ATTR, [])
+            server = getattr(pg, _SERVER_ERRORS_ATTR, [])
+            console = getattr(pg, _CONSOLE_ERRORS_ATTR, [])
+            writes = getattr(pg, _API_WRITES_ATTR, [])
+            lines = []
+            label = _env_fault_label(pg)
+            if label:
+                lines.append(label)
+            if failures:
+                lines.append("Failed requests:")
+                lines.extend(f"  - {d}" for _, d in failures)
+            if responses:
+                lines.append("Non-2xx/304 responses:")
+                lines.extend(f"  - {d}" for _, d in responses)
+            if server:
+                lines.append("5xx responses:")
+                lines.extend(f"  - {status} {u}" for u, status in server)
+            if console:
+                lines.append("Console errors:")
+                lines.extend(f"  - {c}" for c in console)
+            if not (failures or responses or server or console):
+                lines.append(_EMPTY_PAGE_RECORD)
+            if writes:
+                lines.append("API writes:")
+                lines.extend(f"  - {d}" for _, d in writes)
+            sections.append((f"e2e page record: {url}", "\n".join(lines)))
+        except Exception:
+            continue
+    return sections
+
+
 def assert_page_clean(pg):
     """Fail if the page left any uncaught error behind. Safe to call twice."""
     errors = getattr(pg, _PAGE_ERRORS_ATTR, None)
@@ -799,6 +1044,9 @@ def assert_page_clean(pg):
         detail += "\n".join(f"  - {w}" for w in warnings)
     message = f"{len(errors)} uncaught page error(s) on {pg.url}:\n{detail}"
     message += _diagnostics_block(pg)
+    label = _env_fault_label(pg)
+    if label:
+        message = label + "\n" + message
     raise AssertionError(message)
 
 
@@ -830,6 +1078,81 @@ def assert_page_quiet(pg):
         "(An expected 4xx is a console error too — see G168's converse trap.)"
     )
     raise AssertionError(f"page not quiet on {pg.url}:\n" + "\n".join(lines))
+
+
+# ---------------------------------------------------------------------------
+# Report hooks: environment retries and per-page request records
+# ---------------------------------------------------------------------------
+#
+# A module list here would live in each xdist worker, and the controller's
+# terminal summary would print nothing. So each retry travels on its test's
+# teardown report (`user_properties`), which xdist ships to the controller;
+# `pytest_runtest_logreport` runs there (in-process when serial) and collects
+# the lines on `config.stash`. Every hook body is wrapped: a hook that raised
+# would turn every test red.
+
+_ENV_RETRY_PROPERTY = "e2e_env_retry"
+_ENV_RETRY_LINES_KEY = pytest.StashKey[list]()
+_RECORD_ATTACHED_KEY = pytest.StashKey[bool]()
+_CONFIG: list = []  # the session's config, set by pytest_configure
+
+
+def pytest_configure(config):
+    _CONFIG[:] = [config]
+    config.stash[_ENV_RETRY_LINES_KEY] = []
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_setup(item):
+    _TEST_PAGES.clear()
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item, call):
+    report = yield
+    try:
+        if report.when == "teardown":
+            for pg in _TEST_PAGES:
+                for record in getattr(pg, _ENV_RETRIES_ATTR, []):
+                    report.user_properties.append(
+                        (_ENV_RETRY_PROPERTY, _env_retry_line(item.nodeid, record))
+                    )
+    except Exception:
+        pass
+    try:
+        # The first failing report of a test, whichever phase: authed_page's
+        # own assert_page_clean fails in fixture teardown.
+        if report.failed and not item.stash.get(_RECORD_ATTACHED_KEY, False):
+            item.stash[_RECORD_ATTACHED_KEY] = True
+            report.sections.extend(_page_record_sections(_TEST_PAGES))
+    except Exception:
+        pass
+    return report
+
+
+def pytest_runtest_logreport(report):
+    try:
+        if not _CONFIG:
+            return
+        lines = _CONFIG[0].stash.setdefault(_ENV_RETRY_LINES_KEY, [])
+        for prop in report.user_properties or ():
+            name, value = prop
+            if name == _ENV_RETRY_PROPERTY:
+                lines.append(value)
+    except Exception:
+        pass
+
+
+def pytest_terminal_summary(terminalreporter):
+    try:
+        lines = terminalreporter.config.stash.get(_ENV_RETRY_LINES_KEY, [])
+        if not lines:
+            return
+        terminalreporter.write_sep("=", "E2E environment retries")
+        for line in lines:
+            terminalreporter.write_line(line)
+    except Exception:
+        pass
 
 
 def _run_setup_wizard(browser, base_url: str, profile: str = "everything") -> dict:

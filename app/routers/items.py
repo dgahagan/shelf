@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import os
 import sqlite3
 
 import httpx
@@ -830,7 +831,10 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
         # unless this restored a row that keeps its stored cover.
         if not cover_path and isbn13 and not restore_report.keeps_stored_cover(item_id):
             cover_path = covers.promote_preview(isbn13, item_id)
-            if not cover_path:
+            # The remote fallback honours SHELF_DISABLE_COVER_ENRICH, as CSV
+            # import and intake do: with it set (the E2E server) a manual add
+            # makes no third-party call. An upload or scan preview still lands.
+            if not cover_path and not os.environ.get("SHELF_DISABLE_COVER_ENRICH"):
                 async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
                     cover_path = await covers.download_cover(item_id, isbn13, None, None, client)
 

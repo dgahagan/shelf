@@ -1985,6 +1985,11 @@ python -m pytest tests/e2e/test_responsive.py -m e2e -q
   fourteen pages. `attach_page_guard(ctx.new_page())`, plus
   `assert_page_clean()` before the owning context closes — at the end of the
   test body, never in a `finally:`, where it would mask the real failure.
+- **Gap (deferred, codex-M3):** a page the browser opens itself is guarded
+  only after it exists. `tests/e2e/test_card_creator_links.py:38-41` attaches
+  after the Ctrl-click tab opens, so the tab's first request is missing from
+  its record; the lint checks `new_page()` only. Revisit trigger: a second
+  `expect_page` site, or a red run of that test with an empty popup record.
 - **Status:** linted — `make check-tests`.
 
 ## G45 — When one helper fans out over several metadata providers
@@ -7956,6 +7961,31 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Verify:** `grep -rn "is_disabled" tests/e2e/ | grep -i option` returns
   nothing.
 - **Status:** active. Lint candidate (the grep above).
+
+## G224 — When an E2E test attaches its own `console`/`pageerror`/response listeners
+
+- **Rule:** the page guard's environment retry (`_install_guarded_goto`,
+  `tests/e2e/conftest.py`) truncates only the guard's own recorder lists
+  (`_RECORDER_ATTRS`) before it re-loads a page. A test's private collector
+  keeps the discarded load's errors, so that test still fails on an
+  environment fault that the retry repaired. Read the guard's lists
+  (`attach_page_guard`'s attributes) instead of adding a collector, or add the
+  new list to `_RECORDER_ATTRS` when the guard should own it.
+- **Why:** G168's assertions moved into private collectors in a few tests
+  before the retry existed. Those tests are not made worse by the retry, but
+  they do not benefit from it.
+- **Evidence:** plan review codex-R3 for `feat/e2e-network-changed-retry`
+  (T1 `e4d1154b`), deferred. Affected: `tests/e2e/test_account_page.py:25-51`,
+  `tests/e2e/test_librarything.py:12-29`, `tests/e2e/test_proxy_auth.py:75-126`.
+  Revisit trigger: an `E2E environment retries` line names one of these tests
+  and is followed by its failure.
+- **Gap (deferred, codex-M2):** the retry counts any static failure that
+  arrives during a `goto`, without asking which document issued it. A
+  previous page's `/static/` request that fails mid-`goto` can retry the next
+  page. Revisit trigger: a retry line whose failed URL is not an asset of the
+  page it names.
+- **Verify:** `grep -n "_RECORDER_ATTRS" tests/e2e/conftest.py`
+- **Status:** documented.
 
 ## Graveyard
 

@@ -6,6 +6,27 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.120.1] - 2026-12-10
+
+A maintenance release with no change to how Shelf works for you. Shelf's own
+browser test suite failed now and then on a test that had nothing wrong with
+it. This release finds the cause and fixes it, and it makes the suite report
+the next such failure clearly instead of guessing.
+
+### Fixed
+
+- **The browser tests no longer reach out to cover sites.** A manual add with
+  a barcode looked up its cover on Open Library and Amazon even in the test
+  setup, which switches cover look-ups off everywhere else. That call was slow
+  late in a long run, and the test timed out. Manual add now respects the
+  switch, as CSV import and photo intake already did. With the switch off, as
+  in every normal install, manual add fetches covers as before.
+- **A network change on the test machine no longer fails the run.** When the
+  test browser loses one of a page's own files because the host's network
+  changed, the page is loaded once more and the run says so. A page that has
+  already sent data is never loaded again. A failed test now lists each page's
+  requests and the responses they got.
+
 ## [0.120.0] - 2026-12-10
 
 Shelf kept when you read a book, but not what reading it was like: how far you
@@ -8075,6 +8096,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.120.1]: https://github.com/dgahagan/shelf/releases/tag/v0.120.1
 [0.120.0]: https://github.com/dgahagan/shelf/releases/tag/v0.120.0
 [0.119.0]: https://github.com/dgahagan/shelf/releases/tag/v0.119.0
 [0.118.0]: https://github.com/dgahagan/shelf/releases/tag/v0.118.0

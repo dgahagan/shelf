@@ -116,6 +116,17 @@ resolved a generated value to the branch's stale side is still caught.
 
 Run `make test`, `make test-e2e` and `make checks-fast` locally before pushing.
 
+An E2E run may end with an **E2E environment retries** section. Each line
+means Chromium lost one of a page's own `/static/` files to
+`net::ERR_NETWORK_CHANGED`, which is a change in the host's network, not
+something the app did. The harness then re-loaded that page once. Nothing else
+is ever retried: no form post, no `fetch`, no test. A load that sent a write
+is not redone. A failed test's output
+also carries an **e2e page record** section for each page it opened, listing
+failed requests, non-2xx responses, console errors and the writes it sent. A
+record that starts with `ENVIRONMENT FAULT` points at the environment, not at
+the code.
+
 CI does **not** run `make test-contract`, and neither does any gate target.
 The release gate makes no live third-party call — that is a stated invariant
 (`architecture.md`, Testing), and the contract test is the deliberate exception
@@ -204,8 +215,8 @@ explain *why* the page broke. On a healthy page that block is absent and the
 message is unchanged.
 
 There is still no general opt-out, but there is now **one sanctioned
-suppression contract**, and `tests/e2e/test_component_load_guard.py` is both
-its definition and its only user. It applies to a test whose *subject is the
+suppression contract**. `tests/e2e/test_component_load_guard.py` defines it,
+and `tests/e2e/test_env_fault_retry.py` is its second user. It applies to a test whose *subject is the
 error* — one that deliberately breaks a script load to prove the app reports
 it. The sequence is fixed: build the page inline with
 `attach_page_guard(ctx.new_page())`, assert the expected error signature
@@ -214,7 +225,9 @@ before the context closes. Clearing is not evasion — the errors are what the
 test just asserted, and the trailing check still proves nothing *unexpected*
 rode along. Any other test that wants to provoke an error needs its own
 contract designed first; do not copy this one to silence an inconvenient
-failure.
+failure. The harness also discards a page's records once, when it re-loads a
+page after an environment fault. That is not a suppression: the load is done
+again, and recorded in full.
 
 **Never wait with `wait_for_load_state("networkidle")` after a click.** It does
 not wait for what you mean: Playwright resolves it immediately when the page has
