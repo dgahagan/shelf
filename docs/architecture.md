@@ -478,7 +478,9 @@ Every tenant row belongs to one household. The UI calls a household a
 `households` row 1 (`Library`, or the name given at `/setup`), and an upgrade
 puts every existing row and user in it. `household_members` maps users to
 households with a role (`owner`/`member`/`viewer`). A server admin creates
-more households (`POST /api/libraries`), and people join them by invite.
+more households (`POST /api/libraries`), and people join them by invite. A
+server admin can also reissue the owner invite of a household with no owner,
+and delete an empty one (see *Invites* and *Deleting a library* below).
 
 **Two kinds of authority, kept apart.**
 
@@ -534,9 +536,20 @@ creates a single-use link for a role, with an optional label (at most 100
 characters) and an expiry of 1 to 7 days (default 7; a value outside is
 refused, not clamped). A library holds at most 25 unused invites, expired ones
 included, enforced inside the `INSERT … SELECT … WHERE (count) < 25`. The raw
-token exists only in the create response (`no-store`); `household_invites`
+token exists only in the response that made it (`no-store`); `household_invites`
 holds its SHA-256, as `api_tokens` does, so a database copy cannot be replayed
 as a link. **Consumed means `used_at IS NOT NULL`**; a revoke deletes the row.
+A server admin makes a library's first owner invite with the library
+(`POST /api/libraries`, one transaction), and can **reissue** it while the
+library has no owner (`POST /api/libraries/{id}/owner-invite`). Under one
+`BEGIN IMMEDIATE` the route reads the owner count and refuses, writing
+nothing, when it is not zero. Otherwise `invites.revoke_role(db, id, "owner")`
+deletes every unused owner invite of that library and `invites.create` makes
+one new one, in the same transaction, so exactly one owner link is live.
+Member and viewer invites are left alone. Revoking first means the 25-invite
+cap can refuse a reissue only when 25 member or viewer invites are pending;
+that refusal rolls the revoke back, so the old owner link stands. The answer names the library, so the
+card can say which library the link is for.
 `GET`/`POST /join/{token}` give **one invalid answer** — the same `404` page,
 byte for byte — for an unknown, used, expired, revoked or over-length (more
 than 64 characters) token, and for any token on a server with no users, so an
@@ -555,6 +568,55 @@ inside the caller's `BEGIN IMMEDIATE`, so two requests cannot both pass a
 guard. The guards: a library's last owner cannot be demoted, removed, or
 deleted with their account; the last server admin cannot lose the flag or be
 deleted. Deleting an account removes it from every library.
+
+**Deleting a library** (`membership.delete_household`, through
+`POST /api/libraries/{id}/delete`, server admin). The route encloses
+`get_db()` in `household_scope(id)` and opens with `BEGIN IMMEDIATE`; the
+function asserts both, and raises `RuntimeError` on a connection scoped to
+another library, so a caller that forgot the scope fails instead of sweeping
+nothing. The refusals, checked in this order and each raised before any
+write: `NoSuchLibrary` (the route answers `404`), `FirstLibrary` (id 1),
+`HasMembers` (any `household_members` row, any role) and `HasItems` (any
+`items` row, trashed included — a read of the physical table, allowlisted,
+because Trash is restorable and `items_live` hides it). The last three answer
+`200 {ok: false, message}`. Then the sweep:
+
+- **What is swept is read from the live schema** (`membership.tenant_tables`):
+  every table with a `household_id` column and no foreign key from it, less
+  `_NOT_SWEPT`. Twelve tables today. A tenant table added later is swept with
+  no edit to the function, for the same reason `insert_item` validates against
+  the live `items` table. Each `DELETE` carries the scope predicate. The table
+  name is computed, so `make check-deleted` cannot see these statements; the
+  tests in `tests/test_library_delete.py` are their guard.
+- **`items` is not swept.** `HasItems` has already proved the library holds
+  no item row, and the hard delete of an item row stays in the three
+  functions `tests/test_item_write.py` names. With no item, the item children
+  (`item_copies`, `user_item_state`) are empty too.
+- **Foreign keys are deferred for the transaction**
+  (`PRAGMA defer_foreign_keys = ON`, which resets at commit). The set delete
+  of `locations` can remove a parent before its child, and
+  `locations.parent_id … ON DELETE RESTRICT` is checked once, at commit,
+  against the whole sweep. Keys stay on. Should that check fail, the
+  transaction rolls back and nothing is written.
+- **Then the `households` row.** `household_members`, `household_invites`
+  and `api_tokens` go with it by `ON DELETE CASCADE`.
+
+**The invariant: library 1 is never deleted.** Every tenant column's
+`DEFAULT 1` names it, and so does Audiobookshelf's default target, the
+lowest household id (`audiobookshelf.library_targets`). Deleting it would
+silently move every unmapped ABS library's next sync into another library.
+An ABS library mapped to a deleted library reads as stale (`household_id`
+`null`) and does not sync; its Settings row shows the target picker even on a
+one-library server, so it can be re-pointed.
+
+**An accepted race.** A background pass that read the household ids before
+the delete committed, or an Audiobookshelf sync already between listing its
+targets and writing, can still write a row for the gone id (a
+`valuation_history` row, or items). No household reads that id, so the rows
+are invisible. `households.id` is `AUTOINCREMENT`, so the id is never
+reused and they stay invisible; the ABS items are still in Audiobookshelf.
+Guarding it would put a lock and a per-item existence check in the sync's
+hot loop, which is more risk than the race.
 
 **The invariant: every tenant read goes through a scoped `*_live` view; an
 unscoped connection reads nothing.**

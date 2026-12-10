@@ -169,7 +169,7 @@
             </form>
 
             <!-- Library selection -->
-            <div class="mt-4 pt-4 border-t border-shelf-border" x-data="absLibraries">
+            <div class="mt-4 pt-4 border-t border-shelf-border" x-data="absLibraries" @shelf-libraries-changed.window="onLibrariesChanged($event)">
                 <div class="flex items-center justify-between">
                     <div>
                         <p class="text-sm font-medium text-shelf-text">{{ _('Libraries to sync') }}</p>

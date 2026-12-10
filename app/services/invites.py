@@ -236,6 +236,24 @@ def revoke(db, household_id: int, invite_id: int) -> bool:
     return cur.rowcount == 1
 
 
+def revoke_role(db, household_id: int, role: str) -> int:
+    """Delete every unused ``role`` invite of ``household_id``; the count that went.
+
+    Used and other-role invites, and every other library's, are untouched.
+    An unknown role raises ``BadInvite``, as ``create`` does. One statement,
+    so no caller transaction is needed. A revoked token is then
+    indistinguishable from an unknown one.
+    """
+    if role not in ROLES:
+        raise BadInvite(f"unknown library role: {role!r}")
+    cur = db.execute(
+        "DELETE FROM household_invites "
+        "WHERE household_id = ? AND role = ? AND used_at IS NULL",
+        (household_id, role),
+    )
+    return cur.rowcount
+
+
 def outstanding(db, household_id: int) -> list[dict]:
     """The library's unused invites, oldest first, each flagged ``expired``.
 

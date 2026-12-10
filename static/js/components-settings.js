@@ -169,10 +169,12 @@ document.addEventListener('alpine:init', function () {
     // settings.html — Audiobookshelf library selection (nested inside absSync)
     Alpine.data('absLibraries', function () {
         return {
-            libs: false, households: [], libsLoading: false, libsError: false, libsSaving: false, cleaning: false, cleanResult: false,
+            libs: false, households: [], deletedIds: [], libsReq: 0, libsLoading: false, libsError: false, libsSaving: false, cleaning: false, cleanResult: false,
             excludedIds() { return this.libs.filter(l => !l.included).map(l => l.id); },
             multi() { return this.households.length > 1; },
-            showTarget(lib) { return lib.included && this.multi(); },
+            // A stale row (its stored target was a deleted library) shows the picker
+            // even with one household left, so it can be re-pointed.
+            showTarget(lib) { return lib.included && (this.multi() || lib.stale); },
             // Called from @change: the select's value is a string; ignore a blank/NaN pick.
             setHousehold(id, value) {
                 var n = parseInt(value, 10);
@@ -192,8 +194,27 @@ document.addEventListener('alpine:init', function () {
                     var map = {};
                     this.libs.forEach(l => { if (l.household_id !== null && l.household_id !== undefined) map[l.id] = l.household_id; });
                     if (Object.keys(map).length) body.households = map;
+                } else {
+                    var picks = {};
+                    this.libs.forEach(l => { if (l.stale && l.household_id !== null && l.household_id !== undefined) picks[l.id] = l.household_id; });
+                    if (Object.keys(picks).length) body.households = picks;
                 }
                 return JSON.stringify(body);
+            },
+            // A library was added or deleted on the Libraries card. A deleted id
+            // leaves the options at once (even while the first load is pending or
+            // the refresh fails); rows aimed at it go stale. Then reload only if
+            // the picker is already open, carrying the unsaved draft across.
+            onLibrariesChanged(event) {
+                var gone = event && event.detail ? event.detail.deletedId : null;
+                if (gone !== null && gone !== undefined) {
+                    this.deletedIds.push(gone);
+                    this.households = this.households.filter(h => h.id !== gone);
+                    if (this.libs !== false) {
+                        this.libs.forEach(l => { if (l.household_id === gone) { l.household_id = null; l.stale = true; } });
+                    }
+                }
+                if (this.libs !== false) this.loadLibs();
             },
             // Called from @change: the CSP build can't evaluate the nested
             // assignment x-model="lib.included" would need.
@@ -201,12 +222,38 @@ document.addEventListener('alpine:init', function () {
                 var lib = this.libs.find(l => l.id === id);
                 if (lib) lib.included = !lib.included;
             },
+            applyLibs(d) {
+                var gone = this.deletedIds;
+                var hs = (d.households || []).filter(h => gone.indexOf(h.id) === -1);
+                var ids = hs.map(h => h.id);
+                var old = this.libs === false ? [] : this.libs;
+                this.libs = d.libraries.map(l => {
+                    var prev = old.find(o => o.id === l.id);
+                    l.stale = l.household_id === null;
+                    if (prev) {
+                        l.included = prev.included;
+                        l.household_id = prev.household_id;
+                        l.stale = prev.stale;
+                    }
+                    if (l.household_id !== null && l.household_id !== undefined && ids.indexOf(l.household_id) === -1) {
+                        l.household_id = null; l.stale = true;
+                    }
+                    return l;
+                });
+                this.households = hs;
+            },
             loadLibs() {
                 this.libsLoading = true; this.libsError = false;
+                this.libsReq += 1;
+                var req = this.libsReq;
                 fetch(shelfUrl('/api/sync/audiobookshelf/libraries'))
                     .then(r => r.json())
-                    .then(d => { if (d.ok) { this.libs = d.libraries; this.households = d.households || [] } else { this.libsError = d.message } this.libsLoading = false })
-                    .catch(() => { this.libsError = t('Failed to load libraries'); this.libsLoading = false });
+                    .then(d => {
+                        if (req !== this.libsReq) return;
+                        if (d.ok) { this.applyLibs(d) } else { this.libsError = d.message }
+                        this.libsLoading = false;
+                    })
+                    .catch(() => { if (req !== this.libsReq) return; this.libsError = t('Failed to load libraries'); this.libsLoading = false });
             },
             saveLibs() {
                 this.libsSaving = true;
@@ -895,8 +942,15 @@ document.addEventListener('alpine:init', function () {
             newName: '',
             error: '',
             token: '',
+            inviteId: null,
+            inviteFor: '',
+            busy: false,
             copied: false,
             get hasInvite() { return !!this.token; },
+            get inviteHeading() {
+                const name = this.inviteFor;
+                return t('Owner invite link for {name}. Copy it now: it is not shown again.').replace('{name}', function () { return name; });
+            },
             get link() { return this.token ? location.origin + shelfUrl('/join/' + this.token) : ''; },
             async load() {
                 const d = await postJSON(shelfUrl('/api/libraries'), {});
@@ -904,18 +958,56 @@ document.addEventListener('alpine:init', function () {
                 else this.error = d.message || '';
             },
             async create() {
+                if (this.busy) return;
                 this.error = '';
-                this.token = '';
-                const form = new FormData();
-                form.append('name', this.newName);
-                const d = await postJSON(shelfUrl('/api/libraries'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: form });
-                if (!d.ok) { this.error = d.message || ''; return; }
-                this.token = d.invite.token;
-                this.newName = '';
-                await this.load();
-                // usersPanel's Add User library list listens for this
-                // (`@shelf-libraries-changed.window` in users.html).
-                window.dispatchEvent(new CustomEvent('shelf-libraries-changed'));
+                this.busy = true;
+                try {
+                    const form = new FormData();
+                    form.append('name', this.newName);
+                    const d = await postJSON(shelfUrl('/api/libraries'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: form });
+                    if (!d.ok) { this.error = d.message || ''; return; }
+                    this.token = d.invite.token;
+                    this.inviteId = d.library ? d.library.id : null;
+                    this.inviteFor = d.library ? d.library.name : this.newName;
+                    this.copied = false;
+                    this.newName = '';
+                    await this.load();
+                    // usersPanel's Add User library list listens for this
+                    // (`@shelf-libraries-changed.window` in users.html).
+                    window.dispatchEvent(new CustomEvent('shelf-libraries-changed'));
+                } finally {
+                    this.busy = false;
+                }
+            },
+            async reissue(id, name) {
+                if (this.busy) return;
+                this.error = '';
+                this.busy = true;
+                try {
+                    const d = await postJSON(shelfUrl('/api/libraries/' + id + '/owner-invite'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() } });
+                    if (!d.ok) { this.error = d.message || t('Library not found'); return; }
+                    this.token = d.invite.token;
+                    this.inviteId = d.library.id;
+                    this.inviteFor = d.library.name;
+                    this.copied = false;
+                } finally {
+                    this.busy = false;
+                }
+            },
+            async remove(id, name) {
+                if (this.busy) return;
+                if (!confirm(t('Delete the library {name}? This cannot be undone.').replace('{name}', function () { return name; }))) return;
+                this.error = '';
+                this.busy = true;
+                try {
+                    const d = await postJSON(shelfUrl('/api/libraries/' + id + '/delete'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() } });
+                    if (!d.ok) { this.error = d.message || t('Library not found'); return; }
+                    if (this.inviteId === id) { this.token = ''; this.inviteId = null; this.inviteFor = ''; }
+                    await this.load();
+                    window.dispatchEvent(new CustomEvent('shelf-libraries-changed', { detail: { deletedId: id } }));
+                } finally {
+                    this.busy = false;
+                }
             },
             copy() {
                 const self = this;

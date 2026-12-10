@@ -625,6 +625,14 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         "AND deleted_at IS NOT NULL AND id <= ? AND household_id = (SELECT household_id FROM temp._scope) "
         "ORDER BY id LIMIT 1": 1,
     },
+    "app/services/membership.py": {
+        # delete_household's HasItems probe (issue #292). Physical so a
+        # trashed item still refuses the delete: Trash is restorable, so it
+        # is still the library's data, and items_live hides it.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
+        "SELECT 1 FROM items WHERE household_id = (SELECT household_id FROM temp._scope) LIMIT 1": 1,
+    },
 }
 
 #: The item_copies twin of ALLOWLIST — same shape, same G88/G53 rules, a

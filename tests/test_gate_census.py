@@ -22,6 +22,8 @@ from tests.test_features import _route_census
 INSTANCE = {
     ("GET", "/api/libraries"),
     ("POST", "/api/libraries"),
+    ("POST", "/api/libraries/{library_id}/owner-invite"),
+    ("POST", "/api/libraries/{library_id}/delete"),
     ("DELETE", "/api/users/{user_id}"),
     ("GET", "/api/komga/libraries"),
     ("GET", "/api/komga/status"),

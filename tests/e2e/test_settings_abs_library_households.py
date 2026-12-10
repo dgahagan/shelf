@@ -225,3 +225,128 @@ def test_long_library_row_fits_a_phone(abs_page):
     box = _target(page, "lib-a").bounding_box()
     assert box["x"] + box["width"] <= 390
     assert_page_clean(page)
+
+
+def test_one_household_left_with_a_stale_target_can_be_repointed(abs_page):
+    # codex-R4: only library 1 remains and the stored target is a deleted
+    # library. The picker must show for that row, and a pick must be posted.
+    page = abs_page
+    errors, bad = _collect(page)
+    state = _stub(page, [{"id": 1, "name": "Home"}], {"lib-a": None, "lib-b": 1})
+    _open_libs(page)
+
+    expect(_target(page, "lib-a")).to_be_visible()
+    expect(_target(page, "lib-a")).to_have_value("")
+    expect(_target(page, "lib-b")).to_be_hidden()
+    _target(page, "lib-a").select_option("1")
+    with page.expect_request(lambda r: r.method == "POST" and r.url.endswith("/audiobookshelf/libraries")):
+        page.get_by_role("button", name="Save Selection").click()
+    assert state["posts"][-1]["households"] == {"lib-a": 1}
+    expect(page.get_by_text("Library selection saved")).to_be_visible()
+    assert errors == [] and bad == []
+    assert_page_clean(page)
+
+
+def test_deleting_a_library_removes_it_from_the_open_abs_picker(abs_page):
+    # codex-R4: one Settings document. Open the picker, delete a library on the
+    # Users card, and the picker no longer offers it.
+    page = abs_page
+    errors, bad = _collect(page)
+    households = [{"id": 1, "name": "Home"}]
+    _stub(page, households, {"lib-a": 1, "lib-b": 1})
+
+    page.goto(f"{page.base}/settings")
+    page.get_by_test_id("tab-users").click()
+    card = page.get_by_test_id("libraries-card")
+    page.get_by_test_id("libraries-name").fill("Picker Cabin")
+    with page.expect_response(lambda r: r.url.endswith("/api/libraries") and r.request.method == "POST"):
+        page.get_by_test_id("libraries-create").click()
+    row = card.get_by_test_id("libraries-row").filter(has_text="Picker Cabin")
+    expect(row).to_have_count(1)
+    new_id = int(row.get_attribute("data-library-id"))
+    households.append({"id": new_id, "name": "Picker Cabin"})
+
+    page.get_by_test_id("tab-integrations").click()
+    page.locator('div[x-data="absLibraries"]').get_by_role("button", name="Manage Libraries").click()
+    expect(page.get_by_text("Audio Alpha")).to_be_visible()
+    options = _target(page, "lib-a").locator("option", has_text="Picker Cabin")
+    expect(options).to_have_count(1)
+
+    page.get_by_test_id("tab-users").click()
+
+    def drop(route):
+        households[:] = [h for h in households if h["id"] != new_id]
+        route.continue_()
+
+    page.route("**/api/libraries/*/delete", drop)
+    page.once("dialog", lambda d: d.accept())
+    with page.expect_response(lambda r: r.url.endswith("/delete") and r.request.method == "POST"):
+        row.get_by_test_id("libraries-delete").click()
+    expect(row).to_have_count(0)
+
+    page.get_by_test_id("tab-integrations").click()
+    expect(_target(page, "lib-a").locator("option", has_text="Picker Cabin")).to_have_count(0)
+    assert errors == [] and bad == []
+    assert_page_clean(page)
+
+
+def _create_library(page, name):
+    """Create a library on the Users card; return (row, id)."""
+    card = page.get_by_test_id("libraries-card")
+    page.get_by_test_id("libraries-name").fill(name)
+    with page.expect_response(lambda r: r.url.endswith("/api/libraries") and r.request.method == "POST"):
+        page.get_by_test_id("libraries-create").click()
+    row = card.get_by_test_id("libraries-row").filter(has_text=name)
+    expect(row).to_have_count(1)
+    return row, int(row.get_attribute("data-library-id"))
+
+
+def _delete_library(page, row, households, lib_id):
+    """Delete `row` on the Users card, dropping it from the stubbed households."""
+    def drop(route):
+        households[:] = [h for h in households if h["id"] != lib_id]
+        route.continue_()
+
+    page.route("**/api/libraries/*/delete", drop)
+    page.once("dialog", lambda d: d.accept())
+    with page.expect_response(lambda r: r.url.endswith("/delete") and r.request.method == "POST"):
+        row.get_by_test_id("libraries-delete").click()
+    expect(row).to_have_count(0)
+
+
+def test_unsaved_draft_survives_deleting_another_library(abs_page):
+    # codex-B1: the reload the delete triggers must not reset an unchecked
+    # library or a destination pick made before it.
+    page = abs_page
+    errors, bad = _collect(page)
+    households = [{"id": 1, "name": "Home"}]
+    state = _stub(page, households, {"lib-a": 1, "lib-b": 1})
+
+    page.goto(f"{page.base}/settings")
+    page.get_by_test_id("tab-users").click()
+    row, new_id = _create_library(page, "Draft Cabin")
+    households.append({"id": new_id, "name": "Draft Cabin"})
+
+    page.get_by_test_id("tab-integrations").click()
+    page.locator('div[x-data="absLibraries"]').get_by_role("button", name="Manage Libraries").click()
+    expect(page.get_by_text("Audio Alpha")).to_be_visible()
+    _target(page, "lib-a").select_option(str(new_id))
+    page.locator('div[x-data="absLibraries"]').get_by_role("checkbox").nth(1).uncheck()  # lib-b, unsaved
+    expect(_target(page, "lib-b")).to_be_hidden()
+
+    # A different library, not the one lib-a points at.
+    page.get_by_test_id("tab-users").click()
+    other, other_id = _create_library(page, "Other Cabin")
+    households.append({"id": other_id, "name": "Other Cabin"})
+    _delete_library(page, other, households, other_id)
+
+    page.get_by_test_id("tab-integrations").click()
+    expect(_target(page, "lib-a")).to_have_value(str(new_id))
+    expect(_target(page, "lib-b")).to_be_hidden()
+    with page.expect_request(lambda r: r.method == "POST" and r.url.endswith("/audiobookshelf/libraries")):
+        page.get_by_role("button", name="Save Selection").click()
+    assert state["posts"][-1]["excluded"] == ["lib-b"]
+    assert state["posts"][-1]["households"]["lib-a"] == new_id
+    expect(page.get_by_text("Library selection saved")).to_be_visible()
+    assert errors == [] and bad == []
+    assert_page_clean(page)

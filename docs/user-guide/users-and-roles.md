@@ -46,8 +46,9 @@ An owner can also let a viewer see the library's wishlist as **gift ideas**
 and claim presents, without the owner ever seeing the claims. See
 [Libraries & members → Gift ideas](libraries-and-sharing.md#gift-ideas).
 
-Every library always has at least one owner. Shelf refuses to demote, remove
-or delete its last one.
+Once a library has an owner, it always keeps at least one. Shelf refuses to
+demote, remove or delete its last one. A new library has no owner until
+someone accepts its owner invite.
 
 ## Private items
 

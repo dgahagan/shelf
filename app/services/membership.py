@@ -18,10 +18,26 @@ the user's lowest-id membership, so a rolled-back 0.101 image gives each
 person the role it would have resolved (decision D6).
 
 Every statement on `household_members` names `household_id`.
+
+Deleting a library (`delete_household`, issue #292) is for an empty one
+only: not library 1, no member, and no item row, trashed or live. What it
+then sweeps is read from the live schema by `tenant_tables`, not listed here:
+every table with a `household_id` column and no foreign key on it. A tenant
+table added later is swept with no edit to this module, for the same reason
+`item_write.insert_item` validates its fields against the live `items` table
+rather than a hand-kept list. `items` is left out of the sweep
+(`_NOT_SWEPT`): the `HasItems` refusal has already proved the library holds
+no item row, and `tests/test_item_write.py` keeps the hard delete of an
+item row to three named functions. The sweep runs with `PRAGMA defer_foreign_keys = ON`,
+so the self-reference `locations.parent_id ... ON DELETE RESTRICT` is checked
+once, at commit, against the whole sweep, and a parent row deleted before its
+child does not fail the statement.
 """
 
 from __future__ import annotations
 
+from app import household
+from app.database import _ident
 from app.household import MEMBER_TO_GATE
 
 ROLES = ("owner", "member", "viewer")
@@ -54,6 +70,32 @@ class AlreadyMember(MembershipError):
 
 class NotAViewer(MembershipError):
     """Only a viewer can be allowed to see gift ideas (gift wishlists)."""
+
+
+class NoSuchLibrary(MembershipError):
+    """No library has that id."""
+
+
+class FirstLibrary(MembershipError):
+    """Library 1 cannot be deleted: it is the default home for new data."""
+
+
+class HasMembers(MembershipError):
+    """The library still has a member, of any role."""
+
+    def __init__(self, household_id: int, household_name: str | None):
+        super().__init__(f"library {household_id} has members")
+        self.household_id = household_id
+        self.household_name = household_name
+
+
+class HasItems(MembershipError):
+    """The library still holds an item row, trashed rows included."""
+
+    def __init__(self, household_id: int, household_name: str | None):
+        super().__init__(f"library {household_id} holds items")
+        self.household_id = household_id
+        self.household_name = household_name
 
 
 def _need_transaction(db) -> None:
@@ -211,6 +253,81 @@ def rename_household(db, household_id: int, name: str) -> None:
         "UPDATE households SET name = ?, updated_at = datetime('now') WHERE id = ?",
         (name, household_id),
     )
+
+
+# Tenant tables `delete_household` does not sweep. `items` only: the HasItems
+# refusal proves the library holds no item row, so a sweep of it would delete
+# nothing, and a computed `DELETE FROM items` would be a fourth item delete
+# that tests/test_item_write.py's regex could not see.
+_NOT_SWEPT = frozenset({"items"})
+
+
+def tenant_tables(db) -> list[str]:
+    """Every table `delete_household` sweeps, read from the live schema.
+
+    A table qualifies when it has a `household_id` column and no foreign key
+    from that column (the tables with one, such as `household_members`, go by
+    `ON DELETE CASCADE` with the `households` row). Less `_NOT_SWEPT`; sorted.
+    """
+    names = [r[0] for r in db.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND substr(name, 1, 7) != 'sqlite_' "
+        "ORDER BY name"
+    ).fetchall()]
+    swept = []
+    for name in names:
+        if name in _NOT_SWEPT:
+            continue
+        has_column = db.execute(
+            "SELECT 1 FROM pragma_table_info(?) WHERE name = 'household_id'", (name,)
+        ).fetchone()
+        has_key = db.execute(
+            "SELECT 1 FROM pragma_foreign_key_list(?) WHERE \"from\" = 'household_id'", (name,)
+        ).fetchone()
+        if has_column and not has_key:
+            swept.append(name)
+    return swept
+
+
+def delete_household(db, household_id: int) -> None:
+    """Delete an empty library and every row it owns.
+
+    The caller encloses `get_db()` in `household_scope(household_id)` (G174)
+    and opens with `BEGIN IMMEDIATE` (G18), so every guard reads under the
+    write lock. Refusals, in order: `NoSuchLibrary`, `FirstLibrary`,
+    `HasMembers`, `HasItems` (a trashed item counts; Trash is restorable).
+    Each raises before any write.
+    """
+    _need_transaction(db)
+    if household.scope_id(db) != household_id:
+        raise RuntimeError(
+            f"delete_household({household_id}) needs a connection scoped to that "
+            "library: enclose get_db() in household_scope(id) (G174)"
+        )
+    row = db.execute("SELECT name FROM households WHERE id = ?", (household_id,)).fetchone()
+    if row is None:
+        raise NoSuchLibrary(f"no library {household_id}")
+    name = row[0]
+    if household_id == 1:
+        raise FirstLibrary("library 1 cannot be deleted")
+    if db.execute(
+        "SELECT 1 FROM household_members WHERE household_id = ? LIMIT 1", (household_id,)
+    ).fetchone() is not None:
+        raise HasMembers(household_id, name)
+    # Physical `items`, not `items_live`: a trashed item is still this
+    # library's data, and the view hides it.
+    if db.execute(
+        "SELECT 1 FROM items WHERE household_id = (SELECT household_id FROM temp._scope) LIMIT 1"
+    ).fetchone() is not None:
+        raise HasItems(household_id, name)
+    # Checked once, at commit: lets the set delete of `locations` remove a
+    # parent before its child. Resets itself when the transaction ends.
+    db.execute("PRAGMA defer_foreign_keys = ON")
+    for table in tenant_tables(db):
+        db.execute(
+            f"DELETE FROM {_ident(table)} "
+            "WHERE household_id = (SELECT household_id FROM temp._scope)"
+        )
+    db.execute("DELETE FROM households WHERE id = (SELECT household_id FROM temp._scope)")
 
 
 def _server_admin_count(db) -> int:

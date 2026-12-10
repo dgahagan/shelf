@@ -1020,7 +1020,7 @@ msgstr "Il nome utente deve contenere almeno 2 caratteri"
 msgid "Choose how much of Shelf to start with"
 msgstr "Scegli la configurazione iniziale di Shelf"
 
-#: app/routers/auth_routes.py:177 app/routers/libraries.py:90
+#: app/routers/auth_routes.py:177 app/routers/libraries.py:101
 #, python-format
 msgid "A library name is 1 to %(max)s characters."
 msgstr ""
@@ -1664,22 +1664,45 @@ msgstr "Ambito sconosciuto"
 msgid "Choose a location"
 msgstr "Scegli una posizione"
 
-#: app/routers/libraries.py:49 app/templates/fragments/settings/users.html:13
+#: app/routers/libraries.py:60 app/templates/fragments/settings/users.html:13
 #: app/templates/fragments/settings/users.html:65 app/templates/join.html:22
 msgid "Owner"
 msgstr ""
 
-#: app/routers/libraries.py:49 app/templates/fragments/settings/users.html:13
+#: app/routers/libraries.py:60 app/templates/fragments/settings/users.html:13
 #: app/templates/fragments/settings/users.html:64 app/templates/join.html:22
 msgid "Member"
 msgstr ""
 
-#: app/routers/libraries.py:49 app/templates/fragments/settings/users.html:13
+#: app/routers/libraries.py:60 app/templates/fragments/settings/users.html:13
 #: app/templates/fragments/settings/users.html:63 app/templates/join.html:22
 msgid "Viewer"
 msgstr "Visualizzatore"
 
-#: app/routers/libraries.py:130
+#: app/routers/libraries.py:146
+#, python-format
+msgid "This library already holds %(max)s unused invites. Revoke some before making a new owner link."
+msgstr ""
+
+#: app/routers/libraries.py:152
+msgid "This library has an owner. Its owners invite people from the library's own settings."
+msgstr ""
+
+#: app/routers/libraries.py:182
+msgid "The first library cannot be deleted. Shelf keeps it as the default home for new data."
+msgstr ""
+
+#: app/routers/libraries.py:186
+#, python-format
+msgid "%(name)s has members. Only a library with no members can be deleted."
+msgstr ""
+
+#: app/routers/libraries.py:190
+#, python-format
+msgid "%(name)s holds items, counting its Trash. Only a library with no items can be deleted."
+msgstr ""
+
+#: app/routers/libraries.py:225
 #, python-format
 msgid "You are the last owner of %(name)s. Make someone else an owner before you leave."
 msgstr ""
@@ -5203,6 +5226,7 @@ msgstr "Aggiungine un altro simile"
 
 #: app/templates/fragments/journal_timeline.html:116
 #: app/templates/fragments/read_delete_button.html:13
+#: app/templates/fragments/settings/libraries.html:21
 #: app/templates/fragments/settings/tags.html:24
 #: app/templates/fragments/settings/users.html:38
 #: app/templates/item_detail.html:378
@@ -8220,12 +8244,12 @@ msgid "Invite link"
 msgstr ""
 
 #: app/templates/fragments/settings/data.html:290
-#: app/templates/fragments/settings/libraries.html:29
+#: app/templates/fragments/settings/libraries.html:35
 #: app/templates/fragments/sharing_invites.html:26
 msgid "Copy link"
 msgstr "Copia il link"
 
-#: app/templates/fragments/settings/libraries.html:30
+#: app/templates/fragments/settings/libraries.html:36
 #: app/templates/fragments/sharing_invites.html:27
 msgid "Copied"
 msgstr ""
@@ -9635,19 +9659,19 @@ msgstr ""
 msgid "owners"
 msgstr ""
 
-#: app/templates/fragments/settings/libraries.html:23
-msgid "Library created. Copy the owner invite link now: it is not shown again."
+#: app/templates/fragments/settings/libraries.html:19
+msgid "New owner link"
 msgstr ""
 
-#: app/templates/fragments/settings/libraries.html:25
+#: app/templates/fragments/settings/libraries.html:31
 msgid "Owner invite link"
 msgstr ""
 
-#: app/templates/fragments/settings/libraries.html:37
+#: app/templates/fragments/settings/libraries.html:43
 msgid "New library name"
 msgstr ""
 
-#: app/templates/fragments/settings/libraries.html:42
+#: app/templates/fragments/settings/libraries.html:48
 msgid "Create library"
 msgstr ""
 

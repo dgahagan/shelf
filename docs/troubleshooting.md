@@ -421,6 +421,11 @@ revoked. Shelf shows the same page for all three on purpose. Ask the library's
 owner for a new link. If you already have an account, sign in first, then open
 the new link: it offers **Accept** instead of the sign-up form.
 
+If it was the **owner** link of a library that has no owner yet, there is no
+owner to ask: a server admin clicks **New owner link** on that library's row in
+Settings → Users → **Libraries**. See
+[Creating a library](user-guide/libraries-and-sharing.md#creating-a-library).
+
 ## Sign-in by your proxy: "No Shelf account", "Sign in directly" or "Sign-in is handled by your proxy"
 
 These pages appear only with proxy sign-in on

@@ -349,6 +349,30 @@ def test_a_used_invite_cannot_be_revoked(library2, alice):
     assert _row(inv["id"])["used_by"] == alice["id"]
 
 
+def test_revoke_role_deletes_only_that_roles_unused_invites_of_its_library(
+        library2, library3, alice):
+    owner_a = _create(role="owner")
+    owner_b = _create(role="owner")
+    used = _create(role="owner")
+    _tx(invites.consume, used["token"], alice["id"])
+    member = _create(role="member")
+    elsewhere = _create(household_id=3, role="owner")
+    with get_db() as db:
+        assert invites.revoke_role(db, 2, "owner") == 2
+        assert invites.revoke_role(db, 2, "owner") == 0
+    assert _row(owner_a["id"]) is None and _row(owner_b["id"]) is None
+    assert _row(used["id"])["used_by"] == alice["id"]
+    assert peek(member["token"])["role"] == "member"
+    assert peek(elsewhere["token"])["household_id"] == 3
+
+
+def test_revoke_role_refuses_an_unknown_role(library2):
+    inv = _create(role="owner")
+    with get_db() as db, pytest.raises(invites.BadInvite):
+        invites.revoke_role(db, 2, "admin")
+    assert _row(inv["id"]) is not None
+
+
 def test_outstanding_lists_unused_invites_and_flags_the_expired(library2, library3, alice):
     live = _create(label="live")
     expired = _create(label="old")

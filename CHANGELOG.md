@@ -6,6 +6,42 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.121.0] - 2026-12-10
+
+A new library comes with one owner invite link, and Shelf shows it once. If
+that link was lost, or expired before anyone used it, the library could never
+be reached: only an owner can invite people, and it had none. Nothing could
+remove it either. A server admin can now issue a new owner link for a library
+with no owner, and delete a library that nobody has joined. Thanks to
+[@wesnic1998](https://github.com/wesnic1998) for reporting it in
+[#292](https://github.com/dgahagan/shelf/issues/292).
+
+### Added
+
+- **New owner link.** In Settings → Users → Libraries, a library with no
+  owner has a **New owner link** button. Shelf shows the new link once, the
+  same way as at creation, and the old link stops working at that moment. The
+  button goes once someone accepts the link. Member and viewer invites are
+  left alone.
+- **Delete an empty library.** A library with no members and no items has a
+  **Delete** button. Items in the library's Trash count, so empty its Trash
+  first. Shelf asks you to confirm, and a delete cannot be undone: the
+  library's locations, tags, borrowers, share links and unused invites go
+  with it.
+
+### Changed
+
+- **The first library can never be deleted.** Shelf keeps it as the default
+  home for new data, and it is where Audiobookshelf syncs a library you have
+  not pointed elsewhere.
+- **An Audiobookshelf library aimed at a deleted library stops syncing, and
+  shows its target picker again** in Settings → Integrations, even when only
+  one library is left, so you can point it somewhere else. An unsaved choice
+  in that picker now survives adding or deleting a library on the same
+  Settings page.
+- **The owner link panel names its library** (*Owner invite link for
+  Cabin…*), so a link made by **New owner link** is not mistaken for another.
+
 ## [0.120.1] - 2026-12-10
 
 A maintenance release with no change to how Shelf works for you. Shelf's own
@@ -8096,6 +8132,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.121.0]: https://github.com/dgahagan/shelf/releases/tag/v0.121.0
 [0.120.1]: https://github.com/dgahagan/shelf/releases/tag/v0.120.1
 [0.120.0]: https://github.com/dgahagan/shelf/releases/tag/v0.120.0
 [0.119.0]: https://github.com/dgahagan/shelf/releases/tag/v0.119.0

@@ -10,12 +10,15 @@ off, G149).
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import assert_page_clean, attach_page_guard, scoped_connect
+from tests.e2e.conftest import assert_page_clean, assert_page_quiet, attach_page_guard, scoped_connect
 
 pytestmark = pytest.mark.e2e
 
 NAME = "E2E Created Library"
 USERNAME = "createdowner"
+DESKTOP = {"viewport": {"width": 1280, "height": 800}}
+MOBILE = {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True}
+VIEWPORTS = [pytest.param(DESKTOP, id="desktop"), pytest.param(MOBILE, id="mobile")]
 
 
 @pytest.fixture
@@ -112,3 +115,186 @@ def test_server_admin_creates_a_library_and_its_owner_signs_up(live_server, brow
     finally:
         admin_ctx.close()
         guest_ctx.close()
+
+
+# --- Reissue and delete (issue 292) ----------------------------------------
+
+REISSUE_NAME = "E2E Orphaned Library"
+LONG_NAME = "W" * 100
+DUP_NAME = "E2E Twin Library"
+_OWN_NAMES = (REISSUE_NAME, LONG_NAME, DUP_NAME)
+
+
+@pytest.fixture
+def lib_cleanup(live_server):
+    """Remove every library this module's tests make, tolerating one already deleted."""
+    yield
+    conn = scoped_connect(live_server["data_dir"] / "shelf.db", household_id=1)
+    try:
+        for name in _OWN_NAMES:
+            for (hid,) in conn.execute(
+                    "SELECT id FROM households WHERE name = ? AND id != 1", (name,)).fetchall():
+                conn.execute("DELETE FROM household_invites WHERE household_id = ?", (hid,))
+                conn.execute("DELETE FROM household_members WHERE household_id = ?", (hid,))
+                conn.execute("DELETE FROM households WHERE id = ?", (hid,))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _admin_card(browser, base, creds, ctx_kwargs):
+    ctx = browser.new_context(**ctx_kwargs)
+    page = attach_page_guard(ctx.new_page())
+    page.goto(f"{base}/login")
+    page.fill("input[name=username]", creds["username"])
+    page.fill("input[name=password]", creds["password"])
+    page.click("button[type=submit]")
+    page.wait_for_url(f"{base}/", timeout=10_000)
+    return ctx, page
+
+
+def _open_card(page, base):
+    page.goto(f"{base}/settings")
+    page.get_by_test_id("tab-users").click()
+    card = page.get_by_test_id("libraries-card")
+    expect(card).to_be_visible()
+    return card
+
+
+def _create(page, card, name):
+    page.get_by_test_id("libraries-name").fill(name)
+    with page.expect_response(lambda r: r.url.endswith("/api/libraries") and r.request.method == "POST"):
+        page.get_by_test_id("libraries-create").click()
+    expect(page.get_by_test_id("libraries-invite-heading")).to_contain_text(name)
+    return page.get_by_test_id("libraries-invite-link").input_value()
+
+
+def _row(card, name):
+    return card.get_by_test_id("libraries-row").filter(has_text=name)
+
+
+@pytest.mark.parametrize("ctx_kwargs", VIEWPORTS)
+def test_server_admin_reissues_an_owner_link_then_deletes_the_library(
+        live_server, browser, setup_admin, lib_cleanup, ctx_kwargs):
+    base = live_server["url"]
+    ctx, page = _admin_card(browser, base, setup_admin, ctx_kwargs)
+    guest_ctx = browser.new_context()
+    try:
+        card = _open_card(page, base)
+        first_link = _create(page, card, REISSUE_NAME)
+        assert first_link.startswith(f"{base}/join/")
+
+        # A reload closes the panel: the token is gone, the row stays.
+        card = _open_card(page, base)
+        expect(page.get_by_test_id("libraries-new-invite")).to_be_hidden()
+        row = _row(card, REISSUE_NAME)
+        expect(row).to_have_count(1)
+        reissue = row.get_by_test_id("libraries-reissue")
+        delete = row.get_by_test_id("libraries-delete")
+        expect(reissue).to_be_visible()
+        expect(delete).to_be_visible()
+        # Library 1 has members and an owner: neither control is on its row.
+        first = card.locator('[data-testid=libraries-row][data-library-id="1"]')
+        expect(first).to_have_count(1)
+        expect(first.get_by_test_id("libraries-reissue")).to_be_hidden()
+        expect(first.get_by_test_id("libraries-delete")).to_be_hidden()
+
+        if ctx_kwargs.get("is_mobile"):
+            for btn in (reissue, delete):
+                assert btn.bounding_box()["height"] >= 32
+
+        with page.expect_response(
+                lambda r: r.url.endswith("/owner-invite") and r.request.method == "POST"):
+            reissue.click()
+        expect(page.get_by_test_id("libraries-invite-heading")).to_contain_text(REISSUE_NAME)
+        link_input = page.get_by_test_id("libraries-invite-link")
+        expect(link_input).to_be_visible()
+        new_link = link_input.input_value()
+        assert new_link.startswith(f"{base}/join/")
+        assert new_link != first_link
+
+        # The revoked link is now indistinguishable from an unknown one. An
+        # expected miss is checked without a document load (G168).
+        old = guest_ctx.request.get(first_link)
+        assert old.status == 404
+        assert 'data-testid="join-invalid"' in old.text()
+        assert guest_ctx.request.get(new_link).status == 200
+
+        messages = []
+
+        def accept(dialog):
+            messages.append(dialog.message)
+            dialog.accept()
+
+        page.once("dialog", accept)
+        with page.expect_response(
+                lambda r: r.url.endswith("/delete") and r.request.method == "POST"):
+            delete.click()
+        assert messages == [f"Delete the library {REISSUE_NAME}? This cannot be undone."]
+        expect(_row(card, REISSUE_NAME)).to_have_count(0)
+        expect(page.get_by_test_id("new-user-library").locator(
+            "option", has_text=REISSUE_NAME)).to_have_count(0)
+        # The deleted library's panel went with it.
+        expect(page.get_by_test_id("libraries-new-invite")).to_be_hidden()
+
+        assert_page_quiet(page)
+        assert_page_clean(page)
+    finally:
+        guest_ctx.close()
+        ctx.close()
+
+
+@pytest.mark.parametrize("ctx_kwargs", VIEWPORTS)
+def test_an_unbroken_100_character_name_never_widens_the_page(
+        live_server, browser, setup_admin, lib_cleanup, ctx_kwargs):
+    # G195: maxlength limits characters, not width.
+    base = live_server["url"]
+    ctx, page = _admin_card(browser, base, setup_admin, ctx_kwargs)
+    try:
+        card = _open_card(page, base)
+        _create(page, card, LONG_NAME)
+        row = _row(card, LONG_NAME)
+        expect(row).to_have_count(1)
+        # G42: painted before measured.
+        expect(row.get_by_test_id("libraries-reissue")).to_be_visible()
+        expect(row.get_by_test_id("libraries-delete")).to_be_visible()
+        expect(page.get_by_test_id("libraries-invite-link")).to_be_visible()
+        widths = page.evaluate(
+            "() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+        assert widths[0] <= widths[1], widths
+        assert_page_quiet(page)
+        assert_page_clean(page)
+    finally:
+        ctx.close()
+
+
+def test_deleting_one_of_two_same_name_libraries_keeps_the_other_panel(
+        live_server, browser, setup_admin, lib_cleanup):
+    base = live_server["url"]
+    ctx, page = _admin_card(browser, base, setup_admin, DESKTOP)
+    try:
+        card = _open_card(page, base)
+        _create(page, card, DUP_NAME)
+        rows = _row(card, DUP_NAME)
+        expect(rows).to_have_count(1)
+        older_id = rows.first.get_attribute("data-library-id")
+        second_link = _create(page, card, DUP_NAME)
+        expect(rows).to_have_count(2)
+        newer_id = [i for i in (r.get_attribute("data-library-id") for r in rows.all())
+                    if i != older_id][0]
+
+        # Delete the older one: the panel belongs to the newer, so it stays.
+        page.once("dialog", lambda d: d.accept())
+        with page.expect_response(
+                lambda r: r.url.endswith("/delete") and r.request.method == "POST"):
+            card.locator(
+                f'[data-testid=libraries-row][data-library-id="{older_id}"]'
+            ).get_by_test_id("libraries-delete").click()
+        expect(rows).to_have_count(1)
+        expect(card.locator(f'[data-testid=libraries-row][data-library-id="{newer_id}"]')).to_have_count(1)
+        expect(page.get_by_test_id("libraries-new-invite")).to_be_visible()
+        assert page.get_by_test_id("libraries-invite-link").input_value() == second_link
+        assert_page_quiet(page)
+        assert_page_clean(page)
+    finally:
+        ctx.close()

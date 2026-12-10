@@ -15,6 +15,17 @@ field, as it does for the logout form).
   Leaving the active library deletes the hint, so the next request falls back
   to the lowest remaining membership, or to the no-library page.
 
+Two server-admin repairs act on a library by id (issue #292); both are
+gated by `require_server_admin()` and answer a refusal the admin can act on
+as 200 `{ok: false, message}`, as `create_library` does, and an unknown id
+as 404. **New owner link** (`/owner-invite`) replaces the owner invite of a
+library that has no owner, in one transaction with the revoke (G118).
+**Delete** (`/delete`) calls `membership.delete_household`, which refuses
+library 1, a library with any member, and one holding any item, a trashed
+one included. The route opens its connection inside
+`household_scope(library_id)` (G174), because the sweep deletes by the
+connection's scope.
+
 The page and the account menu read `household` and `households` from the
 `TemplateResponse` wrapper in `app/main.py`, never from a Jinja global (G92).
 """
@@ -25,7 +36,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from app.row_ids import RowId
-from app import i18n
+from app import household, i18n
 from app.auth import (
     _active_library_hint,
     clear_library_cookie,
@@ -101,6 +112,90 @@ async def create_library(request: Request, name: str = Form(""),
     })
     resp.headers["Cache-Control"] = "no-store"
     return resp
+
+
+@router.post("/{library_id}/owner-invite")
+async def reissue_owner_invite(library_id: RowId, request: Request,
+                               user=Depends(require_server_admin())):
+    """Replace a library's owner invite while the library has no owner.
+
+    A library whose owner link was lost (the creator closed the tab) is
+    otherwise unreachable. Under one ``BEGIN IMMEDIATE`` (G18) the owner
+    count is read; a library with an owner is refused and nothing is
+    written. Otherwise every unused owner invite is revoked and one new one
+    is made, in the same transaction (G118). Member and viewer invites are
+    left alone. The raw token is in this answer only; nothing logs it (G3).
+    """
+    name, refused, invite = None, False, None
+    try:
+        with get_db() as db:
+            db.execute("BEGIN IMMEDIATE")  # G18: first statement
+            row = db.execute("SELECT name FROM households WHERE id = ?", (library_id,)).fetchone()
+            if row is not None:
+                name = row[0]
+                if membership._owner_count(db, library_id) > 0:
+                    refused = True
+                else:
+                    invites.revoke_role(db, library_id, "owner")
+                    invite = invites.create(db, library_id, "owner", label=None,
+                                            created_by=user["id"])
+    except invites.TooManyInvites:
+        # Caught outside the block, so get_db() rolls the revoke back too: the
+        # cap is full of other-role invites, and the old owner link stands.
+        return {"ok": False, "message": i18n.gettext(
+            "This library already holds %(max)s unused invites. Revoke some before "
+            "making a new owner link.") % {"max": invites.MAX_UNUSED}}
+    if name is None:
+        raise HTTPException(status_code=404, detail="Library not found")
+    if refused:
+        return {"ok": False, "message": i18n.gettext(
+            "This library has an owner. Its owners invite people from the library's own settings.")}
+    logger.info("Library %s owner invite reissued by user %s", library_id, user["id"])
+    resp = JSONResponse({
+        "ok": True,
+        "library": {"id": library_id, "name": name},
+        "invite": {"id": invite["id"], "token": invite["token"],
+                   "expires_at": invite["expires_at"]},
+    })
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@router.post("/{library_id}/delete")
+async def delete_library(library_id: RowId, request: Request,
+                         user=Depends(require_server_admin())):
+    """Delete a library that has no members and no items (issue #292).
+
+    The scope encloses the connection (G174): `delete_household` sweeps by
+    the connection's scope and refuses one scoped to another library. Every
+    guard reads under ``BEGIN IMMEDIATE`` (G18). A refusal writes nothing.
+    """
+    missing, message = False, None
+    with household.household_scope(library_id), get_db() as db:
+        db.execute("BEGIN IMMEDIATE")  # G18: first statement
+        try:
+            membership.delete_household(db, library_id)
+        except membership.NoSuchLibrary:
+            missing = True
+        except membership.FirstLibrary:
+            message = i18n.gettext(
+                "The first library cannot be deleted. "
+                "Shelf keeps it as the default home for new data.")
+        except membership.HasMembers as exc:
+            message = i18n.gettext(
+                "%(name)s has members. Only a library with no members can be deleted."
+            ) % {"name": exc.household_name or str(library_id)}
+        except membership.HasItems as exc:
+            message = i18n.gettext(
+                "%(name)s holds items, counting its Trash. "
+                "Only a library with no items can be deleted."
+            ) % {"name": exc.household_name or str(library_id)}
+    if missing:
+        raise HTTPException(status_code=404, detail="Library not found")
+    if message is not None:
+        return {"ok": False, "message": message}
+    logger.info("Library %s deleted by user %s", library_id, user["id"])
+    return {"ok": True}
 
 
 @router.post("/{library_id}/switch")

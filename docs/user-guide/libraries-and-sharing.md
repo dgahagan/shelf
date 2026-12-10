@@ -34,8 +34,9 @@ then do not see it, and it never shows in a search or a scan made from
 [another library](#what-your-other-libraries-show). If you trust someone with your private items, make them a
 member. See [Users & roles → Private items](users-and-roles.md#private-items).
 
-Every library always has at least one owner. Shelf refuses a change that
-would leave a library with none.
+Once a library has an owner, it always has at least one. Shelf refuses a
+change that would leave it with none. A new library has no owner until
+someone accepts its owner invite (see [Creating a library](#creating-a-library)).
 
 **Server admin** is not a library role. It is a separate flag on an account,
 for the duties that belong to the whole server: accounts, integrations,
@@ -51,6 +52,25 @@ Shelf answers with an **owner invite link**. Copy it now: it is shown once.
 Send it to the person who will run the new library. Creating a library does
 not make you a member of it. To run it yourself, open the link while you are
 signed in and click **Accept**.
+
+A lost or expired owner link is not the end. While the library has no owner,
+its row on the **Libraries** card has a **New owner link** button. Click it
+and Shelf shows a new owner link, once, the same way. The old link stops
+working at that moment: it shows the same page as a revoked one. Once
+someone accepts an owner link, the button goes. From then on the library's
+owners invite people from its **Sharing** page.
+
+A server admin can also **Delete** a library that has no members and no
+items. Items in the library's Trash count, so empty its Trash first. The
+button shows only on a row with no members. Shelf asks you to confirm, and
+deleting cannot be undone: the library's locations, tags, borrowers, share
+links and other records go with it, and so do its unused invites. The first
+library can never be deleted. Shelf keeps it as the default home for new data.
+
+If an Audiobookshelf library was set to sync into a library you delete, it
+stops syncing. Its row in Settings → **Integrations** → Audiobookshelf Sync
+then shows its target picker again, so you can point it at another library
+and save.
 
 The first library is made by the setup wizard, which asks for its name
 (**Library** if you leave the field blank). An owner can rename a library on

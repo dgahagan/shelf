@@ -30,7 +30,8 @@ H2_MARKERS = tuple(m.replace("MARKH1", "MARKH2") for m in H1_MARKERS)
 #: each is gated on the server-admin flag (`require_server_admin()`), pinned
 #: in tests/test_gate_census.py's INSTANCE. Not walked.
 INSTANCE_WIDE = {
-    "/api/libraries", "/api/users", "/api/users/{user_id}/server-admin", "/api/users/{user_id}/password",
+    "/api/libraries", "/api/libraries/{library_id}/owner-invite", "/api/libraries/{library_id}/delete",
+    "/api/users", "/api/users/{user_id}/server-admin", "/api/users/{user_id}/password",
     "/api/users/{user_id}", "/api/platforms/{platform_id}/delete",
     "/api/settings/features/{key}", "/api/settings/features/{key}/enable",
     "/api/settings/backup", "/logs", "/api/tokens/all", "/api/tokens/{token_id}",

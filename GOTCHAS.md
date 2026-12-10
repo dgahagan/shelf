@@ -7962,6 +7962,43 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   nothing.
 - **Status:** active. Lint candidate (the grep above).
 
+## G220 — When a scoped set delete meets an `ON DELETE RESTRICT` self-reference
+
+- **Rule:** inside the caller's `BEGIN IMMEDIATE`, run
+  `PRAGMA defer_foreign_keys = ON` before deleting a whole self-referencing set
+  (`locations.parent_id … ON DELETE RESTRICT`). Keep foreign keys on, so a
+  reference that survives the sweep still fails at commit. Do not null the
+  self-references first: that breaks on a future `NOT NULL` self-reference.
+- **Why:** with immediate enforcement, deleting a parent before its child
+  fails the statement with `FOREIGN KEY constraint failed`. Deferral checks the
+  whole sweep once, at commit, and SQLite defers a `RESTRICT` edge too. The
+  pragma resets when the transaction ends. The #292 impl plan first claimed
+  the opposite; plan review caught it.
+- **Evidence:** #292 `membership.delete_household` (`258ef174`, 2026-12-10).
+  Mutation: dropping the pragma turns `tests/test_library_delete.py`'s
+  each-table pin red with `IntegrityError` (SQLite 3.50.2).
+- **Verify:** `grep -n "defer_foreign_keys" app/services/membership.py`
+  returns the line in `delete_household`.
+- **Status:** active.
+
+## G221 — When a SQL statement builds its table name from a variable
+
+- **Rule:** an f-string table name (`f"DELETE FROM {_ident(t)} …"`) is
+  invisible to `make check-deleted` (`scripts/check_items_live.py` matches
+  `DELETE\s+FROM\s+(\w+)`, and `{…}` is not `\w`) and to
+  `tests/test_item_write.py`'s `DELETE FROM items` pin. So the statement must
+  carry the household-scope predicate by hand, a test must prove it, and the
+  table set must exclude `items` explicitly (`membership._NOT_SWEPT`).
+- **Why:** the lints read literals. A computed statement passes both for the
+  wrong reason, including a fourth item delete the pin exists to stop. The
+  reverse also holds: a docstring that quotes the item hard-delete statement
+  trips the pin, because docstrings are not stripped like `#` comments.
+- **Evidence:** #292 `membership.tenant_tables` / `delete_household`
+  (`258ef174`, 2026-12-10); T2's derived-set and each-table pins.
+- **Verify:** `grep -n "_NOT_SWEPT" app/services/membership.py` shows
+  `frozenset({"items"})`.
+- **Status:** active.
+
 ## G224 — When an E2E test attaches its own `console`/`pageerror`/response listeners
 
 - **Rule:** the page guard's environment retry (`_install_guarded_goto`,

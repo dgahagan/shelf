@@ -9,10 +9,16 @@
 
         <div class="space-y-2 mb-6" data-testid="libraries-list">
             <template x-for="l in libraries" :key="l.id">
-                <div class="flex items-center justify-between gap-3 bg-shelf-bg rounded-lg px-4 py-3" data-testid="libraries-row">
+                <div class="flex flex-wrap items-center justify-between gap-3 bg-shelf-bg rounded-lg px-4 py-3" data-testid="libraries-row" :data-library-id="l.id">
                     <span class="font-medium text-shelf-text truncate" x-text="l.name"></span>
                     <span class="text-shelf-muted text-xs whitespace-nowrap">
                         <span x-text="l.members"></span> {{ _('members') }} · <span x-text="l.owners"></span> {{ _('owners') }}
+                    </span>
+                    <span class="flex flex-wrap items-center gap-2">
+                        <button type="button" x-show="l.owners === 0" :disabled="busy" @click="reissue(l.id, l.name)" data-testid="libraries-reissue"
+                                class="px-3 min-h-8 text-xs text-shelf-accent hover:text-shelf-accent2 transition-colors disabled:opacity-50">{{ _('New owner link') }}</button>
+                        <button type="button" x-show="l.members === 0" :disabled="busy" @click="remove(l.id, l.name)" data-testid="libraries-delete"
+                                class="px-3 min-h-8 text-xs text-shelf-error/60 hover:text-shelf-error transition-colors disabled:opacity-50">{{ _('Delete') }}</button>
                     </span>
                 </div>
             </template>
@@ -20,7 +26,7 @@
 
         <div x-show="hasInvite" x-cloak class="mb-4 bg-shelf-bg border border-shelf-accent/40 rounded-xl p-4 space-y-2"
              data-testid="libraries-new-invite">
-            <p class="text-sm">{{ _('Library created. Copy the owner invite link now: it is not shown again.') }}</p>
+            <p class="text-sm wrap-anywhere" x-text="inviteHeading" data-testid="libraries-invite-heading"></p>
             <div class="flex flex-wrap items-center gap-2">
                 <input type="text" readonly :value="link" aria-label="{{ _('Owner invite link') }}" data-testid="libraries-invite-link"
                        class="flex-1 min-w-48 bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-xs font-mono">
@@ -38,8 +44,8 @@
                 <input id="new-library-name" type="text" maxlength="100" x-model="newName" data-testid="libraries-name"
                        class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm">
             </div>
-            <button type="submit" data-testid="libraries-create"
-                    class="px-3 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">{{ _('Create library') }}</button>
+            <button type="submit" data-testid="libraries-create" :disabled="busy"
+                    class="px-3 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors disabled:opacity-50">{{ _('Create library') }}</button>
         </form>
         <p x-show="error" x-cloak class="mt-2 text-sm text-shelf-error" role="alert" data-testid="libraries-error" x-text="error"></p>
     </div>
