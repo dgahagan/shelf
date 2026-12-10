@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Journal') }} — Shelf{% endblock %}
+{% block content %}
+{#- The reader's own entries across every item, newest first (reading life,
+    part 3b; plan R8). Context: `entries` (`journal.recent` rows), `kind`,
+    `filters`, `filter_urls`, `prev_url`, `next_url`. Text renders escaped
+    (G58) and wraps anywhere (G195). -#}
+<div class="max-w-3xl mx-auto" data-testid="journal-page">
+    <div class="mb-4">
+        <h1 class="text-2xl font-bold">{{ _('Journal') }}</h1>
+        <p class="text-sm text-shelf-muted mt-1">{{ _('Your dated progress, notes and quotes. Only you see them.') }}</p>
+    </div>
+
+    <nav class="mb-4 flex flex-wrap gap-2" aria-label="{{ _('Filter entries') }}" data-testid="journal-filters">
+        {% for key, label in filters %}
+        <a href="{{ base_path }}{{ filter_urls[key] }}" data-testid="journal-filter-{{ key or 'all' }}"
+           {% if kind == key %}aria-current="page"{% endif %}
+           class="px-3 py-2 rounded-lg text-sm border border-shelf-border {% if kind == key %}bg-shelf-accent text-white{% else %}bg-shelf-card text-shelf-muted hover:text-shelf-text{% endif %} transition-colors">{{ label }}</a>
+        {% endfor %}
+    </nav>
+
+    {% if not entries %}
+    <p class="text-sm text-shelf-muted" data-testid="journal-page-empty">{{ _('No entries yet. Add one from an item you are reading.') }}</p>
+    {% else %}
+    <ul class="space-y-4" data-testid="journal-list">
+        {% for e in entries %}
+        <li class="flex gap-3 bg-shelf-card border border-shelf-border rounded-lg p-3" data-testid="journal-row" data-entry-id="{{ e.id }}">
+            <a href="{{ base_path }}/item/{{ e.item_id }}" class="shrink-0" aria-label="{{ e.title }}">
+                {% if e.cover_path %}
+                <img src="{{ base_path }}/{{ e.cover_path }}" alt="" loading="lazy" class="w-12 h-[4.5rem] object-cover rounded-sm" data-cover-shape="{{ cover_shape(e.media_type) }}">
+                {% else %}
+                <div class="w-12 h-[4.5rem] bg-shelf-hover rounded-sm flex items-center justify-center text-xs text-shelf-muted" data-cover-shape="{{ cover_shape(e.media_type) }}">?</div>
+                {% endif %}
+            </a>
+            <div class="min-w-0 flex-1">
+                <a href="{{ base_path }}/item/{{ e.item_id }}" class="font-medium text-shelf-text hover:text-shelf-accent wrap-anywhere" data-testid="journal-row-title">{{ e.title }}</a>
+                <div class="flex flex-wrap gap-2 text-xs text-shelf-muted">
+                    <span data-testid="journal-row-date">{{ e.entered_on }}</span>
+                    {% if e.progress is not none %}
+                    <span data-testid="journal-row-progress">
+                        {%- if e.progress_unit == 'page' -%}
+                        {%- if e.total -%}{{ _('p. %(page)s of %(total)s', page=e.progress, total=e.total) }}{%- else -%}{{ _('p. %(page)s', page=e.progress) }}{%- endif -%}
+                        {%- elif e.progress_unit == 'minute' -%}
+                        {%- if e.total -%}{{ _('%(num)s min of %(total)s', num=e.progress, total=e.total) }}{%- else -%}{{ _('%(num)s min', num=e.progress) }}{%- endif -%}
+                        {%- endif -%}
+                        {%- if e.percent is not none -%}{% if e.progress_unit != 'percent' %} · {% endif %}{{ e.percent }}%{%- endif -%}
+                    </span>
+                    {% endif %}
+                    {% if e.kind == 'quote' %}<span>{{ _('Quote') }}</span>{% endif %}
+                </div>
+                {% if e.body %}<p class="mt-1 text-sm text-shelf-text whitespace-pre-line wrap-anywhere{% if e.kind == 'quote' %} italic{% endif %}" data-testid="journal-row-body">{{ e.body }}</p>{% endif %}
+                {% if e.quote_ref %}<p class="mt-0.5 text-xs text-shelf-muted whitespace-pre-line wrap-anywhere" data-testid="journal-row-ref">— {{ e.quote_ref }}</p>{% endif %}
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+
+    {% if prev_url or next_url %}
+    <div class="mt-6 flex items-center gap-2">
+        {% if prev_url %}<a href="{{ base_path }}{{ prev_url }}" data-testid="journal-prev" class="px-3 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">&larr; {{ _('Previous') }}</a>{% endif %}
+        {% if next_url %}<a href="{{ base_path }}{{ next_url }}" data-testid="journal-next" class="px-3 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">{{ _('Next') }} &rarr;</a>{% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

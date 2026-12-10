@@ -1,0 +1,156 @@
+{#- The reading journal on the item page (reading life, part 3b; plan R10).
+
+    `#journal-section` holds two things: the list, `#journal-timeline`, which
+    refreshes itself when a read changes (`reads-changed`), and the entry form
+    after it, outside what refreshes, so a status tap never discards a note
+    being typed. With no read there is no form to lose: the whole section
+    carries the refresh (`?part=section`) and comes back with a form once a
+    read exists. A refused create brings the form back with what was typed,
+    even with no read (codex-R8).
+
+    Context: `item`, `journal` (`journal.timeline`), `journal_units`,
+    `now_date`, and from the routes `part` ("list" renders only the list),
+    `journal_form` (the create form's typed values), `journal_error`
+    (`{"target": "new" | entry id, "message", ...typed values}`) and
+    `oob_read` (the read whose Delete button is answered out of band).
+
+    Text renders escaped, never marked safe (G58), and wraps anywhere (G195). No
+    Alpine: the kind is a radio pair and the reference is always shown; the
+    server drops a note's reference. -#}
+{% set sl = status_labels(item.media_type) %}
+{% set ctl = "bg-shelf-bg border border-shelf-border rounded-lg px-2 py-2 text-xs text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden" %}
+{% set btn = "px-3 py-2 rounded-lg text-xs font-medium border border-shelf-border bg-shelf-card text-shelf-muted hover:text-shelf-text transition-colors" %}
+{% set unit_names = {"page": _("pages"), "minute": _("minutes"), "percent": "%"} %}
+
+{%- macro progress_words(e) -%}
+{%- if e.progress_unit == 'page' -%}
+{%- if e.total -%}{{ _('p. %(page)s of %(total)s', page=e.progress, total=e.total) }}{%- else -%}{{ _('p. %(page)s', page=e.progress) }}{%- endif -%}
+{%- elif e.progress_unit == 'minute' -%}
+{%- if e.total -%}{{ _('%(num)s min of %(total)s', num=e.progress, total=e.total) }}{%- else -%}{{ _('%(num)s min', num=e.progress) }}{%- endif -%}
+{%- endif -%}
+{%- if e.percent is not none -%}{% if e.progress_unit != 'percent' %} · {% endif %}{{ e.percent }}%{%- endif -%}
+{%- endmacro -%}
+
+{#- The fields one entry form carries: the create form (`key` "new") and each
+    entry's edit form (`key` its id). `v` holds the values to show; `keep` is
+    an edited entry's own unit, offered even when the item no longer offers
+    it. The unit list starts empty, so a note alone posts no unit (codex-R11). -#}
+{%- macro entry_fields(key, v, keep=none) -%}
+<div class="flex flex-wrap items-end gap-2">
+    <label class="flex flex-col gap-0.5">
+        <span>{{ _('Date') }}</span>
+        <input type="date" name="entered_on" id="journal-date-{{ key }}" class="{{ ctl }}" value="{{ v.entered_on or '' }}">
+    </label>
+    <label class="flex flex-col gap-0.5">
+        <span>{{ _('Progress') }}</span>
+        <input type="number" step="1" min="0" name="progress" id="journal-progress-{{ key }}" class="{{ ctl }} w-24" value="{{ v.progress if v.progress is not none else '' }}">
+    </label>
+    <label class="flex flex-col gap-0.5">
+        <span>{{ _('Unit') }}</span>
+        <select name="progress_unit" id="journal-unit-{{ key }}" data-testid="journal-unit" class="{{ ctl }}">
+            <option value=""{% if not v.progress_unit %} selected{% endif %}>—</option>
+            {% for u in journal_units %}
+            <option value="{{ u }}"{% if v.progress_unit == u %} selected{% endif %}>{{ unit_names[u] }}</option>
+            {% endfor %}
+            {% if keep and keep not in journal_units %}
+            <option value="{{ keep }}"{% if v.progress_unit == keep %} selected{% endif %}>{{ unit_names[keep] }}</option>
+            {% endif %}
+        </select>
+    </label>
+    <fieldset class="flex items-center gap-3 py-2">
+        <legend class="sr-only">{{ _('Kind') }}</legend>
+        <label class="flex items-center gap-1"><input type="radio" name="kind" value="note" id="journal-kind-note-{{ key }}"{% if v.kind != 'quote' %} checked{% endif %}> {{ _('Note') }}</label>
+        <label class="flex items-center gap-1"><input type="radio" name="kind" value="quote" id="journal-kind-quote-{{ key }}"{% if v.kind == 'quote' %} checked{% endif %}> {{ _('Quote') }}</label>
+    </fieldset>
+</div>
+<label class="mt-2 flex flex-col gap-0.5">
+    <span>{{ _('Text') }}</span>
+    <textarea name="body" id="journal-body-{{ key }}" data-testid="journal-body" maxlength="5000" rows="3" class="{{ ctl }} w-full">{{ v.body or '' }}</textarea>
+</label>
+<label class="mt-2 flex flex-col gap-0.5">
+    <span>{{ _('Where (quotes)') }}</span>
+    <input type="text" name="quote_ref" id="journal-ref-{{ key }}" maxlength="200" class="{{ ctl }}" value="{{ v.quote_ref or '' }}">
+</label>
+{%- endmacro -%}
+
+{% set timeline_list %}
+<div id="journal-timeline" data-testid="journal-timeline"
+     hx-get="{{ base_path }}/api/items/{{ item.id }}/journal?part=list" hx-trigger="reads-changed from:body" hx-swap="outerHTML">
+    {% set groups = journal.reads|selectattr('entries')|list %}
+    {% if not groups %}
+    <p class="text-xs text-shelf-muted" data-testid="journal-empty">{{ _('No entries yet') }}</p>
+    {% endif %}
+    {% for group in groups %}
+    {% set r = group.read %}
+    {% set has_err = journal_error and journal_error.target in group.entries|map(attribute='id')|list %}
+    <details class="mt-2" data-testid="journal-read" data-read-id="{{ r.id }}"{% if r.id == journal.target_read_id or has_err %} open{% endif %}>
+        <summary class="py-2 text-xs text-shelf-muted cursor-pointer hover:text-shelf-text">
+            {%- if r.outcome == 'finished' %}{{ _(sl.done) }}{% elif r.outcome == 'dnf' %}{{ _(sl.dnf) }}{% elif item.reading_status == 'paused' %}{{ _(sl.paused) }}{% else %}{{ _(sl.doing) }}{% endif %}
+            · {{ (r.started_at or '—')[:10] }} → {{ (r.ended_at or '—')[:10] }}
+            · {{ ngettext('%(num)d entry', '%(num)d entries', group.entries|length) }}
+        </summary>
+        <ul class="mt-1 space-y-3">
+            {% for e in group.entries %}
+            {% set err = journal_error if journal_error and journal_error.target == e.id else none %}
+            <li class="border-l-2 border-shelf-border pl-3" data-testid="journal-entry" data-entry-id="{{ e.id }}">
+                <div class="flex flex-wrap gap-2 text-xs text-shelf-muted">
+                    <span data-testid="journal-entry-date">{{ e.entered_on }}</span>
+                    {% if e.progress is not none %}<span data-testid="journal-entry-progress">{{ progress_words(e) }}</span>{% endif %}
+                    {% if e.kind == 'quote' %}<span>{{ _('Quote') }}</span>{% endif %}
+                </div>
+                {% if e.body %}<p class="mt-1 text-sm text-shelf-text whitespace-pre-line wrap-anywhere{% if e.kind == 'quote' %} italic{% endif %}" data-testid="journal-entry-body">{{ e.body }}</p>{% endif %}
+                {% if e.quote_ref %}<p class="mt-0.5 text-xs text-shelf-muted whitespace-pre-line wrap-anywhere" data-testid="journal-entry-ref">— {{ e.quote_ref }}</p>{% endif %}
+                <div class="mt-1 flex flex-wrap items-start gap-2 text-xs text-shelf-muted">
+                    <details data-testid="journal-entry-edit"{% if err %} open{% endif %}>
+                        <summary class="py-2 cursor-pointer hover:text-shelf-text">{{ _('Edit') }}</summary>
+                        <form hx-post="{{ base_path }}/api/journal/entries/{{ e.id }}" hx-target="#journal-timeline" hx-swap="outerHTML"
+                              class="mt-1" data-testid="journal-edit-form">
+                            {{ entry_fields(e.id, err if err else e, keep=e.progress_unit) }}
+                            <button type="submit" id="entry-edit-{{ e.id }}" data-testid="journal-entry-save" class="mt-2 {{ btn }}">{{ _('Save') }}</button>
+                            {% if err %}<p class="mt-1 text-shelf-error" role="alert" data-testid="journal-error">{{ err.message }}</p>{% endif %}
+                        </form>
+                    </details>
+                    <button type="button" id="entry-delete-{{ e.id }}" data-testid="journal-entry-delete"
+                            hx-post="{{ base_path }}/api/journal/entries/{{ e.id }}/delete" hx-target="#journal-timeline" hx-swap="outerHTML"
+                            hx-confirm="{{ _('Delete this entry?') }}"
+                            class="{{ btn }} hover:text-shelf-error">{{ _('Delete') }}</button>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+    </details>
+    {% endfor %}
+</div>
+{% endset %}
+
+{% if part == 'list' %}
+{{ timeline_list }}
+{% else %}
+{% set has_form = journal.reads or journal_form %}
+<section id="journal-section" data-testid="journal-section" class="mb-6"
+         {%- if not has_form %} hx-get="{{ base_path }}/api/items/{{ item.id }}/journal?part=section" hx-trigger="reads-changed from:body" hx-swap="outerHTML"{% endif %}>
+    <p class="text-sm font-medium text-shelf-muted mb-2">{{ _('Journal') }}</p>
+    {% if has_form %}
+    {{ timeline_list }}
+    {% set new_err = journal_error if journal_error and journal_error.target == 'new' else none %}
+    <form hx-post="{{ base_path }}/api/journal/entries" hx-target="#journal-section" hx-swap="outerHTML"
+          class="mt-3 text-xs text-shelf-muted" data-testid="journal-form">
+        <input type="hidden" name="item_id" value="{{ item.id }}">
+        <input type="hidden" name="view" value="item">
+        <p class="font-medium">{{ _('Add an entry') }}</p>
+        <div class="mt-1">
+            {{ entry_fields('new', journal_form if journal_form else {'entered_on': now_date, 'progress': none, 'progress_unit': '', 'kind': 'note', 'body': '', 'quote_ref': ''}) }}
+        </div>
+        <button type="submit" id="journal-save-{{ item.id }}" data-testid="journal-save" class="mt-2 {{ btn }}">{{ _('Save') }}</button>
+        {#- The busy listener disables Save before the swap, so htmx has no
+            focused id to restore (G188); the refusal's sentence takes focus
+            instead (htmx focuses [autofocus] in what it swaps in), and
+            Shift+Tab leads back to Save and the fields (codex-D5). -#}
+        {% if new_err %}<p class="mt-1 text-shelf-error" role="alert" tabindex="-1" autofocus data-testid="journal-error">{{ new_err.message }}</p>{% endif %}
+    </form>
+    {% else %}
+    <p class="text-xs text-shelf-muted" data-testid="journal-no-read">{{ _('Choose %(status)s above to start a journal.', status=_(sl.doing)) }}</p>
+    {% endif %}
+</section>
+{% endif %}
+{% if oob_read %}{% with r = oob_read, oob = true %}{% include "fragments/read_delete_button.html" %}{% endwith %}{% endif %}

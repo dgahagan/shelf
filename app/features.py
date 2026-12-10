@@ -12,9 +12,9 @@ re-reveals everything, including rows written while the feature was off.
 Each flag is one `settings` row, `feature.<key>`. Only the exact value "0"
 disables a feature: an absent row (every upgraded install) or any other value
 means enabled, so an upgrade changes nothing until an admin turns something
-off. Flags are rows only; no env var overrides them. A new install writes all
-twenty rows explicitly, from the profile chosen at setup; an upgraded
-install has none, and reads as Everything.
+off. Flags are rows only; no env var overrides them. A new install writes
+one row per registered feature explicitly, from the profile chosen at setup;
+an upgraded install has none, and reads as Everything.
 
 `nav.py` imports this module, never the reverse at module level.
 """
@@ -187,6 +187,16 @@ FEATURES: dict[str, Feature] = {
         nav_tabs=("stats",),
         entry_path="/stats",
         routes=(("GET", "/stats"), ("GET", "/stats/wrapup")),
+    ),
+    # Starts off where Statistics is off (migration 122, G135).
+    "journal": Feature(
+        label=N_("Reading journal"),
+        description=N_("Dated progress, notes and quotes for what you are reading, private to you."),
+        profile="standard",
+        nav_tabs=("journal",),
+        entry_path="/journal",
+        modules=("app.routers.journal",),
+        client=("journalUpdate",),
     ),
     "store": Feature(
         label=N_("Store Mode"),

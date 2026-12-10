@@ -39,9 +39,9 @@ VIEWER = {"id": 3, "username": "viewer", "role": "viewer"}
 
 # --- Registry shape ---------------------------------------------------------
 
-def test_registry_covers_the_eighteen_tabs():
+def test_registry_covers_the_nineteen_tabs():
     assert [t["key"] for t in NAV_TABS] == [
-        "browse", "scan", "series", "music", "periodicals", "stats", "intake",
+        "browse", "scan", "series", "music", "periodicals", "stats", "journal", "intake",
         "shelf-fill", "store", "gifts", "discover", "trash", "labels", "audits",
         "borrow_requests", "duplicates", "settings", "logs",
     ]
@@ -422,7 +422,7 @@ def test_everything_renders_both_group_disclosures(admin_client, db):
     html = admin_client.get("/browse").text
     assert html.count('data-nav-group="explore"') == 1
     assert html.count('data-nav-group="tools"') == 1
-    for key in ("series", "music", "periodicals", "stats", "intake", "shelf-fill"):
+    for key in ("series", "music", "periodicals", "stats", "journal", "intake", "shelf-fill"):
         assert html.count(f'data-nav-tab="{key}"') == 1, key
 
 
@@ -485,14 +485,14 @@ def test_hamburger_closes_a_group_before_a_plain_tab(admin_client, db):
     _apply_profile("everything")
     seq = _hamburger_sequence(admin_client.get("/browse").text)
     assert seq == ["browse", "scan", "|", "#explore", "series", "music", "periodicals",
-                   "stats", "|", "#tools", "intake", "shelf-fill", "|", "store", "discover"]
+                   "stats", "journal", "|", "#tools", "intake", "shelf-fill", "|", "store", "discover"]
 
 
 def test_hamburger_divider_after_a_group_before_a_singleton_tab(admin_client, db):
     _apply_profile("standard")
     seq = _hamburger_sequence(admin_client.get("/browse").text)
     assert seq == ["browse", "scan", "|", "#explore", "series", "music", "periodicals",
-                   "stats", "|", "shelf-fill", "store"]
+                   "stats", "journal", "|", "shelf-fill", "store"]
 
 
 # --- POST /api/settings/nav --------------------------------------------------
@@ -951,8 +951,8 @@ def test_disabled_shelf_fill_leaves_intake_as_a_plain_tab(db):
     assert ("group", "tools") not in row
 
 
-def test_hiding_three_explore_members_leaves_the_last_as_a_plain_tab(db):
-    _set(db, "nav_hidden_tabs", json.dumps(["series", "music", "periodicals"]))
+def test_hiding_all_but_one_explore_member_leaves_it_as_a_plain_tab(db):
+    _set(db, "nav_hidden_tabs", json.dumps(["series", "music", "periodicals", "journal"]))
     row = _row_shape(ADMIN)
     assert ("tab", "stats") in row
     assert ("group", "explore") not in row

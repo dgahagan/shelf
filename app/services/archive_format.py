@@ -31,9 +31,15 @@ Format contract (version 3; versions 1 and 2 still read):
                             are deliberately different answers (G87).
                             A top-level `reads` list carries the exporter's
                             reads, {item_id, started_at, ended_at, outcome,
-                            created_at}, with no version bump. An older
+                            created_at, entries}, with no version bump. An older
                             archive's `reading_log` is read as finished reads
                             only when `reads` is empty (R7).
+                            `entries` (reading journal) is the read's journal
+                            entries, oldest first, each {entered_on, progress,
+                            progress_unit, kind, body, quote_ref, created_at}
+                            (`journal.ARCHIVE_FIELDS`); absent and `[]` both
+                            mean none. The reader coerces only top-level keys,
+                            so `journal.attach_archived` validates each entry.
     covers/<item id>.jpg    copy of each exported item's cover, keyed by that
                             same archive-local id
 

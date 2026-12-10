@@ -206,15 +206,16 @@ every user's API tokens. See [Users & roles](user-guide/users-and-roles.md) and
 
 Server admins only. A switch applies to every library on the server.
 
-Turn optional parts of Shelf on or off: Lending, Series, Statistics, Store
-Mode, Gift ideas, Sharing, Valuation, Price alerts, Buy links, Music, Periodicals, Shelf Fill, Photo
+Turn optional parts of Shelf on or off: Lending, Series, Statistics, Reading
+journal, Store Mode, Gift ideas, Sharing, Valuation, Price alerts, Buy links, Music, Periodicals, Shelf Fill, Photo
 Intake, Hardcover, Release radar, Audiobookshelf sync, Komga, RomM,
 Collector tools and API tokens. An
 upgrade leaves every existing feature as it was. A feature new in a release
 starts on, except where an upgrade would switch on something the install's
 profile left out: Price alerts, Buy links and Collector tools start off on an
 upgrade where Valuation is off, and Release radar starts off on an upgrade where
-Hardcover is off. API tokens start off on every upgrade: turn them on to use
+Hardcover is off. Reading journal starts off on an upgrade where Statistics is
+off. API tokens start off on every upgrade: turn them on to use
 [Homelab integration](homelab-integration.md). Release radar also needs
 Hardcover on to do anything. A new
 install starts with the profile chosen in the
@@ -234,7 +235,7 @@ everyone else `/gifts` is *not found*, whether the feature is on or off. See
 | Profile | Features on |
 |---|---|
 | **Minimal** | None — only the core above |
-| **Standard** | Lending, Series, Statistics, Store Mode, Gift ideas, Music, Periodicals, Shelf Fill |
+| **Standard** | Lending, Series, Statistics, Reading journal, Store Mode, Gift ideas, Music, Periodicals, Shelf Fill |
 | **Everything** | Standard, plus Sharing, Valuation, Price alerts, Buy links, Photo Intake, Hardcover, Release radar, Audiobookshelf sync, Komga, RomM, Collector tools and API tokens |
 
 The **Profiles** row at the top of Features applies one in a single step and

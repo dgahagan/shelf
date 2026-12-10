@@ -1397,7 +1397,7 @@ async def set_reading_status(request: Request, item_id: row_ids.RowId, status: s
         request, "fragments/reading_status.html",
         {"item": item, "reading_history": reading_history},
     )
-    resp.headers["HX-Trigger"] = items_common._toast_header(f"Status: {label}")
+    resp.headers["HX-Trigger"] = items_common._toast_header(f"Status: {label}", events=("reads-changed",))
     return resp
 
 

@@ -125,11 +125,9 @@
                         {% endif %}
                         <button type="submit" id="read-edit-{{ r.id }}" data-testid="read-save" data-busy-keep-enabled class="{{ btn }}">{{ _('Save') }}</button>
                     </form>
-                    <button type="button" id="read-delete-{{ r.id }}" data-testid="read-delete"
-                            hx-post="{{ base_path }}/api/items/{{ item.id }}/reads/{{ r.id }}/delete" hx-target="#reading-status-section" hx-swap="outerHTML"
-                            hx-confirm="{{ _('Delete this read?') }}"
-                            class="{{ btn }} hover:text-shelf-error">{{ _('Delete') }}</button>
+                    {% with oob = false, stale = (stale_delete == r.id) %}{% include "fragments/read_delete_button.html" %}{% endwith %}
                 </div>
+                {% if stale_delete == r.id %}<p class="mt-1 text-shelf-error" role="alert" data-testid="read-delete-stale">{{ _("This read's journal entries changed since you asked, so nothing was deleted. Check the count and delete again.") }}</p>{% endif %}
                 {% if err %}<p class="mt-1 text-shelf-error" role="alert" data-testid="read-error">{{ err.message }}</p>{% endif %}
             </div>
             {% endfor %}

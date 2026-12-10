@@ -31,6 +31,7 @@ New here? Start with **[Installation](installation.md)**, then
 | [Creator links](user-guide/creator-captions.md) | The creator link under each Browse card, and when it stays plain text |
 | [RomM platform filter](user-guide/romm-platform-filter.md) | Filtering Browse by the RomM platform an item is saved under |
 | [Items](user-guide/items.md) | The item page, editing, covers, synopses, status (read, watched, played), locations, merging |
+| [Reading journal](user-guide/journal.md) | Dated progress, notes and quotes on each read; the Journal page; progress from Home; who sees it |
 | [Music](user-guide/music.md) | Cataloguing exact releases from MusicBrainz: formats, track lists, multi-disc, identifiers |
 | [Periodicals](user-guide/periodicals.md) | Magazines as publication plus issue, and what a 977 barcode resolves to |
 | [Locations](user-guide/locations.md) | Nested locations: creating, moving, renaming and deleting them, and what a full path means |

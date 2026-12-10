@@ -19,7 +19,7 @@ chosen people claim presents in secret, use
 [gift ideas](wishlist-and-store-mode.md#gift-ideas) instead.
 
 What a link **never** shows: locations, loans, values, notes, ISBNs, tags,
-reading status, ratings, or anything about users. It's a cover wall with titles.
+reading status, ratings, [journal entries](journal.md), or anything about users. It's a cover wall with titles.
 
 A link never shows an item marked
 [**Owners and members only**](users-and-roles.md#private-items) either. The

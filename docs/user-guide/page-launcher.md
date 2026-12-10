@@ -10,5 +10,7 @@ Escape or **Close** dismisses the dialog and returns focus. Typed text is never
 an action or URL.
 
 Hidden, unconfigured, feature-disabled and role-restricted tabs do not reappear.
+So **Journal**, your [reading journal](journal.md), is a destination only
+while the Reading journal feature is on.
 Logout, token controls, sync actions, API and external destinations are excluded.
 The normal navigation remains available without JavaScript.

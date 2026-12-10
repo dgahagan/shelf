@@ -45,6 +45,13 @@ def _reads(db, item):
         (item,)))
 
 
+def _no_entries(db):
+    """The precondition of the open-read delete pins: no read carries a
+    journal entry. With one, the merge moves or keeps it instead (reading
+    journal R4, `tests/test_journal_reads_rules.py`)."""
+    assert db.execute("SELECT COUNT(*) FROM reading_entries").fetchone()[0] == 0
+
+
 def _merge(db, keep, other, as_user=None):
     with household.household_scope(1), household.user_scope(as_user):
         item_merge.reparent_children(db, keep, other)
@@ -93,6 +100,7 @@ def test_an_open_read_on_both_keeps_the_keepers(two):
         _read(db, a, other, "2026-03-01", None, None)
         _state(db, a, keep, "reading", "2026-01-01")
         _state(db, a, other, "reading", "2026-03-01")
+        _no_entries(db)
         _merge(db, keep, other, as_user=a)
         assert _reads(db, keep) == [(a, "2026-01-01", None, None)]
 
@@ -104,6 +112,7 @@ def test_a_read_keeper_deletes_the_others_open_read(two):
         _read(db, a, other, "2026-03-01", None, None)
         _state(db, a, keep, "read", "2025-01-01", "2025-01-05")
         _state(db, a, other, "reading", "2026-03-01")
+        _no_entries(db)
         _merge(db, keep, other, as_user=a)
         assert _reads(db, keep) == [(a, "2025-01-01", "2025-01-05", "finished")]
 

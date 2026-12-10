@@ -164,9 +164,9 @@ def test_registry_entry_paths_are_local():
         assert f.entry_path.startswith("/") and not f.entry_path.startswith("//"), key
 
 
-def test_registry_has_the_twenty_designed_features():
+def test_registry_has_the_designed_features():
     assert list(FEATURES) == [
-        "lending", "series", "stats", "store", "share", "gifts", "valuation", "price_alerts", "buy_links", "music",
+        "lending", "series", "stats", "journal", "store", "share", "gifts", "valuation", "price_alerts", "buy_links", "music",
         "periodicals", "shelf_fill", "intake", "hardcover", "abs_sync", "komga", "romm",
         "collector", "release_radar", "api",
     ]
@@ -175,7 +175,7 @@ def test_registry_has_the_twenty_designed_features():
 # --- Profiles ----------------------------------------------------------------
 
 _STANDARD_KEYS = frozenset({
-    "lending", "series", "stats", "store", "gifts", "music", "periodicals", "shelf_fill",
+    "lending", "series", "stats", "journal", "store", "gifts", "music", "periodicals", "shelf_fill",
 })
 
 
@@ -216,7 +216,7 @@ def _profile_rows(db):
 
 
 @pytest.mark.parametrize("name", ["minimal", "standard", "everything"])
-def test_apply_profile_writes_all_twenty_rows(db, name):
+def test_apply_profile_writes_every_feature_row(db, name):
     apply_profile(db, name)
     db.commit()
     rows = _profile_rows(db)

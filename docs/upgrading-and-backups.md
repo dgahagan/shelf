@@ -33,6 +33,29 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.120.0
+
+**The reading journal is new.** A migration adds its table,
+`reading_entries`, empty. No item, status or read changes on its own.
+
+- **It starts the way Statistics stands.** Reading journal is a Standard
+  feature. On an upgrade where Statistics is off, it starts off too, so an
+  install set to the Minimal profile gains no new tab. Everywhere else it
+  starts on. See [Configuration → Features](configuration.md#features).
+- **A read with journal entries is no longer deleted by a sync or a merge.**
+  Setting a reading or paused item to Want to read, or clearing its status —
+  by hand, with bulk edit or by a Hardcover sync — used to delete the read in
+  progress. It still does when the read has no entries. A read that has
+  entries is closed as did not finish instead and stays in the history, with
+  no stop date. A merge and an archive import do the same.
+- **Deleting a read says how many entries go with it.** See
+  [Items → Status](user-guide/items.md#whats-on-the-page).
+- **The portable archive carries entries.** Each read in an archive carries
+  the exporter's entries on it. An older Shelf ignores them and imports the
+  reads without entries. See [Portable archive](#3-portable-archive).
+
+See [Reading journal](user-guide/journal.md) for what the journal does.
+
 ### After upgrading to 0.119.0
 
 **Every time you read an item is now a read of its own.** A migration runs
@@ -844,7 +867,7 @@ Everything is in the `data/` directory:
 
 | Path | Contains | Needed to restore? |
 |---|---|---|
-| `shelf.db` (+ `-wal`, `-shm`) | Every library's catalog, users and their library memberships, settings, loans, gift claims, every person's reading status and reads, encrypted credentials (each person's own Hardcover token and notification URL included) | Yes |
+| `shelf.db` (+ `-wal`, `-shm`) | Every library's catalog, users and their library memberships, settings, loans, gift claims, every person's reading status, reads and journal entries, encrypted credentials (each person's own Hardcover token and notification URL included) | Yes |
 | `covers/` | Cover images | Optional — covers re-fetch, but "Retry missing covers" on a big library takes a while |
 | `certs/` | Self-signed TLS cert | Optional — regenerated if missing (re-trust on devices) |
 | `encryption.key` | Decrypts stored API credentials | Only if you want to keep them; otherwise re-enter keys in Settings |
@@ -870,7 +893,8 @@ passphrase option and the download is AES-encrypted — safe to store off-site.
 Restore from the same card, then **restart the container** — the restored
 file is picked up on the next start. Note this contains password hashes and encrypted
 credentials, but **no covers**. It holds every library's gift claims too,
-which Shelf shows to no owner or member; keep the file private. It also carries which features are turned on
+which Shelf shows to no owner or member, and every person's journal
+entries, which Shelf shows to no one else; keep the file private. It also carries which features are turned on
 or off in Settings → **Features**, because those switches are settings: a
 restore brings them back as they were when the backup was taken.
 
@@ -878,7 +902,7 @@ restore brings them back as they were when the backup was taken.
 
 Settings → Data → **Portable archive** exports the library you are looking at
 as a zip with items, tags,
-locations, series, your reads, checkouts, physical copies **and cover
+locations, series, your reads and journal entries, checkouts, physical copies **and cover
 images** — and no
 credentials, users, library members, invites, external sign-in links or
 instance-specific data. That includes the
@@ -906,12 +930,19 @@ them private. An import in **Update** mode can make an item you already
 have private, and no import ever makes a private item visible. An archive
 from an earlier Shelf has none of these three: its locations arrive as a flat
 list and its items arrive visible to everyone.
-**An archive carries one person's reading state:** the status, dates, rating
-and reads of the person who exports it, and nobody else's. Importing gives
+**An archive carries one person's reading state:** the status, dates, rating,
+reads and journal entries of the person who exports it, and nobody else's. Importing gives
 that state to the person who imports it. An item the import creates gets the
 archive's reads; an item already there keeps its own. An archive from before
 re-reads carries a reading log, which imports as finished reads, and a Shelf
 from before re-reads ignores an archive's reads and imports no history.
+**Each read carries its [journal entries](user-guide/journal.md)**, the
+exporter's only, whatever the Reading journal switch says, and an item the
+import creates gets them with its reads. An entry the import refuses — a
+text over the length limit, or one with neither progress nor text — is
+reported as one error; its read and the other entries still import. A Shelf
+from before the journal ignores the entries and imports the reads without
+them.
 **It does not carry Hardcover links.**
 A link to a book in your Hardcover library belongs to one Hardcover account,
 and an archive cannot say which account. An import never adds one and never

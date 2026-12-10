@@ -970,6 +970,42 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
     # MIGRATION_TABLES copy: the CREATE becomes READING_LOG_RETIRED, and
     # RETIRED_TABLES keeps entry 97 benign on a fresh install.
     (119, "Move the reading log into reads", _retire_reading_log_step),
+    # Reading journal: one row per dated update on a read — a date, an
+    # optional progress value, optional text. An entry names a read, never a
+    # user or an item; the read names both, and reading_entries_live (built
+    # in get_db()) inherits its scope from user_reads_live. progress and
+    # progress_unit are both set or both NULL: NULL means the entry carries
+    # no progress (a note or a quote alone), never "progress in an unknown
+    # unit" (G146). The CHECK holds only the unit's vocabulary; the pairing
+    # is the journal service's rule (app/services/journal.py, its one writer). 120-121 are numbered entries *and* identical
+    # MIGRATION_TABLES copies, as 115-118 are. No column line in any copy
+    # carries an inline SQL comment (G193).
+    (120, "Add reading entries",
+     """CREATE TABLE IF NOT EXISTS reading_entries (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    read_id       INTEGER NOT NULL REFERENCES user_reads(id) ON DELETE CASCADE,
+    entered_on    TEXT NOT NULL,
+    progress      INTEGER,
+    progress_unit TEXT CHECK (progress_unit IN ('percent','page','minute')),
+    kind          TEXT NOT NULL DEFAULT 'note' CHECK (kind IN ('note','quote')),
+    body          TEXT,
+    quote_ref     TEXT,
+    created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+)"""),
+    (121, "Index reading entries by read",
+     "CREATE INDEX IF NOT EXISTS idx_reading_entries_read "
+     "ON reading_entries(read_id, entered_on)"),
+    # A feature with no flag row reads as on, and journal is new in the same
+    # release, so an upgrade would switch it on for every install — even one
+    # that applied Minimal. Start it the way Statistics stands: off where
+    # Statistics is off, untouched elsewhere (G135). INSERT OR IGNORE keeps a
+    # choice already made. A fresh database has no feature rows, so this is a
+    # no-op there; it reads the feature through the profile it applies.
+    (122, "Start the reading journal off where Statistics is off",
+     """INSERT OR IGNORE INTO settings (key, value)
+        SELECT 'feature.journal', '0'
+        WHERE EXISTS (SELECT 1 FROM settings
+                      WHERE key = 'feature.stats' AND value = '0')"""),
 )
 
 MIGRATION_TABLES = """
@@ -1038,6 +1074,21 @@ CREATE TABLE IF NOT EXISTS user_reads (
 CREATE INDEX IF NOT EXISTS idx_user_reads_user_item ON user_reads(user_id, item_id);
 CREATE INDEX IF NOT EXISTS idx_user_reads_item ON user_reads(item_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_open ON user_reads(user_id, item_id) WHERE outcome IS NULL;
+
+-- Reading journal. Also created by migrations 120-121 for upgrades. One row
+-- per dated update on a read; read through reading_entries_live (get_db()).
+CREATE TABLE IF NOT EXISTS reading_entries (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    read_id       INTEGER NOT NULL REFERENCES user_reads(id) ON DELETE CASCADE,
+    entered_on    TEXT NOT NULL,
+    progress      INTEGER,
+    progress_unit TEXT CHECK (progress_unit IN ('percent','page','minute')),
+    kind          TEXT NOT NULL DEFAULT 'note' CHECK (kind IN ('note','quote')),
+    body          TEXT,
+    quote_ref     TEXT,
+    created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_reading_entries_read ON reading_entries(read_id, entered_on);
 
 CREATE TABLE IF NOT EXISTS user_settings (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -2455,6 +2506,14 @@ def get_db():
         f"AND i.household_id = {household.SCOPE_SQL} "
         "AND i.deleted_at IS NULL "
         f"AND {household.visible_sql('i')}"
+    )
+    # Reading journal entries: inherited through user_reads_live, like it: no
+    # user, household or item column of its own. An entry shows exactly when
+    # its read does — the scope user's own, on a live item this connection
+    # may see — so with no user in scope this view is empty too (G187).
+    conn.execute(
+        "CREATE TEMP VIEW IF NOT EXISTS reading_entries_live AS "
+        "SELECT e.* FROM reading_entries e JOIN user_reads_live r ON r.id = e.read_id"
     )
     # Gift claims (gift wishlists). The invariant: owners and members never
     # read a claim, and with no user in scope the view is empty. A claim is

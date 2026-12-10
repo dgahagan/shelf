@@ -10,6 +10,7 @@ from app import config
 from app import household
 from app.services import archive_format
 from app.services import archive_tmp
+from app.services import journal
 from app.services import lists
 
 
@@ -237,7 +238,7 @@ def _fetch_series(db) -> list[dict]:
 
 def _fetch_reads(db, id_map: dict[int, int]) -> list[dict]:
     rows = db.execute(
-        "SELECT r.item_id AS item_id, r.started_at AS started_at, r.ended_at AS ended_at, "
+        "SELECT r.id AS id, r.item_id AS item_id, r.started_at AS started_at, r.ended_at AS ended_at, "
         "r.outcome AS outcome, r.created_at AS created_at "
         # The physical tables, scoped: a trashed item's reads ride with it,
         # as the archive carries Trash. Only the exporting user's reads: the
@@ -246,6 +247,9 @@ def _fetch_reads(db, id_map: dict[int, int]) -> list[dict]:
         "WHERE i.household_id = (SELECT household_id FROM temp._scope) "
         "AND r.user_id = (SELECT user_id FROM temp._scope) ORDER BY r.id"
     ).fetchall()
+    # Each read's journal entries, oldest first, from one query keyed on
+    # these reads (plan R7): the exporting user's alone, Trash included.
+    entries = journal.entries_for_reads(db, [r["id"] for r in rows])
     out = []
     for r in rows:
         archive_item_id = id_map.get(r["item_id"])
@@ -257,6 +261,7 @@ def _fetch_reads(db, id_map: dict[int, int]) -> list[dict]:
             "ended_at": r["ended_at"],
             "outcome": r["outcome"],
             "created_at": r["created_at"],
+            "entries": entries.get(r["id"], []),
         })
     return out
 

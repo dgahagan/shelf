@@ -14,7 +14,7 @@
     var allowed = {
         browse: shelfUrl('/browse'), scan: shelfUrl('/scan'),
         series: shelfUrl('/series'), music: shelfUrl('/music'),
-        periodicals: shelfUrl('/periodicals'), stats: shelfUrl('/stats'),
+        periodicals: shelfUrl('/periodicals'), stats: shelfUrl('/stats'), journal: shelfUrl('/journal'),
         intake: shelfUrl('/intake'), 'shelf-fill': shelfUrl('/shelf-fill'),
         store: shelfUrl('/store'), gifts: shelfUrl('/gifts'),
         discover: shelfUrl('/discover'),

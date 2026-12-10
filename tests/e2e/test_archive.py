@@ -92,7 +92,7 @@ def _seed_reads(live_server, item_id: int, count: int = 1) -> None:
 
 
 def _wipe_library(live_server) -> None:
-    """Delete every item (and its dependent reads/checkouts rows) to
+    """Delete every item (and its dependent entries/reads/checkouts rows) to
     put the target instance in the fresh-instance state a restore-style
     import expects — same harness convention as _seed_item_with_cover,
     reaching the DB directly via sqlite3 rather than through the app. The
@@ -100,6 +100,7 @@ def _wipe_library(live_server) -> None:
     so no cascade fires (G149)."""
     conn = sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
     try:
+        conn.execute("DELETE FROM reading_entries")  # before its reads
         conn.execute("DELETE FROM user_reads")
         conn.execute("DELETE FROM checkouts")
         conn.execute("DELETE FROM items")

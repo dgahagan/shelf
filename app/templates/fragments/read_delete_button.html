@@ -1,0 +1,13 @@
+{#- One read's Delete button, shared by the status section and the journal's
+    out-of-band answer: a journal create or delete changes the read's entry
+    count, so the journal routes answer this button again with `oob` set, and
+    its confirmation names the new count (codex-R1). Reads `item` and `r`
+    (a `reading.history` read, with `entries`). The count also travels as
+    `entries` (hx-vals), so the delete route refuses a confirm drawn before
+    another tab added an entry (codex-D1); `stale` autofocuses the button
+    that route answers with. -#}
+<button type="button" id="read-delete-{{ r.id }}" data-testid="read-delete"{% if oob %} hx-swap-oob="outerHTML"{% endif %}
+        hx-post="{{ base_path }}/api/items/{{ item.id }}/reads/{{ r.id }}/delete" hx-target="#reading-status-section" hx-swap="outerHTML"
+        hx-vals='{"entries": "{{ r.entries }}"}'{% if stale %} autofocus{% endif %}
+        hx-confirm="{% if r.entries %}{{ ngettext('Delete this read and its %(num)d journal entry?', 'Delete this read and its %(num)d journal entries?', r.entries) }}{% else %}{{ _('Delete this read?') }}{% endif %}"
+        class="px-3 py-2 rounded-lg text-xs font-medium border border-shelf-border bg-shelf-card text-shelf-muted hover:text-shelf-text transition-colors hover:text-shelf-error">{{ _('Delete') }}</button>

@@ -53,6 +53,8 @@ NAV_TABS = [
     {"key": "periodicals", "label": N_("Periodicals"), "path": "/periodicals",
      "group": "explore"},
     {"key": "stats", "label": N_("Stats"), "path": "/stats", "group": "explore"},
+    {"key": "journal", "label": N_("Journal"), "path": "/journal",
+     "roles": ("admin", "editor", "viewer"), "group": "explore"},
     {"key": "intake", "label": N_("Intake"), "path": "/intake", "roles": ("admin", "editor"),
      "requires": "vision", "group": "tools"},
     {"key": "shelf-fill", "label": N_("Shelf Fill"), "path": "/shelf-fill",

@@ -793,6 +793,7 @@ H1_MARKERS = (
     "MARKH1ITEM", "MARKH1LOC", "MARKH1TAG", "MARKH1BOR", "MARKH1SERIES",
     "MARKH1AUTHOR", "MARKH1PUB", "MARKH1NOTE", "MARKH1LINK", "MARKH1AUDIT",
     "MARKH1KOMGA", "MARKH1ROMM", "MARKH1MBID", "MARKH1INVITE", "MARKH1REQ",
+    "MARKH1ENTRY",
 )
 
 
@@ -905,7 +906,7 @@ def two_households(client):
     # A read belongs to its reader (Households 2b), and the users are made
     # only now, after the library rows above.
     with get_db() as db:
-        for hid, user in ((1, admin), (2, second)):
+        for hid, user, tag in ((1, admin, "H1"), (2, second, "H2")):
             # A read of its item, owned by that library's admin: the read
             # routes' {read_id} (codex-R6). Closed, so it leaves the open-read
             # index free for anything a census request opens.
@@ -913,6 +914,12 @@ def two_households(client):
                 "INSERT INTO user_reads (user_id, item_id, started_at, ended_at, outcome) "
                 "VALUES (?, ?, '2020-01-01', '2020-02-01', 'finished') RETURNING id",
                 (user["id"], ids[hid]["item"])).fetchone()[0]
+            # A journal entry on that read: the entry routes' {entry_id}
+            # (reading journal, plan R2). Physical, as the read above is.
+            ids[hid]["entry"] = db.execute(
+                "INSERT INTO reading_entries (read_id, entered_on, body) "
+                "VALUES (?, '2020-01-15', ?) RETURNING id",
+                (ids[hid]["read"], f"MARK{tag}ENTRY")).fetchone()[0]
     # A pending borrow request per library, each from a viewer of that library
     # alone. Not either admin, and not a member of both: /borrowing shows a
     # requester their own rows from every library, which the walk would read

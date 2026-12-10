@@ -33,6 +33,7 @@
         accountModal: 'components.js',
         hardcoverAccount: 'components.js',
         notifyAccount: 'components.js',
+        journalUpdate: 'components.js',
 
         logsPage: 'components-library.js',
         inviteLink: 'components-library.js',

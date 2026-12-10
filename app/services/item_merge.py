@@ -255,6 +255,10 @@ def reparent_children(db, keep_id: int, other_id: int) -> None:
     _reparent_state(db, keep_id, other_id)
     # After the state fold: the reads are fitted to the folded summary (G208).
     reading.reparent(db, keep_id, other_id)
+    # reading_entries cascade from user_reads, not from items, so they need no
+    # line here: they move with the reads reading.reparent moves, and where it
+    # deletes the other item's open read it first moves that read's entries
+    # onto the keeper's open read (G208).
     _reparent_links(db, keep_id, other_id)
     _reparent_copies(db, keep_id, other_id)
     lists.reparent(db, keep_id, other_id)

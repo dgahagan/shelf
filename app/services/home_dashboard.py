@@ -9,7 +9,8 @@ service needing edits.
 
 from __future__ import annotations
 
-from app.services import lists
+from app.features import feature_enabled
+from app.services import journal, lists
 
 
 def dashboard_summary(db, *, recent_limit: int = 8, strip_limit: int = 8) -> dict:
@@ -19,6 +20,10 @@ def dashboard_summary(db, *, recent_limit: int = 8, strip_limit: int = 8) -> dic
     state: `items_live` carries the scope user's `user_item_state` row in the
     personal columns, so a caller must enter `household.user_scope(<uid>)`
     around its `get_db()` (G187). With no user in scope both lists are empty.
+
+    With the `journal` feature on, each in-progress row also carries
+    `progress` (`journal.latest_progress`'s entry, or None) and
+    `journal_units` (the units an entry on it may use).
     """
     total = db.execute("SELECT COUNT(*) AS c FROM items_live").fetchone()["c"]
     owned = db.execute(
@@ -70,7 +75,8 @@ def dashboard_summary(db, *, recent_limit: int = 8, strip_limit: int = 8) -> dic
     if strip:
         columns = (
             "SELECT i.id, i.title, i.authors, i.media_type, i.cover_path, i.owned, "
-            f"i.created_at, {lists.WISHLISTED_SQL} AS wishlisted, i.reading_status "
+            f"i.created_at, {lists.WISHLISTED_SQL} AS wishlisted, i.reading_status, "
+            "i.page_count, i.duration_mins "
             "FROM items_live i "
         )
         in_progress = [
@@ -81,6 +87,15 @@ def dashboard_summary(db, *, recent_limit: int = 8, strip_limit: int = 8) -> dic
                 (strip,),
             ).fetchall()
         ]
+        if in_progress and feature_enabled("journal"):
+            # The reading journal's progress line (T9): one query for the
+            # strip, through the views on this connection, so it is the scope
+            # user's own open read and nobody else's. `strip_limit=0` callers
+            # (`/api/v1/stats`) never reach it.
+            latest = journal.latest_progress(db, [row["id"] for row in in_progress])
+            for row in in_progress:
+                row["progress"] = latest.get(row["id"])
+                row["journal_units"] = journal.offered_units(row)
         # `items_live` exposes only the personal columns of `user_item_state`,
         # not its `updated_at`, so "newest" here is when the item was added.
         up_next = [

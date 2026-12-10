@@ -449,6 +449,19 @@ and `visible_tabs` shows it only when the user dict has that key true
 no flag row on an upgraded install, so it reads on (G135). It is inert until
 an owner ticks a box, so no migration starts it off.
 
+**Reading journal** (`journal`, Standard profile) owns one module,
+`app/routers/journal.py`: the page (`GET /journal`), the item-page timeline
+fragment (`GET /api/items/{item_id}/journal`) and the entry routes
+(`POST /api/journal/entries`, `…/entries/{entry_id}` and
+`…/entries/{entry_id}/delete`), every route viewer then feature. Its nav tab
+is in the Explore group, and its client component is the Home strip's
+`journalUpdate` dialog. The item page's timeline and the Home strip's
+progress line and **Update** button are gated inline. Migration 122 starts
+it off where Statistics is off (`INSERT OR IGNORE … WHERE EXISTS` a
+`feature.stats = '0'` row), so an install that turned the Standard reading
+surfaces down gains no tab on upgrade. The data model is under
+*Households → Personal state*.
+
 **Trash** is two routers in `app/routers/trash.py`, registered separately: the
 unprefixed page (`GET /trash`, editor) and the API under `/api/trash/` —
 restore an item or copy (editor), delete permanently, **Empty expired** and
@@ -591,6 +604,11 @@ unscoped connection reads nothing.**
   `get_db()` beside `copies_live`, not from `_DIRECT_TENANT_TABLES`: each stock
   view is `CREATE TEMP VIEW IF NOT EXISTS`, so a stock view made first would
   win. See *The claim-secrecy invariant* below.
+  Two views are personal as well as scoped, and inherit their household
+  through the item: `user_reads_live` holds the scope user's own reads of
+  untrashed items this connection may see, and `reading_entries_live` joins
+  it, so a journal entry shows exactly when its read does (see *Personal
+  state* below). With no user in scope both are empty.
 - **Writes.** `insert_item` stamps the connection's household (no caller
   can pass one), and an `INSERT` into any other direct table names
   `household_id`. Every `UPDATE` and `DELETE` on a direct table carries the
@@ -845,7 +863,8 @@ any of them. The archive has one exception: it never carries
   snapshots each matched item's summary for the user, runs its upsert, then
   calls `reading.reconcile` with the snapshot. The upsert alone cannot say
   whether the status *changed*, and `reconcile` is keyed on that. A status
-  that changes opens, closes or deletes a read. A write that leaves the
+  that changes opens, closes or deletes a read (an open read with journal
+  entries is closed as `dnf` instead of deleted, below). A write that leaves the
   status as it was creates no read; its dates move the read the summary
   described before the edit (`reading._summary_read`), or the latest read
   when no read projected it, and a date edit that lands on another read's
@@ -879,11 +898,45 @@ any of them. The archive has one exception: it never carries
   column. A user with a row on the other item only has it moved. The merge
   then moves every read to the kept item, each keeping its user
   (`reading.reparent`); where a user has an open read on both, the kept
-  item's stays. `reading.fit_to_summary` then makes each user's reads fit
+  item's stays and takes the other's journal entries first
+  (`journal.move_entries`). `reading.fit_to_summary` then makes each user's reads fit
   the folded summary, which it never changes: the summary wins. When a
   closed read already has the summary's dates, it rewrites no read, so a
   merge of two histories keeps both reads' dates. The archive import ends
   with the same call.
+- **Journal entries belong to a read.** `reading_entries` holds one row per
+  dated update: `read_id` (`ON DELETE CASCADE`), `entered_on` (the reader's
+  date, which may be backdated), an optional `progress` with its
+  `progress_unit` (`page`, `minute` or `percent`), `kind` (`note` or
+  `quote`), an optional `body` and `quote_ref`, and `created_at`. It has no
+  user, item or household column: the read names all three. **The privacy
+  invariant:** an entry is reachable only through a read in the user's own
+  view. Every read goes through `reading_entries_live`, which joins
+  `user_reads_live`, so another member, a share page, an API token and a
+  background connection with no user read nothing. API v1 has no journal
+  route. The two allowlisted physical reads are keyed on read ids a caller
+  already holds: `journal.has_entries` (the read rules below, which run in a
+  merge with another member in scope or none) and
+  `journal.entries_for_reads` (the archive export, which carries Trash).
+  **`app/services/journal.py` is the only writer of `reading_entries`**
+  (`tests/test_item_write.py` pins it). Its interactive writers re-check the
+  user (`live_user.require_live_user`) and validate through one function,
+  `journal.validate`: a body over 5,000 characters or a quote reference over
+  200 is refused, never cut; a new entry's unit must be one the item offers
+  (`page` with a page count, `minute` with a duration, `percent` always),
+  and an edit may keep the unit the entry already has; progress never
+  changes the status. Percent is derived for display and never stored. The
+  read an entry attaches to is `reading.entry_read`, resolved at submit
+  time: the open read, else the summary's read, else the latest read; with
+  no read the entry is refused. The routes are `app/routers/journal.py`.
+  **No machine path deletes an open read that has entries.** Every place
+  `reading` would delete an open read without the reader asking for it — a
+  status written to `want_to_read` or cleared (`reconcile`), and
+  `fit_to_summary`'s folds after a merge or an archive import — goes
+  through `reading._drop_open_read`, which closes a read with entries as
+  `dnf` and keeps it. It stamps no `ended_at`, because the funnel invents no
+  date. Only the reader's own delete-read route removes entries, by
+  cascade, and its confirmation names the count.
 - **What stays the library's:** everything else on an item — tags, the
   wishlist (`list_items`), copies, loans, series. A status change still stamps
   `items.updated_at`, so one member's toggle moves the item in every member's
@@ -1015,6 +1068,9 @@ whose series was removed during the Hardcover call stores nothing), `user_reads`
 read: `user_id`, `item_id`, `started_at`, `ended_at`, `outcome` NULL while open
 or `finished`/`dnf`, `created_at`; both keys `ON DELETE CASCADE`, at most one open
 read per user and item; it replaced `reading_log` in migration 119 — see
+*Households → Personal state*), `reading_entries` (the reading journal: one
+row per dated update on a read, `read_id` `ON DELETE CASCADE`, no user or
+item column of its own; read through `reading_entries_live` — see
 *Households → Personal state*), `user_item_state` (one user's `reading_status`, `date_started`,
 `date_finished`, `hardcover_user_book_id` and `rating` for one item, keyed
 `(user_id, item_id)`, both `ON DELETE CASCADE`; the same five columns on
@@ -1336,6 +1392,17 @@ one, inserts the archive's rows and ends with `fit_to_summary`, so the item
 carries exactly the archive's reads. The selection key, the preview count and
 the `deselected` counter are still named `reading_log`; only their visible
 words say reads.
+**Each `reads` row also carries `entries`**, that read's journal entries,
+oldest first, as `{entered_on, progress, progress_unit, kind, body,
+quote_ref, created_at}`. The export reads them with one physical query keyed
+on the exported read ids (`journal.entries_for_reads`), so Trash's entries
+travel too. The reader coerces only top-level keys, so the import validates
+each entry in `journal.attach_archived`: the same `journal.validate` as
+interactive input, with every unit allowed and no "today", each entry in its
+own savepoint nested in its read's, so a bad entry is one error and its read
+and siblings keep. A non-list `entries` makes that read row one error.
+Deselecting reads drops their entries with them. A reader from before the
+journal ignores the nested key.
 
 **`tags.media_type` is an advisory scope, not a constraint.** NULL means the
 tag is global. Nothing strips or refuses an association whose item is outside

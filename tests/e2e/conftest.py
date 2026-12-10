@@ -948,6 +948,28 @@ def insert_read(data_dir: Path, item_id: int, count: int = 1, user_id: int | Non
         conn.close()
 
 
+def insert_entry(data_dir: Path, read_id: int, entered_on: str = "2026-01-05",
+                 progress: int | None = None, progress_unit: str | None = None,
+                 kind: str = "note", body: str | None = None,
+                 quote_ref: str | None = None) -> int:
+    """Insert one reading-journal entry on a read in the E2E SQLite DB; return
+    its id. A raw seed: nothing is validated, so the caller keeps `progress`
+    and `progress_unit` paired. Clean up by deleting `reading_entries` before
+    the read (a raw connection has foreign keys off, so nothing cascades)."""
+    conn = sqlite3.connect(str(data_dir / "shelf.db"))
+    try:
+        cur = conn.execute(
+            "INSERT INTO reading_entries "
+            "(read_id, entered_on, progress, progress_unit, kind, body, quote_ref) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (read_id, entered_on, progress, progress_unit, kind, body, quote_ref),
+        )
+        conn.commit()
+        return cur.lastrowid
+    finally:
+        conn.close()
+
+
 # Derived, never a literal: a personal column missing here would be seeded
 # into the frozen `items` column, which `items_live` never reads.
 from app.household import PERSONAL_ITEM_COLUMNS as _PERSONAL  # noqa: E402
@@ -1064,7 +1086,7 @@ def scoped_connect(db_path, household_id: int = 1, user_id: int | None = None):
 HIDEABLE_KEYS = (
     "scan", "intake", "store", "series", "discover", "stats", "logs",
     "music", "periodicals", "shelf-fill", "trash", "labels", "audits", "duplicates",
-    "borrow_requests", "gifts",
+    "borrow_requests", "gifts", "journal",
 )
 
 

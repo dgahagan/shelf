@@ -61,7 +61,7 @@ PARAM_KIND = {
     "release_id": "release", "link_id": "link", "publication_id": "publication",
     "other_item_id": "other_item", "name": "series", "library_id": "library",
     "user_id": "member", "invite_id": "invite", "request_id": "borrow_request",
-    "read_id": "read",
+    "read_id": "read", "entry_id": "entry",
 }
 MISSING = {"series": "NoSuchSeriesAnywhere"}
 
@@ -116,6 +116,10 @@ def _h1_snapshot():
             out[child] = [tuple(r) for r in db.execute(
                 f"SELECT c.* FROM {child} c JOIN items i ON i.id = c.{key} "
                 "WHERE i.household_id = 1 ORDER BY c.rowid")]
+        # An entry names a read, never an item: joined through `user_reads`.
+        out["reading_entries"] = [tuple(r) for r in db.execute(
+            "SELECT e.* FROM reading_entries e JOIN user_reads r ON r.id = e.read_id "
+            "JOIN items i ON i.id = r.item_id WHERE i.household_id = 1 ORDER BY e.rowid")]
         # The Sharing routes (T10) write these two; neither is a scoped view.
         for table in ("household_members", "household_invites"):
             out[table] = [tuple(r) for r in db.execute(

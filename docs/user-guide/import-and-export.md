@@ -366,13 +366,13 @@ imported**. Ratings are — see [Ratings](#ratings).
 ## Portable archive
 
 **Portable archive → Export** produces a zip of your items, tags, locations,
-series, your reads, checkouts, **your physical copies**, **which items are
+series, your reads and [journal entries](journal.md), checkouts, **your physical copies**, **which items are
 on your wishlist**, **which items are private** and **the cover images**. No users, passwords, API
 credentials, [API tokens](../homelab-integration.md), settings or certificates — so it's safe to hand to someone else
 or keep in a shared drive.
 
 **The reading state in an archive is one person's: yours.** Reading status,
-start and finish dates, rating and reads are each member's own, and
+start and finish dates, rating, reads and journal entries are each member's own, and
 the archive carries only those of the person who exports it. Importing it
 gives that state to the person who imports it. On an item you already have,
 the archive's status, dates and rating **replace** yours wherever the archive
@@ -403,6 +403,16 @@ each entry in it imports as a finished read. A Shelf from before re-reads
 ignores the reads in a newer archive: its items and statuses import, with
 no read history. In the preview, **reads** is a part you can uncheck, and
 the import's report counts the reads it left out.
+
+**Your journal entries travel inside your reads.** Each read in the archive
+carries your [journal entries](journal.md) on it — yours only, never another
+member's — whether the Reading journal feature is on or off. An item the
+import creates gets them with its reads; an item you already have keeps its
+own reads and entries. Unchecking **reads** leaves the entries out with them.
+An entry the import refuses (a text over the length limit, or one with
+neither progress nor text) is one error in the report; its read and your
+other entries still import. A Shelf from before the journal ignores the
+entries and imports the reads without them.
 
 **Borrowers travel as plain names.** The archive carries each borrower's name
 and nothing that links a borrower to a Shelf account, and it carries no

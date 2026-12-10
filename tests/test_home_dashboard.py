@@ -4,9 +4,10 @@ import pytest
 
 from app import household
 from app.database import get_db
-from app.services import home_dashboard
+from app.services import home_dashboard, journal
 from app.services.item_write import insert_item, trash_item
 from tests.conftest import _create_user, _insert_item, _write_state
+from tests.test_features_gate import off
 
 
 def test_empty_library_summary_is_zeroed(db):
@@ -134,10 +135,13 @@ def test_strips_show_only_the_scope_users_reading_and_want_to_read_rows(alice):
     assert _ids(summary["up_next_items"]) == [wanted]
     assert summary["in_progress_items"][0]["reading_status"] == "reading"
     assert summary["up_next_items"][0]["reading_status"] == "want_to_read"
-    assert set(summary["in_progress_items"][0]) == {
+    strip_keys = {
         "id", "title", "authors", "media_type", "cover_path", "owned",
-        "created_at", "wishlisted", "reading_status",
+        "created_at", "wishlisted", "reading_status", "page_count", "duration_mins",
     }
+    # The journal (on by default) adds its two keys to In progress only (T9).
+    assert set(summary["in_progress_items"][0]) == strip_keys | {"progress", "journal_units"}
+    assert set(summary["up_next_items"][0]) == strip_keys
 
 
 def test_a_household_co_members_status_never_appears(alice):
@@ -230,3 +234,65 @@ def test_strip_limit_zero_returns_empty_lists(alice):
     assert summary["up_next_items"] == []
     assert summary["total_count"] == 2
     assert _summary_as(alice["id"], strip_limit=-3)["in_progress_items"] == []
+
+
+# --- Reading journal progress (reading life 3b, T9) ---------------------------
+
+def _progress_entry(user_id, item_id, progress, unit):
+    """An open read for `user_id` on `item_id` with one progress entry."""
+    fields = {"entered_on": "2026-11-05", "progress": progress, "progress_unit": unit,
+              "kind": "note", "body": None, "quote_ref": None}
+    with household.user_scope(user_id), get_db() as conn:
+        read_id = conn.execute(
+            "INSERT INTO user_reads (user_id, item_id, started_at) VALUES (?, ?, '2026-11-01') "
+            "RETURNING id", (user_id, item_id)).fetchone()[0]
+        journal.create(conn, user_id, read_id, fields)
+
+
+def test_in_progress_rows_carry_their_latest_progress_and_units(alice):
+    with get_db() as conn:
+        paged = _insert_item(conn, title="Paged", isbn=None, page_count=200)
+        bare = _insert_item(conn, title="Bare", isbn=None)
+        for item_id in (paged, bare):
+            _write_state(conn, alice["id"], item_id, {"reading_status": "reading"})
+    _progress_entry(alice["id"], paged, 50, "page")
+
+    rows = {r["id"]: r for r in _summary_as(alice["id"])["in_progress_items"]}
+    assert rows[paged]["progress"]["progress"] == 50
+    assert rows[paged]["progress"]["percent"] == 25
+    assert rows[paged]["journal_units"] == ("page", "percent")
+    assert rows[bare]["progress"] is None
+    assert rows[bare]["journal_units"] == ("percent",)
+
+
+def test_with_the_journal_off_no_progress_is_read(alice, monkeypatch):
+    with get_db() as conn:
+        paged = _insert_item(conn, title="Paged", isbn=None, page_count=200)
+        _write_state(conn, alice["id"], paged, {"reading_status": "reading"})
+    off("journal")
+    monkeypatch.setattr(journal, "latest_progress", _refuse)
+    row = _summary_as(alice["id"])["in_progress_items"][0]
+    assert "progress" not in row and "journal_units" not in row
+
+
+def _refuse(*args, **kwargs):
+    raise AssertionError("latest_progress must not run here")
+
+
+def test_api_v1_stats_reads_no_progress_and_its_document_is_unchanged(alice, client, monkeypatch):
+    """G187: `/api/v1/stats` calls `dashboard_summary(strip_limit=0)`; the
+    progress read must not run for it, and its hand-listed document gains no
+    key (T9)."""
+    from tests.conftest import signed_in
+    with get_db() as conn:
+        paged = _insert_item(conn, title="Paged", isbn=None, page_count=200)
+        _write_state(conn, alice["id"], paged, {"reading_status": "reading"})
+    _progress_entry(alice["id"], paged, 50, "page")
+    monkeypatch.setattr(journal, "latest_progress", _refuse)
+
+    resp = signed_in(client, alice).get("/api/v1/stats")
+    assert resp.status_code == 200
+    doc = resp.json()
+    assert set(doc) == {"items", "loans", "value", "upcoming", "generated_at"}
+    assert set(doc["items"]) == {"total", "owned", "wishlist", "by_media_type"}
+    assert "progress" not in resp.text

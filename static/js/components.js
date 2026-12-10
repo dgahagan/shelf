@@ -260,4 +260,43 @@ document.addEventListener('alpine:init', function () {
             }
         };
     });
+
+    // home.html — the In-progress strip's one "Update progress" dialog
+    // (reading journal, plan R9). Each card's Update button carries its item
+    // on data-* attributes; open() copies them into flat state the form binds
+    // to. The form is a plain htmx post (CSRF from csrf.js); the server answers
+    // a refusal into the error slot, and a save with the card's progress line
+    // out of band plus a `journal-saved` event naming the item, on which the
+    // strip calls saved(): it closes the dialog only while it is still open
+    // for that item, so a late save from a card the reader cancelled does not
+    // close (and lose) a draft since started for another card (codex-D4).
+    Alpine.data('journalUpdate', function () {
+        return {
+            itemId: '', title: '', progress: '', unit: 'percent', body: '',
+            noPage: true, noMinute: true,
+            // A unit with no progress is refused, so the unit is not sent
+            // until a number is typed (a disabled control is not submitted).
+            get noProgress() { return String(this.progress).trim() === '' },
+            open(ev) {
+                var d = ev.currentTarget.dataset;
+                var units = (d.units || '').split(',');
+                this.itemId = d.itemId || '';
+                this.title = d.title || '';
+                this.noPage = units.indexOf('page') < 0;
+                this.noMinute = units.indexOf('minute') < 0;
+                this.unit = units[0] || 'percent';
+                this.progress = '';
+                this.body = '';
+                if (this.$refs.error) this.$refs.error.textContent = '';
+                this.$refs.dialog.showModal();
+            },
+            close() {
+                if (this.$refs.dialog.open) this.$refs.dialog.close();
+            },
+            saved(ev) {
+                var detail = ev && ev.detail ? ev.detail : {};
+                if (String(detail.itemId) === String(this.itemId)) this.close();
+            }
+        };
+    });
 });

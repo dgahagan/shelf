@@ -35,6 +35,7 @@ from app.services import wrapups
 from app.services.rating import stars_text as rating_stars_text
 from app.database import get_db, get_setting, get_game_platforms
 from app.routers.series import find_gaps
+from app.routers import journal as journal_routes
 from app.services import item_copies, item_template, item_write
 from app.services import locations as location_svc
 from app.services.home_dashboard import dashboard_summary
@@ -380,6 +381,9 @@ async def item_detail(
         all_tags = get_all_tags(db, media_type=item["media_type"])
 
         reading_history = reading.history(db, item_id)
+        # The journal timeline, only while its feature is on (part 3b).
+        journal_ctx = (journal_routes.context(db, item)
+                       if features.feature_enabled("journal") else {"journal": None})
 
         item_authors = author_index.authors_for(db, item_id)
 
@@ -448,6 +452,7 @@ async def item_detail(
             "linked_abs_items": linked_abs_items,
             "abs_url": abs_url,
             "reading_history": reading_history,
+            **journal_ctx,
             "series_progress": series_progress,
             "item_authors": item_authors,
             "price_line": price_line,

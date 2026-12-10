@@ -130,7 +130,10 @@ its home.
   - **Edit a read's dates** in its row and press **Save**. A read in
     progress has a start date only. Dates are `YYYY-MM-DD`, and a start
     date after the end date is refused, with the reason under the row.
-  - **Delete a read** with **Delete**; Shelf asks first.
+  - **Delete a read** with **Delete**; Shelf asks first. A read with
+    [journal entries](journal.md) loses them too, and the question says how
+    many — *Delete this read and its 3 journal entries?* No sync, merge
+    or import deletes a read that has entries.
   - **Add a past read** with the form at the foot of the history: an end
     date is required, and the start date is optional. An added read is
     always a finished one. On an item with no reads yet, the form sits
@@ -143,6 +146,12 @@ its home.
   An item set to Want to read, or with no status, keeps its status: its
   reads stay as history and are not turned back into a status.
 
+  **Setting Want to read, or clearing the status, ends a read in progress.**
+  A read in progress with no journal entries is deleted. One that has
+  entries is closed as did not finish instead, with no stop date, and stays
+  in the history with its entries. This holds however the status changes:
+  the buttons, **Edit**, bulk edit or a Hardcover sync.
+
   **Did not finish records the day you stopped** on that read, in the
   history. It is not a finish date, so the date under the buttons does not
   change. The history lists a did-not-finish read but does not count it in
@@ -151,8 +160,8 @@ its home.
 
   The status, its dates and the reading history under it are **yours**:
   each member of the library sees and sets their own. Viewers can set theirs
-  too: their status, their reads and their rating are the only things they
-  can change. Music and
+  too: their status, their reads, their rating and their
+  [journal](journal.md) are the only things they can change. Music and
   magazines don't carry one; the section appears on them only while a status
   or a rating is still set, so it can be cleared.
 - **Your rating** — five stars under the status, in half-stars, on every item
@@ -165,6 +174,17 @@ its home.
   token but your own. Rating a book does not mark it read, and marking it read
   does not change its rating. The rating also shows in Browse's
   [Rating column](browse-and-search.md), and Stats charts your ratings.
+- **Journal** — with the [Reading journal](journal.md) feature on, your dated
+  progress, notes and quotes sit under the status, grouped by read, newest
+  read first. The read you would add to now is open; the others are
+  collapsed, each with its outcome, its dates and how many entries it has.
+  Only reads that have entries are listed. **Add an entry** under the list
+  takes a date (today unless you change it), progress with its unit, and a
+  note or a quote with an optional reference. Each entry has **Edit** and
+  **Delete**. An item with no read shows no form: start it first, with the
+  in-progress button. Changing the status refreshes the list without
+  clearing a note you are typing. Like the status, the journal is yours
+  alone. See [Reading journal](journal.md).
 - **Location**. Locations can be nested, and an item shows the full path —
   see [Locations](locations.md). Every location shown here is a link to
   Browse filtered to that location.
@@ -405,7 +425,9 @@ A status set at scan time, from the Scan page's
 [default reading status](scanning.md#default-reading-status), syncs like any
 other. A status the sync changes goes into your history like one you set by
 hand, but the sync stamps no date: it brings in a status, not the days you
-read. Ratings move one way only: the sync fills in your Hardcover rating on
+read. A sync that moves an item you are reading back to Want to read keeps a
+read that has [journal entries](journal.md), closed as did not finish. The
+journal itself is not synced. Ratings move one way only: the sync fills in your Hardcover rating on
 a book you have not rated in Shelf, and never sends a Shelf rating to
 Hardcover — see [Integrations](integrations.md#hardcover).
 
@@ -446,8 +468,12 @@ where both records hold a value for the same field does one give way: the
 kept record's wins. **Every member's reads are kept**: the kept record's
 history gains the merged-away record's reads. A member who has a read in
 progress on both records keeps the kept record's, since only one read can
-be in progress. Each member's latest read is then made to match their
-merged status and dates.
+be in progress. [Journal entries](journal.md) stay on their reads; where
+both records have a read in progress, the merged-away one's entries move to
+the kept one first, so none is lost. Each member's latest read is
+then made to match their merged status and dates. A read in progress that
+this would delete but that has journal entries is closed as did not finish
+and kept instead.
 If any merged-away record is
 [private](users-and-roles.md#private-items), the kept record becomes private
 too, so a merge never shows viewers what was hidden from them. Shelf asks first,

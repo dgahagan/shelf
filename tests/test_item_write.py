@@ -264,6 +264,21 @@ class TestSingleWritePath:
         assert writers.pop("app/database.py", 0) == 3, writers
         assert set(writers) == {"app/services/reading.py"}, writers
 
+    def test_only_journal_writes_reading_entries(self):
+        """Reading journal (plan R1): `app/services/journal.py` is the one
+        writer of `reading_entries`. No migration writes entries, so there is
+        no second allowed file. The schema's CREATE is not a write."""
+        writes = re.compile(
+            r"INSERT\s+(?:OR\s+\w+\s+)?INTO\s+reading_entries\b|UPDATE\s+reading_entries\b"
+            r"|DELETE\s+FROM\s+reading_entries\b", re.I)
+        writers = {}
+        for path in APP_DIR.rglob("*.py"):
+            hits = len(writes.findall(path.read_text()))
+            if hits:
+                writers[str(path.relative_to(REPO_ROOT))] = hits
+        assert "app/services/journal.py" in writers, writers
+        assert set(writers) == {"app/services/journal.py"}, writers
+
     def test_item_write_holds_exactly_one_insert(self):
         src = (APP_DIR / "services" / "item_write.py").read_text()
         # The module docstring mentions the statement; count real code only.

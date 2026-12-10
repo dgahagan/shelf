@@ -115,6 +115,14 @@ def _projects(user_id, item_id):
     return opened == 0
 
 
+def _no_entries():
+    """The precondition of each delete pin below: no read carries a journal
+    entry. With one, the read is kept as `dnf` instead (reading journal R4,
+    `tests/test_journal_reads_rules.py`)."""
+    with household.household_scope(None), get_db() as db:
+        assert db.execute("SELECT COUNT(*) FROM reading_entries").fetchone()[0] == 0
+
+
 def _check(user_id, item_id, before):
     """The invariant holds, and writing the projection back changes nothing."""
     assert _projects(user_id, item_id), (_summary(user_id, item_id), _reads(user_id, item_id))
@@ -168,6 +176,7 @@ class TestFromAnOpenRead:
     @pytest.mark.parametrize("status", ["want_to_read", None])
     def test_want_to_read_or_clear_deletes_it(self, opened, status):
         a, item_id, _ = opened
+        _no_entries()
         before = _write(a, item_id, reading_status=status)
         assert _reads(a, item_id) == []
         _check(a, item_id, before)
@@ -591,6 +600,7 @@ class TestFitToSummary:
         _seed(a, item_id, ("2026-01-01", None, None), ("2026-02-02", None, None),
               summary=("reading", "2026-03-03", None))
         keeper = _reads(a, item_id)[0][0]
+        _no_entries()
         _fit(a, item_id)
         assert [r[0] for r in _reads(a, item_id)] == [keeper]
         assert _shape(a, item_id) == [("2026-03-03", None, None)]
@@ -610,6 +620,7 @@ class TestFitToSummary:
         item_id = _item()
         _seed(a, item_id, (None, "2020-01-01", "finished"), ("2026-01-01", None, None),
               summary=("read", "2025-01-01", "2025-02-01"))
+        _no_entries()
         _fit(a, item_id)
         assert _shape(a, item_id) == [("2025-01-01", "2025-02-01", "finished")]
         assert _projects(a, item_id)
@@ -646,6 +657,7 @@ class TestFitToSummary:
         item_id = _item()
         _seed(a, item_id, (None, "2020-01-01", "finished"), ("2026-01-01", None, None),
               summary=summary)
+        _no_entries()
         _fit(a, item_id)
         assert _shape(a, item_id) == [(None, "2020-01-01", "finished")]
         assert _summary(a, item_id) == summary

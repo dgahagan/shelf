@@ -122,16 +122,77 @@
     </div>
 
     {% if in_progress_items %}
-    <section class="mb-8">
+    {#- With the reading journal on, each card gains its progress line and an
+        Update button, placed after the card's <a>, never inside it; the
+        button opens the strip's one dialog (`journalUpdate`, plan R9). -#}
+    {% set journal_strip = feature_on('journal') %}
+    <section class="mb-8"{% if journal_strip %} x-data="journalUpdate" @journal-saved.window="saved($event)"{% endif %}>
         <div class="flex items-center justify-between gap-4 mb-4">
             <h2 class="text-lg font-semibold">{{ _('In progress') }}</h2>
             <a href="{{ base_path }}/browse?reading_status=reading" class="text-sm text-shelf-accent2 hover:text-shelf-accent">{{ _('See all') }}</a>
         </div>
         <div class="cover-grid" data-testid="home-in-progress">
             {% for item in in_progress_items %}
+            {% if journal_strip %}
+            <div data-testid="home-in-progress-card">
+                {{ item_card(item, _(status_labels(item.media_type).label(item.reading_status))) }}
+                {% with oob = false %}{% include "fragments/home_progress.html" %}{% endwith %}
+                <button type="button" data-testid="home-progress-update"
+                        data-item-id="{{ item.id }}" data-units="{{ item.journal_units|join(',') }}" data-title="{{ item.title }}"
+                        @click="open($event)"
+                        aria-label="{{ _('Update progress: %(title)s', title=item.title) }}"
+                        class="mt-1 min-h-8 px-3 py-1.5 rounded-md text-xs font-medium border border-shelf-border bg-shelf-card text-shelf-muted hover:text-shelf-text transition-colors">{{ _('Update') }}</button>
+            </div>
+            {% else %}
             {{ item_card(item, _(status_labels(item.media_type).label(item.reading_status))) }}
+            {% endif %}
             {% endfor %}
         </div>
+        {% if journal_strip %}
+        {% set ctl = "bg-shelf-bg border border-shelf-border rounded-lg px-2 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden" %}
+        <dialog x-ref="dialog" data-testid="journal-update-dialog" aria-labelledby="journal-update-title"
+                class="m-auto bg-shelf-card text-shelf-text border border-shelf-border rounded-lg p-5 w-full max-w-sm backdrop:bg-black/60">
+            <form hx-post="{{ base_path }}/api/journal/entries" hx-target="#journal-update-error" hx-swap="innerHTML"
+                  data-testid="journal-update-form" class="space-y-3 text-sm">
+                <h2 id="journal-update-title" class="text-base font-semibold wrap-anywhere" x-text="title"></h2>
+                <input type="hidden" name="item_id" x-model="itemId">
+                <input type="hidden" name="view" value="home">
+                <input type="hidden" name="kind" value="note">
+                <div class="flex items-end gap-2">
+                    <label class="flex flex-col gap-0.5">
+                        <span class="text-xs text-shelf-muted">{{ _('Progress') }}</span>
+                        <input type="number" step="1" min="0" name="progress" x-model="progress"
+                               data-testid="journal-update-progress" class="{{ ctl }} w-28">
+                    </label>
+                    {#- Units the item lacks are disabled, never only hidden (G90);
+                        with no progress typed the select is disabled too, so a
+                        note alone posts no unit. -#}
+                    <label class="flex flex-col gap-0.5">
+                        <span class="text-xs text-shelf-muted">{{ _('Unit') }}</span>
+                        <select name="progress_unit" x-model="unit" :disabled="noProgress"
+                                data-testid="journal-update-unit" class="{{ ctl }}">
+                            <option value="page" :disabled="noPage">{{ _('pages') }}</option>
+                            <option value="minute" :disabled="noMinute">{{ _('minutes') }}</option>
+                            <option value="percent">%</option>
+                        </select>
+                    </label>
+                </div>
+                <label class="flex flex-col gap-0.5">
+                    <span class="text-xs text-shelf-muted">{{ _('Note (optional)') }}</span>
+                    <textarea name="body" x-model="body" maxlength="5000" rows="3"
+                              data-testid="journal-update-body" class="{{ ctl }} w-full"></textarea>
+                </label>
+                <div id="journal-update-error" x-ref="error" data-testid="journal-update-error" role="alert"
+                     class="text-xs text-shelf-error empty:hidden"></div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" @click="close()" data-testid="journal-update-cancel"
+                            class="px-3 py-2 rounded-lg text-xs font-medium border border-shelf-border bg-shelf-bg text-shelf-muted hover:text-shelf-text transition-colors">{{ _('Cancel') }}</button>
+                    <button type="submit" data-testid="journal-update-save"
+                            class="px-3 py-2 rounded-lg text-xs font-medium bg-shelf-accent text-white hover:bg-shelf-accent2 transition-colors">{{ _('Save') }}</button>
+                </div>
+            </form>
+        </dialog>
+        {% endif %}
     </section>
     {% endif %}
 

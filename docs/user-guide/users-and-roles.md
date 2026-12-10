@@ -17,7 +17,7 @@ are looking at. Someone can own one library and only view another.
 |---|---|
 | **Owner** | Everything a member can, plus: the library's members, invites and name (account menu → **Sharing**); locations, borrowers and tags (rename, scope, delete) in Settings; the owner-only Browse bulk actions (Move, Change type, Set status, wishlist, Set series, Set language); **find and merge duplicate records**; CSV import and the portable archive; public share links; the maintenance sweeps (retry covers, backfill synopses, re-run values); **delete permanently and empty expired Trash**; delete an audit |
 | **Member** | Add / edit items, delete them to Trash and restore them from Trash, all scan modes, covers, lend and return, approve or decline [borrow requests](lending.md#borrow-requests), apply tags (one item or a Browse selection), [mark items private](#private-items) (one item or a Browse selection) |
-| **Viewer** | Browse, search, Series, Stats, Store Mode, set their own status (read, watched, played), reads and rating on an item, [ask to borrow](lending.md#borrow-requests) an item, export CSV (without the items in Trash). A viewer never sees an item marked [private](#private-items) |
+| **Viewer** | Browse, search, Series, Stats, Store Mode, set their own status (read, watched, played), reads, rating and [journal](journal.md) on an item, [ask to borrow](lending.md#borrow-requests) an item, export CSV (without the items in Trash). A viewer never sees an item marked [private](#private-items) |
 
 Before libraries existed, Shelf had one global role per account. An upgrade
 maps each account's old role onto the first library:
@@ -157,7 +157,7 @@ each one belongs to and the role in each. From here a server admin can:
   refuses when they are the last owner of a library, or the last server admin,
   and you cannot delete your own account. Deleting a user doesn't touch any
   catalog: an item stays in its library whoever added it. It does delete
-  that user's API tokens, their reading status, dates, ratings and history, and their
+  that user's API tokens, their reading status, dates, ratings, history and journal entries, and their
   saved Hardcover token and notification URL, the borrow requests they
   made, and their [gift claims](wishlist-and-store-mode.md#gift-ideas). Loans they made stay, with no lender recorded. A loan to them stays
   too, under the borrower's name, with no account linked. If the person is
@@ -285,6 +285,11 @@ reading history** are your own. When you mark a book read or rate it, the
 other members still see their own status and rating for it. Browse's status
 and rating filters, its status counts, Stats, wrap-ups and the API all show
 yours, and Browse's bulk **Set status** sets yours only.
+
+Your [journal entries](journal.md) are yours alone too. Nobody else in the
+library sees them, and neither does a share link or an API token, your own
+included. A server admin can reach them only in a database backup, as with
+every personal row.
 
 Everything else in a library is shared by its members: the items, their
 copies, tags, the wishlist, locations, loans and series. The one exception is

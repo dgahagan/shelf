@@ -1,0 +1,22 @@
+{#- One In-progress card's progress line on Home (reading journal, T9; plan R9).
+
+    Rendered under each card in `home.html`, and alone by `POST
+    /api/journal/entries` with `view=home` after a save, out of band
+    (`oob`), replacing the line by its id. It carries no htmx trigger of its
+    own, so an out-of-band swap loses nothing (G6).
+
+    Context: `item` with `id` and `progress` (`journal.latest_progress`'s
+    entry, or None); `oob` (bool). Words as plan R6. -#}
+{%- set p = item.progress -%}
+<p id="home-progress-{{ item.id }}" data-testid="home-progress" class="mt-1 text-xs text-shelf-muted truncate"{% if oob %} hx-swap-oob="outerHTML"{% endif %}>
+    {%- if not p -%}
+    {{ _('No progress yet') }}
+    {%- else -%}
+    {%- if p.progress_unit == 'page' -%}
+    {%- if p.total -%}{{ _('p. %(page)s of %(total)s', page=p.progress, total=p.total) }}{%- else -%}{{ _('p. %(page)s', page=p.progress) }}{%- endif -%}
+    {%- elif p.progress_unit == 'minute' -%}
+    {%- if p.total -%}{{ _('%(num)s min of %(total)s', num=p.progress, total=p.total) }}{%- else -%}{{ _('%(num)s min', num=p.progress) }}{%- endif -%}
+    {%- endif -%}
+    {%- if p.percent is not none -%}{% if p.progress_unit != 'percent' %} · {% endif %}{{ p.percent }}%{%- endif -%}
+    {%- endif -%}
+</p>

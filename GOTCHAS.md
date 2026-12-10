@@ -209,6 +209,14 @@ PY
   this reason (#119, 0.52.0). htmx 2 parses the response through `<template>`,
   so a top-level OOB `<option>` survives the parse. Proposed as G122 by the
   0.52.0 diff review and folded in here, since the trigger is the same.
+- **Contrary evidence, unresolved (2026-12-09):** reading-life-journal T6 OOB-swaps
+  the read's Delete `<button>` (`hx-delete` + `hx-confirm`, `fragments/read_delete_button.html`)
+  and a real-browser probe showed the swapped button fires its request with the
+  fresh confirm, twice in a row, under the vendored htmx 2.0.4. Either the
+  dropdown case above depended on its `hx-trigger`/`change` wiring, or htmx
+  2.x now processes OOB content. Re-test the dropdown case before relying on
+  either reading; the journal e2e (`tests/e2e/test_journal.py`, the Delete-count
+  test) pins the button case.
 - **Evidence:** `8a4ce0b` (2026-08-16, found as a latent bug during the
   community-plan T8 work; documented in `static/js/browse.js`).
 - **Verify:** no listener on `afterSettle` remains, the vendored htmx still
@@ -7804,6 +7812,10 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Why:** htmx resolves OOB targets against `getRootNode()` of the request's
   context element. For a detached element that is the detached subtree, not
   the document.
+- **Third instance (2026-12-09, deferred here):** reading-life-journal's item-page
+  timeline — two entry deletes in flight together leave a deleted entry and a
+  stale (over-stated) confirm count on screen; the database is right and the ghost
+  entry answers 404. Diff-review codex-D2; same structural remedy as above.
 - **Evidence:** `feat/defect-sweep-2026-12`, 2026-12-07 — plan-review codex
   R6, mechanism confirmed in the vendored htmx; deferred, not fixed. The
   gone-list Release (`fragments/gift_gone_row.html`, `1ad4657a`) re-renders
@@ -7930,6 +7942,20 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   lists every retired table.
 - **Status:** documented. Lint candidate: a table named in a numbered entry but
   absent from both `MIGRATION_TABLES` and `RETIRED_TABLES`.
+
+## G219 — When a Playwright test asks whether an `<option>` is disabled
+
+- **Rule:** read `option.evaluate("el => el.disabled")`, never
+  `locator.is_disabled()`, for an `<option>` disabled natively or through an
+  Alpine `:disabled` binding.
+- **Why:** Playwright's `is_disabled()` reported a disabled `<option>` as
+  enabled, so an assertion that the minute unit is unavailable passed on a
+  dialog that offered it. The DOM property is the truth the browser uses.
+- **Evidence:** reading-life-journal T9 (`ec30d00f`) and T10 (`f6228fdd`),
+  2026-12-09 — the home Update dialog's unit options.
+- **Verify:** `grep -rn "is_disabled" tests/e2e/ | grep -i option` returns
+  nothing.
+- **Status:** active. Lint candidate (the grep above).
 
 ## Graveyard
 

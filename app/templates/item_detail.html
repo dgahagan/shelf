@@ -256,6 +256,13 @@
                     <p class="text-sm font-medium text-shelf-muted mb-2">{{ _('Status') }}</p>
                     {% include "fragments/reading_status.html" %}
                 </div>
+                {#- The reading journal (part 3b): beside the status section, not
+                    inside it, because the status routes swap that section whole
+                    and a note being typed would go with it. `journal` is set
+                    only while the feature is on. -#}
+                {% if journal is not none and user and feature_on('journal') %}
+                {% include "fragments/journal_timeline.html" %}
+                {% endif %}
                 {% endif %}
 
                 {% if feature_on('lending') and ((user and user.role in ('admin', 'editor')) or current_checkout or checkout_history or can_request_borrow or own_borrow_request or borrow_notice) %}

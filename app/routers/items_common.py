@@ -39,8 +39,10 @@ from app.services import restore_report
 
 logger = logging.getLogger(__name__)
 
-def _toast_header(message: str, toast_type: str = "success") -> str:
-    return json.dumps({"showToast": {"message": message, "type": toast_type}})
+def _toast_header(message: str, toast_type: str = "success", *, events=()) -> str:
+    """The `HX-Trigger` JSON: one toast, plus each named event as a key (R10)."""
+    return json.dumps({"showToast": {"message": message, "type": toast_type},
+                       **{e: True for e in events}})
 
 
 async def _lookup_metadata(isbn13: str, hc_token: str | None, client: httpx.AsyncClient,

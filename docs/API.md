@@ -54,6 +54,11 @@ Items in Trash never appear. An item in Trash answers `404` by id. A private
 item does the same for a token or a viewer's session: it is missing from every
 list and count, and answers `404` by id, cover included.
 
+**The [reading journal](user-guide/journal.md) is not in the API**, not even
+the token owner's own entries. A read-only token is made to hand to a
+dashboard or a script, and private notes do not belong in that channel. No
+route and no item field carries a journal entry or a progress value.
+
 ## Listing items
 
 `GET /api/v1/items` takes every filter the Browse page has, as query

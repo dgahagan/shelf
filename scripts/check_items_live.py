@@ -832,6 +832,7 @@ TENANT_VIEWS: dict[str, str] = {
     "borrow_requests": "borrow_requests_live",
     "wishlist_claims": "wishlist_claims_live",
     "user_reads": "user_reads_live",
+    "reading_entries": "reading_entries_live",
 }
 
 #: Tables that carry `household_id`: rules 2 and 3 apply to them.
@@ -924,8 +925,13 @@ TENANT_READ_ALLOWLIST: dict[str, dict[str, dict[str, int]]] = {
             # Both items are the caller's, from its household-scoped merge.
             # [class 1: this household's row the view hides]
             "UNION SELECT user_id FROM user_reads WHERE item_id = ?": 1,
+            # reparent — the pairs of one user's open reads on both items:
+            # the other item's open read must go (idx_user_reads_open allows
+            # one) after its journal entries move to the keeper's. Physical
+            # for the same reasons as the enumeration above.
             # [class 2: predicts a per-item UNIQUE; names no other household's row]
-            "AND user_id IN (SELECT user_id FROM user_reads ": 1,
+            "SELECT o.id AS other_read, k.id AS keep_read FROM user_reads o "
+            "JOIN user_reads k ON k.user_id = o.user_id": 2,
         },
         "app/services/archive_export.py": {
             # _fetch_reads — the portable archive carries Trash, so a trashed
@@ -937,6 +943,32 @@ TENANT_READ_ALLOWLIST: dict[str, dict[str, dict[str, int]]] = {
             "FROM user_reads r JOIN items i ON i.id = r.item_id "
             "WHERE i.household_id = (SELECT household_id FROM temp._scope) "
             "AND r.user_id = (SELECT user_id FROM temp._scope)": 1,
+        },
+    },
+    "reading_entries": {
+        "app/database.py": {
+            # get_db — the reading_entries_live view definition itself, which
+            # inherits its scope by joining user_reads_live.
+            # [class 3: seam definition, boot or migration step over every household]
+            "SELECT e.* FROM reading_entries e JOIN user_reads_live r": 1,
+        },
+        "app/services/journal.py": {
+            # has_entries — whether an open read a machine path would delete
+            # has entries, so reading._drop_open_read keeps it (plan R4). Not
+            # the UNIQUE-prediction class: it exists to see the entries the
+            # view hides, because the merge runs as another member or, at
+            # boot, as nobody, and the item may be trashed. Keyed on a read
+            # id the caller found on its own household-scoped item.
+            # [class 1: this household's row the view hides]
+            "SELECT 1 FROM reading_entries WHERE read_id = ? LIMIT 1": 1,
+            # entries_for_reads — the portable archive carries Trash, so a
+            # trashed item's reads export with their entries, which the view
+            # hides (plan R7). Keyed on the read ids archive_export._fetch_reads
+            # found: the exporting user's reads on the scope household's items,
+            # so no other member's entry is read.
+            # [class 1: this household's row the view hides]
+            # [visibility: sees-all, gated]
+            "FROM reading_entries WHERE read_id IN (SELECT value FROM json_each(?))": 1,
         },
     },
     "wishlist_claims": {

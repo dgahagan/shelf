@@ -25,7 +25,7 @@ from app.auth import require_role
 from app.database import get_db
 from app.routers import items_common
 from app.row_ids import RowId
-from app.services import reading
+from app.services import journal, reading
 from app.services.item_write import update_item_fields
 
 router = APIRouter(prefix="/api")
@@ -62,11 +62,15 @@ def _dates(started: str, ended: str) -> tuple[str | None, str | None, str | None
 
 
 def _render(request: Request, db, item_id: int, *, message: str | None = None,
-            error: dict | None = None, focus_after_delete: bool = False):
+            error: dict | None = None, focus_after_delete: bool = False,
+            stale_delete: int | None = None):
     """The reading-status fragment, with the history open (codex-R11) and,
     for a refusal the reader can correct, the error and their typed dates.
     `focus_after_delete` marks the surviving summary `autofocus`, so keyboard
-    focus has somewhere to land once the deleted read's button is gone (G188)."""
+    focus has somewhere to land once the deleted read's button is gone (G188).
+    `stale_delete` names a read whose delete was refused because its entry
+    count changed since the confirm was drawn (codex-D1): its row says so and
+    its Delete button, carrying the fresh count, takes focus."""
     item = db.execute(
         "SELECT i.*, l.name as location_name FROM items_live i "
         "LEFT JOIN locations_live l ON i.location_id = l.id WHERE i.id = ?",
@@ -78,11 +82,12 @@ def _render(request: Request, db, item_id: int, *, message: str | None = None,
         "history_open": True,
         "read_error": error,
         "focus_after_delete": focus_after_delete,
+        "stale_delete": stale_delete,
     }
     resp = request.app.state.templates.TemplateResponse(
         request, "fragments/reading_status.html", context)
     if message:
-        resp.headers["HX-Trigger"] = items_common._toast_header(message)
+        resp.headers["HX-Trigger"] = items_common._toast_header(message, events=("reads-changed",))
     return resp
 
 
@@ -162,14 +167,25 @@ async def edit_read(request: Request, item_id: RowId, read_id: RowId,
 
 @router.post("/items/{item_id}/reads/{read_id}/delete")
 async def delete_read(request: Request, item_id: RowId, read_id: RowId,
-                      _=Depends(require_role("viewer"))):
-    """Delete one read; the summary follows when it was the latest."""
+                      entries: str = Form(""), _=Depends(require_role("viewer"))):
+    """Delete one read; the summary follows when it was the latest.
+
+    Its journal entries cascade, and the confirmation that named their count
+    is the only guard (design § 7), so `entries` is the count the reader
+    confirmed, absent meaning none. It is compared, as text, to the live
+    count under the write lock (codex-D1): an entry saved in another tab
+    since the confirm was drawn deletes nothing and answers the section again
+    at 200, with the fresh count and a sentence saying why."""
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
         if not db.execute("SELECT id FROM items_live WHERE id = ?", (item_id,)).fetchone():
             db.rollback()
             return _refusal(i18n.gettext("Not found"), 404)
         user_id = household.scope_user(db)
+        if (reading.owns_read(db, item_id, read_id)
+                and (entries.strip() or "0") != str(journal.entry_count(db, read_id))):
+            db.rollback()
+            return _render(request, db, item_id, stale_delete=read_id)
         before = reading.latest(db, user_id, item_id)
         if reading.delete_read(db, user_id, item_id, read_id) is None:
             db.rollback()

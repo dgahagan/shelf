@@ -20,6 +20,8 @@ from urllib.parse import urlsplit
 
 import pytest
 
+from app import household
+from app.database import get_db
 from app.features import FEATURES
 from app.services import item_write
 from tests.conftest import _insert_borrower, _insert_item
@@ -41,6 +43,9 @@ SWEPT = frozenset({
     "api",        # account modal tokens tab (client apiTokensPanel);
                   # Settings → Users card (client adminTokensPanel)
     "hardcover",  # item page push (client hardcoverPush)
+    "journal",    # item page timeline: GET refresh and entry form; Home's
+                  # In-progress Update dialog (client journalUpdate; the
+                  # admin is reading the census book)
     "komga",      # item page komga-item.js (client)
     "lending",    # item page check-in form, Settings borrower forms
     "romm",       # Browse card action, item page romm-item.js (client)
@@ -137,12 +142,14 @@ def _pages(item_id: int, key: str | None) -> list[str]:
 
 
 @pytest.fixture
-def census_seed(db):
+def census_seed(db, admin_user):
     """Everything T2-T5 seeded, in one place: a book with an ISBN in a
     series with a gap, a Hardcover series total and id, its own ABS link,
     an open loan and an estimated value; a RomM-sourced item; a trashed
     item on an open loan; two valuation_history rows; one borrower; one
-    share link; the Hardcover token and ABS URL settings."""
+    share link; the Hardcover token and ABS URL settings. The admin is
+    reading the book, so Home's In-progress strip renders the journal's
+    Update dialog (client journalUpdate)."""
     borrower = _insert_borrower(db, name="Census Borrower")
     item_id = _insert_item(
         db, title="Census Book", isbn="9789000092014", media_type="book",
@@ -171,6 +178,10 @@ def census_seed(db):
     db.execute("INSERT INTO settings (key, value) VALUES ('hardcover_token', 'hc-token')")
     db.execute("INSERT INTO settings (key, value) VALUES ('abs_url', 'https://abs.example')")
     db.commit()
+    # Personal state goes through the funnel under its owner's scope, on a
+    # connection opened inside that scope (codex-R7, G174).
+    with household.user_scope(admin_user["id"]), get_db() as conn:
+        item_write.update_item_fields(conn, item_id, {"reading_status": "reading"})
     return item_id
 
 

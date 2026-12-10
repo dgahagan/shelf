@@ -63,6 +63,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 
 from app import live_user
+from app.services import journal
 
 #: The summary columns a read projects to. A write naming any of them is
 #: reconciled; `item_write.fill_personal_if_unset` refuses them.
@@ -163,6 +164,24 @@ def _set_read(db, read_id: int, **columns) -> None:
 
 def _delete_read(db, read_id: int) -> None:
     db.execute("DELETE FROM user_reads WHERE id = ?", (read_id,))
+
+
+def _drop_open_read(db, read_id: int) -> None:
+    """Delete an open read, or close it as `dnf` and keep it when it has
+    journal entries (reading journal, design § 7; plan R4). Every machine
+    path that would delete an open read comes here: a status write to Want
+    to Read or none, `fit_to_summary`'s folds, and the archive import. Its
+    `ended_at` stays NULL: the funnel invents no date (the rule at
+    `_reconcile_one`'s dnf branch). Closing it frees `idx_user_reads_open`,
+    so a fresh open read can still be inserted after it.
+
+    `journal.has_entries` reads the physical table, for the reason given
+    there. `delete_read`, the reader's own delete, does not come here: it
+    deletes the read and its entries cascade."""
+    if journal.has_entries(db, read_id):
+        _set_read(db, read_id, outcome="dnf")
+    else:
+        _delete_read(db, read_id)
 
 
 def _projects(read, summary: tuple) -> bool:
@@ -290,9 +309,11 @@ def _reconcile_one(db, user_id: int, item_id: int, before: Before) -> tuple[bool
             # the "I did this now" paths; the funnel invents no date.
             _set_read(db, open_read["id"], outcome=outcome, started_at=started)
         return False, open_read["id"]
-    # want_to_read, or cleared: an open read goes; closed reads stay.
+    # want_to_read, or cleared: an open read goes, unless it has journal
+    # entries, when it is kept closed as dnf (R4); closed reads stay. Not a
+    # status change the toggle stamps, so the read is not reported.
     if open_read is not None:
-        _delete_read(db, open_read["id"])
+        _drop_open_read(db, open_read["id"])
     return False, None
 
 
@@ -391,7 +412,9 @@ def history(db, item_id: int) -> dict:
     Returns `{"reads": [...], "finished": n, "years": [...]}`:
 
     - `reads` is every read, newest first by `LATEST_ORDER`, each as
-      `{id, outcome, started_at, ended_at}` with `outcome` None while open;
+      `{id, outcome, started_at, ended_at, entries}` with `outcome` None
+      while open and `entries` its journal entry count (the delete button's
+      confirm names it);
     - `finished` counts the `finished` reads only. A DNF is listed, not
       counted, and neither is an open read;
     - `years` are the distinct years in which a finished read ended,
@@ -407,8 +430,9 @@ def history(db, item_id: int) -> dict:
     human's reading.
     """
     rows = db.execute(
-        "SELECT id, outcome, started_at, ended_at FROM user_reads_live "
-        f"WHERE item_id = ? ORDER BY {LATEST_ORDER}",
+        "SELECT r.id, r.outcome, r.started_at, r.ended_at, "
+        "(SELECT COUNT(*) FROM reading_entries_live e WHERE e.read_id = r.id) AS entries "
+        f"FROM user_reads_live r WHERE r.item_id = ? ORDER BY {LATEST_ORDER}",
         (item_id,),
     ).fetchall()
     reads = [dict(r) for r in rows]
@@ -425,9 +449,10 @@ def fit_to_summary(db, user_id: int, item_id: int) -> None:
     with a summary and a set of reads that may disagree:
 
     - `reading` / `paused`: keep the open read with the lowest id (the
-      keeper's under a merge, whose rows were there first), delete any other,
-      and set its start to the summary's; with none, insert one.
-    - `read` / `dnf`: delete any open read. If a closed read already
+      keeper's under a merge, whose rows were there first), drop any other
+      (`_drop_open_read`), and set its start to the summary's; with none,
+      insert one.
+    - `read` / `dnf`: drop any open read. If a closed read already
       projects the summary (`_summary_read`), rewrite no read: a merge then
       keeps both users' histories' dates (codex-B3). Otherwise, if the
       latest closed read has the matching outcome, set its dates to the
@@ -435,7 +460,11 @@ def fit_to_summary(db, user_id: int, item_id: int) -> None:
       closed read from the summary. The summary may then describe a read
       older than the latest one (migration 119's corrected summaries, a
       legacy archive); it is not re-projected (codex-B4).
-    - `want_to_read`, no status or no summary row: delete any open read.
+    - `want_to_read`, no status or no summary row: drop any open read.
+
+    To drop an open read is to delete it, or, when it has journal entries,
+    to close it as `dnf` and keep it (R4). A read so closed is a closed read
+    like any other in the steps that follow.
 
     Every read and write keys on the explicit `user_id` and `item_id`, on the
     physical `user_reads` and `user_item_state`, never on the connection's
@@ -446,7 +475,7 @@ def fit_to_summary(db, user_id: int, item_id: int) -> None:
     opened = _open_reads(db, user_id, item_id)
     if status in OPEN_STATUSES:
         for extra in opened[1:]:
-            _delete_read(db, extra["id"])
+            _drop_open_read(db, extra["id"])
         if opened:
             if opened[0]["started_at"] != started:
                 _set_read(db, opened[0]["id"], started_at=started)
@@ -454,7 +483,7 @@ def fit_to_summary(db, user_id: int, item_id: int) -> None:
             _insert_read(db, user_id, item_id, started, None, None)
         return
     for read in opened:
-        _delete_read(db, read["id"])
+        _drop_open_read(db, read["id"])
     if status not in CLOSED_OUTCOMES:
         return
     if _summary_read(db, user_id, item_id, (status, started, finished)) is not None:
@@ -479,7 +508,9 @@ def _archived_read(row: Mapping) -> tuple:
     """One archive read row as `(started_at, ended_at, outcome, created_at)`.
 
     Raises ValueError for an outcome that is not one of `ARCHIVED_OUTCOMES`,
-    a date that is neither text nor absent, or an end date on an open read.
+    a date that is neither text nor absent, an end date on an open read, or
+    journal `entries` that are present and not a list (plan R7; absent and
+    `[]` both mean none, G87).
     A blank date is absent. A `created_at` that is not text is dropped, so
     the row takes the database's local time, as an absent one does (codex-R4).
     """
@@ -494,6 +525,8 @@ def _archived_read(row: Mapping) -> tuple:
         dates.append(value if value and value.strip() else None)
     if outcome is None and dates[1] is not None:
         raise ValueError("an open read has no end date")
+    if row.get("entries") is not None and not isinstance(row.get("entries"), list):
+        raise ValueError("journal entries are not a list")
     created = row.get("created_at")
     if not isinstance(created, str) or not created.strip():
         created = None
@@ -512,9 +545,12 @@ def replace_closed_reads(db, user_id: int, item_id: int, rows: list, guard) -> N
 
     Each row is inserted inside `with guard():`, which the importer makes a
     savepoint that reports a bad row as one error and lets the rest attach
-    (G85). Physical rows keyed on the explicit user and item, as
-    `fit_to_summary`: a create that ends in Trash is trashed before this
-    runs, and the view would hide its reads.
+    (G85). A row's journal entries follow it inside that guard, each in a
+    guard of its own nested in the row's (`journal.attach_archived`, plan
+    R7): a bad entry is one error, and its read and siblings keep.
+    Physical rows keyed on the explicit user and item, as `fit_to_summary`:
+    a create that ends in Trash is trashed before this runs, and the view
+    would hide its reads.
     """
     live_user.require_live_user(db, user_id)
     db.execute(
@@ -522,16 +558,18 @@ def replace_closed_reads(db, user_id: int, item_id: int, rows: list, guard) -> N
         (user_id, item_id),
     )
     if any(row.get("outcome") is None for row in rows):
+        # Defensive: a just-created item's open read has no entries yet.
         for read in _open_reads(db, user_id, item_id):
-            _delete_read(db, read["id"])
+            _drop_open_read(db, read["id"])
     for row in rows:
         with guard():
             started, ended, outcome, created = _archived_read(row)
-            db.execute(
+            read_id = db.execute(
                 "INSERT INTO user_reads (user_id, item_id, started_at, ended_at, outcome, "
-                f"created_at) VALUES (?, ?, ?, ?, ?, COALESCE(?, {LOCAL_NOW}))",
+                f"created_at) VALUES (?, ?, ?, ?, ?, COALESCE(?, {LOCAL_NOW})) RETURNING id",
                 (user_id, item_id, started, ended, outcome, created),
-            )
+            ).fetchone()[0]
+            journal.attach_archived(db, read_id, row.get("entries"), guard)
     fit_to_summary(db, user_id, item_id)
 
 
@@ -541,18 +579,24 @@ def reparent(db, keep_id: int, other_id: int) -> None:
     because the reads are then fitted to the folded summary.
 
     Where a user has an open read on both items the keeper's stays and the
-    other's is deleted (the open-read index allows one). Every read and write
-    is on the physical table: the "other" may be trashed, and the merge may
-    run with another member in scope (a web merge) or none (the boot merge in
-    `_retire_kids_book`). The users come from physical rows on both items,
-    never from the scope.
+    other's goes (the open-read index allows one). Its journal entries move
+    to the keeper's open read first (design § 7, plan R4), the read
+    `fit_to_summary` keeps, so the delete that follows cascades nothing.
+    Every read and write is on the physical table: the "other" may be
+    trashed, and the merge may run with another member in scope (a web
+    merge) or none (the boot merge in `_retire_kids_book`). The users come
+    from physical rows on both items, never from the scope.
     """
-    db.execute(
-        "DELETE FROM user_reads WHERE item_id = ? AND outcome IS NULL "
-        "AND user_id IN (SELECT user_id FROM user_reads "
-        "WHERE item_id = ? AND outcome IS NULL)",
-        (other_id, keep_id),
-    )
+    pairs = db.execute(
+        "SELECT o.id AS other_read, k.id AS keep_read FROM user_reads o "
+        "JOIN user_reads k ON k.user_id = o.user_id AND k.item_id = ? "
+        "AND k.outcome IS NULL WHERE o.item_id = ? AND o.outcome IS NULL",
+        (keep_id, other_id),
+    ).fetchall()
+    for pair in pairs:
+        journal.move_entries(db, pair["other_read"], pair["keep_read"])
+        # Now empty, so this deletes it.
+        _drop_open_read(db, pair["other_read"])
     db.execute("UPDATE user_reads SET item_id = ? WHERE item_id = ?", (keep_id, other_id))
     users = db.execute(
         "SELECT user_id FROM user_item_state WHERE item_id = ? "
@@ -596,6 +640,26 @@ def _own_read(db, item_id: int, read_id: int):
 def owns_read(db, item_id: int, read_id: int) -> bool:
     """Whether `read_id` is the scope user's read of `item_id`."""
     return _own_read(db, item_id, read_id) is not None
+
+
+def entry_read(db, user_id: int, item_id: int) -> int | None:
+    """The read a new journal entry on the item attaches to (reading journal,
+    plan R3; design § 2): the user's open read (lowest id); else the
+    summary's read (`_summary_read`), which after a backdated close is the
+    backdated read, not the newest one (3a's answer A); else the latest read
+    by `LATEST_ORDER`; else None, and the item offers no entry form.
+
+    Physical reads keyed on an explicit user, like the rest of this module.
+    The caller resolves it at submit time, under the write lock, and gates
+    the item on `items_live`; `journal.create` re-checks the read through
+    `user_reads_live`."""
+    opened = _open_reads(db, user_id, item_id)
+    if opened:
+        return opened[0]["id"]
+    read = _summary_read(db, user_id, item_id, _summary(db, user_id, item_id))
+    if read is None:
+        read = _latest_read(db, user_id, item_id)
+    return read["id"] if read is not None else None
 
 
 def latest(db, user_id: int, item_id: int) -> tuple | None:

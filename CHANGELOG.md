@@ -6,6 +6,63 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.120.0] - 2026-12-10
+
+Shelf kept when you read a book, but not what reading it was like: how far you
+had got, what you thought along the way, the line you wanted to keep. The
+reading journal holds dated entries on each read: your progress, a note or a
+quote. They show on the item page, on a new **Journal** page across
+everything you are reading, and behind an **Update** button on Home. Your
+entries are yours alone. This release also carries a Chinese (Simplified)
+translation update from [@litong5969](https://github.com/litong5969).
+
+### Added
+
+- **A journal on every read.** The item page has a **Journal** section under
+  the status. An entry is a date, optional progress and optional text. The
+  date is today unless you backdate it. Progress is in pages when the item has
+  a page count, minutes when it has a duration, or percent. The text is a note
+  or a quote, and a quote can carry where it came from. Entries are grouped by
+  read, newest first, and you can edit or delete each one.
+- **Progress shows as a fraction and a percent**: *p. 120 of 340 · 35%*.
+  Progress never changes your status. Entering the last page does not mark
+  the book read; press **Read** for that.
+- **The Journal page** (`/journal`) lists your entries across every item,
+  newest first, 30 to a page, with **All**, **Notes** and **Quotes**
+  filters. It is in the Explore menu.
+- **Home's In progress strip shows your latest progress** under each card,
+  and an **Update** button opens a short form to add an entry without
+  leaving Home.
+- **The portable archive carries your entries** inside their reads. An
+  older Shelf ignores them when it imports, and an archive from an older
+  Shelf imports here with none.
+- **Chinese (Simplified): the reading-history strings from 0.119.0 are
+  translated.** Contributed by [@litong5969](https://github.com/litong5969)
+  in [#294](https://github.com/dgahagan/shelf/pull/294).
+
+### Changed
+
+- **A read that has journal entries is never deleted for you.** Setting an
+  item back to Want to read or clearing its status used to delete a read in
+  progress. Now, when that read has entries, Shelf closes it as did not
+  finish and keeps them. This holds for the buttons, Edit, bulk edit, a
+  Hardcover sync, merging two records and an archive import. A read with no
+  entries behaves as before.
+- **Deleting a read names its entries.** The confirmation asks *Delete this
+  read and its 2 journal entries?* If entries were added in another tab since
+  the page loaded, Shelf deletes nothing and asks again with the new count.
+- **Merging two records moves the duplicate's entries** onto the kept
+  record's read.
+- **The first start after upgrading adds the journal's table, empty.** Reading
+  journal is a Standard feature. On an install where Statistics is off, it
+  starts off too, so a Minimal install gains no new tab. See
+  [Upgrading](docs/upgrading-and-backups.md).
+
+Entries are private. Another member of your library, a share link and API v1
+never show them. An admin can see them only in a database backup. Turning the
+feature off hides the journal everywhere and keeps every entry; turning it on
+again brings them back.
+
 ## [0.119.0] - 2026-12-09
 
 Shelf kept one reading status per item. When you finished a book a second
@@ -8018,6 +8075,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.120.0]: https://github.com/dgahagan/shelf/releases/tag/v0.120.0
 [0.119.0]: https://github.com/dgahagan/shelf/releases/tag/v0.119.0
 [0.118.0]: https://github.com/dgahagan/shelf/releases/tag/v0.118.0
 [0.117.0]: https://github.com/dgahagan/shelf/releases/tag/v0.117.0

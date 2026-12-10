@@ -1,6 +1,6 @@
 """E2E tests: the nav group disclosures (Explore, Tools) and the headed menu.
 
-The desktop row folds Series/Music/Periodicals/Stats into Explore and
+The desktop row folds Series/Music/Periodicals/Stats/Journal into Explore and
 Intake/Shelf Fill into Tools; below lg the hamburger lists the same links
 under headings. Everything here runs against the session admin (Everything
 profile) through `nav_page`, which resets the shared nav baseline.
@@ -51,7 +51,7 @@ def test_explore_opens_navigates_and_marks_itself_active(live_server, nav_page):
 
     expect(_panel(nav_page, "explore")).to_be_hidden()
     _group(nav_page, "explore").click()
-    for key in ("series", "music", "periodicals", "stats"):
+    for key in ("series", "music", "periodicals", "stats", "journal"):
         expect(nav_page.locator(f'[data-nav-group-panel="explore"] [data-nav-tab="{key}"]')).to_be_visible()
 
     with nav_page.expect_navigation():
@@ -84,7 +84,7 @@ def test_group_closes_on_escape_outside_click_and_opening_another(live_server, n
 
 def test_tabbing_out_of_a_menu_closes_it(live_server, nav_page):
     """Keyboard focus leaving a group, or the account menu, closes it (qa
-    Observation 2). Tab walks the four Explore links, then on to Tools."""
+    Observation 2). Tab walks the five Explore links, then on to Tools."""
     base = live_server["url"]
     _configure_all(nav_page, base)
     _open_browse(nav_page, base)
@@ -94,7 +94,7 @@ def test_tabbing_out_of_a_menu_closes_it(live_server, nav_page):
     expect(_panel(nav_page, "explore")).to_be_visible()
     nav_page.keyboard.press("Tab")
     expect(nav_page.locator('[data-nav-group-panel="explore"] [data-nav-tab="series"]')).to_be_focused()
-    for _ in range(4):
+    for _ in range(5):
         nav_page.keyboard.press("Tab")
     expect(_group(nav_page, "tools")).to_be_focused()
     expect(_panel(nav_page, "explore")).to_be_hidden()

@@ -233,9 +233,10 @@ others. See [Integrations → Audiobookshelf](integrations.md#audiobookshelf).
 
 ## What is yours, and what is the library's
 
-Your **reading status, start and finish dates, rating and reading history**
-are your own. Marking a book read or rating it changes it for you only; each
-other member keeps their own status and rating for the same book. Your Hardcover account and your
+Your **reading status, start and finish dates, rating, reading history and
+[journal entries](journal.md)** are your own. Marking a book read or rating it
+changes it for you only; each other member keeps their own status and rating
+for the same book, and nobody else ever sees your journal. Your Hardcover account and your
 notification URL are yours too, set on your
 [Account page](users-and-roles.md#the-account-page).
 
