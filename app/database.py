@@ -1006,6 +1006,24 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
         SELECT 'feature.journal', '0'
         WHERE EXISTS (SELECT 1 FROM settings
                       WHERE key = 'feature.stats' AND value = '0')"""),
+    # Up Next: one ordered queue per reader. No household_id: a row belongs
+    # to its item's household, as a read does, and is read through
+    # user_up_next_live (built in get_db()), so each library has its own
+    # queue. `position` is unique per user by construction, across all their
+    # libraries and including hidden rows: a new row takes the highest
+    # position plus one, and nothing is renumbered. 123-124 are numbered
+    # entries *and* identical MIGRATION_TABLES copies, as 115-118 are. No
+    # column line in any copy carries an inline SQL comment (G193).
+    (123, "Add the Up Next queue",
+     """CREATE TABLE IF NOT EXISTS user_up_next (
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    item_id    INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    position   INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (user_id, item_id)
+)"""),
+    (124, "Index the Up Next queue by item",
+     "CREATE INDEX IF NOT EXISTS idx_user_up_next_item ON user_up_next(item_id)"),
 )
 
 MIGRATION_TABLES = """
@@ -1089,6 +1107,19 @@ CREATE TABLE IF NOT EXISTS reading_entries (
     created_at    TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_reading_entries_read ON reading_entries(read_id, entered_on);
+
+-- Up Next. Also created by migrations 123-124 for upgrades. One row per
+-- queued item and reader; `position` is unique per user by construction,
+-- hidden rows and other libraries included, and nothing is renumbered. Read
+-- through user_up_next_live (get_db()).
+CREATE TABLE IF NOT EXISTS user_up_next (
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    item_id    INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    position   INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (user_id, item_id)
+);
+CREATE INDEX IF NOT EXISTS idx_user_up_next_item ON user_up_next(item_id);
 
 CREATE TABLE IF NOT EXISTS user_settings (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -2514,6 +2545,18 @@ def get_db():
     conn.execute(
         "CREATE TEMP VIEW IF NOT EXISTS reading_entries_live AS "
         "SELECT e.* FROM reading_entries e JOIN user_reads_live r ON r.id = e.read_id"
+    )
+    # Up Next: the scope user's own queue, on items of the scope household
+    # that are not trashed and that this connection may see. The same four
+    # predicates as user_reads_live; with no user in scope it is empty (G187).
+    # Trash writes nothing to the queue; this view hides a row with its item.
+    conn.execute(
+        "CREATE TEMP VIEW IF NOT EXISTS user_up_next_live AS "
+        "SELECT u.* FROM user_up_next u JOIN items i ON i.id = u.item_id "
+        f"WHERE u.user_id = {household.SCOPE_USER_SQL} "
+        f"AND i.household_id = {household.SCOPE_SQL} "
+        "AND i.deleted_at IS NULL "
+        f"AND {household.visible_sql('i')}"
     )
     # Gift claims (gift wishlists). The invariant: owners and members never
     # read a claim, and with no user in scope the view is empty. A claim is

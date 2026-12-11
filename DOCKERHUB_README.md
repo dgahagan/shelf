@@ -145,7 +145,7 @@ key material.
 ### Collection Management
 - Choose your features — pick Minimal, Standard or Everything in the setup wizard, then turn any optional part (Lending, Sharing, Valuation, Price alerts, Release radar, Collector tools, the integrations, …) on or off in Settings → Features; data is kept while a feature is off
 - Homelab integration — read-only API tokens and a `/api/v1/stats` document for Homepage, Homarr and Home Assistant dashboards, and a documented read-only JSON API for items, loans, series and upcoming releases
-- Home overview — totals, what is lent out, missing covers, a media-type breakdown, recent additions and your own In progress and Up next strips, with Browse kept for searching and bulk editing
+- Home overview — totals, what is lent out, missing covers, a media-type breakdown, recent additions and your own strips: In progress, Up next (a short list you put in order yourself) and Want to read, watch or play, with Browse kept for searching and bulk editing
 - Filter and search by media type, location, status (read, watched, played), your own star rating, ownership, lending status, source (which sync, provider or import an item arrived from), custom tags, and author — every author on an item page is a link to everything by that person, co-authors and translators each counted on their own
 - Shelf Fill — keep one shelf selected and scan item after item onto it; Arrange drags the copies on a shelf into the order they really sit in, or sorts them by title, creator, series, release or issue
 - Physical copies — own two of something and track them apart: add a copy on the item page, give each its own location, condition, acquired date, source, price, provenance and barcode, and remove one when it goes. Removing the copy marked primary promotes the next one and the item's location follows it. With Collector tools, assign each copy a generated barcode, print the codes on Avery label sheets, scan a label in any Scan mode to act on that exact copy, and find records filed twice and merge them, keeping every copy
@@ -178,7 +178,7 @@ key material.
 - Roles are per library:
   - **Owner** — members and invites, locations, borrowers, tag rename/scope/delete, bulk ops, imports, share links, delete permanently / empty Trash, plus everything a member can do
   - **Member** — add/edit items, delete to Trash and restore, scan, manage covers, apply tags, mark items private, checkout/checkin, approve borrow requests
-  - **Viewer** — browse, search, set their own status (read, watched, played), rating, reading journal and reading goal, ask to borrow, export, view stats, and see gift ideas if an owner allows it — never an item marked private
+  - **Viewer** — browse, search, set their own status (read, watched, played), rating, reading journal, reading goal and Up Next list, ask to borrow, export, view stats, and see gift ideas if an owner allows it — never an item marked private
 - **Server admin** — a flag on the account, not a library role: server-wide settings, integrations, users, libraries, backups and logs. Upgrading makes every admin a server admin and owner, and every editor a member
 
 ## Optional Integrations

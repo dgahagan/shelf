@@ -62,7 +62,7 @@
 
             <!-- Metadata -->
             <div class="flex-1 min-w-0">
-                <h1 class="text-2xl font-bold mb-1">{{ item.title }}{% if item.wishlisted %} <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-warning/90 text-black shrink-0 align-middle" data-testid="wishlist-badge">{{ _('Wishlist') }}</span>{% endif %}{% if item.visibility == 'private' %} <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-border text-shelf-text shrink-0 align-middle" data-testid="private-badge">{{ _('Private') }}</span>{% endif %}</h1>
+                <h1 class="text-2xl font-bold mb-1 wrap-anywhere">{{ item.title }}{% if item.wishlisted %} <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-warning/90 text-black shrink-0 align-middle" data-testid="wishlist-badge">{{ _('Wishlist') }}</span>{% endif %}{% if item.visibility == 'private' %} <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-border text-shelf-text shrink-0 align-middle" data-testid="private-badge">{{ _('Private') }}</span>{% endif %}</h1>
                 {% if item.wishlisted and price_line and feature_on('price_alerts') %}<p class="text-sm text-shelf-muted mb-2" data-testid="list-price-line">{{ _('List price %(price)s', price=price_line.current|money) }}{% if price_line.stale %} {{ _('as of %(date)s', date=price_line.current_on) }}{% endif %}{% if price_line.was is not none %} &middot; {{ _('was %(price)s on %(date)s', price=price_line.was|money, date=price_line.was_on) }}{% endif %}</p>{% endif %}
                 {% if item.wishlisted and buy_links and feature_on('buy_links') %}<div class="mb-2" data-testid="buy-links">
                     <p class="text-sm"><span class="text-shelf-muted">{{ _('Buy:') }}</span>{% for l in buy_links %} <a href="{{ l.url }}" target="_blank" rel="noopener sponsored" data-testid="buy-link-{{ l.store }}" class="text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ l.label }}</a>{% if not loop.last %} &middot;{% endif %}{% endfor %}</p>
@@ -256,6 +256,10 @@
                     <p class="text-sm font-medium text-shelf-muted mb-2">{{ _('Status') }}</p>
                     {% include "fragments/reading_status.html" %}
                 </div>
+                {#- Beside the status section, as the journal is, and in the
+                    `else` too: every item has it once, so a queued item whose
+                    type carries no status can still be removed. -#}
+                {% include "fragments/up_next_root.html" %}
                 {#- The reading journal (part 3b): beside the status section, not
                     inside it, because the status routes swap that section whole
                     and a note being typed would go with it. `journal` is set
@@ -263,6 +267,8 @@
                 {% if journal is not none and user and feature_on('journal') %}
                 {% include "fragments/journal_timeline.html" %}
                 {% endif %}
+                {% else %}
+                {% include "fragments/up_next_root.html" %}
                 {% endif %}
 
                 {% if feature_on('lending') and ((user and user.role in ('admin', 'editor')) or current_checkout or checkout_history or can_request_borrow or own_borrow_request or borrow_notice) %}

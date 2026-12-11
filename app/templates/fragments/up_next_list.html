@@ -1,0 +1,65 @@
+{#- The Up Next list: the page includes it, and both actions answer it. Expects
+    `rows` (`up_next.listing`). An answer may also pass `gone` (the item was not
+    in the queue), `focus_heading` and `focus_remove` (an item id).
+
+    Every button replaces this section (G54) and syncs on `#up-next-actions`,
+    which is in `up_next.html`, outside what is replaced (G212).
+
+    Focus (G188): each button keeps its id, so htmx gives focus back after the
+    swap, and data-busy-keep-enabled stops the busy listener from disabling it
+    first. A button at its end of the list is `aria-disabled`, never
+    `disabled`, which would drop that focus; it has no hx-* attribute, so it
+    sends nothing. Where the pressed button is gone, one element carries
+    `autofocus`. A page load and a successful move never do. -#}
+{%- macro action(row, place, name, label, path, to=none, at_end=false) %}
+<button type="button" id="up-next-{{ name }}-{{ row.id }}" data-testid="up-next-{{ name }}-{{ row.id }}"
+        aria-label="{{ label }}: {{ _('%(title)s, %(place)s of %(total)s', title=row.title, place=place, total=rows|length) }}"
+        {% if at_end %}aria-disabled="true"
+        {% else %}data-busy-keep-enabled
+        hx-post="{{ base_path }}/api/up-next/{{ row.id }}/{{ path }}"{% if to %} hx-vals='{"to": "{{ to }}"}'{% endif %}
+
+        hx-sync="#up-next-actions:drop" hx-target="#up-next-list" hx-swap="outerHTML focus-scroll:true"
+        {% endif %}{% if name == 'remove' and focus_remove == row.id %}autofocus{% endif %}
+
+        class="inline-flex items-center justify-center min-h-11 sm:min-h-0 px-3 py-1.5 rounded-lg text-xs transition-colors {% if name == 'remove' %}bg-shelf-error/20 text-shelf-error hover:bg-shelf-error/30{% else %}bg-shelf-hover text-shelf-text hover:bg-shelf-border aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-shelf-hover{% endif %}">{{ label }}</button>
+{%- endmacro -%}
+<section id="up-next-list" data-testid="up-next-list" aria-labelledby="up-next-heading">
+    <h1 id="up-next-heading" tabindex="-1"{% if focus_heading %} autofocus{% endif %} class="text-2xl font-bold mb-6">{{ _('Up next') }}</h1>
+
+    {% if gone %}
+    <p role="alert" data-testid="up-next-gone"
+       class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">{{ _('That item is no longer in your Up Next list.') }}</p>
+    {% endif %}
+
+    {% if rows %}
+    <ol class="space-y-2" data-testid="up-next-rows">
+        {% for row in rows %}
+        <li class="flex flex-wrap items-center gap-3 bg-shelf-card border border-shelf-border rounded-lg px-4 py-3" data-testid="up-next-row-{{ row.id }}">
+            <span class="w-6 shrink-0 text-right text-sm text-shelf-muted tabular-nums" data-testid="up-next-place">{{ loop.index }}</span>
+            <div class="w-10 h-14 shrink-0" data-cover-shape="{{ cover_shape(row.media_type) }}">
+                {% if row.cover_path %}
+                <img src="{{ base_path }}/{{ row.cover_path }}" alt="" loading="lazy" class="w-full h-full object-cover rounded-sm" data-cover-shape="{{ cover_shape(row.media_type) }}">
+                {% else %}
+                <div class="w-full h-full bg-shelf-hover rounded-sm flex items-center justify-center text-xs text-shelf-muted" aria-hidden="true">?</div>
+                {% endif %}
+            </div>
+            <div class="min-w-0 flex-1">
+                <a href="{{ base_path }}/item/{{ row.id }}" class="text-sm font-medium text-shelf-text hover:text-shelf-accent wrap-anywhere" data-testid="up-next-title">{{ row.title }}</a>
+                {% if row.authors %}<p class="text-xs text-shelf-muted mt-0.5 wrap-anywhere" data-testid="up-next-creators">{{ row.authors }}</p>{% endif %}
+            </div>
+            <div class="flex flex-wrap items-center gap-2 basis-full lg:basis-auto">
+                {{ action(row, loop.index, 'up', _('Move up'), 'move', 'up', loop.first) }}
+                {{ action(row, loop.index, 'down', _('Move down'), 'move', 'down', loop.last) }}
+                {{ action(row, loop.index, 'top', _('To top'), 'move', 'top', loop.first) }}
+                {{ action(row, loop.index, 'remove', _('Remove'), 'remove') }}
+            </div>
+        </li>
+        {% endfor %}
+    </ol>
+    {% else %}
+    <div class="text-sm text-shelf-muted" data-testid="up-next-empty">
+        <p>{{ _('Nothing is queued. Open a book, film or game and choose Add to Up Next.') }}</p>
+        <a href="{{ base_path }}/browse" class="inline-block mt-2 text-shelf-accent2 hover:underline" data-testid="up-next-browse">{{ _('Browse') }}</a>
+    </div>
+    {% endif %}
+</section>

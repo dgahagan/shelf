@@ -116,6 +116,7 @@ from app.services import rating as rating_svc
 from app.services import reading
 from app.services import tags
 from app.services import trash
+from app.services import up_next
 from app.services.write_targets import (  # noqa: F401 — re-exported
     IdentifierInTrash,
     ItemValueError,
@@ -445,6 +446,9 @@ def _write_personal(db, user_id: int, personal: Mapping[str, Any],
     `reading` or `paused` whose summary still carries a finish date) is
     applied here, so this module stays the only writer of `user_item_state`.
     A rating-only or `hardcover_user_book_id`-only write takes no snapshot.
+    When `personal` names the status, the same snapshot then goes to
+    `up_next.drop_started`: an item whose status changed to `reading`, `read`
+    or `dnf` leaves this user's Up Next queue.
     The write lock is already held: `_personal_user` took it (G18).
     """
     before = None
@@ -480,6 +484,8 @@ def _write_personal(db, user_id: int, personal: Mapping[str, Any],
             "WHERE user_id = ? AND item_id = ?",
             (user_id, item_id),
         )
+    if "reading_status" in personal:
+        up_next.drop_started(db, user_id, before, personal["reading_status"])
 
 
 def _refuse_owned_wishlist(db, wishlisted: bool | None, values: Mapping[str, Any],

@@ -51,7 +51,7 @@ Shelf opens on **Home** — a read-only overview of your collection. Click
 
 | Tab | What it is |
 |---|---|
-| **Home** | Totals, what is lent out, missing covers, media-type mix, recent additions, your In progress and Up next items. Not a tab — the **Shelf** link in the menu bar. [Home](home.md) |
+| **Home** | Totals, what is lent out, missing covers, media-type mix, recent additions, your In progress, Up next and want-to-read items. Not a tab — the **Shelf** link in the menu bar. [Home](home.md) |
 | **Scan** | The workhorse: camera or hardware scanner, eight modes, title search, and Add by hand for anything no lookup can find. [Scanning](scanning.md) |
 | **Browse** | Your catalog — grid or list, filters, search, bulk edit. [Browse & search](browse-and-search.md) |
 | **Shelf Fill** (under Tools) | Keep one shelf selected and scan items onto it (members and owners). [Shelf Fill](shelf-fill.md) |

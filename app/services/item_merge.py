@@ -33,7 +33,7 @@ own conflict rule, and getting one wrong raises ``IntegrityError`` mid-merge:
 """
 
 from app import household
-from app.services import borrow_requests, gifts, item_copies, lists, reading
+from app.services import borrow_requests, gifts, item_copies, lists, reading, up_next
 
 # The fields a merge fills on the kept row from the merged-away one when the
 # kept row has none. The merge route applies it; the Duplicates page reads it too.
@@ -236,7 +236,8 @@ def reparent_children(db, keep_id: int, other_id: int) -> None:
 
     ``user_item_state`` is moved too, per user (``_reparent_state``): each
     reader's reading state follows the kept row, and every user's
-    ``user_reads`` rows move with it (``reading.reparent``).
+    ``user_reads`` rows move with it (``reading.reparent``). So does each
+    reader's place in their Up Next queue (``up_next.reparent``).
 
     ``borrow_requests`` are moved, pending and decided alike
     (``_reparent_requests``). A pending request is a person waiting on an
@@ -259,6 +260,8 @@ def reparent_children(db, keep_id: int, other_id: int) -> None:
     # line here: they move with the reads reading.reparent moves, and where it
     # deletes the other item's open read it first moves that read's entries
     # onto the keeper's open read (G208).
+    # Also after the state fold: an item now being read leaves the queue.
+    up_next.reparent(db, keep_id, other_id)
     _reparent_links(db, keep_id, other_id)
     _reparent_copies(db, keep_id, other_id)
     lists.reparent(db, keep_id, other_id)

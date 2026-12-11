@@ -566,7 +566,7 @@ msgid "South African Rand"
 msgstr "Rand sudafricano"
 
 #: app/features.py:164 app/templates/fragments/settings/library.html:262
-#: app/templates/item_detail.html:271
+#: app/templates/item_detail.html:277
 msgid "Lending"
 msgstr "Prestiti"
 
@@ -791,7 +791,8 @@ msgstr "%(feature)s è disattivato su questo Shelf."
 #: app/routers/items_reads.py:183 app/routers/items_reads.py:192
 #: app/routers/journal.py:146 app/routers/journal.py:171
 #: app/routers/journal.py:210 app/routers/journal.py:234
-#: app/routers/share.py:50
+#: app/routers/share.py:50 app/routers/up_next.py:118
+#: app/routers/up_next.py:139
 msgid "Not found"
 msgstr "Non trovato"
 
@@ -804,7 +805,7 @@ msgid "Tools"
 msgstr "Strumenti"
 
 #: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:410
-#: app/templates/home.html:105
+#: app/templates/fragments/up_next_list.html:62 app/templates/home.html:105
 msgid "Browse"
 msgstr "Sfoglia"
 
@@ -1763,67 +1764,67 @@ msgstr "ID dell'uscita Discogs non valido"
 msgid "Discogs did not return a concrete release"
 msgstr "Discogs non ha restituito un'uscita precisa"
 
-#: app/routers/pages.py:525
+#: app/routers/pages.py:531
 msgctxt "month abbreviation"
 msgid "Jan"
 msgstr ""
 
-#: app/routers/pages.py:526
+#: app/routers/pages.py:532
 msgctxt "month abbreviation"
 msgid "Feb"
 msgstr ""
 
-#: app/routers/pages.py:527
+#: app/routers/pages.py:533
 msgctxt "month abbreviation"
 msgid "Mar"
 msgstr ""
 
-#: app/routers/pages.py:528
+#: app/routers/pages.py:534
 msgctxt "month abbreviation"
 msgid "Apr"
 msgstr ""
 
-#: app/routers/pages.py:529
+#: app/routers/pages.py:535
 msgctxt "month abbreviation"
 msgid "May"
 msgstr ""
 
-#: app/routers/pages.py:530
+#: app/routers/pages.py:536
 msgctxt "month abbreviation"
 msgid "Jun"
 msgstr ""
 
-#: app/routers/pages.py:531
+#: app/routers/pages.py:537
 msgctxt "month abbreviation"
 msgid "Jul"
 msgstr ""
 
-#: app/routers/pages.py:532
+#: app/routers/pages.py:538
 msgctxt "month abbreviation"
 msgid "Aug"
 msgstr ""
 
-#: app/routers/pages.py:533
+#: app/routers/pages.py:539
 msgctxt "month abbreviation"
 msgid "Sep"
 msgstr ""
 
-#: app/routers/pages.py:534
+#: app/routers/pages.py:540
 msgctxt "month abbreviation"
 msgid "Oct"
 msgstr ""
 
-#: app/routers/pages.py:535
+#: app/routers/pages.py:541
 msgctxt "month abbreviation"
 msgid "Nov"
 msgstr ""
 
-#: app/routers/pages.py:536
+#: app/routers/pages.py:542
 msgctxt "month abbreviation"
 msgid "Dec"
 msgstr ""
 
-#: app/routers/pages.py:671
+#: app/routers/pages.py:677
 msgid "No books finished in the last 12 months"
 msgstr ""
 
@@ -2249,6 +2250,10 @@ msgstr ""
 msgid "That item no longer exists"
 msgstr "L'elemento non esiste più"
 
+#: app/routers/up_next.py:93 app/templates/fragments/up_next_control.html:37
+msgid "Removed from Up Next"
+msgstr ""
+
 #: app/routers/valuation.py:57 app/routers/valuation.py:96
 msgid "No key configured"
 msgstr "Nessuna chiave configurata"
@@ -2277,7 +2282,7 @@ msgstr "Nessun prezzo trovato"
 msgid "Valuation failed — check server logs"
 msgstr "Valutazione non riuscita: controlla i log del server"
 
-#: app/services/archive_plan.py:85 app/services/item_write.py:339
+#: app/services/archive_plan.py:85 app/services/item_write.py:340
 #, python-format
 msgid "Invalid visibility: %(value)r"
 msgstr ""
@@ -3111,45 +3116,45 @@ msgstr "L'ID dell'uscita Discogs deve essere un intero positivo"
 msgid "Discogs selection requires an existing music release"
 msgstr "La scelta Discogs richiede un'uscita musicale esistente"
 
-#: app/services/item_write.py:274
+#: app/services/item_write.py:275
 #, python-format
 msgid "Invalid ISBN: %(value)s"
 msgstr "ISBN non valido: %(value)s"
 
-#: app/services/item_write.py:291
+#: app/services/item_write.py:292
 #, python-format
 msgid "Unknown media type: %(value)r"
 msgstr "Tipo di media sconosciuto: %(value)r"
 
-#: app/services/item_write.py:313
+#: app/services/item_write.py:314
 #, python-format
 msgid "Unknown game platform: %(value)r"
 msgstr "Piattaforma di gioco sconosciuta: %(value)r"
 
-#: app/services/item_write.py:361
+#: app/services/item_write.py:362
 msgid "Owned must be 0 or 1"
 msgstr "\"Posseduto\" deve essere 0 o 1"
 
-#: app/services/item_write.py:379
+#: app/services/item_write.py:380
 msgid "Wishlisted must be true or false"
 msgstr "\"In lista desideri\" deve essere vero o falso"
 
-#: app/services/item_write.py:508 app/services/item_write.py:513
-#: app/services/item_write.py:522
+#: app/services/item_write.py:514 app/services/item_write.py:519
+#: app/services/item_write.py:528
 msgid "An owned item cannot be on the wishlist"
 msgstr "Un elemento posseduto non può essere nella lista desideri"
 
-#: app/services/item_write.py:804
+#: app/services/item_write.py:810
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this %(field)s. Restore it from Trash, or delete it permanently, before adding this item."
 msgstr "“%(title)s” è nel cestino e usa già questo %(field)s. Ripristinalo dal cestino o eliminalo definitivamente prima di aggiungere questo elemento."
 
-#: app/services/item_write.py:976
+#: app/services/item_write.py:982
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this ISBN. Restore it from Trash, or delete it permanently, before using this ISBN here."
 msgstr "“%(title)s” è nel cestino e usa già questo ISBN. Ripristinalo dal cestino o eliminalo definitivamente prima di usare qui questo ISBN."
 
-#: app/services/item_write.py:993
+#: app/services/item_write.py:999
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this UPC. Restore it from Trash, or delete it permanently, before using this UPC here."
 msgstr "“%(title)s” è nel cestino e usa già questo UPC. Ripristinalo dal cestino o eliminalo definitivamente prima di usare qui questo UPC."
@@ -3773,6 +3778,7 @@ msgstr "Connesso come"
 #: app/templates/fragments/settings/library.html:207
 #: app/templates/fragments/settings/library.html:242
 #: app/templates/fragments/sharing_members.html:60
+#: app/templates/fragments/up_next_list.html:54
 msgid "Remove"
 msgstr "Rimuovi"
 
@@ -4010,19 +4016,19 @@ msgstr ""
 msgid "Due"
 msgstr ""
 
-#: app/templates/borrow_requests.html:45 app/templates/item_detail.html:302
+#: app/templates/borrow_requests.html:45 app/templates/item_detail.html:308
 msgid "2 weeks"
 msgstr "2 settimane"
 
-#: app/templates/borrow_requests.html:46 app/templates/item_detail.html:303
+#: app/templates/borrow_requests.html:46 app/templates/item_detail.html:309
 msgid "1 week"
 msgstr "1 settimana"
 
-#: app/templates/borrow_requests.html:47 app/templates/item_detail.html:304
+#: app/templates/borrow_requests.html:47 app/templates/item_detail.html:310
 msgid "1 month"
 msgstr "1 mese"
 
-#: app/templates/borrow_requests.html:48 app/templates/item_detail.html:305
+#: app/templates/borrow_requests.html:48 app/templates/item_detail.html:311
 msgid "No due date"
 msgstr "Nessuna scadenza"
 
@@ -4432,6 +4438,7 @@ msgstr ""
 #: app/templates/copy_locator.html:24
 #: app/templates/fragments/settings/library.html:129
 #: app/templates/fragments/shelf_fill_summary.html:20
+#: app/templates/home.html:218
 msgid "Arrange"
 msgstr "Disponi"
 
@@ -4684,7 +4691,7 @@ msgstr ""
 msgid "Goal reached"
 msgstr ""
 
-#: app/templates/home.html:147 app/templates/home.html:218
+#: app/templates/home.html:147 app/templates/home.html:232
 msgid "See all"
 msgstr ""
 
@@ -4713,8 +4720,8 @@ msgstr ""
 msgid "minutes"
 msgstr ""
 
-#: app/templates/home.html:196 app/templates/item_detail.html:316
-#: app/templates/item_detail.html:317
+#: app/templates/home.html:196 app/templates/item_detail.html:322
+#: app/templates/item_detail.html:323
 msgid "Note (optional)"
 msgstr ""
 
@@ -4726,27 +4733,32 @@ msgstr ""
 msgid "Cancel"
 msgstr "Annulla"
 
-#: app/templates/home.html:217
+#: app/templates/fragments/up_next_list.html:27 app/templates/home.html:217
+#: app/templates/up_next.html:2
 msgid "Up next"
 msgstr ""
 
 #: app/templates/home.html:231
+msgid "Want to read, watch or play"
+msgstr ""
+
+#: app/templates/home.html:245
 msgid "Recently added"
 msgstr "Aggiunti di recente"
 
-#: app/templates/home.html:232
+#: app/templates/home.html:246
 msgid "The latest items to enter your catalogue."
 msgstr "Gli ultimi elementi entrati nel catalogo."
 
-#: app/templates/home.html:234
+#: app/templates/home.html:248
 msgid "See more"
 msgstr "Mostra altri"
 
-#: app/templates/home.html:245
+#: app/templates/home.html:259
 msgid "No items yet."
 msgstr "Ancora nessun elemento."
 
-#: app/templates/home.html:245
+#: app/templates/home.html:259
 msgid "Start scanning"
 msgstr "Inizia a scansionare"
 
@@ -5179,79 +5191,79 @@ msgstr "Aggiunto alla tua libreria Hardcover"
 msgid "Also in Audiobookshelf (%(type)s)"
 msgstr "Anche in Audiobookshelf (%(type)s)"
 
-#: app/templates/item_detail.html:274
+#: app/templates/item_detail.html:280
 msgid "Lent to"
 msgstr "In prestito a"
 
-#: app/templates/item_detail.html:275
+#: app/templates/item_detail.html:281
 #, python-format
 msgid "on %(date)s"
 msgstr "dal %(date)s"
 
-#: app/templates/item_detail.html:277
+#: app/templates/item_detail.html:283
 msgid "Due:"
 msgstr "Scadenza:"
 
-#: app/templates/item_detail.html:283
+#: app/templates/item_detail.html:289
 msgid "Check In"
 msgstr "Registra restituzione"
 
-#: app/templates/item_detail.html:291
+#: app/templates/item_detail.html:297
 msgid "Lend this item"
 msgstr "Presta questo elemento"
 
 #: app/templates/fragments/settings/library.html:202
-#: app/templates/item_detail.html:298 app/templates/scan.html:166
+#: app/templates/item_detail.html:304 app/templates/scan.html:166
 msgid "Shelf account"
 msgstr ""
 
-#: app/templates/item_detail.html:307
+#: app/templates/item_detail.html:313
 msgid "Check Out"
 msgstr "Presta"
 
-#: app/templates/item_detail.html:310
+#: app/templates/item_detail.html:316
 #, python-format
 msgid "Add borrowers in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2\">Settings</a> first."
 msgstr "Prima aggiungi chi prende in prestito in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2\">Impostazioni</a>."
 
-#: app/templates/item_detail.html:319
+#: app/templates/item_detail.html:325
 msgid "Request to borrow"
 msgstr ""
 
-#: app/templates/item_detail.html:327
+#: app/templates/item_detail.html:333
 #, python-format
 msgid "You asked to borrow this on %(date)s."
 msgstr ""
 
-#: app/templates/item_detail.html:328
+#: app/templates/item_detail.html:334
 msgid "See your requests"
 msgstr ""
 
-#: app/templates/item_detail.html:335
+#: app/templates/item_detail.html:341
 #, python-format
 msgid "%(num)s pending request"
 msgid_plural "%(num)s pending requests"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/templates/item_detail.html:339
+#: app/templates/item_detail.html:345
 msgid "Your request was sent."
 msgstr ""
 
-#: app/templates/item_detail.html:341
+#: app/templates/item_detail.html:347
 msgid "This item is not available to borrow right now."
 msgstr ""
 
-#: app/templates/item_detail.html:346
+#: app/templates/item_detail.html:352
 msgid "Checkout history"
 msgstr "Storico prestiti"
 
-#: app/templates/item_detail.html:353
+#: app/templates/item_detail.html:359
 #, python-format
 msgid "returned %(date)s"
 msgstr "restituito il %(date)s"
 
-#: app/templates/item_detail.html:355
+#: app/templates/item_detail.html:361
 msgid "out"
 msgstr "in prestito"
 
@@ -5261,11 +5273,11 @@ msgstr "in prestito"
 #: app/templates/fragments/journal_timeline.html:105
 #: app/templates/fragments/settings/library.html:138
 #: app/templates/fragments/settings/tags.html:29
-#: app/templates/item_detail.html:369
+#: app/templates/item_detail.html:375
 msgid "Edit"
 msgstr "Modifica"
 
-#: app/templates/item_detail.html:372
+#: app/templates/item_detail.html:378
 msgid "Add another like this"
 msgstr "Aggiungine un altro simile"
 
@@ -5274,26 +5286,26 @@ msgstr "Aggiungine un altro simile"
 #: app/templates/fragments/settings/libraries.html:21
 #: app/templates/fragments/settings/tags.html:24
 #: app/templates/fragments/settings/users.html:38
-#: app/templates/item_detail.html:378
+#: app/templates/item_detail.html:384
 msgid "Delete"
 msgstr "Elimina"
 
-#: app/templates/item_detail.html:384
+#: app/templates/item_detail.html:390
 #, python-format
 msgid "Added %(date)s"
 msgstr "Aggiunto il %(date)s"
 
-#: app/templates/item_detail.html:384
+#: app/templates/item_detail.html:390
 #, python-format
 msgid "Updated %(date)s"
 msgstr "Aggiornato il %(date)s"
 
-#: app/templates/item_detail.html:384
+#: app/templates/item_detail.html:390
 #, python-format
 msgid "via %(source)s"
 msgstr "tramite %(source)s"
 
-#: app/templates/item_detail.html:389
+#: app/templates/item_detail.html:395
 msgid "Integration IDs"
 msgstr "ID integrazioni"
 
@@ -8553,6 +8565,56 @@ msgstr[1] "%(num)s elementi sono nel cestino da più del periodo di conservazion
 #: app/templates/fragments/trash_nag.html:13
 msgid "Review expired items"
 msgstr "Rivedi gli elementi scaduti"
+
+#: app/templates/fragments/up_next_control.html:19
+msgid "Added to Up Next"
+msgstr ""
+
+#: app/templates/fragments/up_next_control.html:25
+msgid "Remove from Up Next"
+msgstr ""
+
+#: app/templates/fragments/up_next_control.html:25
+msgid "Add to Up Next"
+msgstr ""
+
+#: app/templates/fragments/up_next_control.html:31
+msgid "This is already in progress, so it was not added."
+msgstr ""
+
+#: app/templates/fragments/up_next_control.html:32
+msgid "Up Next is for things you read, watch or play."
+msgstr ""
+
+#: app/templates/fragments/up_next_control.html:33
+#, python-format
+msgid "Your Up Next list is full (%(count)s items). Remove one first."
+msgstr ""
+
+#: app/templates/fragments/up_next_list.html:16
+#, python-format
+msgid "%(title)s, %(place)s of %(total)s"
+msgstr ""
+
+#: app/templates/fragments/up_next_list.html:31
+msgid "That item is no longer in your Up Next list."
+msgstr ""
+
+#: app/templates/fragments/up_next_list.html:51
+msgid "Move up"
+msgstr ""
+
+#: app/templates/fragments/up_next_list.html:52
+msgid "Move down"
+msgstr ""
+
+#: app/templates/fragments/up_next_list.html:53
+msgid "To top"
+msgstr ""
+
+#: app/templates/fragments/up_next_list.html:61
+msgid "Nothing is queued. Open a book, film or game and choose Add to Up Next."
+msgstr ""
 
 #: app/templates/fragments/settings/buy_links.html:9
 msgid "These links pay you, through your own affiliate accounts. Shelf earns nothing. A Bookshop.org link without an ISBN is a plain search and pays nobody."

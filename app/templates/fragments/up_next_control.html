@@ -1,0 +1,40 @@
+{#- The contents of `#up-next-control` (`up_next_root.html`): the item page
+    includes them there, and both item routes answer them, never the root.
+    Expects `item` and `up_next` (`up_next.control`). An answer to a press may
+    also pass `refusal` (a code from `up_next.add`, with `cap`) or `removed`.
+
+    With nothing to show this renders no character at all: the root then takes
+    no room, and the empty 200 still swaps, where a 204 would not.
+
+    Focus (G188): the button keeps one id in both states, so htmx gives focus
+    back after the swap, and data-busy-keep-enabled stops the busy listener
+    from disabling it first. When the press left no button, the sentence takes
+    the focus. A page load and a refresh have no sentence, so they never do. -#}
+{%- set focus = ' tabindex="-1" autofocus'|safe if not up_next.offered else '' -%}
+{%- if up_next.offered or refusal or removed -%}
+<div class="mb-6 text-sm">
+    {% if up_next.offered %}
+    <div class="flex flex-wrap items-center gap-3">
+        {% if up_next.queued %}
+        <a href="{{ base_path }}/up-next" class="text-shelf-accent2 hover:underline" data-testid="up-next-link">{{ _('Added to Up Next') }}</a>
+        {% endif %}
+        <button type="button" id="up-next-toggle" data-testid="up-next-toggle" data-busy-keep-enabled
+                hx-post="{{ base_path }}/api/items/{{ item.id }}/up-next" hx-vals='{"queued": "{{ 0 if up_next.queued else 1 }}"}'
+                hx-sync="#up-next-control:drop" hx-target="#up-next-control" hx-swap="innerHTML"
+                class="inline-flex items-center justify-center min-h-11 sm:min-h-0 px-3 py-1.5 rounded-lg text-xs transition-colors bg-shelf-hover text-shelf-text hover:bg-shelf-border">
+            {{- _('Remove from Up Next') if up_next.queued else _('Add to Up Next') -}}
+        </button>
+    </div>
+    {% endif %}
+    {% if refusal %}
+    <p role="alert"{{ focus }} data-testid="up-next-refusal" class="mt-2 text-shelf-error">
+        {%- if refusal == 'reading' %}{{ _('This is already in progress, so it was not added.') }}
+        {%- elif refusal == 'type' %}{{ _('Up Next is for things you read, watch or play.') }}
+        {%- elif refusal == 'full' %}<a href="{{ base_path }}/up-next" class="underline">{{ _('Your Up Next list is full (%(count)s items). Remove one first.', count=cap) }}</a>
+        {%- endif -%}
+    </p>
+    {% elif removed and not up_next.offered %}
+    <p role="status"{{ focus }} data-testid="up-next-removed" class="text-shelf-muted">{{ _('Removed from Up Next') }}</p>
+    {% endif %}
+</div>
+{%- endif -%}

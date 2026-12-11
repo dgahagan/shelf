@@ -75,7 +75,7 @@ FORM = {
     "media_type": "book", "condition": "", "copy_barcode": "", "isbn": "",
     "url": "http://example.invalid/x.jpg", "tag": "Census", "tags": "Census",
     "due_date": "", "reading_status": "read", "complete": "1", "code": "",
-    "role": "member",
+    "role": "member", "queued": "1", "to": "top",
 }
 
 
@@ -113,6 +113,7 @@ def _h1_snapshot():
                 f"SELECT * FROM {table} WHERE household_id = 1 ORDER BY rowid")]
         for child, key in (("item_copies", "item_id"), ("checkouts", "item_id"),
                            ("item_tags", "item_id"), ("user_reads", "item_id"),
+                           ("user_up_next", "item_id"),
                            ("item_links", "item_a_id")):
             out[child] = [tuple(r) for r in db.execute(
                 f"SELECT c.* FROM {child} c JOIN items i ON i.id = c.{key} "
@@ -203,12 +204,17 @@ def test_a_member_of_both_sees_only_the_active_library(two_households):
     both = _create_user("bothlibs", "password123", "Both Libs", "admin")
     with household.household_scope(None), get_db() as db:
         _add_member(db, both["id"], household_id=2, role="owner")
+        # Queued in both libraries, so the walk meets a full /up-next page.
+        for position, library in enumerate(("h1", "h2"), start=1):
+            db.execute("INSERT INTO user_up_next (user_id, item_id, position) VALUES (?, ?, ?)",
+                       (both["id"], two_households[library]["item"], position))
     signed_in(client, both)
     for active, other_markers, own_marker in ((2, H1_MARKERS, "MARKH2ITEM"), (1, H2_MARKERS, "MARKH1ITEM")):
         switched = client.post(f"/api/libraries/{active}/switch", follow_redirects=False)
         assert switched.status_code == 303 and switched.headers["location"] == "/"
         # The walk is not vacuous: the active library's own rows do show.
         assert own_marker in client.get("/browse").text, active
+        assert own_marker in client.get("/up-next").text, active
         problems = _walk_parameterless_gets(client, other_markers)
         assert not problems, f"active library {active}:\n" + "\n".join(problems)
 

@@ -7844,6 +7844,23 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   `#gift-<id>` target, so the claim commits and the row still reads
   Unclaimed. Shelf Fill's picker GET loses its `#shelf-fill-summary` target
   the same way (codex D2, plan-review R5).
+- **The same trap without `oob`: several request sources that replace one
+  target (2026-12-11).** htmx resolves `hx-target` when it sends the request,
+  and `outerHTML` does nothing when that element has since left the page. Two
+  different buttons that each carry `hx-sync="this:drop"` have separate request
+  slots, so both writes commit and the page shows only the first answer. Put
+  one sync element around them, outside what is swapped, and sync every source
+  on it. A block that also refreshes on a background event (`reads-changed`)
+  keeps its listening root mounted, swaps `innerHTML`, and uses
+  `hx-sync="this:queue last"`: htmx drops a queued request whose element has
+  left the page. Answer 200 with an empty body, not 204, to empty it. Models:
+  `#up-next-actions` in `app/templates/up_next.html` and
+  `fragments/up_next_root.html`. Pinned by `tests/e2e/test_up_next.py`
+  (`test_second_remove_during_a_held_remove_is_dropped`,
+  `test_held_refresh_then_reading_then_paused_shows_add`); found by the plan
+  review of `reading-life-up-next`, fixed in `3eef8b47` and `ec13594c`.
+  `fragments/journal_timeline.html` still listens on an element its own answer
+  replaces.
 - **Verify:** `grep -n 'hx-swap="none"' app/templates/fragments/gift_gone_row.html`
   — while it matches with no page-wide `hx-sync`, the trap is live there.
 - **Status:** documented; open on the gift page.
@@ -8130,7 +8147,13 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   `stats_wrapup` in `app/routers/pages.py` (plan `reading-life-goals`,
   diff review codex B2, 2026-12-11). Without it, both cases of `TestOneSnapshot`
   in `tests/test_stats_dashboard.py` fail.
-- **Verify:** `python -m pytest tests/test_stats_dashboard.py -k OneSnapshot -q`
+- **Not only numbers (2026-12-11):** two blocks of one page that read related
+  state apart are the same trap. The item page read the status, then the Up
+  Next queue, and could show **Reading** beside **Remove from Up Next**
+  (`pages.item_detail`, `up_next.item_control`; `feat/reading-life-up-next`,
+  diff review codex B2). When a plan adds a block to a page, check every page
+  it lands on, not only the one the plan names.
+- **Verify:** `python -m pytest tests/test_stats_dashboard.py tests/test_up_next_routes.py -k OneSnapshot -q`
 - **Status:** documented.
 
 ## Graveyard

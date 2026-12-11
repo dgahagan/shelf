@@ -27,6 +27,7 @@ from app.services import reading
 from app.services import reading_goals
 from app.services import isbn as isbn_svc
 from app.services import upc as upc_svc
+from app.services import up_next
 from app.services import user_settings
 from app.services import tags as tags_svc
 from app.services import price_alerts
@@ -52,6 +53,9 @@ async def index(
 ):
     """Render a collection overview while leaving Browse for exploration."""
     with get_db() as db:
+        # One read snapshot (G228): an item started or paused between the reads
+        # must not show in both In progress and Up next.
+        db.execute("BEGIN")
         summary = dashboard_summary(db, recent_limit=8)
         reading_goal = None
         if features.feature_enabled("stats"):
@@ -288,6 +292,9 @@ async def item_detail(
     from_borrow = borrow
     back = nav.back_target(from_)
     with get_db() as db:
+        # One read snapshot (G228): the status section and the Up Next control
+        # must not describe two different moments.
+        db.execute("BEGIN")
         item = db.execute(
             f"SELECT i.*, l.name as location_name, "
             f"{lists.WISHLISTED_SQL} AS wishlisted "
@@ -392,6 +399,8 @@ async def item_detail(
         journal_ctx = (journal_routes.context(db, item)
                        if features.feature_enabled("journal") else {"journal": None})
 
+        up_next_control = up_next.control(db, item)
+
         item_authors = author_index.authors_for(db, item_id)
 
         # Series progress from two labelled sources: local siblings and the
@@ -460,6 +469,7 @@ async def item_detail(
             "abs_url": abs_url,
             "reading_history": reading_history,
             **journal_ctx,
+            "up_next": up_next_control,
             "series_progress": series_progress,
             "item_authors": item_authors,
             "price_line": price_line,

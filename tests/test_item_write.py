@@ -205,6 +205,24 @@ def _normalised_source(path: Path):
     return buf, _line_for
 
 
+def _writers_of(table: str, root: Path = APP_DIR, base: Path = REPO_ROOT) -> dict[str, int]:
+    """Every file under `root` that writes `table`, with its statement count.
+
+    Scans `_normalised_source`, so SQL split across adjacent literals counts
+    and a comment does not. `<verb> OR <conflict>` and `REPLACE` count too.
+    """
+    writes = re.compile(
+        rf"(?:INSERT\s+(?:OR\s+\w+\s+)?|REPLACE\s+)INTO\s+{table}\b"
+        rf"|UPDATE\s+(?:OR\s+\w+\s+)?{table}\b"
+        rf"|DELETE\s+FROM\s+{table}\b", re.I)
+    writers = {}
+    for path in root.rglob("*.py"):
+        hits = len(writes.findall(_normalised_source(path)[0]))
+        if hits:
+            writers[str(path.relative_to(base))] = hits
+    return writers
+
+
 def _enclosing_function(path: Path, line_no: int) -> str | None:
     """The name of the innermost function containing `line_no`, via `ast`.
 
@@ -252,14 +270,7 @@ class TestSingleWritePath:
         moves `reading_log` into reads once: its copy, its backfill and its
         "the summary wins" update, exactly three statements. A migration
         must not call service code that keeps changing (plan R4)."""
-        writes = re.compile(
-            r"INSERT\s+(?:OR\s+\w+\s+)?INTO\s+user_reads\b|UPDATE\s+user_reads\b"
-            r"|DELETE\s+FROM\s+user_reads\b", re.I)
-        writers = {}
-        for path in APP_DIR.rglob("*.py"):
-            hits = len(writes.findall(path.read_text()))
-            if hits:
-                writers[str(path.relative_to(REPO_ROOT))] = hits
+        writers = _writers_of("user_reads")
         assert "app/services/reading.py" in writers, writers
         assert writers.pop("app/database.py", 0) == 3, writers
         assert set(writers) == {"app/services/reading.py"}, writers
@@ -268,16 +279,27 @@ class TestSingleWritePath:
         """Reading journal (plan R1): `app/services/journal.py` is the one
         writer of `reading_entries`. No migration writes entries, so there is
         no second allowed file. The schema's CREATE is not a write."""
-        writes = re.compile(
-            r"INSERT\s+(?:OR\s+\w+\s+)?INTO\s+reading_entries\b|UPDATE\s+reading_entries\b"
-            r"|DELETE\s+FROM\s+reading_entries\b", re.I)
-        writers = {}
-        for path in APP_DIR.rglob("*.py"):
-            hits = len(writes.findall(path.read_text()))
-            if hits:
-                writers[str(path.relative_to(REPO_ROOT))] = hits
+        writers = _writers_of("reading_entries")
         assert "app/services/journal.py" in writers, writers
         assert set(writers) == {"app/services/journal.py"}, writers
+
+    def test_only_up_next_writes_user_up_next(self):
+        """Up Next: `app/services/up_next.py` is the one writer of
+        `user_up_next`. No migration writes rows, so there is no second
+        allowed file. `UPDATE OR <conflict>` counts too: the merge uses it."""
+        writers = _writers_of("user_up_next")
+        assert "app/services/up_next.py" in writers, writers
+        assert set(writers) == {"app/services/up_next.py"}, writers
+
+    def test_the_writer_scan_sees_a_split_literal_and_skips_a_comment(self, tmp_path):
+        """The scan the three pins above share (G53, G88)."""
+        source = tmp_path / "rival.py"
+        source.write_text(
+            'db.execute("UPDATE OR IGNORE "\n'
+            '           "user_up_next SET position = 1")\n'
+            "# DELETE FROM user_up_next\n"
+        )
+        assert _writers_of("user_up_next", root=tmp_path, base=tmp_path) == {"rival.py": 1}
 
     def test_item_write_holds_exactly_one_insert(self):
         src = (APP_DIR / "services" / "item_write.py").read_text()

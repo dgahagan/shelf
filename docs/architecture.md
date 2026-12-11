@@ -713,11 +713,13 @@ unscoped connection reads nothing.**
   `get_db()` beside `copies_live`, not from `_DIRECT_TENANT_TABLES`: each stock
   view is `CREATE TEMP VIEW IF NOT EXISTS`, so a stock view made first would
   win. See *The claim-secrecy invariant* below.
-  Two views are personal as well as scoped, and inherit their household
+  Three views are personal as well as scoped, and inherit their household
   through the item: `user_reads_live` holds the scope user's own reads of
-  untrashed items this connection may see, and `reading_entries_live` joins
-  it, so a journal entry shows exactly when its read does (see *Personal
-  state* below). With no user in scope both are empty.
+  untrashed items this connection may see, `reading_entries_live` joins
+  it, so a journal entry shows exactly when its read does, and
+  `user_up_next_live` holds the scope user's Up Next queue under the same
+  predicates as `user_reads_live` (see *Personal state* below). With no user
+  in scope all three are empty.
 - **Writes.** `insert_item` stamps the connection's household (no caller
   can pass one), and an `INSERT` into any other direct table names
   `household_id`. Every `UPDATE` and `DELETE` on a direct table carries the
@@ -1012,7 +1014,8 @@ any of them. The archive has one exception: it never carries
   the folded summary, which it never changes: the summary wins. When a
   closed read already has the summary's dates, it rewrites no read, so a
   merge of two histories keeps both reads' dates. The archive import ends
-  with the same call.
+  with the same call. The merge also moves each user's Up Next row
+  (`up_next.reparent`, after the status fold; below).
 - **Finished means a finished read, spelled once.** `app/services/finishes.py`
   holds the one predicate, over `user_reads_live` joined to `items_live`:
   `outcome = 'finished'` with an `ended_at`. Stats, the wrap-up
@@ -1042,6 +1045,37 @@ any of them. The archive has one exception: it never carries
   carries the library and the year the card was drawn for, and a mismatch on
   either writes nothing: every tab shares one active library, and a tab can
   stay open over New Year. Home's row reads the same `reading_goals.card`.
+- **Up Next is one ordered queue per user and library.** `user_up_next` holds
+  one row per queued item: `user_id`, `item_id` (the key, both `ON DELETE
+  CASCADE`), `position` and `created_at`. It has no household column: the
+  item names the library, and `user_up_next_live` gives the active one's
+  queue. **`app/services/up_next.py` is the only writer**
+  (`tests/test_item_write.py` pins it). Its `add`, `remove` and `move` run
+  under the caller's `BEGIN IMMEDIATE` and re-check the user
+  (`live_user.require_live_user`). **The invariant: an item you are reading
+  is never in your queue.** `add` refuses an item whose status is `reading`.
+  A status that *changes* to `reading`, `read` or `dnf` deletes the row:
+  `item_write._write_personal` passes the snapshot it took for `reconcile` to
+  `up_next.drop_started`, so every status writer does it with no code of its
+  own. The same status saved again drops nothing, so a queued re-read
+  survives a date correction. `want_to_read`, `paused` and no status drop
+  nothing, and adding never writes a status. A merge folds statuses outside
+  that funnel, so `up_next.reparent` runs after the fold: a user with both
+  items queued keeps one row at the earlier position, and the row goes when
+  the folded status is `reading`. A folded `read` or `dnf` keeps it.
+  **`position` is unique per user**, across all their libraries and with the
+  rows the view hides included. No index enforces that; the module does. A
+  new row takes the highest position plus one, **To top** takes the lowest
+  minus one, and a move swaps two. Both ends are read from the physical table
+  (G107), and nothing is ever renumbered, so a trashed or private item keeps
+  its place and returns to it. The queue holds `up_next.CAP` (20) visible
+  items per library, checked at `add` only: a restored item may take it over.
+  The routes are `app/routers/up_next.py`, every one viewer, with no feature
+  key and no nav tab. A move posts one item and a direction, never the whole
+  order, so a stale tab cannot overwrite a newer one. Home reads the first
+  eight through `up_next.listing`, and its want-to-read strip leaves those
+  out. API v1, the CSV export and the portable archive do not carry the
+  queue; a database backup does.
 - **Journal entries belong to a read.** `reading_entries` holds one row per
   dated update: `read_id` (`ON DELETE CASCADE`), `entered_on` (the reader's
   date, which may be backdated), an optional `progress` with its
@@ -1209,7 +1243,10 @@ read per user and item; it replaced `reading_log` in migration 119 — see
 *Households → Personal state*), `reading_entries` (the reading journal: one
 row per dated update on a read, `read_id` `ON DELETE CASCADE`, no user or
 item column of its own; read through `reading_entries_live` — see
-*Households → Personal state*), `user_item_state` (one user's `reading_status`, `date_started`,
+*Households → Personal state*), `user_up_next` (one user's ordered Up Next
+queue: `position` and `created_at`, keyed `(user_id, item_id)`, both `ON DELETE
+CASCADE`; read through `user_up_next_live` — see *Households → Personal
+state*), `user_item_state` (one user's `reading_status`, `date_started`,
 `date_finished`, `hardcover_user_book_id` and `rating` for one item, keyed
 `(user_id, item_id)`, both `ON DELETE CASCADE`; the same five columns on
 `items` are frozen pre-upgrade copies, `rating` always NULL there — see *Households → Personal state*),
@@ -3280,6 +3317,8 @@ Gift claims move through `gifts.reparent`, so that `app/services/gifts.py`
 stays the one module naming `wishlist_claims`: `UPDATE OR IGNORE` moves the
 merged-away item's claim, and when the keeper already holds one the other's
 claim is left to the cascade (`UNIQUE (item_id)`, one claim per item).
+Up Next rows move through `up_next.reparent`, after the reading states are
+folded, because it reads the folded status (see *Households → Personal state*).
 `romm_records`, `komga_records`, `periodical_issues` and the `music_*` tables
 are deliberately left to the cascade — each keys a single item by design.
 
@@ -3942,7 +3981,7 @@ decline (cancel answers 404 instead: the requests cascade with the user),
 a user is in scope, API tokens, the Account page's saves, reading status, the
 personal-state funnel (`item_write._personal_user`, which also covers
 `fill_personal_if_unset`), CSV import (checked once at the top of the import
-connection), gift claims, and the Hardcover binding (`hardcover.bind_account`,
+connection), gift claims, the Up Next queue, and the Hardcover binding (`hardcover.bind_account`,
 `hardcover.ids_still_bound`).
 **A stream cannot answer 401 once its `200` is sent.** The Hardcover import
 and export streams (`routers/hardcover.py`) therefore catch `UserGone`

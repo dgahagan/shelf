@@ -132,16 +132,16 @@ def test_strips_show_only_the_scope_users_reading_and_want_to_read_rows(alice):
 
     summary = _summary_as(alice["id"])
     assert _ids(summary["in_progress_items"]) == [reading]
-    assert _ids(summary["up_next_items"]) == [wanted]
+    assert _ids(summary["want_to_items"]) == [wanted]
     assert summary["in_progress_items"][0]["reading_status"] == "reading"
-    assert summary["up_next_items"][0]["reading_status"] == "want_to_read"
+    assert summary["want_to_items"][0]["reading_status"] == "want_to_read"
     strip_keys = {
         "id", "title", "authors", "media_type", "cover_path", "owned",
         "created_at", "wishlisted", "reading_status", "page_count", "duration_mins",
     }
     # The journal (on by default) adds its two keys to In progress only (T9).
     assert set(summary["in_progress_items"][0]) == strip_keys | {"progress", "journal_units"}
-    assert set(summary["up_next_items"][0]) == strip_keys
+    assert set(summary["want_to_items"][0]) == strip_keys
 
 
 def test_a_household_co_members_status_never_appears(alice):
@@ -154,10 +154,10 @@ def test_a_household_co_members_status_never_appears(alice):
 
     mine = _summary_as(alice["id"])
     assert mine["in_progress_items"] == []
-    assert mine["up_next_items"] == []
+    assert mine["want_to_items"] == []
     theirs = _summary_as(bob["id"])
     assert _ids(theirs["in_progress_items"]) == [bobs_reading]
-    assert _ids(theirs["up_next_items"]) == [bobs_wanted]
+    assert _ids(theirs["want_to_items"]) == [bobs_wanted]
 
 
 def test_a_trashed_item_never_appears(alice):
@@ -174,7 +174,7 @@ def test_a_trashed_item_never_appears(alice):
 
     summary = _summary_as(alice["id"])
     assert _ids(summary["in_progress_items"]) == [kept]
-    assert _ids(summary["up_next_items"]) == [kept_next]
+    assert _ids(summary["want_to_items"]) == [kept_next]
 
 
 def test_any_media_type_is_included(alice):
@@ -186,7 +186,7 @@ def test_any_media_type_is_included(alice):
 
     summary = _summary_as(alice["id"])
     assert [(r["id"], r["media_type"]) for r in summary["in_progress_items"]] == [(disc, "dvd")]
-    assert [(r["id"], r["media_type"]) for r in summary["up_next_items"]] == [(game, "video_game")]
+    assert [(r["id"], r["media_type"]) for r in summary["want_to_items"]] == [(game, "video_game")]
 
 
 def test_strips_are_ordered_and_capped_at_eight(alice):
@@ -214,7 +214,7 @@ def test_strips_are_ordered_and_capped_at_eight(alice):
         r[4], r[1], r[8], r[3], r[7], r[0], r[5], r[9],   # r[6], r[2] (undated) cut
     ]
     w = wanted
-    assert _ids(summary["up_next_items"]) == [
+    assert _ids(summary["want_to_items"]) == [
         w[7], w[3], w[1], w[5], w[2], w[6], w[9], w[0],   # w[4], w[8] (oldest) cut
     ]
     # A larger limit shows the undated tail, highest id first.
@@ -231,7 +231,7 @@ def test_strip_limit_zero_returns_empty_lists(alice):
 
     summary = _summary_as(alice["id"], strip_limit=0)
     assert summary["in_progress_items"] == []
-    assert summary["up_next_items"] == []
+    assert summary["want_to_items"] == []
     assert summary["total_count"] == 2
     assert _summary_as(alice["id"], strip_limit=-3)["in_progress_items"] == []
 
@@ -296,3 +296,147 @@ def test_api_v1_stats_reads_no_progress_and_its_document_is_unchanged(alice, cli
     assert set(doc) == {"items", "loans", "value", "upcoming", "generated_at"}
     assert set(doc["items"]) == {"total", "owned", "wishlist", "by_media_type"}
     assert "progress" not in resp.text
+
+
+# --- Up next is the queue; Want to read is the rest (Up Next, T5) ---------------
+
+def _queue(user_id, *item_ids):
+    from app.services import up_next
+    with household.household_scope(1), household.user_scope(user_id), get_db() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        for item_id in item_ids:
+            item = conn.execute("SELECT * FROM items_live WHERE id = ?", (item_id,)).fetchone()
+            assert up_next.add(conn, item) is None
+        conn.commit()
+
+
+def test_up_next_is_the_queue_in_order_and_includes_an_item_with_no_status(alice):
+    with get_db() as conn:
+        first = _insert_item(conn, title="First", isbn=None)
+        second = _insert_item(conn, title="Second", isbn=None)
+        third = _insert_item(conn, title="Third", isbn=None)
+        _write_state(conn, alice["id"], second, {"reading_status": "want_to_read"})
+    _queue(alice["id"], third, first, second)
+
+    summary = _summary_as(alice["id"])
+    assert _ids(summary["up_next_items"]) == [third, first, second]
+    assert summary["up_next_items"][1]["reading_status"] is None
+    assert summary["want_to_items"] == []
+
+
+def test_up_next_is_empty_when_nothing_is_queued(alice):
+    with get_db() as conn:
+        wanted = _insert_item(conn, title="Wanted", isbn=None)
+        _write_state(conn, alice["id"], wanted, {"reading_status": "want_to_read"})
+    summary = _summary_as(alice["id"])
+    assert summary["up_next_items"] == []
+    assert _ids(summary["want_to_items"]) == [wanted]
+
+
+def test_up_next_holds_at_most_eight(alice):
+    with get_db() as conn:
+        ids = [_insert_item(conn, title=f"Q{n}", isbn=None) for n in range(10)]
+    _queue(alice["id"], *ids)
+    assert _ids(_summary_as(alice["id"])["up_next_items"]) == ids[:8]
+
+
+def test_another_members_queue_never_shows(alice):
+    bob = _create_user("bob", "password123", "Bob", "editor")
+    with get_db() as conn:
+        item = _insert_item(conn, title="Bob queued", isbn=None)
+    _queue(bob["id"], item)
+    assert _summary_as(alice["id"])["up_next_items"] == []
+    assert _ids(_summary_as(bob["id"])["up_next_items"]) == [item]
+
+
+def test_a_trashed_queued_item_does_not_show(alice):
+    with get_db() as conn:
+        kept = _insert_item(conn, title="Kept", isbn=None)
+        gone = _insert_item(conn, title="Gone", isbn=None)
+    _queue(alice["id"], gone, kept)
+    with get_db() as conn:
+        assert trash_item(conn, gone)
+    assert _ids(_summary_as(alice["id"])["up_next_items"]) == [kept]
+
+
+def test_want_to_leaves_out_what_up_next_shows_and_still_fills_to_eight(alice):
+    """Ten want-to-read items; the oldest queued. Excluding after the LIMIT
+    would leave seven. Excluding in SQL pulls the ninth newest up."""
+    with get_db() as conn:
+        wanted = [_insert_item(conn, title=f"W{n}", isbn=None) for n in range(10)]
+        for n, item_id in enumerate(wanted):
+            conn.execute("UPDATE items SET created_at = ? WHERE id = ?",
+                         (f"2026-01-{n + 1:02d} 00:00:00", item_id))
+            _write_state(conn, alice["id"], item_id, {"reading_status": "want_to_read"})
+    newest_first = wanted[::-1]
+    # Queue the newest (it would otherwise lead the strip).
+    _queue(alice["id"], newest_first[0])
+
+    summary = _summary_as(alice["id"])
+    assert _ids(summary["up_next_items"]) == [newest_first[0]]
+    assert _ids(summary["want_to_items"]) == newest_first[1:9]
+    assert len(summary["want_to_items"]) == 8
+
+
+def test_a_want_to_item_queued_ninth_still_shows_in_want_to(alice):
+    with get_db() as conn:
+        ids = [_insert_item(conn, title=f"Q{n}", isbn=None) for n in range(9)]
+        _write_state(conn, alice["id"], ids[8], {"reading_status": "want_to_read"})
+    _queue(alice["id"], *ids)
+    summary = _summary_as(alice["id"])
+    assert _ids(summary["up_next_items"]) == ids[:8]
+    assert _ids(summary["want_to_items"]) == [ids[8]]
+
+
+def test_both_strips_are_empty_at_strip_limit_zero_with_a_queue(alice):
+    with get_db() as conn:
+        item = _insert_item(conn, title="Q", isbn=None)
+    _queue(alice["id"], item)
+    summary = _summary_as(alice["id"], strip_limit=0)
+    assert summary["up_next_items"] == [] and summary["want_to_items"] == []
+
+
+def test_home_links_arrange_and_see_all_and_captions_the_media_type(alice):
+    from tests.conftest import signed_in
+    from fastapi.testclient import TestClient
+    from app.main import app
+    with get_db() as conn:
+        queued = _insert_item(conn, title="Queued Film", isbn=None, media_type="dvd")
+        wanted = _insert_item(conn, title="Wanted Book", isbn=None)
+        _write_state(conn, alice["id"], wanted, {"reading_status": "want_to_read"})
+    _queue(alice["id"], queued)
+    with TestClient(app) as client:
+        html = signed_in(client, alice).get("/").text
+    up = html.split('data-testid="home-up-next"')[1].split("</section>")[0]
+    want = html.split('data-testid="home-want-to"')[1].split("</section>")[0]
+    assert "Queued Film" in up and "Wanted Book" not in up
+    assert "DVD / Blu-ray" in up
+    assert "Wanted Book" in want and "Queued Film" not in want
+    assert 'href="/up-next"' in html
+    assert 'href="/browse?reading_status=want_to_read"' in html
+
+
+class TestOneSnapshot:
+    def test_a_book_paused_and_queued_between_the_reads_shows_once(self, alice, monkeypatch):
+        """In progress is read first. If the book is then paused and queued, a
+        page without one snapshot lists it there and in Up next (G228)."""
+        from tests.conftest import signed_in
+        from fastapi.testclient import TestClient
+        from app.main import app
+        with get_db() as conn:
+            book = _insert_item(conn, title="Echo Mid Book", isbn=None)
+            _write_state(conn, alice["id"], book, {"reading_status": "reading"})
+        real = journal.latest_progress
+
+        def read_then_pause_and_queue(db, ids):
+            rows = real(db, ids)
+            with get_db() as writer:
+                _write_state(writer, alice["id"], book, {"reading_status": "paused"})
+            _queue(alice["id"], book)
+            return rows
+
+        monkeypatch.setattr(journal, "latest_progress", read_then_pause_and_queue)
+        with TestClient(app) as client:
+            html = signed_in(client, alice).get("/").text
+        assert 'data-testid="home-in-progress"' in html
+        assert 'data-testid="home-up-next"' not in html

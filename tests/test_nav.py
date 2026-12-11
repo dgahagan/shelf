@@ -816,6 +816,15 @@ def test_every_top_level_page_is_reachable_from_the_nav():
             "stats is a stats surface (wrap-ups design). The link is pinned by "
             "test_wrapup_route.py::test_stats_links_to_the_wrapup_always"
         ),
+        "/up-next": (
+            "reached from the Up Next control on the item page (its \"Added to Up "
+            "Next\" link, pinned by test_up_next_routes.py::"
+            "test_a_queued_item_links_to_the_queue) and from Home's Arrange link "
+            "(pinned by test_home_dashboard.py::"
+            "test_home_links_arrange_and_see_all_and_captions_the_media_type), "
+            "not a tab: the queue is something a reader comes to from an item or "
+            "from Home"
+        ),
         "/upcoming": "reached from the Upcoming releases link in the Series page header, not the nav (release-radar plan); pinned by tests/test_upcoming_page.py",
         "/cover-review": (
             "reached from Settings -> Data -> Maintenance, not the nav: a "

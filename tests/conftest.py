@@ -928,6 +928,11 @@ def two_households(client):
                 "INSERT INTO reading_entries (read_id, entered_on, body) "
                 "VALUES (?, '2020-01-15', ?) RETURNING id",
                 (ids[hid]["read"], f"MARK{tag}ENTRY")).fetchone()[0]
+            # One queue row per library: its marker item, its member, so
+            # every census test sees the table (Up Next).
+            db.execute(
+                "INSERT INTO user_up_next (user_id, item_id, position) VALUES (?, ?, 1)",
+                (user["id"], ids[hid]["item"]))
     # A pending borrow request per library, each from a viewer of that library
     # alone. Not either admin, and not a member of both: /borrowing shows a
     # requester their own rows from every library, which the walk would read

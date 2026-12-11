@@ -66,6 +66,7 @@ def test_reading_strips_absent_when_nothing_is_marked(admin_client, db):
     html = admin_client.get("/").text
     assert 'data-testid="home-in-progress"' not in html
     assert 'data-testid="home-up-next"' not in html
+    assert 'data-testid="home-want-to"' not in html
     assert 'data-testid="home-recent-items"' in html
 
 
@@ -78,7 +79,7 @@ def test_reading_strips_list_own_items_with_see_all_links(admin_client, admin_us
 
     html = admin_client.get("/").text
     in_progress = html.split('data-testid="home-in-progress"')[1].split("</section>")[0]
-    up_next = html.split('data-testid="home-up-next"')[1].split("</section>")[0]
+    up_next = html.split('data-testid="home-want-to"')[1].split("</section>")[0]
     assert "Mid Book" in in_progress and "Queued Book" not in in_progress
     assert "Queued Book" in up_next and "Mid Book" not in up_next
     assert "Unmarked Book" not in in_progress + up_next

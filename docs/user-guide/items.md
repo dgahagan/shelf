@@ -99,7 +99,10 @@ its home.
   set or clear the start or finish date shown under the buttons. A paused or
   stopped read never counts as finished in [Stats](stats-and-valuation.md),
   the wrap-ups or your reading goal. An earlier read you did finish still
-  counts. Neither state appears on Home's **In progress** or **Up next** strips.
+  counts. Neither state appears on Home's **In progress** or **Want to read,
+  watch or play** strips. A paused or stopped item can still be in your
+  [Up Next list](home.md#your-up-next-list), and then Home's **Up next** strip
+  shows it.
   From any other state, set paused or did not finish with **Edit**, or for
   many items at once with Browse's
   [bulk edit](browse-and-search.md#bulk-editing).
@@ -165,8 +168,9 @@ its home.
 
   The status, its dates and the reading history under it are **yours**:
   each member of the library sees and sets their own. Viewers can set theirs
-  too: their status, their reads, their rating and their
-  [journal](journal.md) are the only things on this page they can change.
+  too: their status, their reads, their rating, their
+  [journal](journal.md) and their [Up Next list](home.md#your-up-next-list)
+  are the only things on this page they can change.
   Music and magazines don't carry one; the section appears on them only while
   a status or a rating is still set, so it can be cleared.
 - **Your rating** — five stars under the status, in half-stars, on every item
@@ -179,6 +183,25 @@ its home.
   token but your own. Rating a book does not mark it read, and marking it read
   does not change its rating. The rating also shows in Browse's
   [Rating column](browse-and-search.md), and Stats charts your ratings.
+- **Add to Up Next** — a button under the status puts the item at the end of
+  [your Up Next list](home.md#your-up-next-list), the things you mean to read,
+  watch or play next, in the order you choose. It is on books, audiobooks,
+  ebooks, comics, manga, DVDs, video games and board games, owned or not, and
+  not while the item is in progress. Adding an item does not change its
+  status, so a book you have read can wait there for a re-read. Once it is in
+  the list, the button reads **Remove from Up Next**, and **Added to Up Next**
+  beside it opens the list. The list holds 20 items. When it is full, Shelf
+  says so and adds nothing until you remove one.
+
+  **Starting, finishing or stopping an item takes it off your list.** That is
+  any change of your status to the in-progress word, the finished word or did
+  not finish. It holds however the status changes: the buttons, **Edit**, bulk
+  edit, a scan, an import, a Hardcover sync, or a change to the item's
+  history. Pausing the item, setting Want to read or clearing the status
+  leaves it in the list. So does saving the status it already has: you can
+  correct the dates of a book you have read, and its re-read stays in the list.
+
+  Like the status, the list is yours alone. Viewers have one too.
 - **Journal** — with the [Reading journal](journal.md) feature on, your dated
   progress, notes and quotes sit under the status, grouped by read, newest
   read first. The read you would add to now is open; the others are
@@ -478,7 +501,10 @@ both records have a read in progress, the merged-away one's entries move to
 the kept one first, so none is lost. Each member's latest read is
 then made to match their merged status and dates. A read in progress that
 this would delete but that has journal entries is closed as did not finish
-and kept instead.
+and kept instead. An item in a member's
+[Up Next list](home.md#your-up-next-list) stays there as the kept record; if
+both records were in it, the earlier place is kept. It leaves the list of a
+member whose merged status is in progress.
 If any merged-away record is
 [private](users-and-roles.md#private-items), the kept record becomes private
 too, so a merge never shows viewers what was hidden from them. Shelf asks first,

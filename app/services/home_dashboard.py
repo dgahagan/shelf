@@ -10,16 +10,19 @@ service needing edits.
 from __future__ import annotations
 
 from app.features import feature_enabled
-from app.services import journal, lists
+from app.services import journal, lists, up_next as up_next_queue
 
 
 def dashboard_summary(db, *, recent_limit: int = 8, strip_limit: int = 8) -> dict:
     """Return stable, presentation-neutral metrics for the Home page.
 
-    `in_progress_items` and `up_next_items` are the scope user's own reading
-    state: `items_live` carries the scope user's `user_item_state` row in the
-    personal columns, so a caller must enter `household.user_scope(<uid>)`
-    around its `get_db()` (G187). With no user in scope both lists are empty.
+    `in_progress_items`, `up_next_items` and `want_to_items` are the scope
+    user's own state: `up_next_items` is their Up Next queue in order, and
+    `want_to_items` is their Want to read items newest-added first, leaving out
+    the ones `up_next_items` shows (excluded in SQL, so the strip still fills).
+    The three are empty at `strip_limit=0`. The views carry the scope user's
+    own rows, so a caller must enter `household.user_scope(<uid>)` around its
+    `get_db()` (G187). With no user in scope the three are empty.
 
     With the `journal` feature on, each in-progress row also carries
     `progress` (`journal.latest_progress`'s entry, or None) and
@@ -72,6 +75,7 @@ def dashboard_summary(db, *, recent_limit: int = 8, strip_limit: int = 8) -> dic
     strip = max(0, min(int(strip_limit), 50))
     in_progress = []
     up_next = []
+    want_to = []
     if strip:
         columns = (
             "SELECT i.id, i.title, i.authors, i.media_type, i.cover_path, i.owned, "
@@ -96,14 +100,18 @@ def dashboard_summary(db, *, recent_limit: int = 8, strip_limit: int = 8) -> dic
             for row in in_progress:
                 row["progress"] = latest.get(row["id"])
                 row["journal_units"] = journal.offered_units(row)
+        up_next = up_next_queue.listing(db, limit=strip)
+        queued = [row["id"] for row in up_next]
         # `items_live` exposes only the personal columns of `user_item_state`,
         # not its `updated_at`, so "newest" here is when the item was added.
-        up_next = [
+        marks = ",".join("?" for _ in queued)
+        want_to = [
             dict(row)
             for row in db.execute(
                 columns + "WHERE i.reading_status = 'want_to_read' "
-                "ORDER BY i.created_at DESC, i.id DESC LIMIT ?",
-                (strip,),
+                + (f"AND i.id NOT IN ({marks}) " if queued else "")
+                + "ORDER BY i.created_at DESC, i.id DESC LIMIT ?",
+                (*queued, strip),
             ).fetchall()
         ]
 
@@ -117,4 +125,5 @@ def dashboard_summary(db, *, recent_limit: int = 8, strip_limit: int = 8) -> dic
         "recent_items": recent,
         "in_progress_items": in_progress,
         "up_next_items": up_next,
+        "want_to_items": want_to,
     }

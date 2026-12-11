@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Up next') }} — Shelf{% endblock %}
+{% block content %}
+<div class="max-w-5xl mx-auto" data-testid="up-next-page">
+    {#- `#up-next-actions` is what every button in the list syncs on, so one
+        action runs at a time (G212). It must stay here: the answers replace
+        the list inside it, and a replaced wrapper would lose the request. -#}
+    <div id="up-next-actions">
+        {% include "fragments/up_next_list.html" %}
+    </div>
+</div>
+{% endblock %}

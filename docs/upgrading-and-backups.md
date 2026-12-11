@@ -33,6 +33,25 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.124.0
+
+**You can keep an ordered Up Next list.** Add items from their own pages and
+put them in the order you want. The list is yours alone. See
+[Home → Your Up Next list](user-guide/home.md#your-up-next-list).
+
+**Home's old Up next strip has a new name.** It is now **Want to read, watch
+or play**. It still shows the items you marked want to read, newest first, but
+leaves out any that **Up next** is showing.
+**Up next** now means your own list, and it stays hidden until you add
+something to it.
+
+**Two migrations run.** Migration 123 adds an empty table, `user_up_next`, and
+migration 124 indexes it. No item, status or read changes, and there is nothing
+to do.
+
+**A database backup carries everyone's Up Next lists.** A portable archive
+carries none.
+
 ### After upgrading to 0.123.0
 
 **Your finished counts in Stats and the wrap-ups may go up.** They now count
@@ -889,7 +908,7 @@ Everything is in the `data/` directory:
 
 | Path | Contains | Needed to restore? |
 |---|---|---|
-| `shelf.db` (+ `-wal`, `-shm`) | Every library's catalog, users and their library memberships, settings, loans, gift claims, every person's reading status, reads, journal entries and reading goals, encrypted credentials (each person's own Hardcover token and notification URL included) | Yes |
+| `shelf.db` (+ `-wal`, `-shm`) | Every library's catalog, users and their library memberships, settings, loans, gift claims, every person's reading status, reads, journal entries, reading goals and Up Next lists, encrypted credentials (each person's own Hardcover token and notification URL included) | Yes |
 | `covers/` | Cover images | Optional — covers re-fetch, but "Retry missing covers" on a big library takes a while |
 | `certs/` | Self-signed TLS cert | Optional — regenerated if missing (re-trust on devices) |
 | `encryption.key` | Decrypts stored API credentials | Only if you want to keep them; otherwise re-enter keys in Settings |
@@ -1000,6 +1019,8 @@ too, and is not rebuilt — the receiving server starts recording prices afresh.
   other formats, related items and adaptations. Link them again on the new
   server.
 - **Reading goals** — set this year's again on Stats after a move.
+- **Up Next lists** (`user_up_next`) — add the items again from their pages
+  after a move.
 - **Shelf audits** and the missing marks they set.
 - **Gift claims** (`wishlist_claims`) — by design, not as a gap. The archive
   is the owner's, and the owner never sees who claimed what. A database

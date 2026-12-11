@@ -1,0 +1,14 @@
+{#- The item page's Up Next control: its permanent root. `item_detail.html`
+    includes it once, in one of two branches. Expects `item` and what
+    `up_next_control.html` expects.
+
+    The root renders for every item, also with nothing in it, because it is
+    what listens for `reads-changed` (the item can become queueable without a
+    reload) and what every request of the control syncs on. Nothing replaces
+    it: both routes answer only its contents. A refresh that arrives during a
+    press waits for it; a second press during a request is dropped (G212). -#}
+<div id="up-next-control" data-testid="up-next-control"
+     hx-get="{{ base_path }}/api/items/{{ item.id }}/up-next" hx-trigger="reads-changed from:body"
+     hx-sync="this:queue last" hx-swap="innerHTML">
+{%- include "fragments/up_next_control.html" -%}
+</div>

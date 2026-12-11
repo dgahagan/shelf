@@ -152,6 +152,11 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # [class 3: seam definition, boot or migration step over every household]
         # [visibility: predicate]
         "SELECT r.* FROM user_reads r JOIN items i ON i.id = r.item_id": 1,
+        # The user_up_next_live view CREATE in get_db() (Up Next): the same
+        # four predicates as user_reads_live, spelled on the physical join.
+        # [class 3: seam definition, boot or migration step over every household]
+        # [visibility: predicate]
+        "SELECT u.* FROM user_up_next u JOIN items i ON i.id = u.item_id": 1,
         # Migration 87 (Households 1b): each publication takes the lowest
         # household among its issues' items, across every household on purpose.
         # [class 3: seam definition, boot or migration step over every household]
@@ -841,6 +846,7 @@ TENANT_VIEWS: dict[str, str] = {
     "wishlist_claims": "wishlist_claims_live",
     "user_reads": "user_reads_live",
     "reading_entries": "reading_entries_live",
+    "user_up_next": "user_up_next_live",
 }
 
 #: Tables that carry `household_id`: rules 2 and 3 apply to them.
@@ -977,6 +983,33 @@ TENANT_READ_ALLOWLIST: dict[str, dict[str, dict[str, int]]] = {
             # [class 1: this household's row the view hides]
             # [visibility: sees-all, gated]
             "FROM reading_entries WHERE read_id IN (SELECT value FROM json_each(?))": 1,
+        },
+    },
+    "user_up_next": {
+        "app/database.py": {
+            # get_db — the user_up_next_live view definition itself.
+            # [class 3: seam definition, boot or migration step over every household]
+            "SELECT u.* FROM user_up_next u JOIN items i": 1,
+        },
+        "app/services/up_next.py": {
+            # add — the end of the queue. `position` is unique per user across
+            # all their libraries, so a row the view hides (a trashed or
+            # private item, another library's) still owns its position, and
+            # the next one must be above it (G107). The scope user's own rows
+            # only, and the answer is a bare number.
+            # [class 4: an instance-wide number or lookup]
+            "SELECT COALESCE(MAX(position), 0) FROM user_up_next WHERE user_id = ?": 1,
+            # move — "to top", the same rule at the other end of the queue.
+            # [class 4: an instance-wide number or lookup]
+            "SELECT MIN(position) FROM user_up_next WHERE user_id = ?": 1,
+            # reparent — the earlier of one reader's two positions. Every
+            # reader's rows on both items, never the scope user's alone: the
+            # merge may run as another member or, at boot, as nobody, and the
+            # merged-away item may be trashed, so the view would hide rows
+            # that must move. Both items are the caller's, from its
+            # household-scoped merge.
+            # [class 1: this household's row the view hides]
+            "SELECT MIN(p.position) FROM user_up_next p": 1,
         },
     },
     "wishlist_claims": {

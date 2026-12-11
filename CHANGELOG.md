@@ -6,6 +6,42 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.124.0] - 2026-12-11
+
+Want to read is a pile. It says what interests you, but not which book you
+mean to pick up next. Home's **Up next** strip did not help: it showed
+whatever you had added to the library last. You can now keep a short list of
+your own, in the order you choose, and that list is what **Up next** means.
+
+### Added
+
+- **An Up Next list, in your own order.** Open an item and press **Add to Up
+  Next**. It goes to the end of your list. The list opens from **Arrange** on
+  Home, or from the item's own page. There, **Move up**, **Move down**, **To
+  top** and **Remove** work by mouse, touch and keyboard. It takes anything
+  that has a status: books, audiobooks, ebooks, comics, manga, films and
+  games. The list holds 20 items, so that it stays a short one.
+- **The list looks after itself.** When you start, finish or stop an item, it
+  leaves your list, however the status changed: on its page, in a bulk edit,
+  by an import or by a Hardcover sync. Pausing it or marking it Want to read
+  leaves it in. Adding an item never changes its status, so you can queue a
+  book you have already read for a re-read.
+- **It is yours alone.** Nobody else in the library sees your list, and
+  viewers can keep one too. If you belong to more than one library, you have
+  one list in each.
+
+### Changed
+
+- **Home's old Up next strip is now called Want to read, watch or play.** It
+  still shows the items you marked, newest first, and leaves out the ones that
+  **Up next** is showing. **Up next** stays hidden until you add something to
+  your list.
+
+### Fixed
+
+- **A very long title no longer runs off the side of its item page** on a
+  narrow screen.
+
 ## [0.123.0] - 2026-12-11
 
 You can now set a goal for how many books you want to finish this year, and
@@ -8251,6 +8287,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.124.0]: https://github.com/dgahagan/shelf/releases/tag/v0.124.0
 [0.123.0]: https://github.com/dgahagan/shelf/releases/tag/v0.123.0
 [0.122.1]: https://github.com/dgahagan/shelf/releases/tag/v0.122.1
 [0.122.0]: https://github.com/dgahagan/shelf/releases/tag/v0.122.0

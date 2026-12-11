@@ -215,10 +215,24 @@
     <section class="mb-8">
         <div class="flex items-center justify-between gap-4 mb-4">
             <h2 class="text-lg font-semibold">{{ _('Up next') }}</h2>
-            <a href="{{ base_path }}/browse?reading_status=want_to_read" class="text-sm text-shelf-accent2 hover:text-shelf-accent">{{ _('See all') }}</a>
+            <a href="{{ base_path }}/up-next" data-testid="home-up-next-arrange" class="text-sm text-shelf-accent2 hover:text-shelf-accent">{{ _('Arrange') }}</a>
         </div>
         <div class="cover-grid" data-testid="home-up-next">
             {% for item in up_next_items %}
+            {{ item_card(item, _(media_type_labels.get(item.media_type, item.media_type))) }}
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    {% if want_to_items %}
+    <section class="mb-8">
+        <div class="flex items-center justify-between gap-4 mb-4">
+            <h2 class="text-lg font-semibold">{{ _('Want to read, watch or play') }}</h2>
+            <a href="{{ base_path }}/browse?reading_status=want_to_read" class="text-sm text-shelf-accent2 hover:text-shelf-accent">{{ _('See all') }}</a>
+        </div>
+        <div class="cover-grid" data-testid="home-want-to">
+            {% for item in want_to_items %}
             {{ item_card(item, _(status_labels(item.media_type).label(item.reading_status))) }}
             {% endfor %}
         </div>

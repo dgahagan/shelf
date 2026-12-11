@@ -253,7 +253,7 @@ class TestNotFinished:
             summary = home_dashboard.dashboard_summary(conn)
 
         assert [r["id"] for r in summary["in_progress_items"]] == [ids["reading"]]
-        assert [r["id"] for r in summary["up_next_items"]] == [ids["want_to_read"]]
+        assert [r["id"] for r in summary["want_to_items"]] == [ids["want_to_read"]]
 
     def test_reading_history(self, admin_client, admin_user, db):
         control = _insert_item(db, title="Control", isbn=None, reading_status="reading")
