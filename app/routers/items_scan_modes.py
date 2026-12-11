@@ -371,8 +371,5 @@ def _copy_label_duplicate(request, templates, raw: str, mode: str):
         return None
     if match.get("deleted_at"):
         return _scan_mode_in_trash(request, templates, match, raw, mode)
-    items_common._log_scan(raw, match.get("media_type", ""), "duplicate", match["id"], mode)
-    return templates.TemplateResponse(
-        request, "fragments/scan_result.html",
-        {"status": "duplicate", "isbn": raw, "title": match["title"], "item_id": match["id"]},
-    )
+    return items_common._duplicate_card(
+        request, templates, raw, match.get("media_type", ""), match, False, mode)

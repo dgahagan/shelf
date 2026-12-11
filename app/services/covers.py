@@ -195,7 +195,7 @@ def promote_preview(isbn13: str, item_id: int) -> str | None:
     return f"covers/{item_id}.jpg"
 
 
-def set_item_cover(db, item_id: int, cover_path: str, *, touch: bool) -> None:
+def set_item_cover(db, item_id: int, cover_path: str | None, *, touch: bool) -> None:
     """The one writer of `items.cover_path` (the remove route aside).
 
     Points the item at `cover_path` and clears the edition provenance columns,
@@ -204,6 +204,8 @@ def set_item_cover(db, item_id: int, cover_path: str, *, touch: bool) -> None:
     (the archive import calls it inside one transaction) and logs nothing.
     Two literal statements so the raw-UPDATE guard in tests can read them.
     """
+    if isinstance(cover_path, str) and not cover_path.strip():
+        cover_path = None
     if touch:
         db.execute(
             "UPDATE items SET cover_path = ?, cover_edition_isbn = NULL, cover_edition_language = NULL, "

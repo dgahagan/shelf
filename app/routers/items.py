@@ -794,14 +794,8 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
         )
 
     if existing:
-        code = isbn13 or upc_code or ""
-        status = "promoted" if promoted else "duplicate"
-        items_common._log_scan(code, media_type, status, existing["id"], mode)
-        return templates.TemplateResponse(
-            request, "fragments/scan_result.html",
-            {"status": status, "isbn": code, "title": existing["title"],
-             "item_id": existing["id"]},
-        )
+        return items_common._duplicate_card(
+            request, templates, isbn13 or upc_code or "", media_type, existing, promoted, mode)
 
 
     status = restore_report.restored_status(

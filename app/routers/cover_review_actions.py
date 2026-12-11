@@ -32,7 +32,7 @@ from app.config import HTTP_TIMEOUT
 from app.database import get_db
 from app.routers import items_common
 from app.routers.cover_review import (
-    _QUEUE_COLUMNS,
+    card_or_next,
     next_from_key,
     render_card,
     seek_key,
@@ -42,6 +42,17 @@ from app.services import covers, manual_cover
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+
+def _gone():
+    """The item left (trashed, or never existed) before the verb began.
+
+    404 keeps its status, so htmx swaps nothing; the toast is the visible
+    channel (G145). Answered before any cover work starts.
+    """
+    resp = HTMLResponse(i18n.gettext("Not found"), status_code=404)
+    resp.headers["HX-Trigger"] = items_common._toast_header(i18n.gettext("Item not found"), "error")
+    return resp
 
 
 @router.post("/api/covers/review/{item_id}/cover-select")
@@ -64,15 +75,14 @@ async def cover_review_select(
     single pick. Nothing in this module may set that header.
     """
     with get_db() as db:
-        exists = db.execute(
-            "SELECT id FROM items_live WHERE id = ?", (item_id,)
-        ).fetchone()
-        if not exists:
-            return HTMLResponse(i18n.gettext("Not found"), status_code=404)
         # Capture the ordering key BEFORE the write. Setting a cover bumps
         # `updated_at`, which would move the row to the front of the ordering,
         # so a seek computed afterwards walks the reviewer back to the top.
+        # The key read is also the existence check: a separate check first
+        # leaves a window in which a trash makes the key None (codex-D2).
         key = seek_key(db, item_id)
+        if key is None:
+            return _gone()
 
     # G11: go through the shared helper. The post-redirect allowlist re-check
     # lives in `covers._download` (`covers.py:421-423`), which `_download_to_item`
@@ -96,13 +106,15 @@ async def cover_review_select(
         return resp
 
     # The download failed. Stay on the item that failed rather than advancing —
-    # skipping past it would hide the failure from the person who chose it.
+    # skipping past it would hide the failure from the person who chose it —
+    # unless another editor took it out of the queue during the await.
     with get_db() as db:
-        item = db.execute(
-            f"SELECT {_QUEUE_COLUMNS} FROM items_live i WHERE i.id = ?", (item_id,)
-        ).fetchone()
-        resp = render_card(request, db, item, pos, total, failed_url=url,
-                           query=(query or "").strip())
+        item, stayed = card_or_next(db, item_id, key)
+        if stayed:
+            resp = render_card(request, db, item, pos, total, failed_url=url,
+                               query=(query or "").strip())
+        else:
+            resp = render_card(request, db, item, pos + 1, total)
     resp.headers["HX-Trigger"] = items_common._toast_header(
         "Failed to download cover", "error")
     return resp
@@ -121,10 +133,9 @@ async def cover_review_upload(
     the helper takes bytes, never a URL.
     """
     with get_db() as db:
-        item = db.execute("SELECT id FROM items_live WHERE id = ?", (item_id,)).fetchone()
-        if not item:
-            return HTMLResponse(i18n.gettext("Not found"), status_code=404)
-        key = seek_key(db, item_id)
+        key = seek_key(db, item_id)  # also the existence check (codex-D2)
+        if key is None:
+            return _gone()
 
     form = await request.form()
     cover_file = form.get("cover")
@@ -141,10 +152,8 @@ async def cover_review_upload(
 
     if not cover_path:
         with get_db() as db:
-            same = db.execute(
-                f"SELECT {_QUEUE_COLUMNS} FROM items_live i WHERE i.id = ?", (item_id,)
-            ).fetchone()
-            resp = render_card(request, db, same, pos, total)
+            card, stayed = card_or_next(db, item_id, key)
+            resp = render_card(request, db, card, pos if stayed else pos + 1, total)
         resp.headers["HX-Trigger"] = items_common._toast_header(
             "Cover upload failed — needs a JPEG, PNG, GIF or WebP under 10 MB",
             "error")
@@ -174,21 +183,20 @@ async def cover_review_url(
     boundary). Like every verb here it answers with a card, never HX-Redirect.
     """
     with get_db() as db:
-        item = db.execute("SELECT id FROM items_live WHERE id = ?", (item_id,)).fetchone()
-        if not item:
-            return HTMLResponse("Not found", status_code=404)
-        # Before the write: setting a cover bumps updated_at.
+        # Before the write: setting a cover bumps updated_at. Also the
+        # existence check (codex-D2).
         key = seek_key(db, item_id)
+        if key is None:
+            return _gone()
 
     cover_path = await manual_cover.download(item_id, url)
 
     if not cover_path:
-        # 200, not 4xx: htmx never swaps a 4xx body (G145). Stay on the item.
+        # 200, not 4xx: htmx never swaps a 4xx body (G145). Stay on the item,
+        # unless another editor took it out of the queue during the await.
         with get_db() as db:
-            same = db.execute(
-                f"SELECT {_QUEUE_COLUMNS} FROM items_live i WHERE i.id = ?", (item_id,)
-            ).fetchone()
-            resp = render_card(request, db, same, pos, total)
+            card, stayed = card_or_next(db, item_id, key)
+            resp = render_card(request, db, card, pos if stayed else pos + 1, total)
         resp.headers["HX-Trigger"] = items_common._toast_header(
             "Could not use that cover URL — use a public HTTPS JPEG, PNG, GIF or WebP under 10 MB",
             "error")

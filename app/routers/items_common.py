@@ -35,7 +35,7 @@ from app.services import upc as upc_svc
 from app.services import isbn as isbn_svc
 from app.services.item_write import ItemValueError, insert_item, update_item_fields
 from app.services import item_write  # promote_wishlisted (scan) — call through the module (patchable)
-from app.services import restore_report
+from app.services import lists, restore_report
 
 logger = logging.getLogger(__name__)
 
@@ -353,19 +353,33 @@ def _also_in(request: Request, **key) -> list[str]:
     return cross_library.owners(getattr(request.state, "user", None), **key)
 
 
-def _duplicate_card(request: Request, templates, code: str, log_type: str, existing, promoted: bool, mode: str, **key):
-    """The log-and-render tail every scan duplicate guard shares.
+def _duplicate_card(request: Request, templates, code: str, log_type: str, existing, promoted: bool, mode: str,
+                    *, extra: dict | None = None, **key):
+    """The only builder of the duplicate/promoted scan card.
 
-    Call it after the guard's `get_db()` block has closed (G3, G18); the
-    guard keeps its own SELECT and `promote_wishlisted` call. `key` is the
-    guard's own lookup key, for the "Also in" line (`_also_in`).
+    Call it after the guard's `get_db()` block has closed (G3, G18, G112): it
+    opens its own connection to read ownership, so inside the caller's write
+    transaction it would read the pre-transaction state. The guard keeps its
+    own SELECT and `promote_wishlisted` call. `key` is the guard's own lookup
+    key, for the "Also in" line (`_also_in`); no key means no line. `extra` is
+    merged into the context last. The context carries `owned` and
+    `on_wishlist`, read in ONE statement so both describe one snapshot: two
+    reads let a rival commit between them compose a pair the write funnel
+    forbids (codex-D1). A row trashed since the guard reads as neither.
     """
     status = "promoted" if promoted else "duplicate"
     _log_scan(code, log_type, status, existing["id"], mode)
+    with get_db() as db:
+        row = db.execute(
+            f"SELECT i.owned, {lists.WISHLISTED_SQL} AS wishlisted FROM items_live i WHERE i.id = ?",
+            (existing["id"],),
+        ).fetchone()
     return templates.TemplateResponse(
         request, "fragments/scan_result.html",
         {"status": status, "isbn": code, "title": existing["title"], "item_id": existing["id"],
-         "also_in": _also_in(request, **key)},
+         "also_in": _also_in(request, **key),
+         "owned": bool(row and row["owned"]), "on_wishlist": bool(row and row["wishlisted"]),
+         **(extra or {})},
     )
 
 

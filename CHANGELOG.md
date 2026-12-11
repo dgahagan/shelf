@@ -6,6 +6,42 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.122.1] - 2026-12-11
+
+Scanning something you already have showed the same card whether you owned it
+or only had it on your wishlist. It offered **+ Another copy** either way, and
+that button added a copy of a book you did not own. This release makes that
+card say what you actually have. It also fixes two smaller scan and Cover
+Review problems, and one kind of empty cover.
+
+### Changed
+
+- **Scanning a duplicate shows what you have.** An item you own shows
+  *Already in collection* and **+ Another copy**, as before. An item on your
+  wishlist shows *On your wishlist* and no copy button. An item in your
+  collection that is not marked owned shows *In your collection, not marked
+  owned*. The copy button no longer appears for an item you do not own, and
+  Shelf refuses the copy if it is sent anyway: mark the item owned first. This
+  holds for every way of adding: barcode scan, manual add and the
+  game, book and DVD search.
+
+### Fixed
+
+- **"Save anyway" on Shelf Fill files the item on the shelf you are filling.**
+  When a scan was not found, **Save anyway** dropped the shelf, so the item
+  landed with no location. On the Scan page it now also keeps the default tags
+  and reading status you chose.
+- **Cover Review moves on when someone else fixed the cover.** If choosing,
+  uploading or fetching a cover failed while another person had already given
+  that item a cover, the queue stayed on the finished item. It now moves to
+  the next one, and still shows the error. If nobody else changed it, the
+  same item stays with your search kept, as before. An item deleted meanwhile
+  now says *Item not found* instead of jumping to an item you already skipped.
+- **An empty cover is stored as no cover.** A cover path saved as blank text
+  counted as a cover, so the item showed a broken image and never reached
+  Cover Review. A blank is now saved as no cover. Items saved blank before this
+  release are not changed.
+
 ## [0.122.0] - 2026-12-10
 
 Shelf limits how fast one device can send requests, so a runaway script cannot
@@ -8172,6 +8208,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.122.1]: https://github.com/dgahagan/shelf/releases/tag/v0.122.1
 [0.122.0]: https://github.com/dgahagan/shelf/releases/tag/v0.122.0
 [0.121.0]: https://github.com/dgahagan/shelf/releases/tag/v0.121.0
 [0.120.1]: https://github.com/dgahagan/shelf/releases/tag/v0.120.1

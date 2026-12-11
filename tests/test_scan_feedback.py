@@ -33,6 +33,12 @@ class TestSaveAnyway:
         assert 'data-testid="save-unresolved"' in page
         assert '&#34;unresolved&#34;: &#34;1&#34;' in page or '"unresolved": "1"' in page
 
+    def test_the_button_includes_both_pages_location_selects(self, editor_client, nothing_found):
+        import re
+        page = editor_client.post("/api/scan", data={"isbn": SCHOOL_BOOK, "media_type": "book", "mode": "add"}).text
+        tag = re.search(r'<button[^>]*data-testid="save-unresolved"[^>]*>', page, re.S).group(0)
+        assert "#location," in tag and "#shelf-fill-location" in tag
+
     def test_it_files_the_code_tagged_unresolved(self, editor_client, db):
         loc = _insert_location(db, "Arbeitszimmer")
         db.commit()

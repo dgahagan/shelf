@@ -162,11 +162,7 @@ async def add_game_from_search(
             {"status": "error", "isbn": "", "message": value_error},
         )
     if existing:
-        items_common._log_scan("", "video_game", "duplicate", existing["id"])
-        return templates.TemplateResponse(
-            request, "fragments/scan_result.html",
-            {"status": "duplicate", "isbn": "", "title": existing["title"], "item_id": existing["id"]},
-        )
+        return items_common._duplicate_card(request, templates, "", "video_game", existing, False, "add")
 
     # Download cover
     cover_path = None
@@ -299,11 +295,7 @@ async def add_book_from_search(
             {"status": "error", "isbn": isbn13, "message": location_error},
         )
     if existing:
-        items_common._log_scan(isbn13, media_type, "duplicate", existing["id"])
-        return templates.TemplateResponse(
-            request, "fragments/scan_result.html",
-            {"status": "duplicate", "isbn": isbn13, "title": existing["title"], "item_id": existing["id"]},
-        )
+        return items_common._duplicate_card(request, templates, isbn13, media_type, existing, False, "add")
 
     with get_db() as db:
         hc_token = get_setting(db, "hardcover_token") or None
@@ -342,11 +334,7 @@ async def add_book_from_search(
                 ).fetchone()
             if existing is None:
                 raise
-            items_common._log_scan(isbn13, media_type, "duplicate", existing["id"])
-            return templates.TemplateResponse(
-                request, "fragments/scan_result.html",
-                {"status": "duplicate", "isbn": isbn13, "title": existing["title"], "item_id": existing["id"]},
-            )
+            return items_common._duplicate_card(request, templates, isbn13, media_type, existing, False, "add")
         except ItemValueError as e:
             # A reading_status outside READING_STATUSES raises on block entry,
             # before any insert, so nothing was filed.
@@ -601,11 +589,7 @@ async def add_dvd_from_search(
             {"status": "error", "isbn": "", "message": value_error},
         )
     if existing:
-        items_common._log_scan("", "dvd", "duplicate", existing["id"])
-        return templates.TemplateResponse(
-            request, "fragments/scan_result.html",
-            {"status": "duplicate", "isbn": "", "title": existing["title"], "item_id": existing["id"]},
-        )
+        return items_common._duplicate_card(request, templates, "", "dvd", existing, False, "add")
 
     # Download cover
     cover_path = None

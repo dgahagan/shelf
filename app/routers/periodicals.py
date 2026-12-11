@@ -109,17 +109,9 @@ async def render_scan_candidate(
 
     existing = find_periodical_item(raw)
     if existing:
-        items_common._log_scan(serial.full_code, "magazine", "duplicate", existing["id"], mode)
-        return templates.TemplateResponse(
-            request,
-            "fragments/scan_result.html",
-            {
-                "status": "duplicate",
-                "isbn": serial.full_code,
-                "title": existing["title"],
-                "item_id": existing["id"],
-                "message": i18n.gettext("This periodical issue is already in the collection"),
-            },
+        return items_common._duplicate_card(
+            request, templates, serial.full_code, "magazine", existing, False, mode,
+            extra={"message": i18n.gettext("This periodical issue is already in the collection")},
         )
 
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:

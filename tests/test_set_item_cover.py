@@ -80,3 +80,14 @@ def test_a_cover_review_select_stamps_the_item(admin_client, db, monkeypatch):
         data={"url": "https://covers.openlibrary.org/b/id/1-L.jpg", "pos": "1", "total": "1"},
     )
     assert _row(db, item_id)["updated_at"] != "2020-01-01 00:00:00"
+
+
+import pytest
+
+
+@pytest.mark.parametrize("touch", [True, False])
+@pytest.mark.parametrize("blank", ["", "  "])
+def test_a_blank_path_is_stored_as_null(db, touch, blank):
+    item_id = _seed_edition(db)
+    covers.set_item_cover(db, item_id, blank, touch=touch)
+    assert _row(db, item_id)["cover_path"] is None

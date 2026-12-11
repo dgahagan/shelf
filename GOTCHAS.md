@@ -8007,6 +8007,39 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   `frozenset({"items"})`.
 - **Status:** active.
 
+## G222 — When a route renders the scan card's `duplicate` or `promoted` status
+
+- **Rule:** build it through `items_common._duplicate_card`, never a
+  hand-written `scan_result.html` context. The helper reads `owned` and
+  `on_wishlist` itself, on its own connection, so call it after your
+  `get_db()` block has closed (G112). Pass the scan-log arguments your route
+  logs today (G77), `extra=` for any added context, and a lookup key only
+  when the card should show "Also in".
+- **Why:** the card offers **+ Another copy** only when `owned` is true, and
+  fails closed. A hand-built context has no `owned`, so its owned duplicates
+  silently lose the button. Thirteen builders had drifted apart before this
+  plan routed every one through the helper.
+- **Evidence:** `feat/defect-sweep-2026-12b` T1 `b5501a35` (seven hand-built
+  sites routed), T2 `238ea6be` (template gate + `scan_copy` refusal).
+  `tests/test_scan_copy_owned.py` drives every family.
+- **Verify:** `grep -rn '"status": "duplicate"' app/routers/` prints nothing.
+- **Status:** documented. Lint candidate: the Verify line.
+
+## G223 — When a TestClient stub must write as a rival during a route's await
+
+- **Rule:** open the rival's connection with `get_db()` (under the right
+  `household_scope`) **inside the stub**. Never write through the test's
+  `db` fixture there.
+- **Why:** the `db` fixture's `sqlite3` connection is bound to the test
+  thread. The route's await runs the stub on TestClient's portal thread, so a
+  write through `db` raises `sqlite3.ProgrammingError`. The test then
+  measures that error, not the race it was written for.
+- **Evidence:** caught at plan review (codex-R3) for
+  `feat/defect-sweep-2026-12b` T4 `6f63c472`
+  (`tests/test_cover_review_concurrent.py`). The same trap is noted at
+  `tests/test_scan_upc_enrichment.py:749–758`.
+- **Verify:** `grep -n "get_db" tests/test_cover_review_concurrent.py`
+
 ## G224 — When an E2E test attaches its own `console`/`pageerror`/response listeners
 
 - **Rule:** the page guard's environment retry (`_install_guarded_goto`,

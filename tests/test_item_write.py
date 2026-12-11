@@ -1188,6 +1188,32 @@ class TestPromoteWishlisted:
         assert after == before
 
 
+class TestBlankCoverPathIsNoCover:
+    """A blank `cover_path` is stored as NULL, key kept present (G87)."""
+
+    def _cover(self, db, item_id):
+        return db.execute(
+            "SELECT cover_path FROM items WHERE id = ?", (item_id,)
+        ).fetchone()["cover_path"]
+
+    @pytest.mark.parametrize("blank", ["", "  ", "\t\n"])
+    def test_insert_stores_null(self, db, blank):
+        item_id = insert_item(db, title="Blank", cover_path=blank)
+        assert self._cover(db, item_id) is None
+
+    @pytest.mark.parametrize("blank", ["", "  ", "\t\n"])
+    def test_update_clears_to_null(self, db, blank):
+        item_id = insert_item(db, title="Blank", cover_path="covers/x.jpg")
+        update_item_fields(db, item_id, {"cover_path": blank})
+        assert self._cover(db, item_id) is None
+
+    def test_a_real_path_is_stored_unchanged(self, db):
+        item_id = insert_item(db, title="Real", cover_path="covers/real.jpg")
+        assert self._cover(db, item_id) == "covers/real.jpg"
+        update_item_fields(db, item_id, {"cover_path": "covers/other.jpg"})
+        assert self._cover(db, item_id) == "covers/other.jpg"
+
+
 class TestTheRetiredMediaTypeAlias:
     """`kids_book` is accepted on input and stored as `book`.
 

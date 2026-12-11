@@ -274,6 +274,11 @@ def validate_item_fields(db, fields: Mapping[str, Any]) -> dict[str, Any]:
                 raise InvalidIsbn(i18n.gettext("Invalid ISBN: %(value)s") % {"value": raw}, value=raw)
             out["isbn"], out["isbn10"] = pair
 
+    # A blank cover path is no cover. Keep the key present: a present None
+    # clears, a dropped key would make the write a no-op (G87).
+    if isinstance(out.get("cover_path"), str) and not out["cover_path"].strip():
+        out["cover_path"] = None
+
     if "media_type" in out:
         # The backstop for every write path — insert, update and bulk update
         # alike. Routes canonicalise earlier, above their own duplicate

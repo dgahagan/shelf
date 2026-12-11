@@ -138,6 +138,28 @@ def next_from_key(db, key):
     return _seek(db, key["updated_at"], key["id"])
 
 
+def card_or_next(db, item_id: int, key):
+    """After a failed write, the card to show: the same item if it is still
+    waiting, else the next one from `key`.
+
+    A failed download or upload writes nothing, but the await before it is a
+    window in which another editor may have covered, dismissed or trashed the
+    item. Re-reading it by id alone would show a card for an item that no
+    longer needs one. So read it through `_QUEUE_PREDICATE`: a hit means it
+    still belongs in the queue (stay, `True`); a miss means it left (advance
+    from the key captured before the await, `False`). `items_live` hides a
+    trashed row, so a trashed item reads as left.
+    """
+    row = db.execute(
+        f"SELECT {_QUEUE_COLUMNS} FROM items_live i "
+        f"WHERE i.id = ? AND {_QUEUE_PREDICATE}",
+        (item_id,),
+    ).fetchone()
+    if row is not None:
+        return row, True
+    return next_from_key(db, key), False
+
+
 def render_card(request, db, item, pos: int, total: int, **extra):
     """Render the swappable card, or the terminal state when the seek is spent.
 

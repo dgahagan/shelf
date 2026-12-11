@@ -179,11 +179,13 @@
        page's location and in its mode (each skipped by htmx where absent),
        instead of losing the scan. A plain button rather than a second form:
        the card keeps exactly one form, the manual one. #}
+    {# Shelf Fill's select is included too (one page carries one of the two ids); this posts to
+       /api/items/manual, so the item gets the shelf's location but no shelf position (G103). #}
     {% if isbn %}
     <div class="mt-3 flex flex-wrap items-center gap-2">
         <button type="button" data-testid="save-unresolved"
                 hx-post="{{ base_path }}/api/items/manual" hx-target="closest .scan-result" hx-swap="outerHTML"
-                hx-include="#location, #scan-mode, #default-tags, #default-reading-status"
+                hx-include="#location, #shelf-fill-location, #scan-mode, #default-tags, #default-reading-status"
                 hx-vals='{{ {"isbn": isbn, "media_type": media_type or "book", "unresolved": "1"}|tojson }}'
                 class="px-3 py-1.5 bg-shelf-accent/20 text-shelf-accent2 rounded-lg text-xs hover:bg-shelf-accent/30 transition-colors">
             {{ _('Save anyway') }}
@@ -256,10 +258,12 @@
         {% elif status == 'promoted' %}
         <p class="text-xs text-shelf-muted" data-scan-detail>{{ _('Now owned &mdash; was on your wishlist') }}</p>
         {% elif status == 'duplicate' %}
+        {# The three labels are exclusive: ownership picks one. "Already in
+           collection" is the owned claim, so a wishlist item never shows it.
+           Owning two is one tap: a copy at the scan page's location
+           (#location, skipped by htmx where the host page has none). #}
+        {% if item_id and owned %}
         <p class="text-sm text-shelf-muted">{{ _('Already in collection') }}</p>
-        {# Owning two is one tap: a copy at the scan page's location (#location,
-           skipped by htmx where the host page has none). #}
-        {% if item_id %}
         <form hx-post="{{ base_path }}/api/items/{{ item_id }}/scan-copy" hx-target="closest .scan-result" hx-swap="outerHTML"
               hx-include="#location, #scan-mode" class="mt-1">
             <input type="hidden" name="code" value="{{ isbn }}">
@@ -268,6 +272,10 @@
                 {{ _('+ Another copy') }}
             </button>
         </form>
+        {% elif item_id %}
+        <p class="text-sm text-shelf-muted">{% if on_wishlist %}{{ _('On your wishlist') }}{% else %}{{ _('In your collection, not marked owned') }}{% endif %}</p>
+        {% else %}
+        <p class="text-sm text-shelf-muted">{{ _('Already in collection') }}</p>
         {% endif %}
         {% elif status == 'copy_added' %}
         <p class="text-xs text-shelf-muted" data-scan-detail>{{ message }}</p>

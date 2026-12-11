@@ -48,12 +48,15 @@ async def scan_add_copy(
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
         item = db.execute(
-            "SELECT id, title, authors, media_type, location_id, cover_path FROM items_live WHERE id = ?",
+            "SELECT id, title, authors, media_type, location_id, cover_path, owned FROM items_live WHERE id = ?",
             (item_id,),
         ).fetchone()
         if not item:
             db.rollback()
             error = i18n.gettext("Item not found")
+        elif not item["owned"]:
+            db.rollback()
+            error = i18n.gettext("This item is not owned yet — add a copy once you own it")
         else:
             try:
                 if not db.execute("SELECT 1 FROM copies_live WHERE item_id = ?", (item_id,)).fetchone():

@@ -594,7 +594,8 @@ again**, and the camera overlay shows that same text.
 
 Some things no database knows: a school workbook, a flip book, a local print.
 Instead of typing it in now, tap **Save anyway** on the **Not found** card. Shelf
-files the barcode itself as the title, at the location chosen on the scan page,
+files the barcode itself as the title, at the location chosen on the scan page
+(or the shelf you are filling, in Shelf Fill),
 tagged **Unresolved** (in the library's language), and keeps the Amazon
 preview cover when the card showed one. Filter Browse by that tag later to
 complete them.
@@ -607,6 +608,12 @@ two, tap **+ Another copy** on the duplicate card: Shelf adds a physical copy at
 the location chosen on the scan page, and the card turns into **copy added**
 with the copy's number and place. An item filed without a location first gets
 a copy for the one already there, so it ends up with two.
+
+Only an item you own offers **+ Another copy**. A duplicate that is on your
+wishlist reads *On your wishlist*, and one not marked owned reads *In your
+collection, not marked owned*; neither card adds a copy. To own it, scan it
+again in Add mode (for a wishlist item), or open the item's edit form and
+tick **I own this item**. Then add copies.
 
 ### Also in another library
 
