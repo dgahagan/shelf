@@ -781,11 +781,11 @@ msgstr "仍要应用 %(profile)s 吗？"
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s 在此 Shelf 上已关闭。"
 
-#: app/main.py:1142 app/routers/cover_review.py:255
+#: app/main.py:1244 app/routers/cover_review.py:255
 #: app/routers/cover_review_actions.py:71
 #: app/routers/cover_review_actions.py:126
-#: app/routers/cover_review_actions.py:226 app/routers/items.py:907
-#: app/routers/items.py:1265 app/routers/items.py:1366
+#: app/routers/cover_review_actions.py:226 app/routers/items.py:911
+#: app/routers/items.py:1269 app/routers/items.py:1370
 #: app/routers/items_covers.py:181 app/routers/items_covers.py:220
 #: app/routers/items_covers.py:249 app/routers/items_covers.py:287
 #: app/routers/items_covers.py:319 app/routers/items_covers.py:368
@@ -999,117 +999,123 @@ msgstr "此计划是在另一种模式下审阅的——请重新预览。"
 msgid "Audit not found"
 msgstr "未找到盘点记录"
 
-#: app/routers/auth_routes.py:90 app/routers/auth_routes.py:97
+#: app/routers/auth_routes.py:64 app/templates/join.html:48
+#: app/templates/join.html:66
+#, python-format
+msgid "Too many attempts — try again in %(n)s s"
+msgstr ""
+
+#: app/routers/auth_routes.py:117 app/routers/auth_routes.py:124
 msgid "Invalid username or password"
 msgstr "用户名或密码错误"
 
-#: app/routers/auth_routes.py:169 app/routers/auth_routes.py:250
-#: app/routers/auth_routes.py:339 app/templates/join.html:58
+#: app/routers/auth_routes.py:205 app/routers/auth_routes.py:286
+#: app/routers/auth_routes.py:375 app/templates/join.html:63
 msgid "Password must be at least 8 characters"
 msgstr "密码至少需要 8 个字符"
 
-#: app/routers/auth_routes.py:171 app/templates/account.html:75
-#: app/templates/join.html:59 app/templates/join.html:95
+#: app/routers/auth_routes.py:207 app/templates/account.html:75
+#: app/templates/join.html:64 app/templates/join.html:101
 #: app/templates/setup.html:55
 msgid "Passwords do not match"
 msgstr "两次输入的密码不一致"
 
-#: app/routers/auth_routes.py:173 app/routers/auth_routes.py:252
-#: app/templates/join.html:57
+#: app/routers/auth_routes.py:209 app/routers/auth_routes.py:288
+#: app/templates/join.html:62
 msgid "Username must be at least 2 characters"
 msgstr "用户名至少需要 2 个字符"
 
-#: app/routers/auth_routes.py:175
+#: app/routers/auth_routes.py:211
 msgid "Choose how much of Shelf to start with"
 msgstr "请选择 Shelf 的初始功能档位"
 
-#: app/routers/auth_routes.py:177 app/routers/libraries.py:101
+#: app/routers/auth_routes.py:213 app/routers/libraries.py:101
 #, python-format
 msgid "A library name is 1 to %(max)s characters."
 msgstr "书库名称须为 1 到 %(max)s 个字符。"
 
-#: app/routers/auth_routes.py:248
+#: app/routers/auth_routes.py:284
 msgid "Invalid role"
 msgstr "无效的角色"
 
-#: app/routers/auth_routes.py:263
+#: app/routers/auth_routes.py:299
 msgid "Library not found"
 msgstr "未找到书库"
 
-#: app/routers/auth_routes.py:280 app/templates/join.html:60
+#: app/routers/auth_routes.py:316 app/templates/join.html:65
 msgid "Username already exists"
 msgstr "用户名已存在"
 
-#: app/routers/auth_routes.py:283
+#: app/routers/auth_routes.py:319
 #, python-format
 msgid "User '%(name)s' created"
 msgstr "已创建用户“%(name)s”"
 
-#: app/routers/auth_routes.py:301 app/routers/auth_routes.py:345
-#: app/routers/auth_routes.py:453
+#: app/routers/auth_routes.py:337 app/routers/auth_routes.py:381
+#: app/routers/auth_routes.py:489
 msgid "User not found"
 msgstr "未找到用户"
 
-#: app/routers/auth_routes.py:303
+#: app/routers/auth_routes.py:339
 msgid "Cannot demote the last admin"
 msgstr "无法降级最后一位管理员"
 
-#: app/routers/auth_routes.py:314
+#: app/routers/auth_routes.py:350
 msgid "No change"
 msgstr "未更改"
 
-#: app/routers/auth_routes.py:318 app/routers/auth_routes.py:325
+#: app/routers/auth_routes.py:354 app/routers/auth_routes.py:361
 msgid "Updated — user's sessions have been invalidated"
 msgstr "已更新——该用户的所有登录会话已失效"
 
-#: app/routers/auth_routes.py:352
+#: app/routers/auth_routes.py:388
 msgid "Password updated — user's sessions have been invalidated"
 msgstr "密码已更新——该用户的所有会话已失效"
 
-#: app/routers/auth_routes.py:365
+#: app/routers/auth_routes.py:401
 msgid "New password must be at least 8 characters"
 msgstr "新密码至少需要 8 个字符"
 
-#: app/routers/auth_routes.py:371 app/routers/auth_routes.py:386
+#: app/routers/auth_routes.py:407 app/routers/auth_routes.py:422
 msgid "Current password is incorrect"
 msgstr "当前密码不正确"
 
-#: app/routers/auth_routes.py:392
+#: app/routers/auth_routes.py:428
 msgid "Password changed"
 msgstr "密码已修改"
 
-#: app/routers/auth_routes.py:407
+#: app/routers/auth_routes.py:443
 msgid "Display name cannot be empty"
 msgstr "显示名称不能为空"
 
-#: app/routers/auth_routes.py:418
+#: app/routers/auth_routes.py:454
 msgid "Display name updated"
 msgstr "显示名称已更新"
 
-#: app/routers/auth_routes.py:431
+#: app/routers/auth_routes.py:467
 msgid "Unknown language"
 msgstr "未知语言"
 
-#: app/routers/auth_routes.py:444
+#: app/routers/auth_routes.py:480
 msgid "Cannot delete your own account"
 msgstr "无法删除自己的账号"
 
-#: app/routers/auth_routes.py:455
+#: app/routers/auth_routes.py:491
 msgid "Cannot delete the last admin"
 msgstr "无法删除最后一位管理员"
 
-#: app/routers/auth_routes.py:458
+#: app/routers/auth_routes.py:494
 #, python-format
 msgid "Cannot delete the last owner of the library “%(name)s”"
 msgstr "无法删除书库“%(name)s”的最后一位所有者"
 
-#: app/routers/auth_routes.py:461
+#: app/routers/auth_routes.py:497
 msgid "User deleted"
 msgstr "用户已删除"
 
 #: app/routers/borrow_requests.py:83 app/routers/checkouts.py:202
 #: app/routers/hardcover.py:264 app/routers/item_copies.py:176
-#: app/routers/item_copies.py:233 app/routers/items.py:1420
+#: app/routers/item_copies.py:233 app/routers/items.py:1424
 #: app/routers/items_catalog.py:647 app/routers/items_scan_modes.py:105
 #: app/routers/related_media.py:45 app/routers/related_media.py:81
 #: app/routers/related_media.py:104 app/routers/related_media.py:121
@@ -1257,103 +1263,103 @@ msgstr "该册备注不能超过 10,000 个字符。"
 msgid "Could not save that copy."
 msgstr "无法保存这一册。"
 
-#: app/routers/items.py:197
+#: app/routers/items.py:198
 msgid "Older book barcode matches more than one book — scan the printed ISBN"
 msgstr "旧版图书条码对应多本书——请扫描印刷的 ISBN"
 
-#: app/routers/items.py:200
+#: app/routers/items.py:201
 msgid "Couldn’t safely verify this older book barcode right now — try again later or scan the printed ISBN"
 msgstr "暂时无法可靠核验这个旧版图书条码——请稍后重试，或扫描印刷的 ISBN"
 
-#: app/routers/items.py:204
+#: app/routers/items.py:205
 msgid "Older book barcode recognized, but no unique book match was found — scan the printed ISBN instead"
 msgstr "已识别旧版图书条码，但没有找到唯一匹配的书——请改扫印刷的 ISBN"
 
-#: app/routers/items.py:389 app/routers/items_scan_modes.py:266
+#: app/routers/items.py:390 app/routers/items_scan_modes.py:266
 msgid "Not in your collection"
 msgstr "不在你的藏品中"
 
-#: app/routers/items.py:480 app/routers/items.py:710
+#: app/routers/items.py:481 app/routers/items.py:711
 #: app/routers/items_catalog.py:281
 msgid "Invalid ISBN"
 msgstr "无效的 ISBN"
 
-#: app/routers/items.py:571
+#: app/routers/items.py:572
 msgid "Network error during lookup — check connectivity"
 msgstr "查询时网络出错 — 请检查网络连接"
 
-#: app/routers/items.py:588 app/routers/items_board_games.py:286
+#: app/routers/items.py:589 app/routers/items_board_games.py:286
 #: app/routers/items_common.py:588 app/routers/items_film_scan.py:166
 #: app/routers/items_music_scan.py:194
 msgid "Not found — add manually below"
 msgstr "未找到 — 请在下方手动添加"
 
-#: app/routers/items.py:661
+#: app/routers/items.py:662
 msgctxt "tag"
 msgid "Unresolved"
 msgstr "待处理"
 
-#: app/routers/items.py:681 app/routers/items_catalog.py:541
+#: app/routers/items.py:682 app/routers/items_catalog.py:541
 #: app/routers/items_film_scan.py:366
 msgid "Title is required"
 msgstr "标题为必填项"
 
-#: app/routers/items.py:721 app/routers/items_catalog.py:549
+#: app/routers/items.py:722 app/routers/items_catalog.py:549
 msgid "Invalid publish year"
 msgstr "无效的出版年份"
 
-#: app/routers/items.py:993
+#: app/routers/items.py:997
 msgid "No items or updates specified"
 msgstr "未指定条目或更新内容"
 
-#: app/routers/items.py:998 app/routers/items.py:1067 app/routers/items.py:1095
-#: app/routers/tags.py:72 app/routers/tags.py:77
+#: app/routers/items.py:1002 app/routers/items.py:1071
+#: app/routers/items.py:1099 app/routers/tags.py:72 app/routers/tags.py:77
 msgid "Invalid item IDs"
 msgstr "无效的条目 ID"
 
-#: app/routers/items.py:1003
+#: app/routers/items.py:1007
 msgid "No valid fields to update"
 msgstr "没有可更新的有效字段"
 
-#: app/routers/items.py:1009
+#: app/routers/items.py:1013
 msgid "Series name cannot be empty"
 msgstr "系列名称不能为空"
 
-#: app/routers/items.py:1069 app/routers/tags.py:79
+#: app/routers/items.py:1073 app/routers/tags.py:79
 msgid "No items selected"
 msgstr "未选择条目"
 
-#: app/routers/items.py:1098
+#: app/routers/items.py:1102
 msgid "Specify keep_id and merge_ids"
 msgstr "请指定 keep_id 和 merge_ids"
 
-#: app/routers/items.py:1105
+#: app/routers/items.py:1109
 msgid "Cannot merge an item into itself"
 msgstr "不能将条目合并到其自身"
 
-#: app/routers/items.py:1110
+#: app/routers/items.py:1114
 msgid "Primary item not found"
 msgstr "未找到主条目"
 
-#: app/routers/items.py:1126
+#: app/routers/items.py:1130
 #, python-format
 msgid "Cannot merge items that are both on loan: %(titles)s. Check one in first."
 msgstr "无法合并都在借出中的条目：%(titles)s。请先归还其中一个。"
 
-#: app/routers/items.py:1158
+#: app/routers/items.py:1162
 #, python-format
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "无法合并“%(title)s”（#%(id)s）：%(reason)s"
 
-#: app/routers/items.py:1434
+#: app/routers/items.py:1438
 msgid "No synopsis found"
 msgstr "未找到简介"
 
-#: app/routers/items.py:1490
+#: app/routers/items.py:1494
 msgid "Synopsis backfill failed — check server logs"
 msgstr "简介补全失败——请查看服务器日志"
 
-#: app/routers/items.py:1553
+#: app/routers/items.py:1557
 msgid "Both Client ID and Client Secret are required"
 msgstr "Client ID 和 Client Secret 均为必填项"
 
@@ -3554,12 +3560,12 @@ msgid "Profile"
 msgstr "个人资料"
 
 #: app/templates/account.html:16 app/templates/fragments/settings/users.html:49
-#: app/templates/join.html:68 app/templates/login.html:30
+#: app/templates/join.html:74 app/templates/login.html:30
 #: app/templates/setup.html:29
 msgid "Username"
 msgstr "用户名"
 
-#: app/templates/account.html:21 app/templates/join.html:75
+#: app/templates/account.html:21 app/templates/join.html:81
 #: app/templates/setup.html:35
 msgid "Display Name"
 msgstr "显示名称"
@@ -3604,7 +3610,7 @@ msgstr "自动（跟随浏览器语言）"
 msgid "Save"
 msgstr "保存"
 
-#: app/templates/account.html:56 app/templates/join.html:82
+#: app/templates/account.html:56 app/templates/join.html:88
 #: app/templates/login.html:36 app/templates/setup.html:42
 msgid "Password"
 msgstr "密码"
@@ -3617,7 +3623,7 @@ msgstr "当前密码"
 msgid "New Password"
 msgstr "新密码"
 
-#: app/templates/account.html:68 app/templates/join.html:86
+#: app/templates/account.html:68 app/templates/join.html:92
 #: app/templates/setup.html:46
 msgid "Must be at least 8 characters"
 msgstr "至少 8 个字符"
@@ -5548,35 +5554,35 @@ msgstr "你已在此书库中。"
 msgid "Go to Shelf"
 msgstr "前往 Shelf"
 
-#: app/templates/join.html:46
+#: app/templates/join.html:51
 #, python-format
 msgid "Signed in as %(name)s."
 msgstr "已登录为 %(name)s。"
 
-#: app/templates/join.html:49
+#: app/templates/join.html:54
 msgid "Accept"
 msgstr "接受"
 
-#: app/templates/join.html:65
+#: app/templates/join.html:71
 msgid "Create an account to join. Already have one? Sign in first, then open this link again."
 msgstr "创建账号即可加入。已有账号？请先登录，再重新打开此链接。"
 
 #: app/templates/fragments/settings/integrations.html:56
 #: app/templates/fragments/settings/komga.html:19
-#: app/templates/fragments/settings/romm.html:17 app/templates/join.html:75
+#: app/templates/fragments/settings/romm.html:17 app/templates/join.html:81
 #: app/templates/setup.html:35 app/templates/setup.html:59
 msgid "(optional)"
 msgstr "（可选）"
 
-#: app/templates/join.html:77 app/templates/setup.html:37
+#: app/templates/join.html:83 app/templates/setup.html:37
 msgid "How your name appears in the app"
 msgstr "你的名字在应用中的显示方式"
 
-#: app/templates/join.html:90 app/templates/setup.html:50
+#: app/templates/join.html:96 app/templates/setup.html:50
 msgid "Confirm Password"
 msgstr "确认密码"
 
-#: app/templates/join.html:101
+#: app/templates/join.html:107
 msgid "Create Account and Join"
 msgstr "创建账号并加入"
 

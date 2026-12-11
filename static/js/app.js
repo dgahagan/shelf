@@ -130,6 +130,45 @@ document.body.addEventListener('showToast', function(e) {
     showToast(d.message || t('Done'), d.type || 'success');
 });
 
+// Listen for the shelfRefused event the rate limiter (429) and the body limit
+// (413) attach to an htmx refusal. Those stages sit outside auth and cannot
+// know the user's language, so they send only the facts and the page words
+// them from its own catalog. htmx reads HX-Trigger before its no-swap rule
+// for a 4xx (G145), so this fires although nothing is swapped.
+// A burst (several cover polls throttled together) would stack identical
+// toasts, so a refusal already shown within one toast's life (3000 ms) is
+// dropped. "The same refusal" is the same deadline within 2 s for `rate`
+// (two polls of one burst can straddle a second, so the text is not compared)
+// and the same `limit_bytes` for `body`. Every refusal shown in the window is
+// remembered, so a second bucket's wait still gets its own toast, and A, B, A
+// shows two. Both values are numbers, so a plain .replace is safe (G206).
+(function() {
+    var shown = [];
+    document.body.addEventListener('shelfRefused', function(e) {
+        var d = e.detail || {};
+        var now = Date.now();
+        var msg, key;
+        if (d.kind === 'rate') {
+            var wait = Number(d.retry_after) || 1;
+            msg = t('Too many requests — try again in {n} s').replace('{n}', String(wait));
+            key = now + wait * 1000;
+        } else if (d.kind === 'body') {
+            msg = t('That is larger than the {size} MB limit').replace('{size}', String(Math.round(Number(d.limit_bytes) / 1048576)));
+            key = Number(d.limit_bytes);
+        } else {
+            return;
+        }
+        shown = shown.filter(function(s) { return now - s.at < 3000; });
+        for (var i = 0; i < shown.length; i++) {
+            var s = shown[i];
+            if (s.kind !== d.kind) continue;
+            if (d.kind === 'rate' ? Math.abs(s.key - key) < 2000 : s.key === key) return;
+        }
+        shown.push({kind: d.kind, key: key, at: now});
+        showToast(msg, 'error');
+    });
+})();
+
 // --- Loading bar ---
 (function() {
     var bar = document.getElementById('htmx-indicator');

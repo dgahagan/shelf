@@ -115,11 +115,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.122.0](https://github.com/dgahagan/shelf/releases/tag/v0.122.0) | **You can see when you are going too fast.** A throttled click says how long to wait, in your language; scanning and Cover Review's Skip no longer use up the allowance; too many sign-in tries give the form back with the wait. |
+| [0.121.0](https://github.com/dgahagan/shelf/releases/tag/v0.121.0) | **Recover a library with no owner.** An admin can make a new owner link for a library nobody owns, and delete a library that has no members and no items. |
 | [0.119.0](https://github.com/dgahagan/shelf/releases/tag/v0.119.0) | **Every read is kept.** Read a book again and the first read keeps its dates; the item page lists every read, and you can add, correct or delete them. |
 | [0.118.0](https://github.com/dgahagan/shelf/releases/tag/v0.118.0) | **TV seasons and series on DVD and Blu-ray.** A box whose title names a season files as that season, title search lists TV series with their seasons, and Shelf no longer files details from a TMDb answer about a different title. |
 | [0.117.0](https://github.com/dgahagan/shelf/releases/tag/v0.117.0) | **Switch Hardcover accounts safely.** Your Hardcover links now belong to one account: switching drops the old links and re-links each book from the new library, and a push adopts a book already there instead of adding it twice. |
-| [0.116.0](https://github.com/dgahagan/shelf/releases/tag/v0.116.0) | **Paused and Did not finish reading states.** Set a book aside or give up on it, and it leaves your in-progress strip without counting as finished. Hardcover's Paused and Did Not Finish now sync exactly. |
-| [0.115.1](https://github.com/dgahagan/shelf/releases/tag/v0.115.1) | **The `/` shortcut focuses the search box on desktop Browse.** It used to pick the hidden phone-sized copy, so nothing happened. |
 ---
 
 ## Suggesting something

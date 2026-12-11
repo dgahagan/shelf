@@ -20,6 +20,7 @@ load; the table is built on first use.
 from __future__ import annotations
 
 import functools
+import json
 import re
 
 
@@ -62,32 +63,60 @@ def reset_cache() -> None:
     _table.cache_clear()
 
 
-def ceiling_for(method: str, path: str) -> int:
+def _lookup(method: str, path: str) -> tuple[int, bool]:
+    """(ceiling, whether it is an upload row that adds multipart overhead).
+
+    The one row lookup, shared by `ceiling_for` and `limit_for` so the two
+    cannot disagree about which row a request falls in.
+    """
     if method == "POST":
         if path in ("/login", "/setup") or path.startswith("/join/"):
-            return AUTH_FORM_CEILING
+            return AUTH_FORM_CEILING, False
         for pattern, ceiling in _table():
             if pattern.fullmatch(path):
-                return ceiling
-    return DEFAULT_CEILING
+                return ceiling, True
+    return DEFAULT_CEILING, False
 
 
-_TOAST = b'{"showToast": {"message": "Request body too large", "type": "error"}}'
+def ceiling_for(method: str, path: str) -> int:
+    """The byte count past which the request is refused."""
+    return _lookup(method, path)[0]
 
 
-def _refusal_headers(scope) -> list[tuple[bytes, bytes]]:
+def limit_for(method: str, path: str) -> int:
+    """The limit to show the user: an upload row's ceiling without the
+    multipart overhead — the route's own cap, the figure its own refusal and
+    the docs give — else the ceiling itself."""
+    ceiling, upload = _lookup(method, path)
+    return ceiling - MULTIPART_OVERHEAD if upload else ceiling
+
+
+def _refusal(scope) -> tuple[list[tuple[bytes, bytes]], bytes]:
+    """The 413's headers and body, for both refusal paths.
+
+    An htmx request gets no English text: an empty body and a `shelfRefused`
+    event that `static/js/app.js` renders in the page's own catalog language
+    (G145: htmx reads `HX-Trigger` before its no-swap rule for a 4xx, so the
+    event fires). This stage sits outside `AuthMiddleware` and cannot know the
+    user's chosen locale. The fixed `target` makes htmx dispatch on
+    `document.body`, so the toast shows even when a swap removed the control
+    that sent the request. Every other caller keeps the plain-text body.
+    """
     headers = [
-        (b"content-type", b"text/plain; charset=utf-8"),
-        (b"content-length", str(len(_BODY)).encode()),
         (b"x-content-type-options", b"nosniff"),
         (b"cache-control", b"no-store"),
         (b"connection", b"close"),
     ]
-    # An htmx form shows no error of its own on a 413, so tell its toast
-    # (G145; the items_common._toast_header shape, built here without it).
     if any(k == b"hx-request" and v == b"true" for k, v in scope.get("headers", [])):
-        headers.append((b"hx-trigger", _TOAST))
-    return headers
+        event = {"shelfRefused": {"target": "body", "kind": "body",
+                                  "limit_bytes": limit_for(scope["method"], scope["path"])}}
+        headers += [(b"content-length", b"0"), (b"hx-trigger", json.dumps(event).encode())]
+        return headers, b""
+    headers += [
+        (b"content-type", b"text/plain; charset=utf-8"),
+        (b"content-length", str(len(_BODY)).encode()),
+    ]
+    return headers, _BODY
 
 
 class BodyLimitMiddleware:
@@ -101,8 +130,9 @@ class BodyLimitMiddleware:
         ceiling = ceiling_for(scope["method"], scope["path"])
 
         async def refuse():
-            await send({"type": "http.response.start", "status": 413, "headers": _refusal_headers(scope)})
-            await send({"type": "http.response.body", "body": _BODY})
+            headers, body = _refusal(scope)
+            await send({"type": "http.response.start", "status": 413, "headers": headers})
+            await send({"type": "http.response.body", "body": body})
 
         declared = next((v for k, v in scope.get("headers", []) if k == b"content-length"), None)
         if declared is not None:

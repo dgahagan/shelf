@@ -6,6 +6,46 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.122.0] - 2026-12-10
+
+Shelf limits how fast one device can send requests, so a runaway script cannot
+swamp it. Three things about those limits got in the way of normal use. A fast
+scanning session, or a fast pass through Cover Review, could use up the
+allowance and get turned away. Most screens showed nothing at all when that
+happened, so a click simply did nothing. And the few messages that did show
+were plain English text, however the app was set to speak. This release fixes
+all three. The limits themselves are unchanged.
+
+### Changed
+
+- **Scanning, Shelf Fill and Cover Review's Skip no longer use up your request
+  allowance.** The audit summary that refreshes after every scan, the Shelf
+  Fill summary that refreshes after every placement, and Cover Review's
+  **Skip** each have an allowance of their own. A scan every second or two now
+  stays well within the limit, and skipping through a long cover queue no
+  longer blocks the next cover you choose. Each still has a limit; nothing
+  became unlimited.
+- **A throttled click now tells you, in your language, how long to wait.**
+  Anywhere in the app, a request turned away for going too fast shows
+  *Too many requests — try again in N s*, translated into the language you
+  chose in your settings. Before, most buttons simply did nothing.
+- **A file that is too big says what the limit is.** The message now reads
+  *That is larger than the 10 MB limit* (or the limit for that upload), in
+  your language, instead of an English "Request body too large".
+- **Too many sign-in attempts give you the sign-in page back.** After ten
+  tries in a minute, the sign-in, first-run setup and invite pages show
+  *Too many attempts — try again in N s* on the form, instead of a bare text
+  page. Correct details do not sign you in until the wait is over.
+- **Cover Review's "slow down" notice stays up until the wait is over.** It
+  used to disappear after the next successful click, even while covers still
+  could not be saved.
+
+### Fixed
+
+- **Every "too many requests" answer now says when to retry.** It carries a
+  standard `Retry-After` header in seconds, which scripts and API clients
+  using `/api/v1` can wait on.
+
 ## [0.121.0] - 2026-12-10
 
 A new library comes with one owner invite link, and Shelf shows it once. If
@@ -8132,6 +8172,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.122.0]: https://github.com/dgahagan/shelf/releases/tag/v0.122.0
 [0.121.0]: https://github.com/dgahagan/shelf/releases/tag/v0.121.0
 [0.120.1]: https://github.com/dgahagan/shelf/releases/tag/v0.120.1
 [0.120.0]: https://github.com/dgahagan/shelf/releases/tag/v0.120.0

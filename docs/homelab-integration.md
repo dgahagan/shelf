@@ -123,7 +123,9 @@ does not rename or remove the ones above.
 **Rate limit.** Each token has its own limit of 60 requests a minute. A
 dashboard that polls too fast slows only itself, not the browser UI behind
 the same proxy. Failed attempts with a wrong token count against the
-sender's IP address. A poll every 30 seconds or slower is plenty.
+sender's IP address. A refused request gets `429` with a `Retry-After`
+header: the seconds to wait before the next request. A poll every 30 seconds
+or slower is plenty.
 
 ## Homepage
 

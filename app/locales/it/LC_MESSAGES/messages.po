@@ -778,11 +778,11 @@ msgstr "Applicare %(profile)s comunque?"
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s è disattivato su questo Shelf."
 
-#: app/main.py:1142 app/routers/cover_review.py:255
+#: app/main.py:1244 app/routers/cover_review.py:255
 #: app/routers/cover_review_actions.py:71
 #: app/routers/cover_review_actions.py:126
-#: app/routers/cover_review_actions.py:226 app/routers/items.py:907
-#: app/routers/items.py:1265 app/routers/items.py:1366
+#: app/routers/cover_review_actions.py:226 app/routers/items.py:911
+#: app/routers/items.py:1269 app/routers/items.py:1370
 #: app/routers/items_covers.py:181 app/routers/items_covers.py:220
 #: app/routers/items_covers.py:249 app/routers/items_covers.py:287
 #: app/routers/items_covers.py:319 app/routers/items_covers.py:368
@@ -996,117 +996,123 @@ msgstr "Questo piano è stato controllato con un'altra modalità: rifai l'antepr
 msgid "Audit not found"
 msgstr "Inventario non trovato"
 
-#: app/routers/auth_routes.py:90 app/routers/auth_routes.py:97
+#: app/routers/auth_routes.py:64 app/templates/join.html:48
+#: app/templates/join.html:66
+#, python-format
+msgid "Too many attempts — try again in %(n)s s"
+msgstr "Troppi tentativi: riprova tra %(n)s s"
+
+#: app/routers/auth_routes.py:117 app/routers/auth_routes.py:124
 msgid "Invalid username or password"
 msgstr "Nome utente o password non validi"
 
-#: app/routers/auth_routes.py:169 app/routers/auth_routes.py:250
-#: app/routers/auth_routes.py:339 app/templates/join.html:58
+#: app/routers/auth_routes.py:205 app/routers/auth_routes.py:286
+#: app/routers/auth_routes.py:375 app/templates/join.html:63
 msgid "Password must be at least 8 characters"
 msgstr "La password deve contenere almeno 8 caratteri"
 
-#: app/routers/auth_routes.py:171 app/templates/account.html:75
-#: app/templates/join.html:59 app/templates/join.html:95
+#: app/routers/auth_routes.py:207 app/templates/account.html:75
+#: app/templates/join.html:64 app/templates/join.html:101
 #: app/templates/setup.html:55
 msgid "Passwords do not match"
 msgstr "Le password non coincidono"
 
-#: app/routers/auth_routes.py:173 app/routers/auth_routes.py:252
-#: app/templates/join.html:57
+#: app/routers/auth_routes.py:209 app/routers/auth_routes.py:288
+#: app/templates/join.html:62
 msgid "Username must be at least 2 characters"
 msgstr "Il nome utente deve contenere almeno 2 caratteri"
 
-#: app/routers/auth_routes.py:175
+#: app/routers/auth_routes.py:211
 msgid "Choose how much of Shelf to start with"
 msgstr "Scegli la configurazione iniziale di Shelf"
 
-#: app/routers/auth_routes.py:177 app/routers/libraries.py:101
+#: app/routers/auth_routes.py:213 app/routers/libraries.py:101
 #, python-format
 msgid "A library name is 1 to %(max)s characters."
 msgstr ""
 
-#: app/routers/auth_routes.py:248
+#: app/routers/auth_routes.py:284
 msgid "Invalid role"
 msgstr "Ruolo non valido"
 
-#: app/routers/auth_routes.py:263
+#: app/routers/auth_routes.py:299
 msgid "Library not found"
 msgstr ""
 
-#: app/routers/auth_routes.py:280 app/templates/join.html:60
+#: app/routers/auth_routes.py:316 app/templates/join.html:65
 msgid "Username already exists"
 msgstr "Il nome utente esiste già"
 
-#: app/routers/auth_routes.py:283
+#: app/routers/auth_routes.py:319
 #, python-format
 msgid "User '%(name)s' created"
 msgstr "Utente '%(name)s' creato"
 
-#: app/routers/auth_routes.py:301 app/routers/auth_routes.py:345
-#: app/routers/auth_routes.py:453
+#: app/routers/auth_routes.py:337 app/routers/auth_routes.py:381
+#: app/routers/auth_routes.py:489
 msgid "User not found"
 msgstr "Utente non trovato"
 
-#: app/routers/auth_routes.py:303
+#: app/routers/auth_routes.py:339
 msgid "Cannot demote the last admin"
 msgstr "Non puoi togliere il ruolo all'ultimo amministratore"
 
-#: app/routers/auth_routes.py:314
+#: app/routers/auth_routes.py:350
 msgid "No change"
 msgstr ""
 
-#: app/routers/auth_routes.py:318 app/routers/auth_routes.py:325
+#: app/routers/auth_routes.py:354 app/routers/auth_routes.py:361
 msgid "Updated — user's sessions have been invalidated"
 msgstr ""
 
-#: app/routers/auth_routes.py:352
+#: app/routers/auth_routes.py:388
 msgid "Password updated — user's sessions have been invalidated"
 msgstr "Password aggiornata: le sessioni dell'utente sono state invalidate"
 
-#: app/routers/auth_routes.py:365
+#: app/routers/auth_routes.py:401
 msgid "New password must be at least 8 characters"
 msgstr "La nuova password deve contenere almeno 8 caratteri"
 
-#: app/routers/auth_routes.py:371 app/routers/auth_routes.py:386
+#: app/routers/auth_routes.py:407 app/routers/auth_routes.py:422
 msgid "Current password is incorrect"
 msgstr "La password attuale non è corretta"
 
-#: app/routers/auth_routes.py:392
+#: app/routers/auth_routes.py:428
 msgid "Password changed"
 msgstr "Password modificata"
 
-#: app/routers/auth_routes.py:407
+#: app/routers/auth_routes.py:443
 msgid "Display name cannot be empty"
 msgstr "Il nome visualizzato non può essere vuoto"
 
-#: app/routers/auth_routes.py:418
+#: app/routers/auth_routes.py:454
 msgid "Display name updated"
 msgstr "Nome visualizzato aggiornato"
 
-#: app/routers/auth_routes.py:431
+#: app/routers/auth_routes.py:467
 msgid "Unknown language"
 msgstr "Lingua sconosciuta"
 
-#: app/routers/auth_routes.py:444
+#: app/routers/auth_routes.py:480
 msgid "Cannot delete your own account"
 msgstr "Non puoi eliminare il tuo account"
 
-#: app/routers/auth_routes.py:455
+#: app/routers/auth_routes.py:491
 msgid "Cannot delete the last admin"
 msgstr "Non puoi eliminare l'ultimo amministratore"
 
-#: app/routers/auth_routes.py:458
+#: app/routers/auth_routes.py:494
 #, python-format
 msgid "Cannot delete the last owner of the library “%(name)s”"
 msgstr ""
 
-#: app/routers/auth_routes.py:461
+#: app/routers/auth_routes.py:497
 msgid "User deleted"
 msgstr "Utente eliminato"
 
 #: app/routers/borrow_requests.py:83 app/routers/checkouts.py:202
 #: app/routers/hardcover.py:264 app/routers/item_copies.py:176
-#: app/routers/item_copies.py:233 app/routers/items.py:1420
+#: app/routers/item_copies.py:233 app/routers/items.py:1424
 #: app/routers/items_catalog.py:647 app/routers/items_scan_modes.py:105
 #: app/routers/related_media.py:45 app/routers/related_media.py:81
 #: app/routers/related_media.py:104 app/routers/related_media.py:121
@@ -1254,103 +1260,103 @@ msgstr ""
 msgid "Could not save that copy."
 msgstr "Impossibile salvare la copia."
 
-#: app/routers/items.py:197
+#: app/routers/items.py:198
 msgid "Older book barcode matches more than one book — scan the printed ISBN"
 msgstr "Il codice a barre del libro vecchio corrisponde a più libri: scansiona l'ISBN stampato"
 
-#: app/routers/items.py:200
+#: app/routers/items.py:201
 msgid "Couldn’t safely verify this older book barcode right now — try again later or scan the printed ISBN"
 msgstr "Al momento non è possibile verificare con certezza il codice a barre di questo libro vecchio: riprova più tardi o scansiona l'ISBN stampato"
 
-#: app/routers/items.py:204
+#: app/routers/items.py:205
 msgid "Older book barcode recognized, but no unique book match was found — scan the printed ISBN instead"
 msgstr "Codice a barre del libro vecchio riconosciuto, ma non corrisponde a un solo libro: scansiona invece l'ISBN stampato"
 
-#: app/routers/items.py:389 app/routers/items_scan_modes.py:266
+#: app/routers/items.py:390 app/routers/items_scan_modes.py:266
 msgid "Not in your collection"
 msgstr "Non è nella tua collezione"
 
-#: app/routers/items.py:480 app/routers/items.py:710
+#: app/routers/items.py:481 app/routers/items.py:711
 #: app/routers/items_catalog.py:281
 msgid "Invalid ISBN"
 msgstr "ISBN non valido"
 
-#: app/routers/items.py:571
+#: app/routers/items.py:572
 msgid "Network error during lookup — check connectivity"
 msgstr "Errore di rete durante la ricerca: controlla la connessione"
 
-#: app/routers/items.py:588 app/routers/items_board_games.py:286
+#: app/routers/items.py:589 app/routers/items_board_games.py:286
 #: app/routers/items_common.py:588 app/routers/items_film_scan.py:166
 #: app/routers/items_music_scan.py:194
 msgid "Not found — add manually below"
 msgstr "Non trovato: aggiungilo a mano qui sotto"
 
-#: app/routers/items.py:661
+#: app/routers/items.py:662
 msgctxt "tag"
 msgid "Unresolved"
 msgstr ""
 
-#: app/routers/items.py:681 app/routers/items_catalog.py:541
+#: app/routers/items.py:682 app/routers/items_catalog.py:541
 #: app/routers/items_film_scan.py:366
 msgid "Title is required"
 msgstr "Il titolo è obbligatorio"
 
-#: app/routers/items.py:721 app/routers/items_catalog.py:549
+#: app/routers/items.py:722 app/routers/items_catalog.py:549
 msgid "Invalid publish year"
 msgstr "Anno di pubblicazione non valido"
 
-#: app/routers/items.py:993
+#: app/routers/items.py:997
 msgid "No items or updates specified"
 msgstr "Nessun elemento o modifica specificati"
 
-#: app/routers/items.py:998 app/routers/items.py:1067 app/routers/items.py:1095
-#: app/routers/tags.py:72 app/routers/tags.py:77
+#: app/routers/items.py:1002 app/routers/items.py:1071
+#: app/routers/items.py:1099 app/routers/tags.py:72 app/routers/tags.py:77
 msgid "Invalid item IDs"
 msgstr "ID elemento non validi"
 
-#: app/routers/items.py:1003
+#: app/routers/items.py:1007
 msgid "No valid fields to update"
 msgstr "Nessun campo valido da aggiornare"
 
-#: app/routers/items.py:1009
+#: app/routers/items.py:1013
 msgid "Series name cannot be empty"
 msgstr "Il nome della serie non può essere vuoto"
 
-#: app/routers/items.py:1069 app/routers/tags.py:79
+#: app/routers/items.py:1073 app/routers/tags.py:79
 msgid "No items selected"
 msgstr "Nessun elemento selezionato"
 
-#: app/routers/items.py:1098
+#: app/routers/items.py:1102
 msgid "Specify keep_id and merge_ids"
 msgstr "Indica keep_id e merge_ids"
 
-#: app/routers/items.py:1105
+#: app/routers/items.py:1109
 msgid "Cannot merge an item into itself"
 msgstr "Non puoi unire un elemento con se stesso"
 
-#: app/routers/items.py:1110
+#: app/routers/items.py:1114
 msgid "Primary item not found"
 msgstr "Elemento principale non trovato"
 
-#: app/routers/items.py:1126
+#: app/routers/items.py:1130
 #, python-format
 msgid "Cannot merge items that are both on loan: %(titles)s. Check one in first."
 msgstr "Non puoi unire elementi se entrambi sono in prestito: %(titles)s. Prima registra la restituzione di uno dei due."
 
-#: app/routers/items.py:1158
+#: app/routers/items.py:1162
 #, python-format
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "Impossibile unire \"%(title)s\" (#%(id)s): %(reason)s"
 
-#: app/routers/items.py:1434
+#: app/routers/items.py:1438
 msgid "No synopsis found"
 msgstr "Nessuna sinossi trovata"
 
-#: app/routers/items.py:1490
+#: app/routers/items.py:1494
 msgid "Synopsis backfill failed — check server logs"
 msgstr "Recupero delle sinossi non riuscito: controlla i log del server"
 
-#: app/routers/items.py:1553
+#: app/routers/items.py:1557
 msgid "Both Client ID and Client Secret are required"
 msgstr "Servono sia il Client ID sia il Client Secret"
 
@@ -3554,12 +3560,12 @@ msgid "Profile"
 msgstr "Profilo"
 
 #: app/templates/account.html:16 app/templates/fragments/settings/users.html:49
-#: app/templates/join.html:68 app/templates/login.html:30
+#: app/templates/join.html:74 app/templates/login.html:30
 #: app/templates/setup.html:29
 msgid "Username"
 msgstr "Nome utente"
 
-#: app/templates/account.html:21 app/templates/join.html:75
+#: app/templates/account.html:21 app/templates/join.html:81
 #: app/templates/setup.html:35
 msgid "Display Name"
 msgstr "Nome visualizzato"
@@ -3604,7 +3610,7 @@ msgstr "Automatica (lingua del browser)"
 msgid "Save"
 msgstr "Salva"
 
-#: app/templates/account.html:56 app/templates/join.html:82
+#: app/templates/account.html:56 app/templates/join.html:88
 #: app/templates/login.html:36 app/templates/setup.html:42
 msgid "Password"
 msgstr "Password"
@@ -3617,7 +3623,7 @@ msgstr "Password attuale"
 msgid "New Password"
 msgstr "Nuova password"
 
-#: app/templates/account.html:68 app/templates/join.html:86
+#: app/templates/account.html:68 app/templates/join.html:92
 #: app/templates/setup.html:46
 msgid "Must be at least 8 characters"
 msgstr "Almeno 8 caratteri"
@@ -5551,35 +5557,35 @@ msgstr ""
 msgid "Go to Shelf"
 msgstr ""
 
-#: app/templates/join.html:46
+#: app/templates/join.html:51
 #, python-format
 msgid "Signed in as %(name)s."
 msgstr ""
 
-#: app/templates/join.html:49
+#: app/templates/join.html:54
 msgid "Accept"
 msgstr ""
 
-#: app/templates/join.html:65
+#: app/templates/join.html:71
 msgid "Create an account to join. Already have one? Sign in first, then open this link again."
 msgstr ""
 
 #: app/templates/fragments/settings/integrations.html:56
 #: app/templates/fragments/settings/komga.html:19
-#: app/templates/fragments/settings/romm.html:17 app/templates/join.html:75
+#: app/templates/fragments/settings/romm.html:17 app/templates/join.html:81
 #: app/templates/setup.html:35 app/templates/setup.html:59
 msgid "(optional)"
 msgstr "(facoltativo)"
 
-#: app/templates/join.html:77 app/templates/setup.html:37
+#: app/templates/join.html:83 app/templates/setup.html:37
 msgid "How your name appears in the app"
 msgstr "Come appare il tuo nome nell'app"
 
-#: app/templates/join.html:90 app/templates/setup.html:50
+#: app/templates/join.html:96 app/templates/setup.html:50
 msgid "Confirm Password"
 msgstr "Conferma password"
 
-#: app/templates/join.html:101
+#: app/templates/join.html:107
 msgid "Create Account and Join"
 msgstr ""
 

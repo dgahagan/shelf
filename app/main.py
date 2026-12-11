@@ -3,6 +3,7 @@ import hashlib
 import ipaddress
 import json
 import logging
+import math
 import os
 import re
 import time
@@ -478,9 +479,82 @@ def _network(ip: str) -> str:
 
 _SHARE_COVER_PATH = re.compile(r"/share/[^/]+/cover/\d+")
 
+# Reads a page repeats at a human pace: one per scan, one per Skip. Each row
+# draws on a bucket of its own at the same per-minute limit, so a scan session
+# cannot starve the rest of the UI and the UI cannot starve the scan. A row is
+# not an exemption: the limiter runs before auth, so an exempt path could be
+# looped at line rate by a client without a session, each request paying for
+# AuthMiddleware's session lookup. A bucket per row costs one dict key.
+# Matched with fullmatch on `request.url.path`, which holds no query string.
+PACED_READS = (
+    ("GET", re.compile(r"/api/audits/summary"), "audit-summary"),
+    ("GET", re.compile(r"/api/shelf-fill/summary"), "shelf-fill-summary"),
+    ("GET", re.compile(r"/api/covers/review/next"), "cover-review-skip"),
+)
+
+
+def _paced_row(method: str, path: str) -> str | None:
+    """The PACED_READS row name `method path` belongs to, else None."""
+    for row_method, pattern, name in PACED_READS:
+        if method == row_method and pattern.fullmatch(path):
+            return name
+    return None
+
+
+def _refusal(request: Request, retry_after: int, *, htmx: bool = True) -> Response:
+    """The limiter's 429, carrying `Retry-After` in every form.
+
+    An HTMX request gets no English text: an empty body and one
+    `shelfRefused` event the page formats in its own catalog's language.
+    The fixed `"target": "body"` makes htmx dispatch it on `document.body`,
+    so the toast still shows when another swap has removed the control that
+    sent the request. `htmx=False` (a bearer) always gets the plain body.
+    """
+    headers = {"Retry-After": str(retry_after)}
+    if htmx and request.headers.get("HX-Request") == "true":
+        headers["HX-Trigger"] = json.dumps(
+            {"shelfRefused": {"target": "body", "kind": "rate", "retry_after": retry_after}})
+        return Response(status_code=429, headers=headers)
+    return Response("Rate limit exceeded", status_code=429, headers=headers)
+
+
+def _guard_rate_limited(request: Request, response: Response, retry_after: int) -> Response:
+    """The fail-closed guard on a sign-in that came through a full bucket.
+
+    Invariant: nothing signs in through a full bucket, even when a route
+    forgets the `rate_limited` flag. Any status but 429 is discarded for the
+    plain refusal, its `Set-Cookie` with it. A route's own 429 page is kept,
+    minus every `Set-Cookie`: AuthMiddleware may have added a sliding session
+    refresh or a proxy CSRF top-up after the route returned (R7), and no
+    refusal sets an auth cookie. The refresh happens on the next request.
+    The kept page gets the limiter's `Retry-After`, so a route that forgets
+    the header still answers with the wait.
+    """
+    if response.status_code != 429:
+        return _refusal(request, retry_after)
+    del response.headers["set-cookie"]
+    response.headers["Retry-After"] = str(retry_after)
+    return response
+
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
     """Simple in-memory per-IP rate limiter for API endpoints.
+
+    Buckets, checked in this order: sign-in (`login:<network>`, LOGIN_RPM),
+    a `/api/v1` bearer (`token:<hash>`, and the IP bucket must have room),
+    a PACED_READS row (`paced:<row>:<ip>`), and the general IP bucket. Each
+    holds `self.rpm` hits per sliding minute unless stated.
+
+    Every 429 it makes carries `Retry-After`: the whole seconds until the
+    bucket has room, rounded up (`_retry_after`). An HTMX request gets an
+    empty body and an `HX-Trigger` `shelfRefused` event the page renders in
+    its own language; any other caller gets the plain `Rate limit exceeded`.
+    A bearer refusal always has the plain body: its caller is a program.
+
+    A sign-in over its limit is not refused here. The middleware sets
+    `request.state.rate_limited` to the wait and calls the route, which
+    renders its own page at 429 (design §4); `_guard_rate_limited` turns
+    anything else the route answers into the plain refusal.
 
     Uses a bounded OrderedDict (max MAX_IPS entries) to prevent unbounded
     memory growth from rotating IPs or IPv6 address churn.
@@ -517,9 +591,15 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         # user out of signing in, and IPv6 hands each client a whole /64.
         # An invite POST can create an account, so it is a sign-in too.
         if request.method == "POST" and (path in ("/login", "/setup") or path.startswith("/join/")):
-            if not self._charge("login:" + _network(ip), now, self.LOGIN_RPM):
-                return Response("Rate limit exceeded", status_code=429)
-            return await call_next(request)
+            login_key = "login:" + _network(ip)
+            if self._charge(login_key, now, self.LOGIN_RPM):
+                return await call_next(request)
+            # A full bucket: the route renders its own page with the wait
+            # (design §4), reading `request.state.rate_limited`. Always a
+            # positive int here; a request under the limit has no flag.
+            retry_after = self._retry_after(login_key, now, self.LOGIN_RPM)
+            request.state.rate_limited = retry_after
+            return _guard_rate_limited(request, await call_next(request), retry_after)
 
         # A bearer on /api/v1 draws on its own bucket, so a dashboard behind
         # the browser's proxy starves itself, not the UI. A refused bearer is
@@ -527,16 +607,25 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         token_key = self._token_key(request, path)
         if token_key:
             if len(self._recent(ip, now)) >= self.rpm:
-                return Response("Rate limit exceeded", status_code=429)
+                # A bearer needs room in both buckets, so it waits for the later.
+                wait = max(self._retry_after(ip, now), self._retry_after(token_key, now))
+                return _refusal(request, wait, htmx=False)
             if not self._charge(token_key, now):
-                return Response("Rate limit exceeded", status_code=429)
+                return _refusal(request, self._retry_after(token_key, now), htmx=False)
             response = await call_next(request)
             if response.status_code == 401:
                 self._charge(ip, now)
             return response
 
+        row = _paced_row(request.method, path)
+        if row:
+            paced_key = f"paced:{row}:{ip}"
+            if not self._charge(paced_key, now):
+                return _refusal(request, self._retry_after(paced_key, now))
+            return await call_next(request)
+
         if not self._charge(ip, now):
-            return Response("Rate limit exceeded", status_code=429)
+            return _refusal(request, self._retry_after(ip, now))
         return await call_next(request)
 
     @staticmethod
@@ -559,6 +648,19 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     def _recent(self, key: str, now: float) -> list[float]:
         window = now - 60
         return [t for t in self._hits.get(key, []) if t > window]
+
+    def _retry_after(self, key: str, now: float, limit: int | None = None) -> int:
+        """Whole seconds until `key` has room for one more hit, rounded up.
+
+        Room frees when the hit at `hits[-limit]` leaves the 60 s window, so a
+        client that waits exactly this long is accepted. 1 for a bucket that
+        is not full; never above 60.
+        """
+        limit = self.rpm if limit is None else limit
+        hits = self._recent(key, now)
+        if len(hits) < limit:
+            return 1
+        return min(60, max(1, math.ceil(sorted(hits)[-limit] + 60 - now)))
 
     def _charge(self, key: str, now: float, limit: int | None = None) -> bool:
         """Record one hit on `key`; False (and nothing recorded) when it is full."""

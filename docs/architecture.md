@@ -56,9 +56,18 @@ nothing.
    `tests/test_body_limit_table.py` holds it to the routes in both directions,
    so an upload route without a row fails closed rather than unnoticed. Pure
    ASGI, like BasePathHeaders: it never buffers or reads the body itself and
-   never touches a response, so event streams pass unbuffered. It sits outside
-   RateLimit, so a refused body is charged to no bucket. An htmx request's
-   `413` carries an error toast.
+   never touches a response, so event streams pass unbuffered. **A declared
+   length over the ceiling is charged to no bucket:** BodyLimit sits outside
+   RateLimit and answers before any inner stage runs. **A chunked body may
+   already be charged:** the inner stages run first, and the body is counted
+   only when the route reads it, so RateLimit has charged the request by the
+   time the `413` goes out. An htmx request's `413` has an empty body and an
+   `HX-Trigger` `shelfRefused` event of kind `body`. The event carries
+   `limit_bytes`: an upload row's ceiling minus the multipart overhead, which
+   is the route's own cap and the figure the docs give, else the ceiling
+   itself (`body_limit.limit_for`). `static/js/app.js` turns it into a toast
+   in the page's own catalog language, "That is larger than the N MB limit".
+   Any other caller gets the plain-text `Request body too large`.
 2. **SecurityHeaders** — strict CSP (no `unsafe-inline`/`unsafe-eval`, no
    third-party origins), frame/denial headers, and HSTS only when
    `request.url.scheme` is `https`.
@@ -78,6 +87,44 @@ nothing.
    a raw token. Behind a trusted proxy the client IP is the one the
    outermost ProxyHeaders stage rewrote from `X-Forwarded-For`, so each real
    client gets its own bucket.
+   **Paced reads have their own bucket** (`PACED_READS`): `GET
+   /api/audits/summary`, `GET /api/shelf-fill/summary` and `GET
+   /api/covers/review/next` (Cover Review's Skip). A page repeats each of them
+   at a human pace, one per scan or one per Skip. Each row is its own bucket
+   per IP at 60 a minute, so a scan session cannot starve the rest of the UI,
+   and the UI cannot starve the scan. A row is not an exemption. The limiter
+   runs before Auth, so an exempt path could be looped at line rate by a
+   client without a session, and each request would pay for Auth's session
+   lookup. A bucket per row costs one dict key.
+   **Every `429` the limiter makes carries `Retry-After`:** the whole
+   seconds until the bucket has room, rounded up, never above 60. A bearer refusal waits for the later
+   of its token bucket and the IP bucket. An htmx request gets an empty body
+   and an `HX-Trigger` `shelfRefused` event of kind `rate`, with
+   `retry_after`. Any other caller, and every bearer, gets the plain-text
+   `Rate limit exceeded`. **The server sends what was refused, and the page
+   says it.** RateLimit and BodyLimit both sit outside Auth, which sets the
+   user's language, so neither stage can choose it. `static/js/app.js` words
+   the event from the page's own catalog ("Too many requests — try again in
+   N s"). Inside 3 seconds it drops a repeat of the same refusal: the same
+   deadline, within 2 seconds, for `rate`, and the same size cap for `body`.
+   A burst shows one toast, and a second bucket's different wait still shows
+   its own. The event's fixed `"target": "body"` makes htmx dispatch
+   it on `document.body`, so the toast still shows when a swap has removed
+   the control that sent the request.
+   **A sign-in over its limit is not refused by the limiter.** It sets
+   `request.state.rate_limited` to the wait and calls the route.
+   `/login`, `/setup` and `/join/…` check the flag before any bcrypt work,
+   and render their own page at `429` with `Retry-After`
+   (`auth_routes.rate_limited`). The sign-in form, the setup form and the
+   invite's signup and Accept forms come back with "Too many attempts — try
+   again in N s". An invite page with no form (invalid, already a member)
+   shows no wait, because waiting changes nothing. **The fail-closed guard**
+   (`_guard_rate_limited`) holds the invariant that nothing signs in
+   through a full bucket, even when a route forgets the flag: any answer but
+   `429` is replaced by the plain refusal, `Set-Cookie` included. A route's
+   own `429` page is kept, minus every `Set-Cookie`, because Auth may add a
+   sliding refresh or a proxy CSRF top-up after the route returns, and no
+   refusal sets an auth cookie.
 4. **Auth** — under `/api/v1/` a request carrying an `Authorization` header
    takes the **bearer branch** first: only `GET`/`HEAD` with a valid
    `Bearer` token passes (`api_tokens.resolve`), as its user capped at
@@ -3748,7 +3795,7 @@ Non-root container, HTTPS from first boot by default (`SHELF_TLS=off` hands TLS 
 (a fetch-metadata gate plus a double-submit token), a request-body cap at the edge,
 bcrypt with a constant-cost login path (an unknown username costs the same
 as a wrong password, so timing does not enumerate accounts), short-lived
-sliding JWTs, per-IP rate limiting (per-token on `/api/v1`, per-network on sign-in), encrypted secrets,
+sliding JWTs, per-IP rate limiting (per-token on `/api/v1`, per-network on sign-in, per-row on paced reads) with `Retry-After` on every refusal, encrypted secrets,
 write-only credential fields, allow-listed image hosts for cover downloads,
 `noindex` + unguessable tokens on share links and invite links, per-library
 roles checked against the membership on every request, and an item visibility

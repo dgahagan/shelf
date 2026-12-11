@@ -1,6 +1,7 @@
 """BodyLimitMiddleware refuses an oversized body with 413 before any stage reads it."""
 
 import asyncio
+import json
 
 import pytest
 
@@ -12,6 +13,17 @@ def _assert_413(resp):
     assert b"Request body too large" in resp.content
     assert resp.headers["x-content-type-options"] == "nosniff"
     assert resp.headers["cache-control"] == "no-store"
+
+
+def _assert_htmx_413(resp, limit_bytes):
+    """An htmx 413 carries the event and no English text (G145: pin the header)."""
+    assert resp.status_code == 413
+    assert resp.content == b""
+    assert resp.headers["content-length"] == "0"
+    assert resp.headers["x-content-type-options"] == "nosniff"
+    assert resp.headers["cache-control"] == "no-store"
+    assert json.loads(resp.headers["hx-trigger"]) == {
+        "shelfRefused": {"target": "body", "kind": "body", "limit_bytes": limit_bytes}}
 
 
 def test_an_anonymous_login_over_the_auth_ceiling_is_refused_unread(client, admin_user, monkeypatch):
@@ -62,12 +74,24 @@ def test_the_htmx_refusal_raises_a_toast(admin_client):
 
     big = b"x" * (DEFAULT_CEILING + 1)
     resp = admin_client.post("/api/items/bulk-update", content=big, headers={"HX-Request": "true"})
-    _assert_413(resp)
-    assert '"showToast"' in resp.headers["hx-trigger"]
-    assert '"type": "error"' in resp.headers["hx-trigger"]
+    _assert_htmx_413(resp, 6291456)
     plain = admin_client.post("/api/items/bulk-update", content=big)
     _assert_413(plain)
     assert "hx-trigger" not in plain.headers
+
+
+def test_an_htmx_cover_upload_reports_the_cover_cap_not_the_ceiling(editor_client, db):
+    from app.body_limit import ceiling_for
+    from app.services import covers
+    from tests.conftest import _insert_item
+
+    item_id = _insert_item(db, title="Too big")
+    db.commit()
+    path = f"/api/items/{item_id}/cover-upload"
+    resp = editor_client.post(
+        path, content=b"x" * (ceiling_for("POST", path) + 1), headers={"HX-Request": "true"})
+    _assert_htmx_413(resp, 10485760)
+    assert covers.MAX_COVER_SIZE == 10485760  # the figure the route's own refusal names
 
 
 def test_the_refusal_echoes_nothing_from_the_request(admin_client):
@@ -132,6 +156,25 @@ def test_a_chunked_body_stops_being_read_at_the_crossing_chunk():
     assert len(pulled) == AUTH_FORM_CEILING // len(chunk) + 1
     assert [m["type"] for m in sent] == ["http.response.start", "http.response.body"]
     assert sent[0]["status"] == 413
+
+
+def test_a_chunked_htmx_body_over_the_ceiling_carries_the_event():
+    from app.body_limit import AUTH_FORM_CEILING, DEFAULT_CEILING, BodyLimitMiddleware
+
+    chunks = [b"x" * MiB] * (DEFAULT_CEILING // MiB + 2)
+    scope = _scope("/api/items/bulk-update", headers=[(b"hx-request", b"true")])
+    sent, _ = _run(BodyLimitMiddleware(_reads_whole_body), scope, chunks)
+    assert [m["type"] for m in sent] == ["http.response.start", "http.response.body"]
+    assert sent[0]["status"] == 413
+    headers = dict(sent[0]["headers"])
+    assert json.loads(headers[b"hx-trigger"]) == {
+        "shelfRefused": {"target": "body", "kind": "body", "limit_bytes": DEFAULT_CEILING}}
+    assert headers[b"content-length"] == b"0"
+    assert sent[1]["body"] == b""
+    # The same stage at the auth ceiling, chunked: the event names that limit.
+    sent, _ = _run(BodyLimitMiddleware(_reads_whole_body), _scope(headers=[(b"hx-request", b"true")]),
+                   [b"x" * (64 * 1024)] * 3)
+    assert json.loads(dict(sent[0]["headers"])[b"hx-trigger"])["shelfRefused"]["limit_bytes"] == AUTH_FORM_CEILING
 
 
 def test_an_overflow_after_the_response_started_is_swallowed():
@@ -202,6 +245,19 @@ def test_the_default_and_auth_ceilings_resolve():
     assert body_limit.ceiling_for("POST", "/setup") == body_limit.AUTH_FORM_CEILING
     assert body_limit.ceiling_for("POST", "/join/some-invite-token") == body_limit.AUTH_FORM_CEILING
     assert body_limit.ceiling_for("GET", "/join/some-invite-token") == body_limit.DEFAULT_CEILING
+
+
+def test_limit_for_names_the_cap_the_user_can_act_on():
+    from app import body_limit
+    from app.services import covers
+
+    # A table row: its ceiling without the multipart overhead.
+    assert body_limit.limit_for("POST", "/api/items/1/cover-upload") == covers.MAX_COVER_SIZE
+    assert body_limit.limit_for("POST", "/api/items/1/cover-upload") == (
+        body_limit.ceiling_for("POST", "/api/items/1/cover-upload") - body_limit.MULTIPART_OVERHEAD)
+    # The default and /login add no overhead, so the limit is the ceiling.
+    assert body_limit.limit_for("POST", "/api/items/bulk-update") == body_limit.DEFAULT_CEILING
+    assert body_limit.limit_for("POST", "/login") == body_limit.AUTH_FORM_CEILING
 
 
 def test_a_chunked_login_form_over_the_ceiling_is_413_not_400(client, admin_user):

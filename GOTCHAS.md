@@ -6558,7 +6558,12 @@ python -m pytest tests/test_labels_page.py -q -k Continuation
   and its body is never claimed to render. Pin the visible channel in the
   route test: the inline error in a 200 body, or the exact `HX-Trigger` header
   on the 4xx. A test asserting a 4xx body's text passes over an invisible
-  refusal.
+  refusal. A refusal made **outside `AuthMiddleware`** (RateLimit's 429,
+  BodyLimit's 413) cannot know the user's language, so it sends no text: an
+  empty body and `HX-Trigger: {"shelfRefused": {"target": "body", "kind": …}}`,
+  which `static/js/app.js` words from the page's own catalog. Keep the fixed
+  `"target": "body"`: htmx dispatches `HX-Trigger` on the control that sent
+  the request, and a swap that removed it meanwhile swallows the event.
 - **Why:** htmx's default `responseHandling` maps `[45]..` to `swap: false`.
   The fragment is correct, the test reading it is green, and the user sees a
   click that did nothing. `HX-Trigger` is read before that rule is consulted,
@@ -6570,8 +6575,11 @@ python -m pytest tests/test_labels_page.py -q -k Continuation
   `tests/test_audits_routes.py` and `tests/test_audits_actions.py`. The rule
   was already stated in `app/routers/item_copies.py`'s `_refusal` docstring,
   where a plan author cannot be expected to find it.
-- **Verify:** no `beforeSwap`/`responseHandling` override exists, so the
-  default still applies —
+  `shelfRefused` and its `target`: plan `request-edge-limits` review codex-R1
+  (`070ae617`, `efa1580c`, 2026-12-10).
+- **Verify:** the only `beforeSwap` override is Shelf Fill's, scoped to its
+  summary (`static/js/shelf-fill.js`), and no `responseHandling` override
+  exists, so the default still applies elsewhere —
 
 ```bash
 grep -rn "responseHandling\|htmx:beforeSwap" static/js/ app/templates/ | grep -v vendor
@@ -8022,6 +8030,24 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   page. Revisit trigger: a retry line whose failed URL is not an asset of the
   page it names.
 - **Verify:** `grep -n "_RECORDER_ATTRS" tests/e2e/conftest.py`
+- **Status:** documented.
+
+## G225 — When a middleware lets a route render its own refusal
+
+- **Rule:** the middleware still owns the refusal. It flags the request
+  (`request.state.rate_limited`), calls the route, and checks the answer on
+  the way out: any status but the refusal's own is discarded for the plain
+  refusal, and the refusal page keeps no `Set-Cookie`. Each route checks the
+  flag as its first statement, before any credential work.
+- **Why:** a route that forgets the flag would sign someone in through a
+  full bucket, and nothing would error. `AuthMiddleware` also adds cookies
+  after the route returns (a sliding session refresh, a CSRF top-up), so a
+  correct 429 page can still carry one.
+- **Evidence:** plan `request-edge-limits` T3, `_guard_rate_limited` in
+  `app/main.py` (`4023e49f`, 2026-12-10); its mutations (guard removed, cookie
+  strip removed, each route's check removed) each turn
+  `tests/test_rate_limited_sign_in.py` red.
+- **Verify:** `grep -n "_guard_rate_limited" app/main.py` still matches.
 - **Status:** documented.
 
 ## Graveyard

@@ -43,6 +43,11 @@
 
         {% elif state == 'accept' %}
         <form method="POST" class="bg-shelf-card border border-shelf-border rounded-xl p-6 space-y-4 text-center" data-testid="join-accept-form">
+            {% if error == 'rate_limited' %}
+            <div class="bg-shelf-error/10 border border-shelf-error/30 text-shelf-error text-sm rounded-lg px-4 py-2" role="alert" data-testid="join-error">
+                {{ _('Too many attempts — try again in %(n)s s', n=retry_after) }}
+            </div>
+            {% endif %}
             <p class="text-shelf-text">{{ _('Signed in as %(name)s.', name=viewer.display_name) }}</p>
             <button type="submit" data-testid="join-accept"
                 class="w-full bg-shelf-accent hover:bg-shelf-accent2 text-white font-medium rounded-lg px-4 py-2 transition-colors">
@@ -58,6 +63,7 @@
                 {% elif error == 'password_short' %}{{ _('Password must be at least 8 characters') }}
                 {% elif error == 'password_mismatch' %}{{ _('Passwords do not match') }}
                 {% elif error == 'username_taken' %}{{ _('Username already exists') }}
+                {% elif error == 'rate_limited' %}{{ _('Too many attempts — try again in %(n)s s', n=retry_after) }}
                 {% endif %}
             </div>
             {% endif %}

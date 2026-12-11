@@ -192,7 +192,7 @@ a script that saves every cover in a large library should pace itself.
 | `403` | `feature_disabled` | The route's feature is off. A browser opening the address gets the "turned off" page instead |
 | `404` | `not_found` | No item has this id, it is in Trash, or (for a cover) it has no cover |
 | `422` | `invalid_parameter` | A query parameter is unknown, repeated or out of range |
-| `429` | — | Over the token's 60 requests a minute. The body is plain text |
+| `429` | — | Over the token's 60 requests a minute, or the sender's IP address is over its own limit. The body is the plain text `Rate limit exceeded`. The `Retry-After` header gives the wait in whole seconds |
 
 Every JSON error body also has `"ok": false` and a `message`.
 

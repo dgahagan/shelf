@@ -19,7 +19,13 @@ arithmetic is part of its contract (`app/main.py`, `app/body_limit.py`):
 - **The CSRF token check is skipped** (`_SKIP_CSRF_PREFIXES`); the
   fetch-metadata gate still refuses a cross-site `POST` before the route.
 - **Rate limit:** `GET` on the per-IP bucket; `POST` on the per-network
-  sign-in bucket it shares with `/login` and `/setup`.
+  sign-in bucket it shares with `/login` and `/setup`. A `POST` over that
+  limit reaches the route flagged (`auth_routes.rate_limited`), which then
+  renders the page `GET` would show, at 429 with `Retry-After`: the signup
+  and Accept forms carry the wait, the other states do not (waiting changes
+  nothing). It does no bcrypt and takes no write lock. The middleware's
+  guard turns any other answer, such as the proxy refusal's 403, into its
+  plain 429.
 - **Body ceiling:** a `POST` takes `AUTH_FORM_CEILING`.
 - **Through the trusted proxy** (proxy sign-in on, `auth.from_proxy_peer`),
   no account is ever created here: a header-signed-in user accepts as usual,
@@ -56,7 +62,7 @@ from app.auth import (
 )
 from app.database import get_db
 from app.household import MEMBER_TO_GATE
-from app.routers.auth_routes import _log_name, proxy_handled_page
+from app.routers.auth_routes import _log_name, proxy_handled_page, rate_limited
 from app.services import invites, membership
 
 logger = logging.getLogger(__name__)
@@ -68,21 +74,32 @@ _HEADERS = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex"}
 
 def _render(request: Request, state: str, *, status: int = 200, invite: dict | None = None,
             viewer: dict | None = None, error: str | None = None, username: str = "",
-            display_name: str = ""):
-    """The join page in one of its states: invalid, signup, accept, already."""
-    context = {"state": state, "error": error, "username": username, "display_name": display_name}
+            display_name: str = "", retry_after: int | None = None):
+    """The join page in one of its states: invalid, signup, accept, already.
+
+    With `retry_after` (a sign-in over its limit) the page answers 429 with
+    `Retry-After`, and the two states with a form show the wait (R10).
+    """
+    if retry_after:
+        status = 429
+        if state in ("signup", "accept"):
+            error = "rate_limited"
+    context = {"state": state, "error": error, "username": username, "display_name": display_name,
+               "retry_after": retry_after}
     if state != "invalid":
         context["invite"] = invite
         context["viewer"] = viewer
     resp = request.app.state.templates.TemplateResponse(request, "join.html", context, status_code=status)
     resp.headers.update(_HEADERS)
+    if retry_after:
+        resp.headers["Retry-After"] = str(retry_after)
     return resp
 
 
-def _invalid(request: Request):
+def _invalid(request: Request, retry_after: int | None = None):
     # The context names nothing request- or token-specific, so every invalid
     # answer renders the same bytes (D8).
-    return _render(request, "invalid", status=404)
+    return _render(request, "invalid", status=404, retry_after=retry_after)
 
 
 def _redirect_home():
@@ -135,22 +152,30 @@ def _already(invite: dict, user: dict) -> bool:
     return any(h["id"] == invite["household_id"] for h in user.get("households") or ())
 
 
-@router.get("/join/{token}")
-async def join_page(token: str, request: Request):
+def _page(request: Request, token: str, *, retry_after: int | None = None,
+          username: str = "", display_name: str = ""):
+    """The page for this token and viewer, chosen once for `GET` and for a
+    rate-limited `POST`: reads only, no bcrypt, no write lock."""
     if get_user_count() == 0:
-        return _invalid(request)
+        return _invalid(request, retry_after)
     invite = _peek(token)
     if invite is None:
-        return _invalid(request)
+        return _invalid(request, retry_after)
     identity = _session(request)
     user = identity.user
     if user is None:
         if identity.proxy_peer:
             return _proxy_refusal(request, identity)
-        return _render(request, "signup", invite=invite)
+        return _render(request, "signup", invite=invite, retry_after=retry_after,
+                       username=username, display_name=display_name)
     if _already(invite, user):
-        return _render(request, "already", invite=invite, viewer=user)
-    return _render(request, "accept", invite=invite, viewer=user)
+        return _render(request, "already", invite=invite, viewer=user, retry_after=retry_after)
+    return _render(request, "accept", invite=invite, viewer=user, retry_after=retry_after)
+
+
+@router.get("/join/{token}")
+async def join_page(token: str, request: Request):
+    return _page(request, token)
 
 
 @router.post("/join/{token}")
@@ -162,6 +187,12 @@ async def join(
     password: str = Form(""),
     password_confirm: str = Form(""),
 ):
+    wait = rate_limited(request)
+    if wait:
+        # First: the page GET shows, with the wait; the fields are kept, never used.
+        username = username.strip()
+        return _page(request, token, retry_after=wait, username=username,
+                     display_name=display_name.strip() or username)
     if get_user_count() == 0:
         return _invalid(request)
     # Peek first: an invalid token costs no bcrypt and no write lock.

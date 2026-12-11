@@ -47,6 +47,23 @@ def proxy_handled_page(request: Request, status_code: int):
         status_code=status_code)
 
 
+def rate_limited(request: Request) -> int | None:
+    """The seconds to wait when this sign-in came through a full bucket, else None.
+
+    `RateLimitMiddleware` sets `request.state.rate_limited` on a `POST` to
+    `/login`, `/setup` or `/join/…` over the limit, then calls the route. The
+    route checks it before any user lookup or bcrypt work and renders its own
+    page at 429 with `Retry-After`. A route that forgets is still refused by
+    the middleware's guard; this keeps the form and says how long to wait.
+    """
+    return getattr(request.state, "rate_limited", None)
+
+
+def _rate_limited_error(n: int) -> str:
+    # Translated at call time (G154); gettext takes no format keywords.
+    return i18n.gettext("Too many attempts — try again in %(n)s s") % {"n": n}
+
+
 @router.get("/login")
 async def login_page(request: Request):
     user = getattr(request.state, "user", None)
@@ -71,6 +88,16 @@ def _log_name(username: str) -> str:
 
 @router.post("/login")
 async def login(request: Request, username: str = Form(...), password: str = Form(...)):
+    wait = rate_limited(request)
+    if wait:
+        # First, above the proxy early-out: no lookup, no bcrypt (design §4).
+        if _from_proxy(request):
+            response = proxy_handled_page(request, 429)
+        else:
+            response = request.app.state.templates.TemplateResponse(
+                request, "login.html", {"error": _rate_limited_error(wait)}, status_code=429)
+        response.headers["Retry-After"] = str(wait)
+        return response
     if _from_proxy(request):
         # Before the user lookup and the bcrypt work.
         return proxy_handled_page(request, 403)
@@ -124,17 +151,21 @@ async def logout(request: Request):
 
 
 def _setup_page(request: Request, error: str | None, profile: str = "standard",
-                library_name: str = ""):
+                library_name: str = "", retry_after: int | None = None):
     """Render the setup form, keeping the submitted profile selected.
 
     The profile list comes from the route context, not a Jinja global (G92).
+    With `retry_after` the page answers 429 with `Retry-After`; else 200.
     """
-    return request.app.state.templates.TemplateResponse(request, "setup.html", {
+    response = request.app.state.templates.TemplateResponse(request, "setup.html", {
         "error": error,
         "profiles": features.profile_choices(),
         "selected_profile": profile if profile in features.PROFILES else "standard",
         "library_name": library_name,
-    })
+    }, status_code=429 if retry_after else 200)
+    if retry_after:
+        response.headers["Retry-After"] = str(retry_after)
+    return response
 
 
 
@@ -160,6 +191,11 @@ async def setup(
 ):
     if get_user_count() > 0:
         return RedirectResponse(url="/login", status_code=303)
+    wait = rate_limited(request)
+    if wait:
+        # After the configured-server check (R8), before the bcrypt work.
+        return _setup_page(request, _rate_limited_error(wait), profile,
+                           library_name.strip()[:100], retry_after=wait)
 
     username = username.strip()
     display_name = display_name.strip() or username

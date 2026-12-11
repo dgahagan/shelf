@@ -598,20 +598,31 @@ accepts a change, or any `/api/` call, only from its own pages. Usual causes:
 
 The request was bigger than Shelf accepts for that page: 500 MB for a database
 restore or archive import, 300 MB for one Photo Intake, 50 MB for a CSV
-import, 10 MB for a cover image, and much less for everything else. Check the
-file you chose. If an upload under those sizes fails, a reverse proxy in front
+import, 10 MB for a cover image, and much less for everything else. In the
+page, the refusal shows as a toast that names the limit: *"That is larger
+than the N MB limit"*. A script, or a reverse proxy that refuses first, shows
+the plain text in the heading instead. Check the file you chose. If an upload under those sizes fails, a reverse proxy in front
 of Shelf is probably applying a smaller limit of its own; see
 [HTTPS and reverse proxies](https-and-reverse-proxy.md#2-reverse-proxy-with-a-real-certificate).
 
 ## Rate-limited (HTTP 429) in the UI
 
-This one is Shelf's own inbound limit, not a provider's. Per-IP limits
-protect `/api/`, `/share/` and the `/login` and `/setup` pages. Signing in
-(and the first-run setup form) has its own, stricter limit of 10 attempts a
-minute per network — per address on IPv4, per /64 on IPv6 — so browsing never
-uses it up. A request to `/api/v1/`
-with an API token counts against that token's own limit instead (60 a
-minute), so a dashboard that polls too fast slows only itself. Behind a reverse proxy,
+This one is Shelf's own inbound limit, not a provider's. In a page it shows
+as a toast, *"Too many requests — try again in N s"*. On the sign-in, setup
+and invite pages the form comes back with *"Too many attempts — try again in
+N s"*. Wait that long and try again. Every refusal also carries a
+`Retry-After` header with the wait in seconds.
+
+Per-IP limits of 60 requests a minute protect `/api/`, `/share/`, `/join/`
+and the `/login` and `/setup` pages. Signing in (the sign-in form, the
+first-run setup form and an invite's signup or Accept) has its own, stricter
+limit of 10 attempts a minute per network — per address on IPv4, per /64 on
+IPv6 — so browsing never uses it up. Three reads that a page repeats as you
+work each have their own limit of 60 a minute, so a long session cannot use
+up the rest of the UI: the audit summary, the Shelf Fill summary and Cover
+Review's **Skip**. A request to `/api/v1/` with an API token counts against
+that token's own limit instead (60 a minute), so a dashboard that polls too
+fast slows only itself. Behind a reverse proxy,
 every client looks like the proxy's IP and shares one bucket unless
 `SHELF_TRUST_PROXY` names that proxy's address. The legacy value `1` means
 `127.0.0.1`, so it has the same effect when the proxy is on another machine or
