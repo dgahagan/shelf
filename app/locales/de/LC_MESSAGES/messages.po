@@ -89,7 +89,7 @@ msgid "Language"
 msgstr "Sprache"
 
 #: app/browse_columns.py:74 app/templates/intake.html:233
-#: app/templates/stats_wrapup.html:40
+#: app/templates/stats_wrapup.html:41
 msgid "Added"
 msgstr "Hinzugefügt"
 
@@ -222,6 +222,7 @@ msgid "Paused"
 msgstr ""
 
 #: app/config.py:80 app/config.py:93
+#: app/templates/fragments/wrapup_closer_look.html:32
 msgid "Did not finish"
 msgstr ""
 
@@ -285,7 +286,7 @@ msgstr "Geplant"
 msgid "In progress"
 msgstr "In Arbeit"
 
-#: app/config.py:92 app/templates/stats_wrapup.html:36
+#: app/config.py:92 app/templates/stats_wrapup.html:37
 msgid "Finished"
 msgstr "Fertig"
 
@@ -794,8 +795,8 @@ msgstr "%(feature)s ist in diesem Shelf ausgeschaltet."
 #: app/routers/items_reads.py:183 app/routers/items_reads.py:192
 #: app/routers/journal.py:146 app/routers/journal.py:171
 #: app/routers/journal.py:210 app/routers/journal.py:234
-#: app/routers/share.py:50 app/routers/up_next.py:118
-#: app/routers/up_next.py:139
+#: app/routers/share.py:50 app/routers/up_next.py:119
+#: app/routers/up_next.py:140
 msgid "Not found"
 msgstr "Nicht gefunden"
 
@@ -823,6 +824,7 @@ msgid "Stats"
 msgstr "Statistik"
 
 #: app/nav.py:56 app/templates/fragments/journal_timeline.html:132
+#: app/templates/fragments/wrapup_closer_look.html:67
 #: app/templates/journal.html:2 app/templates/journal.html:10
 msgid "Journal"
 msgstr ""
@@ -1767,67 +1769,67 @@ msgstr ""
 msgid "Discogs did not return a concrete release"
 msgstr ""
 
-#: app/routers/pages.py:531
+#: app/routers/pages.py:535
 msgctxt "month abbreviation"
 msgid "Jan"
 msgstr ""
 
-#: app/routers/pages.py:532
+#: app/routers/pages.py:536
 msgctxt "month abbreviation"
 msgid "Feb"
 msgstr ""
 
-#: app/routers/pages.py:533
+#: app/routers/pages.py:537
 msgctxt "month abbreviation"
 msgid "Mar"
 msgstr ""
 
-#: app/routers/pages.py:534
+#: app/routers/pages.py:538
 msgctxt "month abbreviation"
 msgid "Apr"
 msgstr ""
 
-#: app/routers/pages.py:535
+#: app/routers/pages.py:539
 msgctxt "month abbreviation"
 msgid "May"
 msgstr ""
 
-#: app/routers/pages.py:536
+#: app/routers/pages.py:540
 msgctxt "month abbreviation"
 msgid "Jun"
 msgstr ""
 
-#: app/routers/pages.py:537
+#: app/routers/pages.py:541
 msgctxt "month abbreviation"
 msgid "Jul"
 msgstr ""
 
-#: app/routers/pages.py:538
+#: app/routers/pages.py:542
 msgctxt "month abbreviation"
 msgid "Aug"
 msgstr ""
 
-#: app/routers/pages.py:539
+#: app/routers/pages.py:543
 msgctxt "month abbreviation"
 msgid "Sep"
 msgstr ""
 
-#: app/routers/pages.py:540
+#: app/routers/pages.py:544
 msgctxt "month abbreviation"
 msgid "Oct"
 msgstr ""
 
-#: app/routers/pages.py:541
+#: app/routers/pages.py:545
 msgctxt "month abbreviation"
 msgid "Nov"
 msgstr ""
 
-#: app/routers/pages.py:542
+#: app/routers/pages.py:546
 msgctxt "month abbreviation"
 msgid "Dec"
 msgstr ""
 
-#: app/routers/pages.py:677
+#: app/routers/pages.py:681
 msgid "No books finished in the last 12 months"
 msgstr ""
 
@@ -3527,51 +3529,51 @@ msgstr ""
 msgid "The model returned an unreadable response — try a different model"
 msgstr ""
 
-#: app/services/wrapups.py:36
+#: app/services/wrapups.py:43
 msgid "January"
 msgstr "Januar"
 
-#: app/services/wrapups.py:36
+#: app/services/wrapups.py:43
 msgid "February"
 msgstr "Februar"
 
-#: app/services/wrapups.py:36
+#: app/services/wrapups.py:43
 msgid "March"
 msgstr "März"
 
-#: app/services/wrapups.py:36
+#: app/services/wrapups.py:43
 msgid "April"
 msgstr "April"
 
-#: app/services/wrapups.py:36
+#: app/services/wrapups.py:43
 msgid "May"
 msgstr "Mai"
 
-#: app/services/wrapups.py:36
+#: app/services/wrapups.py:43
 msgid "June"
 msgstr "Juni"
 
-#: app/services/wrapups.py:37
+#: app/services/wrapups.py:44
 msgid "July"
 msgstr "Juli"
 
-#: app/services/wrapups.py:37
+#: app/services/wrapups.py:44
 msgid "August"
 msgstr "August"
 
-#: app/services/wrapups.py:37
+#: app/services/wrapups.py:44
 msgid "September"
 msgstr "September"
 
-#: app/services/wrapups.py:37
+#: app/services/wrapups.py:44
 msgid "October"
 msgstr "Oktober"
 
-#: app/services/wrapups.py:37
+#: app/services/wrapups.py:44
 msgid "November"
 msgstr "November"
 
-#: app/services/wrapups.py:37
+#: app/services/wrapups.py:44
 msgid "December"
 msgstr "Dezember"
 
@@ -4678,7 +4680,9 @@ msgstr "Reihen, Lücken und Vollständigkeit auf einen Blick."
 msgid "Open the deeper collection dashboard and charts."
 msgstr "Ausführliche Auswertungen und Diagramme zur Sammlung."
 
-#: app/templates/fragments/reading_goal.html:30 app/templates/home.html:125
+#: app/templates/fragments/reading_goal.html:30
+#: app/templates/fragments/wrapup_closer_look.html:21
+#: app/templates/home.html:125
 #, python-format
 msgid "%(count)s of %(num)s book in %(year)s"
 msgid_plural "%(count)s of %(num)s books in %(year)s"
@@ -4686,11 +4690,15 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: app/templates/fragments/reading_goal.html:20
-#: app/templates/fragments/reading_goal.html:35 app/templates/home.html:129
+#: app/templates/fragments/reading_goal.html:35
+#: app/templates/fragments/wrapup_closer_look.html:20
+#: app/templates/home.html:129
 msgid "Reading goal"
 msgstr ""
 
-#: app/templates/fragments/reading_goal.html:33 app/templates/home.html:131
+#: app/templates/fragments/reading_goal.html:33
+#: app/templates/fragments/wrapup_closer_look.html:21
+#: app/templates/home.html:131
 msgid "Goal reached"
 msgstr ""
 
@@ -6459,7 +6467,7 @@ msgstr "%(year)s in Büchern"
 msgid "Wrap-up"
 msgstr "Rückblick"
 
-#: app/templates/stats.html:24 app/templates/stats_wrapup.html:64
+#: app/templates/stats.html:24 app/templates/stats_wrapup.html:67
 #, python-format
 msgid "Finished in %(period)s"
 msgstr "Beendet im Zeitraum %(period)s"
@@ -6550,37 +6558,37 @@ msgstr "Anzeigen"
 msgid "Nothing was finished or added in %(period)s."
 msgstr "Im Zeitraum %(period)s wurde nichts beendet oder hinzugefügt."
 
-#: app/templates/stats_wrapup.html:45
+#: app/templates/stats_wrapup.html:46
 msgid "Top author"
 msgstr "Häufigster Autor"
 
-#: app/templates/stats_wrapup.html:54
+#: app/templates/stats_wrapup.html:55
 #, python-format
 msgid "Wrap-up image for %(period)s"
 msgstr "Rückblick-Bild für %(period)s"
 
-#: app/templates/stats_wrapup.html:55
+#: app/templates/stats_wrapup.html:56
 msgid "Drawing…"
 msgstr "Wird gezeichnet …"
 
-#: app/templates/stats_wrapup.html:57
+#: app/templates/stats_wrapup.html:58
 msgid "Download image"
 msgstr "Bild herunterladen"
 
-#: app/templates/stats_wrapup.html:58
+#: app/templates/stats_wrapup.html:59
 msgid "Share"
 msgstr "Teilen"
 
-#: app/templates/stats_wrapup.html:60
+#: app/templates/stats_wrapup.html:61
 msgid "Drawn in your browser. Nothing is stored or published."
 msgstr "In deinem Browser gezeichnet. Nichts wird gespeichert oder veröffentlicht."
 
-#: app/templates/stats_wrapup.html:64
+#: app/templates/stats_wrapup.html:67
 #, python-format
 msgid "Added in %(period)s"
 msgstr "Hinzugefügt im Zeitraum %(period)s"
 
-#: app/templates/stats_wrapup.html:64
+#: app/templates/stats_wrapup.html:67
 #, python-format
 msgid "latest %(shown)s of %(total)s"
 msgstr "die neuesten %(shown)s von %(total)s"
@@ -7390,6 +7398,7 @@ msgid "No entries yet"
 msgstr ""
 
 #: app/templates/fragments/journal_timeline.html:90
+#: app/templates/fragments/wrapup_closer_look.html:68
 #, python-format
 msgid "%(num)d entry"
 msgid_plural "%(num)d entries"
@@ -8618,6 +8627,54 @@ msgstr ""
 #: app/templates/fragments/up_next_list.html:61
 msgid "Nothing is queued. Open a book, film or game and choose Add to Up Next."
 msgstr ""
+
+#: app/templates/fragments/wrapup_closer_look.html:15
+msgid "A closer look"
+msgstr ""
+
+#: app/templates/fragments/wrapup_closer_look.html:16
+msgid "Only you see this. It is not in the image."
+msgstr ""
+
+#: app/templates/fragments/wrapup_closer_look.html:26
+msgid "Finished again"
+msgstr ""
+
+#: app/templates/fragments/wrapup_closer_look.html:27
+#, python-format
+msgid "%(num)s of these you had finished before"
+msgstr ""
+
+#: app/templates/fragments/wrapup_closer_look.html:38
+msgid "Top rated"
+msgstr ""
+
+#: app/templates/fragments/wrapup_closer_look.html:42
+#, python-format
+msgid "%(stars)s of 5 stars"
+msgstr ""
+
+#: app/templates/fragments/wrapup_closer_look.html:50
+msgid "Longest and shortest book"
+msgstr ""
+
+#: app/templates/fragments/wrapup_closer_look.html:52
+#, python-format
+msgid "%(num)s page"
+msgid_plural "%(num)s pages"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/templates/fragments/wrapup_closer_look.html:58
+msgid "Books per month"
+msgstr ""
+
+#: app/templates/fragments/wrapup_closer_look.html:61
+#, python-format
+msgid "%(num)s book has no month, so it is not in the chart."
+msgid_plural "%(num)s books have no month, so they are not in the chart."
+msgstr[0] ""
+msgstr[1] ""
 
 #: app/templates/fragments/settings/buy_links.html:9
 msgid "These links pay you, through your own affiliate accounts. Shelf earns nothing. A Bookshop.org link without an ISBN is a plain search and pays nobody."

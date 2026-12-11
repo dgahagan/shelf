@@ -1,7 +1,14 @@
 """Tests for app/services/wrapups.py — period parsing and period summaries."""
+from dataclasses import fields as _dc_fields
 from datetime import date
 
+import pytest
+
+from app.database import get_db as _get_db
+from app.services import finishes as _finishes
+from app.services import journal as _journal
 from app.services import reading
+from app.services.wrapups import CloserLook, closer_look
 from app.services.wrapups import Period, earliest_year, latest_period, parse_period, summarize
 from tests.conftest import _insert_item
 
@@ -351,3 +358,197 @@ class TestEarliestYear:
         assert earliest_year(db, date(2026, 3, 15)) == 2025
         reading.add_read(db, reader["id"], item_id, None, "2019-06-01")
         assert earliest_year(db, date(2026, 3, 15)) == 2019
+
+    @pytest.mark.parametrize("outcome", ["finished", "dnf"])
+    @pytest.mark.parametrize("bad", [" c. 1999-01-02", " 1999-01-02", "n.d."])
+    def test_a_date_that_names_no_year_is_skipped(self, reader, db, bad, outcome):
+        """An imported archive can hold one. It must not hide the real years."""
+        _insert_item(db, title="Old", isbn=None, created_at="2022-02-02 00:00:00")
+        item = _insert_item(db, title="Odd", isbn=None, created_at="2026-01-01 00:00:00")
+        db.execute("INSERT INTO user_reads (user_id, item_id, ended_at, outcome) "
+                   "VALUES (?, ?, ?, ?)", (reader["id"], item, bad, outcome))
+        _insert_item(db, title="Odd added", isbn=None, created_at=bad)
+        db.commit()
+        assert earliest_year(db, date(2026, 3, 15)) == 2022
+
+
+# --- the closer look ----------------------------------------------------------------------
+#
+# Keys are fixed past periods that nothing compares with today (G227). A fact
+# is shown only when it has data, so most tests read which fields are set.
+
+_YEAR = Period(kind="year", key="2025", label="2025")
+_MONTH = Period(kind="month", key="2025-03", label="March 2025")
+
+
+def _set_fields(look) -> set[str]:
+    """The names of the fields of `look` that hold something."""
+    return {f.name for f in _dc_fields(CloserLook) if getattr(look, f.name)}
+
+
+def _finish(db, title, ended, **kw):
+    item = _insert_item(db, title=title, isbn=None, reading_status="read",
+                        date_finished=ended, **kw)
+    db.commit()
+    return item
+
+
+def _raw_read(db, item_id, user_id, ended, outcome="finished"):
+    read_id = db.execute(
+        "INSERT INTO user_reads (user_id, item_id, ended_at, outcome) VALUES (?, ?, ?, ?) "
+        "RETURNING id", (user_id, item_id, ended, outcome)).fetchone()[0]
+    db.commit()
+    return read_id
+
+
+def _goal(db, user_id, year, value, library=1):
+    db.execute("INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, ?)",
+               (user_id, f"reading_goal.{library}.{year}", str(value)))
+    db.commit()
+
+
+def _entry_on(db, read_id, entered_on, kind="note", body="text"):
+    db.execute("INSERT INTO reading_entries (read_id, entered_on, kind, body) VALUES (?, ?, ?, ?)",
+               (read_id, entered_on, kind, body))
+    db.commit()
+
+
+def _look(db, period=_YEAR, with_journal=True):
+    return closer_look(db, period, with_journal=with_journal)
+
+
+class TestCloserLook:
+    def test_nothing_to_say_is_none_for_a_month_and_for_a_year(self, reader, db):
+        assert _look(db, _MONTH) is None
+        assert _look(db, _YEAR) is None
+        # An addition is not a fact of the closer look.
+        _insert_item(db, title="Added", isbn=None, created_at="2025-03-02 00:00:00")
+        db.commit()
+        assert _look(db, _MONTH) is None
+        assert _look(db, _YEAR) is None
+
+    def test_a_goal_alone_shows_at_zero_finishes(self, reader, db):
+        _goal(db, reader["id"], 2025, 12)
+        look = _look(db)
+        assert _set_fields(look) == {"goal"}
+        assert look.goal["goal"] == 12 and look.goal["count"] == 0
+        assert not look.goal["reached"]
+        assert look.months is None and look.no_month == 0
+
+    def test_a_reached_goal_and_an_unreached_one(self, reader, db):
+        _finish(db, "One", "2025-01-10")
+        _finish(db, "Two", "2025-02-10")
+        _goal(db, reader["id"], 2025, 2)
+        assert _look(db).goal["reached"] is True
+        db.execute("UPDATE user_settings SET value = '3'")
+        db.commit()
+        goal = _look(db).goal
+        assert goal["reached"] is False and goal["count"] == 2
+
+    def test_a_goal_is_for_a_year_period_only(self, reader, db):
+        _goal(db, reader["id"], 2025, 12)
+        assert _look(db, _MONTH) is None
+
+    def test_another_years_and_another_librarys_goal_do_not_show(self, reader, db):
+        _goal(db, reader["id"], 2024, 5)
+        _goal(db, reader["id"], 2025, 9, library=2)
+        assert _look(db) is None
+
+    def test_a_stop_alone(self, reader, db):
+        item = _insert_item(db, title="Stopped", isbn=None)
+        db.commit()
+        _raw_read(db, item, reader["id"], "2025-03-04", outcome="dnf")
+        for period in (_MONTH, _YEAR):
+            look = _look(db, period)
+            assert _set_fields(look) == {"stopped"} and look.stopped == 1
+
+    def test_a_re_read_alone_in_a_month(self, reader, db):
+        item = _finish(db, "Again", "2025-03-04")
+        _raw_read(db, item, reader["id"], "2025-03-20")
+        look = _look(db, _MONTH)
+        assert _set_fields(look) == {"again"} and look.again == 1
+
+    def test_a_year_with_a_finish_gets_its_months(self, reader, db):
+        _finish(db, "One", "2025-03-04")
+        look = _look(db)
+        assert _set_fields(look) == {"months"}
+        assert look.months == [0, 0, 1] + [0] * 9 and look.no_month == 0
+
+    def test_a_rating_alone(self, reader, db):
+        _finish(db, "Loved", "2025-03-04", rating=9)
+        look = _look(db, _MONTH)
+        assert _set_fields(look) == {"rated"}
+        assert [(r["title"], r["rating"]) for r in look.rated] == [("Loved", 9)]
+
+    def test_lengths_alone(self, reader, db):
+        _finish(db, "Long", "2025-03-04", page_count=700)
+        _finish(db, "Short", "2025-03-05", page_count=90)
+        look = _look(db, _MONTH)
+        assert _set_fields(look) == {"lengths"}
+        assert (look.lengths[0]["title"], look.lengths[1]["title"]) == ("Long", "Short")
+
+    def test_a_journal_entry_alone_in_a_month_and_in_a_year(self, reader, db):
+        item = _insert_item(db, title="Journalled", isbn=None)
+        db.commit()
+        read = _raw_read(db, item, reader["id"], None, outcome=None)
+        _entry_on(db, read, "2025-03-04", kind="quote", body="a line")
+        for period in (_MONTH, _YEAR):
+            look = _look(db, period)
+            assert _set_fields(look) == {"journal"}
+            assert look.journal["count"] == 1
+            assert look.journal["quotes"][0]["body"] == "a line"
+
+    def test_the_journal_is_not_read_when_the_feature_is_off(self, reader, db, monkeypatch):
+        asked = []
+        real = _journal.in_period
+        monkeypatch.setattr(_journal, "in_period",
+                            lambda *a, **kw: asked.append(a) or real(*a, **kw))
+        item = _insert_item(db, title="Journalled", isbn=None)
+        db.commit()
+        _entry_on(db, _raw_read(db, item, reader["id"], None, outcome=None), "2025-03-04")
+        assert _look(db, _MONTH, with_journal=True).journal is not None
+        assert len(asked) == 1
+        assert _look(db, _MONTH, with_journal=False) is None
+        assert len(asked) == 1
+
+    def test_the_month_period_has_no_goal_and_no_months(self, reader, db):
+        _finish(db, "One", "2025-03-04", rating=9)
+        _goal(db, reader["id"], 2025, 1)
+        look = _look(db, _MONTH)
+        assert look.goal is None and look.months is None and look.no_month == 0
+
+    def test_year_only_finishes_are_in_no_month(self, reader, db):
+        _finish(db, "Year only", "2025")
+        _finish(db, "No real month", "2025-00-15")
+        # Neither is in any month, so there is no chart and nothing to explain.
+        assert _look(db) is None
+        _goal(db, reader["id"], 2025, 5)
+        look = _look(db)
+        assert look.goal["count"] == 2
+        assert look.months is None and look.no_month == 0
+        _finish(db, "March", "2025-03-04")
+        look = _look(db)
+        assert look.months == [0, 0, 1] + [0] * 9
+        assert look.no_month == 2
+
+    def test_the_months_and_the_rest_add_up_to_the_year(self, reader, db):
+        for n, ended in enumerate(("2025-01-02", "2025-01-30", "2025-12-31", "2025", "2025-00-01")):
+            _finish(db, f"Book {n}", ended)
+        look = _look(db)
+        with _get_db() as fresh:
+            assert sum(look.months) + look.no_month == _finishes.books_in_year(fresh, 2025)
+        assert (sum(look.months), look.no_month) == (3, 2)
+
+    def test_a_film_is_in_neither_the_months_nor_the_count(self, reader, db):
+        _finish(db, "Film", "2025-03-04", media_type="dvd")
+        assert _look(db) is None
+
+    def test_again_never_exceeds_the_finished_count(self, reader, db):
+        item = _finish(db, "Thrice", "2025-01-04")
+        _raw_read(db, item, reader["id"], "2025-02-04")
+        _raw_read(db, item, reader["id"], "2025-03-04")
+        _finish(db, "Once", "2025-03-05")
+        for period in (_MONTH, _YEAR):
+            summary = summarize(db, period)
+            assert _look(db, period).again <= summary.finished_total
+        assert _look(db, _YEAR).again == 2

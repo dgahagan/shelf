@@ -717,21 +717,34 @@ async def stats_wrapup(request: Request, period: str | None = None,
                        _=Depends(require_role("viewer")),
                        __=Depends(require_feature("stats"))):
     today = _today()
+    # Asked before the block: it may open a connection of its own (G112).
+    with_journal = features.feature_enabled("journal")
     with get_db() as db:
-        # One read snapshot, as on Stats: the counts and the tiles must agree.
+        # One read snapshot, as on Stats: the counts, the tiles and the closer
+        # look must agree (G228).
         db.execute("BEGIN")
         # No `period` at all (the link from Stats) opens on the newest month with
         # content; a supplied but bad one still falls back to the current month.
         chosen = (wrapups.latest_period(db, today) if period is None
                   else wrapups.parse_period(period, today))
         summary = wrapups.summarize(db, chosen)
-        first_year = wrapups.earliest_year(db, today)
+        closer = wrapups.closer_look(db, chosen, with_journal=with_journal)
+        first_year = wrapups.earliest_year(db, today, with_journal=with_journal)
+
+    chart_months = None
+    if closer and closer.months:
+        from app.services import charts
+        # Fixed month names and counts: no user text reaches the SVG (G58).
+        chart_months = charts.column_chart(
+            [(_month_abbr(n), count) for n, count in enumerate(closer.months, 1)])
     return request.app.state.templates.TemplateResponse(
         request,
         "stats_wrapup.html",
         {
             "period": chosen,
             "summary": summary,
+            "closer": closer,
+            "chart_months": chart_months,
             "period_options": wrapups.period_options(today, first_year),
         },
     )

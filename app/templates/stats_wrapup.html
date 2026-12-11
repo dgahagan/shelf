@@ -24,6 +24,7 @@
     <div class="bg-shelf-card border border-shelf-border rounded-lg p-8 text-center" data-testid="wrapup-empty">
         <p class="text-shelf-muted">{{ _('Nothing was finished or added in %(period)s.', period=period.label) }}</p>
     </div>
+    {% include "fragments/wrapup_closer_look.html" %}
     {% else %}
     <div id="wrapup-data" class="bg-shelf-card border border-shelf-border rounded-lg p-5 mb-6" data-testid="wrapup-data"
          data-period="{{ period.key }}" data-label="{{ period.label }}" data-showing="{{ summary.showing }}"
@@ -60,6 +61,8 @@
         <p class="text-xs text-shelf-muted">{{ _('Drawn in your browser. Nothing is stored or published.') }}</p>
     </div>
 
+    {% include "fragments/wrapup_closer_look.html" %}
+
     {% set tile_total = summary.finished_items if summary.showing == 'finished' else summary.added_total %}
     <h2 class="text-lg font-semibold mb-3">{% if summary.showing == 'finished' %}{{ _('Finished in %(period)s', period=period.label) }}{% else %}{{ _('Added in %(period)s', period=period.label) }}{% endif %}{% if tile_total > summary.tiles|length %} <span class="text-sm text-shelf-muted font-normal" data-testid="wrapup-tiles-capped">{{ _('latest %(shown)s of %(total)s', shown=summary.tiles|length, total=tile_total) }}</span>{% endif %}</h2>
     <ul class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3" data-testid="wrapup-tiles">
@@ -73,7 +76,7 @@
                     <img src="{{ base_path }}/{{ tile.cover_path }}" alt="" class="w-full h-full object-cover" data-cover-shape="{{ cover_shape(tile.media_type) }}">
                     {% endif %}
                 </div>
-                <span class="block text-xs mt-1 line-clamp-2">{{ tile.title }}</span>
+                <span class="text-xs mt-1 wrap-anywhere line-clamp-2">{{ tile.title }}</span>
             </a>
         </li>
         {% endfor %}

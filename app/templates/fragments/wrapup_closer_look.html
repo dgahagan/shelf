@@ -1,0 +1,79 @@
+{# "A closer look" on the wrap-up: short facts for the signed-in reader only.
+   Expects `closer` (wrapups.CloserLook, or none: then nothing renders) and
+   `chart_months` (the month chart's SVG, or none).
+
+   Nothing here may reach the image, which is made to be sent to other people.
+   static/js/wrapup.js reads #wrapup-data and collects [data-wrapup-tile] from
+   the whole document. So this section stays outside #wrapup-data, and no
+   attribute in it starts with data-wrapup-. #}
+{% macro item_link(id, title) -%}
+<a href="{{ base_path }}/item/{{ id }}?from=stats" class="font-medium text-shelf-text hover:text-shelf-accent wrap-anywhere line-clamp-2">{{ title }}</a>
+{%- endmacro %}
+{% if closer %}
+<section data-testid="wrapup-closer" aria-labelledby="wrapup-closer-heading"
+         class="bg-shelf-card border border-shelf-border rounded-lg p-5 mt-6 mb-8">
+    <h2 id="wrapup-closer-heading" class="text-lg font-semibold">{{ _('A closer look') }}</h2>
+    <p class="text-sm text-shelf-muted mb-4">{{ _('Only you see this. It is not in the image.') }}</p>
+    <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5">
+        {% if closer.goal %}
+        <div class="min-w-0" data-testid="closer-goal">
+            <dt class="text-sm text-shelf-muted">{{ _('Reading goal') }}</dt>
+            <dd>{{ ngettext('%(count)s of %(num)s book in %(year)s', '%(count)s of %(num)s books in %(year)s', closer.goal.goal, count=closer.goal.count, year=closer.goal.year) }}{% if closer.goal.reached %} · {{ _('Goal reached') }}{% endif %}</dd>
+        </div>
+        {% endif %}
+        {% if closer.again %}
+        <div class="min-w-0" data-testid="closer-again">
+            <dt class="text-sm text-shelf-muted">{{ _('Finished again') }}</dt>
+            <dd>{{ _('%(num)s of these you had finished before', num=closer.again) }}</dd>
+        </div>
+        {% endif %}
+        {% if closer.stopped %}
+        <div class="min-w-0" data-testid="closer-stopped">
+            <dt class="text-sm text-shelf-muted">{{ _('Did not finish') }}</dt>
+            <dd>{{ closer.stopped }}</dd>
+        </div>
+        {% endif %}
+        {% if closer.rated %}
+        <div class="min-w-0" data-testid="closer-rated">
+            <dt class="text-sm text-shelf-muted">{{ _('Top rated') }}</dt>
+            <dd>
+                <ul class="space-y-1">
+                    {% for item in closer.rated %}
+                    <li class="flex items-baseline gap-2"><div class="min-w-0">{{ item_link(item.id, item.title) }}</div> <span class="shrink-0 text-sm text-shelf-muted">{{ _('%(stars)s of 5 stars', stars=stars_text(item.rating)) }}</span></li>
+                    {% endfor %}
+                </ul>
+            </dd>
+        </div>
+        {% endif %}
+        {% if closer.lengths %}
+        <div class="min-w-0" data-testid="closer-lengths">
+            <dt class="text-sm text-shelf-muted">{{ _('Longest and shortest book') }}</dt>
+            {% for item in closer.lengths %}
+            <dd class="flex items-baseline gap-2 mb-1"><div class="min-w-0">{{ item_link(item.id, item.title) }}</div> <span class="shrink-0 text-sm text-shelf-muted">{{ ngettext('%(num)s page', '%(num)s pages', item.page_count) }}</span></dd>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% if closer.months %}
+        <div class="min-w-0 sm:col-span-2" data-testid="closer-months">
+            <dt class="text-sm text-shelf-muted mb-1">{{ _('Books per month') }}</dt>
+            <dd class="max-w-xl">{{ chart_months|safe }}</dd>
+            {% if closer.no_month %}
+            <dd class="text-sm text-shelf-muted" data-testid="closer-no-month">{{ ngettext('%(num)s book has no month, so it is not in the chart.', '%(num)s books have no month, so they are not in the chart.', closer.no_month) }}</dd>
+            {% endif %}
+        </div>
+        {% endif %}
+        {% if closer.journal %}
+        <div class="min-w-0 sm:col-span-2" data-testid="closer-journal">
+            <dt class="text-sm text-shelf-muted">{{ _('Journal') }}</dt>
+            <dd><a href="{{ base_path }}/journal" class="text-shelf-accent hover:underline">{{ ngettext('%(num)d entry', '%(num)d entries', closer.journal.count) }}</a></dd>
+            {% for quote in closer.journal.quotes %}
+            <dd class="mt-3 border-l-2 border-shelf-border pl-3" data-testid="closer-quote">
+                <blockquote class="text-sm italic whitespace-pre-line wrap-anywhere line-clamp-4">{{ quote.body }}</blockquote>
+                <div class="mt-1 text-sm">{{ item_link(quote.item_id, quote.title) }}</div>
+            </dd>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </dl>
+</section>
+{% endif %}

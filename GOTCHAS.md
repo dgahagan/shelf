@@ -7660,6 +7660,14 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   apply to a word with no break points.
 - **Evidence:** households-borrow-requests diff review codex-B2 (2026-12-03).
   A valid 500-character note made a 390 px page scroll 5353 px. Fixed in `1ca57be2`.
+- **Clamping it (2026-12-11):** never put `block` beside `line-clamp-N`.
+  `line-clamp-N` sets `display: -webkit-box`, `.block` comes later in `app.css`
+  and wins, and the clamp silently does nothing. The wrap-up's cover titles had
+  this. Measure the rendered lines, not the class list, and assert the exact
+  number for a text that must fill the clamp. A clamped box hides its overflow,
+  so a width check, or `lines <= 4`, also passes when the text stops wrapping
+  and shows one cut line (`reading-life-recap` diff review codex M2):
+  `tests/e2e/test_wrapup.py::test_wrapup_closer_look_holds_its_width_with_unbroken_text`.
 - **Verify:** `grep -c wrap-anywhere app/templates/borrow_requests.html app/templates/borrowing.html`.
   `tests/e2e/test_borrow_requests.py::test_an_unbroken_500_character_note_and_reply_never_widen_the_page`.
 - **Status:** documented.
@@ -8154,6 +8162,27 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   diff review codex B2). When a plan adds a block to a page, check every page
   it lands on, not only the one the plan names.
 - **Verify:** `python -m pytest tests/test_stats_dashboard.py tests/test_up_next_routes.py -k OneSnapshot -q`
+- **Status:** documented.
+
+## G229 — When a page with a period picker gains a dated fact
+
+- **Rule:** check what sets the picker's first and last choice, as well as what
+  fills the chosen period. Widen the picker by the new source, behind the same
+  feature flag as the fact.
+- **Why:** the two are separate queries. A period older than every row the
+  picker knows renders correctly at its URL, but no choice in the menu leads
+  there, and the menu shows no selected entry. A test that opens the URL
+  directly passes.
+- **The minimum of a text date (2026-12-11):** test that the value starts with
+  four digits before `MIN` (`finishes.names_year`), because one imported
+  ` c. 1999` sorts first and hides every real year. Print the year back with
+  `{year:04d}`: an `int` drops the zero of `0999`, and the route refuses the
+  menu's own value (diff review codex B1, B2).
+- **Evidence:** `wrapups.earliest_year` read additions and finishes only, when
+  the closer look began to show stops and journal entries, which can be
+  backdated past both (plan `reading-life-recap`, plan review codex R1,
+  2026-12-11; fixed in `231179f5` and `20d11b75`).
+- **Verify:** `python -m pytest tests/test_wrapup_closer_look.py -k menu_reaches_back -q`
 - **Status:** documented.
 
 ## Graveyard

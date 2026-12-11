@@ -99,10 +99,12 @@ its home.
   set or clear the start or finish date shown under the buttons. A paused or
   stopped read never counts as finished in [Stats](stats-and-valuation.md),
   the wrap-ups or your reading goal. An earlier read you did finish still
-  counts. Neither state appears on Home's **In progress** or **Want to read,
-  watch or play** strips. A paused or stopped item can still be in your
-  [Up Next list](home.md#your-up-next-list), and then Home's **Up next** strip
-  shows it.
+  counts. Your own wrap-up shows the reads you stopped as [a separate
+  number](stats-and-valuation.md#a-closer-look). Neither state appears on
+  Home's **In progress** or **Want to read, watch or play** strips. A paused
+  or stopped item can still be in your [Up Next
+  list](home.md#your-up-next-list), and then Home's **Up next** strip shows
+  it.
   From any other state, set paused or did not finish with **Edit**, or for
   many items at once with Browse's
   [bulk edit](browse-and-search.md#bulk-editing).

@@ -489,6 +489,40 @@ def recent(db, *, kind: str | None, page: int, size: int = 30) -> tuple[list[dic
     return [_with_percent(r, r["page_count"], r["duration_mins"]) for r in rows[:size]], has_next
 
 
+def in_period(db, key: str, quotes: int = 2) -> dict:
+    """The scope user's entries dated in the period `key` (`YYYY` or `YYYY-MM`).
+
+    Returns `{"count": n, "quotes": [...]}`. `count` is every entry in the
+    period, progress-only ones included. `quotes` are the newest `quotes`
+    entries of kind `quote` with a body, in `ENTRY_ORDER`, each a dict of
+    `item_id`, `title` and `body`. Same joins as `recent`, so an entry on a
+    trashed or hidden item is in neither (G114).
+    """
+    joins = (
+        "FROM reading_entries_live e "
+        "JOIN user_reads_live r ON r.id = e.read_id "
+        "JOIN items_live i ON i.id = r.item_id "
+    )
+    dated = "substr(e.entered_on, 1, length(?)) = ?"
+    count = db.execute(f"SELECT COUNT(*) AS c {joins}WHERE {dated}", (key, key)).fetchone()["c"]
+    rows = db.execute(
+        f"SELECT r.item_id AS item_id, i.title AS title, e.body AS body {joins}"
+        f"WHERE {dated} AND e.kind = 'quote' AND e.body IS NOT NULL "
+        f"ORDER BY {_order('e')} LIMIT ?",
+        (key, key, quotes),
+    ).fetchall()
+    return {"count": count, "quotes": [dict(row) for row in rows]}
+
+
+def first_entry_year(db) -> str | None:
+    """The first year with a journal entry of the scope user, or None."""
+    return db.execute(
+        "SELECT MIN(substr(e.entered_on, 1, 4)) AS y FROM reading_entries_live e "
+        "JOIN user_reads_live r ON r.id = e.read_id "
+        "JOIN items_live i ON i.id = r.item_id"
+    ).fetchone()["y"]
+
+
 def latest_progress(db, item_ids) -> dict[int, dict]:
     """Per item, the scope user's newest entry (`ENTRY_ORDER`) that has a
     progress value, on that item's **open** read: `{item_id: {entered_on,

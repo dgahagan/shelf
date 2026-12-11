@@ -12,6 +12,13 @@ app/routers/pages.py:
   over the period's finished items, or over the period's additions when
   nothing was finished.
 
+**The closer look** (`closer_look`) is a section of the page for the signed-in
+reader only: their goal, re-reads, stops, top-rated and longest/shortest books,
+books per month and journal. Its sources are `finishes`, `reading_goals` and
+`journal`. Nothing in `CloserLook` may reach the image, which is made to be
+sent to other people (design plan § 2): `summarize` and `Summary` do not carry
+it, and the markup built from it holds no `data-wrapup-*` attribute.
+
 Every query here reads `items_live`, never `items` (G105) — a trashed item
 must never appear in a count or a tile. Every function takes the caller's
 already-open connection; nothing here opens its own `get_db()` (G112).
@@ -25,7 +32,7 @@ from datetime import date
 from app import i18n
 from app.i18n import N_
 from app.config import PLAY_LABELS, READ_LABELS, WATCH_LABELS, status_labels
-from app.services import finishes
+from app.services import finishes, journal, reading_goals
 
 _PERIOD_RE = re.compile(r"^\d{4}(-(0[1-9]|1[0-2]))?$")
 
@@ -43,6 +50,24 @@ class Period:
     kind: str   # "month" | "year"
     key: str    # "2026-09" | "2026" — the value bound into the SQL prefix match
     label: str  # "September 2026" | "2026"
+
+
+#: Top rated: four stars or more (ratings are 1 to 10), at most three.
+TOP_RATED_FLOOR = 8
+TOP_RATED_CAP = 3
+
+
+@dataclass(frozen=True)
+class CloserLook:
+    """What the page's "A closer look" section shows. Never reaches the image."""
+    goal: dict | None                # `reading_goals.card` for a year with a goal set
+    again: int                       # finishes of something finished before
+    stopped: int                     # reads stopped in the period
+    rated: list                      # rows id, title, rating
+    lengths: tuple | None            # (longest, shortest) rows, or None
+    months: list[int] | None         # twelve counts for a year, or None
+    no_month: int                    # books finished in the year with no month
+    journal: dict | None             # journal.in_period, when the feature is on and it has entries
 
 
 @dataclass(frozen=True)
@@ -163,6 +188,44 @@ def summarize(db, period: Period, cap: int = 24) -> Summary:
     )
 
 
+def closer_look(db, period: Period, *, with_journal: bool) -> CloserLook | None:
+    """The closer look at `period` from the caller's open connection, or None
+    when every fact is empty.
+
+    `with_journal` is the journal feature's state, asked by the caller before
+    it opened `db` (G112). When false, the journal is not read at all.
+    """
+    key = period.key
+    goal = None
+    months = None
+    no_month = 0
+    if period.kind == "year":
+        card = reading_goals.card(db, int(key))
+        if card["goal"] is not None:
+            goal = card
+        by_month = finishes.books_by_month(db, f"{key}-01", f"{key}-12")
+        counts = [by_month.get(f"{key}-{n:02d}", 0) for n in range(1, 13)]
+        if any(counts):
+            months = counts
+            no_month = card["count"] - sum(counts)
+
+    entries = journal.in_period(db, key) if with_journal else None
+    look = CloserLook(
+        goal=goal,
+        again=finishes.again(db, key),
+        stopped=finishes.stopped(db, key),
+        rated=finishes.rated(db, key, TOP_RATED_FLOOR, TOP_RATED_CAP),
+        lengths=finishes.page_extremes(db, key),
+        months=months,
+        no_month=no_month,
+        journal=entries if entries and entries["count"] > 0 else None,
+    )
+    if not (look.goal or look.again or look.stopped or look.rated or look.lengths
+            or look.months or look.journal):
+        return None
+    return look
+
+
 def latest_period(db, today: date) -> Period:
     """The newest month, up to `today`'s, in which anything was finished or added.
 
@@ -181,10 +244,21 @@ def latest_period(db, today: date) -> Period:
     return parse_period(max(months, default=None), today)
 
 
-def earliest_year(db, today: date) -> int:
-    """The first year any live item was added or finished; `today`'s year when empty."""
-    added = db.execute("SELECT MIN(substr(created_at, 1, 4)) AS y FROM items_live").fetchone()["y"]
-    years = [y for y in (added, finishes.first_year(db)) if y is not None]
+def earliest_year(db, today: date, *, with_journal: bool = False) -> int:
+    """The first year any live item was added, finished or stopped; `today`'s year when empty.
+
+    A journal entry counts too, only when `with_journal` is true: the journal
+    feature is on, so its entries may fill a closer look. A date that names no
+    year is skipped.
+    """
+    added = db.execute(
+        "SELECT MIN(substr(created_at, 1, 4)) AS y FROM items_live "
+        f"WHERE {finishes.names_year('created_at')}"
+    ).fetchone()["y"]
+    found = [added, finishes.first_year(db), finishes.first_stopped_year(db)]
+    if with_journal:
+        found.append(journal.first_entry_year(db))
+    years = [y for y in found if y is not None]
     try:
         return min(int(min(years, default=None)), today.year)
     except (TypeError, ValueError):
@@ -195,8 +269,8 @@ def period_options(today: date, first_year: int) -> list[tuple[str, str]]:
     """Picker choices, newest first: each year, then its months up to `today`."""
     options: list[tuple[str, str]] = []
     for year in range(today.year, first_year - 1, -1):
-        options.append((str(year), f"{year} — whole year"))
+        options.append((f"{year:04d}", f"{year} — whole year"))
         last_month = today.month if year == today.year else 12
         for month in range(last_month, 0, -1):
-            options.append((f"{year}-{month:02d}", f"{_MONTH_NAMES[month - 1]} {year}"))
+            options.append((f"{year:04d}-{month:02d}", f"{_MONTH_NAMES[month - 1]} {year}"))
     return options

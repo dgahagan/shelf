@@ -202,6 +202,306 @@ def test_latest_month_skips_the_future_and_dates_with_no_real_month(reader, db):
     assert finishes.first_year(db) == "2025"
 
 
+# --- the closer look: re-reads, stops, ratings and lengths -----------------------------
+
+def _read(db, item_id, ended, outcome="finished", user_id=None):
+    """A committed read of `item_id`. Reads are numbered in the order they are
+    made, which is how the code breaks a same-day tie."""
+    if user_id is None:
+        user_id = db.execute("SELECT MIN(id) FROM users").fetchone()[0]
+    read_id = db.execute(
+        "INSERT INTO user_reads (user_id, item_id, ended_at, outcome) VALUES (?, ?, ?, ?) "
+        "RETURNING id", (user_id, item_id, ended, outcome)).fetchone()[0]
+    db.commit()
+    return read_id
+
+
+def _book(db, title="Book", **kw):
+    item_id = _insert_item(db, title=title, isbn=None, **kw)
+    db.commit()
+    return item_id
+
+
+def _again(db, key, expected):
+    """`again` equals `expected`, and never exceeds the finished count."""
+    assert finishes.again(db, key) == expected
+    assert finishes.again(db, key) <= sum(finishes.by_type(db, key).values())
+
+
+def test_a_first_finish_is_not_again(reader, db):
+    _read(db, _book(db), "2025-03-01")
+    _again(db, "2025", 0)
+
+
+def test_a_second_finish_counts_in_the_later_year_only(reader, db):
+    item = _book(db)
+    _read(db, item, "2024-05-01")
+    _read(db, item, "2025-05-01")
+    _again(db, "2025", 1)
+    _again(db, "2025-05", 1)
+    _again(db, "2024", 0)
+
+
+def test_two_and_three_finishes_in_one_period(reader, db):
+    item = _book(db)
+    _read(db, item, "2025-02-01")
+    _read(db, item, "2025-03-01")
+    _again(db, "2025", 1)
+    _read(db, item, "2025-04-01")
+    _again(db, "2025", 2)
+    _again(db, "2025-03", 1)
+    _again(db, "2025-02", 0)
+
+
+def test_two_finishes_on_one_day_count_once(reader, db):
+    item = _book(db)
+    _read(db, item, "2025-02-01")
+    _read(db, item, "2025-02-01")
+    _again(db, "2025-02", 1)
+
+
+def test_an_undated_finish_makes_the_dated_one_again(reader, db):
+    item = _book(db)
+    _read(db, item, None)
+    _read(db, item, "2025-02-01")
+    _again(db, "2025", 1)
+
+
+@pytest.mark.parametrize("ends", [("2025-01-10", "2025"), ("2025", "2025-01-10")])
+def test_a_year_only_finish_does_not_make_a_dated_one_again(reader, db, ends):
+    """Nothing says which came first, so January makes no claim. The year does:
+    the book was finished twice in it."""
+    item = _book(db)
+    for ended in ends:
+        _read(db, item, ended)
+    _again(db, "2025-01", 0)
+    _again(db, "2025", 1)
+
+
+def test_a_year_only_finish_in_an_earlier_year_does(reader, db):
+    item = _book(db)
+    _read(db, item, "2025-01-10")
+    _read(db, item, "2024")
+    _again(db, "2025-01", 1)
+
+
+def test_an_earlier_stop_or_another_members_finish_is_not_a_re_read(reader, editor_user, db):
+    stopped_item = _book(db, "Stopped")
+    _read(db, stopped_item, "2024-01-01", outcome="dnf")
+    _read(db, stopped_item, "2025-01-01")
+    shared = _book(db, "Shared")
+    _read(db, shared, "2024-01-01", user_id=editor_user["id"])
+    _read(db, shared, "2025-01-01")
+    _again(db, "2025", 0)
+
+
+def test_stopped_counts_dated_stops_in_the_period(reader, db):
+    item = _book(db)
+    _read(db, item, "2025-03-10", outcome="dnf")
+    _read(db, item, "2025-07-01", outcome="dnf")
+    _read(db, _book(db, "Elsewhere"), "2024-03-10", outcome="dnf")
+    _read(db, _book(db, "Undated"), None, outcome="dnf")
+    _read(db, _book(db, "Done"), "2025-03-12")
+    assert finishes.stopped(db, "2025") == 2
+    assert finishes.stopped(db, "2025-03") == 1
+    assert finishes.stopped(db, "2024") == 1
+    assert finishes.stopped(db, "2023") == 0
+
+
+def test_an_item_stopped_and_then_finished_is_one_of_each(reader, db):
+    item = _book(db)
+    _read(db, item, "2025-03-01", outcome="dnf")
+    _read(db, item, "2025-04-01")
+    assert finishes.stopped(db, "2025") == 1
+    assert finishes.item_count(db, "2025") == 1
+    assert finishes.by_type(db, "2025") == {"book": 1}
+
+
+def test_first_stopped_year(reader, db):
+    assert finishes.first_stopped_year(db) is None
+    _read(db, _book(db, "Undated"), None, outcome="dnf")
+    _read(db, _book(db, "Done"), "2020-01-01")
+    assert finishes.first_stopped_year(db) is None
+    _read(db, _book(db, "Late"), "2024-06-01", outcome="dnf")
+    _read(db, _book(db, "Early"), "2023-02-01", outcome="dnf")
+    assert finishes.first_stopped_year(db) == "2023"
+
+
+def _titles(rows):
+    return [(r["title"], r["rating"]) for r in rows]
+
+
+def test_rated_takes_four_stars_and_up(reader, db):
+    for title, rating in (("Seven", 7), ("Eight", 8)):
+        _read(db, _book(db, title, rating=rating), "2025-03-01")
+    assert _titles(finishes.rated(db, "2025", 8, 3)) == [("Eight", 8)]
+    assert _titles(finishes.rated(db, "2025", 7, 3)) == [("Eight", 8), ("Seven", 7)]
+
+
+def test_rated_orders_by_rating_then_latest_finish_and_caps(reader, db):
+    for title, rating, ended in (("A", 9, "2025-01-01"), ("B", 10, "2025-01-01"),
+                                 ("C", 9, "2025-05-01"), ("D", 8, "2025-06-01")):
+        _read(db, _book(db, title, rating=rating), ended)
+    assert _titles(finishes.rated(db, "2025", 8, 4)) == [
+        ("B", 10), ("C", 9), ("A", 9), ("D", 8)]
+    assert _titles(finishes.rated(db, "2025", 8, 2)) == [("B", 10), ("C", 9)]
+
+
+def test_rated_holds_an_item_once_and_leaves_out_what_does_not_fit(reader, db):
+    twice = _book(db, "Twice", rating=9)
+    _read(db, twice, "2025-01-01")
+    _read(db, twice, "2025-02-01")
+    _read(db, _book(db, "Unrated"), "2025-01-01")
+    _book(db, "Unfinished", rating=10)
+    _read(db, _book(db, "Stopped", rating=10), "2025-01-01", outcome="dnf")
+    _read(db, _book(db, "Last year", rating=10), "2024-01-01")
+    _read(db, _book(db, "Film", rating=8, media_type="dvd"), "2025-01-01")
+    assert _titles(finishes.rated(db, "2025", 8, 5)) == [("Twice", 9), ("Film", 8)]
+
+
+def _extremes(db, key="2025"):
+    seen = finishes.page_extremes(db, key)
+    return None if seen is None else tuple((r["title"], r["page_count"]) for r in seen)
+
+
+def test_page_extremes_names_the_longest_and_the_shortest(reader, db):
+    for title, pages in (("Mid", 300), ("Long", 900), ("Short", 120)):
+        _read(db, _book(db, title, page_count=pages), "2025-03-01")
+    assert _extremes(db) == (("Long", 900), ("Short", 120))
+    assert _extremes(db, "2025-04") is None
+
+
+def test_page_extremes_needs_two_different_lengths(reader, db):
+    _read(db, _book(db, "One", page_count=300), "2025-03-01")
+    assert _extremes(db) is None
+    _read(db, _book(db, "Same", page_count=300), "2025-03-02")
+    assert _extremes(db) is None
+
+
+def test_page_extremes_ignores_what_has_no_usable_length(reader, db):
+    _read(db, _book(db, "Real", page_count=300), "2025-03-01")
+    for title, pages, media in (("Null", None, "book"), ("Zero", 0, "book"),
+                                ("Comic", 20, "comic"), ("Manga", 4000, "manga"),
+                                ("Audio", 5, "audiobook")):
+        _read(db, _book(db, title, page_count=pages, media_type=media), "2025-03-01")
+    assert _extremes(db) is None
+    _read(db, _book(db, "Ebook", page_count=500, media_type="ebook"), "2025-03-01")
+    assert _extremes(db) == (("Ebook", 500), ("Real", 300))
+
+
+def test_page_extremes_breaks_a_tie_by_latest_finish(reader, db):
+    _read(db, _book(db, "Old long", page_count=900), "2025-01-01")
+    _read(db, _book(db, "New long", page_count=900), "2025-06-01")
+    _read(db, _book(db, "Old short", page_count=100), "2025-02-01")
+    _read(db, _book(db, "New short", page_count=100), "2025-05-01")
+    assert _extremes(db) == (("New long", 900), ("New short", 100))
+
+
+def test_the_closer_look_with_no_reader_answers_empty(reader, db):
+    item = _book(db, rating=9, page_count=200)
+    _read(db, item, "2025-01-01", outcome="dnf")
+    _read(db, item, "2025-02-01")
+    _read(db, item, "2025-03-01")
+    household.current_user.set(None)
+    with household.user_scope(None), get_db() as bare:
+        assert finishes.again(bare, "2025") == 0
+        assert finishes.stopped(bare, "2025") == 0
+        assert finishes.rated(bare, "2025", 8, 3) == []
+        assert finishes.page_extremes(bare, "2025") is None
+        assert finishes.first_stopped_year(bare) is None
+
+
+# What a reader may see is all that the four functions answer from. Each case
+# returns whom the foreign item answers for, and a step that hides it again.
+
+KEY = str(YEAR)
+
+
+def _closer(user_id, household_id=1):
+    with household.household_scope(household_id), household.user_scope(user_id), get_db() as db:
+        extremes = finishes.page_extremes(db, KEY)
+        return {
+            "again": finishes.again(db, KEY),
+            "stopped": finishes.stopped(db, KEY),
+            "rated": _titles(finishes.rated(db, KEY, 8, 3)),
+            "extremes": None if extremes is None else tuple(r["title"] for r in extremes),
+        }
+
+
+def _foreign(db, user_id, household_id=1):
+    """An item with the best rating, the longest book, two finishes and a stop
+    in the period, all by `user_id`."""
+    item = _insert_item(db, title="Foreign", isbn=None, rating=10, page_count=9999,
+                        household_id=household_id, state_user=user_id)
+    _read(db, item, f"{YEAR}-02-01", user_id=user_id)
+    _read(db, item, f"{YEAR}-03-01", user_id=user_id)
+    _read(db, item, f"{YEAR}-04-01", outcome="dnf", user_id=user_id)
+    return item
+
+
+def _trashed_item(db, viewer, editor):
+    item = _foreign(db, viewer)
+    return viewer, 1, lambda: db.execute(
+        "UPDATE items SET deleted_at = datetime('now') WHERE id = ?", (item,))
+
+
+def _companion(db, user_id, household_id=1):
+    """A short book, so that the foreign one can be the longest of two."""
+    item = _insert_item(db, title="Companion", isbn=None, page_count=50,
+                        household_id=household_id)
+    _read(db, item, f"{YEAR}-05-01", user_id=user_id)
+
+
+def _members_item(db, viewer, editor):
+    _foreign(db, editor)
+    _companion(db, editor)
+    return editor, 1, lambda: None
+
+
+def _other_librarys_item(db, viewer, editor):
+    db.execute("INSERT INTO households (id, name) VALUES (2, 'Second')")
+    _add_member(db, viewer, household_id=2, role="viewer")
+    _foreign(db, viewer, household_id=2)
+    _companion(db, viewer, household_id=2)
+    return viewer, 2, lambda: None
+
+
+def _private_item(db, viewer, editor):
+    item = _foreign(db, viewer)
+    return viewer, 1, lambda: db.execute(
+        "UPDATE items SET visibility = 'private' WHERE id = ?", (item,))
+
+
+@pytest.mark.parametrize("seed", [_trashed_item, _members_item, _other_librarys_item,
+                                  _private_item])
+def test_the_closer_look_answers_only_from_what_the_reader_may_see(
+        viewer_user, editor_user, db, seed):
+    viewer = viewer_user["id"]
+    for title, pages, rating, ended in (("Control short", 100, 8, f"{YEAR}-01-10"),
+                                        ("Control long", 300, 9, f"{YEAR}-01-20")):
+        item = _insert_item(db, title=title, isbn=None, page_count=pages, rating=rating,
+                            state_user=viewer)
+        _read(db, item, ended, user_id=viewer)
+    _read(db, item, f"{YEAR}-01-25", user_id=viewer)
+    _read(db, item, f"{YEAR}-01-26", outcome="dnf", user_id=viewer)
+    control = _closer(viewer)
+    assert control == {"again": 1, "stopped": 1,
+                       "rated": [("Control long", 9), ("Control short", 8)],
+                       "extremes": ("Control long", "Control short")}
+
+    whom, library, hide = seed(db, viewer, editor_user["id"])
+    db.commit()
+    # The foreign item answers for someone who may see it.
+    seen = _closer(whom, library)
+    assert ("Foreign", 10) in seen["rated"]
+    assert seen["stopped"] >= 1 and seen["again"] >= 1
+    assert seen["extremes"][0] == "Foreign"
+
+    hide()
+    db.commit()
+    assert _closer(viewer) == control
+
+
 # --- the predicate is spelled once ------------------------------------------------------------
 
 # A quote may carry a backslash: in a single-quoted Python string it is escaped.

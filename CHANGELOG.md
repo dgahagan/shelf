@@ -6,6 +6,41 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.125.0] - 2026-12-11
+
+Shelf's wrap-ups are older than ratings, re-reads, stopped reads, the journal
+and the reading goal. If you used all of them this year, your wrap-up showed
+none of them. It now takes a closer look at your own reading, and it keeps that
+part out of the image you share.
+
+### Added
+
+- **A closer look, in your wrap-up of a month or a year.** It shows how many
+  finishes were of something you had finished before, how many reads you
+  stopped, your top rated, your longest and shortest book, and your journal:
+  the number of entries and your two newest quotes. A whole year also shows
+  your reading goal and a chart of books per month. Each line is there only
+  when it has something to say, so a period with none of these looks as it did.
+- **Only you see it, and it is never in the image.** The image is made to be
+  sent to other people, so your ratings, stopped reads and quotes stay on the
+  page. The image itself has not changed.
+
+### Changed
+
+- **The wrap-up's Period menu goes back further.** It now also reaches the year
+  of your oldest stopped read and, with the Reading journal on, of your oldest
+  journal entry.
+
+### Fixed
+
+- **An imported date that names no year no longer hides older years** from the
+  Period menu.
+- **Long titles under the wrap-up's covers stop at two lines**, as they were
+  meant to.
+
+A stopped read counts on the day you stopped. One with no stop date is not
+counted until you add the date in the item's history.
+
 ## [0.124.0] - 2026-12-11
 
 Want to read is a pile. It says what interests you, but not which book you
@@ -8287,6 +8322,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.125.0]: https://github.com/dgahagan/shelf/releases/tag/v0.125.0
 [0.124.0]: https://github.com/dgahagan/shelf/releases/tag/v0.124.0
 [0.123.0]: https://github.com/dgahagan/shelf/releases/tag/v0.123.0
 [0.122.1]: https://github.com/dgahagan/shelf/releases/tag/v0.122.1

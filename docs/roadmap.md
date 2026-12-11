@@ -96,7 +96,9 @@ the item page lists, edits and adds them. The reading journal is in: dated
 progress, notes and quotes on each read, a Journal page, and progress from
 Home. Yearly goals are in: set how many books you want to finish on Stats, and
 follow the count there and on Home. Up Next is in: a short list of your own,
-in the order you choose, shown on Home.
+in the order you choose, shown on Home. The recap is in: your wrap-up of a month
+or a year takes a closer look at your own reading, with your goal, re-reads,
+stopped reads, ratings and journal. What is left is a fuller Hardcover sync.
 
 ## Alerts and discovery
 
@@ -117,11 +119,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.125.0](https://github.com/dgahagan/shelf/releases/tag/v0.125.0) | **A closer look in your wrap-up.** Your goal, re-reads, stopped reads, top rated, longest and shortest books, books per month and journal, for a month or a year. Only you see it, and it is never in the image you share. |
 | [0.124.0](https://github.com/dgahagan/shelf/releases/tag/v0.124.0) | **An Up Next list, in your own order.** Add an item from its page, arrange the list by mouse, touch or keyboard, and see it on Home. An item leaves the list when you start, finish or stop it. The old strip is now **Want to read, watch or play**. |
 | [0.123.0](https://github.com/dgahagan/shelf/releases/tag/v0.123.0) | **A yearly reading goal.** Set how many books you want to finish, and follow the count on Stats and Home. Stats and the wrap-ups now count every finished read, so a re-read counts and **Read again** takes nothing away. |
 | [0.122.1](https://github.com/dgahagan/shelf/releases/tag/v0.122.1) | **A duplicate scan says what you have.** Owned, on your wishlist, or not marked owned; **+ Another copy** only for an item you own. Shelf Fill's **Save anyway** files on the shelf you are filling. |
 | [0.122.0](https://github.com/dgahagan/shelf/releases/tag/v0.122.0) | **You can see when you are going too fast.** A throttled click says how long to wait, in your language; scanning and Cover Review's Skip no longer use up the allowance; too many sign-in tries give the form back with the wait. |
-| [0.121.0](https://github.com/dgahagan/shelf/releases/tag/v0.121.0) | **Recover a library with no owner.** An admin can make a new owner link for a library nobody owns, and delete a library that has no members and no items. |
 ---
 
 ## Suggesting something

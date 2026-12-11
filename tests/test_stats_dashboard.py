@@ -8,7 +8,7 @@ import pytest
 from app.currency import invalidate_cache
 from app import household
 from app.database import get_db
-from app.services import finishes, reading
+from app.services import finishes, reading, wrapups
 from app.services.charts import area_chart, column_chart, hbar_chart, _nice_step
 from app.services.wrapups import Period, summarize
 from tests.conftest import _insert_item
@@ -452,3 +452,25 @@ class TestOneSnapshot:
         html = admin_client.get("/stats/wrapup?period=2025-09").text
         assert 'data-count="1" data-word="read"' in html
         assert 'data-tile-total="1"' in html
+
+    def test_wrapup_facts_miss_a_finish_that_lands_after_the_counts(
+            self, admin_client, admin_user, db, monkeypatch):
+        _insert_item(db, title="First", isbn=None, reading_status="read", date_finished="2025-09-09")
+        second = _insert_item(db, title="Second", isbn=None, rating=10)
+        db.commit()
+        real = wrapups.summarize
+
+        def count_then_finish(conn, period):
+            summary = real(conn, period)
+            with get_db() as writer:
+                reading.add_read(writer, admin_user["id"], second, None, "2025-09-10")
+            return summary
+
+        with monkeypatch.context() as patched:
+            patched.setattr(wrapups, "summarize", count_then_finish)
+            html = admin_client.get("/stats/wrapup?period=2025-09").text
+        assert 'data-testid="closer-rated"' not in html
+        assert 'data-count="1" data-word="read"' in html
+        html = admin_client.get("/stats/wrapup?period=2025-09").text
+        assert 'data-testid="closer-rated"' in html
+        assert 'data-count="2" data-word="read"' in html

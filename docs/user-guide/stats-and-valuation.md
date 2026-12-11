@@ -3,8 +3,8 @@
 ## Stats
 
 The **Stats** page (under **Explore** in the nav) renders server-side SVG charts (no JavaScript, print-
-friendly), and its **Wrap-up** link makes a shareable image of a month or a
-year (see [Wrap-ups](#wrap-ups)). The page shows:
+friendly). Its **Wrap-up** link opens a summary of a month or a year, with an
+image you can share (see [Wrap-ups](#wrap-ups)). The page shows:
 
 - **Finished in <year>** — how many times you finished something this year,
   split into read · watched · played; a part with nothing in it is left out
@@ -74,17 +74,29 @@ are looking at.
 
 **Each year starts with no goal.** You can set one for the current year only.
 
-Once you set a goal, [Home](home.md) shows it too. The goal is part of Stats:
+Once you set a goal, [Home](home.md) shows it too, and so does
+[your wrap-up](#a-closer-look) of that year. The goal is part of Stats:
 when Stats is turned off in Settings → **Features**, the goal is hidden, and it
 comes back when you turn Stats on again.
 
 ### Wrap-ups
 
-A wrap-up is a shareable image of one month or one year: what you finished,
-and what was added to the library.
+A wrap-up sums up one month or one year: what you finished, and what was added
+to the library. The page has an image you can share, and
+[a closer look](#a-closer-look) at your own reading that stays on the page.
+
 Open it from the **Wrap-up** link at the top of the Stats page. It starts on
-the most recent month in which anything was finished or added; the **Period**
-menu picks any other month, or a whole year.
+the most recent month in which you finished something or something was added.
+The **Period** menu picks any other month, or a whole year.
+
+The menu goes back to the first year in which something was added, or in which
+you finished or stopped something. With the [Reading journal](journal.md)
+feature on, it also goes back to the year of your oldest journal entry. The
+page never opens by itself on a month that has only a stopped read or a journal
+entry. Pick that month in the menu.
+
+When nothing was finished or added in the period, the page says so and there is
+no image.
 
 The image shows:
 
@@ -113,6 +125,47 @@ does not publish it anywhere — you decide where it goes. The finishes in a
 wrap-up are your own, so another member's wrap-up shows theirs. The additions
 are the library's. Wrap-ups are part of Stats: when Stats is turned off in
 Settings → **Features**, wrap-ups are off too.
+
+#### A closer look
+
+Under the image, **A closer look** lists a few facts about your own reading in
+the period. Each fact shows only when it has something to say. With no fact to
+show, the section is not there.
+
+- **Reading goal** — for a whole year only, when you set
+  [a goal](#reading-goal) for that year in this library. It gives the books you
+  finished and the goal, and says *Goal reached* when you got there.
+- **Finished again** — how many of the period's finishes were of something you
+  had finished before. It counts finishes, as the number above does, and films
+  and games count too.
+- **Did not finish** — how many reads you stopped in the period. A stopped read
+  counts on the day you stopped, so one with no stop date is not counted. You
+  can add the date in [the item's history](items.md#whats-on-the-page).
+- **Top rated** — up to three items you finished in the period and rate four
+  stars or more, best first. It uses your rating of today, not the one you gave
+  at the time.
+- **Longest and shortest book** — by number of pages, when you finished at
+  least two books of different lengths. Only books and ebooks with a page count
+  are compared. Comics, manga and audiobooks are left out.
+- **Books per month** — for a whole year only, a chart of the books you
+  finished in each month. It counts the same books as **Books read per year**.
+  A finish dated with only a year counts for the year but belongs to no month,
+  so it is not in the chart. When there are such books, a line under the chart
+  says how many. If none of your finishes has a month, there is no chart.
+- **Journal** — how many [journal entries](journal.md) you dated in the period,
+  with a link to your Journal, and your two newest quotes. A long quote is cut
+  short here, and the title under it opens the item. This fact needs the
+  Reading journal feature.
+
+The section can also show in a period in which nothing was finished or added.
+A month in which you only stopped a read, or only wrote in your journal, still
+has that to say.
+
+**Only you see it.** Other members see a closer look at their own reading, never
+at yours, and a [share link](sharing.md) does not show it.
+
+**It is never in the image.** Your goal, ratings, stopped reads and quotes stay
+on the page, so you can share the image without sharing them.
 
 ## Valuation (ISBNdb)
 

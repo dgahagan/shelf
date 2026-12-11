@@ -502,8 +502,10 @@ fragment (`GET /api/items/{item_id}/journal`) and the entry routes
 (`POST /api/journal/entries`, `…/entries/{entry_id}` and
 `…/entries/{entry_id}/delete`), every route viewer then feature. Its nav tab
 is in the Explore group, and its client component is the Home strip's
-`journalUpdate` dialog. The item page's timeline and the Home strip's
-progress line and **Update** button are gated inline. Migration 122 starts
+`journalUpdate` dialog. The item page's timeline, the Home strip's
+progress line and **Update** button, and the wrap-up's journal line are gated
+inline. The wrap-up route also counts journal entries toward the first year of
+its **Period** menu only while the feature is on. Migration 122 starts
 it off where Statistics is off (`INSERT OR IGNORE … WHERE EXISTS` a
 `feature.stats = '0'` row), so an install that turned the Standard reading
 surfaces down gains no tab on upgrade. The data model is under
@@ -1022,7 +1024,12 @@ any of them. The archive has one exception: it never carries
   (`app/services/wrapups.py`) and the reading goal all count through it, so
   they cannot disagree. `tests/test_finishes.py` fails when another file in
   `app/` spells `outcome = 'finished'` or `reading_status = 'read'`; only
-  `database.py` is exempt, for migration 119.
+  `database.py` is exempt, for migration 119. The module also answers the
+  wrap-up's closer look for a period: finishes of an item finished before
+  (`again`), the best-rated finishes (`rated`), and the longest and shortest
+  book (`page_extremes`). `stopped` and `first_stopped_year` are the two
+  functions that are not about a finish: they read `dnf` reads with an
+  `ended_at`.
   The summary is not the source, because it describes one read: counted from
   it, **Read again** would take a finish out of this year and a finished
   re-read would take one out of an earlier year. **Counts are reads; covers
@@ -1044,7 +1051,8 @@ any of them. The archive has one exception: it never carries
   viewer, then the `stats` feature) is the one route that writes it. Its form
   carries the library and the year the card was drawn for, and a mismatch on
   either writes nothing: every tab shares one active library, and a tab can
-  stay open over New Year. Home's row reads the same `reading_goals.card`.
+  stay open over New Year. Home's row and the wrap-up of a year read the same
+  `reading_goals.card`.
 - **Up Next is one ordered queue per user and library.** `user_up_next` holds
   one row per queued item: `user_id`, `item_id` (the key, both `ON DELETE
   CASCADE`), `position` and `created_at`. It has no household column: the
@@ -3079,6 +3087,26 @@ resolve, so the image is the same on every device. The pages' own CSS still uses
 the system font stack. The server-side renderers (Pillow, SVG) were rejected: a
 Pillow renderer puts an image decoder in the app process, and the major social
 platforms do not accept an SVG upload.
+
+**The wrap-up's closer look never reaches the image.** The page has a second
+part, *A closer look* (`fragments/wrapup_closer_look.html`): facts about the
+signed-in reader's own period. `wrapups.closer_look` builds it from
+`finishes` (re-reads, stops, ratings, page counts, books per month),
+`reading_goals.card` (a year only) and `journal.in_period`, and returns `None`
+when every fact is empty. It shows beside the empty-period box too, where there
+is no canvas. The route reads it in the same `BEGIN` snapshot as the counts and
+the tiles, so they agree. It asks for the `journal` feature's state before it
+opens that connection, and draws the month chart itself
+(`charts.column_chart`). The image is made to be sent to other people, and the
+section holds ratings, stopped reads and private quotes. **The invariant:** the
+script reads `#wrapup-data` and every `[data-wrapup-tile]` in the document, so
+the section stays outside `#wrapup-data` and nothing in it carries a
+`data-wrapup-*` attribute. Two tests hold it:
+`test_nothing_in_the_section_can_reach_the_image`
+(`tests/test_wrapup_closer_look.py`) checks the markup, and
+`test_wrapup_closer_look_leaves_the_image_unchanged`
+(`tests/e2e/test_wrapup.py`) compares the downloaded PNG byte for byte before
+and after a rating, a quote, a stop and a goal.
 
 **The script load order is a stated invariant, and `make check-alpine`
 enforces it.** Eight files under `static/js/` register Alpine components; every

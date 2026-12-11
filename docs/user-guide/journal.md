@@ -1,9 +1,10 @@
 # Reading journal
 
 The reading journal keeps dated updates on what you are reading: how far you
-got, a note, a quote. It lives in three places: a **Journal** section on the
-item page, the **Journal** page (`/journal`) for every item at once, and an
-**Update** button under each card in Home's **In progress** strip.
+got, a note, a quote. You find it in four places: a **Journal** section on the
+item page, the **Journal** page (`/journal`) for every item at once, an
+**Update** button under each card in Home's **In progress** strip, and a
+**Journal** line in your own [wrap-up](#in-your-wrap-up).
 
 The journal is a feature that a server admin can turn off — see
 [Turning it off](#turning-it-off).
@@ -92,11 +93,24 @@ today and updates the card. If Shelf refuses the value, the dialog stays
 open with the reason and what you typed. Backdating and quotes are on the
 item page. See [Home](home.md).
 
+## In your wrap-up
+
+Your [wrap-up](stats-and-valuation.md#a-closer-look) of a month or a year shows
+how many entries you dated in that period, progress-only ones included, and your
+two newest quotes from it. A long quote is cut short there; its title opens the
+item, where you can read all of it. The count opens the Journal page. Notes are
+counted but not shown. As on the Journal page, entries on an item in Trash, or on
+one you cannot see, are left out.
+
+Only you see this. The wrap-up's image, the part made for sharing, never carries
+a quote or the number of entries.
+
 ## Privacy
 
 Your journal is yours alone. Nobody else in the library sees it — not
 another member, not an owner, not a [share link](sharing.md), and not the
-[API](../API.md), even with your own token. Viewers keep a journal too. A
+[API](../API.md), even with your own token. Your wrap-up shows it to you only,
+and never puts it in the image you can share. Viewers keep a journal too. A
 server admin can reach entries only in a
 [database backup](../upgrading-and-backups.md#2-database-backup-from-settings),
 as with every personal row.
@@ -110,6 +124,7 @@ the person who imports it. A Shelf from before the journal ignores it.
 **Reading journal** is in Settings → **Features**, in the Standard profile.
 On an upgrade it starts off where Statistics is off — see
 [Configuration → Features](../configuration.md#features). Turned off, the
-Journal tab and page, the item page's **Journal** section and Home's progress
-line and **Update** button all go. Your entries are kept, and the archive
+Journal tab and page, the item page's **Journal** section, Home's progress
+line and **Update** button, and your wrap-up's **Journal** line all go. Your
+entries are kept, and the archive
 still carries them. Turn it on again and everything is back.
