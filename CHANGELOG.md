@@ -6,6 +6,49 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.123.0] - 2026-12-11
+
+You can now set a goal for how many books you want to finish this year, and
+watch the count on Stats and Home. Building it showed a problem in the counts
+themselves. Stats looked only at an item's current status, so pressing **Read
+again** took a book you had already finished this year off the total, and a
+re-read never counted as a second finish. Stats, the wrap-ups and the goal now
+all count finished reads.
+
+### Added
+
+- **A yearly reading goal.** Type a number on the new **Reading goal** card on
+  Stats and press **Set goal**. The card shows your progress, such as *14 of 30
+  books in 2026*, with a bar, and says *Goal reached* when you get there.
+  Change or clear it at any time. Books, audiobooks, ebooks, comics and manga
+  count; films, games, albums and magazines do not. The goal is yours alone,
+  and viewers can set one too. Each library has its own, because Stats counts
+  one library at a time. A new year starts with no goal.
+- **Your goal on Home.** Once you set a goal, Home shows a slim row with the
+  same progress, linked to Stats. With no goal, or with Statistics turned off,
+  the row is not there.
+
+### Changed
+
+- **Finished counts may go up.** **Finished in**, **Books read per year**,
+  **Books read per month** and the wrap-ups now count every finished read that
+  has an end date. A book finished twice counts twice. **Read again** no longer
+  lowers the count. A book you finished and later set to Want to read or Did
+  not finish still counts, because the finished read is still in its history.
+  If a number looks too high, open the item's history and delete the read that
+  did not happen. Nothing stored has changed.
+- **A wrap-up shows each cover once, however often you finished it.** So there
+  can be fewer covers than finishes. The top author needs two different items:
+  one book read twice is not enough.
+
+### Fixed
+
+- **A wrap-up no longer opens on an empty month because of an incomplete
+  date.** A finish dated with only a year, or with a month that does not exist,
+  could hide your newest real month. The finish still counts in its year.
+- **The numbers on a Stats page or a wrap-up always agree.** A book finished
+  while the page was loading could show in one number and not in another.
+
 ## [0.122.1] - 2026-12-11
 
 Scanning something you already have showed the same card whether you owned it
@@ -8208,6 +8251,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.123.0]: https://github.com/dgahagan/shelf/releases/tag/v0.123.0
 [0.122.1]: https://github.com/dgahagan/shelf/releases/tag/v0.122.1
 [0.122.0]: https://github.com/dgahagan/shelf/releases/tag/v0.122.0
 [0.121.0]: https://github.com/dgahagan/shelf/releases/tag/v0.121.0

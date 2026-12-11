@@ -1,0 +1,73 @@
+{# The yearly reading goal on Stats. Expects `reading_goal`
+   (reading_goals.card), or none when the active library changed under an open
+   tab: that card offers no form, only a link to reload. The route may also
+   pass `goal_error` and `goal_typed` (the refused input), `goal_notice` (why
+   nothing was saved) and `focus_goal_input`.
+
+   Both forms replace this card (G54). Each sends the library and the year the
+   card was drawn for. Clear is its own form, so the number field's `required`
+   cannot block it.
+
+   Focus (G188): Save and Set goal share one id, and Clear keeps its own, so
+   htmx gives focus back after the swap. data-busy-keep-enabled stops the busy
+   handler from disabling them first; sending either twice changes nothing.
+   Where the pressed button is gone, the route's answer carries `autofocus`.
+   A page load never does. #}
+{% set goal_error = goal_error|default(none) %}
+{% set goal_notice = goal_notice|default(none) %}
+<section id="reading-goal" data-testid="reading-goal" aria-labelledby="reading-goal-heading"
+         class="bg-shelf-card border border-shelf-border rounded-lg p-5 mb-8">
+    <h2 id="reading-goal-heading" class="text-lg font-semibold mb-3">{{ _('Reading goal') }}</h2>
+    {% if reading_goal is none %}
+    <p class="text-sm text-shelf-error" role="alert" data-testid="reading-goal-notice">{{ _('The active library has changed. Reload Stats to manage its reading goal.') }}</p>
+    <a href="{{ base_path }}/stats" autofocus class="inline-block mt-2 text-sm text-shelf-accent hover:underline" data-testid="reading-goal-reload">{{ _('Reload Stats') }}</a>
+    {% else %}
+    {% set goal = reading_goal.goal %}
+    {% if goal_notice %}
+    <p class="text-sm text-shelf-error mb-3" role="alert" data-testid="reading-goal-notice">{{ goal_notice }}</p>
+    {% endif %}
+    {% if goal %}
+    {% set sentence = ngettext('%(count)s of %(num)s book in %(year)s', '%(count)s of %(num)s books in %(year)s', goal, count=reading_goal.count, year=reading_goal.year) %}
+    <p class="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-2">
+        <span data-testid="reading-goal-progress">{{ sentence }}</span>
+        {% if reading_goal.reached %}<span class="text-sm font-medium text-shelf-accent2" data-testid="reading-goal-reached">{{ _('Goal reached') }}</span>{% endif %}
+    </p>
+    <div role="progressbar" aria-label="{{ _('Reading goal') }}" aria-valuemin="0" aria-valuemax="{{ goal }}"
+         aria-valuenow="{{ [reading_goal.count, goal]|min }}" aria-valuetext="{{ sentence }}"
+         class="w-full bg-shelf-bg rounded-full h-2 mb-4" data-testid="reading-goal-bar">
+        <div class="bg-shelf-accent rounded-full h-2" style="width: {{ reading_goal.percent }}%"></div>
+    </div>
+    {% else %}
+    <p class="text-sm text-shelf-muted mb-3">{{ _('Set how many books you want to finish in %(year)s.', year=reading_goal.year) }}</p>
+    {% endif %}
+    <div class="flex flex-wrap items-end gap-2">
+        <form hx-post="{{ base_path }}/api/stats/reading-goal" hx-target="#reading-goal" hx-swap="outerHTML"
+              class="flex flex-wrap items-end gap-2" data-testid="reading-goal-form">
+            <input type="hidden" name="household_id" value="{{ reading_goal.household_id }}">
+            <input type="hidden" name="year" value="{{ reading_goal.year }}">
+            <label class="flex flex-col gap-1 text-sm text-shelf-muted">
+                <span>{{ _('Books to finish') }}</span>
+                <input type="number" id="reading-goal-input" name="goal" min="1" max="9999" step="1" required
+                       value="{{ goal_typed if goal_error else (goal or '') }}"
+                       {% if goal_error %}aria-invalid="true" aria-describedby="reading-goal-error"{% endif %}
+                       {% if focus_goal_input %}autofocus{% endif %}
+                       class="w-28 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden">
+            </label>
+            <button type="submit" id="reading-goal-save" data-testid="reading-goal-save" data-busy-keep-enabled
+                    class="bg-shelf-accent hover:bg-shelf-accent2 text-white rounded-lg px-4 py-2 text-sm font-medium transition-colors">{{ _('Save') if goal else _('Set goal') }}</button>
+        </form>
+        {% if goal %}
+        <form hx-post="{{ base_path }}/api/stats/reading-goal" hx-target="#reading-goal" hx-swap="outerHTML" data-testid="reading-goal-clear-form">
+            <input type="hidden" name="household_id" value="{{ reading_goal.household_id }}">
+            <input type="hidden" name="year" value="{{ reading_goal.year }}">
+            <input type="hidden" name="clear" value="1">
+            <button type="submit" id="reading-goal-clear" data-testid="reading-goal-clear" data-busy-keep-enabled
+                    class="border border-shelf-border text-shelf-muted hover:text-shelf-text rounded-lg px-4 py-2 text-sm font-medium transition-colors">{{ _('Clear') }}</button>
+        </form>
+        {% endif %}
+    </div>
+    {% if goal_error %}
+    <p id="reading-goal-error" class="mt-2 text-sm text-shelf-error" role="alert" data-testid="reading-goal-error">{{ goal_error }}</p>
+    {% endif %}
+    {% endif %}
+</section>

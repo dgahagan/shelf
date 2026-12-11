@@ -94,7 +94,8 @@ fill a missing one. Paused and did-not-finish states are in too, synced
 with Hardcover. Re-reads are in: each read is kept with its own dates, and
 the item page lists, edits and adds them. The reading journal is in: dated
 progress, notes and quotes on each read, a Journal page, and progress from
-Home. Still planned: yearly goals and an Up Next list.
+Home. Yearly goals are in: set how many books you want to finish on Stats, and
+follow the count there and on Home. Still planned: an Up Next list.
 
 ## Alerts and discovery
 
@@ -115,11 +116,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.123.0](https://github.com/dgahagan/shelf/releases/tag/v0.123.0) | **A yearly reading goal.** Set how many books you want to finish, and follow the count on Stats and Home. Stats and the wrap-ups now count every finished read, so a re-read counts and **Read again** takes nothing away. |
 | [0.122.1](https://github.com/dgahagan/shelf/releases/tag/v0.122.1) | **A duplicate scan says what you have.** Owned, on your wishlist, or not marked owned; **+ Another copy** only for an item you own. Shelf Fill's **Save anyway** files on the shelf you are filling. |
 | [0.122.0](https://github.com/dgahagan/shelf/releases/tag/v0.122.0) | **You can see when you are going too fast.** A throttled click says how long to wait, in your language; scanning and Cover Review's Skip no longer use up the allowance; too many sign-in tries give the form back with the wait. |
 | [0.121.0](https://github.com/dgahagan/shelf/releases/tag/v0.121.0) | **Recover a library with no owner.** An admin can make a new owner link for a library nobody owns, and delete a library that has no members and no items. |
 | [0.119.0](https://github.com/dgahagan/shelf/releases/tag/v0.119.0) | **Every read is kept.** Read a book again and the first read keeps its dates; the item page lists every read, and you can add, correct or delete them. |
-| [0.118.0](https://github.com/dgahagan/shelf/releases/tag/v0.118.0) | **TV seasons and series on DVD and Blu-ray.** A box whose title names a season files as that season, title search lists TV series with their seasons, and Shelf no longer files details from a TMDb answer about a different title. |
 ---
 
 ## Suggesting something

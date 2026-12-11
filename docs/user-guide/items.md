@@ -96,10 +96,10 @@ its home.
   Dropped) appear as a smaller second row only while the item is in
   progress, paused or stopped. Press the in-progress word (Reading,
   Watching, Playing) to resume a paused item. Pausing or stopping does not
-  set or clear the start or finish date shown under the buttons, and neither
-  counts as a finished read: neither state is in the
-  [Stats](stats-and-valuation.md) finished counts or the wrap-ups, and
-  neither state appears on Home's **In progress** or **Up next** strips.
+  set or clear the start or finish date shown under the buttons. A paused or
+  stopped read never counts as finished in [Stats](stats-and-valuation.md),
+  the wrap-ups or your reading goal. An earlier read you did finish still
+  counts. Neither state appears on Home's **In progress** or **Up next** strips.
   From any other state, set paused or did not finish with **Edit**, or for
   many items at once with Browse's
   [bulk edit](browse-and-search.md#bulk-editing).
@@ -146,6 +146,11 @@ its home.
   An item set to Want to read, or with no status, keeps its status: its
   reads stay as history and are not turned back into a status.
 
+  **A finished read counts until you delete it.** Setting Want to read or Did
+  not finish afterwards, or clearing the status, leaves the finished read in
+  the history and in the [Stats](stats-and-valuation.md#what-counts-as-finished)
+  counts. If you marked the item finished by mistake, delete that read.
+
   **Setting Want to read, or clearing the status, ends a read in progress.**
   A read in progress with no journal entries is deleted. One that has
   entries is closed as did not finish instead, with no stop date, and stays
@@ -161,9 +166,9 @@ its home.
   The status, its dates and the reading history under it are **yours**:
   each member of the library sees and sets their own. Viewers can set theirs
   too: their status, their reads, their rating and their
-  [journal](journal.md) are the only things they can change. Music and
-  magazines don't carry one; the section appears on them only while a status
-  or a rating is still set, so it can be cleared.
+  [journal](journal.md) are the only things on this page they can change.
+  Music and magazines don't carry one; the section appears on them only while
+  a status or a rating is still set, so it can be cleared.
 - **Your rating** — five stars under the status, in half-stars, on every item
   that shows a status. Tap or click
   the left half of a star for a half, the right half for a whole star; with a

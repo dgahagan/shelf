@@ -1,7 +1,8 @@
 """Tests for app/services/wrapups.py — period parsing and period summaries."""
 from datetime import date
 
-from app.services.wrapups import Period, latest_period, parse_period, summarize
+from app.services import reading
+from app.services.wrapups import Period, earliest_year, latest_period, parse_period, summarize
 from tests.conftest import _insert_item
 
 
@@ -250,6 +251,48 @@ class TestSummarizeTopAuthor:
         assert summary.top_author is None
 
 
+class TestSummarizeRereads:
+    """The numbers count reads; the covers and the top author count items."""
+    MONTH = Period(kind="month", key="2026-09", label="September 2026")
+
+    @staticmethod
+    def _read_twice(db, reader, **kw):
+        """A book finished on 2 September and again on 20 September 2026."""
+        item_id = _insert_item(db, title="Twice", isbn="9780000000040",
+                               reading_status="read", date_finished="2026-09-02", **kw)
+        reading.add_read(db, reader["id"], item_id, None, "2026-09-20")
+        return item_id
+
+    def test_one_tile_at_the_later_finish(self, reader, db):
+        twice = self._read_twice(db, reader)
+        between = _insert_item(db, title="Between", isbn="9780000000041",
+                               reading_status="read", date_finished="2026-09-10")
+
+        summary = summarize(db, self.MONTH)
+
+        assert [t["id"] for t in summary.tiles] == [twice, between]
+        assert (summary.finished_total, summary.finished_items) == (3, 2)
+        assert summary.finished == [(3, "read")]
+
+    def test_the_finish_that_orders_a_tile_is_inside_the_period(self, reader, db):
+        """A later finish in October does not lift a tile in September."""
+        twice = _insert_item(db, title="Twice", isbn="9780000000040",
+                             reading_status="read", date_finished="2026-09-02")
+        reading.add_read(db, reader["id"], twice, None, "2026-10-20")
+        other = _insert_item(db, title="Other", isbn="9780000000041",
+                             reading_status="read", date_finished="2026-09-10")
+
+        assert [t["id"] for t in summarize(db, self.MONTH).tiles] == [other, twice]
+
+    def test_one_book_read_twice_makes_no_top_author(self, reader, db):
+        self._read_twice(db, reader, authors="Ann Leckie")
+        assert summarize(db, self.MONTH).top_author is None
+
+        _insert_item(db, title="Another", isbn="9780000000042", authors="Ann Leckie",
+                     reading_status="read", date_finished="2026-09-11")
+        assert summarize(db, self.MONTH).top_author == ("Ann Leckie", 2)
+
+
 class TestLatestPeriod:
     TODAY = date(2026, 9, 15)
 
@@ -271,3 +314,40 @@ class TestLatestPeriod:
                       reading_status="want_to_read", date_finished="2026-07-01")
 
         assert latest_period(db, self.TODAY).key == "2026-04"
+
+    def test_a_bare_year_finish_does_not_hide_the_newest_month(self, reader, db):
+        """codex-R3: as text "2026" sorts above "2025-10", but it names no month."""
+        today = date(2026, 3, 15)
+        item_id = _insert_item(db, title="Bare Year", isbn="9780000000043",
+                               created_at="2024-05-01 00:00:00", reading_status="reading")
+        reading.add_read(db, reader["id"], item_id, None, "2026")
+        _insert_item(db, title="Added", isbn="9780000000044", created_at="2025-10-04 00:00:00")
+
+        assert latest_period(db, today) == Period(kind="month", key="2025-10", label="October 2025")
+        year = summarize(db, parse_period("2026", today))
+        assert (year.finished_total, year.finished_items) == (1, 1)
+
+    def test_a_finish_in_no_real_month_is_skipped(self, reader, db):
+        """diff-review codex B3: an archive can carry `2026-00-15`."""
+        today = date(2026, 3, 15)
+        item_id = _insert_item(db, title="Odd Finish", isbn="9780000000046",
+                               created_at="2024-05-01 00:00:00", reading_status="reading")
+        for ended in ("2026-00-15", "2025-13-01"):
+            reading.add_read(db, reader["id"], item_id, None, ended)
+        _insert_item(db, title="Added", isbn="9780000000047", created_at="2025-10-04 00:00:00")
+        assert latest_period(db, today).key == "2025-10"
+
+    def test_an_addition_in_no_real_month_is_skipped(self, reader, db):
+        _insert_item(db, title="Odd Added", isbn="9780000000048", created_at="2026-00-15 00:00:00")
+        _insert_item(db, title="Added", isbn="9780000000049", created_at="2025-10-04 00:00:00")
+        assert latest_period(db, date(2026, 3, 15)).key == "2025-10"
+
+
+class TestEarliestYear:
+    def test_a_first_read_counts_after_a_reread(self, reader, db):
+        item_id = _insert_item(db, title="Old Read", isbn="9780000000045",
+                               created_at="2025-01-01 00:00:00",
+                               reading_status="read", date_finished="2026-02-01")
+        assert earliest_year(db, date(2026, 3, 15)) == 2025
+        reading.add_read(db, reader["id"], item_id, None, "2019-06-01")
+        assert earliest_year(db, date(2026, 3, 15)) == 2019

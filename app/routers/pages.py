@@ -21,8 +21,10 @@ from app.services import collection_value
 from app.services import browse_counts
 from app.services import browse_query
 from app.services import cross_library
+from app.services import finishes
 from app.services import lists
 from app.services import reading
+from app.services import reading_goals
 from app.services import isbn as isbn_svc
 from app.services import upc as upc_svc
 from app.services import user_settings
@@ -51,12 +53,17 @@ async def index(
     """Render a collection overview while leaving Browse for exploration."""
     with get_db() as db:
         summary = dashboard_summary(db, recent_limit=8)
+        reading_goal = None
+        if features.feature_enabled("stats"):
+            card = reading_goals.card(db, _today().year)
+            reading_goal = card if card["goal"] else None
 
     return request.app.state.templates.TemplateResponse(
         request,
         "home.html",
         {
             **summary,
+            "reading_goal": reading_goal,
             "media_type_labels": MEDIA_TYPES,
         },
     )
@@ -547,6 +554,9 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
     current_year = str(today.year)
     month_keys = _last_12_month_keys(today)
     with get_db() as db:
+        # One read snapshot, so every count on the page describes the same
+        # moment. A deferred BEGIN takes no write lock.
+        db.execute("BEGIN")
         by_type = db.execute(
             "SELECT media_type, COUNT(*) as c FROM items_live GROUP BY media_type ORDER BY c DESC"
         ).fetchall()
@@ -576,21 +586,9 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
         ).fetchall()
 
         # --- Dashboard chart data (see .devdocs/archive/completed/STATS_DASHBOARD.md) ---
-        read_by_year = db.execute(
-            "SELECT substr(date_finished, 1, 4) AS y, media_type, COUNT(*) AS c FROM items_live "
-            "WHERE reading_status = 'read' AND date_finished IS NOT NULL "
-            "GROUP BY y, media_type ORDER BY y"
-        ).fetchall()
-        read_by_month = db.execute(
-            "SELECT substr(date_finished, 1, 7) AS m, COUNT(*) AS c "
-            "FROM items_live "
-            "WHERE reading_status = 'read' "
-            "AND date_finished IS NOT NULL "
-            "AND media_type IN (" + ",".join("?" for _ in BOOK_MEDIA_TYPES) + ") "
-            "AND substr(date_finished, 1, 7) BETWEEN ? AND ? "
-            "GROUP BY m ORDER BY m",
-            (*BOOK_MEDIA_TYPES, month_keys[0], month_keys[-1]),
-        ).fetchall()
+        read_by_year = finishes.by_year(db)
+        read_by_month = finishes.books_by_month(db, month_keys[0], month_keys[-1])
+        reading_goal = reading_goals.card(db, today.year)
         rating_rows = db.execute(
             "SELECT rating, COUNT(*) AS c FROM items_live WHERE rating IS NOT NULL GROUP BY rating"
         ).fetchall()
@@ -628,8 +626,7 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
     # Zero-filled from the 12 keys, so a month with nothing finished keeps its
     # column; a partial date ("2025") passes the BETWEEN but matches no key, so
     # it is in neither the bars nor the figures.
-    month_counts = {r["m"]: r["c"] for r in read_by_month}
-    read_month_pairs = [(_month_abbr(int(k[5:])), month_counts.get(k, 0)) for k in month_keys]
+    read_month_pairs = [(_month_abbr(int(k[5:])), read_by_month.get(k, 0)) for k in month_keys]
     read_month_count = sum(v for _, v in read_month_pairs)
     read_month_avg = round(read_month_count / 12, 1)
 
@@ -689,6 +686,7 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
             "media_types": MEDIA_TYPES,
             "finished_this_year": finished_this_year,
             "current_year": current_year,
+            "reading_goal": reading_goal,
             "current_value": current_value,
             "chart_read": chart_read,
             "chart_read_month": chart_read_month,
@@ -710,6 +708,8 @@ async def stats_wrapup(request: Request, period: str | None = None,
                        __=Depends(require_feature("stats"))):
     today = _today()
     with get_db() as db:
+        # One read snapshot, as on Stats: the counts and the tiles must agree.
+        db.execute("BEGIN")
         # No `period` at all (the link from Stats) opens on the newest month with
         # content; a supplied but bad one still falls back to the current month.
         chosen = (wrapups.latest_period(db, today) if period is None

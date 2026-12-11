@@ -599,6 +599,10 @@ PY
   route out of scope; a loan committed between the guard and the reparent can
   leave the kept row with two open checkouts. Fix with `BEGIN IMMEDIATE` as the
   route's first statement.
+  **Seventh instance: the stale value was the clock.** The reading-goal route
+  read the year, then waited for the lock across New Year, and cleared the old
+  year's goal (diff review codex B1, 2026-12-11). A date that decides a write
+  is read after the lock, like a row.
 - **Verify:** all four regression tests must still pass — the migration one
   drives a second runner to completion inside the first runner's snapshot read,
   and the route ones probe from inside the guard that a rival writer is already
@@ -8081,6 +8085,52 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   strip removed, each route's check removed) each turn
   `tests/test_rate_limited_sign_in.py` red.
 - **Verify:** `grep -n "_guard_rate_limited" app/main.py` still matches.
+- **Status:** documented.
+
+## G226 — When a form writes a setting that belongs to one library
+
+- **Rule:** the form sends the library it was drawn for in a hidden field, and
+  the route compares it with `household.scope_id(db)` before it writes
+  anything. A missing or different value writes nothing. Its answer offers no
+  form, only a link to reload. Check the library before any other stale field.
+- **Why:** the active library is one cookie that every tab shares. A tab left
+  open on library A posts after another tab switched to B, and the write lands
+  in B with no error. A value keyed by item or location id is safe, because
+  the scoped view finds no row; a setting has no id to miss.
+- **Evidence:** plan `reading-life-goals`, plan-review codex R1, fixed in
+  `app/routers/reading_goals.py` (`bb1ca688`, 2026-12-11). Skipping the check
+  turns 5 cases in `tests/test_reading_goals.py` red.
+- **Verify:** `grep -n "household.scope_id(db)" app/routers/reading_goals.py`
+  still matches.
+- **Status:** documented.
+
+## G227 — When a test expects text that names this year
+
+- **Rule:** build the year from `date.today()` (or the route's `_today()` seam),
+  in the seed and in the expected text. Never type the year.
+- **Why:** it passes every gate until 1 January, then fails in a release that
+  did not touch it.
+- **Evidence:** plan `reading-life-goals` T5: the first draft of
+  `tests/e2e/test_reading_goal.py` expected "books in 2026" ten times, and
+  passed three runs (fixed before `2f4ec8cf`, 2026-12-11).
+- **Verify:** `grep -n "date.today().year" tests/e2e/test_reading_goal.py`
+  still matches.
+- **Status:** documented. Lint candidate: the current year as a literal in an
+  `expect(...)` call.
+
+## G228 — When one page shows two numbers that must agree
+
+- **Rule:** make `db.execute("BEGIN")` the first statement in the route's
+  `with get_db()` block. It takes no write lock. All the page's reads then
+  describe one moment.
+- **Why:** `get_db()` opens no transaction for a bare `SELECT`, so each query
+  sees the newest commit. A write between two of them gives a total that does
+  not match its own list, and nothing errors.
+- **Evidence:** `app/routers/gifts.py::_both_lists`, then `stats` and
+  `stats_wrapup` in `app/routers/pages.py` (plan `reading-life-goals`,
+  diff review codex B2, 2026-12-11). Without it, both cases of `TestOneSnapshot`
+  in `tests/test_stats_dashboard.py` fail.
+- **Verify:** `python -m pytest tests/test_stats_dashboard.py -k OneSnapshot -q`
 - **Status:** documented.
 
 ## Graveyard

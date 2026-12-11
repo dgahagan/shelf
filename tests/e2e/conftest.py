@@ -1250,10 +1250,11 @@ def page(live_server, browser, setup_admin):
 
 
 def insert_read(data_dir: Path, item_id: int, count: int = 1, user_id: int | None = None,
-                outcome: str = "finished") -> None:
+                outcome: str = "finished", started: str = "2026-01-01",
+                ended: str = "2026-01-15") -> None:
     """Insert `count` closed reads of an item in the E2E SQLite DB, owned by
-    `user_id` (default: the lowest-id user). Each is dated 2026-01-01 →
-    2026-01-15. A raw seed: no summary is written beside it, so the item's
+    `user_id` (default: the lowest-id user). Each is dated `started` →
+    `ended`. A raw seed: no summary is written beside it, so the item's
     status is whatever the test sets."""
     db_path = data_dir / "shelf.db"
     conn = sqlite3.connect(str(db_path))
@@ -1263,8 +1264,8 @@ def insert_read(data_dir: Path, item_id: int, count: int = 1, user_id: int | Non
         for _ in range(count):
             conn.execute(
                 "INSERT INTO user_reads (user_id, item_id, started_at, ended_at, outcome) "
-                "VALUES (?, ?, '2026-01-01', '2026-01-15', ?)",
-                (user_id, item_id, outcome),
+                "VALUES (?, ?, ?, ?, ?)",
+                (user_id, item_id, started, ended, outcome),
             )
         conn.commit()
     finally:

@@ -10,6 +10,7 @@ from tests.e2e.conftest import (
     assert_page_clean,
     attach_page_guard,
     insert_item,
+    insert_read,
 )
 
 pytestmark = pytest.mark.e2e
@@ -47,6 +48,8 @@ def test_stats_dashboard_reflects_real_collection_and_links_back_to_item(
         date_finished=f"{current_year}-03-15",
         manual_value=40.0,
     )
+    insert_read(server["data_dir"], read_item_id, started=f"{current_year}-03-01",
+                ended=f"{current_year}-03-15")
     insert_item(
         server["data_dir"],
         title="Smoke Wishlist Disc",

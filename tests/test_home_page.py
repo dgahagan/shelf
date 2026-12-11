@@ -103,3 +103,66 @@ def test_browse_reading_status_filter_narrows_to_marked_items(admin_client, admi
     html = admin_client.get("/browse?reading_status=reading").text
     assert "Mid Book" in html
     assert "Idle Book" not in html
+
+
+# --- the reading goal row ---------------------------------------------------------
+
+def _goal_put(user, value, year, household_id=1):
+    from app.database import get_db
+    with get_db() as db:
+        db.execute("INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, ?)",
+                   (user["id"], f"reading_goal.{household_id}.{year}", value))
+
+
+def _goal_year():
+    from app.routers import pages
+    return pages._today().year
+
+
+def test_home_shows_the_goal_row_above_in_progress(admin_client, admin_user, db):
+    book = _insert_item(db, title="Mid Book", media_type="book", owned=1, isbn="9780000000011")
+    _mark(db, admin_user, book, "reading")
+    _insert_item(db, title="Done", media_type="book", isbn=None, reading_status="read",
+                 date_finished=f"{_goal_year()}-01-02")
+    db.commit()
+    _goal_put(admin_user, "3", _goal_year())
+    html = admin_client.get("/").text
+    assert 'data-testid="home-reading-goal"' in html
+    row = html.split('data-testid="home-reading-goal"')[1].split("</a>")[0]
+    assert f"1 of 3 books in {_goal_year()}" in row
+    assert "Goal reached" not in row
+    assert html.index('data-testid="home-reading-goal"') < html.index('data-testid="home-in-progress"')
+
+
+def test_home_row_says_goal_reached(admin_client, admin_user, db):
+    _insert_item(db, title="Done", media_type="book", isbn=None, reading_status="read",
+                 date_finished=f"{_goal_year()}-01-02")
+    db.commit()
+    _goal_put(admin_user, "1", _goal_year())
+    assert "Goal reached" in admin_client.get("/").text
+
+
+def test_home_row_is_absent_with_no_goal(admin_client):
+    assert 'data-testid="home-reading-goal"' not in admin_client.get("/").text
+
+
+def test_home_row_is_absent_for_last_years_goal(admin_client, admin_user):
+    _goal_put(admin_user, "30", _goal_year() - 1)
+    assert 'data-testid="home-reading-goal"' not in admin_client.get("/").text
+
+
+def test_home_row_is_absent_for_another_members_goal(admin_client, admin_user, viewer_user):
+    from tests.conftest import signed_in
+    _goal_put(admin_user, "30", _goal_year())
+    signed_in(admin_client, viewer_user)
+    assert 'data-testid="home-reading-goal"' not in admin_client.get("/").text
+
+
+def test_home_row_is_absent_with_statistics_off(admin_client, admin_user):
+    from app.database import get_db
+    from app.features import set_feature_enabled
+    _goal_put(admin_user, "30", _goal_year())
+    assert 'data-testid="home-reading-goal"' in admin_client.get("/").text
+    with get_db() as db:
+        set_feature_enabled(db, "stats", False)
+    assert 'data-testid="home-reading-goal"' not in admin_client.get("/").text

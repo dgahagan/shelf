@@ -11,7 +11,7 @@ from datetime import date
 import pytest
 
 from app.features import set_feature_enabled
-from app.services import wrapups
+from app.services import reading, wrapups
 from tests.conftest import _insert_item
 
 TODAY = date(2026, 9, 15)
@@ -152,6 +152,19 @@ def test_capped_tile_list_says_so(viewer_client, db, pinned_today):
     html = viewer_client.get("/stats/wrapup").text
     assert html.count("data-wrapup-tile") == 24
     assert "latest 24 of 26" in html
+
+
+def test_a_reread_does_not_make_a_full_tile_list_look_capped(viewer_client, viewer_user, db, pinned_today):
+    """The page and the image compare the tiles with items, not with reads."""
+    item_id = _insert_item(db, title="Twice", isbn=None,
+                           reading_status="read", date_finished="2026-09-02")
+    reading.add_read(db, viewer_user["id"], item_id, None, "2026-09-10")
+    db.execute("COMMIT")
+    html = viewer_client.get("/stats/wrapup").text
+    assert 'data-count="2" data-word="read"' in html
+    assert html.count("data-wrapup-tile") == 1
+    assert 'data-tile-total="1"' in html
+    assert "wrapup-tiles-capped" not in html
 
 
 def test_a_cover_file_404_keeps_its_tile_box(viewer_client, db, pinned_today):

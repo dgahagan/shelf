@@ -121,6 +121,21 @@
         </section>
     </div>
 
+    {% if reading_goal %}
+    {% set sentence = ngettext('%(count)s of %(num)s book in %(year)s', '%(count)s of %(num)s books in %(year)s', reading_goal.goal, count=reading_goal.count, year=reading_goal.year) %}
+    <a href="{{ base_path }}/stats" data-testid="home-reading-goal"
+       class="block min-w-0 bg-shelf-card border border-shelf-border rounded-lg px-5 py-4 mb-8 hover:bg-shelf-hover transition-colors">
+        <p class="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-2">
+            <span class="font-medium">{{ _('Reading goal') }}</span>
+            <span class="text-sm text-shelf-muted" data-testid="home-reading-goal-progress">{{ sentence }}</span>
+            {% if reading_goal.reached %}<span class="text-sm font-medium text-shelf-accent2" data-testid="home-reading-goal-reached">{{ _('Goal reached') }}</span>{% endif %}
+        </p>
+        <div class="w-full bg-shelf-bg rounded-full h-2" aria-hidden="true">
+            <div class="bg-shelf-accent rounded-full h-2" style="width: {{ reading_goal.percent }}%"></div>
+        </div>
+    </a>
+    {% endif %}
+
     {% if in_progress_items %}
     {#- With the reading journal on, each card gains its progress line and an
         Update button, placed after the card's <a>, never inside it; the

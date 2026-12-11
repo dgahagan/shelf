@@ -28,7 +28,7 @@
     <div id="wrapup-data" class="bg-shelf-card border border-shelf-border rounded-lg p-5 mb-6" data-testid="wrapup-data"
          data-period="{{ period.key }}" data-label="{{ period.label }}" data-showing="{{ summary.showing }}"
          data-added="{{ summary.added_total }}"
-         data-tile-total="{{ summary.finished_total if summary.showing == 'finished' else summary.added_total }}"
+         data-tile-total="{{ summary.finished_items if summary.showing == 'finished' else summary.added_total }}"
          data-top-author="{{ summary.top_author[0] if summary.top_author else '' }}"
          data-top-author-count="{{ summary.top_author[1] if summary.top_author else '' }}">
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
@@ -60,7 +60,7 @@
         <p class="text-xs text-shelf-muted">{{ _('Drawn in your browser. Nothing is stored or published.') }}</p>
     </div>
 
-    {% set tile_total = summary.finished_total if summary.showing == 'finished' else summary.added_total %}
+    {% set tile_total = summary.finished_items if summary.showing == 'finished' else summary.added_total %}
     <h2 class="text-lg font-semibold mb-3">{% if summary.showing == 'finished' %}{{ _('Finished in %(period)s', period=period.label) }}{% else %}{{ _('Added in %(period)s', period=period.label) }}{% endif %}{% if tile_total > summary.tiles|length %} <span class="text-sm text-shelf-muted font-normal" data-testid="wrapup-tiles-capped">{{ _('latest %(shown)s of %(total)s', shown=summary.tiles|length, total=tile_total) }}</span>{% endif %}</h2>
     <ul class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3" data-testid="wrapup-tiles">
         {% for tile in summary.tiles %}

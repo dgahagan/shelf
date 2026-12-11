@@ -186,6 +186,7 @@ FEATURES: dict[str, Feature] = {
         profile="standard",
         nav_tabs=("stats",),
         entry_path="/stats",
+        modules=("app.routers.reading_goals",),
         routes=(("GET", "/stats"), ("GET", "/stats/wrapup")),
     ),
     # Starts off where Statistics is off (migration 122, G135).

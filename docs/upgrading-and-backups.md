@@ -33,6 +33,28 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.123.0
+
+**Your finished counts in Stats and the wrap-ups may go up.** They now count
+every finished read that has an end date. Earlier versions counted each item
+once, and only while its status was Read. Three things that were missing now count:
+
+- the earlier reads of an item you finished more than once, each in the year
+  it ended;
+- the finished reads of an item you are reading again;
+- the finished read of an item you later set to Want to read or Did not
+  finish, or whose status you cleared.
+
+If a number looks too high, look for a read you did not mean to record and
+delete it in the item's history. See
+[Stats → What counts as finished](user-guide/stats-and-valuation.md#what-counts-as-finished).
+
+**You can set a yearly reading goal on Stats.** Nobody has one until they set
+it. See [Stats → Reading goal](user-guide/stats-and-valuation.md#reading-goal).
+A database backup carries everyone's goals. A portable archive carries none.
+
+**No migration runs, and no stored data changes.**
+
 ### After upgrading to 0.120.0
 
 **The reading journal is new.** A migration adds its table,
@@ -867,7 +889,7 @@ Everything is in the `data/` directory:
 
 | Path | Contains | Needed to restore? |
 |---|---|---|
-| `shelf.db` (+ `-wal`, `-shm`) | Every library's catalog, users and their library memberships, settings, loans, gift claims, every person's reading status, reads and journal entries, encrypted credentials (each person's own Hardcover token and notification URL included) | Yes |
+| `shelf.db` (+ `-wal`, `-shm`) | Every library's catalog, users and their library memberships, settings, loans, gift claims, every person's reading status, reads, journal entries and reading goals, encrypted credentials (each person's own Hardcover token and notification URL included) | Yes |
 | `covers/` | Cover images | Optional — covers re-fetch, but "Retry missing covers" on a big library takes a while |
 | `certs/` | Self-signed TLS cert | Optional — regenerated if missing (re-trust on devices) |
 | `encryption.key` | Decrypts stored API credentials | Only if you want to keep them; otherwise re-enter keys in Settings |
@@ -977,6 +999,7 @@ too, and is not rebuilt — the receiving server starts recording prices afresh.
 - **Related-media links** (`item_links`) — the links that tie an item to its
   other formats, related items and adaptations. Link them again on the new
   server.
+- **Reading goals** — set this year's again on Stats after a move.
 - **Shelf audits** and the missing marks they set.
 - **Gift claims** (`wishlist_claims`) — by design, not as a gap. The archive
   is the owner's, and the owner never sees who claimed what. A database

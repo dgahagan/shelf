@@ -1013,6 +1013,35 @@ any of them. The archive has one exception: it never carries
   closed read already has the summary's dates, it rewrites no read, so a
   merge of two histories keeps both reads' dates. The archive import ends
   with the same call.
+- **Finished means a finished read, spelled once.** `app/services/finishes.py`
+  holds the one predicate, over `user_reads_live` joined to `items_live`:
+  `outcome = 'finished'` with an `ended_at`. Stats, the wrap-up
+  (`app/services/wrapups.py`) and the reading goal all count through it, so
+  they cannot disagree. `tests/test_finishes.py` fails when another file in
+  `app/` spells `outcome = 'finished'` or `reading_status = 'read'`; only
+  `database.py` is exempt, for migration 119.
+  The summary is not the source, because it describes one read: counted from
+  it, **Read again** would take a finish out of this year and a finished
+  re-read would take one out of an earlier year. **Counts are reads; covers
+  and authors are items.** Two finishes of one book are two in every number,
+  but the wrap-up's tiles show the item once, at its latest finish in the
+  period, and its top author needs two different items. A finished read stays
+  counted when the status later moves to `want_to_read`, `dnf` or none; only
+  deleting the read removes it.
+- **The yearly reading goal is a `user_settings` row**, key
+  `reading_goal.<household id>.<year>`, value the number.
+  `app/services/reading_goals.py` is the only code that builds the key or
+  parses the value, and a value that does not parse reads as no goal. The key
+  names the library because the count does: `user_reads_live` covers the
+  active library only, so one goal across libraries would show a different
+  progress in each. Household ids are `AUTOINCREMENT`, so a new library never
+  picks up a deleted one's goals. The count is `finishes.books_in_year`
+  (`BOOK_MEDIA_TYPES`), the same number as the year's bar in **Books Read per
+  Year**. `POST /api/stats/reading-goal` (`app/routers/reading_goals.py`,
+  viewer, then the `stats` feature) is the one route that writes it. Its form
+  carries the library and the year the card was drawn for, and a mismatch on
+  either writes nothing: every tab shares one active library, and a tab can
+  stay open over New Year. Home's row reads the same `reading_goals.card`.
 - **Journal entries belong to a read.** `reading_entries` holds one row per
   dated update: `read_id` (`ON DELETE CASCADE`), `entered_on` (the reader's
   date, which may be backdated), an optional `progress` with its
@@ -1188,8 +1217,10 @@ item column of its own; read through `reading_entries_live` — see
 `notify_url`, encrypted with the same key and functions as the sensitive
 `settings` rows, plus `notify_format`, `hc_last_sync`,
 `loan_reminder_last_sent` and `hardcover_account_id`, the Hardcover account
-the reader's stored user-book ids belong to — see *Households → Personal
-state*; `app/services/user_settings.py`), `users` (with
+the reader's stored user-book ids belong to, and
+`reading_goal.<household id>.<year>`, the yearly reading goal, written only
+through `app/services/reading_goals.py` and keyed by library because its count
+is — see *Households → Personal state*; `app/services/user_settings.py`), `users` (with
 `is_server_admin`, the instance flag, and `role`, a legacy mirror; see
 *Households*), `households` +
 `household_members` + `household_invites` (libraries, who is in each in which

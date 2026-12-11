@@ -49,7 +49,7 @@ def _item(title="Book", **state):
     """A committed item with no reads; `state` (with `state_user`) is a raw
     `user_item_state` seed, the shape existing fixtures use (G71)."""
     with household.household_scope(None), get_db() as db:
-        item_id = _insert_item(db, title=title, isbn=None, **state)
+        item_id = _insert_item(db, title=title, isbn=None, with_read=False, **state)
         db.commit()
     return item_id
 

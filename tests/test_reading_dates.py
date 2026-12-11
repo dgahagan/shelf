@@ -6,7 +6,7 @@ Quick Rate; `reading.stamp_end` stamps a DNF read's `ended_at`. The route
 pins are design § 3's three fixes: Read on a `read` item is a no-op, a Quick
 Rate rescan keeps the finish date, and starting a re-read replaces the stale
 start. Items seeded with a reading state get their reads from
-`reading.fit_to_summary`, because `_insert_item` writes the summary only.
+`reading.fit_to_summary`.
 """
 
 import re
@@ -250,11 +250,11 @@ class TestStampEnd:
         assert [r[2:5] for r in _reads(db, finished)] == [("2026-01-02", "2026-02-02", "finished")]
 
 
-# --- stats and wrap-ups are unchanged by a re-read -------------------------------------
+# --- stats and wrap-ups count each finish ----------------------------------------------
 
-def test_a_reread_still_counts_the_item_once(admin_client, admin_user, db):
-    """Stats and wrap-ups count items by the summary (design § Out of scope):
-    a book read twice this year is one finished item, beside a control."""
+def test_a_reread_counts_each_finish_and_shows_the_item_once(admin_client, admin_user, db):
+    """Stats and wrap-ups count finished reads (app/services/finishes.py): a
+    book read twice this year is two finishes and one cover, beside a control."""
     year = date.today().year
     first = f"{year}-01-01"
     item_id = _seed(db, admin_user["id"], "Read Twice", reading_status="read",
@@ -269,10 +269,12 @@ def test_a_reread_still_counts_the_item_once(admin_client, admin_user, db):
             get_db() as conn:
         assert reading.history(conn, item_id)["finished"] == 2
         summary = summarize(conn, Period(kind="year", key=str(year), label=str(year)))
-    assert summary.finished_total == 2
+    assert summary.finished_total == 3
+    assert summary.finished_items == 2
+    assert sorted(t["title"] for t in summary.tiles) == ["Control", "Read Twice"]
 
     html = admin_client.get("/stats").text
-    assert f"<title>{year}: 2</title>" in html  # pages.py read_by_year
+    assert f"<title>{year}: 3</title>" in html  # pages.py read_by_year
     kpi = re.sub(r"<[^>]+>", "", html.split('data-testid="stats-finished-year"')[1]
                  .split("</div>")[0])
-    assert re.search(r"\b2 read\b", kpi), kpi
+    assert re.search(r"\b3 read\b", kpi), kpi

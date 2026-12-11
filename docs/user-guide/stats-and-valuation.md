@@ -6,14 +6,16 @@ The **Stats** page (under **Explore** in the nav) renders server-side SVG charts
 friendly), and its **Wrap-up** link makes a shareable image of a month or a
 year (see [Wrap-ups](#wrap-ups)). The page shows:
 
-- **Finished in <year>** — this year's finished items, split into read ·
-  watched · played; a part with nothing in it is left out
-- **Books read per year** — finished books by year, from status dates. Only
+- **Finished in <year>** — how many times you finished something this year,
+  split into read · watched · played; a part with nothing in it is left out
+- **Reading goal** — how many books you want to finish this year, and how far
+  you are (see [Reading goal](#reading-goal))
+- **Books read per year** — how many books you finished in each year. Only
   books, audiobooks, ebooks, comics and manga count here; a finished film,
   game, album or magazine does not. Only your own reading counts
-- **Books read per month** — finished books in each of the last 12 months,
-  ending with this month. A month with nothing finished shows as zero. Above
-  the chart, a line gives how many books you finished in those 12 months and
+- **Books read per month** — how many books you finished in each of the last
+  12 months, ending with this month. A month with nothing finished shows as
+  zero. Above the chart, a line gives how many books you finished in those 12 months and
   the average per month. The same media types count as in the year chart.
   Only your own reading counts: another member sees theirs. With nothing
   finished in the 12 months, the card says "No books finished in the last 12
@@ -27,25 +29,75 @@ year (see [Wrap-ups](#wrap-ups)). The page shows:
 - **By media type** and **by location** breakdowns
 - **Recently added** (last 30 days)
 
-Reading dates come from the item's status; imports from Goodreads /
-StoryGraph / Hardcover bring their dates with them, so the history chart
-fills in retroactively.
+### What counts as finished
+
+**Every finished read counts, on the day it ended.** The reads are the ones in
+the history on the [item page](items.md#whats-on-the-page). Imports from
+Goodreads / StoryGraph / Hardcover bring their dates with them, so the charts
+fill in retroactively.
+
+- **Re-reads count.** A book you finish twice in one year counts as two. A
+  book you read again later counts in both years.
+- **Starting a book again takes nothing away.** **Read again** leaves your
+  earlier finish in the count.
+- **An unfinished read never counts.** That means a read in progress, a paused
+  one, or one you marked did not finish.
+- **A finished read with no end date never counts.** Give it an end date in
+  the item's history and it does.
+- **An item in Trash does not count** until you restore it.
+
+**To correct a number that is too high, delete the mistaken read.** If you
+marked a book Read by mistake, changing its status afterwards does not remove
+the finished read. Open the history on the item page and press **Delete** on
+that read.
+
+### Reading goal
+
+Set how many books you want to finish this year. Type a whole number from 1 to
+9999 on the **Reading goal** card and press **Set goal**. The card then shows
+your progress, such as *14 of 30 books in 2026*, with a bar.
+
+- **Change it** by typing a new number and pressing **Save**.
+- **Remove it** with **Clear**.
+- **When you reach it**, the bar is full and the card says *Goal reached*. The
+  count keeps rising past the goal.
+
+The goal counts the same books as **Books read per year**, so the two always
+show the same number for this year. Re-reads count. Films, games, albums and
+magazines do not.
+
+**The goal is yours alone.** Each member sets their own, viewers included, and
+no other member sees it.
+
+**Each library has its own goal**, because Stats counts only the library you
+are looking at.
+
+**Each year starts with no goal.** You can set one for the current year only.
+
+Once you set a goal, [Home](home.md) shows it too. The goal is part of Stats:
+when Stats is turned off in Settings → **Features**, the goal is hidden, and it
+comes back when you turn Stats on again.
 
 ### Wrap-ups
 
-A wrap-up is a shareable image of one month or one year of your library.
+A wrap-up is a shareable image of one month or one year: what you finished,
+and what was added to the library.
 Open it from the **Wrap-up** link at the top of the Stats page. It starts on
 the most recent month in which anything was finished or added; the **Period**
 menu picks any other month, or a whole year.
 
 The image shows:
 
-- the period, and how many items were finished in it, split into read ·
-  watched · played
+- the period, and how many times you finished something in it, split into
+  read · watched · played. Re-reads count, as they do
+  [everywhere on Stats](#what-counts-as-finished)
 - how many items were added to the library
-- the top author of the period, when one author appears more than once
-- a grid of covers — the items finished in the period, or, when nothing was
-  finished, the items added. The grid holds at most 24 covers, newest first;
+- the top author of the period, when at least two different items are by that
+  author. One book read twice does not make its author the top one
+- a grid of covers — the items you finished in the period, or, when you
+  finished nothing, the items added. Each item shows once, however often you
+  finished it, so there can be fewer covers than finishes. The grid holds at
+  most 24 covers, newest first;
   the numbers above it always count the whole period. An item without a cover
   gets a tile with its title. When most covers are square (audiobooks,
   music), the tiles are square too.
@@ -57,8 +109,9 @@ In January, Stats also links to last year's wrap-up — in January 2026, **2025 
 Books**.
 
 The image is drawn in your browser from the page. Shelf does not store it and
-does not publish it anywhere — you decide where it goes. A wrap-up covers the
-whole library, not one user. It is part of Stats: when Stats is turned off in
+does not publish it anywhere — you decide where it goes. The finishes in a
+wrap-up are your own, so another member's wrap-up shows theirs. The additions
+are the library's. Wrap-ups are part of Stats: when Stats is turned off in
 Settings → **Features**, wrap-ups are off too.
 
 ## Valuation (ISBNdb)

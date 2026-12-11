@@ -513,7 +513,7 @@ def _lowest_user_id(db):
 
 
 def _insert_item(db, title="Test Book", isbn="9780000000026", media_type="book", wishlisted=False,
-                 state_user=None, **kwargs):
+                 state_user=None, with_read=True, **kwargs):
     """Insert a test item and return its ID.
 
     `wishlisted=True` adds the row to the wishlist after the INSERT; it is a
@@ -528,6 +528,10 @@ def _insert_item(db, title="Test Book", isbn="9780000000026", media_type="book",
     token's owner) names that user here. With no user in the database the
     helper raises: request `reader`, or a client fixture, before seeding.
     The frozen physical columns on `items` are never written.
+
+    A `reading_status` also seeds the read behind it (`reading.fit_to_summary`):
+    the app never leaves a status without that read, and Stats counts reads.
+    `with_read=False` is for a test about exactly the bare-summary state.
     """
     fields = {"title": title, "isbn": isbn, "media_type": media_type, "source": "test"}
     fields.update(kwargs)
@@ -546,6 +550,10 @@ def _insert_item(db, title="Test Book", isbn="9780000000026", media_type="book",
     cursor = db.execute(f"INSERT INTO items ({cols}) VALUES ({placeholders})", list(fields.values()))
     if personal:
         _write_state(db, state_user, cursor.lastrowid, personal)
+        if with_read and personal.get("reading_status"):
+            from app.services import reading
+
+            reading.fit_to_summary(db, state_user, cursor.lastrowid)
     if wishlisted:
         from app.services import lists
 

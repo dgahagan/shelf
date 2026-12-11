@@ -82,7 +82,8 @@ class TestDatesAndLog:
 
     def test_read_to_dnf_keeps_the_finish_date(self, admin_client, db):
         item_id = _insert_item(db, title="Finished Then Not", isbn=None, reading_status="read",
-                               date_started="2025-04-01", date_finished="2025-05-05")
+                               date_started="2025-04-01", date_finished="2025-05-05",
+                               with_read=False)
         db.commit()
 
         _post(admin_client, item_id, "dnf")

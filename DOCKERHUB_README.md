@@ -153,7 +153,7 @@ key material.
 - Reading tracking — want-to-read, reading, paused, did-not-finish and read with start/finish dates, a default status for a scanning session, and your own half-star rating; re-reads are reads of their own, and the item page lists every read with its dates; a reading journal keeps dated progress, notes and quotes on each read, with a Journal page and an Update button on Home; each person in a library keeps their own, a rating never shows on a share link, and a journal never shows to anyone else
 - Series tracking — grouped by series with position numbers, gap detection, and one-click "add missing volumes to wishlist" via Hardcover for book series; a page per series that labels each volume owned, wishlisted or missing; a searchable series list; series synopses, plus rename/merge/disband from the series card
 - Release radar — watch a book series and Shelf checks Hardcover daily for newly announced volumes, lists them on an Upcoming releases page, and sends a daily ntfy/webhook digest to each owner and member of the library
-- Stats dashboard — books read per year and per month (last 12 months), a histogram of your own ratings, collection growth, top authors, and value-over-time charts
+- Stats dashboard — a yearly reading goal with its progress on Home, books read per year and per month (last 12 months, re-reads included), a histogram of your own ratings, collection growth, top authors, and value-over-time charts
 - Locations — organize by room, shelf, or any system you like, and nest them: a shelf inside a bookcase inside a room
 - Checkout system — lend to borrowers and track who has what, with overdue badges and an optional daily reminder digest (ntfy/webhook), sent to whoever lent the item when they have their own notification URL, else to the server-wide URL for a library a server admin belongs to
 - Borrow requests — a viewer asks to borrow an item, with a note; an owner or member approves (recording the loan) or declines with a reply, and a Borrowing page shows each person their requests and loans across their libraries
@@ -178,7 +178,7 @@ key material.
 - Roles are per library:
   - **Owner** — members and invites, locations, borrowers, tag rename/scope/delete, bulk ops, imports, share links, delete permanently / empty Trash, plus everything a member can do
   - **Member** — add/edit items, delete to Trash and restore, scan, manage covers, apply tags, mark items private, checkout/checkin, approve borrow requests
-  - **Viewer** — browse, search, set their own status (read, watched, played), rating and reading journal, ask to borrow, export, view stats, and see gift ideas if an owner allows it — never an item marked private
+  - **Viewer** — browse, search, set their own status (read, watched, played), rating, reading journal and reading goal, ask to borrow, export, view stats, and see gift ideas if an owner allows it — never an item marked private
 - **Server admin** — a flag on the account, not a library role: server-wide settings, integrations, users, libraries, backups and logs. Upgrading makes every admin a server admin and owner, and every editor a member
 
 ## Optional Integrations

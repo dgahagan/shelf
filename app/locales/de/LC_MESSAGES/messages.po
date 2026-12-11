@@ -281,7 +281,7 @@ msgstr ""
 msgid "Want to"
 msgstr "Geplant"
 
-#: app/config.py:92 app/templates/home.html:131
+#: app/config.py:92 app/templates/home.html:146
 msgid "In progress"
 msgstr "In Arbeit"
 
@@ -589,194 +589,194 @@ msgstr "Statistik"
 msgid "Charts and counts about your collection."
 msgstr "Diagramme und Zahlen zu deiner Sammlung."
 
-#: app/features.py:193
+#: app/features.py:194
 msgid "Reading journal"
 msgstr ""
 
-#: app/features.py:194
+#: app/features.py:195
 msgid "Dated progress, notes and quotes for what you are reading, private to you."
 msgstr ""
 
-#: app/features.py:202 app/templates/store.html:22
+#: app/features.py:203 app/templates/store.html:22
 msgid "Store Mode"
 msgstr "Laden-Modus"
 
-#: app/features.py:203
+#: app/features.py:204
 msgid "An offline page for checking what you own while out shopping."
 msgstr "Eine Offline-Seite, um beim Einkaufen nachzusehen, was du schon hast."
 
-#: app/features.py:213 app/templates/fragments/account_menu.html:70
+#: app/features.py:214 app/templates/fragments/account_menu.html:70
 #: app/templates/fragments/settings/data.html:266 app/templates/sharing.html:2
 #: app/templates/sharing.html:6
 msgid "Sharing"
 msgstr "Teilen"
 
-#: app/features.py:214
+#: app/features.py:215
 msgid "Public read-only links to your collection."
 msgstr "Öffentliche Nur-Lesen-Links zu deiner Sammlung."
 
-#: app/features.py:226 app/nav.py:63 app/templates/gifts.html:2
+#: app/features.py:227 app/nav.py:63 app/templates/gifts.html:2
 #: app/templates/gifts.html:6
 msgid "Gift ideas"
 msgstr ""
 
-#: app/features.py:227
+#: app/features.py:228
 msgid "Let chosen viewers see your wishlist as gift ideas and claim items, without you ever seeing who claimed what."
 msgstr ""
 
-#: app/features.py:234
+#: app/features.py:235
 msgid "Valuation"
 msgstr "Wertermittlung"
 
-#: app/features.py:235
+#: app/features.py:236
 msgid "Price lookups and the insurance valuation report."
 msgstr "Preisabfragen und der Versicherungsbericht."
 
-#: app/features.py:244 app/templates/fragments/settings/price_alerts.html:7
+#: app/features.py:245 app/templates/fragments/settings/price_alerts.html:7
 msgid "Price alerts"
 msgstr "Preisalarme"
 
-#: app/features.py:245
+#: app/features.py:246
 msgid "Watch wishlist list prices nightly and send a drop digest."
 msgstr "Listenpreise der Wunschliste jede Nacht prüfen und eine Übersicht der Preissenkungen senden."
 
-#: app/features.py:252 app/templates/fragments/settings/buy_links.html:7
+#: app/features.py:253 app/templates/fragments/settings/buy_links.html:7
 msgid "Buy links"
 msgstr ""
 
-#: app/features.py:253
+#: app/features.py:254
 msgid "Bookshop.org and Amazon links on wishlisted books and missing series volumes, carrying your own affiliate tags."
 msgstr ""
 
-#: app/features.py:259 app/nav.py:52 app/templates/music.html:2
+#: app/features.py:260 app/nav.py:52 app/templates/music.html:2
 #: app/templates/music.html:8 app/templates/music_item.html:2
 msgid "Music"
 msgstr "Musik"
 
-#: app/features.py:260
+#: app/features.py:261
 msgid "Music releases with Discogs details."
 msgstr "Musikveröffentlichungen mit Details von Discogs."
 
-#: app/features.py:267 app/nav.py:53
+#: app/features.py:268 app/nav.py:53
 #: app/templates/periodical_publication.html:2 app/templates/periodicals.html:2
 #: app/templates/periodicals.html:8
 msgid "Periodicals"
 msgstr "Zeitschriften"
 
-#: app/features.py:268
+#: app/features.py:269
 msgid "Magazines and other periodicals, grouped by publication."
 msgstr "Zeitschriften und andere Periodika, nach Titel gruppiert."
 
-#: app/features.py:280 app/nav.py:60 app/templates/shelf_fill.html:2
+#: app/features.py:281 app/nav.py:60 app/templates/shelf_fill.html:2
 #: app/templates/shelf_fill.html:9
 msgid "Shelf Fill"
 msgstr "Regal füllen"
 
-#: app/features.py:281
+#: app/features.py:282
 msgid "Place items on shelves and see how full each location is."
 msgstr "Einträge in Regale stellen und sehen, wie voll jeder Ort ist."
 
-#: app/features.py:288 app/services/browse_counts.py:33
+#: app/features.py:289 app/services/browse_counts.py:33
 #: app/templates/intake.html:2 app/templates/intake.html:5
 #: app/templates/intake.html:11
 msgid "Photo Intake"
 msgstr "Foto-Erfassung"
 
-#: app/features.py:289
+#: app/features.py:290
 msgid "Add many books at once from a photo of a shelf."
 msgstr "Viele Bücher auf einmal aus einem Foto eines Regals hinzufügen."
 
-#: app/features.py:298
+#: app/features.py:299
 msgid "Hardcover"
 msgstr "Hardcover"
 
-#: app/features.py:299
+#: app/features.py:300
 msgid "Discover, reading-status sync and transfers with Hardcover."
 msgstr "Entdecken, Abgleich des Lesestatus und Übertragungen mit Hardcover."
 
-#: app/features.py:324
+#: app/features.py:325
 msgid "Audiobookshelf sync"
 msgstr "Audiobookshelf-Abgleich"
 
-#: app/features.py:325
+#: app/features.py:326
 msgid "Import and link items from Audiobookshelf libraries."
 msgstr "Einträge aus Audiobookshelf-Bibliotheken importieren und verknüpfen."
 
-#: app/features.py:338
+#: app/features.py:339
 msgid "Komga"
 msgstr "Komga"
 
-#: app/features.py:339
+#: app/features.py:340
 msgid "Link comics and manga to a Komga server."
 msgstr "Comics und Manga mit einem Komga-Server verknüpfen."
 
-#: app/features.py:353
+#: app/features.py:354
 msgid "RomM"
 msgstr "RomM"
 
-#: app/features.py:354
+#: app/features.py:355
 msgid "Link video games to a RomM server."
 msgstr "Videospiele mit einem RomM-Server verknüpfen."
 
-#: app/features.py:368
+#: app/features.py:369
 msgid "Collector tools"
 msgstr "Sammler-Werkzeuge"
 
-#: app/features.py:369
+#: app/features.py:370
 msgid "Copy barcode labels, shelf audits and the duplicate finder."
 msgstr "Barcode-Etiketten für Exemplare, Regal-Inventuren und die Duplikatsuche."
 
-#: app/features.py:381 app/templates/fragments/settings/release_radar.html:8
+#: app/features.py:382 app/templates/fragments/settings/release_radar.html:8
 msgid "Release radar"
 msgstr "Neuerscheinungen"
 
-#: app/features.py:382
+#: app/features.py:383
 msgid "Watch series for newly announced volumes and send a daily digest."
 msgstr "Reihen auf neu angekündigte Bände beobachten und eine tägliche Übersicht senden."
 
-#: app/features.py:395 app/templates/account.html:92
+#: app/features.py:396 app/templates/account.html:92
 #: app/templates/fragments/settings/users.html:83
 msgid "API tokens"
 msgstr "API-Tokens"
 
-#: app/features.py:396
+#: app/features.py:397
 msgid "Read-only API tokens for dashboards and scripts, and the /api/v1 endpoints they read."
 msgstr "Nur-Lesen-API-Tokens für Dashboards und Skripte, und die /api/v1-Endpunkte, die sie lesen."
 
-#: app/features.py:407
+#: app/features.py:408
 msgid "Minimal"
 msgstr ""
 
-#: app/features.py:407
+#: app/features.py:408
 msgid "Scan, catalogue and browse. Nothing optional."
 msgstr ""
 
-#: app/features.py:408
+#: app/features.py:409
 msgid "Standard"
 msgstr ""
 
-#: app/features.py:408
+#: app/features.py:409
 msgid "The everyday extras for a home library."
 msgstr ""
 
-#: app/features.py:410
+#: app/features.py:411
 msgid "Everything"
 msgstr ""
 
-#: app/features.py:411
+#: app/features.py:412
 msgid "Every feature, including sharing, valuation, photo intake and the integrations."
 msgstr ""
 
-#: app/features.py:554 app/features.py:583
+#: app/features.py:555 app/features.py:584
 msgid "Turn it off anyway?"
 msgstr "Trotzdem ausschalten?"
 
-#: app/features.py:610
+#: app/features.py:611
 #, python-format
 msgid "Apply %(profile)s anyway?"
 msgstr "%(profile)s trotzdem anwenden?"
 
-#: app/features.py:616 app/templates/feature_disabled.html:7
+#: app/features.py:617 app/templates/feature_disabled.html:7
 #, python-format
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s ist in diesem Shelf ausgeschaltet."
@@ -1766,67 +1766,67 @@ msgstr ""
 msgid "Discogs did not return a concrete release"
 msgstr ""
 
-#: app/routers/pages.py:518
+#: app/routers/pages.py:525
 msgctxt "month abbreviation"
 msgid "Jan"
 msgstr ""
 
-#: app/routers/pages.py:519
+#: app/routers/pages.py:526
 msgctxt "month abbreviation"
 msgid "Feb"
 msgstr ""
 
-#: app/routers/pages.py:520
+#: app/routers/pages.py:527
 msgctxt "month abbreviation"
 msgid "Mar"
 msgstr ""
 
-#: app/routers/pages.py:521
+#: app/routers/pages.py:528
 msgctxt "month abbreviation"
 msgid "Apr"
 msgstr ""
 
-#: app/routers/pages.py:522
+#: app/routers/pages.py:529
 msgctxt "month abbreviation"
 msgid "May"
 msgstr ""
 
-#: app/routers/pages.py:523
+#: app/routers/pages.py:530
 msgctxt "month abbreviation"
 msgid "Jun"
 msgstr ""
 
-#: app/routers/pages.py:524
+#: app/routers/pages.py:531
 msgctxt "month abbreviation"
 msgid "Jul"
 msgstr ""
 
-#: app/routers/pages.py:525
+#: app/routers/pages.py:532
 msgctxt "month abbreviation"
 msgid "Aug"
 msgstr ""
 
-#: app/routers/pages.py:526
+#: app/routers/pages.py:533
 msgctxt "month abbreviation"
 msgid "Sep"
 msgstr ""
 
-#: app/routers/pages.py:527
+#: app/routers/pages.py:534
 msgctxt "month abbreviation"
 msgid "Oct"
 msgstr ""
 
-#: app/routers/pages.py:528
+#: app/routers/pages.py:535
 msgctxt "month abbreviation"
 msgid "Nov"
 msgstr ""
 
-#: app/routers/pages.py:529
+#: app/routers/pages.py:536
 msgctxt "month abbreviation"
 msgid "Dec"
 msgstr ""
 
-#: app/routers/pages.py:674
+#: app/routers/pages.py:671
 msgid "No books finished in the last 12 months"
 msgstr ""
 
@@ -1840,6 +1840,23 @@ msgstr "Diese Zeitschriftenausgabe ist schon in der Sammlung"
 
 #: app/routers/periodicals.py:254
 msgid "A valid periodical barcode and publication title are required"
+msgstr ""
+
+#: app/routers/reading_goals.py:54
+#, python-format
+msgid "The year has changed, so nothing was saved. Set your goal for %(year)s."
+msgstr ""
+
+#: app/routers/reading_goals.py:58
+msgid "Goal cleared"
+msgstr ""
+
+#: app/routers/reading_goals.py:60
+msgid "Enter a whole number from 1 to 9999"
+msgstr ""
+
+#: app/routers/reading_goals.py:64
+msgid "Goal saved"
 msgstr ""
 
 #: app/routers/related_media.py:100
@@ -3505,51 +3522,51 @@ msgstr ""
 msgid "The model returned an unreadable response — try a different model"
 msgstr ""
 
-#: app/services/wrapups.py:35
+#: app/services/wrapups.py:36
 msgid "January"
 msgstr "Januar"
 
-#: app/services/wrapups.py:35
+#: app/services/wrapups.py:36
 msgid "February"
 msgstr "Februar"
 
-#: app/services/wrapups.py:35
+#: app/services/wrapups.py:36
 msgid "March"
 msgstr "März"
 
-#: app/services/wrapups.py:35
+#: app/services/wrapups.py:36
 msgid "April"
 msgstr "April"
 
-#: app/services/wrapups.py:35
+#: app/services/wrapups.py:36
 msgid "May"
 msgstr "Mai"
 
-#: app/services/wrapups.py:35
+#: app/services/wrapups.py:36
 msgid "June"
 msgstr "Juni"
 
-#: app/services/wrapups.py:36
+#: app/services/wrapups.py:37
 msgid "July"
 msgstr "Juli"
 
-#: app/services/wrapups.py:36
+#: app/services/wrapups.py:37
 msgid "August"
 msgstr "August"
 
-#: app/services/wrapups.py:36
+#: app/services/wrapups.py:37
 msgid "September"
 msgstr "September"
 
-#: app/services/wrapups.py:36
+#: app/services/wrapups.py:37
 msgid "October"
 msgstr "Oktober"
 
-#: app/services/wrapups.py:36
+#: app/services/wrapups.py:37
 msgid "November"
 msgstr "November"
 
-#: app/services/wrapups.py:36
+#: app/services/wrapups.py:37
 msgid "December"
 msgstr "Dezember"
 
@@ -3592,6 +3609,7 @@ msgstr "Automatisch (Browsersprache)"
 #: app/templates/fragments/item_copy_edit.html:105
 #: app/templates/fragments/journal_timeline.html:109
 #: app/templates/fragments/journal_timeline.html:144
+#: app/templates/fragments/reading_goal.html:57
 #: app/templates/fragments/reading_status.html:126
 #: app/templates/fragments/series_card.html:178
 #: app/templates/fragments/settings/buy_links.html:46
@@ -3612,7 +3630,7 @@ msgstr "Automatisch (Browsersprache)"
 #: app/templates/fragments/settings/library.html:346
 #: app/templates/fragments/settings/price_alerts.html:36
 #: app/templates/fragments/settings/release_radar.html:28
-#: app/templates/fragments/settings/romm.html:32 app/templates/home.html:191
+#: app/templates/fragments/settings/romm.html:32 app/templates/home.html:206
 #: app/templates/item_edit.html:416
 msgid "Save"
 msgstr "Speichern"
@@ -4140,6 +4158,7 @@ msgid "Type or pick a series..."
 msgstr "Reihe eingeben oder auswählen …"
 
 #: app/templates/browse.html:61 app/templates/browse.html:76
+#: app/templates/fragments/reading_goal.html:65
 #: app/templates/fragments/trash_list.html:70 app/templates/logs.html:63
 #: app/templates/music.html:36 app/templates/series.html:26
 msgid "Clear"
@@ -4652,36 +4671,52 @@ msgstr "Reihen, Lücken und Vollständigkeit auf einen Blick."
 msgid "Open the deeper collection dashboard and charts."
 msgstr "Ausführliche Auswertungen und Diagramme zur Sammlung."
 
-#: app/templates/home.html:132 app/templates/home.html:203
+#: app/templates/fragments/reading_goal.html:30 app/templates/home.html:125
+#, python-format
+msgid "%(count)s of %(num)s book in %(year)s"
+msgid_plural "%(count)s of %(num)s books in %(year)s"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/templates/fragments/reading_goal.html:20
+#: app/templates/fragments/reading_goal.html:35 app/templates/home.html:129
+msgid "Reading goal"
+msgstr ""
+
+#: app/templates/fragments/reading_goal.html:33 app/templates/home.html:131
+msgid "Goal reached"
+msgstr ""
+
+#: app/templates/home.html:147 app/templates/home.html:218
 msgid "See all"
 msgstr ""
 
-#: app/templates/home.html:143
+#: app/templates/home.html:158
 #, python-format
 msgid "Update progress: %(title)s"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:435 app/templates/home.html:144
+#: app/templates/fragments/settings/data.html:435 app/templates/home.html:159
 msgid "Update"
 msgstr ""
 
-#: app/templates/fragments/journal_timeline.html:45 app/templates/home.html:163
+#: app/templates/fragments/journal_timeline.html:45 app/templates/home.html:178
 msgid "Progress"
 msgstr ""
 
-#: app/templates/fragments/journal_timeline.html:49 app/templates/home.html:171
+#: app/templates/fragments/journal_timeline.html:49 app/templates/home.html:186
 msgid "Unit"
 msgstr ""
 
-#: app/templates/fragments/journal_timeline.html:23 app/templates/home.html:174
+#: app/templates/fragments/journal_timeline.html:23 app/templates/home.html:189
 msgid "pages"
 msgstr ""
 
-#: app/templates/fragments/journal_timeline.html:23 app/templates/home.html:175
+#: app/templates/fragments/journal_timeline.html:23 app/templates/home.html:190
 msgid "minutes"
 msgstr ""
 
-#: app/templates/home.html:181 app/templates/item_detail.html:316
+#: app/templates/home.html:196 app/templates/item_detail.html:316
 #: app/templates/item_detail.html:317
 msgid "Note (optional)"
 msgstr ""
@@ -4689,32 +4724,32 @@ msgstr ""
 #: app/templates/fragments/item_copy_edit.html:109
 #: app/templates/fragments/series_card.html:129
 #: app/templates/fragments/series_card.html:143
-#: app/templates/fragments/series_card.html:182 app/templates/home.html:189
+#: app/templates/fragments/series_card.html:182 app/templates/home.html:204
 #: app/templates/intake.html:49 app/templates/item_edit.html:419
 msgid "Cancel"
 msgstr "Abbrechen"
 
-#: app/templates/home.html:202
+#: app/templates/home.html:217
 msgid "Up next"
 msgstr ""
 
-#: app/templates/home.html:216
+#: app/templates/home.html:231
 msgid "Recently added"
 msgstr "Zuletzt hinzugefügt"
 
-#: app/templates/home.html:217
+#: app/templates/home.html:232
 msgid "The latest items to enter your catalogue."
 msgstr "Die neuesten Einträge in deinem Katalog."
 
-#: app/templates/home.html:219
+#: app/templates/home.html:234
 msgid "See more"
 msgstr "Mehr anzeigen"
 
-#: app/templates/home.html:230
+#: app/templates/home.html:245
 msgid "No items yet."
 msgstr "Noch keine Einträge."
 
-#: app/templates/home.html:230
+#: app/templates/home.html:245
 msgid "Start scanning"
 msgstr "Jetzt scannen"
 
@@ -6429,59 +6464,59 @@ msgstr "Mit Cover"
 msgid "Without ISBN"
 msgstr "Ohne ISBN"
 
-#: app/templates/stats.html:46
+#: app/templates/stats.html:48
 msgid "Books Read per Year"
 msgstr "Gelesene Bücher pro Jahr"
 
-#: app/templates/stats.html:51
+#: app/templates/stats.html:53
 msgid "Books Read per Month"
 msgstr ""
 
-#: app/templates/stats.html:54
+#: app/templates/stats.html:56
 #, python-format
 msgid "%(num)s book in the last 12 months"
 msgid_plural "%(num)s books in the last 12 months"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/templates/stats.html:54
+#: app/templates/stats.html:56
 #, python-format
 msgid "%(avg)s a month on average"
 msgstr ""
 
-#: app/templates/stats.html:60
+#: app/templates/stats.html:62
 msgid "Your Ratings"
 msgstr ""
 
-#: app/templates/stats.html:64
+#: app/templates/stats.html:66
 msgid "Collection Growth"
 msgstr "Wachstum der Sammlung"
 
-#: app/templates/stats.html:68
+#: app/templates/stats.html:70
 msgid "Top Authors"
 msgstr "Häufigste Autoren"
 
-#: app/templates/stats.html:73
+#: app/templates/stats.html:75
 msgid "Collection Value Over Time"
 msgstr "Wert der Sammlung im Zeitverlauf"
 
-#: app/templates/stats.html:77
+#: app/templates/stats.html:79
 msgid "Run batch valuations (Settings &rarr; Integrations &rarr; ISBNdb) at least twice to see value history."
 msgstr "Führe die Sammelbewertung (Einstellungen &rarr; Integrationen &rarr; ISBNdb) mindestens zweimal aus, um den Wertverlauf zu sehen."
 
-#: app/templates/stats.html:86
+#: app/templates/stats.html:88
 msgid "By Media Type"
 msgstr "Nach Medientyp"
 
-#: app/templates/stats.html:102 app/templates/stats.html:124
+#: app/templates/stats.html:104 app/templates/stats.html:126
 msgid "No items yet"
 msgstr "Noch keine Einträge"
 
-#: app/templates/stats.html:108
+#: app/templates/stats.html:110
 msgid "By Location"
 msgstr "Nach Ort"
 
-#: app/templates/stats.html:132
+#: app/templates/stats.html:134
 msgid "Recently Added (Last 30 Days)"
 msgstr "Zuletzt hinzugefügt (letzte 30 Tage)"
 
@@ -7666,6 +7701,27 @@ msgstr[1] ""
 
 #: app/templates/fragments/read_delete_button.html:12
 msgid "Delete this read?"
+msgstr ""
+
+#: app/templates/fragments/reading_goal.html:22
+msgid "The active library has changed. Reload Stats to manage its reading goal."
+msgstr ""
+
+#: app/templates/fragments/reading_goal.html:23
+msgid "Reload Stats"
+msgstr ""
+
+#: app/templates/fragments/reading_goal.html:41
+#, python-format
+msgid "Set how many books you want to finish in %(year)s."
+msgstr ""
+
+#: app/templates/fragments/reading_goal.html:49
+msgid "Books to finish"
+msgstr ""
+
+#: app/templates/fragments/reading_goal.html:57
+msgid "Set goal"
 msgstr ""
 
 #: app/templates/fragments/reading_status.html:23

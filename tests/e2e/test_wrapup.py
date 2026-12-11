@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import _run_setup_wizard, assert_page_clean, attach_page_guard, insert_item
+from tests.e2e.conftest import _run_setup_wizard, assert_page_clean, attach_page_guard, insert_item, insert_read
 
 pytestmark = pytest.mark.e2e
 
@@ -49,7 +49,7 @@ def _seed_finished_period(server, period: str) -> None:
     cover_path points at a file that was never written to disk. Both must
     still produce a tile and a working export (wrapup.js's loadCover
     resolves a missing/failed image to a placeholder, never a failure)."""
-    insert_item(
+    no_cover_id = insert_item(
         server["data_dir"],
         title="Wrap-up No Cover",
         media_type="book",
@@ -60,7 +60,8 @@ def _seed_finished_period(server, period: str) -> None:
         date_finished=f"{period}-05",
         cover_path=None,
     )
-    insert_item(
+    insert_read(server["data_dir"], no_cover_id, started=f"{period}-01", ended=f"{period}-05")
+    missing_id = insert_item(
         server["data_dir"],
         title="Wrap-up Missing Cover File",
         media_type="book",
@@ -71,6 +72,7 @@ def _seed_finished_period(server, period: str) -> None:
         date_finished=f"{period}-10",
         cover_path="covers/999999.jpg",
     )
+    insert_read(server["data_dir"], missing_id, started=f"{period}-01", ended=f"{period}-10")
 
 
 def _login(browser, server, credentials, context_kwargs=None):

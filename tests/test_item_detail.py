@@ -572,6 +572,7 @@ class TestBookShapedControls:
         because a DVD now keeps its section after clearing."""
         item_id = _insert_item(
             db, title="Read CD", isbn=None, media_type="cd", reading_status="read",
+            with_read=False,
         )
         db.commit()
 

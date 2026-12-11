@@ -1,16 +1,16 @@
 """Period parsing and summary data for the wrap-up preview.
 
-`stats()` (app/routers/pages.py:446-535) is the source of truth for what
-"finished" and "top author" mean in this app — this module reproduces those
-same predicates, bounded to one month or one year instead of "all time" /
-"this calendar year", so a wrap-up can never disagree with /stats:
+A wrap-up covers one month or one year, and must agree with `stats()` in
+app/routers/pages.py:
 
-- finished: ``reading_status = 'read' AND date_finished IS NOT NULL``
-  (pages.py:481), same for every media type — the verb (read/watch/play)
-  comes from `status_labels(media_type)`, not a second predicate.
-- top author: the first entry of the comma-joined `authors` string
-  (pages.py:530), counted here over the period's finished items, or over
-  the period's additions when nothing was finished.
+- finished: `app/services/finishes.py` says what counts, for Stats and here.
+  The verb (read/watch/play) comes from `status_labels(media_type)`.
+- `finished` and `finished_total` count reads. The tiles and the top author
+  count items, so a book read twice shows one cover and cannot make its
+  author "top" alone.
+- top author: the first entry of the comma-joined `authors` string, counted
+  over the period's finished items, or over the period's additions when
+  nothing was finished.
 
 Every query here reads `items_live`, never `items` (G105) — a trashed item
 must never appear in a count or a tile. Every function takes the caller's
@@ -25,10 +25,11 @@ from datetime import date
 from app import i18n
 from app.i18n import N_
 from app.config import PLAY_LABELS, READ_LABELS, WATCH_LABELS, status_labels
+from app.services import finishes
 
 _PERIOD_RE = re.compile(r"^\d{4}(-(0[1-9]|1[0-2]))?$")
 
-# read/watch/play order, matching stats()'s finished_this_year (pages.py:515-519).
+# read/watch/play order, matching finished_this_year in stats() (pages.py).
 _VERB_ORDER = (("read", READ_LABELS), ("watch", WATCH_LABELS), ("play", PLAY_LABELS))
 
 _MONTH_NAMES = (
@@ -47,7 +48,8 @@ class Period:
 @dataclass(frozen=True)
 class Summary:
     finished: list[tuple[int, str]]        # [(count, done_lower), ...], read/watch/play order, zeros dropped
-    finished_total: int                     # full period total, never capped
+    finished_total: int                     # reads finished in the period, never capped
+    finished_items: int                     # different items among them, never capped
     added_total: int                        # full period total, never capped
     top_author: tuple[str, int] | None
     showing: str | None                     # "finished" | "added" | None
@@ -86,22 +88,13 @@ def parse_period(raw: str | None, today: date) -> Period:
 
 def summarize(db, period: Period, cap: int = 24) -> Summary:
     """Build the wrap-up `Summary` for `period` from the caller's open connection."""
-    prefix_len = 7 if period.kind == "month" else 4
-    date_finished_prefix = f"substr(date_finished, 1, {prefix_len}) = ?"
-    created_at_prefix = f"substr(created_at, 1, {prefix_len}) = ?"
     key = period.key
-
-    finished_rows = db.execute(
-        "SELECT media_type, COUNT(*) as c FROM items_live "
-        f"WHERE reading_status = 'read' AND date_finished IS NOT NULL AND {date_finished_prefix} "
-        "GROUP BY media_type",
-        (key,),
-    ).fetchall()
+    created_at_prefix = f"substr(created_at, 1, {len(key)}) = ?"
 
     by_verb_key: dict[str, int] = {}
-    for row in finished_rows:
-        verb_key = status_labels(row["media_type"]).key
-        by_verb_key[verb_key] = by_verb_key.get(verb_key, 0) + row["c"]
+    for media_type, count in finishes.by_type(db, key).items():
+        verb_key = status_labels(media_type).key
+        by_verb_key[verb_key] = by_verb_key.get(verb_key, 0) + count
 
     finished = [
         (by_verb_key.get(verb_key, 0), i18n.gettext(labels.done_lower))
@@ -116,12 +109,7 @@ def summarize(db, period: Period, cap: int = 24) -> Summary:
     ).fetchone()["c"]
 
     if finished_total > 0:
-        author_rows = db.execute(
-            "SELECT authors, COUNT(*) as c FROM items_live "
-            f"WHERE reading_status = 'read' AND date_finished IS NOT NULL AND {date_finished_prefix} "
-            "AND authors IS NOT NULL AND TRIM(authors) != '' GROUP BY authors",
-            (key,),
-        ).fetchall()
+        author_rows = finishes.authors(db, key)
     else:
         author_rows = db.execute(
             "SELECT authors, COUNT(*) as c FROM items_live "
@@ -146,12 +134,7 @@ def summarize(db, period: Period, cap: int = 24) -> Summary:
 
     if finished_total > 0:
         showing = "finished"
-        tile_rows = db.execute(
-            "SELECT id, title, cover_path, media_type FROM items_live "
-            f"WHERE reading_status = 'read' AND date_finished IS NOT NULL AND {date_finished_prefix} "
-            "ORDER BY date_finished DESC, id DESC LIMIT ?",
-            (key, cap),
-        ).fetchall()
+        tile_rows = finishes.items(db, key, cap)
     elif added_total > 0:
         showing = "added"
         tile_rows = db.execute(
@@ -172,6 +155,7 @@ def summarize(db, period: Period, cap: int = 24) -> Summary:
     return Summary(
         finished=finished,
         finished_total=finished_total,
+        finished_items=finishes.item_count(db, key),
         added_total=added_total,
         top_author=top_author,
         showing=showing,
@@ -184,28 +168,25 @@ def latest_period(db, today: date) -> Period:
 
     The page opens here rather than on the current month, which a household that
     catalogues in bursts usually finds empty (qa-wrapups Observation 1). Falls back
-    to the current month when the library has nothing dated at all.
+    to the current month when the library has nothing dated at all. A date
+    that names no real month is skipped here; `summarize` still counts it in its year.
     """
-    row = db.execute(
-        "SELECT MAX(m) AS m FROM ("
-        "SELECT substr(date_finished, 1, 7) AS m FROM items_live "
-        "WHERE reading_status = 'read' AND date_finished IS NOT NULL "
-        "UNION ALL SELECT substr(created_at, 1, 7) FROM items_live WHERE created_at IS NOT NULL"
-        ") WHERE m <= ?",
-        (today.strftime("%Y-%m"),),
-    ).fetchone()
-    return parse_period(row["m"], today)
+    this_month = today.strftime("%Y-%m")
+    added = db.execute(
+        "SELECT MAX(substr(created_at, 1, 7)) AS m FROM items_live "
+        f"WHERE {finishes.names_month('created_at')} AND substr(created_at, 1, 7) <= ?",
+        (this_month,),
+    ).fetchone()["m"]
+    months = [m for m in (added, finishes.latest_month(db, this_month)) if m]
+    return parse_period(max(months, default=None), today)
 
 
 def earliest_year(db, today: date) -> int:
     """The first year any live item was added or finished; `today`'s year when empty."""
-    row = db.execute(
-        "SELECT MIN(y) AS y FROM ("
-        "SELECT substr(created_at, 1, 4) AS y FROM items_live WHERE created_at IS NOT NULL "
-        "UNION ALL SELECT substr(date_finished, 1, 4) FROM items_live WHERE date_finished IS NOT NULL AND reading_status = 'read')"
-    ).fetchone()
+    added = db.execute("SELECT MIN(substr(created_at, 1, 4)) AS y FROM items_live").fetchone()["y"]
+    years = [y for y in (added, finishes.first_year(db)) if y is not None]
     try:
-        return min(int(row["y"]), today.year)
+        return min(int(min(years, default=None)), today.year)
     except (TypeError, ValueError):
         return today.year
 

@@ -22,7 +22,7 @@ and a viewer of another.
 |---|---|
 | **Owner** | Everything a member can do, plus manage the library's members, invites and name, and the library's own cards in Settings. See [Users & roles](users-and-roles.md) for the full list |
 | **Member** | Add and edit items, scan, lend, approve or decline borrow requests, delete to Trash and restore, and mark items private |
-| **Viewer** | Look, but not change the catalog: Browse, search, Series, Stats, Store Mode's verdicts, export CSV, set their own status (read, watched, played) and rating on an item, and [ask to borrow](lending.md#borrow-requests) an item. An owner can also let a viewer see [gift ideas](#gift-ideas). A viewer does not see items marked private |
+| **Viewer** | Look, but not change the catalog: Browse, search, Series, Stats, Store Mode's verdicts, export CSV, set their own status (read, watched, played) and rating on an item, set their own [reading goal](stats-and-valuation.md#reading-goal), and [ask to borrow](lending.md#borrow-requests) an item. An owner can also let a viewer see [gift ideas](#gift-ideas). A viewer does not see items marked private |
 
 A viewer's request to borrow goes to the library's owners and members, who
 approve or decline it. They see the viewer's display name and note, and
@@ -253,8 +253,9 @@ others. See [Integrations → Audiobookshelf](integrations.md#audiobookshelf).
 
 ## What is yours, and what is the library's
 
-Your **reading status, start and finish dates, rating, reading history and
-[journal entries](journal.md)** are your own. Marking a book read or rating it
+Your **reading status, start and finish dates, rating, reading history,
+[journal entries](journal.md) and [reading goal](stats-and-valuation.md#reading-goal)**
+are your own. Marking a book read or rating it
 changes it for you only; each other member keeps their own status and rating
 for the same book, and nobody else ever sees your journal. Your Hardcover account and your
 notification URL are yours too, set on your

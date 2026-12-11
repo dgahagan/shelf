@@ -6,7 +6,11 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from app.currency import invalidate_cache
+from app import household
+from app.database import get_db
+from app.services import finishes, reading
 from app.services.charts import area_chart, column_chart, hbar_chart, _nice_step
+from app.services.wrapups import Period, summarize
 from tests.conftest import _insert_item
 
 _CARD = 'data-testid="chart-read-month"'
@@ -384,3 +388,67 @@ class TestBooksReadPerMonth:
         html = self._get(admin_client, db)
         assert "No books finished in the last 12 months" in _card_text(html)
         assert 'data-testid="stats-read-month-figures"' not in html
+
+
+def test_the_year_bar_the_wrapup_and_the_goal_count_agree(admin_client, admin_user, db):
+    """One number for one year, on a library that holds a re-read."""
+    year = date.today().year
+    twice = _read_book(db, f"{year}-01-01")
+    reading.add_read(db, admin_user["id"], twice, None, f"{year}-01-01")
+    _read_book(db, f"{year}-01-01", media_type="audiobook")
+    _read_book(db, f"{year - 1}-05-05")
+    db.commit()
+
+    html = admin_client.get("/stats").text
+    assert f"<title>{year}: 3</title>" in html
+    assert "3 read" in _kpi_text(html)
+    with household.household_scope(1), household.user_scope(admin_user["id"]), get_db() as conn:
+        assert finishes.books_in_year(conn, year) == 3
+        assert summarize(conn, Period(kind="year", key=str(year), label=str(year))).finished_total == 3
+
+
+class TestOneSnapshot:
+    """Every count on a page is read at one moment (diff-review codex B2)."""
+
+    def test_stats_chart_and_goal_agree_when_a_finish_lands_between_them(
+            self, admin_client, admin_user, db, monkeypatch):
+        from app.services import reading_goals
+
+        year = date.today().year
+        _insert_item(db, title="First", isbn=None, reading_status="read", date_finished=f"{year}-01-01")
+        second = _insert_item(db, title="Second", isbn=None)
+        db.commit()
+        with household.household_scope(1), household.user_scope(admin_user["id"]), get_db() as conn:
+            reading_goals.save(conn, year, 10)
+        real = finishes.by_year
+
+        def count_then_finish(conn):
+            rows = real(conn)
+            with get_db() as writer:
+                reading.add_read(writer, admin_user["id"], second, None, f"{year}-01-01")
+            return rows
+
+        monkeypatch.setattr(finishes, "by_year", count_then_finish)
+        html = admin_client.get("/stats").text
+        chart = html.split('data-testid="chart-read"', 1)[1].split("</svg>", 1)[0]
+        assert f"<title>{year}: 1</title>" in chart
+        assert f"1 of 10 books in {year}" in html
+
+    def test_wrapup_total_and_tiles_agree_when_the_read_is_deleted_between_them(
+            self, admin_client, admin_user, db, monkeypatch):
+        item = _insert_item(db, title="Only Finish", isbn=None, reading_status="read",
+                            date_finished="2025-09-09")
+        read_id = db.execute("SELECT id FROM user_reads WHERE item_id = ?", (item,)).fetchone()["id"]
+        db.commit()
+        real = finishes.by_type
+
+        def count_then_delete(conn, key):
+            counts = real(conn, key)
+            with get_db() as writer:
+                reading.delete_read(writer, admin_user["id"], item, read_id)
+            return counts
+
+        monkeypatch.setattr(finishes, "by_type", count_then_delete)
+        html = admin_client.get("/stats/wrapup?period=2025-09").text
+        assert 'data-count="1" data-word="read"' in html
+        assert 'data-tile-total="1"' in html
