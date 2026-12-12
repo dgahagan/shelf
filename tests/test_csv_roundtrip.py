@@ -13,6 +13,8 @@ round-tripped an export containing ISBN-less rows (G33).
 import csv
 import io
 
+import pytest
+
 from tests.conftest import _insert_item
 
 
@@ -741,6 +743,76 @@ class TestRoundTripFields:
         assert (result["imported"], result["errors"]) == (3, [])
         assert result["locations_created"] == ["Attic"]
         assert _location_count(db) == 1
+
+
+def test_location_cache_respects_two_existing_paths(db):
+    from app.services import csv_import, locations
+    paths = ["Straße", "Strasse"]
+    expected = [locations.create_location(db, name) for name in paths]
+    cache = csv_import.RowLocations(db)
+    actual = []
+    for name in paths:
+        cache.check(name)
+        actual.append(cache.ensure(name))
+    assert actual == expected
+
+
+class TestLocationNameIdentity:
+    """The cache keys on the exact name; SQLite NOCASE decides what is the same (G194)."""
+
+    @staticmethod
+    def _located(db, title):
+        row = _item(db, title)
+        primary = db.execute(
+            "SELECT location_id FROM item_copies WHERE item_id = ? AND is_primary = 1",
+            (row["id"],)).fetchone()
+        return row["location_name"], row["location_id"], primary and primary["location_id"]
+
+    @pytest.mark.parametrize("names", [("Straße", "Strasse"), ("Strasse", "Straße")])
+    def test_non_ascii_fold_names_stay_two_locations_in_one_import(self, admin_client, db, names):
+        result = _import(admin_client, _csv(
+            {"title": "First", "location": names[0]},
+            {"title": "Second", "location": names[1]},
+        ))
+        assert (result["imported"], result["errors"]) == (2, [])
+        assert result["locations_created"] == list(names)
+        assert _location_count(db) == 2
+        assert self._located(db, "First")[0] == names[0]
+        assert self._located(db, "Second")[0] == names[1]
+
+    @pytest.mark.parametrize("names", [("Straße", "Strasse"), ("Strasse", "Straße")])
+    def test_non_ascii_fold_names_stay_two_locations_across_imports(self, admin_client, db, names):
+        _import(admin_client, _csv({"title": "First", "location": names[0]}))
+        result = _import(admin_client, _csv({"title": "Second", "location": names[1]}))
+        assert result["locations_created"] == [names[1]]
+        assert _location_count(db) == 2
+        assert self._located(db, "First")[0] == names[0]
+        assert self._located(db, "Second")[0] == names[1]
+
+    def test_ascii_case_variants_are_one_location_listed_once(self, admin_client, db):
+        result = _import(admin_client, _csv(
+            {"title": "A", "location": "Office"},
+            {"title": "B", "location": "office"},
+        ))
+        assert (result["imported"], result["errors"]) == (2, [])
+        assert result["locations_created"] == ["Office"]
+        assert _location_count(db) == 1
+        assert _item(db, "A")["location_id"] == _item(db, "B")["location_id"]
+
+    def test_update_mode_moves_each_item_to_its_own_location(self, admin_client, db):
+        from app.services import locations
+        a = locations.create_location(db, "Straße")
+        b = locations.create_location(db, "Strasse")
+        for title in ("One", "Two"):
+            _insert_item(db, title=title, isbn=None, authors="X")
+        db.execute("COMMIT")
+        result = _import(admin_client, _csv(
+            {"title": "One", "authors": "X", "location": "Straße"},
+            {"title": "Two", "authors": "X", "location": "Strasse"},
+        ), mode="update")
+        assert (result["imported"], result["errors"], result["locations_created"]) == (2, [], [])
+        assert self._located(db, "One")[1:] == (a, a)
+        assert self._located(db, "Two")[1:] == (b, b)
 
 
 class TestRoundTripUpdateMode:

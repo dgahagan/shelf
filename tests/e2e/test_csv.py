@@ -267,6 +267,51 @@ def test_import_card_lists_created_locations(live_server, authed_page):
             conn.close()
 
 
+def test_import_card_lists_unreadable_page_count(live_server, authed_page):
+    """A generic CSV whose `page_count` cell is not a number still imports the
+    row, and the import card lists the column with its reason, visibly."""
+    import sqlite3
+    import uuid
+
+    title = f"E2E Unreadable Pages {uuid.uuid4().hex[:8]}"
+    csv_content = f"title,page_count\n{title},unknown\n"
+
+    authed_page.goto(f"{live_server['url']}/settings")
+    authed_page.wait_for_load_state("networkidle")
+    authed_page.locator("button:has-text('Data')").click()
+
+    file_input = authed_page.locator("input[type=file][accept*='.csv']")
+    expect(file_input).to_be_visible()
+    file_input.set_input_files({
+        "name": "unreadable.csv",
+        "mimeType": "text/csv",
+        "buffer": csv_content.encode(),
+    })
+
+    try:
+        form = file_input.locator("xpath=ancestor::form")
+        with authed_page.expect_response(
+                lambda r: "/api/import/csv" in r.url and r.request.method == "POST") as resp_info:
+            form.locator("button[type=submit]").first.click()
+        result = resp_info.value.json()
+        assert result["imported"] == 1, result
+        assert {"column": "page_count", "reason": "invalid_number"} in result["dropped"], result
+
+        dropped = authed_page.locator("[data-testid='csv-import-dropped']")
+        expect(dropped).to_be_visible()
+        # The reasons are x-show twins: assert the visible one (G51, G70).
+        expect(dropped.get_by_text("page_count", exact=True)).to_be_visible()
+        expect(dropped.get_by_text("(not a number Shelf can read)", exact=True)).to_be_visible()
+    finally:
+        # The session server's DB is shared with later tests (G126).
+        conn = sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
+        try:
+            conn.execute("DELETE FROM items WHERE title = ?", (title,))
+            conn.commit()
+        finally:
+            conn.close()
+
+
 def test_audible_cli_import_names_format_and_matched(live_server, authed_page):
     """An audible-cli TSV is named on the import card, and a row whose title
     and author match an existing ASIN-less audiobook is counted as matched

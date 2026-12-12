@@ -1,12 +1,29 @@
-"""The generic CSV import's row mapping.
+"""The CSV import's rows: one row's work, and the savepoint it runs in.
 
 Split out of `app/routers/items_csv.py` to keep that route under its line cap
-in `tests/test_module_sizes.py`. The route imports this module and calls
-through it (`csv_import.resolve_state(...)`) so tests can patch.
+in `tests/test_module_sizes.py`. The route keeps the loop: for each row it
+runs `import_row` inside `row_savepoint`, and only after the savepoint is
+released does it publish the row's `RowOutcome` (its count, its in-file key,
+its cover and link hand-offs, its `dropped` entries). A row that raises is
+rolled back whole and leaves only its error (G85). The route imports this
+module and calls through it (`csv_import.import_row(...)`) so tests can
+patch; the code here calls the write funnels through their modules for the
+same reason (G37).
 """
 
-from app.services import locations
+from collections.abc import Callable
+from collections.abc import Set as AbstractSet
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+
+from app.services import isbn as isbn_svc
+from app.services import item_copies, item_write, locations
+from app.services import tags as tags_svc
 from app.services.item_write import update_item_fields, validate_item_fields
+
+# The longest title, authors, publisher, series name or tags cell a row may
+# carry; a longer one is that row's error.
+_CSV_MAX_TEXT = 1000
 
 # LibraryThing columns that land on a new item's copy (normalize_librarything's
 # `copy`), and are reported as `existing_item` on any other row.
@@ -102,18 +119,18 @@ def update_from_row(db, item_id: int, row: dict, *, generic: bool = False,
     field_map = {
         "authors": "authors", "author": "authors",
         "publisher": "publisher",
-        "publish_year": "publish_year", "year": "publish_year",
-        "page_count": "page_count", "pages": "page_count",
         "series_name": "series_name", "series": "series_name",
     }
     updates = {}
     for csv_key, db_key in field_map.items():
         val = (row.get(csv_key) or "").strip()
         if val and db_key not in updates:
-            if db_key in ("publish_year", "page_count"):
-                updates[db_key] = int(val) if val.isdigit() else None
-            else:
-                updates[db_key] = val
+            updates[db_key] = val
+    # Parsed by the normalizer: an int, or None for "no opinion" (blank, 0 or
+    # unreadable), which leaves the stored value alone.
+    for key in ("publish_year", "page_count"):
+        if row.get(key) is not None:
+            updates[key] = row[key]
     # Fill-only fields (any format): written only where the row holds none,
     # because an Audiobookshelf-synced row's values come from the user's own
     # files and an import must not overwrite them.
@@ -144,8 +161,10 @@ def precheck_row(db, norm: dict, isbn_val: str | None, media: str) -> None:
 
     Runs only when the row carries a location or a platform: the location is
     created before the insert, and the update path applies the platform
-    after `restore_item`, so either would otherwise be followed by a
-    validation failure. Same exceptions and messages as the funnel.
+    after `restore_item`. The row's savepoint would roll either write back
+    on the later failure; this check gives the row the funnel's specific
+    message before anything is written. Same exceptions and messages as the
+    funnel.
     """
     fields = {}
     if norm.get("platform") is not None:
@@ -162,8 +181,17 @@ class RowLocations:
 
     `check()` is read-only and runs with the row's other pre-checks;
     `ensure()` may write and is called only where the row is about to be
-    written, so a skipped or failed row creates no location. Names are
-    cached per request, and `created` lists each new name once, in order.
+    written, so a skipped row creates no location. A row that fails later
+    is rolled back by its savepoint, and `rewind` drops what it cached.
+    Names are cached per request, and `created` lists each new name once, in
+    order.
+
+    The cache key is the stripped name, never a folded one. The database
+    decides which names are the same: `find_by_path` and `resolve_or_create`
+    compare with `COLLATE NOCASE`, which folds ASCII only, so `Office` and
+    `office` are one location but `Straße` and `Strasse` are two. A cache that
+    folds harder (`casefold()`) would hand the second name the first one's id
+    and send a book to the wrong shelf (G194). A miss costs one lookup.
     """
 
     def __init__(self, db):
@@ -172,7 +200,7 @@ class RowLocations:
         self.created: list[str] = []
 
     def check(self, name: str) -> int | None:
-        key = name.casefold()
+        key = name.strip()
         if key in self._ids:
             return self._ids[key]
         found = locations.find_by_path(self.db, name)
@@ -183,10 +211,443 @@ class RowLocations:
         return found
 
     def ensure(self, name: str) -> int:
-        key = name.casefold()
+        key = name.strip()
         if key not in self._ids:
             loc_id, created = locations.resolve_or_create(self.db, name)
             if created:
                 self.created.append(name)
             self._ids[key] = loc_id
         return self._ids[key]
+
+    def mark(self) -> tuple[int, int]:
+        """The cache's state now, for `rewind`: two lengths. The cache is
+        add-only and insertion-ordered, and `created` is append-only, so the
+        entries past each length are exactly those added since."""
+        return len(self._ids), len(self.created)
+
+    def rewind(self, mark: tuple[int, int]) -> None:
+        """Forget what was cached since `mark`, in place. A row's savepoint
+        rolled back deletes the locations it created; without this the next
+        row would be handed the id of a row that no longer exists (G85)."""
+        n_ids, n_created = mark
+        for key in list(self._ids)[n_ids:]:
+            del self._ids[key]
+        del self.created[n_created:]
+
+
+class CsvSavepointError(RuntimeError):
+    """A row's savepoint could not be taken, rolled back or released.
+
+    Never a row error: the transaction's state is no longer known, so the
+    route re-raises it and the whole import rolls back (as
+    `archive_format.ArchiveSavepointError` does for the archive import).
+    """
+
+
+# A module literal, never file input: it is interpolated into the SQL.
+_ROW_SAVEPOINT = "csv_row"
+
+
+@contextmanager
+def row_savepoint(db, locs: RowLocations):
+    """Run one CSV row in `SAVEPOINT csv_row`: released if the body returns;
+    rolled back, released and `locs` rewound if it raises, and the body's
+    exception re-raised for the route to report as that row's error.
+
+    Only inside an open transaction: with none, `RELEASE` commits (G16), and a
+    later failure could no longer roll the import back. Any failure of the
+    machinery itself — no transaction, or a `SAVEPOINT`, `ROLLBACK TO`,
+    `RELEASE` or rewind that raises — is a `CsvSavepointError`, which aborts
+    the import. Nothing here logs: the import holds the write lock (G3).
+
+    Modelled on `archive_apply.ImportRun.savepoint` but not shared with it:
+    that one lives on `ImportRun`, rewinds the archive's run state and raises
+    the archive's error type, and changing `archive_apply.py` would put the
+    archive import in this change's risk for no behaviour change. Revisit
+    when a third importer needs a per-record savepoint.
+    """
+    name = _ROW_SAVEPOINT
+    if not db.in_transaction:
+        raise CsvSavepointError(
+            f"savepoint {name} needs an open transaction (G16)")
+    mark = locs.mark()
+    try:
+        db.execute(f"SAVEPOINT {name}")
+    except Exception as e:
+        raise CsvSavepointError(f"savepoint {name} not taken — {e}") from e
+    try:
+        yield
+    except CsvSavepointError:
+        raise  # the machinery already failed: abort, do not touch
+    except Exception:
+        try:
+            db.execute(f"ROLLBACK TO {name}")
+            db.execute(f"RELEASE {name}")
+            locs.rewind(mark)
+        except Exception as e:
+            raise CsvSavepointError(
+                f"savepoint {name} not rolled back — {e}") from e
+        raise
+    try:
+        db.execute(f"RELEASE {name}")
+    except Exception as e:
+        raise CsvSavepointError(f"savepoint {name} not released — {e}") from e
+
+
+# A row's one result; the route counts each row under exactly one of them.
+RESULTS = ("imported", "skipped", "restored", "trashed")
+
+
+@dataclass
+class RowOutcome:
+    """What one row did, staged for the route to publish after `RELEASE`.
+
+    A row that raises returns no outcome, so none of this reaches the run:
+    not its count, not its in-file key, not a cover or link hand-off for an
+    id the rollback deleted, and not its `dropped` entries.
+    """
+
+    result: str = ""  # one of RESULTS
+    # The row's in-file key, or None (a row with an invalid ISBN has none).
+    file_key: tuple | None = None
+    # (column, reason) pairs for the `dropped` report.
+    drops: set = field(default_factory=set)
+    # An existing audiobook this Audible row matched by title and stamped.
+    matched_id: int | None = None
+    # A row with an ISBN that created an item: the cover hand-off.
+    new_item_id: int | None = None
+    cover_hint: tuple[int, str] | None = None  # (id, audible-cli cover URL)
+    # An Audible-format row with an ASIN and no cover URL (Libation).
+    asin_row: int | None = None
+    # An item an Audible-format row created, for auto_link.
+    audible_created: int | None = None
+
+
+def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
+               to_read_wishlist: bool, source: str, locs: RowLocations,
+               seen_in_file: AbstractSet[tuple], generic: bool,
+               librarything: bool, audible: bool) -> RowOutcome:
+    """Import one CSV row and return what it did, for the route to publish.
+
+    Runs inside the route's `row_savepoint`. It reads `seen_in_file` and
+    never adds to it: the route adds `file_key` only once the row's savepoint
+    is released, so a failed row reserves nothing and a corrected duplicate
+    later in the file still imports. A refusal raises `ValueError`, and the
+    route prefixes the row number.
+
+    `normalize` is the format's normalizer, looked up by the route at
+    request time. `generic`, `librarything` and `audible` say which format
+    the file is in, where the row's handling depends on it.
+    """
+    norm = normalize(row)
+    out = RowOutcome(drops=set(norm.get("dropped") or []))
+    # LibraryThing acquisition columns that held data on this row
+    # — they land only on a newly created item's copy.
+    acq_given = [
+        c for c in LT_ACQUISITION_COLUMNS if (row.get(c) or "").strip()
+    ] if librarything else []
+
+    title = norm["title"]
+    if not title:
+        raise ValueError("missing title")
+    if len(title) > _CSV_MAX_TEXT:
+        raise ValueError(f"title too long (max {_CSV_MAX_TEXT} chars)")
+    if norm["authors"] and len(norm["authors"]) > _CSV_MAX_TEXT:
+        raise ValueError(f"authors too long (max {_CSV_MAX_TEXT} chars)")
+    if norm["publisher"] and len(norm["publisher"]) > _CSV_MAX_TEXT:
+        raise ValueError(f"publisher too long (max {_CSV_MAX_TEXT} chars)")
+    if norm["series_name"] and len(norm["series_name"]) > _CSV_MAX_TEXT:
+        raise ValueError(f"series_name too long (max {_CSV_MAX_TEXT} chars)")
+    # Gate on the normalizer *emitting* a `tags` key, not on the
+    # format. StoryGraph's export has its own `Tags` column that
+    # normalize_storygraph never reads and never emits, and the
+    # header lowercasing above means row["tags"] exists for a
+    # StoryGraph row too — length-checking it unconditionally
+    # would start failing rows a StoryGraph file used to import
+    # fine, for a cell its normalizer never reads. Checking the
+    # emitted key instead of the format also covers LibraryThing
+    # and Libib, whose normalizers do read and emit tags.
+    if "tags" in norm:
+        # Check the raw cell the normalizer actually read: the
+        # generic and Libib formats read `tags`, LibraryThing
+        # reads `tags` or `your_tags` — check whichever is
+        # present rather than tracking which alias each format
+        # used.
+        raw_tags = row.get("tags") or row.get("your_tags")
+        if raw_tags and len(raw_tags) > _CSV_MAX_TEXT:
+            raise ValueError(f"tags too long (max {_CSV_MAX_TEXT} chars)")
+
+    isbn_val = norm["isbn"]
+    media = norm["media_type"]
+    # Refuse now, with the row's own message, whatever a later write would
+    # (G85): the location is created before the insert, and update mode
+    # applies the platform after restore_item. The row's savepoint is the
+    # guarantee behind this; the check is what names the reason.
+    precheck_row(db, norm, isbn_val, media)
+    if norm.get("location"):
+        locs.check(norm["location"])
+
+    owned, wishlisted, owned_given, wishlisted_given = resolve_state(
+        norm, to_read_wishlist, tracker=not generic
+    )
+
+    # Check duplicate (within this file, then against the DB).
+    #
+    # ISBN is the strong key, but roughly 40% of a real library
+    # has none — every video game and DVD, and any book catalogued
+    # without one. Those rows used to get no duplicate check at
+    # all, so re-importing Shelf's own export silently created a
+    # second copy of each. Fall back to title+authors+media_type.
+    #
+    # The in-file and DB key is the row's canonical ISBN-13, not
+    # the raw CSV value: every row the write funnel has written
+    # since 0.28.0 stores the canonical ISBN-13 in `isbn`, but a
+    # CSV row can carry the ISBN-10 form (or a hyphenated one) of
+    # the same book, and a legacy row (never migrated) can still
+    # hold an ISBN-10 in `isbn`. The DB lookup checks both the
+    # canonical ISBN-13 and ISBN-10 against `isbn` so either form
+    # on either side matches, instead of falling through to
+    # insert_item and tripping the UNIQUE(isbn, media_type)
+    # constraint. `isbn10` is None for a 979 ISBN; IN never
+    # matches NULL, so no special case is needed.
+    #
+    # The fallback deliberately only matches rows that *also* lack
+    # an ISBN: a CSV row with no ISBN should not collapse onto a
+    # different edition of the same title that does have one.
+    # Comparison is done in SQL so both sides go through the same
+    # collation.
+    # `isbn IN (?, ?)` can match two different rows (the ISBN-13
+    # and ISBN-10 forms can each be held by a different item), and
+    # the title/author fallback below is covered by no UNIQUE
+    # constraint at all — so neither read may just take whatever
+    # SQLite's unordered LIMIT 1 hands back. ORDER BY puts a live
+    # row first when one exists; a trashed row is only acted on
+    # when no live row matches (claude-R4, "live wins").
+    authors_val = norm["authors"] or ""
+    isbn_pair = isbn_svc.canonical_isbn_pair(isbn_val) if isbn_val else None
+    asin = norm.get("asin")
+    title_hit = False
+    if asin:
+        # An Audible export row: ASIN, then title against
+        # audiobooks with no ASIN yet (match_audiobook).
+        file_key = ("asin", asin, media)
+        existing, rung = match_audiobook(db, asin, title, authors_val)
+        title_hit = rung == "title"
+    elif isbn_pair:
+        isbn13, isbn10 = isbn_pair
+        file_key = ("isbn", isbn13, media)
+        existing = db.execute(
+            "SELECT id, deleted_at FROM items WHERE media_type = ? "
+            "AND isbn IN (?, ?) "
+            "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1",
+            (media, isbn13, isbn10),
+        ).fetchone()
+    elif isbn_val:
+        # Non-empty but not a valid ISBN (bad checksum, a
+        # StoryGraph UID, ...). Skip dedup and the in-file key
+        # entirely — insert_item will raise InvalidIsbn, which the
+        # route turns into the row's error message. Do not
+        # duplicate that check here.
+        file_key = None
+        existing = None
+    elif norm.get("upc"):
+        # A disc or game with no ISBN (Libib's films, music and
+        # games). Keyed on the EAN-13 storage form, which the
+        # normalizer already produced (G130), so a 12-digit UPC-A
+        # in the file matches the 13-digit value a scan stored.
+        # Physical table for the same reason as the ISBN read: it
+        # predicts idx_items_upc_type, UNIQUE(upc, media_type),
+        # whose slot a trashed row still holds (G107).
+        upc = norm["upc"]
+        file_key = ("upc", upc, media)
+        existing = db.execute(
+            "SELECT id, deleted_at FROM items WHERE upc = ? AND media_type = ? "
+            "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1",
+            (upc, media),
+        ).fetchone()
+    else:
+        file_key = ("title", title.strip().lower(), authors_val.strip().lower(), media)
+        existing = db.execute(
+            "SELECT id, deleted_at FROM items WHERE "
+            "TRIM(title) = TRIM(?) COLLATE NOCASE AND "
+            "TRIM(COALESCE(authors, '')) = TRIM(?) COLLATE NOCASE AND "
+            "media_type = ? AND (isbn IS NULL OR isbn = '') "
+            "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1",
+            (title, authors_val, media),
+        ).fetchone()
+
+    out.file_key = file_key
+    if file_key is not None and file_key in seen_in_file:
+        out.result = "skipped"
+        return out
+
+    if title_hit:
+        # The one field skip mode writes, so the next import matches
+        # on the ASIN instead of the title. The row's savepoint takes
+        # the stamp back if anything later in the row raises.
+        item_write.update_item_fields(db, existing["id"], {"asin": asin})
+        out.matched_id = existing["id"]
+
+    # Whether the file itself marks this row deleted (the CSV's
+    # own `deleted` column, generic-only — None on a
+    # reading-tracker row, which has no Trash concept).
+    incoming_deleted = bool(norm.get("deleted"))
+
+    if existing:
+        # Update mode never touches copies: an existing item may
+        # have several, and a flat row cannot say which one it
+        # means. Its acquisition data is reported instead.
+        out.drops.update((c, "existing_item") for c in acq_given)
+        # A trashed hit is restored before anything else about
+        # this row is decided. A later failure in the row rolls the
+        # restore back with everything else: the row runs in its own
+        # savepoint (G85), so it is never counted as an error and a
+        # restore at once.
+        if existing["deleted_at"] is not None:
+            if incoming_deleted:
+                # The file and the database already agree this
+                # row is gone — leave it alone. Restoring it
+                # would fight the very state the column exists
+                # to carry, so this is neither a restore nor an
+                # update; it is counted with the rows that
+                # caused no write at all.
+                out.result = "skipped"
+                return out
+            item_write.restore_item(db, existing["id"])
+            out.result = "restored"
+        # A live hit is never trashed by an import, regardless of
+        # what the incoming row's `deleted` column says (the
+        # safety property) — `incoming_deleted` plays no further
+        # part below; the skip/update path runs exactly as it
+        # does for a row that has no opinion on Trash at all.
+        if mode == "skip":
+            # Restored or not, a skip-mode hit leaves the row's
+            # own fields untouched — restore_item only clears
+            # deleted_at. Do not also count a restored row as
+            # `skipped`: something *did* happen to it.
+            if existing["deleted_at"] is None:
+                out.result = "skipped"
+            return out
+        # mode == update: refresh metadata, and reading state
+        # for reading-tracker imports — identical path for a
+        # live hit and a just-restored one.
+        loc_id = locs.ensure(norm["location"]) if norm.get("location") else None
+        update_from_row(
+            db, existing["id"], norm,
+            generic=generic, location_id=loc_id,
+        )
+        # Additive only — import never removes a tag. An absent
+        # `tags` column and an empty `tags` cell are deliberately
+        # the *same* answer here (contrast the owned/wishlisted
+        # flags above, G87, where absence and presence-but-empty
+        # differ): parse_tag_list already turns both into [],
+        # so attach_tags on [] is a no-op either way — there is
+        # no "clear the tags" state for a CSV row to express.
+        if norm.get("tags"):
+            tags_svc.attach_tags(db, existing["id"], norm["tags"])
+        # Each state flag changes only when this row says
+        # something about it (G87) — a metadata-only CSV must not
+        # flip a wishlisted or neither row to owned. Reading-
+        # tracker rows always say both. COALESCE semantics for
+        # reading_status / date_finished: only when present.
+        state_fields = {}
+        if owned_given:
+            state_fields["owned"] = int(owned)
+        if wishlisted_given:
+            state_fields["wishlisted"] = wishlisted
+        if norm["reading_status"] is not None:
+            state_fields["reading_status"] = norm["reading_status"]
+        if norm["date_finished"] is not None:
+            state_fields["date_finished"] = norm["date_finished"]
+        if state_fields:
+            item_write.update_item_fields(db, existing["id"], state_fields)
+        # R6: fill-only, and the NULL test lives in the write (G18).
+        item_write.fill_personal_if_unset(db, existing["id"], "rating", norm["rating"])
+        # Disjoint counts, in both modes: a restored row is
+        # `restored` and nothing else. Counting it as `imported`
+        # too made "Imported: 5, Restored: 1" unreadable — five
+        # rows or six? — and disagreed with skip mode, which
+        # already keeps them apart.
+        if existing["deleted_at"] is None:
+            out.result = "imported"
+        return out
+
+    # Only keys with a value: a None would bypass the SCHEMA
+    # default, and location_id=None would still call the seam.
+    extra = {k: norm[k] for k in ("language", "platform", "manual_value",
+                                  "estimated_value", *FILL_EMPTY)
+             if norm.get(k) is not None}
+    if norm.get("location"):
+        # Created only now, after every pre-check passed (G85). A
+        # trashed twin insert_item restores ignores location_id;
+        # the location is still created and reported.
+        extra["location_id"] = locs.ensure(norm["location"])
+    new_id = item_write.insert_item(
+        db,
+        title=title,
+        authors=norm["authors"],
+        isbn=isbn_val,
+        upc=norm.get("upc"),
+        media_type=media,
+        publisher=norm["publisher"],
+        publish_year=norm["publish_year"],
+        page_count=norm["page_count"],
+        series_name=norm["series_name"],
+        series_position=norm.get("series_position"),
+        series_label=norm.get("series_label"),
+        reading_status=norm["reading_status"],
+        date_finished=norm["date_finished"],
+        owned=int(owned),
+        wishlisted=wishlisted,
+        source=source,
+        # No hit in the database: a row the file marks deleted
+        # is created directly rather than resurrected, so a
+        # trashed twin that this row's own dedup keys somehow
+        # missed is refused, not restored, on this path.
+        restore_trashed=not incoming_deleted,
+        **extra,
+    )
+    # New row, or a restored twin that may already be rated: fill-only.
+    item_write.fill_personal_if_unset(db, new_id, "rating", norm["rating"])
+    if norm.get("tags"):  # additive only — see the update path's comment
+        tags_svc.attach_tags(db, new_id, norm["tags"])
+    if incoming_deleted:
+        # Trashed "now": a CSV row carries no deletion timestamp of its
+        # own. A failure between the insert and this write rolls both
+        # back with the row's savepoint (G85).
+        item_write.trash_item(db, new_id)
+        out.result = "trashed"
+    else:
+        if item_write.was_restored(new_id):
+            # insert_item restored a trashed twin, which may
+            # already have copies — same rule as a matched row.
+            out.drops.update((c, "existing_item") for c in acq_given)
+        elif norm.get("copy") and owned:
+            # The new item's first copy, so it is the primary;
+            # no location_id, so add_copy never writes back
+            # through the location seam (G96). No BEGIN
+            # IMMEDIATE (G18): the item was inserted a moment ago
+            # on this connection, in this still-open write
+            # transaction, so no other writer can see it, let
+            # alone add a copy to it. Every value was parsed in
+            # the normalizer, so file data cannot make this write
+            # fail; and the copy lands in the item's own savepoint
+            # (G118), so a copy that fails anyway takes the item
+            # with it.
+            item_copies.add_copy(db, new_id, norm["copy"])
+        if audible:
+            out.audible_created = new_id
+        if isbn_val:
+            out.new_item_id = new_id
+        elif norm.get("cover_url") and not item_write.was_restored(new_id):
+            out.cover_hint = (new_id, norm["cover_url"])
+        elif (
+            audible
+            and norm.get("asin")
+            and not item_write.was_restored(new_id)
+        ):
+            # Audible-format rows only: every one is an audiobook,
+            # so the title-search-free hand-off is safe (G29).
+            out.asin_row = new_id
+        out.result = "imported"
+    return out

@@ -249,7 +249,7 @@
                                     {{ _('Not imported:') }}
                                     <template x-for="(d, i) in importResult.dropped" :key="i">
                                         <span>
-                                            <span x-text="d.column"></span><span x-show="d.reason === 'existing_item'"> {{ _('(items already in Shelf)') }}</span><span x-show="d.reason === 'game_platform'"> {{ _('(game platform)') }}</span><span x-show="i < importResult.dropped.length - 1">, </span>
+                                            <span x-text="d.column"></span><span x-show="d.reason === 'existing_item'"> {{ _('(items already in Shelf)') }}</span><span x-show="d.reason === 'game_platform'"> {{ _('(game platform)') }}</span><span x-show="d.reason === 'invalid_number'"> {{ _('(not a number Shelf can read)') }}</span><span x-show="i < importResult.dropped.length - 1">, </span>
                                         </span>
                                     </template>
                                 </p>

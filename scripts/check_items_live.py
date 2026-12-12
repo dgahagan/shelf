@@ -490,6 +490,17 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         "FROM item_copies c JOIN items i ON i.id = c.item_id": 1,
     },
     "app/routers/items_csv.py": {
+        # export_csv's editor/admin branch — the CSV export carries Trash for
+        # editor/admin (design plan-soft-delete-export). The viewer branch
+        # stays on items_live, so this text spans only the physical-table
+        # read a non-viewer export takes.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
+        "SELECT i.*, l.name as location_name, {lists.WISHLISTED_SQL} AS wishlisted "
+        "FROM items i LEFT JOIN locations_live l ON i.location_id = l.id "
+        "WHERE i.household_id = (SELECT household_id FROM temp._scope) ORDER BY i.title": 1,
+    },
+    "app/services/csv_import.py": {
         # CSV dedup — same reason as _find_item_by_barcode above. `isbn IN
         # (?, ?)` can match two different rows (the ISBN-13 and ISBN-10 forms
         # can each be held by a different item), and the title/author
@@ -512,17 +523,6 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # [visibility: sees-all, gated]
         "SELECT id, deleted_at FROM items WHERE upc = ? AND media_type = ? "
         "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1": 1,
-        # export_csv's editor/admin branch — the CSV export carries Trash for
-        # editor/admin (design plan-soft-delete-export). The viewer branch
-        # stays on items_live, so this text spans only the physical-table
-        # read a non-viewer export takes.
-        # [class 1: this household's row the view hides]
-        # [visibility: sees-all, gated]
-        "SELECT i.*, l.name as location_name, {lists.WISHLISTED_SQL} AS wishlisted "
-        "FROM items i LEFT JOIN locations_live l ON i.location_id = l.id "
-        "WHERE i.household_id = (SELECT household_id FROM temp._scope) ORDER BY i.title": 1,
-    },
-    "app/services/csv_import.py": {
         # match_audiobook's ASIN rung — finds the row the view hides, not a
         # UNIQUE prediction (items.asin is deliberately not unique): a
         # trashed audiobook holding the ASIN must be found so the route
@@ -532,7 +532,7 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         "SELECT id, deleted_at FROM items WHERE asin = ? AND media_type = 'audiobook' "
         "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1": 1,
         # match_audiobook's title rung — same reason as the CSV title
-        # fallback in items_csv.py: no UNIQUE constraint behind it, so it
+        # fallback in import_row above: no UNIQUE constraint behind it, so it
         # orders a live row first ("live wins") and acts on a trashed hit
         # only when no live row matches.
         # [class 1: this household's row the view hides]

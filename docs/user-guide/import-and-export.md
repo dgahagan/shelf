@@ -94,8 +94,9 @@ numbers, locations and values back.
   two letters: `ja-JP` and `jpn` both become `ja`, and `zh-TW` becomes plain
   `zh`. A value Shelf does not recognise is stored in lower case, as typed.
 - **`platform`** — one of your game platforms.
-- **`location`** — matched against your locations' full paths, ignoring
-  case. A name that matches nothing **creates a new top-level location**,
+- **`location`** — matched against your locations' full paths. Matching
+  ignores the case of the letters A–Z only: `Office` and `office` are the
+  same location, but `Straße` and `Strasse` are two. A name that matches nothing **creates a new top-level location**,
   and the summary lists it under **Created locations**. A cell containing
   ` / ` that matches nothing is a row error: Shelf does not build a nested
   location from a CSV, so create it under Settings → Locations first.
@@ -175,10 +176,24 @@ check digit doesn't add up, a media type Shelf doesn't know, a series number,
 value or location Shelf cannot read); the rest of
 the file still imports. An ISBN-10 in the file stores both forms.
 
+**A row that fails leaves nothing behind.** Each row imports whole or not
+at all. When a row fails, Shelf undoes everything that row did: it adds no
+item, restores nothing from Trash, adds no tag and creates no location. The
+summary counts the row once, as an error, and the rest of the file still
+imports. A corrected copy of the row later in the same file imports as
+usual.
+
 **Not imported.** Under the counts, the summary lists every column that held
 data in at least one row and that Shelf did not import — a review,
 a price column Shelf has no place for. A column that was blank in every row
 is not listed. Re-importing Shelf's own export lists only `source`.
+
+A page count or year that Shelf cannot read, such as `unknown` or
+`c. 2023`, is listed here too, marked *not a number Shelf can read*. It is
+not a row error: the row still imports without that value, and in
+**Update** mode the item keeps the value it already has. A blank cell or
+`0` means the file has no value, and is not listed. LibraryThing and Libib
+files are read differently — see their sections below.
 
 ## Reading trackers and catalogue apps
 
@@ -222,6 +237,10 @@ makes no read. Importing the same file again adds no second read. See
   `Last, First` form is turned round to `First Last`), ISBN, year,
   page count, series and position (`Discworld (3)`), and media (books,
   e-books, audiobooks, DVD/Blu-ray, CD, vinyl)
+- the year is the first four-digit year in the cell, and the page count is
+  the cell's digits, so `c. 2023` reads as 2023 and `412 pages` as 412.
+  Full-width digits (`４１２`) read the same way. A cell with no digits is
+  left empty and is not listed under **Not imported**.
 - collections decide state:
 
   | LibraryThing collection | In Shelf |
@@ -253,6 +272,7 @@ makes no read. Importing the same file again adds no second read. See
 - creators → authors, group → series, plus publisher, year, pages (books
   only), status (Completed → read, In progress → reading, Abandoned → did
   not finish, with no finish date; Not begun imports with no status) and tags.
+  The year and pages are read the same way as LibraryThing's.
 - every row is owned — Libib catalogues what you have.
 - a game's platform is not imported; it is listed under **Not imported**.
 

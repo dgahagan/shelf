@@ -1612,6 +1612,31 @@ savepoint when nothing can. A failure of the savepoint machinery itself
 (`archive_format.ArchiveSavepointError`) is never reported per record: it
 aborts the import, and the request rolls everything back.
 
+**Each CSV row imports whole or not at all.** The route
+(`routers/items_csv.py`) holds the write transaction for the whole import:
+`BEGIN IMMEDIATE`, unless the live-user check has already opened one. Each
+row runs `csv_import.import_row` inside `csv_import.row_savepoint`, which
+takes `SAVEPOINT csv_row`. A row that raises is rolled back to the savepoint
+and reported as one error; its item, a restore from Trash, a move to Trash,
+its tags, copies and the locations it created all go with it. The row
+does not publish its own effects. `import_row` returns a `RowOutcome` — the
+row's count, its in-file dedup key, its cover and Audiobookshelf-link
+hand-offs, its `dropped` entries — and the route applies it to the run only
+after `RELEASE`. A failed row therefore reserves no in-file key, so a
+corrected copy later in the file still imports, and no cover job points at
+an id the rollback freed. The per-import location cache
+(`csv_import.RowLocations`) is rewound to its mark on a rollback, so the next
+row is never handed the id of a location that no longer exists. The cache is
+keyed on the stripped name and leaves case folding to the database's
+`COLLATE NOCASE`, which folds A–Z only. A failure of the savepoint machinery
+itself — no open transaction, or a `SAVEPOINT`, `ROLLBACK TO`, `RELEASE` or
+rewind that raises — is a `csv_import.CsvSavepointError`. It is never a row
+error: it aborts the import, and nothing is committed. `row_savepoint` is
+modelled on the archive's `ImportRun.savepoint` but is a separate helper on
+purpose: that one rewinds the archive's run state and raises the archive's
+error type, and sharing it would put the archive import at risk for no
+change in behaviour.
+
 **The archive carries `reads`**, the exporting user's reads of every exported
 item, Trash included, as `{item_id, started_at, ended_at, outcome,
 created_at}`, with no format-version bump: an older reader ignores the key and
@@ -3369,8 +3394,10 @@ typed by hand (see `docs/development.md` § Service worker versioning).
 The item routes are four modules sharing the `/api` prefix: `items.py` (scan,
 CRUD, search, bulk operations), `items_covers.py` (status polling, retry,
 manual search and selection, upload, removal, bulk sweeps), `items_csv.py`
-(export and import; the import's row mapping, write pre-checks and per-request
-location cache live in `services/csv_import.py`) and `items_catalog.py` (search-a-provider-then-add for
+(export, and the import's request: the upload, the row loop and the summary;
+each row's work — `import_row`, its savepoint `row_savepoint` and the
+per-import location cache `RowLocations` — lives in
+`services/csv_import.py`) and `items_catalog.py` (search-a-provider-then-add for
 video games, books and DVDs). Helpers more than one of them needs — metadata
 lookup, the save path, cover resolution, the scan log, UPC scanning — live in
 `items_common.py`, which other packages also import (`pages.py` for
@@ -3572,7 +3599,8 @@ refused **before anything is written**, so the archive import's preview can
 name the refusal before apply (`GOTCHAS.md` G85). The archive import also runs
 each record in a savepoint, which rolls back a record that raises after its
 insert anyway (**Each archive record imports whole or not at all**, under
-*Data*). Ownership is judged
+*Data*), and the CSV import does the same for each row (**Each CSV row
+imports whole or not at all**). Ownership is judged
 *effective*, not submitted: an absent `owned` on insert means the `SCHEMA`
 default of 1, and a partial update means the row's current value.
 
@@ -3706,8 +3734,9 @@ put rows into Trash — the item delete (`routers/items.delete_item`, also what
 Browse's bulk delete loops over), Remove copy (`routers/item_copies`), the
 Audiobookshelf excluded- and remapped-library cleanup (`routers/sync`, which
 visits every household) and CSV import, for a
-row its file marks `deleted` (`routers/items_csv`) — and
-`tests/test_trash_funnel.py` pins exactly those four. The archive import is the
+row its file marks `deleted` (the row body, `services/csv_import.py`) — and
+`tests/test_trash_funnel.py` pins exactly those four, scanning
+`services/csv_import.py` along with the routers. The archive import is the
 fifth caller, from `services/archive_apply.py`: a record in its source's Trash is
 created and then trashed with the source's own date, which is what
 `trash_item`'s and `trash_copy`'s optional `at` exists for (validated first: a
@@ -3806,7 +3835,7 @@ path — never by basename — with its reason at the entry. On the **items** si
 - the four historical backfills inside the append-only `MIGRATIONS` tuple, which
   ran against the table at a past schema version;
 - `_find_item_by_barcode`'s two lookups (`routers/items_scan_modes.py`) and the CSV dedup
-  reads (`routers/items_csv.py` — ISBN, UPC for an ISBN-less row, then
+  reads (`services/csv_import.py` — ISBN, UPC for an ISBN-less row, then
   title/author) — the existing-item scan and import paths must
   still *see* a soft-deleted row, so that a restore can match on it rather
   than creating a duplicate. CSV import now restores through it, ordering live

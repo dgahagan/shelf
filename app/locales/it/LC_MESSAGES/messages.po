@@ -986,7 +986,7 @@ msgid "Invalid import mode"
 msgstr "Modalità di importazione non valida"
 
 #: app/routers/archive.py:127 app/routers/archive.py:167
-#: app/routers/items_csv.py:113 app/routers/settings.py:501
+#: app/routers/items_csv.py:110 app/routers/settings.py:501
 msgid "No file uploaded"
 msgstr "Nessun file caricato"
 
@@ -1471,16 +1471,16 @@ msgstr "Per cercare le copertine dei giochi da tavolo serve un token BoardGameGe
 msgid "Cover retry failed — check server logs"
 msgstr "Nuovo tentativo sulle copertine non riuscito: controlla i log del server"
 
-#: app/routers/items_csv.py:104
+#: app/routers/items_csv.py:101
 #, python-format
 msgid "Unknown import mode '%(mode)s' (use skip or update)"
 msgstr "Modalità di importazione sconosciuta '%(mode)s' (usa skip o update)"
 
-#: app/routers/items_csv.py:117
+#: app/routers/items_csv.py:114
 msgid "File too large (max 50 MB)"
 msgstr "File troppo grande (massimo 50 MB)"
 
-#: app/routers/items_csv.py:126
+#: app/routers/items_csv.py:123
 msgid "The file is not UTF-8 text. Re-export it as UTF-8 (in a spreadsheet app: Save As → CSV UTF-8) and upload it again."
 msgstr "Il file non è testo UTF-8. Esportalo di nuovo in UTF-8 (in un foglio di calcolo: Salva con nome → CSV UTF-8) e caricalo ancora."
 
@@ -9058,6 +9058,10 @@ msgstr "(elementi già in Shelf)"
 #: app/templates/fragments/settings/data.html:252
 msgid "(game platform)"
 msgstr "(piattaforma di gioco)"
+
+#: app/templates/fragments/settings/data.html:252
+msgid "(not a number Shelf can read)"
+msgstr "(non è un numero leggibile da Shelf)"
 
 #: app/templates/fragments/settings/data.html:268
 msgid "Public read-only links to your wishlist (for gift ideas) or collection. Anyone with the link can view titles, authors, and covers — never locations, loans, or values. Revoke a link at any time."

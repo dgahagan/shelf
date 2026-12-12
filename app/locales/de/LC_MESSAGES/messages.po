@@ -989,7 +989,7 @@ msgid "Invalid import mode"
 msgstr ""
 
 #: app/routers/archive.py:127 app/routers/archive.py:167
-#: app/routers/items_csv.py:113 app/routers/settings.py:501
+#: app/routers/items_csv.py:110 app/routers/settings.py:501
 msgid "No file uploaded"
 msgstr ""
 
@@ -1474,16 +1474,16 @@ msgstr "Die Cover-Suche für Brettspiele braucht ein BoardGameGeek-Token – tra
 msgid "Cover retry failed — check server logs"
 msgstr ""
 
-#: app/routers/items_csv.py:104
+#: app/routers/items_csv.py:101
 #, python-format
 msgid "Unknown import mode '%(mode)s' (use skip or update)"
 msgstr ""
 
-#: app/routers/items_csv.py:117
+#: app/routers/items_csv.py:114
 msgid "File too large (max 50 MB)"
 msgstr ""
 
-#: app/routers/items_csv.py:126
+#: app/routers/items_csv.py:123
 msgid "The file is not UTF-8 text. Re-export it as UTF-8 (in a spreadsheet app: Save As → CSV UTF-8) and upload it again."
 msgstr ""
 
@@ -9060,6 +9060,10 @@ msgstr ""
 
 #: app/templates/fragments/settings/data.html:252
 msgid "(game platform)"
+msgstr ""
+
+#: app/templates/fragments/settings/data.html:252
+msgid "(not a number Shelf can read)"
 msgstr ""
 
 #: app/templates/fragments/settings/data.html:268

@@ -105,11 +105,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.127.0](https://github.com/dgahagan/shelf/releases/tag/v0.127.0) | **61 languages for a book.** Catalan, Irish, Occitan and many more, with Traditional and Simplified Chinese as separate choices, named in your own language. Settings' search language keeps its own short list. |
 | [0.126.0](https://github.com/dgahagan/shelf/releases/tag/v0.126.0) | **Two-way Hardcover sync.** Your rating and finish date go to Hardcover, and your Hardcover reads come into each book's history with their dates. Coming in fills only what Shelf lacks. |
 | [0.125.0](https://github.com/dgahagan/shelf/releases/tag/v0.125.0) | **A closer look in your wrap-up.** Your goal, re-reads, stopped reads, top rated, longest and shortest books, books per month and journal, for a month or a year. Only you see it, and it is never in the image you share. |
 | [0.124.0](https://github.com/dgahagan/shelf/releases/tag/v0.124.0) | **An Up Next list, in your own order.** Add an item from its page, arrange the list by mouse, touch or keyboard, and see it on Home. An item leaves the list when you start, finish or stop it. The old strip is now **Want to read, watch or play**. |
 | [0.123.0](https://github.com/dgahagan/shelf/releases/tag/v0.123.0) | **A yearly reading goal.** Set how many books you want to finish, and follow the count on Stats and Home. Stats and the wrap-ups now count every finished read, so a re-read counts and **Read again** takes nothing away. |
-| [0.122.1](https://github.com/dgahagan/shelf/releases/tag/v0.122.1) | **A duplicate scan says what you have.** Owned, on your wishlist, or not marked owned; **+ Another copy** only for an item you own. Shelf Fill's **Save anyway** files on the shelf you are filling. |
 ---
 
 ## Suggesting something

@@ -13,8 +13,10 @@ Each normalizer returns the shelf-native shape consumed by the CSV import:
         "isbn": str | None,          # validated 10/13-digit
         "media_type": str,           # book / ebook / audiobook / dvd / cd / vinyl / video_game
         "publisher": str | None,
-        "publish_year": str | None,  # numeric string, endpoint coerces
-        "page_count": str | None,
+        "publish_year": int | None,  # parsed here (_whole_number); None for
+                                      # blank, 0 or unreadable (the last is
+                                      # reported in "dropped")
+        "page_count": int | None,    # same rule
         "series_name": str | None,
         "series_position": float | None,
         "series_label": str | None,   # generic only — the number as typed (#206)
@@ -32,7 +34,8 @@ Each normalizer returns the shelf-native shape consumed by the CSV import:
         "upc": str | None,            # Libib only — normalized EAN-13 storage form
         "copy": dict | None,          # LibraryThing only — acquisition fields for
                                        # the new item's primary copy (see add_copy)
-        "dropped": list[tuple[str, str]],  # Libib only — per-row (column, reason)
+        "dropped": list[tuple[str, str]],  # Goodreads, generic, LibraryThing and
+                                            # Libib — per-row (column, reason)
                                             # drops the route folds into the response
         "subtitle", "narrator", "description": str | None,  # Audible only
         "duration_mins": int | None,  # Audible only
@@ -51,6 +54,7 @@ import re
 import unicodedata
 
 from app import config
+from app.row_ids import fits_sqlite_int
 from app.services import bib_normalize
 from app.services import isbn as isbn_svc
 from app.services import rating as rating_svc
@@ -177,7 +181,7 @@ def _parse_flag(value: str | None) -> bool | None:
     Accepts 1/0, true/false, yes/no, case-insensitive. Blank or absent (the
     column itself may not exist in the row dict) yields None, and the
     importer treats None as "this file does not say" (G87) — see
-    items_csv.py for how each flag is resolved.
+    csv_import.resolve_state for how each flag is resolved.
     """
     v = (value or "").strip().lower()
     if v in _TRUTHY:
@@ -212,6 +216,46 @@ _STORYGRAPH_STATUS = {
 }
 
 
+def _whole_number(drops: list, column: str, text: str | None) -> int | None:
+    """A page count or year cell as an int, parsed once (G131 allowlist).
+
+    Blank and `0` mean "no opinion" (None, not reported). ASCII digits within
+    SQLite's integer range are the number. Anything else is None and
+    `(column, "invalid_number")` is appended to `drops` — a code, never a
+    sentence (G58). The length is checked before `int()`, which refuses a
+    string over 4300 digits.
+    """
+    text = (text or "").strip()
+    if not text:
+        return None
+    if text.isascii() and text.isdigit():
+        digits = text.lstrip("0")
+        if not digits:
+            return None
+        if len(digits) <= 19 and fits_sqlite_int(int(digits)):
+            return int(digits)
+    drops.append((column, "invalid_number"))
+    return None
+
+
+def _first_cell(row: dict, *columns: str) -> tuple[str, str]:
+    """(header, text) of the first column whose cell is non-blank once
+    stripped; the first header with empty text when none is."""
+    for column in columns:
+        text = (row.get(column) or "").strip()
+        if text:
+            return column, text
+    return columns[0], ""
+
+
+def _ascii_digits(text: str | None) -> str | None:
+    """Fullwidth and other Unicode decimal digits as ASCII (LibraryThing and
+    Libib only; their extraction regexes accept them)."""
+    if not text:
+        return text
+    return "".join(str(unicodedata.decimal(ch)) if ch.isdecimal() else ch for ch in text)
+
+
 def normalize_goodreads(row: dict) -> dict:
     authors = (row.get("author") or "").strip() or None
     additional = (row.get("additional_authors") or "").strip()
@@ -222,6 +266,7 @@ def normalize_goodreads(row: dict) -> dict:
     status = _GOODREADS_SHELF_STATUS.get(shelf)
 
     title, series_name, series_position = split_series_title(row.get("title"))
+    dropped: list[tuple[str, str]] = []
 
     return {
         "title": title,
@@ -229,8 +274,8 @@ def normalize_goodreads(row: dict) -> dict:
         "isbn": _clean_isbn(row.get("isbn13")) or _clean_isbn(row.get("isbn")),
         "media_type": _media_type_from(row.get("binding")),
         "publisher": (row.get("publisher") or "").strip() or None,
-        "publish_year": (row.get("year_published") or "").strip() or None,
-        "page_count": (row.get("number_of_pages") or "").strip() or None,
+        "publish_year": _whole_number(dropped, "year_published", row.get("year_published")),
+        "page_count": _whole_number(dropped, "number_of_pages", row.get("number_of_pages")),
         "series_name": series_name,
         "series_position": series_position,
         "reading_status": status,
@@ -242,6 +287,7 @@ def normalize_goodreads(row: dict) -> dict:
                  and int(row["owned_copies"]) > 0,
         "wishlisted": None,  # generic-only column; Goodreads has no equivalent
         "deleted": None,  # generic-only column; Goodreads has no Trash concept
+        "dropped": dropped,
     }
 
 
@@ -328,14 +374,19 @@ def normalize_generic(row: dict) -> dict:
     manual_value = _generic_price(row, "manual_value")
     estimated_value = _generic_price(row, "estimated_value")
     language = _generic_language(row)
+    dropped: list[tuple[str, str]] = []
+    # The first non-blank alias wins, so a whitespace `page_count` no longer
+    # hides a good `pages`.
+    year_col, year_text = _first_cell(row, "publish_year", "year")
+    pages_col, pages_text = _first_cell(row, "page_count", "pages")
     return {
         "title": (row.get("title") or "").strip(),
         "authors": (row.get("authors") or row.get("author") or "").strip() or None,
         "isbn": (row.get("isbn") or "").strip() or None,
         "media_type": media_type,
         "publisher": (row.get("publisher") or "").strip() or None,
-        "publish_year": (row.get("publish_year") or row.get("year") or "").strip() or None,
-        "page_count": (row.get("page_count") or row.get("pages") or "").strip() or None,
+        "publish_year": _whole_number(dropped, year_col, year_text),
+        "page_count": _whole_number(dropped, pages_col, pages_text),
         "series_name": (row.get("series_name") or row.get("series") or "").strip() or None,
         # Round-trip columns (#145). An empty cell and an absent column are the
         # SAME answer for these six: None, "no opinion" (the tags rule, not
@@ -352,7 +403,8 @@ def normalize_generic(row: dict) -> dict:
         "date_finished": None,
         "rating": None,
         # Both state columns are Shelf's own export (#125). None means the
-        # column is absent or blank; items_csv.py applies the defaults.
+        # column is absent or blank; csv_import.resolve_state applies the
+        # defaults.
         "owned": _parse_flag(row.get("owned")),
         "wishlisted": _parse_flag(row.get("wishlisted")),
         # Absent, blank and "0" all mean live (G87 via _parse_flag), so every
@@ -360,6 +412,7 @@ def normalize_generic(row: dict) -> dict:
         # (G101's old-file rule).
         "deleted": _parse_flag(row.get("deleted")),
         "tags": tags,
+        "dropped": dropped,
     }
 
 
@@ -583,6 +636,7 @@ def normalize_librarything(row: dict) -> dict:
         status = "read"
 
     series_name, series_position = _lt_series(row.get("series"))
+    dropped: list[tuple[str, str]] = []
 
     return {
         "title": (row.get("title") or "").strip(),
@@ -592,8 +646,10 @@ def normalize_librarything(row: dict) -> dict:
         "publisher": None,  # LT's `publication` cell is a compound
                              # place/publisher/year string — reported as
                              # unmapped rather than guessed apart.
-        "publish_year": _lt_first_year(row.get("publication_date"), row.get("date")),
-        "page_count": _digits_only(row.get("page_count")),
+        "publish_year": _whole_number(dropped, "publication_date", _ascii_digits(
+            _lt_first_year(row.get("publication_date"), row.get("date")))),
+        "page_count": _whole_number(dropped, "page_count",
+                                    _ascii_digits(_digits_only(row.get("page_count")))),
         "series_name": series_name,
         "series_position": series_position,
         "reading_status": status,
@@ -604,6 +660,7 @@ def normalize_librarything(row: dict) -> dict:
         "deleted": None,  # LT has no Trash concept
         "tags": _comma_tags(row.get("tags") or row.get("your_tags"), custom_collections),
         "copy": _lt_copy(row),
+        "dropped": dropped,
     }
 
 
@@ -679,8 +736,12 @@ def normalize_libib(row: dict) -> dict:
         "upc": upc,
         "media_type": media_type,
         "publisher": (row.get("publisher") or "").strip() or None,
-        "publish_year": _lt_first_year(row.get("publish_date")),
-        "page_count": _digits_only(row.get("length")) if media_type == "book" else None,
+        "publish_year": _whole_number(
+            dropped, "publish_date", _ascii_digits(_lt_first_year(row.get("publish_date")))),
+        "page_count": (
+            _whole_number(dropped, "length", _ascii_digits(_digits_only(row.get("length"))))
+            if media_type == "book" else None
+        ),
         "series_name": (row.get("group") or "").strip() or None,
         "series_position": None,
         "reading_status": status,
@@ -713,12 +774,12 @@ def _audible_position(cell: str | None) -> float | None:
     return float(cell) if _AUDIBLE_POSITION_RE.match(cell) else None
 
 
-def _audible_year(cell: str | None) -> str | None:
+def _audible_year(cell: str | None) -> int | None:
     """The first four-digit year in the publication-date cell. Libation's
     dates follow the exporting machine's locale, so nothing beyond the year
     is trustworthy."""
     m = _AUDIBLE_YEAR_RE.search(cell or "")
-    return m.group(1) if m else None
+    return int(m.group(1)) if m else None
 
 
 def _audible_duration(cell: str | None) -> int | None:

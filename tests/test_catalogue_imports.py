@@ -615,11 +615,11 @@ class TestLibibSeriesPublisherYearPages:
 
     def test_publish_year_first_four_digits(self):
         norm = normalize_libib(_libib_row(publish_date="1965-06-01"))
-        assert norm["publish_year"] == "1965"
+        assert norm["publish_year"] == 1965
 
     def test_page_count_digits_only_for_book(self):
         norm = normalize_libib(_libib_row(item_type="book", length="412 pages"))
-        assert norm["page_count"] == "412"
+        assert norm["page_count"] == 412
 
     def test_page_count_none_for_non_book(self):
         norm = normalize_libib(_libib_row(item_type="movie", length="120 minutes"))
@@ -1032,20 +1032,22 @@ class TestRouteDropped:
 
 
 class TestRouteCopyWriteFailure:
-    """G85: the copy is written after the item, and the route has no
-    savepoint. The documented limit is that a copy-write failure leaves the
-    item behind — so every value that could make the write fail must be
-    rejected in the normalizer, which makes the raise unreachable from file
-    data."""
+    """G85: the copy is written after the item, inside the row's savepoint
+    (plan csv-import-row-atomicity). A copy-write failure is one row error
+    and takes the item with it. The normalizer still rejects every value
+    that could make the write fail, so the raise stays unreachable from file
+    data; the savepoint is what makes it harmless if it is reached."""
 
-    def test_a_copy_write_failure_is_a_row_error_and_the_item_stays(
+    def test_a_copy_write_failure_is_a_row_error_and_leaves_no_item(
             self, admin_client, db, monkeypatch):
         def boom(*a, **k):
             raise ValueError("copy write failed")
         monkeypatch.setattr("app.services.item_copies.add_copy", boom)
         data = _post_csv(admin_client, _lt_file({"title": "Dune", **_ACQ})).json()
+        assert db.execute("SELECT COUNT(*) FROM items WHERE title = 'Dune'").fetchone()[0] == 0
+        assert db.execute("SELECT COUNT(*) FROM item_copies").fetchone()[0] == 0
         assert data["errors"] == ["Row 2: copy write failed"]
-        assert db.execute("SELECT COUNT(*) FROM items WHERE title = 'Dune'").fetchone()[0] == 1
+        assert (data["imported"], data["error_count"]) == (0, 1)
 
     @pytest.mark.parametrize("price", ["-1", "-0.01", "-$5", "nan", "inf", "-inf", "1e400"])
     def test_the_normalizer_rejects_every_price_the_check_would_refuse(self, price):

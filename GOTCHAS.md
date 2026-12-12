@@ -4280,6 +4280,13 @@ make check-tests
   (`archive_apply._land`). A new importer that catches and continues must do
   both halves too: a savepoint without the cache rewind leaves the next record
   linked to an id that no longer exists.
+  The generic CSV import does both too (`csv_import.row_savepoint`,
+  `SAVEPOINT csv_row` under the import's `BEGIN IMMEDIATE`; `RowLocations.mark`/
+  `rewind`; the route publishes a row's `RowOutcome` only after `RELEASE`).
+  Pinned by `tests/test_csv_row_atomicity.py` (`4fcb6c36`, 2026-12-12).
+  **Stage, do not mutate:** the CSV row once added its in-file duplicate key
+  mid-body, so a failed row still "reserved" its key and the corrected row
+  after it was skipped — a run-level set is cache state too.
 - **Why:** `apply_plan` (`app/services/archive_apply.py`) catches per-item exceptions
   into an `errors` list and then returns normally, at which point `get_db()`
   commits (`app/database.py`). The shape reads as safe — every item is in a
@@ -7671,6 +7678,11 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   `app/services/series_names.py` (`key()`, `MATCH_SQL`, `JOIN_SQL`): TRIM of
   spaces plus ASCII NOCASE; compare series names only through it. Evidence:
   #272, plan-triage gemini-R2, `2c103491`, `4d15ef57` (2026-12-06).
+- **And for the CSV import's location cache.** `RowLocations` keyed on
+  `casefold()`, so `Straße` after `Strasse` reused the first location's id
+  while `find_by_path` (NOCASE) keeps them apart. It now keys on the stripped
+  name and lets the database decide on a miss (`e713567d`, 2026-12-12;
+  `tests/test_csv_roundtrip.py::test_location_cache_respects_two_existing_paths`).
 - **Status:** documented.
 
 ## G195 — When a page renders free text a user typed, up to a length limit

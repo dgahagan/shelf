@@ -6,6 +6,39 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.127.1] - 2026-12-12
+
+A CSV import could fail on one row and still change your library. The row was
+reported as an error, but a book it had already taken out of Trash stayed
+restored, and a location it had already made stayed behind. A corrected copy
+of that row later in the same file was then skipped as a duplicate. Update
+mode also erased a stored page count or year when the file held text such as
+`unknown` or `c. 2023`. This release makes each row all or nothing, and keeps
+the values you already have.
+
+### Changed
+
+- **A row that fails leaves nothing behind.** It restores nothing from Trash,
+  adds no tag or copy, and creates no location. The summary counts it once, as
+  an error, and the rest of the file still imports. A corrected copy of the
+  row later in the same file now imports.
+- **A page count or year Shelf cannot read is listed, not erased.** Text such
+  as `unknown` or `c. 2023` in a generic or Goodreads file is shown under
+  **Not imported** as *not a number Shelf can read*. The row still imports, and
+  Update keeps the value already stored. A blank cell or `0` means no opinion
+  and is not listed. LibraryThing and Libib files still read `c. 2023` as 2023,
+  and now also read full-width digits.
+
+### Fixed
+
+- **Locations whose names differ by more than A–Z case stay apart.** A file
+  naming both `Straße` and `Strasse` could put the second book on the first
+  shelf. Matching still ignores the case of the letters A–Z, so `Office` and
+  `office` are one location.
+
+A year stored as a full date (some audiobooks hold one) is kept, but
+re-importing Shelf's own export lists it under **Not imported** for now.
+
 ## [0.127.0] - 2026-12-11
 
 A book's Language could only be one of 16 languages. That was the same short
@@ -8407,6 +8440,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.127.1]: https://github.com/dgahagan/shelf/releases/tag/v0.127.1
 [0.127.0]: https://github.com/dgahagan/shelf/releases/tag/v0.127.0
 [0.126.0]: https://github.com/dgahagan/shelf/releases/tag/v0.126.0
 [0.125.0]: https://github.com/dgahagan/shelf/releases/tag/v0.125.0

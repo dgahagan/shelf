@@ -156,7 +156,7 @@ class TestAudibleCli:
         assert n["narrator"] == "Scott Brick, Orlagh Cassidy"
         assert n["duration_mins"] == 1262
         assert n["description"] == "Spice."
-        assert n["publish_year"] == "2007"
+        assert n["publish_year"] == 2007
         assert n["series_name"] == "Dune Chronicles"
         assert n["series_position"] == 1.0
         assert n["asin"] == "B0ABCDEFGH"
@@ -217,7 +217,7 @@ class TestLibation:
         assert n["duration_mins"] == 1262
         assert n["description"] == "Spice."
         assert n["publisher"] == "Macmillan Audio"
-        assert n["publish_year"] == "2007"
+        assert n["publish_year"] == 2007
         assert n["series_name"] == "Dune Chronicles"
         assert n["series_position"] == 1.0
         assert n["reading_status"] == "read"
@@ -279,7 +279,7 @@ class TestLibation:
         assert n["title"] == "Dune; Part One"
         assert n["asin"] == "B0ABCDEFGH"
         assert n["duration_mins"] == 1262
-        assert n["publish_year"] == "2007"
+        assert n["publish_year"] == 2007
         assert n["series_name"] == "Dune Chronicles"
 
     def test_no_sentinel_leak(self):

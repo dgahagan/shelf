@@ -989,7 +989,7 @@ msgid "Invalid import mode"
 msgstr "无效的导入模式"
 
 #: app/routers/archive.py:127 app/routers/archive.py:167
-#: app/routers/items_csv.py:113 app/routers/settings.py:501
+#: app/routers/items_csv.py:110 app/routers/settings.py:501
 msgid "No file uploaded"
 msgstr "未上传文件"
 
@@ -1473,16 +1473,16 @@ msgstr "搜索桌游封面需要 BoardGameGeek 令牌——请在「设置 → �
 msgid "Cover retry failed — check server logs"
 msgstr "封面重试失败——请查看服务器日志"
 
-#: app/routers/items_csv.py:104
+#: app/routers/items_csv.py:101
 #, python-format
 msgid "Unknown import mode '%(mode)s' (use skip or update)"
 msgstr "未知的导入模式“%(mode)s”（请使用 skip 或 update）"
 
-#: app/routers/items_csv.py:117
+#: app/routers/items_csv.py:114
 msgid "File too large (max 50 MB)"
 msgstr "文件过大（最大 50 MB）"
 
-#: app/routers/items_csv.py:126
+#: app/routers/items_csv.py:123
 msgid "The file is not UTF-8 text. Re-export it as UTF-8 (in a spreadsheet app: Save As → CSV UTF-8) and upload it again."
 msgstr "该文件不是 UTF-8 文本。请重新导出为 UTF-8（在电子表格软件中：另存为 → CSV UTF-8）后再上传。"
 
@@ -9025,6 +9025,10 @@ msgstr "（Shelf 中已有的条目）"
 #: app/templates/fragments/settings/data.html:252
 msgid "(game platform)"
 msgstr "（游戏平台）"
+
+#: app/templates/fragments/settings/data.html:252
+msgid "(not a number Shelf can read)"
+msgstr "（Shelf 无法识别的数字）"
 
 #: app/templates/fragments/settings/data.html:268
 msgid "Public read-only links to your wishlist (for gift ideas) or collection. Anyone with the link can view titles, authors, and covers — never locations, loans, or values. Revoke a link at any time."

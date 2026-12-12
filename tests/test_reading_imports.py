@@ -201,8 +201,8 @@ class TestNormalizeGoodreads:
         assert n["isbn"] == "9780441013593"  # ISBN13 preferred
         assert n["reading_status"] == "read"
         assert n["date_finished"] == "2023-08-15"
-        assert n["publish_year"] == "2005"
-        assert n["page_count"] == "412"
+        assert n["publish_year"] == 2005
+        assert n["page_count"] == 412
         assert n["media_type"] == "book"
         # Goodreads is a reading tracker, not a shelf inventory: only an
         # explicit Owned Copies count marks possession.

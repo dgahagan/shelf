@@ -506,10 +506,13 @@ class TestNoRouteCallsThem:
         """**Exactly four routes write `deleted_at` in the trashing
         direction** — the item delete (`items.py`), the Audiobookshelf
         excluded-library cleanup (`sync.py`), Remove copy (`item_copies.py`)
-        and the CSV importer's own-file-says-deleted row (`items_csv.py`,
-        soft-delete-export T6 — a row with no database hit and the file's
-        `deleted` column set lands straight in Trash, never as a live row
-        that a second pass would have to delete again).
+        and the CSV importer's own-file-says-deleted row (soft-delete-export
+        T6 — a row with no database hit and the file's `deleted` column set
+        lands straight in Trash, never as a live row that a second pass would
+        have to delete again). The CSV row's body lives in
+        `app/services/csv_import.py` (plan csv-import-row-atomicity), so that
+        one service module is scanned with the routers: dropping it would
+        leave an unpinned way into Trash.
 
         This test's earlier form said *no* route could; soft-delete-trash T4
         flipped the delete sites and narrowed it to three. A fifth caller is
@@ -521,9 +524,13 @@ class TestNoRouteCallsThem:
         # `ast`, not a text scan: prose naming the functions is not a call
         # (G53's shape).
         names = {"trash_item", "trash_copy"}
-        routers = Path(__file__).resolve().parents[1] / "app" / "routers"
+        app_dir = Path(__file__).resolve().parents[1] / "app"
+        routers = app_dir / "routers"
+        # The route-shaped callers: every router, and the CSV import's row
+        # body, which runs inside its route.
+        scanned = [*routers.rglob("*.py"), app_dir / "services" / "csv_import.py"]
         callers = set()
-        for path in routers.rglob("*.py"):
+        for path in scanned:
             tree = ast.parse(path.read_text())
             for node in ast.walk(tree):
                 if not isinstance(node, ast.Call):
@@ -535,17 +542,19 @@ class TestNoRouteCallsThem:
                     else None
                 )
                 if called in names:
-                    callers.add((path.name, called))
+                    # Relative to app/, never the basename: a router and a
+                    # service can share a file name (G88).
+                    callers.add((path.relative_to(app_dir).as_posix(), called))
         assert callers == {
-            ("items.py", "trash_item"),
-            ("sync.py", "trash_item"),
-            ("item_copies.py", "trash_copy"),
-            ("items_csv.py", "trash_item"),
+            ("routers/items.py", "trash_item"),
+            ("routers/sync.py", "trash_item"),
+            ("routers/item_copies.py", "trash_copy"),
+            ("services/csv_import.py", "trash_item"),
         }, f"the routes that put rows into Trash changed: {sorted(callers)}"
 
         # And the restore side is exactly these five routers, no more.
         restorers = set()
-        for path in routers.rglob("*.py"):
+        for path in scanned:
             for node in ast.walk(ast.parse(path.read_text())):
                 if not isinstance(node, ast.Call):
                     continue
@@ -555,13 +564,14 @@ class TestNoRouteCallsThem:
                     else func.id if isinstance(func, ast.Name) else None
                 )
                 if called in {"restore_item", "restore_copy"}:
-                    restorers.add(path.name)
+                    restorers.add(path.relative_to(app_dir).as_posix())
         # trash.py is Trash's own Restore buttons (soft-delete-trash T2).
         # items_music_scan.py is the scan's release-holder guard (plan
         # issue-251 decision 10), music.py's early guard on the scan path.
-        assert restorers == {"music.py", "items_music_scan.py", "periodicals.py", "items_csv.py",
-                             "hardcover.py", "trash.py"}, (
-            "the direct restores are music's (Explore and scan), periodicals', items_csv's, "
+        assert restorers == {"routers/music.py", "routers/items_music_scan.py",
+                             "routers/periodicals.py", "services/csv_import.py",
+                             "routers/hardcover.py", "routers/trash.py"}, (
+            "the direct restores are music's (Explore and scan), periodicals', the CSV import's, "
             "Hardcover add-to-shelf's and Trash's own — every other add path restores "
             f"through insert_item's funnel, found: {sorted(restorers)}"
         )
