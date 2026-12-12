@@ -2,6 +2,19 @@
 {% block title %}{{ _('Browse') }} — Shelf{% endblock %}
 {% block content %}
 <div x-data="browsePage" data-initial-query="{{ initial_query or '' }}" class="flex flex-col">
+    {% if user and user.role in ('admin', 'editor') %}
+    {# Reserve space after the results so the last row can scroll above the fixed link. #}
+    <div x-show="!selectMode" x-cloak class="order-1 h-14">
+        <a href="{{ base_path }}/scan?mode=add" data-testid="browse-add"
+           class="no-print fixed bottom-4 right-4 z-30 inline-flex h-12 items-center gap-2 rounded-full bg-shelf-accent px-4 text-sm font-semibold text-white shadow-lg transition-colors hover:bg-shelf-accent2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shelf-accent">
+            <svg class="size-5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-width="2" d="M12 5v14M5 12h14"/>
+            </svg>
+            {{ _('Add') }}
+        </a>
+    </div>
+    {% endif %}
+
     <!-- Bulk Action Bar. order-last + sticky, not fixed: it takes its own height in the
          flow below the grid, so the last row can always scroll clear of it. The bar wraps,
          so that height changes with the viewport width (issue #159). -->

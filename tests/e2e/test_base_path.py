@@ -122,12 +122,43 @@ def test_trailing_slash_stays_inside_the_prefix(server, browser):
     ctx.close()
 
 
+def test_browse_add_clears_mobile_results_and_opens_add_mode(server, browser):
+    for i in range(8):
+        insert_item(server["data_dir"], title=f"Mobile Browse Add {i}")
+    ctx = browser.new_context(viewport={"width": 320, "height": 640}, locale="en-US")
+    try:
+        pg = _login(ctx, server)
+        pg.goto(f"{server['url']}/browse?q=Mobile+Browse+Add")
+        add = pg.get_by_test_id("browse-add")
+        cards = pg.get_by_test_id("item-grid").locator("[data-item-id]")
+        expect(add).to_be_visible()
+        expect(cards).to_have_count(8)
+
+        pg.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+        assert cards.last.evaluate("card => card.getBoundingClientRect().bottom") < add.bounding_box()["y"]
+
+        pg.get_by_role("button", name="Select", exact=True).click()
+        expect(add).to_be_hidden()
+        cards.first.click()
+        expect(pg.get_by_role("button", name="Delete Selected")).to_be_visible()
+        pg.get_by_role("button", name="Done", exact=True).click()
+        expect(add).to_be_visible()
+
+        pg.evaluate("localStorage.setItem('shelf_scan_mode', 'lookup')")
+        add.click()
+        expect(pg).to_have_url(f"{server['url']}/scan?mode=add")
+        expect(pg.get_by_role("heading", name="Add Items")).to_be_visible()
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+
+
 def test_browse_filter_and_second_page(server, browser):
     for i in range(65):
         insert_item(server["data_dir"], title=f"Prefix Book {i:02d}", isbn=f"97800000{i:05d}")
     ctx = browser.new_context()
     pg = _login(ctx, server)
-    pg.goto(f"{server['url']}/browse")
+    pg.goto(f"{server['url']}/browse?q=Prefix+Book")
     cards = pg.locator("[data-item-id]")
     expect(cards.first).to_be_visible(timeout=10_000)
     pg.mouse.wheel(0, 100_000)

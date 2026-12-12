@@ -6,6 +6,10 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Editors and library owners can open Add Items from a floating **Add** button on Browse ([#212](https://github.com/dgahagan/shelf/issues/212)).
+
 ## [0.127.1] - 2026-12-12
 
 A CSV import could fail on one row and still change your library. The row was
