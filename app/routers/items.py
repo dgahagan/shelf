@@ -1192,6 +1192,7 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
         return RedirectResponse(url=url, status_code=303)
 
     fields = {}
+    pushed_item = None
     try:
         for key in ("title", "subtitle", "authors", "isbn", "upc", "media_type", "publisher",
                     "publish_year", "page_count", "description", "series_name",
@@ -1254,8 +1255,13 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
         return RedirectResponse(url=redirect_url, status_code=303)
 
     with get_db() as db:
+        # The lock first (G18, G217): the status/date snapshot below decides
+        # whether the push is scheduled, so it and the write are one
+        # transaction (codex-B6). No await runs inside this block (G112).
+        db.execute("BEGIN IMMEDIATE")
         row = db.execute(
-            "SELECT isbn, upc, media_type, series_name FROM items_live WHERE id = ?",
+            "SELECT isbn, upc, media_type, series_name, reading_status, date_started, "
+            "date_finished FROM items_live WHERE id = ?",
             (item_id,),
         ).fetchone()
         # Missing or in Trash — a stale edit form must not write to either.
@@ -1287,6 +1293,15 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
 
         if not fields:
             return RedirectResponse(url=redirect_url, status_code=303)
+
+        # A finish before the start is the read editor's refusal too. Judged on
+        # the dates the row would hold, and only when this save moves one, so a
+        # row already inverted does not bounce every unrelated edit.
+        if any(k in fields and fields[k] != row[k] for k in ("date_started", "date_finished")):
+            if reading.start_after_end(
+                    fields["date_started"] if "date_started" in fields else row["date_started"],
+                    fields["date_finished"] if "date_finished" in fields else row["date_finished"]):
+                return _refused("date_order")
 
         # Retail barcodes are normal edit fields, but their storage identity is
         # canonical EAN-13. Bookland 978/979 carriers remain ISBN-only.
@@ -1333,6 +1348,14 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
                 return _refused("upc_conflict")
             raise
 
+        # Hardcover cares about status and the two dates, and about a rating
+        # change; the post-write row carries the reader's own link (codex-R7).
+        reading_moved = any(
+            k in fields and fields[k] != row[k]
+            for k in ("reading_status", "date_started", "date_finished"))
+        if reading_moved or changed:
+            pushed_item = db.execute("SELECT * FROM items_live WHERE id = ?", (item_id,)).fetchone()
+
         # Guarded: `fields` only carries series_name when the form submitted it
         # (a cover-only or partial POST omits it entirely).
         if "series_name" in fields and old_series_name:
@@ -1343,6 +1366,10 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
         # Inside the block: a failed write rolls the row update back (G118).
         if cover_content is not None:
             covers.write_uploaded_cover(item_id, cover_content)
+
+    # After the block has closed (G112): a fire-and-forget push of what changed.
+    if pushed_item is not None:
+        items_common.schedule_hardcover_push(pushed_item, rating_changed=changed)
 
     return RedirectResponse(url=redirect_url, status_code=303)
 
@@ -1400,9 +1427,11 @@ async def set_reading_status(request: Request, item_id: row_ids.RowId, status: s
 
 
 async def _push_status_to_hardcover(item_id: int, status: str):
-    """Background task: push a status change to the toggling user's Hardcover account.
+    """Background task: push the item's current reading state to the toggling
+    user's Hardcover account. `status` is unused — the push sends the state it
+    reads under its lock — and stays for the callers that pass it.
     Inherits the request's household and user scope (asyncio.create_task copies context)."""
-    await hardcover.push_status_change(item_id, status)
+    await hardcover.push_reading_state(item_id)
 
 
 @router.post("/items/{item_id}/fetch-synopsis")

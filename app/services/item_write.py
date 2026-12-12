@@ -1117,6 +1117,10 @@ def fill_personal_if_unset(db, item_id: int, name: str, value: Any) -> bool:
 def clear_hardcover_user_book_ids(db, user_id: int) -> int:
     """Forget every Hardcover user-book id `user_id` holds; return how many.
 
+    The reader's Hardcover read ids go in the same call, on this connection and
+    in this transaction (`reading.clear_hardcover_read_ids`): they name reads in
+    the same old account. The count returned is of user-book ids only.
+
     Called by `hardcover.bind_account` when the reader's token now answers
     for a different Hardcover account: each stored id names an entry in the
     old account's library, and sending it under the new token would update
@@ -1136,6 +1140,7 @@ def clear_hardcover_user_book_ids(db, user_id: int) -> int:
         "WHERE user_id = ? AND hardcover_user_book_id IS NOT NULL",
         (user_id,),
     )
+    reading.clear_hardcover_read_ids(db, user_id)
     return cursor.rowcount
 
 

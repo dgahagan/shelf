@@ -685,6 +685,9 @@ def _insert_location(db, name="Test Location"):
 #: Matches the ALTER statements in MIGRATIONS, so `bootstrap_sql_before` can
 #: work out which columns a given cutoff has not reached yet.
 _ALTER_COLUMN = re.compile(r"ALTER TABLE (\w+) ADD COLUMN (\w+)", re.I)
+_CREATE_INDEX = re.compile(
+    r"CREATE (?:UNIQUE )?INDEX IF NOT EXISTS (\w+)", re.I
+)
 
 
 def replay_entry(conn, sql) -> None:
@@ -749,6 +752,7 @@ def bootstrap_sql_before(up_to: int) -> str:
             f"the new key (G98)."
         )
         sql = sql.replace(new, old)
+    stripped: set[str] = set()
     for version, _description, statement in MIGRATIONS:
         if version <= up_to:
             continue
@@ -792,6 +796,24 @@ def bootstrap_sql_before(up_to: int) -> str:
             f"the test would be vacuously green (G98)."
         )
         sql = sql[: create.start(2)] + body + sql[create.end(2) :]
+        stripped.add(column)
+    # An index a migration above the cutoff creates did not exist at the
+    # cutoff, so its MIGRATION_TABLES line goes too — whether or not it names
+    # a column just stripped (codex-M2). Kept, an index-only migration's
+    # upgrade test would pass with its CREATE INDEX deleted (G98).
+    for version, _description, statement in MIGRATIONS:
+        if version <= up_to or not isinstance(statement, str):
+            continue
+        index = _CREATE_INDEX.search(statement)
+        if not index:
+            continue
+        line = re.search(
+            rf"^CREATE (?:UNIQUE )?INDEX IF NOT EXISTS {index.group(1)}\b[^\n]*\n",
+            sql,
+            flags=re.M,
+        )
+        if line:
+            sql = sql[: line.start()] + sql[line.end() :]
     return sql
 
 

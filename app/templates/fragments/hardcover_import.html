@@ -30,6 +30,8 @@
         </label>
     </div>
 
+    <p x-show="hcNoStatus" data-testid="hc-import-choose" class="text-xs text-shelf-muted mb-3">{{ _('Choose at least one status to import.') }}</p>
+
     <!-- Overwrite toggle -->
     <label class="flex items-center gap-2 text-sm text-shelf-muted mb-3 cursor-pointer">
         <input type="checkbox" x-model="importOverwrite" class="rounded-sm border-shelf-border bg-shelf-bg text-shelf-accent focus:ring-shelf-accent">
@@ -37,7 +39,7 @@
     </label>
 
     <button @click="startImport()"
-            :disabled="importing || !hcPersonal"
+            :disabled="importing || !hcPersonal || hcNoStatus"
             class="px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors disabled:opacity-50">
         <span x-show="!importing" x-text="importButtonLabel"></span>
         <span x-show="importing">{{ _('Importing...') }}</span>

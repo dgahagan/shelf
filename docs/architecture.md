@@ -911,18 +911,20 @@ any of them. The archive has one exception: it never carries
   portable archive is not a fill-only importer: its update path overwrites a
   personal column with any non-empty archive value, like every other field —
   except `hardcover_user_book_id`, which it never writes (next bullet).
-- **A stored `hardcover_user_book_id` is bound to one Hardcover account.** It
-  is an id in one account's library, and it is used only under the account
+- **A stored `hardcover_user_book_id` is bound to one Hardcover account, and
+  so is a read's `user_reads.hardcover_read_id`.** Each is an id in one
+  account's library, and it is used only under the account
   recorded in the reader's `user_settings.hardcover_account_id` (that
   account's `me.id`). `hardcover.bind_account(token, user_id)` checks this
   before every per-account use of a stored id: the single push, the export
-  stream, the import stream and the status-toggle push
-  (`hardcover.push_status_change`). With no binding yet it stores the token's
+  stream, the import stream, the scheduled sync and the reading-state push
+  (`hardcover.push_reading_state`). With no binding yet it stores the token's
   account and keeps the ids. With the same account it writes nothing. With a
-  different account it clears every one of the reader's ids in every
-  household (`item_write.clear_hardcover_user_book_ids`, deliberately
-  unscoped by household and including trashed items) and stores the new
-  account, in one transaction. `me` unreadable → `None`, and the caller
+  different account it clears every one of the reader's user-book ids in
+  every household (`item_write.clear_hardcover_user_book_ids`, deliberately
+  unscoped by household and including trashed items) and, in the same call,
+  every one of their read ids (`reading.clear_hardcover_read_ids`), and
+  stores the new account, in one transaction. `me` unreadable → `None`, and the caller
   refuses the run. A run binds once, at its start, so every place a run
   stores an id first asks `hardcover.ids_still_bound(db, user_id, hc_id)`
   under its own write lock, and drops the id when another run has rebound
@@ -935,10 +937,13 @@ any of them. The archive has one exception: it never carries
   the book is absent; a failed look-up refuses that item, so nothing is added
   twice. `get_user_books` answers `None` for a library it could not read,
   never `[]`, and the import, the export and the scheduled sync stop on it.
-  The scheduled sync matches on the account-free `hardcover_book_id` and does
-  not bind. The portable archive exports the id as null and its import
+  The scheduled sync matches items on the account-free `hardcover_book_id`,
+  but binds at its start, so the read ids it stores are the bound account's.
+  The portable archive exports the user-book id as null and its import
   ignores it, old archives included (`archive_plan._NOT_IMPORTED`): the
-  archive cannot say which account the id belongs to. A create stores none,
+  archive cannot say which account the id belongs to. It never carries a
+  read id at all: the export selects `user_reads` columns by name and the
+  import inserts named ones, and neither names `hardcover_read_id`. A create stores none,
   an update keeps the recipient's own, and the link is recovered on the
   recipient's next push or export.
 - **Rating is half-stars, 1-10.** `app/services/rating.py` holds the scale:
@@ -948,8 +953,37 @@ any of them. The archive has one exception: it never carries
   unrated or malformed, never raising) and `stars_text` (`7` → `3½`). The
   item page's control posts to `POST /api/items/{id}/rating`
   (`routers/items_rating.py`, viewer and up), which refuses an item the
-  caller cannot see through `items_live` with a 404 before writing. Nothing
-  pushes a rating to Hardcover.
+  caller cannot see through `items_live` with a 404 before writing.
+- **The Hardcover push sends Shelf's current state.**
+  `hardcover.push_reading_state(item_id, *, rating_changed=False)` is the
+  one fire-and-forget push, started by the status toggle and, through
+  `items_common.schedule_hardcover_push` (a linked book-family item only),
+  by the star control, Quick Rate and the edit form when a status, a date
+  or the rating changed. Feature gate → token → `bind_account` → the
+  per-entry `_status_lock` → read the item's *current* row → one
+  `update_user_book` carrying `status_id` and `rating`. The rating is
+  `rating.to_stars` of Shelf's when it holds one; `rating: null` goes only
+  with `rating_changed=True` (the star control, or the edit form's rating
+  changing), so a book never rated in Shelf keeps its Hardcover rating
+  (`_rating_to_send`). On success, a `read` item with a full-day
+  `date_finished` goes on to `_push_finish`, still inside the lock: the
+  summary's read already linked → `update_user_book_read` on that id;
+  otherwise the entry's latest read (`get_latest_user_book_read`) is
+  updated, adopted when it already ends that day, or a new one is inserted
+  when there is none or another read of the reader holds it; the id is then
+  linked to the summary's read (`reading.link_hardcover_read`) under
+  `BEGIN IMMEDIATE` while `ids_still_bound` holds. At most four requests.
+  A month- or year-precise date is never sent (`hardcover.is_full_day`).
+  The single **Push to Hardcover** holds the entry's lock from its item
+  read through the create or update and `_push_finish` (which takes no lock
+  of its own: an `asyncio.Lock` is not re-entrant), so a star change made
+  meanwhile is sent last; a refused finish (`FINISH_REFUSED`) is answered as
+  a partial success with the entry still linked. The export stream sends
+  status and rating through `push_item_to_hardcover` and never reconciles
+  dates. Bulk edit and the read routes push nothing. Coming in is
+  fill-only (`fill_personal_if_unset` for the rating,
+  `reading.merge_remote_reads` for reads, below), so a value set in both
+  places converges on Shelf's at the next push.
 - **Reads are personal too, and the summary is a projection of them.**
   `user_reads` holds one row per time a user read an item: `started_at`,
   `ended_at`, and `outcome` — NULL while the read is open, else `finished`
@@ -984,7 +1018,21 @@ any of them. The archive has one exception: it never carries
   exact dates moves none. So every
   status writer — the toggle, the edit form, bulk edit, the CSV importers,
   the Hardcover sync and import, the default scan status — records a read
-  with no code of its own. When a `reading` / `paused` summary is left
+  with no code of its own. The one writer path beside the funnel's hook is
+  `reading.merge_remote_reads`, for a Hardcover entry that carries reads:
+  `hardcover.apply_remote_reads` (both pulls, under `BEGIN IMMEDIATE`, only
+  while `ids_still_bound` holds) merges the remote reads first — a read
+  already holding the remote id only has missing dates filled, and an open
+  one closes when its remote read has finished; else an unlinked read is
+  adopted (by end date at the remote's precision, days before months before
+  years, then an undated finished read, then the open read); else a read is
+  inserted — and then writes `reading.remote_projection` as the summary
+  inside `reading.writing_back()`, so the status hook finds nothing left to
+  do. Fill, never overwrite: no present date is replaced. A Hardcover finish
+  of precision 2 or 3 is stored as `YYYY-MM` or `YYYY`, which `finishes.py`
+  reads by prefix (`names_month`, `names_year`), so it counts in its month
+  or year and asserts no day; the read editor keeps such a stored value
+  unchanged on save and otherwise demands a full day. When a `reading` / `paused` summary is left
   carrying a `date_finished`, `reconcile` returns a correction and the
   funnel clears that date with one `UPDATE`. A rating-only write takes no snapshot.
   `fill_personal_if_unset` refuses a `READ_COLUMNS` name, so it cannot
@@ -1246,8 +1294,9 @@ orphaned-meta GC and Release radar compare names through it. `hc_books` is a cac
 deliberately not archived; a failed lookup never overwrites it, and a check
 whose series was removed during the Hardcover call stores nothing), `user_reads` (one row per
 read: `user_id`, `item_id`, `started_at`, `ended_at`, `outcome` NULL while open
-or `finished`/`dnf`, `created_at`; both keys `ON DELETE CASCADE`, at most one open
-read per user and item; it replaced `reading_log` in migration 119 — see
+or `finished`/`dnf`, `created_at`, and `hardcover_read_id`, the Hardcover read
+it is linked to, unique per user where set; both keys `ON DELETE CASCADE`, at
+most one open read per user and item; it replaced `reading_log` in migration 119 — see
 *Households → Personal state*), `reading_entries` (the reading journal: one
 row per dated update on a read, `read_id` `ON DELETE CASCADE`, no user or
 item column of its own; read through `reading_entries_live` — see
@@ -2814,7 +2863,7 @@ cover queue is core and has no flag.
   second admin. Each user due against their own `user_settings.hc_last_sync`
   is synced in every household they belong to, any role, each on a
   connection opened inside `household_scope(hid)` and `user_scope(uid)`, so
-  the statuses land on that user's rows. Their stamp is written once one
+  the statuses, ratings and reads land on that user's rows. Their stamp is written once one
   household succeeds. The instance token otherwise serves metadata only:
   lookups, series, synopses, Discover and the release radar.
 - **Loan reminders** (`check_loan_reminders`). Overdue loans are read per
@@ -3874,6 +3923,11 @@ the inherited environment), so every other DVD scan stays credential-gated;
 film scan, a season box's scan and the title search's **Seasons** panel
 against the stub. IGDB needs no equivalent: it is credential-gated
 and skips cleanly when no credentials are configured.
+`SHELF_HARDCOVER_URL` (`config.hardcover_api_url()`, read at call time) is in
+that block as well: the same stub answers `/hardcover/graphql` from a small
+in-memory library (`_hardcover_answer`) and records each request, so a saved
+token's pushes and syncs in E2E land on the stub, never on Hardcover. Pacing
+is keyed on the URL's host, so the stub is unpaced.
 
 **The `live` marker and `tests/contract/`.** A test that really does call a
 third party is marked `live` and lives in `tests/contract/`, which every

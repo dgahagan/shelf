@@ -39,8 +39,9 @@ async def set_rating(request: Request, item_id: RowId, rating: str = Form(""),
 
     Answers the rating control fragment alone: every star button targets
     its own `closest [data-rating-control]` (R9). No status change, no
-    read (a rating-only write skips `reading.reconcile`) and no Hardcover
-    push.
+    read (a rating-only write skips `reading.reconcile`). A linked book
+    schedules a Hardcover push with `rating_changed=True`, so a cleared
+    rating goes out as a clear.
     """
     templates = request.app.state.templates
     with get_db() as db:
@@ -67,6 +68,8 @@ async def set_rating(request: Request, item_id: RowId, rating: str = Form(""),
             # with nothing written, never a 500 after a commit.
             db.rollback()
             return _refusal(i18n.gettext("Not found"), 404)
+
+    items_common.schedule_hardcover_push(item, rating_changed=True)
 
     value = item["rating"]
     if value is None:

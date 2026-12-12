@@ -314,6 +314,9 @@ def _scan_mode_quick_rate(request, templates, item: dict, raw: str):
         # Re-read so the control shows the reader's current rating.
         rating_item = db.execute("SELECT * FROM items_live WHERE id = ?", (item["id"],)).fetchone()
 
+    # `rating_item`, never `item`: the barcode match carries the physical row's
+    # Hardcover link, not the reader's (codex-R7).
+    items_common.schedule_hardcover_push(rating_item)
     items_common._log_scan(raw, item.get("media_type", ""), "marked_read", item["id"], "quick_rate")
     labels = status_labels(item.get("media_type"))
     resp = templates.TemplateResponse(

@@ -38,7 +38,7 @@ msgstr "类型"
 #: app/templates/fragments/labels_scope.html:12
 #: app/templates/fragments/manual_add_form.html:160
 #: app/templates/intake.html:202 app/templates/item_edit.html:89
-#: app/templates/item_edit.html:322 app/templates/item_edit.html:327
+#: app/templates/item_edit.html:324 app/templates/item_edit.html:329
 msgid "Location"
 msgstr "位置"
 
@@ -58,8 +58,8 @@ msgstr "价值"
 #: app/browse_columns.py:69 app/features.py:175 app/nav.py:51
 #: app/services/audnexus.py:210 app/templates/browse.html:49
 #: app/templates/fragments/manual_add_form.html:155 app/templates/home.html:110
-#: app/templates/item_edit.html:87 app/templates/item_edit.html:238
-#: app/templates/item_edit.html:242 app/templates/series.html:2
+#: app/templates/item_edit.html:87 app/templates/item_edit.html:240
+#: app/templates/item_edit.html:244 app/templates/series.html:2
 #: app/templates/series.html:7 app/templates/series_detail.html:2
 #: app/templates/upcoming.html:6
 msgid "Series"
@@ -78,7 +78,7 @@ msgid "Year"
 msgstr "年份"
 
 #: app/browse_columns.py:72 app/templates/fragments/page_launcher.html:10
-#: app/templates/item_edit.html:244 app/templates/share.html:12
+#: app/templates/item_edit.html:246 app/templates/share.html:12
 msgid "Pages"
 msgstr "页数"
 
@@ -93,7 +93,7 @@ msgstr "语言"
 msgid "Added"
 msgstr "添加日期"
 
-#: app/browse_columns.py:75 app/templates/item_edit.html:389
+#: app/browse_columns.py:75 app/templates/item_edit.html:391
 #: app/templates/scan.html:148
 msgid "Platform"
 msgstr "平台"
@@ -104,7 +104,7 @@ msgstr "ISBN/UPC"
 
 #: app/browse_columns.py:77 app/templates/fragments/item_tags.html:3
 #: app/templates/fragments/settings/tags.html:6 app/templates/item_edit.html:91
-#: app/templates/item_edit.html:432
+#: app/templates/item_edit.html:434
 msgid "Tags"
 msgstr "标签"
 
@@ -192,7 +192,7 @@ msgid "Manga"
 msgstr "日漫"
 
 #: app/config.py:27 app/routers/items_catalog.py:184
-#: app/routers/items_common.py:720
+#: app/routers/items_common.py:736
 msgid "Video Game"
 msgstr "电子游戏"
 
@@ -785,14 +785,14 @@ msgstr "%(feature)s 在此 Shelf 上已关闭。"
 #: app/main.py:1244 app/routers/cover_review.py:277
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/items.py:905
-#: app/routers/items.py:1263 app/routers/items.py:1364
+#: app/routers/items.py:1265 app/routers/items.py:1378
 #: app/routers/items_covers.py:181 app/routers/items_covers.py:220
 #: app/routers/items_covers.py:249 app/routers/items_covers.py:287
 #: app/routers/items_covers.py:319 app/routers/items_covers.py:368
-#: app/routers/items_rating.py:56 app/routers/items_rating.py:69
-#: app/routers/items_reads.py:117 app/routers/items_reads.py:143
-#: app/routers/items_reads.py:156 app/routers/items_reads.py:161
-#: app/routers/items_reads.py:183 app/routers/items_reads.py:192
+#: app/routers/items_rating.py:57 app/routers/items_rating.py:70
+#: app/routers/items_reads.py:126 app/routers/items_reads.py:152
+#: app/routers/items_reads.py:167 app/routers/items_reads.py:172
+#: app/routers/items_reads.py:194 app/routers/items_reads.py:203
 #: app/routers/journal.py:146 app/routers/journal.py:171
 #: app/routers/journal.py:210 app/routers/journal.py:234
 #: app/routers/share.py:50 app/routers/up_next.py:119
@@ -1116,9 +1116,9 @@ msgid "User deleted"
 msgstr "用户已删除"
 
 #: app/routers/borrow_requests.py:83 app/routers/checkouts.py:202
-#: app/routers/cover_review_actions.py:54 app/routers/hardcover.py:264
+#: app/routers/cover_review_actions.py:54 app/routers/hardcover.py:271
 #: app/routers/item_copies.py:176 app/routers/item_copies.py:233
-#: app/routers/items.py:1418 app/routers/items_catalog.py:631
+#: app/routers/items.py:1434 app/routers/items_catalog.py:631
 #: app/routers/items_scan_modes.py:105 app/routers/related_media.py:45
 #: app/routers/related_media.py:81 app/routers/related_media.py:104
 #: app/routers/related_media.py:121 app/routers/scan_copy.py:56
@@ -1174,30 +1174,39 @@ msgstr "已在你的书库中"
 msgid "Invalid sync interval"
 msgstr "无效的同步间隔"
 
-#: app/routers/hardcover.py:252 app/routers/hardcover.py:300
-#: app/routers/hardcover.py:430
+#: app/routers/hardcover.py:252 app/routers/hardcover.py:325
+#: app/routers/hardcover.py:455
 #: app/templates/fragments/settings/hardcover_connect.html:10
 msgid "Connect your Hardcover account"
 msgstr "关联你的 Hardcover 账号"
 
-#: app/routers/hardcover.py:259 app/routers/hardcover.py:325
-#: app/routers/hardcover.py:457
+#: app/routers/hardcover.py:259 app/routers/hardcover.py:350
+#: app/routers/hardcover.py:491
 msgid "Could not get Hardcover user ID"
 msgstr "无法获取 Hardcover 用户 ID"
 
-#: app/routers/hardcover.py:332 app/routers/hardcover.py:472
+#: app/routers/hardcover.py:294
+msgid "Status and rating synced, but Hardcover did not take the finish date. Push again to retry."
+msgstr ""
+
+#: app/routers/hardcover.py:357 app/routers/hardcover.py:506
 msgid "Could not read your Hardcover library"
 msgstr "无法读取你的 Hardcover 书库"
 
-#: app/routers/hardcover.py:350
+#: app/routers/hardcover.py:375
 msgid "Your Hardcover account changed during the export — start it again"
 msgstr "导出期间你的 Hardcover 账号发生了变化——请重新开始"
 
-#: app/routers/hardcover.py:405
+#: app/routers/hardcover.py:430
 msgid "Export failed — check server logs"
 msgstr "导出失败——请查看服务器日志"
 
-#: app/routers/hardcover.py:537
+#: app/routers/hardcover.py:472
+#: app/templates/fragments/hardcover_import.html:33
+msgid "Choose at least one status to import."
+msgstr ""
+
+#: app/routers/hardcover.py:571
 msgid "Import failed — check server logs"
 msgstr "导入失败——请查看服务器日志"
 
@@ -1292,7 +1301,7 @@ msgid "Network error during lookup — check connectivity"
 msgstr "查询时网络出错 — 请检查网络连接"
 
 #: app/routers/items.py:589 app/routers/items_board_games.py:286
-#: app/routers/items_common.py:602 app/routers/items_film_scan.py:166
+#: app/routers/items_common.py:618 app/routers/items_film_scan.py:166
 #: app/routers/items_music_scan.py:194
 msgid "Not found — add manually below"
 msgstr "未找到 — 请在下方手动添加"
@@ -1354,15 +1363,15 @@ msgstr "无法合并都在借出中的条目：%(titles)s。请先归还其中�
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "无法合并“%(title)s”（#%(id)s）：%(reason)s"
 
-#: app/routers/items.py:1432
+#: app/routers/items.py:1448
 msgid "No synopsis found"
 msgstr "未找到简介"
 
-#: app/routers/items.py:1488
+#: app/routers/items.py:1504
 msgid "Synopsis backfill failed — check server logs"
 msgstr "简介补全失败——请查看服务器日志"
 
-#: app/routers/items.py:1551
+#: app/routers/items.py:1567
 msgid "Both Client ID and Client Secret are required"
 msgstr "Client ID 和 Client Secret 均为必填项"
 
@@ -1443,7 +1452,7 @@ msgid "Filled %(count)s field from Audible: %(fields)s."
 msgid_plural "Filled %(count)s fields from Audible: %(fields)s."
 msgstr[0] "已从 Audible 补全 %(count)s 个字段：%(fields)s。"
 
-#: app/routers/items_common.py:437
+#: app/routers/items_common.py:453
 msgid "Metadata lookup failed — check connectivity"
 msgstr "元数据查询失败 — 请检查网络连接"
 
@@ -1481,45 +1490,45 @@ msgstr "该文件不是 UTF-8 文本。请重新导出为 UTF-8（在电子表�
 msgid "Could not fetch this release from MusicBrainz"
 msgstr "无法从 MusicBrainz 获取这个发行版"
 
-#: app/routers/items_rating.py:63
+#: app/routers/items_rating.py:64
 msgid "Choose from half a star to five stars"
 msgstr "请选择半星到五星之间的评分"
 
-#: app/routers/items_rating.py:73
+#: app/routers/items_rating.py:76
 msgid "Rating cleared"
 msgstr "已清除评分"
 
-#: app/routers/items_rating.py:75
+#: app/routers/items_rating.py:78
 #, python-format
 msgid "Rated %(stars)s"
 msgstr "已评 %(stars)s 星"
 
-#: app/routers/items_reads.py:56 app/services/journal.py:191
+#: app/routers/items_reads.py:64 app/services/journal.py:191
 #: app/services/journal.py:199
 msgid "Enter dates as YYYY-MM-DD"
 msgstr "日期请按 YYYY-MM-DD 格式填写"
 
-#: app/routers/items_reads.py:60
+#: app/routers/items_reads.py:69
 msgid "The start date is after the end date"
 msgstr "开始日期晚于结束日期"
 
-#: app/routers/items_reads.py:122
+#: app/routers/items_reads.py:131
 msgid "A past read needs an end date"
 msgstr "过去的记录需要填写结束日期"
 
-#: app/routers/items_reads.py:131
+#: app/routers/items_reads.py:140
 msgid "Read added"
 msgstr "已添加记录"
 
-#: app/routers/items_reads.py:152
+#: app/routers/items_reads.py:163
 msgid "A read in progress has no end date"
 msgstr "进行中的记录不能有结束日期"
 
-#: app/routers/items_reads.py:165
+#: app/routers/items_reads.py:176
 msgid "Read updated"
 msgstr "已更新记录"
 
-#: app/routers/items_reads.py:194
+#: app/routers/items_reads.py:205
 msgid "Read deleted"
 msgstr "已删除记录"
 
@@ -1608,7 +1617,7 @@ msgstr "未设置位置"
 msgid "Location: %(place)s"
 msgstr "位置：%(place)s"
 
-#: app/routers/items_scan_modes.py:324
+#: app/routers/items_scan_modes.py:327
 #, python-format
 msgid "Marked as %(status)s"
 msgstr "已标记为 %(status)s"
@@ -1637,7 +1646,7 @@ msgstr "全部"
 
 #: app/routers/journal.py:275 app/templates/fragments/audit_notes.html:4
 #: app/templates/fragments/item_copy_edit.html:98
-#: app/templates/item_edit.html:182
+#: app/templates/item_edit.html:184
 msgid "Notes"
 msgstr "备注"
 
@@ -2540,7 +2549,7 @@ msgstr "副标题"
 msgid "Authors"
 msgstr "作者"
 
-#: app/services/audnexus.py:205 app/templates/item_edit.html:400
+#: app/services/audnexus.py:205 app/templates/item_edit.html:402
 msgid "Narrator"
 msgstr "朗读者"
 
@@ -3635,7 +3644,7 @@ msgstr "自动（跟随浏览器语言）"
 #: app/templates/fragments/settings/price_alerts.html:36
 #: app/templates/fragments/settings/release_radar.html:28
 #: app/templates/fragments/settings/romm.html:32 app/templates/home.html:206
-#: app/templates/item_edit.html:416
+#: app/templates/item_edit.html:418
 msgid "Save"
 msgstr "保存"
 
@@ -4187,11 +4196,11 @@ msgstr "移除标签"
 msgid "Visibility"
 msgstr "可见范围"
 
-#: app/templates/browse.html:103 app/templates/item_edit.html:344
+#: app/templates/browse.html:103 app/templates/item_edit.html:346
 msgid "Everyone in this library"
 msgstr "书库内所有人"
 
-#: app/templates/browse.html:104 app/templates/item_edit.html:345
+#: app/templates/browse.html:104 app/templates/item_edit.html:347
 msgid "Owners and members only"
 msgstr "仅所有者和成员"
 
@@ -4734,7 +4743,7 @@ msgstr "备注（可选）"
 #: app/templates/fragments/series_card.html:129
 #: app/templates/fragments/series_card.html:143
 #: app/templates/fragments/series_card.html:182 app/templates/home.html:204
-#: app/templates/intake.html:49 app/templates/item_edit.html:419
+#: app/templates/intake.html:49 app/templates/item_edit.html:421
 msgid "Cancel"
 msgstr "取消"
 
@@ -5391,15 +5400,15 @@ msgstr "编辑页分区"
 msgid "General"
 msgstr "常规"
 
-#: app/templates/item_edit.html:86 app/templates/item_edit.html:189
+#: app/templates/item_edit.html:86 app/templates/item_edit.html:191
 msgid "Artwork"
 msgstr "封面"
 
-#: app/templates/item_edit.html:88 app/templates/item_edit.html:250
+#: app/templates/item_edit.html:88 app/templates/item_edit.html:252
 msgid "Identifiers"
 msgstr "标识符"
 
-#: app/templates/item_edit.html:90 app/templates/item_edit.html:384
+#: app/templates/item_edit.html:90 app/templates/item_edit.html:386
 msgid "Media Details"
 msgstr "媒体详情"
 
@@ -5416,8 +5425,8 @@ msgstr "原名"
 msgid "Media Type"
 msgstr "媒体类型"
 
-#: app/templates/item_edit.html:151 app/templates/item_edit.html:199
-#: app/templates/item_edit.html:330 app/templates/item_edit.html:392
+#: app/templates/item_edit.html:151 app/templates/item_edit.html:201
+#: app/templates/item_edit.html:332 app/templates/item_edit.html:394
 #: app/templates/scan.html:134 app/templates/scan.html:217
 msgid "None"
 msgstr "无"
@@ -5431,154 +5440,154 @@ msgstr "你的评分"
 msgid "Not rated"
 msgstr "未评分"
 
-#: app/templates/item_edit.html:170
+#: app/templates/item_edit.html:171
 msgid "Date Started"
 msgstr "开始日期"
 
-#: app/templates/item_edit.html:171
+#: app/templates/item_edit.html:173
 msgid "Date Finished"
 msgstr "完成日期"
 
-#: app/templates/item_edit.html:176
+#: app/templates/item_edit.html:178
 msgid "Description"
 msgstr "简介"
 
-#: app/templates/item_edit.html:190
+#: app/templates/item_edit.html:192
 msgid "Preview the current cover, upload a replacement, or use a public image URL."
 msgstr "预览当前封面、上传替换图片，或使用公开图片 URL。"
 
 #: app/templates/fragments/cover_search.html:40
-#: app/templates/item_edit.html:196
+#: app/templates/item_edit.html:198
 msgid "Current cover"
 msgstr "当前封面"
 
-#: app/templates/item_edit.html:198
+#: app/templates/item_edit.html:200
 msgid "Cover preview"
 msgstr "封面预览"
 
-#: app/templates/item_edit.html:209
+#: app/templates/item_edit.html:211
 msgid "Drop an image here or click to browse"
 msgstr "将图片拖到此处，或点击选择文件"
 
-#: app/templates/item_edit.html:211
+#: app/templates/item_edit.html:213
 msgid "The replacement is applied when you save the item."
 msgstr "替换图片将在保存条目时生效。"
 
-#: app/templates/item_edit.html:217
+#: app/templates/item_edit.html:219
 msgid "Cover image URL"
 msgstr "封面图片 URL"
 
-#: app/templates/item_edit.html:229
+#: app/templates/item_edit.html:231
 msgid "Use URL"
 msgstr "使用 URL"
 
-#: app/templates/item_edit.html:232
+#: app/templates/item_edit.html:234
 msgid "Public HTTPS image links only. Use URL applies the cover immediately; your other edits are still saved with Save Changes."
 msgstr "仅支持公开的 HTTPS 图片链接。「使用 URL」会立即应用封面；其他修改仍需点击「保存更改」才会保存。"
 
-#: app/templates/item_edit.html:239
+#: app/templates/item_edit.html:241
 msgid "Series membership, position and page count."
 msgstr "所属系列、序号与页数。"
 
-#: app/templates/item_edit.html:243
+#: app/templates/item_edit.html:245
 msgid "Series #"
 msgstr "系列序号"
 
-#: app/templates/item_edit.html:251
+#: app/templates/item_edit.html:253
 msgid "Identifiers printed on this edition."
 msgstr "印在此版本上的标识码。"
 
-#: app/templates/item_edit.html:254
+#: app/templates/item_edit.html:256
 msgid "ISBN"
 msgstr "ISBN"
 
-#: app/templates/item_edit.html:258
+#: app/templates/item_edit.html:260
 msgid "The stored ISBN fails its check digit. It is kept as-is unless you change it here — correcting or clearing it is checked as usual."
 msgstr "已存储的 ISBN 校验位不通过。除非你在此修改，否则将原样保留 — 改正或清空时会照常校验。"
 
-#: app/templates/item_edit.html:263 app/templates/item_edit.html:270
+#: app/templates/item_edit.html:265 app/templates/item_edit.html:272
 msgid "Scan ISBN"
 msgstr "扫码录入 ISBN"
 
-#: app/templates/item_edit.html:271 app/templates/item_edit.html:304
+#: app/templates/item_edit.html:273 app/templates/item_edit.html:306
 msgid "Close scanner"
 msgstr "关闭扫码"
 
-#: app/templates/item_edit.html:287 app/templates/music.html:27
+#: app/templates/item_edit.html:289 app/templates/music.html:27
 msgid "UPC / EAN"
 msgstr "UPC / EAN"
 
-#: app/templates/item_edit.html:287
+#: app/templates/item_edit.html:289
 msgid "UPC-A or EAN-13"
 msgstr "UPC-A 或 EAN-13"
 
-#: app/templates/item_edit.html:291
+#: app/templates/item_edit.html:293
 msgid "The stored UPC / EAN fails its check digit. It is kept as-is unless you change it here — correcting or clearing it is checked as usual."
 msgstr "已存储的 UPC / EAN 校验位不通过。除非你在此修改，否则将原样保留 — 改正或清空时会照常校验。"
 
-#: app/templates/item_edit.html:296 app/templates/item_edit.html:303
+#: app/templates/item_edit.html:298 app/templates/item_edit.html:305
 msgid "Scan UPC / EAN"
 msgstr "扫码录入 UPC / EAN"
 
-#: app/templates/item_edit.html:323
+#: app/templates/item_edit.html:325
 msgid "Ownership, physical location and collection value."
 msgstr "拥有状态、实体位置与藏品价值。"
 
-#: app/templates/item_edit.html:339
+#: app/templates/item_edit.html:341
 msgid "Who can see this item"
 msgstr "谁能看到此条目"
 
-#: app/templates/item_edit.html:347
+#: app/templates/item_edit.html:349
 msgid "Viewers, share links and API tokens do not see an item marked owners and members only."
 msgstr "标记为「仅所有者和成员」的条目，查看者、分享链接和 API 令牌都看不到。"
 
-#: app/templates/item_edit.html:357
+#: app/templates/item_edit.html:359
 msgid "I own this item"
 msgstr "我拥有此条目"
 
-#: app/templates/item_edit.html:368
+#: app/templates/item_edit.html:370
 msgid "On my wishlist"
 msgstr "在我的心愿单中"
 
-#: app/templates/item_edit.html:370
+#: app/templates/item_edit.html:372
 msgid "Uncheck both for a book you read but don't own — reading history stays."
 msgstr "读过但未拥有的书，两项都取消勾选即可 — 阅读记录会保留。"
 
-#: app/templates/item_edit.html:375
+#: app/templates/item_edit.html:377
 #, python-format
 msgid "Value (%(symbol)s)"
 msgstr "价值（%(symbol)s）"
 
-#: app/templates/item_edit.html:378
+#: app/templates/item_edit.html:380
 msgid "Overrides the ISBNdb estimate everywhere it's shown"
 msgstr "在所有显示位置覆盖 ISBNdb 估值"
 
-#: app/templates/item_edit.html:378
+#: app/templates/item_edit.html:380
 #, python-format
 msgid "ISBNdb estimate: %(value)s"
 msgstr "ISBNdb 估值：%(value)s"
 
-#: app/templates/item_edit.html:385
+#: app/templates/item_edit.html:387
 msgid "Fields specific to the selected media type."
 msgstr "所选媒体类型专属的字段。"
 
-#: app/templates/item_edit.html:401
+#: app/templates/item_edit.html:403
 msgid "Duration (min)"
 msgstr "时长（分钟）"
 
-#: app/templates/item_edit.html:408
+#: app/templates/item_edit.html:410
 msgid "Min. players"
 msgstr "最少人数"
 
-#: app/templates/item_edit.html:409
+#: app/templates/item_edit.html:411
 msgid "Max. players"
 msgstr "最多人数"
 
-#: app/templates/item_edit.html:410
+#: app/templates/item_edit.html:412
 msgid "Minimum age"
 msgstr "最低年龄"
 
-#: app/templates/item_edit.html:433
+#: app/templates/item_edit.html:435
 msgid "Tags save as you add or remove them."
 msgstr "标签在添加或移除时即自动保存。"
 
@@ -7145,7 +7154,7 @@ msgid "Pushed:"
 msgstr "已推送："
 
 #: app/templates/fragments/hardcover_export.html:39
-#: app/templates/fragments/hardcover_import.html:70
+#: app/templates/fragments/hardcover_import.html:72
 #: app/templates/fragments/settings/data.html:486
 #: app/templates/fragments/settings/integrations.html:137
 msgid ", Updated:"
@@ -7156,7 +7165,7 @@ msgid ", Not found:"
 msgstr "，未找到："
 
 #: app/templates/fragments/hardcover_export.html:41
-#: app/templates/fragments/hardcover_import.html:75
+#: app/templates/fragments/hardcover_import.html:77
 #: app/templates/fragments/settings/data.html:219
 #: app/templates/fragments/settings/data.html:500
 msgid "· Errors:"
@@ -7170,29 +7179,29 @@ msgstr "从 Hardcover 导入书库"
 msgid "Did Not Finish"
 msgstr "弃读"
 
-#: app/templates/fragments/hardcover_import.html:36
+#: app/templates/fragments/hardcover_import.html:38
 msgid "Overwrite existing items with Hardcover data"
 msgstr "用 Hardcover 数据覆盖已有条目"
 
-#: app/templates/fragments/hardcover_import.html:43
+#: app/templates/fragments/hardcover_import.html:45
 #: app/templates/fragments/settings/data.html:169
 #: app/templates/fragments/settings/data.html:469
 msgid "Importing..."
 msgstr "正在导入…"
 
-#: app/templates/fragments/hardcover_import.html:70
+#: app/templates/fragments/hardcover_import.html:72
 #: app/templates/fragments/settings/integrations.html:137
 msgid "Added:"
 msgstr "已添加："
 
-#: app/templates/fragments/hardcover_import.html:70
+#: app/templates/fragments/hardcover_import.html:72
 #: app/templates/fragments/settings/data.html:205
 #: app/templates/fragments/settings/data.html:486
 #: app/templates/fragments/settings/integrations.html:137
 msgid ", Skipped:"
 msgstr "，已跳过："
 
-#: app/templates/fragments/hardcover_import.html:72
+#: app/templates/fragments/hardcover_import.html:74
 #: app/templates/fragments/settings/integrations.html:139
 msgid "· In Trash:"
 msgstr "· 回收站中："

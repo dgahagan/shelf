@@ -134,7 +134,11 @@ its home.
 
   - **Edit a read's dates** in its row and press **Save**. A read in
     progress has a start date only. Dates are `YYYY-MM-DD`, and a start
-    date after the end date is refused, with the reason under the row.
+    date after the end date is refused, with the reason under the row (the
+    item's **Edit** form refuses the same, for the book's own dates). A
+    date that came from Hardcover as a month or a year (`2019-05`, `2019`)
+    shows as typed text and is kept when you save; to change it, give a
+    full day.
   - **Delete a read** with **Delete**; Shelf asks first. A read with
     [journal entries](journal.md) loses them too, and the question says how
     many — *Delete this read and its 3 journal entries?* No sync, merge
@@ -182,7 +186,10 @@ its home.
   clears it. Like the status, a rating is **yours alone**: each member rates
   for themselves, viewers included, and nobody else in the library sees your
   rating — not another member, not a [share link](sharing.md), not an API
-  token but your own. Rating a book does not mark it read, and marking it read
+  token but your own. On a book linked to your own
+  [Hardcover](integrations.md#hardcover) account, the rating is sent there
+  too, and Hardcover's privacy setting decides who sees it there. Rating a
+  book does not mark it read, and marking it read
   does not change its rating. The rating also shows in Browse's
   [Rating column](browse-and-search.md), and Stats charts your ratings.
 - **Add to Up Next** — a button under the status puts the item at the end of
@@ -444,7 +451,8 @@ account or not at all. With your account connected, status changes sync both
 ways on the schedule a server admin sets — Shelf is the source of truth for
 *owning*, Hardcover for *reading*, and the sync reconciles the reading side.
 A status you change in Shelf is also pushed to your Hardcover account at once
-when the item is already linked to it. Every Shelf state has a Hardcover
+when the item is already linked to it, with your rating and, on a book you
+have read, its finish date. Every Shelf state has a Hardcover
 status of its own, so the sync maps them exactly, both ways: want to read ↔
 Want to Read, reading ↔ Currently Reading, paused ↔ Paused, did not finish ↔
 Did Not Finish, and read ↔ Read. Hardcover is for books, so only books,
@@ -453,13 +461,35 @@ magazine's status stays in Shelf: it is never sent to Hardcover and never
 overwritten from it, even when the item was once a book linked to Hardcover.
 A status set at scan time, from the Scan page's
 [default reading status](scanning.md#default-reading-status), syncs like any
-other. A status the sync changes goes into your history like one you set by
-hand, but the sync stamps no date: it brings in a status, not the days you
-read. A sync that moves an item you are reading back to Want to read keeps a
+other. A sync that moves an item you are reading back to Want to read keeps a
 read that has [journal entries](journal.md), closed as did not finish. The
-journal itself is not synced. Ratings move one way only: the sync fills in your Hardcover rating on
-a book you have not rated in Shelf, and never sends a Shelf rating to
-Hardcover — see [Integrations](integrations.md#hardcover).
+journal itself is not synced.
+
+**Reads and their dates.** When Hardcover holds reads for a book, the sync
+and **Import library** bring them into the book's history with their dates,
+and the dates under the buttons follow the latest of them. A read
+you already have is linked to its Hardcover read rather than copied, and a
+date you already gave is never replaced. An unfinished Hardcover read that
+is not the current one arrives as did not finish, with no stop date. When
+Hardcover has no reads for a book, a status the sync changes goes into your
+history like one you set by hand, but with no date: it brings in a status,
+not the days you read.
+
+**A month or a year instead of a day.** Hardcover sometimes knows only the
+month or the year a read ended. Shelf keeps just that — `2019-05` or
+`2019` — and shows it as such in the history and in **Edit**, and the read
+counts in that month or year in [Stats](stats-and-valuation.md). Saving
+the read's other date keeps it as it is. To change it, type a full day,
+`YYYY-MM-DD`: the history refuses anything else. Shelf does not send a
+month- or year-precise date back to Hardcover.
+
+**Ratings and finish dates go both ways.** Coming in, the sync fills in your
+Hardcover rating only on a book you have not rated in Shelf. Going out, a
+push sends Shelf's rating and puts your finish date on the matching
+Hardcover read, so where the two disagree, Shelf's value wins at the next
+push. A read you add, edit or delete in the history is not pushed by
+itself. See [Integrations](integrations.md#hardcover) for what each push
+sends and when.
 
 ## Duplicates and merging
 

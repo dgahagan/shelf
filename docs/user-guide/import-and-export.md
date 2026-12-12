@@ -290,7 +290,8 @@ five, and Shelf imports it as your own half-star rating:
 A rating column in a Libib or Audible file, or in a plain CSV, is not
 imported, and the summary lists it under **Not imported**.
 Ratings from [Hardcover](integrations.md#hardcover) come in through its pull,
-with the same fill-only rule.
+with the same fill-only rule. Hardcover is the one source a rating also goes
+out to: Shelf sends your rating to a linked book on your Hardcover account.
 
 ### Audible
 
@@ -564,6 +565,20 @@ See [Upgrading & backups](../upgrading-and-backups.md#three-kinds-of-backup).
 Importing *from* Hardcover and exporting *to* it live on the Hardcover card
 under Integrations, and both run on **your own** Hardcover account, connected
 on your [Account page](users-and-roles.md#the-account-page); see
-[Integrations](integrations.md#hardcover). The import brings your Hardcover
-rating across only onto a book you have not rated in Shelf, and the export
-sends no ratings.
+[Integrations](integrations.md#hardcover).
+
+**Import library** asks which Hardcover statuses to bring in; tick at least
+one. With none ticked, the import button is disabled and the card reads
+*Choose at least one status to import.* The import brings your Hardcover
+rating across only onto a book you have not rated in Shelf. It also brings
+in each book's reads with their dates, into the book's history, on the same
+fill-only rule: a read you already have is linked rather than copied, and a
+date you already gave is never replaced. **Overwrite existing items with Hardcover data** changes neither
+rule — it overwrites the book's details and status, never your rating or
+your reads' dates.
+
+**Export to Hardcover** sends each book's status and your rating. A book
+you have not rated in Shelf sends no rating, so it keeps the one you gave it
+on Hardcover. The export does not send finish dates; a status change, a
+rating or **Push to Hardcover** on a single book does. See
+[Integrations → Hardcover](integrations.md#hardcover).

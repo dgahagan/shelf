@@ -15,8 +15,9 @@ alternative with an excellent data model.
 **Adds:** bidirectional reading-status sync — every Hardcover status,
 Paused and Did Not Finish included, maps to a Shelf state of its own, both
 ways (see [Reading status vs. Hardcover](items.md#reading-status-vs-hardcover))
-— and your Hardcover rating on books you have not rated in Shelf, richer metadata and synopses on
-lookup, series completeness checks and one-click "add missing volumes to
+— with your ratings and finish dates going both ways and your Hardcover
+reads coming in with their dates; richer metadata and synopses on lookup,
+series completeness checks and one-click "add missing volumes to
 wishlist", import of your Hardcover library, export of your Shelf library to
 Hardcover, the **Discover** tab (recommendations), and the **release radar**
 — watch a series and get a daily digest when a new volume is announced (see
@@ -31,16 +32,60 @@ each reader:
 - **Your own token**, on your
   [Account page](users-and-roles.md#the-account-page) → **Hardcover**. Your
   reading-status sync, **Push to Hardcover**, **Import library** and
-  **Export to Hardcover** run on it, and they move only your own statuses
-  and ratings. Each reader connects their own; any role can, and the
+  **Export to Hardcover** run on it, and they move only your own statuses,
+  ratings and reads. Each reader connects their own; any role can, and the
   scheduled sync runs for a viewer too.
 
-**Ratings come in, never go out.** The scheduled sync and **Import library**
-also bring your Hardcover star rating across, but only onto a book you have
-not rated in Shelf: a rating you set in Shelf is never overwritten, even
-with Import library's **Overwrite existing items with Hardcover data** box
-ticked. Shelf never sends a rating to Hardcover, so rating a book in Shelf
-changes nothing there.
+**Coming in, Shelf only fills gaps. Going out, Shelf sends its own value.**
+The scheduled sync and **Import library** bring your Hardcover star rating
+across, but only onto a book you have not rated in Shelf: a rating you set in
+Shelf is never overwritten, even with Import library's **Overwrite existing
+items with Hardcover data** box ticked. Your Hardcover reads come in the same
+way (see below). Going the other way, Shelf sends its own rating and finish
+date to Hardcover, so a rating set in both places ends up as Shelf's at the
+next push.
+
+**What a push sends, and when.** A book already linked to your Hardcover
+account is pushed at once when you:
+
+- press a status button,
+- rate it or clear its rating with the stars,
+- scan it in the Scan page's **Quick Rate** mode, which marks it finished, or
+- save **Edit** with a changed status, start date, finish date or rating.
+
+**Push to Hardcover** on the item page sends the same, and links the book
+first when it is not linked yet. If Hardcover takes the status and rating but
+refuses the finish date, the button says so in red; press it again to retry.
+
+Each push sends the book's current status and your rating. A book with no
+rating in Shelf sends none, so it keeps the rating you gave it on
+Hardcover. A clear goes out only when you clear the rating yourself, with the
+stars' **×** or by choosing **Not rated** in **Edit**. When the book is Read with a
+finish date, the push also puts that date, and your start date, onto the
+matching read on Hardcover: the read Shelf already linked, or else
+Hardcover's latest read for the book, or else a new one. Only a full-day
+date is sent; a month- or year-precise date that came from Hardcover is not
+sent back. **Export to Hardcover** sends status and rating for every book,
+but no finish dates: up to two more requests per finished book would run a
+large library past Hardcover's daily limit.
+
+**Reads come in with their dates.** Each sync and **Import library** brings
+in the reads Hardcover holds for a linked book, and links each one to a read
+in Shelf. A read Shelf already has — one with the same finish date, a
+finished read with no date, or the read in progress — is linked, not copied.
+A missing start or finish date is filled in, but a date you have is never
+replaced, so a date you corrected in Shelf stays corrected. A read Shelf
+lacks is added: a finished one as a finished read, the current one as the
+read in progress while the book is Reading or Paused, and any other
+unfinished one as a did-not-finish read with no stop date. Where
+Hardcover knows only the month or the year a read ended, Shelf stores just
+that, and it counts in that month or year in Stats. See
+[Reading status vs. Hardcover](items.md#reading-status-vs-hardcover).
+
+**Not synced:** a deleted book or read, on either side; your
+[journal](journal.md); a read you add, edit or delete in a book's history
+(the next push sends only the book's current finish date); changes made with
+Browse's bulk edit; and finish dates on **Export to Hardcover**.
 
 The metadata token also acts as **one** person's own account: the lowest-id
 server admin's, until they save a token of their own. That keeps an existing
@@ -57,7 +102,7 @@ belong to. **Import library** and **Export to Hardcover** are on the
 Account page for owners and members, and on the Hardcover card in Settings for
 owners. Both run on your own account, into the library you are looking at:
 run the import once if you have history there. While the Hardcover feature is
-off, nothing is pushed to Hardcover, not even a status change.
+off, nothing is pushed to Hardcover: no status, rating or finish date.
 
 An ISBN that arrives from Hardcover — or from an Open Library title search —
 and fails its check digit is dropped rather than stored, with a line in the

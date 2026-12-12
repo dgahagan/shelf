@@ -946,6 +946,27 @@ TENANT_READ_ALLOWLIST: dict[str, dict[str, dict[str, int]]] = {
             # [class 2: predicts a per-item UNIQUE; names no other household's row]
             "SELECT o.id AS other_read, k.id AS keep_read FROM user_reads o "
             "JOIN user_reads k ON k.user_id = o.user_id": 2,
+            # _read_holding — predicts idx_user_reads_hardcover (one read per
+            # Hardcover read id per user) before merge_remote_reads or
+            # link_hardcover_read stores an id. Physical because the index
+            # is: a trashed item's read still holds the id, and the index
+            # spans every household the reader belongs to. Answers only
+            # "held or not" (and, for the merge, "on this item or not");
+            # nothing about the holder is shown.
+            # [class 2: predicts a per-user UNIQUE; names no other household's row]
+            "SELECT id, item_id, started_at, ended_at, outcome FROM user_reads "
+            "WHERE user_id = ? AND hardcover_read_id = ?": 1,
+            # _unlinked_reads — the reads of one item a remote read may adopt
+            # in merge_remote_reads. Keyed on an explicit user and item, like
+            # _latest_read: the pull names the reader, who may not be the
+            # scope user. Not the UNIQUE-prediction class.
+            # [class 1: this household's row the view hides]
+            "SELECT id, started_at, ended_at, outcome FROM user_reads "
+            "WHERE user_id = ? AND item_id = ? AND hardcover_read_id IS NULL": 1,
+            # summary_read_link — the link id of the read _summary_read has
+            # just found on the physical table, for the same explicit user.
+            # [class 1: this household's row the view hides]
+            "SELECT hardcover_read_id FROM user_reads WHERE id = ? AND user_id = ?": 1,
         },
         "app/services/archive_export.py": {
             # _fetch_reads — the portable archive carries Trash, so a trashed

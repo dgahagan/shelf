@@ -536,3 +536,21 @@ def test_the_pin_sees_a_namesake_a_split_and_an_escaped_literal(tmp_path, name, 
     path.parent.mkdir(parents=True)
     path.write_text(source)
     assert _spellings(tmp_path / "app", tmp_path) == [name]
+
+
+def test_a_month_precise_finish_counts_in_its_month_and_its_year(reader, db):
+    # A read Hardcover ended "2024-05" has month precision (Hardcover reads, § 3).
+    _read(db, _book(db), "2024-05")
+    assert finishes.by_type(db, "2024-05") == {"book": 1}
+    assert finishes.by_type(db, "2024") == {"book": 1}
+    assert finishes.by_type(db, "2024-06") == {}
+    assert finishes.books_by_month(db, "2024-01", "2024-12") == {"2024-05": 1}
+    assert finishes.books_in_year(db, 2024) == 1
+
+
+def test_a_year_precise_finish_counts_in_its_year_and_in_no_month(reader, db):
+    _read(db, _book(db), "2024")
+    assert finishes.by_type(db, "2024") == {"book": 1}
+    assert finishes.books_in_year(db, 2024) == 1
+    for month in range(1, 13):
+        assert finishes.by_type(db, f"2024-{month:02d}") == {}

@@ -33,6 +33,29 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.126.0
+
+**Your ratings now go to Hardcover.** If you connected your own Hardcover
+account, Shelf now sends your rating with the status every time it pushes a
+book: a status button, the stars, Quick Rate, a saved **Edit**, **Push to
+Hardcover** and **Export to Hardcover**. Each of these but the export also
+puts the finish date of a book you have read onto its read on Hardcover.
+Earlier versions sent only the status, and only from the status buttons,
+**Push to Hardcover** and the export. A book you have not rated in Shelf
+sends no rating, so it keeps the one you gave it on Hardcover; a book rated
+in both places takes Shelf's rating at its next push. Hardcover's own privacy setting decides who sees a rating there. See
+[Integrations → Hardcover](user-guide/integrations.md#hardcover).
+
+**Your Hardcover reads come in.** The next sync, or **Import library**,
+brings each linked book's reads from Hardcover into its history with their
+dates, filling in only what Shelf lacks. A read Hardcover dates only to a
+month or a year keeps just that. See
+[Reading status vs. Hardcover](user-guide/items.md#reading-status-vs-hardcover).
+
+**Two migrations run.** Migration 125 adds an empty column,
+`user_reads.hardcover_read_id`, and migration 126 indexes it. No item,
+status, rating or read is rewritten, and there is nothing to do.
+
 ### After upgrading to 0.124.0
 
 **You can keep an ordered Up Next list.** Add items from their own pages and

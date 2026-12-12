@@ -390,6 +390,19 @@ def upc_lookup_url() -> str:
     return os.environ.get("SHELF_UPC_LOOKUP_URL") or UPC_LOOKUP_URL_DEFAULT
 
 
+# The Hardcover GraphQL endpoint `services/hardcover.py` posts to. Overridable
+# so a test harness can point the app at a local stub; read at call time, so a
+# test can set it after import. Pacing is keyed on the URL's host, so an
+# override to 127.0.0.1 is unpaced by design: never add the stub host to
+# HOST_RATE_LIMITS. Not a production setting: leave it unset.
+HARDCOVER_API_URL_DEFAULT = "https://api.hardcover.app/v1/graphql"
+
+
+def hardcover_api_url() -> str:
+    """The Hardcover GraphQL endpoint: `SHELF_HARDCOVER_URL`, else the real one."""
+    return os.environ.get("SHELF_HARDCOVER_URL") or HARDCOVER_API_URL_DEFAULT
+
+
 # MusicBrainz web service and Cover Art Archive roots `services/musicbrainz.py`
 # calls. Overridable so a test harness can point the app at a local stub; read
 # at call time (never cached at import) so a process that set the variable

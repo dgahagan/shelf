@@ -192,7 +192,7 @@ def test_an_export_whose_failed_push_coincides_with_deletion_ends_session_ended(
         {"title": "A", "hardcover_book_id": 5, "hardcover_user_book_id": 77},
         {"title": "B", "hardcover_book_id": 6, "hardcover_user_book_id": 78}])
 
-    async def failing(token, user_book_id, status_id=None):
+    async def failing(token, user_book_id, status_id=None, *, rating=None):
         fake.updates.append((1, user_book_id))
         _delete_user(uid)
         return {"ok": False, "message": "boom"}

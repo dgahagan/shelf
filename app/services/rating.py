@@ -69,6 +69,17 @@ def from_stars(value: Any) -> int | None:
     return max(MIN, min(MAX, math.floor(stars * 2 + 0.5)))
 
 
+def to_stars(half_stars: int | None) -> float | None:
+    """Half-stars to a star rating out of 5, as Hardcover holds it.
+
+    The inverse of `from_stars` over 1-10: `7` -> 3.5. None stays None.
+    Never raises on a number; callers pass a validated half-star count.
+    """
+    if half_stars is None:
+        return None
+    return half_stars / 2
+
+
 def stars_text(value: int | None) -> str:
     """Half-stars as display text: `7` -> "3½", `10` -> "5", `1` -> "½"."""
     if value is None:

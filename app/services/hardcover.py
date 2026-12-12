@@ -2,21 +2,30 @@
 
 import asyncio
 import logging
+import re
 from datetime import date
+from typing import NamedTuple
 
 import httpx
 
 from app import live_user
+from urllib.parse import urlsplit
+
+from app import config
 from app.config import BOOK_MEDIA_TYPES
 from app.services import authors as authors_svc
-from app.services import item_write, outbound, provider_result, user_settings
+from app.services import item_write, outbound, provider_result, reading, user_settings
 from app.services.isbn import isbn13_to_isbn10
 from app.services import rating as rating_svc
 from app.services.item_write import fill_personal_if_unset, update_item_fields
 
 logger = logging.getLogger(__name__)
 
-API_URL = "https://api.hardcover.app/v1/graphql"
+API_URL = config.HARDCOVER_API_URL_DEFAULT
+
+# Marks a keyword the caller did not pass: no field is sent. None is a real
+# value (clear the rating), so it cannot be the default.
+UNSENT = object()
 
 # What Hardcover answers with when it will not accept the credential.
 # Measured against the live API (GOTCHAS G64): a bad bearer token comes back
@@ -27,7 +36,9 @@ _AUTH_STATUSES = (401, 403)
 
 
 async def _rate_limit():
-    await outbound.acquire("api.hardcover.app")
+    # Paced on the endpoint's host, so the real host keeps its one-a-second
+    # limit and a test stub on 127.0.0.1 is unpaced (config.py).
+    await outbound.acquire(urlsplit(config.hardcover_api_url()).hostname or "api.hardcover.app")
 
 
 async def _graphql_outcome(
@@ -68,7 +79,7 @@ async def _graphql_outcome(
     if own_client:
         client = httpx.AsyncClient(timeout=30)
     try:
-        resp = await client.post(API_URL, json=payload, headers=headers)
+        resp = await client.post(config.hardcover_api_url(), json=payload, headers=headers)
         classified = provider_result.classify_response(
             "hardcover", resp, auth_statuses=_AUTH_STATUSES
         )
@@ -330,6 +341,12 @@ async def get_user_books(
         status_id
         rating
         edition_id
+        user_book_reads(order_by: {{ id: asc }}) {{
+          id
+          started_at
+          finished_at
+          finished_at_precision
+        }}
         book {{
           id
           title
@@ -432,9 +449,31 @@ async def get_user_books(
             "hardcover_book_id": book.get("id"),
             "hardcover_edition_id": best_edition_id or edition_id,
             "hardcover_user_book_id": ub.get("id"),
+            "reads": _parse_reads(ub.get("user_book_reads")),
         })
 
     return results
+
+
+def _parse_reads(raw) -> list[dict] | None:
+    """Hardcover's `user_book_reads` as a list of read dicts, or None.
+
+    None means the reply carried no reads data (key absent or not a list);
+    `[]` means the entry really has no reads (G87). Rows without an id are
+    dropped.
+    """
+    if not isinstance(raw, list):
+        return None
+    return [
+        {
+            "id": r.get("id"),
+            "started_at": r.get("started_at"),
+            "finished_at": r.get("finished_at"),
+            "precision": r.get("finished_at_precision"),
+        }
+        for r in raw
+        if isinstance(r, dict) and r.get("id") is not None
+    ]
 
 
 async def search_books(query_str: str, client: httpx.AsyncClient, token: str | None = None) -> list[dict]:
@@ -538,55 +577,83 @@ async def find_book_id_by_isbn(isbn: str, token: str, client: httpx.AsyncClient)
     return None
 
 
-async def create_user_book(token: str, book_id: int, status_id: int | None = None) -> dict:
-    """Add a book to the user's Hardcover library. Returns {ok, user_book_id} or {ok, message}."""
+async def create_user_book(
+    token: str, book_id: int, status_id: int | None = None, *, rating=UNSENT
+) -> dict:
+    """Add a book to the user's Hardcover library. Returns {ok, user_book_id} or {ok, message}.
+
+    `rating` is stars out of 5 (see `rating.to_stars`): a number sends it,
+    None sends `rating: null`, `UNSENT` sends no rating field. The rating
+    travels as a GraphQL variable. Failure contract: any failed call (no
+    credential, rejected token, transport error, an empty reply, a reply
+    with no integer `id`) returns `{"ok": False, "message": ...}`; it never
+    raises for a bad reply (diff review M3).
+    """
     # Coerce to int to prevent injection if callers ever pass non-integer values
     obj_parts = [f"book_id: {int(book_id)}"]
     if status_id:
         obj_parts.append(f"status_id: {int(status_id)}")
+    variables = None
+    head = "mutation"
+    if rating is not UNSENT:
+        obj_parts.append("rating: $rating")
+        variables = {"rating": rating}
+        head = "mutation($rating: numeric)"
     obj = ", ".join(obj_parts)
 
     query = f"""
-    mutation {{
+    {head} {{
       insert_user_book(object: {{ {obj} }}) {{
         id
       }}
     }}
     """
-    data = await _graphql(query, token=token)
+    data = await _graphql(query, variables, token=token)
     if data and data.get("insert_user_book"):
         result = data["insert_user_book"]
         if isinstance(result, list):
             result = result[0] if result else None
-        if result:
-            return {"ok": True, "user_book_id": result["id"]}
+        ubid = result.get("id") if isinstance(result, dict) else None
+        if isinstance(ubid, int) and not isinstance(ubid, bool):
+            return {"ok": True, "user_book_id": ubid}
     return {"ok": False, "message": "Failed to add book to Hardcover"}
 
 
-async def update_user_book(token: str, user_book_id: int, status_id: int | None = None) -> dict:
+async def update_user_book(
+    token: str, user_book_id: int, status_id: int | None = None, *, rating=UNSENT
+) -> dict:
     """Update a book in the user's Hardcover library. Returns {ok} or {ok, message}.
 
     ok only when the reply carries an ``id`` equal to ``user_book_id``: Hardcover
     answers an update on a row the token does not own with ``null``, and a
     truthy reply for some other row is not this update either. The reply may be
     a dict or a one-element list (the Hasura shape ``create_user_book`` reads).
+    With nothing to send (no status, rating `UNSENT`) it returns ok without a
+    call. `rating` follows `create_user_book`: a number, None to clear, or
+    `UNSENT`. Any failed call returns `{"ok": False, "message": ...}`.
     """
     obj_parts = []
     if status_id is not None:
         # Coerce to int to prevent injection if callers ever pass non-integer values
         obj_parts.append(f"status_id: {int(status_id)}")
+    variables = None
+    head = "mutation"
+    if rating is not UNSENT:
+        obj_parts.append("rating: $rating")
+        variables = {"rating": rating}
+        head = "mutation($rating: numeric)"
     if not obj_parts:
         return {"ok": True}
     obj = ", ".join(obj_parts)
 
     query = f"""
-    mutation {{
+    {head} {{
       update_user_book(id: {int(user_book_id)}, object: {{ {obj} }}) {{
         id
       }}
     }}
     """
-    data = await _graphql(query, token=token)
+    data = await _graphql(query, variables, token=token)
     result = data.get("update_user_book") if data else None
     if isinstance(result, list):
         result = result[0] if result else None
@@ -597,6 +664,108 @@ async def update_user_book(token: str, user_book_id: int, status_id: int | None 
         except (TypeError, ValueError):
             pass
     return {"ok": False, "message": "Failed to update book on Hardcover"}
+
+
+async def get_latest_user_book_read(token: str, user_book_id: int) -> provider_result.ProviderResult:
+    """The newest read of one Hardcover entry, as a `ProviderResult`.
+
+    `found` with a dict `{"id", "started_at", "finished_at"}` when the entry
+    has a read (the start too, so a same-day match can tell whether Shelf's
+    start still has to go out — diff review M1);
+    `found` with None when the entry exists and has no reads. Anything else
+    (no credential, rejected token, transport failure, a GraphQL error, a
+    null entry, a reply of the wrong shape) is not found, and the caller
+    writes nothing (G87).
+    """
+    query = f"""
+    query {{
+      user_books_by_pk(id: {int(user_book_id)}) {{
+        user_book_reads(order_by: {{ id: desc }}, limit: 1) {{
+          id
+          started_at
+          finished_at
+        }}
+      }}
+    }}
+    """
+    outcome = await _graphql_outcome(query, token=token)
+    if not outcome.found:
+        return outcome
+    data = outcome.payload
+    entry = data.get("user_books_by_pk") if isinstance(data, dict) else None
+    reads = entry.get("user_book_reads") if isinstance(entry, dict) else None
+    if not isinstance(reads, list):
+        return provider_result.no_match("hardcover", status=outcome.status)
+    if not reads:
+        return provider_result.found("hardcover", None, status=outcome.status)
+    row = reads[0]
+    if not isinstance(row, dict) or row.get("id") is None:
+        return provider_result.no_match("hardcover", status=outcome.status)
+    return provider_result.found(
+        "hardcover",
+        {"id": row["id"], "started_at": row.get("started_at"),
+         "finished_at": row.get("finished_at")},
+        status=outcome.status,
+    )
+
+
+def _read_reply_id(data, key: str) -> int | None:
+    """The `id` of a `UserBookReadIdType` reply, or None when it failed."""
+    result = data.get(key) if isinstance(data, dict) else None
+    if isinstance(result, list):
+        result = result[0] if result else None
+    if not isinstance(result, dict) or result.get("error"):
+        return None
+    rid = result.get("id")
+    return rid if isinstance(rid, int) and not isinstance(rid, bool) else None
+
+
+async def insert_user_book_read(
+    token: str, user_book_id: int, *, started_at: str | None, finished_at: str | None
+) -> int | None:
+    """Add a read to a Hardcover entry; return the new read's id, or None.
+
+    Dates are `YYYY-MM-DD` strings or None, sent as the `DatesReadInput`
+    variable. Failure contract: None for any failure (no credential, rejected
+    token, transport error, an `error` in the reply, no `id`); never raises
+    for a bad reply.
+    """
+    query = f"""
+    mutation($read: DatesReadInput!) {{
+      insert_user_book_read(user_book_id: {int(user_book_id)}, user_book_read: $read) {{
+        error
+        id
+      }}
+    }}
+    """
+    read = {"started_at": started_at, "finished_at": finished_at}
+    data = await _graphql(query, {"read": read}, token=token)
+    return _read_reply_id(data, "insert_user_book_read")
+
+
+async def update_user_book_read(
+    token: str, read_id: int, *, started_at=UNSENT, finished_at: str | None
+) -> bool:
+    """Set the dates of an existing Hardcover read; True when Hardcover accepted.
+
+    `finished_at` is a `YYYY-MM-DD` string, or None to clear it. `started_at`
+    is sent only when passed (`UNSENT` leaves it alone). Failure contract:
+    False for any failure (no credential, rejected token, transport error, an
+    `error` in the reply, no `id`); never raises for a bad reply.
+    """
+    query = f"""
+    mutation($read: DatesReadInput!) {{
+      update_user_book_read(id: {int(read_id)}, object: $read) {{
+        error
+        id
+      }}
+    }}
+    """
+    read = {"finished_at": finished_at}
+    if started_at is not UNSENT:
+        read["started_at"] = started_at
+    data = await _graphql(query, {"read": read}, token=token)
+    return _read_reply_id(data, "update_user_book_read") is not None
 
 
 async def find_user_book(
@@ -690,9 +859,17 @@ async def push_item_to_hardcover(
             adopted = found.payload
         hc_user_book_id = adopted
 
-    # Step 3: Create or update user_book
+    # Step 3: Create or update user_book. Shelf's rating goes with the
+    # status when it holds one; a missing one is never sent as a clear, or
+    # the export would wipe every rating given on Hardcover (design § 1).
+    # A `.get`: a caller's dict may carry no rating at all.
+    rating = _rating_to_send(item.get("rating"), rating_changed=False)
     if hc_user_book_id:
-        result = await update_user_book(token, hc_user_book_id, status_id=hc_status_id)
+        result = await update_user_book(token, hc_user_book_id, status_id=hc_status_id,
+                                        rating=rating)
+        if not result.get("ok"):
+            logger.warning("Hardcover refused the status/rating update for item %s: %s",
+                           item.get("id"), result.get("message") or "no reason given")
         return {
             **result,
             "status": "updated",
@@ -700,7 +877,11 @@ async def push_item_to_hardcover(
             "hardcover_user_book_id": hc_user_book_id,
         }
     else:
-        result = await create_user_book(token, hc_book_id, status_id=hc_status_id)
+        result = await create_user_book(token, hc_book_id, status_id=hc_status_id,
+                                        rating=rating)
+        if not result.get("ok"):
+            logger.warning("Hardcover refused adding item %s: %s",
+                           item.get("id"), result.get("message") or "no reason given")
         if result.get("ok"):
             return {
                 **result,
@@ -711,37 +892,78 @@ async def push_item_to_hardcover(
         return result
 
 
+def apply_remote_reads(db, user_id: int, item_id: int, reads, *,
+                       current: str | None, target: str | None) -> bool:
+    """One linked entry's reads, then its summary, for both pulls (design § 3,
+    plan R4). Returns whether anything was written.
+
+    `reads` is the entry's non-empty `reads` list; `current` is the reader's
+    status before the pull and `target` the status the pull resolved for it.
+    The caller holds `BEGIN IMMEDIATE`, has asked `ids_still_bound` and got
+    yes (G18), and logs nothing until its block ends (G3).
+
+    Reads first, so the status hook makes no extra read: merge, then write
+    `reading.remote_projection` inside `reading.writing_back()`. When that is
+    None and the status must still change, today's status write runs and its
+    hook reconciles against the merged reads. The projection is asked only
+    when the merge wrote or the status changes: with nothing new from
+    Hardcover, a summary the reader set on an older read stays as it is.
+    """
+    merged = reading.merge_remote_reads(db, user_id, item_id, reads, status=target)
+    if merged or target != current:
+        projection = reading.remote_projection(db, user_id, item_id, target)
+        if projection is not None:
+            with reading.writing_back():
+                update_item_fields(db, item_id, projection)
+            return True
+    if target and target != current:
+        update_item_fields(db, item_id, {"reading_status": target})
+        return True
+    return merged
+
+
 async def sync_reading_statuses(token: str) -> dict:
-    """Pull reading status changes from Hardcover and update Shelf items.
-    Only updates items that are already linked (have hardcover_book_id).
-    Returns {updated, unchanged, total}."""
+    """Pull reading status changes, ratings and reads from Hardcover onto
+    Shelf items. Only updates items that are already linked (have
+    hardcover_book_id). Returns {updated, unchanged, total}.
+
+    The reader is the one in scope (plan R11), read on a short connection
+    closed before `bind_account` opens its own (G112). With none it answers
+    an error and calls nothing. A Hardcover read id is stored only while the
+    binding still names the account this run bound, checked under the write
+    lock (G18, G214).
+    """
+    from app import household
     from app.database import get_db
 
-    user_id = await get_user_id(token)
-    if not user_id:
+    with get_db() as db:
+        uid = household.scope_user(db)
+    if uid is None:
+        return {"updated": 0, "unchanged": 0, "total": 0, "error": "No reader in scope"}
+
+    hc_id = await bind_account(token, uid)
+    if not hc_id:
         return {"updated": 0, "unchanged": 0, "total": 0, "error": "Could not get user ID"}
 
     async with httpx.AsyncClient(timeout=30) as client:
-        hc_books = await get_user_books(token, user_id, client=client)
+        hc_books = await get_user_books(token, hc_id, client=client)
 
     if hc_books is None:
         return {"updated": 0, "unchanged": 0, "total": 0, "error": "Could not read Hardcover library"}
 
-    # Build lookup: hardcover_book_id -> hc reading status
-    hc_status_map = {}
-    hc_rating_map = {}
+    # Build lookup: hardcover_book_id -> the book's entry
+    hc_book_map = {}
     for hb in hc_books:
         bid = hb.get("hardcover_book_id")
         if bid:
-            hc_status_map[bid] = hb.get("reading_status")
-            # R8: Hardcover's scale (0-5 stars, halves) is coded from its docs
-            # and confirmed against a real pull at /test-drive.
-            hc_rating_map[bid] = rating_svc.from_stars(hb.get("rating"))
+            hc_book_map[bid] = hb
 
     updated = 0
     unchanged = 0
 
     with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        bound = ids_still_bound(db, uid, hc_id)
         # Book-family rows only: an item retyped to a disc or game keeps its
         # Hardcover IDs, and its status must stay in Shelf.
         family = sorted(BOOK_MEDIA_TYPES)
@@ -752,18 +974,26 @@ async def sync_reading_statuses(token: str) -> dict:
         ).fetchall()
 
         for item in linked:
-            hc_bid = item["hardcover_book_id"]
-            hc_reading = hc_status_map.get(hc_bid)
+            book = hc_book_map.get(item["hardcover_book_id"]) or {}
+            hc_reading = book.get("reading_status")
             shelf_reading = item["reading_status"]
+            # Absent (a stub's dict, an old reply) is None, not [] (G87).
+            reads = book.get("reads")
 
             changed = False
-            if hc_reading and hc_reading != shelf_reading:
+            if reads and bound:
+                changed = apply_remote_reads(db, uid, item["id"], reads,
+                                             current=shelf_reading,
+                                             target=hc_reading or shelf_reading)
+            elif hc_reading and hc_reading != shelf_reading:
                 update_item_fields(db, item["id"], {"reading_status": hc_reading})
                 changed = True
 
             # Fill-only (R6, codex-R10): the NULL test is inside the write.
             # A filled rating is a change too, so the item counts as updated.
-            hc_rating = hc_rating_map.get(hc_bid)
+            # R8: Hardcover's scale (0-5 stars, halves) is coded from its docs
+            # and confirmed against a real pull at /test-drive.
+            hc_rating = rating_svc.from_stars(book.get("rating"))
             if hc_rating is not None and fill_personal_if_unset(db, item["id"], "rating", hc_rating):
                 changed = True
 
@@ -1139,13 +1369,155 @@ class _status_lock:
             _status_locks.pop(self.key, None)
 
 
-async def push_status_change(item_id: int, status: str) -> None:
-    """Push a reading-status change to the toggling user's Hardcover account.
+#: A full day, `YYYY-MM-DD`: the only finish the push sends (plan R8). A
+#: month- or year-precise date that came from Hardcover is not sent back.
+_FULL_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def is_full_day(value) -> bool:
+    """Whether `value` is a date string that names exactly one day."""
+    return isinstance(value, str) and _FULL_DAY.fullmatch(value) is not None
+
+
+def _rating_to_send(half_stars, rating_changed: bool):
+    """The `rating` keyword for `update_user_book`: Shelf's rating in stars
+    when it holds one; None (a clear) only when the reader just cleared it;
+    otherwise `UNSENT`, so a book never rated in Shelf keeps the rating the
+    reader gave it on Hardcover (design § 1)."""
+    if half_stars is not None:
+        return rating_svc.to_stars(half_stars)
+    return None if rating_changed else UNSENT
+
+
+class FinishOutcome(NamedTuple):
+    """What `_push_finish` did with the finish date (diff review B2).
+
+    `state` is one of `FINISH_OK` (Hardcover holds the date, or already
+    did), `FINISH_NOTHING` (no full-day finish to send: not `read`, a month-
+    or year-precise date, the item gone) or `FINISH_REFUSED` (the read-back
+    or the read write failed; `reason` says which, for logs, not for users).
+    """
+
+    state: str
+    reason: str | None = None
+
+
+FINISH_OK = "ok"
+FINISH_NOTHING = "nothing"
+FINISH_REFUSED = "refused"
+
+
+async def _push_finish(token: str, uid: int, hc_id: int, item_id: int,
+                       user_book_id: int) -> FinishOutcome:
+    """Put the reader's finish date on the matching Hardcover read (design § 2).
+
+    The caller holds `_status_lock((uid, item_id))` and has seen the entry
+    update succeed; this function never takes that lock itself (an
+    `asyncio.Lock` is not re-entrant, so it would deadlock the caller).
+    Reads the item's current summary on a short connection and does nothing
+    unless it is `read` with a full-day finish (R8). Then:
+
+    1. the summary's read already linked to a Hardcover read → update that
+       read's dates; nothing else;
+    2. otherwise read the entry's latest read: not found → stop; an open
+       one, or one finished on another day, that no other read of this
+       reader holds (R6) → update it; one whose every date Shelf would send
+       already matches (the finish, and Shelf's full-day start when it has
+       one) → adopt it with no write (M1); none, or one held elsewhere →
+       insert a new read;
+    3. store the updated, adopted or inserted id on the summary's read,
+       under `BEGIN IMMEDIATE`, only while `ids_still_bound` says yes
+       (G18, G214).
+
+    Returns a `FinishOutcome`; the background push ignores it, the manual
+    route reports a refusal as a partial success (B2). At most two requests
+    (read-back, read write). No connection is held across an await (G112).
+    Never raises: a failure is logged after every connection has closed
+    (G3) and returned as refused.
+    """
+    from app.database import get_db
+    from app.services import reading
+
+    try:
+        with get_db() as db:
+            item = db.execute(
+                "SELECT reading_status, date_started, date_finished FROM items_live "
+                "WHERE id = ?", (item_id,)
+            ).fetchone()
+            link = reading.summary_read_link(db, uid, item_id) if item else None
+        if not item or item["reading_status"] != "read" or not is_full_day(item["date_finished"]):
+            return FinishOutcome(FINISH_NOTHING)
+        finished = item["date_finished"]
+        started = item["date_started"] if is_full_day(item["date_started"]) else None
+        if started and started > finished:
+            started = None  # never push an inverted pair; the finish goes alone
+
+        if link and link["hardcover_read_id"] is not None:
+            ok = await update_user_book_read(
+                token, link["hardcover_read_id"],
+                started_at=started if started else UNSENT, finished_at=finished)
+            if ok:
+                return FinishOutcome(FINISH_OK)
+            return FinishOutcome(FINISH_REFUSED, "update of the linked read refused")
+
+        latest = await get_latest_user_book_read(token, user_book_id)
+        if not latest.found:
+            return FinishOutcome(FINISH_REFUSED, "could not read the entry's reads")
+        remote = latest.payload
+        held = False
+        if remote is not None:
+            # Physical read by design: a trashed item's read still holds the
+            # id under `idx_user_reads_hardcover` (G107).
+            with get_db() as db:
+                held = reading._read_holding(db, uid, remote["id"]) is not None
+        if remote is None or held:
+            hr_id = await insert_user_book_read(
+                token, user_book_id, started_at=started, finished_at=finished)
+            if hr_id is None:
+                return FinishOutcome(FINISH_REFUSED, "insert of a new read refused")
+        elif remote.get("finished_at") == finished and (
+                started is None or remote.get("started_at") == started):
+            hr_id = remote["id"]
+        else:
+            ok = await update_user_book_read(
+                token, remote["id"], started_at=started if started else UNSENT,
+                finished_at=finished)
+            if not ok:
+                return FinishOutcome(FINISH_REFUSED, "update of the latest read refused")
+            hr_id = remote["id"]
+        if link is None:
+            return FinishOutcome(FINISH_OK)
+
+        with get_db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if ids_still_bound(db, uid, hc_id):
+                reading.link_hardcover_read(db, uid, link["id"], hr_id)
+        return FinishOutcome(FINISH_OK)
+    except Exception:
+        logger.warning("Failed to push the finish date to Hardcover for item %d", item_id,
+                       exc_info=True)
+        return FinishOutcome(FINISH_REFUSED, "error")
+
+
+async def push_reading_state(item_id: int, *, rating_changed: bool = False) -> None:
+    """Push the reader's current status, rating and finish date to their
+    Hardcover account.
+
+    Called, fire-and-forget, by the status toggle
+    (`items._push_status_to_hardcover`) and, through
+    `items_common.schedule_hardcover_push`, by the star control, quick rate
+    and the edit form. `rating_changed=True` is for a
+    caller that just changed the rating: only then does a missing Shelf
+    rating go out as a clear (`rating: null`).
 
     Order matters (#285): the stored id is read only after `bind_account`
     has checked that the token's account is the one the id came from, so a
     token swapped since the id was stored cannot update another account's
-    entry. Never raises; a failure is logged.
+    entry. Status and rating travel in one `update_user_book`; after it
+    succeeds on a `read` book with a full-day finish, `_push_finish` puts
+    the date on a Hardcover read, still inside the per-entry lock. At most
+    four requests: `me`, the update, the read-back, the read write. Never
+    raises; a failure is logged after every connection has closed (G3).
     """
     from app import household
     from app.database import get_db
@@ -1159,23 +1531,37 @@ async def push_status_change(item_id: int, status: str) -> None:
         if not token:
             return
         # Own connection, outside the one above (G112): the token read is closed first.
-        if await bind_account(token, uid) is None:
+        hc_id = await bind_account(token, uid)
+        if hc_id is None:
             return
         # Two quick toggles race through the awaits above. Take the per-entry
-        # lock, then send the item's *current* status, not the captured one,
-        # so the last toggle wins whatever order the tasks arrive in. No
+        # lock, then send the item's *current* state, not the captured one,
+        # so the last change wins whatever order the tasks arrive in. No
         # connection is held across an await: the read closes before the send.
         async with _status_lock((uid, item_id)):
             with get_db() as db:
                 item = db.execute(
-                    "SELECT hardcover_user_book_id, reading_status FROM items_live "
-                    "WHERE id = ?", (item_id,)
+                    "SELECT hardcover_user_book_id, reading_status, rating, "
+                    "date_started, date_finished FROM items_live WHERE id = ?", (item_id,)
                 ).fetchone()
             if not item or not item["hardcover_user_book_id"]:
                 return
             status = item["reading_status"]
-            await update_user_book(token, item["hardcover_user_book_id"],
-                                   status_id=STATUS_TO_HC.get(status))
-        logger.debug("Pushed status '%s' to Hardcover for item %d", status, item_id)
+            ubid = item["hardcover_user_book_id"]
+            result = await update_user_book(
+                token, ubid, status_id=STATUS_TO_HC.get(status),
+                rating=_rating_to_send(item["rating"], rating_changed))
+            if not result.get("ok"):
+                logger.warning("Hardcover refused the status/rating update for item %d: %s",
+                               item_id, result.get("message") or "no reason given")
+                return
+            if status == "read" and is_full_day(item["date_finished"]):
+                outcome = await _push_finish(token, uid, hc_id, item_id, ubid)
+                if outcome.state == FINISH_REFUSED:
+                    logger.warning("Hardcover refused the finish date for item %d: %s",
+                                   item_id, outcome.reason)
+                    return
+        logger.debug("Pushed reading state '%s' to Hardcover for item %d", status, item_id)
     except Exception:
-        logger.warning("Failed to push status to Hardcover for item %d", item_id, exc_info=True)
+        logger.warning("Failed to push reading state to Hardcover for item %d", item_id,
+                       exc_info=True)

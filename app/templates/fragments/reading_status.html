@@ -112,15 +112,15 @@
                           class="flex flex-wrap items-end gap-2" data-testid="read-edit-form">
                         <label class="flex flex-col gap-0.5">
                             <span>{{ _('Started') }}</span>
-                            <input type="date" name="started" id="read-started-{{ r.id }}" class="{{ ctl }}"
-                                   value="{{ err.started if err else (r.started_at or '')[:10] }}">
+                            <input type="{{ 'date' if ((r.started_at or '')[:10])|length in (0, 10) else 'text' }}" name="started" id="read-started-{{ r.id }}" class="{{ ctl }}"
+                                   value="{{ err.started if err else (r.started_at or '')[:10] }}"{% if ((r.started_at or '')[:10])|length not in (0, 10) %} inputmode="numeric"{% endif %}>
                         </label>
                         {#- An open read has no end: the field is not offered. -#}
                         {% if r.outcome %}
                         <label class="flex flex-col gap-0.5">
                             <span>{{ _('Ended') }}</span>
-                            <input type="date" name="ended" id="read-ended-{{ r.id }}" class="{{ ctl }}"
-                                   value="{{ err.ended if err else (r.ended_at or '')[:10] }}">
+                            <input type="{{ 'date' if ((r.ended_at or '')[:10])|length in (0, 10) else 'text' }}" name="ended" id="read-ended-{{ r.id }}" class="{{ ctl }}"
+                                   value="{{ err.ended if err else (r.ended_at or '')[:10] }}"{% if ((r.ended_at or '')[:10])|length not in (0, 10) %} inputmode="numeric"{% endif %}>
                         </label>
                         {% endif %}
                         <button type="submit" id="read-edit-{{ r.id }}" data-testid="read-save" data-busy-keep-enabled class="{{ btn }}">{{ _('Save') }}</button>

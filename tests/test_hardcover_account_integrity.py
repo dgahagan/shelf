@@ -42,9 +42,12 @@ def test_a_failed_read_is_none_not_an_empty_library(monkeypatch, outcome):
 # --- sync_reading_statuses / the periodic pass -------------------------------
 
 def test_sync_reading_statuses_reports_an_unreadable_library(monkeypatch):
+    from app import household
+    from tests.conftest import _create_user
     monkeypatch.setattr(hc, "get_user_id", AsyncMock(return_value=1))
     monkeypatch.setattr(hc, "get_user_books", AsyncMock(return_value=None))
-    result = asyncio.run(hc.sync_reading_statuses("tok"))
+    with household.user_scope(_create_user("syncer", "password123", "Syncer", "editor")["id"]):
+        result = asyncio.run(hc.sync_reading_statuses("tok"))
     assert result == {"updated": 0, "unchanged": 0, "total": 0,
                       "error": "Could not read Hardcover library"}
 
@@ -491,13 +494,13 @@ class _Hardcover:
         self.finds.append((hc_user_id, book_id))
         return self.lookup
 
-    async def _create_user_book(self, token, book_id, status_id=None):
+    async def _create_user_book(self, token, book_id, status_id=None, *, rating=None):
         self.creates.append((self.me, book_id))
         if self.on_create:
             self.on_create()
         return {"ok": True, "user_book_id": self.created}
 
-    async def _update_user_book(self, token, user_book_id, status_id=None):
+    async def _update_user_book(self, token, user_book_id, status_id=None, *, rating=None):
         self.updates.append((self.me, user_book_id))
         if self.on_update:
             self.on_update()

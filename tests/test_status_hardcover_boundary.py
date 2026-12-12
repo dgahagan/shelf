@@ -86,7 +86,7 @@ def _push_as(user_id, item_id, monkeypatch):
     from app import household
     from app.routers.items import _push_status_to_hardcover
 
-    stub = AsyncMock()
+    stub = AsyncMock(return_value={"ok": True})
     monkeypatch.setattr(hardcover_service, "update_user_book", stub)
     monkeypatch.setattr(hardcover_service, "get_user_id", AsyncMock(return_value=1))
     with household.household_scope(1), household.user_scope(user_id):

@@ -20,6 +20,7 @@ import pytest
 import app.database as database
 from app.database import MIGRATIONS, SCHEMA, _run_migrations, get_db
 from tests.conftest import bootstrap_sql_before, replay_entry
+from app.database import init_db
 
 _TABLE = "user_reads"
 _INDEXES = {"idx_user_reads_user_item", "idx_user_reads_item", "idx_user_reads_open"}
@@ -34,13 +35,8 @@ def _bootstrap_sql_before_115():
         flags=re.S,
     )
     assert hits == 1
-    # An index left behind would raise `no such table` on the fixture.
-    sql, hits = re.subn(
-        rf"CREATE (?:UNIQUE )?INDEX IF NOT EXISTS idx_{_TABLE}_\w+ ON {_TABLE}\b[^;]*;\n",
-        "",
-        sql,
-    )
-    assert hits == 3
+    # Its indexes are created above the cutoff, so `bootstrap_sql_before`
+    # has already dropped them (codex-M2); the check below proves it.
     # The comment above the CREATE names the table, so test the statements.
     assert not re.search(rf"(?:EXISTS|ON) {_TABLE}\b", sql)
     return sql
@@ -126,6 +122,7 @@ _DESIGNED_COLUMNS = [
     ("ended_at", "TEXT", 0, None, 0),
     ("outcome", "TEXT", 0, None, 0),
     ("created_at", "TEXT", 1, "datetime('now')", 0),
+    ("hardcover_read_id", "INTEGER", 0, None, 0),
 ]
 _DESIGNED_FKS = sorted([
     ("items", "item_id", "id", "CASCADE"),
@@ -135,6 +132,7 @@ _DESIGNED_INDEXES = {
     "idx_user_reads_user_item": (0, "c", 0, ("user_id", "item_id")),
     "idx_user_reads_item": (0, "c", 0, ("item_id",)),
     "idx_user_reads_open": (1, "c", 1, ("user_id", "item_id")),
+    "idx_user_reads_hardcover": (1, "c", 1, ("user_id", "hardcover_read_id")),
 }
 
 
@@ -196,11 +194,18 @@ def test_the_bootstrap_copy_matches_the_numbered_entries():
     copy = database.MIGRATION_TABLES
     table = re.search(rf"CREATE TABLE IF NOT EXISTS {_TABLE} \(.*?\n\);", copy, re.S)
     assert table
-    assert _ddl(table.group(0)) == _ddl(entries[115])
+    # Entry 125 adds the Hardcover read id, which the copy carries as its
+    # last column.
+    assert _ddl(table.group(0)) == _ddl(entries[115]).replace(
+        "created_at TEXT NOT NULL DEFAULT (datetime('now')) )",
+        "created_at TEXT NOT NULL DEFAULT (datetime('now')), "
+        "hardcover_read_id INTEGER )",
+    )
     for version, name in (
         (116, "idx_user_reads_user_item"),
         (117, "idx_user_reads_item"),
         (118, "idx_user_reads_open"),
+        (126, "idx_user_reads_hardcover"),
     ):
         index = re.search(rf"CREATE (?:UNIQUE )?INDEX IF NOT EXISTS {name} [^;]*;", copy)
         assert index, name
@@ -274,3 +279,171 @@ def test_deleting_the_item_or_the_user_removes_their_reads():
         conn.execute("DELETE FROM users WHERE id = ?", (ann,))
     with get_db() as conn:
         assert [r[0] for r in conn.execute("SELECT id FROM user_reads")] == [keep]
+
+
+# -- Migrations 125-126: the Hardcover read id (Hardcover sync v2) ------------
+
+_HC_INDEX = "idx_user_reads_hardcover"
+
+
+def _entry(version):
+    return next(e for e in MIGRATIONS if e[0] == version)
+
+
+def _legacy_124(tmp_path, up_to=124):
+    """A database as an install at version `up_to` (124 by default) left it."""
+    conn = sqlite3.connect(str(tmp_path / "legacy.db"))
+    conn.row_factory = sqlite3.Row
+    conn.executescript(SCHEMA)
+    for version, description, sql in MIGRATIONS:
+        if version > up_to:
+            continue
+        try:
+            replay_entry(conn, sql)
+        except sqlite3.OperationalError:
+            pass  # a MIGRATION_TABLES table not created yet
+        conn.execute(
+            "INSERT INTO schema_version (version, description) VALUES (?, ?)",
+            (version, description),
+        )
+    conn.executescript(bootstrap_sql_before(up_to))
+    conn.commit()
+    return conn
+
+
+def _cols(conn):
+    return {r[1] for r in conn.execute("PRAGMA table_info(user_reads)")}
+
+
+def _idx_sql(conn):
+    row = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?",
+        (_HC_INDEX,),
+    ).fetchone()
+    return row[0] if row else None
+
+
+def _seed_reader(conn, username="reader"):
+    uid = conn.execute(
+        "INSERT INTO users (username, password, role) "
+        "VALUES (?, 'x', 'editor')",
+        (username,),
+    ).lastrowid
+    iid = conn.execute("INSERT INTO items (title) VALUES (?)", (username,)).lastrowid
+    return uid, iid
+
+
+def test_entries_125_and_126_are_pinned_by_text():
+    """By text, not by len(MIGRATIONS) (G203)."""
+    assert _entry(125) == (
+        125,
+        "Link reads to Hardcover",
+        "ALTER TABLE user_reads ADD COLUMN hardcover_read_id INTEGER",
+    )
+    version, description, sql = _entry(126)
+    assert description == "Index Hardcover read ids per reader"
+    assert sql == (
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_hardcover "
+        "ON user_reads(user_id, hardcover_read_id) "
+        "WHERE hardcover_read_id IS NOT NULL"
+    )
+
+
+def test_a_fresh_database_has_the_column_and_the_index(tmp_path, monkeypatch):
+    
+    monkeypatch.setattr(database, "DATABASE_PATH", tmp_path / "fresh" / "shelf.db")
+    monkeypatch.setattr(database, "COVERS_DIR", tmp_path / "fresh" / "covers")
+    init_db()
+    with get_db() as db:
+        assert "hardcover_read_id" in {
+            r[1] for r in db.execute("PRAGMA table_info(user_reads)")
+        }
+        sql = _idx_sql(db)
+        assert sql and "WHERE hardcover_read_id IS NOT NULL" in sql
+        assert {126} <= {
+            r[0] for r in db.execute("SELECT version FROM schema_version")
+        }
+
+
+def test_the_fixture_predates_the_column_and_the_index(tmp_path):
+    conn = _legacy_124(tmp_path)
+    try:
+        assert "hardcover_read_id" not in _cols(conn)
+        assert _idx_sql(conn) is None
+        assert "outcome" in _cols(conn)
+    finally:
+        conn.close()
+
+
+def test_bootstrap_sql_before_drops_the_index_below_126():
+    assert _HC_INDEX not in bootstrap_sql_before(124)
+    # At 125 the column exists but the index does not yet: migration 126
+    # makes it, so the fixture must not (codex-M2, G98).
+    assert _HC_INDEX not in bootstrap_sql_before(125)
+    assert "hardcover_read_id" not in bootstrap_sql_before(124)
+    assert _HC_INDEX in bootstrap_sql_before(126)
+    assert "hardcover_read_id" in bootstrap_sql_before(125)
+
+
+def test_a_125_install_has_the_column_and_126_alone_adds_the_index(tmp_path):
+    """codex-M2. *Mutation:* keeping an above-cutoff index whose columns the
+    cutoff already has (the codex-R5 rule) puts the index in the 125 fixture,
+    and the first assertion reds."""
+    conn = _legacy_124(tmp_path, up_to=125)
+    try:
+        assert "hardcover_read_id" in _cols(conn)
+        assert _idx_sql(conn) is None
+        _run_migrations(conn)
+        assert "WHERE hardcover_read_id IS NOT NULL" in (_idx_sql(conn) or "")
+    finally:
+        conn.close()
+
+
+def test_an_upgrade_gains_both_and_keeps_existing_reads(tmp_path):
+    conn = _legacy_124(tmp_path)
+    try:
+        uid, iid = _seed_reader(conn)
+        conn.execute(
+            "INSERT INTO user_reads (user_id, item_id, started_at, ended_at, "
+            "outcome, created_at) VALUES (?, ?, '2024-01-02', '2024-02-03', "
+            "'finished', '2024-03-04 05:06:07')",
+            (uid, iid),
+        )
+        conn.commit()
+        before = dict(conn.execute("SELECT * FROM user_reads").fetchone())
+
+        _run_migrations(conn)
+
+        assert "hardcover_read_id" in _cols(conn)
+        assert _idx_sql(conn) is not None
+        after = dict(conn.execute("SELECT * FROM user_reads").fetchone())
+        assert after.pop("hardcover_read_id") is None
+        assert after == before
+    finally:
+        conn.close()
+
+
+def test_the_index_is_unique_per_reader_and_ignores_nulls(tmp_path):
+    conn = _legacy_124(tmp_path)
+    try:
+        u1, iid = _seed_reader(conn, "one")
+        u2, _ = _seed_reader(conn, "two")
+        conn.commit()
+        _run_migrations(conn)
+
+        def add(uid, hid):
+            conn.execute(
+                "INSERT INTO user_reads (user_id, item_id, outcome, "
+                "hardcover_read_id) VALUES (?, ?, 'finished', ?)",
+                (uid, iid, hid),
+            )
+
+        add(u1, 7)
+        with pytest.raises(sqlite3.IntegrityError):
+            add(u1, 7)
+        add(u2, 7)  # the same id for another user is allowed
+        for _ in range(3):
+            add(u1, None)  # any number of NULLs
+        add(u1, 8)
+    finally:
+        conn.close()

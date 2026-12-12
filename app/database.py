@@ -1024,6 +1024,15 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
 )"""),
     (124, "Index the Up Next queue by item",
      "CREATE INDEX IF NOT EXISTS idx_user_up_next_item ON user_up_next(item_id)"),
+    # Hardcover sync v2. A NULL hardcover_read_id means the read is not linked
+    # to a Hardcover read. The MIGRATION_TABLES copy of user_reads carries the
+    # column too (G1, G109).
+    (125, "Link reads to Hardcover",
+     "ALTER TABLE user_reads ADD COLUMN hardcover_read_id INTEGER"),
+    (126, "Index Hardcover read ids per reader",
+     "CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_hardcover "
+     "ON user_reads(user_id, hardcover_read_id) "
+     "WHERE hardcover_read_id IS NOT NULL"),
 )
 
 MIGRATION_TABLES = """
@@ -1087,11 +1096,13 @@ CREATE TABLE IF NOT EXISTS user_reads (
     started_at  TEXT,
     ended_at    TEXT,
     outcome     TEXT CHECK (outcome IN ('finished','dnf')),
-    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    hardcover_read_id INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_user_reads_user_item ON user_reads(user_id, item_id);
 CREATE INDEX IF NOT EXISTS idx_user_reads_item ON user_reads(item_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_open ON user_reads(user_id, item_id) WHERE outcome IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_hardcover ON user_reads(user_id, hardcover_read_id) WHERE hardcover_read_id IS NOT NULL;
 
 -- Reading journal. Also created by migrations 120-121 for upgrades. One row
 -- per dated update on a read; read through reading_entries_live (get_db()).

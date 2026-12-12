@@ -27,6 +27,10 @@
     <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
         {{ _("That UPC / EAN isn't a valid retail barcode — correct it or clear the field. Nothing was saved.") }}
     </div>
+    {% elif error == "date_order" %}
+    <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
+        {{ _('The start date is after the end date') }}
+    </div>
     {% elif error == "invalid_asin" %}
     <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
         {{ _('An ASIN is ten letters or digits, like B0D1234567.') }}
@@ -94,10 +98,10 @@
     <form id="item-edit-form" action="{{ base_path }}/api/items/{{ item.id }}" method="post" enctype="multipart/form-data" class="space-y-4">
         <input type="hidden" name="from" value="{{ back.key }}">
 
-        {% macro field(name, label, value, type="text", placeholder="", step="") %}
+        {% macro field(name, label, value, type="text", placeholder="", step="", inputmode="") %}
         <div>
             <label for="{{ name }}" class="block text-sm font-medium text-shelf-muted mb-1">{{ label }}</label>
-            <input type="{{ type }}" id="{{ name }}" name="{{ name }}" value="{{ value if value is not none else '' }}" placeholder="{{ placeholder }}"{% if step %} step="{{ step }}"{% endif %}
+            <input type="{{ type }}" id="{{ name }}" name="{{ name }}" value="{{ value if value is not none else '' }}" placeholder="{{ placeholder }}"{% if inputmode %} inputmode="{{ inputmode }}"{% endif %}{% if step %} step="{{ step }}"{% endif %}
                    class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden">
         </div>
         {% endmacro %}
@@ -167,8 +171,10 @@
                     </select>
                 </div>
                 <div class="grid grid-cols-2 gap-4">
-                    {{ field("date_started", _("Date Started"), item.date_started, type="date") }}
-                    {{ field("date_finished", _("Date Finished"), item.date_finished, type="date") }}
+                    {% set full_day = (item.date_started or '')|length in (0, 10) %}
+                    {{ field("date_started", _("Date Started"), item.date_started, type="date" if full_day else "text", inputmode="" if full_day else "numeric") }}
+                    {% set full_day = (item.date_finished or '')|length in (0, 10) %}
+                    {{ field("date_finished", _("Date Finished"), item.date_finished, type="date" if full_day else "text", inputmode="" if full_day else "numeric") }}
                 </div>
             </div>
 

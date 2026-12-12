@@ -12,7 +12,7 @@ from app.row_ids import RowId
 from app import i18n
 from app.auth import require_role, require_server_admin
 from app.features import require_feature
-from app.config import HTTP_TIMEOUT
+from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT
 from app.database import get_db, get_setting
 from app.services import hardcover, covers, lists, restore_report, user_settings
 from app.services import isbn as isbn_svc
@@ -258,17 +258,42 @@ async def push_to_hardcover(item_id: RowId, user=Depends(require_role("editor"))
     if hc_id is None:
         return {"ok": False, "message": i18n.gettext("Could not get Hardcover user ID")}
 
-    with get_db() as db:
-        item = db.execute("SELECT * FROM items_live WHERE id = ?", (item_id,)).fetchone()
-    if not item:
-        return {"ok": False, "message": i18n.gettext("Item not found")}
+    # The entry's lock, the one the background push takes, is held from the
+    # item read through the entry write and the finish write (diff review
+    # B4): a star change pushed meanwhile waits, then sends its newer state
+    # last. `_push_finish` takes no lock of its own — an asyncio.Lock is not
+    # re-entrant, so acquiring it again here would deadlock. No connection
+    # is held across an await (G112).
+    async with hardcover._status_lock((user["id"], item_id)):
+        with get_db() as db:
+            item = db.execute("SELECT * FROM items_live WHERE id = ?", (item_id,)).fetchone()
+        if not item:
+            return {"ok": False, "message": i18n.gettext("Item not found")}
 
-    async with httpx.AsyncClient(timeout=30) as client:
-        result = await hardcover.push_item_to_hardcover(
-            token, dict(item), client, hc_user_id=hc_id)
+        async with httpx.AsyncClient(timeout=30) as client:
+            result = await hardcover.push_item_to_hardcover(
+                token, dict(item), client, hc_user_id=hc_id)
+        if not result.get("ok"):
+            return result
 
-    if result.get("ok"):
+        # Stored before the finish is tried, so a refused finish leaves the
+        # entry linked and a retry updates it rather than adding it again.
         _store_pushed_ids(item_id, result, user["id"], hc_id)
+        # The finish date goes onto a Hardcover read, as the toggle's push
+        # does (design § 2). `_push_finish` re-reads the summary itself and
+        # never raises.
+        ubid = result.get("hardcover_user_book_id")
+        if ubid and item["reading_status"] == "read" and hardcover.is_full_day(item["date_finished"]):
+            finish = await hardcover._push_finish(token, user["id"], hc_id, item_id, ubid)
+            if finish.state == hardcover.FINISH_REFUSED:
+                # Status and rating landed; the date did not (B2). Not a
+                # plain success: the reader is told to push again.
+                return {
+                    **result, "ok": False, "partial": True,
+                    "message": i18n.gettext(
+                        "Status and rating synced, but Hardcover did not take the "
+                        "finish date. Push again to retry."),
+                }
 
     return result
 
@@ -340,7 +365,7 @@ async def export_hardcover_stream(request: Request, user=Depends(require_role("e
                 # the snapshot is then seen by the check.
                 with get_db() as db:
                     items = db.execute(
-                        "SELECT id, title, isbn, reading_status, hardcover_book_id, hardcover_user_book_id "
+                        "SELECT id, title, isbn, reading_status, rating, hardcover_book_id, hardcover_user_book_id "
                         f"FROM items_live WHERE {where} ORDER BY title"
                     ).fetchall()
                     bound = hardcover.ids_still_bound(db, user_id, hc_id)
@@ -434,12 +459,21 @@ async def import_hardcover_stream(request: Request, user=Depends(require_role("e
         return StreamingResponse(error_stream(), media_type="text/event-stream")
 
     # Parse filter params from query string
-    status_ids = request.query_params.get("statuses", "")
+    status_ids = request.query_params.get("statuses")
     overwrite = request.query_params.get("overwrite", "false") == "true"
 
     selected_statuses = []
-    if status_ids:
-        selected_statuses = [int(s) for s in status_ids.split(",") if s.isdigit()]
+    if status_ids is not None:
+        # Present but naming no real status (empty, junk): never the whole
+        # library. Omitted entirely keeps the whole-library contract.
+        selected_statuses = [int(s) for s in status_ids.split(",")
+                             if s.isascii() and s.isdigit() and 1 <= int(s) <= 5]
+        if not selected_statuses:
+            message = i18n.gettext("Choose at least one status to import.")
+
+            async def no_status_stream():  # 200 with one error frame (G125)
+                yield f"data: {json.dumps({'type': 'error', 'message': message})}\n\n"
+            return StreamingResponse(no_status_stream(), media_type="text/event-stream")
 
     queue: asyncio.Queue = asyncio.Queue()
     user_id = user["id"]
@@ -666,6 +700,29 @@ def _apply_updates(db, item_id: int, updates: dict):
     update_item_fields(db, item_id, updates)
 
 
+def _merge_reads(db, item_id: int, book: dict, updates: dict, *, user_id: int,
+                 bound: bool, current: str | None) -> bool:
+    """Apply `updates` to an existing item. When the book has reads and the
+    binding still holds, the reads are merged before the status is written.
+    Returns whether the reads or the summary were written (the caller counts
+    `updates` itself).
+
+    With reads, `updates`' `reading_status`, if any, is the target and is
+    written after the merge by `hardcover.apply_remote_reads`, never with the
+    other fields: written first, its hook would make a read the merge could
+    not see coming (design § 3). The target is otherwise today's status.
+    """
+    reads = book.get("reads")  # absent is None, not [] (G87)
+    if not (reads and bound):
+        _apply_updates(db, item_id, updates)
+        return False
+    fields = {k: v for k, v in updates.items() if k != "reading_status"}
+    _apply_updates(db, item_id, fields)
+    target = updates.get("reading_status", current)
+    return hardcover.apply_remote_reads(db, user_id, item_id, reads,
+                                        current=current, target=target)
+
+
 def _fill_rating(db, item_id: int, book: dict) -> bool:
     """Store Hardcover's rating for the scope user only if they have none (R6, R8).
 
@@ -689,6 +746,14 @@ def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict,
     stored only while the reader's binding still names `hc_id`, checked
     under the same write lock as the write (plan R2, G18). Nothing logs
     inside the write block (G3).
+
+    A book carrying reads (a non-empty `reads` list) under a binding that
+    still holds brings them in first, then its summary
+    (`hardcover.apply_remote_reads`): fill-only either way, like the rating.
+    The target status is today's fill rule with **overwrite** off, the
+    book's with it on. A new book with reads is inserted without a status
+    (plan R5), so the insert's status hook makes no read before the merge.
+    Not bound, or no reads data: today's path, unchanged.
     """
     bad_isbn = None
     with get_db() as db:
@@ -706,26 +771,42 @@ def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict,
                 return ("in_trash", None)
 
         if existing:
+            item = db.execute("SELECT * FROM items_live WHERE id = ?", (existing["id"],)).fetchone()
+            # Book-family rows only take the reader's state (reads, status,
+            # rating), the scheduled sync's rule (codex-B5): an item retyped
+            # to a disc or game keeps its Hardcover ids, and its personal
+            # state stays Shelf's. Its metadata merge is as before, so it
+            # reports `updated` or `skipped` by that alone.
+            personal = item["media_type"] in BOOK_MEDIA_TYPES
             if not overwrite:
                 updates = _build_hc_id_updates(book, bound=bound)
-                item = db.execute("SELECT * FROM items_live WHERE id = ?", (existing["id"],)).fetchone()
                 for field in _MERGE_FIELDS:
                     if not item[field] and book.get(field):
                         updates[field] = book[field]
-                if not item["reading_status"] and book.get("reading_status"):
-                    updates["reading_status"] = book["reading_status"]
-
-                _apply_updates(db, existing["id"], updates)
-                filled = _fill_rating(db, existing["id"], book)
+                if not personal:
+                    _apply_updates(db, existing["id"], updates)
+                    merged = filled = False
+                else:
+                    if not item["reading_status"] and book.get("reading_status"):
+                        updates["reading_status"] = book["reading_status"]
+                    merged = _merge_reads(db, existing["id"], book, updates,
+                                          user_id=user_id, bound=bound,
+                                          current=item["reading_status"])
+                    filled = _fill_rating(db, existing["id"], book)
                 cover_job = None if existing["cover_path"] else _cover_job(existing["id"], book)
-                return ("updated" if updates or filled else "skipped", cover_job)
+                return ("updated" if updates or filled or merged else "skipped", cover_job)
             else:
                 updates = _build_hc_id_updates(book, bound=bound)
-                for field in (*_MERGE_FIELDS, "reading_status"):
+                fields = (*_MERGE_FIELDS, "reading_status") if personal else _MERGE_FIELDS
+                for field in fields:
                     if book.get(field) is not None:
                         updates[field] = book[field]
-                _apply_updates(db, existing["id"], updates)
-                _fill_rating(db, existing["id"], book)  # fill-only even here (R6)
+                if not personal:
+                    _apply_updates(db, existing["id"], updates)
+                else:
+                    _merge_reads(db, existing["id"], book, updates,
+                                 user_id=user_id, bound=bound, current=item["reading_status"])
+                    _fill_rating(db, existing["id"], book)  # fill-only even here (R6)
                 return ("updated", _cover_job(existing["id"], book))
 
         # New item — insert. A Hardcover ISBN is a provider value: pre-clean
@@ -738,6 +819,8 @@ def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict,
         isbn, isbn10 = isbn_pair or (None, None)
 
         is_owned = 0 if book.get("reading_status") == "want_to_read" else 1
+        # R5, keyed on "bound and a non-empty reads list" (codex-R9).
+        with_reads = bool(bound and book.get("reads"))
 
         try:
             item_id = insert_item(
@@ -754,7 +837,7 @@ def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict,
                 description=book.get("description"),
                 series_name=book.get("series_name"),
                 series_position=book.get("series_position"),
-                reading_status=book.get("reading_status"),
+                reading_status=None if with_reads else book.get("reading_status"),
                 source="hardcover",
                 owned=is_owned,
                 wishlisted=(is_owned == 0),
@@ -770,6 +853,9 @@ def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict,
             # broad `except Exception`, which would count it an error.
             outcome = ("in_trash", None)
         else:
+            if with_reads:
+                hardcover.apply_remote_reads(db, user_id, item_id, book["reads"], current=None,
+                                             target=book.get("reading_status"))
             outcome = ("added", _cover_job(item_id, book))
 
     if bad_isbn is not None:

@@ -6,6 +6,53 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.126.0] - 2026-12-11
+
+Hardcover sync used to go one way for most of what you record. A status went
+out, but your rating never did, and the dates you read a book stayed in Shelf.
+Coming the other way, only the status and rating came in, so a reading history
+kept on Hardcover never reached Shelf. Now ratings and finish dates go out,
+and Hardcover's reads come in.
+
+### Added
+
+- **Your rating goes to Hardcover.** A status button, the stars, Quick Rate, a
+  saved **Edit**, **Push to Hardcover** and **Export to Hardcover** all send it.
+  A book you have not rated in Shelf sends no rating, so it keeps the one you
+  gave it on Hardcover. Clearing a rating in Shelf sends the clear.
+- **Your finish date goes to Hardcover.** When you finish a book, Shelf puts
+  the date on its read on Hardcover: the read it is already linked to,
+  otherwise Hardcover's latest read, otherwise a new one. Only a full day is
+  sent. The export sends ratings and statuses but no dates, because it would
+  cost one request per book against Hardcover's daily limit.
+- **Hardcover's reads come into your history.** The sync and **Import
+  library** bring each linked book's reads in with their dates. A read
+  Hardcover dates only to a month or a year keeps just that, and it counts in
+  that month or year in your stats.
+
+### Changed
+
+- **When Shelf and Hardcover disagree, coming in fills gaps and going out
+  sends Shelf's value.** A date or rating you set in Shelf is never
+  overwritten by a sync. A book rated in both places takes Shelf's rating at
+  its next push.
+- **Import library needs at least one status ticked.** With every box
+  cleared, the button is off and the card says so. Before, an empty selection
+  imported your whole library.
+- **The Edit form refuses a finish date before the start date**, as the read
+  editor already did.
+
+### Fixed
+
+- **Push to Hardcover says when Hardcover refused the finish date** instead
+  of reporting success. Push again to retry.
+- **Changing the stars while a push is still going sends the newer rating
+  last.**
+- **Import writes no reading history to an item that is no longer a book.**
+
+Switching to another Hardcover account forgets the links to the old
+account's reads, and keeps your reads in Shelf.
+
 ## [0.125.0] - 2026-12-11
 
 Shelf's wrap-ups are older than ratings, re-reads, stopped reads, the journal
@@ -8322,6 +8369,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.126.0]: https://github.com/dgahagan/shelf/releases/tag/v0.126.0
 [0.125.0]: https://github.com/dgahagan/shelf/releases/tag/v0.125.0
 [0.124.0]: https://github.com/dgahagan/shelf/releases/tag/v0.124.0
 [0.123.0]: https://github.com/dgahagan/shelf/releases/tag/v0.123.0

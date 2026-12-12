@@ -6,6 +6,7 @@ lifecycle and auth state independently.
 """
 import contextlib
 import http.server
+import json
 import os
 import re
 import socket
@@ -171,6 +172,94 @@ _TMDB_TV_SEASON = {
 }
 
 
+def _hardcover_state() -> dict:
+    return {"me_id": 424242, "user_books": {}, "next_read_id": 9000}
+
+
+def _hardcover_read(read):
+    return {"id": read["id"], "started_at": read.get("started_at"),
+            "finished_at": read.get("finished_at"),
+            "finished_at_precision": read.get("finished_at_precision")}
+
+
+def _hardcover_answer(state: dict, query: str, variables: dict) -> dict:
+    """One GraphQL reply for the Hardcover stub, in the shapes `services/hardcover.py` parses.
+
+    `state` is `server.hardcover`: `me_id`, `next_read_id` and
+    `user_books: {ubid: {"book_id", "title", "status_id", "rating", "reads": [...]}}`.
+    The list answer carries each entry's nested `book` with a title and one
+    edition with no ISBN and no image, and no `cached_image`, so the import's
+    cover step has nothing to download and nothing leaves the machine.
+    """
+    def num(pattern):
+        found = re.search(pattern, query)
+        return int(found.group(1)) if found else None
+
+    if "insert_user_book_read" in query:
+        entry = state["user_books"].get(num(r"user_book_id:\s*(\d+)"))
+        if entry is None:
+            return {"data": {"insert_user_book_read": {"error": "not found", "id": None}}}
+        rid = state["next_read_id"]
+        state["next_read_id"] += 1
+        read = variables.get("read") or {}
+        entry["reads"].append({"id": rid, "started_at": read.get("started_at"),
+                               "finished_at": read.get("finished_at")})
+        return {"data": {"insert_user_book_read": {"error": None, "id": rid}}}
+    if "update_user_book_read" in query:
+        rid = num(r"update_user_book_read\(id:\s*(\d+)")
+        for entry in state["user_books"].values():
+            for read in entry["reads"]:
+                if read["id"] == rid:
+                    read.update(variables.get("read") or {})
+                    return {"data": {"update_user_book_read": {"error": None, "id": rid}}}
+        return {"data": {"update_user_book_read": {"error": "not found", "id": None}}}
+    if "update_user_book(" in query:
+        ubid = num(r"update_user_book\(id:\s*(\d+)")
+        entry = state["user_books"].get(ubid)
+        if entry is None:
+            return {"data": {"update_user_book": None}}
+        status_id = num(r"status_id:\s*(\d+)")
+        if status_id is not None:
+            entry["status_id"] = status_id
+        if "rating" in variables:
+            entry["rating"] = variables["rating"]
+        return {"data": {"update_user_book": {"id": ubid}}}
+    if "user_books_by_pk" in query:
+        entry = state["user_books"].get(num(r"user_books_by_pk\(id:\s*(\d+)"))
+        if entry is None:
+            return {"data": {"user_books_by_pk": None}}
+        newest = sorted(entry["reads"], key=lambda r: r["id"], reverse=True)[:1]
+        return {"data": {"user_books_by_pk": {"user_book_reads": [
+            {"id": r["id"], "finished_at": r.get("finished_at")} for r in newest]}}}
+    if "user_books(" in query:
+        rows = []
+        for ubid, entry in state["user_books"].items():
+            rows.append({
+                "id": ubid, "book_id": entry["book_id"], "status_id": entry["status_id"],
+                "rating": entry.get("rating"), "edition_id": None,
+                "user_book_reads": [_hardcover_read(r) for r in sorted(entry["reads"], key=lambda r: r["id"])],
+                "book": {
+                    "id": entry["book_id"], "title": entry["title"], "subtitle": None,
+                    "description": None, "cached_image": None, "release_year": None,
+                    "contributions": [], "book_series": [],
+                    "editions": [{"id": entry["book_id"] + 1, "isbn_13": None, "isbn_10": None,
+                                  "pages": None, "publisher": None, "image": None}],
+                },
+            })
+        return {"data": {"user_books": rows}}
+    if re.search(r"\bme\s*\{", query):
+        return {"data": {"me": [{"id": state["me_id"], "username": "e2e-reader"}]}}
+    return {"errors": [{"message": "unrecognised operation"}]}
+
+
+def reset_hardcover(stub) -> None:
+    """Empty the Hardcover stub's state and its request log (the stub is session-scoped)."""
+    fresh = _hardcover_state()
+    stub["hardcover"].clear()
+    stub["hardcover"].update(fresh)
+    stub["requests"][:] = [r for r in stub["requests"] if r[0] != "/hardcover/graphql"]
+
+
 class _UpcStubHandler(http.server.BaseHTTPRequestHandler):
     """Answers the one endpoint `app/services/upcitemdb.py` calls; any other path (e.g. `/issn/...`) is a 404."""
 
@@ -216,6 +305,33 @@ class _UpcStubHandler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def do_POST(self):  # noqa: N802 — BaseHTTPRequestHandler's own spelling
+        """Hardcover's GraphQL endpoint, answered from `server.hardcover` (T8).
+
+        Only `/hardcover/graphql`; any other path is a 404. The operation is
+        recognised by name in the query text, most specific first. Each call
+        is logged as `("/hardcover/graphql", body)` for a test to filter by path.
+        """
+        parts = urlsplit(self.path)
+        length = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(length) if length else b""
+        if parts.path != "/hardcover/graphql":
+            status, payload = 404, {"code": "NOT_FOUND"}
+        else:
+            try:
+                body = json.loads(raw or b"{}")
+            except ValueError:
+                body = {}
+            self.server.requests.append(("/hardcover/graphql", body))
+            status, payload = 200, _hardcover_answer(
+                self.server.hardcover, str(body.get("query") or ""), body.get("variables") or {})
+        out = json.dumps(payload).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(out)))
+        self.end_headers()
+        self.wfile.write(out)
+
     def log_message(self, *args):
         """Drop the stdlib's per-request stderr chatter."""
 
@@ -230,18 +346,22 @@ def upc_stub():
     which is the property the scan tests pin (G31). Anything but /lookup is a
     404, so a wrong URL fails loudly instead of looking like a miss.
 
-    Yields {"url", "requests"}; `requests` is a list of (path, upc) a test can
+    Yields {"url", "requests", "hardcover"}; `hardcover` is the state of the
+    `/hardcover/graphql` stub (see `_hardcover_answer`; `reset_hardcover` clears it).
+    `requests` is a list of (path, upc) a test can
     assert against to prove the lookup actually went out. A MusicBrainz
     request's `upc` is the barcode read out of its `query` parameter.
     """
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _UpcStubHandler)
     server.requests = []
+    server.hardcover = _hardcover_state()
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
         yield {
             "url": f"http://127.0.0.1:{server.server_address[1]}",
             "requests": server.requests,
+            "hardcover": server.hardcover,
         }
     finally:
         server.shutdown()
@@ -329,6 +449,8 @@ def _boot_server(
         # this fixed block applies to every server, including prefix walks.
         "SHELF_CROSSREF_JOURNAL_URL": f"{upc_stub_url}/crossref/{{issn}}",
         "SHELF_AUDNEXUS_URL": f"{upc_stub_url}/audnexus",
+        # Hardcover's GraphQL endpoint: a saved token's pushes and syncs land on the stub.
+        "SHELF_HARDCOVER_URL": f"{upc_stub_url}/hardcover/graphql",
     })
     env.update(env_extra or {})
 

@@ -35,6 +35,9 @@ image you can share (see [Wrap-ups](#wrap-ups)). The page shows:
 the history on the [item page](items.md#whats-on-the-page). Imports from
 Goodreads / StoryGraph / Hardcover bring their dates with them, so the charts
 fill in retroactively.
+A Hardcover read that knows only the month it ended counts in that month and
+year; one that knows only the year counts in that year's totals and in no
+month.
 
 - **Re-reads count.** A book you finish twice in one year counts as two. A
   book you read again later counts in both years.

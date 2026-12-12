@@ -48,6 +48,23 @@ is a second attempt); only a projection write-back (`writing_back`) is
 exempt. `reconciled` exposes the read each item's reconcile closed or made,
 so `stamp_end` stamps that read and no other.
 
+**Hardcover's pull is a writer path too**, and the one that writes reads
+without a status change. `merge_remote_reads` brings an entry's reads in
+(the scheduled sync and Import library): fill, never overwrite. A read
+already linked by `hardcover_read_id` keeps its dates and only has missing
+ones filled (an open one, or a `dnf` one with no end, is made finished
+when its remote read finished); an
+unlinked read the remote read describes is adopted (same end date at the
+remote's precision, else an undated finish, else the open read); the rest
+are inserted, an unfinished read that is not current as a `dnf` read with no
+end. It never runs the status hook: the caller then writes the summary from
+`remote_projection` inside `writing_back`, so the summary projects one of the
+merged reads and the hook makes none. The push links the summary's read to
+the Hardcover read it wrote (`link_hardcover_read`), and a rebind forgets
+every link (`clear_hardcover_read_ids`). `idx_user_reads_hardcover` allows
+one read per Hardcover read id per user; every write of an id predicts it
+first.
+
 Every function here takes the caller's `db` and opens no connection of its
 own (G112). None takes the write lock: the funnel's `_personal_user` has
 already taken it through `live_user.require_live_user` (G18), and the
@@ -58,6 +75,7 @@ must not import `item_write` at module top, because `item_write` imports it.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -147,11 +165,14 @@ def _latest_closed_read(db, user_id: int, item_id: int):
 LOCAL_NOW = "datetime('now', 'localtime')"
 
 
-def _insert_read(db, user_id: int, item_id: int, started_at, ended_at, outcome) -> int:
+def _insert_read(db, user_id: int, item_id: int, started_at, ended_at, outcome,
+                 hardcover_read_id: int | None = None) -> int:
+    """Insert one read and return its id. `hardcover_read_id` is set only by
+    `merge_remote_reads`, after it has predicted `idx_user_reads_hardcover`."""
     return db.execute(
-        "INSERT INTO user_reads (user_id, item_id, started_at, ended_at, outcome, created_at) "
-        f"VALUES (?, ?, ?, ?, ?, {LOCAL_NOW}) RETURNING id",
-        (user_id, item_id, started_at, ended_at, outcome),
+        "INSERT INTO user_reads (user_id, item_id, started_at, ended_at, outcome, "
+        f"hardcover_read_id, created_at) VALUES (?, ?, ?, ?, ?, ?, {LOCAL_NOW}) RETURNING id",
+        (user_id, item_id, started_at, ended_at, outcome, hardcover_read_id),
     ).fetchone()[0]
 
 
@@ -347,6 +368,15 @@ def has_open_read(db, user_id: int | None, item_id: int) -> bool:
     """Whether the user has an open read of the item. Physical, through
     `_open_reads`, for the reason given there; False with no user."""
     return user_id is not None and bool(_open_reads(db, user_id, item_id))
+
+
+def start_after_end(start: str | None, end: str | None) -> bool:
+    """Whether `start` falls after `end`, compared at the coarser precision:
+    a start in the month a read ended is not after it. False when either is empty."""
+    if not start or not end:
+        return False
+    n = min(len(start), len(end))
+    return start[:n] > end[:n]
 
 
 def stamped_dates(old_status: str | None, open_read: bool, new_status: str | None,
@@ -751,3 +781,290 @@ def projected_summary(db, user_id: int, item_id: int) -> dict | None:
         return {"reading_status": "read", "date_started": read["started_at"],
                 "date_finished": read["ended_at"]}
     return {"reading_status": "dnf", "date_started": read["started_at"]}
+
+
+# --- Hardcover's reads (Hardcover sync v2) -----------------------------------
+#
+# The pull (the scheduled sync and Import library) brings an entry's reads in
+# through `merge_remote_reads`; the push links the summary's read to the
+# Hardcover read it wrote (`summary_read_link`, `link_hardcover_read`); a
+# rebind forgets every link (`clear_hardcover_read_ids`). Like the rest of
+# the module, each keys on an explicit user over the physical table, opens no
+# connection, takes no lock and logs nothing: the caller holds `BEGIN
+# IMMEDIATE` and has checked `hardcover.ids_still_bound` (G18). The merge is
+# not a status write and never runs the status hook (G217); the caller writes
+# the summary afterwards, inside `writing_back`, from `remote_projection`.
+
+_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+#: Hardcover's `finished_at_precision` -> how many characters of the day to
+#: keep: 2 is a month (`YYYY-MM`), 3 a year (`YYYY`). 1, None and anything
+#: unknown keep the day.
+_PRECISION_LENGTH = {2: 7, 3: 4}
+
+
+def remote_date(value, precision=None) -> str | None:
+    """Hardcover's `date` (`YYYY-MM-DD`) at its precision, or None when
+    `value` is not a string that is exactly a day. A timestamp is refused,
+    not cut: only a day says which day."""
+    if not isinstance(value, str) or not _DAY.fullmatch(value):
+        return None
+    if isinstance(precision, bool):
+        precision = None
+    return value[: _PRECISION_LENGTH.get(precision, 10)]
+
+
+def _read_holding(db, user_id: int, hardcover_read_id: int):
+    """The user's read that holds `hardcover_read_id`, on any item and in any
+    household, or None. Physical, because it predicts
+    `idx_user_reads_hardcover`, which a trashed item's read still holds (G107)."""
+    return db.execute(
+        "SELECT id, item_id, started_at, ended_at, outcome FROM user_reads "
+        "WHERE user_id = ? AND hardcover_read_id = ?",
+        (user_id, hardcover_read_id),
+    ).fetchone()
+
+
+def _unlinked_reads(db, user_id: int, item_id: int) -> list:
+    """The user's reads of the item that no Hardcover read is linked to,
+    lowest id first: the candidates a remote read may adopt."""
+    return db.execute(
+        "SELECT id, started_at, ended_at, outcome FROM user_reads "
+        "WHERE user_id = ? AND item_id = ? AND hardcover_read_id IS NULL ORDER BY id",
+        (user_id, item_id),
+    ).fetchall()
+
+
+def _remote_reads(remote) -> list[dict]:
+    """The remote reads that carry an int id, as `{id, started, ended}` with
+    Shelf's dates, in Hardcover id order, each id once. The start is a day;
+    only the finish has a precision."""
+    reads, seen = [], set()
+    for entry in remote or ():
+        hc_id = entry.get("id") if isinstance(entry, Mapping) else None
+        if not isinstance(hc_id, int) or isinstance(hc_id, bool) or hc_id in seen:
+            continue
+        seen.add(hc_id)
+        reads.append({
+            "id": hc_id,
+            "started": remote_date(entry.get("started_at")),
+            "ended": remote_date(entry.get("finished_at"), entry.get("precision")),
+        })
+    return sorted(reads, key=lambda r: r["id"])
+
+
+def _fill(db, read, remote: dict, **extra) -> bool:
+    """Fill `read`'s missing start (and, for a `finished` read or one `extra`
+    closes as finished, its missing end) from `remote`, and set `extra`.
+    Never replaces a date. Returns whether it wrote."""
+    columns = dict(extra)
+    if read["started_at"] is None and remote["started"] is not None:
+        columns["started_at"] = remote["started"]
+    outcome = extra.get("outcome", read["outcome"])
+    if outcome == "finished" and read["ended_at"] is None and remote["ended"] is not None:
+        columns["ended_at"] = remote["ended"]
+    if columns:
+        _set_read(db, read["id"], **columns)
+    return bool(columns)
+
+
+def merge_remote_reads(db, user_id: int, item_id: int, remote, *, status: str | None) -> bool:
+    """Bring one Hardcover entry's reads into the user's reads of the item.
+    Fill, never overwrite (design § 4). Returns whether it wrote anything.
+
+    `remote` is a list of `{"id", "started_at", "finished_at", "precision"}`
+    dicts; a read whose id is not an int is skipped. `status` is the pull's
+    **target** status, resolved by the caller before the merge, not
+    Hardcover's raw one: an open read is adopted or made only when it is
+    `reading` or `paused`. A remote read is *finished* when it has a finish
+    date. Each remote read becomes at most one Shelf read and each Shelf read
+    takes at most one remote read; among several candidates the lowest id wins.
+
+    - **Linked** (a read of this user holds its id): keeps every date it has;
+      a missing start, or a `finished` read's missing end, is filled; an open
+      linked read, or a linked `dnf` read with no end, whose remote read has
+      finished becomes `finished` with the remote end (codex-B1). A `dnf`
+      read with an end keeps it. Nothing is reopened. An id held by a read of another
+      item is left there, and the remote read is skipped.
+    - **Adopted**, in four passes (plan R2, R3): each finished remote read by
+      a closed `finished` read with the same end at the remote's precision,
+      days before months before years (id order within one); then the
+      newest unmatched finished remote reads by closed `finished`
+      reads with no end; then the user's open read, by the remote's latest
+      read when that is unfinished and `status` is open, or by its latest
+      finished read under `read` (closed `finished` with its end) or latest
+      unfinished read under `dnf` (closed `dnf`, no end, G211). Adoption
+      stores the id and fills a missing date, never a present one.
+    - **Inserted**, the rest, in id order: finished -> a closed `finished`
+      read with both dates; the latest remote read, unfinished, under an open
+      `status` -> the open read when the user has none; any other unfinished
+      read -> a closed `dnf` read with no end date (Hardcover gives no stop day).
+
+    Re-checks the user first (G209), so a reader deleted since the caller
+    began answers `UserGone` before anything is written.
+    """
+    live_user.require_live_user(db, user_id)
+    reads = _remote_reads(remote)
+    wrote = False
+    # The index prediction (G107): an id no read of this user holds now is
+    # pending, and each pending id is stored at most once below (the ids are
+    # distinct), so no store can collide with `idx_user_reads_hardcover`.
+    pending: list[dict] = []
+    for r in reads:
+        holder = _read_holding(db, user_id, r["id"])
+        if holder is None:
+            pending.append(r)
+            continue
+        if holder["item_id"] != item_id:
+            continue
+        # A remote finish advances an open read, and a `dnf` read with no
+        # end: the shape Pass 4 gives an unfinished remote read that was not
+        # current (codex-B1). Its present start is kept. A `dnf` read with
+        # an end is the reader's stop day and is never overwritten.
+        if r["ended"] is not None and (
+                holder["outcome"] is None
+                or (holder["outcome"] == "dnf" and holder["ended_at"] is None)):
+            wrote |= _fill(db, holder, r, outcome="finished")
+        else:
+            wrote |= _fill(db, holder, r)
+
+    def adopt(read, r, **extra) -> None:
+        nonlocal wrote
+        _fill(db, read, r, hardcover_read_id=r["id"], **extra)
+        pending.remove(r)
+        wrote = True
+
+    # Pass 1: a finished read by its end date, at the remote's precision.
+    # Most precise first (days, then months, then years; id order within
+    # one), so a month cannot take the local day an exact-day read needed
+    # and leave that day to be inserted as an extra finish. Adoption never
+    # changes a candidate's present end, so the candidates are read once.
+    dated = [s for s in _unlinked_reads(db, user_id, item_id)
+             if s["outcome"] == "finished" and s["ended_at"] is not None]
+    for r in sorted((r for r in pending if r["ended"] is not None),
+                    key=lambda r: (-len(r["ended"]), r["id"])):
+        match = next((s for s in dated if s["ended_at"][: len(r["ended"])] == r["ended"]), None)
+        if match is not None:
+            dated.remove(match)
+            adopt(match, r)
+    # Pass 2: an undated finished read, by the newest unmatched finish.
+    for r in [r for r in reversed(pending) if r["ended"] is not None]:
+        match = next((s for s in _unlinked_reads(db, user_id, item_id)
+                      if s["outcome"] == "finished" and s["ended_at"] is None), None)
+        if match is None:
+            break
+        adopt(match, r)
+    # Pass 3: the open read (R3).
+    open_read = next((s for s in _unlinked_reads(db, user_id, item_id)
+                      if s["outcome"] is None), None)
+    if open_read is not None and reads:
+        if status in OPEN_STATUSES:
+            r = reads[-1] if reads[-1]["ended"] is None else None
+            extra = {}
+        elif status in CLOSED_OUTCOMES:
+            finished = status == "read"
+            r = next((r for r in reversed(reads) if (r["ended"] is not None) == finished), None)
+            extra = {"outcome": CLOSED_OUTCOMES[status]}
+        else:
+            r = None
+        if r is not None and r in pending:
+            adopt(open_read, r, **extra)
+    # Pass 4: insert the rest.
+    for r in list(pending):
+        if r["ended"] is not None:
+            _insert_read(db, user_id, item_id, r["started"], r["ended"], "finished", r["id"])
+        elif (r is reads[-1] and status in OPEN_STATUSES
+              and not _open_reads(db, user_id, item_id)):
+            _insert_read(db, user_id, item_id, r["started"], None, None, r["id"])
+        else:
+            _insert_read(db, user_id, item_id, r["started"], None, "dnf", r["id"])
+        wrote = True
+    return wrote
+
+
+def _fits(read, status: str) -> bool:
+    """Whether `read` can be the summary's read under `status`: open for
+    `reading`/`paused`, `finished` for `read`, `dnf` for `dnf`."""
+    if status in OPEN_STATUSES:
+        return read["outcome"] is None
+    return read["outcome"] == CLOSED_OUTCOMES.get(status)
+
+
+def remote_projection(db, user_id: int, item_id: int, status: str | None) -> dict | None:
+    """The summary write that makes `status` the projection of the user's
+    latest read that fits it (plan R4), for the pull after a merge.
+
+    The latest read *that fits*, not the latest read overall: an undated
+    `dnf` read made today sorts ahead of an older dated finish under
+    `LATEST_ORDER`, and a `read` target must then project the finish, or the
+    caller's status write would make a second finished read. The summary may
+    then describe an older read, which the invariant allows.
+
+    None when `status` is not a projecting one (`want_to_read`, none), when
+    no read fits it, or when the summary already is that projection. A `dnf`
+    projection names no `date_finished` (G211). The caller writes the result
+    inside `writing_back`; on None it runs its status write as before.
+
+    None too when `status` is closed (`read`, `dnf`) and the user still has
+    an open read that the merge did not close: a re-read in progress in Shelf
+    beside an old Hardcover finish. Written back, the summary would say `read`
+    beside an open read, which the invariant forbids. The caller's status
+    write then runs, and its hook closes the open read, as before this plan.
+    """
+    if status not in PROJECTING:
+        return None
+    if status in CLOSED_OUTCOMES and _open_reads(db, user_id, item_id):
+        return None
+    read = next((r for r in _reads_newest_first(db, user_id, item_id) if _fits(r, status)), None)
+    if read is None:
+        return None
+    summary = _summary(db, user_id, item_id)
+    if summary[0] == status and _projects(read, summary):
+        return None
+    if status == "dnf":
+        return {"reading_status": "dnf", "date_started": read["started_at"]}
+    return {"reading_status": status, "date_started": read["started_at"],
+            "date_finished": read["ended_at"] if status == "read" else None}
+
+
+def summary_read_link(db, user_id: int, item_id: int) -> dict | None:
+    """The summary's read (`_summary_read`) as `{"id", "started_at",
+    "ended_at", "hardcover_read_id"}`, or None when no read projects the
+    summary. For the push, which sends the finish onto that read's
+    Hardcover read."""
+    read = _summary_read(db, user_id, item_id, _summary(db, user_id, item_id))
+    if read is None:
+        return None
+    linked = db.execute(
+        "SELECT hardcover_read_id FROM user_reads WHERE id = ? AND user_id = ?",
+        (read["id"], user_id),
+    ).fetchone()
+    return {"id": read["id"], "started_at": read["started_at"], "ended_at": read["ended_at"],
+            "hardcover_read_id": linked["hardcover_read_id"]}
+
+
+def link_hardcover_read(db, user_id: int, read_id: int, hardcover_read_id: int) -> bool:
+    """Link the user's read `read_id` to `hardcover_read_id`. Writes only
+    when that read is the user's and unlinked, and no read of the user
+    already holds the id (`idx_user_reads_hardcover`, G107). Returns whether
+    it wrote. The caller has checked `ids_still_bound` under the lock."""
+    if not isinstance(hardcover_read_id, int) or isinstance(hardcover_read_id, bool):
+        return False
+    if _read_holding(db, user_id, hardcover_read_id) is not None:
+        return False
+    return db.execute(
+        "UPDATE user_reads SET hardcover_read_id = ? "
+        "WHERE id = ? AND user_id = ? AND hardcover_read_id IS NULL",
+        (hardcover_read_id, read_id, user_id),
+    ).rowcount > 0
+
+
+def clear_hardcover_read_ids(db, user_id: int) -> int:
+    """Forget every Hardcover read link of the user, in every household: a
+    rebind to another account (`item_write.clear_hardcover_user_book_ids`)
+    makes them name another account's reads. Returns the rows cleared."""
+    return db.execute(
+        "UPDATE user_reads SET hardcover_read_id = NULL "
+        "WHERE user_id = ? AND hardcover_read_id IS NOT NULL",
+        (user_id,),
+    ).rowcount

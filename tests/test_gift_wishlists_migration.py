@@ -43,13 +43,8 @@ def _bootstrap_sql_before_112():
         flags=re.S,
     )
     assert hits == 1
-    # An index left behind would raise `no such table` on the fixture.
-    sql, hits = re.subn(
-        rf"CREATE (?:UNIQUE )?INDEX IF NOT EXISTS idx_{_TABLE}_\w+ ON {_TABLE}\b[^;]*;\n",
-        "",
-        sql,
-    )
-    assert hits == 1
+    # Its indexes are created above the cutoff, so `bootstrap_sql_before`
+    # has already dropped them (codex-M2); the check below proves it.
     # The comment above the CREATE names the view, so test the statements.
     assert not re.search(rf"(?:EXISTS|ON) {_TABLE}\b", sql)
     assert "can_see_wishlist" not in sql

@@ -16,6 +16,7 @@ rather than `from ... import resolve_missing_cover`. Tests patch these by
 attribute, and a from-import binds a copy that patching cannot reach.
 """
 
+import asyncio
 import json
 import logging
 import sqlite3
@@ -25,7 +26,7 @@ import httpx
 from fastapi import Request
 
 from app import household, i18n
-from app.config import HTTP_TIMEOUT, MEDIA_TYPES
+from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT, MEDIA_TYPES
 from app.database import get_db, get_setting
 from app.services import audnexus, covers, detect, googlebooks, hardcover, national, openlibrary, provider_result
 from app.services import cover_queue
@@ -296,6 +297,21 @@ async def resolve_missing_cover(
                 update_item_fields(db, item_id, {"cover_edition_isbn": edition["edition_isbn"],
                                                  "cover_edition_language": edition["edition_language"]})
     return cover_path
+
+def schedule_hardcover_push(item, *, rating_changed: bool = False) -> None:
+    """Fire-and-forget: push the reader's state for `item` to their Hardcover account.
+
+    `item` is the reader's own `items_live` row, read after the write, never a
+    barcode match (whose `hardcover_user_book_id` is the physical row's).
+    Only a linked book-family item is pushed; a retyped disc or game keeps its
+    IDs and stays in Shelf. Call it after the caller's `with get_db()` block
+    has closed, from a running event loop. The task inherits the request's
+    household and user scope (`asyncio.create_task` copies context).
+    """
+    if item is None or not item["hardcover_user_book_id"] or item["media_type"] not in BOOK_MEDIA_TYPES:
+        return
+    asyncio.create_task(hardcover.push_reading_state(item["id"], rating_changed=rating_changed))
+
 
 async def _enrich_import_covers(item_ids: list[int]) -> None:
     """Background task: hand off freshly imported items to the cover queue.

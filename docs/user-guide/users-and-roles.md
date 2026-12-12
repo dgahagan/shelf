@@ -221,7 +221,8 @@ belongs to a library.
   you can still save a token for later. You can switch to another Hardcover
   account by saving its token. The first time you push, import or export, or
   change the status of a linked book, under the new account, Shelf drops your
-  links to the old account's library, in every library you belong to. On your
+  links to the old account's library and to its reads, in every library you
+  belong to. On your
   next push or export, Shelf finds each book in the new account's library and
   links it again, so no book is added twice. See
   [Integrations → Hardcover](integrations.md#hardcover).

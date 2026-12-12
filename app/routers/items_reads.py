@@ -40,13 +40,21 @@ def _refusal(message: str, status_code: int) -> HTMLResponse:
     return resp
 
 
-def _dates(started: str, ended: str) -> tuple[str | None, str | None, str | None]:
+def _dates(started: str, ended: str, stored: tuple[str | None, str | None] = (None, None)
+           ) -> tuple[str | None, str | None, str | None]:
     """`(started, ended, error)`: each date `YYYY-MM-DD` or empty (None), and
-    a start no later than the end. `error` is the reader's sentence, or None."""
+    a start no later than the end. `error` is the reader's sentence, or None.
+
+    `stored` is the read's own `(started_at, ended_at)`. A value equal to the
+    stored one passes unchanged, so a month- or year-precise date that came
+    from Hardcover survives saving the other date (codex-R3)."""
     values = []
-    for raw in (started.strip(), ended.strip()):
+    for raw, kept in zip((started.strip(), ended.strip()), stored):
         if not raw:
             values.append(None)
+            continue
+        if kept and raw == kept:
+            values.append(raw)
             continue
         try:
             if not _DATE.fullmatch(raw):
@@ -56,7 +64,7 @@ def _dates(started: str, ended: str) -> tuple[str | None, str | None, str | None
             return None, None, i18n.gettext("Enter dates as YYYY-MM-DD")
         values.append(raw)
     start, end = values
-    if start and end and start > end:
+    if reading.start_after_end(start, end):
         return None, None, i18n.gettext("The start date is after the end date")
     return start, end, None
 
@@ -142,7 +150,9 @@ async def edit_read(request: Request, item_id: RowId, read_id: RowId,
             db.rollback()
             return _refusal(i18n.gettext("Not found"), 404)
         user_id = household.scope_user(db)
-        start, end, error = _dates(started, ended)
+        own = db.execute("SELECT started_at, ended_at FROM user_reads_live WHERE id = ? AND item_id = ?",
+                         (read_id, item_id)).fetchone()
+        start, end, error = _dates(started, ended, (own["started_at"], own["ended_at"]) if own else (None, None))
         before = None
         if not error:
             before = reading.latest(db, user_id, item_id)

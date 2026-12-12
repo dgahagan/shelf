@@ -9,6 +9,7 @@ to `/`.
 import sqlite3
 
 import pytest
+from playwright.sync_api import expect
 
 from tests.e2e.conftest import assert_page_clean, assert_page_quiet
 
@@ -71,3 +72,33 @@ def test_an_import_that_ends_session_ended_lands_on_sign_in(live_server, authed_
 
 def test_an_export_that_ends_session_ended_lands_on_sign_in(live_server, authed_page, setup_admin):
     _run(live_server, authed_page, setup_admin, "export", "hc-export")
+
+
+def test_clearing_every_status_disables_import(live_server, authed_page, setup_admin):
+    page = authed_page
+    _drop_personal_token(live_server, setup_admin["username"])
+    try:
+        page.goto(f"{live_server['url']}/account")
+        section = page.get_by_test_id("account-section-hardcover")
+        section.get_by_test_id("account-hardcover-token").fill("e2e-personal-token")
+        with page.expect_response("**/api/account/hardcover") as saved:
+            section.get_by_test_id("account-hardcover-save").click()
+        assert saved.value.status == 200
+        page.goto(f"{live_server['url']}/account")  # hcPersonal is read at load
+
+        panel = page.get_by_test_id("hc-import")
+        button = panel.get_by_role("button").first
+        line = panel.get_by_test_id("hc-import-choose")
+        boxes = panel.locator("input[type=checkbox]")
+        expect(button).to_be_enabled()
+        expect(line).to_be_hidden()
+        for i in range(5):
+            boxes.nth(i).uncheck()
+        expect(button).to_be_disabled()
+        expect(line).to_be_visible()
+        boxes.nth(2).check()
+        expect(button).to_be_enabled()
+        expect(line).to_be_hidden()
+        assert_page_clean(page)
+    finally:
+        _drop_personal_token(live_server, setup_admin["username"])

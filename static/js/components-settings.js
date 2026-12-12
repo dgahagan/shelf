@@ -303,6 +303,12 @@ document.addEventListener('alpine:init', function () {
             // Flat (not hcStatuses[n]) properties: the Alpine CSP build cannot
             // evaluate the bracketed assignment x-model would need.
             hcFilter1: true, hcFilter2: true, hcFilter3: true, hcFilter4: true, hcFilter5: true,
+            // One derived selection drives the button and the start handler.
+            get hcSelection() {
+                var flags = { 1: this.hcFilter1, 2: this.hcFilter2, 3: this.hcFilter3, 4: this.hcFilter4, 5: this.hcFilter5 };
+                return Object.entries(flags).filter(e => e[1]).map(e => e[0]).join(',');
+            },
+            get hcNoStatus() { return this.hcSelection === ''; },
             exporting: false, exportResult: false,
             exportCurrent: 0, exportTotal: 0, exportLastTitle: '',
             exportLog: [], showExportLog: false,
@@ -358,12 +364,11 @@ document.addEventListener('alpine:init', function () {
             },
             startImport() {
                 if (!this.hcPersonal) return;
+                if (this.hcNoStatus) return;
                 this.importing = true; this.importResult = false;
                 this.importCurrent = 0; this.importTotal = 0;
                 this.importLastTitle = ''; this.importLog = []; this.showImportLog = false;
-                var flags = { 1: this.hcFilter1, 2: this.hcFilter2, 3: this.hcFilter3, 4: this.hcFilter4, 5: this.hcFilter5 };
-                var sel = Object.entries(flags).filter(e => e[1]).map(e => e[0]).join(',');
-                var url = shelfUrl('/api/hardcover/import/stream?statuses=' + sel + '&overwrite=' + this.importOverwrite);
+                var url = shelfUrl('/api/hardcover/import/stream?statuses=' + this.hcSelection + '&overwrite=' + this.importOverwrite);
                 var self = this;
                 var es = new EventSource(url);
                 es.onmessage = function (e) {

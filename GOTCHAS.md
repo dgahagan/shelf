@@ -1696,6 +1696,12 @@ python -m pytest tests/test_items.py -k round_trip -q   # must FAIL; then revert
   series title.
 - **Status:** documented — judgement, not mechanisable, but the Verify above
   makes it checkable.
+- **A form-scraping regex is an attribute-order contract (Hardcover sync v2,
+  `03525f32`, 2026-12-11).** `tests/test_items.py::_rendered_form` needs
+  `type`, `id` and `name` in a fixed order; an attribute inserted after
+  `type` (`inputmode`) made the field silently drop out of the G36 post.
+  Add a new attribute after `value`/`placeholder`, and re-run a round-trip
+  pin to see the field is still posted.
 
 ## G37 — When patching a symbol the code imports *inside* a function
 
@@ -2642,6 +2648,14 @@ grep -n "^async def\|^def " app/services/tmdb.py app/services/igdb.py
 - **Status:** documented — a lint candidate: "a `MagicMock`/`AsyncMock`
   assigned over a module attribute whose target is a sync `def`" is
   mechanically checkable, though it needs to resolve the patched symbol.
+- **The same trap one level in: a bare `AsyncMock()` standing in for one
+  async call whose result the code reads as a dict** (`result.get("ok")`)
+  returns an async child, so `.get` makes a coroutine nobody awaits — a
+  `RuntimeWarning` and a truthy non-answer that takes the success branch.
+  Give it the reply: `AsyncMock(return_value={"ok": True})`. Evidence:
+  `tests/test_status_hardcover_boundary.py::_push_as`, fixed in `03525f32`
+  (2026-12-11); the unit run's warning count went 10 → 12 → 10. Verify:
+  `python -m pytest tests/test_status_hardcover_boundary.py -q -W error::RuntimeWarning`.
 
 ## G57 — When adding automatic detection over a field the user can also set by hand
 
@@ -5543,6 +5557,17 @@ print('OK')"
   `tests/test_share_links_migration.py::_bootstrap_sql_before_109`).
 - **Status:** documented. Not a lint candidate — which cutoff a fixture is
   claiming to represent is intent, not a grep.
+- **A fresh boot replays the numbered entries; it does not skip an ALTER as
+  benign (Hardcover sync v2 T1, `99f5536e`, 2026-12-11).** For a table a
+  numbered entry creates (`user_reads`, entry 115), a fresh database runs
+  `SCHEMA`, then `_backfill_versions` replays every entry in order, so a
+  later `ALTER … ADD COLUMN` succeeds against entry 115's table and the
+  `MIGRATION_TABLES` copy is an `IF NOT EXISTS` no-op. The copy still has
+  to carry the column (schema parity, current-copy fixtures). An **index**
+  on the new column also lives in `MIGRATION_TABLES`, and
+  `bootstrap_sql_before(n)` drops a later index line that names a column it
+  stripped (plan-review codex R5); an index on columns the cutoff already
+  has is kept, or the pre-115 fixture loses 116-118.
 
 ## G110 — A delegated task's explanatory prose can invent a fact the gate cannot see
 
@@ -8184,6 +8209,24 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   2026-12-11; fixed in `231179f5` and `20d11b75`).
 - **Verify:** `python -m pytest tests/test_wrapup_closer_look.py -k menu_reaches_back -q`
 - **Status:** documented.
+
+## G230 — When a stored date may be shorter than a day (`YYYY-MM`, `YYYY`)
+
+- **Rule:** never render it in `<input type="date">`. A browser shows a
+  month-only value there as empty and posts `""`, and the route turns `""`
+  into None, so saving any other field erases the date. Render a text input
+  carrying the stored value (`inputmode="numeric"`) whenever the value is not
+  a full day, and let the route accept a value equal to the stored one
+  unchanged. Compare a start with an end at the coarser of their precisions.
+- **Why:** Hardcover reads arrive month- or year-precise
+  (`finished_at_precision` 2/3) and are stored truncated, so the item edit
+  form and the read editor both met such values for the first time.
+- **Evidence:** Hardcover sync v2 plan-review R7 and codex-R3, built in
+  `03525f32` (2026-12-11): `item_edit.html`'s two date fields,
+  `fragments/reading_status.html`'s read editor, `items_reads._dates`.
+- **Verify:** `python -m pytest tests/test_hardcover_push_callers.py -q -k "month_precise"`
+- **Status:** documented. Lint candidate: a `type="date"` input whose value
+  comes from a column some importer fills with a partial date.
 
 ## Graveyard
 

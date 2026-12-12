@@ -32,6 +32,7 @@ Set these in your `.env` file next to `docker-compose.yml`, or with `-e` on
 | `SHELF_DISABLE_RATE_LIMIT` | *(unset)* | Turns off rate limiting — the per-IP limit, the sign-in limit and the per-token limit on `/api/v1`. For tests and local development only |
 | `SHELF_DISABLE_PRICE_ALERTS` | *(unset)* | Stops the nightly wishlist price-alert check from starting, so it never calls ISBNdb. For tests only — the test suite sets it; leave it unset in production |
 | `SHELF_DISABLE_RELEASE_RADAR` | *(unset)* | Stops the daily release-radar check from starting, so it never calls Hardcover. For tests only — the test suite sets it; leave it unset in production |
+| `SHELF_HARDCOVER_URL` | *(unset)* | Overrides the Hardcover GraphQL endpoint. For the test suite only — every E2E server points it at a local stub. Leave it unset in production; Hardcover's own endpoint is used and paced when it is |
 | `SHELF_UPC_LOOKUP_URL` | *(unset)* | Overrides the UPC Item DB lookup endpoint. For the test suite only — the E2E gate points it at a local stub. Leave it unset in production; the trial endpoint is used and paced when it is |
 | `SHELF_MUSICBRAINZ_URL` | *(unset)* | Overrides the MusicBrainz API root. For the test suite only — every E2E server points it at a local stub. Leave it unset in production; the public service is used and paced when it is |
 | `SHELF_TMDB_URL` | *(unset)* | Overrides the TMDb API root. For the test suite only — every E2E server points it at a local stub. Leave it unset in production; the public service is used and paced when it is |
