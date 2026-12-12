@@ -105,11 +105,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.127.2](https://github.com/dgahagan/shelf/releases/tag/v0.127.2) | **Shelf says so when a change gets no reply.** A dropped connection now shows a message asking you to reload and check, and a second Move up or Move down on Up Next can no longer move a book two places. |
 | [0.127.1](https://github.com/dgahagan/shelf/releases/tag/v0.127.1) | **A CSV row that fails leaves nothing behind.** No restore, location, tag or copy from a failed row, and a corrected copy later in the file imports. A page count or year Shelf cannot read is listed, not erased. |
 | [0.127.0](https://github.com/dgahagan/shelf/releases/tag/v0.127.0) | **61 languages for a book.** Catalan, Irish, Occitan and many more, with Traditional and Simplified Chinese as separate choices, named in your own language. Settings' search language keeps its own short list. |
 | [0.126.0](https://github.com/dgahagan/shelf/releases/tag/v0.126.0) | **Two-way Hardcover sync.** Your rating and finish date go to Hardcover, and your Hardcover reads come into each book's history with their dates. Coming in fills only what Shelf lacks. |
 | [0.125.0](https://github.com/dgahagan/shelf/releases/tag/v0.125.0) | **A closer look in your wrap-up.** Your goal, re-reads, stopped reads, top rated, longest and shortest books, books per month and journal, for a month or a year. Only you see it, and it is never in the image you share. |
-| [0.124.0](https://github.com/dgahagan/shelf/releases/tag/v0.124.0) | **An Up Next list, in your own order.** Add an item from its page, arrange the list by mouse, touch or keyboard, and see it on Home. An item leaves the list when you start, finish or stop it. The old strip is now **Want to read, watch or play**. |
 ---
 
 ## Suggesting something

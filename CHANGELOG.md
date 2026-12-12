@@ -6,6 +6,20 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.127.3] - 2026-12-12
+
+In Simplified Chinese, a phrase with a count that had no translation yet showed
+the English singular for every number: "412 page", "3 entry". Now it shows
+correct English until a translator fills it in.
+
+### Fixed
+
+- **An untranslated phrase with a count reads as correct English.** Shelf used
+  the English singular for every number when a language has only one plural
+  form, as Simplified Chinese does. It now uses the English singular for one and
+  the plural for any other number. German and Italian already read correctly
+  and are unchanged. Once a translator adds the phrase, the translation shows.
+
 ## [0.127.2] - 2026-12-12
 
 When the connection dropped after Shelf had saved a change, the page stayed as
@@ -8464,6 +8478,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.127.3]: https://github.com/dgahagan/shelf/releases/tag/v0.127.3
 [0.127.2]: https://github.com/dgahagan/shelf/releases/tag/v0.127.2
 [0.127.1]: https://github.com/dgahagan/shelf/releases/tag/v0.127.1
 [0.127.0]: https://github.com/dgahagan/shelf/releases/tag/v0.127.0
