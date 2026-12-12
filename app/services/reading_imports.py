@@ -57,7 +57,7 @@ from app.services import rating as rating_svc
 from app.services import series_number
 from app.services import tags as tags_svc
 from app.services import upc as upc_svc
-from app.services.national import SEARCH_LANGS
+from app.services.national import BOOK_LANGS, canonical_book_lang
 
 GOODREADS = "goodreads"
 STORYGRAPH = "storygraph"
@@ -272,7 +272,7 @@ def normalize_storygraph(row: dict) -> dict:
     }
 
 
-_LANG_BY_NAME = {name.casefold(): code for code, name in SEARCH_LANGS.items()}
+_LANG_BY_NAME = {name.casefold(): code for code, name in BOOK_LANGS.items()}
 
 
 def _generic_series_number(row: dict) -> tuple[float | None, str | None]:
@@ -301,7 +301,12 @@ def _generic_language(row: dict) -> str | None:
     raw = (row.get("language") or "").strip()
     if not raw:
         return None
-    return _LANG_BY_NAME.get(raw.casefold()) or bib_normalize.to_iso639_1(raw) or raw.lower()
+    return (
+        canonical_book_lang(raw)
+        or _LANG_BY_NAME.get(raw.casefold())
+        or bib_normalize.to_iso639_1(raw)
+        or raw.lower()
+    )
 
 
 def normalize_generic(row: dict) -> dict:

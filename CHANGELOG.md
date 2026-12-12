@@ -6,6 +6,44 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.127.0] - 2026-12-11
+
+A book's Language could only be one of 16 languages. That was the same short
+list Settings uses for its search language. A library of Catalan, Irish or
+Occitan books had to use tags instead. A Chinese book could not say whether
+it was printed in Traditional or Simplified characters, and the Browse filter
+could not tell them apart. Thanks to [@wesnic1998](https://github.com/wesnic1998)
+([#291](https://github.com/dgahagan/shelf/issues/291)) and
+[@undecV](https://github.com/undecV)
+([#169](https://github.com/dgahagan/shelf/issues/169)) for asking.
+
+### Added
+
+- **61 languages for a book**, on its edit page, on manual add and in
+  Browse's **Set language**. The new ones include Catalan, Irish, Occitan,
+  Basque, Galician, Welsh, Finnish, Greek, Arabic, Hebrew, Hindi, Turkish,
+  Ukrainian and Vietnamese.
+- **Chinese (Traditional) and Chinese (Simplified)** are two separate choices.
+  Plain **Chinese** stays, for a book whose script is not recorded. The Browse
+  filter lists all three separately.
+- **Language names in your own language.** The list is sorted by name in the
+  language Shelf is shown in. The German, Italian and Chinese names come from
+  the Unicode locale data, and a translator's own choice always wins.
+
+### Changed
+
+- **The item page and the list view show a book's language by name**, in your
+  language, where they showed English or a raw code before.
+- **A CSV import keeps a book's script.** `zh-Hant`, `zh-hant` or
+  `Chinese (Traditional)` import as Traditional Chinese, so an export and
+  re-import loses nothing. An English name from the list imports too.
+- **Irish and Occitan records from national libraries** are stored as `ga`
+  and `oc`, like every other language.
+
+The search language in Settings keeps its own list of 16, so title searches
+work as before. Nothing in your library is rewritten. A book already marked
+Chinese stays plain Chinese until you choose its script.
+
 ## [0.126.0] - 2026-12-11
 
 Hardcover sync used to go one way for most of what you record. A status went
@@ -8369,6 +8407,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.127.0]: https://github.com/dgahagan/shelf/releases/tag/v0.127.0
 [0.126.0]: https://github.com/dgahagan/shelf/releases/tag/v0.126.0
 [0.125.0]: https://github.com/dgahagan/shelf/releases/tag/v0.125.0
 [0.124.0]: https://github.com/dgahagan/shelf/releases/tag/v0.124.0

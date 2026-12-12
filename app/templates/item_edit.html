@@ -137,10 +137,10 @@
                 <select id="language" name="language"
                         class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
                     <option value="">{{ _('Unknown') }}</option>
-                    {% for code, label in search_langs.items() %}
-                    <option value="{{ code }}" {% if item.language == code %}selected{% endif %}>{{ _(label) }}</option>
+                    {% for code, name in book_lang_options() %}
+                    <option value="{{ code }}" {% if item.language == code %}selected{% endif %}>{{ name }}</option>
                     {% endfor %}
-                    {% if item.language and item.language not in search_langs %}
+                    {% if item.language and item.language not in book_langs %}
                     <option value="{{ item.language }}" selected>{{ item.language }}</option>
                     {% endif %}
                 </select>

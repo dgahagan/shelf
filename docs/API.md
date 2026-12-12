@@ -77,7 +77,7 @@ parameters with the same names, plus `sort`, `page` and `per_page`.
 | `lent_out` | `1` for items lent out now |
 | `tag` | One tag name |
 | `author_filter` | One author id |
-| `language` | A language code |
+| `language` | A stored language code, matched exactly: usually two letters (`ja`), or a code with its script (`zh-Hant`, `zh-Hans`) |
 | `players` | Board games for this many players (`10` means 10 or more) |
 | `play_time` | Board games by length: `short`, `medium`, `long`, `epic` |
 | `romm_platform` | Items with a RomM attachment saved under this RomM platform id |
@@ -136,7 +136,7 @@ that tie (two added in the same second) keep one order from page to page.
 | `title`, `subtitle`, `authors` | As on the item page. `authors` is one string |
 | `media_type` | The stored media type |
 | `isbn`, `isbn10`, `upc`, `asin` | Identifiers, or `null` |
-| `publisher`, `publish_year`, `language` | Or `null`. `publish_year` is a whole year: where Shelf has stored a full date, it is that date's year |
+| `publisher`, `publish_year`, `language` | Or `null`. `publish_year` is a whole year: where Shelf has stored a full date, it is that date's year. `language` is the stored code: usually two letters, with a script for `zh-Hant` and `zh-Hans` |
 | `series_name`, `series_position`, `series_label` | `series_position` is a number for sorting; `series_label` is the text shown, when it differs |
 | `owned`, `wishlisted` | `true` or `false` |
 | `reading_status` | The token owner's own status, or `null` when they have set none. Each member of a library has their own |

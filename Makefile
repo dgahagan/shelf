@@ -56,6 +56,7 @@ css:
 # UI catalogs (app/i18n.py). Extracts every marked string into each
 # app/locales/<lang>/LC_MESSAGES/*.po and recompiles the committed .mo files.
 # Run it after adding or changing UI text, translate the new entries, run it again.
+# Empty book-language names (BOOK_LANGS) are filled from CLDR; a translator's value wins.
 i18n:
 	python scripts/i18n.py update
 	python scripts/i18n.py compile

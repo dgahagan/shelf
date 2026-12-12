@@ -157,7 +157,7 @@ are server admins only.
 
 | Card | Who | Options |
 |---|---|---|
-| **Collection** | server | Display currency (20 choices; formatting only, never conversion). Preferred language for title searches. Audible marketplace (10 choices, default United States) — used to look up audiobook covers and details by ASIN |
+| **Collection** | server | Display currency (20 choices; formatting only, never conversion). Preferred language for title searches (its own, shorter list of 16; a book's language is picked from a longer one). Audible marketplace (10 choices, default United States) — used to look up audiobook covers and details by ASIN |
 | **Navigation** | server | Which tabs appear in the nav. Tabs for unconfigured integrations hide themselves automatically; you can also hide any tab manually. Hiding a tab here only hides it — its pages keep working. A tab whose feature is turned off under [Features](#features) reads "Turned off in Features" |
 | **Locations** | library | Add, rename and delete shelves/rooms. Names must be unique and non-blank — a clash is refused with a message rather than saved. Deleting a location unassigns its items |
 | **Borrowers** | library | People you lend to. Deleting a borrower keeps their loan history |

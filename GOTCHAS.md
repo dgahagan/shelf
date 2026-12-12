@@ -8228,6 +8228,22 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Status:** documented. Lint candidate: a `type="date"` input whose value
   comes from a column some importer fills with a partial date.
 
+## G231 — When an e2e test finds a filter value by its visible text
+
+- **Rule:** never use `page.get_by_text("<name>")` for a value that is also an
+  `<option>` in a `<select>` on the page — the locator also matches the
+  option, which Playwright counts as hidden, so `expect(...).to_be_visible()`
+  fails or a strict-mode lookup sees two elements. Scope it to the element
+  you mean (the active-filter chip: `span.rounded-full`, a card, a row).
+- **Why:** Browse renders each language both as a filter `<option>` and, once
+  chosen, as a chip; a name-based lookup hits both.
+- **Evidence:** book-languages T5 (`c1f525f8`, 2026-12-11):
+  `test_browse_language_filter_separates_the_chinese_scripts` failed on
+  `get_by_text("Chinese (Traditional)")` until scoped to the chip.
+- **Verify:** `python -m pytest tests/e2e/test_browse.py -q -m e2e -k chinese_scripts`
+- **Status:** documented. Lint candidate: `get_by_text(` in an e2e file that
+  also selects an option with the same literal.
+
 ## Graveyard
 
 Retired entries land here with a one-line reason (refactored away, lint

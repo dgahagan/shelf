@@ -76,7 +76,12 @@ from app.currency import CURRENCIES, format_money, get_currency
 from app.services import series_number
 from app.features import feature_enabled
 from app.nav import nav_row
-from app.services.national import SEARCH_LANGS
+from app.services.national import (
+    SEARCH_LANGS,
+    book_lang_name,
+    book_lang_options,
+    BOOK_LANGS,
+)
 from app.services import audnexus
 from app.services import borrow_notify
 from app.services import rating
@@ -1294,6 +1299,9 @@ templates.env.filters["path_segment"] = lambda v: quote(str(v), safe="")
 templates.env.globals["currency"] = get_currency
 templates.env.globals["currencies"] = CURRENCIES
 templates.env.globals["search_langs"] = SEARCH_LANGS
+templates.env.globals["book_langs"] = BOOK_LANGS
+templates.env.globals["book_lang_options"] = book_lang_options
+templates.env.globals["book_lang_name"] = book_lang_name
 templates.env.globals["audible_regions"] = audnexus.REGIONS
 # The creator field's label per media type — declared once in app/config.py.
 # A global rather than route context, so neither host route grows a key for it.

@@ -165,3 +165,92 @@ def test_an_unknown_placeholder_still_fails_on_a_pull_request(i18n_script, webla
     _compiled(i18n_script)
     assert i18n_script.check() == 1
     assert "msgstr" in capsys.readouterr().out
+
+
+# --- book-language names are filled from CLDR ---------------------------------
+
+def _lang_tree(i18n_script, monkeypatch, tmp_path, lang, entries):
+    """A one-language tree whose template holds `entries`: (msgid, msgstr, context)."""
+    template = Catalog()
+    for msgid, _, ctx in entries:
+        template.add(msgid, None, [("app/x.py", 1)], context=ctx)
+    po = tmp_path / lang / "LC_MESSAGES" / "messages.po"
+    po.parent.mkdir(parents=True)
+    seeded = Catalog(locale=lang, domain="messages", fuzzy=False)
+    for msgid, msgstr, ctx in entries:
+        seeded.add(msgid, msgstr, [("app/x.py", 1)], context=ctx)
+    po.write_bytes(i18n_script._po_bytes(seeded))
+    monkeypatch.setattr(i18n_script, "ROOT", tmp_path)
+    monkeypatch.setattr(i18n_script, "LOCALES", tmp_path)
+    monkeypatch.setattr(i18n_script, "LANGUAGES", (lang,))
+    monkeypatch.setattr(i18n_script, "DOMAINS", {"messages": i18n_script.DOMAINS["messages"]})
+    monkeypatch.setattr(i18n_script, "_extract", lambda domain: template)
+    return po
+
+
+def test_empty_language_names_are_filled_and_translators_win(i18n_script, monkeypatch, tmp_path):
+    po = _lang_tree(i18n_script, monkeypatch, tmp_path, "de", [
+        ("Catalan", "", None),
+        ("German", "Teutonisch", None),
+        ("Catalan", "", "other"),
+        ("Not a language", "", None),
+    ])
+    i18n_script.update()
+    got = {(m.id, m.context): m.string for m in i18n_script._read(po) if m.id}
+    assert got[("Catalan", None)] == "Katalanisch"
+    assert got[("German", None)] == "Teutonisch"
+    assert got[("Catalan", "other")] == ""
+    assert got[("Not a language", None)] == ""
+    assert not any(m.fuzzy for m in i18n_script._read(po))
+
+
+def test_a_filled_name_is_capitalised(i18n_script, monkeypatch, tmp_path):
+    po = _lang_tree(i18n_script, monkeypatch, tmp_path, "it", [("Catalan", "", None)])
+    i18n_script.update()
+    assert i18n_script._read(po).get("Catalan").string == "Catalano"
+
+
+def test_a_script_name_is_matched_by_code(i18n_script, monkeypatch, tmp_path):
+    po = _lang_tree(i18n_script, monkeypatch, tmp_path, "de",
+                    [("Chinese (Traditional)", "", None)])
+    i18n_script.update()
+    assert i18n_script._read(po).get("Chinese (Traditional)").string == "Chinesisch (traditionell)"
+
+
+def test_a_second_update_is_byte_identical(i18n_script, monkeypatch, tmp_path):
+    po = _lang_tree(i18n_script, monkeypatch, tmp_path, "de", [("Catalan", "", None)])
+    i18n_script.update()
+    first = po.read_bytes()
+    i18n_script.update()
+    assert po.read_bytes() == first
+
+
+@pytest.mark.parametrize("lang", ["de", "it", "zh_Hans"])
+def test_every_book_language_is_named_in_each_committed_catalog(i18n_script, lang):
+    from app.services.national import BOOK_LANGS
+    catalog = i18n_script._read(i18n_script.LOCALES / lang / "LC_MESSAGES" / "messages.po")
+    empty = [n for n in BOOK_LANGS.values() if not (catalog.get(n) and catalog.get(n).string)]
+    assert empty == []
+
+
+def test_a_filled_blank_fuzzy_name_reaches_the_compiled_lookup(i18n_script, monkeypatch, tmp_path):
+    """A blank entry carrying `fuzzy` must come out translated in the .mo, not omitted."""
+    import gettext
+    import io
+
+    from babel.messages.mofile import write_mo
+
+    template = Catalog()
+    template.add("Catalan", None, [("app/x.py", 1)])
+    catalog = Catalog(locale="de", domain="messages", fuzzy=False)
+    message = catalog.add("Catalan", "", [("app/x.py", 1)])
+    message.flags.add("fuzzy")
+    monkeypatch.setattr(i18n_script, "_extract", lambda domain: template)
+    catalog.update(template, no_fuzzy_matching=True)
+    assert catalog.get("Catalan").fuzzy
+    i18n_script._fill_language_names(catalog, "de")
+    assert not catalog.get("Catalan").fuzzy
+    buf = io.BytesIO()
+    write_mo(buf, catalog)
+    buf.seek(0)
+    assert gettext.GNUTranslations(buf).gettext("Catalan") == "Katalanisch"

@@ -144,7 +144,9 @@ Notes:
   `t('...')` in JS, then run `make i18n` and commit the updated **`.po`** files,
   never the `.mo` (`make check-i18n` fails on a `.po` missing a marked string;
   CI compiles the `.mo` on `main`). Leaving the untranslated `msgstr` empty
-  is fine; the English shows until someone translates it. To translate, use
+  is fine; the English shows until someone translates it. The one exception
+  is the book-language names: `make i18n` fills an empty one from CLDR, and
+  never replaces a translator's value. To translate, use
   [Weblate](https://hosted.weblate.org/engage/shelf-library/) in the browser,
   with no git needed; a pull request that edits the `.po` still works. Adding a language stays a
   change in this repository, not in Weblate, because a language Shelf does not

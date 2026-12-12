@@ -1030,6 +1030,9 @@ class TestGenericRoundTripColumns:
     @pytest.mark.parametrize("cell,expected", [
         ("Japanese", "ja"), ("japanese", "ja"), ("ja-JP", "ja"),
         ("jpn", "ja"), ("JA", "ja"), ("Klingon", "klingon"),
+        ("zh-Hant", "zh-Hant"), ("zh-hant", "zh-Hant"),
+        ("Chinese (Traditional)", "zh-Hant"), ("chinese (simplified)", "zh-Hans"),
+        ("Catalan", "ca"), ("gle", "ga"), ("zh-TW", "zh"),
     ])
     def test_language(self, cell, expected):
         assert normalize_generic({"title": "X", "language": cell})["language"] == expected

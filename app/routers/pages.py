@@ -26,6 +26,7 @@ from app.services import lists
 from app.services import reading
 from app.services import reading_goals
 from app.services import isbn as isbn_svc
+from app.services import national
 from app.services import upc as upc_svc
 from app.services import up_next
 from app.services import user_settings
@@ -128,13 +129,16 @@ async def browse(
 
         # Languages present in the library — the filter only renders/offers
         # what actually exists.
-        item_languages = [
-            row["language"]
-            for row in db.execute(
-                "SELECT DISTINCT language FROM items_live "
-                "WHERE language IS NOT NULL AND language != '' ORDER BY language"
-            ).fetchall()
-        ]
+        item_languages = sorted(
+            (
+                row["language"]
+                for row in db.execute(
+                    "SELECT DISTINCT language FROM items_live "
+                    "WHERE language IS NOT NULL AND language != ''"
+                ).fetchall()
+            ),
+            key=lambda code: (national.book_lang_name(code).casefold(), code),
+        )
 
         has_more = len(items) < total_filtered
 

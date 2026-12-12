@@ -19,6 +19,7 @@ from types import ModuleType
 # to_iso639_1 lives in bib_normalize (format-independent, shared with the
 # flat-JSON and Dublin Core providers). Re-exported here because the registry
 # is what callers already reach for: intake.py, openlibrary.py, googlebooks.py.
+from app import i18n
 from app.i18n import N_
 from app.services.bib_normalize import MARC_TO_ISO639_1, to_iso639_1  # noqa: F401
 
@@ -106,3 +107,105 @@ SEARCH_LANGS: dict[str, str] = {
     "zh": N_("Chinese"),
     "ko": N_("Korean"),
 }
+
+
+# Every language a book can be recorded in: code -> English name. Order carries
+# no meaning (book_lang_options() sorts by the translated name). Separate from
+# SEARCH_LANGS, which is the ordered metadata-search dropdown.
+BOOK_LANGS: dict[str, str] = {
+    "en": N_("English"),
+    "de": N_("German"),
+    "fr": N_("French"),
+    "es": N_("Spanish"),
+    "it": N_("Italian"),
+    "nl": N_("Dutch"),
+    "pt": N_("Portuguese"),
+    "sv": N_("Swedish"),
+    "da": N_("Danish"),
+    "no": N_("Norwegian"),
+    "pl": N_("Polish"),
+    "cs": N_("Czech"),
+    "ja": N_("Japanese"),
+    "ru": N_("Russian"),
+    "zh": N_("Chinese"),
+    "ko": N_("Korean"),
+    "zh-Hant": N_("Chinese (Traditional)"),
+    "zh-Hans": N_("Chinese (Simplified)"),
+    "ca": N_("Catalan"),
+    "eu": N_("Basque"),
+    "gl": N_("Galician"),
+    "hu": N_("Hungarian"),
+    "ga": N_("Irish"),
+    "oc": N_("Occitan"),
+    "ar": N_("Arabic"),
+    "bg": N_("Bulgarian"),
+    "hr": N_("Croatian"),
+    "et": N_("Estonian"),
+    "fi": N_("Finnish"),
+    "el": N_("Greek"),
+    "he": N_("Hebrew"),
+    "hi": N_("Hindi"),
+    "is": N_("Icelandic"),
+    "id": N_("Indonesian"),
+    "la": N_("Latin"),
+    "lv": N_("Latvian"),
+    "lt": N_("Lithuanian"),
+    "fa": N_("Persian"),
+    "ro": N_("Romanian"),
+    "sr": N_("Serbian"),
+    "sk": N_("Slovak"),
+    "sl": N_("Slovenian"),
+    "tr": N_("Turkish"),
+    "uk": N_("Ukrainian"),
+    "vi": N_("Vietnamese"),
+    "cy": N_("Welsh"),
+    "gd": N_("Scottish Gaelic"),
+    "eo": N_("Esperanto"),
+    "th": N_("Thai"),
+    "ms": N_("Malay"),
+    "bn": N_("Bengali"),
+    "ta": N_("Tamil"),
+    "sw": N_("Swahili"),
+    "af": N_("Afrikaans"),
+    "mt": N_("Maltese"),
+    "sq": N_("Albanian"),
+    "mk": N_("Macedonian"),
+    "bs": N_("Bosnian"),
+    "be": N_("Belarusian"),
+    "lb": N_("Luxembourgish"),
+    "ur": N_("Urdu"),
+}
+
+
+def canonical_book_lang(code: str | None) -> str | None:
+    """The BOOK_LANGS key matching `code` (stripped, case-insensitive), as
+    written in the list ("zh-hant" -> "zh-Hant"), else None."""
+    if not code:
+        return None
+    wanted = code.strip().lower()
+    for key in BOOK_LANGS:
+        if key.lower() == wanted:
+            return key
+    return None
+
+
+def book_lang_name(code: str | None) -> str:
+    """Translated display name for a stored language code. A code with no
+    entry (a regional tag, free text) comes back unchanged."""
+    if not code:
+        return ""
+    key = canonical_book_lang(code)
+    if key is None and "-" not in code:
+        iso = to_iso639_1(code)
+        if iso in BOOK_LANGS:
+            key = iso
+    if key is None:
+        return code
+    return i18n.gettext(BOOK_LANGS[key])
+
+
+def book_lang_options() -> list[tuple[str, str]]:
+    """(code, translated name) pairs sorted by the translated name. Computed
+    per call: the locale is a per-request contextvar."""
+    pairs = [(code, i18n.gettext(name)) for code, name in BOOK_LANGS.items()]
+    return sorted(pairs, key=lambda p: (p[1].casefold(), p[0]))

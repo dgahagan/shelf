@@ -4,7 +4,10 @@ MARC <-> ISO 639-1 language mapper. Pure logic, no app/db needed (see G14)."""
 from app.services import bn, bne, bnf, dnb, kb, neodb, oszk, porbase, sbn
 from app.services.national import (
     PREFIX_PROVIDERS,
+    BOOK_LANGS,
     SEARCH_LANGS,
+    book_lang_name,
+    book_lang_options,
     iso_to_marc,
     provider_for,
     to_iso639_1,
@@ -255,3 +258,70 @@ class TestSearchLangs:
         for code in SEARCH_LANGS:
             assert len(code) == 2
             assert code == code.lower()
+
+
+# --- BOOK_LANGS ---
+
+
+class TestBookLangs:
+    def test_membership_pinned_as_a_set(self):
+        assert len(BOOK_LANGS) == 61
+        expected = set(SEARCH_LANGS) | {
+            "zh-Hant", "zh-Hans", "ca", "eu", "gl", "hu", "ga", "oc", "ar",
+            "bg", "hr", "et", "fi", "el", "he", "hi", "is", "id", "la", "lv",
+            "lt", "fa", "ro", "sr", "sk", "sl", "tr", "uk", "vi", "cy", "gd",
+            "eo", "th", "ms", "bn", "ta", "sw", "af", "mt", "sq", "mk", "bs",
+            "be", "lb", "ur",
+        }
+        assert set(BOOK_LANGS) == expected
+
+    def test_search_langs_keep_their_names(self):
+        for code, name in SEARCH_LANGS.items():
+            assert BOOK_LANGS[code] == name
+
+    def test_covers_every_marc_value(self):
+        from app.services.national import MARC_TO_ISO639_1
+
+        assert set(MARC_TO_ISO639_1.values()) <= set(BOOK_LANGS)
+
+    def test_every_code_but_the_scripts_has_a_marc_form(self):
+        for code in BOOK_LANGS:
+            if code in ("zh-Hant", "zh-Hans"):
+                continue
+            assert iso_to_marc(code) is not None, code
+
+    def test_the_16_marc_forms_are_unchanged(self):
+        got = [iso_to_marc(c) for c in SEARCH_LANGS]
+        assert got == (
+            "eng ger fre spa ita dut por swe dan nor pol cze jpn rus chi kor"
+        ).split()
+
+    def test_new_marc_codes_map(self):
+        assert to_iso639_1("gle") == "ga"
+        assert to_iso639_1("oci") == "oc"
+        assert to_iso639_1("/languages/wel") == "cy"
+        assert to_iso639_1("zh-Hant") == "zh"
+
+    def test_book_lang_name(self):
+        assert book_lang_name("zh-hant") == "Chinese (Traditional)"
+        assert book_lang_name("gle") == "Irish"
+        assert book_lang_name("ENG") == "English"
+        assert book_lang_name("ca") == "Catalan"
+        assert book_lang_name("pt-BR") == "pt-BR"
+        assert book_lang_name("klingon") == "klingon"
+        assert book_lang_name("") == ""
+
+    def test_options_sorted_by_translated_name(self):
+        from app import i18n
+
+        opts = book_lang_options()
+        assert len(opts) == 61
+        assert opts == sorted(opts, key=lambda p: (p[1].casefold(), p[0]))
+        codes = [c for c, _ in opts]
+        assert codes.index("cs") < codes.index("en")
+        token = i18n.current_locale.set("de")
+        try:
+            de_codes = [c for c, _ in book_lang_options()]
+        finally:
+            i18n.current_locale.reset(token)
+        assert de_codes.index("en") < de_codes.index("cs")

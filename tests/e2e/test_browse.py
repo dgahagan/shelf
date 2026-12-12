@@ -633,6 +633,46 @@ def test_browse_language_filter_narrows_and_composes(live_server, authed_page):
     expect(authed_page.locator("body")).not_to_contain_text("Sprachprobe Deutsch Disc")
     expect(authed_page.locator("body")).not_to_contain_text("Sprachprobe English")
 
+def test_browse_language_filter_separates_the_chinese_scripts(live_server, authed_page):
+    """Traditional and Simplified Chinese are two filter values: choosing
+    Traditional lists only that title, and the chip reads its full name."""
+    insert_item(live_server["data_dir"], title="Hant Probe Titel",
+                media_type="book", isbn="9780007770038", language="zh-Hant")
+    insert_item(live_server["data_dir"], title="Hans Probe Titel",
+                media_type="book", isbn="9780007770045", language="zh-Hans")
+    authed_page.set_viewport_size({"width": 1280, "height": 900})
+    authed_page.goto(f"{live_server['url']}/browse")
+    authed_page.wait_for_load_state("networkidle")
+
+    lang_el = authed_page.locator("select#language-filter")
+    expect(lang_el).to_be_visible()
+    with authed_page.expect_response(lambda r: "/api/search" in r.url):
+        lang_el.select_option("zh-Hant")
+    grid = authed_page.locator("#item-grid")
+    expect(grid).to_contain_text("Hant Probe Titel")
+    expect(grid).not_to_contain_text("Hans Probe Titel")
+    chip = authed_page.locator("span.rounded-full", has_text="Chinese (Traditional)")
+    expect(chip).to_be_visible()
+
+
+@pytest.mark.parametrize("width", [320, 390])
+def test_browse_language_filter_stays_in_viewport_at_mobile_width(live_server, authed_page, width):
+    """G43: #language-filter has no declared width, so its longest option sets
+    it. With zh-Hant selected its box must end inside the viewport."""
+    insert_item(live_server["data_dir"], title=f"Hant Narrow {width}", media_type="book",
+                isbn=f"97800077701{width % 100:02d}", language="zh-Hant")
+    authed_page.set_viewport_size({"width": width, "height": 800})
+    authed_page.goto(f"{live_server['url']}/browse?language=zh-Hant")
+    authed_page.wait_for_load_state("networkidle")
+    authed_page.get_by_role("button", name="Filters").click()
+    lang_el = authed_page.locator("select#language-filter")
+    expect(lang_el).to_be_visible()
+    expect(lang_el).to_have_value("zh-Hant")
+    right = authed_page.evaluate(
+        "() => document.querySelector('#language-filter').getBoundingClientRect().right")
+    assert right <= width, (right, width)
+
+
 def test_creator_label_follows_the_type_filter(live_server, authed_page):
     """#119: with Type = Vinyl the list's creator column and the author sort
     option read "Artist"; back on All Types both read "Author" again. The sort

@@ -166,8 +166,8 @@
             <div>
                 <select name="language" class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
                     <option value="">{{ _('Language (unknown)') }}</option>
-                    {% for code, label in search_langs.items() %}
-                    <option value="{{ code }}">{{ _(label) }}</option>
+                    {% for code, name in book_lang_options() %}
+                    <option value="{{ code }}">{{ name }}</option>
                     {% endfor %}
                 </select>
             </div>

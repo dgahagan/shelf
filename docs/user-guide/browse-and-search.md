@@ -44,6 +44,10 @@ without it would go nowhere.
 | Platform | Off |
 | ISBN/UPC | Off |
 
+**Language** shows the language by name ("Japanese", "Chinese
+(Traditional)"), not its stored code. A code Shelf has no name for is shown as
+stored.
+
 **Rating** shows your own rating as stars (★ 3½), or a dash where you have
 not rated the item. Another member sees their own ratings in it, not yours.
 
@@ -80,7 +84,7 @@ Filter chips along the top, all combinable:
 | **Lent out** | Items currently checked out |
 | **Tag** | Any custom tag |
 | **Author** | One author, set by clicking their name on an [item page](items.md#whats-on-the-page) |
-| **Language** | Edition language (captured on lookup) |
+| **Language** | Edition language (captured on lookup). Only languages your library contains are listed, by name. Chinese (Traditional), Chinese (Simplified) and plain Chinese are separate choices: plain Chinese means no script was recorded |
 | **Source** | How the item arrived — a sync (RomM, Komga, Audiobookshelf), a metadata provider, a CSV import, Photo Intake, or Manual. Only sources your library actually contains are listed |
 
 The **Author** filter has no dropdown — a library can hold hundreds of names.
@@ -188,8 +192,9 @@ bar appears with actions:
 - **Set status** — Want to / In progress / Paused / Did not finish / Finished, or clear it
 - **Add to / remove from wishlist**
 - **Set series** (or clear it)
-- **Set language** (or clear it) — pick from the same list as the item edit
-  page
+- **Set language** (or clear it) — pick from the book-language list, the
+  same one the item edit page uses. It is longer than the preferred search
+  language list in Settings and has both Chinese scripts
 - **Add tag** / **Remove tag** — type a tag name or pick one, then choose the
   button. Removing a tag from the last item that carries it deletes the tag.
 - **Visibility** — **Everyone in this library** or **Owners and members

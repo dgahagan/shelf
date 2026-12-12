@@ -69,7 +69,7 @@ DATA_DIR=./data-dev uvicorn app.main:app --reload
 | `make check-workflows` | Fail if a workflow action is not pinned by commit SHA with its exact version in a comment, or if a job sets its own Python or Node version (offline; part of `checks-fast`) |
 | `make check-actions` | Fail unless every pinned action's SHA is the commit its version tag points at; a lookup that fails is a failure, not a pass (needs GitHub) |
 | `make css` | Rebuild `static/css/app.css` and restamp `SW_VERSION` — run it after any template/JS change to see your work, **but leave the output out of a pull request** |
-| `make i18n` | Extract every marked string into each `.po` and compile the `.mo` files. Commit the `.po`; a pull request leaves the `.mo` out (CI's `restamp` job compiles it on `main`) |
+| `make i18n` | Extract every marked string into each `.po` and compile the `.mo` files. It also fills each empty book-language name from CLDR; a translator's value is never replaced. Commit the `.po`; a pull request leaves the `.mo` out (CI's `restamp` job compiles it on `main`) |
 
 Unit and E2E tests **cannot share one pytest invocation** — always use the
 targets above. `make verify` enforces a minimum test count, so deleting
@@ -433,6 +433,11 @@ library Weblate saves PO files with).
   the `generated-output` check.
 - *Update PO files to match POT* — there is no `.pot`. `make i18n` extracts
   fresh and merges into every `.po`.
+
+**Book-language names arrive filled.** `make i18n` fills each empty
+book-language name (`BOOK_LANGS` in `app/services/national.py`) from Babel's
+CLDR data, with its first letter capitalised. It never replaces a non-empty
+`msgstr`, so a translator's value always wins, and it adds no fuzzy flag.
 
 **Licence and checks.** Translation licence AGPL-3.0, the same as the code.
 Make the *Python format* check an **enforced check**, so a broken

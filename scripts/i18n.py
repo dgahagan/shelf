@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """UI catalogs: extract, merge, compile, and the check-i18n tripwire.
 
-    python scripts/i18n.py update    # extract strings, merge into every .po
+    python scripts/i18n.py update    # extract strings, merge into every .po;
+                                     # empty book-language names are filled
+                                     # from CLDR, a translator's value wins
     python scripts/i18n.py compile   # .po -> .mo; writes only the .mo files
     python scripts/i18n.py --check   # fail if a .po misses an extracted string,
                                      # a .mo is stale against its .po (advisory
@@ -23,6 +25,11 @@ back exactly as read (Babel drops headers it doesn't know, such as
 X-Generator, and reorders the rest), the file ends without the trailing blank
 line Babel adds (translate-toolkit, Weblate's PO library, writes none), and
 `compile` never touches a .po: PO-Revision-Date belongs to whoever translated.
+
+The book-language names (`BOOK_LANGS` in app/services/national.py) are the one
+place `update` writes a translation: an empty msgstr for one is filled from
+Babel's CLDR data. A non-empty msgstr is never touched, so a translator's
+value always wins, and no fuzzy flag is added.
 """
 
 import io
@@ -30,6 +37,7 @@ import re
 import sys
 from pathlib import Path
 
+from babel import Locale
 from babel.messages.catalog import Catalog
 from babel.messages.extract import extract_from_dir
 from babel.messages.mofile import write_mo
@@ -122,6 +130,31 @@ def _write_po(path: Path, catalog: Catalog) -> None:
     path.write_bytes(_po_bytes(catalog, header))
 
 
+def _fill_language_names(catalog: Catalog, lang: str) -> None:
+    """Fill an empty msgstr of each BOOK_LANGS name from CLDR. Never overwrite.
+
+    Matches by code and msgid (the N_() English), never by Babel's own English
+    name, which differs for bn, zh_Hant and zh_Hans (G154). The import is lazy
+    so `compile` and `--check` stay free of app imports; the app root comes
+    from __file__ because tests repoint ROOT.
+    """
+    app_root = str(Path(__file__).resolve().parent.parent)
+    if app_root not in sys.path:
+        sys.path.append(app_root)
+    from app.services.national import BOOK_LANGS
+
+    languages = Locale.parse(lang).languages
+    for code, english in BOOK_LANGS.items():
+        message = catalog.get(english)  # no context
+        if message is None or message.string:
+            continue
+        name = languages.get(code.replace("-", "_"))
+        if name:
+            message.string = name[:1].upper() + name[1:]
+            # A blank fuzzy entry would compile to nothing: the fill makes it a real translation.
+            message.flags.discard("fuzzy")
+
+
 def update() -> None:
     for domain in DOMAINS:
         template = _extract(domain)
@@ -135,6 +168,8 @@ def update() -> None:
                 catalog = Catalog(locale=lang, domain=domain, project="Shelf",
                                   copyright_holder="Shelf contributors", fuzzy=False)
                 catalog.update(template, no_fuzzy_matching=True)
+            if domain == "messages":
+                _fill_language_names(catalog, lang)
             _write_po(path, catalog)
             print(f"updated {path.relative_to(ROOT)}")
 

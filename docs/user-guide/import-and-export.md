@@ -27,7 +27,7 @@ page_count, language, series_name, series_position, location, source,
 estimated_value, manual_value, owned, wishlisted, deleted, tags`
 
 `location` is the location's full path, such as `Office / Shelf 2`.
-`language` is the stored code, such as `ja`.
+`language` is the stored code, such as `ja` or `zh-Hant`.
 
 `owned` and `wishlisted` are each `1` or `0`, so the file records all three
 states: owned (`1`, `0`), on your wishlist (`0`, `1`) and neither (`0`, `0`).
@@ -87,9 +87,12 @@ numbers, locations and values back.
 - **`manual_value`** and **`estimated_value`** — a price. A currency symbol
   and a three-letter code are allowed (`$12.50`, `12.50 USD`); anything else
   in the cell is not.
-- **`language`** — a code (`ja`, `ja-JP`, `jpn`) or a name from the
-  language list on the item edit page (`Japanese`), in any case. A value
-  Shelf does not recognise is stored in lower case, as typed.
+- **`language`** — a code from the book-language list on the item edit
+  page, with its script where it has one (`ja`, `zh-Hant`), or an English
+  name from that list (`Japanese`, `Catalan`, `Chinese (Traditional)`), in
+  any case. A regional code or a three-letter library code is shortened to
+  two letters: `ja-JP` and `jpn` both become `ja`, and `zh-TW` becomes plain
+  `zh`. A value Shelf does not recognise is stored in lower case, as typed.
 - **`platform`** — one of your game platforms.
 - **`location`** — matched against your locations' full paths, ignoring
   case. A name that matches nothing **creates a new top-level location**,

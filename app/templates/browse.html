@@ -64,10 +64,10 @@
             <div class="flex items-center flex-wrap gap-1.5 sm:pl-3 sm:border-l border-shelf-border" data-testid="bulk-language">
                 <label for="bulk-language-select" class="text-sm text-shelf-muted shrink-0">{{ _('Language') }}</label>
                 <select id="bulk-language-select" x-model="bulkLanguageVal"
-                        class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text w-32">
+                        class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text w-52">
                     <option value="">{{ _('Choose…') }}</option>
-                    {% for code, label in search_langs.items() %}
-                    <option value="{{ code }}">{{ _(label) }}</option>
+                    {% for code, name in book_lang_options() %}
+                    <option value="{{ code }}">{{ name }}</option>
                     {% endfor %}
                 </select>
                 <button @click="bulkUpdate({language: bulkLanguageVal})" :disabled="!bulkLanguageVal" data-testid="bulk-language-apply"
@@ -316,7 +316,7 @@
                     class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
                 <option value="" {{ 'selected' if not f.language else '' }}>{{ _('All Languages') }}</option>
                 {% for code in item_languages %}
-                <option value="{{ code }}" {{ 'selected' if f.language == code else '' }}>{{ _(search_langs[code]) if code in search_langs else code }}</option>
+                <option value="{{ code }}" {{ 'selected' if f.language == code else '' }}>{{ book_lang_name(code) }}</option>
                 {% endfor %}
             </select>
             {% endif %}

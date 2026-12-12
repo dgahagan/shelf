@@ -33,6 +33,26 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.127.0
+
+**A book's language comes from a longer list.** The language on the item
+edit page, on manual add and in Browse's **Set language** is now picked from
+a list of 61 languages, with Traditional and Simplified Chinese as separate
+choices. The preferred search language in Settings keeps its own list of 16.
+See [Browse & search → Filters](user-guide/browse-and-search.md#filters).
+
+**Nothing is migrated.** No stored language is rewritten:
+
+- A book already marked Chinese (`zh`) stays plain "Chinese". To record its
+  script, pick **Chinese (Traditional)** or **Chinese (Simplified)** on its
+  edit page, or select several books in Browse and use **Set language**.
+- A book stored with a three-letter code that the old list did not cover,
+  such as `gle` or `oci`, is now shown by name ("Irish", "Occitan") on its
+  item page, in the list view and in the Language filter. Its edit page
+  still shows the raw code as the selected choice, beside the named one;
+  choosing the named language and saving rewrites it to the two-letter code
+  (`ga`, `oc`).
+
 ### After upgrading to 0.126.0
 
 **Your ratings now go to Hardcover.** If you connected your own Hardcover

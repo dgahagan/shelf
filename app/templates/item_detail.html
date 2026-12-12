@@ -85,7 +85,7 @@
                     <div><span class="text-shelf-muted">{{ _('Type:') }}</span> {{ (_(media_types[item.media_type]) if item.media_type in media_types else item.media_type) }}</div>
                     {% endif %}
                     {% if item.language %}
-                    <div><span class="text-shelf-muted">{{ _('Language:') }}</span> {{ search_langs.get(item.language, item.language) }}</div>
+                    <div><span class="text-shelf-muted">{{ _('Language:') }}</span> {{ book_lang_name(item.language) }}</div>
                     {% endif %}
                     {% if item.platform %}
                     <div><span class="text-shelf-muted">{{ _('Platform:') }}</span> {{ game_platforms.get(item.platform, item.platform) }}</div>

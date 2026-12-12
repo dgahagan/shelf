@@ -1944,6 +1944,14 @@ Library (ISBN → work → one request per author, up to five, each paced) →
 Hardcover → Google Books. Hardcover additionally enriches series and
 description when a token is present.
 
+**A book's language and the search language are separate lists.**
+`national.BOOK_LANGS` is every language an item can be recorded in, the two
+Chinese scripts (`zh-Hant`, `zh-Hans`) included; `national.SEARCH_LANGS` is
+the shorter, ordered list behind the preferred search language, and only it
+reaches provider search. Providers never set a script: `to_iso639_1` keeps
+only a code's primary subtag, so a looked-up Chinese book is stored as plain
+`zh`.
+
 **Every author a provider reports is kept, through one funnel.** Open
 Library, Hardcover and Google Books build `items.authors` with
 `authors.join_names`: the provider's own order, blanks and exact repeats

@@ -224,6 +224,18 @@ def test_bulk_language_apply_then_clear(live_server, authed_page):
         with authed_page.expect_response(is_bulk_update):
             authed_page.locator("[data-testid='bulk-language-clear']").click()
         assert _language(data_dir, item_id) is None
+
+        # A script-qualified code must survive Alpine's x-model and the JSON
+        # body with its case intact (zh-Hant, not zh-hant or zh).
+        authed_page.wait_for_load_state("networkidle")
+        authed_page.locator("[data-testid='view-list']").click()
+        expect(row).to_be_visible()
+        select_item()
+        authed_page.locator("#bulk-language-select").select_option("zh-Hant")
+        expect(apply_button).to_be_enabled()
+        with authed_page.expect_response(is_bulk_update):
+            apply_button.click()
+        assert _language(data_dir, item_id) == "zh-Hant"
     finally:
         conn = sqlite3.connect(str(data_dir / "shelf.db"))
         try:
@@ -233,23 +245,46 @@ def test_bulk_language_apply_then_clear(live_server, authed_page):
             conn.close()
 
 
+@pytest.mark.parametrize("locale", ["en", "de"])
 @pytest.mark.parametrize("width", [320, 390])
-def test_bulk_language_group_stays_in_viewport(live_server, authed_page, width):
+def test_bulk_language_group_stays_in_viewport(live_server, authed_page, width, locale):
     """The bulk bar is sticky and in flow (#159), so an overflowing child widens
-    the document -- but measure element boxes too (G43), not only scrollWidth."""
+    the document -- but measure element boxes too (G43), not only scrollWidth.
+    German has the longest language names; zh-Hant is the longest selected one."""
+    # One ISBN per (width, locale): insert_item is a plain INSERT on a session
+    # database that outlives the test (G34), so a shared ISBN collides.
+    isbn = f"97800099941{width % 100:02d}" if locale == "en" else f"97800099943{width % 100:02d}"
     item_id = insert_item(
-        live_server["data_dir"], title=f"Bulk Language Box {width}", isbn=f"97800099941{width % 100:02d}"
+        live_server["data_dir"], title=f"Bulk Language Box {width} {locale}", isbn=isbn
     )
+    if locale != "en":
+        authed_page.set_extra_http_headers({"Accept-Language": locale})
     authed_page.set_viewport_size({"width": width, "height": 800})
     authed_page.goto(f"{live_server['url']}/browse")
     authed_page.wait_for_load_state("networkidle")
     authed_page.locator("[data-testid='view-list']").click()
     row = authed_page.locator(f"tr[data-item-id='{item_id}']")
     expect(row).to_be_visible()
-    authed_page.get_by_role("button", name="Select", exact=True).click()
+    # Not found by the English "Select": the label is translated.
+    authed_page.locator("button:has(span[x-text='selectModeLabel'])").click()
     row.click()
     group = authed_page.locator("[data-testid='bulk-language']")
     expect(group).to_be_visible()
+    authed_page.locator("#bulk-language-select").select_option("zh-Hant")
+    # The selected label must fit the select's content box, not be cut ("Chinesisch (tr...").
+    label, text_w, box_w = authed_page.evaluate(
+        """() => {
+            const s = document.getElementById('bulk-language-select');
+            const cs = getComputedStyle(s);
+            const label = s.options[s.selectedIndex].text;
+            const c = document.createElement('canvas').getContext('2d');
+            c.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+            const box = s.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+            return [label, c.measureText(label).width, box];
+        }"""
+    )
+    # 24px: the select's own dropdown arrow takes room inside the content box.
+    assert text_w + 24 <= box_w, (label, text_w, box_w)
     rights = authed_page.evaluate(
         """() => [...document.querySelectorAll(
             "[data-testid='bulk-language'], [data-testid='bulk-language'] *")]

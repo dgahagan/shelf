@@ -1647,7 +1647,7 @@ class TestLanguageFilter:
         self._seed(db)
         resp = viewer_client.get("/browse")
         assert b'id="language-filter"' in resp.content
-        # Display names come from SEARCH_LANGS
+        # Display names come from the book-language list
         assert b">German<" in resp.content
 
     def test_browse_language_param_filters_page(self, viewer_client, db):

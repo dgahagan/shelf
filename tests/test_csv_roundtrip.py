@@ -781,6 +781,24 @@ class TestRoundTripUpdateMode:
             (item_id,),
         ).fetchone()["location_id"] == loc
 
+    def test_chinese_script_survives_new_row_and_overwrite(self, admin_client, db):
+        _insert_item(db, title="Script Book", isbn=None, authors="Q", language="zh-Hant")
+        db.execute("COMMIT")
+        first = _export(admin_client)
+        row = next(r for r in csv.DictReader(io.StringIO(first)) if r["title"] == "Script Book")
+        assert row["language"] == "zh-Hant"
+
+        _wipe_library(db)
+        result = _import(admin_client, first)
+        assert (result["imported"], result["errors"]) == (1, [])
+        assert _item(db, "Script Book")["language"] == "zh-Hant"
+
+        db.execute("UPDATE items SET language = 'en' WHERE title = 'Script Book'")
+        db.execute("COMMIT")
+        result = _import(admin_client, first, mode="update")
+        assert (result["imported"], result["errors"]) == (1, [])
+        assert _item(db, "Script Book")["language"] == "zh-Hant"
+
     def test_update_applies_values_but_never_estimated_value(self, admin_client, db):
         plat = _platform(db)
         _insert_item(db, title="Valued", isbn=None, authors="Z", estimated_value=10.0,

@@ -16,7 +16,7 @@ msgstr ""
 "Generated-By: Babel 2.18.0\n"
 
 #: app/browse_columns.py:62 app/templates/intake.html:181
-#: app/templates/item_edit.html:111 app/templates/valuation_report.html:79
+#: app/templates/item_edit.html:115 app/templates/valuation_report.html:79
 msgid "Title"
 msgstr "Titolo"
 
@@ -34,13 +34,13 @@ msgstr "Tipo"
 #: app/templates/fragments/item_copy_edit.html:37
 #: app/templates/fragments/labels_scope.html:12
 #: app/templates/fragments/manual_add_form.html:160
-#: app/templates/intake.html:202 app/templates/item_edit.html:89
-#: app/templates/item_edit.html:324 app/templates/item_edit.html:329
+#: app/templates/intake.html:202 app/templates/item_edit.html:93
+#: app/templates/item_edit.html:328 app/templates/item_edit.html:333
 msgid "Location"
 msgstr "Posizione"
 
 #: app/browse_columns.py:66 app/browse_filters.py:344
-#: app/templates/item_detail.html:256 app/templates/item_edit.html:147
+#: app/templates/item_detail.html:256 app/templates/item_edit.html:151
 msgid "Status"
 msgstr "Stato"
 
@@ -55,8 +55,8 @@ msgstr "Valore"
 #: app/browse_columns.py:69 app/features.py:175 app/nav.py:51
 #: app/services/audnexus.py:210 app/templates/browse.html:49
 #: app/templates/fragments/manual_add_form.html:155 app/templates/home.html:110
-#: app/templates/item_edit.html:87 app/templates/item_edit.html:240
-#: app/templates/item_edit.html:244 app/templates/series.html:2
+#: app/templates/item_edit.html:91 app/templates/item_edit.html:244
+#: app/templates/item_edit.html:248 app/templates/series.html:2
 #: app/templates/series.html:7 app/templates/series_detail.html:2
 #: app/templates/upcoming.html:6
 msgid "Series"
@@ -64,24 +64,24 @@ msgstr "Serie"
 
 #: app/browse_columns.py:70 app/services/audnexus.py:206
 #: app/templates/fragments/manual_add_form.html:96
-#: app/templates/item_edit.html:127
+#: app/templates/item_edit.html:131
 msgid "Publisher"
 msgstr "Editore"
 
 #: app/browse_columns.py:71 app/services/audnexus.py:207
 #: app/templates/fragments/manual_add_form.html:99
-#: app/templates/item_edit.html:128
+#: app/templates/item_edit.html:132
 msgid "Year"
 msgstr "Anno"
 
 #: app/browse_columns.py:72 app/templates/fragments/page_launcher.html:10
-#: app/templates/item_edit.html:246 app/templates/share.html:12
+#: app/templates/item_edit.html:250 app/templates/share.html:12
 msgid "Pages"
 msgstr "Pagine"
 
 #: app/browse_columns.py:73 app/browse_filters.py:353
 #: app/templates/account.html:32 app/templates/browse.html:65
-#: app/templates/item_edit.html:132
+#: app/templates/item_edit.html:136
 msgid "Language"
 msgstr "Lingua"
 
@@ -90,7 +90,7 @@ msgstr "Lingua"
 msgid "Added"
 msgstr "Aggiunto il"
 
-#: app/browse_columns.py:75 app/templates/item_edit.html:391
+#: app/browse_columns.py:75 app/templates/item_edit.html:395
 #: app/templates/scan.html:148
 msgid "Platform"
 msgstr "Piattaforma"
@@ -100,8 +100,8 @@ msgid "ISBN/UPC"
 msgstr "ISBN/UPC"
 
 #: app/browse_columns.py:77 app/templates/fragments/item_tags.html:3
-#: app/templates/fragments/settings/tags.html:6 app/templates/item_edit.html:91
-#: app/templates/item_edit.html:434
+#: app/templates/fragments/settings/tags.html:6 app/templates/item_edit.html:95
+#: app/templates/item_edit.html:438
 msgid "Tags"
 msgstr "Tag"
 
@@ -779,17 +779,17 @@ msgstr "Applicare %(profile)s comunque?"
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s è disattivato su questo Shelf."
 
-#: app/main.py:1244 app/routers/cover_review.py:277
+#: app/main.py:1249 app/routers/cover_review.py:277
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/items.py:905
-#: app/routers/items.py:1265 app/routers/items.py:1378
+#: app/routers/items.py:1269 app/routers/items.py:1391
 #: app/routers/items_covers.py:181 app/routers/items_covers.py:220
 #: app/routers/items_covers.py:249 app/routers/items_covers.py:287
 #: app/routers/items_covers.py:319 app/routers/items_covers.py:368
 #: app/routers/items_rating.py:57 app/routers/items_rating.py:70
-#: app/routers/items_reads.py:126 app/routers/items_reads.py:152
-#: app/routers/items_reads.py:167 app/routers/items_reads.py:172
-#: app/routers/items_reads.py:194 app/routers/items_reads.py:203
+#: app/routers/items_reads.py:125 app/routers/items_reads.py:151
+#: app/routers/items_reads.py:166 app/routers/items_reads.py:171
+#: app/routers/items_reads.py:193 app/routers/items_reads.py:202
 #: app/routers/journal.py:146 app/routers/journal.py:171
 #: app/routers/journal.py:210 app/routers/journal.py:234
 #: app/routers/share.py:50 app/routers/up_next.py:119
@@ -1115,7 +1115,7 @@ msgstr "Utente eliminato"
 #: app/routers/borrow_requests.py:83 app/routers/checkouts.py:202
 #: app/routers/cover_review_actions.py:54 app/routers/hardcover.py:271
 #: app/routers/item_copies.py:176 app/routers/item_copies.py:233
-#: app/routers/items.py:1434 app/routers/items_catalog.py:631
+#: app/routers/items.py:1447 app/routers/items_catalog.py:631
 #: app/routers/items_scan_modes.py:105 app/routers/related_media.py:45
 #: app/routers/related_media.py:81 app/routers/related_media.py:104
 #: app/routers/related_media.py:121 app/routers/scan_copy.py:56
@@ -1360,15 +1360,15 @@ msgstr "Non puoi unire elementi se entrambi sono in prestito: %(titles)s. Prima 
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "Impossibile unire \"%(title)s\" (#%(id)s): %(reason)s"
 
-#: app/routers/items.py:1448
+#: app/routers/items.py:1461
 msgid "No synopsis found"
 msgstr "Nessuna sinossi trovata"
 
-#: app/routers/items.py:1504
+#: app/routers/items.py:1517
 msgid "Synopsis backfill failed — check server logs"
 msgstr "Recupero delle sinossi non riuscito: controlla i log del server"
 
-#: app/routers/items.py:1567
+#: app/routers/items.py:1580
 msgid "Both Client ID and Client Secret are required"
 msgstr "Servono sia il Client ID sia il Client Secret"
 
@@ -1506,27 +1506,27 @@ msgstr ""
 msgid "Enter dates as YYYY-MM-DD"
 msgstr ""
 
-#: app/routers/items_reads.py:69
+#: app/routers/items_reads.py:68 app/templates/item_edit.html:32
 msgid "The start date is after the end date"
 msgstr ""
 
-#: app/routers/items_reads.py:131
+#: app/routers/items_reads.py:130
 msgid "A past read needs an end date"
 msgstr ""
 
-#: app/routers/items_reads.py:140
+#: app/routers/items_reads.py:139
 msgid "Read added"
 msgstr ""
 
-#: app/routers/items_reads.py:163
+#: app/routers/items_reads.py:162
 msgid "A read in progress has no end date"
 msgstr ""
 
-#: app/routers/items_reads.py:176
+#: app/routers/items_reads.py:175
 msgid "Read updated"
 msgstr ""
 
-#: app/routers/items_reads.py:205
+#: app/routers/items_reads.py:204
 msgid "Read deleted"
 msgstr ""
 
@@ -1593,7 +1593,7 @@ msgid "Copy %(n)s is no longer in the collection"
 msgstr "La copia %(n)s non è più nella collezione"
 
 #: app/routers/items_scan_modes.py:243 app/routers/scan_inventory.py:181
-#: app/templates/item_edit.html:135
+#: app/templates/item_edit.html:139
 msgid "Unknown"
 msgstr "Sconosciuto"
 
@@ -1645,7 +1645,7 @@ msgstr "Tutti"
 
 #: app/routers/journal.py:275 app/templates/fragments/audit_notes.html:4
 #: app/templates/fragments/item_copy_edit.html:98
-#: app/templates/item_edit.html:184
+#: app/templates/item_edit.html:188
 msgid "Notes"
 msgstr "Note"
 
@@ -1775,67 +1775,67 @@ msgstr "ID dell'uscita Discogs non valido"
 msgid "Discogs did not return a concrete release"
 msgstr "Discogs non ha restituito un'uscita precisa"
 
-#: app/routers/pages.py:535
+#: app/routers/pages.py:539
 msgctxt "month abbreviation"
 msgid "Jan"
 msgstr ""
 
-#: app/routers/pages.py:536
+#: app/routers/pages.py:540
 msgctxt "month abbreviation"
 msgid "Feb"
 msgstr ""
 
-#: app/routers/pages.py:537
+#: app/routers/pages.py:541
 msgctxt "month abbreviation"
 msgid "Mar"
 msgstr ""
 
-#: app/routers/pages.py:538
+#: app/routers/pages.py:542
 msgctxt "month abbreviation"
 msgid "Apr"
 msgstr ""
 
-#: app/routers/pages.py:539
+#: app/routers/pages.py:543
 msgctxt "month abbreviation"
 msgid "May"
 msgstr ""
 
-#: app/routers/pages.py:540
+#: app/routers/pages.py:544
 msgctxt "month abbreviation"
 msgid "Jun"
 msgstr ""
 
-#: app/routers/pages.py:541
+#: app/routers/pages.py:545
 msgctxt "month abbreviation"
 msgid "Jul"
 msgstr ""
 
-#: app/routers/pages.py:542
+#: app/routers/pages.py:546
 msgctxt "month abbreviation"
 msgid "Aug"
 msgstr ""
 
-#: app/routers/pages.py:543
+#: app/routers/pages.py:547
 msgctxt "month abbreviation"
 msgid "Sep"
 msgstr ""
 
-#: app/routers/pages.py:544
+#: app/routers/pages.py:548
 msgctxt "month abbreviation"
 msgid "Oct"
 msgstr ""
 
-#: app/routers/pages.py:545
+#: app/routers/pages.py:549
 msgctxt "month abbreviation"
 msgid "Nov"
 msgstr ""
 
-#: app/routers/pages.py:546
+#: app/routers/pages.py:550
 msgctxt "month abbreviation"
 msgid "Dec"
 msgstr ""
 
-#: app/routers/pages.py:681
+#: app/routers/pages.py:685
 msgid "No books finished in the last 12 months"
 msgstr ""
 
@@ -2540,7 +2540,7 @@ msgstr "Regno Unito"
 msgid "United States"
 msgstr "Stati Uniti"
 
-#: app/services/audnexus.py:203 app/templates/item_edit.html:112
+#: app/services/audnexus.py:203 app/templates/item_edit.html:116
 msgid "Subtitle"
 msgstr "Sottotitolo"
 
@@ -2548,7 +2548,7 @@ msgstr "Sottotitolo"
 msgid "Authors"
 msgstr "Autori"
 
-#: app/services/audnexus.py:205 app/templates/item_edit.html:402
+#: app/services/audnexus.py:205 app/templates/item_edit.html:406
 msgid "Narrator"
 msgstr "Voce narrante"
 
@@ -3332,69 +3332,249 @@ msgstr "Prima sposta o rimuovi le sotto-posizioni"
 msgid "Unknown related-media link type"
 msgstr "Tipo di collegamento tra media sconosciuto"
 
-#: app/services/national.py:92
+#: app/services/national.py:93 app/services/national.py:116
 msgid "English"
 msgstr "Inglese"
 
-#: app/services/national.py:93
+#: app/services/national.py:94 app/services/national.py:117
 msgid "German"
 msgstr "Tedesco"
 
-#: app/services/national.py:94
+#: app/services/national.py:95 app/services/national.py:118
 msgid "French"
 msgstr "Francese"
 
-#: app/services/national.py:95
+#: app/services/national.py:96 app/services/national.py:119
 msgid "Spanish"
 msgstr "Spagnolo"
 
-#: app/services/national.py:96
+#: app/services/national.py:97 app/services/national.py:120
 msgid "Italian"
 msgstr "Italiano"
 
-#: app/services/national.py:97
+#: app/services/national.py:98 app/services/national.py:121
 msgid "Dutch"
 msgstr "Olandese"
 
-#: app/services/national.py:98
+#: app/services/national.py:99 app/services/national.py:122
 msgid "Portuguese"
 msgstr "Portoghese"
 
-#: app/services/national.py:99
+#: app/services/national.py:100 app/services/national.py:123
 msgid "Swedish"
 msgstr "Svedese"
 
-#: app/services/national.py:100
+#: app/services/national.py:101 app/services/national.py:124
 msgid "Danish"
 msgstr "Danese"
 
-#: app/services/national.py:101
+#: app/services/national.py:102 app/services/national.py:125
 msgid "Norwegian"
 msgstr "Norvegese"
 
-#: app/services/national.py:102
+#: app/services/national.py:103 app/services/national.py:126
 msgid "Polish"
 msgstr "Polacco"
 
-#: app/services/national.py:103
+#: app/services/national.py:104 app/services/national.py:127
 msgid "Czech"
 msgstr "Ceco"
 
-#: app/services/national.py:104
+#: app/services/national.py:105 app/services/national.py:128
 msgid "Japanese"
 msgstr "Giapponese"
 
-#: app/services/national.py:105
+#: app/services/national.py:106 app/services/national.py:129
 msgid "Russian"
 msgstr "Russo"
 
-#: app/services/national.py:106
+#: app/services/national.py:107 app/services/national.py:130
 msgid "Chinese"
 msgstr "Cinese"
 
-#: app/services/national.py:107
+#: app/services/national.py:108 app/services/national.py:131
 msgid "Korean"
 msgstr "Coreano"
+
+#: app/services/national.py:132
+msgid "Chinese (Traditional)"
+msgstr "Cinese tradizionale"
+
+#: app/services/national.py:133
+msgid "Chinese (Simplified)"
+msgstr "Cinese semplificato"
+
+#: app/services/national.py:134
+msgid "Catalan"
+msgstr "Catalano"
+
+#: app/services/national.py:135
+msgid "Basque"
+msgstr "Basco"
+
+#: app/services/national.py:136
+msgid "Galician"
+msgstr "Galiziano"
+
+#: app/services/national.py:137
+msgid "Hungarian"
+msgstr "Ungherese"
+
+#: app/services/national.py:138
+msgid "Irish"
+msgstr "Irlandese"
+
+#: app/services/national.py:139
+msgid "Occitan"
+msgstr "Occitano"
+
+#: app/services/national.py:140
+msgid "Arabic"
+msgstr "Arabo"
+
+#: app/services/national.py:141
+msgid "Bulgarian"
+msgstr "Bulgaro"
+
+#: app/services/national.py:142
+msgid "Croatian"
+msgstr "Croato"
+
+#: app/services/national.py:143
+msgid "Estonian"
+msgstr "Estone"
+
+#: app/services/national.py:144
+msgid "Finnish"
+msgstr "Finlandese"
+
+#: app/services/national.py:145
+msgid "Greek"
+msgstr "Greco"
+
+#: app/services/national.py:146
+msgid "Hebrew"
+msgstr "Ebraico"
+
+#: app/services/national.py:147
+msgid "Hindi"
+msgstr "Hindi"
+
+#: app/services/national.py:148
+msgid "Icelandic"
+msgstr "Islandese"
+
+#: app/services/national.py:149
+msgid "Indonesian"
+msgstr "Indonesiano"
+
+#: app/services/national.py:150
+msgid "Latin"
+msgstr "Latino"
+
+#: app/services/national.py:151
+msgid "Latvian"
+msgstr "Lettone"
+
+#: app/services/national.py:152
+msgid "Lithuanian"
+msgstr "Lituano"
+
+#: app/services/national.py:153
+msgid "Persian"
+msgstr "Persiano"
+
+#: app/services/national.py:154
+msgid "Romanian"
+msgstr "Rumeno"
+
+#: app/services/national.py:155
+msgid "Serbian"
+msgstr "Serbo"
+
+#: app/services/national.py:156
+msgid "Slovak"
+msgstr "Slovacco"
+
+#: app/services/national.py:157
+msgid "Slovenian"
+msgstr "Sloveno"
+
+#: app/services/national.py:158
+msgid "Turkish"
+msgstr "Turco"
+
+#: app/services/national.py:159
+msgid "Ukrainian"
+msgstr "Ucraino"
+
+#: app/services/national.py:160
+msgid "Vietnamese"
+msgstr "Vietnamita"
+
+#: app/services/national.py:161
+msgid "Welsh"
+msgstr "Gallese"
+
+#: app/services/national.py:162
+msgid "Scottish Gaelic"
+msgstr "Gaelico scozzese"
+
+#: app/services/national.py:163
+msgid "Esperanto"
+msgstr "Esperanto"
+
+#: app/services/national.py:164
+msgid "Thai"
+msgstr "Thailandese"
+
+#: app/services/national.py:165
+msgid "Malay"
+msgstr "Malese"
+
+#: app/services/national.py:166
+msgid "Bengali"
+msgstr "Bengalese"
+
+#: app/services/national.py:167
+msgid "Tamil"
+msgstr "Tamil"
+
+#: app/services/national.py:168
+msgid "Swahili"
+msgstr "Swahili"
+
+#: app/services/national.py:169
+msgid "Afrikaans"
+msgstr "Afrikaans"
+
+#: app/services/national.py:170
+msgid "Maltese"
+msgstr "Maltese"
+
+#: app/services/national.py:171
+msgid "Albanian"
+msgstr "Albanese"
+
+#: app/services/national.py:172
+msgid "Macedonian"
+msgstr "Macedone"
+
+#: app/services/national.py:173
+msgid "Bosnian"
+msgstr "Bosniaco"
+
+#: app/services/national.py:174
+msgid "Belarusian"
+msgstr "Bielorusso"
+
+#: app/services/national.py:175
+msgid "Luxembourgish"
+msgstr "Lussemburghese"
+
+#: app/services/national.py:176
+msgid "Urdu"
+msgstr "Urdu"
 
 #: app/services/periodical_records.py:61
 msgid "Periodical title is required"
@@ -3644,7 +3824,7 @@ msgstr "Automatica (lingua del browser)"
 #: app/templates/fragments/settings/price_alerts.html:36
 #: app/templates/fragments/settings/release_radar.html:28
 #: app/templates/fragments/settings/romm.html:32 app/templates/home.html:206
-#: app/templates/item_edit.html:418
+#: app/templates/item_edit.html:422
 msgid "Save"
 msgstr "Salva"
 
@@ -4198,11 +4378,11 @@ msgstr "Rimuovi tag"
 msgid "Visibility"
 msgstr ""
 
-#: app/templates/browse.html:103 app/templates/item_edit.html:346
+#: app/templates/browse.html:103 app/templates/item_edit.html:350
 msgid "Everyone in this library"
 msgstr ""
 
-#: app/templates/browse.html:104 app/templates/item_edit.html:347
+#: app/templates/browse.html:104 app/templates/item_edit.html:351
 msgid "Owners and members only"
 msgstr ""
 
@@ -4746,7 +4926,7 @@ msgstr ""
 #: app/templates/fragments/series_card.html:129
 #: app/templates/fragments/series_card.html:143
 #: app/templates/fragments/series_card.html:182 app/templates/home.html:204
-#: app/templates/intake.html:49 app/templates/item_edit.html:421
+#: app/templates/intake.html:49 app/templates/item_edit.html:425
 msgid "Cancel"
 msgstr "Annulla"
 
@@ -5343,255 +5523,255 @@ msgstr "La cifra di controllo dell'ISBN non torna: correggilo o svuota il campo.
 msgid "That UPC / EAN isn't a valid retail barcode — correct it or clear the field. Nothing was saved."
 msgstr "Questo UPC / EAN non è un codice a barre commerciale valido: correggilo o svuota il campo. Non è stato salvato nulla."
 
-#: app/templates/item_edit.html:32
+#: app/templates/item_edit.html:36
 msgid "An ASIN is ten letters or digits, like B0D1234567."
 msgstr "Un ASIN è composto da dieci lettere o cifre, come B0D1234567."
 
-#: app/templates/item_edit.html:37
+#: app/templates/item_edit.html:41
 #, python-format
 msgid "“%(title)s” is in Trash and already uses that identifier. Restore it from Trash, or delete it permanently, before using it here. Nothing was saved."
 msgstr "“%(title)s” è nel cestino e usa già questo identificativo. Ripristinalo dal cestino o eliminalo definitivamente prima di usarlo qui. Non è stato salvato nulla."
 
-#: app/templates/item_edit.html:39
+#: app/templates/item_edit.html:43
 msgid "That identifier belongs to an item in Trash. Restore that item, or delete it permanently, before using it here. Nothing was saved."
 msgstr "Questo identificativo appartiene a un elemento nel cestino. Ripristinalo o eliminalo definitivamente prima di usarlo qui. Non è stato salvato nulla."
 
-#: app/templates/item_edit.html:44
+#: app/templates/item_edit.html:48
 msgid "That UPC / EAN is already assigned to another item of this media type. Nothing was saved."
 msgstr "Questo UPC / EAN è già assegnato a un altro elemento dello stesso tipo. Non è stato salvato nulla."
 
-#: app/templates/item_edit.html:48
+#: app/templates/item_edit.html:52
 msgid "That media type isn't one Shelf knows — pick one from the list. Nothing was saved."
 msgstr "Shelf non conosce questo tipo di media: scegline uno dall'elenco. Non è stato salvato nulla."
 
-#: app/templates/item_edit.html:52
+#: app/templates/item_edit.html:56
 msgid "That location no longer exists — pick another, or none. Nothing was saved."
 msgstr "Questa posizione non esiste più: scegline un'altra o nessuna. Non è stato salvato nulla."
 
-#: app/templates/item_edit.html:56
+#: app/templates/item_edit.html:60
 msgid "That game platform isn't in your platform list — pick one, or add it under Settings first. Nothing was saved."
 msgstr "Questa piattaforma non è nel tuo elenco: scegline una o aggiungila prima in Impostazioni. Non è stato salvato nulla."
 
-#: app/templates/item_edit.html:60
+#: app/templates/item_edit.html:64
 msgid "That status isn't one Shelf recognises. Nothing was saved."
 msgstr "Shelf non riconosce questo stato. Non è stato salvato nulla."
 
-#: app/templates/item_edit.html:64
+#: app/templates/item_edit.html:68
 msgid "A rating runs from half a star to five stars. Nothing was saved."
 msgstr ""
 
-#: app/templates/item_edit.html:68
+#: app/templates/item_edit.html:72
 msgid "Owned must be on or off. Nothing was saved."
 msgstr "\"Posseduto\" deve essere attivo o disattivo. Non è stato salvato nulla."
 
-#: app/templates/item_edit.html:72
+#: app/templates/item_edit.html:76
 msgid "That isn't a visibility Shelf recognises. Nothing was saved."
 msgstr ""
 
-#: app/templates/item_edit.html:76
+#: app/templates/item_edit.html:80
 msgid "An item you own can't also be on your wishlist. Nothing was saved."
 msgstr "Un elemento che possiedi non può essere anche nella lista desideri. Non è stato salvato nulla."
 
-#: app/templates/item_edit.html:80
+#: app/templates/item_edit.html:84
 msgid "A number field (year, pages, minutes, series #, value) had something that isn't a number. Nothing was saved."
 msgstr "Un campo numerico (anno, pagine, minuti, n. nella serie, valore) contiene qualcosa che non è un numero. Non è stato salvato nulla."
 
-#: app/templates/item_edit.html:84
+#: app/templates/item_edit.html:88
 msgid "Edit sections"
 msgstr "Sezioni da modificare"
 
-#: app/templates/item_edit.html:85 app/templates/item_edit.html:107
+#: app/templates/item_edit.html:89 app/templates/item_edit.html:111
 msgid "General"
 msgstr "Generale"
 
-#: app/templates/item_edit.html:86 app/templates/item_edit.html:191
+#: app/templates/item_edit.html:90 app/templates/item_edit.html:195
 msgid "Artwork"
 msgstr "Copertina"
 
-#: app/templates/item_edit.html:88 app/templates/item_edit.html:252
+#: app/templates/item_edit.html:92 app/templates/item_edit.html:256
 msgid "Identifiers"
 msgstr "Identificativi"
 
-#: app/templates/item_edit.html:90 app/templates/item_edit.html:386
+#: app/templates/item_edit.html:94 app/templates/item_edit.html:390
 msgid "Media Details"
 msgstr "Dettagli del media"
 
-#: app/templates/item_edit.html:108
+#: app/templates/item_edit.html:112
 msgid "Core catalogue metadata and reading details."
 msgstr "Dati principali del catalogo e della lettura."
 
-#: app/templates/item_edit.html:113
+#: app/templates/item_edit.html:117
 msgid "Original title"
 msgstr "Titolo originale"
 
 #: app/templates/fragments/manual_add_form.html:40
-#: app/templates/item_edit.html:117 app/templates/scan.html:113
+#: app/templates/item_edit.html:121 app/templates/scan.html:113
 msgid "Media Type"
 msgstr "Tipo di media"
 
-#: app/templates/item_edit.html:151 app/templates/item_edit.html:201
-#: app/templates/item_edit.html:332 app/templates/item_edit.html:394
+#: app/templates/item_edit.html:155 app/templates/item_edit.html:205
+#: app/templates/item_edit.html:336 app/templates/item_edit.html:398
 #: app/templates/scan.html:134 app/templates/scan.html:217
 msgid "None"
 msgstr "Nessuno"
 
 #: app/templates/fragments/rating_control.html:16
-#: app/templates/item_edit.html:158
+#: app/templates/item_edit.html:162
 msgid "Your rating"
 msgstr ""
 
-#: app/templates/item_edit.html:163
+#: app/templates/item_edit.html:167
 msgid "Not rated"
 msgstr ""
 
-#: app/templates/item_edit.html:171
+#: app/templates/item_edit.html:175
 msgid "Date Started"
 msgstr "Data di inizio"
 
-#: app/templates/item_edit.html:173
+#: app/templates/item_edit.html:177
 msgid "Date Finished"
 msgstr "Data di fine"
 
-#: app/templates/item_edit.html:178
+#: app/templates/item_edit.html:182
 msgid "Description"
 msgstr "Descrizione"
 
-#: app/templates/item_edit.html:192
+#: app/templates/item_edit.html:196
 msgid "Preview the current cover, upload a replacement, or use a public image URL."
 msgstr "Guarda la copertina attuale, caricane una nuova o usa l'URL di un'immagine pubblica."
 
 #: app/templates/fragments/cover_search.html:40
-#: app/templates/item_edit.html:198
+#: app/templates/item_edit.html:202
 msgid "Current cover"
 msgstr "Copertina attuale"
 
-#: app/templates/item_edit.html:200
+#: app/templates/item_edit.html:204
 msgid "Cover preview"
 msgstr "Anteprima copertina"
 
-#: app/templates/item_edit.html:211
+#: app/templates/item_edit.html:215
 msgid "Drop an image here or click to browse"
 msgstr "Trascina qui un'immagine o fai clic per sceglierla"
 
-#: app/templates/item_edit.html:213
+#: app/templates/item_edit.html:217
 msgid "The replacement is applied when you save the item."
 msgstr "La nuova copertina viene applicata quando salvi l'elemento."
 
-#: app/templates/item_edit.html:219
+#: app/templates/item_edit.html:223
 msgid "Cover image URL"
 msgstr "URL dell'immagine di copertina"
 
-#: app/templates/item_edit.html:231
+#: app/templates/item_edit.html:235
 msgid "Use URL"
 msgstr "Usa l'URL"
 
-#: app/templates/item_edit.html:234
+#: app/templates/item_edit.html:238
 msgid "Public HTTPS image links only. Use URL applies the cover immediately; your other edits are still saved with Save Changes."
 msgstr "Solo link HTTPS pubblici. \"Usa l'URL\" applica subito la copertina; le altre modifiche si salvano comunque con Salva modifiche."
 
-#: app/templates/item_edit.html:241
+#: app/templates/item_edit.html:245
 msgid "Series membership, position and page count."
 msgstr "Serie di appartenenza, posizione e numero di pagine."
 
-#: app/templates/item_edit.html:245
+#: app/templates/item_edit.html:249
 msgid "Series #"
 msgstr "N. nella serie"
 
-#: app/templates/item_edit.html:253
+#: app/templates/item_edit.html:257
 msgid "Identifiers printed on this edition."
 msgstr "Identificativi stampati su questa edizione."
 
-#: app/templates/item_edit.html:256
+#: app/templates/item_edit.html:260
 msgid "ISBN"
 msgstr "ISBN"
 
-#: app/templates/item_edit.html:260
+#: app/templates/item_edit.html:264
 msgid "The stored ISBN fails its check digit. It is kept as-is unless you change it here — correcting or clearing it is checked as usual."
 msgstr "L'ISBN salvato non supera la cifra di controllo. Resta così finché non lo cambi qui; se lo correggi o lo svuoti, viene verificato come al solito."
 
-#: app/templates/item_edit.html:265 app/templates/item_edit.html:272
+#: app/templates/item_edit.html:269 app/templates/item_edit.html:276
 msgid "Scan ISBN"
 msgstr "Scansiona ISBN"
 
-#: app/templates/item_edit.html:273 app/templates/item_edit.html:306
+#: app/templates/item_edit.html:277 app/templates/item_edit.html:310
 msgid "Close scanner"
 msgstr "Chiudi scanner"
 
-#: app/templates/item_edit.html:289 app/templates/music.html:27
+#: app/templates/item_edit.html:293 app/templates/music.html:27
 msgid "UPC / EAN"
 msgstr "UPC / EAN"
 
-#: app/templates/item_edit.html:289
+#: app/templates/item_edit.html:293
 msgid "UPC-A or EAN-13"
 msgstr "UPC-A o EAN-13"
 
-#: app/templates/item_edit.html:293
+#: app/templates/item_edit.html:297
 msgid "The stored UPC / EAN fails its check digit. It is kept as-is unless you change it here — correcting or clearing it is checked as usual."
 msgstr "L'UPC / EAN salvato non supera la cifra di controllo. Resta così finché non lo cambi qui; se lo correggi o lo svuoti, viene verificato come al solito."
 
-#: app/templates/item_edit.html:298 app/templates/item_edit.html:305
+#: app/templates/item_edit.html:302 app/templates/item_edit.html:309
 msgid "Scan UPC / EAN"
 msgstr "Scansiona UPC / EAN"
 
-#: app/templates/item_edit.html:325
+#: app/templates/item_edit.html:329
 msgid "Ownership, physical location and collection value."
 msgstr "Possesso, posizione fisica e valore nella collezione."
 
-#: app/templates/item_edit.html:341
+#: app/templates/item_edit.html:345
 msgid "Who can see this item"
 msgstr ""
 
-#: app/templates/item_edit.html:349
+#: app/templates/item_edit.html:353
 msgid "Viewers, share links and API tokens do not see an item marked owners and members only."
 msgstr ""
 
-#: app/templates/item_edit.html:359
+#: app/templates/item_edit.html:363
 msgid "I own this item"
 msgstr "Possiedo questo elemento"
 
-#: app/templates/item_edit.html:370
+#: app/templates/item_edit.html:374
 msgid "On my wishlist"
 msgstr "Nella mia lista desideri"
 
-#: app/templates/item_edit.html:372
+#: app/templates/item_edit.html:376
 msgid "Uncheck both for a book you read but don't own — reading history stays."
 msgstr "Deseleziona entrambi per un libro letto ma non posseduto (la cronologia di lettura resta)."
 
-#: app/templates/item_edit.html:377
+#: app/templates/item_edit.html:381
 #, python-format
 msgid "Value (%(symbol)s)"
 msgstr "Valore (%(symbol)s)"
 
-#: app/templates/item_edit.html:380
+#: app/templates/item_edit.html:384
 msgid "Overrides the ISBNdb estimate everywhere it's shown"
 msgstr "Sostituisce ovunque la stima di ISBNdb"
 
-#: app/templates/item_edit.html:380
+#: app/templates/item_edit.html:384
 #, python-format
 msgid "ISBNdb estimate: %(value)s"
 msgstr "Stima ISBNdb: %(value)s"
 
-#: app/templates/item_edit.html:387
+#: app/templates/item_edit.html:391
 msgid "Fields specific to the selected media type."
 msgstr "Campi specifici del tipo di media scelto."
 
-#: app/templates/item_edit.html:403
+#: app/templates/item_edit.html:407
 msgid "Duration (min)"
 msgstr "Durata (min)"
 
-#: app/templates/item_edit.html:410
+#: app/templates/item_edit.html:414
 msgid "Min. players"
 msgstr "Giocatori min."
 
-#: app/templates/item_edit.html:411
+#: app/templates/item_edit.html:415
 msgid "Max. players"
 msgstr "Giocatori max."
 
-#: app/templates/item_edit.html:412
+#: app/templates/item_edit.html:416
 msgid "Minimum age"
 msgstr "Età minima"
 
-#: app/templates/item_edit.html:435
+#: app/templates/item_edit.html:439
 msgid "Tags save as you add or remove them."
 msgstr "I tag si salvano mentre li aggiungi o li rimuovi."
 

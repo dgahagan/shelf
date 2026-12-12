@@ -530,9 +530,6 @@ def test_scan_cover_poll_settles_after_two_attempts(live_server, authed_page):
 # fragments/scan_result.html would not fail a test that wrote the attribute
 # itself. Mutation-checked both ways.
 def _render_card(**overrides):
-
-    from app.services.national import SEARCH_LANGS
-
     ctx = {
         "status": "added",
         "isbn": "085391163121",
@@ -547,10 +544,6 @@ def _render_card(**overrides):
         "detect_overrode": False,
         "detect_reason": "",
         "message": "",
-        # Supplied explicitly, though template_env() now also carries it as
-        # a global: this pins the *value* the not_found arm's language
-        # <select> renders, independently of what the app registers.
-        "search_langs": SEARCH_LANGS,
     }
     ctx.update(overrides)
     return template_env().get_template("fragments/scan_result.html").render(**ctx)
@@ -1444,9 +1437,6 @@ def test_a_wishlisted_isbn_scanned_in_add_mode_promotes_it(
 
 
 def _render_status_card(status, **overrides):
-
-    from app.services.national import SEARCH_LANGS
-
     ctx = {
         "status": status,
         "isbn": "025192107801",
@@ -1464,7 +1454,6 @@ def _render_status_card(status, **overrides):
         "detect_overrode": False,
         "detect_reason": "",
         "locations": [],
-        "search_langs": SEARCH_LANGS,
         "preview_cover": None,
         "legacy_candidates": [],
         "mode": "add",

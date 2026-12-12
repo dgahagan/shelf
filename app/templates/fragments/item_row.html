@@ -102,7 +102,7 @@
         {%- elif col.name == 'publisher' %}{{ item.publisher or '—' }}
         {%- elif col.name == 'year' %}{{ item.publish_year or '—' }}
         {%- elif col.name == 'pages' %}{{ item.page_count or '—' }}
-        {%- elif col.name == 'language' %}{{ item.language or '—' }}
+        {%- elif col.name == 'language' %}{{ book_lang_name(item.language) or '—' }}
         {%- elif col.name == 'added' %}{{ item.created_at[:10] if item.created_at else '—' }}
         {%- elif col.name == 'platform' %}{{ item.platform or '—' }}
         {%- elif col.name == 'identifier' %}{{ item.isbn or item.upc or '—' }}
