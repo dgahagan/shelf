@@ -7514,14 +7514,26 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   from a disabled element, htmx captures no focused id, and focus falls to
   `<body>` after every keyboard activation. Use the opt-out only on idempotent
   controls (re-sending the same value is harmless); `aria-busy` is still set.
+  A **relative** control (move up, add one) may keep enabled only when it
+  carries a precondition the server checks, as the Up Next moves do with `at`
+  (the place the reader saw): a press repeated after a lost reply then writes
+  nothing. The busy release on `htmx:afterRequest` re-enables every control
+  after a network error anyway, so the opt-out is not the only path to a
+  second send.
 - **Why:** the stable id alone looks sufficient and a unit test of the markup
   passes; only a real-browser keyboard assertion (`to_be_focused` after the
   swap) sees focus land on `body`.
 - **Evidence:** row 17 slice 1 (reading-life). codex-R6 added stable ids in T3
   (`613cac30`); T10's keyboard step still went red until the opt-out landed
-  (`56845bd2`, 2026-12-02). Pinned by `tests/e2e/test_rating.py`.
-- **Verify:** `grep -n "data-busy-keep-enabled" static/js/app.js app/templates -r`
-  (expect the listener condition and the rating control's buttons).
+  (`56845bd2`, 2026-12-02). Pinned by `tests/e2e/test_rating.py`. The Up Next
+  Move up/down buttons were relative and opted out, so one lost reply and a
+  second press moved a book two places; fixed with the `at` precondition
+  (`4e123613`, 2026-12-12), pinned by
+  `tests/e2e/test_up_next.py::test_second_press_after_a_lost_move_reply_moves_once`.
+- **Verify:** `grep -rln "data-busy-keep-enabled" static/js/app.js app/templates`
+  (expect the listener in `app.js` and six fragments: `rating_control`,
+  `gift_row`, `reading_goal`, `reading_status`, `up_next_control`,
+  `up_next_list`; each must be idempotent or check a precondition).
 - **Status:** documented. Other self-swapping keyboard controls were not audited.
 
 ## G189 — When an E2E test acts on a button right after an htmx swap inserted it

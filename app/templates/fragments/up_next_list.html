@@ -9,14 +9,16 @@
     swap, and data-busy-keep-enabled stops the busy listener from disabling it
     first. A button at its end of the list is `aria-disabled`, never
     `disabled`, which would drop that focus; it has no hx-* attribute, so it
-    sends nothing. Where the pressed button is gone, one element carries
+    sends nothing. The buttons may stay enabled because the server checks `at`,
+    the place the row had when the page was drawn: a repeated press writes
+    nothing. Where the pressed button is gone, one element carries
     `autofocus`. A page load and a successful move never do. -#}
 {%- macro action(row, place, name, label, path, to=none, at_end=false) %}
 <button type="button" id="up-next-{{ name }}-{{ row.id }}" data-testid="up-next-{{ name }}-{{ row.id }}"
         aria-label="{{ label }}: {{ _('%(title)s, %(place)s of %(total)s', title=row.title, place=place, total=rows|length) }}"
         {% if at_end %}aria-disabled="true"
         {% else %}data-busy-keep-enabled
-        hx-post="{{ base_path }}/api/up-next/{{ row.id }}/{{ path }}"{% if to %} hx-vals='{"to": "{{ to }}"}'{% endif %}
+        hx-post="{{ base_path }}/api/up-next/{{ row.id }}/{{ path }}"{% if to == 'top' %} hx-vals='{"to": "top"}'{% elif to %} hx-vals='{"to": "{{ to }}", "at": "{{ place }}"}'{% endif %}
 
         hx-sync="#up-next-actions:drop" hx-target="#up-next-list" hx-swap="outerHTML focus-scroll:true"
         {% endif %}{% if name == 'remove' and focus_remove == row.id %}autofocus{% endif %}

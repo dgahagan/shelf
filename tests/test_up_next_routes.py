@@ -58,8 +58,10 @@ def _sql(statement, *params):
         db.execute(statement, params)
 
 
-def _move(client, item_id, to):
-    return client.post(f"/api/up-next/{item_id}/move", data={"to": to})
+def _move(client, item_id, to, at=None):
+    """`at` is the place the reader saw, sent for `up` and `down`; None sends none."""
+    data = {"to": to} if at is None else {"to": to, "at": at}
+    return client.post(f"/api/up-next/{item_id}/move", data=data)
 
 
 def _remove(client, item_id):
@@ -134,7 +136,7 @@ def test_a_viewer_sees_and_arranges_only_their_own_queue(client, admin_user, vie
     admin_rows = [r for r in _stored() if r[0] == admin_user["id"]]
     signed_in(client, viewer_user)
     assert _order(client.get("/up-next").text) == [dune, emma]
-    assert _order(_move(client, emma, "up").text) == [emma, dune]
+    assert _order(_move(client, emma, "up", "2").text) == [emma, dune]
     assert _order(_remove(client, dune).text) == [emma]
     assert [r for r in _stored() if r[0] == admin_user["id"]] == admin_rows
     assert _order(signed_in(client, admin_user).get("/up-next").text) == [dune]
@@ -156,7 +158,7 @@ def test_every_move(admin_client, admin_user, pressed, to, expected):
     """The moves at an end of the list have no button that sends them, and
     change nothing when a stale tab does (R4)."""
     ids = _seed(admin_user, "A", "B", "C")
-    resp = _move(admin_client, ids[pressed], to)
+    resp = _move(admin_client, ids[pressed], to, str(pressed + 1))
     assert resp.status_code == 200
     assert _order(resp.text) == [ids[n] for n in expected]
     assert _order(admin_client.get("/up-next").text) == [ids[n] for n in expected]
@@ -166,12 +168,45 @@ def test_every_move(admin_client, admin_user, pressed, to, expected):
     _tag(resp.text, f"up-next-{to}-{ids[pressed]}")
 
 
-def test_a_move_applies_to_the_order_the_server_holds(admin_client, admin_user):
-    """This tab still shows A, B, C when it moves C up."""
+def test_a_stale_press_writes_nothing_and_shows_the_current_order(admin_client, admin_user):
+    """This tab still shows A, B, C when it presses Move down on C. Another tab
+    has since put C first. The press writes nothing and answers the list as it
+    is; a second press, from that list, moves C once."""
     a, b, c = _seed(admin_user, "A", "B", "C")
     _move(admin_client, c, "top")
-    _move(admin_client, a, "down")
-    assert _order(_move(admin_client, c, "down").text) == [b, c, a]
+    _move(admin_client, a, "down", "2")
+    before = _stored()
+    stale = _move(admin_client, c, "down", "3")
+    assert stale.status_code == 200
+    assert _order(stale.text) == [c, b, a]
+    assert GONE not in stale.text
+    assert _stored() == before
+    assert _order(_move(admin_client, c, "down", "1").text) == [b, c, a]
+
+
+@pytest.mark.parametrize("at", [
+    None, "", "0", "99", "abc", "\u00b2", "02", "9" * 5000])
+@pytest.mark.parametrize("to", ["up", "down"])
+def test_a_direction_that_names_no_true_place_writes_nothing(admin_client, admin_user, to, at):
+    """B is at place 2. `at` stays a string, so each of these is "not the
+    place" and answers 200 with the list: no 422, which htmx would not swap."""
+    a, b, c = _seed(admin_user, "A", "B", "C")
+    before = _stored()
+    resp = _move(admin_client, b, to, at)
+    assert resp.status_code == 200
+    assert _order(resp.text) == [a, b, c]
+    assert GONE not in resp.text
+    assert _stored() == before
+
+
+@pytest.mark.parametrize("name", ["up", "down"])
+def test_the_place_on_a_rendered_button_moves_the_item(admin_client, admin_user, name):
+    a, b, c = _seed(admin_user, "A", "B", "C")
+    page = admin_client.get("/up-next").text
+    vals = json.loads(re.search(r"hx-vals='([^']*)'", _tag(page, f"up-next-{name}-{b}")).group(1))
+    assert vals == {"to": name, "at": "2"}
+    resp = admin_client.post(f"/api/up-next/{b}/move", data=vals)
+    assert _order(resp.text) == ([b, a, c] if name == "up" else [a, c, b])
 
 
 @pytest.mark.parametrize("data", [
@@ -287,7 +322,11 @@ def test_each_button_has_its_id_name_and_request(admin_client, admin_user):
                 continue
             action = "remove" if name == "remove" else "move"
             assert f'hx-post="/api/up-next/{item_id}/{action}"' in tag
-            assert ("hx-vals='{\"to\": \"%s\"}'" % name in tag) is (name != "remove")
+            vals = {"up": "{\"to\": \"up\", \"at\": \"%d\"}" % place,
+                    "down": "{\"to\": \"down\", \"at\": \"%d\"}" % place,
+                    "top": "{\"to\": \"top\"}"}.get(name)
+            assert (vals is not None and "hx-vals='%s'" % vals in tag) or (
+                vals is None and "hx-vals" not in tag)
             for attribute in ('hx-sync="#up-next-actions:drop"', 'hx-target="#up-next-list"',
                               'hx-swap="outerHTML focus-scroll:true"', "data-busy-keep-enabled"):
                 assert attribute in tag
@@ -300,7 +339,7 @@ def test_the_sync_wrapper_is_on_the_page_and_in_no_answer(admin_client, admin_us
     a, b = _seed(admin_user, "A", "B")
     page = admin_client.get("/up-next").text
     assert re.search(r'<div id="up-next-actions">\s*<section id="up-next-list"', page)
-    for resp in (_move(admin_client, b, "up"), _remove(admin_client, a), _remove(admin_client, a)):
+    for resp in (_move(admin_client, b, "up", "2"), _remove(admin_client, a), _remove(admin_client, a)):
         assert resp.text.lstrip().startswith('<section id="up-next-list"')
         assert resp.text.count(' id="up-next-list"') == 1
         assert 'id="up-next-actions"' not in resp.text
@@ -308,7 +347,7 @@ def test_the_sync_wrapper_is_on_the_page_and_in_no_answer(admin_client, admin_us
 
 # --- The transaction ---------------------------------------------------------
 
-@pytest.mark.parametrize("post", [lambda c, i: _move(c, i, "up"), _remove], ids=["move", "remove"])
+@pytest.mark.parametrize("post", [lambda c, i: _move(c, i, "up", "2"), _remove], ids=["move", "remove"])
 def test_a_deleted_reader_gets_the_expired_session_answer(
         client, admin_user, viewer_user, ghost_user, post):
     """`admin_user` stays, or an instance with no user left answers with setup."""
@@ -338,14 +377,14 @@ def test_the_list_renders_after_the_write_lock_is_released(admin_client, admin_u
         return real(*args, **kwargs)
 
     monkeypatch.setattr(templates, "TemplateResponse", probe)
-    _move(admin_client, b, "up")
+    _move(admin_client, b, "up", "2")
     _remove(admin_client, a)
     _remove(admin_client, a)
     assert free == [True, True, True]
 
 
 @pytest.mark.parametrize("name, post", [
-    ("move", lambda c, i: _move(c, i, "up")), ("remove", _remove)])
+    ("move", lambda c, i: _move(c, i, "up", "2")), ("remove", _remove)])
 def test_the_write_lock_is_held_before_the_queue_is_read(
         admin_client, admin_user, monkeypatch, name, post):
     """The service reads the order and then writes it, so the route takes the
@@ -353,7 +392,7 @@ def test_the_write_lock_is_held_before_the_queue_is_read(
     _, item_id = _seed(admin_user, "A", "B")
     real, locked = getattr(up_next, name), []
 
-    def probe(db, *args):
+    def probe(db, *args, **kwargs):
         with get_db() as rival:
             rival.execute("PRAGMA busy_timeout = 0")
             try:
@@ -361,7 +400,7 @@ def test_the_write_lock_is_held_before_the_queue_is_read(
                 locked.append(False)
             except sqlite3.OperationalError:
                 locked.append(True)
-        return real(db, *args)
+        return real(db, *args, **kwargs)
 
     monkeypatch.setattr(up_next, name, probe)
     assert post(admin_client, item_id).status_code == 200

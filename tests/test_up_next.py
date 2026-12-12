@@ -62,10 +62,11 @@ def _remove(user_id, item_id, library=1):
         return up_next.remove(db, item_id)
 
 
-def _move(user_id, item_id, to, library=1):
+def _move(user_id, item_id, to, library=1, at=""):
+    """`at` is the place the reader saw: pass it for `up` and `down`."""
     with _as(user_id, library) as db:
         db.execute("BEGIN IMMEDIATE")
-        return up_next.move(db, item_id, to)
+        return up_next.move(db, item_id, to, at)
 
 
 def _titles(user_id, library=1, limit=None):
@@ -131,31 +132,73 @@ class TestOrder:
         assert _remove(user, ids["B"]) is False
         assert _titles(user) == ["A", "C"]
 
-    @pytest.mark.parametrize("title, to, expected", [
-        ("C", "up", "ACB"), ("A", "down", "BAC"), ("C", "top", "CAB"), ("B", "top", "BAC"),
+    @pytest.mark.parametrize("title, to, at, expected", [
+        ("C", "up", "3", "ACB"), ("A", "down", "1", "BAC"), ("C", "top", "3", "CAB"),
+        ("B", "top", "2", "BAC"),
     ])
-    def test_move(self, abc, title, to, expected):
+    def test_move(self, abc, title, to, at, expected):
         user, ids = abc
-        assert _move(user, ids[title], to) is True
+        assert _move(user, ids[title], to, at=at) is True
         assert "".join(_titles(user)) == expected
 
     def test_moves_compose(self, abc):
         user, ids = abc
         _move(user, ids["C"], "top")
         _move(user, ids["B"], "top")
-        _move(user, ids["B"], "down")
+        _move(user, ids["B"], "down", at="1")
         assert "".join(_titles(user)) == "CBA"
 
-    @pytest.mark.parametrize("title, to", [("A", "up"), ("A", "top"), ("C", "down")])
-    def test_a_move_at_the_end_of_the_list_writes_nothing(self, abc, title, to):
+    @pytest.mark.parametrize("title, to, at", [("A", "up", "1"), ("A", "top", ""),
+                                               ("C", "down", "3")])
+    def test_a_move_at_the_end_of_the_list_writes_nothing(self, abc, title, to, at):
         user, ids = abc
         before = _rows()
         with _as(user) as db:
             db.execute("BEGIN IMMEDIATE")
             changes = db.total_changes
-            assert up_next.move(db, ids[title], to) is True
+            assert up_next.move(db, ids[title], to, at) is True
             assert db.total_changes == changes
         assert _rows() == before
+
+    @pytest.mark.parametrize("to, title", [("up", "B"), ("down", "B")])
+    @pytest.mark.parametrize("at", ["", "0", "1", "3", "4", "99", "abc", "02", "\u00b2", "9" * 5000])
+    def test_a_direction_that_names_another_place_writes_nothing(self, abc, to, title, at):
+        """B is at place 2. Any `at` that is not the string "2" is not its place."""
+        user, ids = abc
+        before = _rows()
+        with _as(user) as db:
+            db.execute("BEGIN IMMEDIATE")
+            changes = db.total_changes
+            assert up_next.move(db, ids[title], to, at) is True
+            assert db.total_changes == changes
+        assert _rows() == before
+
+    @pytest.mark.parametrize("title, to, at, expected", [
+        ("B", "up", "2", "BAC"), ("B", "down", "2", "ACB")])
+    def test_a_direction_with_the_right_place_swaps(self, abc, title, to, at, expected):
+        user, ids = abc
+        _move(user, ids[title], to, at=at)
+        assert "".join(_titles(user)) == expected
+
+    @pytest.mark.parametrize("to, at, expected", [("up", "3", "ACB"), ("down", "1", "BAC")])
+    def test_the_same_press_sent_twice_moves_once(self, abc, to, at, expected):
+        """A reply lost, the same press sent again: the item is one place on."""
+        user, ids = abc
+        title = "C" if to == "up" else "A"
+        assert _move(user, ids[title], to, at=at) is True
+        assert _move(user, ids[title], to, at=at) is True
+        assert "".join(_titles(user)) == expected
+
+    @pytest.mark.parametrize("at", ["", "1", "99", "abc"])
+    def test_top_ignores_the_place(self, abc, at):
+        user, ids = abc
+        _move(user, ids["C"], "top", at=at)
+        assert "".join(_titles(user)) == "CAB"
+
+    def test_an_item_that_is_not_queued_answers_false_whatever_the_place(self, abc):
+        user, _ids = abc
+        assert _move(user, _item("D"), "up", at="1") is False
+        assert _move(user, _item("E"), "down", at="") is False
 
     def test_an_item_that_is_not_queued_cannot_move(self, abc):
         user, _ids = abc
@@ -317,7 +360,7 @@ class TestHiddenRows:
     def test_a_move_past_a_hidden_row_swaps_with_the_visible_neighbour(self, abc):
         user, ids = abc
         _trash(ids["B"])
-        _move(user, ids["C"], "up")
+        _move(user, ids["C"], "up", at="2")
         assert _titles(user) == ["C", "A"]
         _restore(ids["B"])
         assert _titles(user) == ["C", "B", "A"]
@@ -349,8 +392,8 @@ class TestIsolation:
         for item_id in (x, y, z):
             _add(a, item_id)
         _move(a, z, "top")
-        _move(a, x, "down")
-        _move(a, y, "up")
+        _move(a, x, "down", at="2")
+        _move(a, y, "up", at="2")
         _remove(a, y)
         _write(a, x, reading_status="reading")
         assert _titles(a) == ["Z"]
@@ -568,7 +611,7 @@ def test_the_writers_hold_the_write_lock(abc):
     user, ids = abc
     for call in (lambda db: up_next.add(db, {"id": ids["A"]}),
                  lambda db: up_next.remove(db, -1),
-                 lambda db: up_next.move(db, ids["A"], "up")):
+                 lambda db: up_next.move(db, ids["A"], "up", "1")):
         with _as(user) as db:
             call(db)
             rival = sqlite3.connect(

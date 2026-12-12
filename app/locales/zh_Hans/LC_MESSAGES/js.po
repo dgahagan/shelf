@@ -33,6 +33,10 @@ msgstr ""
 msgid "That is larger than the {size} MB limit"
 msgstr ""
 
+#: static/js/app.js:191
+msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
+msgstr ""
+
 #: static/js/browse.js:30
 #, python-brace-format
 msgid "{count} selected"

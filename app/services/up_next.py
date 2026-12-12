@@ -126,8 +126,15 @@ def remove(db, item_id: int) -> bool:
     return True
 
 
-def move(db, item_id: int, to: str) -> bool:
+def move(db, item_id: int, to: str, at: str = "") -> bool:
     """Move the item `up` or `down` one place, or to the `top`.
+
+    `at` is the 1-based place the reader saw the item at, as the form sent it,
+    and stays a string: it is compared with the item's place now, never parsed.
+    An `up` or `down` whose `at` is not that place writes nothing, so a press
+    repeated after a lost reply finds the item one place on and does nothing.
+    A missing `at` is a page rendered before this check existed. `top` ignores
+    `at`: it is already idempotent.
 
     The order is the visible one, read here under the caller's lock, so a
     move past a hidden row swaps with the neighbour the reader sees. False
@@ -149,6 +156,8 @@ def move(db, item_id: int, to: str) -> bool:
                 "SELECT MIN(position) FROM user_up_next WHERE user_id = ?", (user_id,)
             ).fetchone()[0]
             _set_position(db, user_id, item_id, first - 1)
+        return True
+    if at != str(index + 1):
         return True
     other = index - 1 if to == "up" else index + 1
     if 0 <= other < len(order):

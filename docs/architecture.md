@@ -1127,8 +1127,10 @@ any of them. The archive has one exception: it never carries
   its place and returns to it. The queue holds `up_next.CAP` (20) visible
   items per library, checked at `add` only: a restored item may take it over.
   The routes are `app/routers/up_next.py`, every one viewer, with no feature
-  key and no nav tab. A move posts one item and a direction, never the whole
-  order, so a stale tab cannot overwrite a newer one. Home reads the first
+  key and no nav tab. A move posts one item, a direction and, for up and
+  down, the place the reader saw it at, never the whole order, so a stale tab
+  cannot overwrite a newer one. If the item has moved since, nothing is
+  written. Home reads the first
   eight through `up_next.listing`, and its want-to-read strip leaves those
   out. API v1, the CSV export and the portable archive do not carry the
   queue; a database backup does.
