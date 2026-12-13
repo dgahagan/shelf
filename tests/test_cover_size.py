@@ -166,11 +166,13 @@ def test_native_browse_ssr_has_real_account_mount_label_csp_and_no_preference_ap
     _insert_item(db, title="Native sizing item", isbn=None)
     db.commit()
     before = tuple(db.iterdump())
-    mounted = TestClient(app, base_url="https://testserver", root_path=mount)
+    # Native ingress strips the URL prefix; it does not populate ASGI root_path.
+    # The mount is Shelf's configured base_path, not a transport/proxy identity.
+    mounted = TestClient(app, base_url="https://testserver")
     mounted.cookies.update(client.cookies)
     mounted.headers.update(client.headers)
     try:
-        response = mounted.get(mount + "/browse?account=999&mount=/other")
+        response = mounted.get("/browse?account=999&mount=/other")
         assert response.status_code == 200
         nodes = _Markup(response.text).nodes
         shell = next(attrs for tag, attrs in nodes if tag == "html")
@@ -179,7 +181,7 @@ def test_native_browse_ssr_has_real_account_mount_label_csp_and_no_preference_ap
         assert any(attrs.get("src") == mount + "/static/js/cover-size.js" for _, attrs in nodes)
         assert not any("data-browse-cover-size" in attrs for tag, attrs in nodes if tag == "table")
         assert "script-src 'self'" in response.headers["content-security-policy"] and "'unsafe-eval'" not in response.headers["content-security-policy"]
-        assert mounted.get(mount + "/api/ui/cover-size-owner").status_code == 404
+        assert mounted.get("/api/ui/cover-size-owner").status_code == 404
         assert not any(getattr(route, "path", "") == "/api/ui/cover-size-owner" for route in app.routes)
         assert tuple(db.iterdump()) == before
     finally:
