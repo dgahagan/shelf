@@ -6,6 +6,10 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Editors and library owners can open Add Items from a floating **Add** button on Browse ([#212](https://github.com/dgahagan/shelf/issues/212)).
+
 ## [0.127.4] - 2026-12-13
 
 A chart of books could show fractions on its axis: 2.50 and 7.50 books. And on
