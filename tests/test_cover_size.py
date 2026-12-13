@@ -200,8 +200,8 @@ def test_native_browse_still_requires_a_current_session(client, viewer_user, vie
 def test_native_html_attrs_block_keeps_large_id_text_and_escapes_mount(account):
     env = Environment(loader=FileSystemLoader(ROOT / "app/templates"), autoescape=True)
     template = env.get_template("browse.html")
-    request = Request({"type": "http", "path": "/browse", "headers": [], "root_path": '/probe"<&'})
-    attributes = "".join(template.blocks["html_attrs"](template.new_context({"user": {"id": account}, "request": request})))
+    request = Request({"type": "http", "path": "/browse", "headers": [], "root_path": "/not-the-configured-mount"})
+    attributes = "".join(template.blocks["html_attrs"](template.new_context({"user": {"id": account}, "request": request, "base_path": '/probe"<&'})))
     (node,) = _Markup("<html" + attributes + ">").nodes
     assert node[1] == {"data-cover-size-account": str(account), "data-cover-size-mount": '/probe"<&'}
 

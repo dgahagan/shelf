@@ -6,6 +6,7 @@ no sizing request is made; native Back/Forward is not a BFCache eligibility clai
 
 from contextlib import contextmanager
 import sqlite3
+from urllib.parse import urlsplit
 
 import pytest
 from playwright.sync_api import expect
@@ -36,6 +37,7 @@ def _page(browser, server, **options):
     try:
         _login(page, server)
         page.goto(server["url"] + "/browse")
+        assert page.locator("html").get_attribute("data-cover-size-mount") == urlsplit(server["url"]).path
         yield page
         assert_page_clean(page)
     finally:
