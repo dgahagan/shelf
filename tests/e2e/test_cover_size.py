@@ -1,7 +1,7 @@
 """Browse-only sizing on real native routes, cookies, HTMX and range input.
 
-Injected PageTransitionEvent cases exercise the restore branch; only the actual
-Back/Forward journey is browser history evidence, not proof of BFCache use.
+There is no owner/session restore protocol. Synthetic page events below prove
+no sizing request is made; native Back/Forward is not a BFCache eligibility claim.
 """
 
 from contextlib import contextmanager
@@ -18,7 +18,6 @@ from tests.e2e.conftest import (
 
 pytestmark = pytest.mark.e2e
 PERCENTAGES = (50, 60, 70, 80, 90, 100, 120, 140, 160, 180, 200)
-ENDPOINT = "/api/ui/cover-size-owner"
 VIEWER_PASSWORD = "synthetic-size-password"
 
 
@@ -166,7 +165,7 @@ def test_no_javascript_retains_existing_browse_fallback(sizing_server, browser):
         assert page.locator("[data-cover-size-input]").get_attribute("value") == "5"
 
 
-def test_cross_tab_storage_and_actual_back_forward_history(sizing_server, browser):
+def test_same_account_reload_and_actual_back_forward_history(sizing_server, browser):
     with _page(browser, sizing_server) as page:
         _choose(page, 200)
         other = attach_page_guard(page.context.new_page())
@@ -174,6 +173,7 @@ def test_cross_tab_storage_and_actual_back_forward_history(sizing_server, browse
             other.goto(sizing_server["url"] + "/browse")
             expect(other.locator("[data-cover-size-output]")).to_have_text("200%")
             _choose(other, 60)
+            page.reload()  # Each document reads its account's local value on load.
             expect(page.locator("[data-cover-size-output]")).to_have_text("60%")
             page.goto(sizing_server["url"] + "/")
             page.go_back()
@@ -187,38 +187,20 @@ def test_cross_tab_storage_and_actual_back_forward_history(sizing_server, browse
             other.close()
 
 
-@pytest.mark.parametrize("failure", ["held", "503"])
-def test_restore_reply_and_retry_never_save_pending_page_only_edits(sizing_server, browser, failure):
+@pytest.mark.parametrize("persisted", [False, True])
+def test_page_events_need_no_confirmation_and_slider_never_uses_network(sizing_server, browser, persisted):
     with _page(browser, sizing_server) as page:
         _choose(page, 200)
-        key, held = _key(page), []
-        url = sizing_server["url"] + ENDPOINT
-        if failure == "held":
-            page.route(url, lambda route: held.append(route))
-        else:
-            page.route(url, lambda route: route.fulfill(status=503, content_type="application/json", body='{"ok":false}'))
-        with page.expect_request(url):
-            page.evaluate("window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true}))")
-        if failure == "503":
-            expect(page.locator("[data-cover-size-retry]")).to_be_visible()
-        else:
-            expect(page.locator("[data-cover-size-control]")).to_have_attribute("data-cover-size-persistence", "checking")
+        key, requests = _key(page), []
+        page.on("request", lambda request: requests.append((request.method, request.url)))
+        page.evaluate("persisted => window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted}))", persisted)
         _choose(page, 140)
-        assert page.evaluate("key => localStorage.getItem(key)", key) == "200"
-        with page.expect_response(url):
-            if failure == "held":
-                held[0].fulfill(response=held[0].fetch())
-            else:
-                page.unroute(url)
-                page.get_by_role("button", name="Retry saving", exact=True).click()
-        expect(page.locator("[data-cover-size-control]")).to_have_attribute("data-cover-size-persistence", "ready")
-        expect(page.locator("[data-cover-size-output]")).to_have_text("140%")
-        assert page.evaluate("key => localStorage.getItem(key)", key) == "200"
-        page.get_by_role("slider", name="Cover size", exact=True).press("ArrowRight")
-        assert page.evaluate("key => localStorage.getItem(key)", key) == "160"
+        assert page.evaluate("key => localStorage.getItem(key)", key) == "140"
+        assert requests == []
+        assert page.locator("[data-cover-size-status], [data-cover-size-retry]").count() == 0
 
 
-def test_changed_account_cannot_rebind_or_save_from_old_tab(sizing_server, browser):
+def test_new_account_document_uses_an_independent_key_and_old_document_does_not_rebind(sizing_server, browser):
     with _page(browser, sizing_server) as page:
         _choose(page, 200)
         original_key = _key(page)
@@ -232,27 +214,33 @@ def test_changed_account_cannot_rebind_or_save_from_old_tab(sizing_server, brows
             _choose(other, 60)
             other_key = _key(other)
             assert original_key != other_key
-            with page.expect_response(sizing_server["url"] + ENDPOINT):
-                page.evaluate("window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true}))")
-            expect(page.locator("[data-cover-size-control]")).to_have_attribute("data-cover-size-persistence", "page-only")
             _choose(page, 140)
-            assert page.evaluate("keys => keys.map(key => localStorage.getItem(key))", [original_key, other_key]) == ["200", "60"]
+            assert page.evaluate("keys => keys.map(key => localStorage.getItem(key))", [original_key, other_key]) == ["140", "60"]
+            page.reload()
+            assert _key(page) == other_key
+            expect(page.locator("[data-cover-size-output]")).to_have_text("60%")
             assert_page_clean(other)
         finally:
             other.close()
 
 
-@pytest.mark.parametrize("failure", ["read", "write"])
-def test_storage_refusal_keeps_native_input_and_truthful_status(sizing_server, browser, failure):
+@pytest.mark.parametrize("failure", ["read", "write", "getter"])
+def test_storage_refusal_is_silent_and_keeps_native_input_working(sizing_server, browser, failure):
     with _page(browser, sizing_server) as page:
-        page.context.add_init_script("""(() => {
-            const original = Storage.prototype.METHOD;
-            Storage.prototype.METHOD = function(key, ...args) {
-                if (key.startsWith('shelf.coverSize.v2:')) throw new DOMException('Synthetic refusal', 'SecurityError');
-                return original.call(this, key, ...args);
-            };
-        })()""".replace("METHOD", "getItem" if failure == "read" else "setItem"))
-        page.reload()
+        if failure == "getter":
+            # After native page initialization; the finite model also covers a
+            # refused first getter without changing unrelated Browse storage.
+            page.evaluate("Object.defineProperty(window, 'localStorage', {get() {throw new DOMException('Synthetic refusal', 'SecurityError');}})")
+        else:
+            page.context.add_init_script("""(() => {
+                const original = Storage.prototype.METHOD;
+                Storage.prototype.METHOD = function(key, ...args) {
+                    if (key.startsWith('shelf.coverSize.v2:')) throw new DOMException('Synthetic refusal', 'SecurityError');
+                    return original.call(this, key, ...args);
+                };
+            })()""".replace("METHOD", "getItem" if failure == "read" else "setItem"))
+            page.reload()
         _choose(page, 140)
-        expected = "Saved for this account" if failure == "read" else "Browser storage is unavailable"
-        expect(page.locator("[data-cover-size-status]")).to_contain_text(expected)
+        expect(page.locator("[data-cover-size-output]")).to_have_text("140%")
+        expect(page.get_by_role("slider", name="Cover size", exact=True)).to_be_enabled()
+        assert page.locator("[data-cover-size-status], [data-cover-size-retry]").count() == 0

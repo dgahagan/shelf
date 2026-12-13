@@ -1,5 +1,5 @@
-/* Finite DOM/storage/history model adapted from the existing sizing tests.
- * isTrusted here is model input, not native browser evidence. No network. */
+/* Finite DOM/storage model. isTrusted is model input, not browser evidence.
+ * Network/cookie access fails the model even if the implementation catches it. */
 const vm = require('node:vm');
 const {options, source, scenario} = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
 let doc;
@@ -36,36 +36,33 @@ class Element {
 function control() {
     const root = new Element('div', {'data-cover-size-control': ''}, [
         new Element('label', {}, [new Element('input', {
-            type: 'range', 'data-cover-size-input': '', disabled: '', value: '5',
+            type: 'range', min: '0', max: '10', step: '1', 'data-cover-size-input': '', disabled: '', value: '5',
         })]),
         new Element('output', {'data-cover-size-output': ''}),
         new Element('p', {class: 'cover-size-control__note'}),
-        new Element('p', {'data-cover-size-status': ''}),
-        new Element('button', {type: 'button', 'data-cover-size-retry': '', disabled: ''}),
     ]);
-    for (const state of ['saved', 'unavailable', 'checking', 'unverified', 'changed', 'unsaved']) {
-        root.attrs['data-cover-size-' + state] = state;
-    }
     return root;
 }
-const listeners = {}, windowListeners = {}, properties = {}, ledger = [], requests = [], timers = new Map();
+const listeners = {}, windowListeners = {}, properties = {}, ledger = [], forbidden = [];
 const entries = new Map(Object.entries(options.entries));
 const shellAttrs = {'data-cover-size-account': options.account, 'data-cover-size-mount': options.mount};
-let marker = 'synthetic-session-a', timerId = 0;
+function denied(name) { forbidden.push(name); throw Error('Unexpected access: ' + name); }
 const browserStorage = {
     getItem(key) {
         ledger.push(['get', key]);
-        if (options.readFailure) throw Error('synthetic storage read refusal');
+        if (options.readFailure) throw new DOMException('Synthetic read refusal', 'SecurityError');
         return entries.has(key) ? entries.get(key) : null;
     },
     setItem(key, value) {
         ledger.push(['set', key, value]);
-        if (options.writeFailure) throw Error('synthetic quota refusal');
+        if (options.writeFailure) throw new DOMException('Synthetic write refusal', 'SecurityError');
         entries.set(key, value);
     },
+    removeItem() { denied('removeItem'); },
+    clear() { denied('clear'); },
 };
 doc = {
-    roots: [control(), control()], readyState: 'complete',
+    roots: [control(), control()], readyState: options.loading ? 'loading' : 'complete',
     documentElement: {
         style: {setProperty(key, value) { properties[key] = value; }},
         getAttribute: name => shellAttrs[name] ?? null,
@@ -80,33 +77,23 @@ doc = {
         return this.roots.flatMap(root => [root, ...root.querySelectorAll('[id]')]).find(node => node.id === id);
     },
     defaultView: {
-        location: {href: 'https://synthetic.invalid/original?ignored=1#ignored'},
-        shelfUrl: path => options.mount + path,
-        csrfToken: () => options.markerFailure ? null : marker,
-        AbortController,
         addEventListener(name, callback) { (windowListeners[name] ||= []).push(callback); },
-        setTimeout(callback, delay) {
-            if (delay !== 5000) throw Error('Unexpected confirmation deadline');
-            timers.set(++timerId, callback); return timerId;
-        },
-        clearTimeout: id => timers.delete(id),
-        fetch: (url, init) => new Promise((resolve, reject) => requests.push({url, init, resolve, reject})),
+        csrfToken: () => denied('csrfToken'),
+        fetch: () => denied('fetch'),
     },
 };
+Object.defineProperty(doc, 'cookie', {get() { return denied('cookie'); }});
 Object.defineProperty(doc.defaultView, 'localStorage', {get() {
-    if (options.getterFailure) throw Error('synthetic getter refusal');
+    if (options.getterFailure) throw new DOMException('Synthetic getter refusal', 'SecurityError');
     return browserStorage;
 }});
 const sandbox = {document: doc, Element, URL, Event: class Event {constructor(type) {this.type = type;}}};
 const context = vm.createContext(sandbox);
 const run = () => vm.runInContext(source, context);
 const input = (root = doc.roots[0]) => root.querySelector('[data-cover-size-input]');
-const retry = () => doc.roots[0].querySelector('[data-cover-size-retry]');
 const scale = () => properties['--media-cover-scale'];
 const values = () => doc.roots.map(root => input(root).value);
-const messages = () => doc.roots.map(root => root.querySelector('[data-cover-size-status]').textContent);
 const sets = () => ledger.filter(row => row[0] === 'set');
-const persistence = () => doc.roots.map(root => root.getAttribute('data-cover-size-persistence'));
 function emit(name, target, extra = {}) {
     const event = {target, defaultPrevented: false, isTrusted: true, ...extra};
     for (const callback of listeners[name] || []) callback(event);
@@ -115,17 +102,10 @@ function nativeChange(value, type = 'input', extra = {}) {
     input().valueAsNumber = value; emit(type, input(), extra);
 }
 function windowEvent(name, extra) { for (const callback of windowListeners[name] || []) callback(extra); }
-function restore() { windowEvent('pagehide', {}); windowEvent('pageshow', {persisted: true}); }
-function storageEvent(key, value, area = browserStorage) {
-    windowEvent('storage', {key, newValue: value, storageArea: area});
-}
-function response(data = {account: options.account, mount: options.mount}, extra = {}) {
-    return {ok: true, redirected: false, headers: {get: () => 'application/json; charset=utf-8'},
-        json: () => Promise.resolve(data), ...extra};
-}
-const settle = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 run();
 // Only repository-authored test scenarios execute here, outside the sandbox.
-eval('(async () => {' + scenario + '\n})()').catch(error => {
+eval('(async () => {' + scenario + '\n})()').then(() => {
+    if (forbidden.length) throw Error('Forbidden accesses: ' + forbidden.join(', '));
+}).catch(error => {
     console.error(error); process.exitCode = 1;
 });

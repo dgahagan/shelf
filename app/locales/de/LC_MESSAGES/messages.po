@@ -10486,42 +10486,14 @@ msgstr ""
 msgid "No API tokens yet."
 msgstr ""
 
-#: app/templates/fragments/cover_size_control.html:4
-msgid "Saved for this account in this browser."
-msgstr ""
-
 #: app/templates/fragments/cover_size_control.html:5
-msgid "Browser storage is unavailable; size changes apply to this page only."
-msgstr ""
-
-#: app/templates/fragments/cover_size_control.html:6
-msgid "Checking this sign-in; size changes apply to this page for now."
-msgstr ""
-
-#: app/templates/fragments/cover_size_control.html:7
-msgid "Sign-in could not be confirmed; size changes apply to this page only. Retry saving when connected."
-msgstr ""
-
-#: app/templates/fragments/cover_size_control.html:8
-msgid "This sign-in has changed; size changes apply to this page only."
-msgstr ""
-
-#: app/templates/fragments/cover_size_control.html:9
-msgid "Size changed on this page; move the slider again to save for this account."
-msgstr ""
-
-#: app/templates/fragments/cover_size_control.html:11
 msgid "Cover size"
 msgstr ""
 
-#: app/templates/fragments/cover_size_control.html:15
+#: app/templates/fragments/cover_size_control.html:9
 msgid "Browse grid size, for this account in this browser."
 msgstr ""
 
-#: app/templates/fragments/cover_size_control.html:17
-msgid "Retry saving"
-msgstr ""
-
-#: app/templates/fragments/cover_size_control.html:18
+#: app/templates/fragments/cover_size_control.html:10
 msgid "Enable JavaScript to change cover size."
 msgstr ""

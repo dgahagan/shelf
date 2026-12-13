@@ -155,11 +155,9 @@ that a CSV import could go wrong.
   closed could make the whole import fail with no reason. Shelf now tells you
   the usual cause, and imports nothing from that file.
 
-- **Browse grid cover size.** A native slider reflows the grid from 50–200%,
-  with 100% retaining the existing layout. The numeric choice stays in this
-  browser, separately for each account and Shelf URL mount; unavailable storage
-  or an unconfirmed restored sign-in leaves sizing usable on the current page.
-  List view, text, controls, artwork proportions, printing and results are unchanged.
+- **Browse grid cover size.** A 50–200% slider changes grid density, with 100%
+  keeping the current layout. The browser remembers each account and URL mount
+  separately; if storage is unavailable, the slider still works on that page.
 
 ## [0.127.4] - 2026-12-13
 

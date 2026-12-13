@@ -1,27 +1,28 @@
-"""Native routes/markup and finite Node storage/history regressions.
+"""Native SSR/security contracts plus a finite Node DOM/storage model.
 
-The model's trusted-event flag is input, not a substitute for browser tests.
-Ported from the fork's completed sizing work; no donor data/authority modules.
+The model's trusted-event flag is input, not real keyboard/HTMX/browser proof.
+PR261 intentionally has no owner/session confirmation protocol or save status.
 """
 
-import asyncio
 from gettext import GNUTranslations
 from html.parser import HTMLParser
 from io import BytesIO
 import json
 from pathlib import Path
+import re
 import subprocess
 from urllib.parse import quote
 
 from babel.messages.catalog import Catalog
 from babel.messages.mofile import write_mo
+from fastapi.testclient import TestClient
 from jinja2 import Environment, FileSystemLoader
 import pytest
 from starlette.requests import Request
 
+from tests.conftest import _insert_item
 
 ROOT = Path(__file__).resolve().parents[1]
-ENDPOINT = "/api/ui/cover-size-owner"
 PERCENTAGES = (50, 60, 70, 80, 90, 100, 120, 140, 160, 180, 200)
 
 
@@ -29,8 +30,9 @@ def _key(account="17", mount=""):
     return f"shelf.coverSize.v2:{quote(mount, safe='~()*!.' + chr(39) + '-')}:u:{account}"
 
 
-def _run(scenario, *, account="17", mount="", stored="100", entries=None, **failures):
-    options = {"account": account, "mount": mount, "entries": {_key(account, mount): stored, **(entries or {})}, **failures}
+def _run(scenario, *, account="17", mount="", stored="100", entries=None, absent=False, **options):
+    saved = {} if absent or not isinstance(mount, str) else {_key(account, mount): stored}
+    options = {"account": account, "mount": mount, "entries": {**saved, **(entries or {})}, **options}
     result = subprocess.run(
         ["node", str(ROOT / "tests/cover_size_model.js")],
         input=json.dumps({"options": options, "source": (ROOT / "static/js/cover-size.js").read_text(), "scenario": scenario}),
@@ -48,179 +50,99 @@ def test_every_saved_percentage_restores_without_initial_writes(percentage):
     assert result["ledger"] == [["get", _key()]]
 
 
-@pytest.mark.parametrize("raw", (None, "", "050", "100 ", "1e2", "101", "null", "9" * 4096))
+@pytest.mark.parametrize("position,percentage", enumerate(PERCENTAGES))
+def test_every_native_slider_step_updates_percent_label_and_saves_only_its_account(position, percentage):
+    result = _run(f"""
+        nativeChange({position}); nativeChange({position}, 'change');
+        console.log(JSON.stringify({{scale: scale(), values: values(), sets: sets(),
+            outputs: doc.roots.map(root => root.querySelector('output').value),
+            spoken: doc.roots.map(root => input(root).getAttribute('aria-valuetext'))}}));
+    """)
+    assert float(result["scale"]) == percentage / 100
+    assert result["values"] == [str(position)] * 2
+    assert result["outputs"] == result["spoken"] == [f"{percentage}%"] * 2
+    assert result["sets"] == ([] if percentage == 100 else [["set", _key(), str(percentage)]])
+
+
+@pytest.mark.parametrize("raw", (None, "", "050", "100 ", "1e2", "101", "null", "NaN", "Infinity", "-50", "9" * 4096, 100))
 def test_malformed_storage_defaults_without_repair_writes(raw):
     assert _run("console.log(JSON.stringify({scale: scale(), ledger}));", stored=raw) == {"scale": "1", "ledger": [["get", _key()]]}
 
 
-def test_one_change_synchronizes_unique_labels_without_duplicate_handlers_or_writes():
+def test_absent_storage_keeps_native_default_and_does_not_delete_legacy_or_foreign_keys():
+    entries = {"shelf.coverSize.v1": "200", _key("18"): "50", _key("17", "/other"): "180"}
+    result = _run("console.log(JSON.stringify({scale: scale(), ledger, entries: Object.fromEntries(entries)}));", absent=True, entries=entries)
+    assert result == {"scale": "1", "ledger": [["get", _key()]], "entries": entries}
+
+
+@pytest.mark.parametrize("value,expected", [("NaN", 5), ("Infinity", 5), ("-Infinity", 5), ("-1", 0), ("11", 10), ("8.6", 9)])
+def test_invalid_or_outside_native_position_is_bounded(value, expected):
+    result = _run(f"nativeChange({value}); console.log(JSON.stringify({{scale: scale(), values: values()}}));", stored="60")
+    assert float(result["scale"]) == PERCENTAGES[expected] / 100
+    assert result["values"] == [str(expected)] * 2
+
+
+def test_unique_labels_htmx_replacement_and_repeated_script_evaluation_do_not_duplicate_handlers():
     result = _run("""
         nativeChange(10); nativeChange(10, 'change'); run(); run();
-        console.log(JSON.stringify({values: values(), sets: sets(), count: requests.length,
+        const old = doc.roots[0]; doc.roots[0] = control();
+        emit('htmx:afterSwap', old); emit('htmx:oobAfterSwap', old); run();
+        input(old).valueAsNumber = 0; emit('input', input(old));
+        console.log(JSON.stringify({values: values(), sets: sets(),
             ids: doc.roots.map(root => [input(root).id, root.querySelector('label').htmlFor,
                 root.querySelector('output').htmlFor, input(root).getAttribute('aria-describedby')]),
             listeners: Object.values(listeners).map(rows => rows.length)}));
     """)
     assert result["values"] == ["10"] * 2 and result["sets"] == [["set", _key(), "200"]]
-    assert result["count"] == 0 and all(count == 1 for count in result["listeners"])
+    assert all(count == 1 for count in result["listeners"])
     assert len({row[0] for row in result["ids"]}) == 2
     for identity, label, output, note in result["ids"]:
         assert identity == label == output and note == identity + "-note"
 
 
-@pytest.mark.parametrize("account,mount", [(None, ""), ("0", ""), ("01", ""), ("9223372036854775808", ""), ("17", "//bad?key")])
-def test_invalid_identity_never_reads_or_writes_storage(account, mount):
+@pytest.mark.parametrize("account,mount", [(None, ""), ("0", ""), ("01", ""), ("9223372036854775808", ""), ("17", None), ("17", "//bad?key")])
+def test_invalid_identity_never_reads_or_writes_storage_but_slider_works(account, mount):
     assert _run("nativeChange(0); console.log(JSON.stringify({scale: scale(), ledger}));", account=account, mount=mount) == {"scale": "0.5", "ledger": []}
 
 
-def test_account_mount_and_large_id_partitions_never_round_or_share_values():
-    old = {_key("9007199254740992", "/shelf-a"): "50", _key("9007199254740993", "/shelf-b"): "200"}
+@pytest.mark.parametrize("account,mount", [("17", ""), ("18", ""), ("17", "/ingress/test"), ("9007199254740993", "/shelf-a")])
+def test_native_document_account_and_mount_have_independent_existing_v2_keys(account, mount):
+    entries = {_key("17"): "50", _key("18"): "200", _key("17", "/ingress/test"): "140",
+               _key("9007199254740992", "/shelf-a"): "60", _key("9007199254740993", "/shelf-a"): "180"}
     result = _run("nativeChange(7); console.log(JSON.stringify({ledger, entries: Object.fromEntries(entries)}));",
-                  account="9007199254740993", mount="/shelf-a", entries=old)
-    key = _key("9007199254740993", "/shelf-a")
-    assert result["ledger"] == [["get", key], ["set", key, "140"]]
-    assert result["entries"] == {**old, key: "140"}
+                  account=account, mount=mount, entries=entries)
+    key = _key(account, mount)
+    assert result["ledger"] == [["get", key]] + ([] if entries[key] == "140" else [["set", key, "140"]])
+    assert result["entries"] == {**entries, key: "140"}
 
 
-def test_fragments_storage_and_untrusted_events_cannot_recapture_owner_or_write():
+def test_original_document_key_is_not_rebound_by_fragments_and_there_is_no_history_protocol():
     result = _run("""
         doc.documentElement.setAttribute('data-cover-size-account', '18');
-        const old = doc.roots[0]; doc.roots[0] = control();
-        emit('htmx:afterSwap', old); emit('htmx:oobAfterSwap', old); run();
-        input(old).valueAsNumber = 10; emit('input', input(old));
-        nativeChange(10, 'input', {isTrusted: false});
-        storageEvent('other', '200'); storageEvent('shelf.coverSize.v2::u:17', '200', {});
-        storageEvent('shelf.coverSize.v2::u:17', '160');
-        const synced = values(); nativeChange(7);
-        console.log(JSON.stringify({synced, values: values(), ledger}));
+        doc.documentElement.setAttribute('data-cover-size-mount', '/other');
+        windowEvent('pagehide', {}); windowEvent('pageshow', {persisted:true});
+        nativeChange(10, 'input', {isTrusted:false});
+        nativeChange(10, 'input', {defaultPrevented:true});
+        emit('htmx:afterSwap', doc.roots[0]); nativeChange(7);
+        console.log(JSON.stringify({ledger, windowListeners, forbidden}));
     """)
-    assert result == {"synced": ["8"] * 2, "values": ["7"] * 2, "ledger": [["get", _key()], ["set", _key(), "140"]]}
+    assert result == {"ledger": [["get", _key()], ["set", _key(), "140"]], "windowListeners": {}, "forbidden": []}
 
 
 @pytest.mark.parametrize("failure", ("getterFailure", "readFailure", "writeFailure"))
-def test_storage_refusal_keeps_controls_usable_without_false_save_or_duplicate_retry(failure):
+def test_storage_securityerror_is_silent_and_keeps_current_page_slider_usable(failure):
     result = _run("""
-        nativeChange(8); nativeChange(8, 'change');
-        console.log(JSON.stringify({scale: scale(), messages: messages(), enabled: !input().disabled, writes: sets().length}));
-    """, **{failure: True, "writeFailure": True})
-    assert result == {"scale": "1.6", "messages": ["unavailable"] * 2, "enabled": True, "writes": 0 if failure == "getterFailure" else 1}
+        nativeChange(8); nativeChange(8, 'change'); emit('htmx:afterSwap', doc.roots[0]);
+        console.log(JSON.stringify({scale: scale(), values: values(), enabled: !input().disabled, sets: sets()}));
+    """, **{failure: True})
+    assert result == {"scale": "1.6", "values": ["8"] * 2, "enabled": True,
+                      "sets": [] if failure == "getterFailure" else [["set", _key(), "160"]]}
 
 
-def test_history_rereads_missed_updates_but_never_saves_page_only_edits_on_reply():
-    result = _run("""
-        restore(); entries.set('shelf.coverSize.v2::u:17', '60');
-        requests[0].resolve(response()); await settle(); const restored = scale();
-        restore(); nativeChange(7); storageEvent('shelf.coverSize.v2::u:17', '200');
-        requests[1].resolve(response()); await settle(); nativeChange(7, 'change');
-        const pageOnly = {scale: scale(), sets: sets(), messages: messages()};
-        nativeChange(8); console.log(JSON.stringify({restored, pageOnly, sets: sets(), timers: timers.size}));
-    """)
-    assert result == {"restored": "0.6", "pageOnly": {"scale": "1.4", "sets": [], "messages": ["unsaved"] * 2}, "sets": [["set", _key(), "160"]], "timers": 0}
-
-
-@pytest.mark.parametrize("reply", [{"account": "18", "mount": ""}, {"account": "17", "mount": "/other"}, {"account": 17, "mount": ""}, {}, None])
-def test_mismatched_or_malformed_owner_never_rebinds(reply):
-    result = _run("""
-        restore(); requests[0].resolve(response(REPLY)); await settle(); nativeChange(7);
-        console.log(JSON.stringify({sets: sets(), messages: messages(), persistence: persistence()}));
-    """.replace("REPLY", json.dumps(reply)))
-    assert result == {"sets": [], "messages": ["changed"] * 2, "persistence": ["page-only"] * 2}
-
-
-@pytest.mark.parametrize("when", ["before_reply", "after_reply"])
-def test_signin_changes_fence_delayed_replies_and_subsequent_writes(when):
-    result = _run("""
-        restore(); BEFORE requests[0].resolve(response()); await settle(); marker = 'synthetic-session-b';
-        nativeChange(7); console.log(JSON.stringify({sets: sets(), messages: messages()}));
-    """.replace("BEFORE", "marker = 'synthetic-session-b';" if when == "before_reply" else ""))
-    assert result == {"sets": [], "messages": ["changed"] * 2}
-
-
-@pytest.mark.parametrize("phase", ["response", "json"])
-def test_new_restore_and_pagehide_fence_late_response_and_json(phase):
-    first = "let finishJSON; requests[0].resolve(response(undefined, {json: () => new Promise(resolve => finishJSON = resolve)})); await settle();" if phase == "json" else ""
-    finish = "finishJSON({account:'18', mount:''});" if phase == "json" else "requests[0].resolve(response({account:'18', mount:''}));"
-    result = _run("""
-        restore(); FIRST restore(); requests[1].resolve(response()); await settle(); nativeChange(8);
-        FINISH await settle(); const afterOld = scale();
-        restore(); windowEvent('pagehide', {}); requests[2].resolve(response()); await settle();
-        console.log(JSON.stringify({afterOld, sets: sets(), aborted: requests.map(request => request.init.signal.aborted), timers: timers.size}));
-    """.replace("FIRST", first).replace("FINISH", finish))
-    assert result == {"afterOld": "1.6", "sets": [["set", _key(), "160"]], "aborted": [True, False, True], "timers": 0}
-
-
-@pytest.mark.parametrize("failure", ["network", "401", "500", "redirect", "html", "json", "timeout"])
-def test_failed_confirmation_is_page_only_and_retry_never_queues_a_save(failure):
-    completion = {
-        "network": "requests[0].reject(Error('offline'));",
-        "401": "requests[0].resolve(response(undefined, {ok:false}));",
-        "500": "requests[0].resolve(response(undefined, {ok:false}));",
-        "redirect": "requests[0].resolve(response(undefined, {redirected:true}));",
-        "html": "requests[0].resolve(response(undefined, {headers:{get:()=>'text/html'}}));",
-        "json": "requests[0].resolve(response(undefined, {json:()=>Promise.reject(Error('bad JSON'))}));",
-        "timeout": "[...timers.values()][0]();",
-    }[failure]
-    result = _run("""
-        restore(); COMPLETE await settle(); nativeChange(0);
-        const failed = {messages: messages(), sets: sets(), enabled: !input().disabled};
-        emit('click', retry(), {isTrusted: false}); emit('click', retry());
-        requests[1].resolve(response()); await settle(); nativeChange(0, 'change');
-        const resumed = {messages: messages(), sets: sets()}; nativeChange(1);
-        console.log(JSON.stringify({failed, resumed, count: requests.length, sets: sets(), timers: timers.size}));
-    """.replace("COMPLETE", completion))
-    assert result == {"failed": {"messages": ["unverified"] * 2, "sets": [], "enabled": True}, "resumed": {"messages": ["unsaved"] * 2, "sets": []}, "count": 2, "sets": [["set", _key(), "60"]], "timers": 0}
-
-
-@pytest.mark.parametrize("mount", ["/shelf", "/shelf-é", "//not-a-host.invalid"])
-def test_owner_request_cannot_escape_origin_or_captured_mount(mount):
-    result = _run("""
-        doc.documentElement.setAttribute('data-cover-size-mount', '/other');
-        restore(); const request = {...requests[0].init, url: requests[0].url}; delete request.signal;
-        console.log(JSON.stringify(request));
-    """, mount=mount)
-    assert result == {"url": "https://synthetic.invalid" + quote(mount, safe="/") + ENDPOINT,
-                      "method": "GET", "mode": "same-origin", "credentials": "same-origin", "cache": "no-store",
-                      "redirect": "error", "headers": {"Accept": "application/json"}}
-
-
-@pytest.mark.parametrize("fixture,user", [("admin_client", "admin_user"), ("editor_client", "editor_user"), ("viewer_client", "viewer_user")])
-def test_owner_endpoint_uses_native_identity_and_is_read_only(fixture, user, request, db, monkeypatch):
-    import httpx
-
-    client, actor = request.getfixturevalue(fixture), request.getfixturevalue(user)
-    before = tuple(db.iterdump())
-
-    def forbidden(*args, **kwargs):
-        raise AssertionError("Owner check cannot contact a provider")
-
-    monkeypatch.setattr(httpx, "AsyncClient", forbidden)
-    response = client.get(ENDPOINT + "?account=999&mount=/other")
-    assert response.status_code == 200 and response.json() == {"account": str(actor["id"]), "mount": ""}
-    assert response.headers["cache-control"] == "no-store" and response.headers["vary"] == "Cookie"
-    assert tuple(db.iterdump()) == before
-    html = client.get("/browse").text
-    assert f'data-cover-size-account="{actor["id"]}"' in html
-
-
-def test_owner_endpoint_rejects_supplied_identity(client, viewer_user):
-    response = client.get(ENDPOINT + "?account=1", headers={"Authorization": "Bearer synthetic-not-a-session"}, follow_redirects=False)
-    assert response.status_code == 303 and response.headers["location"] == "/login"
-
-
-def test_owner_endpoint_rejects_revoked_session(viewer_client, viewer_user, db):
-    actor = viewer_user
-    db.execute("UPDATE users SET token_version = token_version + 1 WHERE id = ?", (actor["id"],))
-    db.commit()
-    assert viewer_client.get(ENDPOINT, follow_redirects=False).status_code == 303
-
-
-@pytest.mark.parametrize("account", [9007199254740993, 9223372036854775807])
-def test_owner_keeps_large_id_text_and_trusted_mount(account):
-    from app.routers.pages import cover_size_owner
-
-    request = Request({"type": "http", "path": ENDPOINT, "headers": [], "root_path": "/shelf-é"})
-    reply = asyncio.run(cover_size_owner(request, user={"id": account, "username": "not-returned"}))
-    assert json.loads(reply.body) == {"account": str(account), "mount": "/shelf-é"}
+def test_deferred_dom_ready_enhances_without_extra_reads_or_handlers():
+    result = _run("emit('DOMContentLoaded', doc); run(); console.log(JSON.stringify({scale: scale(), values: values(), ledger}));",
+                  stored="180", loading=True)
+    assert result == {"scale": "1.8", "values": ["9"] * 2, "ledger": [["get", _key()]]}
 
 
 class _Markup(HTMLParser):
@@ -233,25 +155,80 @@ class _Markup(HTMLParser):
         self.nodes.append((tag, dict(attrs)))
 
 
+@pytest.mark.parametrize("fixture,user", [("admin_client", "admin_user"), ("editor_client", "editor_user"), ("viewer_client", "viewer_user")])
+@pytest.mark.parametrize("mount", ["", "/ingress/test"])
+def test_native_browse_ssr_has_real_account_mount_label_csp_and_no_preference_api(fixture, user, request, db, monkeypatch, mount):
+    from app.main import app, templates
+
+    client, actor = request.getfixturevalue(fixture), request.getfixturevalue(user)
+    monkeypatch.setattr("app.config.BASE_PATH", mount)
+    monkeypatch.setitem(templates.env.globals, "base_path", mount)
+    _insert_item(db, title="Native sizing item", isbn=None)
+    db.commit()
+    before = tuple(db.iterdump())
+    mounted = TestClient(app, base_url="https://testserver", root_path=mount)
+    mounted.cookies.update(client.cookies)
+    mounted.headers.update(client.headers)
+    try:
+        response = mounted.get(mount + "/browse?account=999&mount=/other")
+        assert response.status_code == 200
+        nodes = _Markup(response.text).nodes
+        shell = next(attrs for tag, attrs in nodes if tag == "html")
+        assert shell["data-cover-size-account"] == str(actor["id"]) and shell["data-cover-size-mount"] == mount
+        assert len([attrs for _, attrs in nodes if "data-cover-size-control" in attrs]) == 1
+        assert any(attrs.get("src") == mount + "/static/js/cover-size.js" for _, attrs in nodes)
+        assert not any("data-browse-cover-size" in attrs for tag, attrs in nodes if tag == "table")
+        assert "script-src 'self'" in response.headers["content-security-policy"] and "'unsafe-eval'" not in response.headers["content-security-policy"]
+        assert mounted.get(mount + "/api/ui/cover-size-owner").status_code == 404
+        assert not any(getattr(route, "path", "") == "/api/ui/cover-size-owner" for route in app.routes)
+        assert tuple(db.iterdump()) == before
+    finally:
+        mounted.close()
+
+
+def test_native_browse_still_requires_a_current_session(client, viewer_user, viewer_client, db):
+    db.execute("UPDATE users SET token_version = token_version + 1 WHERE id = ?", (viewer_user["id"],))
+    db.commit()
+    assert viewer_client.get("/browse", follow_redirects=False).status_code == 303
+    client.cookies.clear()
+    assert client.get("/browse?account=1", headers={"Authorization": "Bearer synthetic"}, follow_redirects=False).status_code == 303
+
+
+@pytest.mark.parametrize("account", [9007199254740993, 9223372036854775807])
+def test_native_html_attrs_block_keeps_large_id_text_and_escapes_mount(account):
+    env = Environment(loader=FileSystemLoader(ROOT / "app/templates"), autoescape=True)
+    template = env.get_template("browse.html")
+    request = Request({"type": "http", "path": "/browse", "headers": [], "root_path": '/probe"<&'})
+    attributes = "".join(template.blocks["html_attrs"](template.new_context({"user": {"id": account}, "request": request})))
+    (node,) = _Markup("<html" + attributes + ">").nodes
+    assert node[1] == {"data-cover-size-account": str(account), "data-cover-size-mount": '/probe"<&'}
+
+
 @pytest.mark.parametrize("newstyle", [False, True])
 def test_control_escapes_real_translations_and_never_submits_preferences(newstyle):
     catalog = Catalog(locale="it")
     source = (ROOT / "app/templates/fragments/cover_size_control.html").read_text()
-    import re
-
-    labels = re.findall(r"_\('([^']+)'\)", source)
-    for label in labels:
+    for label in re.findall(r"_\('([^']+)'\)", source):
         catalog.add(label, '<probe data-untrusted="yes"> & ' + label)
     stream = BytesIO()
     write_mo(stream, catalog)
     stream.seek(0)
-    translations = GNUTranslations(stream)
     env = Environment(loader=FileSystemLoader(ROOT / "app/templates"), autoescape=True, extensions=["jinja2.ext.i18n"])
-    env.install_gettext_translations(translations, newstyle=newstyle)
+    env.install_gettext_translations(GNUTranslations(stream), newstyle=newstyle)
     markup = _Markup(env.get_template("fragments/cover_size_control.html").render())
-    assert not any(tag in {"probe", "script", "form", "a"} for tag, attrs in markup.nodes)
-    assert all(not {"name", "form", "style", "id"} & attrs.keys() for tag, attrs in markup.nodes)
+    assert not any(tag in {"probe", "script", "form", "a", "button"} for tag, _ in markup.nodes)
+    assert all(not {"name", "form", "style", "id"} & attrs.keys() for _, attrs in markup.nodes)
     (slider,) = [attrs for tag, attrs in markup.nodes if tag == "input"]
     assert slider == {"type": "range", "min": "0", "max": "10", "step": "1", "value": "5", "aria-valuetext": "100%", "disabled": None, "data-cover-size-input": None}
-    root = markup.nodes[0][1]
-    assert root["data-cover-size-saved"].startswith('<probe data-untrusted="yes"> & ')
+    assert "data-untrusted" not in markup.nodes[0][1]
+
+
+def test_small_local_script_and_css_leave_native_list_print_text_and_geometry_rules_alone():
+    script = (ROOT / "static/js/cover-size.js").read_text()
+    assert len(script.splitlines()) < 90
+    assert not re.search(r"fetch|cookie|csrfToken|pageshow|pagehide|AbortController|confirmOwner|retry", script, re.I)
+    css = (ROOT / "static/css/input.css").read_text()
+    own = css.split("/* Browse-only density:", 1)[1].split(".cover-card {", 1)[0]
+    assert "@media screen" in own and "[data-browse-cover-size]" in own and "var(--media-cover-scale, 1)" in own
+    assert "@media print { [data-cover-size-control] { display: none !important; } }" in own
+    assert not re.search(r"transform:|font-size:|aspect-ratio:", own)
