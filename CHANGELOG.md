@@ -6,9 +6,42 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.128.0] - 2026-12-13
+
+Adding a book from Browse meant finding the Add page in the menu first. Browse
+now has an **Add** button. This release also clears up a set of small faults:
+a wrap-up menu full of empty months, one language listed twice, and two ways
+that a CSV import could go wrong.
+
 ### Added
 
-- Editors and library owners can open Add Items from a floating **Add** button on Browse ([#212](https://github.com/dgahagan/shelf/issues/212)).
+- **An Add button on Browse.** It floats in the corner of the page and opens
+  Add Items. People who can only view the library do not see it, and it goes
+  away while you select items ([#212](https://github.com/dgahagan/shelf/issues/212)).
+  Contributed by [@notAnElephant](https://github.com/notAnElephant) in
+  [#298](https://github.com/dgahagan/shelf/pull/298).
+
+### Changed
+
+- **The wrap-up's Period menu lists only months and years that hold
+  something.** It used to list every month back to the first one. One mistyped
+  date, such as the year 0999, made that thousands of entries. The current month
+  and year are always there.
+- **A language appears once in the Browse filter.** A book stored with an older
+  three-letter code, such as `gle` for Irish, was a second entry beside Irish.
+  Both are now one entry that finds every such book. Edit shows the name
+  as well, and saving does not change the stored code. The `language` filter
+  of the API finds the other spellings of a language too. If a browser tab
+  remembers a filter on an old code, it forgets that filter once.
+- **A full date in the year column of Shelf's own CSV gives its year.** A cell
+  such as `2013-07-08` was reported as not a number. In Update mode, an item
+  that already has a full date in that year keeps it.
+
+### Fixed
+
+- **A CSV that cannot be read now says so.** A quotation mark that is never
+  closed could make the whole import fail with no reason. Shelf now tells you
+  the usual cause, and imports nothing from that file.
 
 ## [0.127.4] - 2026-12-13
 
@@ -8503,6 +8536,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.128.0]: https://github.com/dgahagan/shelf/releases/tag/v0.128.0
 [0.127.4]: https://github.com/dgahagan/shelf/releases/tag/v0.127.4
 [0.127.3]: https://github.com/dgahagan/shelf/releases/tag/v0.127.3
 [0.127.2]: https://github.com/dgahagan/shelf/releases/tag/v0.127.2

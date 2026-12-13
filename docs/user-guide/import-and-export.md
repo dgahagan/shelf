@@ -59,7 +59,9 @@ Shelf tells them apart from the header row. Headers are matched case-insensitive
 underscores), so Shelf's own export round-trips, and any file with at least a
 `title` column imports. The file must be UTF-8: a file in another encoding is
 refused whole, with a message saying how to re-save it, rather than imported
-with garbled titles. Rows that already exist are skipped, or refreshed — see
+with garbled titles. A file that cannot be read as CSV is refused whole too,
+and imports nothing. The usual cause is a quotation mark that is never closed.
+Rows that already exist are skipped, or refreshed — see
 **Duplicate mode** below — and either way reported.
 
 A row is matched against your library by `isbn` + `media_type` when it has an
@@ -187,6 +189,10 @@ usual.
 data in at least one row and that Shelf did not import — a review,
 a price column Shelf has no place for. A column that was blank in every row
 is not listed. Re-importing Shelf's own export lists only `source`.
+
+In Shelf's own format, a full date in the year column (`2013-07-08`) gives its
+year. In **Update** mode, an item whose stored date is in that same year keeps
+the date.
 
 A page count or year that Shelf cannot read, such as `unknown` or
 `c. 2023`, is listed here too, marked *not a number Shelf can read*. It is

@@ -15,7 +15,9 @@ Each normalizer returns the shelf-native shape consumed by the CSV import:
         "publisher": str | None,
         "publish_year": int | None,  # parsed here (_whole_number); None for
                                       # blank, 0 or unreadable (the last is
-                                      # reported in "dropped")
+                                      # reported in "dropped"). Generic only:
+                                      # a full YYYY-MM-DD gives its year
+                                      # (full_date_year)
         "page_count": int | None,    # same rule
         "series_name": str | None,
         "series_position": float | None,
@@ -238,6 +240,26 @@ def _whole_number(drops: list, column: str, text: str | None) -> int | None:
     return None
 
 
+_FULL_DATE = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})(?:[T ][0-9]{2}:[0-9]{2}.*)?", re.DOTALL)
+
+
+def full_date_year(text: str | None) -> int | None:
+    """The year of a full `YYYY-MM-DD` cell, or None (G131 allowlist).
+
+    The stripped text is the date alone, or the date, then `T` or a space,
+    then `HH:MM` and anything after (a stored timestamp). The date must be
+    real, so `2013-02-31` and `0000-01-01` give None, as do `2013-07`,
+    `c. 2023` and `2013-07-08 approx`. Never raises.
+    """
+    match = _FULL_DATE.fullmatch((text or "").strip())
+    if not match:
+        return None
+    try:
+        return datetime.date.fromisoformat(match.group(1)).year
+    except ValueError:
+        return None
+
+
 def _first_cell(row: dict, *columns: str) -> tuple[str, str]:
     """(header, text) of the first column whose cell is non-blank once
     stripped; the first header with empty text when none is."""
@@ -379,13 +401,15 @@ def normalize_generic(row: dict) -> dict:
     # hides a good `pages`.
     year_col, year_text = _first_cell(row, "publish_year", "year")
     pages_col, pages_text = _first_cell(row, "page_count", "pages")
+    # Shelf's own export can hold a date in the year column; it gives its year.
+    year = full_date_year(year_text)
     return {
         "title": (row.get("title") or "").strip(),
         "authors": (row.get("authors") or row.get("author") or "").strip() or None,
         "isbn": (row.get("isbn") or "").strip() or None,
         "media_type": media_type,
         "publisher": (row.get("publisher") or "").strip() or None,
-        "publish_year": _whole_number(dropped, year_col, year_text),
+        "publish_year": year if year is not None else _whole_number(dropped, year_col, year_text),
         "page_count": _whole_number(dropped, pages_col, pages_text),
         "series_name": (row.get("series_name") or row.get("series") or "").strip() or None,
         # Round-trip columns (#145). An empty cell and an absent column are the

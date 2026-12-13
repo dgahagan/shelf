@@ -23,17 +23,17 @@ msgstr ""
 msgid "Title"
 msgstr "Titel"
 
-#: app/browse_columns.py:63 app/browse_filters.py:352 app/config.py:193
+#: app/browse_columns.py:63 app/browse_filters.py:362 app/config.py:193
 #: app/templates/valuation_report.html:80
 msgid "Author"
 msgstr "Autor"
 
-#: app/browse_columns.py:64 app/browse_filters.py:338
+#: app/browse_columns.py:64 app/browse_filters.py:348
 #: app/templates/valuation_report.html:82
 msgid "Type"
 msgstr "Typ"
 
-#: app/browse_columns.py:65 app/browse_filters.py:342
+#: app/browse_columns.py:65 app/browse_filters.py:352
 #: app/templates/fragments/item_copy_edit.html:37
 #: app/templates/fragments/labels_scope.html:12
 #: app/templates/fragments/manual_add_form.html:160
@@ -42,12 +42,12 @@ msgstr "Typ"
 msgid "Location"
 msgstr "Ort"
 
-#: app/browse_columns.py:66 app/browse_filters.py:344
+#: app/browse_columns.py:66 app/browse_filters.py:354
 #: app/templates/item_detail.html:256 app/templates/item_edit.html:151
 msgid "Status"
 msgstr "Status"
 
-#: app/browse_columns.py:67 app/browse_filters.py:345
+#: app/browse_columns.py:67 app/browse_filters.py:355
 msgid "Rating"
 msgstr ""
 
@@ -56,7 +56,7 @@ msgid "Value"
 msgstr "Wert"
 
 #: app/browse_columns.py:69 app/features.py:175 app/nav.py:51
-#: app/services/audnexus.py:210 app/templates/browse.html:49
+#: app/services/audnexus.py:210 app/templates/browse.html:62
 #: app/templates/fragments/manual_add_form.html:155 app/templates/home.html:110
 #: app/templates/item_edit.html:91 app/templates/item_edit.html:244
 #: app/templates/item_edit.html:248 app/templates/series.html:2
@@ -82,8 +82,8 @@ msgstr "Jahr"
 msgid "Pages"
 msgstr "Seiten"
 
-#: app/browse_columns.py:73 app/browse_filters.py:353
-#: app/templates/account.html:32 app/templates/browse.html:65
+#: app/browse_columns.py:73 app/browse_filters.py:363
+#: app/templates/account.html:32 app/templates/browse.html:78
 #: app/templates/item_edit.html:136
 msgid "Language"
 msgstr "Sprache"
@@ -112,38 +112,38 @@ msgstr "Schlagwörter"
 msgid "Choose distinct known media types, without combining single and multiple type filters."
 msgstr ""
 
-#: app/browse_filters.py:337 app/templates/browse.html:415
+#: app/browse_filters.py:347 app/templates/browse.html:428
 #: app/templates/fragments/periodical_scan_result.html:29
 #: app/templates/logs.html:32 app/templates/series.html:25
 msgid "Search"
 msgstr "Suche"
 
-#: app/browse_filters.py:339
+#: app/browse_filters.py:349
 msgid "Types"
 msgstr ""
 
-#: app/browse_filters.py:340 app/templates/fragments/item_copy_edit.html:67
+#: app/browse_filters.py:350 app/templates/fragments/item_copy_edit.html:67
 msgid "Source"
 msgstr "Quelle"
 
-#: app/browse_filters.py:341
+#: app/browse_filters.py:351
 #: app/templates/fragments/romm_platform_filter.html:3
 msgid "RomM platform"
 msgstr ""
 
-#: app/browse_filters.py:343
+#: app/browse_filters.py:353
 msgid "Sort"
 msgstr "Sortierung"
 
-#: app/browse_filters.py:348 app/templates/browse.html:83
+#: app/browse_filters.py:358 app/templates/browse.html:96
 msgid "Tag"
 msgstr "Schlagwort"
 
-#: app/browse_filters.py:355
+#: app/browse_filters.py:365
 msgid "Players"
 msgstr "Spieler"
 
-#: app/browse_filters.py:356
+#: app/browse_filters.py:366
 msgid "Play time"
 msgstr "Spieldauer"
 
@@ -808,7 +808,7 @@ msgstr "Stöbern"
 msgid "Tools"
 msgstr "Werkzeuge"
 
-#: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:410
+#: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:423
 #: app/templates/fragments/up_next_list.html:64 app/templates/home.html:105
 msgid "Browse"
 msgstr "Sammlung"
@@ -989,7 +989,7 @@ msgid "Invalid import mode"
 msgstr ""
 
 #: app/routers/archive.py:127 app/routers/archive.py:167
-#: app/routers/items_csv.py:110 app/routers/settings.py:501
+#: app/routers/items_csv.py:122 app/routers/settings.py:501
 msgid "No file uploaded"
 msgstr ""
 
@@ -1474,16 +1474,20 @@ msgstr "Die Cover-Suche für Brettspiele braucht ein BoardGameGeek-Token – tra
 msgid "Cover retry failed — check server logs"
 msgstr ""
 
-#: app/routers/items_csv.py:101
+#: app/routers/items_csv.py:90
+msgid "This file could not be read as CSV, so nothing was imported. The usual cause is a quotation mark that is never closed. Export the file again and upload it."
+msgstr ""
+
+#: app/routers/items_csv.py:113
 #, python-format
 msgid "Unknown import mode '%(mode)s' (use skip or update)"
 msgstr ""
 
-#: app/routers/items_csv.py:114
+#: app/routers/items_csv.py:126
 msgid "File too large (max 50 MB)"
 msgstr ""
 
-#: app/routers/items_csv.py:123
+#: app/routers/items_csv.py:135
 msgid "The file is not UTF-8 text. Re-export it as UTF-8 (in a spreadsheet app: Save As → CSV UTF-8) and upload it again."
 msgstr ""
 
@@ -1504,8 +1508,8 @@ msgstr ""
 msgid "Rated %(stars)s"
 msgstr ""
 
-#: app/routers/items_reads.py:64 app/services/journal.py:191
-#: app/services/journal.py:199
+#: app/routers/items_reads.py:64 app/services/journal.py:192
+#: app/services/journal.py:200
 msgid "Enter dates as YYYY-MM-DD"
 msgstr ""
 
@@ -1579,7 +1583,7 @@ msgid "No target location selected"
 msgstr "Kein Zielort ausgewählt"
 
 #: app/routers/items_scan_modes.py:205 app/routers/scan_inventory.py:211
-#: app/templates/browse.html:241
+#: app/templates/browse.html:254
 #: app/templates/fragments/filter_counts_oob.html:42
 #: app/templates/fragments/item_copies.html:91
 #: app/templates/fragments/item_copies.html:96
@@ -1640,7 +1644,7 @@ msgstr ""
 msgid "Entry deleted"
 msgstr ""
 
-#: app/routers/journal.py:275 app/templates/browse.html:254
+#: app/routers/journal.py:275 app/templates/browse.html:267
 #: app/templates/fragments/filter_counts_oob.html:29
 #: app/templates/series.html:49
 msgid "All"
@@ -3173,53 +3177,53 @@ msgstr ""
 msgid "“%(title)s” is in Trash and already uses this UPC. Restore it from Trash, or delete it permanently, before using this UPC here."
 msgstr ""
 
-#: app/services/journal.py:159
+#: app/services/journal.py:160
 msgid "Progress must be a whole number, 0 or more"
 msgstr ""
 
-#: app/services/journal.py:201
+#: app/services/journal.py:202
 msgid "The entry's date is in the future"
 msgstr ""
 
-#: app/services/journal.py:210
+#: app/services/journal.py:211
 msgid "Choose pages, minutes or percent"
 msgstr ""
 
-#: app/services/journal.py:212
+#: app/services/journal.py:213
 msgid "Give progress as a number with its unit"
 msgstr ""
 
-#: app/services/journal.py:214
+#: app/services/journal.py:215
 msgid "This item does not offer that unit"
 msgstr ""
 
-#: app/services/journal.py:216
+#: app/services/journal.py:217
 msgid "A percent is at most 100"
 msgstr ""
 
-#: app/services/journal.py:218
+#: app/services/journal.py:219
 msgid "That progress value is too large"
 msgstr ""
 
-#: app/services/journal.py:222
+#: app/services/journal.py:223
 msgid "Choose note or quote"
 msgstr ""
 
-#: app/services/journal.py:227
+#: app/services/journal.py:228
 #, python-format
 msgid "The text is too long: at most %(max)s characters"
 msgstr ""
 
-#: app/services/journal.py:231
+#: app/services/journal.py:232
 #, python-format
 msgid "The quote's reference is too long: at most %(max)s characters"
 msgstr ""
 
-#: app/services/journal.py:234
+#: app/services/journal.py:235
 msgid "A quote needs its text"
 msgstr ""
 
-#: app/services/journal.py:236
+#: app/services/journal.py:237
 msgid "Give progress, text, or both"
 msgstr ""
 
@@ -4315,152 +4319,166 @@ msgstr "Überfällig"
 msgid "Nothing here yet. To ask to borrow an item, open it in a library you can view and choose Request to borrow."
 msgstr ""
 
-#: app/templates/browse.html:13
+#: app/templates/browse.html:13 app/templates/fragments/audit_report.html:118
+#: app/templates/fragments/board_game_search_results.html:48
+#: app/templates/fragments/book_search_results.html:31
+#: app/templates/fragments/dvd_search_results.html:58
+#: app/templates/fragments/game_search_results.html:31
+#: app/templates/fragments/music_scan_choices.html:30
+#: app/templates/fragments/reading_status.html:88
+#: app/templates/fragments/settings/library.html:178
+#: app/templates/fragments/settings/library.html:221
+#: app/templates/fragments/settings/library.html:254
+#: app/templates/intake.html:223
+msgid "Add"
+msgstr "Hinzufügen"
+
+#: app/templates/browse.html:26
 msgid "Move to location..."
 msgstr "An Ort verschieben …"
 
-#: app/templates/browse.html:19 app/templates/browse.html:27
-#: app/templates/browse.html:37 app/templates/browse.html:44
-#: app/templates/browse.html:59 app/templates/browse.html:74
-#: app/templates/browse.html:107
+#: app/templates/browse.html:32 app/templates/browse.html:40
+#: app/templates/browse.html:50 app/templates/browse.html:57
+#: app/templates/browse.html:72 app/templates/browse.html:87
+#: app/templates/browse.html:120
 msgid "Apply"
 msgstr "Anwenden"
 
-#: app/templates/browse.html:21
+#: app/templates/browse.html:34
 msgid "Change type..."
 msgstr "Typ ändern …"
 
-#: app/templates/browse.html:30
+#: app/templates/browse.html:43
 msgid "Set status..."
 msgstr "Status setzen …"
 
-#: app/templates/browse.html:34
+#: app/templates/browse.html:47
 msgid "Clear Status"
 msgstr "Status entfernen"
 
-#: app/templates/browse.html:39
+#: app/templates/browse.html:52
 msgid "Wishlist..."
 msgstr "Wunschliste …"
 
-#: app/templates/browse.html:40
+#: app/templates/browse.html:53
 msgid "Add to wishlist"
 msgstr "Auf die Wunschliste"
 
-#: app/templates/browse.html:41
+#: app/templates/browse.html:54
 msgid "Remove from wishlist"
 msgstr "Von der Wunschliste nehmen"
 
-#: app/templates/browse.html:51
+#: app/templates/browse.html:64
 msgid "Type or pick a series..."
 msgstr "Reihe eingeben oder auswählen …"
 
-#: app/templates/browse.html:61 app/templates/browse.html:76
+#: app/templates/browse.html:74 app/templates/browse.html:89
 #: app/templates/fragments/reading_goal.html:65
 #: app/templates/fragments/trash_list.html:70 app/templates/logs.html:63
 #: app/templates/music.html:36 app/templates/series.html:26
 msgid "Clear"
 msgstr "Leeren"
 
-#: app/templates/browse.html:68 app/templates/browse.html:102
+#: app/templates/browse.html:81 app/templates/browse.html:115
 msgid "Choose…"
 msgstr "Auswählen …"
 
-#: app/templates/browse.html:85
+#: app/templates/browse.html:98
 msgid "Type or pick a tag..."
 msgstr "Schlagwort eingeben oder auswählen …"
 
-#: app/templates/browse.html:94
+#: app/templates/browse.html:107
 msgid "Add tag"
 msgstr "Schlagwort hinzufügen"
 
-#: app/templates/browse.html:96 app/templates/fragments/item_tags.html:11
+#: app/templates/browse.html:109 app/templates/fragments/item_tags.html:11
 msgid "Remove tag"
 msgstr "Schlagwort entfernen"
 
-#: app/templates/browse.html:99
+#: app/templates/browse.html:112
 msgid "Visibility"
 msgstr ""
 
-#: app/templates/browse.html:103 app/templates/item_edit.html:350
+#: app/templates/browse.html:116 app/templates/item_edit.html:350
 msgid "Everyone in this library"
 msgstr ""
 
-#: app/templates/browse.html:104 app/templates/item_edit.html:351
+#: app/templates/browse.html:117 app/templates/item_edit.html:351
 msgid "Owners and members only"
 msgstr ""
 
-#: app/templates/browse.html:110
+#: app/templates/browse.html:123
 msgid "Delete Selected"
 msgstr "Auswahl löschen"
 
-#: app/templates/browse.html:122 app/templates/fragments/settings/data.html:309
+#: app/templates/browse.html:135 app/templates/fragments/settings/data.html:309
 #: app/templates/fragments/settings/library.html:12
 msgid "Collection"
 msgstr "Sammlung"
 
-#: app/templates/browse.html:126
+#: app/templates/browse.html:139
 msgid "Grid view"
 msgstr "Rasteransicht"
 
-#: app/templates/browse.html:130
+#: app/templates/browse.html:143
 msgid "List view"
 msgstr "Listenansicht"
 
-#: app/templates/browse.html:146
+#: app/templates/browse.html:159
 msgid "Tap items to select them for bulk actions such as moving, type/status/series changes, tagging, or deleting."
 msgstr "Tippe Einträge an, um sie gemeinsam zu bearbeiten: verschieben, Typ, Status oder Reihe ändern, verschlagworten oder löschen."
 
-#: app/templates/browse.html:151
+#: app/templates/browse.html:164
 msgid "Select All"
 msgstr "Alle auswählen"
 
-#: app/templates/browse.html:152
+#: app/templates/browse.html:165
 msgid "Deselect All"
 msgstr "Auswahl aufheben"
 
-#: app/templates/browse.html:162
+#: app/templates/browse.html:175
 msgid "Columns"
 msgstr "Spalten"
 
-#: app/templates/browse.html:181
+#: app/templates/browse.html:194
 msgid "Reset to defaults"
 msgstr "Zurücksetzen"
 
-#: app/templates/browse.html:191
+#: app/templates/browse.html:204
 msgid "Filters"
 msgstr "Filter"
 
-#: app/templates/browse.html:195 app/templates/browse.html:203
+#: app/templates/browse.html:208 app/templates/browse.html:216
 msgid "Search..."
 msgstr "Suchen …"
 
-#: app/templates/browse.html:216
+#: app/templates/browse.html:229
 #: app/templates/fragments/filter_counts_oob.html:16
 msgid "All Types"
 msgstr "Alle Typen"
 
-#: app/templates/browse.html:227 app/templates/browse.html:417
+#: app/templates/browse.html:240 app/templates/browse.html:430
 #: app/templates/fragments/multiple_type_filter.html:2
 msgid "Select multiple types"
 msgstr ""
 
-#: app/templates/browse.html:229
+#: app/templates/browse.html:242
 msgid "No selection means all types. Multiple types replace the single Type filter."
 msgstr ""
 
-#: app/templates/browse.html:239
+#: app/templates/browse.html:252
 #: app/templates/fragments/filter_counts_oob.html:40
 msgid "All Locations"
 msgstr "Alle Orte"
 
-#: app/templates/browse.html:255
+#: app/templates/browse.html:268
 #: app/templates/fragments/filter_counts_oob.html:30
 #: app/templates/fragments/series_card.html:239 app/templates/home.html:53
 #: app/templates/stats.html:16
 msgid "Owned"
 msgstr "Im Besitz"
 
-#: app/templates/browse.html:256
+#: app/templates/browse.html:269
 #: app/templates/fragments/filter_counts_oob.html:31
 #: app/templates/fragments/item_card.html:7
 #: app/templates/fragments/item_row.html:57
@@ -4471,106 +4489,106 @@ msgstr "Im Besitz"
 msgid "Wishlist"
 msgstr "Wunschliste"
 
-#: app/templates/browse.html:257
+#: app/templates/browse.html:270
 #: app/templates/fragments/filter_counts_oob.html:32
 msgid "Not owned or wishlisted"
 msgstr "Weder im Besitz noch auf der Wunschliste"
 
-#: app/templates/browse.html:266
+#: app/templates/browse.html:279
 msgid "All Items"
 msgstr "Alle Einträge"
 
-#: app/templates/browse.html:267
+#: app/templates/browse.html:280
 msgid "Lent Out"
 msgstr "Verliehen"
 
-#: app/templates/browse.html:277
+#: app/templates/browse.html:290
 #: app/templates/fragments/filter_counts_oob.html:78
 msgid "All Statuses"
 msgstr "Alle Status"
 
-#: app/templates/browse.html:289
+#: app/templates/browse.html:302
 msgid "All Ratings"
 msgstr ""
 
-#: app/templates/browse.html:290
+#: app/templates/browse.html:303
 msgid "5★"
 msgstr ""
 
-#: app/templates/browse.html:291
+#: app/templates/browse.html:304
 msgid "4★ or more"
 msgstr ""
 
-#: app/templates/browse.html:292
+#: app/templates/browse.html:305
 msgid "3★ or more"
 msgstr ""
 
-#: app/templates/browse.html:293
+#: app/templates/browse.html:306
 msgid "2★ or more"
 msgstr ""
 
-#: app/templates/browse.html:294
+#: app/templates/browse.html:307
 msgid "1★ or more"
 msgstr ""
 
-#: app/templates/browse.html:295
+#: app/templates/browse.html:308
 msgid "Unrated"
 msgstr ""
 
-#: app/templates/browse.html:304
+#: app/templates/browse.html:317
 msgid "All Tags"
 msgstr "Alle Schlagwörter"
 
-#: app/templates/browse.html:317
+#: app/templates/browse.html:330
 msgid "All Languages"
 msgstr "Alle Sprachen"
 
-#: app/templates/browse.html:332
+#: app/templates/browse.html:345
 #: app/templates/fragments/filter_counts_oob.html:56
 msgid "All Sources"
 msgstr "Alle Quellen"
 
-#: app/templates/browse.html:347
+#: app/templates/browse.html:360
 msgid "Most Recent"
 msgstr "Neueste zuerst"
 
-#: app/templates/browse.html:348
+#: app/templates/browse.html:361
 msgid "Oldest First"
 msgstr "Älteste zuerst"
 
-#: app/templates/browse.html:349
+#: app/templates/browse.html:362
 msgid "Title A–Z"
 msgstr "Titel A–Z"
 
-#: app/templates/browse.html:350
+#: app/templates/browse.html:363
 msgid "Title Z–A"
 msgstr "Titel Z–A"
 
-#: app/templates/browse.html:353
+#: app/templates/browse.html:366
 msgid "Year (Newest)"
 msgstr "Jahr (neueste)"
 
-#: app/templates/browse.html:354
+#: app/templates/browse.html:367
 msgid "Year (Oldest)"
 msgstr "Jahr (älteste)"
 
-#: app/templates/browse.html:355
+#: app/templates/browse.html:368
 msgid "Your Rating"
 msgstr ""
 
-#: app/templates/browse.html:370
+#: app/templates/browse.html:383
 msgid "Search all my libraries"
 msgstr ""
 
-#: app/templates/browse.html:382
+#: app/templates/browse.html:395
 msgid "Clear all"
 msgstr "Alles zurücksetzen"
 
-#: app/templates/browse.html:419
+#: app/templates/browse.html:432
 msgid "Apply filters"
 msgstr ""
 
-#: app/templates/browse.html:427
+#: app/templates/browse.html:440
 #, python-format
 msgid "Showing the first %(shown)s of %(total)s items. Use the filters above to narrow the list; loading more items needs JavaScript."
 msgstr ""
@@ -5131,20 +5149,6 @@ msgstr "Standard-Schlagwörter"
 #: app/templates/intake.html:214
 msgid "Default tags — e.g. Cookbook; Signed"
 msgstr "Standard-Schlagwörter – z. B. Kochbuch; Signiert"
-
-#: app/templates/fragments/audit_report.html:118
-#: app/templates/fragments/board_game_search_results.html:48
-#: app/templates/fragments/book_search_results.html:31
-#: app/templates/fragments/dvd_search_results.html:58
-#: app/templates/fragments/game_search_results.html:31
-#: app/templates/fragments/music_scan_choices.html:30
-#: app/templates/fragments/reading_status.html:88
-#: app/templates/fragments/settings/library.html:178
-#: app/templates/fragments/settings/library.html:221
-#: app/templates/fragments/settings/library.html:254
-#: app/templates/intake.html:223
-msgid "Add"
-msgstr "Hinzufügen"
 
 #: app/templates/intake.html:223
 msgid "to Library"

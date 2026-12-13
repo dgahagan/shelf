@@ -8230,7 +8230,9 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Evidence:** `wrapups.earliest_year` read additions and finishes only, when
   the closer look began to show stops and journal entries, which can be
   backdated past both (plan `reading-life-recap`, plan review codex R1,
-  2026-12-11; fixed in `231179f5` and `20d11b75`).
+  2026-12-11; fixed in `231179f5` and `20d11b75`). That function is gone:
+  `wrapups.filled_periods` now sets the picker, and `wrapups.period_options`
+  lists only the years and months it returns, plus today's and the chosen one.
 - **Verify:** `python -m pytest tests/test_wrapup_closer_look.py -k menu_reaches_back -q`
 - **Status:** documented.
 
@@ -8267,6 +8269,22 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Verify:** `python -m pytest tests/e2e/test_browse.py -q -m e2e -k chinese_scripts`
 - **Status:** documented. Lint candidate: `get_by_text(` in an e2e file that
   also selects an option with the same literal.
+
+## G232 — When a CSV Update starts to write a field it used to skip
+
+- **Rule:** round-trip two items that share the import's fallback key (title and
+  author, no ISBN) through a real export and an Update import, and compare both
+  stored values by id. Do it for two live items whose titles differ only in
+  case, and for a trashed one beside a live one.
+- **Why:** the export sorts by title, the match takes the lowest live id, and
+  the second row is skipped as a repeat. So a row can land on its twin, and a
+  field that was ignored before now overwrites the twin's value in a file
+  nobody edited. A single-item round trip cannot show it.
+- **Evidence:** `d9196fc4` read the year from a full date, and an unedited
+  export then replaced one audiobook's date with its twin's year (diff-review
+  codex B1, 2026-12-13; fixed in `a70c1a31`).
+- **Verify:** `python -m pytest tests/test_csv_roundtrip.py -k twins -q`
+- **Status:** documented.
 
 ## Graveyard
 

@@ -81,7 +81,8 @@ def test_oob_types_chips_view_sort_keyboard_reload_and_restore(server, browser, 
         with page.expect_response(lambda r: "/api/search?" in r.url):
             chip.locator('..').get_by_role('button').click()
         expect(page.locator('tr[data-item-id]')).to_have_count(3)
-        assert 'media_types_filter' not in page.url and 'language=eng' in page.url
+        assert 'media_types_filter' not in page.url
+        assert parse_qs(urlsplit(page.url).query)["language"] == ["en"]
         with page.expect_response(lambda r: "/api/search?" in r.url):
             page.locator('#type-filter').select_option("book")
         expect(page.locator('tr[data-item-id]')).to_have_count(1)
@@ -110,7 +111,7 @@ def test_native_form_without_javascript_preserves_other_filters_and_history(serv
         page.wait_for_url(lambda u: len(parse_qs(urlsplit(u).query).get("media_types_filter", [])) == 2)
         expect(page.locator('[data-nojs-item-id]')).to_have_count(2)
         qs = parse_qs(urlsplit(page.url).query)
-        assert qs["q"] == ["Multi"] and qs["language"] == ["eng"] and qs["sort"] == ["title_desc"]
+        assert qs["q"] == ["Multi"] and qs["language"] == ["en"] and qs["sort"] == ["title_desc"]
         assert "media_type_filter" not in qs
         page.go_back()
         expect(page.locator('[data-nojs-item-id]')).to_have_count(1)

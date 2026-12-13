@@ -513,7 +513,9 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1": 1,
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, gated]
-        "SELECT id, deleted_at FROM items WHERE TRIM(title) = TRIM(?) COLLATE NOCASE AND "
+        # `matches` counts the title's twins, the trashed ones too: an export
+        # carries both, so either row can land on the other's item.
+        "SELECT id, deleted_at, COUNT(*) OVER () AS matches FROM items WHERE TRIM(title) = TRIM(?) COLLATE NOCASE AND "
         "TRIM(COALESCE(authors, '')) = TRIM(?) COLLATE NOCASE AND media_type = ? AND "
         "(isbn IS NULL OR isbn = '') AND household_id = (SELECT household_id FROM temp._scope) "
         "ORDER BY deleted_at IS NOT NULL, id LIMIT 1": 1,

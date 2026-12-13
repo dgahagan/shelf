@@ -156,7 +156,7 @@ def test_base_path_native_form_and_other_filters_are_preserved(viewer_client, li
     assert f'action="{with_base_path}/browse"' in response.text
     assert f'hx-get="{with_base_path}/api/search"' in response.text
     form = response.text.split('<form method="GET"', 1)[1].split('</form>', 1)[0]
-    assert 'name="tag" value="Multi tag"' in form and 'name="language" value="eng"' in form
+    assert 'name="tag" value="Multi tag"' in form and 'name="language" value="en"' in form
     assert 'name="sort" value="title_asc"' in form
     assert 'name="media_type_filter"' not in form
 

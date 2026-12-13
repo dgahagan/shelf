@@ -3,6 +3,10 @@
 **Browse** is your catalog. It remembers your view, filters and sort between
 visits.
 
+Owners and members see an **Add** button in the bottom corner. It opens the
+[Add page](scanning.md), ready to add an item. It is hidden while you select
+items.
+
 ## Views
 
 - **Grid** — cover tiles, best on phones and for "what do I have?"
@@ -84,7 +88,7 @@ Filter chips along the top, all combinable:
 | **Lent out** | Items currently checked out |
 | **Tag** | Any custom tag |
 | **Author** | One author, set by clicking their name on an [item page](items.md#whats-on-the-page) |
-| **Language** | Edition language (captured on lookup). Only languages your library contains are listed, by name. Chinese (Traditional), Chinese (Simplified) and plain Chinese are separate choices: plain Chinese means no script was recorded |
+| **Language** | Edition language (captured on lookup). Only languages your library contains are listed, by name, once each. A book stored with an older three-letter code, such as `gle` for Irish, is listed and found under its language. Chinese (Traditional), Chinese (Simplified) and plain Chinese are separate choices: plain Chinese means no script was recorded |
 | **Source** | How the item arrived — a sync (RomM, Komga, Audiobookshelf), a metadata provider, a CSV import, Photo Intake, or Manual. Only sources your library actually contains are listed |
 
 The **Author** filter has no dropdown — a library can hold hundreds of names.

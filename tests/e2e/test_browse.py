@@ -1,6 +1,7 @@
 """E2E tests: browse page — empty state, grid/list, search, filters."""
 import json
 import re
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from playwright.sync_api import expect
@@ -653,6 +654,34 @@ def test_browse_language_filter_separates_the_chinese_scripts(live_server, authe
     expect(grid).not_to_contain_text("Hans Probe Titel")
     chip = authed_page.locator("span.rounded-full", has_text="Chinese (Traditional)")
     expect(chip).to_be_visible()
+
+
+def test_browse_old_language_code_survives_another_filter_change(live_server, authed_page):
+    """A bookmarked ?language=gle selects "Irish", lists the books stored as
+    either code, and is still the language after the Type filter changes."""
+    for title, kind, isbn, code in [("Gael Probe Ga", "book", "9780007770052", "ga"),
+                                    ("Gael Probe Gle", "book", "9780007770069", "gle"),
+                                    ("Gael Probe Disc", "dvd", "9780007770076", "gle"),
+                                    ("Gael Probe English", "book", "9780007770083", "en")]:
+        insert_item(live_server["data_dir"], title=title, media_type=kind, isbn=isbn, language=code)
+    authed_page.set_viewport_size({"width": 1280, "height": 900})
+    authed_page.goto(f"{live_server['url']}/browse?language=gle")
+    authed_page.wait_for_load_state("networkidle")
+
+    chip = authed_page.locator("span.rounded-full", has_text="Irish")
+    expect(chip).to_be_visible()
+    grid = authed_page.locator("#item-grid")
+    expect(grid).to_contain_text("Gael Probe Disc")
+
+    with authed_page.expect_response(lambda r: "/api/search" in r.url):
+        authed_page.locator("select#type-filter").select_option("book")
+    expect(grid).not_to_contain_text("Gael Probe Disc")
+    expect(grid).to_contain_text("Gael Probe Ga")
+    expect(grid).to_contain_text("Gael Probe Gle")
+    expect(grid).not_to_contain_text("Gael Probe English")
+    expect(authed_page.locator("select#language-filter")).to_have_value("ga")
+    expect(chip).to_be_visible()
+    assert parse_qs(urlsplit(authed_page.url).query)["language"] == ["ga"]
 
 
 @pytest.mark.parametrize("width", [320, 390])

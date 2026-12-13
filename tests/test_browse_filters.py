@@ -103,6 +103,11 @@ class TestBuildWhere:
         # each condition's params are built together with its SQL.
         assert "i.owned = 1" in where
 
+    def test_language_condition_takes_the_key_itself(self):
+        # A caller that skips values_from gets the same rows.
+        assert bf.build_where({"language": "gle"}) == bf.build_where({"language": "ga"})
+        assert bf.build_where({"language": "Klingon"}) == ("WHERE i.language = ?", ["Klingon"])
+
     def test_exclude_drops_exactly_one_condition(self):
         values = {"q": "dune", "location_filter": "3", "owned": "1"}
         full, full_params = bf.build_where(values)
@@ -185,6 +190,10 @@ class TestValuesFrom:
     def test_blank_value_falls_back_to_default(self):
         # ?sort= must mean "newest", not an empty sort key.
         assert bf.values_from({"sort": ""})["sort"] == "newest"
+
+    @pytest.mark.parametrize("asked,key", [("gle", "ga"), ("EN", "en"), ("zh-hant", "zh-Hant"), ("Klingon", "Klingon")])
+    def test_language_becomes_its_key(self, asked, key):
+        assert bf.values_from({"language": asked})["language"] == key
 
     def test_unknown_params_are_ignored(self):
         values = bf.values_from({"q": "dune", "drop_table": "items"})

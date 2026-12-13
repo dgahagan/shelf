@@ -189,9 +189,10 @@ def canonical_book_lang(code: str | None) -> str | None:
     return None
 
 
-def book_lang_name(code: str | None) -> str:
-    """Translated display name for a stored language code. A code with no
-    entry (a regional tag, free text) comes back unchanged."""
+def book_lang_key(code: str | None) -> str:
+    """The one key every spelling of a language shares: "gle" and "GA" -> "ga",
+    "zh-hant" -> "zh-Hant". A code with no entry (a regional tag, free text) is
+    its own key, byte for byte. None and "" give ""."""
     if not code:
         return ""
     key = canonical_book_lang(code)
@@ -199,9 +200,27 @@ def book_lang_name(code: str | None) -> str:
         iso = to_iso639_1(code)
         if iso in BOOK_LANGS:
             key = iso
-    if key is None:
-        return code
-    return i18n.gettext(BOOK_LANGS[key])
+    return code if key is None else key
+
+
+def book_lang_spellings(key: str) -> tuple[str, ...]:
+    """Every stored form, lowercase, that `book_lang_key` turns into `key`:
+    the key, its MARC codes, and the Open Library form ("/languages/ger") of
+    each. `()` for a key with no entry. The inverse of `book_lang_key`, so a
+    form added to one belongs in the other."""
+    if key not in BOOK_LANGS:
+        return ()
+    codes = [key.lower(), *(marc for marc, iso in MARC_TO_ISO639_1.items() if iso == key)]
+    # book_lang_key does not read a tag with a "-" through to_iso639_1, so
+    # "/languages/zh-hant" is not a spelling of "zh-Hant".
+    return (*codes, *(f"/languages/{code}" for code in codes if "-" not in code))
+
+
+def book_lang_name(code: str | None) -> str:
+    """Translated display name for a stored language code. A code with no
+    entry (a regional tag, free text) comes back unchanged."""
+    key = book_lang_key(code)
+    return i18n.gettext(BOOK_LANGS[key]) if key in BOOK_LANGS else key
 
 
 def book_lang_options() -> list[tuple[str, str]]:

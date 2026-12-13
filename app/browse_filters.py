@@ -29,7 +29,7 @@ from app import i18n
 from app.i18n import N_
 from app.config import MEDIA_TYPES
 from app.row_ids import fits_sqlite_int
-from app.services import lists
+from app.services import lists, national
 from urllib.parse import quote
 
 from markupsafe import Markup
@@ -280,6 +280,16 @@ def _rating(value):
     return None
 
 
+def _language(value):
+    """Every stored spelling of one language: `ga` also finds `gle`. Takes the
+    key itself, so a caller that skips `values_from` gets the same rows. A code
+    Shelf cannot name matches exactly."""
+    spellings = national.book_lang_spellings(national.book_lang_key(value))
+    if not spellings:
+        return "i.language = ?", [value]
+    return "LOWER(TRIM(i.language)) IN (" + ",".join("?" for _ in spellings) + ")", list(spellings)
+
+
 @dataclass(frozen=True)
 class BrowseFilter:
     """One Browse filter, in every form the app needs it.
@@ -350,7 +360,7 @@ FILTERS: tuple[BrowseFilter, ...] = (
     # of authors make no usable dropdown. The chip shows the author's name
     # (the control's data-label), never the id.
     BrowseFilter("author_filter", prefix=N_("Author"), condition=_author),
-    BrowseFilter("language", prefix=N_("Language"), condition=_column("i.language")),
+    BrowseFilter("language", prefix=N_("Language"), condition=_language),
     # Board games (#167): who can play, and for how long.
     BrowseFilter("players", prefix=N_("Players"), condition=_players),
     BrowseFilter("play_time", prefix=N_("Play time"), condition=_play_time),
@@ -442,8 +452,11 @@ def values_from(query_params: Mapping[str, str]) -> dict:
     Missing keys become the filter's default, so callers can index the result
     without `.get()` and a new filter needs no route-signature change. Values
     stay raw strings — parsing belongs to each filter's condition builder.
+    `language` alone is rewritten, to its key.
     """
     values = {f.name: query_params.get(f.name, f.default) or f.default for f in FILTERS}
+    # The option list holds keys: an old ?language=gle must select one, or the next change drops it.
+    values["language"] = national.book_lang_key(values["language"])
     # Native <select multiple> forms submit repeated values. Only this new
     # HTML control accepts that shape; v1 still refuses every repeated key.
     getlist = getattr(query_params, "getlist", None)

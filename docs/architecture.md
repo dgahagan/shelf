@@ -504,8 +504,8 @@ fragment (`GET /api/items/{item_id}/journal`) and the entry routes
 is in the Explore group, and its client component is the Home strip's
 `journalUpdate` dialog. The item page's timeline, the Home strip's
 progress line and **Update** button, and the wrap-up's journal line are gated
-inline. The wrap-up route also counts journal entries toward the first year of
-its **Period** menu only while the feature is on. Migration 122 starts
+inline. The wrap-up route adds the periods of journal entries to its **Period**
+menu only while the feature is on. Migration 122 starts
 it off where Statistics is off (`INSERT OR IGNORE … WHERE EXISTS` a
 `feature.stats = '0'` row), so an install that turned the Standard reading
 surfaces down gains no tab on upgrade. The data model is under
@@ -1075,7 +1075,7 @@ any of them. The archive has one exception: it never carries
   `database.py` is exempt, for migration 119. The module also answers the
   wrap-up's closer look for a period: finishes of an item finished before
   (`again`), the best-rated finishes (`rated`), and the longest and shortest
-  book (`page_extremes`). `stopped` and `first_stopped_year` are the two
+  book (`page_extremes`). `stopped` and `stopped_periods` are the two
   functions that are not about a finish: they read `dnf` reads with an
   `ended_at`.
   The summary is not the source, because it describes one read: counted from

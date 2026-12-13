@@ -1029,3 +1029,118 @@ class TestRoundTripRowErrors:
             admin_client, db,
             {"media_type": "video_game", "platform": "no-such-console", "location": "Brand New"},
             "Unknown game platform")
+
+
+class TestDateValuedYear:
+    """A stored `publish_year` can be a full date; Shelf's own CSV carries it
+    out and must bring it back without losing it (G101, design 5)."""
+
+    DATE, STAMP = "2013-07-08", "2013-07-08T00:00:00.000Z"
+
+    def _seed(self, db, year, title="Dated", isbn="9780441013593"):
+        _insert_item(db, title=title, isbn=isbn, media_type="book", publish_year=year)
+        db.execute("COMMIT")
+
+    @staticmethod
+    def _year(db, title="Dated"):
+        return db.execute(
+            "SELECT publish_year FROM items WHERE title = ?", (title,)
+        ).fetchone()["publish_year"]
+
+    def _update(self, client, cell, header="publish_year"):
+        return _import(client, f"title,isbn,{header}\nDated,9780441013593,{cell}\n",
+                       mode="update")
+
+    def test_export_reimports_in_update_mode_with_both_dates_unchanged(self, admin_client, db):
+        self._seed(db, self.DATE)
+        self._seed(db, self.STAMP, title="Stamped", isbn="9780553283686")
+        exported = _export(admin_client)
+        result = _import(admin_client, exported, mode="update")
+        assert result["errors"] == []
+        assert {d["column"] for d in result["dropped"]} == {"source"}
+        assert self._year(db) == self.DATE
+        assert self._year(db, "Stamped") == self.STAMP
+
+    def test_export_into_an_empty_library_stores_the_year(self, admin_client, db):
+        self._seed(db, self.DATE)
+        self._seed(db, self.STAMP, title="Stamped", isbn="9780553283686")
+        exported = _export(admin_client)
+        _wipe_library(db)
+        result = _import(admin_client, exported)
+        assert (result["imported"], result["errors"]) == (2, [])
+        assert {d["column"] for d in result["dropped"]} == {"source"}
+        assert self._year(db) == 2013
+        assert self._year(db, "Stamped") == 2013
+
+    @pytest.mark.parametrize("header", ["publish_year", "year"])
+    def test_the_same_year_leaves_the_stored_date(self, admin_client, db, header):
+        self._seed(db, self.DATE)
+        assert self._update(admin_client, "2013", header)["errors"] == []
+        assert self._year(db) == self.DATE
+        self._update(admin_client, self.STAMP, header)
+        assert self._year(db) == self.DATE
+
+    @pytest.mark.parametrize("cell", ["2014", "2014-01-01"])
+    def test_another_year_replaces_the_stored_date(self, admin_client, db, cell):
+        self._seed(db, self.DATE)
+        self._update(admin_client, cell)
+        assert self._year(db) == 2014
+
+    def test_a_date_over_another_year_or_over_none_stores_its_year(self, admin_client, db):
+        self._seed(db, 2012)
+        self._update(admin_client, self.DATE)
+        assert self._year(db) == 2013
+        db.execute("UPDATE items SET publish_year = NULL WHERE title = 'Dated'")
+        db.execute("COMMIT")
+        self._update(admin_client, self.DATE)
+        assert self._year(db) == 2013
+
+    def test_a_restored_row_keeps_its_date(self, admin_client, db):
+        from app.services import item_write
+        item_id = _insert_item(db, title="Dated", isbn="9780441013593",
+                               media_type="book", publish_year=self.DATE)
+        item_write.trash_item(db, item_id)
+        db.execute("COMMIT")
+        result = self._update(admin_client, "2013")
+        assert result["errors"] == []
+        row = db.execute(
+            "SELECT publish_year, deleted_at FROM items WHERE id = ?", (item_id,)
+        ).fetchone()
+        assert row["deleted_at"] is None
+        assert row["publish_year"] == self.DATE
+
+    @pytest.mark.parametrize("cell", ["2013-02-31", "2013-07", "c. 2023",
+                                      "2013-07-08 approx", "0000-01-01"])
+    @pytest.mark.parametrize("header", ["publish_year", "year"])
+    def test_a_cell_that_is_not_a_full_date_is_reported_and_keeps_the_value(
+            self, admin_client, db, cell, header):
+        self._seed(db, self.DATE)
+        result = self._update(admin_client, cell, header)
+        assert result["dropped"] == [{"column": header, "reason": "invalid_number"}]
+        assert self._year(db) == self.DATE
+
+    @pytest.mark.parametrize("trash_first", [False, True])
+    @pytest.mark.parametrize("titles", [("same", "Same"), ("Same", "Same")])
+    def test_twins_with_no_isbn_keep_their_own_dates(self, admin_client, db, titles, trash_first):
+        """Two audiobooks with one title and author share one match, so a row
+        of the export can land on the other's item."""
+        from app.services import item_write
+        dates = ("2001-03-04", "2019-05-01")
+        ids = [_insert_item(db, title=title, isbn=None, authors="A",
+                            media_type="audiobook", publish_year=date)
+               for title, date in zip(titles, dates)]
+        if trash_first:
+            item_write.trash_item(db, ids[0])
+        db.execute("COMMIT")
+        result = _import(admin_client, _export(admin_client), mode="update")
+        assert result["errors"] == []
+        assert [db.execute("SELECT publish_year FROM items WHERE id = ?", (i,)
+                           ).fetchone()[0] for i in ids] == list(dates)
+
+    def test_a_title_match_with_no_twin_still_takes_another_year(self, admin_client, db):
+        _insert_item(db, title="Alone", isbn=None, authors="A",
+                     media_type="audiobook", publish_year=self.DATE)
+        db.execute("COMMIT")
+        _import(admin_client, "title,authors,media_type,publish_year\nAlone,A,audiobook,2014\n",
+                mode="update")
+        assert self._year(db, "Alone") == 2014

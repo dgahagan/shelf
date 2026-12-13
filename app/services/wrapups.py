@@ -244,33 +244,49 @@ def latest_period(db, today: date) -> Period:
     return parse_period(max(months, default=None), today)
 
 
-def earliest_year(db, today: date, *, with_journal: bool = False) -> int:
-    """The first year any live item was added, finished or stopped; `today`'s year when empty.
+def _keys(prefix: str) -> set[str]:
+    """The period keys a stored date prefix (up to seven characters) fills: its
+    year, and its month when it is a full `YYYY-MM` with a real month. `2026`
+    and `2026-00` give the year alone; ` c. 1999` gives nothing."""
+    if not re.match(r"[0-9]{4}", prefix or ""):
+        return set()
+    keys = {prefix[:4]}
+    if re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", prefix):
+        keys.add(prefix)
+    return keys
+
+
+def filled_periods(db, *, with_journal: bool = False) -> set[str]:
+    """Every year and month key that holds a live item added, finished or stopped.
 
     A journal entry counts too, only when `with_journal` is true: the journal
-    feature is on, so its entries may fill a closer look. A date that names no
-    year is skipped.
+    feature is on, so its entries may fill a closer look (G229). Keys are the
+    stored text, so `0999` keeps its zero.
     """
-    added = db.execute(
-        "SELECT MIN(substr(created_at, 1, 4)) AS y FROM items_live "
+    prefixes = {row["p"] for row in db.execute(
+        "SELECT DISTINCT substr(created_at, 1, 7) AS p FROM items_live "
         f"WHERE {finishes.names_year('created_at')}"
-    ).fetchone()["y"]
-    found = [added, finishes.first_year(db), finishes.first_stopped_year(db)]
+    )}
+    prefixes |= finishes.periods(db) | finishes.stopped_periods(db)
     if with_journal:
-        found.append(journal.first_entry_year(db))
-    years = [y for y in found if y is not None]
-    try:
-        return min(int(min(years, default=None)), today.year)
-    except (TypeError, ValueError):
-        return today.year
+        prefixes |= journal.entry_periods(db)
+    return {key for prefix in prefixes for key in _keys(prefix)}
 
 
-def period_options(today: date, first_year: int) -> list[tuple[str, str]]:
-    """Picker choices, newest first: each year, then its months up to `today`."""
+def period_options(today: date, filled: set[str], chosen: Period) -> list[tuple[str, str]]:
+    """Picker choices, newest first: each year with something, then its months.
+
+    `filled` plus today's year and month and the chosen period; a month brings
+    its year. Nothing after today is listed, which `parse_period` refuses.
+    """
+    keys = set(filled) | {f"{today.year:04d}", today.strftime("%Y-%m"), chosen.key}
+    keys |= {key[:4] for key in keys}
+    this_month = today.strftime("%Y-%m")
+    years = sorted((k for k in keys if len(k) == 4 and int(k) <= today.year), reverse=True)
     options: list[tuple[str, str]] = []
-    for year in range(today.year, first_year - 1, -1):
-        options.append((f"{year:04d}", f"{year} — whole year"))
-        last_month = today.month if year == today.year else 12
-        for month in range(last_month, 0, -1):
-            options.append((f"{year:04d}-{month:02d}", f"{_MONTH_NAMES[month - 1]} {year}"))
+    for year in years:
+        options.append((year, f"{int(year)} — whole year"))
+        for month in sorted((k for k in keys if len(k) == 7 and k[:4] == year
+                             and k <= this_month), reverse=True):
+            options.append((month, f"{_MONTH_NAMES[int(month[5:]) - 1]} {int(year)}"))
     return options

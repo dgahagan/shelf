@@ -77,7 +77,7 @@ parameters with the same names, plus `sort`, `page` and `per_page`.
 | `lent_out` | `1` for items lent out now |
 | `tag` | One tag name |
 | `author_filter` | One author id |
-| `language` | A stored language code, matched exactly: usually two letters (`ja`), or a code with its script (`zh-Hant`, `zh-Hans`) |
+| `language` | A language code: usually two letters (`ja`), or a code with its script (`zh-Hant`, `zh-Hans`). It also finds other stored spellings of the same language: `ga` finds `gle`, and `gle` finds `ga`. A code Shelf does not know is matched exactly |
 | `players` | Board games for this many players (`10` means 10 or more) |
 | `play_time` | Board games by length: `short`, `medium`, `long`, `epic` |
 | `romm_platform` | Items with a RomM attachment saved under this RomM platform id |

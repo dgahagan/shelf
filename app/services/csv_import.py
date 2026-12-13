@@ -17,7 +17,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 from app.services import isbn as isbn_svc
-from app.services import item_copies, item_write, locations
+from app.services import item_copies, item_write, locations, reading_imports
 from app.services import tags as tags_svc
 from app.services.item_write import update_item_fields, validate_item_fields
 
@@ -104,12 +104,17 @@ def match_audiobook(db, asin: str, title: str, authors: str | None):
 
 
 def update_from_row(db, item_id: int, row: dict, *, generic: bool = False,
-                    location_id: int | None = None):
+                    location_id: int | None = None, twins: bool = False):
     """Update an existing item from CSV row data (non-empty fields only).
 
     Generic rows also carry the parsed round-trip fields (#145): each applies
     only when the normalizer produced a value, so an empty cell is no opinion.
     `estimated_value` is never applied here — the valuation route owns it.
+    A generic row whose year is the year of the stored full date leaves that
+    date alone: Shelf's own export writes the date, and the parsed year is
+    only its year. With `twins` (the row matched by title, and another item has
+    the same title and author) no year replaces a stored full date: the row may
+    be the other item's.
     The `FILL_EMPTY` audiobook fields apply to every format, and only into a
     column the existing row leaves empty.
     `location_id` reaches `sync_primary_location` through the seam, which
@@ -131,6 +136,17 @@ def update_from_row(db, item_id: int, row: dict, *, generic: bool = False,
     for key in ("publish_year", "page_count"):
         if row.get(key) is not None:
             updates[key] = row[key]
+    if generic and row.get("publish_year") is not None:
+        # Without this the bare year would replace a stored full date of the
+        # same year, which is data loss. The caller's connection, so a row
+        # restored in this transaction is already live (G112).
+        stored = db.execute(
+            "SELECT publish_year FROM items_live WHERE id = ?", (item_id,)
+        ).fetchone()
+        stored_year = (reading_imports.full_date_year(str(stored["publish_year"]))
+                       if stored is not None and stored["publish_year"] is not None else None)
+        if stored_year is not None and (twins or stored_year == row["publish_year"]):
+            del updates["publish_year"]
     # Fill-only fields (any format): written only where the row holds none,
     # because an Audiobookshelf-synced row's values come from the user's own
     # files and an import must not overwrite them.
@@ -427,6 +443,7 @@ def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
     isbn_pair = isbn_svc.canonical_isbn_pair(isbn_val) if isbn_val else None
     asin = norm.get("asin")
     title_hit = False
+    twins = False  # another item, live or trashed, answers to the same title
     if asin:
         # An Audible export row: ASIN, then title against
         # audiobooks with no ASIN yet (match_audiobook).
@@ -468,13 +485,14 @@ def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
     else:
         file_key = ("title", title.strip().lower(), authors_val.strip().lower(), media)
         existing = db.execute(
-            "SELECT id, deleted_at FROM items WHERE "
+            "SELECT id, deleted_at, COUNT(*) OVER () AS matches FROM items WHERE "
             "TRIM(title) = TRIM(?) COLLATE NOCASE AND "
             "TRIM(COALESCE(authors, '')) = TRIM(?) COLLATE NOCASE AND "
             "media_type = ? AND (isbn IS NULL OR isbn = '') "
             "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1",
             (title, authors_val, media),
         ).fetchone()
+        twins = existing is not None and existing["matches"] > 1
 
     out.file_key = file_key
     if file_key is not None and file_key in seen_in_file:
@@ -534,7 +552,7 @@ def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
         loc_id = locs.ensure(norm["location"]) if norm.get("location") else None
         update_from_row(
             db, existing["id"], norm,
-            generic=generic, location_id=loc_id,
+            generic=generic, location_id=loc_id, twins=twins,
         )
         # Additive only — import never removes a tag. An absent
         # `tags` column and an empty `tags` cell are deliberately

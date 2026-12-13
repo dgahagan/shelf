@@ -128,15 +128,15 @@ async def browse(
         all_tags = get_all_tags(db)
 
         # Languages present in the library — the filter only renders/offers
-        # what actually exists.
+        # what actually exists, one option per language whatever code is stored.
         item_languages = sorted(
-            (
-                row["language"]
+            {
+                national.book_lang_key(row["language"])
                 for row in db.execute(
                     "SELECT DISTINCT language FROM items_live "
                     "WHERE language IS NOT NULL AND language != ''"
                 ).fetchall()
-            ),
+            },
             key=lambda code: (national.book_lang_name(code).casefold(), code),
         )
 
@@ -733,7 +733,7 @@ async def stats_wrapup(request: Request, period: str | None = None,
                   else wrapups.parse_period(period, today))
         summary = wrapups.summarize(db, chosen)
         closer = wrapups.closer_look(db, chosen, with_journal=with_journal)
-        first_year = wrapups.earliest_year(db, today, with_journal=with_journal)
+        filled = wrapups.filled_periods(db, with_journal=with_journal)
 
     chart_months = None
     if closer and closer.months:
@@ -749,7 +749,7 @@ async def stats_wrapup(request: Request, period: str | None = None,
             "summary": summary,
             "closer": closer,
             "chart_months": chart_months,
-            "period_options": wrapups.period_options(today, first_year),
+            "period_options": wrapups.period_options(today, filled, chosen),
         },
     )
 

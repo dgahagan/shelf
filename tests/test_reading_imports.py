@@ -12,6 +12,7 @@ from app.services.reading_imports import (
     _clean_date,
     _clean_isbn,
     detect_format,
+    full_date_year,
     normalize_generic,
     normalize_goodreads,
     normalize_storygraph,
@@ -1176,3 +1177,31 @@ class TestFillPersonalIfUnset:
         assert db.execute(
             "SELECT COUNT(*) FROM user_item_state WHERE item_id = ? AND user_id = ?",
             (item_id, reader["id"])).fetchone()[0] == 0
+
+
+class TestFullDateYear:
+    """full_date_year: a real YYYY-MM-DD, alone or before a time (G131)."""
+
+    @pytest.mark.parametrize("text,year", [
+        ("2013-07-08", 2013), (" 2013-07-08 ", 2013),
+        ("2013-07-08T00:00:00.000Z", 2013), ("2013-07-08 10:30", 2013),
+        ("2013-07-08T10:30", 2013), ("2024-02-29", 2024), ("0001-01-01", 1),
+    ])
+    def test_accepts(self, text, year):
+        assert full_date_year(text) == year
+
+    @pytest.mark.parametrize("text", [
+        None, "", "2013", "2013-07", "2013-02-31", "2023-02-29", "0000-01-01",
+        "c. 2023", "2013-07-08 approx", "2013-07-08T", "2013-07-08Z",
+        "2013-7-8", "\u0662\u0660\u0661\u0663-07-08", "x2013-07-08",
+    ])
+    def test_refuses(self, text):
+        assert full_date_year(text) is None
+
+    def test_generic_normalizer_uses_it_for_either_header(self):
+        for header in ("publish_year", "year"):
+            n = normalize_generic({"title": "T", header: "2013-07-08"})
+            assert (n["publish_year"], n["dropped"]) == (2013, [])
+        n = normalize_generic({"title": "T", "publish_year": "2013-07"})
+        assert n["publish_year"] is None
+        assert n["dropped"] == [("publish_year", "invalid_number")]

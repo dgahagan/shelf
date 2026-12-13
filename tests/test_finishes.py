@@ -20,6 +20,9 @@ from tests.test_item_write import APP_DIR, REPO_ROOT, _normalised_source
 YEAR = date.today().year
 THIS_YEAR = f"{YEAR}-01-01"
 LAST_YEAR = f"{YEAR - 1}-06-15"
+# An excluded finish sits in a month of its own: `periods` is a set of months, so
+# one in the control book's month could leak and change nothing.
+OTHER_MONTH = f"{YEAR}-07-09"
 
 
 def _toggle(client, item_id, status):
@@ -54,13 +57,13 @@ def _everything(user_id, household_id=1):
             "authors": [tuple(r) for r in finishes.authors(db, key)],
             "items": [r["title"] for r in finishes.items(db, key, 24)],
             "latest_month": finishes.latest_month(db, f"{key}-12"),
-            "first_year": finishes.first_year(db),
+            "periods": finishes.periods(db),
         }
 
 
 NOTHING = {
     "by_year": [], "books_by_month": {}, "books_in_year": 0, "by_type": {},
-    "item_count": 0, "authors": [], "items": [], "latest_month": None, "first_year": None,
+    "item_count": 0, "authors": [], "items": [], "latest_month": None, "periods": set(),
 }
 
 # What `_everything` answers for one book by Ann Leckie finished on THIS_YEAR.
@@ -68,7 +71,7 @@ ONE_BOOK = {
     "by_year": [(str(YEAR), "book", 1)], "books_by_month": {f"{YEAR}-01": 1},
     "books_in_year": 1, "by_type": {"book": 1}, "item_count": 1,
     "authors": [("Ann Leckie", 1)], "items": ["Control"],
-    "latest_month": f"{YEAR}-01", "first_year": str(YEAR),
+    "latest_month": f"{YEAR}-01", "periods": {f"{YEAR}-01"},
 }
 
 
@@ -142,20 +145,20 @@ def _undated(client, db, admin, other):
 
 
 def _trashed(client, db, admin, other):
-    item_id = _finished(db, THIS_YEAR, title="Trashed", authors="Ann Leckie")
+    item_id = _finished(db, OTHER_MONTH, title="Trashed", authors="Ann Leckie")
     assert _count(admin) == 2
     assert client.delete(f"/api/items/{item_id}").status_code == 200
 
 
 def _another_members(client, db, admin, other):
-    _finished(db, THIS_YEAR, title="Theirs", authors="Ann Leckie", state_user=other)
+    _finished(db, OTHER_MONTH, title="Theirs", authors="Ann Leckie", state_user=other)
     assert _count(other) == 1
 
 
 def _another_librarys(client, db, admin, other):
     db.execute("INSERT INTO households (id, name) VALUES (2, 'Second')")
     _add_member(db, admin, household_id=2)
-    _finished(db, THIS_YEAR, title="Elsewhere", authors="Ann Leckie",
+    _finished(db, OTHER_MONTH, title="Elsewhere", authors="Ann Leckie",
               household_id=2, state_user=admin)
     assert _count(admin, household_id=2) == 1
 
@@ -199,7 +202,10 @@ def test_latest_month_skips_the_future_and_dates_with_no_real_month(reader, db):
     for ended in ("2025-03-01", "2026", "2026-00-15", "2026-11-01"):
         _finished(db, ended)
     assert finishes.latest_month(db, "2026-03") == "2025-03"
-    assert finishes.first_year(db) == "2025"
+    # Raw prefixes: the future and a month that does not exist are still stored.
+    assert finishes.periods(db) == {"2025-03", "2026", "2026-00", "2026-11"}
+    _finished(db, " c. 1999")
+    assert finishes.periods(db) == {"2025-03", "2026", "2026-00", "2026-11"}
 
 
 # --- the closer look: re-reads, stops, ratings and lengths -----------------------------
@@ -317,14 +323,16 @@ def test_an_item_stopped_and_then_finished_is_one_of_each(reader, db):
     assert finishes.by_type(db, "2025") == {"book": 1}
 
 
-def test_first_stopped_year(reader, db):
-    assert finishes.first_stopped_year(db) is None
+def test_stopped_periods(reader, db):
+    assert finishes.stopped_periods(db) == set()
     _read(db, _book(db, "Undated"), None, outcome="dnf")
     _read(db, _book(db, "Done"), "2020-01-01")
-    assert finishes.first_stopped_year(db) is None
+    assert finishes.stopped_periods(db) == set()
     _read(db, _book(db, "Late"), "2024-06-01", outcome="dnf")
     _read(db, _book(db, "Early"), "2023-02-01", outcome="dnf")
-    assert finishes.first_stopped_year(db) == "2023"
+    _read(db, _book(db, "Twin"), "2023-02-20", outcome="dnf")
+    _read(db, _book(db, "Odd"), "n.d.", outcome="dnf")
+    assert finishes.stopped_periods(db) == {"2024-06", "2023-02"}
 
 
 def _titles(rows):
@@ -408,7 +416,7 @@ def test_the_closer_look_with_no_reader_answers_empty(reader, db):
         assert finishes.stopped(bare, "2025") == 0
         assert finishes.rated(bare, "2025", 8, 3) == []
         assert finishes.page_extremes(bare, "2025") is None
-        assert finishes.first_stopped_year(bare) is None
+        assert finishes.stopped_periods(bare) == set()
 
 
 # What a reader may see is all that the four functions answer from. Each case
@@ -425,6 +433,8 @@ def _closer(user_id, household_id=1):
             "stopped": finishes.stopped(db, KEY),
             "rated": _titles(finishes.rated(db, KEY, 8, 3)),
             "extremes": None if extremes is None else tuple(r["title"] for r in extremes),
+            "periods": finishes.periods(db),
+            "stopped_periods": finishes.stopped_periods(db),
         }
 
 
@@ -487,7 +497,8 @@ def test_the_closer_look_answers_only_from_what_the_reader_may_see(
     control = _closer(viewer)
     assert control == {"again": 1, "stopped": 1,
                        "rated": [("Control long", 9), ("Control short", 8)],
-                       "extremes": ("Control long", "Control short")}
+                       "extremes": ("Control long", "Control short"),
+                       "periods": {f"{YEAR}-01"}, "stopped_periods": {f"{YEAR}-01"}}
 
     whom, library, hide = seed(db, viewer, editor_user["id"])
     db.commit()
@@ -496,6 +507,8 @@ def test_the_closer_look_answers_only_from_what_the_reader_may_see(
     assert ("Foreign", 10) in seen["rated"]
     assert seen["stopped"] >= 1 and seen["again"] >= 1
     assert seen["extremes"][0] == "Foreign"
+    assert {f"{YEAR}-02", f"{YEAR}-03"} <= seen["periods"]
+    assert f"{YEAR}-04" in seen["stopped_periods"]
 
     hide()
     db.commit()

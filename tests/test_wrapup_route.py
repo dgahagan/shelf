@@ -6,6 +6,7 @@ who may open it, the feature gate it shares with /stats, the fallback for a bad
 Every test pins the date through `pages._today`, never the system clock.
 """
 
+import re
 from datetime import date
 
 import pytest
@@ -114,22 +115,62 @@ def test_stats_links_last_year_in_january(viewer_client, pinned_today):
 
 
 def test_picker_offers_whole_years_and_months_up_to_today():
-    options = wrapups.period_options(date(2026, 3, 1), 2025)
+    today = date(2026, 3, 1)
+    options = wrapups.period_options(today, {"2025-01", "2025-12"}, wrapups.parse_period(None, today))
     keys = [k for k, _ in options]
-    assert keys[:4] == ["2026", "2026-03", "2026-02", "2026-01"]
+    assert keys[:3] == ["2026", "2026-03", "2025"]
     assert "2026-04" not in keys
-    assert keys[4:6] == ["2025", "2025-12"]
-    assert keys[-1] == "2025-01"
+    assert keys[3:] == ["2025-12", "2025-01"]
 
 
-def test_picker_starts_at_the_earliest_data_year(reader, db):
+def test_picker_lists_a_year_with_data_and_not_the_empty_years_between(reader, db):
     _insert_item(db, title="Old", isbn="9789030000426", created_at="2026-03-01 00:00:00",
                  reading_status="read", date_finished="2019-06-01")
-    assert wrapups.earliest_year(db, TODAY) == 2019
+    filled = wrapups.filled_periods(db)
+    assert {"2019", "2019-06", "2026", "2026-03"} <= filled
+    keys = [k for k, _ in wrapups.period_options(TODAY, filled, wrapups.parse_period(None, TODAY))]
+    assert "2020" not in keys and "2019-05" not in keys
+    assert keys[-2:] == ["2019", "2019-06"]
 
 
-def test_picker_on_an_empty_library_is_this_year(reader, db):
-    assert wrapups.earliest_year(db, TODAY) == 2026
+def test_picker_on_an_empty_library_is_this_year_and_month(reader, db):
+    filled = wrapups.filled_periods(db)
+    assert filled == set()
+    keys = [k for k, _ in wrapups.period_options(TODAY, filled, wrapups.parse_period(None, TODAY))]
+    assert keys == ["2026", "2026-09"]
+
+
+def _menu(client, period=None):
+    html = client.get("/stats/wrapup" + (f"?period={period}" if period else "")).text
+    return re.findall(r'<option value="(\d{4}(?:-\d{2})?)"( selected)?>', html)
+
+
+def test_menu_lists_a_mistyped_year_as_two_options_not_thousands(viewer_client, db, pinned_today):
+    _insert_item(db, title="Mistyped", isbn="9789030000426", created_at="2026-09-01 00:00:00",
+                 reading_status="read", date_finished="0999-05-01")
+    db.execute("COMMIT")
+    keys = [k for k, _ in _menu(viewer_client)]
+    assert keys == ["2026", "2026-09", "0999", "0999-05"]
+
+
+def test_menu_follows_a_stop_a_year_alone_and_a_future_date(viewer_client, viewer_user, db,
+                                                            pinned_today):
+    stopped = _insert_item(db, title="Stopped", isbn="9789030000426",
+                           created_at="2026-09-01 00:00:00")
+    db.execute("INSERT INTO user_reads (user_id, item_id, ended_at, outcome) "
+               "VALUES (?, ?, '2024-02-10', 'dnf')", (viewer_user["id"], stopped))
+    _insert_item(db, title="Year only", isbn="9789030000427", created_at="2026-09-01 00:00:00",
+                 reading_status="read", date_finished="2021")
+    _insert_item(db, title="Later", isbn="9789030000428", created_at="2026-09-01 00:00:00",
+                 reading_status="read", date_finished="2031-01-01")
+    db.execute("COMMIT")
+    keys = [k for k, _ in _menu(viewer_client)]
+    assert keys == ["2026", "2026-09", "2024", "2024-02", "2021"]
+
+
+def test_a_chosen_empty_period_is_selected_beside_its_year(viewer_client, db, pinned_today):
+    options = _menu(viewer_client, "2024-02")
+    assert options == [("2026", ""), ("2026-09", ""), ("2024", ""), ("2024-02", " selected")]
 
 
 def test_bare_link_opens_on_the_newest_month_with_content(viewer_client, db, pinned_today):

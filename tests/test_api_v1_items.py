@@ -188,6 +188,14 @@ def test_each_filter_matches_browse(client, token, viewer_user, library, name):
     assert api_ids == _html_ids(html)
 
 
+def test_language_finds_every_spelling_and_returns_the_stored_code(client, token, db, library):
+    gle = _insert_item(db, "Leabhar", isbn="9780000040022", language="gle")
+    db.commit()
+    for asked in ("ga", "gle"):
+        items = client.get(ITEMS, params={"language": asked}, headers=token).json()["items"]
+        assert [(i["id"], i["language"]) for i in items] == [(gle, "gle")]
+
+
 def test_owned_0_is_exactly_the_wishlist(client, token, library):
     ids = _ids(client.get(ITEMS, params={"owned": "0"}, headers=token))
     assert ids == [library["wish"]]

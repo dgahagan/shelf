@@ -33,7 +33,6 @@ from tests.conftest import _create_user, _insert_item, hardcover_bound
 from tests.test_audible_imports import AUDIBLE_CLI_COLUMNS, LIBATION_HEADER
 from tests.test_items import _rendered_form
 
-TODAY = date.today().isoformat()
 FINISHED_UNDATED = [(None, None, "finished")]
 
 
@@ -43,6 +42,19 @@ def _reads(user_id, item_id):
         return [tuple(r) for r in db.execute(
             "SELECT started_at, ended_at, outcome FROM user_reads "
             "WHERE user_id = ? AND item_id = ? ORDER BY id", (user_id, item_id))]
+
+
+def _one_read_on(rows, first_day, last_day):
+    """`rows` is one finished read that began and ended on a day in [first_day, last_day].
+
+    The day is read at call time, before and after the requests, so a run that
+    crosses midnight accepts either date.
+    """
+    assert len(rows) == 1, rows
+    started, ended, outcome = rows[0]
+    assert outcome == "finished", rows
+    assert started == ended, rows
+    assert started in {first_day, last_day}, rows
 
 
 def _all_reads():
@@ -68,20 +80,30 @@ class TestRoutes:
     def test_the_toggle(self, admin_client, admin_user, other_user, db):
         item = _insert_item(db, title="Toggled", isbn=None)
         db.commit()
+        first_day = date.today().isoformat()
+        passes = []
         for _ in range(2):
             resp = admin_client.post(f"/api/items/{item}/reading-status", data={"status": "read"})
             assert resp.status_code == 200
-            assert _reads(admin_user["id"], item) == [(TODAY, TODAY, "finished")]
+            passes.append(_reads(admin_user["id"], item))
+        last_day = date.today().isoformat()
+        _one_read_on(passes[0], first_day, last_day)
+        assert passes[1] == passes[0]
         assert _reads(other_user, item) == []
 
     def test_quick_rate(self, admin_client, admin_user, db):
         item = _insert_item(db, title="Rated", isbn="9780000000705")
         db.commit()
+        first_day = date.today().isoformat()
+        passes = []
         for _ in range(2):
             resp = admin_client.post("/api/scan", data={"isbn": "9780000000705", "mode": "quick_rate"})
             assert b"Marked as read" in resp.content
-            # Marking read with no open read is a one-day read (R5).
-            assert _reads(admin_user["id"], item) == [(TODAY, TODAY, "finished")]
+            passes.append(_reads(admin_user["id"], item))
+        last_day = date.today().isoformat()
+        # Marking read with no open read is a one-day read (R5).
+        _one_read_on(passes[0], first_day, last_day)
+        assert passes[1] == passes[0]
 
     def test_the_edit_form(self, admin_client, admin_user, db):
         item = _insert_item(db, title="Edited", isbn=None)

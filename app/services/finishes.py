@@ -5,7 +5,7 @@ wrap-up both count through this module, so they cannot disagree.
 
 It also answers the wrap-up's closer look for a period: finishes read again,
 reads stopped, the best-rated finishes, and the longest and shortest book.
-`stopped` and `first_stopped_year` are the two that are not about a finish:
+`stopped` and `stopped_periods` are the two that are not about a finish:
 they read the reads that ended, with a date, as "did not finish".
 
 - Counts count reads: a book finished twice in a year counts twice. So do
@@ -130,22 +130,22 @@ def latest_month(db, up_to: str) -> str | None:
     ).fetchone()["m"]
 
 
-def first_year(db) -> str | None:
-    """The first year with a finish. A date that names no year is skipped."""
-    return db.execute(
-        f"SELECT MIN(substr(r.ended_at, 1, 4)) AS y {_FINISHED}"
+def periods(db) -> set[str]:
+    """The distinct `YYYY-MM` prefixes of finish dates, as stored (up to seven
+    characters). A date that names no year is skipped."""
+    return {row["p"] for row in db.execute(
+        f"SELECT DISTINCT substr(r.ended_at, 1, 7) AS p {_FINISHED}"
         f"AND {names_year('r.ended_at')}"
-    ).fetchone()["y"]
+    )}
 
 
-def first_stopped_year(db) -> str | None:
-    """The first year with a read that ended as "did not finish". A date that
-    names no year is skipped."""
-    return db.execute(
-        "SELECT MIN(substr(r.ended_at, 1, 4)) AS y "
+def stopped_periods(db) -> set[str]:
+    """The same prefixes for reads that ended as "did not finish"."""
+    return {row["p"] for row in db.execute(
+        "SELECT DISTINCT substr(r.ended_at, 1, 7) AS p "
         "FROM user_reads_live r JOIN items_live i ON i.id = r.item_id "
         f"WHERE r.outcome = 'dnf' AND {names_year('r.ended_at')}"
-    ).fetchone()["y"]
+    )}
 
 
 def again(db, key: str) -> int:

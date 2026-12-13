@@ -90,13 +90,14 @@ to the library. The page has an image you can share, and
 
 Open it from the **Wrap-up** link at the top of the Stats page. It starts on
 the most recent month in which you finished something or something was added.
-The **Period** menu picks any other month, or a whole year.
+The **Period** menu picks another month, or a whole year.
 
-The menu goes back to the first year in which something was added, or in which
-you finished or stopped something. With the [Reading journal](journal.md)
-feature on, it also goes back to the year of your oldest journal entry. The
-page never opens by itself on a month that has only a stopped read or a journal
-entry. Pick that month in the menu.
+The menu lists only the months and years that hold something: an item added,
+or a read you finished or stopped. With the [Reading journal](journal.md)
+feature on, a journal entry counts too. The menu also always lists the current
+month and year, and the period you are viewing. It lists nothing after today.
+The page never opens by itself on a month that has only a stopped read or a
+journal entry. Pick that month in the menu.
 
 When nothing was finished or added in the period, the page says so and there is
 no image.

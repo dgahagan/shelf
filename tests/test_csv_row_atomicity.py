@@ -502,3 +502,77 @@ async def test_with_no_user_in_scope_the_import_still_runs_in_one_transaction(
     assert _count(db, "SELECT COUNT(*) FROM locations WHERE name = 'Attic'") == 1
     assert data["errors"] == ["Row 2: injected late failure"]
     assert data["imported"] == 1
+
+
+# ---------------------------------------------------------------------------
+# An unreadable file is a whole-file error (plan defect-sweep-2026-12c § 4)
+# ---------------------------------------------------------------------------
+
+_BIG = "x" * 140_000  # past csv's 131,072-character field limit
+_REFUSAL = ("This file could not be read as CSV, so nothing was imported. "
+            "The usual cause is a quotation mark that is never closed. "
+            "Export the file again and upload it.")
+
+# Each cause as one raw line that csv.reader refuses. The unclosed quote
+# swallows every later line into one field until the limit trips.
+_BAD = {
+    "oversized": _BIG,
+    "unclosed_quote": '"never closed' + "\n" + "word,word,word\n" * 12_000,
+    "bare_cr": "a\rb",
+}
+
+
+def _post_raw(client, text, mode="skip", **extra):
+    resp = client.post(
+        "/api/import/csv",
+        files={"file": ("import.csv", io.BytesIO(text.encode()), "text/csv")},
+        data={"mode": mode, **extra},
+    )
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
+def _refused(data):
+    assert data == {"error": _REFUSAL, "imported": 0, "skipped": 0, "errors": []}
+
+
+@pytest.fixture
+def side_effects(monkeypatch):
+    """Records every cover or link hand-off an import could make."""
+    calls = []
+    monkeypatch.delenv("SHELF_DISABLE_COVER_ENRICH", raising=False)
+    monkeypatch.setattr(cover_queue, "enqueue", lambda *a, **k: calls.append("enqueue"))
+    monkeypatch.setattr(audiobookshelf, "auto_link", lambda *a, **k: calls.append("auto_link"))
+    monkeypatch.setattr(items_common, "_enrich_import_covers",
+                        lambda *a, **k: calls.append("enrich"))
+    monkeypatch.setattr(cover_queue, "filter_cover_eligible",
+                        lambda ids: calls.append("filter") or ids)
+    return calls
+
+
+@pytest.mark.parametrize("cause", list(_BAD))
+def test_an_unreadable_header_is_a_whole_file_error(admin_client, db, cause):
+    _refused(_post_raw(admin_client, _BAD[cause] + "\n"
+                       "Book,Attic\n"))
+    assert _count(db, "SELECT COUNT(*) FROM items") == 0
+
+
+@pytest.mark.parametrize("cause", list(_BAD))
+def test_an_unreadable_later_row_keeps_nothing_from_before_it(
+        admin_client, db, side_effects, cause):
+    text = "title,location,tags\nGood Book,Attic,fresh\n" + _BAD[cause] + "\n"
+    _refused(_post_raw(admin_client, text, enrich_covers="1"))
+    # A fresh connection: only what was committed counts.
+    assert _item_ids(db, "Good Book") == []
+    assert _count(db, "SELECT COUNT(*) FROM locations WHERE name = 'Attic'") == 0
+    assert _count(db, "SELECT COUNT(*) FROM tags WHERE name = 'fresh'") == 0
+    assert side_effects == []  # no cover queued, nothing linked
+
+
+def test_an_unreadable_later_row_undoes_an_update_made_before_it(admin_client, db):
+    item_id = _insert_item(db, title="Book", isbn=None, publisher="Old")
+    db.execute("COMMIT")
+    text = "title,publisher\nBook,New\n" + _BAD["bare_cr"] + "\n"
+    _refused(_post_raw(admin_client, text, mode="update"))
+    assert db.execute("SELECT publisher FROM items WHERE id = ?",
+                      (item_id,)).fetchone()[0] == "Old"

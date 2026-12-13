@@ -231,15 +231,15 @@ class TestNotFinished:
 
         assert latest_period(db, date(2026, 6, 15)).key == "2026-03"
 
-    def test_wrapup_picker_first_year_ignores_stopped_finish_dates(self, reader, db):
-        from app.services.wrapups import earliest_year
+    def test_wrapup_picker_ignores_stopped_finish_dates(self, reader, db):
+        from app.services.wrapups import filled_periods
 
         _stopped(db, "Old Stopped", "dnf", "2019-05-01", created_at="2025-01-01 00:00:00")
         _stopped(db, "Old Paused", "paused", "2018-05-01", created_at="2025-01-01 00:00:00")
         _stopped(db, "Control Read", "read", "2024-03-10", created_at="2025-01-01 00:00:00")
         db.commit()
 
-        assert earliest_year(db, date(2026, 6, 15)) == 2024
+        assert filled_periods(db) == {"2025", "2025-01", "2024", "2024-03"}
 
     def test_home_strips(self):
         alice = _create_user("alice", "password123", "Alice", "editor")

@@ -45,6 +45,7 @@ import re
 from datetime import date, timedelta
 
 from app import household, i18n, live_user
+from app.services import finishes
 
 #: The longest body, after `strip()`. Over it is refused, never cut (R5).
 MAX_BODY = 5000
@@ -514,13 +515,15 @@ def in_period(db, key: str, quotes: int = 2) -> dict:
     return {"count": count, "quotes": [dict(row) for row in rows]}
 
 
-def first_entry_year(db) -> str | None:
-    """The first year with a journal entry of the scope user, or None."""
-    return db.execute(
-        "SELECT MIN(substr(e.entered_on, 1, 4)) AS y FROM reading_entries_live e "
+def entry_periods(db) -> set[str]:
+    """The distinct `YYYY-MM` prefixes of the scope user's entry dates, as
+    stored. A date that names no year is skipped."""
+    return {row["p"] for row in db.execute(
+        "SELECT DISTINCT substr(e.entered_on, 1, 7) AS p FROM reading_entries_live e "
         "JOIN user_reads_live r ON r.id = e.read_id "
-        "JOIN items_live i ON i.id = r.item_id"
-    ).fetchone()["y"]
+        "JOIN items_live i ON i.id = r.item_id "
+        f"WHERE {finishes.names_year('e.entered_on')}"
+    )}
 
 
 def latest_progress(db, item_ids) -> dict[int, dict]:

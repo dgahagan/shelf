@@ -84,6 +84,18 @@ async def export_csv(user=Depends(require_role("viewer"))):
         headers={"Content-Disposition": "attachment; filename=shelf_export.csv"},
     )
 
+def _unreadable_csv() -> dict:
+    """A whole-file refusal in the UTF-8 refusal's shape, for a `csv.Error`."""
+    return {
+        "error": i18n.gettext("This file could not be read as CSV, so nothing was imported. "
+                              "The usual cause is a quotation mark that is never closed. "
+                              "Export the file again and upload it."),
+        "imported": 0,
+        "skipped": 0,
+        "errors": [],
+    }
+
+
 @router.post("/import/csv")
 async def import_csv(request: Request, _=Depends(require_role("admin"))):
     """Import items from a CSV file upload.
@@ -131,8 +143,11 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
     reader = csv.DictReader(io.StringIO(content), delimiter=delimiter)
 
     # Normalize headers (lowercase, strip)
-    if reader.fieldnames:
-        reader.fieldnames = [f.strip().lower().replace(" ", "_") for f in reader.fieldnames]
+    try:
+        if reader.fieldnames:
+            reader.fieldnames = [f.strip().lower().replace(" ", "_") for f in reader.fieldnames]
+    except csv.Error:  # the first read of the file is the header's
+        return _unreadable_csv()
 
     fmt = reading_imports.detect_format(reader.fieldnames)
     normalize = reading_imports.NORMALIZERS[fmt]
@@ -161,59 +176,64 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
     nonblank: set[str] = set()
     row_drops: set[tuple[str, str]] = set()
 
-    with get_db() as db:
-        # Personal fields (rating, reading status) land on the importing user. A
-        # user deleted since auth answers as an expired session here, once,
-        # before any row: inside the loop the per-row `except Exception`
-        # would record it as a row error and commit the rows before it.
-        # This also takes the write lock for the whole import.
-        actor = household.scope_user(db)
-        if actor is not None:
-            live_user.require_live_user(db, actor)
-        # Each row's savepoint needs an open transaction (G16).
-        # require_live_user has usually begun one; a second BEGIN raises.
-        if not db.in_transaction:
-            db.execute("BEGIN IMMEDIATE")
-        locs = csv_import.RowLocations(db)
-        for i, row in enumerate(reader, start=2):
-            try:
-                # DictReader files overflow fields under the key None.
-                nonblank.update(
-                    k for k, v in row.items()
-                    if k is not None and isinstance(v, str) and v.strip()
-                )
-                # The row runs whole or not at all (G85): a raise rolls back
-                # its savepoint and rewinds the location cache, and nothing
-                # it staged is published below.
-                with csv_import.row_savepoint(db, locs):
-                    outcome = csv_import.import_row(
-                        db, row, normalize=normalize, mode=mode,
-                        to_read_wishlist=to_read_wishlist, source=source,
-                        locs=locs, seen_in_file=seen_in_file,
-                        generic=fmt == reading_imports.GENERIC,
-                        librarything=fmt == reading_imports.LIBRARYTHING,
-                        audible=fmt in _FORMAT_SOURCE,
+    # The `except` sits outside the `with` so get_db() rolls back: rows before
+    # the unreadable one are not kept.
+    try:
+        with get_db() as db:
+            # Personal fields (rating, reading status) land on the importing user. A
+            # user deleted since auth answers as an expired session here, once,
+            # before any row: inside the loop the per-row `except Exception`
+            # would record it as a row error and commit the rows before it.
+            # This also takes the write lock for the whole import.
+            actor = household.scope_user(db)
+            if actor is not None:
+                live_user.require_live_user(db, actor)
+            # Each row's savepoint needs an open transaction (G16).
+            # require_live_user has usually begun one; a second BEGIN raises.
+            if not db.in_transaction:
+                db.execute("BEGIN IMMEDIATE")
+            locs = csv_import.RowLocations(db)
+            for i, row in enumerate(reader, start=2):
+                try:
+                    # DictReader files overflow fields under the key None.
+                    nonblank.update(
+                        k for k, v in row.items()
+                        if k is not None and isinstance(v, str) and v.strip()
                     )
-            except csv_import.CsvSavepointError:
-                raise  # the transaction's state is unknown: abort the import
-            except Exception as e:
-                errors.append(f"Row {i}: {e}")
-                continue
-            # Released: only now does the row's work reach the run.
-            counts[outcome.result] += 1
-            if outcome.file_key is not None:
-                seen_in_file.add(outcome.file_key)
-            row_drops.update(outcome.drops)
-            if outcome.matched_id is not None:
-                matched_ids.append(outcome.matched_id)
-            if outcome.audible_created is not None:
-                audible_created.append(outcome.audible_created)
-            if outcome.new_item_id is not None:
-                new_item_ids.append(outcome.new_item_id)
-            if outcome.cover_hint is not None:
-                cover_hints.append(outcome.cover_hint)
-            if outcome.asin_row is not None:
-                asin_rows.append(outcome.asin_row)
+                    # The row runs whole or not at all (G85): a raise rolls back
+                    # its savepoint and rewinds the location cache, and nothing
+                    # it staged is published below.
+                    with csv_import.row_savepoint(db, locs):
+                        outcome = csv_import.import_row(
+                            db, row, normalize=normalize, mode=mode,
+                            to_read_wishlist=to_read_wishlist, source=source,
+                            locs=locs, seen_in_file=seen_in_file,
+                            generic=fmt == reading_imports.GENERIC,
+                            librarything=fmt == reading_imports.LIBRARYTHING,
+                            audible=fmt in _FORMAT_SOURCE,
+                        )
+                except csv_import.CsvSavepointError:
+                    raise  # the transaction's state is unknown: abort the import
+                except Exception as e:
+                    errors.append(f"Row {i}: {e}")
+                    continue
+                # Released: only now does the row's work reach the run.
+                counts[outcome.result] += 1
+                if outcome.file_key is not None:
+                    seen_in_file.add(outcome.file_key)
+                row_drops.update(outcome.drops)
+                if outcome.matched_id is not None:
+                    matched_ids.append(outcome.matched_id)
+                if outcome.audible_created is not None:
+                    audible_created.append(outcome.audible_created)
+                if outcome.new_item_id is not None:
+                    new_item_ids.append(outcome.new_item_id)
+                if outcome.cover_hint is not None:
+                    cover_hints.append(outcome.cover_hint)
+                if outcome.asin_row is not None:
+                    asin_rows.append(outcome.asin_row)
+    except csv.Error:
+        return _unreadable_csv()
 
     dropped = sorted(
         {(c, "unmapped") for c in nonblank - reading_imports.CONSUMED_COLUMNS[fmt]}

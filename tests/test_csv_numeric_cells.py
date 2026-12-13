@@ -5,6 +5,8 @@ Goodreads): ASCII digits within SQLite's integer range are the number; blank,
 whitespace and 0 are "no opinion"; anything else is dropped from the row,
 reported as `invalid_number` under the header that held it, and the row still
 imports. LibraryThing and Libib extract digits first, then share the helper.
+One exception: Shelf's own CSV also takes a full `YYYY-MM-DD` (alone or with a
+time) in its year cell as that year; Goodreads still reports it (design 5).
 """
 import csv
 import io
@@ -183,3 +185,41 @@ def test_csv_bad_numeric_text_keeps_existing_values(admin_client, db):
     _post(admin_client, "title,page_count,publish_year\nBook,unknown,c. 2023\n", "update")
     row = db.execute("SELECT page_count, publish_year FROM items WHERE title='Book'").fetchone()
     assert tuple(row) == (215, 2023)
+
+
+# ---------------------------------------------------------------------------
+# A full date in the year cell: Shelf's own CSV only (design 5)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("column", ["publish_year", "year"])
+@pytest.mark.parametrize("cell", ["2013-07-08", "2013-07-08T00:00:00.000Z", " 2013-07-08 10:30 "])
+def test_generic_full_date_gives_its_year(admin_client, db, column, cell):
+    result = _post(admin_client, _file({"title": "Book", "isbn": ISBN, column: cell}))
+    assert result["error_count"] == 0
+    assert _stored(db)[1] == 2013
+    assert _invalid(result) == []
+
+
+def test_generic_page_count_of_a_date_is_still_reported(admin_client, db):
+    result = _post(admin_client, _file(
+        {"title": "Book", "isbn": ISBN, "page_count": "2013-07-08"}))
+    assert _stored(db)[0] is None
+    assert _invalid(result) == [{"column": "page_count", "reason": "invalid_number"}]
+
+
+GOODREADS = {"Title": "Book", "ISBN13": ISBN, "Exclusive Shelf": "read"}
+
+
+def test_goodreads_year_of_a_date_is_still_reported(admin_client, db):
+    result = _post(admin_client, _file({**GOODREADS, "Year Published": "2013-07-08"}))
+    assert _stored(db)[1] is None
+    assert _invalid(result) == [{"column": "year_published", "reason": "invalid_number"}]
+
+
+def test_goodreads_update_still_replaces_a_stored_date(admin_client, db):
+    db.execute("INSERT INTO items (title, isbn, media_type, publish_year) "
+               "VALUES ('Book', ?, 'book', '2013-07-08')", (ISBN,))
+    db.execute("COMMIT")
+    _post(admin_client, _file({**GOODREADS, "Year Published": "2013"}), mode="update")
+    assert _stored(db)[1] == 2013

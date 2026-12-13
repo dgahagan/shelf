@@ -9,7 +9,8 @@ from app.services import finishes as _finishes
 from app.services import journal as _journal
 from app.services import reading
 from app.services.wrapups import CloserLook, closer_look
-from app.services.wrapups import Period, earliest_year, latest_period, parse_period, summarize
+from app.services import wrapups
+from app.services.wrapups import Period, filled_periods, latest_period, parse_period, summarize
 from tests.conftest import _insert_item
 
 
@@ -350,14 +351,14 @@ class TestLatestPeriod:
         assert latest_period(db, date(2026, 3, 15)).key == "2025-10"
 
 
-class TestEarliestYear:
+class TestFilledPeriods:
     def test_a_first_read_counts_after_a_reread(self, reader, db):
         item_id = _insert_item(db, title="Old Read", isbn="9780000000045",
                                created_at="2025-01-01 00:00:00",
                                reading_status="read", date_finished="2026-02-01")
-        assert earliest_year(db, date(2026, 3, 15)) == 2025
+        assert filled_periods(db) == {"2025", "2025-01", "2026", "2026-02"}
         reading.add_read(db, reader["id"], item_id, None, "2019-06-01")
-        assert earliest_year(db, date(2026, 3, 15)) == 2019
+        assert filled_periods(db) == {"2025", "2025-01", "2026", "2026-02", "2019", "2019-06"}
 
     @pytest.mark.parametrize("outcome", ["finished", "dnf"])
     @pytest.mark.parametrize("bad", [" c. 1999-01-02", " 1999-01-02", "n.d."])
@@ -369,7 +370,67 @@ class TestEarliestYear:
                    "VALUES (?, ?, ?, ?)", (reader["id"], item, bad, outcome))
         _insert_item(db, title="Odd added", isbn=None, created_at=bad)
         db.commit()
-        assert earliest_year(db, date(2026, 3, 15)) == 2022
+        assert filled_periods(db) == {"2022", "2022-02", "2026", "2026-01"}
+
+    def test_a_year_alone_and_a_month_that_does_not_exist_give_the_year_only(self, reader, db):
+        for ended in ("2026-00-15", "2025", "2024-13-01"):
+            item = _insert_item(db, title=f"Odd {ended}", isbn=None,
+                                created_at="2026-01-01 00:00:00")
+            db.execute("INSERT INTO user_reads (user_id, item_id, ended_at, outcome) "
+                       "VALUES (?, ?, ?, 'finished')", (reader["id"], item, ended))
+        db.commit()
+        assert filled_periods(db) == {"2026", "2026-01", "2025", "2024"}
+
+    def test_a_year_below_1000_keeps_its_zero(self, reader, db):
+        _insert_item(db, title="Mistyped", isbn=None, created_at="0999-05-01 00:00:00")
+        assert filled_periods(db) == {"0999", "0999-05"}
+
+    def test_a_future_date_is_kept_as_stored(self, reader, db):
+        """Dropping what lies after today is `period_options`' job."""
+        _insert_item(db, title="Later", isbn=None, created_at="2031-02-01 00:00:00")
+        assert filled_periods(db) == {"2031", "2031-02"}
+
+
+@pytest.mark.parametrize("prefix, keys", [
+    ("2026-05", {"2026", "2026-05"}), ("0999-05", {"0999", "0999-05"}),
+    ("2026", {"2026"}), ("2026-00", {"2026"}), ("2026-13", {"2026"}),
+    ("2010\n", {"2010"}), ("2010-05", {"2010", "2010-05"}), ("2010-0\n", {"2010"}),
+    (" c. 199", set()), ("n.d.", set()), ("", set()),
+])
+def test_a_stored_prefix_gives_its_year_and_its_real_month(prefix, keys):
+    assert wrapups._keys(prefix) == keys
+
+
+class TestPeriodOptions:
+    TODAY = date(2026, 3, 15)
+
+    @staticmethod
+    def _keys(today, filled, chosen=None):
+        chosen = chosen or parse_period(None, today)
+        return [k for k, _ in wrapups.period_options(today, filled, chosen)]
+
+    def test_an_empty_library_lists_this_year_and_month(self):
+        assert self._keys(self.TODAY, set()) == ["2026", "2026-03"]
+
+    def test_a_year_then_its_months_newest_first(self):
+        keys = self._keys(self.TODAY, {"2024-05", "2024-02", "2025", "2026-01"})
+        assert keys == ["2026", "2026-03", "2026-01", "2025", "2024", "2024-05", "2024-02"]
+
+    def test_a_month_brings_its_year(self):
+        assert self._keys(self.TODAY, {"2019-06"})[-2:] == ["2019", "2019-06"]
+
+    def test_nothing_after_today_is_listed(self):
+        keys = self._keys(self.TODAY, {"2027", "2027-01", "2026-04", "2026-03"})
+        assert keys == ["2026", "2026-03"]
+
+    def test_a_chosen_empty_period_is_listed_beside_its_year(self):
+        keys = self._keys(self.TODAY, set(), parse_period("2024-02", self.TODAY))
+        assert keys == ["2026", "2026-03", "2024", "2024-02"]
+
+    def test_labels_and_a_year_below_1000(self):
+        options = wrapups.period_options(self.TODAY, {"0999-05"}, parse_period(None, self.TODAY))
+        assert options[-2:] == [("0999", "999 — whole year"), ("0999-05", "May 999")]
+        assert options[:2] == [("2026", "2026 — whole year"), ("2026-03", "March 2026")]
 
 
 # --- the closer look ----------------------------------------------------------------------

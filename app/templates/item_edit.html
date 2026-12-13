@@ -141,7 +141,7 @@
                     <option value="{{ code }}" {% if item.language == code %}selected{% endif %}>{{ name }}</option>
                     {% endfor %}
                     {% if item.language and item.language not in book_langs %}
-                    <option value="{{ item.language }}" selected>{{ item.language }}</option>
+                    <option value="{{ item.language }}" selected>{{ book_lang_name(item.language) }}</option>
                     {% endif %}
                 </select>
             </div>
