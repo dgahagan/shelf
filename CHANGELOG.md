@@ -6,6 +6,27 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.127.4] - 2026-12-13
+
+A chart of books could show fractions on its axis: 2.50 and 7.50 books. And on
+a chart of twelve months, only the tallest and the last month showed their
+number, so on a phone you could not read the others.
+
+### Changed
+
+- **Every column shows its number on a short chart.** On Stats and in the
+  wrap-up of a year, a chart with up to twelve columns now has a number above
+  each one that is not zero. A longer chart, such as many years of reading,
+  still labels only the tallest and the last, so the numbers do not collide.
+
+### Fixed
+
+- **Charts that count things use whole numbers on the axis.** When the highest
+  value was 9 or 10, the axis read 0, 2.50, 5, 7.50, 10. It now reads 0, 5, 10.
+  This covers books read per year and per month, your ratings, collection
+  growth and the wrap-up's month chart. The value-over-time chart counts money
+  and keeps its fractions.
+
 ## [0.127.3] - 2026-12-12
 
 In Simplified Chinese, a phrase with a count that had no translation yet showed
@@ -8478,6 +8499,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.127.4]: https://github.com/dgahagan/shelf/releases/tag/v0.127.4
 [0.127.3]: https://github.com/dgahagan/shelf/releases/tag/v0.127.3
 [0.127.2]: https://github.com/dgahagan/shelf/releases/tag/v0.127.2
 [0.127.1]: https://github.com/dgahagan/shelf/releases/tag/v0.127.1

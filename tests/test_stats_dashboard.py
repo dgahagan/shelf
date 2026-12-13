@@ -91,9 +91,39 @@ class TestChartBuilders:
             assert "&lt;script&gt;" in svg
 
     def test_nice_step(self):
-        assert _nice_step(9) in (2.5, 5) or _nice_step(9) == 2.5
+        assert _nice_step(9) == 2.5
         assert _nice_step(0) == 1
         assert _nice_step(400) == 100
+
+    def test_nice_step_whole_is_a_whole_number(self):
+        for m in range(1, 1001):
+            step = _nice_step(m, whole=True)
+            assert step == int(step), m
+        assert _nice_step(9, whole=True) == 5
+        assert _nice_step(10, whole=True) == 5
+
+    def test_whole_charts_have_no_fractional_ticks(self):
+        for m in (9, 10):
+            col = column_chart([("a", m), ("b", 1)])
+            area = area_chart([("a", 1), ("b", m)], whole=True)
+            for svg in (col, area):
+                assert "2.50" not in svg and "7.50" not in svg, m
+        # default area chart keeps fractions (valuation)
+        assert "2.50" in area_chart([("a", 1), ("b", 9)])
+
+    @staticmethod
+    def _value_labels(svg):
+        return re.findall(r'fill="#e2e8f0" font-size="10">([^<]*)<', svg)
+
+    def test_twelve_columns_label_every_nonzero_column(self):
+        vals = [3, 0, 5, 1, 0, 7, 2, 4, 0, 6, 8, 9]
+        svg = column_chart([(f"m{i}", v) for i, v in enumerate(vals)])
+        assert self._value_labels(svg) == [str(v) for v in vals if v]
+
+    def test_thirteen_columns_label_only_tallest_and_last(self):
+        vals = [3, 1, 5, 1, 2, 9, 2, 4, 1, 6, 8, 7, 4]
+        svg = column_chart([(f"m{i}", v) for i, v in enumerate(vals)])
+        assert self._value_labels(svg) == ["9", "4"]
 
     def test_value_suffix_empty_matches_no_suffix(self):
         """value_suffix="" (the USD derivation) must append nothing — tick labels
@@ -129,6 +159,17 @@ class TestStatsPage:
         # shows the full "Frank Herbert, Brian Herbert" string elsewhere.)
         assert ">Frank Herbert<" in html
         assert ">Brian Herbert<" not in html
+
+    def test_growth_chart_ticks_are_whole_numbers(self, admin_client, db):
+        # 9 items put the axis max at 9; a 2.5 step would draw 2.50 and 7.50.
+        for n in range(9):
+            _insert_item(db, title=f"Grow {n}", isbn=f"97890301{n:04d}0")
+        db.execute("COMMIT")
+        html = admin_client.get("/stats").text
+        chart = html.split('data-testid="chart-growth"', 1)[1].split("</svg>", 1)[0]
+        assert ">5<" in chart  # the chart has ticks at all
+        assert "2.50" not in chart
+        assert "7.50" not in chart
 
     def test_finished_this_year_kpi(self, admin_client, db):
         from datetime import date

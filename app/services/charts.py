@@ -8,7 +8,7 @@ tooltips, which keeps the page fully CSP-compliant.
 Visual spec (see .devdocs/archive/completed/STATS_DASHBOARD.md): single-hue marks in the
 brand accent (validated against the dark surface), bars <=24px with 4px
 rounded data-ends, 2px lines, 10%-opacity area fills, hairline gridlines,
-selective labels in text tokens.
+value labels in text tokens.
 """
 from markupsafe import escape
 
@@ -19,14 +19,21 @@ TEXT = "#e2e8f0"
 
 _FONT = 'font-family="inherit"'
 
+# Up to this many columns, every non-zero column gets a value label.
+_VALUE_LABEL_MAX_COLUMNS = 12
 
-def _nice_step(max_value: float) -> float:
-    """A clean y-axis step (1/2/2.5/5 x 10^n) giving ~4 gridlines."""
+
+def _nice_step(max_value: float, whole: bool = False) -> float:
+    """A clean y-axis step (1/2/2.5/5 x 10^n) giving ~4 gridlines.
+
+    whole=True skips steps that are not whole numbers (counts have no 2.5)."""
     if max_value <= 0:
         return 1
     raw = max_value / 4
     magnitude = 10 ** len(str(int(raw))) / 10 if raw >= 1 else 1
     for mult in (1, 2, 2.5, 5, 10):
+        if whole and (mult * magnitude) % 1:
+            continue
         if raw <= mult * magnitude:
             return mult * magnitude
     return 10 * magnitude
@@ -47,9 +54,9 @@ def _empty(width: int, height: int, message: str) -> str:
 
 
 def _grid_and_ticks(max_v: float, x0: int, x1: int, y0: int, y1: int, value_prefix: str = "",
-                    value_suffix: str = "") -> tuple[str, float]:
+                    value_suffix: str = "", whole: bool = False) -> tuple[str, float]:
     """Horizontal hairlines + y tick labels. Returns (svg, scale_max)."""
-    step = _nice_step(max_v)
+    step = _nice_step(max_v, whole)
     scale_max = step
     while scale_max < max_v:
         scale_max += step
@@ -88,7 +95,7 @@ def column_chart(pairs: list[tuple[str, float]], width: int = 460, height: int =
     pad_l, pad_r, pad_t, pad_b = 44, 8, 14, 22
     x0, x1, y0, y1 = pad_l, width - pad_r, pad_t, height - pad_b
     max_v = max(v for _, v in pairs)
-    grid, scale_max = _grid_and_ticks(max_v, x0, x1, y0, y1, value_prefix, value_suffix)
+    grid, scale_max = _grid_and_ticks(max_v, x0, x1, y0, y1, value_prefix, value_suffix, whole=True)
 
     n = len(pairs)
     band = (x1 - x0) / n
@@ -113,8 +120,8 @@ def column_chart(pairs: list[tuple[str, float]], width: int = 460, height: int =
                 f'<text x="{bx + bar_w / 2:.1f}" y="{y1 + 14}" text-anchor="middle" '
                 f'fill="{TEXT_MUTED}" font-size="10">{escape(str(label))}</text>'
             )
-        # value labels: only the max and the latest column
-        if v > 0 and (i == max_idx or i == n - 1):
+        # value labels: every column when few, else only the max and the latest
+        if v > 0 and (n <= _VALUE_LABEL_MAX_COLUMNS or i == max_idx or i == n - 1):
             labels.append(
                 f'<text x="{bx + bar_w / 2:.1f}" y="{by - 4:.1f}" text-anchor="middle" '
                 f'fill="{TEXT}" font-size="10">{value_prefix}{_fmt(v)}{value_suffix}</text>'
@@ -127,7 +134,8 @@ def column_chart(pairs: list[tuple[str, float]], width: int = 460, height: int =
 
 
 def area_chart(points: list[tuple[str, float]], width: int = 460, height: int = 200,
-               value_prefix: str = "", value_suffix: str = "", empty_message: str = "No data yet") -> str:
+               value_prefix: str = "", value_suffix: str = "", empty_message: str = "No data yet",
+               whole: bool = False) -> str:
     """Single-series area/line, e.g. cumulative collection growth."""
     if not points:
         return _empty(width, height, empty_message)
@@ -139,7 +147,7 @@ def area_chart(points: list[tuple[str, float]], width: int = 460, height: int = 
     max_v = max(v for _, v in points)
     if max_v <= 0:
         return _empty(width, height, empty_message)
-    grid, scale_max = _grid_and_ticks(max_v, x0, x1, y0, y1, value_prefix, value_suffix)
+    grid, scale_max = _grid_and_ticks(max_v, x0, x1, y0, y1, value_prefix, value_suffix, whole)
 
     n = len(points)
     coords = []
