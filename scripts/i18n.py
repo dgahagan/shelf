@@ -32,6 +32,7 @@ Babel's CLDR data. A non-empty msgstr is never touched, so a translator's
 value always wins, and no fuzzy flag is added.
 """
 
+import copy
 import io
 import re
 import sys
@@ -96,8 +97,21 @@ def _read(path: Path) -> Catalog:
 
 
 def _mo_bytes(catalog: Catalog) -> bytes:
+    """Compile a catalog, leaving out any plural with an empty form.
+
+    Babel fills an empty form with the English id at min(index, 1), so a
+    one-form language (zh_Hans) gets the English singular for every number:
+    "2 page". With the entry absent, gettext returns the msgid or msgid_plural
+    by the English rule. Any empty form drops the entry, so it never mixes two
+    languages. The input catalog is not changed; `check()` reuses it.
+    """
+    compiled = copy.copy(catalog)
+    compiled._messages = {
+        key: m for key, m in catalog._messages.items()
+        if not (isinstance(m.string, (tuple, list)) and not all(m.string))
+    }
     buf = io.BytesIO()
-    write_mo(buf, catalog)
+    write_mo(buf, compiled)
     return buf.getvalue()
 
 

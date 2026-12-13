@@ -169,6 +169,37 @@ document.body.addEventListener('showToast', function(e) {
     });
 })();
 
+// A request that got no reply at all (the XHR's `error`: the network dropped
+// it; `timeout`: htmx.config.timeout ran out) leaves the page as it was, so the
+// user cannot tell whether the server acted. The verb is the filter: every
+// background request in Shelf is a GET, and a GET changes nothing, so a lost
+// GET (a search, a poll) stays quiet. Not every non-GET is a change (Scan's
+// Lookup POSTs and only reads), which is why the sentence says "if you made a
+// change". One message, so one timestamp: a burst inside one toast's life
+// (3000 ms) raises one toast. htmx dispatches htmx:sendError and htmx:timeout
+// only on the element that sent the request, so a sender another swap has
+// removed (Add copy, replaced by Edit) would swallow them. The listeners go on
+// the request's own XHR at htmx:beforeSend instead, which no swap can detach.
+// A deliberate abort fires neither event. The window uses performance.now(),
+// which a wall-clock correction cannot move.
+(function() {
+    var lastShown = -Infinity;
+    function lostReply() {
+        var now = performance.now();
+        if (now - lastShown < 3000) return;
+        lastShown = now;
+        showToast(t('No reply from Shelf. If you made a change, reload to check whether it was saved.'), 'error');
+    }
+    document.body.addEventListener('htmx:beforeSend', function(evt) {
+        var d = evt.detail;
+        var cfg = d && d.requestConfig;
+        var xhr = d && d.xhr;
+        if (!cfg || !xhr || String(cfg.verb).toLowerCase() === 'get') return;
+        xhr.addEventListener('error', lostReply, {once: true});
+        xhr.addEventListener('timeout', lostReply, {once: true});
+    });
+})();
+
 // --- Loading bar ---
 (function() {
     var bar = document.getElementById('htmx-indicator');

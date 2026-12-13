@@ -12,8 +12,12 @@ lock, so a tab left open cannot write a stale order over a newer one.
 **Both of those actions answer `fragments/up_next_list.html` with status
 200**, because htmx swaps no 4xx body (G145). An item that is not in the
 visible queue, whatever the reason, gets one answer: the current list and one
-sentence. The answer therefore does not say whether such an item exists. `to` is a plain
-string for the same reason: a typed parameter would answer 422.
+sentence. The answer therefore does not say whether such an item exists. `to` and `at` are plain
+strings for the same reason: a typed parameter would answer 422.
+
+**A direction also names the place the reader saw** (`at`). An item that has
+moved since is left alone and answered with the current list, so a press
+repeated after a lost reply moves nothing twice.
 
 **The item page's control** is `#up-next-control`, which stays mounted. Its
 GET and POST answer `fragments/up_next_control.html`, the contents alone, and
@@ -64,14 +68,15 @@ async def up_next_page(request: Request, _=Depends(require_role("viewer"))):
 
 @router.post("/api/up-next/{item_id}/move")
 async def move_item(request: Request, item_id: RowId, to: str = Form(""),
-                    _=Depends(require_role("viewer"))):
+                    at: str = Form(""), _=Depends(require_role("viewer"))):
     """Move one item `up` or `down` a place, or to the `top`. Any other `to`
-    writes nothing and answers the current list."""
+    writes nothing and answers the current list, as does an `up` or `down`
+    whose `at` is not the item's place now."""
     gone = False
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
         if to in ("up", "down", "top"):
-            gone = not up_next.move(db, item_id, to)
+            gone = not up_next.move(db, item_id, to, at)
         rows = up_next.listing(db)
     return _render(request, rows, gone=gone)
 

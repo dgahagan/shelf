@@ -37,7 +37,7 @@ There are two ways to open the list:
 
 Each item in the list has four buttons:
 
-- **Move up** and **Move down** move it one place;
+- **Move up** and **Move down** move it one place. If the item has moved since the list was drawn (in another tab, say), the press changes nothing and shows the list as it is now; press again to move it;
 - **To top** makes it first;
 - **Remove** takes it off the list. Nothing else about the item changes, and you can add it again from its page.
 

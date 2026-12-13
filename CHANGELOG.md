@@ -10,6 +10,65 @@ All notable changes to Shelf are documented here. The format follows
 
 - Editors and library owners can open Add Items from a floating **Add** button on Browse ([#212](https://github.com/dgahagan/shelf/issues/212)).
 
+## [0.127.4] - 2026-12-13
+
+A chart of books could show fractions on its axis: 2.50 and 7.50 books. And on
+a chart of twelve months, only the tallest and the last month showed their
+number, so on a phone you could not read the others.
+
+### Changed
+
+- **Every column shows its number on a short chart.** On Stats and in the
+  wrap-up of a year, a chart with up to twelve columns now has a number above
+  each one that is not zero. A longer chart, such as many years of reading,
+  still labels only the tallest and the last, so the numbers do not collide.
+
+### Fixed
+
+- **Charts that count things use whole numbers on the axis.** When the highest
+  value was 9 or 10, the axis read 0, 2.50, 5, 7.50, 10. It now reads 0, 5, 10.
+  This covers books read per year and per month, your ratings, collection
+  growth and the wrap-up's month chart. The value-over-time chart counts money
+  and keeps its fractions.
+
+## [0.127.3] - 2026-12-12
+
+In Simplified Chinese, a phrase with a count that had no translation yet showed
+the English singular for every number: "412 page", "3 entry". Now it shows
+correct English until a translator fills it in.
+
+### Fixed
+
+- **An untranslated phrase with a count reads as correct English.** Shelf used
+  the English singular for every number when a language has only one plural
+  form, as Simplified Chinese does. It now uses the English singular for one and
+  the plural for any other number. German and Italian already read correctly
+  and are unchanged. Once a translator adds the phrase, the translation shows.
+
+## [0.127.2] - 2026-12-12
+
+When the connection dropped after Shelf had saved a change, the page stayed as
+it was and said nothing. You could not tell whether the change was saved, so you
+pressed again. For most buttons that is harmless. On **Up Next**, a second
+**Move up** or **Move down** moved the book two places.
+
+### Changed
+
+- **A Move up or Move down from an out-of-date list does nothing.** Each press
+  now also sends the place the book had when the list was drawn. If the book
+  has moved since then (in another tab, or by a press whose reply never
+  arrived), Shelf changes nothing and shows the list as it is now. Press again
+  from the fresh list to move it. **To top** works as before.
+
+### Fixed
+
+- **Shelf now says so when a change gets no reply.** If the connection drops
+  while you save, move or delete something, an error message asks you to
+  reload and check whether the change was saved. A burst of lost requests shows
+  one message. A lost search, or a list that is refreshing itself, shows
+  nothing, because nothing was changed. Shelf does not retry the change for
+  you.
+
 ## [0.127.1] - 2026-12-12
 
 A CSV import could fail on one row and still change your library. The row was
@@ -8444,6 +8503,9 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.127.4]: https://github.com/dgahagan/shelf/releases/tag/v0.127.4
+[0.127.3]: https://github.com/dgahagan/shelf/releases/tag/v0.127.3
+[0.127.2]: https://github.com/dgahagan/shelf/releases/tag/v0.127.2
 [0.127.1]: https://github.com/dgahagan/shelf/releases/tag/v0.127.1
 [0.127.0]: https://github.com/dgahagan/shelf/releases/tag/v0.127.0
 [0.126.0]: https://github.com/dgahagan/shelf/releases/tag/v0.126.0

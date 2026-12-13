@@ -254,3 +254,51 @@ def test_a_filled_blank_fuzzy_name_reaches_the_compiled_lookup(i18n_script, monk
     write_mo(buf, catalog)
     buf.seek(0)
     assert gettext.GNUTranslations(buf).gettext("Catalan") == "Katalanisch"
+
+
+def _plural_catalog(locale, plural, entries):
+    catalog = Catalog(locale=locale, domain="messages")
+    for msgid, strings in entries:
+        catalog.add(msgid, strings)
+    return catalog
+
+
+def _lookup(i18n_script, catalog):
+    import gettext
+    import io
+
+    return gettext.GNUTranslations(io.BytesIO(i18n_script._mo_bytes(catalog)))
+
+
+def test_an_empty_plural_reads_english_in_a_one_form_locale(i18n_script):
+    catalog = _plural_catalog("zh_Hans", 0, [(("%(n)s page", "%(n)s pages"), ("", ""))])
+    t = _lookup(i18n_script, catalog)
+    assert t.ngettext("%(n)s page", "%(n)s pages", 2) == "%(n)s pages"
+    assert t.ngettext("%(n)s page", "%(n)s pages", 1) == "%(n)s page"
+
+
+def test_a_half_filled_plural_is_left_out_and_reads_english(i18n_script):
+    catalog = _plural_catalog("de", 2, [(("%(n)s book", "%(n)s books"), ("%(n)s Buch", ""))])
+    t = _lookup(i18n_script, catalog)
+    assert "%(n)s book" not in t._catalog
+    assert t.ngettext("%(n)s book", "%(n)s books", 1) == "%(n)s book"
+    assert t.ngettext("%(n)s book", "%(n)s books", 2) == "%(n)s books"
+
+
+def test_a_full_plural_translates_and_an_empty_singular_stays_english(i18n_script):
+    catalog = _plural_catalog("de", 2, [
+        (("%(n)s book", "%(n)s books"), ("%(n)s Buch", "%(n)s Buecher")),
+        ("Shelf", ""),
+    ])
+    t = _lookup(i18n_script, catalog)
+    assert t.ngettext("%(n)s book", "%(n)s books", 1) == "%(n)s Buch"
+    assert t.ngettext("%(n)s book", "%(n)s books", 2) == "%(n)s Buecher"
+    assert t.gettext("Shelf") == "Shelf"
+
+
+def test_compiling_does_not_change_the_input_catalog(i18n_script):
+    catalog = _plural_catalog("de", 2, [(("%(n)s book", "%(n)s books"), ("%(n)s Buch", ""))])
+    before = [(m.id, m.string) for m in catalog]
+    i18n_script._mo_bytes(catalog)
+    assert [(m.id, m.string) for m in catalog] == before
+    assert catalog.get(("%(n)s book", "%(n)s books")) is not None

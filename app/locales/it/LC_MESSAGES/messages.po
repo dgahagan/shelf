@@ -792,8 +792,8 @@ msgstr "%(feature)s è disattivato su questo Shelf."
 #: app/routers/items_reads.py:193 app/routers/items_reads.py:202
 #: app/routers/journal.py:146 app/routers/journal.py:171
 #: app/routers/journal.py:210 app/routers/journal.py:234
-#: app/routers/share.py:50 app/routers/up_next.py:119
-#: app/routers/up_next.py:140
+#: app/routers/share.py:50 app/routers/up_next.py:124
+#: app/routers/up_next.py:145
 msgid "Not found"
 msgstr "Non trovato"
 
@@ -806,7 +806,7 @@ msgid "Tools"
 msgstr "Strumenti"
 
 #: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:410
-#: app/templates/fragments/up_next_list.html:62 app/templates/home.html:105
+#: app/templates/fragments/up_next_list.html:64 app/templates/home.html:105
 msgid "Browse"
 msgstr "Sfoglia"
 
@@ -2261,7 +2261,7 @@ msgstr ""
 msgid "That item no longer exists"
 msgstr "L'elemento non esiste più"
 
-#: app/routers/up_next.py:93 app/templates/fragments/up_next_control.html:37
+#: app/routers/up_next.py:98 app/templates/fragments/up_next_control.html:37
 msgid "Removed from Up Next"
 msgstr ""
 
@@ -3969,7 +3969,7 @@ msgstr "Connesso come"
 #: app/templates/fragments/settings/library.html:207
 #: app/templates/fragments/settings/library.html:242
 #: app/templates/fragments/sharing_members.html:60
-#: app/templates/fragments/up_next_list.html:54
+#: app/templates/fragments/up_next_list.html:56
 msgid "Remove"
 msgstr "Rimuovi"
 
@@ -4930,7 +4930,7 @@ msgstr ""
 msgid "Cancel"
 msgstr "Annulla"
 
-#: app/templates/fragments/up_next_list.html:27 app/templates/home.html:217
+#: app/templates/fragments/up_next_list.html:29 app/templates/home.html:217
 #: app/templates/up_next.html:2
 msgid "Up next"
 msgstr ""
@@ -8789,28 +8789,28 @@ msgstr ""
 msgid "Your Up Next list is full (%(count)s items). Remove one first."
 msgstr ""
 
-#: app/templates/fragments/up_next_list.html:16
+#: app/templates/fragments/up_next_list.html:18
 #, python-format
 msgid "%(title)s, %(place)s of %(total)s"
 msgstr ""
 
-#: app/templates/fragments/up_next_list.html:31
+#: app/templates/fragments/up_next_list.html:33
 msgid "That item is no longer in your Up Next list."
 msgstr ""
 
-#: app/templates/fragments/up_next_list.html:51
+#: app/templates/fragments/up_next_list.html:53
 msgid "Move up"
 msgstr ""
 
-#: app/templates/fragments/up_next_list.html:52
+#: app/templates/fragments/up_next_list.html:54
 msgid "Move down"
 msgstr ""
 
-#: app/templates/fragments/up_next_list.html:53
+#: app/templates/fragments/up_next_list.html:55
 msgid "To top"
 msgstr ""
 
-#: app/templates/fragments/up_next_list.html:61
+#: app/templates/fragments/up_next_list.html:63
 msgid "Nothing is queued. Open a book, film or game and choose Add to Up Next."
 msgstr ""
 

@@ -19,6 +19,7 @@ from playwright.sync_api import expect
 
 from tests.e2e.conftest import (
     _run_setup_wizard,
+    assert_page_clean,
     assert_page_quiet,
     attach_page_guard,
     insert_item,
@@ -399,7 +400,7 @@ def _list_post(page, item_id, name):
     _bound(page)
 
 
-def test_stale_tab_move_applies_to_the_current_order(server_factory, browser):
+def test_stale_tab_move_writes_nothing_and_shows_the_current_order(server_factory, browser):
     server = server_factory()
     credentials = _run_setup_wizard(browser, server["url"])
     alpha, bravo, charlie = _seed_books(server)
@@ -410,8 +411,13 @@ def test_stale_tab_move_applies_to_the_current_order(server_factory, browser):
             expect(_titles(page)).to_have_text(["Alpha", "Bravo", "Charlie"])
         _list_post(first, charlie, "top")
         expect(_titles(first)).to_have_text(["Charlie", "Alpha", "Bravo"])
-        # The second tab still shows the old order; Bravo moves up in the new one.
+        # The second tab still shows the old order, and Bravo has moved since.
         expect(_titles(second)).to_have_text(["Alpha", "Bravo", "Charlie"])
+        _list_post(second, bravo, "up")
+        assert _queued_ids(server) == [charlie, alpha, bravo]
+        expect(_titles(second)).to_have_text(["Charlie", "Alpha", "Bravo"])
+        _bound(second)
+        # A second press, from the list as it is now, moves Bravo once.
         _list_post(second, bravo, "up")
         expect(_titles(second)).to_have_text(["Charlie", "Bravo", "Alpha"])
         assert _queued_ids(server) == [charlie, bravo, alpha]
@@ -419,6 +425,48 @@ def test_stale_tab_move_applies_to_the_current_order(server_factory, browser):
         expect(_titles(second)).to_have_text(["Charlie", "Bravo", "Alpha"])
         assert_page_quiet(first)
         assert_page_quiet(second)
+    finally:
+        ctx.close()
+
+
+def test_second_press_after_a_lost_move_reply_moves_once(server_factory, browser):
+    """The server commits the move and the browser never hears: the page keeps
+    the old order and the button stays enabled. Pressing the same button again
+    sends the same place, which the item has left, so nothing is written and
+    the answer shows the order the first press made. The lost reply is a
+    console error, so this ends with `assert_page_clean` (G168)."""
+    server = server_factory()
+    credentials = _run_setup_wizard(browser, server["url"])
+    alpha, bravo, charlie = _seed_books(server)
+    _queue_rows(server, [alpha, bravo, charlie])
+    ctx, page = _login(browser, server, credentials, _VIEWPORTS["desktop"])
+    try:
+        page.goto(server["url"] + "/up-next")
+        page.wait_for_load_state("networkidle")
+        committed = []
+
+        def drop_reply_after_commit(route):
+            committed.append(route.fetch().status)
+            route.abort("failed")
+
+        route = f"**/api/up-next/{charlie}/move"
+        page.route(route, drop_reply_after_commit)
+        button = page.get_by_test_id(f"up-next-up-{charlie}")
+        with page.expect_event("requestfailed", predicate=lambda r: r.method == "POST"):
+            button.click()
+        expect(button).not_to_have_attribute("aria-busy", "true")
+        assert committed == [200]
+        assert _queued_ids(server) == [alpha, charlie, bravo]
+        expect(_titles(page)).to_have_text(["Alpha", "Bravo", "Charlie"])
+
+        page.unroute(route)
+        with page.expect_response(_is_list_post) as response:
+            button.click()
+        assert response.value.status == 200
+        _bound(page)
+        assert _queued_ids(server) == [alpha, charlie, bravo]
+        expect(_titles(page)).to_have_text(["Alpha", "Charlie", "Bravo"])
+        assert_page_clean(page)
     finally:
         ctx.close()
 

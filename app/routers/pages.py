@@ -667,7 +667,7 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
     rating_counts = {r["rating"]: r["c"] for r in rating_rows}
     rating_pairs = [(rating_stars_text(n), rating_counts.get(n, 0)) for n in range(1, 11)]
     chart_rating = charts.column_chart(rating_pairs, empty_message="Rate items to build this chart")
-    chart_growth = charts.area_chart(growth_pairs, empty_message="No items yet")
+    chart_growth = charts.area_chart(growth_pairs, whole=True, empty_message="No items yet")
     chart_authors = charts.hbar_chart(top_authors, empty_message="No authors yet")
     currency = get_currency()
     if currency.suffix:
