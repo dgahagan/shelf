@@ -516,9 +516,10 @@ Keep `encryption.key` with any copy of `data/` you intend to restore from — se
   Hardcover token.
 - ABS: make sure at least one library is selected.
 - Both run on an interval read every 5 minutes; "Sync now" is immediate.
-- ABS: a summary of *0 added, 0 updated, N unchanged* means the sync ran and
-  found nothing new — that is success, not a stall. The summary does not count
-  a library that Shelf could not read; check **Logs** for its name.
+- ABS: a summary of *0 added, 0 updated, N unchanged* with no **Errors** means
+  the sync ran and found nothing new — that is success, not a stall. If
+  **Errors** appears, check **Logs** for a library Shelf could not read and
+  the card's details for an item it refused.
 - ABS: after repeated failures, the scheduled sync waits up to an hour before
   it tries again. It logs nothing while it waits. **Sync Now** runs at once.
   Restarting Shelf clears the wait, and the next try comes about five minutes

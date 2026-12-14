@@ -170,54 +170,52 @@ def test_a_lost_read_is_quiet_and_the_recorder_is_alive(server_factory, browser)
 
 
 def test_a_burst_raises_one_toast_per_window(server_factory, browser):
-    """`performance.now` is driven by hand inside one turn (G82): the window is
-    [t, t + 3000), by one timestamp, whichever event or verb arrives. Each fire
-    is a request: htmx:beforeSend with its own XHR, then `error` or `timeout`
-    on that XHR."""
+    """The window is the life of the toast that is up: 3 s from the last fire
+    that renewed it, whichever event or verb that was. Each fire is a request:
+    htmx:beforeSend with its own XHR, then `error` or `timeout` on that XHR.
+    `page.clock` moves the toast's timers, so the edges are exact."""
     server = server_factory()
     credentials = _run_setup_wizard(browser, server["url"])
     ctx, page = _open(browser, server, credentials, _EN)
     try:
+        page.clock.install()
         page.goto(f"{server['url']}/browse")
         page.wait_for_load_state("networkidle")
-        seen = page.evaluate("""async () => {
-            const realNow = performance.now;
-            const t0 = realNow.call(performance);
-            let at = t0;
-            performance.now = () => at;
-            const fire = async (ms, type, detail) => {
-                at = t0 + ms;
+        # A number is seconds.
+        page.clock.pause_at(page.evaluate("Date.now()") / 1000 + 5)
+
+        def fire(after_ms, event, detail):
+            """Move the clock, lose a request, and return the appends so far."""
+            if after_ms:
+                page.clock.run_for(after_ms)
+            return page.evaluate("""async ([event, detail]) => {
                 const xhr = new EventTarget();
                 document.body.dispatchEvent(new CustomEvent('htmx:beforeSend',
                     {detail: detail && Object.assign({xhr}, detail)}));
-                xhr.dispatchEvent(new Event(type));
+                xhr.dispatchEvent(new Event(event));
                 await Promise.resolve();
                 return window.__lostReplyAppends;
-            };
-            const post = {requestConfig: {verb: 'post'}};
-            const seen = [];
-            try {
-                seen.push(await fire(0, 'error', post));
-                seen.push(await fire(10, 'error', {requestConfig: {verb: 'delete'}}));
-                // A timeout inside the window of an error.
-                seen.push(await fire(100, 'timeout', {requestConfig: {verb: 'put'}}));
-                seen.push(await fire(2999, 'error', post));
-                seen.push(await fire(3000, 'error', post));
-                // An error inside the window of a timeout.
-                seen.push(await fire(3100, 'error', post));
-                // Each of these is more than 3000 ms after the last toast.
-                seen.push(await fire(10000, 'timeout', {requestConfig: {verb: 'put'}}));
-                seen.push(await fire(10100, 'error', post));
-                seen.push(await fire(14000, 'timeout', {requestConfig: {verb: 'get'}}));
-                seen.push(await fire(18000, 'error', {requestConfig: {verb: 'GET'}}));
-                seen.push(await fire(22000, 'error', {}));
-                seen.push(await fire(26000, 'timeout', null));
-            } finally {
-                performance.now = realNow;
-            }
-            return seen;
-        }""")
-        assert seen == [1, 1, 1, 1, 2, 2, 3, 3, 3, 3, 3, 3]
+            }""", [event, detail])
+
+        def verb(name):
+            return {"requestConfig": {"verb": name}}
+
+        assert fire(0, "error", verb("post")) == 1
+        assert fire(10, "error", verb("delete")) == 1
+        # A timeout inside the window of an error.
+        assert fire(90, "timeout", verb("put")) == 1
+        # The last moment of that toast, and then of the one this renewed.
+        assert fire(2999, "error", verb("post")) == 1
+        assert fire(2999, "error", verb("post")) == 1
+        # The toast has gone, so the repeat raises a new one.
+        assert fire(3000, "timeout", verb("put")) == 2
+        # An error inside the window of a timeout.
+        assert fire(100, "error", verb("post")) == 2
+        # Nothing is up for any of these, and none of them raises a toast.
+        assert fire(4000, "timeout", verb("get")) == 2
+        assert fire(4000, "error", verb("GET")) == 2
+        assert fire(4000, "error", {}) == 2
+        assert fire(4000, "timeout", None) == 2
         assert_page_clean(page)
     finally:
         ctx.close()

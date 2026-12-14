@@ -4,14 +4,26 @@ The listener lives in static/js/app.js. Every test here holds the response
 with a `page.route` handler that parks the Route and returns, asserts the
 in-flight state, then releases the Route itself.
 """
+import sqlite3
+
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import insert_item
+from tests.e2e.conftest import assert_page_clean, insert_item
 
 pytestmark = pytest.mark.e2e
 
 _COVER_FRAGMENT = '<p data-testid="busy-cover-stub">no candidates</p>'
+
+
+def _insert_location(data_dir, name):
+    conn = sqlite3.connect(str(data_dir / "shelf.db"))
+    try:
+        cur = conn.execute("INSERT INTO locations (name) VALUES (?)", (name,))
+        conn.commit()
+        return cur.lastrowid
+    finally:
+        conn.close()
 
 
 def _hold(pg, pattern):
@@ -245,3 +257,164 @@ def test_the_visible_scan_button_is_busy_and_cannot_double_submit(live_server, a
                     body='<div class="scan-result" data-testid="busy-visible-scan">done</div>')
     expect(authed_page.get_by_test_id("busy-visible-scan")).to_be_visible()
     expect(btn).to_be_enabled()
+
+
+# --- Focus after the request ends ---
+
+
+def _open_item_and_hold_cover_search(pg, live_server, title):
+    """The item page with its Find cover request parked; returns (button, held)."""
+    item_id = insert_item(live_server["data_dir"], title=title)
+    held, _ = _hold(pg, f"**/api/items/{item_id}/cover-search*")
+    pg.goto(f"{live_server['url']}/item/{item_id}")
+    pg.wait_for_load_state("networkidle")
+    return pg.get_by_role("button", name="Find cover"), held
+
+
+def _wait_focus_dropped(pg, btn):
+    """Disabling the button drops its focus to <body>, which is the state under test."""
+    expect(btn).to_be_disabled()
+    expect(pg.locator("body")).to_be_focused()
+
+
+def _focus_visible(locator):
+    return locator.evaluate("el => el.matches(':focus-visible')")
+
+
+def _fail(route, how):
+    if how == "network_error":
+        route.abort()
+    else:
+        route.fulfill(status=500, content_type="text/html", body="boom")
+
+
+@pytest.mark.parametrize("how", ["network_error", "server_error"])
+def test_a_failed_request_gives_a_keyboard_user_the_button_back(live_server, authed_page, how):
+    btn, held = _open_item_and_hold_cover_search(authed_page, live_server, f"Focus Back {how}")
+    btn.press("Enter")
+    _wait_held(authed_page, held)
+    _wait_focus_dropped(authed_page, btn)
+
+    _fail(held[0], how)
+    expect(btn).to_be_enabled()
+    expect(btn).to_be_focused()
+    assert _focus_visible(btn)
+
+
+def test_a_failed_request_shows_a_mouse_user_no_focus_ring(live_server, authed_page):
+    btn, held = _open_item_and_hold_cover_search(authed_page, live_server, "Focus No Ring")
+    btn.click()
+    _wait_held(authed_page, held)
+    _wait_focus_dropped(authed_page, btn)
+
+    held[0].abort()
+    expect(btn).to_be_enabled()
+    expect(btn).to_be_focused()
+    assert not _focus_visible(btn)
+
+
+def test_a_failed_request_leaves_focus_the_user_moved(live_server, authed_page):
+    btn, held = _open_item_and_hold_cover_search(authed_page, live_server, "Focus Moved")
+    btn.press("Enter")
+    _wait_held(authed_page, held)
+    _wait_focus_dropped(authed_page, btn)
+    other = authed_page.locator("#page-launcher-trigger")
+    other.focus()
+    expect(other).to_be_focused()
+
+    held[0].abort()
+    expect(btn).to_be_enabled()  # the release has run, and focus with it
+    expect(other).to_be_focused()
+
+
+def test_a_failed_request_gives_no_focus_to_a_button_that_had_none(live_server, authed_page):
+    """Safari does not focus a clicked button; a click from script acts the same."""
+    btn, held = _open_item_and_hold_cover_search(authed_page, live_server, "Focus Never Had")
+    btn.evaluate("b => b.click()")
+    _wait_held(authed_page, held)
+    _wait_focus_dropped(authed_page, btn)
+
+    held[0].abort()
+    expect(btn).to_be_enabled()
+    expect(btn).not_to_be_focused()
+
+
+def test_a_request_that_worked_does_not_move_focus(live_server, authed_page):
+    """After a success the swap or the handler decides where focus goes."""
+    btn, held = _open_item_and_hold_cover_search(authed_page, live_server, "Focus After Success")
+    btn.press("Enter")
+    _wait_held(authed_page, held)
+    _wait_focus_dropped(authed_page, btn)
+
+    held[0].fulfill(status=200, content_type="text/html", body=_COVER_FRAGMENT)
+    expect(authed_page.get_by_test_id("busy-cover-stub")).to_be_visible()
+    expect(btn).to_be_enabled()
+    expect(btn).not_to_be_focused()
+
+
+@pytest.mark.parametrize("how", ["network_error", "server_error"])
+def test_a_button_removed_during_its_request_raises_no_error(live_server, authed_page, how):
+    """htmx sends the end of the request to the removed button alone, so that
+    button is the one place to wait for it."""
+    btn, held = _open_item_and_hold_cover_search(authed_page, live_server, f"Focus Removed {how}")
+    btn.press("Enter")
+    _wait_held(authed_page, held)
+    _wait_focus_dropped(authed_page, btn)
+    btn.evaluate("""b => {
+        window.__removedEnded = false;
+        b.addEventListener('htmx:afterRequest', () => { window.__removedEnded = true; });
+        b.remove();
+    }""")
+
+    _fail(held[0], how)
+    for _ in range(100):
+        if authed_page.evaluate("window.__removedEnded"):
+            break
+        authed_page.wait_for_timeout(50)
+    assert authed_page.evaluate("window.__removedEnded"), "the request never ended"
+    expect(authed_page.locator("body")).to_be_focused()
+    assert_page_clean(authed_page)
+
+
+@pytest.mark.parametrize("how", ["network_error", "server_error"])
+def test_a_failed_scan_leaves_focus_in_the_barcode_field(live_server, authed_page, how):
+    """A barcode scanner types into whatever has focus, so on Scan the field
+    gets focus after every outcome, whether Enter or the button sent the code."""
+    held, _ = _hold(authed_page, "**/api/scan")
+    _open_scan_add(authed_page, live_server)
+    field = authed_page.locator("#isbn-input")
+
+    field.fill("9780000118006")
+    field.press("Enter")
+    _wait_held(authed_page, held, 1)
+    _fail(held[0], how)
+    expect(_scan_default_button(authed_page)).to_be_enabled()
+    expect(field).to_be_focused()
+
+    btn = authed_page.get_by_test_id("scan-submit")
+    field.fill("9780000118007")
+    btn.click()
+    _wait_held(authed_page, held, 2)
+    _wait_focus_dropped(authed_page, btn)
+    _fail(held[1], how)
+    expect(btn).to_be_enabled()
+    expect(field).to_be_focused()
+
+
+@pytest.mark.parametrize("how", ["network_error", "server_error"])
+def test_a_failed_shelf_fill_scan_leaves_focus_in_the_barcode_field(live_server, authed_page, how):
+    loc_id = _insert_location(live_server["data_dir"], f"Focus Shelf {how}")
+    held, _ = _hold(authed_page, "**/api/shelf-fill/scan")
+    authed_page.goto(f"{live_server['url']}/shelf-fill")
+    authed_page.wait_for_load_state("networkidle")
+    authed_page.select_option("#shelf-fill-location", str(loc_id))
+    field = authed_page.locator("#shelf-fill-barcode")
+    btn = authed_page.get_by_test_id("shelf-fill-submit")
+
+    field.fill("9780000118008")
+    btn.click()
+    _wait_held(authed_page, held)
+    _wait_focus_dropped(authed_page, btn)
+    _fail(held[0], how)
+    expect(btn).to_be_enabled()
+    expect(field).to_be_focused()

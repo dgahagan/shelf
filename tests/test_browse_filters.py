@@ -267,6 +267,22 @@ class TestQuerystring:
     def test_extra_parts_are_appended(self):
         assert bf.querystring({}, extra=["page=2"]) == "page=2"
 
+    # Every filter that reaches the URL, so a new one is covered the day it
+    # is added. A value with & # + % and a space breaks any unquoted one.
+    URL_FILTERS = [f.name for f in bf.FILTERS if f.in_url]
+
+    def test_the_url_filter_list_is_not_empty(self):
+        assert "q" in self.URL_FILTERS
+        assert "language" in self.URL_FILTERS
+
+    @pytest.mark.parametrize("name", URL_FILTERS)
+    def test_every_filter_value_survives_a_parse(self, name):
+        from urllib.parse import parse_qs
+
+        # Two hex digits after the %: a stray % survives unquoted.
+        value = "a&b#c+d%20e f"
+        assert parse_qs(bf.querystring({name: value}))[name] == [value]
+
 
 class TestClientConfig:
     def test_browse_js_reads_the_json_block(self):

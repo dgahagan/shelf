@@ -19,6 +19,8 @@ route aborted first so the click assertion still exercises `startSync()`
 without the test reaching `app/services/audiobookshelf.py`'s real
 `httpx.AsyncClient` against a made-up ABS URL.
 """
+import json
+
 import pytest
 from playwright.sync_api import expect
 
@@ -180,5 +182,79 @@ def test_typed_but_unsaved_distinguishes_test_from_sync(browser, server_factory)
     expect(sync_btn).to_be_disabled()
     expect(_sync_label(page)).to_have_text("Save your settings to sync")
 
+    assert_page_clean(page)
+    ctx.close()
+
+
+def _answer_stream(page, event):
+    """Answer the sync stream with one SSE event, so no real ABS is called."""
+    body = "data: " + json.dumps(event) + "\n\n"
+    page.route(
+        "**/api/sync/audiobookshelf/stream",
+        lambda route: route.fulfill(
+            status=200, content_type="text/event-stream", body=body
+        ),
+    )
+
+
+def _sync_result_page(browser, server_factory, event):
+    server = server_factory({
+        "ABS_URL": "http://abs-env.invalid:13378",
+        "ABS_TOKEN": "env-token",
+    })
+    creds = _run_setup_wizard(browser, server["url"])
+    ctx, page = _login(browser, server["url"], creds)
+    _open_integrations(page, server["url"])
+    _answer_stream(page, event)
+    _sync_button(page).click()
+    return ctx, page
+
+
+_DONE = {
+    "type": "done", "added": 3, "updated": 1, "unchanged": 5, "skipped": 0,
+    "in_trash": 0, "errors": 0,
+}
+
+
+def test_sync_result_shows_error_count_and_hint(browser, server_factory):
+    """A done event with errors shows the count and where to look, and the
+    other counts stay."""
+    ctx, page = _sync_result_page(
+        browser, server_factory, {**_DONE, "errors": 2}
+    )
+    card = page.locator('div[x-data="absSync"]')
+    expect(card).to_contain_text("· Errors: 2")
+    expect(card).to_contain_text("Added: 3")
+    expect(card).to_contain_text("Unchanged: 5")
+    hint = page.get_by_test_id("abs-sync-errors-hint")
+    expect(hint).to_contain_text("The server log says which library")
+    expect(hint.get_by_role("link", name="Logs")).to_have_attribute(
+        "href", "/logs"
+    )
+    assert_page_clean(page)
+    ctx.close()
+
+
+def test_sync_result_hides_errors_at_zero(browser, server_factory):
+    """No errors: neither the count nor the hint is in the DOM."""
+    ctx, page = _sync_result_page(browser, server_factory, _DONE)
+    card = page.locator('div[x-data="absSync"]')
+    expect(card).to_contain_text("Added: 3")
+    expect(card).not_to_contain_text("Errors:")
+    expect(page.get_by_test_id("abs-sync-errors-hint")).to_have_count(0)
+    assert_page_clean(page)
+    ctx.close()
+
+
+def test_sync_error_event_shows_only_the_message(browser, server_factory):
+    """An error event shows its message and no count or hint."""
+    ctx, page = _sync_result_page(
+        browser, server_factory, {"type": "error", "message": "Sync failed"}
+    )
+    card = page.locator('div[x-data="absSync"]')
+    expect(card).to_contain_text("Sync failed")
+    expect(card).not_to_contain_text("Errors:")
+    expect(card).not_to_contain_text("Added:")
+    expect(page.get_by_test_id("abs-sync-errors-hint")).to_have_count(0)
     assert_page_clean(page)
     ctx.close()

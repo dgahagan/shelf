@@ -31,6 +31,14 @@ class TestParsePeriod:
             p = parse_period(raw, today)
             assert p.kind == "month" and p.key == "2026-09", raw
 
+    def test_line_feed_and_other_script_digits_fall_back(self):
+        # `$` lets a trailing line feed through; `\d` lets other scripts' digits through.
+        today = date(2026, 9, 15)
+        for raw in ("2026\n", "2026-03\n", "\u0662\u0660\u0662\u0666",
+                    "\u0662\u0660\u0662\u0666-\u0660\u0663", "2026-0\u0663"):
+            p = parse_period(raw, today)
+            assert p.kind == "month" and p.key == "2026-09", repr(raw)
+
     def test_valid_month(self):
         today = date(2026, 9, 15)
         p = parse_period("2026-03", today)

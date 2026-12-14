@@ -9,9 +9,14 @@ layer is read from the painted pixel: an error toast is `239,68,68`, and the
 same toast under a 60% black backdrop is `96,27,27`.
 
 A toast fades 2.7 s after it was raised, so each test takes its screenshots at
-once and decodes them at the end. These tests read the toast that is up now,
-which the DOM can say; none counts how many were raised (G82). An aborted
-request is a console error, so they end with `assert_page_clean` (G168).
+once and decodes them at the end. Most tests read the toast that is up now,
+which the DOM can say. A test that claims how many were raised counts appends
+with an observer instead (G82). An aborted request is a console error, so they
+end with `assert_page_clean` (G168).
+
+The renewal tests drive `page.clock`, which moves the toast's own timers, so
+"still up" and "gone" are exact. It does not move a CSS transition, which runs
+in real time.
 """
 import base64
 import json
@@ -37,6 +42,7 @@ _BOTH = pytest.mark.parametrize("context_kwargs", [
 
 _ERROR = [239, 68, 68]
 _SUCCESS = [34, 197, 94]
+_DIMMED = [96, 27, 27]  # an error toast behind a dialog's backdrop
 _LOST = "No reply from Shelf. If you made a change, reload to check whether it was saved."
 
 _DECODE = """async (b64) => {
@@ -54,11 +60,25 @@ _DECODE = """async (b64) => {
 # Records each toast whose text is the shortcut hint, on every page (G82). It
 # observes `document`, which exists when an init script runs.
 _HINT = "Press ? for keyboard shortcuts"
+# The whole text must match, and only an element added to the container counts:
+# a book titled with the sentence adds a node elsewhere (G82).
 _COUNT_HINT = """() => {
     window.__hintAppends = 0;
     new MutationObserver((records) => {
-        for (const r of records) for (const n of r.addedNodes) {
-            if (n.textContent && n.textContent.includes('Press ? for keyboard shortcuts')) window.__hintAppends++;
+        for (const r of records) {
+            if (r.target.id !== 'toast-container') continue;
+            for (const n of r.addedNodes) if (n.textContent === %s) window.__hintAppends++;
+        }
+    }).observe(document, {childList: true, subtree: true});
+}""" % json.dumps(_HINT)
+# Records every toast of any text. Only an element added to the container itself
+# counts: a renewed text changes a child of the toast, and raises nothing.
+_COUNT_TOASTS = """() => {
+    window.__toastAppends = [];
+    new MutationObserver((records) => {
+        for (const r of records) {
+            if (r.target.id !== 'toast-container') continue;
+            for (const n of r.addedNodes) window.__toastAppends.push(n.textContent);
         }
     }).observe(document, {childList: true, subtree: true});
 }"""
@@ -126,6 +146,38 @@ def _colours(page, *shots):
     return colours
 
 
+def _pause_clock(page):
+    """Stop the page's clock, so only `run_for` moves it. A number is seconds."""
+    page.clock.pause_at(page.evaluate("Date.now()") / 1000 + 5)
+
+
+def _stop_clock_before_load(page):
+    """Stop the clock for every page this context loads next. `install` alone lets
+    time run on, so a slow load could fire a timer the test means to hold."""
+    page.clock.install(time=1_800_000_000)
+    page.clock.pause_at(1_800_000_001)
+
+
+def _raised(page, text):
+    """How many toasts holding this text were raised since the page loaded."""
+    return page.evaluate("text => window.__toastAppends.filter(t => t.includes(text)).length", text)
+
+
+def _lose_a_reply(page):
+    """A write whose reply never arrives, as app.js sees one."""
+    page.evaluate("""() => {
+        const xhr = new EventTarget();
+        document.body.dispatchEvent(new CustomEvent('htmx:beforeSend',
+            {detail: {requestConfig: {verb: 'post'}, xhr}}));
+        xhr.dispatchEvent(new Event('error'));
+    }""")
+
+
+def _refuse(page, retry_after):
+    page.evaluate("""(retry_after) => document.body.dispatchEvent(
+        new CustomEvent('shelfRefused', {detail: {kind: 'rate', retry_after}}))""", retry_after)
+
+
 def _container_open(page):
     return page.evaluate("() => document.getElementById('toast-container').matches(':popover-open')")
 
@@ -169,16 +221,18 @@ def test_a_lost_save_is_told_over_the_update_dialog(
     note.fill("a draft worth keeping")
     page.route("**/api/journal/entries", lambda route: route.abort("failed"))
 
-    # Focus is not checked on this path: the busy state disables the pressed
-    # Save button, which drops focus to <body> with or without a toast.
+    save = page.get_by_test_id("journal-update-save")
     with page.expect_event("requestfailed", predicate=lambda r: r.method == "POST"):
-        _press(page.get_by_test_id("journal-update-save"), context_kwargs)
+        _press(save, context_kwargs)
     first = _toast(page, _LOST)
     by_button = _shoot(page, first)
+    # The busy state disabled Save, which drops focus to <body>. The failure gives it back.
+    expect(save).to_be_focused()
     expect(dialog).to_be_visible()
     expect(note).to_have_value("a draft worth keeping")
 
-    # A second lost reply inside the first toast's life raises no toast.
+    # A second lost reply inside the first toast's life would renew that toast,
+    # so wait for it to go: Enter must raise one of its own.
     expect(first).to_have_count(0)
     number.fill("40")
     with page.expect_event("requestfailed", predicate=lambda r: r.method == "POST"):
@@ -188,6 +242,108 @@ def test_a_lost_save_is_told_over_the_update_dialog(
     expect(dialog).to_be_visible()
 
     assert _colours(page, by_button, by_enter) == [_ERROR, _ERROR]
+    assert_page_clean(page)
+
+
+@_BOTH
+def test_a_second_lost_save_lifts_and_renews_the_notice_behind_the_dialog(
+        server_factory, browser, sign_in, context_kwargs):
+    """The first notice ends up dimmed behind the dialog opened again after it."""
+    server = server_factory()
+    page = sign_in(server, _run_setup_wizard(browser, server["url"]), context_kwargs,
+                   _as_script(_HINT_SEEN) + ";" + _as_script(_COUNT_TOASTS))
+    page.clock.install()
+    dialog = _open_update_dialog(page, server, context_kwargs)
+    _pause_clock(page)
+    note, save = page.get_by_test_id("journal-update-body"), page.get_by_test_id("journal-update-save")
+    page.route("**/api/journal/entries", lambda route: route.abort("failed"))
+
+    note.fill("a draft worth keeping")
+    with page.expect_event("requestfailed", predicate=lambda r: r.method == "POST"):
+        _press(save, context_kwargs)
+    _toast(page, _LOST)
+    page.keyboard.press("Escape")
+    expect(dialog).not_to_be_visible()
+    _press(page.get_by_test_id("home-progress-update"), context_kwargs)
+    expect(dialog).to_be_visible()
+    behind = _shoot(page, _toast(page, _LOST))
+
+    # Late enough that the first toast's own timers would end it before the
+    # last look below.
+    page.clock.run_for(1500)
+    note.fill("a draft worth keeping")
+    with page.expect_event("requestfailed", predicate=lambda r: r.method == "POST"):
+        _press(save, context_kwargs)
+    # The button is free again once htmx has finished with the lost request.
+    expect(save).to_be_enabled()
+    page.clock.run_for(2500)
+    toast = page.locator("#toast-container > div").filter(has_text=_LOST)
+    assert toast.count() == 1, "the second failure did not renew the notice"
+    over = _shoot(page, toast)
+    assert _raised(page, _LOST) == 1
+    page.clock.run_for(500)
+    assert toast.count() == 0
+
+    assert _colours(page, behind, over) == [_DIMMED, _ERROR]
+    assert_page_clean(page)
+
+
+@_BOTH
+def test_a_second_refusal_lifts_the_notice_and_shows_its_own_wait(
+        server_factory, browser, sign_in, context_kwargs):
+    server = server_factory()
+    page = sign_in(server, _run_setup_wizard(browser, server["url"]), context_kwargs,
+                   _as_script(_HINT_SEEN) + ";" + _as_script(_COUNT_TOASTS))
+    page.clock.install()
+    dialog = _open_update_dialog(page, server, context_kwargs)
+    _pause_clock(page)
+
+    _refuse(page, 7)
+    toast = _toast(page, "Too many requests")
+    expect(toast).to_have_text("Too many requests — try again in 7 s")
+    page.keyboard.press("Escape")
+    expect(dialog).not_to_be_visible()
+    _press(page.get_by_test_id("home-progress-update"), context_kwargs)
+    expect(dialog).to_be_visible()
+    behind = _shoot(page, toast)
+
+    # 2 s later the same bucket has 5 s left: the same refusal, a new wait.
+    page.clock.run_for(2000)
+    _refuse(page, 5)
+    page.clock.run_for(2500)
+    assert toast.count() == 1, "the second refusal did not renew the notice"
+    over = _shoot(page, toast)
+    expect(toast).to_have_text("Too many requests — try again in 5 s")
+    assert _raised(page, "Too many requests") == 1
+
+    assert _colours(page, behind, over) == [_DIMMED, _ERROR]
+    assert_page_clean(page)
+
+
+def test_a_repeat_during_the_fade_restores_the_toast_and_a_later_one_raises_another(
+        live_server, setup_admin, sign_in):
+    page = sign_in(live_server, setup_admin, _DESKTOP,
+                   _as_script(_HINT_SEEN) + ";" + _as_script(_COUNT_TOASTS))
+    page.clock.install()
+    page.goto(f"{live_server['url']}/")
+    page.wait_for_load_state("networkidle")
+    _pause_clock(page)
+    toast = page.locator("#toast-container > div").filter(has_text=_LOST)
+
+    _lose_a_reply(page)
+    page.clock.run_for(2800)
+    expect(toast).to_have_css("opacity", "0")
+    _lose_a_reply(page)
+    expect(toast).to_have_css("opacity", "1")
+    page.clock.run_for(2999)   # 5,799 ms after the first
+    assert toast.count() == 1
+    page.clock.run_for(1)
+    assert toast.count() == 0
+    assert _raised(page, _LOST) == 1
+
+    _lose_a_reply(page)
+    assert toast.count() == 1
+    assert _raised(page, _LOST) == 2
     assert_page_clean(page)
 
 
@@ -284,7 +440,17 @@ def test_a_browser_without_popovers_still_shows_toasts(live_server, setup_admin,
     }""")
     toast = _raise(page, "No popovers here")
     shot = _shoot(page, toast)
-    expect(toast).to_have_count(0)
+    # A renewal lifts the container too, and must not throw here either.
+    assert page.evaluate("""() => {
+        window.__renewed = showToast('Wait 60 s', 'error');
+        return window.__renewed.renew('Wait 10 s');
+    }""") is True
+    expect(_toast(page, "Wait 10 s")).to_have_count(1)
+    # Blank text renews the toast and keeps its sentence.
+    assert page.evaluate("() => window.__renewed.renew('   ')") is True
+    expect(_toast(page, "Wait 10 s")).to_have_count(1)
+    expect(page.locator("#toast-container > div")).to_have_count(0)
+    assert page.evaluate("() => [window.__renewed.isUp(), window.__renewed.renew()]") == [False, False]
     assert _colours(page, shot) == [_ERROR]
     assert_page_clean(page)
 
@@ -360,6 +526,67 @@ def test_the_shortcut_hint_never_shows_on_a_touch_phone(live_server, setup_admin
     assert _hint_count(page) == 0
     assert _shortcuts_seen(page) is None
     # The recorder is alive: a hint raised by hand is counted.
+    _raise(page, _HINT, "info")
+    assert _hint_count(page) == 1
+    assert_page_clean(page)
+
+
+def test_leaving_browse_early_keeps_the_hint_for_the_next_visit(live_server, setup_admin, sign_in):
+    page = sign_in(live_server, setup_admin, _DESKTOP, _as_script(_COUNT_HINT))
+    _stop_clock_before_load(page)
+    page.goto(f"{live_server['url']}/browse")
+    expect(page.get_by_test_id("browse-add")).to_be_visible()
+    page.goto(f"{live_server['url']}/")
+    assert _shortcuts_seen(page) is None
+    assert _hint_count(page) == 0
+    # The next visit stays: the hint comes once and the flag is written with it.
+    page.goto(f"{live_server['url']}/browse")
+    expect(page.get_by_test_id("browse-add")).to_be_visible()
+    page.clock.run_for(1500)
+    _toast(page, _HINT)
+    assert _hint_count(page) == 1
+    assert _shortcuts_seen(page) == "1"
+    assert_page_clean(page)
+
+
+def test_two_tabs_opened_together_raise_the_hint_once(live_server, setup_admin, sign_in):
+    """The second tab opens 0.5 s after the first, while the first's 1.5 s timer
+    is pending. The clock belongs to the context, so a step moves both tabs: with
+    no gap both timers would fire at one instant, and the tabs would race."""
+    first = sign_in(live_server, setup_admin, _DESKTOP, _as_script(_COUNT_HINT))
+    _stop_clock_before_load(first)
+    second = attach_page_guard(first.context.new_page())
+    for tab in (first, second):
+        tab.goto(f"{live_server['url']}/browse")
+        expect(tab.get_by_test_id("browse-add")).to_be_visible()
+        if tab is first:
+            first.clock.run_for(500)
+    assert _shortcuts_seen(second) is None
+
+    first.clock.run_for(1000)
+    assert (_hint_count(first), _hint_count(second)) == (1, 0)
+    # One tab's write reaches another tab a little later (G205).
+    for _ in range(100):
+        if _shortcuts_seen(second) == "1":
+            break
+        second.wait_for_timeout(20)
+    assert _shortcuts_seen(second) == "1"
+
+    first.clock.run_for(500)
+    assert (_hint_count(first), _hint_count(second)) == (1, 0)
+    assert_page_clean(first)
+    assert_page_clean(second)
+
+
+def test_a_book_titled_with_the_hint_is_not_counted_as_one(server_factory, browser, sign_in):
+    server = server_factory()
+    page = sign_in(server, _run_setup_wizard(browser, server["url"]), _DESKTOP,
+                   _as_script(_HINT_SEEN) + ";" + _as_script(_COUNT_HINT))
+    insert_item(server["data_dir"], title=_HINT)
+    page.goto(f"{server['url']}/browse")
+    expect(page.get_by_text(_HINT).first).to_be_visible()
+    assert _hint_count(page) == 0
+    # The recorder is alive: the same sentence raised as a toast is counted.
     _raise(page, _HINT, "info")
     assert _hint_count(page) == 1
     assert_page_clean(page)

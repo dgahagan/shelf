@@ -48,6 +48,19 @@ _FILL_BUCKET = """async () => {
 }"""
 
 
+# Records each toast's text as it is added to the container. A renewed text
+# changes a child of the toast, so it does not count.
+_WATCH_TOASTS = """
+window.__toastAppends = [];
+new MutationObserver(function (records) {
+    records.forEach(function (r) {
+        if (r.target.id !== 'toast-container') return;
+        r.addedNodes.forEach(function (n) { window.__toastAppends.push(n.textContent); });
+    });
+}).observe(document, { childList: true, subtree: true });
+"""
+
+
 def _use_italian(data_dir):
     conn = sqlite3.connect(str(data_dir / "shelf.db"))
     try:
@@ -198,53 +211,53 @@ def test_a_late_refusal_after_a_skip_swap_raises_the_notice(server_factory, brow
 
 
 def test_a_burst_of_refusals_raises_one_toast_per_refusal(server_factory, browser):
-    """A repeat of the same refusal inside 3000 ms adds nothing; another adds its own.
+    """A repeat of a refusal whose toast is up adds nothing; another adds its own.
 
     The same refusal is the same deadline (within 2 s) for `rate` and the same
-    `limit_bytes` for `body`. `Date.now` is driven by hand inside one turn, so
-    no toast has removed itself before it is counted (G82) and the window's
-    edges are exact.
+    `limit_bytes` for `body`. A repeat renews its toast, so the window is 3 s
+    from the last repeat. `page.clock` moves the toast's timers and `Date.now`
+    together, so the edges are exact. Appends are counted, not the DOM (G82).
     """
     server = server_factory()
     ctx, page = _open_review(browser, server)
     try:
-        counts = page.evaluate("""() => {
-            const realNow = Date.now;
-            const t0 = realNow.call(Date);
-            let at = t0;
-            Date.now = () => at;
-            const fire = (ms, detail) => {
-                at = t0 + ms;
-                document.body.dispatchEvent(new CustomEvent('shelfRefused', {detail}));
-            };
-            const count = (text) => Array.from(
-                document.querySelectorAll('#toast-container > div'))
-                .filter(el => el.textContent.includes(text)).length;
-            const rate = () => count('Troppe richieste');
-            const seen = [];
-            try {
-                fire(0, {kind: 'rate', retry_after: 7});       // deadline t0+7000
-                seen.push(rate());
-                fire(2999, {kind: 'rate', retry_after: 4});    // t0+6999: same, inside
-                seen.push(rate());
-                fire(3000, {kind: 'rate', retry_after: 4});    // t0+7000: window over
-                seen.push(rate());
-                fire(3100, {kind: 'rate', retry_after: 30});   // another bucket
-                seen.push(rate());
-                fire(3200, {kind: 'rate', retry_after: 4});    // the first again (A, B, A)
-                seen.push(rate());
-                fire(3300, {kind: 'body', limit_bytes: 10485760});
-                fire(3400, {kind: 'body', limit_bytes: 10485760});
-                seen.push(count('Supera il limite di 10 MB'));
-                fire(3500, {kind: 'body', limit_bytes: 20971520});
-                seen.push(count('Supera il limite di 20 MB'));
-                seen.push(rate());
-            } finally {
-                Date.now = realNow;
-            }
-            return seen;
-        }""")
-        assert counts == [1, 1, 2, 3, 3, 1, 1, 3]
+        page.add_init_script(_WATCH_TOASTS)
+        page.clock.install()
+        page.goto(f"{server['url']}/cover-review")
+        page.wait_for_load_state("networkidle")
+        # A number is seconds.
+        page.clock.pause_at(page.evaluate("Date.now()") / 1000 + 5)
+
+        def fire(after_ms, **detail):
+            if after_ms:
+                page.clock.run_for(after_ms)
+            page.evaluate("""(detail) => document.body.dispatchEvent(
+                new CustomEvent('shelfRefused', {detail}))""", detail)
+
+        def raised(text):
+            return page.evaluate(
+                "text => window.__toastAppends.filter(t => t.includes(text)).length", text)
+
+        rate = "Troppe richieste"
+        fire(0, kind="rate", retry_after=7)       # deadline 7,000
+        assert raised(rate) == 1
+        fire(2999, kind="rate", retry_after=4)    # 6,999: the same, inside
+        assert raised(rate) == 1
+        fire(2999, kind="rate", retry_after=1)    # 6,998: inside the renewed life
+        assert raised(rate) == 1
+        fire(100, kind="rate", retry_after=30)    # another bucket
+        assert raised(rate) == 2
+        fire(100, kind="rate", retry_after=1)     # the first again (A, B, A)
+        assert raised(rate) == 2
+        fire(100, kind="body", limit_bytes=10485760)
+        fire(100, kind="body", limit_bytes=10485760)
+        assert raised("Supera il limite di 10 MB") == 1
+        fire(100, kind="body", limit_bytes=20971520)
+        assert raised("Supera il limite di 20 MB") == 1
+        assert raised(rate) == 2
+        # Every toast has gone. The same limit is refused again: a new toast.
+        fire(3000, kind="body", limit_bytes=10485760)
+        assert raised("Supera il limite di 10 MB") == 2
         assert_page_clean(page)
     finally:
         ctx.close()

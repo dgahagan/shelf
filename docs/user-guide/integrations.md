@@ -174,9 +174,12 @@ linked rather than added a second time; a duplicate of the same ISBN inside
 ABS is skipped with a reason.
 
 **If an Audiobookshelf library cannot be read, the others still sync.** The
-server log names the library that failed and gives the reason. The summary on
-the card does not mention it. Shelf tries that library again at the next
-sync. If no library can be read, the sync says it failed and changes nothing.
+server log names the library that failed and gives the reason (**Logs**, in the
+account menu). The summary on the card shows **Errors** with a count, and a
+line under it points to the log. An item that Shelf refused, such as one with
+a value it cannot store, is counted there too and listed under the card's
+details. Shelf tries a library that could not be read again at the next sync.
+If no library can be read, the sync says it failed and changes nothing.
 
 **A scheduled sync that fails tries again by itself.** It does not wait for
 the next day or week. The first retry comes after about five minutes. If that

@@ -6,6 +6,38 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.128.4] - 2026-12-14
+
+Searching Browse for `C++`, `C#` or anything with an `&` found the right books
+at first, and then scrolling stopped early or brought in books that did not
+match. This release fixes that and six smaller faults in notices, the
+Audiobookshelf card and keyboard use.
+
+### Changed
+
+- **The Audiobookshelf card shows errors.** When a sync could not read a library,
+  or refused an item, the card now shows **Errors** with a count, and a line
+  that says where to look. Before, it looked the same as a clean sync.
+- **A notice shortens a title over 80 characters.** A very long title made the
+  notice after a scan taller than a phone screen, so you could not read what
+  happened. The scan card still shows the whole title.
+
+### Fixed
+
+- **Browse keeps your search as you scroll.** A search or a filter that holds
+  `+`, `#`, `&` or `%` now stays the same on every page of results.
+- **A repeated failure is shown again.** If a save failed, and failed again
+  while the first notice was still up, the notice could stay dimmed behind a
+  dialog and then go. It now moves to the front and stays for its full 3
+  seconds.
+- **Keyboard focus returns to the button when a request fails.** You can press
+  Enter again at once, without tabbing back to it. On **Scan** and **Shelf
+  Fill**, focus still goes to the barcode field.
+- **The keyboard shortcut tip is not lost.** If you left Browse before the tip
+  showed, it never came back. It now waits for your next visit.
+- **A wrap-up address with a stray line break no longer gives an error page.**
+  It shows the current month, as other invalid addresses do.
+
 ## [0.128.3] - 2026-12-14
 
 Going back to an older Shelf after an upgrade was never supported, but nothing
@@ -8616,6 +8648,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.128.4]: https://github.com/dgahagan/shelf/releases/tag/v0.128.4
 [0.128.3]: https://github.com/dgahagan/shelf/releases/tag/v0.128.3
 [0.128.2]: https://github.com/dgahagan/shelf/releases/tag/v0.128.2
 [0.128.1]: https://github.com/dgahagan/shelf/releases/tag/v0.128.1

@@ -1611,6 +1611,109 @@ def test_every_scan_status_toasts_non_empty_text(live_server, authed_page, statu
     assert_page_clean(authed_page)
 
 
+_MOVED_DETAIL = "Office Shelf \u2192 Loft Box"
+
+
+def _moved_toast_text(pg, title):
+    """The toast text for a real `moved` card with this title (G31: real template)."""
+    card = _render_status_card("moved", title=title, message=_MOVED_DETAIL)
+    return pg.evaluate(_TOAST, card)["text"]
+
+
+def test_a_title_over_80_characters_is_cut_to_79_plus_an_ellipsis(
+    live_server, authed_page
+):
+    authed_page.goto(f"{live_server['url']}/scan")
+    authed_page.wait_for_load_state("networkidle")
+
+    at_limit = "a" * 80
+    assert _moved_toast_text(authed_page, at_limit).endswith(
+        ": " + at_limit + " \u2014 " + _MOVED_DETAIL
+    )
+    over = "a" * 81
+    assert _moved_toast_text(authed_page, over).endswith(
+        ": " + "a" * 79 + "\u2026 \u2014 " + _MOVED_DETAIL
+    )
+    # The cut ends on a letter, not on a space left hanging before the dots.
+    spaced = "a" * 78 + " " + "b" * 10
+    assert _moved_toast_text(authed_page, spaced).endswith(
+        ": " + "a" * 78 + "\u2026 \u2014 " + _MOVED_DETAIL
+    )
+    assert_page_clean(authed_page)
+
+
+def test_a_cut_title_never_splits_an_emoji(live_server, authed_page):
+    """An emoji is two UTF-16 code units; a plain slice would cut one in half."""
+    authed_page.goto(f"{live_server['url']}/scan")
+    authed_page.wait_for_load_state("networkidle")
+
+    text = _moved_toast_text(authed_page, "\U0001F600" * 100)
+    assert text.endswith(": " + "\U0001F600" * 79 + "\u2026 \u2014 " + _MOVED_DETAIL)
+    assert_page_clean(authed_page)
+
+
+def test_a_1500_character_title_leaves_the_status_and_the_whole_detail(
+    live_server, authed_page
+):
+    authed_page.goto(f"{live_server['url']}/scan")
+    authed_page.wait_for_load_state("networkidle")
+
+    title = "Word " * 300
+    card = _render_status_card("moved", title=title, message=_MOVED_DETAIL)
+    text = authed_page.evaluate(_TOAST, card)["text"]
+    assert text.startswith("Moved: Word Word")
+    assert text.endswith("\u2026 \u2014 " + _MOVED_DETAIL)
+    assert len(text) < 140
+
+    # The camera overlay reads the outcome, and it still gets the whole title.
+    outcome = authed_page.evaluate(_OUTCOME, card)
+    assert outcome["title"] == title.strip()
+    assert len(outcome["title"]) == 1499
+    assert_page_clean(authed_page)
+
+
+def test_a_long_scan_error_line_is_not_cut(live_server, authed_page):
+    authed_page.goto(f"{live_server['url']}/scan")
+    authed_page.wait_for_load_state("networkidle")
+
+    long_error = "Could not read this barcode because " + "x " * 200
+    card = _render_status_card("error", message=long_error)
+    text = authed_page.evaluate(_TOAST, card)["text"]
+    assert text == long_error.strip()
+    assert_page_clean(authed_page)
+
+
+def test_a_1500_character_unbroken_title_fits_a_phone_screen(
+    browser, live_server, setup_admin
+):
+    """G195: measure the painted box, with a title that has no break points.
+    G42: wait for the toast to be visible before reading its rect."""
+    ctx = browser.new_context(
+        viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True
+    )
+    try:
+        pg = _login_page(live_server, ctx, setup_admin)
+        pg.goto(f"{live_server['url']}/scan")
+        pg.wait_for_load_state("networkidle")
+        card = _render_status_card("moved", title="W" * 1500, message=_MOVED_DETAIL)
+        pg.evaluate(
+            "(html) => { const d = document.createElement('div'); d.innerHTML = html; "
+            "const t = scanCardToast(d.querySelector('.scan-result')); "
+            "showToast(t.text, t.type); }",
+            card,
+        )
+        toast = pg.locator("#toast-container > div").first
+        expect(toast).to_be_visible()
+        expect(toast).to_contain_text(_MOVED_DETAIL)
+        box = toast.bounding_box()
+        assert box["x"] >= 0 and box["y"] >= 0, box
+        assert box["x"] + box["width"] <= 390, box
+        assert box["y"] + box["height"] <= 844, box
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+
+
 def test_the_elsewhere_status_is_never_rendered_as_a_failure(
     live_server, authed_page
 ):

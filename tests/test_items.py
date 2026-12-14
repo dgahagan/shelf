@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from app.config import DEFAULT_PAGE_SIZE
 from app.database import (
     MIGRATION_TABLES,
     MIGRATIONS,
@@ -1599,6 +1600,62 @@ class TestLanguageFilter:
         db.commit()
         resp = viewer_client.get("/api/search", params={"language": "de"})
         assert b"language=de" in resp.content  # load-more URL carries it
+
+    @pytest.mark.parametrize("path", ["/browse", "/api/search"])
+    @pytest.mark.parametrize("term", ["C++", "C#", "a&b", "50%20off"])
+    def test_load_more_follows_a_search_with_reserved_characters(
+        self, admin_client, db, path, term
+    ):
+        """Page two must ask for what page one was given (G48: commit first)."""
+        import html
+        import re
+        from urllib.parse import parse_qs, urlsplit
+
+        # What the cut-off terms "C" and "a" would match.
+        for n in range(3):
+            _insert_item(db, title=f"Other cabinet {n}", isbn=f"97800009{n:05d}")
+        # More matches than one page holds, so page one has a sentinel.
+        for n in range(DEFAULT_PAGE_SIZE + 10):
+            _insert_item(db, title=f"{term} volume {n:03d}", isbn=f"97800008{n:05d}")
+        db.commit()
+
+        first = admin_client.get(path, params={"q": term})
+        urls = re.findall(r'hx-get="([^"]*page=2[^"]*)"', first.text)
+        assert urls, "page one has no load-more sentinel"
+        # The browser decodes the attribute before it requests the address.
+        url = html.unescape(urls[0])
+        assert parse_qs(urlsplit(url).query)["q"] == [term]
+
+        second = admin_client.get(url)
+        assert "volume" in second.text
+        assert "Other cabinet" not in second.text
+
+    @pytest.mark.parametrize("path", ["/browse", "/api/search"])
+    def test_load_more_follows_a_language_code_with_an_ampersand(
+        self, admin_client, db, path
+    ):
+        import html
+        import re
+        from urllib.parse import parse_qs, urlsplit
+
+        code = "x&y"
+        for n in range(DEFAULT_PAGE_SIZE + 10):
+            _insert_item(db, title=f"Tongue volume {n:03d}", isbn=f"97800010{n:05d}",
+                         language=code)
+        for n in range(3):
+            _insert_item(db, title=f"Other shelf {n}", isbn=f"97800011{n:05d}",
+                         language="de")
+        db.commit()
+
+        first = admin_client.get(path, params={"language": code})
+        urls = re.findall(r'hx-get="([^"]*page=2[^"]*)"', first.text)
+        assert urls, "page one has no load-more sentinel"
+        url = html.unescape(urls[0])
+        assert parse_qs(urlsplit(url).query)["language"] == [code]
+
+        second = admin_client.get(url)
+        assert "Tongue volume" in second.text
+        assert "Other shelf" not in second.text
 
     def test_oob_selects_include_language_in_hx_include(self, viewer_client, db):
         """R1: the OOB-swapped selects must re-include [name='language'] or

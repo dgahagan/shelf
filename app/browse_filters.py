@@ -309,9 +309,6 @@ class BrowseFilter:
     #: None for presentation-only filters (sort, view) that participate in the
     #: querystring and hx-include but never narrow the result set.
     condition: ConditionBuilder | None = None
-    #: Percent-encode the value in the load-more querystring (tag names are
-    #: free text and may contain spaces or '&').
-    quote_in_qs: bool = False
     #: Render a removable chip when active. False for `view`, which is a
     #: hidden control carrying the grid/list mode — real state, but not
     #: something the user thinks of as a filter.
@@ -346,16 +343,16 @@ class BrowseFilter:
 FILTERS: tuple[BrowseFilter, ...] = (
     BrowseFilter("q", prefix=N_("Search"), condition=_search),
     BrowseFilter("media_type_filter", prefix=N_("Type"), condition=_column("i.media_type")),
-    BrowseFilter(MULTI_TYPE_FILTER, prefix=N_("Types"), condition=_media_types, quote_in_qs=True),
+    BrowseFilter(MULTI_TYPE_FILTER, prefix=N_("Types"), condition=_media_types),
     BrowseFilter("source_filter", prefix=N_("Source"), condition=_column("i.source")),
-    BrowseFilter("romm_platform", prefix=N_("RomM platform"), condition=_romm_platform, quote_in_qs=True),
+    BrowseFilter("romm_platform", prefix=N_("RomM platform"), condition=_romm_platform),
     BrowseFilter("location_filter", prefix=N_("Location"), condition=_location),
     BrowseFilter("sort", prefix=N_("Sort"), default="newest", clear_to="newest"),
     BrowseFilter("reading_status", prefix=N_("Status"), condition=_column("i.reading_status")),
     BrowseFilter("rating", prefix=N_("Rating"), condition=_rating),
     BrowseFilter("owned", condition=_owned),
     BrowseFilter("lent_out", condition=_lent_out),
-    BrowseFilter("tag", prefix=N_("Tag"), condition=_tag, quote_in_qs=True),
+    BrowseFilter("tag", prefix=N_("Tag"), condition=_tag),
     # Set from an item page's author link; a hidden control, since hundreds
     # of authors make no usable dropdown. The chip shows the author's name
     # (the control's data-label), never the id.
@@ -500,13 +497,16 @@ def querystring(values: Mapping[str, str], extra: Sequence[str] = ()) -> str:
     on two unrelated behaviours: htmx appends included params last, and
     Starlette's `QueryParams.get()` returns the last duplicate (G8). It
     resolved correctly, by luck rather than by design. One live copy, no luck.
+
+    Every value is quoted, so a new filter cannot forget it. An unquoted `&`,
+    `#` or `+` in a search would cut or change what page two asks for.
     """
     parts = []
     for f in FILTERS:
         value = values.get(f.name, "")
         if not f.in_url or not f.is_active(value):
             continue
-        parts.append(f"{f.name}={quote(str(value)) if f.quote_in_qs else value}")
+        parts.append(f"{f.name}={quote(str(value))}")
     parts.extend(extra)
     return "&".join(parts)
 

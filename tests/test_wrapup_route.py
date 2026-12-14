@@ -54,7 +54,8 @@ def test_refused_while_stats_is_off(admin_client, db):
         assert 'data-testid="feature-disabled"' in resp.text
 
 
-@pytest.mark.parametrize("period", ["garbage", "2026-13", "2027", "2026-10", "", "26-09"])
+@pytest.mark.parametrize("period", ["garbage", "2026-13", "2027", "2026-10", "", "26-09",
+                                    "2026\n", "2026-03\n", "\u0662\u0660\u0662\u0666"])
 def test_bad_or_future_period_shows_the_current_month(viewer_client, pinned_today, period):
     resp = viewer_client.get("/stats/wrapup", params={"period": period})
     assert resp.status_code == 200

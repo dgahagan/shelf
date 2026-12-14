@@ -105,10 +105,13 @@ nothing.
    says it.** RateLimit and BodyLimit both sit outside Auth, which sets the
    user's language, so neither stage can choose it. `static/js/app.js` words
    the event from the page's own catalog ("Too many requests — try again in
-   N s"). Inside 3 seconds it drops a repeat of the same refusal: the same
+   N s"). A repeat of a refusal whose notice is still up renews that
+   notice: it is lifted above any dialog opened since, takes the new wait,
+   and starts its 3 seconds again. A repeat is the same
    deadline, within 2 seconds, for `rate`, and the same size cap for `body`.
    A burst shows one toast, and a second bucket's different wait still shows
-   its own. The event's fixed `"target": "body"` makes htmx dispatch
+   its own. Once the notice has gone, a repeat raises a new one. A lost reply
+   follows the same rule. The event's fixed `"target": "body"` makes htmx dispatch
    it on `document.body`, so the toast still shows when a swap has removed
    the control that sent the request.
    **A sign-in over its limit is not refused by the limiter.** It sets
@@ -2656,7 +2659,10 @@ class until issue #50: the handler picked its text with
 so an unresolvable barcode raised a pill with nothing in it. Reading by
 class is what makes any paragraph added to a card able to hijack the toast,
 which is why nothing here does it any more. `showToast` also floors an empty
-message to `Done`, so a blank pill is unreachable from any caller.
+message to `Done`, so a blank pill is unreachable from any caller. The toast
+shortens a title over 80 characters to 79 and an ellipsis, so a long title
+cannot push the detail line off the screen; the scan card itself still shows
+the whole title.
 
 That catch-all error arm can also carry a **manual-add offer** — the button
 that opens the Scan page's Add by hand panel with the typed text as the
@@ -3189,6 +3195,20 @@ the same look with `:aria-busy`. The 2px bar at the top of the viewport
 remains for requests no control started (lazy loaders, polling,
 `htmx.ajax`).
 
+**Disabling a button drops its keyboard focus to the page body, so the guard
+gives it back after a failure.** All four must hold: the button had focus
+when the request began (read before it is disabled); the request failed, read
+from the response status and not from `detail.successful`, which htmx leaves
+unset when a listener cancels the swap (a status of 0 is a lost reply, a
+timeout or an abort, and a 4xx or 5xx also counts); focus is on the page body
+now, so a user who moved it elsewhere keeps it there; and the button is still
+on the page and not disabled. Focus returns without scrolling, and it shows a
+ring only for a keyboard user, because the browser decides that. A success is
+left alone: the swap or the handler decides where focus goes. **Scan and Shelf
+Fill are the exception.** Their `clear-scan-input` handler puts focus in the
+barcode field after every outcome, success or failure, because a barcode
+scanner types into whatever has focus.
+
 **`GET /api/tags` is the one source for every tag datalist** on the add
 surfaces (Scan, Shelf Fill, Photo Intake). `static/js/tag-suggest.js` — a
 plain script, not an Alpine component — fetches it once per page, fills the
@@ -3334,6 +3354,11 @@ HTMX swap disagreeing (issue #37: `/browse` used to count globally, so the
 numbers changed the moment any filter was touched). Only `/api/search` sets
 `render_oob_counts`, so only its fragment emits the out-of-band copies of the
 `<select>`s — the initial page render must not, or the ids would duplicate.
+
+Every value in the load-more querystring is percent-encoded, in
+`browse_filters.querystring`, with no per-filter switch. An unquoted `&`, `#`
+or `+` in a search would cut or change what page two asks for, and a new
+filter cannot forget to quote.
 
 One invariant is worth stating because it is easy to undo: a filter marked
 `in_url=False` is left out of the load-more querystring as well as the address

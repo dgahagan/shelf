@@ -138,7 +138,16 @@
                         <template x-if="result.in_trash > 0">
                             <span class="text-shelf-muted"> {{ _('· In Trash:') }} <span x-text="result.in_trash"></span></span>
                         </template>
+                        <template x-if="result.errors > 0">
+                            <span class="text-shelf-error"> {{ _('· Errors:') }} <span x-text="result.errors"></span></span>
+                        </template>
                     </p>
+                </template>
+                {# A second template, not nested in the first: x-if takes one root
+                   element. The sync result carries only a count, so this line says
+                   where the names are. #}
+                <template x-if="result && !result.error && result.errors > 0">
+                    <p class="text-xs text-shelf-muted mt-1" data-testid="abs-sync-errors-hint">{{ _('The server log says which library could not be synced. An item that Shelf refused is listed in the details below.') }} <a href="{{ base_path }}/logs" class="text-shelf-accent2 hover:text-shelf-accent">{{ _('Logs') }}</a></p>
                 </template>
             </div>
 

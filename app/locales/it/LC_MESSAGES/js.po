@@ -12,22 +12,22 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit"
 
-#: static/js/app.js:77 static/js/app.js:120 static/js/app.js:142
+#: static/js/app.js:86 static/js/app.js:144 static/js/app.js:179
 #: static/js/browse.js:31
 msgid "Done"
 msgstr "Fatto"
 
-#: static/js/app.js:165
+#: static/js/app.js:204
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr "Troppe richieste: riprova tra {n} s"
 
-#: static/js/app.js:168
+#: static/js/app.js:207
 #, python-brace-format
 msgid "That is larger than the {size} MB limit"
 msgstr "Supera il limite di {size} MB"
 
-#: static/js/app.js:203
+#: static/js/app.js:245
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr "Nessuna risposta da Shelf. Se hai fatto modifiche, ricarica la pagina per verificare se sono state salvate."
 
@@ -40,30 +40,30 @@ msgstr "Selezionati: {count}"
 msgid "Select"
 msgstr "Seleziona"
 
-#: static/js/browse.js:96
+#: static/js/browse.js:101
 msgid "Press ? for keyboard shortcuts"
 msgstr "Premi ? per le scorciatoie da tastiera"
 
-#: static/js/browse.js:529 static/js/browse.js:595
+#: static/js/browse.js:535 static/js/browse.js:601
 #, python-brace-format
 msgid "Updated {count} items"
 msgstr "Elementi aggiornati: {count}"
 
-#: static/js/browse.js:533 static/js/browse.js:536 static/js/browse.js:602
-#: static/js/browse.js:605
+#: static/js/browse.js:539 static/js/browse.js:542 static/js/browse.js:608
+#: static/js/browse.js:611
 msgid "Update failed"
 msgstr "Aggiornamento non riuscito"
 
-#: static/js/browse.js:570 static/js/browse.js:573
+#: static/js/browse.js:576 static/js/browse.js:579
 msgid "Tag update failed"
 msgstr "Aggiornamento dei tag non riuscito"
 
-#: static/js/browse.js:610
+#: static/js/browse.js:616
 #, python-brace-format
 msgid "Move {count} items to Trash?"
 msgstr "Elementi da spostare nel cestino: {count}. Confermi?"
 
-#: static/js/browse.js:614
+#: static/js/browse.js:620
 #, python-brace-format
 msgid "Moved {count} items to Trash"
 msgstr "Elementi spostati nel cestino: {count}"

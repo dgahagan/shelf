@@ -6,7 +6,12 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import assert_page_clean, attach_page_guard, insert_item
+from tests.e2e.conftest import (
+    _run_setup_wizard,
+    assert_page_clean,
+    attach_page_guard,
+    insert_item,
+)
 
 pytestmark = pytest.mark.e2e
 
@@ -214,6 +219,45 @@ def test_infinite_scroll_appends_cards_in_grid_view(live_server, authed_page):
     before = cards.count()
     _scroll_to_bottom(authed_page)
     assert cards.count() > before, "grid view did not append more cards"
+
+
+def test_search_with_a_plus_sign_keeps_scrolling(server_factory, browser):
+    """A search for `C++` must reach page two as `C++`, not as `C  ` (G164).
+
+    The request is read from the sentinel's own fetch; the test builds no URL.
+    Own server (G34): every matching book here is this test's, and no other
+    file's rows can match.
+    """
+    server = server_factory()
+    credentials = _run_setup_wizard(browser, server["url"])
+    for i in range(75):
+        insert_item(server["data_dir"], title=f"C++ volume {i:03d}",
+                    media_type="book", isbn=f"{9787730000001 + i}")
+    ctx = browser.new_context()
+    page = attach_page_guard(ctx.new_page())
+    page.goto(f"{server['url']}/login")
+    page.fill("input[name=username]", credentials["username"])
+    page.fill("input[name=password]", credentials["password"])
+    page.click("button[type=submit]")
+    page.wait_for_url(f"{server['url']}/", timeout=10_000)
+    page.goto(f"{server['url']}/browse")
+    page.wait_for_load_state("networkidle")
+
+    # The visible search box; the other one is hidden at this width.
+    search = page.locator("input[name=q]:visible").first
+    with page.expect_response(lambda r: "/api/search" in r.url and "page=" not in r.url):
+        search.press_sequentially("C++")
+    cards = page.locator("a[data-item-id]")
+    expect(cards.first).to_be_visible()
+    assert cards.count() < 75, "page one already holds every match"
+
+    with page.expect_request(lambda r: "/api/search" in r.url and "page=2" in r.url) as req:
+        _scroll_to_bottom(page)
+    assert parse_qs(urlsplit(req.value.url).query)["q"] == ["C++"]
+    # Retries: the request is seen before its cards are on the page.
+    expect(cards).to_have_count(75)
+    assert_page_clean(page)
+    ctx.close()
 
 
 def _login_with_seeded_storage(browser, live_server, setup_admin, storage):

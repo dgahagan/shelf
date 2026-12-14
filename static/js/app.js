@@ -66,6 +66,15 @@ function scanCardOutcome(root) {
     };
 }
 
+// A notice is a line, not a page: a title can run to 1,500 characters and
+// would push the detail (the borrower, the shelf) off the screen. Cap it at
+// 80. Array.from counts whole characters, so an emoji is never cut in half.
+function capScanTitle(title) {
+    var chars = Array.from(title);
+    if (chars.length <= 80) return title;
+    return chars.slice(0, 79).join('').trimEnd() + '\u2026';
+}
+
 // Build the typed-scan toast from a card. Split out of the clear-scan-input
 // handler so it is reachable from a test without driving a real scan — the
 // same reason scanCardOutcome is a named function rather than inline.
@@ -82,7 +91,7 @@ function scanCardToast(root) {
     if (errEl) {
         text = errEl.textContent.trim();
     } else {
-        text = label + (outcome.title ? ': ' + outcome.title : '');
+        text = label + (outcome.title ? ': ' + capScanTitle(outcome.title) : '');
         // The detail line carries the second party the title cannot: the
         // borrower on a lend, the destination on a move, the shelf on a find.
         if (outcome.detail) text += ' — ' + outcome.detail;
@@ -111,6 +120,21 @@ function t(message) {
 }
 
 // --- Toast notifications ---
+// The top layer is ordered by entry, so hide-then-show lifts the container
+// above a dialog opened since the last toast. Every toast does it, with no
+// check for an open dialog. A browser without showPopover also throws on the
+// :popover-open selector, so that is tested only behind this check.
+function liftToasts(container) {
+    if (!container.showPopover) return;
+    if (container.matches(':popover-open')) container.hidePopover();
+    container.showPopover();
+}
+
+// Returns a handle, so a caller whose message repeats can renew the toast it
+// already has up instead of adding another:
+//   isUp()      - the toast is still on the page;
+//   renew(text) - lifts it and starts its 3 s again, with the new text if one
+//                 is given. False when the toast has gone.
 function showToast(message, type) {
     var container = document.getElementById('toast-container');
     var colors = {success: 'bg-shelf-success', error: 'bg-shelf-error', warning: 'bg-shelf-warning', info: 'bg-shelf-accent'};
@@ -120,20 +144,33 @@ function showToast(message, type) {
     message = (message || '').toString().trim() || t('Done');
     el.textContent = message;
     container.appendChild(el);
-    // The top layer is ordered by entry, so hide-then-show lifts the container
-    // above a dialog opened since the last toast. Every toast does it, with no
-    // check for an open dialog. A browser without showPopover also throws on
-    // the :popover-open selector, so that is tested only behind this check.
-    if (container.showPopover) {
-        if (container.matches(':popover-open')) container.hidePopover();
-        container.showPopover();
+    liftToasts(container);
+    var fadeTimer, removeTimer;
+    function startTimers() {
+        fadeTimer = setTimeout(function() { el.style.opacity = '0'; }, 2700);
+        removeTimer = setTimeout(function() {
+            el.remove();
+            // The last toast takes the empty container out of the top layer.
+            if (container.showPopover && !container.children.length && container.matches(':popover-open')) container.hidePopover();
+        }, 3000);
     }
-    setTimeout(function() { el.style.opacity = '0'; }, 2700);
-    setTimeout(function() {
-        el.remove();
-        // The last toast takes the empty container out of the top layer.
-        if (container.showPopover && !container.children.length && container.matches(':popover-open')) container.hidePopover();
-    }, 3000);
+    startTimers();
+    return {
+        isUp: function() { return el.isConnected; },
+        renew: function(text) {
+            if (!el.isConnected) return false;
+            // Blank text keeps the old sentence, so a pill is never empty here either.
+            var next = (text || '').toString().trim();
+            if (next && next !== el.textContent) el.textContent = next;
+            liftToasts(container);
+            // It may already be fading out.
+            el.style.opacity = '1';
+            clearTimeout(fadeTimer);
+            clearTimeout(removeTimer);
+            startTimers();
+            return true;
+        }
+    };
 }
 
 // Listen for HX-Trigger showToast events from server
@@ -148,36 +185,41 @@ document.body.addEventListener('showToast', function(e) {
 // them from its own catalog. htmx reads HX-Trigger before its no-swap rule
 // for a 4xx (G145), so this fires although nothing is swapped.
 // A burst (several cover polls throttled together) would stack identical
-// toasts, so a refusal already shown within one toast's life (3000 ms) is
-// dropped. "The same refusal" is the same deadline within 2 s for `rate`
-// (two polls of one burst can straddle a second, so the text is not compared)
-// and the same `limit_bytes` for `body`. Every refusal shown in the window is
-// remembered, so a second bucket's wait still gets its own toast, and A, B, A
-// shows two. Both values are numbers, so a plain .replace is safe (G206).
+// toasts, so a refusal whose toast is still up renews that toast: it is lifted
+// over a dialog opened since, its 3 s start again, and it takes the new text,
+// because a toast renewed for a long time would go on naming an old wait. The
+// toast is the only clock: once it has gone, a repeat raises a new one.
+// "The same refusal" is the same deadline within 2 s for `rate` (two polls of
+// one burst can straddle a second, so the text is not compared) and the same
+// `limit_bytes` for `body`. Every refusal still up is remembered, so a second
+// bucket's wait gets its own toast, and A, B, A shows two. Both values are
+// numbers, so a plain .replace is safe (G206).
 (function() {
     var shown = [];
     document.body.addEventListener('shelfRefused', function(e) {
         var d = e.detail || {};
-        var now = Date.now();
         var msg, key;
         if (d.kind === 'rate') {
             var wait = Number(d.retry_after) || 1;
             msg = t('Too many requests — try again in {n} s').replace('{n}', String(wait));
-            key = now + wait * 1000;
+            key = Date.now() + wait * 1000;
         } else if (d.kind === 'body') {
             msg = t('That is larger than the {size} MB limit').replace('{size}', String(Math.round(Number(d.limit_bytes) / 1048576)));
             key = Number(d.limit_bytes);
         } else {
             return;
         }
-        shown = shown.filter(function(s) { return now - s.at < 3000; });
+        shown = shown.filter(function(s) { return s.toast.isUp(); });
         for (var i = 0; i < shown.length; i++) {
             var s = shown[i];
             if (s.kind !== d.kind) continue;
-            if (d.kind === 'rate' ? Math.abs(s.key - key) < 2000 : s.key === key) return;
+            if (d.kind === 'rate' ? Math.abs(s.key - key) < 2000 : s.key === key) {
+                s.key = key;
+                s.toast.renew(msg);
+                return;
+            }
         }
-        shown.push({kind: d.kind, key: key, at: now});
-        showToast(msg, 'error');
+        shown.push({kind: d.kind, key: key, toast: showToast(msg, 'error')});
     });
 })();
 
@@ -187,20 +229,20 @@ document.body.addEventListener('showToast', function(e) {
 // background request in Shelf is a GET, and a GET changes nothing, so a lost
 // GET (a search, a poll) stays quiet. Not every non-GET is a change (Scan's
 // Lookup POSTs and only reads), which is why the sentence says "if you made a
-// change". One message, so one timestamp: a burst inside one toast's life
-// (3000 ms) raises one toast. htmx dispatches htmx:sendError and htmx:timeout
+// change". One message, so one toast: while it is up, another lost reply renews
+// it (lifts it over a dialog opened since, and starts its 3 s again) and adds
+// none. Once it has gone, the next one raises a new toast. The window is the
+// toast's own life, so the two cannot drift apart.
+// htmx dispatches htmx:sendError and htmx:timeout
 // only on the element that sent the request, so a sender another swap has
 // removed (Add copy, replaced by Edit) would swallow them. The listeners go on
 // the request's own XHR at htmx:beforeSend instead, which no swap can detach.
-// A deliberate abort fires neither event. The window uses performance.now(),
-// which a wall-clock correction cannot move.
+// A deliberate abort fires neither event.
 (function() {
-    var lastShown = -Infinity;
+    var toast = null;
     function lostReply() {
-        var now = performance.now();
-        if (now - lastShown < 3000) return;
-        lastShown = now;
-        showToast(t('No reply from Shelf. If you made a change, reload to check whether it was saved.'), 'error');
+        if (toast && toast.renew()) return;
+        toast = showToast(t('No reply from Shelf. If you made a change, reload to check whether it was saved.'), 'error');
     }
     document.body.addEventListener('htmx:beforeSend', function(evt) {
         var d = evt.detail;
@@ -239,6 +281,13 @@ document.body.addEventListener('showToast', function(e) {
 //   never re-enabled. hx-disabled-elt elements are not skipped: htmx restores
 //   its own disabled state before afterRequest, and its `this, #x` list form
 //   never disables `this` in 2.0.4, so skipping left buttons unguarded.
+// - Disabling a button drops its keyboard focus to <body>. After a failed
+//   request the page is as it was, so the button gets its focus back, unless
+//   the user has moved focus since. After a success the swap or the handler
+//   decides where focus goes, so this leaves it alone.
+// - Scan and Shelf Fill are the exception: their own handler
+//   (clear-scan-input, below) puts focus in the barcode field after every
+//   outcome, because a barcode scanner types into whatever has focus.
 (function() {
     var owned = new WeakMap();
 
@@ -254,19 +303,26 @@ document.body.addEventListener('showToast', function(e) {
         return [];
     }
 
+    // Status is 0 after a lost reply, a timeout or an abort. detail.successful
+    // is not used: htmx leaves it unset when a listener cancels the swap.
+    function failed(xhr) {
+        return xhr.status < 200 || xhr.status >= 400;
+    }
+
     document.body.addEventListener('htmx:beforeRequest', function(evt) {
         if (evt.defaultPrevented || !evt.detail.xhr) return;
         var elt = evt.detail.elt;
         if (!elt || !elt.tagName) return;
         var recs = [];
         controlsFor(elt, evt).forEach(function(c) {
-            var rec = { el: c, busy: false, disabled: false };
+            var rec = { el: c, busy: false, disabled: false, hadFocus: false };
             if (c.getAttribute('aria-busy') !== 'true') {
                 c.setAttribute('aria-busy', 'true');
                 rec.busy = true;
             }
             var disableable = c.tagName === 'BUTTON' || (c.tagName === 'INPUT' && c.type === 'submit');
             if (disableable && !c.disabled && !c.hasAttribute('data-busy-keep-enabled')) {
+                rec.hadFocus = document.activeElement === c;  // read before disabling drops it
                 c.disabled = true;
                 c.setAttribute('data-busy-owned', '');
                 rec.disabled = true;
@@ -285,6 +341,10 @@ document.body.addEventListener('showToast', function(e) {
             if (rec.disabled) {
                 rec.el.disabled = false;
                 rec.el.removeAttribute('data-busy-owned');
+            }
+            if (rec.hadFocus && failed(evt.detail.xhr) && document.activeElement === document.body &&
+                rec.el.isConnected && !rec.el.disabled) {
+                rec.el.focus({preventScroll: true});
             }
         });
     });

@@ -8331,6 +8331,50 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Verify:** `python -m pytest tests/test_refuse_newer_database.py -q -k "byte_identical or hot or import"`
 - **Status:** documented; pinned for startup only.
 
+## G236 — When an e2e test drives time with `page.clock`
+
+- **Rule:** stop the clock, do not only install it: `install()`, then
+  `pause_at()`, and only then `run_for()`. To hold a timer that a page starts
+  as it loads, stop the clock before the `goto`.
+  - A number given to `pause_at` is **seconds**. `Date.now()` is milliseconds,
+    so pass `Date.now() / 1000 + 5`.
+  - The clock belongs to the browser context, so `run_for` on one tab moves
+    every tab. Two tabs with timers due at the same instant then race. Open
+    them a step apart, so that one step fires one timer.
+  - It does not move a CSS transition. Read the end state with a retrying
+    matcher such as `to_have_css`.
+- **Why:** `install()` alone lets time run on. A test that "holds" a 1.5 s
+  timer then passes on a fast machine, and fails or proves nothing on a slow
+  one. Milliseconds in `pause_at` jump the page tens of thousands of years
+  ahead, with no error.
+- **Evidence:** `814b8ce4` and `2c7549c7` (2026-12-14, plan
+  `defect-sweep-2026-12d` T4 and T6). The plan's probe passed milliseconds.
+  The first draft of the early-leave test had only `install()`. The two-tab
+  test fired both timers in one step: it passed two full suites, failed the
+  release's, and failed 7 of 96 runs under load.
+- **Verify:** `grep -rn "clock.install" tests/e2e/` — each hit has a `pause_at`
+  before the first step that depends on time.
+- **Status:** documented. A lint candidate: an e2e file with `clock.install`
+  and no `pause_at`.
+
+## G237 — When code moves or restores focus around an htmx request
+
+- **Rule:** read `document.activeElement` **before** you disable a control, and
+  trace every `htmx:afterRequest` listener that can call `focus()`, the
+  delegated `data-after-request` actions included. Read failure from
+  `xhr.status`, never from `detail.successful`.
+- **Why:** disabling a button drops its focus to `<body>` at once, so a later
+  read always says "not focused". On Scan and Shelf Fill a second listener,
+  `clear-scan-input`, runs after the busy release and puts focus in the barcode
+  field after every outcome. That is deliberate: a barcode scanner types into
+  whatever has focus. htmx leaves `detail.successful` unset when a listener
+  cancels the swap. And a control removed during its request gets
+  `htmx:afterRequest` itself; `<body>` never hears it.
+- **Evidence:** `e72c5f01` (2026-12-14, plan `defect-sweep-2026-12d` T7);
+  htmx 2.0.4. Reading focus after the disable turned three tests red.
+- **Verify:** `python -m pytest tests/e2e/test_busy_controls.py -q -m e2e -k "focus or barcode or keyboard"`
+- **Status:** documented; pinned for the busy handler, Scan and Shelf Fill.
+
 ## Graveyard
 
 Retired entries land here with a one-line reason (refactored away, lint

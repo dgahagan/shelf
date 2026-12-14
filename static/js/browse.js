@@ -88,12 +88,18 @@ function browsePage() {
                 }
             } catch (e) {}
             // Show keyboard shortcut hint on first visit, to keyboards only. The
-            // flag is not written where the check fails, so a tablet that later
-            // gets a mouse still sees the hint once.
+            // flag is written when the hint shows, not before: a page left inside
+            // the delay keeps the hint for the next visit. It is read again in the
+            // timer so a second tab opened meanwhile does not show it twice. It is
+            // not written where the media check fails, so a tablet that later gets
+            // a mouse still sees the hint once.
             if (window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches
                     && !localStorage.getItem('shelf-shortcuts-seen')) {
-                localStorage.setItem('shelf-shortcuts-seen', '1');
-                setTimeout(function() { showToast(t('Press ? for keyboard shortcuts'), 'info'); }, 1500);
+                setTimeout(function() {
+                    if (localStorage.getItem('shelf-shortcuts-seen')) return;
+                    localStorage.setItem('shelf-shortcuts-seen', '1');
+                    showToast(t('Press ? for keyboard shortcuts'), 'info');
+                }, 1500);
             }
             // Browse-page keyboard shortcuts
             this._keyHandler = (e) => this.handleKey(e);
