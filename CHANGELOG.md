@@ -6,6 +6,12 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Browse grid cover size.** A 50–200% slider changes grid density, with 100%
+  keeping the current layout. The browser remembers each account and URL mount
+  separately; if storage is unavailable, the slider still works on that page.
+
 ## [0.128.4] - 2026-12-14
 
 Searching Browse for `C++`, `C#` or anything with an `&` found the right books
@@ -154,10 +160,6 @@ that a CSV import could go wrong.
 - **A CSV that cannot be read now says so.** A quotation mark that is never
   closed could make the whole import fail with no reason. Shelf now tells you
   the usual cause, and imports nothing from that file.
-
-- **Browse grid cover size.** A 50–200% slider changes grid density, with 100%
-  keeping the current layout. The browser remembers each account and URL mount
-  separately; if storage is unavailable, the slider still works on that page.
 
 ## [0.127.4] - 2026-12-13
 
