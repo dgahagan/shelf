@@ -12,6 +12,11 @@ All notable changes to Shelf are documented here. The format follows
   keeping the current layout. The browser remembers each account and URL mount
   separately; if storage is unavailable, the slider still works on that page.
 
+### Fixed
+
+- **Long translated language names fit the bulk selector.** Browse leaves room
+  for the selected language and dropdown arrow on narrow screens.
+
 ## [0.128.4] - 2026-12-14
 
 Searching Browse for `C++`, `C#` or anything with an `&` found the right books
