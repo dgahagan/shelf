@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ _('Browse') }} — Shelf{% endblock %}
+{# Clear the Add link below, which only these roles see: keep this check equal to the one in the content block. #}
+{% block toast_offset %}{% if user and user.role in ('admin', 'editor') %}bottom-20{% else %}{{ super() }}{% endif %}{% endblock %}
 {% block content %}
 <div x-data="browsePage" data-initial-query="{{ initial_query or '' }}" class="flex flex-col">
     {% if user and user.role in ('admin', 'editor') %}

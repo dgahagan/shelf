@@ -120,8 +120,20 @@ function showToast(message, type) {
     message = (message || '').toString().trim() || t('Done');
     el.textContent = message;
     container.appendChild(el);
+    // The top layer is ordered by entry, so hide-then-show lifts the container
+    // above a dialog opened since the last toast. Every toast does it, with no
+    // check for an open dialog. A browser without showPopover also throws on
+    // the :popover-open selector, so that is tested only behind this check.
+    if (container.showPopover) {
+        if (container.matches(':popover-open')) container.hidePopover();
+        container.showPopover();
+    }
     setTimeout(function() { el.style.opacity = '0'; }, 2700);
-    setTimeout(function() { el.remove(); }, 3000);
+    setTimeout(function() {
+        el.remove();
+        // The last toast takes the empty container out of the top layer.
+        if (container.showPopover && !container.children.length && container.matches(':popover-open')) container.hidePopover();
+    }, 3000);
 }
 
 // Listen for HX-Trigger showToast events from server

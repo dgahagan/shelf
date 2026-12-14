@@ -141,7 +141,13 @@
 
     <!-- Toast container -->
     {% if user %}{% include "fragments/page_launcher.html" %}{% endif %}
-    <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
+    {# A popover, so showToast can put it in the top layer: a modal <dialog> is
+       there, and no z-index reaches above it. `top-auto left-auto
+       overflow-visible bg-transparent` cancel the browser's own popover style;
+       z-50 is what a browser without popovers uses. A page can raise the
+       offset through `toast_offset`. It takes no clicks, since a
+       toast holds only text and must not block the control under it. #}
+    <div id="toast-container" popover="manual" class="fixed top-auto left-auto {% block toast_offset %}bottom-4{% endblock %} right-4 z-50 space-y-2 overflow-visible bg-transparent pointer-events-none wrap-anywhere"></div>
 
     <!-- Keyboard shortcut help button -->
     <button id="shortcut-help-trigger"

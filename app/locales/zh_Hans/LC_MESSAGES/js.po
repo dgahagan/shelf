@@ -18,22 +18,22 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: static/js/app.js:77 static/js/app.js:120 static/js/app.js:130
+#: static/js/app.js:77 static/js/app.js:120 static/js/app.js:142
 #: static/js/browse.js:31
 msgid "Done"
 msgstr "完成"
 
-#: static/js/app.js:153
+#: static/js/app.js:165
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr ""
 
-#: static/js/app.js:156
+#: static/js/app.js:168
 #, python-brace-format
 msgid "That is larger than the {size} MB limit"
 msgstr ""
 
-#: static/js/app.js:191
+#: static/js/app.js:203
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr ""
 
@@ -46,30 +46,30 @@ msgstr "已选 {count} 项"
 msgid "Select"
 msgstr "选择"
 
-#: static/js/browse.js:93
+#: static/js/browse.js:96
 msgid "Press ? for keyboard shortcuts"
 msgstr "按 ? 查看键盘快捷键"
 
-#: static/js/browse.js:526 static/js/browse.js:592
+#: static/js/browse.js:529 static/js/browse.js:595
 #, python-brace-format
 msgid "Updated {count} items"
 msgstr "已更新 {count} 个条目"
 
-#: static/js/browse.js:530 static/js/browse.js:533 static/js/browse.js:599
-#: static/js/browse.js:602
+#: static/js/browse.js:533 static/js/browse.js:536 static/js/browse.js:602
+#: static/js/browse.js:605
 msgid "Update failed"
 msgstr "更新失败"
 
-#: static/js/browse.js:567 static/js/browse.js:570
+#: static/js/browse.js:570 static/js/browse.js:573
 msgid "Tag update failed"
 msgstr "标签更新失败"
 
-#: static/js/browse.js:607
+#: static/js/browse.js:610
 #, python-brace-format
 msgid "Move {count} items to Trash?"
 msgstr "将 {count} 个条目移到回收站？"
 
-#: static/js/browse.js:611
+#: static/js/browse.js:614
 #, python-brace-format
 msgid "Moved {count} items to Trash"
 msgstr "已将 {count} 个条目移到回收站"

@@ -1,0 +1,365 @@
+"""E2E: a toast is seen over an open dialog, and never blocks what is under it.
+
+`#toast-container` is a manual popover that `showToast` (static/js/app.js)
+lifts to the top of the browser's top layer on every toast.
+
+Playwright calls a toast behind a dialog's backdrop visible, and
+`elementFromPoint` cannot name a toast that takes no pointer events. So the
+layer is read from the painted pixel: an error toast is `239,68,68`, and the
+same toast under a 60% black backdrop is `96,27,27`.
+
+A toast fades 2.7 s after it was raised, so each test takes its screenshots at
+once and decodes them at the end. These tests read the toast that is up now,
+which the DOM can say; none counts how many were raised (G82). An aborted
+request is a console error, so they end with `assert_page_clean` (G168).
+"""
+import base64
+import json
+
+import pytest
+from playwright.sync_api import expect
+
+from tests.e2e.conftest import (
+    _run_setup_wizard,
+    assert_page_clean,
+    attach_page_guard,
+    insert_item,
+)
+
+pytestmark = pytest.mark.e2e
+
+_DESKTOP = {"viewport": {"width": 1280, "height": 800}}
+_PHONE = {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True}
+_BOTH = pytest.mark.parametrize("context_kwargs", [
+    pytest.param(_DESKTOP, id="desktop"),
+    pytest.param(_PHONE, id="phone"),
+])
+
+_ERROR = [239, 68, 68]
+_SUCCESS = [34, 197, 94]
+_LOST = "No reply from Shelf. If you made a change, reload to check whether it was saved."
+
+_DECODE = """async (b64) => {
+    const img = new Image();
+    img.src = 'data:image/png;base64,' + b64;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 2;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+}"""
+
+
+# Records each toast whose text is the shortcut hint, on every page (G82). It
+# observes `document`, which exists when an init script runs.
+_HINT = "Press ? for keyboard shortcuts"
+_COUNT_HINT = """() => {
+    window.__hintAppends = 0;
+    new MutationObserver((records) => {
+        for (const r of records) for (const n of r.addedNodes) {
+            if (n.textContent && n.textContent.includes('Press ? for keyboard shortcuts')) window.__hintAppends++;
+        }
+    }).observe(document, {childList: true, subtree: true});
+}"""
+_HINT_SEEN = "() => localStorage.setItem('shelf-shortcuts-seen', '1')"
+
+
+def _as_script(function):
+    return f"({function})()"
+
+
+@pytest.fixture
+def sign_in(browser):
+    """Return a signed-in page on Home, in a new context of the given shape."""
+    contexts = []
+
+    def _sign_in(server, credentials, context_kwargs, init_script=None):
+        ctx = browser.new_context(**context_kwargs)
+        contexts.append(ctx)
+        if init_script:
+            ctx.add_init_script(init_script)
+        page = attach_page_guard(ctx.new_page())
+        page.goto(f"{server['url']}/login")
+        page.fill("input[name=username]", credentials["username"])
+        page.fill("input[name=password]", credentials["password"])
+        page.click("button[type=submit]")
+        page.wait_for_url(f"{server['url']}/", timeout=10_000)
+        page.wait_for_load_state("networkidle")
+        return page
+
+    yield _sign_in
+    for ctx in contexts:
+        ctx.close()
+
+
+def _press(locator, context_kwargs):
+    locator.tap() if context_kwargs.get("has_touch") else locator.click()
+
+
+def _raise(page, text, kind="error"):
+    page.evaluate("([text, kind]) => showToast(text, kind)", [text, kind])
+    return _toast(page, text)
+
+
+def _toast(page, text):
+    """The toast with this text, once it is painted (G42)."""
+    toast = page.locator("#toast-container > div").filter(has_text=text)
+    expect(toast).to_be_visible()
+    return toast
+
+
+def _shoot(page, toast):
+    """A 2x2 px screenshot inside the toast's left padding, clear of its text."""
+    box = toast.bounding_box()
+    return page.screenshot(clip={
+        "x": box["x"] + 6, "y": box["y"] + box["height"] / 2, "width": 2, "height": 2})
+
+
+def _colours(page, *shots):
+    """Each screenshot's [r, g, b], decoded by a blank page's canvas: no image
+    library is in the requirements."""
+    blank = attach_page_guard(page.context.new_page())
+    colours = [blank.evaluate(_DECODE, base64.b64encode(png).decode()) for png in shots]
+    assert_page_clean(blank)
+    blank.close()
+    return colours
+
+
+def _container_open(page):
+    return page.evaluate("() => document.getElementById('toast-container').matches(':popover-open')")
+
+
+def _open_launcher(page, context_kwargs):
+    _press(page.locator("#page-launcher-trigger"), context_kwargs)
+    expect(page.locator("#page-launcher")).to_be_visible()
+    expect(page.locator("#page-launcher-query")).to_be_focused()
+    return page.locator("#page-launcher")
+
+
+def _open_update_dialog(page, server, context_kwargs):
+    """Start a read of one seeded item, then open its Update dialog on Home."""
+    item = insert_item(server["data_dir"], title="Toast Layer Book",
+                       reading_status="want_to_read", page_count=200)
+    page.goto(f"{server['url']}/item/{item}")
+    expect(page.locator(".htmx-added")).to_have_count(0)
+    reading = page.locator(
+        f"#reading-status-section button[hx-vals='{json.dumps({'status': 'reading'}, separators=(',', ':'))}']")
+    with page.expect_response(
+        lambda r: "/reading-status" in r.url and r.request.method == "POST"
+    ) as resp:
+        _press(reading, context_kwargs)
+    assert resp.value.status == 200
+    page.goto(f"{server['url']}/")
+    page.wait_for_load_state("networkidle")
+    _press(page.get_by_test_id("home-progress-update"), context_kwargs)
+    dialog = page.get_by_test_id("journal-update-dialog")
+    expect(dialog).to_be_visible()
+    return dialog
+
+
+@_BOTH
+def test_a_lost_save_is_told_over_the_update_dialog(
+        server_factory, browser, sign_in, context_kwargs):
+    server = server_factory()
+    page = sign_in(server, _run_setup_wizard(browser, server["url"]), context_kwargs)
+    dialog = _open_update_dialog(page, server, context_kwargs)
+    note = page.get_by_test_id("journal-update-body")
+    number = page.get_by_test_id("journal-update-progress")
+    note.fill("a draft worth keeping")
+    page.route("**/api/journal/entries", lambda route: route.abort("failed"))
+
+    # Focus is not checked on this path: the busy state disables the pressed
+    # Save button, which drops focus to <body> with or without a toast.
+    with page.expect_event("requestfailed", predicate=lambda r: r.method == "POST"):
+        _press(page.get_by_test_id("journal-update-save"), context_kwargs)
+    first = _toast(page, _LOST)
+    by_button = _shoot(page, first)
+    expect(dialog).to_be_visible()
+    expect(note).to_have_value("a draft worth keeping")
+
+    # A second lost reply inside the first toast's life raises no toast.
+    expect(first).to_have_count(0)
+    number.fill("40")
+    with page.expect_event("requestfailed", predicate=lambda r: r.method == "POST"):
+        number.press("Enter")
+    by_enter = _shoot(page, _toast(page, _LOST))
+    expect(number).to_be_focused()
+    expect(dialog).to_be_visible()
+
+    assert _colours(page, by_button, by_enter) == [_ERROR, _ERROR]
+    assert_page_clean(page)
+
+
+@_BOTH
+def test_a_toast_over_the_page_launcher_leaves_focus_and_escape_alone(
+        live_server, setup_admin, sign_in, context_kwargs):
+    page = sign_in(live_server, setup_admin, context_kwargs)
+    dialog = _open_launcher(page, context_kwargs)
+    toast = _raise(page, "Over the launcher")
+    shot = _shoot(page, toast)
+    expect(page.locator("#page-launcher-query")).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(dialog).not_to_be_visible()
+    assert toast.is_visible(), "the toast went before Escape was pressed, or Escape closed it"
+    assert _colours(page, shot) == [_ERROR]
+    assert_page_clean(page)
+
+
+@_BOTH
+def test_a_second_toast_lifts_the_stack_over_a_dialog_opened_since_the_first(
+        live_server, setup_admin, sign_in, context_kwargs):
+    """The first message is one long unbroken title, which must wrap (G195).
+    The boxes are compared, not the document's scrollWidth: that misses an
+    overflow to the left, the side this stack grows to."""
+    page = sign_in(live_server, setup_admin, context_kwargs)
+    first = _raise(page, "Added: " + "W" * 50)
+    _open_launcher(page, context_kwargs)
+    second = _raise(page, "Raised over the dialog")
+    upper, lower = first.bounding_box(), second.bounding_box()
+    # Before the screenshots: one cannot be taken outside the viewport.
+    viewport = context_kwargs["viewport"]
+    for box in (upper, lower):
+        assert box["x"] >= 0 and box["x"] + box["width"] <= viewport["width"], box
+        assert box["y"] >= 0 and box["y"] + box["height"] <= viewport["height"], box
+    assert upper["y"] + upper["height"] <= lower["y"], (upper, lower)
+    assert _colours(page, _shoot(page, first), _shoot(page, second)) == [_ERROR, _ERROR]
+    assert_page_clean(page)
+
+
+def test_a_toast_raised_as_its_dialog_closes_is_still_shown(
+        server_factory, browser, sign_in):
+    server = server_factory()
+    page = sign_in(server, _run_setup_wizard(browser, server["url"]), _DESKTOP)
+    dialog = _open_update_dialog(page, server, _DESKTOP)
+    page.get_by_test_id("journal-update-progress").fill("40")
+    with page.expect_response(
+        lambda r: "/api/journal/entries" in r.url and r.request.method == "POST"
+    ) as resp:
+        page.get_by_test_id("journal-update-save").click()
+    assert resp.value.status == 200
+    expect(dialog).not_to_be_visible()
+    shot = _shoot(page, _toast(page, "Entry saved"))
+    assert _colours(page, shot) == [_SUCCESS]
+    assert_page_clean(page)
+
+
+def test_a_toast_is_painted_over_the_shortcuts_help(live_server, setup_admin, sign_in):
+    """The help is a fixed overlay with a higher z-index, not a <dialog>."""
+    page = sign_in(live_server, setup_admin, _DESKTOP)
+    page.locator("#shortcut-help-trigger").click()
+    expect(page.locator("#shortcut-modal")).to_be_visible()
+    shot = _shoot(page, _raise(page, "Over the help"))
+    assert _colours(page, shot) == [_ERROR]
+    assert_page_clean(page)
+
+
+def test_the_container_closes_with_its_last_toast_and_not_before(
+        live_server, setup_admin, sign_in):
+    page = sign_in(live_server, setup_admin, _DESKTOP)
+    first = _raise(page, "First of two")
+    page.wait_for_timeout(1000)
+    second = _raise(page, "Second of two")
+    expect(first).to_have_count(0)
+    assert _container_open(page) is True
+    assert second.is_visible()
+    expect(second).to_have_count(0)
+    assert _container_open(page) is False
+    assert_page_clean(page)
+
+
+def test_a_browser_without_popovers_still_shows_toasts(live_server, setup_admin, sign_in):
+    """Such a browser has no showPopover, ignores the attribute, and throws on
+    the selector. All three are imitated: with the attribute left on, this
+    browser would hide the container, which no real one does."""
+    page = sign_in(live_server, setup_admin, _DESKTOP)
+    page.evaluate("""() => {
+        delete HTMLElement.prototype.showPopover;
+        document.getElementById('toast-container').removeAttribute('popover');
+        const matches = Element.prototype.matches;
+        Element.prototype.matches = function (selector) {
+            if (String(selector).includes(':popover-open')) throw new SyntaxError(selector);
+            return matches.call(this, selector);
+        };
+    }""")
+    toast = _raise(page, "No popovers here")
+    shot = _shoot(page, toast)
+    expect(toast).to_have_count(0)
+    assert _colours(page, shot) == [_ERROR]
+    assert_page_clean(page)
+
+
+def test_a_click_goes_through_a_toast_to_the_control_under_it(
+        live_server, setup_admin, sign_in):
+    """On a phone a long toast covers the help button in the other corner."""
+    page = sign_in(live_server, setup_admin, _PHONE)
+    button = page.locator("#shortcut-help-trigger").bounding_box()
+    x, y = button["x"] + button["width"] / 2, button["y"] + button["height"] / 2
+    toast = _raise(page, "A long notice that fills the width of a phone. " * 3)
+    box = toast.bounding_box()
+    assert box["x"] <= x <= box["x"] + box["width"], (box, button)
+    assert box["y"] <= y <= box["y"] + box["height"], (box, button)
+    # The raw mouse: a locator's click would wait until the toast had gone.
+    page.mouse.click(x, y)
+    expect(page.locator("#shortcut-modal")).to_be_visible(timeout=1_000)
+    assert toast.is_visible(), "the toast went before the click, so nothing was under it"
+    assert page.locator("#toast-container").evaluate("e => getComputedStyle(e).pointerEvents") == "none"
+    assert_page_clean(page)
+
+
+def _overlap(a, b):
+    return a["x"] < b["x"] + b["width"] and b["x"] < a["x"] + a["width"] \
+        and a["y"] < b["y"] + b["height"] and b["y"] < a["y"] + a["height"]
+
+
+@_BOTH
+def test_a_toast_on_browse_clears_the_add_button_and_add_still_opens(
+        live_server, setup_admin, sign_in, context_kwargs):
+    # The hint is marked seen, so the one toast on the page is the one raised here.
+    page = sign_in(live_server, setup_admin, context_kwargs, _as_script(_HINT_SEEN))
+    page.goto(f"{live_server['url']}/browse")
+    add = page.get_by_test_id("browse-add")
+    expect(add).to_be_visible()
+    toast = _raise(page, _HINT, "info")
+    assert not _overlap(toast.bounding_box(), add.bounding_box()), (
+        toast.bounding_box(), add.bounding_box())
+    box = add.bounding_box()
+    # The raw mouse: a locator's click would wait until the toast had gone.
+    with page.expect_navigation(url="**/scan?mode=add"):
+        page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    assert_page_clean(page)
+
+
+def _hint_count(page):
+    return page.evaluate("() => window.__hintAppends")
+
+
+def _shortcuts_seen(page):
+    return page.evaluate("() => localStorage.getItem('shelf-shortcuts-seen')")
+
+
+def test_the_shortcut_hint_shows_once_on_a_desktop(live_server, setup_admin, sign_in):
+    page = sign_in(live_server, setup_admin, _DESKTOP, _as_script(_COUNT_HINT))
+    page.goto(f"{live_server['url']}/browse")
+    # The hint is raised 1.5 s after load. (wait_for_function is a CSP eval.)
+    page.wait_for_timeout(2500)
+    assert _hint_count(page) == 1
+    assert _shortcuts_seen(page) == "1"
+    page.goto(f"{live_server['url']}/browse")
+    expect(page.get_by_test_id("browse-add")).to_be_visible()
+    page.wait_for_timeout(2500)
+    assert _hint_count(page) == 0
+    assert_page_clean(page)
+
+
+def test_the_shortcut_hint_never_shows_on_a_touch_phone(live_server, setup_admin, sign_in):
+    page = sign_in(live_server, setup_admin, _PHONE, _as_script(_COUNT_HINT))
+    page.goto(f"{live_server['url']}/browse")
+    expect(page.get_by_test_id("browse-add")).to_be_visible()
+    page.wait_for_timeout(2500)
+    assert _hint_count(page) == 0
+    assert _shortcuts_seen(page) is None
+    # The recorder is alive: a hint raised by hand is counted.
+    _raise(page, _HINT, "info")
+    assert _hint_count(page) == 1
+    assert_page_clean(page)

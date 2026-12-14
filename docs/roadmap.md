@@ -105,11 +105,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.128.1](https://github.com/dgahagan/shelf/releases/tag/v0.128.1) | **A failed Audiobookshelf sync says so and tries again.** A sync that could read no library used to look like a success. Now it shows an error, and a scheduled one retries by itself. |
 | [0.128.0](https://github.com/dgahagan/shelf/releases/tag/v0.128.0) | **An Add button on Browse.** It opens Add Items from the corner of the page. The wrap-up's Period menu lists only months that hold something, a language appears once in the filter, and a CSV that cannot be read says so. |
 | [0.127.4](https://github.com/dgahagan/shelf/releases/tag/v0.127.4) | **Whole numbers on count charts.** A chart of books no longer shows 2.50 on its axis, and on a chart with up to twelve columns every column shows its number, so you can read them all on a phone. |
 | [0.127.3](https://github.com/dgahagan/shelf/releases/tag/v0.127.3) | **Untranslated phrases with a count read as correct English.** In Simplified Chinese a phrase not yet translated said "412 page"; it now says "412 pages" until a translator fills it in. |
 | [0.127.2](https://github.com/dgahagan/shelf/releases/tag/v0.127.2) | **Shelf says so when a change gets no reply.** A dropped connection now shows a message asking you to reload and check, and a second Move up or Move down on Up Next can no longer move a book two places. |
-| [0.127.1](https://github.com/dgahagan/shelf/releases/tag/v0.127.1) | **A CSV row that fails leaves nothing behind.** No restore, location, tag or copy from a failed row, and a corrected copy later in the file imports. A page count or year Shelf cannot read is listed, not erased. |
 ---
 
 ## Suggesting something

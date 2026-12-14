@@ -87,8 +87,11 @@ function browsePage() {
                     showToast(flash.message, flash.type);
                 }
             } catch (e) {}
-            // Show keyboard shortcut hint on first visit
-            if (!localStorage.getItem('shelf-shortcuts-seen')) {
+            // Show keyboard shortcut hint on first visit, to keyboards only. The
+            // flag is not written where the check fails, so a tablet that later
+            // gets a mouse still sees the hint once.
+            if (window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches
+                    && !localStorage.getItem('shelf-shortcuts-seen')) {
                 localStorage.setItem('shelf-shortcuts-seen', '1');
                 setTimeout(function() { showToast(t('Press ? for keyboard shortcuts'), 'info'); }, 1500);
             }

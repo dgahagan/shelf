@@ -6,6 +6,32 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.128.2] - 2026-12-13
+
+A notice that came up while a dialog was open was dimmed behind it. If a save
+in Home's **Update progress** got no reply, the warning was easy to miss, and
+saving again could add the same entry twice. Notices now show on top.
+
+### Changed
+
+- **A notice no longer blocks what is under it.** It is only text, so clicks and
+  taps go through it. On Browse, notices also sit above the **Add** button and
+  do not cover it.
+- **Browse no longer says "Press ? for keyboard shortcuts" on a phone.** The tip
+  shows once on a device with a mouse or trackpad.
+
+### Fixed
+
+- **A notice shows at full brightness over an open dialog.** This covers **Update
+  progress**, **Go to page**, the keyboard shortcuts and the help panels in
+  Settings. What you typed stays in the form.
+- **A long title with no spaces wraps in a notice.** On a phone it ran off the
+  left edge.
+
+If you have opened **Store** in a browser, notices in that browser can show at
+the top left, and block clicks there, for the first page or two after this
+upgrade. Load the page again to clear it.
+
 ## [0.128.1] - 2026-12-13
 
 A scheduled Audiobookshelf sync that could not read any library could still
@@ -8563,6 +8589,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.128.2]: https://github.com/dgahagan/shelf/releases/tag/v0.128.2
 [0.128.1]: https://github.com/dgahagan/shelf/releases/tag/v0.128.1
 [0.128.0]: https://github.com/dgahagan/shelf/releases/tag/v0.128.0
 [0.127.4]: https://github.com/dgahagan/shelf/releases/tag/v0.127.4

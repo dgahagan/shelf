@@ -8301,6 +8301,20 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Verify:** `python -m pytest tests/test_household_loops.py -k each_lenders_digest -q`
 - **Status:** documented.
 
+## G234 — When a test imitates a browser without popover support
+
+- **Rule:** delete `HTMLElement.prototype.showPopover`, remove the element's
+  `popover` attribute, **and** make `matches(':popover-open')` throw. All three.
+- **Why:** with only the method gone, this Chromium still knows the attribute
+  and hides the element. No real browser does that, so the test fails on correct
+  code. A browser that does not know popovers also throws on the selector, so
+  without the third step a `:popover-open` test outside the `showPopover` check
+  passes here and breaks there.
+- **Evidence:** `02532c86` (2026-12-13, plan `toast-behind-open-dialog` T1), and
+  its probe: method alone deleted, the toast stayed hidden.
+- **Verify:** `python -m pytest tests/e2e/test_toast_layer.py -m e2e -k without_popovers -q`
+- **Status:** documented.
+
 ## Graveyard
 
 Retired entries land here with a one-line reason (refactored away, lint
