@@ -318,8 +318,12 @@ def test_new_account_document_uses_an_independent_key_and_old_document_does_not_
 def test_storage_refusal_is_silent_and_keeps_native_input_working(sizing_server, browser, failure):
     with _page(browser, sizing_server) as page:
         if failure == "getter":
-            # After native page initialization; the finite model also covers a
-            # refused first getter without changing unrelated Browse storage.
+            # Native Browse must not have a first-visit shortcut-hint timer
+            # pending when this test refuses every localStorage getter.
+            page.evaluate("localStorage.setItem('shelf-shortcuts-seen', '1')")
+            page.reload()
+            # The finite model also covers a refused first getter without
+            # changing unrelated native Browse storage behaviour.
             page.evaluate("Object.defineProperty(window, 'localStorage', {get() {throw new DOMException('Synthetic refusal', 'SecurityError');}})")
         else:
             page.context.add_init_script("""(() => {
