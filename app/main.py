@@ -802,7 +802,9 @@ async def _hardcover_sync_pass() -> bool:
     each user with an effective token is checked against their own
     `hc_last_sync`, then synced in every household they belong to, any role.
     Each connection opens inside both scopes (G174), so the statuses land on
-    that user's rows. A user's stamp is written after one household succeeds.
+    that user's rows. A user's stamp is written after one household succeeds,
+    unless their Hardcover account changed during the pass: every household
+    then waits for the next poll, which reads the new token.
     """
     from app.services import hardcover as hc_svc
     from app.services import user_settings
@@ -839,6 +841,12 @@ async def _hardcover_sync_pass() -> bool:
                 if isinstance(result, dict) and result.get("error"):
                     logger.warning("Periodic Hardcover sync failed for user %d in household %d: %s",
                                    uid, hid, result["error"])
+                    if result.get("account_changed"):
+                        # `token` is the old account's. Going on would bind
+                        # it again, and a stamp would hold the new account
+                        # back for a whole interval.
+                        succeeded = 0
+                        break
                     continue
                 succeeded += 1
             except Exception:

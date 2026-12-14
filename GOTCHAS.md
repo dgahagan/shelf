@@ -8210,7 +8210,11 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   (`pages.item_detail`, `up_next.item_control`; `feat/reading-life-up-next`,
   diff review codex B2). When a plan adds a block to a page, check every page
   it lands on, not only the one the plan names.
-- **Verify:** `python -m pytest tests/test_stats_dashboard.py tests/test_up_next_routes.py -k OneSnapshot -q`
+- **A shared query helper cannot do it for its callers (2026-12-14):**
+  `browse_query.page` reads a count and rows, and its docstring claimed one
+  snapshot that nobody opened. Each caller opens it (`pages.browse`,
+  `/api/search`, `/api/v1/items`; `0d96a5de`), so a fourth caller must too.
+- **Verify:** `python -m pytest tests/test_stats_dashboard.py tests/test_up_next_routes.py tests/test_browse_query.py -k OneSnapshot -q`
 - **Status:** documented.
 
 ## G229 — When a page with a period picker gains a dated fact
@@ -8370,10 +8374,31 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   whatever has focus. htmx leaves `detail.successful` unset when a listener
   cancels the swap. And a control removed during its request gets
   `htmx:afterRequest` itself; `<body>` never hears it.
+- **To act after the busy release (2026-12-14):** listen for the kebab-case
+  `htmx:after-request` on `window`. htmx sends it only after
+  `htmx:afterRequest` has finished its whole journey, and the busy handler
+  enables the button on that first event. A refusal that answers 200 (G145)
+  counts as a success there, so its own form must place the focus
+  (`journalUpdate.refused`, `8b97950c`). Test with a target that was disabled:
+  a text field is never disabled, so it passes with the wrong event.
 - **Evidence:** `e72c5f01` (2026-12-14, plan `defect-sweep-2026-12d` T7);
   htmx 2.0.4. Reading focus after the disable turned three tests red.
 - **Verify:** `python -m pytest tests/e2e/test_busy_controls.py -q -m e2e -k "focus or barcode or keyboard"`
 - **Status:** documented; pinned for the busy handler, Scan and Shelf Fill.
+
+## G238 — When one timestamp covers several runs
+
+- **Rule:** decide which failures cancel the whole stamp, not only which one
+  skips its own run. Test a success followed by the failure, then poll again
+  and look at what was fetched.
+- **Why:** `_hardcover_sync_pass` stamps a reader once one library succeeds. A
+  later library that stopped because the account changed was logged correctly,
+  but the stamp still put the new account off for a day or a week. A test with
+  one library passes.
+- **Evidence:** `eaf4fa5a` (2026-12-14), diff review codex B1. The pass now stops
+  for that reader and writes no stamp.
+- **Verify:** `python -m pytest tests/test_household_loops.py -q -k account_change`
+- **Status:** documented; pinned for the Hardcover pass.
 
 ## Graveyard
 

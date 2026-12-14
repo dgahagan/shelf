@@ -6,6 +6,37 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.128.5] - 2026-12-14
+
+If you connected a different Hardcover account while an import or a sync was
+still running, Shelf could save the old account's reading status and ratings as
+yours. This release stops that, and fixes five smaller faults in Browse, the
+Home page, Cover Review and first-time setup.
+
+### Changed
+
+- **A Hardcover import stops when the account changes.** If Shelf starts to use
+  a different Hardcover account during an import, the import ends with a message
+  that asks you to start it again. Books already imported are kept. A scheduled
+  sync stops in the same way, and runs again a few minutes later with the new
+  account.
+
+### Fixed
+
+- **The language filter finds every book it counts.** A book whose language code
+  had a stray tab, line break or prefix was counted in the **Language** menu, but
+  did not show when you picked that language.
+- **Browse's count matches the books on the page.** If a book was added or
+  changed while the page loaded, the number and the list could disagree.
+- **Keyboard focus stays in the Update dialog on Home.** When an update was
+  refused, focus was lost. It now goes to the progress field if you typed
+  nothing, or to **Save** if you did.
+- **Cover Review says how long to wait.** When you go too fast, the notice now
+  says to wait up to a minute. Before, it said a few seconds, which was too
+  short.
+- **First-time setup keeps what you typed.** If setup refuses the form, your
+  username and display name stay. You type only the passwords again.
+
 ## [0.128.4] - 2026-12-14
 
 Searching Browse for `C++`, `C#` or anything with an `&` found the right books
@@ -8648,6 +8679,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.128.5]: https://github.com/dgahagan/shelf/releases/tag/v0.128.5
 [0.128.4]: https://github.com/dgahagan/shelf/releases/tag/v0.128.4
 [0.128.3]: https://github.com/dgahagan/shelf/releases/tag/v0.128.3
 [0.128.2]: https://github.com/dgahagan/shelf/releases/tag/v0.128.2

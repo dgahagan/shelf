@@ -71,6 +71,30 @@ async def test_the_periodic_pass_does_not_stamp_an_unreadable_library(admin_user
         assert not user_settings.get(check, admin_user["id"], "hc_last_sync")
 
 
+@pytest.mark.asyncio
+async def test_the_periodic_pass_does_not_stamp_a_sync_whose_binding_moved(
+        admin_user, db, monkeypatch, caplog):
+    from app.database import get_db
+    from app.main import _hardcover_sync_pass
+    from app.services import user_settings
+    from tests.conftest import _insert_item
+    from tests.test_background_jobs import _set_setting
+
+    uid = admin_user["id"]
+    _set_setting(db, "hc_sync_interval", "daily")
+    _set_setting(db, "hardcover_token", "tok")
+    _insert_item(db, title="HC 11", isbn=None, hardcover_book_id=11)
+    db.execute("COMMIT")
+    before = _library()
+    monkeypatch.setattr(hc, "get_user_id", AsyncMock(return_value=1))
+    monkeypatch.setattr(hc, "get_user_books", _books_then_rebind(uid, [_book(11, 101)]))
+    assert await _hardcover_sync_pass() is False
+    assert "Hardcover account changed during the sync" in caplog.text
+    with get_db() as check:
+        assert not user_settings.get(check, uid, "hc_last_sync")
+    assert _library() == before
+
+
 # --- the import stream -------------------------------------------------------
 
 def _drive_import(admin_client, admin_user, monkeypatch, books):
@@ -266,21 +290,22 @@ def test_ids_still_bound_raises_user_gone_for_a_deleted_reader(monkeypatch):
         hc.ids_still_bound(conn, me, 7)
 
 
-# --- the import stream binds first (#285) and stores ids only while bound (R2)
+# --- the import stream binds first (#285) and stops when the binding moves ---
 
 def _book(bid, ubid, title=None):
     return {"title": title or f"HC {bid}", "hardcover_book_id": bid,
             "hardcover_user_book_id": ubid, "reading_status": "read"}
 
 
-def _run_import(admin_client, monkeypatch, me_id, books):
+def _run_import(admin_client, monkeypatch, me_id, books, *, ends="done", overwrite=False):
     monkeypatch.setattr(hc, "get_user_id", AsyncMock(return_value=me_id))
     monkeypatch.setattr(hc, "get_user_books",
                         books if callable(books) else AsyncMock(return_value=books))
     monkeypatch.setattr("app.routers.hardcover._download_cover_with_fallback",
                         AsyncMock(return_value=None))
-    events = _events(admin_client.get("/api/hardcover/import/stream"))
-    assert events[-1]["type"] == "done", events
+    events = _events(admin_client.get("/api/hardcover/import/stream",
+                                      params={"overwrite": "true"} if overwrite else None))
+    assert events[-1]["type"] == ends, events
     return events
 
 
@@ -317,46 +342,171 @@ def test_an_import_under_a_new_account_leaves_no_old_account_id(admin_client, ad
     assert _binding(uid) == "2"
 
 
-def test_an_import_whose_binding_moves_mid_run_stores_no_user_book_id(
-        admin_client, admin_user, monkeypatch):
+ACCOUNT_CHANGED = {"type": "error", "message": (
+    "Your Hardcover account changed during the import. "
+    "The books already imported are kept. Start the import again.")}
+
+
+def _books_then_rebind(user_id, books):
+    """A `get_user_books` during which another run binds another account. It
+    runs on the client's thread, so `_rebind` opens its own connection (G223)."""
+    async def fetch(token, hc_id, status_ids=None, client=None):
+        _rebind(user_id, 99)()
+        return books
+    return fetch
+
+
+def _library():
+    """Every row an import or a sync can write, every column."""
     from app.database import get_db
-    from app.services import user_settings
+    with get_db() as conn:
+        return {t: [tuple(r) for r in conn.execute(f"SELECT * FROM {t} ORDER BY rowid")]
+                for t in ("items", "user_item_state", "user_reads", "list_items", "item_copies")}
+
+
+def _assert_stopped(events):
+    """One `error` event, the last, with the message; no `done`, and no book
+    counted as an error of its own."""
+    assert events[-1] == ACCOUNT_CHANGED, events
+    assert [e["type"] for e in events].count("error") == 1
+    assert all(e["type"] != "done" for e in events)
+    assert not [e for e in events if str(e.get("status", "")).startswith("error")], events
+
+
+def test_an_import_whose_binding_moves_mid_run_stores_no_item(
+        admin_client, admin_user, monkeypatch):
     uid = admin_user["id"]
     _with_token(uid)
-
-    async def books_then_rebind(token, user_id, status_ids=None, client=None):
-        # Another run, under another account, binds while this one is reading.
-        with get_db() as db:
-            user_settings.put(db, uid, "hardcover_account_id", "99")
-        return [_book(11, 101), _book(12, 102)]
-
-    _run_import(admin_client, monkeypatch, 1, books_then_rebind)
-    # The work-level id is account-free and stored; the user-book id is not.
-    assert _ids_by_title(uid) == {"HC 11": (11, None), "HC 12": (12, None)}
+    events = _run_import(admin_client, monkeypatch, 1,
+                         _books_then_rebind(uid, [_book(11, 101), _book(12, 102)]), ends="error")
+    _assert_stopped(events)
+    assert _ids_by_title(uid) == {}
 
 
-def test_an_import_onto_an_existing_item_after_the_binding_moved_keeps_no_id(
+def test_an_import_onto_an_existing_item_after_the_binding_moved_changes_nothing(
         admin_client, admin_user, monkeypatch):
-    """The update arm of the R2 guard, beside the insert arm above."""
+    """The update arm of the guard, beside the insert arm above."""
     from app.database import get_db
-    from app.services import user_settings
+    from tests.conftest import _insert_item, personal_state
+    uid = admin_user["id"]
+    _with_token(uid)
+    with get_db() as db:
+        existing = _insert_item(db, title="HC 11", isbn=None, hardcover_book_id=11,
+                                reading_status="reading", date_started="2024-05-01")
+        before = personal_state(db, existing, uid)
+    library = _library()
+
+    events = _run_import(admin_client, monkeypatch, 1,
+                         _books_then_rebind(uid, [_book(11, 101, title="HC 11")]), ends="error")
+    _assert_stopped(events)
+    with get_db() as conn:
+        assert personal_state(conn, existing, uid) == before
+    assert _library() == library
+
+
+@pytest.mark.parametrize("overwrite", [False, True], ids=["fill", "overwrite"])
+@pytest.mark.parametrize("existing", [False, True], ids=["new", "existing"])
+@pytest.mark.parametrize("status", ["want_to_read", "read"])
+def test_an_import_after_the_binding_moved_writes_nothing_for_the_book(
+        admin_client, admin_user, monkeypatch, overwrite, existing, status):
+    """No `owned`, no wishlist membership, no status, rating, read or id. The
+    second half runs the same book under a binding that holds, so a book that
+    had nothing to write could not pass."""
+    from app.database import get_db
+    from tests.conftest import _insert_item
+    uid = admin_user["id"]
+    _with_token(uid)
+    if existing:
+        with get_db() as db:
+            _insert_item(db, title="HC 11", isbn=None, hardcover_book_id=11)
+    book = {**_book(11, 101), "reading_status": status, "rating": 4.0, "publisher": "Ace",
+            "reads": [{"id": 1, "started_at": "2024-05-01", "finished_at": "2024-06-02",
+                       "precision": None}] if status == "read" else []}
+    before = _library()
+    events = _run_import(admin_client, monkeypatch, 1, _books_then_rebind(uid, [book]),
+                         ends="error", overwrite=overwrite)
+    _assert_stopped(events)
+    assert _library() == before
+
+    events = _run_import(admin_client, monkeypatch, 1, [book], overwrite=overwrite)
+    assert events[-1]["updated" if existing else "added"] == 1, events
+    assert _ids_by_title(uid) == {"HC 11": (11, 101)}
+    after = _library()
+    assert after["user_item_state"] != before["user_item_state"]
+    assert bool(after["list_items"]) == (status == "want_to_read" and not existing)
+
+
+def test_a_binding_that_moves_between_two_books_keeps_the_first_and_stops(
+        admin_client, admin_user, monkeypatch):
+    """*Mutation:* without the loop's `AccountChanged` arm, the broad `except`
+    counts each remaining book as an error and the run goes on to `done`."""
+    from app.routers import hardcover as hc_router
+    uid = admin_user["id"]
+    _with_token(uid)
+    real, tried = hc_router._import_single_book_metadata, []
+
+    def import_then_rebind(book, *args, **kwargs):
+        tried.append(book["title"])
+        out = real(book, *args, **kwargs)
+        if len(tried) == 1:
+            _rebind(uid, 99)()
+        return out
+
+    monkeypatch.setattr(hc_router, "_import_single_book_metadata", import_then_rebind)
+    events = _run_import(admin_client, monkeypatch, 1,
+                         [_book(11, 101), _book(12, 102), _book(13, 103)], ends="error")
+    _assert_stopped(events)
+    assert tried == ["HC 11", "HC 12"]
+    assert _ids_by_title(uid) == {"HC 11": (11, 101)}
+    # The first book did queue a cover; the stopped run fetches none.
+    hc_router._download_cover_with_fallback.assert_not_awaited()
+
+
+@pytest.mark.parametrize("when", ["before_the_check", "after_the_check"])
+def test_a_reader_deleted_as_the_binding_moves_ends_the_session(
+        admin_client, admin_user, monkeypatch, when):
+    """A deleted reader is `session_ended`, never the account message, on
+    either side of the check."""
+    from app.routers import hardcover as hc_router
+    uid = admin_user["id"]
+    _with_token(uid)
+    real, outcomes = hc_router._import_single_book_metadata, []
+
+    def import_and_delete(*args, **kwargs):
+        if when == "before_the_check":
+            _delete_user(uid)
+        try:
+            return real(*args, **kwargs)
+        except Exception as e:
+            outcomes.append(type(e).__name__)
+            if when == "after_the_check":
+                _delete_user(uid)
+            raise
+
+    monkeypatch.setattr(hc_router, "_import_single_book_metadata", import_and_delete)
+    events = _run_import(admin_client, monkeypatch, 1,
+                         _books_then_rebind(uid, [_book(11, 101)]), ends="session_ended")
+    assert outcomes == ["UserGone" if when == "before_the_check" else "AccountChanged"]
+    assert [e for e in events if e["type"] in ("error", "done")] == []
+    assert _library()["items"] == []
+
+
+def test_a_book_whose_twin_is_in_trash_also_ends_an_unbound_run(
+        admin_client, admin_user, monkeypatch):
+    """*Mutation:* asking below the trash arm reports `in_trash` and the run
+    goes on to `done`."""
+    from app.database import get_db
+    from app.services import item_write
     from tests.conftest import _insert_item
     uid = admin_user["id"]
     _with_token(uid)
     with get_db() as db:
-        existing = _insert_item(db, title="HC 11", isbn=None, hardcover_book_id=11)
-
-    async def books_then_rebind(token, user_id, status_ids=None, client=None):
-        with get_db() as db:
-            user_settings.put(db, uid, "hardcover_account_id", "99")
-        return [_book(11, 101, title="HC 11")]
-
-    events = _run_import(admin_client, monkeypatch, 1, books_then_rebind)
-    assert events[-1]["updated"] == 1 and events[-1]["added"] == 0, events
-    assert _ids_by_title(uid) == {"HC 11": (11, None)}
-    from tests.conftest import personal_state
-    with get_db() as conn:
-        assert personal_state(conn, existing, uid)["hardcover_user_book_id"] is None
+        item_write.trash_item(db, _insert_item(db, title="HC 11", isbn=None, hardcover_book_id=11))
+    before = _library()
+    events = _run_import(admin_client, monkeypatch, 1,
+                         _books_then_rebind(uid, [_book(11, 101)]), ends="error")
+    _assert_stopped(events)
+    assert _library() == before
 
 
 # --- the portable archive carries no Hardcover link (#285, codex-R1) ---------

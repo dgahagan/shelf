@@ -131,3 +131,56 @@ def test_read_values_caps_the_search_string():
 
     values = browse_query.read_values(QueryParams({"q": "x" * 500}))
     assert len(values["q"]) == browse_query.MAX_QUERY_LENGTH == 200
+
+
+class TestOneSnapshot:
+    """The count and the rows of one Browse reply describe one moment (G228)."""
+
+    @pytest.fixture
+    def rival(self, db, monkeypatch):
+        """Adds a second matching book between the count and the rows."""
+        from app.database import get_db
+        from app.services import browse_query, item_write
+
+        _insert_item(db, "Snapshot One", isbn="9780000000301")
+        db.commit()
+        real = browse_query._row_select
+        calls = []
+
+        def add_then_select():
+            if not calls:
+                with get_db() as writer:
+                    item_write.insert_item(
+                        writer, {"title": "Snapshot Two",
+                                 "media_type": "book", "source": "test"})
+            calls.append(1)
+            return real()
+
+        monkeypatch.setattr(browse_query, "_row_select", add_then_select)
+        return calls
+
+    @staticmethod
+    def _html_agrees(html, expected):
+        total = int(re.search(r'id="collection-count"[^>]*>\((\d+)\)', html).group(1))
+        assert total == len(_ids_in_html(html)) == expected
+
+    def test_browse_page(self, viewer_client, rival):
+        self._html_agrees(viewer_client.get("/browse?q=Snapshot").text, 1)
+        assert rival
+        self._html_agrees(viewer_client.get("/browse?q=Snapshot").text, 2)
+
+    def test_api_search(self, viewer_client, rival):
+        self._html_agrees(viewer_client.get("/api/search?q=Snapshot").text, 1)
+        assert rival
+        self._html_agrees(viewer_client.get("/api/search?q=Snapshot").text, 2)
+
+    def test_api_v1_items(self, client, viewer_user, db, rival):
+        from tests.test_api_v1_items import _bearer
+
+        headers = _bearer(db, viewer_user)
+        client.cookies.clear()
+        body = client.get("/api/v1/items?q=Snapshot", headers=headers).json()
+        assert body["total"] == len(body["items"]) == 1
+        assert rival
+        body = client.get("/api/v1/items?q=Snapshot", headers=headers).json()
+        assert body["total"] == len(body["items"]) == 2

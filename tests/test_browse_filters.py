@@ -106,7 +106,8 @@ class TestBuildWhere:
     def test_language_condition_takes_the_key_itself(self):
         # A caller that skips values_from gets the same rows.
         assert bf.build_where({"language": "gle"}) == bf.build_where({"language": "ga"})
-        assert bf.build_where({"language": "Klingon"}) == ("WHERE i.language = ?", ["Klingon"])
+        assert bf.build_where({"language": "gle"}) == ("WHERE book_lang_key(i.language) = ?", ["ga"])
+        assert bf.build_where({"language": "Klingon"}) == ("WHERE book_lang_key(i.language) = ?", ["Klingon"])
 
     def test_exclude_drops_exactly_one_condition(self):
         values = {"q": "dune", "location_filter": "3", "owned": "1"}

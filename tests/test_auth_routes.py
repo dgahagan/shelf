@@ -1,5 +1,7 @@
 """Tests for app.routers.auth_routes — login, setup wizard, user management."""
 
+from html.parser import HTMLParser
+
 import pytest
 
 
@@ -198,6 +200,88 @@ class TestSetupProfile:
             client.post("/setup", data={**self._ACCOUNT, "profile": "standard"})
         assert get_user_count() == 0
         assert self._rows() == {}
+
+
+class SetupForm(HTMLParser):
+    """The fields a browser would post from the rendered setup page."""
+
+    def __init__(self, html):
+        super().__init__()
+        self.fields = {}
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag != "input" or (a.get("type") == "radio" and "checked" not in a):
+            return
+        self.fields[a["name"]] = a.get("value") or ""
+
+
+class TestSetupKeepsTheNames:
+    """Every refusal gives the username and display name back, never a password."""
+
+    NAME = 'Al "Q" <b>'
+    DISPLAY = 'D & "E"'
+    PASSWORD = "zqfirst-8841"
+    OTHER = "zqsecond-5520"
+
+    # (what makes the request fail, the refusal it must reach)
+    ERRORS = {
+        "short password": ({"password": "zqfst", "password_confirm": OTHER}, "Password must be at least 8 characters"),
+        "mismatch": ({"password_confirm": OTHER}, "Passwords do not match"),
+        "short username": ({"username": '"'}, "Username must be at least 2 characters"),
+        "unknown profile": ({"profile": "nope"}, "Choose how much of Shelf to start with"),
+        "long library name": ({"library_name": "x" * 101}, "A library name is 1 to 100 characters."),
+    }
+
+    @pytest.fixture(autouse=True)
+    def _english(self, monkeypatch):
+        monkeypatch.setenv("SHELF_I18N", "off")  # G166
+
+    def _refused(self, client, case, **extra):
+        """Post the failing form; return (what was sent, the refusal page)."""
+        from app.auth import get_user_count
+        broken, error = self.ERRORS[case]
+        sent = {"username": self.NAME, "display_name": self.DISPLAY, "password": self.PASSWORD,
+                "password_confirm": self.PASSWORD, **broken, **extra}
+        resp = client.post("/setup", data=sent, follow_redirects=False)
+        assert resp.status_code == 200
+        # The page also holds hints that share words with the errors, so read
+        # the error box alone.
+        box = resp.text.split("border-shelf-error/30", 1)[1]
+        assert box.split(">", 1)[1].split("</div>", 1)[0].strip() == error
+        assert get_user_count() == 0
+        return sent, resp.text
+
+    @pytest.mark.parametrize("case", ERRORS)
+    def test_both_names_come_back_escaped_and_no_password(self, client, case):
+        sent, html = self._refused(client, case)
+        assert sent["password"] not in html
+        assert sent["password_confirm"] not in html
+        assert "<b>" not in html
+        fields = SetupForm(html).fields
+        assert fields["username"] == sent["username"]
+        assert fields["display_name"] == self.DISPLAY
+        assert fields["password"] == fields["password_confirm"] == ""
+
+    @pytest.mark.parametrize("case", ERRORS)
+    def test_a_blank_display_name_comes_back_blank(self, client, case):
+        sent, html = self._refused(client, case, display_name="")
+        fields = SetupForm(html).fields
+        assert fields["username"] == sent["username"]
+        assert fields["display_name"] == ""
+
+    def test_the_refused_form_posts_back_with_new_passwords(self, client):
+        """G36: post what the form rendered, plus the two passwords."""
+        from app.database import get_db
+        _, html = self._refused(client, "mismatch")
+        resp = client.post("/setup", data={
+            **SetupForm(html).fields, "password": self.PASSWORD, "password_confirm": self.PASSWORD,
+        }, follow_redirects=False)
+        assert resp.status_code == 303
+        with get_db() as db:
+            users = [tuple(r) for r in db.execute("SELECT username, display_name FROM users")]
+        assert users == [(self.NAME, self.DISPLAY)]
 
 
 # --- Login ---

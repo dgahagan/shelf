@@ -23,17 +23,17 @@ msgstr ""
 msgid "Title"
 msgstr "Titel"
 
-#: app/browse_columns.py:63 app/browse_filters.py:359 app/config.py:193
+#: app/browse_columns.py:63 app/browse_filters.py:357 app/config.py:193
 #: app/templates/valuation_report.html:80
 msgid "Author"
 msgstr "Autor"
 
-#: app/browse_columns.py:64 app/browse_filters.py:345
+#: app/browse_columns.py:64 app/browse_filters.py:343
 #: app/templates/valuation_report.html:82
 msgid "Type"
 msgstr "Typ"
 
-#: app/browse_columns.py:65 app/browse_filters.py:349
+#: app/browse_columns.py:65 app/browse_filters.py:347
 #: app/templates/fragments/item_copy_edit.html:37
 #: app/templates/fragments/labels_scope.html:12
 #: app/templates/fragments/manual_add_form.html:160
@@ -42,12 +42,12 @@ msgstr "Typ"
 msgid "Location"
 msgstr "Ort"
 
-#: app/browse_columns.py:66 app/browse_filters.py:351
+#: app/browse_columns.py:66 app/browse_filters.py:349
 #: app/templates/item_detail.html:256 app/templates/item_edit.html:151
 msgid "Status"
 msgstr "Status"
 
-#: app/browse_columns.py:67 app/browse_filters.py:352
+#: app/browse_columns.py:67 app/browse_filters.py:350
 msgid "Rating"
 msgstr ""
 
@@ -82,7 +82,7 @@ msgstr "Jahr"
 msgid "Pages"
 msgstr "Seiten"
 
-#: app/browse_columns.py:73 app/browse_filters.py:360
+#: app/browse_columns.py:73 app/browse_filters.py:358
 #: app/templates/account.html:32 app/templates/browse.html:80
 #: app/templates/item_edit.html:136
 msgid "Language"
@@ -112,38 +112,38 @@ msgstr "Schlagwörter"
 msgid "Choose distinct known media types, without combining single and multiple type filters."
 msgstr ""
 
-#: app/browse_filters.py:344 app/templates/browse.html:430
+#: app/browse_filters.py:342 app/templates/browse.html:430
 #: app/templates/fragments/periodical_scan_result.html:29
 #: app/templates/logs.html:32 app/templates/series.html:25
 msgid "Search"
 msgstr "Suche"
 
-#: app/browse_filters.py:346
+#: app/browse_filters.py:344
 msgid "Types"
 msgstr ""
 
-#: app/browse_filters.py:347 app/templates/fragments/item_copy_edit.html:67
+#: app/browse_filters.py:345 app/templates/fragments/item_copy_edit.html:67
 msgid "Source"
 msgstr "Quelle"
 
-#: app/browse_filters.py:348
+#: app/browse_filters.py:346
 #: app/templates/fragments/romm_platform_filter.html:3
 msgid "RomM platform"
 msgstr ""
 
-#: app/browse_filters.py:350
+#: app/browse_filters.py:348
 msgid "Sort"
 msgstr "Sortierung"
 
-#: app/browse_filters.py:355 app/templates/browse.html:98
+#: app/browse_filters.py:353 app/templates/browse.html:98
 msgid "Tag"
 msgstr "Schlagwort"
 
-#: app/browse_filters.py:362
+#: app/browse_filters.py:360
 msgid "Players"
 msgstr "Spieler"
 
-#: app/browse_filters.py:363
+#: app/browse_filters.py:361
 msgid "Play time"
 msgstr "Spieldauer"
 
@@ -782,10 +782,10 @@ msgstr "%(profile)s trotzdem anwenden?"
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s ist in diesem Shelf ausgeschaltet."
 
-#: app/main.py:1298 app/routers/cover_review.py:277
+#: app/main.py:1306 app/routers/cover_review.py:277
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/items.py:905
-#: app/routers/items.py:1269 app/routers/items.py:1391
+#: app/routers/items.py:1271 app/routers/items.py:1393
 #: app/routers/items_covers.py:181 app/routers/items_covers.py:220
 #: app/routers/items_covers.py:249 app/routers/items_covers.py:287
 #: app/routers/items_covers.py:319 app/routers/items_covers.py:368
@@ -926,7 +926,7 @@ msgstr ""
 msgid "No change — your saved token is kept"
 msgstr ""
 
-#: app/routers/account.py:140 app/routers/hardcover.py:51
+#: app/routers/account.py:140 app/routers/hardcover.py:55
 msgid "No token provided"
 msgstr ""
 
@@ -1012,114 +1012,114 @@ msgstr "Zu viele Versuche – in %(n)s s erneut versuchen"
 msgid "Invalid username or password"
 msgstr "Benutzername oder Passwort ist falsch"
 
-#: app/routers/auth_routes.py:205 app/routers/auth_routes.py:286
-#: app/routers/auth_routes.py:375 app/templates/join.html:63
+#: app/routers/auth_routes.py:211 app/routers/auth_routes.py:297
+#: app/routers/auth_routes.py:386 app/templates/join.html:63
 msgid "Password must be at least 8 characters"
 msgstr "Das Passwort muss mindestens 8 Zeichen haben"
 
-#: app/routers/auth_routes.py:207 app/templates/account.html:75
+#: app/routers/auth_routes.py:214 app/templates/account.html:75
 #: app/templates/join.html:64 app/templates/join.html:101
 #: app/templates/setup.html:55
 msgid "Passwords do not match"
 msgstr "Die Passwörter stimmen nicht überein"
 
-#: app/routers/auth_routes.py:209 app/routers/auth_routes.py:288
+#: app/routers/auth_routes.py:217 app/routers/auth_routes.py:299
 #: app/templates/join.html:62
 msgid "Username must be at least 2 characters"
 msgstr "Der Benutzername muss mindestens 2 Zeichen haben"
 
-#: app/routers/auth_routes.py:211
+#: app/routers/auth_routes.py:220
 msgid "Choose how much of Shelf to start with"
 msgstr "Wähle, mit welchem Umfang du Shelf startest"
 
-#: app/routers/auth_routes.py:213 app/routers/libraries.py:101
+#: app/routers/auth_routes.py:223 app/routers/libraries.py:101
 #, python-format
 msgid "A library name is 1 to %(max)s characters."
 msgstr ""
 
-#: app/routers/auth_routes.py:284
+#: app/routers/auth_routes.py:295
 msgid "Invalid role"
 msgstr ""
 
-#: app/routers/auth_routes.py:299
+#: app/routers/auth_routes.py:310
 msgid "Library not found"
 msgstr ""
 
-#: app/routers/auth_routes.py:316 app/templates/join.html:65
+#: app/routers/auth_routes.py:327 app/templates/join.html:65
 msgid "Username already exists"
 msgstr ""
 
-#: app/routers/auth_routes.py:319
+#: app/routers/auth_routes.py:330
 #, python-format
 msgid "User '%(name)s' created"
 msgstr ""
 
-#: app/routers/auth_routes.py:337 app/routers/auth_routes.py:381
-#: app/routers/auth_routes.py:489
+#: app/routers/auth_routes.py:348 app/routers/auth_routes.py:392
+#: app/routers/auth_routes.py:500
 msgid "User not found"
 msgstr ""
 
-#: app/routers/auth_routes.py:339
+#: app/routers/auth_routes.py:350
 msgid "Cannot demote the last admin"
 msgstr ""
 
-#: app/routers/auth_routes.py:350
+#: app/routers/auth_routes.py:361
 msgid "No change"
 msgstr ""
 
-#: app/routers/auth_routes.py:354 app/routers/auth_routes.py:361
+#: app/routers/auth_routes.py:365 app/routers/auth_routes.py:372
 msgid "Updated — user's sessions have been invalidated"
 msgstr ""
 
-#: app/routers/auth_routes.py:388
+#: app/routers/auth_routes.py:399
 msgid "Password updated — user's sessions have been invalidated"
 msgstr ""
 
-#: app/routers/auth_routes.py:401
+#: app/routers/auth_routes.py:412
 msgid "New password must be at least 8 characters"
 msgstr "Das neue Passwort muss mindestens 8 Zeichen haben"
 
-#: app/routers/auth_routes.py:407 app/routers/auth_routes.py:422
+#: app/routers/auth_routes.py:418 app/routers/auth_routes.py:433
 msgid "Current password is incorrect"
 msgstr "Das aktuelle Passwort ist falsch"
 
-#: app/routers/auth_routes.py:428
+#: app/routers/auth_routes.py:439
 msgid "Password changed"
 msgstr "Passwort geändert"
 
-#: app/routers/auth_routes.py:443
+#: app/routers/auth_routes.py:454
 msgid "Display name cannot be empty"
 msgstr "Der Anzeigename darf nicht leer sein"
 
-#: app/routers/auth_routes.py:454
+#: app/routers/auth_routes.py:465
 msgid "Display name updated"
 msgstr "Anzeigename gespeichert"
 
-#: app/routers/auth_routes.py:467
+#: app/routers/auth_routes.py:478
 msgid "Unknown language"
 msgstr "Unbekannte Sprache"
 
-#: app/routers/auth_routes.py:480
+#: app/routers/auth_routes.py:491
 msgid "Cannot delete your own account"
 msgstr ""
 
-#: app/routers/auth_routes.py:491
+#: app/routers/auth_routes.py:502
 msgid "Cannot delete the last admin"
 msgstr ""
 
-#: app/routers/auth_routes.py:494
+#: app/routers/auth_routes.py:505
 #, python-format
 msgid "Cannot delete the last owner of the library “%(name)s”"
 msgstr ""
 
-#: app/routers/auth_routes.py:497
+#: app/routers/auth_routes.py:508
 msgid "User deleted"
 msgstr ""
 
 #: app/routers/borrow_requests.py:83 app/routers/checkouts.py:202
-#: app/routers/cover_review_actions.py:54 app/routers/hardcover.py:271
+#: app/routers/cover_review_actions.py:54 app/routers/hardcover.py:275
 #: app/routers/item_copies.py:176 app/routers/item_copies.py:233
-#: app/routers/items.py:1447 app/routers/items_catalog.py:631
+#: app/routers/items.py:1449 app/routers/items_catalog.py:631
 #: app/routers/items_scan_modes.py:105 app/routers/related_media.py:45
 #: app/routers/related_media.py:81 app/routers/related_media.py:104
 #: app/routers/related_media.py:121 app/routers/scan_copy.py:56
@@ -1159,55 +1159,59 @@ msgstr "Ausleihe wurde schon zurückgegeben"
 msgid "You can only release your own claim."
 msgstr ""
 
-#: app/routers/hardcover.py:97
+#: app/routers/hardcover.py:101
 msgid "Title required"
 msgstr "Titel erforderlich"
 
-#: app/routers/hardcover.py:206 app/templates/fragments/scan_result.html:257
+#: app/routers/hardcover.py:210 app/templates/fragments/scan_result.html:257
 msgid "Added to wishlist"
 msgstr "Zur Wunschliste hinzugefügt"
 
-#: app/routers/hardcover.py:208
+#: app/routers/hardcover.py:212
 msgid "Already in your library"
 msgstr "Schon in deiner Bibliothek"
 
-#: app/routers/hardcover.py:233 app/routers/sync.py:338
+#: app/routers/hardcover.py:237 app/routers/sync.py:338
 msgid "Invalid sync interval"
 msgstr ""
 
-#: app/routers/hardcover.py:252 app/routers/hardcover.py:325
-#: app/routers/hardcover.py:455
+#: app/routers/hardcover.py:256 app/routers/hardcover.py:329
+#: app/routers/hardcover.py:459
 #: app/templates/fragments/settings/hardcover_connect.html:10
 msgid "Connect your Hardcover account"
 msgstr ""
 
-#: app/routers/hardcover.py:259 app/routers/hardcover.py:350
-#: app/routers/hardcover.py:491
+#: app/routers/hardcover.py:263 app/routers/hardcover.py:354
+#: app/routers/hardcover.py:495
 msgid "Could not get Hardcover user ID"
 msgstr ""
 
-#: app/routers/hardcover.py:294
+#: app/routers/hardcover.py:298
 msgid "Status and rating synced, but Hardcover did not take the finish date. Push again to retry."
 msgstr ""
 
-#: app/routers/hardcover.py:357 app/routers/hardcover.py:506
+#: app/routers/hardcover.py:361 app/routers/hardcover.py:510
 msgid "Could not read your Hardcover library"
 msgstr ""
 
-#: app/routers/hardcover.py:375
+#: app/routers/hardcover.py:379
 msgid "Your Hardcover account changed during the export — start it again"
 msgstr ""
 
-#: app/routers/hardcover.py:430
+#: app/routers/hardcover.py:434
 msgid "Export failed — check server logs"
 msgstr ""
 
-#: app/routers/hardcover.py:472
+#: app/routers/hardcover.py:476
 #: app/templates/fragments/hardcover_import.html:33
 msgid "Choose at least one status to import."
 msgstr ""
 
-#: app/routers/hardcover.py:571
+#: app/routers/hardcover.py:544
+msgid "Your Hardcover account changed during the import. The books already imported are kept. Start the import again."
+msgstr ""
+
+#: app/routers/hardcover.py:583
 msgid "Import failed — check server logs"
 msgstr ""
 
@@ -1321,58 +1325,58 @@ msgstr "Ein Titel ist nötig"
 msgid "Invalid publish year"
 msgstr "Ungültiges Erscheinungsjahr"
 
-#: app/routers/items.py:991
+#: app/routers/items.py:993
 msgid "No items or updates specified"
 msgstr "Keine Einträge oder Änderungen angegeben"
 
-#: app/routers/items.py:996 app/routers/items.py:1065 app/routers/items.py:1093
+#: app/routers/items.py:998 app/routers/items.py:1067 app/routers/items.py:1095
 #: app/routers/tags.py:72 app/routers/tags.py:77
 msgid "Invalid item IDs"
 msgstr "Ungültige Eintrags-IDs"
 
-#: app/routers/items.py:1001
+#: app/routers/items.py:1003
 msgid "No valid fields to update"
 msgstr "Keine gültigen Felder zum Ändern"
 
-#: app/routers/items.py:1007
+#: app/routers/items.py:1009
 msgid "Series name cannot be empty"
 msgstr "Der Name der Reihe darf nicht leer sein"
 
-#: app/routers/items.py:1067 app/routers/tags.py:79
+#: app/routers/items.py:1069 app/routers/tags.py:79
 msgid "No items selected"
 msgstr "Keine Einträge ausgewählt"
 
-#: app/routers/items.py:1096
+#: app/routers/items.py:1098
 msgid "Specify keep_id and merge_ids"
 msgstr "keep_id und merge_ids angeben"
 
-#: app/routers/items.py:1103
+#: app/routers/items.py:1105
 msgid "Cannot merge an item into itself"
 msgstr "Ein Eintrag kann nicht mit sich selbst zusammengeführt werden"
 
-#: app/routers/items.py:1108
+#: app/routers/items.py:1110
 msgid "Primary item not found"
 msgstr "Haupteintrag nicht gefunden"
 
-#: app/routers/items.py:1124
+#: app/routers/items.py:1126
 #, python-format
 msgid "Cannot merge items that are both on loan: %(titles)s. Check one in first."
 msgstr "Einträge, die beide verliehen sind, können nicht zusammengeführt werden: %(titles)s. Nimm zuerst einen zurück."
 
-#: app/routers/items.py:1156
+#: app/routers/items.py:1158
 #, python-format
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "„%(title)s“ (#%(id)s) kann nicht zusammengeführt werden: %(reason)s"
 
-#: app/routers/items.py:1461
+#: app/routers/items.py:1463
 msgid "No synopsis found"
 msgstr ""
 
-#: app/routers/items.py:1517
+#: app/routers/items.py:1519
 msgid "Synopsis backfill failed — check server logs"
 msgstr ""
 
-#: app/routers/items.py:1580
+#: app/routers/items.py:1582
 msgid "Both Client ID and Client Secret are required"
 msgstr ""
 
@@ -1783,67 +1787,67 @@ msgstr ""
 msgid "Discogs did not return a concrete release"
 msgstr ""
 
-#: app/routers/pages.py:539
+#: app/routers/pages.py:541
 msgctxt "month abbreviation"
 msgid "Jan"
 msgstr ""
 
-#: app/routers/pages.py:540
+#: app/routers/pages.py:542
 msgctxt "month abbreviation"
 msgid "Feb"
 msgstr ""
 
-#: app/routers/pages.py:541
+#: app/routers/pages.py:543
 msgctxt "month abbreviation"
 msgid "Mar"
 msgstr ""
 
-#: app/routers/pages.py:542
+#: app/routers/pages.py:544
 msgctxt "month abbreviation"
 msgid "Apr"
 msgstr ""
 
-#: app/routers/pages.py:543
+#: app/routers/pages.py:545
 msgctxt "month abbreviation"
 msgid "May"
 msgstr ""
 
-#: app/routers/pages.py:544
+#: app/routers/pages.py:546
 msgctxt "month abbreviation"
 msgid "Jun"
 msgstr ""
 
-#: app/routers/pages.py:545
+#: app/routers/pages.py:547
 msgctxt "month abbreviation"
 msgid "Jul"
 msgstr ""
 
-#: app/routers/pages.py:546
+#: app/routers/pages.py:548
 msgctxt "month abbreviation"
 msgid "Aug"
 msgstr ""
 
-#: app/routers/pages.py:547
+#: app/routers/pages.py:549
 msgctxt "month abbreviation"
 msgid "Sep"
 msgstr ""
 
-#: app/routers/pages.py:548
+#: app/routers/pages.py:550
 msgctxt "month abbreviation"
 msgid "Oct"
 msgstr ""
 
-#: app/routers/pages.py:549
+#: app/routers/pages.py:551
 msgctxt "month abbreviation"
 msgid "Nov"
 msgstr ""
 
-#: app/routers/pages.py:550
+#: app/routers/pages.py:552
 msgctxt "month abbreviation"
 msgid "Dec"
 msgstr ""
 
-#: app/routers/pages.py:685
+#: app/routers/pages.py:687
 msgid "No books finished in the last 12 months"
 msgstr ""
 
@@ -3349,247 +3353,247 @@ msgstr ""
 msgid "Unknown related-media link type"
 msgstr ""
 
-#: app/services/national.py:93 app/services/national.py:116
+#: app/services/national.py:94 app/services/national.py:117
 msgid "English"
 msgstr "Englisch"
 
-#: app/services/national.py:94 app/services/national.py:117
+#: app/services/national.py:95 app/services/national.py:118
 msgid "German"
 msgstr "Deutsch"
 
-#: app/services/national.py:95 app/services/national.py:118
+#: app/services/national.py:96 app/services/national.py:119
 msgid "French"
 msgstr "Französisch"
 
-#: app/services/national.py:96 app/services/national.py:119
+#: app/services/national.py:97 app/services/national.py:120
 msgid "Spanish"
 msgstr "Spanisch"
 
-#: app/services/national.py:97 app/services/national.py:120
+#: app/services/national.py:98 app/services/national.py:121
 msgid "Italian"
 msgstr "Italienisch"
 
-#: app/services/national.py:98 app/services/national.py:121
+#: app/services/national.py:99 app/services/national.py:122
 msgid "Dutch"
 msgstr "Niederländisch"
 
-#: app/services/national.py:99 app/services/national.py:122
+#: app/services/national.py:100 app/services/national.py:123
 msgid "Portuguese"
 msgstr "Portugiesisch"
 
-#: app/services/national.py:100 app/services/national.py:123
+#: app/services/national.py:101 app/services/national.py:124
 msgid "Swedish"
 msgstr "Schwedisch"
 
-#: app/services/national.py:101 app/services/national.py:124
+#: app/services/national.py:102 app/services/national.py:125
 msgid "Danish"
 msgstr "Dänisch"
 
-#: app/services/national.py:102 app/services/national.py:125
+#: app/services/national.py:103 app/services/national.py:126
 msgid "Norwegian"
 msgstr "Norwegisch"
 
-#: app/services/national.py:103 app/services/national.py:126
+#: app/services/national.py:104 app/services/national.py:127
 msgid "Polish"
 msgstr "Polnisch"
 
-#: app/services/national.py:104 app/services/national.py:127
+#: app/services/national.py:105 app/services/national.py:128
 msgid "Czech"
 msgstr "Tschechisch"
 
-#: app/services/national.py:105 app/services/national.py:128
+#: app/services/national.py:106 app/services/national.py:129
 msgid "Japanese"
 msgstr "Japanisch"
 
-#: app/services/national.py:106 app/services/national.py:129
+#: app/services/national.py:107 app/services/national.py:130
 msgid "Russian"
 msgstr "Russisch"
 
-#: app/services/national.py:107 app/services/national.py:130
+#: app/services/national.py:108 app/services/national.py:131
 msgid "Chinese"
 msgstr "Chinesisch"
 
-#: app/services/national.py:108 app/services/national.py:131
+#: app/services/national.py:109 app/services/national.py:132
 msgid "Korean"
 msgstr "Koreanisch"
 
-#: app/services/national.py:132
+#: app/services/national.py:133
 msgid "Chinese (Traditional)"
 msgstr "Chinesisch (traditionell)"
 
-#: app/services/national.py:133
+#: app/services/national.py:134
 msgid "Chinese (Simplified)"
 msgstr "Chinesisch (vereinfacht)"
 
-#: app/services/national.py:134
+#: app/services/national.py:135
 msgid "Catalan"
 msgstr "Katalanisch"
 
-#: app/services/national.py:135
+#: app/services/national.py:136
 msgid "Basque"
 msgstr "Baskisch"
 
-#: app/services/national.py:136
+#: app/services/national.py:137
 msgid "Galician"
 msgstr "Galicisch"
 
-#: app/services/national.py:137
+#: app/services/national.py:138
 msgid "Hungarian"
 msgstr "Ungarisch"
 
-#: app/services/national.py:138
+#: app/services/national.py:139
 msgid "Irish"
 msgstr "Irisch"
 
-#: app/services/national.py:139
+#: app/services/national.py:140
 msgid "Occitan"
 msgstr "Okzitanisch"
 
-#: app/services/national.py:140
+#: app/services/national.py:141
 msgid "Arabic"
 msgstr "Arabisch"
 
-#: app/services/national.py:141
+#: app/services/national.py:142
 msgid "Bulgarian"
 msgstr "Bulgarisch"
 
-#: app/services/national.py:142
+#: app/services/national.py:143
 msgid "Croatian"
 msgstr "Kroatisch"
 
-#: app/services/national.py:143
+#: app/services/national.py:144
 msgid "Estonian"
 msgstr "Estnisch"
 
-#: app/services/national.py:144
+#: app/services/national.py:145
 msgid "Finnish"
 msgstr "Finnisch"
 
-#: app/services/national.py:145
+#: app/services/national.py:146
 msgid "Greek"
 msgstr "Griechisch"
 
-#: app/services/national.py:146
+#: app/services/national.py:147
 msgid "Hebrew"
 msgstr "Hebräisch"
 
-#: app/services/national.py:147
+#: app/services/national.py:148
 msgid "Hindi"
 msgstr "Hindi"
 
-#: app/services/national.py:148
+#: app/services/national.py:149
 msgid "Icelandic"
 msgstr "Isländisch"
 
-#: app/services/national.py:149
+#: app/services/national.py:150
 msgid "Indonesian"
 msgstr "Indonesisch"
 
-#: app/services/national.py:150
+#: app/services/national.py:151
 msgid "Latin"
 msgstr "Latein"
 
-#: app/services/national.py:151
+#: app/services/national.py:152
 msgid "Latvian"
 msgstr "Lettisch"
 
-#: app/services/national.py:152
+#: app/services/national.py:153
 msgid "Lithuanian"
 msgstr "Litauisch"
 
-#: app/services/national.py:153
+#: app/services/national.py:154
 msgid "Persian"
 msgstr "Persisch"
 
-#: app/services/national.py:154
+#: app/services/national.py:155
 msgid "Romanian"
 msgstr "Rumänisch"
 
-#: app/services/national.py:155
+#: app/services/national.py:156
 msgid "Serbian"
 msgstr "Serbisch"
 
-#: app/services/national.py:156
+#: app/services/national.py:157
 msgid "Slovak"
 msgstr "Slowakisch"
 
-#: app/services/national.py:157
+#: app/services/national.py:158
 msgid "Slovenian"
 msgstr "Slowenisch"
 
-#: app/services/national.py:158
+#: app/services/national.py:159
 msgid "Turkish"
 msgstr "Türkisch"
 
-#: app/services/national.py:159
+#: app/services/national.py:160
 msgid "Ukrainian"
 msgstr "Ukrainisch"
 
-#: app/services/national.py:160
+#: app/services/national.py:161
 msgid "Vietnamese"
 msgstr "Vietnamesisch"
 
-#: app/services/national.py:161
+#: app/services/national.py:162
 msgid "Welsh"
 msgstr "Walisisch"
 
-#: app/services/national.py:162
+#: app/services/national.py:163
 msgid "Scottish Gaelic"
 msgstr "Gälisch (Schottland)"
 
-#: app/services/national.py:163
+#: app/services/national.py:164
 msgid "Esperanto"
 msgstr "Esperanto"
 
-#: app/services/national.py:164
+#: app/services/national.py:165
 msgid "Thai"
 msgstr "Thailändisch"
 
-#: app/services/national.py:165
+#: app/services/national.py:166
 msgid "Malay"
 msgstr "Malaiisch"
 
-#: app/services/national.py:166
+#: app/services/national.py:167
 msgid "Bengali"
 msgstr "Bengalisch"
 
-#: app/services/national.py:167
+#: app/services/national.py:168
 msgid "Tamil"
 msgstr "Tamil"
 
-#: app/services/national.py:168
+#: app/services/national.py:169
 msgid "Swahili"
 msgstr "Suaheli"
 
-#: app/services/national.py:169
+#: app/services/national.py:170
 msgid "Afrikaans"
 msgstr "Afrikaans"
 
-#: app/services/national.py:170
+#: app/services/national.py:171
 msgid "Maltese"
 msgstr "Maltesisch"
 
-#: app/services/national.py:171
+#: app/services/national.py:172
 msgid "Albanian"
 msgstr "Albanisch"
 
-#: app/services/national.py:172
+#: app/services/national.py:173
 msgid "Macedonian"
 msgstr "Mazedonisch"
 
-#: app/services/national.py:173
+#: app/services/national.py:174
 msgid "Bosnian"
 msgstr "Bosnisch"
 
-#: app/services/national.py:174
+#: app/services/national.py:175
 msgid "Belarusian"
 msgstr "Belarussisch"
 
-#: app/services/national.py:175
+#: app/services/national.py:176
 msgid "Luxembourgish"
 msgstr "Luxemburgisch"
 
-#: app/services/national.py:176
+#: app/services/national.py:177
 msgid "Urdu"
 msgstr "Urdu"
 
@@ -4695,8 +4699,8 @@ msgid "Back to Settings"
 msgstr "Zurück zu den Einstellungen"
 
 #: app/templates/cover_review.html:27
-msgid "Slow down for a moment — Shelf is limiting requests. Wait a few seconds, then try again."
-msgstr "Kurz langsamer bitte – Shelf begrenzt gerade die Anfragen. Warte ein paar Sekunden und versuche es dann noch einmal."
+msgid "Slow down for a moment — Shelf is limiting requests. Wait up to a minute, then try again."
+msgstr ""
 
 #: app/templates/discover.html:5
 msgid "Discover Books"

@@ -87,8 +87,12 @@ def _row_select() -> str:
 def page(db, values: dict, *, page: int, per_page: int) -> BrowsePage:
     """One page of the filtered item set, with its total and tags.
 
-    Count and rows are read on the caller's connection, so they describe the
-    same snapshot.
+    The caller opens the transaction: `db.execute("BEGIN")` first in its
+    `with get_db()` block. `pages.browse`, `items.search_items` and the
+    `/api/v1/items` list route do. Without it the count and the rows are two
+    reads, and a write between them gives a total that does not match its
+    rows. This function opens nothing, so it never leaves a transaction open
+    on a caller that writes next.
     """
     from app.routers.checkouts import get_overdue_days
 

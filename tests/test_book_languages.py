@@ -10,7 +10,7 @@ import pytest
 from app.browse_filters import build_where, values_from
 from app.services.national import (
     BOOK_LANGS, MARC_TO_ISO639_1, SEARCH_LANGS,
-    book_lang_key, book_lang_name, book_lang_options, book_lang_spellings,
+    book_lang_key, book_lang_name, book_lang_options,
 )
 from tests.conftest import _insert_item, _insert_location
 from tests.test_item_edit_asin import _rendered_form
@@ -245,13 +245,36 @@ def test_two_codes_share_a_key_exactly_when_they_share_a_name():
     assert len(pairs) == len(BOOK_LANGS) + 3
 
 
-def test_book_lang_key_and_spellings():
+def test_book_lang_key_groups_every_spelling():
     assert [book_lang_key(v) for v in (None, "", "gle", "EN", "zh-hant", " Klingon ", "de-DE")] == [
         "", "", "ga", "en", "zh-Hant", " Klingon ", "de-DE"]
-    assert set(book_lang_spellings("de")) == {
-        "de", "ger", "deu", "/languages/de", "/languages/ger", "/languages/deu"}
-    assert book_lang_spellings("zh-Hant") == ("zh-hant",)
-    assert book_lang_spellings("klingon") == book_lang_spellings("") == ()
+
+
+# Each spelling is listed under the entry the menu gives it, and that entry
+# finds it. The upper-case prefix is no code Shelf can name, so it is its own
+# entry and `de` does not find it.
+@pytest.mark.parametrize("stored,entry", [
+    ("ger\t", "de"),
+    ("\nger", "de"),
+    ("\u00a0ger", "de"),
+    ("/LANGUAGES/GER", "/LANGUAGES/GER"),
+])
+def test_menu_entry_and_filter_agree_on_a_malformed_spelling(admin_client, db, client, admin_user, stored, entry):
+    from tests.test_api_v1_items import _bearer
+
+    item_id = _insert_item(db, title="Deutsch", isbn="9780000002001", language=stored)
+    _insert_item(db, title="Kein Wort", isbn="9780000002002", language=None)
+    _insert_item(db, title="Leer", isbn="9780000002003", language="")
+    db.commit()
+    offered = [v for v, _, _ in _options(admin_client.get("/browse").text, select_id="language-filter")[1:]]
+    assert offered == [entry]
+    assert _card_ids(admin_client.get("/api/search", params={"language": entry}).text) == {item_id}
+    if entry != "de":
+        assert _card_ids(admin_client.get("/api/search", params={"language": "de"}).text) == set()
+    headers = _bearer(db, admin_user)
+    client.cookies.clear()
+    body = client.get("/api/v1/items", params={"language": entry}, headers=headers).json()
+    assert [row["id"] for row in body["items"]] == [item_id]
 
 
 def test_settings_search_language_select_still_offers_sixteen(admin_client):

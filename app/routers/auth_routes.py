@@ -151,9 +151,12 @@ async def logout(request: Request):
 
 
 def _setup_page(request: Request, error: str | None, profile: str = "standard",
-                library_name: str = "", retry_after: int | None = None):
-    """Render the setup form, keeping the submitted profile selected.
+                library_name: str = "", retry_after: int | None = None, *,
+                username: str = "", display_name: str = ""):
+    """Render the setup form, keeping what was submitted except the passwords.
 
+    Every error call passes both names. A display name equal to the username
+    shows as blank, because the route fills a blank one from the username.
     The profile list comes from the route context, not a Jinja global (G92).
     With `retry_after` the page answers 429 with `Retry-After`; else 200.
     """
@@ -162,6 +165,8 @@ def _setup_page(request: Request, error: str | None, profile: str = "standard",
         "profiles": features.profile_choices(),
         "selected_profile": profile if profile in features.PROFILES else "standard",
         "library_name": library_name,
+        "username": username,
+        "display_name": display_name,
     }, status_code=429 if retry_after else 200)
     if retry_after:
         response.headers["Retry-After"] = str(retry_after)
@@ -195,23 +200,29 @@ async def setup(
     if wait:
         # After the configured-server check (R8), before the bcrypt work.
         return _setup_page(request, _rate_limited_error(wait), profile,
-                           library_name.strip()[:100], retry_after=wait)
+                           library_name.strip()[:100], retry_after=wait,
+                           username=username.strip(), display_name=display_name.strip())
 
     username = username.strip()
     display_name = display_name.strip() or username
     library_name = library_name.strip()
 
     if len(password) < 8:
-        return _setup_page(request, i18n.gettext("Password must be at least 8 characters"), profile, library_name)
+        return _setup_page(request, i18n.gettext("Password must be at least 8 characters"), profile, library_name,
+                           username=username, display_name=display_name)
     if password != password_confirm:
-        return _setup_page(request, i18n.gettext("Passwords do not match"), profile, library_name)
+        return _setup_page(request, i18n.gettext("Passwords do not match"), profile, library_name,
+                           username=username, display_name=display_name)
     if not username or len(username) < 2:
-        return _setup_page(request, i18n.gettext("Username must be at least 2 characters"), profile, library_name)
+        return _setup_page(request, i18n.gettext("Username must be at least 2 characters"), profile, library_name,
+                           username=username, display_name=display_name)
     if profile not in features.PROFILES:
-        return _setup_page(request, i18n.gettext("Choose how much of Shelf to start with"), library_name=library_name)
+        return _setup_page(request, i18n.gettext("Choose how much of Shelf to start with"), library_name=library_name,
+                           username=username, display_name=display_name)
     if len(library_name) > 100:
         return _setup_page(request, i18n.gettext("A library name is 1 to %(max)s characters.") % {"max": 100},
-                           profile, library_name[:100])
+                           profile, library_name[:100],
+                           username=username, display_name=display_name)
 
     # bcrypt never runs while a write transaction is open.
     hashed = await run_in_threadpool(hash_password, password)
