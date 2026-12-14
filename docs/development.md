@@ -43,6 +43,12 @@ make dev-down
 DATA_DIR=./data-dev uvicorn app.main:app --reload
 ```
 
+A branch that adds a migration applies it to the database it opens. `main` then
+refuses to start on that database, because it records a migration `main` does
+not have. Give such a branch its own data directory (`DATA_DIR`, or
+`SHELF_DATA` for `make dev`), or copy the directory first and restore the copy
+before you go back to `main`.
+
 `SHELF_DISABLE_RATE_LIMIT=1` is handy while iterating on login or `/api/`.
 
 ## Tests and lints

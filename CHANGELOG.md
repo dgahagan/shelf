@@ -6,6 +6,33 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.128.3] - 2026-12-14
+
+Going back to an older Shelf after an upgrade was never supported, but nothing
+stopped you. The older version opened the newer database and wrote to it. From
+this release, Shelf refuses a database that a newer version has upgraded, and
+tells you what to do.
+
+### Changed
+
+- **Shelf does not start on a database from a newer version.** It changes
+  nothing in the database. The last lines of the container log name both
+  database versions and the two ways out: run the newer version again, or
+  restore a backup made before the upgrade. Earlier versions do not have this
+  check, so an image older than 0.128.3 can still open a newer database.
+- **Restore refuses a backup from a newer version.** Your current library stays
+  as it is and you stay signed in. Update Shelf, then restore the backup.
+- **A warning about an invalid `SHELF_SESSION_DAYS` is now only in the container
+  log.** It no longer shows on the **Logs** page.
+
+### Fixed
+
+- **A backup with a damaged version table is refused before the restore
+  starts.** It used to replace your library first and fail after that.
+
+There is no setting to open a newer database anyway. See
+[Rolling back](docs/upgrading-and-backups.md#rolling-back).
+
 ## [0.128.2] - 2026-12-13
 
 A notice that came up while a dialog was open was dimmed behind it. If a save
@@ -8589,6 +8616,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.128.3]: https://github.com/dgahagan/shelf/releases/tag/v0.128.3
 [0.128.2]: https://github.com/dgahagan/shelf/releases/tag/v0.128.2
 [0.128.1]: https://github.com/dgahagan/shelf/releases/tag/v0.128.1
 [0.128.0]: https://github.com/dgahagan/shelf/releases/tag/v0.128.0

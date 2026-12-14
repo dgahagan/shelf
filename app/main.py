@@ -42,12 +42,6 @@ logging.getLogger("httpx").addFilter(RedactQueryFilter())
 logging.getLogger("uvicorn.access").addFilter(HealthProbeAccessFilter())
 logging.getLogger("uvicorn.access").addFilter(TokenPathAccessFilter())
 
-# Add SQLite handler so logs are viewable in the web UI
-_db_handler = SQLiteHandler()
-_db_handler.setLevel(logging.INFO)
-_db_handler.setFormatter(logging.Formatter("%(message)s"))
-logging.getLogger("app").addHandler(_db_handler)
-
 logger = logging.getLogger(__name__)
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -91,6 +85,15 @@ from app.routers import pages, items, items_common, item_copies, items_covers, c
 from app.routers import auth_routes
 # Aliased: `api_tokens` inside the middlewares is the service module.
 from app.routers import api_tokens as api_token_routes
+
+# Add SQLite handler so logs are viewable in the web UI.
+# Keep this below the app imports: a warning logged during one (app.config, for
+# an invalid setting) would be written to the database before init_db() has
+# checked that this release may open it.
+_db_handler = SQLiteHandler()
+_db_handler.setLevel(logging.INFO)
+_db_handler.setFormatter(logging.Formatter("%(message)s"))
+logging.getLogger("app").addHandler(_db_handler)
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):

@@ -12,9 +12,23 @@ one with the same `-v` volume. Your data lives in the volume and is untouched.
 
 Schema migrations run automatically on start and are idempotent — a
 migration that already applied is skipped, and an upgrade interrupted
-mid-way heals itself on the next start (since 0.8.1). Downgrading is **not**
-supported: a newer schema may not load in an older image, so take a backup
-before upgrading if you might want to roll back.
+mid-way heals itself on the next start (since 0.8.1).
+
+Downgrading is **not** supported, so take a backup before upgrading if you
+might want to roll back. Shelf refuses to start on a database that a newer
+release has migrated, and changes nothing in it. The container log says:
+
+```
+This database was made by a newer version of Shelf (database version X; this version supports up to Y). Shelf did not change it. Run the newer version of Shelf again, or restore a backup made before the upgrade.
+```
+
+There are two ways out:
+
+- Run the newer version of Shelf again.
+- Restore a backup made before the upgrade. See [Rolling back](#rolling-back).
+
+This check is new in 0.128.3. An older image does not have it: it can still open a
+newer database and write to it.
 
 An upgrade never turns off a feature you were using. Every optional feature
 in Settings → **Features** keeps its setting across an upgrade. A feature new
@@ -982,6 +996,16 @@ entries, which Shelf shows to no one else; keep the file private. It also carrie
 or off in Settings → **Features**, because those switches are settings: a
 restore brings them back as they were when the backup was taken.
 
+Shelf refuses a backup whose database is newer than it supports. The card
+says:
+
+```
+This backup was made by a newer version of Shelf (database version X; this version supports up to Y). Update Shelf, then restore it.
+```
+
+Your current data stays as it is, and everyone stays signed in. Update Shelf,
+then restore the backup again. This check is also new in 0.128.3.
+
 ### 3. Portable archive
 
 Settings → Data → **Portable archive** exports the library you are looking at
@@ -1079,5 +1103,10 @@ backup tool), plus a portable archive before any big change.
 2. Restore `data/` from the backup taken before the upgrade.
 3. Start the previous image tag (`image: dangahagan/shelf:0.12.0`).
 
+Do not skip step 2. If the upgrade migrated the database, an older image from
+0.128.3 or later refuses to start on it. An image from before 0.128.3 does not
+check, and can write to a database it does not understand.
+
 If you only have a Settings backup, start the old image with an empty
 `data/`, finish the setup wizard, then restore the database from Settings.
+That backup must also be from before the upgrade.

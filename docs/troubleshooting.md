@@ -363,6 +363,14 @@ Read the log. Common causes:
   with "could not give /data to the shelf user", and the `chown` above, run
   on the host or the file server, is the fix.
 - **Port in use** — change the host side of the mapping.
+- **"This database was made by a newer version of Shelf (database version X;
+  this version supports up to Y). Shelf did not change it. Run the newer
+  version of Shelf again, or restore a backup made before the upgrade."** —
+  this image is older than the one that last migrated the database. Do one of
+  the two things the message says; for the second, see
+  [Rolling back](upgrading-and-backups.md#rolling-back). To find the message,
+  run `docker compose logs --tail 5 shelf`: it is in the last lines. It is
+  not on the **Logs** page, because Shelf does not start.
 
 A crash-loop right after an *upgrade* on an old database was a known bug
 fixed in 0.8.1 — upgrade to that or later and it heals itself.

@@ -782,7 +782,7 @@ msgstr "仍要应用 %(profile)s 吗？"
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s 在此 Shelf 上已关闭。"
 
-#: app/main.py:1295 app/routers/cover_review.py:277
+#: app/main.py:1298 app/routers/cover_review.py:277
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/items.py:905
 #: app/routers/items.py:1269 app/routers/items.py:1391
@@ -2082,37 +2082,42 @@ msgstr "文件过大（最大 500 MB）"
 msgid "This backup is encrypted — enter its passphrase"
 msgstr "此备份已加密——请输入密码"
 
-#: app/routers/settings.py:538
+#: app/routers/settings.py:539
 msgid "Database contains triggers — not allowed"
 msgstr "数据库包含触发器——不允许"
 
-#: app/routers/settings.py:547
+#: app/routers/settings.py:548
 msgid "Database contains views — not allowed"
 msgstr "数据库包含视图——不允许"
 
-#: app/routers/settings.py:557
+#: app/routers/settings.py:558
 msgid "Database contains virtual tables — not allowed"
 msgstr "数据库包含虚拟表——不允许"
 
-#: app/routers/settings.py:564
+#: app/routers/settings.py:565
 msgid "Database has attached databases — not allowed"
 msgstr "数据库附加了其他数据库——不允许"
 
-#: app/routers/settings.py:579
+#: app/routers/settings.py:580
 #, python-format
 msgid "Not a valid Shelf database (missing tables: %(tables)s)"
 msgstr "不是有效的 Shelf 数据库（缺少数据表：%(tables)s）"
 
-#: app/routers/settings.py:594
+#: app/routers/settings.py:595
 #, python-format
 msgid "Incompatible schema: '%(table)s' table is missing columns: %(columns)s"
 msgstr "数据库结构不兼容：“%(table)s”表缺少以下列：%(columns)s"
 
-#: app/routers/settings.py:600
+#: app/routers/settings.py:608
+#, python-format
+msgid "This backup was made by a newer version of Shelf (database version %(found)s; this version supports up to %(supported)s). Update Shelf, then restore it."
+msgstr ""
+
+#: app/routers/settings.py:616
 msgid "Invalid database file — must be a valid Shelf SQLite database"
 msgstr "无效的数据库文件——必须是有效的 Shelf SQLite 数据库"
 
-#: app/routers/settings.py:654
+#: app/routers/settings.py:670
 msgid "Database restored. All sessions invalidated. Restart the container to apply."
 msgstr "数据库已恢复。所有会话均已失效。请重启容器以生效。"
 

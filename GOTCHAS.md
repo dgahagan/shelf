@@ -8315,6 +8315,22 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Verify:** `python -m pytest tests/e2e/test_toast_layer.py -m e2e -k without_popovers -q`
 - **Status:** documented.
 
+## G235 — When code must inspect a database without changing it
+
+- **Rule:** open the file with an ordinary connection and send only `SELECT`s.
+  Not `mode=ro`, and not `get_db()`. And when the inspection decides whether
+  Shelf may write at all, nothing may log through the `app` logger before it
+  with `SQLiteHandler` attached, which includes a warning logged at import.
+- **Why:** `mode=ro` cannot replay the rollback journal a crash leaves, so it
+  raises `attempt to write a readonly database` on a healthy file, and it
+  leaves `-wal` and `-shm` beside a cleanly closed WAL one. `get_db()` sets
+  WAL, which rewrites the header. `SQLiteHandler` writes each record to
+  `log_entries` in the same file.
+- **Evidence:** `97289f26` (2026-12-13, plan `refuse-newer-database` T1). Each
+  of the four mistakes was made on purpose, and a test failed for it.
+- **Verify:** `python -m pytest tests/test_refuse_newer_database.py -q -k "byte_identical or hot or import"`
+- **Status:** documented; pinned for startup only.
+
 ## Graveyard
 
 Retired entries land here with a one-line reason (refactored away, lint

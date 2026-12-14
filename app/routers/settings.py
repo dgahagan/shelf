@@ -11,7 +11,7 @@ from app.config import DATABASE_PATH, DATA_DIR
 from app.crypto import SENSITIVE_KEYS, encrypt_value, get_encryption_key
 from app.currency import CURRENCIES, invalidate_cache as invalidate_currency_cache
 from app import features
-from app.database import get_db, get_setting, set_setting
+from app.database import NewerDatabaseError, get_db, get_setting, refuse_newer_schema, set_setting
 from app.nav import HIDEABLE_KEYS, invalidate_cache as invalidate_nav_cache
 from app.services import audiobookshelf, audnexus
 from app.services.national import SEARCH_LANGS
@@ -525,6 +525,7 @@ async def restore_backup(request: Request):
         "settings": {"key", "value"},
     }
 
+    conn = None
     try:
         conn = sqlite3.connect(str(tmp_path))
 
@@ -594,8 +595,23 @@ async def restore_backup(request: Request):
                     "message": i18n.gettext("Incompatible schema: '%(table)s' table is missing columns: %(columns)s") % {"table": table, "columns": ", ".join(sorted(missing_cols))},
                 }
 
+        # Refused here because the init_db() after the copy refuses it too, and
+        # by then the live database would be gone.
+        refuse_newer_schema(conn)
+
         conn.close()
+    except NewerDatabaseError as e:
+        conn.close()
+        tmp_path.unlink(missing_ok=True)
+        return {
+            "ok": False,
+            "message": i18n.gettext("This backup was made by a newer version of Shelf (database version %(found)s; this version supports up to %(supported)s). Update Shelf, then restore it.") % {"found": e.found, "supported": e.supported},
+        }
     except Exception:
+        # Close before the delete: SQLite leaves the -wal and -shm files of a
+        # database that was deleted while open.
+        if conn is not None:
+            conn.close()
         tmp_path.unlink(missing_ok=True)
         return {"ok": False, "message": i18n.gettext("Invalid database file — must be a valid Shelf SQLite database")}
 

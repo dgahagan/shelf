@@ -1272,6 +1272,28 @@ the step must not add a foreign-key violation. The boot runs `ANALYZE`
 after any migration, or when no statistics exist yet, so the planner keeps
 choosing ordered indexes; a boot with nothing to migrate writes nothing.
 
+**A database from a newer release is refused before any statement of ours
+writes to it.** `refuse_newer_schema(conn)` in `app/database.py` raises
+`NewerDatabaseError` when the highest version in `schema_version` is above the
+highest in `MIGRATIONS`. The limit is read from `MIGRATIONS` at call time, so
+there is no second constant to keep in step. A database with no
+`schema_version` table, or an empty one, passes: it is new, or older than
+version tracking. Two callers share the function, so they cannot disagree:
+
+- **Startup.** `init_db()` calls it first, when the database file exists, and
+  the exception ends the start. The connection is an ordinary one, on purpose.
+  `mode=ro` cannot recover the rollback journal a crash leaves, so it would
+  stop a healthy database; `get_db()` sets WAL, which is a write. An ordinary
+  connection does let SQLite finish its own recovery after a crash.
+- **Restore.** `restore_backup` in `app/routers/settings.py` calls it on the
+  uploaded temp file, before the copy over the live database. The `init_db()`
+  after the copy would refuse the file too, but the live data would be gone.
+
+`app/main.py` attaches `SQLiteHandler`, which writes the `app` logger's records
+to `log_entries`, **below** its app imports. `app.config` can log a warning
+while it is imported, and an earlier handler would write that row before the
+check. Such a warning reaches the container log only, not `/logs`.
+
 Main tables: `items` (everything — books, discs, games; ~38 columns incl.
 `media_type`, `owned`, `reading_status`, `series_name`/`position`/`label`,
 `location_id`, value columns, language, external ids), `item_copies`,
@@ -1777,8 +1799,10 @@ are load-bearing rather than stylistic:
 
 The trade the TEMP choice makes is that a connection bypassing `get_db()` has
 no view and fails with `no such table: items_live`. That is loud rather than
-silent, and the only other `sqlite3.connect` calls in the app operate on
-uploaded temp files during a restore and never read items.
+silent, and no other `sqlite3.connect` call in the app queries item rows:
+`init_db()`'s version check reads only `sqlite_master` and `schema_version`,
+and a restore validates the uploaded temp file's schema, then copies that file
+over the live database whole.
 
 **A second TEMP view, `copies_live`, does the same for `item_copies`** — and it
 **joins the items relation**, which is the design decision rather than an

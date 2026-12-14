@@ -1,7 +1,7 @@
 import logging
 import re
 import sqlite3
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from typing import Callable, Sequence
 
@@ -2301,7 +2301,47 @@ def gc_orphaned_series_meta(db, *names: str | None) -> None:
         )
 
 
+class NewerDatabaseError(RuntimeError):
+    """The database records a migration this release does not have."""
+
+    def __init__(self, found: int, supported: int):
+        super().__init__(
+            "This database was made by a newer version of Shelf "
+            f"(database version {found}; this version supports up to {supported}). "
+            "Shelf did not change it. Run the newer version of Shelf again, "
+            "or restore a backup made before the upgrade."
+        )
+        self.found = found
+        self.supported = supported
+
+
+def refuse_newer_schema(conn: sqlite3.Connection) -> None:
+    """Raise NewerDatabaseError when `conn` records a migration above MIGRATIONS'.
+
+    Reads only, and leaves `conn` open for the caller. No `schema_version`
+    table, or an empty one, passes: that database is new, or older than version
+    tracking. A malformed table raises instead of passing.
+    """
+    if conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_version'"
+    ).fetchone() is None:
+        return
+    found = conn.execute("SELECT MAX(version) FROM schema_version").fetchone()[0]
+    if found is None:
+        return
+    supported = max(version for version, _, _ in MIGRATIONS)
+    if found > supported:
+        raise NewerDatabaseError(found, supported)
+
+
 def init_db():
+    # First, because everything below writes. An ordinary connection on purpose:
+    # `mode=ro` cannot recover the rollback journal a crash leaves, so it would
+    # stop a healthy database, and get_db() sets WAL, which is a write.
+    # A missing file is a fresh install, and connecting would create it.
+    if DATABASE_PATH.exists():
+        with closing(sqlite3.connect(str(DATABASE_PATH))) as conn:
+            refuse_newer_schema(conn)
     DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
     COVERS_DIR.mkdir(parents=True, exist_ok=True)
     with get_db() as db:
