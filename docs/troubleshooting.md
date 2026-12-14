@@ -509,7 +509,13 @@ Keep `encryption.key` with any copy of `data/` you intend to restore from — se
 - ABS: make sure at least one library is selected.
 - Both run on an interval read every 5 minutes; "Sync now" is immediate.
 - ABS: a summary of *0 added, 0 updated, N unchanged* means the sync ran and
-  found nothing new — that is success, not a stall.
+  found nothing new — that is success, not a stall. The summary does not count
+  a library that Shelf could not read; check **Logs** for its name.
+- ABS: after repeated failures, the scheduled sync waits up to an hour before
+  it tries again. It logs nothing while it waits. **Sync Now** runs at once.
+  Restarting Shelf clears the wait, and the next try comes about five minutes
+  after the start. If Audiobookshelf answers but a library cannot be read,
+  **Logs** names the library and the reason.
 - Env-var overrides (`HARDCOVER_TOKEN`, `ABS_TOKEN`) beat what's stored —
   if you changed the key in Settings and nothing changed, check your `.env`.
   `HARDCOVER_TOKEN` replaces the metadata token, and so the lowest-id server

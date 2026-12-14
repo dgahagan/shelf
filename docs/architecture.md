@@ -2870,12 +2870,39 @@ ABS library belongs in exactly one household, so a loop would copy every
 library into every household. `sync()` instead groups the included
 libraries by target household (`library_targets`; a library mapped to a
 household that no longer exists is skipped and counted as an error) and
-writes each group inside `household_scope(hid)`. A pass whose sync raises or
-returns an `{"error": …}` result writes no `abs_last_sync` stamp, so an
-unreachable ABS server is retried at the next poll. The sync is idempotent per item — an unchanged item
+writes each group inside `household_scope(hid)`. The sync is idempotent per item — an unchanged item
 is neither rewritten nor re-covered, and a same-format ISBN already present
-is adopted rather than inserted — and isolated per library, so one library's
-timeout is reported for that library and the rest still run.
+is adopted rather than inserted — and isolated per library: a library whose
+item listing fails (a transport error, a non-200, or a body of the wrong
+shape) is counted as an error, and the rest still run. One warning per run
+names every library that failed this way, with its reason.
+
+**An Audiobookshelf pass that calls `sync()` has three outcomes**, and
+`abs_last_sync` records which of them count as a run:
+
+- **Failed: no stamp.** `sync()` raised, or returned an `{"error": …}` result.
+  It returns one when `/api/libraries` answers non-200, and when every library
+  it tried failed to list.
+- **Partly failed: stamp.** At least one library was listed and at least one
+  was not. The failed one waits for the next scheduled run or **Sync Now**.
+- **Completed: stamp.** Every listing was read. Errors on single items do not
+  change this, and neither does having no library to list.
+
+**A failed Audiobookshelf pass backs off** (`_ABS_RETRY_WAITS` in
+`app/main.py`). The first failure is retried at the next poll. Further
+failures in a row wait 15, 30 and then 60 minutes, and stay at 60. The wait is
+measured from the end of the failed run, and a poll inside it logs nothing.
+The count is kept in memory, so a restart clears it, as does a scheduled run
+that stamps. **Sync Now** calls `sync()` directly: it neither waits nor
+changes the count. The other scheduled jobs have no backoff.
+
+**`lifespan` owns the tasks it starts**: the five scheduled jobs and, unless
+`SHELF_DISABLE_COVER_ENRICH` is set, the cover queue worker. Each has a name.
+On a normal exit and on an exception, including one raised while the tasks are
+being started, it cancels every one and waits until all have finished. It then
+logs at ERROR, by name, any task that had failed. The wait has no timeout: one
+would return with a task still running. Tasks started by a request, such as a
+**Sync Now** stream, are not in this list.
 
 Each of the five scheduled jobs checks its feature flag (`abs_sync`,
 `hardcover`, `lending`, `price_alerts`, `release_radar` — which also needs

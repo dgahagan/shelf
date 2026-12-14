@@ -699,8 +699,35 @@ def _household_ids() -> list[int]:
         return household.all_household_ids(db)
 
 
+# Failed scheduled syncs back off: the wait before the next try, by failures in a
+# row (the first retries at the next poll). In memory on purpose: a restart is
+# often the fix, so it tries again at once. Monotonic, so a wall clock set back
+# cannot stretch the wait.
+_ABS_RETRY_WAITS = (0, 900, 1800, 3600)
+_abs_failures = 0
+_abs_retry_at = 0.0
+
+
+def _abs_sync_failed() -> None:
+    """Count one failed pass and set when the next try may start.
+
+    Read the clock here, after `sync()` has returned, so a slow failure does not
+    shorten the wait.
+    """
+    global _abs_failures, _abs_retry_at
+    _abs_failures += 1
+    wait = _ABS_RETRY_WAITS[min(_abs_failures, len(_ABS_RETRY_WAITS)) - 1]
+    _abs_retry_at = time.monotonic() + wait
+
+
 async def _abs_sync_pass() -> bool:
-    """One ABS-sync check-and-maybe-run. Returns True when it synced."""
+    """One ABS-sync check-and-maybe-run. Returns True when it synced.
+
+    After a failed run (`sync()` raised, or returned an `error`) the next try
+    waits per `_ABS_RETRY_WAITS`; a poll inside the wait returns False and logs
+    nothing. A success clears the count.
+    """
+    global _abs_failures, _abs_retry_at
     from app.services import audiobookshelf
 
     if not feature_enabled("abs_sync"):
@@ -727,16 +754,23 @@ async def _abs_sync_pass() -> bool:
         abs_token_val = get_setting(db, "abs_token")
 
     if abs_url_val and abs_token_val:
+        if _abs_failures and time.monotonic() < _abs_retry_at:
+            return False
         # One call: sync() scopes each library to its mapped household itself.
         try:
             result = await audiobookshelf.sync(abs_url_val, abs_token_val)
         except Exception:
             logger.exception("Periodic Audiobookshelf sync failed")
+            _abs_sync_failed()
             return False
         if isinstance(result, dict) and result.get("error"):
-            # Could not reach ABS: leave the stamp alone so the next poll retries.
+            # Could not reach ABS: leave the stamp alone; the next try follows
+            # the backoff in `_ABS_RETRY_WAITS`.
             logger.warning("Periodic Audiobookshelf sync did not complete: %s", result["error"])
+            _abs_sync_failed()
             return False
+        _abs_failures = 0
+        _abs_retry_at = 0.0
         with get_db() as db:
             db.execute(
                 "INSERT INTO settings (key, value) VALUES ('abs_last_sync', ?) "
@@ -1161,21 +1195,33 @@ async def lifespan(app: FastAPI):
     migrate_sensitive_settings()
     # Proxy sign-in verdict, logged once, outside any DB block (G3).
     proxy_trust.startup_report()
-    task = asyncio.create_task(_periodic_abs_sync())
-    hc_task = asyncio.create_task(_periodic_hardcover_sync())
-    loan_task = asyncio.create_task(_periodic_loan_reminders())
-    price_task = asyncio.create_task(_periodic_price_alerts())
-    radar_task = asyncio.create_task(_periodic_release_radar())
-    from app.services import cover_queue
-    cover_task = cover_queue.start()
-    yield
-    task.cancel()
-    hc_task.cancel()
-    loan_task.cancel()
-    price_task.cancel()
-    radar_task.cancel()
-    if cover_task is not None:
-        cover_task.cancel()
+    # Every background task is in this list from the moment it exists, and the
+    # try opens before the first one, so a failure part-way through startup
+    # (cover_queue.start() reads the database) still cleans up the rest.
+    tasks: list[asyncio.Task] = []
+    try:
+        tasks.append(asyncio.create_task(_periodic_abs_sync(), name="abs_sync"))
+        tasks.append(asyncio.create_task(_periodic_hardcover_sync(), name="hardcover_sync"))
+        tasks.append(asyncio.create_task(_periodic_loan_reminders(), name="loan_reminders"))
+        tasks.append(asyncio.create_task(_periodic_price_alerts(), name="price_alerts"))
+        tasks.append(asyncio.create_task(_periodic_release_radar(), name="release_radar"))
+        from app.services import cover_queue
+        cover_task = cover_queue.start()
+        if cover_task is not None:
+            cover_task.set_name("cover_queue")
+            tasks.append(cover_task)
+        yield
+    finally:
+        for task in tasks:
+            task.cancel()
+        # No timeout on this wait: one would return with a task still running
+        # and hide which. Docker's stop limit is the last resort.
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+        # Log only. A return or raise here would replace the exception that
+        # is already leaving.
+        for task, result in zip(tasks, results):
+            if isinstance(result, BaseException) and not isinstance(result, asyncio.CancelledError):
+                logger.error("Background task %s failed", task.get_name(), exc_info=result)
 
 
 # FastAPI's /docs, /redoc and /openapi.json are off: the default schema listed

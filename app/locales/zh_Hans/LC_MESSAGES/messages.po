@@ -782,7 +782,7 @@ msgstr "仍要应用 %(profile)s 吗？"
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s 在此 Shelf 上已关闭。"
 
-#: app/main.py:1249 app/routers/cover_review.py:277
+#: app/main.py:1295 app/routers/cover_review.py:277
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/items.py:905
 #: app/routers/items.py:1269 app/routers/items.py:1391
@@ -2478,6 +2478,10 @@ msgstr "归档中的 library.json 结构不正确（%(key)s 的第 %(n)s 项不�
 #, python-format
 msgid "library.json inside the archive has the wrong shape (the name of entry %(n)s of %(key)s is not text)."
 msgstr "归档中的 library.json 结构不正确（%(key)s 的第 %(n)s 项的名称不是文本）。"
+
+#: app/services/audiobookshelf.py:274
+msgid "Shelf could not read any Audiobookshelf library, so nothing was synced. Try again, or check the Audiobookshelf server."
+msgstr ""
 
 #: app/services/audits.py:68
 #, python-format

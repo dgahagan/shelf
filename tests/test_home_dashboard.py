@@ -396,7 +396,7 @@ def test_both_strips_are_empty_at_strip_limit_zero_with_a_queue(alice):
     assert summary["up_next_items"] == [] and summary["want_to_items"] == []
 
 
-def test_home_links_arrange_and_see_all_and_captions_the_media_type(alice):
+def test_home_links_arrange_and_see_all_and_captions_the_media_type(alice, monkeypatch):
     from tests.conftest import signed_in
     from fastapi.testclient import TestClient
     from app.main import app
@@ -405,6 +405,7 @@ def test_home_links_arrange_and_see_all_and_captions_the_media_type(alice):
         wanted = _insert_item(conn, title="Wanted Book", isbn=None)
         _write_state(conn, alice["id"], wanted, {"reading_status": "want_to_read"})
     _queue(alice["id"], queued)
+    monkeypatch.setenv("SHELF_DISABLE_COVER_ENRICH", "1")  # lifespan runs here: no live cover lookup
     with TestClient(app) as client:
         html = signed_in(client, alice).get("/").text
     up = html.split('data-testid="home-up-next"')[1].split("</section>")[0]
@@ -436,6 +437,7 @@ class TestOneSnapshot:
             return rows
 
         monkeypatch.setattr(journal, "latest_progress", read_then_pause_and_queue)
+        monkeypatch.setenv("SHELF_DISABLE_COVER_ENRICH", "1")  # lifespan runs here: no live cover lookup
         with TestClient(app) as client:
             html = signed_in(client, alice).get("/").text
         assert 'data-testid="home-in-progress"' in html

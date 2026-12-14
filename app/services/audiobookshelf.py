@@ -5,7 +5,7 @@ from typing import NamedTuple
 
 import httpx
 
-from app import household
+from app import household, i18n
 from app.database import get_db
 from app.services import covers, integration_url, outbound
 from app.services.item_write import IdentifierInTrash, insert_item
@@ -166,6 +166,14 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
     once per target household, inside that scope. A library mapped to a
     household that does not exist is not fetched and counts one error.
 
+    A library whose item listing fails (transport error, non-200, a body that
+    is not a JSON object, or `results` that is not a list) counts one error
+    and is named in one warning; the healthy libraries still sync. When every
+    library tried failed, nothing is synced and `{"error": ...}` comes back
+    before any progress event or auto-link. `{"error": ...}` also comes back
+    when `/api/libraries` answers non-200; a `/api/libraries` request that
+    fails to connect, or a body that does not parse, still raises.
+
     on_progress: optional async callback(current, total, title, status) for progress updates.
     """
     # `in_trash` is counted lazily, deliberately not seeded here. This loop
@@ -218,26 +226,54 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
         # Grouped by target household; a group whose libraries all failed to
         # list never appears, so it gets no auto-link either.
         groups: dict[int, list] = {}
+        failed: list[tuple[str, str]] = []
         for lib, target in libraries:
             lib_id = lib["id"]
+            reason = None
             try:
                 resp = await client.get(
                     f"{abs_url}/api/libraries/{lib_id}/items",
                     headers=headers,
                     params={"limit": 10000},
                 )
-            except httpx.TimeoutException:
-                logger.warning(
-                    "Timed out fetching Audiobookshelf library %s; skipping it for this sync",
-                    lib_id,
-                )
+            except httpx.HTTPError as e:
+                reason = type(e).__name__
+            else:
+                if resp.status_code != 200:
+                    reason = f"HTTP {resp.status_code}"
+                else:
+                    try:
+                        body = resp.json()
+                    except ValueError:
+                        body = None
+                    if not isinstance(body, dict):
+                        reason = "not a JSON object"
+                    else:
+                        results = body.get("results", [])
+                        if not isinstance(results, list):
+                            reason = "results is not a list"
+            if reason:
                 stats["errors"] += 1
+                name = lib.get("name")
+                name = name.strip() if isinstance(name, str) else ""
+                failed.append((name or lib_id, reason))
                 continue
-            if resp.status_code != 200:
-                stats["errors"] += 1
-                continue
-            results = resp.json().get("results", [])
             groups.setdefault(target, []).append((lib, results))
+
+        # One warning for the run, outside any transaction (G3). It names every
+        # failed library, which the returned message of a total failure does not.
+        if failed:
+            logger.warning(
+                "Audiobookshelf: could not list %d of %d libraries: %s",
+                len(failed), len(libraries),
+                "; ".join(f"{name} ({reason})" for name, reason in failed),
+            )
+        # Every listing tried failed: nothing to sync, no progress, no auto-link.
+        if libraries and len(failed) == len(libraries):
+            return {"error": i18n.gettext(
+                "Shelf could not read any Audiobookshelf library, so nothing was synced. "
+                "Try again, or check the Audiobookshelf server."
+            )}
 
         total = sum(len(results) for group in groups.values() for _, results in group)
         current = 0

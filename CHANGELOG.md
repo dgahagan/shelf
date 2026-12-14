@@ -6,6 +6,33 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.128.1] - 2026-12-13
+
+A scheduled Audiobookshelf sync that could not read any library could still
+count as done. Shelf then waited a full day or week before it looked again.
+Now such a sync counts as failed, and Shelf tries again by itself.
+
+### Changed
+
+- **A scheduled Audiobookshelf sync that keeps failing waits longer between
+  tries.** The first retry comes after about five minutes. After that, Shelf
+  waits 15 minutes, then 30, then an hour. It used to try every five minutes for
+  as long as the server was down. **Sync Now** never waits, and restarting
+  Shelf clears the wait.
+
+### Fixed
+
+- **An Audiobookshelf sync that could read no library is reported as failed.**
+  **Sync Now** showed "0 added" in green. It now shows an error, and a
+  scheduled sync tries again instead of waiting for the next day or week.
+- **One bad Audiobookshelf library no longer stops the others.** A dropped
+  connection or an unreadable answer from one library ended the whole sync.
+  The other libraries now sync, and the log names the library that failed and
+  why. The summary on the card does not mention it.
+- **Shelf finishes its background jobs before it stops.** They were told to
+  stop but not waited for, so a restart could cut one off part-way. A job that
+  had failed earlier is now named in the log.
+
 ## [0.128.0] - 2026-12-13
 
 Adding a book from Browse meant finding the Add page in the menu first. Browse
@@ -8536,6 +8563,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.128.1]: https://github.com/dgahagan/shelf/releases/tag/v0.128.1
 [0.128.0]: https://github.com/dgahagan/shelf/releases/tag/v0.128.0
 [0.127.4]: https://github.com/dgahagan/shelf/releases/tag/v0.127.4
 [0.127.3]: https://github.com/dgahagan/shelf/releases/tag/v0.127.3

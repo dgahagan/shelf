@@ -5,9 +5,13 @@ the very next pass once the feature is turned back on (no restart needed).
 See tests/test_loan_reminders.py for the pre-existing digest-task tests,
 which this file leaves unchanged; it only adds feature-gate coverage on top.
 """
-from unittest.mock import AsyncMock, patch
+import json
+import logging
+from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx
 import pytest
+import respx
 
 from app.features import set_feature_enabled
 from tests.conftest import _insert_borrower, _insert_item
@@ -234,3 +238,227 @@ class TestReleaseRadarFeatureGate:
             assert await check_release_radar() is True
         lookup.assert_awaited_once()
         assert _stamp(db, "release_radar_last_run") is not None
+
+
+ABS = "http://abs.example:13378"
+
+
+class FakeTime:
+    """Stands in for `time` inside `app.main` only: patching `time.monotonic`
+    itself would freeze the event loop's clock. Starts well above zero (G171)."""
+
+    now = 1000.0
+
+    @classmethod
+    def time(cls):
+        return cls.now
+
+    @classmethod
+    def monotonic(cls):
+        return cls.now
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    import app.main as main
+    FakeTime.now = 1000.0
+    monkeypatch.setattr(main, "time", FakeTime)
+    return FakeTime
+
+
+def _seed_abs(db):
+    _set_setting(db, "abs_sync_interval", "daily")
+    _set_setting(db, "abs_url", ABS)
+    _set_setting(db, "abs_token", "tok")
+    db.commit()
+
+
+def _libs(*pairs):
+    return httpx.Response(200, json={"libraries": [
+        {"id": lib_id, "name": name, "mediaType": "book"} for lib_id, name in pairs
+    ]})
+
+
+def _item(abs_id, title):
+    return {"id": abs_id, "media": {"metadata": {"title": title}, "numAudioFiles": 1,
+                                    "duration": 3600}}
+
+
+def _listing(*items):
+    return httpx.Response(200, json={"results": list(items)})
+
+
+class TestAbsSyncPassStamp:
+    """The real `sync()` over `respx`: which outcomes write the stamp."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("failure", [
+        dict(side_effect=httpx.ReadTimeout("slow")),
+        dict(side_effect=httpx.ConnectError("dropped")),
+        dict(return_value=httpx.Response(503)),
+        dict(return_value=httpx.Response(200, text="<html>nope</html>")),
+    ], ids=["timeout", "dropped", "503", "html"])
+    @respx.mock
+    async def test_every_listing_failed_writes_no_stamp(self, db, clock, failure):
+        from app.main import _abs_sync_pass
+        _seed_abs(db)
+        respx.get(f"{ABS}/api/libraries").mock(return_value=_libs(("a", "Alpha"), ("b", "Beta")))
+        route_a = respx.get(f"{ABS}/api/libraries/a/items").mock(**failure)
+        route_b = respx.get(f"{ABS}/api/libraries/b/items").mock(**failure)
+
+        assert await _abs_sync_pass() is False
+        assert route_a.called and route_b.called
+        assert _stamp(db, "abs_last_sync") is None
+
+    @pytest.mark.asyncio
+    @respx.mock
+    async def test_one_of_two_failed_is_stamped(self, db, clock, caplog):
+        from app.main import _abs_sync_pass
+        _seed_abs(db)
+        respx.get(f"{ABS}/api/libraries").mock(
+            return_value=_libs(("bad", "Bad Shelf"), ("good", "Audiobooks")))
+        respx.get(f"{ABS}/api/libraries/bad/items").mock(return_value=httpx.Response(503))
+        respx.get(f"{ABS}/api/libraries/good/items").mock(
+            return_value=_listing(_item("li_good", "Healthy Book")))
+        respx.get(f"{ABS}/api/items/li_good/cover").mock(return_value=httpx.Response(404))
+
+        with caplog.at_level(logging.WARNING):
+            assert await _abs_sync_pass() is True
+        assert _stamp(db, "abs_last_sync") is not None
+        assert [r["title"] for r in db.execute("SELECT title FROM items")] == ["Healthy Book"]
+        assert any("Bad Shelf" in r.getMessage() for r in caplog.records
+                   if r.levelno == logging.WARNING)
+
+    @pytest.mark.asyncio
+    @respx.mock
+    async def test_a_single_bad_item_is_stamped(self, db, clock):
+        from app.main import _abs_sync_pass
+        from app.services import audiobookshelf
+        _seed_abs(db)
+        respx.get(f"{ABS}/api/libraries").mock(return_value=_libs(("a", "Alpha")))
+        respx.get(f"{ABS}/api/libraries/a/items").mock(
+            return_value=_listing(_item("li_bad", "Bad Book")))
+        insert = MagicMock(side_effect=audiobookshelf.ItemValueError("forced for the test", value=None))
+
+        with patch("app.services.audiobookshelf.insert_item", insert):
+            assert await _abs_sync_pass() is True
+        insert.assert_called_once()
+        assert _stamp(db, "abs_last_sync") is not None
+
+    @pytest.mark.asyncio
+    @respx.mock
+    async def test_no_eligible_library_is_stamped(self, db, clock):
+        from app.main import _abs_sync_pass
+        _seed_abs(db)
+        _set_setting(db, "abs_excluded_libraries", json.dumps(["a"]))
+        db.commit()
+        respx.get(f"{ABS}/api/libraries").mock(return_value=_libs(("a", "Alpha")))
+        items = respx.get(f"{ABS}/api/libraries/a/items").mock(return_value=_listing())
+
+        assert await _abs_sync_pass() is True
+        assert not items.called
+        assert _stamp(db, "abs_last_sync") is not None
+
+    @pytest.mark.asyncio
+    @respx.mock
+    async def test_an_empty_list_is_stamped(self, db, clock):
+        from app.main import _abs_sync_pass
+        _seed_abs(db)
+        respx.get(f"{ABS}/api/libraries").mock(return_value=_libs())
+
+        assert await _abs_sync_pass() is True
+        assert _stamp(db, "abs_last_sync") is not None
+
+
+class TestAbsSyncBackoff:
+    """`sync` patched: only the wait between failed scheduled runs."""
+
+    WAITS = (0, 900, 1800, 3600, 3600)
+
+    @staticmethod
+    def _failing(calls, raises):
+        """A `sync` that fails the way `raises[len(calls)]` says."""
+        async def sync(*args, **kwargs):
+            calls.append(1)
+            if raises[(len(calls) - 1) % len(raises)]:
+                raise RuntimeError("boom")
+            return {"error": "Failed to connect"}
+        return sync
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("raises", [(False,), (True,), (True, False)],
+                             ids=["error", "raise", "mixed"])
+    async def test_waits_grow_with_each_failure(self, db, clock, raises):
+        from app.main import _abs_sync_pass
+        _seed_abs(db)
+        calls = []
+
+        with patch("app.services.audiobookshelf.sync", new=self._failing(calls, raises)):
+            for n, wait in enumerate(self.WAITS, start=1):
+                assert await _abs_sync_pass() is False
+                assert len(calls) == n
+                if wait:
+                    clock.now += wait - 1
+                    assert await _abs_sync_pass() is False
+                    assert len(calls) == n  # one second early: no call
+                    clock.now += 1
+        assert _stamp(db, "abs_last_sync") is None
+
+    @pytest.mark.asyncio
+    async def test_the_wait_runs_from_the_end_of_a_slow_failure(self, db, clock):
+        from app.main import _abs_sync_pass
+        _seed_abs(db)
+        calls = []
+
+        async def slow(*args, **kwargs):
+            calls.append(1)
+            clock.now += 500  # the failure itself took 500 s
+            return {"error": "Failed to connect"}
+
+        with patch("app.services.audiobookshelf.sync", new=slow):
+            await _abs_sync_pass()  # failure 1: wait 0
+            await _abs_sync_pass()  # failure 2: wait 900 from here
+            clock.now += 899
+            assert await _abs_sync_pass() is False
+            assert len(calls) == 2
+            clock.now += 1
+            await _abs_sync_pass()
+        assert len(calls) == 3
+
+    @pytest.mark.asyncio
+    async def test_a_skipped_poll_logs_nothing(self, db, clock, caplog):
+        from app.main import _abs_sync_pass
+        _seed_abs(db)
+        calls = []
+
+        with patch("app.services.audiobookshelf.sync", new=self._failing(calls, (False,))):
+            await _abs_sync_pass()
+            await _abs_sync_pass()  # failure 2: wait 900
+            caplog.set_level(logging.INFO, logger="app")
+            caplog.clear()
+            clock.now += 60
+            assert await _abs_sync_pass() is False
+        assert len(calls) == 2
+        assert [r for r in caplog.records
+                if r.name.startswith("app.main") and r.levelno >= logging.INFO] == []
+
+    @pytest.mark.asyncio
+    async def test_a_success_clears_the_count(self, db, clock):
+        from app.main import _abs_sync_pass
+        _seed_abs(db)
+        calls = []
+        outcomes = [{"error": "down"}, {"error": "down"}, {}, {"error": "down"}, {"error": "down"}]
+
+        async def sync(*args, **kwargs):
+            calls.append(1)
+            return outcomes[len(calls) - 1]
+
+        with patch("app.services.audiobookshelf.sync", new=sync):
+            assert await _abs_sync_pass() is False   # failure 1, no wait
+            assert await _abs_sync_pass() is False   # failure 2, wait 900
+            clock.now += 900
+            assert await _abs_sync_pass() is True    # success: clears, stamps
+            clock.now += 86401                       # past the daily interval
+            assert await _abs_sync_pass() is False   # failure 1 again, no wait
+            assert await _abs_sync_pass() is False   # called at once
+        assert len(calls) == 5

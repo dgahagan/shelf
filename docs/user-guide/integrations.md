@@ -171,8 +171,17 @@ not downloaded again — and the summary on the card counts it under
 **Unchanged**, beside Added, Updated and Skipped. An audiobook or eBook whose
 ISBN you had already catalogued by hand in the same format is adopted and
 linked rather than added a second time; a duplicate of the same ISBN inside
-ABS is skipped with a reason. If one library times out, the others still sync
-and the timeout is reported for that library alone.
+ABS is skipped with a reason.
+
+**If an Audiobookshelf library cannot be read, the others still sync.** The
+server log names the library that failed and gives the reason. The summary on
+the card does not mention it. Shelf tries that library again at the next
+sync. If no library can be read, the sync says it failed and changes nothing.
+
+**A scheduled sync that fails tries again by itself.** It does not wait for
+the next day or week. The first retry comes after about five minutes. If that
+fails too, Shelf waits longer each time, up to an hour between tries.
+**Sync Now** does not wait.
 
 **The sync records each item's ASIN** (Audible's product id) in its own
 field, shown in the item page's Integration IDs panel and searchable in

@@ -779,7 +779,7 @@ msgstr "Applicare %(profile)s comunque?"
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s è disattivato su questo Shelf."
 
-#: app/main.py:1249 app/routers/cover_review.py:277
+#: app/main.py:1295 app/routers/cover_review.py:277
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/items.py:905
 #: app/routers/items.py:1269 app/routers/items.py:1391
@@ -2476,6 +2476,10 @@ msgstr ""
 #: app/services/archive_reader.py:631
 #, python-format
 msgid "library.json inside the archive has the wrong shape (the name of entry %(n)s of %(key)s is not text)."
+msgstr ""
+
+#: app/services/audiobookshelf.py:274
+msgid "Shelf could not read any Audiobookshelf library, so nothing was synced. Try again, or check the Audiobookshelf server."
 msgstr ""
 
 #: app/services/audits.py:68

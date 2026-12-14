@@ -8286,6 +8286,21 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Verify:** `python -m pytest tests/test_csv_roundtrip.py -k twins -q`
 - **Status:** documented.
 
+## G233 — When you boot a copy of real data
+
+- **Rule:** before the first boot, on the copy only, point `settings.notify_url`
+  at a local catcher **and** run `DELETE FROM user_settings WHERE key =
+  'notify_url'`. Commit, and check that no such row is left.
+- **Why:** members can save a notification address of their own. The loan digest
+  goes straight to the lender's address, and price alerts and release radar
+  collect the personal addresses beside the server-wide one. The scheduled jobs
+  first wake five minutes after the start, so a copy with only the server-wide
+  address changed can message real people during a test.
+- **Evidence:** plan review codex R1, 2026-12-13; `notify.notify_targets` and
+  the loan job in `app/main.py`.
+- **Verify:** `python -m pytest tests/test_household_loops.py -k each_lenders_digest -q`
+- **Status:** documented.
+
 ## Graveyard
 
 Retired entries land here with a one-line reason (refactored away, lint

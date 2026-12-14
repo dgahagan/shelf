@@ -117,6 +117,10 @@ def _isolated_db(tmp_path, monkeypatch):
     monkeypatch.setattr("app.config.BASE_PATH", "")
     if "app.main" in sys.modules:
         monkeypatch.setitem(sys.modules["app.main"].templates.env.globals, "base_path", "")
+        # The scheduled ABS sync's backoff is module state; a failure in one test
+        # must not make the next test's poll wait. Never import app.main here (G14).
+        monkeypatch.setattr(sys.modules["app.main"], "_abs_failures", 0)
+        monkeypatch.setattr(sys.modules["app.main"], "_abs_retry_at", 0.0)
 
     # Modules already imported that did `from app.config import COVERS_DIR`
     # bound the real /data path at import time and never see the line above
