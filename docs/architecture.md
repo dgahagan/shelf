@@ -3487,6 +3487,19 @@ the cache name has to change whenever a precached file does — `SW_VERSION` is
 generated from a digest of the precache contents by `make css` rather than
 typed by hand (see `docs/development.md` § Service worker versioning).
 
+**The worker's scope is the whole app, so a page outside Store must not load a
+file from an address the worker caches.** After an upgrade the previous
+release's worker stays in control until the new one has installed. It answers
+every address in its own list from its own cache, so a new page would get the
+old release's files. `static/` is therefore mounted twice. Store loads its
+shell from `/static/…`, the addresses the worker holds offline. Every other
+page loads the stylesheet and scripts it shares with Store from
+`/static/live/…`: the same files, at an address no worker lists.
+`/static/live` is mounted first, because Starlette takes the first mount that
+matches. One case remains: Store's own first load after an upgrade can still
+pair the new page with the old files, because its offline copy has to stay on
+the cached addresses.
+
 ### Item routers
 
 The item routes are four modules sharing the `/api` prefix: `items.py` (scan,

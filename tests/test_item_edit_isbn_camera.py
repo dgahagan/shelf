@@ -23,7 +23,7 @@ def test_item_edit_isbn_camera_uses_rendered_ui_and_shared_scanner():
     # scanner engine instead of introducing another camera implementation.
     assert '/static/vendor/html5-qrcode-2.3.8.min.js' in template
     assert '/static/vendor/zxing-browser-0.1.5.min.js' in template
-    assert '/static/js/scanner-engine.js' in template
+    assert '/static/live/js/scanner-engine.js' in template
     assert "window.createBarcodeScanner" in source
     assert "qrbox: { width: 280, height: 100 }" in source
     assert "aspectRatio: 1.5" in source

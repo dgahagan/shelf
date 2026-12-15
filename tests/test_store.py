@@ -190,6 +190,63 @@ class TestSwPrecacheDigest:
         assert stamp_sw_version.main() == 1
 
 
+def _precached_links(text, entries):
+    """The precached entries `text` names, with or without the leading slash.
+    `static/live/css/app.css` does not contain `static/css/app.css`, so a
+    substring test is exact."""
+    return [e for e in entries if e.lstrip("/") in text]
+
+
+class TestPrecachedFilesOutsideStore:
+    """Only Store loads a precached file from its `/static/...` address.
+
+    The worker answers those paths from its cache, so a page that loads one
+    right after an upgrade gets the previous release's file. Every other page
+    takes them from `/static/live/...`, which no worker lists.
+    """
+
+    TEMPLATES = REPO_ROOT / "app" / "templates"
+    STORE = "store.html"
+
+    def _entries(self):
+        _version, entries = stamp_sw_version.parse_sw()
+        return [e for e in entries if e.startswith(("/static/css/", "/static/js/"))]
+
+    def test_no_template_but_store_loads_a_precached_path(self):
+        entries = self._entries()
+        assert "/static/css/app.css" in entries, "the scan found nothing to check"
+        hits = []
+        for path in sorted(self.TEMPLATES.rglob("*.html")):
+            rel = path.relative_to(self.TEMPLATES).as_posix()
+            if rel == self.STORE:
+                continue
+            hits += [(rel, e) for e in _precached_links(path.read_text(encoding="utf-8"), entries)]
+        assert not hits, "\n".join(
+            f"{rel} loads {entry}, which the service worker caches. "
+            f"Fix: use {entry.replace('/static/', '/static/live/', 1)}."
+            for rel, entry in hits
+        )
+
+    def test_a_relative_link_is_caught_too(self):
+        # No leading slash still resolves to the cached address.
+        entries = self._entries()
+        page = '<script src="static/js/shelf-url.js"></script>'
+        assert _precached_links(page, entries) == ["/static/js/shelf-url.js"]
+        assert _precached_links('<script src="static/live/js/shelf-url.js"></script>', entries) == []
+
+    def test_store_keeps_the_cached_addresses(self):
+        text = (self.TEMPLATES / self.STORE).read_text(encoding="utf-8")
+        entries = self._entries()
+        assert entries
+        # Store loads each from the address the worker holds offline. This also
+        # proves the scan above finds something.
+        assert [e for e in entries if e not in text] == []
+
+    def test_precache_has_no_live_entry(self):
+        _version, entries = stamp_sw_version.parse_sw()
+        assert not [e for e in entries if e.startswith("/static/live/")]
+
+
 class TestStoreData:
     def test_returns_items_with_code_expansion(self, admin_client, db):
         _insert_item(db, title="Owned Book", isbn="9780441013593")

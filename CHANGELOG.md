@@ -6,6 +6,22 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.128.6] - 2026-12-14
+
+If you had ever opened **Store**, the first page you opened after an upgrade
+could look wrong. Your browser kept the previous version's stylesheet and two
+scripts for Store's offline mode, and gave them to the new page as well, so a
+page could use a layout or a scanner script from the old version. Loading the
+page again fixed it. This release fixes it for the first load too.
+
+### Fixed
+
+- **The first page after an upgrade uses the new version's files.** Pages other
+  than Store now load the stylesheet and the shared scripts from an address that
+  the offline cache does not keep, so they always come from Shelf itself. Store
+  still works offline. Store's own first load after an upgrade can still use the
+  previous version's files once, because its offline copy must stay complete.
+
 ## [0.128.5] - 2026-12-14
 
 If you connected a different Hardcover account while an import or a sync was
@@ -8679,6 +8695,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.128.6]: https://github.com/dgahagan/shelf/releases/tag/v0.128.6
 [0.128.5]: https://github.com/dgahagan/shelf/releases/tag/v0.128.5
 [0.128.4]: https://github.com/dgahagan/shelf/releases/tag/v0.128.4
 [0.128.3]: https://github.com/dgahagan/shelf/releases/tag/v0.128.3

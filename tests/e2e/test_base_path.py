@@ -280,7 +280,7 @@ def test_share_link_copy_and_open(server, browser):
     sp.goto(copied)
     expect(sp.locator("body")).to_be_visible()
     css = sp.evaluate("() => [...document.styleSheets].map(s => s.href)")
-    assert f"{server['url']}/static/css/app.css" in css[0]
+    assert f"{server['url']}/static/live/css/app.css" in css[0]
     assert_page_clean(sp)
     anon.close()
     assert_page_clean(pg)

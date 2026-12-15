@@ -49,4 +49,4 @@ def test_bad_value_stops_the_import():
 def test_default_renders_no_prefix(client):
     resp = client.get("/login")
     assert resp.status_code == 200
-    assert 'href="/static/css/app.css' in resp.text
+    assert 'href="/static/live/css/app.css' in resp.text

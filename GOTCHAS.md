@@ -8400,6 +8400,23 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Verify:** `python -m pytest tests/test_household_loops.py -q -k account_change`
 - **Status:** documented; pinned for the Hardcover pass.
 
+## G239 — When you change what the service worker caches, or what a page loads
+
+- **Rule:** test the **first** page load after an upgrade, with the old
+  release's worker in control. A file that a page outside Store needs fresh
+  must come from an address no worker lists (`/static/live/…`). A fix in
+  `sw.js` itself helps only from the next upgrade on.
+- **Why:** the worker in control at that moment is the previous release's, and
+  it cannot be edited. It answers its own list from its own cache, so the new
+  page got the old stylesheet and scanner script. A second load hides the
+  fault, and unit tests and `curl` never meet a worker.
+- **Evidence:** 0.128.2, where notices took clicks in the wrong corner (diff
+  review codex-B1, 2026-12-13). Fixed in `0cdaf144`; the browser test is
+  `ec010da2` (2026-12-14).
+- **Verify:** `python -m pytest tests/e2e/test_upgrade_first_load.py -q -m e2e`
+- **Status:** documented; pinned by `TestPrecachedFilesOutsideStore` and the
+  browser test.
+
 ## Graveyard
 
 Retired entries land here with a one-line reason (refactored away, lint

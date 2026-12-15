@@ -8,7 +8,7 @@
     <meta name="theme-color" content="#0f1117">
     <meta name="shelf-base" content="{{ base_path }}">
     <link rel="apple-touch-icon" href="{{ base_path }}/static/icons/icon-192.png">
-    <link rel="stylesheet" href="{{ base_path }}/static/css/app.css">
+    <link rel="stylesheet" href="{{ base_path }}/static/live/css/app.css">
     <script src="{{ base_path }}/static/vendor/htmx-2.0.4.min.js"></script>
     <!--
       Script order below is load-bearing, and `make check-alpine` enforces it.
@@ -32,7 +32,7 @@
       from here with <body> unparsed, finds no x-data root, and leaves the
       whole page unbound.
     -->
-    <script src="{{ base_path }}/static/js/shelf-url.js"></script>
+    <script src="{{ base_path }}/static/live/js/shelf-url.js"></script>
     <script src="{{ base_path }}/static/js/component-load-guard.js"></script>
     <script src="{{ base_path }}/static/js/components.js"></script>
     <script src="{{ base_path }}/static/js/components-library.js"></script>

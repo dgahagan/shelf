@@ -1549,6 +1549,12 @@ class CacheControlStaticFiles(StaticFiles):
 
 
 static_dir = Path(__file__).parent.parent / "static"
+# The service worker answers the /static/... paths in its PRECACHE from its own
+# cache, so right after an upgrade it hands out the previous release's files.
+# /static/live is the same directory at an address no worker lists: every page
+# but Store loads the shared files from here. It must be mounted first, because
+# Starlette takes the first mount that matches and /static would claim it.
+app.mount("/static/live", CacheControlStaticFiles(directory=str(static_dir)), name="static-live")
 app.mount("/static", CacheControlStaticFiles(directory=str(static_dir)), name="static")
 
 class PrivateStaticFiles(CacheControlStaticFiles):

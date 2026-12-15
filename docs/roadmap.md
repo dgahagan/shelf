@@ -105,11 +105,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.128.5](https://github.com/dgahagan/shelf/releases/tag/v0.128.5) | **A Hardcover import or sync stops if the account changes.** The old account's status and ratings are no longer saved as yours. The language filter finds every book it counts, and first-time setup keeps your names after an error. |
 | [0.128.4](https://github.com/dgahagan/shelf/releases/tag/v0.128.4) | **Browse keeps your search as you scroll.** A search such as `C++` or `C#` no longer changes after the first page. The Audiobookshelf card counts errors, and a repeated failure notice comes back to the front. |
 | [0.128.3](https://github.com/dgahagan/shelf/releases/tag/v0.128.3) | **Shelf refuses a database from a newer version.** An older image no longer opens a database that a later release upgraded, and Restore refuses such a backup. The message says what to do. |
 | [0.128.2](https://github.com/dgahagan/shelf/releases/tag/v0.128.2) | **Notices show above an open dialog.** They used to be dimmed behind it. Clicks now go through a notice, and on Browse it no longer covers the Add button. |
 | [0.128.1](https://github.com/dgahagan/shelf/releases/tag/v0.128.1) | **A failed Audiobookshelf sync says so and tries again.** A sync that could read no library used to look like a success. Now it shows an error, and a scheduled one retries by itself. |
-| [0.128.0](https://github.com/dgahagan/shelf/releases/tag/v0.128.0) | **An Add button on Browse.** It opens Add Items from the corner of the page. The wrap-up's Period menu lists only months that hold something, a language appears once in the filter, and a CSV that cannot be read says so. |
 ---
 
 ## Suggesting something
