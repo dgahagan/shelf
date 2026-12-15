@@ -10576,3 +10576,35 @@ msgstr ""
 #: app/templates/fragments/settings/users.html:90
 msgid "No API tokens yet."
 msgstr ""
+
+#: app/routers/items_covers.py:125
+msgid "Use Find cover on the item page to see artwork for the saved release."
+msgstr ""
+
+#: app/routers/items_covers.py:192
+msgid "This artwork choice has expired or the item has changed. Open Find cover again."
+msgstr ""
+
+#: app/routers/items_covers.py:203
+msgid "No valid MusicBrainz release is saved for this item."
+msgstr ""
+
+#: app/routers/items_covers.py:211
+msgid "No artwork found for this release."
+msgstr ""
+
+#: app/routers/items_covers.py:213
+msgid "The Cover Art Archive is unavailable. Try again later."
+msgstr ""
+
+#: app/services/music_cover_picker.py:79
+msgid "Front"
+msgstr ""
+
+#: app/services/music_cover_picker.py:81
+msgid "Back"
+msgstr ""
+
+#: app/services/music_cover_picker.py:83
+msgid "Disc"
+msgstr ""

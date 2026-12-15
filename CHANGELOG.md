@@ -6,6 +6,13 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Choose artwork for a music release.** On a music item, Find cover shows
+  front, back and disc images from the Cover Art Archive for the exact saved
+  MusicBrainz release. Pick one to replace the cover, or paste a URL or upload
+  an image if the archive has nothing for that pressing.
+
 ## [0.130.0] - 2026-12-15
 
 Two features from @sudo-rpaisley. A music item you entered by hand could not be

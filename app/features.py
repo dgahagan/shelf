@@ -266,6 +266,7 @@ FEATURES: dict[str, Feature] = {
         nav_tabs=("music",),
         entry_path="/music",
         modules=("app.routers.music",),
+        routes=(("GET", "/api/items/{item_id}/cover-thumbnail"),),
     ),
     "periodicals": Feature(
         label=N_("Periodicals"),

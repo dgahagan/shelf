@@ -1,12 +1,15 @@
+from collections.abc import Callable
+from contextlib import contextmanager
 import logging
 import os
 import re
 import tempfile
+import threading
 from urllib.parse import urlparse
 
 import httpx
 
-from app.config import COVERS_DIR
+from app.config import COVERS_DIR, MUSIC_MEDIA_TYPES
 from app.services import audnexus, book_cover_search, igdb, national, outbound, porbase, provider_result, tmdb
 
 logger = logging.getLogger(__name__)
@@ -127,7 +130,37 @@ def validate_uploaded_cover(content: bytes) -> bool:
 _COVER_NAME = re.compile(r"(\d+|preview_\d{13})\.jpg")
 
 
-def store_cover(name: str, content: bytes, *, min_size: int = MIN_COVER_SIZE) -> str | None:
+_publish_lock = threading.RLock()
+_publishing = threading.local()
+
+
+@contextmanager
+def publication_lock():
+    """Serialise the final file swap, including any rollback, not downloads.
+
+    Uploads and previews can reach the file before acquiring a SQLite lock.
+    A picker holding a DB write transaction enters here before its last
+    version check. Ordinary writers leave before touching the database.
+    """
+    with _publish_lock:
+        if os.name != "posix" or getattr(_publishing, "active", False):
+            yield
+            return
+        import fcntl
+
+        COVERS_DIR.mkdir(parents=True, exist_ok=True)
+        fd = os.open(COVERS_DIR, os.O_RDONLY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            _publishing.active = True
+            yield
+        finally:
+            _publishing.active = False
+            os.close(fd)
+
+
+def store_cover(name: str, content: bytes, *, min_size: int = MIN_COVER_SIZE,
+                commit: Callable[[], None] | None = None) -> str | None:
     """Validate `content` and write it as `COVERS_DIR/<name>`. The one cover writer.
 
     Every byte that lands in the covers directory comes through here (a test
@@ -136,7 +169,9 @@ def store_cover(name: str, content: bytes, *, min_size: int = MIN_COVER_SIZE) ->
     body without image magic bytes. On accept, writes a temp file in the same
     directory and `os.replace`s it onto the target, so a reader (a `/covers/`
     revalidation mid-download) never sees half a file, and a failed write
-    leaves the previous cover intact. Returns `covers/<name>`.
+    leaves the previous cover intact. A caller holding the catalogue write
+    lock can pass its commit to keep the old file until the pointer sticks.
+    Returns `covers/<name>`.
 
     Logs at DEBUG only (G3): the archive import calls this inside
     `apply_plan`'s write transaction, where an INFO+ record would stall on
@@ -155,7 +190,33 @@ def store_cover(name: str, content: bytes, *, min_size: int = MIN_COVER_SIZE) ->
             f.write(content)
         # mkstemp creates 0600; the files it replaces were written 0644.
         os.chmod(tmp, 0o644)
-        os.replace(tmp, COVERS_DIR / name)
+        target = COVERS_DIR / name
+        with publication_lock():
+            if commit is None:
+                os.replace(tmp, target)
+                return f"covers/{name}"
+            # The new bytes are staged. Keep the original inode (even for
+            # old, non-standard artwork) until the transaction succeeds.
+            with tempfile.TemporaryDirectory(dir=COVERS_DIR) as backup:
+                old = os.path.join(backup, name)
+                if target.is_symlink():
+                    raise OSError("Unexpected cover symlink")
+                if target.exists():
+                    os.link(target, old)
+                installed = os.stat(tmp)
+                os.replace(tmp, target)
+                try:
+                    commit()
+                except BaseException:
+                    # A re-entrant writer may already have replaced our file.
+                    # Only roll back the exact inode we published.
+                    if not target.exists() or not os.path.samestat(installed, target.lstat()):
+                        raise
+                    if os.path.exists(old):
+                        os.replace(old, target)
+                    else:
+                        target.unlink()
+                    raise
     except BaseException:
         try:
             os.unlink(tmp)
@@ -191,7 +252,8 @@ def promote_preview(isbn13: str, item_id: int) -> str | None:
     preview = COVERS_DIR / f"preview_{isbn13}.jpg"
     if not _COVER_NAME.fullmatch(preview.name) or not preview.is_file():
         return None
-    os.replace(preview, COVERS_DIR / f"{item_id}.jpg")
+    with publication_lock():
+        os.replace(preview, COVERS_DIR / f"{item_id}.jpg")
     return f"covers/{item_id}.jpg"
 
 
@@ -331,7 +393,8 @@ async def search_covers(
     `sqlite3.Row` in production and a plain dict in tests, so optional columns
     are read through `_col`.
 
-    Anything not in `MEDIA_TYPE_PROVIDERS` — an unrecognised string, `None`,
+    Music needs the item page's exact release. Otherwise anything not in
+    `MEDIA_TYPE_PROVIDERS` — an unrecognised string, `None`,
     or `""` — takes the book branch. `media_type` has no CHECK constraint in
     the schema (`app/database.py:19`), so that default is load-bearing: an
     unknown value must reach the book path, not raise.
@@ -340,6 +403,10 @@ async def search_covers(
     so the post-redirect allowlist re-check stays on the path. No provider
     fetches an image itself.
     """
+    if _col(item, "media_type") in MUSIC_MEDIA_TYPES:
+        # A free-text search (including Cover Review) must never interpret
+        # a music title or catalogue number as a book.
+        return provider_result.no_match("coverartarchive")
     provider = MEDIA_TYPE_PROVIDERS.get(_col(item, "media_type") or "")
     if provider == "tmdb":
         return await _tmdb_candidates(item, query, client, creds)

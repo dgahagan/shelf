@@ -11,6 +11,7 @@ its title, or a `data-testid`/`data-copy-id` the template already carries)
 and the next such anchor, so a pin can never accidentally read a sibling
 item's attribute.
 """
+import json
 import re
 from unittest.mock import AsyncMock
 
@@ -300,11 +301,25 @@ def _current_and_candidate_blocks(html: str) -> list[str]:
     return re.findall(r"<img\b[^>]*>", html)
 
 
+def _stub_release_artwork(db, item_id, monkeypatch):
+    from app.services import musicbrainz
+
+    rid = "cdf10000-0000-4000-8000-000000000119"
+    db.execute("INSERT INTO music_releases(item_id, musicbrainz_release_id) VALUES (?, ?)", (item_id, rid))
+    images = []
+    for number in (1, 2):
+        url = f"https://coverartarchive.org/release/{rid}/{number}.jpg"
+        images.append(dict(url=url, thumbnail=url, cover_url=url, types=[], front=number == 1,
+                           back=number == 2, comment=""))
+    monkeypatch.setattr(musicbrainz, "cover_art", AsyncMock(return_value=provider_result.found("coverartarchive", images)))
+
+
 def test_cover_search_endpoint_carries_shape_on_current_and_candidates(
     editor_client, db, monkeypatch
 ):
     _stub_search_covers(monkeypatch)
     vinyl_id, book_id = _seed_pair(db)
+    _stub_release_artwork(db, vinyl_id, monkeypatch)
     db.commit()
 
     vinyl_html = editor_client.get(f"/api/items/{vinyl_id}/cover-search").text
@@ -319,16 +334,23 @@ def test_cover_search_endpoint_carries_shape_on_current_and_candidates(
 
 
 def test_cover_select_failure_rerender_carries_shape(editor_client, db, monkeypatch):
-    from app.services import covers
+    from app.services import covers, music_cover_picker
 
     monkeypatch.setattr(covers, "_download_to_item", AsyncMock(return_value=None))
+    failed = AsyncMock(return_value=None)
+    monkeypatch.setattr(music_cover_picker, "download", failed)
     _stub_search_covers(monkeypatch)
     vinyl_id, book_id = _seed_pair(db)
+    _stub_release_artwork(db, vinyl_id, monkeypatch)
     db.commit()
 
+    picker = editor_client.get(f"/api/items/{vinyl_id}/cover-search").text
+    choice = json.loads(re.search(r"hx-vals='([^']+)'", picker).group(1))
     vinyl_html = editor_client.post(
-        f"/api/items/{vinyl_id}/cover-select", data={"url": "https://example.invalid/bad.jpg"}
+        f"/api/items/{vinyl_id}/cover-select", data=choice
     ).text
+    failed.assert_awaited_once()
+    assert "Failed" in vinyl_html
     book_html = editor_client.post(
         f"/api/items/{book_id}/cover-select", data={"url": "https://example.invalid/bad.jpg"}
     ).text

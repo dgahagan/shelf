@@ -7,21 +7,22 @@ Split out of `app/routers/items.py` (Lever 5). Shared helpers live in
 import asyncio
 import json
 import logging
+import sqlite3
 
 import httpx
 
-from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, Response
 from starlette.responses import StreamingResponse
 
 from app.row_ids import RowId
-from app import i18n
+from app import auth, features, i18n
 from app.i18n import N_
 from app.auth import require_role
-from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT
+from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT, MUSIC_MEDIA_TYPES
 from app.database import get_db, get_setting
 from app.routers import items_common
-from app.services import audnexus, covers, cover_queue, manual_cover, scan_outcome
+from app.services import audnexus, covers, cover_queue, manual_cover, music_cover_picker, scan_outcome
 
 logger = logging.getLogger(__name__)
 
@@ -120,6 +121,8 @@ def _search_note(media_type: str | None, creds: dict) -> str | None:
     to report. (The G47 false negative this docstring used to accept —
     a rejected TMDb key reading as "no covers found" — closed with issue #49.)
     """
+    if media_type in MUSIC_MEDIA_TYPES:
+        return i18n.gettext("Use Find cover on the item page to see artwork for the saved release.")
     keys = covers.required_credentials(media_type)
     if not keys:
         return None
@@ -145,6 +148,8 @@ def _search_status(result) -> tuple[str | None, str | None]:
 
 def _cover_search_credentials(db, media_type: str | None) -> dict[str, str]:
     """Load required provider credentials plus the optional Google book key."""
+    if media_type in MUSIC_MEDIA_TYPES:
+        return {}
     keys = covers.required_credentials(media_type)
     creds = {key: get_setting(db, key) for key in keys}
     if not keys and media_type == "audiobook":
@@ -163,9 +168,115 @@ def _cover_search_credentials(db, media_type: str | None) -> dict[str, str]:
     return creds
 
 
+def _music_target(db, request, item_id):
+    # Request entry, listing and final publication can be separated by two
+    # network waits. Check the active library and its current role each time.
+    identity = auth.identify(request)
+    user = identity.user
+    fields = ("id", "username", "token_version", "household_id", "role")
+    if (not user or user["role"] not in ("admin", "editor") or identity.via != request.state.auth_via
+            or any(user[k] != request.state.user[k] for k in fields)):
+        raise HTTPException(403)
+    item = db.execute("SELECT * FROM items_live WHERE id = ?", (item_id,)).fetchone()
+    if not item or item["media_type"] not in MUSIC_MEDIA_TYPES:
+        raise HTTPException(404)
+    if get_setting(db, features.setting_key("music")) == "0":
+        return item, None, None
+    release = db.execute("SELECT * FROM music_releases WHERE item_id = ?", (item_id,)).fetchone()
+    rid = music_cover_picker.release_id(release["musicbrainz_release_id"]) if release else None
+    state = music_cover_picker.fingerprint([user[k] for k in fields], item, release)
+    return item, rid, state
+
+
+def _stale_artwork():
+    message = i18n.gettext("This artwork choice has expired or the item has changed. Open Find cover again.")
+    return HTMLResponse("", status_code=409, headers={"HX-Trigger": items_common._toast_header(message, "error")})
+
+
+async def _music_picker(request, item_id, *, failed_url=None):
+    with get_db() as db:
+        item, rid, state = _music_target(db, request, item_id)
+    candidates = []
+    if state is None:
+        note = features.disabled_message("music")
+    elif not rid:
+        note = i18n.gettext("No valid MusicBrainz release is saved for this item.")
+    else:
+        result = await music_cover_picker.choices(rid, state)
+        with get_db() as db:
+            if _music_target(db, request, item_id)[2] != state:
+                return _stale_artwork()
+        if result.found or result.outcome == "no_match":
+            candidates = result.payload or []
+            note = i18n.gettext("No artwork found for this release.")
+        else:
+            note = i18n.gettext("The Cover Art Archive is unavailable. Try again later.")
+    response = request.app.state.templates.TemplateResponse(
+        request, "fragments/cover_search.html",
+        {"item_id": item_id, "cover_path": item["cover_path"], "media_type": item["media_type"],
+         "music_picker": True, "search_note": note, "candidates": candidates, "failed_url": failed_url},
+        headers={"Cache-Control": "no-store"},
+    )
+    if failed_url:
+        response.headers["HX-Trigger"] = items_common._toast_header("Failed to download cover", "error")
+    return response
+
+
+@router.get("/items/{item_id}/cover-thumbnail")
+async def cover_thumbnail(request: Request, item_id: RowId, url: str = "", preview: str = "",
+                          _=Depends(require_role("editor")), __=Depends(features.require_feature("music"))):
+    """Keep archive requests inside Shelf's paced client, including lazy previews."""
+    with get_db() as db:
+        _, rid, state = _music_target(db, request, item_id)
+    if not rid or not music_cover_picker.valid_choice(state, url, preview, preview=True):
+        raise HTTPException(404)
+    content = await music_cover_picker.download(url, rid, preview=True)
+    if not content:
+        raise HTTPException(404)
+    with get_db() as db:
+        if _music_target(db, request, item_id)[2] != state:
+            raise HTTPException(404)
+    mime = {b"GIF8": "image/gif", b"\x89PNG": "image/png", b"RIFF": "image/webp"}.get(content[:4], "image/jpeg")
+    return Response(content, media_type=mime, headers={"Cache-Control": "private, no-store"})
+
+
+async def _select_artwork(request, item_id, url, choice):
+    with get_db() as db:
+        _, rid, state = _music_target(db, request, item_id)
+    if state is None:
+        return features._refusal(request, "music")
+    if not rid or not music_cover_picker.valid_choice(state, url, choice):
+        return _stale_artwork()
+    content = await music_cover_picker.download(url, rid)
+    if content is None:
+        return await _music_picker(request, item_id, failed_url=url)
+    try:
+        with get_db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            with covers.publication_lock():
+                _, _, current = _music_target(db, request, item_id)
+                if current != state or not music_cover_picker.valid_choice(current, url, choice):
+                    return _stale_artwork()
+                name = f"{item_id}.jpg"
+                covers.set_item_cover(db, item_id, f"covers/{name}", touch=True)
+                if not covers.store_cover(name, content, min_size=covers._DOWNLOAD_MIN_SIZE, commit=db.commit):
+                    raise ValueError("Invalid cover")
+    except (OSError, ValueError, sqlite3.Error):
+        return HTMLResponse("", status_code=409, headers={
+            "HX-Trigger": items_common._toast_header("Failed to download cover", "error"),
+        })
+    return HTMLResponse("", headers={"HX-Trigger": items_common._toast_header("Cover updated"),
+                                     "HX-Redirect": f"/item/{item_id}"})
+
+
 @router.get("/items/{item_id}/cover-search")
 async def cover_search(request: Request, item_id: RowId, query: str | None = None, _=Depends(require_role("editor"))):
     """Search for cover candidates by title/author. Returns HTMX fragment."""
+    return await _render_picker(request, item_id, query)
+
+
+async def _render_picker(request, item_id, query, *, failed_url=None):
+    """Search and a failed selection must use the same media type and credentials."""
     templates = request.app.state.templates
     with get_db() as db:
         item = db.execute(
@@ -180,73 +291,8 @@ async def cover_search(request: Request, item_id: RowId, query: str | None = Non
     if not item:
         return HTMLResponse(i18n.gettext("Not found"), status_code=404)
 
-    search_query = (query or "").strip() or item["title"]
-
-    async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
-        result = await covers.search_covers(item, search_query, client, creds=creds)
-
-    search_status, search_provider = _search_status(result)
-    return templates.TemplateResponse(
-        request, "fragments/cover_search.html",
-        {
-            "candidates": result.payload or [],
-            "item_id": item_id,
-            "cover_path": item["cover_path"],
-            "cover_edition_language": item["cover_edition_language"],
-            "media_type": item["media_type"],
-            "query": search_query,
-            "search_note": _search_note(item["media_type"], creds),
-            "search_status": search_status,
-            "search_provider": search_provider,
-        },
-    )
-
-@router.post("/items/{item_id}/cover-select")
-async def cover_select(
-    request: Request,
-    item_id: RowId,
-    url: str = Form(...),
-    edition_isbn: str | None = Form(None),
-    edition_language: str | None = Form(None),
-    query: str | None = Form(None),
-    _=Depends(require_role("editor")),
-):
-    """Download a selected cover URL and save it for an item."""
-    # The downloader can replace the cover file before any scoped UPDATE runs.
-    # Refuse an out-of-scope or non-live target before network/filesystem IO.
-    with get_db() as db:
-        item = db.execute("SELECT id FROM items_live WHERE id = ?", (item_id,)).fetchone()
-    if not item:
-        return HTMLResponse(i18n.gettext("Not found"), status_code=404)
-
-    async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
-        cover_path = await covers._download_to_item(item_id, url, client)
-
-    if cover_path:
-        from app.services.librarything import selected_provenance
-        provenance = selected_provenance(edition_isbn, edition_language)
-        with get_db() as db:
-            covers.set_item_cover(db, item_id, cover_path, touch=True)
-            if provenance:
-                items_common.update_item_fields(db, item_id, {"cover_edition_isbn": provenance[0],
-                                                           "cover_edition_language": provenance[1]})
-        resp = HTMLResponse("")
-        resp.headers["HX-Trigger"] = items_common._toast_header("Cover updated")
-        resp.headers["HX-Redirect"] = f"/item/{item_id}"
-        return resp
-
-    templates = request.app.state.templates
-    with get_db() as db:
-        item = db.execute(
-            "SELECT title, authors, cover_path, media_type, publish_year, platform, isbn, asin, cover_edition_language, bgg_id "
-            "FROM items_live WHERE id = ?", (item_id,)
-        ).fetchone()
-        # Same key-by-key build as cover_search — this failure path re-renders
-        # the grid, and a DVD whose pick failed must not fall back to book
-        # results (G15 again, for the same env-only reason).
-        creds = {} if not item else _cover_search_credentials(db, item["media_type"])
-    if not item:
-        return HTMLResponse(i18n.gettext("Not found"), status_code=404)
+    if item["media_type"] in MUSIC_MEDIA_TYPES:
+        return await _music_picker(request, item_id, failed_url=failed_url)
 
     search_query = (query or "").strip() or item["title"]
 
@@ -266,11 +312,52 @@ async def cover_select(
             "search_note": _search_note(item["media_type"], creds),
             "search_status": search_status,
             "search_provider": search_provider,
-            "failed_url": url,
+            "failed_url": failed_url,
         },
     )
-    resp.headers["HX-Trigger"] = items_common._toast_header("Failed to download cover", "error")
+    if failed_url:
+        resp.headers["HX-Trigger"] = items_common._toast_header("Failed to download cover", "error")
     return resp
+
+
+@router.post("/items/{item_id}/cover-select")
+async def cover_select(
+    request: Request,
+    item_id: RowId,
+    url: str = Form(...),
+    artwork: str | None = Form(None),
+    edition_isbn: str | None = Form(None),
+    edition_language: str | None = Form(None),
+    query: str | None = Form(None),
+    _=Depends(require_role("editor")),
+):
+    """Download a selected cover URL and save it for an item."""
+    # The downloader can replace the cover file before any scoped UPDATE runs.
+    # Refuse an out-of-scope or non-live target before network/filesystem IO.
+    with get_db() as db:
+        item = db.execute("SELECT id, media_type FROM items_live WHERE id = ?", (item_id,)).fetchone()
+    if not item:
+        return HTMLResponse(i18n.gettext("Not found"), status_code=404)
+    if artwork or item["media_type"] in MUSIC_MEDIA_TYPES:
+        return await _select_artwork(request, item_id, url, artwork)
+
+    async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
+        cover_path = await covers._download_to_item(item_id, url, client)
+
+    if cover_path:
+        from app.services.librarything import selected_provenance
+        provenance = selected_provenance(edition_isbn, edition_language)
+        with get_db() as db:
+            covers.set_item_cover(db, item_id, cover_path, touch=True)
+            if provenance:
+                items_common.update_item_fields(db, item_id, {"cover_edition_isbn": provenance[0],
+                                                           "cover_edition_language": provenance[1]})
+        resp = HTMLResponse("")
+        resp.headers["HX-Trigger"] = items_common._toast_header("Cover updated")
+        resp.headers["HX-Redirect"] = f"/item/{item_id}"
+        return resp
+
+    return await _render_picker(request, item_id, query, failed_url=url)
 
 
 @router.post("/items/{item_id}/cover-url")
