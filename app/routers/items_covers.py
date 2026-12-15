@@ -223,7 +223,7 @@ async def _music_picker(request, item_id, *, failed_url=None):
 
 
 @router.get("/items/{item_id}/cover-thumbnail")
-async def cover_thumbnail(request: Request, item_id: RowId, url: str, preview: str,
+async def cover_thumbnail(request: Request, item_id: RowId, url: str = "", preview: str = "",
                           _=Depends(require_role("editor")), __=Depends(features.require_feature("music"))):
     """Keep archive requests inside Shelf's paced client, including lazy previews."""
     with get_db() as db:
@@ -272,6 +272,11 @@ async def _select_artwork(request, item_id, url, choice):
 @router.get("/items/{item_id}/cover-search")
 async def cover_search(request: Request, item_id: RowId, query: str | None = None, _=Depends(require_role("editor"))):
     """Search for cover candidates by title/author. Returns HTMX fragment."""
+    return await _render_picker(request, item_id, query)
+
+
+async def _render_picker(request, item_id, query, *, failed_url=None):
+    """Search and a failed selection must use the same media type and credentials."""
     templates = request.app.state.templates
     with get_db() as db:
         item = db.execute(
@@ -287,7 +292,7 @@ async def cover_search(request: Request, item_id: RowId, query: str | None = Non
         return HTMLResponse(i18n.gettext("Not found"), status_code=404)
 
     if item["media_type"] in MUSIC_MEDIA_TYPES:
-        return await _music_picker(request, item_id)
+        return await _music_picker(request, item_id, failed_url=failed_url)
 
     search_query = (query or "").strip() or item["title"]
 
@@ -295,7 +300,7 @@ async def cover_search(request: Request, item_id: RowId, query: str | None = Non
         result = await covers.search_covers(item, search_query, client, creds=creds)
 
     search_status, search_provider = _search_status(result)
-    return templates.TemplateResponse(
+    resp = templates.TemplateResponse(
         request, "fragments/cover_search.html",
         {
             "candidates": result.payload or [],
@@ -307,8 +312,13 @@ async def cover_search(request: Request, item_id: RowId, query: str | None = Non
             "search_note": _search_note(item["media_type"], creds),
             "search_status": search_status,
             "search_provider": search_provider,
+            "failed_url": failed_url,
         },
     )
+    if failed_url:
+        resp.headers["HX-Trigger"] = items_common._toast_header("Failed to download cover", "error")
+    return resp
+
 
 @router.post("/items/{item_id}/cover-select")
 async def cover_select(
@@ -347,42 +357,7 @@ async def cover_select(
         resp.headers["HX-Redirect"] = f"/item/{item_id}"
         return resp
 
-    templates = request.app.state.templates
-    with get_db() as db:
-        item = db.execute(
-            "SELECT title, authors, cover_path, media_type, publish_year, platform, isbn, asin, cover_edition_language, bgg_id "
-            "FROM items_live WHERE id = ?", (item_id,)
-        ).fetchone()
-        # Same key-by-key build as cover_search — this failure path re-renders
-        # the grid, and a DVD whose pick failed must not fall back to book
-        # results (G15 again, for the same env-only reason).
-        creds = {} if not item else _cover_search_credentials(db, item["media_type"])
-    if not item:
-        return HTMLResponse(i18n.gettext("Not found"), status_code=404)
-
-    search_query = (query or "").strip() or item["title"]
-
-    async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
-        result = await covers.search_covers(item, search_query, client, creds=creds)
-
-    search_status, search_provider = _search_status(result)
-    resp = templates.TemplateResponse(
-        request, "fragments/cover_search.html",
-        {
-            "candidates": result.payload or [],
-            "item_id": item_id,
-            "cover_path": item["cover_path"],
-            "cover_edition_language": item["cover_edition_language"],
-            "media_type": item["media_type"],
-            "query": search_query,
-            "search_note": _search_note(item["media_type"], creds),
-            "search_status": search_status,
-            "search_provider": search_provider,
-            "failed_url": url,
-        },
-    )
-    resp.headers["HX-Trigger"] = items_common._toast_header("Failed to download cover", "error")
-    return resp
+    return await _render_picker(request, item_id, query, failed_url=url)
 
 
 @router.post("/items/{item_id}/cover-url")
