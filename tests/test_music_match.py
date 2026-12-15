@@ -1,0 +1,510 @@
+"""Existing-item matches use the real client, editor gates and SQLite transaction."""
+
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from html import unescape
+import json
+from pathlib import Path
+import re
+from threading import Event
+
+import httpx
+import pytest
+import respx
+
+from app import auth, features
+from app.services import lists, music_catalog, music_match
+from tests.conftest import _insert_item, _insert_location
+
+
+RID = "c0de0000-0000-4000-8000-000000000c01"
+GROUP = "9e000000-0000-4000-8000-000000000c00"
+ROOT = "https://musicbrainz.org/ws/2/release/"
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+@pytest.fixture
+def pressing():
+    return json.loads((FIXTURES / f"musicbrainz_release_{RID}.json").read_text())
+
+
+@pytest.fixture
+def provider(pressing):
+    with respx.mock(assert_all_called=False) as stub:
+        stub.get(ROOT).respond(200, json={"releases": [pressing]})
+        stub.get(ROOT + RID).respond(200, json=pressing)
+        yield stub
+
+
+@pytest.fixture
+def item(db):
+    item_id = _insert_item(db, title="My pressing", authors="Local artist", publisher="My label",
+                           isbn=None, media_type="cd", publish_year=2001, notes="Signed", upc="5050505050531")
+    db.commit()
+    return item_id
+
+
+def _url(item):
+    return f"/api/music/items/{item}/match"
+
+
+def _review_pressing(client, item, pressing):
+    with respx.mock(assert_all_mocked=True, assert_all_called=True) as stub:
+        stub.get(ROOT + RID).respond(200, json=pressing)
+        page = client.post(_url(item), data={"release_id": RID})
+    assert page.status_code == 200
+    return page.text
+
+
+def _preview(client, item):
+    response = client.post(_url(item), data={"release_id": RID})
+    assert response.status_code == 200
+    assert "Lantern Song" in response.text and "TMS 303" in response.text
+    assert "1999-03-08" in response.text and "CD · US" in response.text
+    assert 'name="fields" value="title"' in response.text
+    assert not re.search(r'<input[^>]+name="fields"[^>]*checked', response.text)
+    return re.search(r'name="review" value="([^"]+)"', response.text)[1]
+
+
+def _save(client, item, review, *fields):
+    return client.post(_url(item) + "/save", data={"review": review, "fields": list(fields)},
+                       follow_redirects=False)
+
+
+def test_search_preview_then_selective_save(editor_client, db, item, provider):
+    location = _insert_location(db, "Record shelf")
+    db.execute("UPDATE items SET location_id=?, cover_path='covers/local.jpg' WHERE id=?", (location, item))
+    db.execute("INSERT INTO lists (slug, name) VALUES ('favourites', 'Favourites')")
+    lists.add(db, "favourites", item)
+    music_catalog.add_identifier(db, item, "discogs_release_id", "93")
+    db.execute("INSERT INTO item_copies (item_id, copy_number, copy_barcode) VALUES (?, 1, 'MY-COPY')", (item,))
+    db.commit()
+    before = dict(db.execute("SELECT * FROM items WHERE id=?", (item,)).fetchone())
+    response = editor_client.post(_url(item), data={
+        "q": "Copper", "artist": "Ferrymen", "barcode": "5050505050531", "catalog_number": "TMS 303",
+    })
+    assert RID in response.text and 'name="review"' not in response.text
+    query = provider.calls[0].request.url.params["query"]
+    assert all(key in query for key in ('release:"Copper"', 'artist:"Ferrymen"',
+                                        'barcode:"5050505050531"', 'catno:"TMS 303"'))
+    token = _preview(editor_client, item)
+    assert music_catalog.get_release(db, item) is None
+    assert dict(db.execute("SELECT * FROM items WHERE id=?", (item,)).fetchone()) == before
+    response = _save(editor_client, item, token, "authors", "publish_year")
+    assert response.status_code == 303 and response.headers["location"] == f"/music/item/{item}"
+    assert len(provider.calls) == 2  # search and preview only, no Save lookup or cover fetch
+    after = dict(db.execute("SELECT * FROM items WHERE id=?", (item,)).fetchone())
+    assert after == {**before, "authors": "The Quiet Ferrymen", "publish_year": 1999,
+                     "updated_at": after["updated_at"]}
+    assert after["location_id"] == location and after["cover_path"] == "covers/local.jpg"
+    assert lists.is_member(db, "favourites", item)
+    release = music_catalog.get_release(db, item)
+    assert release["musicbrainz_release_id"] == RID
+    assert release["musicbrainz_release_group_id"] == GROUP
+    assert release["media"][0]["tracks"][0]["title"] == "Lantern Song"
+    assert [(r["identifier_type"], r["value"]) for r in release["identifiers"]] == [("discogs_release_id", "93")]
+    assert db.execute("SELECT copy_barcode FROM item_copies WHERE item_id=?", (item,)).fetchone()[0] == "MY-COPY"
+    page = editor_client.get(response.headers["location"])
+    assert "Refresh metadata" in page.text and "Match MusicBrainz release" not in page.text
+    assert _save(editor_client, item, token, "title").status_code == 409
+    assert editor_client.post(_url(item), data={"release_id": RID}).status_code == 409
+    assert len(provider.calls) == 2
+
+
+def test_attach_only_leaves_all_local_values_intact(editor_client, db, item, provider, with_base_path):
+    detail = editor_client.get(f"/item/{item}")
+    assert f'href="{with_base_path}/music/item/{item}"' in detail.text
+    page = editor_client.get(f"/music/item/{item}")
+    assert f'action="{with_base_path}{_url(item)}"' in page.text
+    before = tuple(db.execute("SELECT * FROM items WHERE id=?", (item,)).fetchone())
+    token = _preview(editor_client, item)
+    assert _save(editor_client, item, token).status_code == 303
+    assert tuple(db.execute("SELECT * FROM items WHERE id=?", (item,)).fetchone()) == before
+    assert music_catalog.get_release(db, item)["musicbrainz_release_id"] == RID
+
+
+def test_review_is_bound_to_reviewer_item_and_fields(editor_client, admin_user, db, item, provider):
+    other = _insert_item(db, isbn=None, media_type="cd")
+    db.commit()
+    token = _preview(editor_client, item)
+    assert _save(editor_client, other, token).status_code == 409
+    assert _save(editor_client, item, token + "tampered").status_code == 409
+    assert _save(editor_client, item, token, "notes").status_code == 409
+    editor_client.cookies.set("access_token", auth.create_token(admin_user["id"], "admin", "admin"))
+    assert _save(editor_client, item, token).status_code == 409
+    assert db.execute("SELECT count(*) FROM music_releases").fetchone()[0] == 0
+
+
+def test_changing_discogs_choice_invalidates_review_even_without_a_release_row(editor_client, db, item, provider):
+    token = _preview(editor_client, item)
+    music_catalog.add_identifier(db, item, "discogs_release_id", "91")
+    db.commit()
+    assert _save(editor_client, item, token, "title").status_code == 409
+    assert music_catalog.get_release(db, item) is None
+    assert music_catalog.get_identifiers(db, item)[0]["value"] == "91"
+
+
+@pytest.mark.parametrize("change", ["insert", "edit"])
+def test_stale_media_without_release(editor_client, db, item, provider, change):
+    def add_track(title):
+        medium = db.execute("INSERT INTO music_media(item_id, position) VALUES (?, 1)", (item,)).lastrowid
+        db.execute("INSERT INTO music_tracks(medium_id, position, title) VALUES (?, 1, ?)", (medium, title))
+        db.commit()
+        return medium
+
+    if change == "edit":
+        medium = add_track("Old track")
+    assert music_catalog.get_release(db, item) is None
+    token = _preview(editor_client, item)
+    if change == "edit":
+        db.execute("UPDATE music_tracks SET title='New local track' WHERE medium_id=?", (medium,))
+        db.commit()
+    else:
+        medium = add_track("New local track")
+    assert _save(editor_client, item, token, "title").status_code == 409
+    tracks = db.execute("SELECT title FROM music_tracks WHERE medium_id=?", (medium,))
+    assert [row[0] for row in tracks] == ["New local track"]
+    assert music_catalog.get_release(db, item) is None
+    assert db.execute("SELECT title FROM items WHERE id=?", (item,)).fetchone()[0] == "My pressing"
+
+
+@pytest.mark.parametrize("change", ["item", "release", "track", "expired", "trashed", "feature"])
+def test_stale_or_unavailable_review(editor_client, db, item, provider, change, monkeypatch):
+    music_catalog.save_release(db, item, {"media": [{"tracks": [{"title": "Local"}]}]})
+    db.commit()
+    if change == "expired":
+        monkeypatch.setattr(music_match, "REVIEW_SECONDS", -1)
+    token = _preview(editor_client, item)
+    if change == "item":
+        db.execute("UPDATE items SET authors='New edit' WHERE id=?", (item,))
+    elif change == "release":
+        db.execute("UPDATE music_releases SET country='GB' WHERE item_id=?", (item,))
+    elif change == "track":
+        db.execute("UPDATE music_tracks SET title='Later'")
+    elif change == "trashed":
+        db.execute("UPDATE items SET deleted_at=CURRENT_TIMESTAMP WHERE id=?", (item,))
+    elif change == "feature":
+        features.set_feature_enabled(db, "music", False)
+    db.commit()
+    before = music_catalog.get_release(db, item)
+    response = _save(editor_client, item, token, "title")
+    assert response.status_code == {"trashed": 404, "feature": 403}.get(change, 409)
+    assert music_catalog.get_release(db, item) == before
+    assert db.execute("SELECT title FROM items WHERE id=?", (item,)).fetchone()[0] == "My pressing"
+
+
+@pytest.mark.parametrize("trash", [False, True])
+def test_release_taken_after_preview_is_not_restored_or_rebound(editor_client, db, item, provider, trash):
+    token = _preview(editor_client, item)
+    other = _insert_item(db, isbn=None, media_type="cd", title="Other pressing",
+                         deleted_at="2026-01-01" if trash else None)
+    music_catalog.save_release(db, other, {"musicbrainz_release_id": RID})
+    db.commit()
+    response = _save(editor_client, item, token, "title")
+    assert response.status_code == 409 and "Other pressing" not in response.text
+    assert music_catalog.get_release(db, item) is None
+    assert bool(db.execute("SELECT deleted_at FROM items WHERE id=?", (other,)).fetchone()[0]) == trash
+    again = editor_client.post(_url(item), data={"release_id": RID})
+    assert 'role="alert"' in again.text and 'name="review"' not in again.text
+
+
+def test_cannot_match_item_in_another_library(editor_client, db, item, provider):
+    second = db.execute("INSERT INTO households (name) VALUES ('Other library')").lastrowid
+    db.execute("UPDATE items SET household_id=? WHERE id=?", (second, item))
+    db.commit()
+    response = editor_client.post(_url(item), data={"release_id": RID})
+    assert response.status_code == 404 and "My pressing" not in response.text
+    assert not provider.calls
+
+
+def test_global_slot_in_another_library_discloses_no_details(editor_client, db, item, provider):
+    second = db.execute("INSERT INTO households (name) VALUES ('Hidden library')").lastrowid
+    holder = _insert_item(db, isbn=None, media_type="cd", title="Hidden title", household_id=second)
+    music_catalog.save_release(db, holder, {"musicbrainz_release_id": RID})
+    db.commit()
+    page = editor_client.post(_url(item), data={"release_id": RID})
+    assert 'role="alert"' in page.text and 'name="review"' not in page.text
+    assert "Hidden title" not in page.text and "Hidden library" not in page.text
+    assert music_catalog.get_release(db, item) is None
+
+
+def test_catalogue_path_to_later_music_item(editor_client, db, item):
+    db.executemany("INSERT INTO items(title, authors, media_type) VALUES (?, 'Earlier', 'cd')",
+                   [(f"CD {i}",) for i in range(250)])
+    db.commit()
+    link = f'href="/music/item/{item}"'
+    music = editor_client.get("/music")
+    detail = editor_client.get(f"/item/{item}")
+    assert music.status_code == detail.status_code == 200
+    assert link not in music.text
+    assert "My pressing" in detail.text and link in detail.text
+    assert "Match MusicBrainz release" in editor_client.get(f"/music/item/{item}").text
+
+
+def test_catalogue_link_requires_music_type_and_feature(editor_client, db, item):
+    book = _insert_item(db, media_type="book")
+    db.commit()
+    assert f'href="/music/item/{book}"' not in editor_client.get(f"/item/{book}").text
+    features.set_feature_enabled(db, "music", False)
+    db.commit()
+    assert f'href="/music/item/{item}"' not in editor_client.get(f"/item/{item}").text
+
+
+def test_viewer_cannot_use_the_workflow(viewer_client, item, provider):
+    assert f'href="/music/item/{item}"' not in viewer_client.get(f"/item/{item}").text
+    assert "Match MusicBrainz release" not in viewer_client.get(f"/music/item/{item}").text
+    assert viewer_client.post(_url(item), data={"q": "Test"}).status_code == 403
+    assert viewer_client.post(_url(item), data={"release_id": RID}).status_code == 403
+    assert _save(viewer_client, item, "invalid").status_code == 403
+    assert not provider.calls
+
+
+def test_csrf_and_invalid_id_refused_before_lookup(editor_client, item, provider):
+    assert editor_client.post(_url(item), data={"release_id": "not-an-id"}).status_code == 400
+    del editor_client.headers["X-CSRF-Token"]
+    assert editor_client.post(_url(item), data={"release_id": RID}).status_code == 403
+    assert _save(editor_client, item, "invalid").status_code == 403
+    assert not provider.calls
+
+
+@pytest.mark.parametrize("problem", ["wrong-id", "group-as-release", "vinyl", "oversize", "bad-track", "miss"])
+def test_refuses_bad_preview_without_a_save_form(editor_client, db, item, pressing, problem):
+    if problem == "wrong-id":
+        pressing["id"] = RID[:-1] + "2"
+    elif problem == "group-as-release":
+        pressing["release-group"]["id"] = RID
+    elif problem == "vinyl":
+        pressing["media"][0]["format"] = '12" Vinyl'
+    elif problem == "oversize":
+        pressing["ignored"] = "a" * (1024 * 1024)
+    elif problem == "bad-track":
+        pressing["media"][0]["tracks"][0]["length"] = "too long"
+    with respx.mock() as stub:
+        stub.get(ROOT + RID).respond(404 if problem == "miss" else 200, json=pressing)
+        page = editor_client.post(_url(item), data={"release_id": RID})
+    assert 'role="alert"' in page.text and 'name="review"' not in page.text
+    assert music_catalog.get_release(db, item) is None
+
+
+@pytest.mark.parametrize("problem", [
+    "media-object", "medium-entry", "missing-media", "tracks-object", "track-entry",
+    "empty-tracks", "missing-tracks", "truncated", "release-total", "missing-disc", "boolean-total",
+])
+def test_malformed_listing_is_refused(editor_client, db, item, pressing, problem):
+    music_catalog.save_release(db, item, {"media": [{"tracks": [{"title": "Original track"}]}]})
+    db.commit()
+    before = music_catalog.get_release(db, item)
+    medium = pressing["media"][0]
+    if problem == "media-object":
+        pressing["media"] = {"format": "Vinyl", "position": 1, "tracks": []}
+    elif problem == "medium-entry":
+        pressing["media"].append(None)
+    elif problem == "missing-media":
+        del pressing["media"]
+    elif problem == "tracks-object":
+        medium["tracks"] = {"title": "Wrong container"}
+    elif problem == "track-entry":
+        medium["tracks"] = [None]
+    elif problem == "empty-tracks":
+        medium.update({"tracks": [], "track-count": 0})
+    elif problem == "missing-tracks":
+        del medium["tracks"]
+    elif problem == "truncated":
+        medium["track-count"] = 2
+    elif problem == "release-total":
+        pressing["track-count"] = 2
+    elif problem == "missing-disc":
+        pressing["media-count"] = 2
+    else:
+        pressing["track-count"] = True
+    page = _review_pressing(editor_client, item, pressing)
+    assert 'role="alert"' in page and 'name="review"' not in page
+    assert music_catalog.get_release(db, item) == before
+    assert before["media"][0]["tracks"][0]["title"] == "Original track"
+
+
+_INCOMPLETE = {"empty-tracks", "missing-tracks", "truncated", "release-total", "missing-disc"}
+
+
+@pytest.mark.parametrize("problem", [
+    "media-object", "tracks-object", "track-entry", "boolean-total",
+    *sorted(_INCOMPLETE),
+])
+def test_an_incomplete_listing_says_so(editor_client, item, pressing, problem):
+    medium = pressing["media"][0]
+    if problem == "media-object":
+        pressing["media"] = {"format": "Vinyl", "position": 1, "tracks": []}
+    elif problem == "tracks-object":
+        medium["tracks"] = {"title": "Wrong container"}
+    elif problem == "track-entry":
+        medium["tracks"] = [None]
+    elif problem == "boolean-total":
+        pressing["track-count"] = True
+    elif problem == "empty-tracks":
+        # A real MusicBrainz shape: a disc entered with no track list.
+        pressing["media"].append({"position": 2, "format": "CD", "track-count": 0, "tracks": []})
+        pressing["media-count"] = 2
+    elif problem == "missing-tracks":
+        del medium["tracks"]
+    elif problem == "truncated":
+        medium["track-count"] = 2
+    elif problem == "release-total":
+        pressing["track-count"] = 2
+    else:
+        pressing["media-count"] = 2
+    page = unescape(_review_pressing(editor_client, item, pressing))
+    incomplete = "no complete track listing on MusicBrainz" in page
+    invalid = "MusicBrainz returned invalid release details." in page
+    assert (incomplete, invalid) == ((True, False) if problem in _INCOMPLETE else (False, True))
+
+
+def test_search_hit_does_not_need_a_track_listing(editor_client, item, pressing):
+    del pressing["media"][0]["tracks"]
+    with respx.mock() as stub:
+        stub.get(ROOT).respond(200, json={"releases": [pressing]})
+        page = editor_client.post(_url(item), data={"q": "Copper"})
+    assert page.status_code == 200 and f'name="release_id" value="{RID}"' in page.text
+    assert 'name="review"' not in page.text
+
+
+@pytest.mark.parametrize("bad_date", ["²²²²-04-03", "1999-02-29", "1999-13"])
+def test_bad_date_declines_visibly(editor_client, item, pressing, bad_date):
+    if bad_date == "1999-13":
+        pressing["release-group"]["first-release-date"] = bad_date
+    else:
+        pressing["date"] = bad_date
+    page = _review_pressing(editor_client, item, pressing)
+    assert 'role="alert"' in page and 'name="review"' not in page
+
+
+@pytest.mark.parametrize("release_date", ["2000", "2000-02", "2000-02-29"])
+def test_review_keeps_date_precision(editor_client, db, item, pressing, release_date):
+    pressing["date"] = release_date
+    page = _review_pressing(editor_client, item, pressing)
+    assert release_date in page
+    token = re.search(r'name="review" value="([^"]+)"', page)[1]
+    assert _save(editor_client, item, token, "publish_year").status_code == 303
+    assert db.execute("SELECT publish_year FROM items WHERE id=?", (item,)).fetchone()[0] == 2000
+    assert music_catalog.get_release(db, item)["release_date"] == release_date
+
+
+@pytest.mark.parametrize("positions,expected", [
+    ([2, 1], [(1, "Copper"), (2, "Amber")]),
+    (["3", 3, "²"], [(3, "Amber"), (4, "Copper"), (5, "Bronze")]),
+])
+def test_medium_attribution_consistent(editor_client, db, item, pressing, positions, expected):
+    pressing["track-count"] = len(positions)
+    pressing["media"] = [
+        {"position": n, "format": "CD", "track-count": 1, "tracks": [{"title": name}]}
+        for n, name in zip(positions, ("Amber", "Copper", "Bronze"))
+    ]
+    page = _review_pressing(editor_client, item, pressing)
+    shown = re.findall(r'<summary[^>]*>Medium (\d+) · CD · Track listing \(1\)</summary>.*?<li>1\. (\w+)</li>',
+                       unescape(page), re.S)
+    token = re.search(r'name="review" value="([^"]+)"', page)[1]
+    assert _save(editor_client, item, token).status_code == 303
+    saved = [(m["position"], m["tracks"][0]["title"]) for m in music_catalog.get_release(db, item)["media"]]
+    assert [(int(n), name) for n, name in shown] == saved == expected
+
+
+def test_mixed_pressing_needs_a_compatible_medium(editor_client, db, item, pressing):
+    # Exact lookups may omit the aggregate counts entirely.
+    del pressing["track-count"]
+    pressing["media"][0]["format"] = "Vinyl"
+    pressing["media"].append({"position": 2, "format": "Cassette", "tracks": [{"title": "Extra"}]})
+    page = _review_pressing(editor_client, item, pressing)
+    assert 'role="alert"' in page and 'name="review"' not in page
+    pressing["media"][1]["format"] = "CD"
+    page = _review_pressing(editor_client, item, pressing)
+    token = re.search(r'name="review" value="([^"]+)"', page)[1]
+    assert _save(editor_client, item, token).status_code == 303
+    assert [m["format"] for m in music_catalog.get_media(db, item)] == ["Vinyl", "CD"]
+
+
+def test_demotion_during_lookup_refuses_even_the_preview(editor_client, editor_user, db, item, pressing):
+    def demote(request):
+        from app.database import get_db
+        with get_db() as other:
+            other.execute("UPDATE household_members SET role='viewer' WHERE user_id=?", (editor_user["id"],))
+        return httpx.Response(200, json=pressing)
+
+    with respx.mock() as stub:
+        stub.get(ROOT + RID).mock(side_effect=demote)
+        response = editor_client.post(_url(item), data={"release_id": RID})
+    assert response.status_code == 403 and "My pressing" not in response.text
+    assert music_catalog.get_release(db, item) is None
+
+
+@pytest.mark.parametrize("change", ["revoked", "role", "feature", "bound"])
+def test_save_rechecks_after_waiting_for_sqlite_writer(
+    editor_client, editor_user, db, item, provider, monkeypatch, change,
+):
+    from app.database import get_db
+    from app.routers import music
+
+    token = _preview(editor_client, item)
+    waiting = Event()
+
+    @contextmanager
+    def observe_writer():
+        with get_db() as conn:
+            conn.set_trace_callback(lambda sql: waiting.set() if sql == "BEGIN IMMEDIATE" else None)
+            yield conn
+
+    monkeypatch.setattr(music, "get_db", observe_writer)
+    db.execute("BEGIN IMMEDIATE")
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        save = pool.submit(_save, editor_client, item, token, "title")
+        try:
+            assert waiting.wait(5)
+            if change == "revoked":
+                db.execute("UPDATE users SET token_version=token_version+1 WHERE id=?", (editor_user["id"],))
+            elif change == "role":
+                db.execute("UPDATE household_members SET role='viewer' WHERE user_id=?", (editor_user["id"],))
+            elif change == "feature":
+                features.set_feature_enabled(db, "music", False)
+            else:
+                music_catalog.save_release(db, item, {"musicbrainz_release_id": "already-bound"})
+        finally:
+            db.commit()
+        assert save.result().status_code == (409 if change == "bound" else 403)
+    assert db.execute("SELECT title FROM items WHERE id=?", (item,)).fetchone()[0] == "My pressing"
+    assert (music_catalog.get_release(db, item) or {}).get("musicbrainz_release_id") == (
+        "already-bound" if change == "bound" else None)
+
+
+def test_track_failure_rolls_back_the_item_and_release(editor_client, db, item, provider):
+    token = _preview(editor_client, item)
+    db.execute("""CREATE TRIGGER refuse_track BEFORE INSERT ON music_tracks
+                  BEGIN SELECT RAISE(ABORT, 'simulated failure'); END""")
+    db.commit()
+    response = _save(editor_client, item, token, "title", "authors")
+    assert response.status_code == 409
+    assert tuple(db.execute("SELECT title, authors FROM items WHERE id=?", (item,)).fetchone()) == (
+        "My pressing", "Local artist")
+    assert music_catalog.get_release(db, item) is None
+    assert db.execute("SELECT COUNT(*) FROM music_media").fetchone()[0] == 0
+
+
+def test_search_quotes_a_title_that_holds_a_quote(editor_client, db, pressing):
+    item = _insert_item(db, title='Say "Hi" \\ there', isbn=None, media_type="cd")
+    db.commit()
+    with respx.mock() as stub:
+        route = stub.get(ROOT).respond(200, json={"releases": [pressing]})
+        editor_client.post(_url(item), data={"q": 'Say "Hi" \\ there'})
+    query = route.calls.last.request.url.params["query"]
+    assert query == 'release:"Say \\"Hi\\" \\\\ there"'
+
+
+def test_refresh_after_a_match_keeps_the_fields_the_editor_kept(editor_client, db, item, provider):
+    review = _preview(editor_client, item)
+    assert _save(editor_client, item, review).status_code == 303
+    before = db.execute("SELECT title, authors, publisher, publish_year FROM items WHERE id=?",
+                        (item,)).fetchone()
+    assert tuple(before) == ("My pressing", "Local artist", "My label", 2001)
+    resp = editor_client.post(f"/api/music/items/{item}/refresh", follow_redirects=False)
+    assert resp.status_code == 303
+    after = db.execute("SELECT title, authors, publisher, publish_year FROM items WHERE id=?",
+                       (item,)).fetchone()
+    assert tuple(after) == tuple(before)
+    assert music_catalog.get_release(db, item)["media"][0]["tracks"][0]["title"] == "Lantern Song"

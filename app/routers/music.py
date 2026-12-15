@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import sqlite3
 
 import httpx
@@ -9,12 +10,12 @@ from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.row_ids import RowId
-from app import i18n
+from app import auth, features, i18n
 from app.auth import require_role
 from app.features import require_feature
 from app.config import HTTP_TIMEOUT, MEDIA_TYPES, MUSIC_MEDIA_TYPES
 from app.database import get_db, get_setting
-from app.services import covers, discogs, discogs_selection, music_catalog, musicbrainz
+from app.services import covers, discogs, discogs_selection, music_catalog, music_match, musicbrainz
 from app.services import upc as upc_svc
 from app.services import item_write
 from app.services.item_write import insert_item, update_item_fields
@@ -367,13 +368,163 @@ async def music_item_page(
             return RedirectResponse(f"/item/{item_id}", status_code=303)
         release = music_catalog.get_release(db, item_id)
 
+    return _item_page(request, item, release, restored=bool(restored))
+
+
+def _item_page(request, item, release, **context):
     return request.app.state.templates.TemplateResponse(
-        request,
-        "music_item.html",
-        {"item": item, "release": release, "media_types": MEDIA_TYPES,
-         # A boolean flag selects a template arm; nothing is echoed (G58).
-         "restored": bool(restored)},
+        request, "music_item.html",
+        {"item": item, "release": release, "media_types": MEDIA_TYPES, **context},
+        headers={"Cache-Control": "no-store"},
     )
+
+
+def _match_item(db, request, item_id):
+    # Request entry is not sufficient: the body, provider or writer lock can
+    # take time. Resolve the original cookie/proxy again before private reads.
+    identity = auth.identify(request)
+    user = identity.user
+    if (not user or identity.via != request.state.auth_via
+            or user["role"] not in ("admin", "editor")
+            or any(user[k] != request.state.user[k]
+                   for k in ("id", "username", "token_version", "household_id"))
+            or get_setting(db, features.setting_key("music")) == "0"):
+        return HTMLResponse(i18n.gettext("Editor role required"), status_code=403)
+    item = db.execute("SELECT * FROM items_live WHERE id = ?", (item_id,)).fetchone()
+    if not item or item["media_type"] not in MUSIC_MEDIA_TYPES:
+        return HTMLResponse(i18n.gettext("Music release not found"), status_code=404)
+    release = music_catalog.get_release(db, item_id)
+    if release and release["musicbrainz_release_id"]:
+        return HTMLResponse(i18n.gettext("This item already has a MusicBrainz release."), status_code=409)
+    metadata = release or {
+        "media": music_catalog.get_media(db, item_id),
+        "identifiers": music_catalog.get_identifiers(db, item_id),
+    }
+    return item, release, music_match.fingerprint(user, item, metadata)
+
+
+def _match_conflict(db, item, candidate):
+    # The global unique slot includes Trash. Never restore or name its holder.
+    if _release_holder(db, candidate["musicbrainz_release_id"]):
+        return i18n.gettext("This release is already in a library or in Trash.")
+    formats = {_infer_media_type({"media": [medium]}) for medium in candidate["media"]}
+    formats.discard(None)
+    if formats and item["media_type"] not in formats:
+        return i18n.gettext("The release format does not match this item.")
+    return None
+
+
+def _changes(item, candidate):
+    proposed = {
+        "title": candidate["title"],
+        "authors": candidate["artist_credit"],
+        "publisher": candidate["label"],
+        "publish_year": _year(candidate["release_date"]) or _year(candidate["first_release_date"]),
+    }
+    return {k: v for k, v in proposed.items() if v and v != item[k]}
+
+
+@router.post("/api/music/items/{item_id}/match")
+async def match_music_release(
+    request: Request, item_id: RowId, release_id: str = Form(""),
+    q: str = Form(""), artist: str = Form(""), barcode: str = Form(""),
+    catalog_number: str = Form(""),
+    _=Depends(require_role("editor")), __=Depends(require_feature("music")),
+):
+    """Search or preview a pressing. Neither action changes the catalogue."""
+    with get_db() as db:
+        initial = _match_item(db, request, item_id)
+        if isinstance(initial, HTMLResponse):
+            return initial
+    item, release, state = initial
+    query = dict(q=q.strip()[:200], artist=artist.strip()[:200],
+                 barcode=upc_svc.normalize_barcode(barcode[:64])[:32],
+                 catalog_number=catalog_number.strip()[:100])
+    if (release_id and not music_match.valid_id(release_id)) or (not release_id and not any(query.values())):
+        return HTMLResponse(i18n.gettext("Choose a release or enter a search term."), status_code=400)
+
+    context = {"match_open": True, "query": None if release_id else query}
+    try:
+        async with asyncio.timeout(20), httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
+            if release_id:
+                result = await musicbrainz.lookup_release(
+                    release_id, client, max_bytes=music_match.MAX_RESPONSE, require_track_listing=True,
+                )
+            else:
+                result = await musicbrainz.search_releases(
+                    query["q"], client, artist=query["artist"], barcode=query["barcode"],
+                    catalog_number=query["catalog_number"], limit=music_match.SEARCH_LIMIT,
+                    max_bytes=music_match.MAX_RESPONSE,
+                )
+        if result.outcome == "rate_limited":
+            context["match_error"] = i18n.gettext("MusicBrainz is rate-limiting requests. Try again shortly.")
+        elif result.outcome == "no_match" or (result.found and not result.payload):
+            context["match_error"] = i18n.gettext("No matching releases were found.")
+        elif not result.found:
+            context["match_error"] = i18n.gettext("Could not fetch this release from MusicBrainz")
+        elif release_id:
+            context["candidate"] = music_match.candidate(result.payload, expected_id=release_id)
+        else:
+            context["matches"] = [music_match.candidate(r) for r in result.payload[:music_match.SEARCH_LIMIT]]
+    except TimeoutError:
+        context["match_error"] = i18n.gettext("MusicBrainz could not be reached.")
+    except musicbrainz.IncompleteTrackListing:
+        context["match_error"] = i18n.gettext(
+            "This release has no complete track listing on MusicBrainz, so it cannot be matched."
+        )
+    except (TypeError, ValueError, AttributeError):
+        context["match_error"] = i18n.gettext("MusicBrainz returned invalid release details.")
+
+    with get_db() as db:
+        current = _match_item(db, request, item_id)
+        if isinstance(current, HTMLResponse):
+            return current
+        if current[2] != state:
+            return _stale_match()
+        if candidate := context.get("candidate"):
+            context["match_error"] = _match_conflict(db, item, candidate)
+            if not context["match_error"]:
+                try:
+                    context["changes"] = _changes(item, candidate)
+                    context["review_media"] = music_catalog.media_for_review(candidate["media"])
+                    context["review"] = music_match.sign(state, candidate)
+                except ValueError:
+                    context["match_error"] = i18n.gettext("MusicBrainz returned invalid release details.")
+    return _item_page(request, item, release, **context)
+
+
+def _stale_match():
+    return HTMLResponse(i18n.gettext("This review is no longer valid. Review the release again."), status_code=409)
+
+
+@router.post("/api/music/items/{item_id}/match/save")
+async def save_music_match(
+    request: Request, item_id: RowId, review: str = Form(""), fields: list[str] = Form(default=[]),
+    _=Depends(require_role("editor")), __=Depends(require_feature("music")),
+):
+    key = music_match.review_key()
+    try:
+        with get_db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            current = _match_item(db, request, item_id)
+            if isinstance(current, HTMLResponse):
+                return current
+            item, _, state = current
+            candidate = music_match.reviewed_release(key, review, state)
+            if candidate is None:
+                return _stale_match()
+            conflict = _match_conflict(db, item, candidate)
+            if conflict:
+                return HTMLResponse(conflict, status_code=409)
+            changes = _changes(item, candidate)
+            if not set(fields) <= changes.keys():
+                return _stale_match()
+            if fields:
+                update_item_fields(db, item_id, {k: changes[k] for k in fields})
+            music_catalog.save_release(db, item_id, candidate)
+    except (sqlite3.IntegrityError, ItemValueError):
+        return HTMLResponse(i18n.gettext("The release could not be saved. No changes were made."), status_code=409)
+    return RedirectResponse(f"/music/item/{item_id}", status_code=303)
 
 
 @router.post("/api/music/items/{item_id}/refresh")
@@ -400,18 +551,10 @@ async def refresh_music_release(
         return HTMLResponse(_provider_error(result) or "Release lookup failed", status_code=502)
 
     refreshed = result.payload
+    # Refresh replaces only the provider-owned release and track list. The
+    # item's own title, artist, label and year stay as the editor left them:
+    # a match lets the editor keep each one, and a refresh must not undo that.
     with get_db() as db:
-        update_item_fields(
-            db,
-            item_id,
-            {
-                "title": refreshed["title"],
-                "authors": refreshed.get("artist_credit"),
-                "publisher": refreshed.get("label"),
-                "publish_year": _year(refreshed.get("release_date"))
-                or _year(refreshed.get("first_release_date")),
-            },
-        )
         music_catalog.save_release(db, item_id, refreshed)
 
     await _apply_release_artwork(item_id, release_id)

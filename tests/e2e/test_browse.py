@@ -539,19 +539,38 @@ def test_browse_url_state_preserved(live_server, authed_page):
 
 
 def _reset_browse_storage(page, base_url):
-    """Other tests in this module share the live server's browser context, so
-    a stale shelf-sort / shelf-view / shelf-browse-qs would decide the outcome
-    here. Clear them from the page's own origin before each scenario."""
+    """Clear remembered preferences from this page's own server origin before
+    each scenario; a fresh context alone does not isolate the server's data."""
     page.goto(f"{base_url}/browse")
     page.evaluate("() => { localStorage.clear(); sessionStorage.clear(); }")
 
 
-def test_browse_sort_restored_in_new_session(live_server, authed_page):
+@pytest.fixture
+def isolated_sort_session(server_factory, browser):
+    """Keep earlier pagination seeds out of this two-item sort scenario."""
+    server = server_factory()
+    credentials = _run_setup_wizard(browser, server["url"])
+    context = browser.new_context()
+    page = attach_page_guard(context.new_page())
+    try:
+        page.goto(f"{server['url']}/login")
+        page.fill("input[name=username]", credentials["username"])
+        page.fill("input[name=password]", credentials["password"])
+        page.click("button[type=submit]")
+        page.wait_for_url(f"{server['url']}/", timeout=10_000)
+        yield server, page
+        assert_page_clean(page)
+    finally:
+        context.close()
+
+
+def test_browse_sort_restored_in_new_session(isolated_sort_session):
     """Issue #13: the sort-only restore path (no stored filter querystring —
     e.g. a brand new tab, since sessionStorage is per-tab) set the select's
     value but fired the request with htmx.trigger, which is unreliable at init
     time. The dropdown showed the saved sort while the rows stayed in the
     server's default newest-first order. Both must now agree."""
+    live_server, authed_page = isolated_sort_session
     # The default newest sort intentionally has no tie-break for rows inserted
     # in the same second. Rather than assuming one undefined order, observe the
     # probe pair and choose the alphabetical sort that reverses it. The test

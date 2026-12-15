@@ -14,6 +14,7 @@ through Shelf's normal outbound rate-limit configuration.
 
 from __future__ import annotations
 
+import json
 import logging
 from typing import Any
 
@@ -153,17 +154,16 @@ async def _request_json(
     params: dict[str, str] | None = None,
     provider: str = "musicbrainz",
     follow_redirects: bool = False,
+    max_bytes: int | None = None,
 ) -> provider_result.ProviderResult:
+    options = dict(params=params, headers=_headers(), timeout=15, follow_redirects=follow_redirects)
     try:
-        resp = await outbound.fetch(
-            client,
-            "GET",
-            url,
-            params=params,
-            headers=_headers(),
-            timeout=15,
-            follow_redirects=follow_redirects,
-        )
+        if max_bytes is None:
+            resp = await outbound.fetch(client, "GET", url, **options)
+        else:
+            resp, body = await outbound.fetch_capped(client, url, max_bytes=max_bytes, **options)
+            if body is None:
+                return provider_result.transport_failed(provider)
     except (httpx.ConnectError, httpx.TimeoutException):
         return provider_result.transport_failed(provider)
     except Exception:
@@ -174,9 +174,16 @@ async def _request_json(
     if classified is not None:
         return classified
     try:
-        return provider_result.found(provider, resp.json(), status=resp.status_code)
-    except ValueError:
+        payload = resp.json() if max_bytes is None else json.loads(body)
+        return provider_result.found(provider, payload, status=resp.status_code)
+    except (ValueError, RecursionError):
         return provider_result.transport_failed(provider)
+
+
+def _phrase(value: str) -> str:
+    """One value for a quoted Lucene phrase: a quote or backslash in a title
+    such as "Heroes" would otherwise end the phrase and MusicBrainz answers 400."""
+    return value.strip().replace("\\", "\\\\").replace('"', '\\"')
 
 
 async def search_releases(
@@ -187,23 +194,25 @@ async def search_releases(
     barcode: str | None = None,
     catalog_number: str | None = None,
     limit: int = 15,
+    max_bytes: int | None = None,
 ) -> provider_result.ProviderResult:
     """Search exact MusicBrainz releases, not Release Groups."""
     clauses: list[str] = []
     if barcode:
-        clauses.append(f'barcode:"{barcode.strip()}"')
+        clauses.append(f'barcode:"{_phrase(barcode)}"')
     if catalog_number:
-        clauses.append(f'catno:"{catalog_number.strip()}"')
+        clauses.append(f'catno:"{_phrase(catalog_number)}"')
     if query and query.strip():
-        clauses.append(f'release:"{query.strip()}"')
+        clauses.append(f'release:"{_phrase(query)}"')
     if artist and artist.strip():
-        clauses.append(f'artist:"{artist.strip()}"')
+        clauses.append(f'artist:"{_phrase(artist)}"')
     if not clauses:
         return provider_result.no_match("musicbrainz")
 
     result = await _request_json(
         client,
         f"{config.musicbrainz_url()}/release/",
+        max_bytes=max_bytes,
         params={
             "query": " AND ".join(clauses),
             "fmt": "json",
@@ -238,8 +247,51 @@ async def search_by_catalog_number(
     )
 
 
+class IncompleteTrackListing(ValueError):
+    """The release is well formed, but MusicBrainz lists no complete tracks."""
+
+
+def _require_track_listing(release: dict) -> None:
+    """A match replaces the whole tree. Check it before normalisation can
+    discard malformed entries or turn an incomplete lookup into an empty list.
+    Search summaries need not include tracks.
+    """
+    media = release.get("media")
+    if not isinstance(media, list) or not media:
+        raise ValueError("Missing release media")
+    total = 0
+    for medium in media:
+        if not isinstance(medium, dict):
+            raise ValueError("Invalid medium")
+        tracks = medium.get("tracks")
+        if tracks is None or tracks == []:
+            raise IncompleteTrackListing("Missing medium tracks")
+        if not isinstance(tracks, list):
+            raise ValueError("Invalid medium tracks")
+        count = medium.get("track-count", len(tracks))
+        if type(count) is not int:
+            raise ValueError("Invalid track count")
+        if count != len(tracks):
+            raise IncompleteTrackListing("Incomplete track listing")
+        total += len(tracks)
+        for track in tracks:
+            if not isinstance(track, dict):
+                raise ValueError("Invalid track")
+            recording = track.get("recording", {})
+            if not isinstance(recording, dict) or not (track.get("title") or recording.get("title")):
+                raise ValueError("Invalid recording")
+    # A missing disc can leave every individual medium looking complete.
+    for key, actual in (("track-count", total), ("media-count", len(media))):
+        supplied = release.get(key, actual)
+        if type(supplied) is not int:
+            raise ValueError("Invalid release total")
+        if supplied != actual:
+            raise IncompleteTrackListing("Incomplete release")
+
+
 async def lookup_release(
-    release_id: str, client: httpx.AsyncClient
+    release_id: str, client: httpx.AsyncClient, *, max_bytes: int | None = None,
+    require_track_listing: bool = False,
 ) -> provider_result.ProviderResult:
     release_id = (release_id or "").strip()
     if not release_id:
@@ -247,12 +299,15 @@ async def lookup_release(
     result = await _request_json(
         client,
         f"{config.musicbrainz_url()}/release/{release_id}",
+        max_bytes=max_bytes,
         params={"inc": _RELEASE_INCLUDES, "fmt": "json"},
     )
     if not result.found:
         return result
     if not isinstance(result.payload, dict) or not result.payload.get("id"):
         return provider_result.no_match("musicbrainz")
+    if require_track_listing:
+        _require_track_listing(result.payload)
     return result.with_payload(normalise_release(result.payload))
 
 

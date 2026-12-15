@@ -47,6 +47,12 @@ def _assign_positions(given) -> list[int]:
     return out
 
 
+def media_for_review(media: list[dict]) -> list[dict]:
+    """Show the positions save_release assigns, in get_release display order."""
+    positions = _assign_positions(m.get("position") for m in media)
+    return sorted((dict(m, position=p) for m, p in zip(media, positions)), key=lambda m: m["position"])
+
+
 def save_release(db, item_id: int, release: dict) -> None:
     """Upsert release metadata and replace its provider-owned media/track tree.
 
@@ -171,6 +177,13 @@ def get_release(db, item_id: int) -> dict | None:
     if not row:
         return None
     release = dict(row)
+    release["media"] = get_media(db, item_id)
+    release["identifiers"] = get_identifiers(db, item_id)
+    return release
+
+
+def get_media(db, item_id: int) -> list[dict]:
+    """Media and tracks belong to an item even without a release row."""
     media_rows = db.execute(
         "SELECT * FROM music_media WHERE item_id = ? ORDER BY position, id",
         (item_id,),
@@ -186,8 +199,12 @@ def get_release(db, item_id: int) -> dict | None:
             ).fetchall()
         ]
         media.append(medium)
-    release["media"] = media
-    release["identifiers"] = [
+    return media
+
+
+def get_identifiers(db, item_id: int) -> list[dict]:
+    """Identifiers belong to the item, even before a release is attached."""
+    return [
         dict(identifier)
         for identifier in db.execute(
             "SELECT * FROM music_identifiers WHERE item_id = ? "
@@ -195,7 +212,6 @@ def get_release(db, item_id: int) -> dict | None:
             (item_id,),
         ).fetchall()
     ]
-    return release
 
 
 def add_identifier(

@@ -30,7 +30,7 @@
                     </div>
                     <div class="flex gap-2 shrink-0">
                         <a href="{{ base_path }}/item/{{ item.id }}" class="px-3 py-2 bg-shelf-bg border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-text">{{ _('Catalogue item') }}</a>
-                        {% if release and user and user.role in ('admin', 'editor') %}
+                        {% if release and release.musicbrainz_release_id and user and user.role in ('admin', 'editor') %}
                         <form method="post" action="{{ base_path }}/api/music/items/{{ item.id }}/refresh">
                             <button type="submit" class="px-3 py-2 bg-shelf-accent text-white rounded-lg text-sm">{{ _('Refresh metadata') }}</button>
                         </form>
@@ -87,6 +87,10 @@
         <div class="bg-shelf-bg border border-shelf-border rounded-lg p-4 text-sm text-shelf-muted">{{ _('This music item does not have an exact MusicBrainz release attached yet.') }}</div>
         {% endif %}
     </div>
+
+    {% if user and user.role in ('admin', 'editor') and not (release and release.musicbrainz_release_id) %}
+        {% include 'fragments/music_match.html' %}
+    {% endif %}
 
     {% if release %}
     <section id="discogs-panel"

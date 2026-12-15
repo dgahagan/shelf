@@ -9,7 +9,11 @@ items.
 
 ## Views
 
-- **Grid** — cover tiles, best on phones and for "what do I have?"
+- **Grid** — cover tiles, best on phones and for "what do I have?" In
+  this view the toolbar shows a **Cover size** slider, which makes the tiles
+  smaller or larger, from 50% to 200%. Your browser remembers the size for your account
+  only, so someone else signed in on the same browser keeps their own. Printing
+  ignores it.
 - [Creator captions](creator-captions.md) link the first indexed creator separately from the item; the initial page also provides native item/creator links without JavaScript.
 - **List** — a table with a **Columns** picker (see below).
 

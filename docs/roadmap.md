@@ -105,11 +105,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.129.0](https://github.com/dgahagan/shelf/releases/tag/v0.129.0) | **An Open Library buy link that supports the Internet Archive.** An opt-in, untagged link to an Open Library search for each wishlisted book; any commission goes to the Archive, not to you or Shelf. |
 | [0.128.6](https://github.com/dgahagan/shelf/releases/tag/v0.128.6) | **The first page after an upgrade uses the new files.** If you had opened Store, the first page after an upgrade could use the old version's stylesheet. |
 | [0.128.5](https://github.com/dgahagan/shelf/releases/tag/v0.128.5) | **A Hardcover import or sync stops if the account changes.** The old account's status and ratings are no longer saved as yours. The language filter finds every book it counts, and first-time setup keeps your names after an error. |
 | [0.128.4](https://github.com/dgahagan/shelf/releases/tag/v0.128.4) | **Browse keeps your search as you scroll.** A search such as `C++` or `C#` no longer changes after the first page. The Audiobookshelf card counts errors, and a repeated failure notice comes back to the front. |
 | [0.128.3](https://github.com/dgahagan/shelf/releases/tag/v0.128.3) | **Shelf refuses a database from a newer version.** An older image no longer opens a database that a later release upgraded, and Restore refuses such a backup. The message says what to do. |
-| [0.128.2](https://github.com/dgahagan/shelf/releases/tag/v0.128.2) | **Notices show above an open dialog.** They used to be dimmed behind it. Clicks now go through a notice, and on Browse it no longer covers the Add button. |
 ---
 
 ## Suggesting something

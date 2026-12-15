@@ -3,10 +3,11 @@
 
 Design recon named 21 write sites reaching the funnel; this file drives one
 representative per write discipline end to end — the HTTP route, the CSV/
-archive importer, the ABS sync branch, the MusicBrainz refresh — and asserts
+archive importer, the ABS sync branch — and asserts
 `item_authors` (joined to `authors`) matches `authors_svc.parse(items.authors)`
 afterwards. Each uses a multi-author, role-bearing string so a no-op index
-would fail the comparison.
+would fail the comparison. The MusicBrainz refresh no longer writes the
+artist, so its test pins that the index is left alone.
 """
 
 import asyncio
@@ -198,7 +199,9 @@ def test_abs_sync_update_branch_reindexes_the_matched_item(db):
 
 # -- 7. music refresh -------------------------------------------------------
 
-def test_music_refresh_reindexes_the_item(editor_client, db, monkeypatch):
+def test_music_refresh_leaves_the_artist_and_its_index_alone(editor_client, db, monkeypatch):
+    # Refresh writes only the release and track list (PR #300 absorb): the
+    # item's artist is the editor's, so neither it nor its index may change.
     item_id = _insert_item(
         db, title="Old Title", isbn=None, media_type="cd", authors=None,
         source="musicbrainz", cover_path="covers/existing.jpg",
@@ -224,7 +227,9 @@ def test_music_refresh_reindexes_the_item(editor_client, db, monkeypatch):
     )
     assert resp.status_code in (200, 303)
 
-    assert _index_keys(db, item_id) == _expected_keys(ROLES)
+    row = db.execute("SELECT title, authors FROM items WHERE id = ?", (item_id,)).fetchone()
+    assert tuple(row) == ("Old Title", None)
+    assert _index_keys(db, item_id) == []
 
 
 def test_merge_keeps_the_asin_of_the_audible_twin(admin_client, db):
