@@ -6,6 +6,17 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Browse grid cover size.** A 50–200% slider changes grid density, with 100%
+  keeping the current layout. The browser remembers each account and URL mount
+  separately; if storage is unavailable, the slider still works on that page.
+
+### Fixed
+
+- **Long translated language names fit the bulk selector.** Browse leaves room
+  for the selected language and dropdown arrow on narrow screens.
+
 ## [0.129.0] - 2026-12-15
 
 Shelf itself takes no money, and its README asks anyone who wants to give

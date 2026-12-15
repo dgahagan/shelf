@@ -10498,3 +10498,15 @@ msgstr ""
 #: app/templates/fragments/settings/users.html:90
 msgid "No API tokens yet."
 msgstr ""
+
+#: app/templates/fragments/cover_size_control.html:5
+msgid "Cover size"
+msgstr ""
+
+#: app/templates/fragments/cover_size_control.html:9
+msgid "Browse grid size, for this account in this browser."
+msgstr ""
+
+#: app/templates/fragments/cover_size_control.html:10
+msgid "Enable JavaScript to change cover size."
+msgstr ""
