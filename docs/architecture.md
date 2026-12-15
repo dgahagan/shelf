@@ -2646,7 +2646,14 @@ plus `copy_id`, `copy_number`, `copy_location_id`, `copy_location_name` and
 `copy_in_trash`, all empty unless a copy barcode matched. Inventory and Move
 relocate that copy alone (and clear its `missing_since` mark), Lookup names it, Add and Wishlist report the
 existing item before any provider lookup, and Lend, Return and Quick Rate act
-on the item. No scan status was added for copies: the existing cards carry the
+on the item. The ISBN read orders its rows live before trashed, then a row that
+can sit on a shelf before an `ebook` or a row with an `abs_id`, then by id. It
+is an order and not a filter, so an ebook alone still resolves. Shelf Fill passes
+`shelf_hint`, its media-type choice, and the read then picks by type instead,
+live before trashed. It may answer "no match", and Add then files the physical
+edition. The other modes get an order and not a filter because they have no Add
+path: a lone digital record must still resolve, or the scan would report a miss.
+No scan status was added for copies: the existing cards carry the
 copy in their `data-scan-detail` text, and a trashed copy of a live item uses
 the `in_trash` card with a Trash link in place of the item-restore form.
 

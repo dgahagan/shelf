@@ -788,8 +788,8 @@ msgstr "%(feature)s 在此 Shelf 上已关闭。"
 
 #: app/main.py:1309 app/routers/cover_review.py:277
 #: app/routers/cover_review_actions.py:53
-#: app/routers/cover_review_actions.py:234 app/routers/items.py:905
-#: app/routers/items.py:1271 app/routers/items.py:1393
+#: app/routers/cover_review_actions.py:234 app/routers/items.py:906
+#: app/routers/items.py:1272 app/routers/items.py:1394
 #: app/routers/items_covers.py:292 app/routers/items_covers.py:340
 #: app/routers/items_covers.py:374 app/routers/items_covers.py:406
 #: app/routers/items_covers.py:455 app/routers/items_rating.py:57
@@ -1122,7 +1122,7 @@ msgstr "用户已删除"
 #: app/routers/borrow_requests.py:83 app/routers/checkouts.py:202
 #: app/routers/cover_review_actions.py:54 app/routers/hardcover.py:275
 #: app/routers/item_copies.py:176 app/routers/item_copies.py:233
-#: app/routers/items.py:1449 app/routers/items_catalog.py:631
+#: app/routers/items.py:1450 app/routers/items_catalog.py:631
 #: app/routers/items_scan_modes.py:105 app/routers/related_media.py:45
 #: app/routers/related_media.py:81 app/routers/related_media.py:104
 #: app/routers/related_media.py:121 app/routers/scan_copy.py:56
@@ -1299,87 +1299,87 @@ msgstr "已识别旧版图书条码，但没有找到唯一匹配的书——请
 msgid "Not in your collection"
 msgstr "不在你的藏品中"
 
-#: app/routers/items.py:481 app/routers/items.py:711
+#: app/routers/items.py:481 app/routers/items.py:712
 #: app/routers/items_catalog.py:277
 msgid "Invalid ISBN"
 msgstr "无效的 ISBN"
 
-#: app/routers/items.py:572
+#: app/routers/items.py:573
 msgid "Network error during lookup — check connectivity"
 msgstr "查询时网络出错 — 请检查网络连接"
 
-#: app/routers/items.py:589 app/routers/items_board_games.py:286
+#: app/routers/items.py:590 app/routers/items_board_games.py:286
 #: app/routers/items_common.py:618 app/routers/items_film_scan.py:166
 #: app/routers/items_music_scan.py:194
 msgid "Not found — add manually below"
 msgstr "未找到 — 请在下方手动添加"
 
-#: app/routers/items.py:662
+#: app/routers/items.py:663
 msgctxt "tag"
 msgid "Unresolved"
 msgstr "待处理"
 
-#: app/routers/items.py:682 app/routers/items_catalog.py:529
+#: app/routers/items.py:683 app/routers/items_catalog.py:529
 #: app/routers/items_film_scan.py:366
 msgid "Title is required"
 msgstr "标题为必填项"
 
-#: app/routers/items.py:722 app/routers/items_catalog.py:537
+#: app/routers/items.py:723 app/routers/items_catalog.py:537
 msgid "Invalid publish year"
 msgstr "无效的出版年份"
 
-#: app/routers/items.py:993
+#: app/routers/items.py:994
 msgid "No items or updates specified"
 msgstr "未指定条目或更新内容"
 
-#: app/routers/items.py:998 app/routers/items.py:1067 app/routers/items.py:1095
+#: app/routers/items.py:999 app/routers/items.py:1068 app/routers/items.py:1096
 #: app/routers/tags.py:72 app/routers/tags.py:77
 msgid "Invalid item IDs"
 msgstr "无效的条目 ID"
 
-#: app/routers/items.py:1003
+#: app/routers/items.py:1004
 msgid "No valid fields to update"
 msgstr "没有可更新的有效字段"
 
-#: app/routers/items.py:1009
+#: app/routers/items.py:1010
 msgid "Series name cannot be empty"
 msgstr "系列名称不能为空"
 
-#: app/routers/items.py:1069 app/routers/tags.py:79
+#: app/routers/items.py:1070 app/routers/tags.py:79
 msgid "No items selected"
 msgstr "未选择条目"
 
-#: app/routers/items.py:1098
+#: app/routers/items.py:1099
 msgid "Specify keep_id and merge_ids"
 msgstr "请指定 keep_id 和 merge_ids"
 
-#: app/routers/items.py:1105
+#: app/routers/items.py:1106
 msgid "Cannot merge an item into itself"
 msgstr "不能将条目合并到其自身"
 
-#: app/routers/items.py:1110
+#: app/routers/items.py:1111
 msgid "Primary item not found"
 msgstr "未找到主条目"
 
-#: app/routers/items.py:1126
+#: app/routers/items.py:1127
 #, python-format
 msgid "Cannot merge items that are both on loan: %(titles)s. Check one in first."
 msgstr "无法合并都在借出中的条目：%(titles)s。请先归还其中一个。"
 
-#: app/routers/items.py:1158
+#: app/routers/items.py:1159
 #, python-format
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "无法合并“%(title)s”（#%(id)s）：%(reason)s"
 
-#: app/routers/items.py:1463
+#: app/routers/items.py:1464
 msgid "No synopsis found"
 msgstr "未找到简介"
 
-#: app/routers/items.py:1519
+#: app/routers/items.py:1520
 msgid "Synopsis backfill failed — check server logs"
 msgstr "简介补全失败——请查看服务器日志"
 
-#: app/routers/items.py:1582
+#: app/routers/items.py:1583
 msgid "Both Client ID and Client Secret are required"
 msgstr "Client ID 和 Client Secret 均为必填项"
 
@@ -2239,11 +2239,11 @@ msgstr "该条目已不存在"
 msgid "Enter or scan a barcode"
 msgstr "请输入条码或扫码"
 
-#: app/routers/shelf_fill.py:439
+#: app/routers/shelf_fill.py:441
 msgid "Shelf could not save its place on the shelf."
 msgstr "Shelf 未能保存它在这一层书架上的位置。"
 
-#: app/routers/shelf_fill.py:494
+#: app/routers/shelf_fill.py:496
 msgid "Scan the disc's barcode again"
 msgstr "请重新扫描光盘的条码"
 
@@ -6690,8 +6690,8 @@ msgid "Who is in this library, and how new people join it."
 msgstr "谁在这个书库中，以及新成员如何加入。"
 
 #: app/templates/shelf_fill.html:10
-msgid "Choose the physical shelf once, then scan items onto it in the order they sit there — each scan takes the next position on that shelf. Pick a different shelf and its numbering starts again. Items already catalogued move without a fresh metadata lookup; unknown barcodes go through Shelf's normal Add pipeline first. Reorder any shelf later on its <span class=\"text-shelf-text\">Arrange</span> page."
-msgstr "先选定一层实体书架，再按书在架上的排列顺序逐本扫码——每扫一本就占用该层的下一个位置。换一层书架，编号重新开始。已编目的条目直接移动，不重新查资料；未知条码会先走 Shelf 的常规添加流程。之后可在各层的<span class=\"text-shelf-text\">排架</span>页重新排序。"
+msgid "Choose the physical shelf once, then scan items onto it in the order they sit there — each scan takes the next position on that shelf. Pick a different shelf and its numbering starts again. Shelf moves a matching edition immediately. If that edition is not catalogued yet, Shelf looks it up and adds it first. Reorder any shelf later on its <span class=\"text-shelf-text\">Arrange</span> page."
+msgstr "先选定一层实体书架，再按书在架上的排列顺序逐本扫码——每扫一本就占用该层的下一个位置。换一层书架，编号重新开始。Shelf 会立即移动匹配的版本。如果该版本尚未编目，Shelf 会先查找并添加它。之后可在各层的<span class=\"text-shelf-text\">排架</span>页重新排序。"
 
 #: app/templates/shelf_fill.html:15
 msgid "Shelf location"

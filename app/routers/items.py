@@ -458,15 +458,10 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
                 mode=mode,
             )
 
-        # Normalize the ISBN, then check its digit — before any provider call,
-        # so a mistyped ISBN never costs a lookup (#54). `to_isbn13` stays
-        # permissive for lookup compatibility; add uses the canonical pair.
-        normalized_isbn13 = isbn_svc.to_isbn13(raw)
-        pair = (
-            isbn_svc.canonical_isbn_pair(normalized_isbn13)
-            if normalized_isbn13
-            else None
-        )
+        # Check the digit of the ISBN as scanned — before any provider call, so
+        # a mistyped ISBN never costs a lookup (#54). Not of its ISBN-13 form:
+        # `to_isbn13` gives a converted ISBN-10 a fresh digit, so that passes.
+        pair = isbn_svc.canonical_isbn_pair(raw)
         if pair is None:
             items_common._log_scan(isbn, media_type, "error", mode=mode)
             return templates.TemplateResponse(
@@ -482,6 +477,7 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
                  "offer_manual": True, "manual_add_text": raw},
             )
         isbn13 = pair[0]
+        barcode_type = "isbn"  # a valid ISBN-10 ending in X is detected as "unknown"
 
     # §1 — the barcode outranks the dropdown when it is certain. A 978/979
     # prefix is certain, so a stale "DVD" or "Video Game" in the picker is

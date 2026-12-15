@@ -105,11 +105,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.131.0](https://github.com/dgahagan/shelf/releases/tag/v0.131.0) | **Choose artwork for a music release.** Find cover on a music item shows the front, back and disc images for its exact MusicBrainz release, and no longer offers unrelated book covers. Contributed by @sudo-rpaisley. |
 | [0.130.0](https://github.com/dgahagan/shelf/releases/tag/v0.130.0) | **Match a music item to its MusicBrainz release, and size Browse's covers.** Choose which fields MusicBrainz may replace on an item you already have; Refresh no longer overwrites them. A slider sets the grid's cover size. Both contributed by @sudo-rpaisley. |
 | [0.129.0](https://github.com/dgahagan/shelf/releases/tag/v0.129.0) | **An Open Library buy link that supports the Internet Archive.** An opt-in, untagged link to an Open Library search for each wishlisted book; any commission goes to the Archive, not to you or Shelf. |
 | [0.128.6](https://github.com/dgahagan/shelf/releases/tag/v0.128.6) | **The first page after an upgrade uses the new files.** If you had opened Store, the first page after an upgrade could use the old version's stylesheet. |
 | [0.128.5](https://github.com/dgahagan/shelf/releases/tag/v0.128.5) | **A Hardcover import or sync stops if the account changes.** The old account's status and ratings are no longer saved as yours. The language filter finds every book it counts, and first-time setup keeps your names after an error. |
-| [0.128.4](https://github.com/dgahagan/shelf/releases/tag/v0.128.4) | **Browse keeps your search as you scroll.** A search such as `C++` or `C#` no longer changes after the first page. The Audiobookshelf card counts errors, and a repeated failure notice comes back to the front. |
 ---
 
 ## Suggesting something

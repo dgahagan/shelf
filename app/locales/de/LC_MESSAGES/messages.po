@@ -788,8 +788,8 @@ msgstr "%(feature)s ist in diesem Shelf ausgeschaltet."
 
 #: app/main.py:1309 app/routers/cover_review.py:277
 #: app/routers/cover_review_actions.py:53
-#: app/routers/cover_review_actions.py:234 app/routers/items.py:905
-#: app/routers/items.py:1271 app/routers/items.py:1393
+#: app/routers/cover_review_actions.py:234 app/routers/items.py:906
+#: app/routers/items.py:1272 app/routers/items.py:1394
 #: app/routers/items_covers.py:292 app/routers/items_covers.py:340
 #: app/routers/items_covers.py:374 app/routers/items_covers.py:406
 #: app/routers/items_covers.py:455 app/routers/items_rating.py:57
@@ -1122,7 +1122,7 @@ msgstr ""
 #: app/routers/borrow_requests.py:83 app/routers/checkouts.py:202
 #: app/routers/cover_review_actions.py:54 app/routers/hardcover.py:275
 #: app/routers/item_copies.py:176 app/routers/item_copies.py:233
-#: app/routers/items.py:1449 app/routers/items_catalog.py:631
+#: app/routers/items.py:1450 app/routers/items_catalog.py:631
 #: app/routers/items_scan_modes.py:105 app/routers/related_media.py:45
 #: app/routers/related_media.py:81 app/routers/related_media.py:104
 #: app/routers/related_media.py:121 app/routers/scan_copy.py:56
@@ -1299,87 +1299,87 @@ msgstr "Älterer Buch-Barcode erkannt, aber kein eindeutiges Buch gefunden – s
 msgid "Not in your collection"
 msgstr "Nicht in deiner Sammlung"
 
-#: app/routers/items.py:481 app/routers/items.py:711
+#: app/routers/items.py:481 app/routers/items.py:712
 #: app/routers/items_catalog.py:277
 msgid "Invalid ISBN"
 msgstr "Ungültige ISBN"
 
-#: app/routers/items.py:572
+#: app/routers/items.py:573
 msgid "Network error during lookup — check connectivity"
 msgstr "Netzwerkfehler bei der Suche – prüfe die Verbindung"
 
-#: app/routers/items.py:589 app/routers/items_board_games.py:286
+#: app/routers/items.py:590 app/routers/items_board_games.py:286
 #: app/routers/items_common.py:618 app/routers/items_film_scan.py:166
 #: app/routers/items_music_scan.py:194
 msgid "Not found — add manually below"
 msgstr "Nicht gefunden – unten von Hand eintragen"
 
-#: app/routers/items.py:662
+#: app/routers/items.py:663
 msgctxt "tag"
 msgid "Unresolved"
 msgstr "Ungeklärt"
 
-#: app/routers/items.py:682 app/routers/items_catalog.py:529
+#: app/routers/items.py:683 app/routers/items_catalog.py:529
 #: app/routers/items_film_scan.py:366
 msgid "Title is required"
 msgstr "Ein Titel ist nötig"
 
-#: app/routers/items.py:722 app/routers/items_catalog.py:537
+#: app/routers/items.py:723 app/routers/items_catalog.py:537
 msgid "Invalid publish year"
 msgstr "Ungültiges Erscheinungsjahr"
 
-#: app/routers/items.py:993
+#: app/routers/items.py:994
 msgid "No items or updates specified"
 msgstr "Keine Einträge oder Änderungen angegeben"
 
-#: app/routers/items.py:998 app/routers/items.py:1067 app/routers/items.py:1095
+#: app/routers/items.py:999 app/routers/items.py:1068 app/routers/items.py:1096
 #: app/routers/tags.py:72 app/routers/tags.py:77
 msgid "Invalid item IDs"
 msgstr "Ungültige Eintrags-IDs"
 
-#: app/routers/items.py:1003
+#: app/routers/items.py:1004
 msgid "No valid fields to update"
 msgstr "Keine gültigen Felder zum Ändern"
 
-#: app/routers/items.py:1009
+#: app/routers/items.py:1010
 msgid "Series name cannot be empty"
 msgstr "Der Name der Reihe darf nicht leer sein"
 
-#: app/routers/items.py:1069 app/routers/tags.py:79
+#: app/routers/items.py:1070 app/routers/tags.py:79
 msgid "No items selected"
 msgstr "Keine Einträge ausgewählt"
 
-#: app/routers/items.py:1098
+#: app/routers/items.py:1099
 msgid "Specify keep_id and merge_ids"
 msgstr "keep_id und merge_ids angeben"
 
-#: app/routers/items.py:1105
+#: app/routers/items.py:1106
 msgid "Cannot merge an item into itself"
 msgstr "Ein Eintrag kann nicht mit sich selbst zusammengeführt werden"
 
-#: app/routers/items.py:1110
+#: app/routers/items.py:1111
 msgid "Primary item not found"
 msgstr "Haupteintrag nicht gefunden"
 
-#: app/routers/items.py:1126
+#: app/routers/items.py:1127
 #, python-format
 msgid "Cannot merge items that are both on loan: %(titles)s. Check one in first."
 msgstr "Einträge, die beide verliehen sind, können nicht zusammengeführt werden: %(titles)s. Nimm zuerst einen zurück."
 
-#: app/routers/items.py:1158
+#: app/routers/items.py:1159
 #, python-format
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "„%(title)s“ (#%(id)s) kann nicht zusammengeführt werden: %(reason)s"
 
-#: app/routers/items.py:1463
+#: app/routers/items.py:1464
 msgid "No synopsis found"
 msgstr ""
 
-#: app/routers/items.py:1519
+#: app/routers/items.py:1520
 msgid "Synopsis backfill failed — check server logs"
 msgstr ""
 
-#: app/routers/items.py:1582
+#: app/routers/items.py:1583
 msgid "Both Client ID and Client Secret are required"
 msgstr ""
 
@@ -2241,11 +2241,11 @@ msgstr "Der Eintrag existiert nicht mehr"
 msgid "Enter or scan a barcode"
 msgstr "Barcode eingeben oder scannen"
 
-#: app/routers/shelf_fill.py:439
+#: app/routers/shelf_fill.py:441
 msgid "Shelf could not save its place on the shelf."
 msgstr ""
 
-#: app/routers/shelf_fill.py:494
+#: app/routers/shelf_fill.py:496
 msgid "Scan the disc's barcode again"
 msgstr ""
 
@@ -6704,8 +6704,8 @@ msgid "Who is in this library, and how new people join it."
 msgstr ""
 
 #: app/templates/shelf_fill.html:10
-msgid "Choose the physical shelf once, then scan items onto it in the order they sit there — each scan takes the next position on that shelf. Pick a different shelf and its numbering starts again. Items already catalogued move without a fresh metadata lookup; unknown barcodes go through Shelf's normal Add pipeline first. Reorder any shelf later on its <span class=\"text-shelf-text\">Arrange</span> page."
-msgstr "Wähle einmal das Regal aus und scanne die Einträge dann in der Reihenfolge, in der sie dort stehen – jeder Scan bekommt die nächste Position in diesem Regal. Wählst du ein anderes Regal, beginnt die Zählung neu. Schon erfasste Einträge werden ohne neue Datensuche verschoben; unbekannte Barcodes laufen zuerst durch den normalen Hinzufügen-Ablauf. Die Reihenfolge eines Regals kannst du später auf seiner Seite <span class=\"text-shelf-text\">Ordnen</span> ändern."
+msgid "Choose the physical shelf once, then scan items onto it in the order they sit there — each scan takes the next position on that shelf. Pick a different shelf and its numbering starts again. Shelf moves a matching edition immediately. If that edition is not catalogued yet, Shelf looks it up and adds it first. Reorder any shelf later on its <span class=\"text-shelf-text\">Arrange</span> page."
+msgstr "Wähle einmal das Regal aus und scanne die Einträge dann in der Reihenfolge, in der sie dort stehen – jeder Scan bekommt die nächste Position in diesem Regal. Wählst du ein anderes Regal, beginnt die Zählung neu. Shelf verschiebt eine passende Ausgabe sofort. Ist diese Ausgabe noch nicht erfasst, sucht Shelf sie heraus und fügt sie zuerst hinzu. Die Reihenfolge eines Regals kannst du später auf seiner Seite <span class=\"text-shelf-text\">Ordnen</span> ändern."
 
 #: app/templates/shelf_fill.html:15
 msgid "Shelf location"

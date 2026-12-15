@@ -6,6 +6,26 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.131.1] - 2026-12-15
+
+If you catalogue printed books after connecting Audiobookshelf, some scans went
+to the wrong record. Shelf Fill could put your ebook on the shelf and never add
+the printed book you were holding. This release makes a scan mean the object in
+your hand.
+
+### Fixed
+
+- **Shelf Fill no longer shelves an ebook in place of the printed book.** A
+  printed book and its ebook can share one ISBN. If Audiobookshelf had already
+  synced the ebook or audiobook, a scan could give that record a location and a
+  copy, and add no book. Shelf Fill now places the printed edition, and adds it
+  if only the digital one is catalogued. Choose **eBook** or **Audiobook** to
+  place that record instead. Lend, Return, Move, Inventory, Lookup and Quick
+  Rate also use the printed edition when both exist. Records that an earlier
+  scan shelved are not changed.
+- **An ISBN-10 that ends in X is added as a book.** It was filed as a DVD. An
+  ISBN-10 with a wrong check digit is now refused when you add it.
+
 ## [0.131.0] - 2026-12-15
 
 **Find cover** was little use on a music item. It searched book catalogues for
@@ -8797,6 +8817,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.131.1]: https://github.com/dgahagan/shelf/releases/tag/v0.131.1
 [0.131.0]: https://github.com/dgahagan/shelf/releases/tag/v0.131.0
 [0.130.0]: https://github.com/dgahagan/shelf/releases/tag/v0.130.0
 [0.129.0]: https://github.com/dgahagan/shelf/releases/tag/v0.129.0

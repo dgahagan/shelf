@@ -8423,6 +8423,29 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Status:** documented; pinned by `TestPrecachedFilesOutsideStore` and the
   browser test.
 
+## G240 — When code asks `detect_barcode_type` whether a code is an ISBN
+
+- **Rule:** do not read `!= "isbn"` as "not an ISBN". Once
+  `isbn_svc.canonical_isbn_pair` has accepted the number, treat the type as
+  `"isbn"` for everything after it. `== "upc"` is safe to test.
+  Give `canonical_isbn_pair` the code as typed, never `to_isbn13`'s output:
+  that computes a fresh check digit for an ISBN-10, so a wrong one passes.
+- **Why:** `detect_barcode_type` strips everything but digits, so an ISBN-10
+  that ends in X has nine digits and answers `"unknown"`. The ISBN helpers keep
+  the X and accept it. The scan route passed `"unknown"` on to media-type
+  detection, which fell back to DVD, so a typed book was filed as a disc.
+- **Evidence:** plan review codex-R1 for `feat/shelf-fill-shared-isbn`
+  (2026-12-15), fixed in T2 `9e5c8124` (`app/routers/items.py`,
+  `_scan_isbn_inner`). The check digit: diff review codex-B2, `41286723`. Pin:
+  `tests/test_shelf_fill_036.py::TestSharedIsbnPicksTheShelfEdition`.
+- **Verify:** the two readers still disagree (prints `unknown True`):
+
+```bash
+python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_barcode_type(r), bool(isbn.canonical_isbn_pair(r)))"
+```
+
+- **Status:** documented. Retire if `detect_barcode_type` learns the X.
+
 ## Graveyard
 
 Retired entries land here with a one-line reason (refactored away, lint

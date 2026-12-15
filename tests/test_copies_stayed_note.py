@@ -173,27 +173,36 @@ class TestShelfFillAddPipeline:
 
     @staticmethod
     def _miss(monkeypatch):
-        from app.routers import items_scan_modes
-        monkeypatch.setattr(items_scan_modes, "_find_item_by_barcode", lambda raw: None)
+        """Stub the resolver; returns the `shelf_hint` of each call it saw."""
+        from app.services import barcode_resolve
+        hints = []
+
+        def resolve(raw, *, shelf_hint=None):
+            hints.append(shelf_hint)
+
+        monkeypatch.setattr(barcode_resolve, "resolve", resolve)
+        return hints
 
     def test_duplicate_carries_the_note(self, editor_client, db, monkeypatch):
-        self._miss(monkeypatch)
+        hints = self._miss(monkeypatch)
         item_id, _c, ids = _seed(db, ["A", "B", "C"])
         resp = _fill(editor_client, "9780306406157", ids["D"])
         assert _detail(resp) == (
             "Shelved at D · Primary copy only — 2 other copies stayed where they are. "
             + NOTE_TAIL)
         assert _copy_locs(db, item_id) == {1: ids["D"], 2: ids["B"], 3: ids["C"]}
+        assert hints[0] == "auto"  # Shelf Fill asked the stub, not the database
 
     def test_promoted_is_placed_positioned_and_says_wishlist(
             self, editor_client, db, monkeypatch):
         from app.services import lists
-        self._miss(monkeypatch)
+        hints = self._miss(monkeypatch)
         loc = _insert_location(db, "D")
         item_id = _insert_item(db, title="Wished", isbn="9780306406157", owned=0)
         lists.add(db, lists.WISHLIST, item_id)
         db.commit()
         resp = _fill(editor_client, "9780306406157", loc)
+        assert hints[0] == "auto"
         assert _detail(resp) == "Moved from wishlist and shelved at D"
         row = db.execute(
             "SELECT owned, location_id FROM items WHERE id = ?", (item_id,)).fetchone()

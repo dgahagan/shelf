@@ -25,16 +25,35 @@ hand-typed copy barcode shaped like an ISBN names that copy, not the book. The
 copy read compares `raw` as typed — it never goes through `detect_barcode_type`,
 which would reshape it.
 
+**ISBN order.** One ISBN can name several records. The read picks live before
+trashed, then a record that can sit on a shelf before an ebook or a record
+linked to Audiobookshelf, then the lowest id. It is an order, not a filter: an
+ebook alone still resolves.
+
+**`shelf_hint`.** Shelf Fill passes its media-type choice, because the scan puts
+an object on a shelf. The ISBN read then picks by type, live records before
+trashed. Within each group: the type Add would file; else, for a printed type,
+another printed record; else, unless the user chose a book type, an audiobook
+that can be an object (not linked to Audiobookshelf, or with a live copy). If
+nothing fits the answer is `None`, and Add files the physical edition. Any
+string is a hint, the empty one included. Copy barcodes and UPCs ignore it.
+
 Split from `app/routers/items_scan_modes.py` (`_find_item_by_barcode`, which is
 now a shim over `resolve`) by the copy-labels plan, 2026-10-19.
 """
 
+from app.config import BOOK_MEDIA_TYPES, canonical_media_type
 from app.database import get_db
+from app.services import detect
 from app.services import isbn as isbn_svc
 from app.services import upc as upc_svc
 
 #: A `Match` is a dict; the contract is the module docstring above.
 Match = dict
+
+#: These three stand in for each other: which one a printed book is filed under
+#: is a cataloguing judgement about one object, not a different edition.
+_PRINT_FAMILY = frozenset({"book", "comic", "manga"})
 
 _NO_COPY = {
     "copy_id": None,
@@ -67,8 +86,40 @@ def current_item(db, match: Match, copy_row) -> Match:
     return {**match, **dict(item), "copy_number": copy_row["copy_number"]}
 
 
-def resolve(raw: str) -> Match | None:
-    """Find the item (and copy) a scanned barcode names, or `None`."""
+def _shelf_row(db, rows, hint: str):
+    """The row of `rows` (all on one ISBN) to shelve, or `None`."""
+    wanted = detect.detect_media_type("isbn", hint, None, None).media_type
+    # A stale "DVD" hint counts as Auto, as it does for `detect_media_type`.
+    chose_book_type = canonical_media_type(hint) in BOOK_MEDIA_TYPES
+
+    def is_object(row):
+        return row["abs_id"] is None or db.execute(
+            "SELECT 1 FROM copies_live WHERE item_id = ? LIMIT 1", (row["id"],)
+        ).fetchone() is not None
+
+    live = [r for r in rows if r["deleted_at"] is None]
+    trashed = [r for r in rows if r["deleted_at"] is not None]
+    for group in (live, trashed):
+        group.sort(key=lambda r: r["id"])
+        for row in group:
+            if row["media_type"] == wanted:
+                return row
+        if wanted in _PRINT_FAMILY:
+            for row in group:
+                if row["media_type"] in _PRINT_FAMILY:
+                    return row
+        if not chose_book_type:
+            for row in group:
+                if row["media_type"] == "audiobook" and is_object(row):
+                    return row
+    return None
+
+
+def resolve(raw: str, *, shelf_hint: str | None = None) -> Match | None:
+    """Find the item (and copy) a scanned barcode names, or `None`.
+
+    `shelf_hint` is Shelf Fill's media-type choice; see the module docstring.
+    """
     with get_db() as db:
         # Physical on both tables, and so is the join: this read exists to
         # find the row the view hides, not to predict a UNIQUE violation
@@ -102,12 +153,19 @@ def resolve(raw: str) -> Match | None:
         upc_norm = upc_svc.normalize_upc(raw) if barcode_type == "upc" else None
 
         if isbn13:
-            item = db.execute(
+            rows = db.execute(
                 "SELECT i.*, l.name as location_name FROM items i "
                 "LEFT JOIN locations_live l ON i.location_id = l.id WHERE i.isbn = ? "
-                "AND i.household_id = (SELECT household_id FROM temp._scope) ORDER BY i.deleted_at IS NOT NULL, i.id",  # live wins over Trash
+                "AND i.household_id = (SELECT household_id FROM temp._scope) "
+                # Live wins over Trash; then a shelf object over an ebook or an
+                # Audiobookshelf-linked row (an order, never a filter).
+                "ORDER BY i.deleted_at IS NOT NULL, (i.media_type = 'ebook' OR i.abs_id IS NOT NULL), i.id",
                 (isbn13,),
-            ).fetchone()
+            ).fetchall()
+            if shelf_hint is None:
+                item = rows[0] if rows else None
+            else:
+                item = _shelf_row(db, rows, shelf_hint)
             if item:
                 return {**dict(item), **_NO_COPY}
         if upc_norm:

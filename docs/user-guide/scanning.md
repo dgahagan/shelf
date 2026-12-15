@@ -54,6 +54,14 @@ no move, no rating, no inventory mark (an open audit lists the scan under
 the item back, and the card turns into *Restored from Trash*; scan it again to
 lend, move or rate it. Both scans appear in Recent scans.
 
+### When a print and a digital edition share an ISBN
+
+An ebook or audiobook can carry the same ISBN as the printed book. Lend,
+Return, Move, Inventory, Lookup and Quick Rate then use the printed one. If
+only the digital edition is catalogued, they use that. Shelf Fill follows a
+different rule, because it puts an object on a shelf. See
+[Shelf Fill](shelf-fill.md#what-each-scan-does).
+
 ### Auditing a shelf with more than one copy
 
 A book can exist as two physical objects — you bought a second, or you merged
