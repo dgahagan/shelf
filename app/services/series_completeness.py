@@ -108,9 +108,14 @@ def build_result(name, books, local, cfg) -> dict:
     wishlisted = sum(1 for b in out if b["status"] == "wishlist")
 
     # The CSP build refuses arrow functions, so the template cannot ask
-    # "does any row carry a Bookshop link"; the server answers it here.
+    # "does any row carry a Bookshop link"; the server answers it here. `tagged`
+    # is any link built from the owner's own tag; `openlibrary` carries none.
     links = [l for b in out for l in b.get("buy_links", ())]
-    disclosure = {"bookshop": any(l["store"] == "bookshop" for l in links)} if links else None
+    disclosure = {
+        "bookshop": any(l["store"] == "bookshop" for l in links),
+        "tagged": any(l["store"] in ("bookshop", "amazon") for l in links),
+        "openlibrary": any(l["store"] == "openlibrary" for l in links),
+    } if links else None
 
     return {"ok": True, "series": name, "total": len(out), "missing": missing,
             "wishlisted": wishlisted,

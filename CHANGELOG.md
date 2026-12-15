@@ -6,6 +6,37 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.129.0] - 2026-12-15
+
+Shelf itself takes no money, and its README asks anyone who wants to give
+something back to donate to the Internet Archive. Buy links could only carry
+your own Bookshop.org and Amazon affiliate tags, so a purchase made through
+Shelf could not support the Archive. This release adds an Open Library buy
+link. It carries no tag, and when you buy from Open Library's page, any
+commission goes to the Internet Archive.
+
+### Added
+
+- **An Open Library buy link.** Tick **Open Library (supports the Internet
+  Archive)** under Settings → Library → Buy links. Wishlisted books and the
+  missing volumes of a series then show an Open Library link first, before
+  Bookshop.org and Amazon. It opens an Open Library search for the book: by ISBN
+  when the book has one, otherwise by title and authors. You buy from the book
+  page's **Buy** section. The option is off by default, and you can use it with
+  no affiliate tag at all.
+- **The link is a search, not the edition page.** Open Library does not hold
+  every edition, and its page for an ISBN it lacks is a "not found" page. A
+  search tells you plainly when there is no match.
+
+### Changed
+
+- **The line under buy links says which kind they are.** The sentence about
+  affiliate links that carry your own tags now shows only beside a Bookshop.org
+  or Amazon link. An Open Library link has its own sentence: "Open Library
+  links support the Internet Archive." The Settings card explains that Shelf
+  still earns nothing, and that the Internet Archive, not Shelf, may earn a
+  commission.
+
 ## [0.128.6] - 2026-12-14
 
 If you had ever opened **Store**, the first page you opened after an upgrade
@@ -8695,6 +8726,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.129.0]: https://github.com/dgahagan/shelf/releases/tag/v0.129.0
 [0.128.6]: https://github.com/dgahagan/shelf/releases/tag/v0.128.6
 [0.128.5]: https://github.com/dgahagan/shelf/releases/tag/v0.128.5
 [0.128.4]: https://github.com/dgahagan/shelf/releases/tag/v0.128.4

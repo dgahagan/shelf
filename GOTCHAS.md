@@ -2418,6 +2418,12 @@ ABS_URL=http://inherited.invalid ABS_TOKEN=inherited-token \
   env-only case (which lands on the card with less navigation ahead of it)
   while passing in the DB-saved case, which had a form submit and redirect in
   between.
+  **The settled case too (2026-12-14):** `to_contain_text` on the parent reads
+  text content, so a span that `x-show` keeps hidden still matches. An
+  assertion that a sentence is shown therefore passes when it is hidden. Assert
+  each sentence with `get_by_text(...)` and `to_be_visible()` /
+  `to_be_hidden()`. Found when the series disclosure test in
+  `tests/e2e/test_buy_links.py` (`f56b5ced`) stayed green under a mutation.
 - **Verify:** judgement. When reviewing an E2E text assertion on Alpine-rendered
   copy, ask whether the locator can match a hidden sibling and whether the
   matcher retries.

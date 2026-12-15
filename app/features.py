@@ -131,9 +131,12 @@ def _price_alerts_configured() -> bool:
 
 
 def _buy_links_configured() -> bool:
-    # Either affiliate id counts, so this is `any`, not `_settings_present`'s `all`.
+    # Either affiliate id or the Open Library box counts, so this is `any`, not
+    # `_settings_present`'s `all`. The box counts only at "1", as `configured()` reads it.
     from app.database import get_db, get_setting
     with get_db() as db:
+        if (get_setting(db, "buy_links_open_library") or "").strip() == "1":
+            return True
         return any((get_setting(db, k) or "").strip()
                    for k in ("buy_links_bookshop_id", "buy_links_amazon_tag"))
 
@@ -251,7 +254,7 @@ FEATURES: dict[str, Feature] = {
     ),
     "buy_links": Feature(
         label=N_("Buy links"),
-        description=N_("Bookshop.org and Amazon links on wishlisted books and missing series volumes, carrying your own affiliate tags."),
+        description=N_("Open Library, Bookshop.org and Amazon links on wishlisted books and missing series volumes. Bookshop.org and Amazon carry your own affiliate tags; Open Library supports the Internet Archive."),
         profile="everything",
         entry_path="/settings",
         configured=_buy_links_configured,
