@@ -258,12 +258,15 @@ async def update_buy_links_settings(
     buy_links_bookshop_host: str = Form(""),
     buy_links_amazon_tag: str = Form(""),
     buy_links_amazon_host: str = Form(""),
+    buy_links_open_library: str = Form(""),
 ):
-    """Save the owner's own affiliate tags for the buy links.
+    """Save the owner's own affiliate tags and the Open Library choice for the buy links.
 
     Separate from POST /api/settings for the same reason as /price-alerts. A
-    blank tag is valid and turns that store off. Nothing is written unless all
-    four values pass, so a refusal leaves every saved value as it was.
+    blank tag is valid and turns that store off. An unchecked checkbox posts
+    nothing, so anything but "1" saves as off. Nothing is written unless every
+    tag and host passes, so a refusal leaves every saved value, the checkbox
+    included, as it was.
     """
     from app.services import buy_links
 
@@ -285,6 +288,8 @@ async def update_buy_links_settings(
         _upsert_setting(db, "buy_links_bookshop_host", bookshop_host)
         _upsert_setting(db, "buy_links_amazon_tag", amazon_tag)
         _upsert_setting(db, "buy_links_amazon_host", amazon_host)
+        _upsert_setting(db, "buy_links_open_library",
+                        "1" if buy_links_open_library.strip() == "1" else "")
     return RedirectResponse(url="/settings", status_code=303)
 
 

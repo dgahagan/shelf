@@ -1,0 +1,11 @@
+{# Browser-local layout only: no form field, query parameter or preference API.
+   Each live input gets its own label/output IDs, including HTMX replacements. #}
+<div class="cover-size-control text-sm" data-cover-size-control>
+    <label class="cover-size-control__slider">
+        <span>{{ _('Cover size')|forceescape }}</span>
+        <input type="range" min="0" max="10" step="1" value="5" aria-valuetext="100%" disabled data-cover-size-input>
+    </label>
+    <output class="cover-size-control__output" aria-live="off" data-cover-size-output>100%</output>
+    <p class="cover-size-control__note sr-only">{{ _('Browse grid size, for this account in this browser.')|forceescape }}</p>
+    <noscript><p class="text-xs text-shelf-muted">{{ _('Enable JavaScript to change cover size.')|forceescape }}</p></noscript>
+</div>

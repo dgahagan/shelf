@@ -7,7 +7,8 @@ from app.crypto import SENSITIVE_KEYS
 from app.database import get_db
 
 KEYS = ("buy_links_bookshop_id", "buy_links_bookshop_host",
-        "buy_links_amazon_tag", "buy_links_amazon_host")
+        "buy_links_amazon_tag", "buy_links_amazon_host",
+        "buy_links_open_library")
 URL = "/api/settings/buy-links"
 
 
@@ -31,12 +32,25 @@ def _selected(block, testid):
 
 def _rendered(block):
     """Every named control's value, exactly as a browser would submit it (G36)."""
-    return {
+    form = {
         "buy_links_bookshop_id": _input(block, "buy-links-bookshop-id"),
         "buy_links_bookshop_host": _selected(block, "buy-links-bookshop-host")[0],
         "buy_links_amazon_tag": _input(block, "buy-links-amazon-tag"),
         "buy_links_amazon_host": _selected(block, "buy-links-amazon-host")[0],
     }
+    # A browser posts a checkbox only when it is checked.
+    if _checked(block):
+        form["buy_links_open_library"] = re.search(
+            r'value="([^"]*)"', _checkbox_tag(block)).group(1)
+    return form
+
+
+def _checkbox_tag(block):
+    return re.search(r'<input[^>]*data-testid="buy-links-open-library"[^>]*>', block, re.S).group(0)
+
+
+def _checked(block):
+    return re.search(r"\bchecked\b", _checkbox_tag(block)) is not None
 
 
 def _setting(key):
@@ -68,8 +82,11 @@ class TestBlock:
     def test_honesty_line_is_visible_text(self, admin_client):
         block = _block(admin_client.get("/settings").text)
         line = re.search(r'data-testid="buy-links-honesty"[^>]*>([^<]*)<', block).group(1)
-        assert line == ("These links pay you, through your own affiliate accounts. Shelf earns "
-                        "nothing. A Bookshop.org link without an ISBN is a plain search and pays nobody.")
+        assert line == (
+            "Bookshop.org and Amazon links pay you, through your own affiliate accounts. "
+            "Open Library links carry no tag. Shelf earns nothing; the Internet Archive, not "
+            "Shelf, may earn a commission when you buy from Open Library's page. A Bookshop.org "
+            "link without an ISBN is a plain search and pays nobody.")
 
     def test_saved_values_round_trip(self, admin_client):
         """G36: re-post what the form rendered, change one field, re-render all four."""
@@ -150,3 +167,65 @@ class TestSave:
         assert resp.status_code == 403
         for key in KEYS:
             assert _setting(key) is None
+
+
+class TestOpenLibraryCheckbox:
+    def test_the_checkbox_renders_unchecked_then_checked_after_a_save(self, admin_client):
+        block = _block(admin_client.get("/settings").text)
+        assert 'data-testid="buy-links-open-library"' in block
+        assert "Open Library (supports the Internet Archive)" in block
+        assert not _checked(block)
+        admin_client.post(URL, data=_valid(buy_links_open_library="1"))
+        assert _checked(_block(admin_client.get("/settings").text))
+
+    def test_a_stored_value_that_is_not_one_renders_unchecked(self, admin_client):
+        admin_client.post(URL, data=_valid(buy_links_open_library="1"))
+        with get_db() as db:
+            db.execute("UPDATE settings SET value = 'yes' WHERE key = 'buy_links_open_library'")
+        assert not _checked(_block(admin_client.get("/settings").text))
+
+    def test_the_rendered_form_round_trips_the_checkbox(self, admin_client):
+        """G36: re-post exactly what the card rendered, checked then unchecked."""
+        admin_client.post(URL, data=_valid(buy_links_open_library="1"))
+        form = _rendered(_block(admin_client.get("/settings").text))
+        assert form["buy_links_open_library"] == "1"
+        admin_client.post(URL, data=form)
+        assert _setting("buy_links_open_library") == "1"
+        del form["buy_links_open_library"]  # the user unchecks it
+        admin_client.post(URL, data=form)
+        assert _setting("buy_links_open_library") == ""
+        assert "buy_links_open_library" not in _rendered(_block(admin_client.get("/settings").text))
+
+    def test_one_saves_on_and_blank_clears_it(self, admin_client):
+        admin_client.post(URL, data=_valid(buy_links_open_library="1"))
+        assert _setting("buy_links_open_library") == "1"
+        # An unchecked box posts nothing at all.
+        admin_client.post(URL, data=_valid())
+        assert _setting("buy_links_open_library") == ""
+
+    @pytest.mark.parametrize("posted", ["0", "yes", "on", "1 x"])
+    def test_anything_but_one_saves_off(self, admin_client, posted):
+        admin_client.post(URL, data=_valid(buy_links_open_library="1"))
+        admin_client.post(URL, data=_valid(buy_links_open_library=posted))
+        assert _setting("buy_links_open_library") == ""
+
+    def test_the_value_is_stripped(self, admin_client):
+        admin_client.post(URL, data=_valid(buy_links_open_library=" 1\n"))
+        assert _setting("buy_links_open_library") == "1"
+
+    def test_a_refused_tag_leaves_the_checkbox_as_it_was(self, admin_client):
+        admin_client.post(URL, data=_valid(buy_links_open_library="1"))
+        resp = admin_client.post(
+            URL, data=_valid(buy_links_amazon_tag="bad tag", buy_links_open_library=""))
+        assert resp.json()["ok"] is False
+        assert _setting("buy_links_open_library") == "1"
+        admin_client.post(URL, data=_valid(buy_links_open_library=""))
+        admin_client.post(URL, data=_valid(buy_links_bookshop_id="abc", buy_links_open_library="1"))
+        assert _setting("buy_links_open_library") == ""
+
+    def test_the_checkbox_alone_saves_with_both_tags_blank(self, admin_client):
+        resp = admin_client.post(URL, data=_valid(
+            buy_links_bookshop_id="", buy_links_amazon_tag="", buy_links_open_library="1"),
+            follow_redirects=False)
+        assert resp.status_code == 303
+        assert _setting("buy_links_open_library") == "1"

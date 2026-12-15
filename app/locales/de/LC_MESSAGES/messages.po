@@ -43,7 +43,7 @@ msgid "Location"
 msgstr "Ort"
 
 #: app/browse_columns.py:66 app/browse_filters.py:349
-#: app/templates/item_detail.html:256 app/templates/item_edit.html:151
+#: app/templates/item_detail.html:257 app/templates/item_edit.html:151
 msgid "Status"
 msgstr "Status"
 
@@ -55,7 +55,7 @@ msgstr ""
 msgid "Value"
 msgstr "Wert"
 
-#: app/browse_columns.py:69 app/features.py:175 app/nav.py:51
+#: app/browse_columns.py:69 app/features.py:178 app/nav.py:51
 #: app/services/audnexus.py:210 app/templates/browse.html:64
 #: app/templates/fragments/manual_add_form.html:155 app/templates/home.html:110
 #: app/templates/item_edit.html:91 app/templates/item_edit.html:244
@@ -569,215 +569,215 @@ msgstr "Mexikanischer Peso"
 msgid "South African Rand"
 msgstr "Südafrikanischer Rand"
 
-#: app/features.py:164 app/templates/fragments/settings/library.html:262
-#: app/templates/item_detail.html:277
+#: app/features.py:167 app/templates/fragments/settings/library.html:262
+#: app/templates/item_detail.html:278
 msgid "Lending"
 msgstr "Verleihen"
 
-#: app/features.py:165
+#: app/features.py:168
 msgid "Lend items to borrowers, track loans and send overdue reminders."
 msgstr "Einträge an Personen verleihen, Ausleihen verfolgen und an überfällige Rückgaben erinnern."
 
-#: app/features.py:176
+#: app/features.py:179
 msgid "Track series, find gaps and mark series complete."
 msgstr "Reihen verfolgen, Lücken finden und Reihen als vollständig markieren."
 
-#: app/features.py:184 app/templates/home.html:38 app/templates/home.html:116
+#: app/features.py:187 app/templates/home.html:38 app/templates/home.html:116
 msgid "Statistics"
 msgstr "Statistik"
 
-#: app/features.py:185
+#: app/features.py:188
 msgid "Charts and counts about your collection."
 msgstr "Diagramme und Zahlen zu deiner Sammlung."
 
-#: app/features.py:194
+#: app/features.py:197
 msgid "Reading journal"
 msgstr ""
 
-#: app/features.py:195
+#: app/features.py:198
 msgid "Dated progress, notes and quotes for what you are reading, private to you."
 msgstr ""
 
-#: app/features.py:203 app/templates/store.html:22
+#: app/features.py:206 app/templates/store.html:22
 msgid "Store Mode"
 msgstr "Laden-Modus"
 
-#: app/features.py:204
+#: app/features.py:207
 msgid "An offline page for checking what you own while out shopping."
 msgstr "Eine Offline-Seite, um beim Einkaufen nachzusehen, was du schon hast."
 
-#: app/features.py:214 app/templates/fragments/account_menu.html:70
+#: app/features.py:217 app/templates/fragments/account_menu.html:70
 #: app/templates/fragments/settings/data.html:266 app/templates/sharing.html:2
 #: app/templates/sharing.html:6
 msgid "Sharing"
 msgstr "Teilen"
 
-#: app/features.py:215
+#: app/features.py:218
 msgid "Public read-only links to your collection."
 msgstr "Öffentliche Nur-Lesen-Links zu deiner Sammlung."
 
-#: app/features.py:227 app/nav.py:63 app/templates/gifts.html:2
+#: app/features.py:230 app/nav.py:63 app/templates/gifts.html:2
 #: app/templates/gifts.html:6
 msgid "Gift ideas"
 msgstr ""
 
-#: app/features.py:228
+#: app/features.py:231
 msgid "Let chosen viewers see your wishlist as gift ideas and claim items, without you ever seeing who claimed what."
 msgstr ""
 
-#: app/features.py:235
+#: app/features.py:238
 msgid "Valuation"
 msgstr "Wertermittlung"
 
-#: app/features.py:236
+#: app/features.py:239
 msgid "Price lookups and the insurance valuation report."
 msgstr "Preisabfragen und der Versicherungsbericht."
 
-#: app/features.py:245 app/templates/fragments/settings/price_alerts.html:7
+#: app/features.py:248 app/templates/fragments/settings/price_alerts.html:7
 msgid "Price alerts"
 msgstr "Preisalarme"
 
-#: app/features.py:246
+#: app/features.py:249
 msgid "Watch wishlist list prices nightly and send a drop digest."
 msgstr "Listenpreise der Wunschliste jede Nacht prüfen und eine Übersicht der Preissenkungen senden."
 
-#: app/features.py:253 app/templates/fragments/settings/buy_links.html:7
+#: app/features.py:256 app/templates/fragments/settings/buy_links.html:7
 msgid "Buy links"
 msgstr ""
 
-#: app/features.py:254
-msgid "Bookshop.org and Amazon links on wishlisted books and missing series volumes, carrying your own affiliate tags."
+#: app/features.py:257
+msgid "Open Library, Bookshop.org and Amazon links on wishlisted books and missing series volumes. Bookshop.org and Amazon carry your own affiliate tags; Open Library supports the Internet Archive."
 msgstr ""
 
-#: app/features.py:260 app/nav.py:52 app/templates/music.html:2
+#: app/features.py:263 app/nav.py:52 app/templates/music.html:2
 #: app/templates/music.html:8 app/templates/music_item.html:2
 msgid "Music"
 msgstr "Musik"
 
-#: app/features.py:261
+#: app/features.py:264
 msgid "Music releases with Discogs details."
 msgstr "Musikveröffentlichungen mit Details von Discogs."
 
-#: app/features.py:268 app/nav.py:53
+#: app/features.py:271 app/nav.py:53
 #: app/templates/periodical_publication.html:2 app/templates/periodicals.html:2
 #: app/templates/periodicals.html:8
 msgid "Periodicals"
 msgstr "Zeitschriften"
 
-#: app/features.py:269
+#: app/features.py:272
 msgid "Magazines and other periodicals, grouped by publication."
 msgstr "Zeitschriften und andere Periodika, nach Titel gruppiert."
 
-#: app/features.py:281 app/nav.py:60 app/templates/shelf_fill.html:2
+#: app/features.py:284 app/nav.py:60 app/templates/shelf_fill.html:2
 #: app/templates/shelf_fill.html:9
 msgid "Shelf Fill"
 msgstr "Regal füllen"
 
-#: app/features.py:282
+#: app/features.py:285
 msgid "Place items on shelves and see how full each location is."
 msgstr "Einträge in Regale stellen und sehen, wie voll jeder Ort ist."
 
-#: app/features.py:289 app/services/browse_counts.py:33
+#: app/features.py:292 app/services/browse_counts.py:33
 #: app/templates/intake.html:2 app/templates/intake.html:5
 #: app/templates/intake.html:11
 msgid "Photo Intake"
 msgstr "Foto-Erfassung"
 
-#: app/features.py:290
+#: app/features.py:293
 msgid "Add many books at once from a photo of a shelf."
 msgstr "Viele Bücher auf einmal aus einem Foto eines Regals hinzufügen."
 
-#: app/features.py:299
+#: app/features.py:302
 msgid "Hardcover"
 msgstr "Hardcover"
 
-#: app/features.py:300
+#: app/features.py:303
 msgid "Discover, reading-status sync and transfers with Hardcover."
 msgstr "Entdecken, Abgleich des Lesestatus und Übertragungen mit Hardcover."
 
-#: app/features.py:325
+#: app/features.py:328
 msgid "Audiobookshelf sync"
 msgstr "Audiobookshelf-Abgleich"
 
-#: app/features.py:326
+#: app/features.py:329
 msgid "Import and link items from Audiobookshelf libraries."
 msgstr "Einträge aus Audiobookshelf-Bibliotheken importieren und verknüpfen."
 
-#: app/features.py:339
+#: app/features.py:342
 msgid "Komga"
 msgstr "Komga"
 
-#: app/features.py:340
+#: app/features.py:343
 msgid "Link comics and manga to a Komga server."
 msgstr "Comics und Manga mit einem Komga-Server verknüpfen."
 
-#: app/features.py:354
+#: app/features.py:357
 msgid "RomM"
 msgstr "RomM"
 
-#: app/features.py:355
+#: app/features.py:358
 msgid "Link video games to a RomM server."
 msgstr "Videospiele mit einem RomM-Server verknüpfen."
 
-#: app/features.py:369
+#: app/features.py:372
 msgid "Collector tools"
 msgstr "Sammler-Werkzeuge"
 
-#: app/features.py:370
+#: app/features.py:373
 msgid "Copy barcode labels, shelf audits and the duplicate finder."
 msgstr "Barcode-Etiketten für Exemplare, Regal-Inventuren und die Duplikatsuche."
 
-#: app/features.py:382 app/templates/fragments/settings/release_radar.html:8
+#: app/features.py:385 app/templates/fragments/settings/release_radar.html:8
 msgid "Release radar"
 msgstr "Neuerscheinungen"
 
-#: app/features.py:383
+#: app/features.py:386
 msgid "Watch series for newly announced volumes and send a daily digest."
 msgstr "Reihen auf neu angekündigte Bände beobachten und eine tägliche Übersicht senden."
 
-#: app/features.py:396 app/templates/account.html:92
+#: app/features.py:399 app/templates/account.html:92
 #: app/templates/fragments/settings/users.html:83
 msgid "API tokens"
 msgstr "API-Tokens"
 
-#: app/features.py:397
+#: app/features.py:400
 msgid "Read-only API tokens for dashboards and scripts, and the /api/v1 endpoints they read."
 msgstr "Nur-Lesen-API-Tokens für Dashboards und Skripte, und die /api/v1-Endpunkte, die sie lesen."
 
-#: app/features.py:408
+#: app/features.py:411
 msgid "Minimal"
 msgstr ""
 
-#: app/features.py:408
+#: app/features.py:411
 msgid "Scan, catalogue and browse. Nothing optional."
 msgstr ""
 
-#: app/features.py:409
+#: app/features.py:412
 msgid "Standard"
 msgstr ""
 
-#: app/features.py:409
+#: app/features.py:412
 msgid "The everyday extras for a home library."
 msgstr ""
 
-#: app/features.py:411
+#: app/features.py:414
 msgid "Everything"
 msgstr ""
 
-#: app/features.py:412
+#: app/features.py:415
 msgid "Every feature, including sharing, valuation, photo intake and the integrations."
 msgstr ""
 
-#: app/features.py:555 app/features.py:584
+#: app/features.py:558 app/features.py:587
 msgid "Turn it off anyway?"
 msgstr "Trotzdem ausschalten?"
 
-#: app/features.py:611
+#: app/features.py:614
 #, python-format
 msgid "Apply %(profile)s anyway?"
 msgstr "%(profile)s trotzdem anwenden?"
 
-#: app/features.py:617 app/templates/feature_disabled.html:7
+#: app/features.py:620 app/templates/feature_disabled.html:7
 #, python-format
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s ist in diesem Shelf ausgeschaltet."
@@ -949,20 +949,20 @@ msgstr ""
 #: app/routers/romm.py:51 app/routers/romm.py:53 app/routers/romm.py:72
 #: app/routers/romm.py:74 app/routers/romm.py:98 app/routers/settings.py:94
 #: app/routers/settings.py:96 app/routers/settings.py:100
-#: app/routers/settings.py:433 app/routers/settings.py:435
-#: app/routers/settings.py:443
+#: app/routers/settings.py:438 app/routers/settings.py:440
+#: app/routers/settings.py:448
 msgid "Invalid request"
 msgstr "Ungültige Anfrage"
 
-#: app/routers/account.py:208 app/routers/settings.py:452
+#: app/routers/account.py:208 app/routers/settings.py:457
 msgid "No URL provided"
 msgstr "Keine URL angegeben"
 
-#: app/routers/account.py:216 app/routers/settings.py:457
+#: app/routers/account.py:216 app/routers/settings.py:462
 msgid "Test notification sent"
 msgstr "Testbenachrichtigung gesendet"
 
-#: app/routers/account.py:217 app/routers/settings.py:457
+#: app/routers/account.py:217 app/routers/settings.py:462
 msgid "Send failed — check the URL and server logs"
 msgstr "Senden fehlgeschlagen – prüfe die URL und die Server-Protokolle"
 
@@ -990,7 +990,7 @@ msgid "Invalid import mode"
 msgstr ""
 
 #: app/routers/archive.py:127 app/routers/archive.py:167
-#: app/routers/items_csv.py:122 app/routers/settings.py:501
+#: app/routers/items_csv.py:122 app/routers/settings.py:506
 msgid "No file uploaded"
 msgstr ""
 
@@ -2112,71 +2112,71 @@ msgstr "Die Schwelle für Preissenkungen muss eine ganze Zahl von 1 bis %(max)s 
 msgid "Books per night must be a whole number from 1 to %(max)s"
 msgstr "Bücher pro Nacht müssen eine ganze Zahl von 1 bis %(max)s sein"
 
-#: app/routers/settings.py:275
+#: app/routers/settings.py:278
 msgid "Bookshop.org affiliate id is digits only, up to 12"
 msgstr ""
 
-#: app/routers/settings.py:277
+#: app/routers/settings.py:280
 msgid "Amazon tag may use letters, digits and hyphens, up to 40 characters"
 msgstr ""
 
-#: app/routers/settings.py:279
+#: app/routers/settings.py:282
 msgid "Unknown Bookshop.org site"
 msgstr ""
 
-#: app/routers/settings.py:281
+#: app/routers/settings.py:284
 msgid "Unknown Amazon marketplace"
 msgstr ""
 
-#: app/routers/settings.py:307
+#: app/routers/settings.py:312
 #, python-format
 msgid "Series per day must be a whole number from 1 to %(max)s"
 msgstr "Reihen pro Tag müssen eine ganze Zahl von 1 bis %(max)s sein"
 
-#: app/routers/settings.py:505
+#: app/routers/settings.py:510
 msgid "File too large (max 500 MB)"
 msgstr ""
 
-#: app/routers/settings.py:511
+#: app/routers/settings.py:516
 msgid "This backup is encrypted — enter its passphrase"
 msgstr ""
 
-#: app/routers/settings.py:539
+#: app/routers/settings.py:544
 msgid "Database contains triggers — not allowed"
 msgstr ""
 
-#: app/routers/settings.py:548
+#: app/routers/settings.py:553
 msgid "Database contains views — not allowed"
 msgstr ""
 
-#: app/routers/settings.py:558
+#: app/routers/settings.py:563
 msgid "Database contains virtual tables — not allowed"
 msgstr ""
 
-#: app/routers/settings.py:565
+#: app/routers/settings.py:570
 msgid "Database has attached databases — not allowed"
 msgstr ""
 
-#: app/routers/settings.py:580
+#: app/routers/settings.py:585
 #, python-format
 msgid "Not a valid Shelf database (missing tables: %(tables)s)"
 msgstr ""
 
-#: app/routers/settings.py:595
+#: app/routers/settings.py:600
 #, python-format
 msgid "Incompatible schema: '%(table)s' table is missing columns: %(columns)s"
 msgstr ""
 
-#: app/routers/settings.py:608
+#: app/routers/settings.py:613
 #, python-format
 msgid "This backup was made by a newer version of Shelf (database version %(found)s; this version supports up to %(supported)s). Update Shelf, then restore it."
 msgstr ""
 
-#: app/routers/settings.py:616
+#: app/routers/settings.py:621
 msgid "Invalid database file — must be a valid Shelf SQLite database"
 msgstr ""
 
-#: app/routers/settings.py:670
+#: app/routers/settings.py:675
 msgid "Database restored. All sessions invalidated. Restart the container to apply."
 msgstr ""
 
@@ -2629,7 +2629,7 @@ msgstr "Sprecher"
 msgid "Duration"
 msgstr "Dauer"
 
-#: app/services/audnexus.py:209 app/templates/item_detail.html:147
+#: app/services/audnexus.py:209 app/templates/item_detail.html:148
 msgid "Synopsis"
 msgstr "Inhalt"
 
@@ -3878,7 +3878,7 @@ msgstr "Automatisch (Browsersprache)"
 #: app/templates/fragments/reading_goal.html:57
 #: app/templates/fragments/reading_status.html:126
 #: app/templates/fragments/series_card.html:178
-#: app/templates/fragments/settings/buy_links.html:46
+#: app/templates/fragments/settings/buy_links.html:51
 #: app/templates/fragments/settings/discogs.html:22
 #: app/templates/fragments/settings/integrations.html:103
 #: app/templates/fragments/settings/integrations.html:177
@@ -4280,19 +4280,19 @@ msgstr ""
 msgid "Due"
 msgstr ""
 
-#: app/templates/borrow_requests.html:45 app/templates/item_detail.html:308
+#: app/templates/borrow_requests.html:45 app/templates/item_detail.html:309
 msgid "2 weeks"
 msgstr "2 Wochen"
 
-#: app/templates/borrow_requests.html:46 app/templates/item_detail.html:309
+#: app/templates/borrow_requests.html:46 app/templates/item_detail.html:310
 msgid "1 week"
 msgstr "1 Woche"
 
-#: app/templates/borrow_requests.html:47 app/templates/item_detail.html:310
+#: app/templates/borrow_requests.html:47 app/templates/item_detail.html:311
 msgid "1 month"
 msgstr "1 Monat"
 
-#: app/templates/borrow_requests.html:48 app/templates/item_detail.html:311
+#: app/templates/borrow_requests.html:48 app/templates/item_detail.html:312
 msgid "No due date"
 msgstr "Ohne Rückgabedatum"
 
@@ -4799,7 +4799,7 @@ msgstr "Diesen Datensatz behalten"
 msgid "added %(date)s"
 msgstr "hinzugefügt am %(date)s"
 
-#: app/templates/duplicates.html:44 app/templates/item_detail.html:103
+#: app/templates/duplicates.html:44 app/templates/item_detail.html:104
 msgid "ISBN:"
 msgstr "ISBN:"
 
@@ -5004,8 +5004,8 @@ msgstr ""
 msgid "minutes"
 msgstr ""
 
-#: app/templates/home.html:196 app/templates/item_detail.html:322
-#: app/templates/item_detail.html:323
+#: app/templates/home.html:196 app/templates/item_detail.html:323
+#: app/templates/item_detail.html:324
 msgid "Note (optional)"
 msgstr ""
 
@@ -5287,7 +5287,7 @@ msgstr ""
 msgid "List price %(price)s"
 msgstr "Listenpreis %(price)s"
 
-#: app/templates/item_detail.html:66 app/templates/item_detail.html:141
+#: app/templates/item_detail.html:66 app/templates/item_detail.html:142
 #, python-format
 msgid "as of %(date)s"
 msgstr "Stand %(date)s"
@@ -5302,238 +5302,243 @@ msgid "Buy:"
 msgstr ""
 
 #: app/templates/fragments/series_card.html:263
-#: app/templates/item_detail.html:69
+#: app/templates/item_detail.html:70
 msgid "Affiliate links carrying your own tags (Settings &rarr; Library &rarr; Buy links)."
 msgstr ""
 
 #: app/templates/fragments/series_card.html:264
-#: app/templates/item_detail.html:69
+#: app/templates/item_detail.html:70
+msgid "Open Library links support the Internet Archive."
+msgstr ""
+
+#: app/templates/fragments/series_card.html:265
+#: app/templates/item_detail.html:70
 msgid "Bookshop.org supports independent bookstores."
 msgstr ""
 
-#: app/templates/item_detail.html:72
+#: app/templates/item_detail.html:73
 msgid "Original title:"
 msgstr "Originaltitel:"
 
-#: app/templates/item_detail.html:85
+#: app/templates/item_detail.html:86
 msgid "Type:"
 msgstr "Typ:"
 
-#: app/templates/item_detail.html:88
+#: app/templates/item_detail.html:89
 msgid "Language:"
 msgstr "Sprache:"
 
-#: app/templates/item_detail.html:91
+#: app/templates/item_detail.html:92
 msgid "Platform:"
 msgstr "Plattform:"
 
-#: app/templates/item_detail.html:94
+#: app/templates/item_detail.html:95
 msgid "Publisher:"
 msgstr "Verlag:"
 
-#: app/templates/item_detail.html:97
+#: app/templates/item_detail.html:98
 msgid "Year:"
 msgstr "Jahr:"
 
-#: app/templates/item_detail.html:100
+#: app/templates/item_detail.html:101
 msgid "Pages:"
 msgstr "Seiten:"
 
-#: app/templates/item_detail.html:106
+#: app/templates/item_detail.html:107
 msgid "Series:"
 msgstr "Reihe:"
 
-#: app/templates/item_detail.html:113
+#: app/templates/item_detail.html:114
 #, python-format
 msgid "you own %(owned)s of 1–%(top)s"
 msgstr "du hast %(owned)s von 1–%(top)s"
 
-#: app/templates/item_detail.html:113
+#: app/templates/item_detail.html:114
 msgid "missing"
 msgstr "fehlt"
 
-#: app/templates/item_detail.html:114
+#: app/templates/item_detail.html:115
 #, python-format
 msgid "%(count)s in series (Hardcover)"
 msgstr "%(count)s in der Reihe (Hardcover)"
 
-#: app/templates/item_detail.html:119
+#: app/templates/item_detail.html:120
 msgid "Narrator:"
 msgstr "Sprecher:"
 
-#: app/templates/item_detail.html:123
+#: app/templates/item_detail.html:124
 msgid "Players:"
 msgstr "Spieler:"
 
-#: app/templates/item_detail.html:126
+#: app/templates/item_detail.html:127
 msgid "Play time:"
 msgstr "Spieldauer:"
 
-#: app/templates/item_detail.html:129
+#: app/templates/item_detail.html:130
 msgid "Age:"
 msgstr "Alter:"
 
-#: app/templates/item_detail.html:132
+#: app/templates/item_detail.html:133
 msgid "View on BoardGameGeek"
 msgstr "Auf BoardGameGeek ansehen"
 
-#: app/templates/item_detail.html:132
+#: app/templates/item_detail.html:133
 msgid "Powered by BGG"
 msgstr "Daten von BGG"
 
-#: app/templates/item_detail.html:135
+#: app/templates/item_detail.html:136
 msgid "Duration:"
 msgstr "Dauer:"
 
-#: app/templates/item_detail.html:139
+#: app/templates/item_detail.html:140
 msgid "Value:"
 msgstr "Wert:"
 
-#: app/templates/item_detail.html:139
+#: app/templates/item_detail.html:140
 msgid "(manual)"
 msgstr "(von Hand)"
 
-#: app/templates/item_detail.html:141
+#: app/templates/item_detail.html:142
 msgid "Est. Value:"
 msgstr "Geschätzter Wert:"
 
-#: app/templates/item_detail.html:154
+#: app/templates/item_detail.html:155
 msgid "Read more"
 msgstr "Weiterlesen"
 
-#: app/templates/item_detail.html:154
+#: app/templates/item_detail.html:155
 msgid "Show less"
 msgstr "Weniger anzeigen"
 
 #: app/templates/fragments/series_card.html:75
-#: app/templates/item_detail.html:163
+#: app/templates/item_detail.html:164
 msgid "Fetch synopsis"
 msgstr "Inhaltsangabe laden"
 
-#: app/templates/item_detail.html:164
+#: app/templates/item_detail.html:165
 msgid "Searching…"
 msgstr "Suche läuft …"
 
-#: app/templates/item_detail.html:166
+#: app/templates/item_detail.html:167
 msgid "No synopsis found on Open Library or Google Books."
 msgstr "Keine Inhaltsangabe bei Open Library oder Google Books gefunden."
 
-#: app/templates/item_detail.html:176
+#: app/templates/item_detail.html:177
 msgid "Fill details from Audible"
 msgstr "Angaben von Audible ergänzen"
 
-#: app/templates/item_detail.html:188
+#: app/templates/item_detail.html:189
 msgid "Loading related media…"
 msgstr "Verknüpfte Medien werden geladen …"
 
-#: app/templates/item_detail.html:193
+#: app/templates/item_detail.html:194
 msgid "Notes:"
 msgstr "Notizen:"
 
 #: app/templates/fragments/settings/integrations.html:65
-#: app/templates/item_detail.html:202
+#: app/templates/item_detail.html:203
 msgid "Read on Audiobookshelf"
 msgstr "In Audiobookshelf lesen"
 
-#: app/templates/item_detail.html:202
+#: app/templates/item_detail.html:203
 msgid "Listen on Audiobookshelf"
 msgstr "In Audiobookshelf anhören"
 
-#: app/templates/item_detail.html:219
+#: app/templates/item_detail.html:220
 msgid "Synced to Hardcover"
 msgstr "Mit Hardcover abgeglichen"
 
-#: app/templates/item_detail.html:219
+#: app/templates/item_detail.html:220
 msgid "Push to Hardcover"
 msgstr "An Hardcover senden"
 
 #: app/templates/fragments/settings/integrations.html:114
-#: app/templates/item_detail.html:220
+#: app/templates/item_detail.html:221
 msgid "Syncing..."
 msgstr "Wird abgeglichen …"
 
-#: app/templates/item_detail.html:226
+#: app/templates/item_detail.html:227
 msgid "Added to your Hardcover library"
 msgstr "Zu deiner Hardcover-Bibliothek hinzugefügt"
 
-#: app/templates/item_detail.html:238
+#: app/templates/item_detail.html:239
 #, python-format
 msgid "Also in Audiobookshelf (%(type)s)"
 msgstr "Auch in Audiobookshelf (%(type)s)"
 
-#: app/templates/item_detail.html:280
+#: app/templates/item_detail.html:281
 msgid "Lent to"
 msgstr "Verliehen an"
 
-#: app/templates/item_detail.html:281
+#: app/templates/item_detail.html:282
 #, python-format
 msgid "on %(date)s"
 msgstr "am %(date)s"
 
-#: app/templates/item_detail.html:283
+#: app/templates/item_detail.html:284
 msgid "Due:"
 msgstr "Zurück bis:"
 
-#: app/templates/item_detail.html:289
+#: app/templates/item_detail.html:290
 msgid "Check In"
 msgstr "Zurücknehmen"
 
-#: app/templates/item_detail.html:297
+#: app/templates/item_detail.html:298
 msgid "Lend this item"
 msgstr "Diesen Eintrag verleihen"
 
 #: app/templates/fragments/settings/library.html:202
-#: app/templates/item_detail.html:304 app/templates/scan.html:166
+#: app/templates/item_detail.html:305 app/templates/scan.html:166
 msgid "Shelf account"
 msgstr ""
 
-#: app/templates/item_detail.html:313
+#: app/templates/item_detail.html:314
 msgid "Check Out"
 msgstr "Verleihen"
 
-#: app/templates/item_detail.html:316
+#: app/templates/item_detail.html:317
 #, python-format
 msgid "Add borrowers in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2\">Settings</a> first."
 msgstr "Lege zuerst in den <a href=\"%(settings_url)s\" class=\"text-shelf-accent2\">Einstellungen</a> Personen an."
 
-#: app/templates/item_detail.html:325
+#: app/templates/item_detail.html:326
 msgid "Request to borrow"
 msgstr ""
 
-#: app/templates/item_detail.html:333
+#: app/templates/item_detail.html:334
 #, python-format
 msgid "You asked to borrow this on %(date)s."
 msgstr ""
 
-#: app/templates/item_detail.html:334
+#: app/templates/item_detail.html:335
 msgid "See your requests"
 msgstr ""
 
-#: app/templates/item_detail.html:341
+#: app/templates/item_detail.html:342
 #, python-format
 msgid "%(num)s pending request"
 msgid_plural "%(num)s pending requests"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/templates/item_detail.html:345
+#: app/templates/item_detail.html:346
 msgid "Your request was sent."
 msgstr ""
 
-#: app/templates/item_detail.html:347
+#: app/templates/item_detail.html:348
 msgid "This item is not available to borrow right now."
 msgstr ""
 
-#: app/templates/item_detail.html:352
+#: app/templates/item_detail.html:353
 msgid "Checkout history"
 msgstr "Verleihverlauf"
 
-#: app/templates/item_detail.html:359
+#: app/templates/item_detail.html:360
 #, python-format
 msgid "returned %(date)s"
 msgstr "zurück am %(date)s"
 
-#: app/templates/item_detail.html:361
+#: app/templates/item_detail.html:362
 msgid "out"
 msgstr "verliehen"
 
@@ -5543,11 +5548,11 @@ msgstr "verliehen"
 #: app/templates/fragments/journal_timeline.html:105
 #: app/templates/fragments/settings/library.html:138
 #: app/templates/fragments/settings/tags.html:29
-#: app/templates/item_detail.html:375
+#: app/templates/item_detail.html:376
 msgid "Edit"
 msgstr "Bearbeiten"
 
-#: app/templates/item_detail.html:378
+#: app/templates/item_detail.html:379
 msgid "Add another like this"
 msgstr "Ähnlichen Eintrag hinzufügen"
 
@@ -5556,26 +5561,26 @@ msgstr "Ähnlichen Eintrag hinzufügen"
 #: app/templates/fragments/settings/libraries.html:21
 #: app/templates/fragments/settings/tags.html:24
 #: app/templates/fragments/settings/users.html:38
-#: app/templates/item_detail.html:384
+#: app/templates/item_detail.html:385
 msgid "Delete"
 msgstr "Löschen"
 
-#: app/templates/item_detail.html:390
+#: app/templates/item_detail.html:391
 #, python-format
 msgid "Added %(date)s"
 msgstr "Hinzugefügt am %(date)s"
 
-#: app/templates/item_detail.html:390
+#: app/templates/item_detail.html:391
 #, python-format
 msgid "Updated %(date)s"
 msgstr "Geändert am %(date)s"
 
-#: app/templates/item_detail.html:390
+#: app/templates/item_detail.html:391
 #, python-format
 msgid "via %(source)s"
 msgstr "Quelle: %(source)s"
 
-#: app/templates/item_detail.html:395
+#: app/templates/item_detail.html:396
 msgid "Integration IDs"
 msgstr "IDs der Dienste"
 
@@ -8937,7 +8942,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: app/templates/fragments/settings/buy_links.html:9
-msgid "These links pay you, through your own affiliate accounts. Shelf earns nothing. A Bookshop.org link without an ISBN is a plain search and pays nobody."
+msgid "Bookshop.org and Amazon links pay you, through your own affiliate accounts. Open Library links carry no tag. Shelf earns nothing; the Internet Archive, not Shelf, may earn a commission when you buy from Open Library's page. A Bookshop.org link without an ISBN is a plain search and pays nobody."
 msgstr ""
 
 #: app/templates/fragments/settings/buy_links.html:15
@@ -8954,6 +8959,10 @@ msgstr ""
 
 #: app/templates/fragments/settings/buy_links.html:36
 msgid "Amazon marketplace"
+msgstr ""
+
+#: app/templates/fragments/settings/buy_links.html:48
+msgid "Open Library (supports the Internet Archive)"
 msgstr ""
 
 #: app/templates/fragments/settings/data.html:13
@@ -10540,4 +10549,16 @@ msgstr ""
 
 #: app/templates/fragments/settings/users.html:90
 msgid "No API tokens yet."
+msgstr ""
+
+#: app/templates/fragments/cover_size_control.html:5
+msgid "Cover size"
+msgstr ""
+
+#: app/templates/fragments/cover_size_control.html:9
+msgid "Browse grid size, for this account in this browser."
+msgstr ""
+
+#: app/templates/fragments/cover_size_control.html:10
+msgid "Enable JavaScript to change cover size."
 msgstr ""

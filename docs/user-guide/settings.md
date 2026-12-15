@@ -50,9 +50,11 @@ missing series volumes:
 - **Amazon Associates tag** — letters, digits and hyphens, up to 40.
 - **Amazon marketplace** — `www.amazon.com` (default), `.co.uk`, `.ca`, `.de`,
   `.fr`, `.es`, `.it`, `.com.au`, `.co.jp` or `.in`.
+- **Open Library (supports the Internet Archive)** — a checkbox, off by
+  default. It adds an untagged link to an Open Library search for the book.
 
 A blank tag turns that store off. A value that breaks a rule is refused with
-the rule named, and nothing on the card is saved. The tags are not secrets:
+the rule named, and nothing on the card is saved, the checkbox included. The tags are not secrets:
 they appear in every link, so the card shows them as saved. The feature itself
 is the **Buy links** row in Features.
 

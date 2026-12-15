@@ -108,7 +108,25 @@ class TestBuildResult:
         result = sc.build_result("S", [_book(1, "Missing Book", 1)], [], cfg)
         links = result["books"][0]["buy_links"]
         assert links and all(isinstance(link, dict) for link in links)
-        assert result["buy_links_disclosure"] == {"bookshop": True}
+        assert result["buy_links_disclosure"] == {"bookshop": True, "tagged": True, "openlibrary": False}
+
+    def _disclosure(self, **cfg_kw):
+        base = dict(bookshop_id=None, bookshop_host=buy_links.DEFAULT_BOOKSHOP_HOST,
+                    amazon_tag=None, amazon_host=buy_links.DEFAULT_AMAZON_HOST)
+        cfg = buy_links.BuyLinkConfig(**{**base, **cfg_kw})
+        return sc.build_result("S", [_book(1, "Missing Book", 1)], [], cfg)["buy_links_disclosure"]
+
+    def test_disclosure_flags_for_open_library_alone(self):
+        assert self._disclosure(open_library=True) == {
+            "bookshop": False, "tagged": False, "openlibrary": True}
+
+    def test_disclosure_flags_for_amazon_alone(self):
+        assert self._disclosure(amazon_tag="shelf-20") == {
+            "bookshop": False, "tagged": True, "openlibrary": False}
+
+    def test_disclosure_flags_when_all_three_are_on(self):
+        assert self._disclosure(bookshop_id="12345", amazon_tag="shelf-20", open_library=True) == {
+            "bookshop": True, "tagged": True, "openlibrary": True}
 
     def test_leaves_its_input_list_unmodified(self):
         books = [_book(101, "Dune", 1), _book(102, "Dune Messiah", 2)]

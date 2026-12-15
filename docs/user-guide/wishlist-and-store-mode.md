@@ -155,8 +155,9 @@ the database and is **not** included in a portable archive export — see
 ## Buy links
 
 Shelf can show **Bookshop.org** and **Amazon** links that carry *your own*
-affiliate tags. Shelf earns nothing from them: the links pay you, through your
-own affiliate accounts.
+affiliate tags, and an **Open Library** link that carries no tag at all. Shelf
+earns nothing from any of them: the Bookshop.org and Amazon links pay you,
+through your own affiliate accounts.
 
 They appear in two places, and nowhere else:
 
@@ -168,17 +169,26 @@ They appear in two places, and nowhere else:
 Owned items, Browse, share links and Store Mode never show them. Wishlisted
 items that are not books — games, discs, music — get none.
 
-Bookshop.org comes first. It supports independent bookstores. A book with an
+**Open Library** comes first when it is on. It opens an Open Library search
+for the book: by ISBN when the book has one, otherwise by title and authors.
+Open Library does not hold every edition, so an ISBN search can come back
+empty; search by title on the same page then. You buy from the book page's
+**Buy** section, so any commission
+goes to the Internet Archive, which runs Open Library, and not to you or to
+Shelf. It is off until you tick it.
+
+Bookshop.org comes next. It supports independent bookstores. A book with an
 ISBN gets a link straight to its product page. A book without one gets a store
 search on its title instead. A Bookshop.org search carries no affiliate id, so
 it **pays nobody**. Missing series volumes have no ISBN in Shelf, so their
 links are always searches.
 
-Each set of links has a short line under it saying they are affiliate links.
+Each set of links has a short line under it: one sentence for affiliate links
+that carry your tags, and one for Open Library links.
 
-To turn them on, enter a tag in Settings → Library → **Buy links** (see
-[Settings → Buy links](settings.md#buy-links)). Nothing shows until you enter
-one, and a store whose tag is blank shows no link. The **Buy links** row in
+To turn them on, enter a tag or tick **Open Library** in Settings → Library →
+**Buy links** (see [Settings → Buy links](settings.md#buy-links)). Nothing
+shows until you do, and a store whose tag is blank shows no link. The **Buy links** row in
 Settings → Features turns the feature off entirely.
 
 ## Store Mode (offline)

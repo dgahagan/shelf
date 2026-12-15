@@ -397,7 +397,7 @@ class TestSeriesCheck:
             assert len(b["buy_links"]) == 1
             assert b["buy_links"][0]["store"] == "amazon"
             assert "tag=shelf-20" in b["buy_links"][0]["url"]
-        assert data["buy_links_disclosure"] == {"bookshop": False}
+        assert data["buy_links_disclosure"] == {"bookshop": False, "tagged": True, "openlibrary": False}
 
     def test_non_missing_rows_have_no_buy_links_key(self, admin_client, db):
         self._seed(db)
@@ -430,7 +430,7 @@ class TestSeriesCheck:
                 assert [l["store"] for l in b["buy_links"]] == ["bookshop"]
                 assert "/search?keywords=" in b["buy_links"][0]["url"]
                 assert "513" not in b["buy_links"][0]["url"]
-        assert data["buy_links_disclosure"] == {"bookshop": True}
+        assert data["buy_links_disclosure"] == {"bookshop": True, "tagged": True, "openlibrary": False}
 
     def test_viewer_gets_same_payload(self, admin_client, viewer_client, db):
         self._seed(db)
