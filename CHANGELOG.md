@@ -6,19 +6,48 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.130.0] - 2026-12-15
+
+Two features from @sudo-rpaisley. A music item you entered by hand could not be
+tied to its exact MusicBrainz release without adding the album a second time.
+Now you can match the item you already have, and choose which of its fields
+MusicBrainz may replace. Browse's grid also gets a cover-size slider, so you can
+see more of your shelf at once, or less in more detail.
+
 ### Added
 
-- **Match a music item to a MusicBrainz release.** Editors can review the
-  pressing and track listing, then choose which catalogue fields to replace.
-  Nothing changes until Save. The existing item keeps its copies and artwork.
+- **Match a music item to a MusicBrainz release.** Editors can search
+  MusicBrainz from an existing music item, review one pressing with its track
+  list, then choose which catalogue fields to replace: title, artist, label and
+  year. Nothing changes until Save. The item keeps its copies, locations, notes,
+  lists, artwork and Discogs choice. Contributed by
+  [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#300](https://github.com/dgahagan/shelf/pull/300).
 - **Browse grid cover size.** A 50–200% slider changes grid density, with 100%
   keeping the current layout. The browser remembers each account and URL mount
   separately; if storage is unavailable, the slider still works on that page.
+  Contributed by [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#261](https://github.com/dgahagan/shelf/pull/261).
+
+### Changed
+
+- **Refresh no longer changes a music item's own fields.** **Refresh metadata**
+  now replaces only the MusicBrainz release details and track list. It used to
+  overwrite the item's title, artist, label and year as well, which would undo
+  any field you chose to keep when matching. To take MusicBrainz's value for one
+  of those fields, edit the item.
 
 ### Fixed
 
+- **A release with an incomplete track list says so.** Matching a release where
+  MusicBrainz is missing a disc's tracks now explains that, instead of reporting
+  invalid release details.
+- **A music search with a quote in the title works.** A title such as
+  `"Heroes"` used to find nothing.
 - **Long translated language names fit the bulk selector.** Browse leaves room
-  for the selected language and dropdown arrow on narrow screens.
+  for the selected language and dropdown arrow on narrow screens. Contributed by
+  [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#261](https://github.com/dgahagan/shelf/pull/261).
 
 ## [0.129.0] - 2026-12-15
 
@@ -8740,6 +8769,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.130.0]: https://github.com/dgahagan/shelf/releases/tag/v0.130.0
 [0.129.0]: https://github.com/dgahagan/shelf/releases/tag/v0.129.0
 [0.128.6]: https://github.com/dgahagan/shelf/releases/tag/v0.128.6
 [0.128.5]: https://github.com/dgahagan/shelf/releases/tag/v0.128.5

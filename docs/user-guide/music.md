@@ -37,9 +37,17 @@ The creator field is labelled **Artist** for music when you add or edit a releas
 
 MusicBrainz Release Group identity is stored separately from the exact release identity. If two catalogued releases share a Release Group, Shelf links them using its existing `format` item relationship while preserving each exact release as its own catalogue item.
 
+## Match an existing item to a release
+
+A music item you entered by hand, or one with no MusicBrainz release, can be matched to an exact release. Anyone who can edit the item opens it and uses **Match MusicBrainz release**. Search by title, artist, barcode or catalogue number, then open one pressing to review it: its label, catalogue number, date, country, format and full track list.
+
+The review lists each catalogue field MusicBrainz would change: title, artist, label and year. Tick only the ones you want replaced. **Save** attaches the release and its track list and changes only the ticked fields. Cancel changes nothing. The item keeps its copies, locations, notes, lists, cover artwork and Discogs choice.
+
+A release can be matched only when MusicBrainz has its complete track list. If a disc on the release has no tracks entered, Shelf says so and does not match it. A release that another item already holds cannot be matched a second time.
+
 ## Refresh metadata
 
-Members and owners can refresh an exact release from its Music page. Provider-owned release and track metadata is replaced from MusicBrainz while Shelf's catalogue identity remains the same.
+Members and owners can refresh an exact release from its Music page. Provider-owned release and track metadata is replaced from MusicBrainz while Shelf's catalogue identity remains the same. Refresh never changes the item's own title, artist, label or year, so a field you kept when you matched the item stays as you left it.
 
 ## Physical copies
 

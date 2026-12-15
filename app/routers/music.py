@@ -468,6 +468,10 @@ async def match_music_release(
             context["matches"] = [music_match.candidate(r) for r in result.payload[:music_match.SEARCH_LIMIT]]
     except TimeoutError:
         context["match_error"] = i18n.gettext("MusicBrainz could not be reached.")
+    except musicbrainz.IncompleteTrackListing:
+        context["match_error"] = i18n.gettext(
+            "This release has no complete track listing on MusicBrainz, so it cannot be matched."
+        )
     except (TypeError, ValueError, AttributeError):
         context["match_error"] = i18n.gettext("MusicBrainz returned invalid release details.")
 
@@ -547,18 +551,10 @@ async def refresh_music_release(
         return HTMLResponse(_provider_error(result) or "Release lookup failed", status_code=502)
 
     refreshed = result.payload
+    # Refresh replaces only the provider-owned release and track list. The
+    # item's own title, artist, label and year stay as the editor left them:
+    # a match lets the editor keep each one, and a refresh must not undo that.
     with get_db() as db:
-        update_item_fields(
-            db,
-            item_id,
-            {
-                "title": refreshed["title"],
-                "authors": refreshed.get("artist_credit"),
-                "publisher": refreshed.get("label"),
-                "publish_year": _year(refreshed.get("release_date"))
-                or _year(refreshed.get("first_release_date")),
-            },
-        )
         music_catalog.save_release(db, item_id, refreshed)
 
     await _apply_release_artwork(item_id, release_id)

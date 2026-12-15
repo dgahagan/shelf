@@ -323,6 +323,41 @@ def test_malformed_listing_is_refused(editor_client, db, item, pressing, problem
     assert before["media"][0]["tracks"][0]["title"] == "Original track"
 
 
+_INCOMPLETE = {"empty-tracks", "missing-tracks", "truncated", "release-total", "missing-disc"}
+
+
+@pytest.mark.parametrize("problem", [
+    "media-object", "tracks-object", "track-entry", "boolean-total",
+    *sorted(_INCOMPLETE),
+])
+def test_an_incomplete_listing_says_so(editor_client, item, pressing, problem):
+    medium = pressing["media"][0]
+    if problem == "media-object":
+        pressing["media"] = {"format": "Vinyl", "position": 1, "tracks": []}
+    elif problem == "tracks-object":
+        medium["tracks"] = {"title": "Wrong container"}
+    elif problem == "track-entry":
+        medium["tracks"] = [None]
+    elif problem == "boolean-total":
+        pressing["track-count"] = True
+    elif problem == "empty-tracks":
+        # A real MusicBrainz shape: a disc entered with no track list.
+        pressing["media"].append({"position": 2, "format": "CD", "track-count": 0, "tracks": []})
+        pressing["media-count"] = 2
+    elif problem == "missing-tracks":
+        del medium["tracks"]
+    elif problem == "truncated":
+        medium["track-count"] = 2
+    elif problem == "release-total":
+        pressing["track-count"] = 2
+    else:
+        pressing["media-count"] = 2
+    page = unescape(_review_pressing(editor_client, item, pressing))
+    incomplete = "no complete track listing on MusicBrainz" in page
+    invalid = "MusicBrainz returned invalid release details." in page
+    assert (incomplete, invalid) == ((True, False) if problem in _INCOMPLETE else (False, True))
+
+
 def test_search_hit_does_not_need_a_track_listing(editor_client, item, pressing):
     del pressing["media"][0]["tracks"]
     with respx.mock() as stub:
@@ -449,3 +484,27 @@ def test_track_failure_rolls_back_the_item_and_release(editor_client, db, item, 
         "My pressing", "Local artist")
     assert music_catalog.get_release(db, item) is None
     assert db.execute("SELECT COUNT(*) FROM music_media").fetchone()[0] == 0
+
+
+def test_search_quotes_a_title_that_holds_a_quote(editor_client, db, pressing):
+    item = _insert_item(db, title='Say "Hi" \\ there', isbn=None, media_type="cd")
+    db.commit()
+    with respx.mock() as stub:
+        route = stub.get(ROOT).respond(200, json={"releases": [pressing]})
+        editor_client.post(_url(item), data={"q": 'Say "Hi" \\ there'})
+    query = route.calls.last.request.url.params["query"]
+    assert query == 'release:"Say \\"Hi\\" \\\\ there"'
+
+
+def test_refresh_after_a_match_keeps_the_fields_the_editor_kept(editor_client, db, item, provider):
+    review = _preview(editor_client, item)
+    assert _save(editor_client, item, review).status_code == 303
+    before = db.execute("SELECT title, authors, publisher, publish_year FROM items WHERE id=?",
+                        (item,)).fetchone()
+    assert tuple(before) == ("My pressing", "Local artist", "My label", 2001)
+    resp = editor_client.post(f"/api/music/items/{item}/refresh", follow_redirects=False)
+    assert resp.status_code == 303
+    after = db.execute("SELECT title, authors, publisher, publish_year FROM items WHERE id=?",
+                       (item,)).fetchone()
+    assert tuple(after) == tuple(before)
+    assert music_catalog.get_release(db, item)["media"][0]["tracks"][0]["title"] == "Lantern Song"

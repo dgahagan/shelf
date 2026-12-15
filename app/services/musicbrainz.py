@@ -180,6 +180,12 @@ async def _request_json(
         return provider_result.transport_failed(provider)
 
 
+def _phrase(value: str) -> str:
+    """One value for a quoted Lucene phrase: a quote or backslash in a title
+    such as "Heroes" would otherwise end the phrase and MusicBrainz answers 400."""
+    return value.strip().replace("\\", "\\\\").replace('"', '\\"')
+
+
 async def search_releases(
     query: str,
     client: httpx.AsyncClient,
@@ -193,13 +199,13 @@ async def search_releases(
     """Search exact MusicBrainz releases, not Release Groups."""
     clauses: list[str] = []
     if barcode:
-        clauses.append(f'barcode:"{barcode.strip()}"')
+        clauses.append(f'barcode:"{_phrase(barcode)}"')
     if catalog_number:
-        clauses.append(f'catno:"{catalog_number.strip()}"')
+        clauses.append(f'catno:"{_phrase(catalog_number)}"')
     if query and query.strip():
-        clauses.append(f'release:"{query.strip()}"')
+        clauses.append(f'release:"{_phrase(query)}"')
     if artist and artist.strip():
-        clauses.append(f'artist:"{artist.strip()}"')
+        clauses.append(f'artist:"{_phrase(artist)}"')
     if not clauses:
         return provider_result.no_match("musicbrainz")
 
@@ -241,6 +247,10 @@ async def search_by_catalog_number(
     )
 
 
+class IncompleteTrackListing(ValueError):
+    """The release is well formed, but MusicBrainz lists no complete tracks."""
+
+
 def _require_track_listing(release: dict) -> None:
     """A match replaces the whole tree. Check it before normalisation can
     discard malformed entries or turn an incomplete lookup into an empty list.
@@ -254,11 +264,15 @@ def _require_track_listing(release: dict) -> None:
         if not isinstance(medium, dict):
             raise ValueError("Invalid medium")
         tracks = medium.get("tracks")
-        if not isinstance(tracks, list) or not tracks:
-            raise ValueError("Missing medium tracks")
+        if tracks is None or tracks == []:
+            raise IncompleteTrackListing("Missing medium tracks")
+        if not isinstance(tracks, list):
+            raise ValueError("Invalid medium tracks")
         count = medium.get("track-count", len(tracks))
-        if type(count) is not int or count != len(tracks):
-            raise ValueError("Incomplete track listing")
+        if type(count) is not int:
+            raise ValueError("Invalid track count")
+        if count != len(tracks):
+            raise IncompleteTrackListing("Incomplete track listing")
         total += len(tracks)
         for track in tracks:
             if not isinstance(track, dict):
@@ -269,8 +283,10 @@ def _require_track_listing(release: dict) -> None:
     # A missing disc can leave every individual medium looking complete.
     for key, actual in (("track-count", total), ("media-count", len(media))):
         supplied = release.get(key, actual)
-        if type(supplied) is not int or supplied != actual:
-            raise ValueError("Incomplete release")
+        if type(supplied) is not int:
+            raise ValueError("Invalid release total")
+        if supplied != actual:
+            raise IncompleteTrackListing("Incomplete release")
 
 
 async def lookup_release(
