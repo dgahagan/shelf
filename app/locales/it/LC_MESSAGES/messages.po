@@ -1764,6 +1764,58 @@ msgstr "La posizione scelta non esiste più"
 msgid "Music release not found"
 msgstr "Uscita musicale non trovata"
 
+#: app/routers/music.py:398
+msgid "This item already has a MusicBrainz release."
+msgstr ""
+
+#: app/routers/music.py:406
+msgid "This release is already in a library or in Trash."
+msgstr ""
+
+#: app/routers/music.py:410
+msgid "The release format does not match this item."
+msgstr ""
+
+#: app/routers/music.py:441
+msgid "Choose a release or enter a search term."
+msgstr ""
+
+#: app/routers/music.py:455
+msgid "MusicBrainz is rate-limiting requests. Try again shortly."
+msgstr ""
+
+#: app/routers/music.py:457
+msgid "No matching releases were found."
+msgstr ""
+
+#: app/routers/music.py:465
+msgid "MusicBrainz could not be reached."
+msgstr ""
+
+#: app/routers/music.py:467 app/routers/music.py:482
+msgid "MusicBrainz returned invalid release details."
+msgstr ""
+
+#: app/routers/music.py:487
+msgid "This review is no longer valid. Review the release again."
+msgstr ""
+
+#: app/routers/music.py:516
+msgid "The release could not be saved. No changes were made."
+msgstr ""
+
+#: app/templates/fragments/music_match.html:9
+msgid "Match MusicBrainz release"
+msgstr ""
+
+#: app/templates/fragments/music_match.html:28
+msgid "Save attaches this release and its track listing. Tick only the catalogue fields you want to replace."
+msgstr ""
+
+#: app/templates/fragments/music_match.html:60
+msgid "Review"
+msgstr ""
+
 #: app/routers/music.py:395
 msgid "MusicBrainz release ID is missing"
 msgstr "Manca l'ID dell'uscita MusicBrainz"

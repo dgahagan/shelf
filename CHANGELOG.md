@@ -6,6 +6,12 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Match a music item to a MusicBrainz release.** Editors can review the
+  pressing and track listing, then choose which catalogue fields to replace.
+  Nothing changes until Save. The existing item keeps its copies and artwork.
+
 ## [0.128.6] - 2026-12-14
 
 If you had ever opened **Store**, the first page you opened after an upgrade
