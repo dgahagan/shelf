@@ -17,6 +17,84 @@ All notable changes to Shelf are documented here. The format follows
 - **Long translated language names fit the bulk selector.** Browse leaves room
   for the selected language and dropdown arrow on narrow screens.
 
+## [0.129.0] - 2026-12-15
+
+Shelf itself takes no money, and its README asks anyone who wants to give
+something back to donate to the Internet Archive. Buy links could only carry
+your own Bookshop.org and Amazon affiliate tags, so a purchase made through
+Shelf could not support the Archive. This release adds an Open Library buy
+link. It carries no tag, and when you buy from Open Library's page, any
+commission goes to the Internet Archive.
+
+### Added
+
+- **An Open Library buy link.** Tick **Open Library (supports the Internet
+  Archive)** under Settings → Library → Buy links. Wishlisted books and the
+  missing volumes of a series then show an Open Library link first, before
+  Bookshop.org and Amazon. It opens an Open Library search for the book: by ISBN
+  when the book has one, otherwise by title and authors. You buy from the book
+  page's **Buy** section. The option is off by default, and you can use it with
+  no affiliate tag at all.
+- **The link is a search, not the edition page.** Open Library does not hold
+  every edition, and its page for an ISBN it lacks is a "not found" page. A
+  search tells you plainly when there is no match.
+
+### Changed
+
+- **The line under buy links says which kind they are.** The sentence about
+  affiliate links that carry your own tags now shows only beside a Bookshop.org
+  or Amazon link. An Open Library link has its own sentence: "Open Library
+  links support the Internet Archive." The Settings card explains that Shelf
+  still earns nothing, and that the Internet Archive, not Shelf, may earn a
+  commission.
+
+## [0.128.6] - 2026-12-14
+
+If you had ever opened **Store**, the first page you opened after an upgrade
+could look wrong. Your browser kept the previous version's stylesheet and two
+scripts for Store's offline mode, and gave them to the new page as well, so a
+page could use a layout or a scanner script from the old version. Loading the
+page again fixed it. This release fixes it for the first load too.
+
+### Fixed
+
+- **The first page after an upgrade uses the new version's files.** Pages other
+  than Store now load the stylesheet and the shared scripts from an address that
+  the offline cache does not keep, so they always come from Shelf itself. Store
+  still works offline. Store's own first load after an upgrade can still use the
+  previous version's files once, because its offline copy must stay complete.
+
+## [0.128.5] - 2026-12-14
+
+If you connected a different Hardcover account while an import or a sync was
+still running, Shelf could save the old account's reading status and ratings as
+yours. This release stops that, and fixes five smaller faults in Browse, the
+Home page, Cover Review and first-time setup.
+
+### Changed
+
+- **A Hardcover import stops when the account changes.** If Shelf starts to use
+  a different Hardcover account during an import, the import ends with a message
+  that asks you to start it again. Books already imported are kept. A scheduled
+  sync stops in the same way, and runs again a few minutes later with the new
+  account.
+
+### Fixed
+
+- **The language filter finds every book it counts.** A book whose language code
+  had a stray tab, line break or prefix was counted in the **Language** menu, but
+  did not show when you picked that language.
+- **Browse's count matches the books on the page.** If a book was added or
+  changed while the page loaded, the number and the list could disagree.
+- **Keyboard focus stays in the Update dialog on Home.** When an update was
+  refused, focus was lost. It now goes to the progress field if you typed
+  nothing, or to **Save** if you did.
+- **Cover Review says how long to wait.** When you go too fast, the notice now
+  says to wait up to a minute. Before, it said a few seconds, which was too
+  short.
+- **First-time setup keeps what you typed.** If setup refuses the form, your
+  username and display name stay. You type only the passwords again.
+
 ## [0.128.4] - 2026-12-14
 
 Searching Browse for `C++`, `C#` or anything with an `&` found the right books
@@ -8659,6 +8737,9 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.129.0]: https://github.com/dgahagan/shelf/releases/tag/v0.129.0
+[0.128.6]: https://github.com/dgahagan/shelf/releases/tag/v0.128.6
+[0.128.5]: https://github.com/dgahagan/shelf/releases/tag/v0.128.5
 [0.128.4]: https://github.com/dgahagan/shelf/releases/tag/v0.128.4
 [0.128.3]: https://github.com/dgahagan/shelf/releases/tag/v0.128.3
 [0.128.2]: https://github.com/dgahagan/shelf/releases/tag/v0.128.2

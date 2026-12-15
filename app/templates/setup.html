@@ -5,8 +5,8 @@
     <meta name="shelf-base" content="{{ base_path }}">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ _('Welcome') }} - Shelf</title>
-    <link rel="stylesheet" href="{{ base_path }}/static/css/app.css">
-    <script src="{{ base_path }}/static/js/shelf-url.js"></script>
+    <link rel="stylesheet" href="{{ base_path }}/static/live/css/app.css">
+    <script src="{{ base_path }}/static/live/js/shelf-url.js"></script>
     <script src="{{ base_path }}/static/js/component-load-guard.js"></script>
     <script src="{{ base_path }}/static/js/components.js"></script>
     <script defer src="{{ base_path }}/static/vendor/alpinejs-csp-3.15.9.min.js"></script>
@@ -27,13 +27,13 @@
 
             <div>
                 <label for="username" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Username') }}</label>
-                <input type="text" id="username" name="username" required autofocus minlength="2"
+                <input type="text" id="username" name="username" required autofocus minlength="2" value="{{ username }}"
                     class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
             </div>
 
             <div>
                 <label for="display_name" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Display Name') }} <span class="text-shelf-muted/50">{{ _('(optional)') }}</span></label>
-                <input type="text" id="display_name" name="display_name"
+                <input type="text" id="display_name" name="display_name" value="{{ display_name if display_name != username else '' }}"
                     placeholder="{{ _('How your name appears in the app') }}"
                     class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text placeholder-shelf-muted/40 focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
             </div>

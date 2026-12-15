@@ -282,12 +282,10 @@ def _rating(value):
 
 def _language(value):
     """Every stored spelling of one language: `ga` also finds `gle`. Takes the
-    key itself, so a caller that skips `values_from` gets the same rows. A code
-    Shelf cannot name matches exactly."""
-    spellings = national.book_lang_spellings(national.book_lang_key(value))
-    if not spellings:
-        return "i.language = ?", [value]
-    return "LOWER(TRIM(i.language)) IN (" + ",".join("?" for _ in spellings) + ")", list(spellings)
+    key itself, so a caller that skips `values_from` gets the same rows. The
+    menu's own function does the grouping, so the two cannot disagree. A code
+    Shelf cannot name is its own key, so it still matches exactly."""
+    return "book_lang_key(i.language) = ?", [national.book_lang_key(value)]
 
 
 @dataclass(frozen=True)

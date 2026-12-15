@@ -159,9 +159,19 @@ pass, and the `generated-output` job refuses a PR that changed the value. A
 parse failure still fails everywhere: that is a disarmed tripwire, not
 staleness.
 
-One rule survives automation: **never add `sw.js` to its own `PRECACHE`** —
-stamping would change the bytes the stamp is derived from and never converge.
-`test_stamp_is_idempotent` guards it.
+Two rules survive automation:
+
+- **Never add `sw.js` to its own `PRECACHE`** — stamping would change the bytes
+  the stamp is derived from and never converge. `test_stamp_is_idempotent`
+  guards it.
+- **Only `store.html` loads a precached stylesheet or script from `/static/…`.**
+  Every other template uses `/static/live/…`, which serves the same file. Right
+  after an upgrade the old release's worker is still in control, and it answers
+  the `/static/…` address with the old file. So when you add a file under
+  `static/css/` or `static/js/` to `PRECACHE`, move its links in the other
+  templates, and never put a `/static/live/` path in `PRECACHE`.
+  `TestPrecachedFilesOutsideStore` in `tests/test_store.py` guards both, and
+  `tests/e2e/test_upgrade_first_load.py` plays an upgrade in a browser.
 
 ### README test-count badges
 

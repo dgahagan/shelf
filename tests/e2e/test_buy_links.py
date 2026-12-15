@@ -38,13 +38,14 @@ def _delete_items(data_dir, titles):
         conn.close()
 
 
-def _save_tags(pg, base, bookshop_id, amazon_tag):
+def _save_tags(pg, base, bookshop_id, amazon_tag, open_library=False):
     pg.goto(f"{base}/settings")
     pg.click('[data-testid="tab-library"]')
     block = pg.locator('[data-testid="buy-links-block"]')
     expect(block).to_be_visible()
     block.locator('[data-testid="buy-links-bookshop-id"]').fill(bookshop_id)
     block.locator('[data-testid="buy-links-amazon-tag"]').fill(amazon_tag)
+    block.locator('[data-testid="buy-links-open-library"]').set_checked(open_library)
     with pg.expect_navigation():
         block.locator('button[type="submit"]').click()
 
@@ -53,17 +54,19 @@ def test_settings_save_rerenders_values(live_server, authed_page):
     pg = authed_page
     base = live_server["url"]
     try:
-        _save_tags(pg, base, BOOKSHOP_ID, AMAZON_TAG)
+        _save_tags(pg, base, BOOKSHOP_ID, AMAZON_TAG, open_library=True)
         pg.click('[data-testid="tab-library"]')
         block = pg.locator('[data-testid="buy-links-block"]')
         expect(block.locator('[data-testid="buy-links-bookshop-id"]')).to_have_value(BOOKSHOP_ID)
         expect(block.locator('[data-testid="buy-links-amazon-tag"]')).to_have_value(AMAZON_TAG)
+        expect(block.locator('[data-testid="buy-links-open-library"]')).to_be_checked()
     finally:
         _save_tags(pg, base, "", "")
     pg.click('[data-testid="tab-library"]')
     block = pg.locator('[data-testid="buy-links-block"]')
     expect(block.locator('[data-testid="buy-links-bookshop-id"]')).to_have_value("")
     expect(block.locator('[data-testid="buy-links-amazon-tag"]')).to_have_value("")
+    expect(block.locator('[data-testid="buy-links-open-library"]')).not_to_be_checked()
     assert_page_clean(pg)
 
 
@@ -134,13 +137,15 @@ def test_series_card_renders_canned_buy_links(live_server, authed_page):
             {"hardcover_book_id": 9_300_001, "title": f"{series} Vol 3", "authors": "E2E Author",
              "series_position": 3, "status": "missing",
              "buy_links": [
+                 {"store": "openlibrary", "label": "Open Library",
+                  "url": "https://openlibrary.org/search?q=E2E+Buy+Saga+Vol+3+E2E+Author", "deep": False},
                  {"store": "bookshop", "label": "Bookshop.org",
                   "url": "https://bookshop.org/a/424242/9780306406157", "deep": True},
                  {"store": "amazon", "label": "Amazon",
                   "url": "https://www.amazon.com/dp/0306406152?tag=e2etag-20", "deep": True},
              ]},
         ],
-        "buy_links_disclosure": {"bookshop": True, "amazon": True},
+        "buy_links_disclosure": {"bookshop": True, "tagged": True, "openlibrary": True},
     }
 
     def _fulfil(route):
@@ -180,7 +185,7 @@ def test_series_card_renders_canned_buy_links(live_server, authed_page):
         button.click()
 
         anchors = card.get_by_test_id("series-buy-link")
-        expect(anchors).to_have_count(2, timeout=10_000)
+        expect(anchors).to_have_count(3, timeout=10_000)
         row = card.locator("div.flex.items-center").filter(has_text=f"{series} Vol 3")
         bookshop = row.get_by_test_id("series-buy-link").filter(has_text="Bookshop.org")
         amazon = row.get_by_test_id("series-buy-link").filter(has_text="Amazon")
@@ -189,8 +194,21 @@ def test_series_card_renders_canned_buy_links(live_server, authed_page):
             "href", "https://www.amazon.com/dp/0306406152?tag=e2etag-20")
         expect(bookshop).to_have_attribute("rel", "noopener sponsored")
         expect(amazon).to_have_attribute("rel", "noopener sponsored")
-        expect(card.get_by_test_id("series-buy-links-disclosure")).to_contain_text(
-            "Affiliate links")
+        disclosure = card.get_by_test_id("series-buy-links-disclosure")
+        expect(disclosure).to_contain_text("Affiliate links")
+        # Visibility, not text: x-show leaves a hidden span's text in the DOM.
+        tag_line = disclosure.get_by_text("Affiliate links carrying your own tags")
+        archive_line = disclosure.get_by_text("Open Library links support the Internet Archive.")
+        expect(tag_line).to_be_visible()
+        expect(archive_line).to_be_visible()
+
+        # Open Library alone: the tag sentence must go, the Archive sentence stay.
+        canned["books"][0]["buy_links"] = canned["books"][0]["buy_links"][:1]
+        canned["buy_links_disclosure"] = {"bookshop": False, "tagged": False, "openlibrary": True}
+        button.click()
+        expect(anchors).to_have_count(1, timeout=10_000)
+        expect(archive_line).to_be_visible()
+        expect(tag_line).to_be_hidden()
     finally:
         try:
             if routed:

@@ -396,6 +396,8 @@ async def list_items(
     valuation_on = feature_enabled("valuation")
     currency = get_currency().code
     with get_db() as db:
+        # One snapshot for the count and the rows (G228).
+        db.execute("BEGIN")
         result = browse_query.page(db, values, page=page, per_page=per_page)
     response.headers["Cache-Control"] = "no-store"
     return ItemPage(

@@ -9,6 +9,7 @@ from tests.test_features_gate import off
 ISBN13 = "9781250145260"
 ISBN10 = "1250145260"
 DISCLOSURE = "Affiliate links carrying your own tags"
+OL_SENTENCE = "Open Library links support the Internet Archive."
 BOOKSHOP_SENTENCE = "Bookshop.org supports independent bookstores."
 
 
@@ -57,6 +58,41 @@ def test_amazon_only_has_no_bookshop_sentence(viewer_client, db):
     assert 'data-testid="buy-link-bookshop"' not in html
     assert DISCLOSURE in html
     assert BOOKSHOP_SENTENCE not in html
+
+
+def test_open_library_alone_has_its_sentence_and_no_tag_sentence(viewer_client, db, monkeypatch):
+    monkeypatch.setenv("SHELF_I18N", "off")  # G166
+    _set(db, "buy_links_open_library", "1")
+    html = _page(viewer_client, db, _wish(db))
+    assert f'href="https://openlibrary.org/search?q=isbn%3A{ISBN13}"' in html
+    assert 'data-testid="buy-link-openlibrary"' in html
+    assert 'data-testid="buy-link-bookshop"' not in html
+    assert OL_SENTENCE in html
+    assert DISCLOSURE not in html
+    assert BOOKSHOP_SENTENCE not in html
+
+
+def test_mixed_stores_show_both_sentences(viewer_client, db, monkeypatch):
+    monkeypatch.setenv("SHELF_I18N", "off")
+    _both(db)
+    _set(db, "buy_links_open_library", "1")
+    html = _page(viewer_client, db, _wish(db))
+    assert DISCLOSURE in html and OL_SENTENCE in html and BOOKSHOP_SENTENCE in html
+    assert html.index('data-testid="buy-link-openlibrary"') < html.index('data-testid="buy-link-bookshop"')
+
+
+def test_tags_only_has_no_open_library_sentence(viewer_client, db, monkeypatch):
+    monkeypatch.setenv("SHELF_I18N", "off")
+    _both(db)
+    html = _page(viewer_client, db, _wish(db))
+    assert OL_SENTENCE not in html
+    assert 'data-testid="buy-link-openlibrary"' not in html
+
+
+def test_open_library_on_a_non_book_renders_none(viewer_client, db):
+    _set(db, "buy_links_open_library", "1")
+    iid = _wish(db, title="Halo", media_type="video_game")
+    assert 'data-testid="buy-links"' not in _page(viewer_client, db, iid)
 
 
 def test_owned_book_renders_none(viewer_client, db):

@@ -2418,6 +2418,12 @@ ABS_URL=http://inherited.invalid ABS_TOKEN=inherited-token \
   env-only case (which lands on the card with less navigation ahead of it)
   while passing in the DB-saved case, which had a form submit and redirect in
   between.
+  **The settled case too (2026-12-14):** `to_contain_text` on the parent reads
+  text content, so a span that `x-show` keeps hidden still matches. An
+  assertion that a sentence is shown therefore passes when it is hidden. Assert
+  each sentence with `get_by_text(...)` and `to_be_visible()` /
+  `to_be_hidden()`. Found when the series disclosure test in
+  `tests/e2e/test_buy_links.py` (`f56b5ced`) stayed green under a mutation.
 - **Verify:** judgement. When reviewing an E2E text assertion on Alpine-rendered
   copy, ask whether the locator can match a hidden sibling and whether the
   matcher retries.
@@ -8210,7 +8216,11 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   (`pages.item_detail`, `up_next.item_control`; `feat/reading-life-up-next`,
   diff review codex B2). When a plan adds a block to a page, check every page
   it lands on, not only the one the plan names.
-- **Verify:** `python -m pytest tests/test_stats_dashboard.py tests/test_up_next_routes.py -k OneSnapshot -q`
+- **A shared query helper cannot do it for its callers (2026-12-14):**
+  `browse_query.page` reads a count and rows, and its docstring claimed one
+  snapshot that nobody opened. Each caller opens it (`pages.browse`,
+  `/api/search`, `/api/v1/items`; `0d96a5de`), so a fourth caller must too.
+- **Verify:** `python -m pytest tests/test_stats_dashboard.py tests/test_up_next_routes.py tests/test_browse_query.py -k OneSnapshot -q`
 - **Status:** documented.
 
 ## G229 — When a page with a period picker gains a dated fact
@@ -8370,10 +8380,48 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   whatever has focus. htmx leaves `detail.successful` unset when a listener
   cancels the swap. And a control removed during its request gets
   `htmx:afterRequest` itself; `<body>` never hears it.
+- **To act after the busy release (2026-12-14):** listen for the kebab-case
+  `htmx:after-request` on `window`. htmx sends it only after
+  `htmx:afterRequest` has finished its whole journey, and the busy handler
+  enables the button on that first event. A refusal that answers 200 (G145)
+  counts as a success there, so its own form must place the focus
+  (`journalUpdate.refused`, `8b97950c`). Test with a target that was disabled:
+  a text field is never disabled, so it passes with the wrong event.
 - **Evidence:** `e72c5f01` (2026-12-14, plan `defect-sweep-2026-12d` T7);
   htmx 2.0.4. Reading focus after the disable turned three tests red.
 - **Verify:** `python -m pytest tests/e2e/test_busy_controls.py -q -m e2e -k "focus or barcode or keyboard"`
 - **Status:** documented; pinned for the busy handler, Scan and Shelf Fill.
+
+## G238 — When one timestamp covers several runs
+
+- **Rule:** decide which failures cancel the whole stamp, not only which one
+  skips its own run. Test a success followed by the failure, then poll again
+  and look at what was fetched.
+- **Why:** `_hardcover_sync_pass` stamps a reader once one library succeeds. A
+  later library that stopped because the account changed was logged correctly,
+  but the stamp still put the new account off for a day or a week. A test with
+  one library passes.
+- **Evidence:** `eaf4fa5a` (2026-12-14), diff review codex B1. The pass now stops
+  for that reader and writes no stamp.
+- **Verify:** `python -m pytest tests/test_household_loops.py -q -k account_change`
+- **Status:** documented; pinned for the Hardcover pass.
+
+## G239 — When you change what the service worker caches, or what a page loads
+
+- **Rule:** test the **first** page load after an upgrade, with the old
+  release's worker in control. A file that a page outside Store needs fresh
+  must come from an address no worker lists (`/static/live/…`). A fix in
+  `sw.js` itself helps only from the next upgrade on.
+- **Why:** the worker in control at that moment is the previous release's, and
+  it cannot be edited. It answers its own list from its own cache, so the new
+  page got the old stylesheet and scanner script. A second load hides the
+  fault, and unit tests and `curl` never meet a worker.
+- **Evidence:** 0.128.2, where notices took clicks in the wrong corner (diff
+  review codex-B1, 2026-12-13). Fixed in `0cdaf144`; the browser test is
+  `ec010da2` (2026-12-14).
+- **Verify:** `python -m pytest tests/e2e/test_upgrade_first_load.py -q -m e2e`
+- **Status:** documented; pinned by `TestPrecachedFilesOutsideStore` and the
+  browser test.
 
 ## Graveyard
 

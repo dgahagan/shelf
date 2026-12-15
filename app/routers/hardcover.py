@@ -27,6 +27,10 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/hardcover")
 
 
+class AccountChanged(Exception):
+    """The reader's Hardcover binding moved to another account during an import."""
+
+
 def _require_reader_live(user_id: int) -> None:
     """Raise `live_user.UserGone` when the stream's reader was deleted mid-run.
 
@@ -532,6 +536,14 @@ async def import_hardcover_stream(request: Request, user=Depends(require_role("e
                     })
                 except live_user.UserGone:
                     raise
+                except AccountChanged:
+                    # Every book still to come is from the old account too, so
+                    # the run ends here, before the cover phase.
+                    _require_reader_live(user_id)
+                    await queue.put({"type": "error", "message": i18n.gettext(
+                        "Your Hardcover account changed during the import. "
+                        "The books already imported are kept. Start the import again.")})
+                    return
                 except Exception as e:
                     stats["errors"] += 1
                     await queue.put({
@@ -675,19 +687,14 @@ _MERGE_FIELDS = ("subtitle", "description", "series_name", "series_position",
                  "publisher", "page_count", "publish_year", "authors")
 
 
-def _build_hc_id_updates(book: dict, *, bound: bool) -> dict:
+def _build_hc_id_updates(book: dict) -> dict:
     """Build Hardcover ID fields to always update on an existing item.
 
-    `bound` is `hardcover.ids_still_bound` for the run's account, asked under
-    the write lock: when the reader's binding has moved on, the run's
-    user-book id names an entry in another account's library and is not
-    stored (plan R2). The work-level ids are account-free and still are.
+    The user-book id names an entry in one account's library, so the caller
+    has already checked, under its write lock, that the binding still holds.
     """
-    keys = ["hardcover_book_id", "hardcover_edition_id"]
-    if bound:
-        keys.append("hardcover_user_book_id")
     updates = {}
-    for key in keys:
+    for key in ("hardcover_book_id", "hardcover_edition_id", "hardcover_user_book_id"):
         if book.get(key):
             updates[key] = book[key]
     return updates
@@ -701,11 +708,10 @@ def _apply_updates(db, item_id: int, updates: dict):
 
 
 def _merge_reads(db, item_id: int, book: dict, updates: dict, *, user_id: int,
-                 bound: bool, current: str | None) -> bool:
-    """Apply `updates` to an existing item. When the book has reads and the
-    binding still holds, the reads are merged before the status is written.
-    Returns whether the reads or the summary were written (the caller counts
-    `updates` itself).
+                 current: str | None) -> bool:
+    """Apply `updates` to an existing item. When the book has reads, they are
+    merged before the status is written. Returns whether the reads or the
+    summary were written (the caller counts `updates` itself).
 
     With reads, `updates`' `reading_status`, if any, is the target and is
     written after the merge by `hardcover.apply_remote_reads`, never with the
@@ -713,7 +719,7 @@ def _merge_reads(db, item_id: int, book: dict, updates: dict, *, user_id: int,
     not see coming (design § 3). The target is otherwise today's status.
     """
     reads = book.get("reads")  # absent is None, not [] (G87)
-    if not (reads and bound):
+    if not reads:
         _apply_updates(db, item_id, updates)
         return False
     fields = {k: v for k, v in updates.items() if k != "reading_status"}
@@ -742,23 +748,24 @@ def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict,
     """Import metadata for a single book (no network). Returns (status, cover_job_or_None).
 
     `user_id` is the importing reader and `hc_id` the Hardcover account the
-    run bound at its start. Both are required: the book's user-book id is
-    stored only while the reader's binding still names `hc_id`, checked
-    under the same write lock as the write (plan R2, G18). Nothing logs
-    inside the write block (G3).
+    run bound at its start. Both are required: when the reader's binding no
+    longer names `hc_id`, checked under the same write lock as the write
+    (G18), this raises `AccountChanged` and writes nothing. The check comes
+    before every other outcome, a book in Trash included. Nothing logs inside
+    the write block (G3).
 
-    A book carrying reads (a non-empty `reads` list) under a binding that
-    still holds brings them in first, then its summary
-    (`hardcover.apply_remote_reads`): fill-only either way, like the rating.
-    The target status is today's fill rule with **overwrite** off, the
-    book's with it on. A new book with reads is inserted without a status
+    A book carrying reads (a non-empty `reads` list) brings them in first,
+    then its summary (`hardcover.apply_remote_reads`): fill-only either way,
+    like the rating. The target status is today's fill rule with
+    **overwrite** off, the book's with it on. A new book with reads is inserted without a status
     (plan R5), so the insert's status hook makes no read before the merge.
-    Not bound, or no reads data: today's path, unchanged.
+    No reads data: today's path, unchanged.
     """
     bad_isbn = None
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
-        bound = hardcover.ids_still_bound(db, user_id, hc_id)
+        if not hardcover.ids_still_bound(db, user_id, hc_id):
+            raise AccountChanged
         existing = _find_existing_item(db, book, title_index)
 
         # Live wins (claude-R4 / codex-R1). `hardcover_book_id` is a plain
@@ -779,7 +786,7 @@ def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict,
             # reports `updated` or `skipped` by that alone.
             personal = item["media_type"] in BOOK_MEDIA_TYPES
             if not overwrite:
-                updates = _build_hc_id_updates(book, bound=bound)
+                updates = _build_hc_id_updates(book)
                 for field in _MERGE_FIELDS:
                     if not item[field] and book.get(field):
                         updates[field] = book[field]
@@ -790,13 +797,13 @@ def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict,
                     if not item["reading_status"] and book.get("reading_status"):
                         updates["reading_status"] = book["reading_status"]
                     merged = _merge_reads(db, existing["id"], book, updates,
-                                          user_id=user_id, bound=bound,
+                                          user_id=user_id,
                                           current=item["reading_status"])
                     filled = _fill_rating(db, existing["id"], book)
                 cover_job = None if existing["cover_path"] else _cover_job(existing["id"], book)
                 return ("updated" if updates or filled or merged else "skipped", cover_job)
             else:
-                updates = _build_hc_id_updates(book, bound=bound)
+                updates = _build_hc_id_updates(book)
                 fields = (*_MERGE_FIELDS, "reading_status") if personal else _MERGE_FIELDS
                 for field in fields:
                     if book.get(field) is not None:
@@ -805,7 +812,7 @@ def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict,
                     _apply_updates(db, existing["id"], updates)
                 else:
                     _merge_reads(db, existing["id"], book, updates,
-                                 user_id=user_id, bound=bound, current=item["reading_status"])
+                                 user_id=user_id, current=item["reading_status"])
                     _fill_rating(db, existing["id"], book)  # fill-only even here (R6)
                 return ("updated", _cover_job(existing["id"], book))
 
@@ -819,8 +826,8 @@ def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict,
         isbn, isbn10 = isbn_pair or (None, None)
 
         is_owned = 0 if book.get("reading_status") == "want_to_read" else 1
-        # R5, keyed on "bound and a non-empty reads list" (codex-R9).
-        with_reads = bool(bound and book.get("reads"))
+        # R5, keyed on a non-empty reads list (codex-R9).
+        with_reads = bool(book.get("reads"))
 
         try:
             item_id = insert_item(
@@ -843,7 +850,7 @@ def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict,
                 wishlisted=(is_owned == 0),
                 hardcover_book_id=book.get("hardcover_book_id"),
                 hardcover_edition_id=book.get("hardcover_edition_id"),
-                hardcover_user_book_id=book.get("hardcover_user_book_id") if bound else None,
+                hardcover_user_book_id=book.get("hardcover_user_book_id"),
                 rating=rating_svc.from_stars(book.get("rating")),
                 restore_trashed=False,
             )

@@ -104,6 +104,11 @@ owners. Both run on your own account, into the library you are looking at:
 run the import once if you have history there. While the Hardcover feature is
 off, nothing is pushed to Hardcover: no status, rating or finish date.
 
+If you connect another Hardcover account while **Import library** runs, and
+Shelf starts to use it (a push, an export, a second import or a sync), the
+running import stops and says so. The books it already imported stay. Start
+the import again.
+
 An ISBN that arrives from Hardcover — or from an Open Library title search —
 and fails its check digit is dropped rather than stored, with a line in the
 server log naming it. The item is still added; it just arrives without an

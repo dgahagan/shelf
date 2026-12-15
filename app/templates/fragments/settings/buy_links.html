@@ -1,12 +1,12 @@
 {% import "fragments/settings/feature_off_note.html" as feature_notes %}
-{# Buy links: the owner's own affiliate tags. A plain form, no Alpine. The
+{# Buy links: the owner's own affiliate tags, and the Open Library box. A plain form, no Alpine. The
    host options come from the settings context (buy_links_*_hosts), never a
    Jinja global (G92). A blank tag is valid and turns that store off. #}
     <!-- Buy links -->
     <div class="bg-shelf-card rounded-xl border border-shelf-border p-6" data-testid="buy-links-block">
         <h2 class="text-lg font-semibold mb-1">{{ _('Buy links') }}</h2>
         {{ feature_notes.feature_off_note('buy_links') }}
-        <p class="text-sm text-shelf-muted mb-4" data-testid="buy-links-honesty">{{ _('These links pay you, through your own affiliate accounts. Shelf earns nothing. A Bookshop.org link without an ISBN is a plain search and pays nobody.') }}</p>
+        <p class="text-sm text-shelf-muted mb-4" data-testid="buy-links-honesty">{{ _('Bookshop.org and Amazon links pay you, through your own affiliate accounts. Open Library links carry no tag. Shelf earns nothing; the Internet Archive, not Shelf, may earn a commission when you buy from Open Library\'s page. A Bookshop.org link without an ISBN is a plain search and pays nobody.') }}</p>
         {% set bs_host = settings.get('buy_links_bookshop_host') or buy_links_bookshop_hosts[0] %}
         {% set amz_host = settings.get('buy_links_amazon_host') or buy_links_amazon_hosts[0] %}
         <form method="POST" action="{{ base_path }}/api/settings/buy-links" class="space-y-4">
@@ -42,6 +42,11 @@
                     </select>
                 </div>
             </div>
+            <label class="flex items-center gap-2 text-sm text-shelf-muted">
+                <input type="checkbox" name="buy_links_open_library" value="1" {% if (settings.get('buy_links_open_library') or '')|trim == '1' %}checked{% endif %}
+                       data-testid="buy-links-open-library">
+                <span>{{ _('Open Library (supports the Internet Archive)') }}</span>
+            </label>
             <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
                 {{ _('Save') }}
             </button>

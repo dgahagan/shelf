@@ -599,6 +599,130 @@ def test_home_strip_shows_progress_and_update_saves_it(
         _cleanup(data_dir, ids)
 
 
+def _open_update(page, base, title, label):
+    """Open Home's Update dialog for one card, with the note's length limit
+    lifted so an over-long note reaches the server."""
+    page.goto(f"{base}/")
+    _bound(page)
+    _press(_card(page, title).get_by_test_id("home-progress-update"), label)
+    expect(_home_dialog_open(page)).to_be_visible()
+    page.evaluate(
+        "document.querySelector('[data-testid=\"journal-update-body\"]').removeAttribute('maxlength')")
+
+
+@pytest.mark.parametrize("how", ["press", "enter_on_save", "enter_in_field"])
+@pytest.mark.parametrize("context_kwargs,label", _CONTEXTS)
+def test_a_home_refusal_puts_focus_where_the_reader_can_go_on(
+        browser, live_server, setup_admin, context_kwargs, label, how):
+    """The refusal is a 200, so the busy handler leaves focus on <body> after
+    disabling Save. The dialog places it: the progress field when nothing was
+    typed, else Save. Enter in a field never loses focus."""
+    data_dir, base = live_server["data_dir"], live_server["url"]
+    ids: list[int] = []
+    ctx = browser.new_context(**context_kwargs)
+    try:
+        page = _login(live_server, ctx, setup_admin)
+        title = f"E2E Journal Focus {label} {how}"
+        item = insert_item(data_dir, title=title, reading_status="reading", page_count=200,
+                           date_started=date.today().isoformat())  # dated: undated ones drop off a full strip
+        ids.append(item)
+        insert_read(data_dir, item)
+        _open_update(page, base, title, label)
+        dialog = _home_dialog_open(page)
+        number = page.get_by_test_id("journal-update-progress")
+        note = page.get_by_test_id("journal-update-body")
+        save = page.get_by_test_id("journal-update-save")
+        error = page.get_by_test_id("journal-update-error")
+
+        def submit():
+            # Start from an empty slot, so the text waited for is this reply's.
+            error.evaluate("e => { e.textContent = ''; }")
+            if how != "press":
+                (save if how == "enter_on_save" else number).focus()
+            with page.expect_response(
+                lambda r: "/api/journal/entries" in r.url and r.request.method == "POST"
+            ) as resp:
+                if how == "press":
+                    _press(save, label)
+                else:
+                    page.keyboard.press("Enter")
+            assert resp.value.status == 200
+
+        submit()
+        expect(error).not_to_be_empty()
+        expect(number).to_be_focused()
+
+        note.fill("   ")
+        submit()
+        expect(error).not_to_be_empty()
+        expect(number).to_be_focused()
+
+        note.fill("y" * 5001)
+        submit()
+        expect(error).to_contain_text(_TOO_LONG)
+        expect(number if how == "enter_in_field" else save).to_be_focused()
+        expect(save).to_be_enabled()
+        expect(note).to_have_value("y" * 5001)
+        assert _entries(data_dir, item) == []
+
+        # A save that works closes the dialog; the browser returns focus to
+        # the button that opened it.
+        note.fill("kept")
+        submit()
+        expect(dialog).not_to_be_visible()
+        expect(_card(page, title).get_by_test_id("home-progress-update")).to_be_focused()
+        assert [e[1] for e in _entries(data_dir, item)] == ["kept"]
+
+        assert_page_quiet(page)
+    finally:
+        ctx.close()
+        _cleanup(data_dir, ids)
+
+
+def test_a_home_refusal_leaves_focus_the_reader_has_moved(browser, live_server, setup_admin):
+    """The reader moves to the note while the reply is on its way: the refusal
+    does not pull focus away from it."""
+    data_dir, base = live_server["data_dir"], live_server["url"]
+    ids: list[int] = []
+    ctx = browser.new_context(**_DESKTOP)
+    try:
+        page = _login(live_server, ctx, setup_admin)
+        title = "E2E Journal Focus Moved"
+        item = insert_item(data_dir, title=title, reading_status="reading", page_count=200,
+                           date_started=date.today().isoformat())  # dated: undated ones drop off a full strip
+        ids.append(item)
+        insert_read(data_dir, item)
+        _open_update(page, base, title, "desktop")
+        url = f"{base}/api/journal/entries"
+        held = []
+        page.route(url, lambda route: held.append((route, route.fetch())))
+        note = page.get_by_test_id("journal-update-body")
+        save = page.get_by_test_id("journal-update-save")
+
+        save.click()
+        for _ in range(200):
+            if held:
+                break
+            page.wait_for_timeout(25)
+        assert held and held[0][1].status == 200
+        expect(save).to_be_disabled()
+        note.focus()
+
+        route, response = held[0]
+        route.fulfill(response=response)
+        page.unroute(url)
+        expect(page.get_by_test_id("journal-update-error")).not_to_be_empty()
+        # Enabled again: the busy handler has run. The dialog's step follows in
+        # the same task, so focus is final by now.
+        expect(save).to_be_enabled()
+        expect(note).to_be_focused()
+
+        assert_page_quiet(page)
+    finally:
+        ctx.close()
+        _cleanup(data_dir, ids)
+
+
 def _journal_rows(page):
     return page.get_by_test_id("journal-row")
 

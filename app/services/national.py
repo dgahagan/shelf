@@ -14,6 +14,7 @@ because `provider_for` resolves the *longest* matching prefix, not the first.
 
 from __future__ import annotations
 
+from functools import lru_cache
 from types import ModuleType
 
 # to_iso639_1 lives in bib_normalize (format-independent, shared with the
@@ -189,10 +190,12 @@ def canonical_book_lang(code: str | None) -> str | None:
     return None
 
 
+@lru_cache(maxsize=512)
 def book_lang_key(code: str | None) -> str:
     """The one key every spelling of a language shares: "gle" and "GA" -> "ga",
     "zh-hant" -> "zh-Hant". A code with no entry (a regional tag, free text) is
-    its own key, byte for byte. None and "" give ""."""
+    its own key, byte for byte. None and "" give "". Pure, so cached: SQLite
+    calls it once per row (see `get_db`)."""
     if not code:
         return ""
     key = canonical_book_lang(code)
@@ -201,19 +204,6 @@ def book_lang_key(code: str | None) -> str:
         if iso in BOOK_LANGS:
             key = iso
     return code if key is None else key
-
-
-def book_lang_spellings(key: str) -> tuple[str, ...]:
-    """Every stored form, lowercase, that `book_lang_key` turns into `key`:
-    the key, its MARC codes, and the Open Library form ("/languages/ger") of
-    each. `()` for a key with no entry. The inverse of `book_lang_key`, so a
-    form added to one belongs in the other."""
-    if key not in BOOK_LANGS:
-        return ()
-    codes = [key.lower(), *(marc for marc, iso in MARC_TO_ISO639_1.items() if iso == key)]
-    # book_lang_key does not read a tag with a "-" through to_iso639_1, so
-    # "/languages/zh-hant" is not a spelling of "zh-Hant".
-    return (*codes, *(f"/languages/{code}" for code in codes if "-" not in code))
 
 
 def book_lang_name(code: str | None) -> str:

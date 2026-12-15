@@ -342,8 +342,10 @@ to the additive-only promise in `docs/API.md`.
 page already reads. `app/services/browse_query.py` pages the Browse item set
 for `/browse`, `/api/search` and `/api/v1/items` alike — so a new
 `BrowseFilter` reaches all three, and the v1 list refuses (`422`) any query
-key the registry does not name. `app/services/series_list.py` serves `/series`
-(and its `q` search), each series' own page `/series/{name}`, and
+key the registry does not name. Each of the three callers opens `BEGIN`
+first, and `page` opens nothing itself, so the count and the rows (and the
+menus, where the route reads them in the same block) describe one moment.
+`app/services/series_list.py` serves `/series` (and its `q` search), each series' own page `/series/{name}`, and
 `/api/v1/series`; `checkouts.get_open_loans` shares `OVERDUE_CONDITION`
 with the overdue list and the stats count.
 
@@ -930,9 +932,12 @@ any of them. The archive has one exception: it never carries
   stores the new account, in one transaction. `me` unreadable → `None`, and the caller
   refuses the run. A run binds once, at its start, so every place a run
   stores an id first asks `hardcover.ids_still_bound(db, user_id, hc_id)`
-  under its own write lock, and drops the id when another run has rebound
-  since. The export takes its item snapshot and that check on one connection
-  and refuses the run on a mismatch. **Adopt before create:**
+  under its own write lock. A push that gets no drops only the id. A pull
+  stops, because what it fetched describes another account's library: the
+  scheduled sync writes nothing more for that reader, so `hc_last_sync` does
+  not move and the next poll tries again, and the import ends its stream with
+  one `error` event and keeps the books it already wrote. The export takes
+  its item snapshot and that check on one connection and refuses the run on a mismatch. **Adopt before create:**
   `push_item_to_hardcover` with no stored id looks the book up in the
   account's library first — the export's `book_id → user_book_id` map from
   one `get_user_books`, then `hardcover.find_user_book` on a miss — and
@@ -1023,8 +1028,9 @@ any of them. The archive has one exception: it never carries
   the Hardcover sync and import, the default scan status — records a read
   with no code of its own. The one writer path beside the funnel's hook is
   `reading.merge_remote_reads`, for a Hardcover entry that carries reads:
-  `hardcover.apply_remote_reads` (both pulls, under `BEGIN IMMEDIATE`, only
-  while `ids_still_bound` holds) merges the remote reads first — a read
+  `hardcover.apply_remote_reads` (both pulls, under `BEGIN IMMEDIATE`; each
+  has already checked `ids_still_bound` and stopped on a no) merges the remote
+  reads first — a read
   already holding the remote id only has missing dates filled, and an open
   one closes when its remote read has finished; else an unlinked read is
   adopted (by end date at the remote's precision, days before months before
@@ -2006,6 +2012,17 @@ reaches provider search. Providers never set a script: `to_iso639_1` keeps
 only a code's primary subtag, so a looked-up Chinese book is stored as plain
 `zh`.
 
+**One function groups a language's spellings, for the menu and the filter.**
+`national.book_lang_key` turns every stored spelling (`gle`, `GA`, a code
+with a tab or no-break space around it) into one key. `get_db()` registers it
+on each connection as the SQLite function `book_lang_key`. The Browse
+language filter calls it in SQL (`book_lang_key(i.language) = ?`), and the
+menu groups the distinct stored values with the same Python function, so the
+two cannot disagree. A code Shelf cannot name is its own key and matches
+exactly. The function exists only on connections `get_db()` opens, so it
+never appears in a persistent schema object: no view, index or trigger may
+call it.
+
 **Every author a provider reports is kept, through one funnel.** Open
 Library, Hardcover and Google Books build `items.authors` with
 `authors.join_names`: the provider's own order, blanks and exact repeats
@@ -2955,8 +2972,11 @@ cover queue is core and has no flag.
   second admin. Each user due against their own `user_settings.hc_last_sync`
   is synced in every household they belong to, any role, each on a
   connection opened inside `household_scope(hid)` and `user_scope(uid)`, so
-  the statuses, ratings and reads land on that user's rows. Their stamp is written once one
-  household succeeds. The instance token otherwise serves metadata only:
+  the statuses, ratings and reads land on that user's rows. Their stamp is
+  written once one household succeeds. One failure overrides that: when the
+  reader's Hardcover account changed during a fetch, the pass stops for that
+  reader and writes no stamp, because its token is the old account's. The next
+  poll reads the new one and syncs every household. The instance token otherwise serves metadata only:
   lookups, series, synopses, Discover and the release radar.
 - **Loan reminders** (`check_loan_reminders`). Overdue loans are read per
   household, then routed by `checkouts.lent_by`: a loan goes to its lender's
@@ -3466,6 +3486,19 @@ existing-row guard uses, rather than failing. Precaching is cache-first, so
 the cache name has to change whenever a precached file does — `SW_VERSION` is
 generated from a digest of the precache contents by `make css` rather than
 typed by hand (see `docs/development.md` § Service worker versioning).
+
+**The worker's scope is the whole app, so a page outside Store must not load a
+file from an address the worker caches.** After an upgrade the previous
+release's worker stays in control until the new one has installed. It answers
+every address in its own list from its own cache, so a new page would get the
+old release's files. `static/` is therefore mounted twice. Store loads its
+shell from `/static/…`, the addresses the worker holds offline. Every other
+page loads the stylesheet and scripts it shares with Store from
+`/static/live/…`: the same files, at an address no worker lists.
+`/static/live` is mounted first, because Starlette takes the first mount that
+matches. One case remains: Store's own first load after an upgrade can still
+pair the new page with the old files, because its offline copy has to stay on
+the cached addresses.
 
 ### Item routers
 

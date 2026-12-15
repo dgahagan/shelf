@@ -55,7 +55,7 @@ def test_share_page_prefixed(client, seeded, with_base_path):
     resp = client.get("/share/probetoken")
     assert resp.status_code == 200
     assert _escapes(resp.text) == []
-    assert f'{BASE}/static/css/app.css' in resp.text
+    assert f'{BASE}/static/live/css/app.css' in resp.text
 
 
 def test_prefix_is_the_only_difference(admin_client, seeded, monkeypatch):

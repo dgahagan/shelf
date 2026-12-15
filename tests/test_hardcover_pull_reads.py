@@ -94,7 +94,8 @@ _ABSENT = object()
 
 def _sync(monkeypatch, user_id, books):
     monkeypatch.setattr(hc, "get_user_id", AsyncMock(return_value=1))
-    monkeypatch.setattr(hc, "get_user_books", AsyncMock(return_value=books))
+    monkeypatch.setattr(hc, "get_user_books",
+                        books if callable(books) else AsyncMock(return_value=books))
     with household.household_scope(1), household.user_scope(user_id):
         return asyncio.run(hc.sync_reading_statuses("token"))
 
@@ -188,15 +189,23 @@ def test_a_linked_item_with_no_remote_entry_is_todays_path(me, monkeypatch):
     assert _reads(me, item) == [("2024-05-01", None, None, None)]
 
 
-def test_a_moved_binding_stores_no_read_id(me, monkeypatch):
-    """`ids_still_bound` says no under the lock: today's status path runs."""
+def test_a_binding_that_moves_during_the_fetch_writes_nothing(me, monkeypatch):
+    """Another run binds another account while this one reads its library: the
+    status, the rating and the reads it brings back are that old account's.
+    *Mutation:* without the check under the lock, all three are written."""
     item = _item(me, reading_status="reading", date_started="2024-05-01")
-    monkeypatch.setattr(hc, "ids_still_bound", lambda db, uid, hc_id: False)
-    _sync(monkeypatch, me, [_book("read", [_r(5, "2024-06-02")])])
-    assert _reads(me, item) == [("2024-05-01", None, "finished", None)]
-    with get_db() as db:
-        assert db.execute(
-            "SELECT COUNT(*) FROM user_reads WHERE hardcover_read_id IS NOT NULL").fetchone()[0] == 0
+    before = _all_state()
+
+    async def books_then_rebind(token, hc_id, client=None):
+        hardcover_bound(me, hc_id=99)
+        return [_book("read", [_r(5, "2024-06-02")], rating=4.0)]
+
+    result = _sync(monkeypatch, me, books_then_rebind)
+    assert result == {"updated": 0, "unchanged": 0, "total": 0,
+                      "error": "Hardcover account changed during the sync",
+                      "account_changed": True}
+    assert _all_state() == before
+    assert _reads(me, item) == [("2024-05-01", None, None, None)]
 
 
 def test_no_reader_in_scope_is_an_error_and_no_request(me, monkeypatch):
@@ -297,11 +306,14 @@ def test_a_new_book_with_two_reads_gets_two_reads(me, overwrite, status, remote,
     assert _summary(me, item)[0] == status
 
 
-def test_import_not_bound_merges_nothing(me, monkeypatch):
+def test_import_not_bound_raises_and_writes_nothing(me, monkeypatch):
     item = _item(me, reading_status="reading", date_started="2024-05-01")
+    before = _all_state()
     monkeypatch.setattr(hc, "ids_still_bound", lambda db, uid, hc_id: False)
-    _import(me, _book("read", [_r(1, "2024-06-01")]), True)
-    assert _reads(me, item) == [("2024-05-01", None, "finished", None)]
+    with pytest.raises(hc_router.AccountChanged):
+        _import(me, _book("read", [_r(1, "2024-06-01")], rating=4.0), True)
+    assert _all_state() == before
+    assert _reads(me, item) == [("2024-05-01", None, None, None)]
 
 
 @pytest.mark.parametrize("overwrite", [False, True])

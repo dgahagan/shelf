@@ -6,6 +6,9 @@ revalidate on every use instead of falling back to heuristic freshness
 ETag/Last-Modified validators turn each check into a cheap 304.
 """
 
+import pytest
+
+
 class TestStaticCacheControl:
     def test_static_asset_sends_no_cache_and_etag(self, client):
         resp = client.get("/static/js/components.js")
@@ -51,3 +54,27 @@ class TestStaticCacheControl:
         resp = admin_client.get("/browse")
         assert resp.status_code == 200
         assert "no-cache" not in resp.headers.get("cache-control", "")
+
+
+_SHARED_FILES = ["css/app.css", "js/shelf-url.js", "js/scanner-engine.js"]
+
+
+@pytest.mark.parametrize("name", _SHARED_FILES)
+class TestLiveStaticMount:
+    """/static/live serves the same directory at an address no worker caches."""
+
+    def test_same_bytes_etag_and_no_cache(self, client, name):
+        plain = client.get(f"/static/{name}")
+        live = client.get(f"/static/live/{name}")
+        assert live.status_code == 200
+        assert live.content == plain.content
+        assert live.headers["etag"] == plain.headers["etag"]
+        assert "no-cache" in live.headers["cache-control"]
+
+    def test_conditional_request_returns_304(self, client, name):
+        etag = client.get(f"/static/live/{name}").headers["etag"]
+        resp = client.get(f"/static/live/{name}", headers={"If-None-Match": etag})
+        assert resp.status_code == 304
+
+    def test_missing_file_is_404(self, client, name):
+        assert client.get(f"/static/live/{name}.missing").status_code == 404

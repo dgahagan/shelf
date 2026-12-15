@@ -141,7 +141,7 @@
         Update button, placed after the card's <a>, never inside it; the
         button opens the strip's one dialog (`journalUpdate`, plan R9). -#}
     {% set journal_strip = feature_on('journal') %}
-    <section class="mb-8"{% if journal_strip %} x-data="journalUpdate" @journal-saved.window="saved($event)"{% endif %}>
+    <section class="mb-8"{% if journal_strip %} x-data="journalUpdate" @journal-saved.window="saved($event)" @htmx:after-request.window="refused($event)"{% endif %}>
         <div class="flex items-center justify-between gap-4 mb-4">
             <h2 class="text-lg font-semibold">{{ _('In progress') }}</h2>
             <a href="{{ base_path }}/browse?reading_status=reading" class="text-sm text-shelf-accent2 hover:text-shelf-accent">{{ _('See all') }}</a>
@@ -176,7 +176,7 @@
                 <div class="flex items-end gap-2">
                     <label class="flex flex-col gap-0.5">
                         <span class="text-xs text-shelf-muted">{{ _('Progress') }}</span>
-                        <input type="number" step="1" min="0" name="progress" x-model="progress"
+                        <input type="number" step="1" min="0" name="progress" x-model="progress" x-ref="progress"
                                data-testid="journal-update-progress" class="{{ ctl }} w-28">
                     </label>
                     {#- Units the item lacks are disabled, never only hidden (G90);
@@ -202,7 +202,7 @@
                 <div class="flex justify-end gap-2">
                     <button type="button" @click="close()" data-testid="journal-update-cancel"
                             class="px-3 py-2 rounded-lg text-xs font-medium border border-shelf-border bg-shelf-bg text-shelf-muted hover:text-shelf-text transition-colors">{{ _('Cancel') }}</button>
-                    <button type="submit" data-testid="journal-update-save"
+                    <button type="submit" data-testid="journal-update-save" x-ref="save"
                             class="px-3 py-2 rounded-lg text-xs font-medium bg-shelf-accent text-white hover:bg-shelf-accent2 transition-colors">{{ _('Save') }}</button>
                 </div>
             </form>

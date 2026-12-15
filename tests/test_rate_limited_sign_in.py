@@ -19,6 +19,7 @@ from app import household
 from app.database import get_db
 from app.services import invites
 from tests.conftest import _create_user, signed_in
+from tests.test_auth_routes import SetupForm
 from tests.test_login_rate_limit import _limiter
 
 IP = "203.0.113.77"
@@ -159,6 +160,21 @@ def test_setup_keeps_the_form_profile_and_name(full, monkeypatch):
     checked = resp.text.split('data-testid="setup-profile-everything"', 1)[1].split(">", 1)[0]
     assert "checked" in checked
     assert 'value="My Books"' in resp.text
+
+
+@pytest.mark.parametrize("typed, shown", [(' D & "E" ', 'D & "E"'), ("", "")])
+def test_setup_gives_both_names_back_and_no_password(full, typed, shown):
+    """The limit is checked before the route strips its values."""
+    resp = full.post("/setup", data={
+        "username": ' Al "Q" <b> ', "display_name": typed,
+        "password": "zqfirst-8841", "password_confirm": "zqsecond-5520"}, follow_redirects=False)
+    assert "zqfirst-8841" not in resp.text
+    assert "zqsecond-5520" not in resp.text
+    assert "<b>" not in resp.text
+    _assert_waits(resp)
+    fields = SetupForm(resp.text).fields
+    assert fields["username"] == 'Al "Q" <b>'
+    assert fields["display_name"] == shown
 
 
 def test_setup_on_a_configured_server_gets_the_plain_refusal(full, admin_user):

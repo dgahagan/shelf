@@ -293,6 +293,24 @@ document.addEventListener('alpine:init', function () {
             close() {
                 if (this.$refs.dialog.open) this.$refs.dialog.close();
             },
+            // A refusal answers 200 (G145), so the busy handler in app.js counts
+            // it as a success and leaves focus on <body>, where disabling Save
+            // dropped it. Put it on the progress field when nothing was typed,
+            // else back on Save. Focus the reader has moved stays where it is.
+            // Keep the listener as `htmx:after-request` on window: htmx sends
+            // that name only after `htmx:afterRequest` has finished its journey,
+            // and the busy handler enables Save on that first event. Any earlier
+            // and Save is still disabled, so focus() does nothing.
+            refused(ev) {
+                var elt = ev.detail && ev.detail.elt;
+                var dialog = this.$refs.dialog;
+                if (!dialog.open || !elt || !dialog.contains(elt)) return;
+                if (!this.$refs.error.textContent.trim()) return;
+                if (document.activeElement !== document.body) return;
+                // The server refuses a note of spaces as empty, so it counts as none.
+                var nothingTyped = this.noProgress && !this.body.trim();
+                (nothingTyped ? this.$refs.progress : this.$refs.save).focus();
+            },
             saved(ev) {
                 var detail = ev && ev.detail ? ev.detail : {};
                 if (String(detail.itemId) === String(this.itemId)) this.close();

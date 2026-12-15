@@ -935,6 +935,8 @@ async def search_items(
     offset = (max(page, 1) - 1) * per_page
 
     with get_db() as db:
+        # One snapshot for the count, the rows and the menus (G228).
+        db.execute("BEGIN")
         result = browse_query.page(db, values, page=page, per_page=per_page)
         items, total, tags_by_item = result.rows, result.total, result.tags_by_item
         credits_by_item = card_credits.for_items(db, items)

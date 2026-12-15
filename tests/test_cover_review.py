@@ -206,6 +206,22 @@ class TestTheStructureTheSwapDependsOn:
         card = body.index('id="cover-review"')
         assert notice < card, "the notice must precede (and sit outside) the card"
 
+    def test_the_throttle_notice_says_how_long_to_wait(
+        self, admin_client, db, monkeypatch
+    ):
+        """The notice sits on the page after a refused action, so it must name
+        a wait the user can act on. "A few seconds" understated a minute-long
+        limit."""
+        monkeypatch.setenv("SHELF_I18N", "off")
+        _seed(db, title="Anything")
+        db.commit()
+        body = admin_client.get("/cover-review").text
+        assert (
+            "Slow down for a moment — Shelf is limiting requests. "
+            "Wait up to a minute, then try again."
+        ) in body
+        assert "a few seconds" not in body
+
     def test_the_card_does_not_host_item_details_candidates_container(
         self, admin_client, db
     ):

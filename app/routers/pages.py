@@ -96,6 +96,8 @@ async def browse(
         })
 
     with get_db() as db:
+        # One snapshot for the count, the rows and the menus (G228).
+        db.execute("BEGIN")
         # DEFAULT_PAGE_SIZE is this module's attribute, read at call time —
         # the parity tests patch it here.
         result = browse_query.page(db, values, page=1, per_page=DEFAULT_PAGE_SIZE)

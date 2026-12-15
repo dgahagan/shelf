@@ -192,6 +192,56 @@ async def test_a_user_whose_every_household_failed_is_not_stamped(hc_readers):
     assert seen == [("tok-b", 2, b)]
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("moves_in,visited", [(2, [1, 2]), (1, [1])], ids=["last", "first"])
+async def test_an_account_change_in_one_household_leaves_the_reader_due(
+        two_households, monkeypatch, caplog, moves_in, visited):
+    """The real sync, so the flag the pass reads is the one the service sends.
+    A success in library 1 must not stamp the reader when library 2's fetch
+    spans the change, and no later library may run on the old token."""
+    from app.main import _hardcover_sync_pass
+    from app.services import hardcover as hc
+    from app.services import user_settings
+    from tests.conftest import _add_member, _create_user
+
+    uid = _create_user("hc-mover", "password123", "Mover", "admin")["id"]
+    other = _create_user("hc-other", "password123", "Other", "editor")["id"]
+    with get_db() as db:
+        _add_member(db, uid, household_id=2, role="member")
+        user_settings.put(db, uid, "hardcover_token", "tok-old")
+        user_settings.put(db, other, "hardcover_token", "tok-other")
+    _set("hc_sync_interval", "daily")
+    accounts = {"tok-old": 1, "tok-new": 99, "tok-other": 5}
+    seen = []
+
+    async def account_of(token):
+        return accounts[token]
+
+    async def books(token, hc_id, status_ids=None, client=None):
+        hid, reader = _scope_pair()
+        seen.append((reader, hid, hc_id))
+        if token == "tok-old" and hid == moves_in:
+            with get_db() as db:
+                user_settings.put(db, uid, "hardcover_token", "tok-new")
+            await hc.bind_account("tok-new", uid)
+        return []
+
+    monkeypatch.setattr(hc, "get_user_id", account_of)
+    monkeypatch.setattr(hc, "get_user_books", books)
+    assert await _hardcover_sync_pass() is True  # the other reader is unaffected
+    assert "Hardcover account changed during the sync" in caplog.text
+    assert [s for s in seen if s[0] == uid] == [(uid, hid, 1) for hid in visited]
+    assert _user_stamp(uid) is None
+    assert _user_stamp(other) is not None
+    with get_db() as db:
+        assert user_settings.get(db, uid, "hardcover_account_id") == "99"
+
+    seen.clear()
+    assert await _hardcover_sync_pass() is True  # the very next poll
+    assert seen == [(uid, 1, 99), (uid, 2, 99)]
+    assert _user_stamp(uid) is not None
+
+
 def _server_admin(username="srv-admin", also_in=()):
     """A server admin who owns library 1 and is a member of each of `also_in`
     (the server-wide URL reaches exactly those libraries' unrouted loans)."""

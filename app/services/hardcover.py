@@ -300,10 +300,12 @@ def ids_still_bound(db, user_id: int, hc_id: int) -> bool:
     connection (it opens none).
 
     A run binds once, at its start; a second run under another account can
-    rebind while it is still writing. Every place a run stores a
-    `hardcover_user_book_id` asks this first, under its write lock, and drops
-    the id when the answer is no (plan R2). Raises `live_user.UserGone` for a
-    deleted reader rather than answering no.
+    rebind while it is still writing. A pull (the scheduled sync, the import)
+    asks this under its write lock, before any write, and stops when the
+    answer is no: what it fetched describes another account's library. A push
+    asks under the write lock that would store its Hardcover id, and on a no
+    drops only that id. Raises `live_user.UserGone` for a deleted reader
+    rather than answering no.
     """
     live_user.require_live_user(db, user_id)
     return user_settings.get(db, user_id, _ACCOUNT_KEY) == str(hc_id)
@@ -900,7 +902,8 @@ def apply_remote_reads(db, user_id: int, item_id: int, reads, *,
     `reads` is the entry's non-empty `reads` list; `current` is the reader's
     status before the pull and `target` the status the pull resolved for it.
     The caller holds `BEGIN IMMEDIATE`, has asked `ids_still_bound` and got
-    yes (G18), and logs nothing until its block ends (G3).
+    yes (G18; a no ends the pull before it gets here), and logs nothing until
+    its block ends (G3).
 
     Reads first, so the status hook makes no extra read: merge, then write
     `reading.remote_projection` inside `reading.writing_back()`. When that is
@@ -929,9 +932,10 @@ async def sync_reading_statuses(token: str) -> dict:
 
     The reader is the one in scope (plan R11), read on a short connection
     closed before `bind_account` opens its own (G112). With none it answers
-    an error and calls nothing. A Hardcover read id is stored only while the
-    binding still names the account this run bound, checked under the write
-    lock (G18, G214).
+    an error and calls nothing. When the binding no longer names the account
+    this run bound, checked once under the write lock (G18, G214), it writes
+    nothing and answers an error with `account_changed`, on which the pass
+    stops for this reader and tries again at its next poll.
     """
     from app import household
     from app.database import get_db
@@ -963,7 +967,11 @@ async def sync_reading_statuses(token: str) -> dict:
 
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
-        bound = ids_still_bound(db, uid, hc_id)
+        if not ids_still_bound(db, uid, hc_id):
+            # The caller logs it, outside this block (G3).
+            return {"updated": 0, "unchanged": 0, "total": 0,
+                    "error": "Hardcover account changed during the sync",
+                    "account_changed": True}
         # Book-family rows only: an item retyped to a disc or game keeps its
         # Hardcover IDs, and its status must stay in Shelf.
         family = sorted(BOOK_MEDIA_TYPES)
@@ -981,7 +989,7 @@ async def sync_reading_statuses(token: str) -> dict:
             reads = book.get("reads")
 
             changed = False
-            if reads and bound:
+            if reads:
                 changed = apply_remote_reads(db, uid, item["id"], reads,
                                              current=shelf_reading,
                                              target=hc_reading or shelf_reading)
