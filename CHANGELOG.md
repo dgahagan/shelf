@@ -8,6 +8,9 @@ All notable changes to Shelf are documented here. The format follows
 
 ### Added
 
+- **Match a music item to a MusicBrainz release.** Editors can review the
+  pressing and track listing, then choose which catalogue fields to replace.
+  Nothing changes until Save. The existing item keeps its copies and artwork.
 - **Browse grid cover size.** A 50–200% slider changes grid density, with 100%
   keeping the current layout. The browser remembers each account and URL mount
   separately; if storage is unavailable, the slider still works on that page.

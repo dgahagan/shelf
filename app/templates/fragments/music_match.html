@@ -1,0 +1,65 @@
+{# Search and preview share the read-only endpoint. Only Save can bind a release. #}
+
+{% macro pressing(row) %}
+    <h3 class="font-semibold">{{ row.title }}</h3>
+    {% if row.artist_credit %}<p class="text-shelf-accent2">{{ row.artist_credit }}</p>{% endif %}
+    <p class="mt-1 text-shelf-muted">{{ [row.format_summary, row.country, row.release_date, row.label, row.catalog_number, row.barcode, row.packaging]|select|join(' · ') }}</p>
+{% endmacro %}
+<details class="mt-6 bg-shelf-card border border-shelf-border rounded-xl p-4 text-sm wrap-anywhere" {% if match_open %}open{% endif %}>
+    <summary class="text-base font-semibold cursor-pointer">{{ _('Match MusicBrainz release') }}</summary>
+    {% if match_error %}
+    <p role="alert" class="mt-3 text-shelf-error">{{ match_error }}</p>
+    {% endif %}
+    {% if review %}
+    <div class="my-4 bg-shelf-bg rounded-lg p-4">
+        {{ pressing(candidate) }}
+        <p class="mt-2 text-xs text-shelf-muted">{{ _('MusicBrainz release:') }} {{ candidate.musicbrainz_release_id }}</p>
+        {% for medium in review_media %}
+        <details class="mt-2">
+            <summary class="cursor-pointer">{{ _('Medium %(n)s', n=medium.position) }} · {{ medium.format or '—' }} · {{ _('Track listing') }} ({{ medium.track_count }})</summary>
+            <ol class="mt-2 space-y-1">
+                {% for track in medium.tracks %}<li>{{ track.number }}. {{ track.title }}</li>{% endfor %}
+            </ol>
+        </details>
+        {% endfor %}
+    </div>
+    <form method="post" action="{{ base_path }}/api/music/items/{{ item.id }}/match/save">
+        <input type="hidden" name="review" value="{{ review }}">
+        <p>{{ _('Save attaches this release and its track listing. Tick only the catalogue fields you want to replace.') }}</p>
+        {% set labels = {'title': _('Title'), 'authors': _('Artist'), 'publisher': _('Label:'), 'publish_year': _('Year')} %}
+        {% for name, value in changes.items() %}
+        <label class="flex items-start gap-3 mt-3 p-3 rounded-lg bg-shelf-bg cursor-pointer">
+            <input type="checkbox" class="mt-1" name="fields" value="{{ name }}">
+            <span><strong class="block">{{ labels[name] }}</strong>
+                <span class="text-shelf-muted">{{ item[name] or '—' }}</span> → {{ value }}</span>
+        </label>
+        {% endfor %}
+        <div class="flex flex-wrap items-center gap-4 mt-4">
+            <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg">{{ _('Save') }}</button>
+            <a href="{{ base_path }}/music/item/{{ item.id }}" class="text-shelf-muted hover:text-shelf-text">{{ _('Cancel') }}</a>
+        </div>
+    </form>
+    {% else %}
+    <form method="post" action="{{ base_path }}/api/music/items/{{ item.id }}/match" class="mt-4">
+        <div class="grid sm:grid-cols-2 gap-3">
+            {% for name, label, default, limit in [
+                ('q', _('Release title'), item.title, 200), ('artist', _('Artist'), item.authors, 200),
+                ('barcode', _('Barcode'), item.upc, 32), ('catalog_number', _('Catalogue number'), release.catalog_number if release else '', 100)] %}
+            <label class="min-w-0 text-shelf-muted">{{ label }}
+                <input class="mt-1 w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text" name="{{ name }}" maxlength="{{ limit }}" value="{{ query[name] if query else (default or '') }}">
+            </label>
+            {% endfor %}
+        </div>
+        <button type="submit" class="mt-3 px-4 py-2 bg-shelf-accent text-white rounded-lg">{{ _('Search MusicBrainz') }}</button>
+    </form>
+    {% for match in matches %}
+    <article class="mt-4 border-t border-shelf-border pt-4">
+        {{ pressing(match) }}
+        <form method="post" action="{{ base_path }}/api/music/items/{{ item.id }}/match" class="mt-2">
+            <input type="hidden" name="release_id" value="{{ match.musicbrainz_release_id }}">
+            <button type="submit" class="px-3 py-2 bg-shelf-bg border border-shelf-border rounded-lg">{{ _('Review') }}</button>
+        </form>
+    </article>
+    {% endfor %}
+    {% endif %}
+</details>
