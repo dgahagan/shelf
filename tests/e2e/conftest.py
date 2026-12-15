@@ -260,6 +260,11 @@ def reset_hardcover(stub) -> None:
     stub["requests"][:] = [r for r in stub["requests"] if r[0] != "/hardcover/graphql"]
 
 
+_COVER_RELEASE = "c0de0000-0000-4000-8000-000000000220"
+_COVER_PATH = f"/release/{_COVER_RELEASE}"
+_COVER_BACK = b"GIF89a\x01\x00\x01\x00\x80\x00\x00\xff\xff\xff\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;" + b"\x00" * 1100
+
+
 class _UpcStubHandler(http.server.BaseHTTPRequestHandler):
     """Answers the one endpoint `app/services/upcitemdb.py` calls; any other path (e.g. `/issn/...`) is a 404."""
 
@@ -275,6 +280,13 @@ class _UpcStubHandler(http.server.BaseHTTPRequestHandler):
         mb_release = re.fullmatch(r"/musicbrainz/release/c0de0000-0000-4000-8000-(\w+)", parts.path)
         if parts.path == "/audnexus/books/B08G9PRS1K":
             status, headers, body = 200, {}, _AUDNEXUS_FIXTURE.read_bytes()
+        elif parts.path == "/coverart" + _COVER_PATH:
+            root = "https://coverartarchive.org" + _COVER_PATH
+            images = [{"image": root + "/1.jpg", "front": True},
+                      {"image": root + "/2.jpg", "back": True, "thumbnails": {"1200": root + "/2-1200.jpg"}}]
+            status, headers, body = 200, {}, json.dumps({"images": images}).encode()
+        elif parts.path in {"/coverart" + _COVER_PATH + suffix for suffix in ("/1.jpg", "/2.jpg", "/2-1200.jpg")}:
+            status, headers, body = 200, {}, _COVER_BACK
         elif parts.path == "/musicbrainz/release/":
             fixture = _MUSICBRAINZ_SEARCH.get(upc)
             status, headers, body = 200, {}, fixture.read_bytes() if fixture else _MUSICBRAINZ_MISS
@@ -298,7 +310,7 @@ class _UpcStubHandler(http.server.BaseHTTPRequestHandler):
             status, headers, body = _UPC_STUB_TABLE.get(upc, _UPC_STUB_UNKNOWN)
 
         self.send_response(status)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", "image/gif" if body is _COVER_BACK else "application/json")
         for name, value in headers.items():
             self.send_header(name, value)
         self.send_header("Content-Length", str(len(body)))

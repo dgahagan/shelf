@@ -11,6 +11,9 @@
 {% set search_swap   = search_swap   | default('innerHTML', true) %}
 {% set show_url_form = show_url_form if show_url_form is defined else true %}
 <div class="mt-3" id="cover-picker-{{ item_id }}">
+    {% if music_picker %}
+    <p class="mb-2 text-sm font-medium">Cover Art Archive</p>
+    {% else %}
     <input type="text" id="cover-query-{{ item_id }}" name="query" value="{{ query or '' }}"
            placeholder="{{ _('Search covers…') }}"
            class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1.5 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden placeholder-shelf-muted/50 mb-2"
@@ -24,6 +27,7 @@
               after the next pick. #}
            {% if pos is defined and pos %}hx-vals='{"pos":"{{ pos }}","total":"{{ total }}"}'{% endif %}
            hx-include="#cover-query-{{ item_id }}">
+    {% endif %}
 
     {% if candidates %}
     <p class="text-sm text-shelf-muted mb-2">{{ _('Select a cover:') }}</p>
@@ -43,6 +47,16 @@
         </div>
         {% endif %}
         {% for c in candidates %}
+        {% if music_picker %}
+        <button type="button" hx-post="{{ base_path }}{{ action_prefix }}/cover-select"
+                hx-vals='{{ {"url": c.url, "artwork": c.choice}|tojson }}'
+                hx-target="{{ result_target }}" hx-swap="{{ result_swap }}"
+                class="rounded-lg overflow-hidden border {% if failed_url == c.url %}border-shelf-error{% else %}border-shelf-border hover:border-shelf-accent{% endif %} cursor-pointer bg-shelf-card">
+            <img src="{{ base_path }}{{ action_prefix }}/cover-thumbnail?url={{ c.thumbnail|urlencode }}&amp;preview={{ c.preview }}" alt="" loading="lazy"
+                 class="w-full aspect-2/3 object-cover" data-cover-shape="{{ cover_shape(media_type) }}">
+            <span class="block text-xs p-1 wrap-anywhere">{{ c.label }}{% if failed_url == c.url %} · {{ _('Failed') }}{% endif %}</span>
+        </button>
+        {% else %}
         <button hx-post="{{ base_path }}{{ action_prefix }}/cover-select" hx-vals='{"url":"{{ c.url }}"{% if c.edition_isbn %}, "edition_isbn":"{{ c.edition_isbn }}", "edition_language":"en"{% endif %}{% if pos is defined and pos %}, "pos":"{{ pos }}", "total":"{{ total }}"{% endif %}}'
                 hx-target="{{ result_target }}" hx-swap="{{ result_swap }}"
                 hx-include="#cover-query-{{ item_id }}"
@@ -54,6 +68,7 @@
             {% endif %}
             <div class="absolute bottom-0 inset-x-0 bg-black/70 text-[10px] text-gray-300 px-1 py-0.5 text-center leading-tight wrap-break-word">{{ c.source }}{% if c.label %}<br>{{ c.label }}{% endif %}</div>
         </button>
+        {% endif %}
         {% endfor %}
     </div>
     {% endif %}

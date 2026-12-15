@@ -283,12 +283,19 @@ async def cover_art(
             return provider_result.found("coverartarchive", [], status=404)
         return result
 
-    images = result.payload.get("images") or []
+    if not isinstance(result.payload, dict) or not isinstance(result.payload.get("images"), list):
+        return provider_result.transport_failed("coverartarchive")
+    if "release" in result.payload and _https(result.payload["release"]) != f"https://musicbrainz.org/release/{release_id}":
+        return provider_result.transport_failed("coverartarchive")
+    images = result.payload["images"]
     candidates: list[dict] = []
     for image in images:
-        if not isinstance(image, dict):
+        if not isinstance(image, dict) or not isinstance(image.get("image"), str):
             continue
         thumbnails = image.get("thumbnails") or {}
+        if not isinstance(thumbnails, dict) or not isinstance(image.get("types", []), list):
+            continue
+        thumbnails = {k: v for k, v in thumbnails.items() if isinstance(v, str)}
         full = image.get("image")
         thumb = _https(thumbnails.get("500") or thumbnails.get("250") or full)
         full = _https(full)
@@ -302,10 +309,10 @@ async def cover_art(
             # largest derivative (test drive, Observation 1).
             "cover_url": _https(thumbnails.get("1200") or thumbnails.get("500")
                                 or thumbnails.get("large")) or full,
-            "front": bool(image.get("front")),
-            "back": bool(image.get("back")),
-            "types": [str(v) for v in image.get("types") or []],
-            "comment": image.get("comment") or "",
+            "front": image.get("front") is True,
+            "back": image.get("back") is True,
+            "types": [v for v in image.get("types", []) if isinstance(v, str)],
+            "comment": image["comment"] if isinstance(image.get("comment"), str) else "",
             "source": "Cover Art Archive",
         })
     candidates.sort(key=lambda c: (not c["front"], c["back"]))
