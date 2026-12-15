@@ -123,8 +123,12 @@ def direct_links(db, item_id: int) -> list[dict]:
 
 
 def search_candidates(db, item_id: int, query: str, *, limit: int = 20):
-    """Find catalogue items not already in this item's related-media group."""
-    if not db.execute("SELECT 1 FROM items_live WHERE id = ?", (item_id,)).fetchone():
+    """Prefer the same title by a shared creator within the usual search results."""
+    current = db.execute(
+        "SELECT trim(title), trim(coalesce(subtitle, '')) FROM items_live WHERE id = ?",
+        (item_id,),
+    ).fetchone()
+    if not current:
         return []
     excluded = sorted(related_ids(db, item_id, include_self=True))
     q = (query or "").strip()
@@ -132,14 +136,29 @@ def search_candidates(db, item_id: int, query: str, *, limit: int = 20):
         return []
     like = f"%{q}%"
     placeholders = ",".join("?" for _ in excluded)
-    rows = db.execute(
-        f"""SELECT * FROM items_live
+    # Rank before LIMIT. Only look up credits for the same full title, and
+    # count a shared creator once even when several names overlap. A narrator
+    # or translator in common isn't enough to move a result up the list.
+    creator_roles = "('', 'artist', 'composer', 'illustrations', 'illustrator', 'performer')"
+    return db.execute(
+        f"""SELECT * FROM items_live i
             WHERE (title LIKE ? COLLATE NOCASE
                OR authors LIKE ? COLLATE NOCASE
                OR series_name LIKE ? COLLATE NOCASE)
               AND id NOT IN ({placeholders})
-            ORDER BY title COLLATE NOCASE, media_type, id
+            ORDER BY CASE WHEN trim(title) = ? COLLATE NOCASE AND trim(title) <> ''
+                           AND trim(coalesce(subtitle, '')) = ? COLLATE NOCASE
+                     THEN EXISTS (
+                         SELECT 1 FROM item_authors c
+                         JOIN item_authors anchor ON anchor.author_id = c.author_id
+                         JOIN authors_live a ON a.id = c.author_id
+                         WHERE c.item_id = i.id AND anchor.item_id = ?
+                           AND coalesce(c.role, '') IN {creator_roles}
+                           AND coalesce(anchor.role, '') IN {creator_roles}
+                           AND a.name_key NOT IN ('unknown', 'unknown artist', 'unknown author',
+                                                  'anonymous', 'various', 'various artists')
+                     ) ELSE 0 END DESC,
+                     title COLLATE NOCASE, media_type, id
             LIMIT ?""",
-        (like, like, like, *excluded, limit),
+        (like, like, like, *excluded, *current, item_id, limit),
     ).fetchall()
-    return rows

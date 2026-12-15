@@ -6,6 +6,11 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Related Media search** shows items with the same title and a shared
+  creator first. You still choose which items to link and how they relate.
+
 ## [0.131.0] - 2026-12-15
 
 **Find cover** was little use on a music item. It searched book catalogues for
