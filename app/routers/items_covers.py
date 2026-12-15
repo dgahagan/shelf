@@ -253,13 +253,14 @@ async def _select_artwork(request, item_id, url, choice):
     try:
         with get_db() as db:
             db.execute("BEGIN IMMEDIATE")
-            _, _, current = _music_target(db, request, item_id)
-            if current != state or not music_cover_picker.valid_choice(current, url, choice):
-                return _stale_artwork()
-            name = f"{item_id}.jpg"
-            covers.set_item_cover(db, item_id, f"covers/{name}", touch=True)
-            if not covers.store_cover(name, content, min_size=covers._DOWNLOAD_MIN_SIZE, commit=db.commit):
-                raise ValueError("Invalid cover")
+            with covers.publication_lock():
+                _, _, current = _music_target(db, request, item_id)
+                if current != state or not music_cover_picker.valid_choice(current, url, choice):
+                    return _stale_artwork()
+                name = f"{item_id}.jpg"
+                covers.set_item_cover(db, item_id, f"covers/{name}", touch=True)
+                if not covers.store_cover(name, content, min_size=covers._DOWNLOAD_MIN_SIZE, commit=db.commit):
+                    raise ValueError("Invalid cover")
     except (OSError, ValueError, sqlite3.Error):
         return HTMLResponse("", status_code=409, headers={
             "HX-Trigger": items_common._toast_header("Failed to download cover", "error"),

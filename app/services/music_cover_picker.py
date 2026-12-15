@@ -59,6 +59,12 @@ def _archive_host(url: httpx.URL) -> bool:
             and url.host.endswith(covers.ALLOWED_COVER_SUFFIXES))
 
 
+def _archive_download(url, rid):
+    # A CAA redirect can visit the public /download/ endpoint before the
+    # rotating storage host. Only the exact release's own file is a valid hop.
+    return re.fullmatch(rf"https://archive\.org/download/mbid-{rid}/[\w-]+\.(?:jpg|jpeg|png|webp|gif)", url)
+
+
 def _image(url, rid):
     if not isinstance(url, str) or len(url) > 2048 or not covers.is_allowed_cover_url(url):
         return False
@@ -130,7 +136,7 @@ async def download(url: str, rid: str, *, preview=False) -> bytes | None:
                 )
                 if response.is_redirect and response.next_request:
                     url = str(response.next_request.url)
-                    if not _image(url, rid):
+                    if not (_image(url, rid) or _archive_download(url, rid)):
                         return None
                     continue
                 if (response.status_code == 200 and content and (preview or len(content) >= covers._DOWNLOAD_MIN_SIZE)

@@ -155,6 +155,22 @@ def test_preview_is_read_only_and_cannot_authorise_a_selection(editor_client, it
     assert len(archive.calls) == 2
 
 
+@pytest.mark.parametrize("preview", [True, False])
+async def test_image_follows_exact_archive_download_then_storage_host(archive, preview):
+    intermediate = f"https://archive.org/download/mbid-{RID}/mbid-{RID}-2_thumb1200.jpg"
+    archive.get(BACK).respond(307, headers={"Location": intermediate})
+    archive.get(intermediate).respond(302, headers={"Location": ARCHIVE + "/2.jpg"})
+    archive.get(ARCHIVE + "/2.jpg").respond(200, content=NEW)
+    assert await music_cover_picker.download(BACK, RID, preview=preview) == NEW
+    assert [str(c.request.url) for c in archive.calls] == [BACK, intermediate, ARCHIVE + "/2.jpg"]
+
+
+async def test_archive_download_does_not_follow_another_release(archive):
+    archive.get(BACK).respond(307, headers={"Location": f"https://archive.org/download/mbid-{OTHER}/2.jpg"})
+    assert await music_cover_picker.download(BACK, RID) is None
+    assert len(archive.calls) == 1
+
+
 def test_first_cover_and_manual_replacement(editor_client, db, item, archive):
     covers.set_item_cover(db, item, None, touch=False)
     db.commit()
@@ -294,3 +310,18 @@ async def test_free_text_music_search_never_contacts_a_book_catalogue(archive):
     async with httpx.AsyncClient() as client:
         result = await covers.search_covers({"media_type": "cd"}, "A book", client, creds={})
     assert not result.found and not archive.calls
+
+
+@pytest.mark.parametrize("existing", [True, False])
+def test_commit_failure_never_rolls_back_a_newer_upload(existing):
+    if existing:
+        covers.store_cover("1.jpg", IMAGE)
+    upload = NEW + b"another edit"
+
+    def fail():
+        assert covers.save_uploaded_cover(1, upload) == "covers/1.jpg"
+        raise sqlite3.OperationalError("failed commit")
+
+    with pytest.raises(sqlite3.OperationalError, match="failed commit"):
+        covers.store_cover("1.jpg", NEW, commit=fail)
+    assert _files() == {"1.jpg": upload}

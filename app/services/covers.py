@@ -1,8 +1,10 @@
 from collections.abc import Callable
+from contextlib import contextmanager
 import logging
 import os
 import re
 import tempfile
+import threading
 from urllib.parse import urlparse
 
 import httpx
@@ -128,6 +130,35 @@ def validate_uploaded_cover(content: bytes) -> bool:
 _COVER_NAME = re.compile(r"(\d+|preview_\d{13})\.jpg")
 
 
+_publish_lock = threading.RLock()
+_publishing = threading.local()
+
+
+@contextmanager
+def publication_lock():
+    """Serialise the final file swap, including any rollback, not downloads.
+
+    Uploads and previews can reach the file before acquiring a SQLite lock.
+    A picker holding a DB write transaction enters here before its last
+    version check. Ordinary writers leave before touching the database.
+    """
+    with _publish_lock:
+        if os.name != "posix" or getattr(_publishing, "active", False):
+            yield
+            return
+        import fcntl
+
+        COVERS_DIR.mkdir(parents=True, exist_ok=True)
+        fd = os.open(COVERS_DIR, os.O_RDONLY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            _publishing.active = True
+            yield
+        finally:
+            _publishing.active = False
+            os.close(fd)
+
+
 def store_cover(name: str, content: bytes, *, min_size: int = MIN_COVER_SIZE,
                 commit: Callable[[], None] | None = None) -> str | None:
     """Validate `content` and write it as `COVERS_DIR/<name>`. The one cover writer.
@@ -160,9 +191,10 @@ def store_cover(name: str, content: bytes, *, min_size: int = MIN_COVER_SIZE,
         # mkstemp creates 0600; the files it replaces were written 0644.
         os.chmod(tmp, 0o644)
         target = COVERS_DIR / name
-        if commit is None:
-            os.replace(tmp, target)
-        else:
+        with publication_lock():
+            if commit is None:
+                os.replace(tmp, target)
+                return f"covers/{name}"
             # The new bytes are staged. Keep the original inode (even for
             # old, non-standard artwork) until the transaction succeeds.
             with tempfile.TemporaryDirectory(dir=COVERS_DIR) as backup:
@@ -171,10 +203,15 @@ def store_cover(name: str, content: bytes, *, min_size: int = MIN_COVER_SIZE,
                     raise OSError("Unexpected cover symlink")
                 if target.exists():
                     os.link(target, old)
+                installed = os.stat(tmp)
                 os.replace(tmp, target)
                 try:
                     commit()
                 except BaseException:
+                    # A re-entrant writer may already have replaced our file.
+                    # Only roll back the exact inode we published.
+                    if not target.exists() or not os.path.samestat(installed, target.lstat()):
+                        raise
                     if os.path.exists(old):
                         os.replace(old, target)
                     else:
@@ -215,7 +252,8 @@ def promote_preview(isbn13: str, item_id: int) -> str | None:
     preview = COVERS_DIR / f"preview_{isbn13}.jpg"
     if not _COVER_NAME.fullmatch(preview.name) or not preview.is_file():
         return None
-    os.replace(preview, COVERS_DIR / f"{item_id}.jpg")
+    with publication_lock():
+        os.replace(preview, COVERS_DIR / f"{item_id}.jpg")
     return f"covers/{item_id}.jpg"
 
 
