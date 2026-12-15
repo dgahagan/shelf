@@ -282,6 +282,16 @@ fix either way. Google Books answers a bad key with HTTP **400**, not 401 or
 403 — a status that reads like a plain missing record in a log — so the scan
 card, not the log, is where to check first.
 
+## Find cover finds nothing for a music item
+
+**Find cover** shows only the artwork of the exact MusicBrainz release saved on
+the item. *"No valid MusicBrainz release is saved for this item."* means the
+item was entered by hand or never matched:
+[match it to a release](user-guide/music.md#match-an-existing-item-to-a-release)
+first. *"No artwork found for this release."* means the Cover Art Archive has
+none for that pressing. In both cases you can paste an image URL or upload a
+file.
+
 ## Find cover finds nothing for a DVD or a game
 
 **Find cover** asks TMDb for a disc and IGDB for a game, so an empty result

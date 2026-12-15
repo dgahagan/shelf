@@ -78,6 +78,25 @@ def test_filling_one_row_leaves_the_other_two_open(admin_client, limiter, path, 
             assert admin_client.get(other).status_code == 200, other
 
 
+def test_artwork_thumbnails_draw_on_their_own_bucket(admin_client, limiter):
+    """A release with many images must not spend the bucket its pick needs.
+
+    The item does not exist, so a request the limiter lets through is a 404.
+    """
+    path = "/api/items/999999/cover-thumbnail"
+    limiter._hits.clear()
+    for i in range(RPM):
+        assert admin_client.get(path).status_code == 404, i
+    assert admin_client.get(path).status_code == 429
+    assert IP not in limiter._hits
+    assert admin_client.get(GENERAL).status_code == 200
+
+    limiter._hits.clear()
+    _fill(limiter, IP)
+    assert admin_client.get(path).status_code == 404
+    assert admin_client.get("/api/items/999999/cover-search").status_code == 429
+
+
 @pytest.mark.parametrize("method,path", [
     ("POST", "/api/audits/summary"),
     ("GET", "/api/audits/summary/"),

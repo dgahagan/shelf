@@ -29,6 +29,8 @@ Each track can retain its MusicBrainz recording identity, artist credit and dura
 
 After adding an exact release, Shelf asks Cover Art Archive for artwork associated with that MusicBrainz release. A front image is preferred. Existing Shelf cover artwork is never overwritten by a refresh.
 
+To choose a different image, use **Find cover** on the item page. It shows the front, back, disc and other images the Cover Art Archive holds for the exact release saved on the item. Pick one to replace the cover. It never searches by title, so an item with no saved release, or a release with no artwork, says so; you can still paste an image URL or upload a file. To save a release on an item you entered by hand, match it first (see below). A box set can have dozens of images, and they load about one a second, so a pick made while they load can take several seconds.
+
 Music artwork is shown square and uncropped wherever Shelf shows a cover: Browse, Home, share pages, the list view and other thumbnails, the cover review queue, the cover picker, scan cards, and the Music item page, which shows the cover in its header. Books, games and films keep their taller portrait box. In a Browse grid showing all types, a record sits beside taller book covers, so a row can be uneven; pick a music type in the **Type** filter and the grid is uniform.
 
 The creator field is labelled **Artist** for music when you add or edit a release, in Photo Intake, and in Browse's list view when a music type is picked in the **Type** filter.

@@ -487,7 +487,7 @@ def _network(ip: str) -> str:
 
 _SHARE_COVER_PATH = re.compile(r"/share/[^/]+/cover/\d+")
 
-# Reads a page repeats at a human pace: one per scan, one per Skip. Each row
+# Reads a page repeats: one per scan, one per Skip, one per thumbnail. Each row
 # draws on a bucket of its own at the same per-minute limit, so a scan session
 # cannot starve the rest of the UI and the UI cannot starve the scan. A row is
 # not an exemption: the limiter runs before auth, so an exempt path could be
@@ -498,6 +498,9 @@ PACED_READS = (
     ("GET", re.compile(r"/api/audits/summary"), "audit-summary"),
     ("GET", re.compile(r"/api/shelf-fill/summary"), "shelf-fill-summary"),
     ("GET", re.compile(r"/api/covers/review/next"), "cover-review-skip"),
+    # One per artwork choice, loaded lazily: a box set can have over 50, which
+    # would otherwise spend the whole IP bucket and then refuse the pick.
+    ("GET", re.compile(r"/api/items/\d+/cover-thumbnail"), "cover-thumbnail"),
 )
 
 

@@ -88,9 +88,10 @@ nothing.
    outermost ProxyHeaders stage rewrote from `X-Forwarded-For`, so each real
    client gets its own bucket.
    **Paced reads have their own bucket** (`PACED_READS`): `GET
-   /api/audits/summary`, `GET /api/shelf-fill/summary` and `GET
-   /api/covers/review/next` (Cover Review's Skip). A page repeats each of them
-   at a human pace, one per scan or one per Skip. Each row is its own bucket
+   /api/audits/summary`, `GET /api/shelf-fill/summary`, `GET
+   /api/covers/review/next` (Cover Review's Skip) and `GET
+   /api/items/{id}/cover-thumbnail` (the music artwork choices). A page repeats
+   each of them, one per scan, per Skip or per image. Each row is its own bucket
    per IP at 60 a minute, so a scan session cannot starve the rest of the UI,
    and the UI cannot starve the scan. A row is not an exemption. The limiter
    runs before Auth, so an exempt path could be looped at line rate by a
@@ -2555,7 +2556,11 @@ bytes, and writes through a temp file and `os.replace`, so a half-written
 file is never served. Every download — the provider cascade, the scan
 preview and the Audiobookshelf sync — reads through `outbound.fetch_capped`,
 which stops the read once the body passes the cap instead of buffering it
-first. Every `cover_path` write goes through `covers.set_item_cover`, except
+first. `covers.publication_lock` serialises the final file swap across threads
+and processes, so a writer that passes `store_cover` its `commit` (the music
+artwork choice) can put the old file back when the commit fails without
+undoing a newer upload. A caller holds the database write lock before it takes
+this one, never the reverse. Every `cover_path` write goes through `covers.set_item_cover`, except
 the remove route; its required `touch` says whether the write stamps
 `updated_at` — a user's cover verb does, a sync or add flow does not — and
 Cover Review's queue order depends on that. (`tests/test_cover_single_writer.py`

@@ -662,145 +662,144 @@ msgstr "音乐"
 msgid "Music releases with Discogs details."
 msgstr "音乐发行版，附 Discogs 详细信息。"
 
-#: app/features.py:271 app/nav.py:53
+#: app/features.py:272 app/nav.py:53
 #: app/templates/periodical_publication.html:2 app/templates/periodicals.html:2
 #: app/templates/periodicals.html:8
 msgid "Periodicals"
 msgstr "期刊"
 
-#: app/features.py:272
+#: app/features.py:273
 msgid "Magazines and other periodicals, grouped by publication."
 msgstr "杂志等期刊，按刊物分组。"
 
-#: app/features.py:284 app/nav.py:60 app/templates/shelf_fill.html:2
+#: app/features.py:285 app/nav.py:60 app/templates/shelf_fill.html:2
 #: app/templates/shelf_fill.html:9
 msgid "Shelf Fill"
 msgstr "定位上架"
 
-#: app/features.py:285
+#: app/features.py:286
 msgid "Place items on shelves and see how full each location is."
 msgstr "将条目上架，并查看各位置的占用情况。"
 
-#: app/features.py:292 app/services/browse_counts.py:33
+#: app/features.py:293 app/services/browse_counts.py:33
 #: app/templates/intake.html:2 app/templates/intake.html:5
 #: app/templates/intake.html:11
 msgid "Photo Intake"
 msgstr "拍照入库"
 
-#: app/features.py:293
+#: app/features.py:294
 msgid "Add many books at once from a photo of a shelf."
 msgstr "拍一张书架照片，一次添加多本书。"
 
-#: app/features.py:302
+#: app/features.py:303
 msgid "Hardcover"
 msgstr "Hardcover"
 
-#: app/features.py:303
+#: app/features.py:304
 msgid "Discover, reading-status sync and transfers with Hardcover."
 msgstr "「发现」、阅读状态同步，以及与 Hardcover 互相导入导出。"
 
-#: app/features.py:328
+#: app/features.py:329
 msgid "Audiobookshelf sync"
 msgstr "Audiobookshelf 同步"
 
-#: app/features.py:329
+#: app/features.py:330
 msgid "Import and link items from Audiobookshelf libraries."
 msgstr "从 Audiobookshelf 媒体库导入并关联条目。"
 
-#: app/features.py:342
+#: app/features.py:343
 msgid "Komga"
 msgstr "Komga"
 
-#: app/features.py:343
+#: app/features.py:344
 msgid "Link comics and manga to a Komga server."
 msgstr "将漫画关联到 Komga 服务器。"
 
-#: app/features.py:357
+#: app/features.py:358
 msgid "RomM"
 msgstr "RomM"
 
-#: app/features.py:358
+#: app/features.py:359
 msgid "Link video games to a RomM server."
 msgstr "将电子游戏关联到 RomM 服务器。"
 
-#: app/features.py:372
+#: app/features.py:373
 msgid "Collector tools"
 msgstr "收藏工具"
 
-#: app/features.py:373
+#: app/features.py:374
 msgid "Copy barcode labels, shelf audits and the duplicate finder."
 msgstr "册条码标签、书架盘点与重复项查找。"
 
-#: app/features.py:385 app/templates/fragments/settings/release_radar.html:8
+#: app/features.py:386 app/templates/fragments/settings/release_radar.html:8
 msgid "Release radar"
 msgstr "新卷雷达"
 
-#: app/features.py:386
+#: app/features.py:387
 msgid "Watch series for newly announced volumes and send a daily digest."
 msgstr "关注系列的新卷公告，每天发送汇总。"
 
-#: app/features.py:399 app/templates/account.html:92
+#: app/features.py:400 app/templates/account.html:92
 #: app/templates/fragments/settings/users.html:83
 msgid "API tokens"
 msgstr "API 令牌"
 
-#: app/features.py:400
+#: app/features.py:401
 msgid "Read-only API tokens for dashboards and scripts, and the /api/v1 endpoints they read."
 msgstr "供仪表盘和脚本使用的只读 API 令牌，以及它们读取的 /api/v1 接口。"
 
-#: app/features.py:411
+#: app/features.py:412
 msgid "Minimal"
 msgstr "精简"
 
-#: app/features.py:411
+#: app/features.py:412
 msgid "Scan, catalogue and browse. Nothing optional."
 msgstr "扫码、编目和浏览，不含任何可选功能。"
 
-#: app/features.py:412
+#: app/features.py:413
 msgid "Standard"
 msgstr "标准"
 
-#: app/features.py:412
+#: app/features.py:413
 msgid "The everyday extras for a home library."
 msgstr "家庭书库的日常扩展功能。"
 
-#: app/features.py:414
+#: app/features.py:415
 msgid "Everything"
 msgstr "全部"
 
-#: app/features.py:415
+#: app/features.py:416
 msgid "Every feature, including sharing, valuation, photo intake and the integrations."
 msgstr "所有功能，包括分享、估值、拍照入库和各项集成。"
 
-#: app/features.py:558 app/features.py:587
+#: app/features.py:559 app/features.py:588
 msgid "Turn it off anyway?"
 msgstr "仍要关闭吗？"
 
-#: app/features.py:614
+#: app/features.py:615
 #, python-format
 msgid "Apply %(profile)s anyway?"
 msgstr "仍要应用 %(profile)s 吗？"
 
-#: app/features.py:620 app/templates/feature_disabled.html:7
+#: app/features.py:621 app/templates/feature_disabled.html:7
 #, python-format
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s 在此 Shelf 上已关闭。"
 
-#: app/main.py:1306 app/routers/cover_review.py:277
+#: app/main.py:1309 app/routers/cover_review.py:277
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/items.py:905
 #: app/routers/items.py:1271 app/routers/items.py:1393
-#: app/routers/items_covers.py:181 app/routers/items_covers.py:220
-#: app/routers/items_covers.py:249 app/routers/items_covers.py:287
-#: app/routers/items_covers.py:319 app/routers/items_covers.py:368
-#: app/routers/items_rating.py:57 app/routers/items_rating.py:70
-#: app/routers/items_reads.py:125 app/routers/items_reads.py:151
-#: app/routers/items_reads.py:166 app/routers/items_reads.py:171
-#: app/routers/items_reads.py:193 app/routers/items_reads.py:202
-#: app/routers/journal.py:146 app/routers/journal.py:171
-#: app/routers/journal.py:210 app/routers/journal.py:234
-#: app/routers/share.py:50 app/routers/up_next.py:124
-#: app/routers/up_next.py:145
+#: app/routers/items_covers.py:292 app/routers/items_covers.py:340
+#: app/routers/items_covers.py:374 app/routers/items_covers.py:406
+#: app/routers/items_covers.py:455 app/routers/items_rating.py:57
+#: app/routers/items_rating.py:70 app/routers/items_reads.py:125
+#: app/routers/items_reads.py:151 app/routers/items_reads.py:166
+#: app/routers/items_reads.py:171 app/routers/items_reads.py:193
+#: app/routers/items_reads.py:202 app/routers/journal.py:146
+#: app/routers/journal.py:171 app/routers/journal.py:210
+#: app/routers/journal.py:234 app/routers/share.py:50
+#: app/routers/up_next.py:124 app/routers/up_next.py:145
 msgid "Not found"
 msgstr "未找到"
 
@@ -1465,20 +1464,40 @@ msgstr[0] "已从 Audible 补全 %(count)s 个字段：%(fields)s。"
 msgid "Metadata lookup failed — check connectivity"
 msgstr "元数据查询失败 — 请检查网络连接"
 
-#: app/routers/items_covers.py:77 app/routers/valuation.py:111
+#: app/routers/items_covers.py:78 app/routers/valuation.py:111
 #: app/templates/fragments/book_search_results.html:35
 msgid "No ISBN"
 msgstr "无 ISBN"
 
-#: app/routers/items_covers.py:90
+#: app/routers/items_covers.py:91
 msgid "No cover found"
 msgstr "未找到封面"
 
-#: app/routers/items_covers.py:106
+#: app/routers/items_covers.py:107
 msgid "Board game cover search needs a BoardGameGeek token — add one in Settings → Integrations."
 msgstr "搜索桌游封面需要 BoardGameGeek 令牌——请在「设置 → 集成」中添加。"
 
-#: app/routers/items_covers.py:476
+#: app/routers/items_covers.py:125
+msgid "Use Find cover on the item page to see artwork for the saved release."
+msgstr ""
+
+#: app/routers/items_covers.py:192
+msgid "This artwork choice has expired or the item has changed. Open Find cover again."
+msgstr ""
+
+#: app/routers/items_covers.py:203
+msgid "No valid MusicBrainz release is saved for this item."
+msgstr ""
+
+#: app/routers/items_covers.py:211
+msgid "No artwork found for this release."
+msgstr ""
+
+#: app/routers/items_covers.py:213
+msgid "The Cover Art Archive is unavailable. Try again later."
+msgstr ""
+
+#: app/routers/items_covers.py:563
 msgid "Cover retry failed — check server logs"
 msgstr "封面重试失败——请查看服务器日志"
 
@@ -3398,6 +3417,23 @@ msgstr "请先移动或移除子位置"
 #: app/services/media_groups.py:32
 msgid "Unknown related-media link type"
 msgstr "未知的关联媒体关系类型"
+
+#: app/services/music_cover_picker.py:85
+msgid "Front"
+msgstr ""
+
+#: app/services/music_cover_picker.py:87
+msgid "Back"
+msgstr ""
+
+#: app/services/music_cover_picker.py:89
+msgid "Disc"
+msgstr ""
+
+#: app/services/music_cover_picker.py:91 app/templates/item_edit.html:90
+#: app/templates/item_edit.html:195
+msgid "Artwork"
+msgstr "封面"
 
 #: app/services/national.py:94 app/services/national.py:117
 msgid "English"
@@ -5654,10 +5690,6 @@ msgstr "编辑页分区"
 msgid "General"
 msgstr "常规"
 
-#: app/templates/item_edit.html:90 app/templates/item_edit.html:195
-msgid "Artwork"
-msgstr "封面"
-
 #: app/templates/item_edit.html:92 app/templates/item_edit.html:256
 msgid "Identifiers"
 msgstr "标识符"
@@ -5710,7 +5742,7 @@ msgstr "简介"
 msgid "Preview the current cover, upload a replacement, or use a public image URL."
 msgstr "预览当前封面、上传替换图片，或使用公开图片 URL。"
 
-#: app/templates/fragments/cover_search.html:40
+#: app/templates/fragments/cover_search.html:44
 #: app/templates/item_edit.html:202
 msgid "Current cover"
 msgstr "当前封面"
@@ -7233,60 +7265,61 @@ msgstr "跳过"
 msgid "Not available"
 msgstr "无可用封面"
 
-#: app/templates/fragments/cover_search.html:15
+#: app/templates/fragments/cover_search.html:18
 msgid "Search covers…"
 msgstr "搜索封面…"
 
-#: app/templates/fragments/cover_search.html:29
+#: app/templates/fragments/cover_search.html:33
 msgid "Select a cover:"
 msgstr "选择封面："
 
-#: app/templates/fragments/cover_search.html:42
+#: app/templates/fragments/cover_search.html:46
 msgid "Current: English cover from another edition"
 msgstr "当前：另一版本的英文封面"
 
-#: app/templates/fragments/cover_search.html:42
+#: app/templates/fragments/cover_search.html:46
 #: app/templates/fragments/settings/features.html:45
 msgid "Current"
 msgstr "当前"
 
-#: app/templates/fragments/cover_search.html:50
-msgid "Cover candidate"
-msgstr "候选封面"
-
-#: app/templates/fragments/cover_search.html:53
+#: app/templates/fragments/cover_search.html:57
+#: app/templates/fragments/cover_search.html:67
 msgid "Failed"
 msgstr "失败"
 
-#: app/templates/fragments/cover_search.html:80
+#: app/templates/fragments/cover_search.html:64
+msgid "Cover candidate"
+msgstr "候选封面"
+
+#: app/templates/fragments/cover_search.html:95
 msgid "Type in the search box to look for covers."
 msgstr "在搜索框中输入以查找封面。"
 
-#: app/templates/fragments/cover_search.html:82
+#: app/templates/fragments/cover_search.html:97
 msgid "No covers found for this title."
 msgstr "未找到该标题的封面。"
 
-#: app/templates/fragments/cover_search.html:89
+#: app/templates/fragments/cover_search.html:104
 msgid "Use image from URL"
 msgstr "使用 URL 中的图片"
 
-#: app/templates/fragments/cover_search.html:107
+#: app/templates/fragments/cover_search.html:122
 msgid "Use image"
 msgstr "使用图片"
 
-#: app/templates/fragments/cover_search.html:110
+#: app/templates/fragments/cover_search.html:125
 msgid "Public HTTPS image links only. Shelf saves its own local copy."
 msgstr "仅限公开的 HTTPS 图片链接。Shelf 会另存一份本地副本。"
 
-#: app/templates/fragments/cover_search.html:115
+#: app/templates/fragments/cover_search.html:130
 msgid "Upload from this device"
 msgstr "从此设备上传"
 
-#: app/templates/fragments/cover_search.html:135
+#: app/templates/fragments/cover_search.html:150
 msgid "Upload"
 msgstr "上传"
 
-#: app/templates/fragments/cover_search.html:143
+#: app/templates/fragments/cover_search.html:158
 msgid "Remove cover"
 msgstr "移除封面"
 
@@ -10539,35 +10572,3 @@ msgstr "密码（至少 8 位）"
 #: app/templates/fragments/settings/users.html:90
 msgid "No API tokens yet."
 msgstr "还没有 API 令牌。"
-
-#: app/routers/items_covers.py:125
-msgid "Use Find cover on the item page to see artwork for the saved release."
-msgstr ""
-
-#: app/routers/items_covers.py:192
-msgid "This artwork choice has expired or the item has changed. Open Find cover again."
-msgstr ""
-
-#: app/routers/items_covers.py:203
-msgid "No valid MusicBrainz release is saved for this item."
-msgstr ""
-
-#: app/routers/items_covers.py:211
-msgid "No artwork found for this release."
-msgstr ""
-
-#: app/routers/items_covers.py:213
-msgid "The Cover Art Archive is unavailable. Try again later."
-msgstr ""
-
-#: app/services/music_cover_picker.py:79
-msgid "Front"
-msgstr ""
-
-#: app/services/music_cover_picker.py:81
-msgid "Back"
-msgstr ""
-
-#: app/services/music_cover_picker.py:83
-msgid "Disc"
-msgstr ""

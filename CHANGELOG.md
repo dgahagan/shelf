@@ -6,12 +6,33 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.131.0] - 2026-12-15
+
+**Find cover** was little use on a music item. It searched book catalogues for
+the album's title, so it offered unrelated book covers, even when Shelf already
+knew the exact pressing. Now it shows the artwork for that pressing. This
+release is the work of @sudo-rpaisley.
+
 ### Added
 
-- **Choose artwork for a music release.** On a music item, Find cover shows
-  front, back and disc images from the Cover Art Archive for the exact saved
-  MusicBrainz release. Pick one to replace the cover, or paste a URL or upload
-  an image if the archive has nothing for that pressing.
+- **Choose artwork for a music release.** On a music item, **Find cover** shows
+  the front, back, disc and other images that the Cover Art Archive holds for
+  the exact MusicBrainz release saved on the item. Pick one to replace the
+  cover. An item still has one cover: the other images are not stored. A box
+  set can have dozens of images, and they load about one a second, so a pick
+  made while they load can take several seconds. Contributed by
+  [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#301](https://github.com/dgahagan/shelf/pull/301).
+
+### Changed
+
+- **Find cover no longer searches book catalogues for music.** If the item has
+  no saved release, the release has no artwork, or the archive cannot be
+  reached, Shelf says which. It does not search by title instead, because a
+  title cannot tell two pressings apart. You can still paste an image URL or
+  upload a file, and you can match the item to its release first. Contributed by
+  [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#301](https://github.com/dgahagan/shelf/pull/301).
 
 ## [0.130.0] - 2026-12-15
 
@@ -8776,6 +8797,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.131.0]: https://github.com/dgahagan/shelf/releases/tag/v0.131.0
 [0.130.0]: https://github.com/dgahagan/shelf/releases/tag/v0.130.0
 [0.129.0]: https://github.com/dgahagan/shelf/releases/tag/v0.129.0
 [0.128.6]: https://github.com/dgahagan/shelf/releases/tag/v0.128.6

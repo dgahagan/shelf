@@ -662,145 +662,144 @@ msgstr "Musik"
 msgid "Music releases with Discogs details."
 msgstr "Musikveröffentlichungen mit Details von Discogs."
 
-#: app/features.py:271 app/nav.py:53
+#: app/features.py:272 app/nav.py:53
 #: app/templates/periodical_publication.html:2 app/templates/periodicals.html:2
 #: app/templates/periodicals.html:8
 msgid "Periodicals"
 msgstr "Zeitschriften"
 
-#: app/features.py:272
+#: app/features.py:273
 msgid "Magazines and other periodicals, grouped by publication."
 msgstr "Zeitschriften und andere Periodika, nach Titel gruppiert."
 
-#: app/features.py:284 app/nav.py:60 app/templates/shelf_fill.html:2
+#: app/features.py:285 app/nav.py:60 app/templates/shelf_fill.html:2
 #: app/templates/shelf_fill.html:9
 msgid "Shelf Fill"
 msgstr "Regal füllen"
 
-#: app/features.py:285
+#: app/features.py:286
 msgid "Place items on shelves and see how full each location is."
 msgstr "Einträge in Regale stellen und sehen, wie voll jeder Ort ist."
 
-#: app/features.py:292 app/services/browse_counts.py:33
+#: app/features.py:293 app/services/browse_counts.py:33
 #: app/templates/intake.html:2 app/templates/intake.html:5
 #: app/templates/intake.html:11
 msgid "Photo Intake"
 msgstr "Foto-Erfassung"
 
-#: app/features.py:293
+#: app/features.py:294
 msgid "Add many books at once from a photo of a shelf."
 msgstr "Viele Bücher auf einmal aus einem Foto eines Regals hinzufügen."
 
-#: app/features.py:302
+#: app/features.py:303
 msgid "Hardcover"
 msgstr "Hardcover"
 
-#: app/features.py:303
+#: app/features.py:304
 msgid "Discover, reading-status sync and transfers with Hardcover."
 msgstr "Entdecken, Abgleich des Lesestatus und Übertragungen mit Hardcover."
 
-#: app/features.py:328
+#: app/features.py:329
 msgid "Audiobookshelf sync"
 msgstr "Audiobookshelf-Abgleich"
 
-#: app/features.py:329
+#: app/features.py:330
 msgid "Import and link items from Audiobookshelf libraries."
 msgstr "Einträge aus Audiobookshelf-Bibliotheken importieren und verknüpfen."
 
-#: app/features.py:342
+#: app/features.py:343
 msgid "Komga"
 msgstr "Komga"
 
-#: app/features.py:343
+#: app/features.py:344
 msgid "Link comics and manga to a Komga server."
 msgstr "Comics und Manga mit einem Komga-Server verknüpfen."
 
-#: app/features.py:357
+#: app/features.py:358
 msgid "RomM"
 msgstr "RomM"
 
-#: app/features.py:358
+#: app/features.py:359
 msgid "Link video games to a RomM server."
 msgstr "Videospiele mit einem RomM-Server verknüpfen."
 
-#: app/features.py:372
+#: app/features.py:373
 msgid "Collector tools"
 msgstr "Sammler-Werkzeuge"
 
-#: app/features.py:373
+#: app/features.py:374
 msgid "Copy barcode labels, shelf audits and the duplicate finder."
 msgstr "Barcode-Etiketten für Exemplare, Regal-Inventuren und die Duplikatsuche."
 
-#: app/features.py:385 app/templates/fragments/settings/release_radar.html:8
+#: app/features.py:386 app/templates/fragments/settings/release_radar.html:8
 msgid "Release radar"
 msgstr "Neuerscheinungen"
 
-#: app/features.py:386
+#: app/features.py:387
 msgid "Watch series for newly announced volumes and send a daily digest."
 msgstr "Reihen auf neu angekündigte Bände beobachten und eine tägliche Übersicht senden."
 
-#: app/features.py:399 app/templates/account.html:92
+#: app/features.py:400 app/templates/account.html:92
 #: app/templates/fragments/settings/users.html:83
 msgid "API tokens"
 msgstr "API-Tokens"
 
-#: app/features.py:400
+#: app/features.py:401
 msgid "Read-only API tokens for dashboards and scripts, and the /api/v1 endpoints they read."
 msgstr "Nur-Lesen-API-Tokens für Dashboards und Skripte, und die /api/v1-Endpunkte, die sie lesen."
 
-#: app/features.py:411
+#: app/features.py:412
 msgid "Minimal"
 msgstr ""
 
-#: app/features.py:411
+#: app/features.py:412
 msgid "Scan, catalogue and browse. Nothing optional."
 msgstr ""
 
-#: app/features.py:412
+#: app/features.py:413
 msgid "Standard"
 msgstr ""
 
-#: app/features.py:412
+#: app/features.py:413
 msgid "The everyday extras for a home library."
 msgstr ""
 
-#: app/features.py:414
+#: app/features.py:415
 msgid "Everything"
 msgstr ""
 
-#: app/features.py:415
+#: app/features.py:416
 msgid "Every feature, including sharing, valuation, photo intake and the integrations."
 msgstr ""
 
-#: app/features.py:558 app/features.py:587
+#: app/features.py:559 app/features.py:588
 msgid "Turn it off anyway?"
 msgstr "Trotzdem ausschalten?"
 
-#: app/features.py:614
+#: app/features.py:615
 #, python-format
 msgid "Apply %(profile)s anyway?"
 msgstr "%(profile)s trotzdem anwenden?"
 
-#: app/features.py:620 app/templates/feature_disabled.html:7
+#: app/features.py:621 app/templates/feature_disabled.html:7
 #, python-format
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s ist in diesem Shelf ausgeschaltet."
 
-#: app/main.py:1306 app/routers/cover_review.py:277
+#: app/main.py:1309 app/routers/cover_review.py:277
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/items.py:905
 #: app/routers/items.py:1271 app/routers/items.py:1393
-#: app/routers/items_covers.py:181 app/routers/items_covers.py:220
-#: app/routers/items_covers.py:249 app/routers/items_covers.py:287
-#: app/routers/items_covers.py:319 app/routers/items_covers.py:368
-#: app/routers/items_rating.py:57 app/routers/items_rating.py:70
-#: app/routers/items_reads.py:125 app/routers/items_reads.py:151
-#: app/routers/items_reads.py:166 app/routers/items_reads.py:171
-#: app/routers/items_reads.py:193 app/routers/items_reads.py:202
-#: app/routers/journal.py:146 app/routers/journal.py:171
-#: app/routers/journal.py:210 app/routers/journal.py:234
-#: app/routers/share.py:50 app/routers/up_next.py:124
-#: app/routers/up_next.py:145
+#: app/routers/items_covers.py:292 app/routers/items_covers.py:340
+#: app/routers/items_covers.py:374 app/routers/items_covers.py:406
+#: app/routers/items_covers.py:455 app/routers/items_rating.py:57
+#: app/routers/items_rating.py:70 app/routers/items_reads.py:125
+#: app/routers/items_reads.py:151 app/routers/items_reads.py:166
+#: app/routers/items_reads.py:171 app/routers/items_reads.py:193
+#: app/routers/items_reads.py:202 app/routers/journal.py:146
+#: app/routers/journal.py:171 app/routers/journal.py:210
+#: app/routers/journal.py:234 app/routers/share.py:50
+#: app/routers/up_next.py:124 app/routers/up_next.py:145
 msgid "Not found"
 msgstr "Nicht gefunden"
 
@@ -1466,20 +1465,40 @@ msgstr[1] "%(count)s Felder von Audible ergänzt: %(fields)s."
 msgid "Metadata lookup failed — check connectivity"
 msgstr "Datensuche fehlgeschlagen – prüfe die Verbindung"
 
-#: app/routers/items_covers.py:77 app/routers/valuation.py:111
+#: app/routers/items_covers.py:78 app/routers/valuation.py:111
 #: app/templates/fragments/book_search_results.html:35
 msgid "No ISBN"
 msgstr "Keine ISBN"
 
-#: app/routers/items_covers.py:90
+#: app/routers/items_covers.py:91
 msgid "No cover found"
 msgstr "Kein Cover gefunden"
 
-#: app/routers/items_covers.py:106
+#: app/routers/items_covers.py:107
 msgid "Board game cover search needs a BoardGameGeek token — add one in Settings → Integrations."
 msgstr "Die Cover-Suche für Brettspiele braucht ein BoardGameGeek-Token – trage es unter Einstellungen → Dienste ein."
 
-#: app/routers/items_covers.py:476
+#: app/routers/items_covers.py:125
+msgid "Use Find cover on the item page to see artwork for the saved release."
+msgstr ""
+
+#: app/routers/items_covers.py:192
+msgid "This artwork choice has expired or the item has changed. Open Find cover again."
+msgstr ""
+
+#: app/routers/items_covers.py:203
+msgid "No valid MusicBrainz release is saved for this item."
+msgstr ""
+
+#: app/routers/items_covers.py:211
+msgid "No artwork found for this release."
+msgstr ""
+
+#: app/routers/items_covers.py:213
+msgid "The Cover Art Archive is unavailable. Try again later."
+msgstr ""
+
+#: app/routers/items_covers.py:563
 msgid "Cover retry failed — check server logs"
 msgstr ""
 
@@ -3401,6 +3420,23 @@ msgstr ""
 #: app/services/media_groups.py:32
 msgid "Unknown related-media link type"
 msgstr ""
+
+#: app/services/music_cover_picker.py:85
+msgid "Front"
+msgstr ""
+
+#: app/services/music_cover_picker.py:87
+msgid "Back"
+msgstr ""
+
+#: app/services/music_cover_picker.py:89
+msgid "Disc"
+msgstr ""
+
+#: app/services/music_cover_picker.py:91 app/templates/item_edit.html:90
+#: app/templates/item_edit.html:195
+msgid "Artwork"
+msgstr "Cover"
 
 #: app/services/national.py:94 app/services/national.py:117
 msgid "English"
@@ -5661,10 +5697,6 @@ msgstr "Bereiche"
 msgid "General"
 msgstr "Allgemein"
 
-#: app/templates/item_edit.html:90 app/templates/item_edit.html:195
-msgid "Artwork"
-msgstr "Cover"
-
 #: app/templates/item_edit.html:92 app/templates/item_edit.html:256
 msgid "Identifiers"
 msgstr "Kennungen"
@@ -5717,7 +5749,7 @@ msgstr "Beschreibung"
 msgid "Preview the current cover, upload a replacement, or use a public image URL."
 msgstr "Aktuelles Cover ansehen, ein neues hochladen oder eine öffentliche Bild-URL verwenden."
 
-#: app/templates/fragments/cover_search.html:40
+#: app/templates/fragments/cover_search.html:44
 #: app/templates/item_edit.html:202
 msgid "Current cover"
 msgstr "Aktuelles Cover"
@@ -7252,60 +7284,61 @@ msgstr "Überspringen"
 msgid "Not available"
 msgstr "Nicht verfügbar"
 
-#: app/templates/fragments/cover_search.html:15
+#: app/templates/fragments/cover_search.html:18
 msgid "Search covers…"
 msgstr "Cover suchen …"
 
-#: app/templates/fragments/cover_search.html:29
+#: app/templates/fragments/cover_search.html:33
 msgid "Select a cover:"
 msgstr "Cover auswählen:"
 
-#: app/templates/fragments/cover_search.html:42
+#: app/templates/fragments/cover_search.html:46
 msgid "Current: English cover from another edition"
 msgstr "Aktuell: englisches Cover einer anderen Ausgabe"
 
-#: app/templates/fragments/cover_search.html:42
+#: app/templates/fragments/cover_search.html:46
 #: app/templates/fragments/settings/features.html:45
 msgid "Current"
 msgstr "Aktuell"
 
-#: app/templates/fragments/cover_search.html:50
-msgid "Cover candidate"
-msgstr "Cover-Vorschlag"
-
-#: app/templates/fragments/cover_search.html:53
+#: app/templates/fragments/cover_search.html:57
+#: app/templates/fragments/cover_search.html:67
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
-#: app/templates/fragments/cover_search.html:80
+#: app/templates/fragments/cover_search.html:64
+msgid "Cover candidate"
+msgstr "Cover-Vorschlag"
+
+#: app/templates/fragments/cover_search.html:95
 msgid "Type in the search box to look for covers."
 msgstr "Tippe in das Suchfeld, um nach Covern zu suchen."
 
-#: app/templates/fragments/cover_search.html:82
+#: app/templates/fragments/cover_search.html:97
 msgid "No covers found for this title."
 msgstr "Keine Cover zu diesem Titel gefunden."
 
-#: app/templates/fragments/cover_search.html:89
+#: app/templates/fragments/cover_search.html:104
 msgid "Use image from URL"
 msgstr "Bild von URL verwenden"
 
-#: app/templates/fragments/cover_search.html:107
+#: app/templates/fragments/cover_search.html:122
 msgid "Use image"
 msgstr "Bild verwenden"
 
-#: app/templates/fragments/cover_search.html:110
+#: app/templates/fragments/cover_search.html:125
 msgid "Public HTTPS image links only. Shelf saves its own local copy."
 msgstr "Nur öffentliche HTTPS-Bildlinks. Shelf speichert eine eigene Kopie."
 
-#: app/templates/fragments/cover_search.html:115
+#: app/templates/fragments/cover_search.html:130
 msgid "Upload from this device"
 msgstr "Von diesem Gerät hochladen"
 
-#: app/templates/fragments/cover_search.html:135
+#: app/templates/fragments/cover_search.html:150
 msgid "Upload"
 msgstr "Hochladen"
 
-#: app/templates/fragments/cover_search.html:143
+#: app/templates/fragments/cover_search.html:158
 msgid "Remove cover"
 msgstr "Cover entfernen"
 
@@ -10575,36 +10608,4 @@ msgstr ""
 
 #: app/templates/fragments/settings/users.html:90
 msgid "No API tokens yet."
-msgstr ""
-
-#: app/routers/items_covers.py:125
-msgid "Use Find cover on the item page to see artwork for the saved release."
-msgstr ""
-
-#: app/routers/items_covers.py:192
-msgid "This artwork choice has expired or the item has changed. Open Find cover again."
-msgstr ""
-
-#: app/routers/items_covers.py:203
-msgid "No valid MusicBrainz release is saved for this item."
-msgstr ""
-
-#: app/routers/items_covers.py:211
-msgid "No artwork found for this release."
-msgstr ""
-
-#: app/routers/items_covers.py:213
-msgid "The Cover Art Archive is unavailable. Try again later."
-msgstr ""
-
-#: app/services/music_cover_picker.py:79
-msgid "Front"
-msgstr ""
-
-#: app/services/music_cover_picker.py:81
-msgid "Back"
-msgstr ""
-
-#: app/services/music_cover_picker.py:83
-msgid "Disc"
 msgstr ""

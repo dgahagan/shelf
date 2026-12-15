@@ -21,6 +21,7 @@ its home.
   | Books, ebooks, audiobooks, comics | Google Books and Open Library — the exact ISBN edition first, followed by the other editions of the same work Open Library knows; title matches only when neither source has that edition | by source and match (`Open Library · ISBN match`, `Google Books · Check edition`); another edition's tile reads `Open Library · Check edition` with a second line giving its year, publisher and (when known) language, e.g. `1965 · Chilton Book Company` |
   | DVDs and Blu-rays | the film's poster set on TMDb — films only, so a TV season or series gets the posters of a film found by its title, or none; use **Upload** or **Use image from URL** for those | by language (`TMDb · EN`) — the same film's posters differ mostly by language |
   | Video games | IGDB cover art **and** key artwork, as separate tiles | by game and kind (`IGDB · Portal · cover`) |
+  | Music | the Cover Art Archive's images for the exact MusicBrainz release saved on the item, never a search by title. See [Music → Artwork](music.md#artwork) | by what the image shows (Front, Back, Disc) |
 
   For **books and comics**, the default search uses the item's stored ISBN
   and author. A query you type searches on that text alone, without the
