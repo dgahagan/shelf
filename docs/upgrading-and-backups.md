@@ -47,6 +47,25 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.133.0
+
+**You can save a Browse search under a name** and open it again from the
+**Saved searches** button in Browse. Each person has their own, in each
+library. See
+[Browse & search → Saved searches](user-guide/browse-and-search.md#saved-searches).
+
+**A Browse filter that matches nothing now stays in view.** If a bookmark
+names a location, tag, type or language that is gone, you see an empty list
+with that filter on its chip. Before, the next change to another filter could
+drop it and show the whole library.
+
+**One migration runs.** Migration 127 adds an empty table, `saved_searches`.
+No item, status or read changes, and there is nothing to do. Take a backup
+first, as before any upgrade that migrates the database.
+
+**A database backup carries everyone's saved searches.** A portable archive
+carries none.
+
 ### After upgrading to 0.132.0
 
 **You can choose the page the installed app opens on.** It still opens Store
@@ -982,7 +1001,7 @@ Everything is in the `data/` directory:
 
 | Path | Contains | Needed to restore? |
 |---|---|---|
-| `shelf.db` (+ `-wal`, `-shm`) | Every library's catalog, users and their library memberships, settings, loans, gift claims, every person's reading status, reads, journal entries, reading goals and Up Next lists, encrypted credentials (each person's own Hardcover token and notification URL included) | Yes |
+| `shelf.db` (+ `-wal`, `-shm`) | Every library's catalog, users and their library memberships, settings, loans, gift claims, every person's reading status, reads, journal entries, reading goals, Up Next lists and saved searches, encrypted credentials (each person's own Hardcover token and notification URL included) | Yes |
 | `covers/` | Cover images | Optional — covers re-fetch, but "Retry missing covers" on a big library takes a while |
 | `certs/` | Self-signed TLS cert | Optional — regenerated if missing (re-trust on devices) |
 | `encryption.key` | Decrypts stored API credentials | Only if you want to keep them; otherwise re-enter keys in Settings |
@@ -1105,6 +1124,9 @@ too, and is not rebuilt — the receiving server starts recording prices afresh.
 - **Reading goals** — set this year's again on Stats after a move.
 - **Up Next lists** (`user_up_next`) — add the items again from their pages
   after a move.
+- **Saved searches** (`saved_searches`) — they name this server's locations
+  and authors by number, and those numbers can mean something else on another
+  server. Save them again after a move.
 - **Shelf audits** and the missing marks they set.
 - **Gift claims** (`wishlist_claims`) — by design, not as a gap. The archive
   is the owner's, and the owner never sees who claimed what. A database

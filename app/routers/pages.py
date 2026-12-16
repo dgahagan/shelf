@@ -25,6 +25,7 @@ from app.services import finishes
 from app.services import lists
 from app.services import reading
 from app.services import reading_goals
+from app.services import saved_searches
 from app.services import isbn as isbn_svc
 from app.services import national
 from app.services import upc as upc_svc
@@ -164,10 +165,29 @@ async def browse(
             author_index.name_for(db, values["author_filter"])
             if values["author_filter"] else None
         )
+        author_filter_gone = bool(values["author_filter"]) and author_filter_label is None
+        if author_filter_gone:
+            author_filter_label = i18n.gettext("Author no longer exists")
+
+        # The tag column compares without case, so the stored spelling is found
+        # in SQL; Python's lower() folds more than SQLite does. A tag nothing
+        # carries keeps its own value, so the control still shows the filter.
+        active_tag = values["tag"]
+        tag_missing = False
+        if active_tag:
+            stored = db.execute(
+                "SELECT name FROM tags_live WHERE name = ?", (active_tag,)
+            ).fetchone()
+            if stored:
+                active_tag = stored["name"]
+            else:
+                tag_missing = True
 
         load_more_url = "/api/search?" + browse_filters.querystring(
             values, extra=["page=2"]
         )
+
+        saved_panel = saved_searches.panel(db)
 
     ctx = {
         "items": items,
@@ -184,6 +204,10 @@ async def browse(
         "seven_days_ago": (datetime.now(tz=None) - timedelta(days=7)).strftime("%Y-%m-%d"),
         "initial_query": values["q"],
         "author_filter_label": author_filter_label,
+        "author_filter_gone": author_filter_gone,
+        "active_tag": active_tag,
+        "tag_missing": tag_missing,
+        "saved_panel": saved_panel,
         "initial_filters": {name: values[name] for name in browse_filters.FILTER_NAMES},
     }
     ctx.update(cross_library.browse_context(request.state.user, request.query_params, values["q"]))

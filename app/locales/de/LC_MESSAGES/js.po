@@ -16,11 +16,11 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit"
 
 #: static/js/app.js:86 static/js/app.js:144 static/js/app.js:179
-#: static/js/browse.js:34
+#: static/js/browse.js:35
 msgid "Done"
 msgstr "Erledigt"
 
-#: static/js/app.js:204 static/js/browse.js:664
+#: static/js/app.js:204 static/js/browse.js:722
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr "Zu viele Anfragen – in {n} s erneut versuchen"
@@ -34,66 +34,66 @@ msgstr "Das überschreitet das Limit von {size} MB"
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr "Keine Antwort von Shelf. Falls du etwas geändert hast, lade die Seite neu, um zu prüfen, ob es gespeichert wurde."
 
-#: static/js/browse.js:33
+#: static/js/browse.js:34
 #, python-brace-format
 msgid "{count} selected"
 msgstr "{count} ausgewählt"
 
-#: static/js/browse.js:34
+#: static/js/browse.js:35
 msgid "Select"
 msgstr "Auswählen"
 
-#: static/js/browse.js:109
+#: static/js/browse.js:114
 msgid "Press ? for keyboard shortcuts"
 msgstr "? drücken für Tastenkürzel"
 
-#: static/js/browse.js:544 static/js/browse.js:618
+#: static/js/browse.js:602 static/js/browse.js:676
 #, python-brace-format
 msgid "Updated {count} items"
 msgstr "{count} Einträge geändert"
 
-#: static/js/browse.js:549 static/js/browse.js:553 static/js/browse.js:626
-#: static/js/browse.js:630
+#: static/js/browse.js:607 static/js/browse.js:611 static/js/browse.js:684
+#: static/js/browse.js:688
 msgid "Update failed"
 msgstr "Ändern fehlgeschlagen"
 
-#: static/js/browse.js:590 static/js/browse.js:594
+#: static/js/browse.js:648 static/js/browse.js:652
 msgid "Tag update failed"
 msgstr "Schlagwort konnte nicht geändert werden"
 
-#: static/js/browse.js:638
+#: static/js/browse.js:696
 #, python-brace-format
 msgid "Move {count} items to Trash?"
 msgstr "{count} Einträge in den Papierkorb legen?"
 
-#: static/js/browse.js:655
+#: static/js/browse.js:713
 msgid "No reply from Shelf. One item may have moved; you can try again."
 msgstr ""
 
-#: static/js/browse.js:658
+#: static/js/browse.js:716
 msgid "You are signed out. Sign in and try again."
 msgstr ""
 
-#: static/js/browse.js:661
+#: static/js/browse.js:719
 msgid "Shelf did not allow it."
 msgstr ""
 
-#: static/js/browse.js:677
+#: static/js/browse.js:735
 #, python-brace-format
 msgid "Moved {count} items to Trash"
 msgstr "{count} Einträge in den Papierkorb gelegt"
 
-#: static/js/browse.js:687
+#: static/js/browse.js:745
 #, python-brace-format
 msgid "Confirmed moves to Trash: {count}. Still selected for retry: {rest}."
 msgstr ""
 
-#: static/js/browse.js:689
+#: static/js/browse.js:747
 #, python-brace-format
 msgid "Moved to Trash: {count}. Not moved and still selected: {rest}."
 msgstr ""
 
-#: static/js/browse.js:694
+#: static/js/browse.js:752
 msgid "No items were moved to Trash."
 msgstr ""
 

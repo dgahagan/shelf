@@ -173,6 +173,8 @@ def filter_counts(db, values: dict, total: int) -> dict:
         "SELECT * FROM locations_live ORDER BY sort_order, name"
     ).fetchall()
 
+    active_location, location_missing = _location_state(values["location_filter"], locations)
+
     # Whether the board game selects render at all: decided over the whole
     # library, not the filtered rows, so a swap that narrows to books keeps
     # the select in the page (with no options) instead of leaving a stale copy.
@@ -183,6 +185,7 @@ def filter_counts(db, values: dict, total: int) -> dict:
     ).fetchone()
     player_counts = _player_counts(db, _count_where("players"))
     play_time_counts = _play_time_counts(db, _count_where("play_time"))
+    active_players, players_missing = _players_state(values["players"], player_counts)
 
     return {
         "type_counts": type_counts,
@@ -206,7 +209,8 @@ def filter_counts(db, values: dict, total: int) -> dict:
         "active_single_type": values["media_type_filter"],
         "active_types": browse_filters.selected_types(values.get("media_types_filter", "")) or (),
         "active_owned": values["owned"],
-        "active_location": values["location_filter"],
+        "active_location": active_location,
+        "location_missing": location_missing,
         "active_reading_status": values["reading_status"],
         "active_source": values["source_filter"],
         "player_counts": player_counts,
@@ -215,9 +219,44 @@ def filter_counts(db, values: dict, total: int) -> dict:
         "play_time_counts": play_time_counts,
         "player_labels": {n: i18n.gettext(label) for n, label in PLAYER_LABELS.items()},
         "play_time_labels": {k: i18n.gettext(label) for k, label in PLAY_TIME_LABELS.items()},
-        "active_players": values["players"],
+        "active_players": active_players,
+        "players_missing": players_missing,
         "active_play_time": values["play_time"],
     }
+
+
+def _location_state(value: str, locations) -> tuple[str, bool]:
+    """(the value the Location select compares with, whether it names no place).
+
+    The SQL casts the value to an integer, so `07` finds location 7; the select
+    compares text, so the id is spelled the way the options spell it. Another
+    id, or text that is no id, stays as it came and is flagged.
+    """
+    if not value or value == browse_filters.NO_LOCATION:
+        return value, False
+    try:
+        number = int(value)
+    except ValueError:
+        return value, True
+    if any(loc["id"] == number for loc in locations):
+        return str(number), False
+    return value, True
+
+
+def _players_state(value: str, player_counts) -> tuple[str, bool]:
+    """(the value the Players select compares with, whether it has no option).
+
+    Read as the SQL reads it (`int()`), so `04` selects the 4 option. Text that
+    is no number stays as it came: the filter matches nothing, and the control
+    must still show it.
+    """
+    if not value:
+        return value, False
+    try:
+        value = str(int(value))
+    except ValueError:
+        return value, True
+    return value, int(value) not in player_counts
 
 
 def _player_counts(db, where_params) -> dict[int, int]:

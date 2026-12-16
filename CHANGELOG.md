@@ -6,6 +6,47 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.133.0] - 2026-12-16
+
+If you look at the same part of your library often, you had to set the same
+Browse filters every time, or keep a browser bookmark on each device. Now you
+can save a set of filters under a name and open it again with one click.
+
+**This release updates the database.** Take a backup before you upgrade. It adds
+one empty table and changes nothing you have.
+
+### Added
+
+- **Save a Browse search under a name.** Set the filters and the sort order you
+  want, click **Saved searches** in Browse, type a name and save. Open it later
+  from the same place, on any device you sign in on. You can rename or delete
+  it. Anyone can save searches, viewers included.
+- **A saved search runs again each time you open it.** Shelf keeps the filters,
+  not the results, so a book you add tomorrow shows up if it matches.
+- **Your saved searches are your own.** Nobody else in the library sees them,
+  and each library you belong to has its own list, up to 50 searches. They are
+  in a database backup but not in a portable archive, because they refer to
+  locations and authors by this server's own numbers.
+- To change the filters of a saved search, delete it and save it again. It cannot
+  be edited in place, and there is no shared list.
+
+### Changed
+
+- **A Browse filter that matches nothing stays on until you clear it.** A
+  bookmark or saved search can name a type, location, tag or language that no
+  longer matches anything. Browse shows an empty list and keeps the filter in
+  view, with **Location no longer exists** or **Author no longer exists** where
+  that is the reason.
+- **Browse's remembered filters belong to one library.** After you switch to
+  another library, Browse opens without the filters from the first one.
+
+### Fixed
+
+- **Changing one filter could switch off another and show the whole library.**
+  It happened when the other filter was a type, location, tag, language or
+  "lent out" choice with nothing left to match.
+- **The hint on the Select button no longer blocks the button under it.**
+
 ## [0.132.0] - 2026-12-16
 
 The installed app always opened Store Mode. If you use it at home to look
@@ -8920,6 +8961,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.133.0]: https://github.com/dgahagan/shelf/releases/tag/v0.133.0
 [0.132.0]: https://github.com/dgahagan/shelf/releases/tag/v0.132.0
 [0.131.3]: https://github.com/dgahagan/shelf/releases/tag/v0.131.3
 [0.131.2]: https://github.com/dgahagan/shelf/releases/tag/v0.131.2

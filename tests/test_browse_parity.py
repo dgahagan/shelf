@@ -120,7 +120,12 @@ QUERYSTRINGS = [
 ]
 
 
-@pytest.mark.parametrize("qs", QUERYSTRINGS)
+# A value no option matches keeps its control on both routes. These two match
+# nothing, so they stay out of QUERYSTRINGS, whose other consumer needs cards.
+STALE_QUERYSTRINGS = ["media_type_filter=cd", "location_filter=999999"]
+
+
+@pytest.mark.parametrize("qs", QUERYSTRINGS + STALE_QUERYSTRINGS)
 def test_dropdown_parity(admin_client, seeded_library, qs):
     b = admin_client.get(f"/browse?{qs}").text
     s = admin_client.get(f"/api/search?{qs}").text

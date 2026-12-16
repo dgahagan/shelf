@@ -105,11 +105,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.132.0](https://github.com/dgahagan/shelf/releases/tag/v0.132.0) | **Choose the page the installed app opens on.** Store, Home, Browse or Scan, set per user on the Account page. Store stays the default and is still where the app opens with no connection. Requested by @notAnElephant. |
 | [0.131.3](https://github.com/dgahagan/shelf/releases/tag/v0.131.3) | **Signing out clears the library from the device.** The offline Store list and the browser's Back button no longer show your titles afterwards. A saved Audiobookshelf, Komga or RomM token goes only to the address it was saved with, and a database backup leaves no copy on the server. |
 | [0.131.2](https://github.com/dgahagan/shelf/releases/tag/v0.131.2) | **Delete Selected says what really happened.** It counts only the items that moved to Trash, says why it stopped, and keeps the rest selected for another try. On Home, a late answer to the Update dialog no longer lands in another book's draft. |
 | [0.131.1](https://github.com/dgahagan/shelf/releases/tag/v0.131.1) | **A scan means the book in your hand.** Shelf Fill places the printed book when an ebook or audiobook shares its ISBN, and adds it when only the digital one is catalogued. An ISBN-10 that ends in X is no longer filed as a DVD. |
 | [0.131.0](https://github.com/dgahagan/shelf/releases/tag/v0.131.0) | **Choose artwork for a music release.** Find cover on a music item shows the front, back and disc images for its exact MusicBrainz release, and no longer offers unrelated book covers. Contributed by @sudo-rpaisley. |
-| [0.130.0](https://github.com/dgahagan/shelf/releases/tag/v0.130.0) | **Match a music item to its MusicBrainz release, and size Browse's covers.** Choose which fields MusicBrainz may replace on an item you already have; Refresh no longer overwrites them. A slider sets the grid's cover size. Both contributed by @sudo-rpaisley. |
 ---
 
 ## Suggesting something

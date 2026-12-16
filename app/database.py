@@ -1033,6 +1033,24 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
      "CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_hardcover "
      "ON user_reads(user_id, hardcover_read_id) "
      "WHERE hardcover_read_id IS NOT NULL"),
+    # Saved searches: one reader's named Browse queries in one library. A
+    # direct tenant table, read only through saved_searches_live (built in
+    # get_db()). household_id has no foreign key, as in the other tenant
+    # tables, so membership.delete_household's sweep takes the rows with the
+    # library. The unique key leads with user_id: a key that leads with
+    # household_id misleads the planner (G180). 127 is a numbered entry *and*
+    # an identical MIGRATION_TABLES copy, as 123 is. No column line in either
+    # copy carries an inline SQL comment (G193).
+    (127, "Add saved searches",
+     """CREATE TABLE IF NOT EXISTS saved_searches (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id INTEGER NOT NULL,
+    user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name         TEXT NOT NULL COLLATE NOCASE,
+    query        TEXT NOT NULL,
+    created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (user_id, household_id, name)
+)"""),
 )
 
 MIGRATION_TABLES = """
@@ -1602,6 +1620,20 @@ CREATE TABLE IF NOT EXISTS wishlist_claims (
     UNIQUE (item_id)
 );
 CREATE INDEX IF NOT EXISTS idx_wishlist_claims_household ON wishlist_claims(household_id, claimed_by);
+
+-- Saved searches: one reader's named Browse queries in one library. Read only
+-- through saved_searches_live (built in get_db()), which shows a row to its
+-- own reader only. Also created by migration 127 for upgrades, which this
+-- copy must equal.
+CREATE TABLE IF NOT EXISTS saved_searches (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id INTEGER NOT NULL,
+    user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name         TEXT NOT NULL COLLATE NOCASE,
+    query        TEXT NOT NULL,
+    created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (user_id, household_id, name)
+);
 """
 
 # The tables MIGRATION_TABLES creates, matched by exact name in
@@ -2633,6 +2665,16 @@ def get_db():
         "WHERE m.household_id = c.household_id "
         f"AND m.user_id = {household.SCOPE_USER_SQL} "
         "AND m.role = 'viewer' AND m.can_see_wishlist = 1)"
+    )
+    # Saved searches: the scope user's own, in the scope household. With no
+    # user in scope it is empty (G187). Not in _DIRECT_TENANT_TABLES, for the
+    # same reason as wishlist_claims: the stock view, made first, would win
+    # and show every member's searches to the whole library.
+    conn.execute(
+        "CREATE TEMP VIEW IF NOT EXISTS saved_searches_live AS "
+        "SELECT s.* FROM saved_searches s "
+        f"WHERE s.household_id = {household.SCOPE_SQL} "
+        f"AND s.user_id = {household.SCOPE_USER_SQL}"
     )
     # Global rows, visible where at least one of this household's items uses
     # them. Authors stay global: an author is not a household's. Only a

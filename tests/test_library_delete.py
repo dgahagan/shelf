@@ -22,8 +22,8 @@ from tests.conftest import _add_member, _create_user, _insert_item
 # on it, less `items`. A new tenant table is a deliberate edit here.
 TODAY = [
     "audit_sessions", "borrow_requests", "borrowers", "locations",
-    "periodical_publications", "release_watches", "scan_log", "series_meta",
-    "share_links", "tags", "valuation_history", "wishlist_claims",
+    "periodical_publications", "release_watches", "saved_searches", "scan_log",
+    "series_meta", "share_links", "tags", "valuation_history", "wishlist_claims",
 ]
 
 # Tables whose rows go with the `households` row by ON DELETE CASCADE.
@@ -98,6 +98,10 @@ def _seed_every_table(hid: int, item_id: int, user_id: int) -> None:
             "INSERT INTO release_watches (series_name, household_id) VALUES (?, ?)",
             (f"Series {hid}", hid),
         )
+        db.execute(
+            "INSERT INTO saved_searches (household_id, user_id, name, query) "
+            "VALUES (?, ?, 'Bedtime', 'q=moon&sort=newest')", (hid, user_id),
+        )
         db.execute("INSERT INTO scan_log (result, household_id) VALUES ('added', ?)", (hid,))
         db.execute(
             "INSERT INTO series_meta (name, household_id) VALUES (?, ?)", (f"Series {hid}", hid)
@@ -149,7 +153,7 @@ def _assert_seeded(lib: int) -> None:
 
 # --- the swept set ------------------------------------------------------------
 
-def test_the_swept_set_is_todays_twelve_tables():
+def test_the_swept_set_is_todays_tables():
     with get_db() as db:
         assert membership.tenant_tables(db) == TODAY
 

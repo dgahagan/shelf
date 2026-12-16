@@ -805,3 +805,18 @@ def test_creator_label_follows_the_type_filter(live_server, authed_page):
     with page.expect_response(lambda r: "/api/search" in r.url):
         page.locator("select[name=sort]").select_option("title_asc")
     assert page.evaluate("() => localStorage.getItem('shelf-sort')") == "title_asc"
+
+
+def test_the_select_tip_takes_no_clicks(authed_page, live_server):
+    """The tip hangs over the toolbar's next line, where a wrapped button can
+    be. It must not take that button's click."""
+    authed_page.goto(f"{live_server['url']}/browse")
+    authed_page.get_by_role("button", name="Select", exact=True).hover()
+    tip = authed_page.get_by_text("Tap items to select them for bulk actions")
+    expect(tip).to_be_visible()
+    box = tip.bounding_box()
+    hit = authed_page.evaluate(
+        "([x, y]) => document.elementFromPoint(x, y).textContent",
+        [box["x"] + box["width"] / 2, box["y"] + box["height"] / 2],
+    )
+    assert not hit.strip().startswith("Tap items to select them")

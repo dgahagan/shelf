@@ -82,7 +82,7 @@ Filter chips along the top, all combinable:
 
 | Filter | Values |
 |---|---|
-| **Search** | Free text over title, author, ISBN or barcode, series, publisher |
+| **Search** | Free text over title, original title, author, narrator, ISBN, ASIN or barcode |
 | **Type** | Book, audiobook, eBook, DVD / Blu-ray, CD, comic, Manga, video game |
 | **Select multiple types** | An alternative to Type: show any of the selected canonical types, combined with all other filters |
 | **Location** | Any location, or "no location" |
@@ -129,11 +129,65 @@ filter shows no counts.
 
 Filters persist across tabs and page reloads, and the URL carries them, so a
 filtered view is bookmarkable — and a bookmarked filtered view shows the same
-counts it will show after you touch a filter.
+counts it will show after you touch a filter. To keep a view under a name in
+Shelf itself, [save the search](#saved-searches).
+
+The filters Browse remembers belong to one library. After you switch to
+another library, opening Browse from the menu starts without them.
 
 If a bookmark stops naming anything real — a location you have since deleted,
 or a link that arrived truncated or hand-edited — Browse shows no items rather
-than an error, and leaves the filter listed so you can clear it.
+than an error, and leaves the filter listed so you can clear it. A deleted
+location shows as **Location no longer exists**, and a deleted author as
+**Author no longer exists**. Any other filter, such as a tag, a type or a
+language, still shows the value it was given. The filter stays on while you
+change the others, until you clear it. The exception is a hand-edited
+**Rating**, **Owned** or **Lent out** value that Shelf does not know: it is
+ignored.
+
+## Saved searches
+
+Save a set of filters under a name, such as "Bedtime books" or "CDs with no
+location", and open it again later. Any role can, viewers included.
+
+Click **Saved searches** in the Browse toolbar. The panel lists your saved
+searches by name.
+
+- **Save:** set the filters and the sort order you want, type a name under
+  **Save the current filters as**, and click **Save**. Choose at least one
+  filter, or a sort order other than **Most Recent**.
+- **Open:** click its name. It replaces the filters and the sort order you
+  have now.
+- **Rename:** click **Rename** beside it, type the new name, and click
+  **Rename** again.
+- **Delete:** click **Delete**. Shelf asks first. Deleting a saved search
+  changes no item.
+
+A saved search keeps the search text, every filter and the sort order. It does
+not keep the page you had reached, the items you had selected, the grid or
+list view, or [Search all my libraries](#searching-all-your-libraries).
+
+**It runs again each time you open it.** Shelf saves the filters, not the
+results, so an item you add later appears if it matches. Status and rating
+filters use your own status and ratings.
+
+**It is yours alone, and it belongs to one library.** Nobody else in the
+library sees it. In another library you have a separate list. If you switch
+library in another tab, the panel asks you to reload Browse before it changes
+anything.
+
+You can have 50 saved searches in each library. A name can be up to 60
+characters, and you can use it once in each library; capital letters make no
+difference. A saved search's filters cannot be changed in place: delete it,
+then save the new filters under the same name.
+
+**A saved search can stop matching.** If you delete the location it uses, or
+rename or delete its tag, it opens with no items. Its chip says why: it reads
+**Location no longer exists**, or shows the old tag name. Clear that chip,
+choose the right value, and replace the saved search as above.
+
+Without JavaScript, your saved searches are listed as links on the Browse
+page. Saving, renaming and deleting need JavaScript.
 
 ## Searching all your libraries
 

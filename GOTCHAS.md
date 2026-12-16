@@ -8795,6 +8795,40 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
 - **Verify:** `grep -n "time.sleep" tests/e2e/*.py` — no hit beside a `page.route`.
 - **Status:** documented.
 
+## G247 — When adding an htmx target on Browse that is not the results
+
+- **Rule:** exclude it from the `htmx:afterSwap` listener in
+  `static/js/browse.js`, which rewrites the address and the stored filters
+  after every swap on the page.
+- **Why:** `updateUrl()` rebuilds the query from the controls and drops the
+  default sort. The address loses an explicit `sort=newest`, and a reload then
+  applies the device's last sort instead.
+- **Evidence:** `12072228`, 2026-12-16 (plan review codex-R2).
+- **Verify:** `grep -n "target.id === 'saved-searches'" static/js/browse.js`
+- **Status:** documented; `tests/e2e/test_saved_searches.py` pins the panel.
+
+## G248 — When adding a control to the Browse toolbar
+
+- **Rule:** run the whole browser suite, not only the Browse files. The title
+  row wraps from 640px up, so one more button moves the ones after it.
+- **Why:** the Saved searches button pushed **Columns** under the Select
+  button's hover tip, which took the click. Only `test_rating.py` failed; the
+  widths and the Browse files were all green.
+- **Evidence:** boundary suite at `dca0f34d`, 2026-12-16.
+- **Verify:** `grep -n "pointer-events-none absolute" app/templates/browse.html`
+- **Status:** documented; the tip now lets clicks through.
+
+## G249 — When a message renders inside a panel that scrolls
+
+- **Rule:** put it beside the control that takes focus, and in the browser test
+  compare its rectangle with the panel's. `to_be_visible()` is not enough.
+- **Why:** autofocus scrolls the panel to the field. A message above a long
+  list is then out of sight, and Playwright still calls it visible.
+- **Evidence:** saved searches at 50 rows on a phone, 2026-12-16 (diff review
+  codex-B1).
+- **Verify:** `python -m pytest tests/e2e/test_saved_searches.py -q -m e2e -k full_list`
+- **Status:** documented; the panel words a refusal beside its field.
+
 
 ## G209 — When a plan enumerates the writers of a column that names a user
 

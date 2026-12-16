@@ -30,7 +30,7 @@ msgid "Author"
 msgstr "Autor"
 
 #: app/browse_columns.py:64 app/browse_filters.py:343
-#: app/templates/valuation_report.html:82
+#: app/templates/browse.html:473 app/templates/valuation_report.html:82
 msgid "Type"
 msgstr "Typ"
 
@@ -113,7 +113,7 @@ msgstr "Schlagwörter"
 msgid "Choose distinct known media types, without combining single and multiple type filters."
 msgstr ""
 
-#: app/browse_filters.py:342 app/templates/browse.html:434
+#: app/browse_filters.py:342 app/templates/browse.html:469
 #: app/templates/fragments/periodical_scan_result.html:29
 #: app/templates/logs.html:32 app/templates/series.html:25
 msgid "Search"
@@ -811,7 +811,7 @@ msgstr "Stöbern"
 msgid "Tools"
 msgstr "Werkzeuge"
 
-#: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:429
+#: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:464
 #: app/templates/fragments/up_next_list.html:64 app/templates/home.html:105
 msgid "Browse"
 msgstr "Sammlung"
@@ -1624,8 +1624,8 @@ msgid "No target location selected"
 msgstr "Kein Zielort ausgewählt"
 
 #: app/routers/items_scan_modes.py:205 app/routers/scan_inventory.py:211
-#: app/templates/browse.html:260
-#: app/templates/fragments/filter_counts_oob.html:42
+#: app/templates/browse.html:282
+#: app/templates/fragments/filter_counts_oob.html:46
 #: app/templates/fragments/item_copies.html:91
 #: app/templates/fragments/item_copies.html:96
 #: app/templates/fragments/item_copies.html:112
@@ -1685,8 +1685,8 @@ msgstr ""
 msgid "Entry deleted"
 msgstr ""
 
-#: app/routers/journal.py:275 app/templates/browse.html:273
-#: app/templates/fragments/filter_counts_oob.html:29
+#: app/routers/journal.py:275 app/templates/browse.html:298
+#: app/templates/fragments/filter_counts_oob.html:33
 #: app/templates/series.html:49
 msgid "All"
 msgstr "Alle"
@@ -1867,67 +1867,71 @@ msgstr ""
 msgid "Discogs did not return a concrete release"
 msgstr ""
 
-#: app/routers/pages.py:557
+#: app/routers/pages.py:170
+msgid "Author no longer exists"
+msgstr ""
+
+#: app/routers/pages.py:581
 msgctxt "month abbreviation"
 msgid "Jan"
 msgstr ""
 
-#: app/routers/pages.py:558
+#: app/routers/pages.py:582
 msgctxt "month abbreviation"
 msgid "Feb"
 msgstr ""
 
-#: app/routers/pages.py:559
+#: app/routers/pages.py:583
 msgctxt "month abbreviation"
 msgid "Mar"
 msgstr ""
 
-#: app/routers/pages.py:560
+#: app/routers/pages.py:584
 msgctxt "month abbreviation"
 msgid "Apr"
 msgstr ""
 
-#: app/routers/pages.py:561
+#: app/routers/pages.py:585
 msgctxt "month abbreviation"
 msgid "May"
 msgstr ""
 
-#: app/routers/pages.py:562
+#: app/routers/pages.py:586
 msgctxt "month abbreviation"
 msgid "Jun"
 msgstr ""
 
-#: app/routers/pages.py:563
+#: app/routers/pages.py:587
 msgctxt "month abbreviation"
 msgid "Jul"
 msgstr ""
 
-#: app/routers/pages.py:564
+#: app/routers/pages.py:588
 msgctxt "month abbreviation"
 msgid "Aug"
 msgstr ""
 
-#: app/routers/pages.py:565
+#: app/routers/pages.py:589
 msgctxt "month abbreviation"
 msgid "Sep"
 msgstr ""
 
-#: app/routers/pages.py:566
+#: app/routers/pages.py:590
 msgctxt "month abbreviation"
 msgid "Oct"
 msgstr ""
 
-#: app/routers/pages.py:567
+#: app/routers/pages.py:591
 msgctxt "month abbreviation"
 msgid "Nov"
 msgstr ""
 
-#: app/routers/pages.py:568
+#: app/routers/pages.py:592
 msgctxt "month abbreviation"
 msgid "Dec"
 msgstr ""
 
-#: app/routers/pages.py:703
+#: app/routers/pages.py:727
 msgid "No books finished in the last 12 months"
 msgstr ""
 
@@ -1987,6 +1991,18 @@ msgstr ""
 
 #: app/routers/romm.py:134
 msgid "RomM sync failed — check server logs"
+msgstr ""
+
+#: app/routers/saved_searches.py:92
+msgid "Search saved"
+msgstr ""
+
+#: app/routers/saved_searches.py:110
+msgid "Search renamed"
+msgstr ""
+
+#: app/routers/saved_searches.py:132
+msgid "Search deleted"
 msgstr ""
 
 #: app/routers/scan_copy.py:59
@@ -3948,6 +3964,7 @@ msgstr ""
 #: app/templates/fragments/music_match.html:38
 #: app/templates/fragments/reading_goal.html:57
 #: app/templates/fragments/reading_status.html:126
+#: app/templates/fragments/saved_searches.html:94
 #: app/templates/fragments/series_card.html:178
 #: app/templates/fragments/settings/buy_links.html:51
 #: app/templates/fragments/settings/discogs.html:22
@@ -4548,75 +4565,85 @@ msgstr ""
 msgid "Delete Selected"
 msgstr "Auswahl löschen"
 
-#: app/templates/browse.html:138 app/templates/fragments/settings/data.html:309
+#: app/templates/browse.html:140 app/templates/fragments/settings/data.html:309
 #: app/templates/fragments/settings/library.html:12
 msgid "Collection"
 msgstr "Sammlung"
 
-#: app/templates/browse.html:142
+#: app/templates/browse.html:144
 msgid "Grid view"
 msgstr "Rasteransicht"
 
-#: app/templates/browse.html:146
+#: app/templates/browse.html:148
 msgid "List view"
 msgstr "Listenansicht"
 
-#: app/templates/browse.html:162
+#: app/templates/browse.html:165
 msgid "Tap items to select them for bulk actions such as moving, type/status/series changes, tagging, or deleting."
 msgstr "Tippe Einträge an, um sie gemeinsam zu bearbeiten: verschieben, Typ, Status oder Reihe ändern, verschlagworten oder löschen."
 
-#: app/templates/browse.html:167
+#: app/templates/browse.html:175 app/templates/browse.html:485
+#: app/templates/fragments/saved_searches.html:40
+msgid "Saved searches"
+msgstr ""
+
+#: app/templates/browse.html:185
 msgid "Select All"
 msgstr "Alle auswählen"
 
-#: app/templates/browse.html:168
+#: app/templates/browse.html:186
 msgid "Deselect All"
 msgstr "Auswahl aufheben"
 
-#: app/templates/browse.html:178
+#: app/templates/browse.html:196
 msgid "Columns"
 msgstr "Spalten"
 
-#: app/templates/browse.html:197
+#: app/templates/browse.html:215
 msgid "Reset to defaults"
 msgstr "Zurücksetzen"
 
-#: app/templates/browse.html:210
+#: app/templates/browse.html:228
 msgid "Filters"
 msgstr "Filter"
 
-#: app/templates/browse.html:214 app/templates/browse.html:222
+#: app/templates/browse.html:232 app/templates/browse.html:240
 msgid "Search..."
 msgstr "Suchen …"
 
-#: app/templates/browse.html:235
+#: app/templates/browse.html:253 app/templates/browse.html:475
 #: app/templates/fragments/filter_counts_oob.html:16
 msgid "All Types"
 msgstr "Alle Typen"
 
-#: app/templates/browse.html:246 app/templates/browse.html:436
+#: app/templates/browse.html:268 app/templates/browse.html:479
 #: app/templates/fragments/multiple_type_filter.html:2
 msgid "Select multiple types"
 msgstr ""
 
-#: app/templates/browse.html:248
+#: app/templates/browse.html:270
 msgid "No selection means all types. Multiple types replace the single Type filter."
 msgstr ""
 
-#: app/templates/browse.html:258
-#: app/templates/fragments/filter_counts_oob.html:40
+#: app/templates/browse.html:280
+#: app/templates/fragments/filter_counts_oob.html:44
 msgid "All Locations"
 msgstr "Alle Orte"
 
-#: app/templates/browse.html:274
-#: app/templates/fragments/filter_counts_oob.html:30
+#: app/templates/browse.html:289
+#: app/templates/fragments/filter_counts_oob.html:53
+msgid "Location no longer exists"
+msgstr ""
+
+#: app/templates/browse.html:299
+#: app/templates/fragments/filter_counts_oob.html:34
 #: app/templates/fragments/series_card.html:239 app/templates/home.html:53
 #: app/templates/stats.html:16
 msgid "Owned"
 msgstr "Im Besitz"
 
-#: app/templates/browse.html:275
-#: app/templates/fragments/filter_counts_oob.html:31
+#: app/templates/browse.html:300
+#: app/templates/fragments/filter_counts_oob.html:35
 #: app/templates/fragments/item_card.html:7
 #: app/templates/fragments/item_row.html:57
 #: app/templates/fragments/series_card.html:205
@@ -4626,106 +4653,106 @@ msgstr "Im Besitz"
 msgid "Wishlist"
 msgstr "Wunschliste"
 
-#: app/templates/browse.html:276
-#: app/templates/fragments/filter_counts_oob.html:32
+#: app/templates/browse.html:301
+#: app/templates/fragments/filter_counts_oob.html:36
 msgid "Not owned or wishlisted"
 msgstr "Weder im Besitz noch auf der Wunschliste"
 
-#: app/templates/browse.html:285
+#: app/templates/browse.html:310
 msgid "All Items"
 msgstr "Alle Einträge"
 
-#: app/templates/browse.html:286
+#: app/templates/browse.html:311
 msgid "Lent Out"
 msgstr "Verliehen"
 
-#: app/templates/browse.html:296
-#: app/templates/fragments/filter_counts_oob.html:78
+#: app/templates/browse.html:322
+#: app/templates/fragments/filter_counts_oob.html:86
 msgid "All Statuses"
 msgstr "Alle Status"
 
-#: app/templates/browse.html:308
+#: app/templates/browse.html:337
 msgid "All Ratings"
 msgstr ""
 
-#: app/templates/browse.html:309
+#: app/templates/browse.html:338
 msgid "5★"
 msgstr ""
 
-#: app/templates/browse.html:310
+#: app/templates/browse.html:339
 msgid "4★ or more"
 msgstr ""
 
-#: app/templates/browse.html:311
+#: app/templates/browse.html:340
 msgid "3★ or more"
 msgstr ""
 
-#: app/templates/browse.html:312
+#: app/templates/browse.html:341
 msgid "2★ or more"
 msgstr ""
 
-#: app/templates/browse.html:313
+#: app/templates/browse.html:342
 msgid "1★ or more"
 msgstr ""
 
-#: app/templates/browse.html:314
+#: app/templates/browse.html:343
 msgid "Unrated"
 msgstr ""
 
-#: app/templates/browse.html:323
+#: app/templates/browse.html:352
 msgid "All Tags"
 msgstr "Alle Schlagwörter"
 
-#: app/templates/browse.html:336
+#: app/templates/browse.html:368
 msgid "All Languages"
 msgstr "Alle Sprachen"
 
-#: app/templates/browse.html:351
-#: app/templates/fragments/filter_counts_oob.html:56
+#: app/templates/browse.html:386
+#: app/templates/fragments/filter_counts_oob.html:63
 msgid "All Sources"
 msgstr "Alle Quellen"
 
-#: app/templates/browse.html:366
+#: app/templates/browse.html:401
 msgid "Most Recent"
 msgstr "Neueste zuerst"
 
-#: app/templates/browse.html:367
+#: app/templates/browse.html:402
 msgid "Oldest First"
 msgstr "Älteste zuerst"
 
-#: app/templates/browse.html:368
+#: app/templates/browse.html:403
 msgid "Title A–Z"
 msgstr "Titel A–Z"
 
-#: app/templates/browse.html:369
+#: app/templates/browse.html:404
 msgid "Title Z–A"
 msgstr "Titel Z–A"
 
-#: app/templates/browse.html:372
+#: app/templates/browse.html:407
 msgid "Year (Newest)"
 msgstr "Jahr (neueste)"
 
-#: app/templates/browse.html:373
+#: app/templates/browse.html:408
 msgid "Year (Oldest)"
 msgstr "Jahr (älteste)"
 
-#: app/templates/browse.html:374
+#: app/templates/browse.html:409
 msgid "Your Rating"
 msgstr ""
 
-#: app/templates/browse.html:389
+#: app/templates/browse.html:424
 msgid "Search all my libraries"
 msgstr ""
 
-#: app/templates/browse.html:401
+#: app/templates/browse.html:436
 msgid "Clear all"
 msgstr "Alles zurücksetzen"
 
-#: app/templates/browse.html:438
+#: app/templates/browse.html:482
 msgid "Apply filters"
 msgstr ""
 
-#: app/templates/browse.html:446
+#: app/templates/browse.html:498
 #, python-format
 msgid "Showing the first %(shown)s of %(total)s items. Use the filters above to narrow the list; loading more items needs JavaScript."
 msgstr ""
@@ -5626,6 +5653,7 @@ msgstr "Ähnlichen Eintrag hinzufügen"
 
 #: app/templates/fragments/journal_timeline.html:116
 #: app/templates/fragments/read_delete_button.html:13
+#: app/templates/fragments/saved_searches.html:75
 #: app/templates/fragments/settings/libraries.html:21
 #: app/templates/fragments/settings/tags.html:24
 #: app/templates/fragments/settings/users.html:38
@@ -7227,7 +7255,7 @@ msgstr "Neu laden, um sie zu sehen"
 msgid "Any number of players"
 msgstr "Beliebig viele Spieler"
 
-#: app/templates/fragments/board_game_filters.html:25
+#: app/templates/fragments/board_game_filters.html:26
 msgid "Any play time"
 msgstr "Beliebige Spieldauer"
 
@@ -8295,6 +8323,77 @@ msgstr "Verknüpfen"
 msgid "All RomM platforms"
 msgstr ""
 
+#: app/templates/fragments/saved_searches.html:29
+msgid "Enter a name."
+msgstr ""
+
+#: app/templates/fragments/saved_searches.html:30
+msgid "Use 60 characters or fewer."
+msgstr ""
+
+#: app/templates/fragments/saved_searches.html:31
+msgid "Choose a filter or a sort order first."
+msgstr ""
+
+#: app/templates/fragments/saved_searches.html:32
+msgid "This search is too long to save."
+msgstr ""
+
+#: app/templates/fragments/saved_searches.html:34
+msgid "You already have a saved search with that name."
+msgstr ""
+
+#: app/templates/fragments/saved_searches.html:35
+msgid "You have 50 saved searches here. Delete one first."
+msgstr ""
+
+#: app/templates/fragments/saved_searches.html:36
+msgid "That saved search no longer exists."
+msgstr ""
+
+#: app/templates/fragments/saved_searches.html:42
+msgid "The active library has changed. Reload Browse to manage its saved searches."
+msgstr ""
+
+#: app/templates/fragments/saved_searches.html:44
+msgid "Reload Browse"
+msgstr ""
+
+#: app/templates/fragments/saved_searches.html:56
+#: app/templates/fragments/saved_searches.html:67
+#, python-format
+msgid "Rename %(name)s"
+msgstr ""
+
+#: app/templates/fragments/saved_searches.html:56
+#: app/templates/fragments/saved_searches.html:68
+#: app/templates/fragments/sharing_name.html:10
+msgid "Rename"
+msgstr ""
+
+#: app/templates/fragments/saved_searches.html:64
+#, python-format
+msgid "New name for %(name)s"
+msgstr ""
+
+#: app/templates/fragments/saved_searches.html:73
+#, python-format
+msgid "Delete the saved search %(name)s?"
+msgstr ""
+
+#: app/templates/fragments/saved_searches.html:74
+#, python-format
+msgid "Delete %(name)s"
+msgstr ""
+
+#: app/templates/fragments/saved_searches.html:80
+msgid "No saved searches yet."
+msgstr ""
+
+#: app/templates/fragments/saved_searches.html:87
+msgid "Save the current filters as"
+msgstr ""
+
 #: app/templates/fragments/scan_result.html:6
 msgid "Which book is this?"
 msgstr "Welches Buch ist das?"
@@ -8768,10 +8867,6 @@ msgstr ""
 #: app/templates/fragments/sharing_members.html:58
 #, python-format
 msgid "Remove %(name)s from this library?"
-msgstr ""
-
-#: app/templates/fragments/sharing_name.html:10
-msgid "Rename"
 msgstr ""
 
 #: app/templates/fragments/sharing_name.html:13

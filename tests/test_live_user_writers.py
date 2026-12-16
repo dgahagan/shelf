@@ -329,6 +329,33 @@ def test_a_csv_import_by_a_deleted_owner_answers_401_and_imports_no_row(
     assert _gone(owner)
 
 
+def test_a_saved_search_by_a_deleted_reader_answers_401_and_writes_nothing(
+        client, admin_user, viewer_user, ghost_user):
+    signed_in(client, viewer_user)
+    ghost_user(viewer_user)
+    resp = client.post("/api/saved-searches", data={
+        "household_id": "1", "name": "Moon", "q": "moon", "sort": "newest"})
+    _assert_expired_api(resp)
+    assert _count("saved_searches") == 0
+    assert _gone(viewer_user)
+
+
+def test_a_saved_search_rename_by_a_deleted_reader_answers_401(
+        client, admin_user, viewer_user, ghost_user):
+    with _seed(None) as db:
+        search = db.execute(
+            "INSERT INTO saved_searches (household_id, user_id, name, query) "
+            "VALUES (1, ?, 'Moon', 'q=moon&sort=newest') RETURNING id",
+            (viewer_user["id"],)).fetchone()[0]
+    signed_in(client, viewer_user)
+    ghost_user(viewer_user)
+    _assert_expired_api(client.post(
+        f"/api/saved-searches/{search}/rename", data={"household_id": "1", "name": "Sun"}))
+    # The row goes with its reader (the foreign key), so the 401 is the pin.
+    assert _count("saved_searches") == 0
+    assert _gone(viewer_user)
+
+
 # --- archive imports (codex-B1) -----------------------------------------------
 
 @pytest.mark.parametrize("staged", [False, True], ids=["direct", "staged"])

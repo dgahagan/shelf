@@ -849,6 +849,7 @@ TENANT_VIEWS: dict[str, str] = {
     "user_reads": "user_reads_live",
     "reading_entries": "reading_entries_live",
     "user_up_next": "user_up_next_live",
+    "saved_searches": "saved_searches_live",
 }
 
 #: Tables that carry `household_id`: rules 2 and 3 apply to them.
@@ -869,6 +870,7 @@ DIRECT_TABLES: frozenset[str] = frozenset(
         "household_invites",
         "borrow_requests",
         "wishlist_claims",
+        "saved_searches",
     }
 )
 
@@ -1053,6 +1055,13 @@ TENANT_READ_ALLOWLIST: dict[str, dict[str, dict[str, int]]] = {
             # "held or not".
             # [class 2: predicts a per-item UNIQUE; names no other household's row]
             "SELECT claimed_by FROM wishlist_claims WHERE item_id = ?": 1,
+        },
+    },
+    "saved_searches": {
+        "app/database.py": {
+            # get_db — the saved_searches_live view definition itself.
+            # [class 3: seam definition, boot or migration step over every household]
+            "SELECT s.* FROM saved_searches s": 1,
         },
     },
     # `authors` rows are global: the view shows one only where this

@@ -22,6 +22,7 @@ function browsePage() {
         // gate the wrong behaviour on the wrong flag.
         visibleCols: {},
         columnsOpen: false,
+        savedOpen: false,
         filtersOpen: false,
         // Bound (x-model) to BOTH the mobile and desktop search inputs, which
         // share name="q". Keeping them in lockstep is what stops hx-include
@@ -63,7 +64,11 @@ function browsePage() {
             // it and the querystring never reaches sessionStorage — which
             // would silently defeat restoreFilters(). afterSwap fires on the
             // same elements, the same number of times, but synchronously.
-            document.body.addEventListener('htmx:afterSwap', () => {
+            document.body.addEventListener('htmx:afterSwap', (event) => {
+                // The Saved searches panel changes no filter. updateUrl() would
+                // drop an explicit sort=newest from the address, and a reload
+                // would then apply this device's last sort instead.
+                if (event.detail.target && event.detail.target.id === 'saved-searches') return;
                 // htmx does not re-process the filter selects swapped in via
                 // hx-swap-oob — their change triggers die with the replaced
                 // node, so every dropdown change after the first would
@@ -145,6 +150,14 @@ function browsePage() {
         },
 
         handleKey(e) {
+            // First, so it also works from the panel's text fields, and so one
+            // press never closes the panel and leaves Select mode too.
+            if (e.key === 'Escape' && this.savedOpen) {
+                this.savedOpen = false;
+                this.$refs.savedButton.focus();
+                e.preventDefault();
+                return;
+            }
             var tag = document.activeElement.tagName;
             if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
                 // Escape blurs the focused input
@@ -331,6 +344,12 @@ function browsePage() {
                       {target: '#item-grid', swap: 'innerHTML'});
         },
 
+        // The library this page was drawn for (empty when the server named none).
+        libraryId() {
+            var root = document.querySelector('[x-data="browsePage"]');
+            return (root && root.dataset.household) || '';
+        },
+
         // Issue #8: filters lived only in DOM controls + history.replaceState,
         // so leaving Browse and coming back via a bare href="/browse" showed
         // stale control values with nothing re-applying them. updateUrl()
@@ -340,13 +359,49 @@ function browsePage() {
             if (window.location.search) return false;
             var stored = sessionStorage.getItem('shelf-browse-qs');
             if (!stored) return false;
+            // The stored set belongs to the library it was made in. After a
+            // switch, its ids (a location, an author) name nothing here.
+            var library = this.libraryId();
+            var storedLibrary = sessionStorage.getItem('shelf-browse-lib');
+            if (storedLibrary !== null && storedLibrary !== library) {
+                sessionStorage.removeItem('shelf-browse-qs');
+                sessionStorage.removeItem('shelf-browse-lib');
+                return false;
+            }
             var params = new URLSearchParams(stored);
-            // #117b: the author chip's name comes from the server, which a
-            // fragment replay never asks for — the chip would show an id. So
-            // an author filter restores as a full page load instead.
+            // The server refuses a type key it does not know with a plain 422
+            // page, so a replay of one would lead there on every visit. Drop
+            // the multi-type list as a unit when this page cannot select it.
+            var multi = document.querySelector('select[name="media_types_filter"]');
+            if (params.get('media_types_filter')) {
+                var keys = params.get('media_types_filter').split(',');
+                var known = multi && keys.every(function(key) {
+                    return Array.prototype.some.call(multi.options, function(o) { return o.value === key; });
+                });
+                if (!known) params.delete('media_types_filter');
+            }
+            // Decide on navigation before touching a control. A value with no
+            // control, or no option in it, loads as a full page: the server
+            // then keeps the filter visible (a stale one gets its own option),
+            // where a fragment replay would show the whole library with no
+            // chip. #117b: the author chip's name also comes from the server.
             var author = document.querySelector('[name="author_filter"]');
-            if (params.get('author_filter') && author && !author.dataset.label) {
-                window.location.replace(shelfUrl('/browse?' + stored));
+            var needsPage = !!(params.get('author_filter') && author && !author.dataset.label);
+            this.urlFilterNames().forEach(function(name) {
+                var val = params.get(name);
+                if (needsPage || val === null || val === '' || name === 'q') return;
+                var el = document.querySelector('[name="' + name + '"]');
+                if (!el) { needsPage = true; return; }
+                if (el.tagName === 'SELECT') {
+                    var choices = el.multiple ? val.split(',') : [val];
+                    needsPage = !choices.every(function(choice) {
+                        return Array.prototype.some.call(el.options, function(o) { return o.value === choice; });
+                    });
+                }
+            });
+            if (needsPage) {
+                // Cannot loop: restoreFilters returns at once on a URL with a query.
+                window.location.replace(shelfUrl('/browse?' + params.toString()));
                 return true;
             }
             var applied = new URLSearchParams();
@@ -364,17 +419,6 @@ function browsePage() {
                     applied.set('q', val);
                     any = true;
                     return;
-                }
-                var el = document.querySelector('[name="' + name + '"]');
-                if (!el) return;
-                // Skip stale values whose option no longer exists (deleted tag,
-                // removed location) — otherwise the select silently blanks.
-                if (el.tagName === 'SELECT') {
-                    var choices = el.multiple ? val.split(',') : [val];
-                    var match = choices.every(function(choice) {
-                        return Array.prototype.some.call(el.options, function(o) { return o.value === choice; });
-                    });
-                    if (!match) return;
                 }
                 self.setControlValue(name, val);
                 applied.set(name, val);
@@ -411,6 +455,9 @@ function browsePage() {
                 var el = document.querySelector('[name="' + def.name + '"]');
                 if (!el || !self.controlValue(el) || self.controlValue(el) === (def.default || '')) return;
                 var label;
+                var gone = el.tagName === 'SELECT'
+                    ? Array.from(el.selectedOptions).some(function(opt) { return opt.hasAttribute('data-gone'); })
+                    : el.hasAttribute('data-gone');
                 if (el.tagName === 'SELECT') {
                     label = Array.from(el.selectedOptions).map(function(opt) {
                         return opt.text.replace(/ \(\d+\)$/, '');
@@ -426,9 +473,9 @@ function browsePage() {
                         var creator = document.getElementById('sort-option-author');
                         if (creator && creator.text) prefix = creator.text;
                     }
-                    label = prefix ? prefix + ': ' + shown : shown;
+                    label = prefix && !gone ? prefix + ': ' + shown : shown;
                 }
-                if (def.prefix && el.tagName === 'SELECT') label = def.prefix + ': ' + label;
+                if (def.prefix && el.tagName === 'SELECT' && !gone) label = def.prefix + ': ' + label;
                 pills.push({name: def.name, label: label});
             });
             this.filterPills = pills;
@@ -450,8 +497,14 @@ function browsePage() {
             history.replaceState(null, '', url);
             // Session-scoped so filters survive a trip to /series and back,
             // but not a new browser session. restoreFilters() replays this.
-            if (qs) sessionStorage.setItem('shelf-browse-qs', qs);
-            else sessionStorage.removeItem('shelf-browse-qs');
+            // The library goes with it: its ids mean nothing in another one.
+            if (qs) {
+                sessionStorage.setItem('shelf-browse-qs', qs);
+                sessionStorage.setItem('shelf-browse-lib', this.libraryId());
+            } else {
+                sessionStorage.removeItem('shelf-browse-qs');
+                sessionStorage.removeItem('shelf-browse-lib');
+            }
         },
 
         clearFilter(name) {
@@ -461,6 +514,7 @@ function browsePage() {
             if (el) {
                 this.setControlValue(name, def ? def.clearTo : '');
                 if (el.dataset.label) el.dataset.label = '';
+                el.removeAttribute('data-gone');
                 // A hidden input ignores keyup, so it listens for change like
                 // a select does; text inputs keep their keyup trigger.
                 var isChange = el.tagName === 'SELECT' || el.type === 'hidden';
@@ -479,8 +533,12 @@ function browsePage() {
                 self.setControlValue(def.name, def.clearTo);
             });
             var author = document.querySelector('[name="author_filter"]');
-            if (author) author.dataset.label = '';
+            if (author) {
+                author.dataset.label = '';
+                author.removeAttribute('data-gone');
+            }
             sessionStorage.removeItem('shelf-browse-qs');
+            sessionStorage.removeItem('shelf-browse-lib');
             var trigger = document.querySelector('[name="media_type_filter"]') || document.querySelector('[name="q"]');
             if (trigger) htmx.trigger(trigger, 'change');
         },

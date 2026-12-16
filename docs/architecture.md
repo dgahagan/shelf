@@ -666,7 +666,7 @@ because Trash is restorable and `items_live` hides it). The last three answer
 
 - **What is swept is read from the live schema** (`membership.tenant_tables`):
   every table with a `household_id` column and no foreign key from it, less
-  `_NOT_SWEPT`. Twelve tables today. A tenant table added later is swept with
+  `_NOT_SWEPT`. Thirteen tables today. A tenant table added later is swept with
   no edit to the function, for the same reason `insert_item` validates against
   the live `items` table. Each `DELETE` carries the scope predicate. The table
   name is computed, so `make check-deleted` cannot see these statements; the
@@ -733,7 +733,7 @@ unscoped connection reads nothing.**
   steps (migrations, `author_index.rebuild_all`) cover every household on
   purpose.
 - **The views.** `items_live` and `copies_live` add the household to their
-  existing trash predicate. Every other tenant table but one has a view that
+  existing trash predicate. Every other tenant table but two has a view that
   filters on household only, never on `deleted_at`: `locations_live`,
   `tags_live`, `borrowers_live`, `series_meta_live`, `share_links_live`,
   `release_watches_live`, `audit_sessions_live`, `valuation_history_live`,
@@ -743,19 +743,23 @@ unscoped connection reads nothing.**
   `authors_live` (global rows, visible where one of this household's items
   uses them). `items_live`, `copies_live`, `checkouts_live` and `authors_live`
   also take the item visibility predicate (see *Item visibility* below).
-  One view has a predicate of its own: `wishlist_claims_live` adds to the
+  The two exceptions have a predicate of their own. `wishlist_claims_live` adds to the
   household filter that the user in scope is a viewer of that household with
   `can_see_wishlist = 1`. Owners and members read it empty. It is built in
   `get_db()` beside `copies_live`, not from `_DIRECT_TENANT_TABLES`: each stock
   view is `CREATE TEMP VIEW IF NOT EXISTS`, so a stock view made first would
-  win. See *The claim-secrecy invariant* below.
+  win. See *The claim-secrecy invariant* below. `saved_searches_live` adds that
+  the row's `user_id` is the user in scope, and is built there for the same
+  reason: the stock view would show every member's searches to the whole
+  library.
   Three views are personal as well as scoped, and inherit their household
   through the item: `user_reads_live` holds the scope user's own reads of
   untrashed items this connection may see, `reading_entries_live` joins
   it, so a journal entry shows exactly when its read does, and
   `user_up_next_live` holds the scope user's Up Next queue under the same
-  predicates as `user_reads_live` (see *Personal state* below). With no user
-  in scope all three are empty.
+  predicates as `user_reads_live` (see *Personal state* below). A fourth
+  personal view, `saved_searches_live`, names its household itself, because a
+  saved search has no item. With no user in scope all four are empty.
 - **Writes.** `insert_item` stamps the connection's household (no caller
   can pass one), and an `INSERT` into any other direct table names
   `household_id`. Every `UPDATE` and `DELETE` on a direct table carries the
@@ -1365,7 +1369,11 @@ item column of its own; read through `reading_entries_live` — see
 *Households → Personal state*), `user_up_next` (one user's ordered Up Next
 queue: `position` and `created_at`, keyed `(user_id, item_id)`, both `ON DELETE
 CASCADE`; read through `user_up_next_live` — see *Households → Personal
-state*), `user_item_state` (one user's `reading_status`, `date_started`,
+state*), `saved_searches` (one user's named Browse queries in one library: a
+direct tenant table with `household_id`, `user_id` `ON DELETE CASCADE`, `name`,
+`query` and `created_at`, `UNIQUE (user_id, household_id, name)` with names
+compared without case; read only through `saved_searches_live` — see
+*Frontend*), `user_item_state` (one user's `reading_status`, `date_started`,
 `date_finished`, `hardcover_user_book_id` and `rating` for one item, keyed
 `(user_id, item_id)`, both `ON DELETE CASCADE`; the same five columns on
 `items` are frozen pre-upgrade copies, `rating` always NULL there — see *Households → Personal state*),
@@ -1593,8 +1601,9 @@ before its first write, and the preview names the platform; `skip` and
 The archive's library keys are a closed list (`_LIBRARY_KEYS`, plus
 `game_platforms`), so a table it does not name is not carried: `item_links`,
 `duplicate_dismissals`, the audit tables, the music release tables, the
-periodical tables and `borrow_requests` travel only in a database backup
-(`GOTCHAS.md` G147).
+periodical tables, `borrow_requests` and `saved_searches` travel only in a
+database backup (`GOTCHAS.md` G147). A saved search could not be copied as it
+is: its query names locations and authors by this server's ids.
 The manifest's optional `library` key, the exporting library's name, ships
 without a bump because it changes no import's meaning. It is
 display-only (`archive_reader.library_label`, trimmed and capped at 100
@@ -3477,6 +3486,39 @@ range-checked as well as exception-guarded, an id too large for SQLite's signed
 64-bit INTEGER is caught here rather than surfacing from the driver two layers
 out, where a Python int's arbitrary precision means the cast itself succeeds.
 
+A third invariant completes it: **an active filter always keeps its control and
+its value**, on the page and in the swap. Every later request is built from the
+controls, so a filter whose control is missing, or whose `<select>` has no
+option for the value, would drop out at the next change and widen the list
+without a word. So a select that depends on the library (Tag, Language) or on a
+feature (Lent out) also renders while its filter is active, and a value with no
+option gets a selected one of its own. A location or author that is gone
+carries `data-gone`, and its chip then shows the sentence without the filter's
+prefix. `browse_counts.filter_counts` compares Location and Players the way the
+SQL does, as integers, and the page compares Tag without case. The session
+replay in `browse.js` (`restoreFilters`) follows the same rule: a stored value
+this page has no control or option for is loaded as a full page, so the server
+draws it. The one exception is a type key in `media_types_filter` that the page
+does not list: the server refuses an unknown key with a `422`, so the replay
+drops that whole list. The stored set carries the library it was made in, and a
+page drawn for another library discards it.
+
+**A saved search is one stored querystring** (`saved_searches.query`). The Save
+form sends the live filter controls through `filter_includes(riders=False)`, and
+the server reads them with the registry and writes
+`browse_filters.querystring(values)`, so nothing the client invents is stored.
+Opening one is a plain link, `/browse?<query>`, and no result is stored.
+**`sort` is always written, the default included**: `restoreSort()` applies the
+device's last sort to an address that names none. `app/services/saved_searches.py`
+is the only reader and writer of the table (`tests/test_item_write.py` pins the
+writer) and holds the limits: 60 characters for a name, 50 searches per user and
+library, 2,000 characters for a query. The routes
+(`app/routers/saved_searches.py`, viewer) take `BEGIN IMMEDIATE`, re-check the
+user, then compare the library the panel was drawn for with the active one. A
+mismatch writes nothing and answers with a reload link and no form. A search
+that is missing, deleted, another user's or another library's gets one answer.
+Every refusal is a `200` that renders the panel, because htmx swaps no 4xx.
+
 **Multiple media types** use the separate registry entry `media_types_filter`.
 It accepts at most 512 characters of distinct canonical CSV IDs, in configured
 order, ORs those IDs with bound SQL parameters, then ANDs every other filter.
@@ -4319,7 +4361,7 @@ decline (cancel answers 404 instead: the requests cascade with the user),
 a user is in scope, API tokens, the Account page's saves, reading status, the
 personal-state funnel (`item_write._personal_user`, which also covers
 `fill_personal_if_unset`), CSV import (checked once at the top of the import
-connection), gift claims, the Up Next queue, and the Hardcover binding (`hardcover.bind_account`,
+connection), gift claims, the Up Next queue, saved searches, and the Hardcover binding (`hardcover.bind_account`,
 `hardcover.ids_still_bound`).
 **A stream cannot answer 401 once its `200` is sent.** The Hardcover import
 and export streams (`routers/hardcover.py`) therefore catch `UserGone`
