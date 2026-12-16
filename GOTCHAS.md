@@ -8766,6 +8766,36 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
 - **Status:** documented. Lint candidate.
 
 
+## G245 — When you change the installed app's manifest
+
+- **Rule:** never change the served `id` (`web_manifest` in `app/main.py`:
+  `<base path>/store`), and never move the manifest's address. Change
+  `start_url` in the file; the `id` stays what it was.
+- **Why:** an app installed before the manifest had an `id` is known by its old
+  `start_url`. Any other `id` makes the browser treat Shelf as a second app, and
+  with no `id` Chrome refuses a changed `start_url`. An `id` resolves against the
+  **origin** of `start_url`, not against the manifest, so it cannot be a fixed
+  string in the file under `SHELF_BASE_PATH`.
+- **A new top-level path has a second cost:** an install whose
+  `SHELF_BASE_PATH` equals it gets that path's redirects unprefixed
+  (`rewrite_location`). Add it to the list in `docs/configuration.md`.
+- **Evidence:** `6d2a2eb3`, 2026-12-16 (#297; MDN's `id` page and web.dev's
+  manifest-updates page, read that day; plan review codex-R1).
+- **Verify:** `python -m pytest tests/test_store.py -q -k manifest`
+- **Status:** documented; the `id` is pinned at the root and under a sub-path.
+
+## G246 — When a browser test holds a routed request
+
+- **Rule:** while a `page.route` handler holds a request, wait with
+  `page.wait_for_timeout`, never `time.sleep`.
+- **Why:** the sync Playwright API runs route handlers only while a Playwright
+  call is in progress. A plain sleep in the polling loop blocks the handler, so
+  the request never arrives and the test times out on a correct page.
+- **Evidence:** `cf719362`, 2026-12-16 (`tests/e2e/test_start_page.py::_poll`).
+- **Verify:** `grep -n "time.sleep" tests/e2e/*.py` — no hit beside a `page.route`.
+- **Status:** documented.
+
+
 ## G209 — When a plan enumerates the writers of a column that names a user
 
 - **Rule:** grep for the scope user as well as for the column. A census of

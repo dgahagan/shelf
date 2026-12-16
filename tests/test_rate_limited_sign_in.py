@@ -89,16 +89,20 @@ def full(client, limiter, monkeypatch):
     return client
 
 
-def test_login_with_correct_credentials_gets_the_form_and_the_wait(full, admin_user, monkeypatch):
+@pytest.mark.parametrize("extra, kept", [({}, 0), ({"next": "start"}, 1)], ids=["plain", "start"])
+def test_login_with_correct_credentials_gets_the_form_and_the_wait(
+        full, admin_user, monkeypatch, extra, kept):
     monkeypatch.setattr("app.routers.auth_routes.verify_password", _raise)
     full.cookies.clear()
-    resp = full.post("/login", data={"username": "admin", "password": "password123"},
+    resp = full.post("/login", data={"username": "admin", "password": "password123", **extra},
                      follow_redirects=False)
     # No cookie first: the consequence (G31).
     assert _cookies(resp) == []
     wait = _assert_waits(resp)
     assert 'name="password"' in resp.text
     assert f"{EN_ERROR} {wait} s" in resp.text
+    # A launch of the installed app keeps its way to /start.
+    assert resp.text.count('<input type="hidden" name="next" value="start">') == kept
 
 
 def test_login_error_follows_accept_language(full, admin_user, monkeypatch):

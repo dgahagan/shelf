@@ -47,6 +47,23 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.132.0
+
+**You can choose the page the installed app opens on.** It still opens Store
+unless you pick another page on your Account page. An app that is already
+installed may need time, or a reinstall, before it follows your choice. See
+[Installing it as an app](user-guide/wishlist-and-store-mode.md#installing-it-as-an-app).
+
+Two things change even if you choose nothing, once the app has picked up the
+change:
+
+- If you are signed out when you open the app, you go to Store after you sign
+  in, not to Home.
+- If Store Mode is turned off, the app opens Home, not a page that says the
+  feature is off.
+
+**Nothing is migrated.**
+
 ### After upgrading to 0.127.0
 
 **A book's language comes from a longer list.** The language on the item

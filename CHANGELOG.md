@@ -6,6 +6,41 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.132.0] - 2026-12-16
+
+The installed app always opened Store Mode. If you use it at home to look
+things up, add books or change a status, every launch started on the wrong page.
+Now you choose where it opens. Requested by
+[@notAnElephant](https://github.com/notAnElephant) in
+[#297](https://github.com/dgahagan/shelf/issues/297).
+
+### Added
+
+- **Choose the page the installed app opens on.** Your Account page has a new
+  setting, **Installed app opens on**: Store, Home, Browse or Scan. It belongs to
+  your account, so two people who share a tablet each get their own page. Store
+  stays the default, so nothing moves unless you change it. If your page is not
+  open to you in the library you are looking at, the app opens Store, and your
+  choice is kept.
+- **With no connection the app still opens Store,** whatever you chose, because
+  Store is the only page that works offline. It is also the only page that
+  refreshes the offline list and sends queued scans. If you choose another page,
+  open Store now and then while online.
+
+**If the app is already installed,** it opens Store until the browser picks up
+the change. Chrome on a computer should do that by itself within about a day,
+after you close the app. On a phone, if it still opens Store after that, open
+Store online once so queued scans are sent, then remove the app from the Home
+Screen and add it again.
+
+### Changed
+
+- **Opening the installed app while signed out** now takes you to your chosen
+  page after you sign in. It used to end on Home. With no choice made, that page
+  is Store.
+- **With Store Mode turned off,** the installed app opens Home. It used to open
+  a page that said the feature was off.
+
 ## [0.131.3] - 2026-12-16
 
 Six small leaks, closed. None of them let a stranger in, but each left
@@ -8885,6 +8920,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.132.0]: https://github.com/dgahagan/shelf/releases/tag/v0.132.0
 [0.131.3]: https://github.com/dgahagan/shelf/releases/tag/v0.131.3
 [0.131.2]: https://github.com/dgahagan/shelf/releases/tag/v0.131.2
 [0.131.1]: https://github.com/dgahagan/shelf/releases/tag/v0.131.1

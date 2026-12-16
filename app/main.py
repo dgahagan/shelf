@@ -54,7 +54,7 @@ from app import browse_columns, browse_filters, household, i18n
 from app import config as app_config
 from app.base_path import BasePathHeadersMiddleware
 from app.body_limit import BodyLimitMiddleware
-from app import proxy_trust
+from app import proxy_trust, start_page
 from app.proxy_trust import PeerCapture
 from app.routers.auth_routes import _log_name
 from app.config import (
@@ -434,12 +434,15 @@ class AuthMiddleware(BaseHTTPMiddleware):
         # (skip for POST /login, POST /setup to avoid blocking form submissions).
         # A cross-site page navigation arrives without the Strict cookie, so it
         # is re-requested once same-origin first — /login included, where a
-        # live session then goes on to /.
+        # live session then goes on to / (or to /start, with next=start).
         if not user and (path not in _SKIP_AUTH_PATHS or path == "/login"):
             if get_user_count() > 0:
                 bounce = _cross_site_bounce(request)
                 if bounce:
                     return bounce
+                if path == start_page.PATH:
+                    # A constant, never the request's own path (G138).
+                    return RedirectResponse(url="/login?next=start", status_code=303)
                 if path != "/login":
                     return RedirectResponse(url="/login", status_code=303)
 
@@ -1567,6 +1570,28 @@ class CacheControlStaticFiles(StaticFiles):
 
 
 static_dir = Path(__file__).parent.parent / "static"
+
+
+# Above both mounts, which would otherwise answer this path first (G119).
+@app.get("/static/manifest.webmanifest")
+async def web_manifest():
+    """The manifest file plus its `id`, the identity of every installed app.
+
+    Never change the `id`. Apps installed before it existed are known by their
+    old start_url, `<base path>/store`, so any other value makes the browser
+    treat Shelf as a different app. It is not in the file because it resolves
+    against the origin, not the manifest's address: a fixed "/store" is wrong
+    under a sub-path.
+    """
+    manifest = json.loads((static_dir / "manifest.webmanifest").read_text(encoding="utf-8"))
+    manifest["id"] = f"{app_config.BASE_PATH}/store"
+    return JSONResponse(
+        manifest,
+        media_type="application/manifest+json",
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
 # The service worker answers the /static/... paths in its PRECACHE from its own
 # cache, so right after an upgrade it hands out the previous release's files.
 # /static/live is the same directory at an address no worker lists: every page

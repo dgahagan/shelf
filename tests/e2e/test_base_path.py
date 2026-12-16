@@ -14,8 +14,9 @@ from tests.e2e.conftest import (
     assert_page_clean, assert_page_quiet, attach_page_guard, insert_item, insert_read,
 )
 from tests.e2e.test_sign_out import (
-    assert_device_cleared, cached, leave_more_on_the_device, open_store,
+    _cuttable, assert_device_cleared, cached, leave_more_on_the_device, open_store,
 )
+from tests.e2e.test_start_page import choose, forget_choice
 
 pytestmark = pytest.mark.e2e
 
@@ -339,6 +340,32 @@ def test_sign_out_clears_only_its_own_store_page(server, browser):
     assert_page_clean(pg)
     assert_page_quiet(pg)
     ctx.close()
+
+
+def test_the_installed_app_launch_stays_under_the_prefix_offline(server, browser):
+    insert_item(server["data_dir"], title="Launch Under A Prefix", isbn="9789070000110")  # G156
+    try:
+        with _cuttable(server) as (hop, cut):
+            # The hop answers at its own root: the prefix goes on after it.
+            at = {**hop, "url": hop["url"] + PREFIX}
+            ctx = browser.new_context()
+            pg = _login(ctx, at)
+            choose(pg, at["url"], "browse")
+            open_store(pg, at["url"])
+
+            pg.goto(f"{at['url']}/start")
+            pg.wait_for_url(f"{at['url']}/browse")
+            assert_page_clean(pg)
+            assert_page_quiet(pg)  # before the cut, which logs expected errors
+
+            cut()
+            ctx.set_offline(True)
+            pg.goto(f"{at['url']}/start")
+            pg.wait_for_url(f"{at['url']}/store")
+            expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+            ctx.close()
+    finally:
+        forget_choice(server["data_dir"])
 
 
 def test_wrapup_fonts_and_komga_action(server, browser):

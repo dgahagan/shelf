@@ -1,5 +1,6 @@
 """Tests for the PWA store mode (routers/store.py)."""
 import importlib.util
+import json
 import re
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
@@ -11,6 +12,7 @@ from tests.test_intake import _install_lock_probe
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SW_PATH = REPO_ROOT / "static" / "sw.js"
+MANIFEST_PATH = REPO_ROOT / "static" / "manifest.webmanifest"
 
 # The digest logic lives in the script that stamps SW_VERSION, so the test and
 # the generator cannot disagree about what the version should be. Loaded the
@@ -46,16 +48,36 @@ class TestStorePage:
         assert "javascript" in resp.headers["content-type"]
         assert "shelf-store" in resp.text  # cache name marker
 
-    def test_manifest_served(self, admin_client):
-        resp = admin_client.get("/static/manifest.webmanifest")
+    @pytest.mark.parametrize("who", ["client", "admin_client"])
+    def test_manifest_served(self, request, admin_user, who):
+        """Signed out too: the browser fetches it without credentials."""
+        resp = request.getfixturevalue(who).get(
+            "/static/manifest.webmanifest", follow_redirects=False)
         assert resp.status_code == 200
         # Relative to the manifest's own URL, so it is right at any sub-path (#165).
         data = resp.json()
-        assert data["start_url"] == "../store"
+        assert data["start_url"] == "../start"
         assert data["scope"] == "../"
         assert [i["src"] for i in data["icons"]] == [
             "icons/icon-192.png", "icons/icon-512.png", "icons/icon-512.png",
         ]
+
+    def test_manifest_id_is_the_old_start_url(self, client, admin_user):
+        """Installs from before the `id` are known by their old start_url."""
+        on_disk = json.loads(MANIFEST_PATH.read_text())
+        assert "id" not in on_disk
+        served = client.get("/static/manifest.webmanifest").json()
+        assert served == {**on_disk, "id": "/store"}
+
+    def test_manifest_id_carries_the_base_path(self, client, admin_user, with_base_path):
+        on_disk = json.loads(MANIFEST_PATH.read_text())
+        served = client.get("/static/manifest.webmanifest").json()
+        assert served == {**on_disk, "id": "/ingress/test/store"}
+
+    def test_manifest_headers(self, client, admin_user):
+        resp = client.get("/static/manifest.webmanifest")
+        assert resp.headers["content-type"] == "application/manifest+json"
+        assert resp.headers["cache-control"] == "no-cache"
 
     def test_sw_resolves_urls_against_its_scope(self, client, admin_user):
         """No quoted root path outside PRECACHE (the stamp input); purge only our caches."""

@@ -90,7 +90,7 @@ Things to know:
   made in. Signing out of one instance also removes the other's offline data
   from that browser. Queued scans stay.
 - **Do not pick a prefix that is also one of Shelf's own paths** (`/item`,
-  `/browse`, `/settings` …). Shelf leaves a redirect alone when it already
+  `/browse`, `/settings`, `/start` …). Shelf leaves a redirect alone when it already
   starts with the prefix, so such a value would break redirects into that area.
 - **`/api/v1` clients** behind the same proxy add the prefix to their own
   request paths.
@@ -292,8 +292,9 @@ pause.
 ## Account settings
 
 Every user (any role) has an **Account page** — account menu → **Account** —
-not part of Settings. On it they change their own display name, language and
-password, and manage their own API tokens. Two settings there are personal
+not part of Settings. On it they change their own display name, language,
+password and the page the installed app opens on, and manage their own API
+tokens. Two settings there are personal
 credentials, stored encrypted and shown write-only, like the keys in
 Settings:
 

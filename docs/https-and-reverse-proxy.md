@@ -378,5 +378,6 @@ Store Mode registers a service worker, which browsers only allow on
 `localhost` or an HTTPS origin whose certificate they trust — never a plain
 `http://` LAN address. So for the offline bookstore workflow on a phone you
 need option 1 or 2 above. Once installed
-("Add to Home Screen" from the store page) it keeps working offline until
-you sign out. Open it online now and then to sync.
+("Add to Home Screen" from the store page) Store keeps working offline until
+you sign out. Open Store online now and then to sync: the app's other pages do
+not.

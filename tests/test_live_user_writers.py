@@ -261,7 +261,8 @@ def test_minting_an_api_token_as_a_deleted_viewer_answers_401_and_writes_nothing
     ("/api/account/hardcover", {"hardcover_token": "hc-personal-secret-0123456789"}),
     ("/api/account/notify", {"notify_url": "https://ntfy.example/personal-topic-0123",
                              "notify_format": "ntfy"}),
-], ids=["hardcover", "notify"])
+    ("/api/account/start-page", {"start_page": "browse"}),
+], ids=["hardcover", "notify", "start-page"])
 def test_saving_account_settings_as_a_deleted_user_answers_401_and_writes_nothing(
         client, admin_user, ghost_user, path, data):
     # An owner: only an owner or member may set a notify URL.

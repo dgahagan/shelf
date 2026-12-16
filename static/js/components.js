@@ -74,12 +74,14 @@ document.addEventListener('alpine:init', function () {
             displayName: '',
             language: '',
             savedLanguage: '',
+            startPage: '', savedStartPage: '', startSaving: false,
             nameResult: false, nameSaving: false,
             current: '', newPw: '', confirm: '',
             pwResult: false, pwSaving: false,
             init() {
                 this.displayName = this.$el.dataset.displayName || '';
                 this.language = this.savedLanguage = this.$el.dataset.language || '';
+                this.startPage = this.savedStartPage = this.$el.dataset.startPage || '';
             },
             get mismatch() { return this.confirm && this.newPw !== this.confirm },
             get tooShort() { return this.newPw && this.newPw.length < 8 },
@@ -101,6 +103,40 @@ document.addEventListener('alpine:init', function () {
                 if (result.ok) { location.reload(); return; }
                 this.language = this.savedLanguage;
                 showToast(result.message || t('Could not change the language'), 'error');
+            },
+            // One request at a time; the running save loops until the select
+            // and the saved value agree, so the last pick wins (G39). A lost
+            // reply leaves the stored value unknown, so a pick made meanwhile
+            // is sent even when it equals the last saved one.
+            async saveStartPage() {
+                if (this.startSaving) return;
+                this.startSaving = true;
+                let resend = false;
+                try {
+                    while (resend || this.startPage !== this.savedStartPage) {
+                        resend = false;
+                        const sent = this.startPage;
+                        const form = new FormData();
+                        form.append('start_page', sent);
+                        let result;
+                        try {
+                            const r = await fetch(shelfUrl('/api/account/start-page'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: form });
+                            result = await r.json();
+                        } catch (e) {
+                            result = { ok: false, lost: true };
+                        }
+                        if (result.ok) {
+                            this.savedStartPage = sent;
+                            showToast(result.message, 'success');
+                        } else {
+                            if (this.startPage === sent) this.startPage = this.savedStartPage;
+                            else resend = !!result.lost;
+                            showToast(result.message || t('Could not save the start page'), 'error');
+                        }
+                    }
+                } finally {
+                    this.startSaving = false;
+                }
             },
             async savePw() {
                 this.pwSaving = true; this.pwResult = false;

@@ -739,7 +739,7 @@ msgstr "新卷雷达"
 msgid "Watch series for newly announced volumes and send a daily digest."
 msgstr "关注系列的新卷公告，每天发送汇总。"
 
-#: app/features.py:400 app/templates/account.html:92
+#: app/features.py:400 app/templates/account.html:106
 #: app/templates/fragments/settings/users.html:83
 msgid "API tokens"
 msgstr "API 令牌"
@@ -786,7 +786,7 @@ msgstr "仍要应用 %(profile)s 吗？"
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s 在此 Shelf 上已关闭。"
 
-#: app/main.py:1324 app/routers/cover_review.py:277
+#: app/main.py:1327 app/routers/cover_review.py:277
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/items.py:901
 #: app/routers/items.py:1267 app/routers/items.py:1389
@@ -897,56 +897,68 @@ msgstr "视觉识别服务"
 msgid "a Hardcover token"
 msgstr "Hardcover 令牌"
 
-#: app/nav.py:298
+#: app/nav.py:314
 msgid "Back to series"
 msgstr "返回系列"
 
-#: app/nav.py:299
+#: app/nav.py:315
 msgid "Back to stats"
 msgstr "返回统计"
 
-#: app/nav.py:301
+#: app/nav.py:317
 msgid "Back to collection"
 msgstr "返回藏品"
 
-#: app/routers/account.py:69
+#: app/start_page.py:19 app/templates/home.html:2 app/templates/home.html:28
+msgid "Home"
+msgstr "首页"
+
+#: app/routers/account.py:73
 msgid "Only an owner or member of a library can set a notification URL"
 msgstr "只有书库的所有者或成员才能设置通知 URL"
 
-#: app/routers/account.py:106 app/routers/account.py:142
+#: app/routers/account.py:113 app/routers/account.py:161
 msgid "Invalid token"
 msgstr "令牌无效"
 
-#: app/routers/account.py:110
+#: app/routers/account.py:117
 msgid "Hardcover token removed"
 msgstr "已移除 Hardcover 令牌"
 
-#: app/routers/account.py:116
+#: app/routers/account.py:123
 msgid "Hardcover token saved"
 msgstr "已保存 Hardcover 令牌"
 
-#: app/routers/account.py:118
+#: app/routers/account.py:125
 msgid "No change — your saved token is kept"
 msgstr "未更改——已保存的令牌保持不变"
 
-#: app/routers/account.py:140 app/routers/hardcover.py:55
+#: app/routers/account.py:139
+msgid "That page is not available"
+msgstr ""
+
+#: app/routers/account.py:143
+msgid "Start page saved"
+msgstr ""
+
+#: app/routers/account.py:159 app/routers/hardcover.py:55
 msgid "No token provided"
 msgstr "未提供令牌"
 
-#: app/routers/account.py:162 app/routers/account.py:210
+#: app/routers/account.py:181 app/routers/account.py:229
 #: app/routers/settings.py:217
 msgid "Unknown notification format"
 msgstr "未知的通知格式"
 
-#: app/routers/account.py:169
+#: app/routers/account.py:188
 msgid "Notification URL removed"
 msgstr "已移除通知 URL"
 
-#: app/routers/account.py:175
+#: app/routers/account.py:194
 msgid "Notification settings saved"
 msgstr "通知设置已保存"
 
-#: app/routers/account.py:195 app/routers/account.py:200
+#: app/routers/account.py:214 app/routers/account.py:219
 #: app/routers/journal.py:160 app/routers/komga.py:51 app/routers/komga.py:53
 #: app/routers/komga.py:72 app/routers/komga.py:74 app/routers/komga.py:98
 #: app/routers/romm.py:51 app/routers/romm.py:53 app/routers/romm.py:72
@@ -957,15 +969,15 @@ msgstr "通知设置已保存"
 msgid "Invalid request"
 msgstr "无效的请求"
 
-#: app/routers/account.py:208 app/routers/settings.py:495
+#: app/routers/account.py:227 app/routers/settings.py:495
 msgid "No URL provided"
 msgstr "未提供 URL"
 
-#: app/routers/account.py:216 app/routers/settings.py:500
+#: app/routers/account.py:235 app/routers/settings.py:500
 msgid "Test notification sent"
 msgstr "测试通知已发送"
 
-#: app/routers/account.py:217 app/routers/settings.py:500
+#: app/routers/account.py:236 app/routers/settings.py:500
 msgid "Send failed — check the URL and server logs"
 msgstr "发送失败——请检查 URL 和服务器日志"
 
@@ -1011,111 +1023,111 @@ msgstr "未找到盘点记录"
 msgid "Too many attempts — try again in %(n)s s"
 msgstr ""
 
-#: app/routers/auth_routes.py:117 app/routers/auth_routes.py:124
+#: app/routers/auth_routes.py:129 app/routers/auth_routes.py:133
 msgid "Invalid username or password"
 msgstr "用户名或密码错误"
 
-#: app/routers/auth_routes.py:213 app/routers/auth_routes.py:299
-#: app/routers/auth_routes.py:388 app/templates/join.html:63
+#: app/routers/auth_routes.py:220 app/routers/auth_routes.py:306
+#: app/routers/auth_routes.py:395 app/templates/join.html:63
 msgid "Password must be at least 8 characters"
 msgstr "密码至少需要 8 个字符"
 
-#: app/routers/auth_routes.py:216 app/templates/account.html:75
+#: app/routers/auth_routes.py:223 app/templates/account.html:89
 #: app/templates/join.html:64 app/templates/join.html:101
 #: app/templates/setup.html:55
 msgid "Passwords do not match"
 msgstr "两次输入的密码不一致"
 
-#: app/routers/auth_routes.py:219 app/routers/auth_routes.py:301
+#: app/routers/auth_routes.py:226 app/routers/auth_routes.py:308
 #: app/templates/join.html:62
 msgid "Username must be at least 2 characters"
 msgstr "用户名至少需要 2 个字符"
 
-#: app/routers/auth_routes.py:222
+#: app/routers/auth_routes.py:229
 msgid "Choose how much of Shelf to start with"
 msgstr "请选择 Shelf 的初始功能档位"
 
-#: app/routers/auth_routes.py:225 app/routers/libraries.py:101
+#: app/routers/auth_routes.py:232 app/routers/libraries.py:101
 #, python-format
 msgid "A library name is 1 to %(max)s characters."
 msgstr "书库名称须为 1 到 %(max)s 个字符。"
 
-#: app/routers/auth_routes.py:297
+#: app/routers/auth_routes.py:304
 msgid "Invalid role"
 msgstr "无效的角色"
 
-#: app/routers/auth_routes.py:312
+#: app/routers/auth_routes.py:319
 msgid "Library not found"
 msgstr "未找到书库"
 
-#: app/routers/auth_routes.py:329 app/templates/join.html:65
+#: app/routers/auth_routes.py:336 app/templates/join.html:65
 msgid "Username already exists"
 msgstr "用户名已存在"
 
-#: app/routers/auth_routes.py:332
+#: app/routers/auth_routes.py:339
 #, python-format
 msgid "User '%(name)s' created"
 msgstr "已创建用户“%(name)s”"
 
-#: app/routers/auth_routes.py:350 app/routers/auth_routes.py:394
-#: app/routers/auth_routes.py:502
+#: app/routers/auth_routes.py:357 app/routers/auth_routes.py:401
+#: app/routers/auth_routes.py:509
 msgid "User not found"
 msgstr "未找到用户"
 
-#: app/routers/auth_routes.py:352
+#: app/routers/auth_routes.py:359
 msgid "Cannot demote the last admin"
 msgstr "无法降级最后一位管理员"
 
-#: app/routers/auth_routes.py:363
+#: app/routers/auth_routes.py:370
 msgid "No change"
 msgstr "未更改"
 
-#: app/routers/auth_routes.py:367 app/routers/auth_routes.py:374
+#: app/routers/auth_routes.py:374 app/routers/auth_routes.py:381
 msgid "Updated — user's sessions have been invalidated"
 msgstr "已更新——该用户的所有登录会话已失效"
 
-#: app/routers/auth_routes.py:401
+#: app/routers/auth_routes.py:408
 msgid "Password updated — user's sessions have been invalidated"
 msgstr "密码已更新——该用户的所有会话已失效"
 
-#: app/routers/auth_routes.py:414
+#: app/routers/auth_routes.py:421
 msgid "New password must be at least 8 characters"
 msgstr "新密码至少需要 8 个字符"
 
-#: app/routers/auth_routes.py:420 app/routers/auth_routes.py:435
+#: app/routers/auth_routes.py:427 app/routers/auth_routes.py:442
 msgid "Current password is incorrect"
 msgstr "当前密码不正确"
 
-#: app/routers/auth_routes.py:441
+#: app/routers/auth_routes.py:448
 msgid "Password changed"
 msgstr "密码已修改"
 
-#: app/routers/auth_routes.py:456
+#: app/routers/auth_routes.py:463
 msgid "Display name cannot be empty"
 msgstr "显示名称不能为空"
 
-#: app/routers/auth_routes.py:467
+#: app/routers/auth_routes.py:474
 msgid "Display name updated"
 msgstr "显示名称已更新"
 
-#: app/routers/auth_routes.py:480
+#: app/routers/auth_routes.py:487
 msgid "Unknown language"
 msgstr "未知语言"
 
-#: app/routers/auth_routes.py:493
+#: app/routers/auth_routes.py:500
 msgid "Cannot delete your own account"
 msgstr "无法删除自己的账号"
 
-#: app/routers/auth_routes.py:504
+#: app/routers/auth_routes.py:511
 msgid "Cannot delete the last admin"
 msgstr "无法删除最后一位管理员"
 
-#: app/routers/auth_routes.py:507
+#: app/routers/auth_routes.py:514
 #, python-format
 msgid "Cannot delete the last owner of the library “%(name)s”"
 msgstr "无法删除书库“%(name)s”的最后一位所有者"
 
-#: app/routers/auth_routes.py:510
+#: app/routers/auth_routes.py:517
 msgid "User deleted"
 msgstr "用户已删除"
 
@@ -1853,67 +1865,67 @@ msgstr "无效的 Discogs 发行版 ID"
 msgid "Discogs did not return a concrete release"
 msgstr "Discogs 未返回具体的发行版"
 
-#: app/routers/pages.py:542
+#: app/routers/pages.py:557
 msgctxt "month abbreviation"
 msgid "Jan"
 msgstr "1月"
 
-#: app/routers/pages.py:543
+#: app/routers/pages.py:558
 msgctxt "month abbreviation"
 msgid "Feb"
 msgstr "2月"
 
-#: app/routers/pages.py:544
+#: app/routers/pages.py:559
 msgctxt "month abbreviation"
 msgid "Mar"
 msgstr "3月"
 
-#: app/routers/pages.py:545
+#: app/routers/pages.py:560
 msgctxt "month abbreviation"
 msgid "Apr"
 msgstr "4月"
 
-#: app/routers/pages.py:546
+#: app/routers/pages.py:561
 msgctxt "month abbreviation"
 msgid "May"
 msgstr "5月"
 
-#: app/routers/pages.py:547
+#: app/routers/pages.py:562
 msgctxt "month abbreviation"
 msgid "Jun"
 msgstr "6月"
 
-#: app/routers/pages.py:548
+#: app/routers/pages.py:563
 msgctxt "month abbreviation"
 msgid "Jul"
 msgstr "7月"
 
-#: app/routers/pages.py:549
+#: app/routers/pages.py:564
 msgctxt "month abbreviation"
 msgid "Aug"
 msgstr "8月"
 
-#: app/routers/pages.py:550
+#: app/routers/pages.py:565
 msgctxt "month abbreviation"
 msgid "Sep"
 msgstr "9月"
 
-#: app/routers/pages.py:551
+#: app/routers/pages.py:566
 msgctxt "month abbreviation"
 msgid "Oct"
 msgstr "10月"
 
-#: app/routers/pages.py:552
+#: app/routers/pages.py:567
 msgctxt "month abbreviation"
 msgid "Nov"
 msgstr "11月"
 
-#: app/routers/pages.py:553
+#: app/routers/pages.py:568
 msgctxt "month abbreviation"
 msgid "Dec"
 msgstr "12月"
 
-#: app/routers/pages.py:688
+#: app/routers/pages.py:703
 msgid "No books finished in the last 12 months"
 msgstr "近 12 个月没有读完的书"
 
@@ -3897,7 +3909,7 @@ msgid "Profile"
 msgstr "个人资料"
 
 #: app/templates/account.html:16 app/templates/fragments/settings/users.html:49
-#: app/templates/join.html:74 app/templates/login.html:37
+#: app/templates/join.html:74 app/templates/login.html:38
 #: app/templates/setup.html:29
 msgid "Username"
 msgstr "用户名"
@@ -3917,8 +3929,16 @@ msgstr "角色"
 msgid "Automatic (browser language)"
 msgstr "自动（跟随浏览器语言）"
 
-#: app/templates/account.html:48 app/templates/account.html:186
-#: app/templates/account.html:247
+#: app/templates/account.html:44
+msgid "Installed app opens on"
+msgstr ""
+
+#: app/templates/account.html:54
+msgid "Store is the only page that works offline. Open it now and then while online to keep its list fresh and send queued scans."
+msgstr ""
+
+#: app/templates/account.html:62 app/templates/account.html:200
+#: app/templates/account.html:261
 #: app/templates/fragments/item_copy_edit.html:105
 #: app/templates/fragments/journal_timeline.html:109
 #: app/templates/fragments/journal_timeline.html:144
@@ -3949,78 +3969,78 @@ msgstr "自动（跟随浏览器语言）"
 msgid "Save"
 msgstr "保存"
 
-#: app/templates/account.html:56 app/templates/join.html:88
-#: app/templates/login.html:43 app/templates/setup.html:42
+#: app/templates/account.html:70 app/templates/join.html:88
+#: app/templates/login.html:44 app/templates/setup.html:42
 msgid "Password"
 msgstr "密码"
 
-#: app/templates/account.html:60
+#: app/templates/account.html:74
 msgid "Current Password"
 msgstr "当前密码"
 
-#: app/templates/account.html:65
+#: app/templates/account.html:79
 msgid "New Password"
 msgstr "新密码"
 
-#: app/templates/account.html:68 app/templates/join.html:92
+#: app/templates/account.html:82 app/templates/join.html:92
 #: app/templates/setup.html:46
 msgid "Must be at least 8 characters"
 msgstr "至少 8 个字符"
 
-#: app/templates/account.html:71
+#: app/templates/account.html:85
 msgid "Confirm New Password"
 msgstr "确认新密码"
 
-#: app/templates/account.html:82
+#: app/templates/account.html:96
 msgid "Change Password"
 msgstr "修改密码"
 
-#: app/templates/account.html:95
+#: app/templates/account.html:109
 msgid "Read-only tokens for dashboards and scripts. A token reads <code>/api/v1</code> only, and never more than a viewer can see."
 msgstr "供仪表盘和脚本使用的只读令牌。令牌只能读取 <code>/api/v1</code>，能看到的内容不会超出「查看者」角色。"
 
-#: app/templates/account.html:97
+#: app/templates/account.html:111
 msgid "Token name, e.g. homepage"
 msgstr "令牌名称，例如 homepage"
 
-#: app/templates/account.html:101
+#: app/templates/account.html:115
 msgid "Create"
 msgstr "创建"
 
-#: app/templates/account.html:109
+#: app/templates/account.html:123
 msgid "This is the only time the token is shown."
 msgstr "令牌只显示这一次，请立即复制保存。"
 
-#: app/templates/account.html:115
+#: app/templates/account.html:129
 #: app/templates/fragments/settings/integrations.html:586
 msgid "Copy"
 msgstr "复制"
 
-#: app/templates/account.html:119
+#: app/templates/account.html:133
 msgid "No tokens yet."
 msgstr "还没有令牌。"
 
-#: app/templates/account.html:127
+#: app/templates/account.html:141
 #: app/templates/fragments/settings/users.html:98
 msgid "no library"
 msgstr "无书库"
 
-#: app/templates/account.html:128
+#: app/templates/account.html:142
 msgid "created"
 msgstr "创建于"
 
-#: app/templates/account.html:129
+#: app/templates/account.html:143
 msgid "last used"
 msgstr "最近使用"
 
-#: app/templates/account.html:134
+#: app/templates/account.html:148
 #: app/templates/fragments/settings/data.html:296
 #: app/templates/fragments/settings/users.html:105
 #: app/templates/fragments/sharing_invites.html:71
 msgid "Revoke"
 msgstr "撤销"
 
-#: app/templates/account.html:146 app/templates/account.html:212
+#: app/templates/account.html:160 app/templates/account.html:226
 #: app/templates/fragments/settings/integrations.html:77
 #: app/templates/fragments/settings/integrations.html:282
 #: app/templates/fragments/settings/integrations.html:386
@@ -4033,35 +4053,35 @@ msgstr "撤销"
 msgid "Saved — leave blank to keep"
 msgstr "已保存——留空则保持不变"
 
-#: app/templates/account.html:146
+#: app/templates/account.html:160
 #: app/templates/fragments/settings/integrations.html:282
 msgid "Your Hardcover API token"
 msgstr "你的 Hardcover API 令牌"
 
-#: app/templates/account.html:148
+#: app/templates/account.html:162
 msgid "Reading-status sync, push, import and export use this Hardcover account. Each reader connects their own."
 msgstr "阅读状态同步、推送、导入和导出都使用这个 Hardcover 账号。每位读者各自关联自己的账号。"
 
-#: app/templates/account.html:150
+#: app/templates/account.html:164
 #: app/templates/fragments/settings/feature_off_note.html:19
 msgid "Turned off by the server administrator."
 msgstr "已被服务器管理员关闭。"
 
-#: app/templates/account.html:150
+#: app/templates/account.html:164
 msgid "You can still save a token for when it is turned back on."
 msgstr "你仍可以先保存令牌，等功能重新开启时使用。"
 
-#: app/templates/account.html:156
+#: app/templates/account.html:170
 msgid "The server's Hardcover token is in use for your account until you save your own."
 msgstr "在你保存自己的令牌之前，你的账号使用服务器的 Hardcover 令牌。"
 
-#: app/templates/account.html:160
+#: app/templates/account.html:174
 #: app/templates/fragments/settings/integrations.html:36
 #: app/templates/fragments/settings/integrations.html:74
 msgid "API Token"
 msgstr "API 令牌"
 
-#: app/templates/account.html:168 app/templates/account.html:233
+#: app/templates/account.html:182 app/templates/account.html:247
 #: app/templates/fragments/settings/integrations.html:83
 #: app/templates/fragments/settings/integrations.html:265
 #: app/templates/fragments/settings/integrations.html:288
@@ -4070,7 +4090,7 @@ msgstr "API 令牌"
 msgid "Test"
 msgstr "测试"
 
-#: app/templates/account.html:169
+#: app/templates/account.html:183
 #: app/templates/fragments/settings/integrations.html:84
 #: app/templates/fragments/settings/integrations.html:289
 #: app/templates/fragments/settings/integrations.html:393
@@ -4080,12 +4100,12 @@ msgstr "测试"
 msgid "Testing..."
 msgstr "正在测试…"
 
-#: app/templates/account.html:175
+#: app/templates/account.html:189
 #: app/templates/fragments/settings/integrations.html:296
 msgid "Connected as"
 msgstr "已连接为"
 
-#: app/templates/account.html:190 app/templates/account.html:251
+#: app/templates/account.html:204 app/templates/account.html:265
 #: app/templates/fragments/settings/library.html:133
 #: app/templates/fragments/settings/library.html:207
 #: app/templates/fragments/settings/library.html:242
@@ -4094,43 +4114,43 @@ msgstr "已连接为"
 msgid "Remove"
 msgstr "移除"
 
-#: app/templates/account.html:203
+#: app/templates/account.html:217
 msgid "Hardcover import and export"
 msgstr "Hardcover 导入和导出"
 
-#: app/templates/account.html:213
+#: app/templates/account.html:227
 msgid "Notifications"
 msgstr "通知"
 
-#: app/templates/account.html:214
+#: app/templates/account.html:228
 msgid "Overdue reminders for the loans you make, and the price-drop and new-release digests of every library you own or are a member of, are sent here."
 msgstr "你借出条目的逾期提醒，以及你拥有或所属的每个书库的降价汇总和新卷汇总，都会发送到这里。"
 
-#: app/templates/account.html:216
+#: app/templates/account.html:230
 msgid "Lending is turned off, so no reminders are sent."
 msgstr "借出功能已关闭，因此不会发送提醒。"
 
-#: app/templates/account.html:220
+#: app/templates/account.html:234
 #: app/templates/fragments/settings/library.html:274
 msgid "Notification URL (ntfy topic or webhook)"
 msgstr "通知 URL（ntfy 主题或 webhook）"
 
-#: app/templates/account.html:223
+#: app/templates/account.html:237
 #: app/templates/fragments/related_media_search.html:15
 msgid "Format"
 msgstr "格式"
 
-#: app/templates/account.html:225
+#: app/templates/account.html:239
 #: app/templates/fragments/settings/library.html:278
 msgid "ntfy"
 msgstr "ntfy"
 
-#: app/templates/account.html:226
+#: app/templates/account.html:240
 #: app/templates/fragments/settings/library.html:279
 msgid "Webhook (JSON)"
 msgstr "Webhook (JSON)"
 
-#: app/templates/account.html:234
+#: app/templates/account.html:248
 #: app/templates/fragments/settings/library.html:289
 msgid "Sending..."
 msgstr "正在发送…"
@@ -4933,10 +4953,6 @@ msgstr "请联系管理员开启。"
 #, python-format
 msgid "Things %(library)s would like. Claim one so nobody else buys it too. %(library)s never sees who claimed what."
 msgstr "%(library)s 想要的东西。认领一件，免得别人重复购买。%(library)s 永远看不到谁认领了什么。"
-
-#: app/templates/home.html:2 app/templates/home.html:28
-msgid "Home"
-msgstr "首页"
 
 #: app/templates/home.html:29
 msgid "A quick view of your collection. Use Browse when you want to search, filter or organise it."
@@ -6165,7 +6181,7 @@ msgstr "第 %(n)s 册"
 msgid "No physical copies are stored directly at this location yet."
 msgstr "此位置下还没有直接存放的实体册。"
 
-#: app/templates/login.html:6 app/templates/login.html:50
+#: app/templates/login.html:6 app/templates/login.html:51
 msgid "Sign In"
 msgstr "登录"
 

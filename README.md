@@ -3,8 +3,8 @@
 [![Release](https://img.shields.io/github/v/release/dgahagan/shelf)](https://github.com/dgahagan/shelf/releases)
 [![Docker Pulls](https://img.shields.io/docker/pulls/dangahagan/shelf)](https://hub.docker.com/r/dangahagan/shelf)
 [![CI](https://github.com/dgahagan/shelf/actions/workflows/test.yml/badge.svg)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
-[![Unit tests](https://img.shields.io/badge/unit%20tests-13625%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
-[![E2E tests](https://img.shields.io/badge/e2e%20tests-848%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
+[![Unit tests](https://img.shields.io/badge/unit%20tests-13689%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
+[![E2E tests](https://img.shields.io/badge/e2e%20tests-857%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
 [![License: AGPL-3.0](https://img.shields.io/github/license/dgahagan/shelf)](LICENSE)
 [![Translation status](https://hosted.weblate.org/widget/shelf-library/svg-badge.svg)](https://hosted.weblate.org/engage/shelf-library/)
 
@@ -232,7 +232,7 @@ each option before anything is sent.
 - **Portable archive** — export your whole collection as a single zip (items, tags, the location tree, game platforms, series, your reads, checkouts, physical copies, private items, **and your cover art**) and merge it back into a Shelf instance that reads the archive's format version without refetching a single cover. No credentials or instance-specific data are included, so it's the safe way to move servers or hand your library to someone else — unlike a database backup, which carries password hashes and encrypted API keys but no covers at all. Importing previews first: you see how many items are new, how many are already yours, how each duplicate was matched (exactly on ISBN or UPC, or heuristically on title and author), and you can leave parts of the archive out before anything is written. Trash travels too: what you deleted arrives in Trash on the other side, with its deletion date, and an import never moves a live item to Trash
 - **Goodreads, StoryGraph, LibraryThing & Libib migration** — upload your library export as-is (LibraryThing and Libib in beta); the format is auto-detected, reading statuses and owned/wishlist flags are mapped, star ratings come across from Goodreads, StoryGraph and LibraryThing (filling in only where you have none), and covers are fetched automatically
 - **Audible library import** — upload an export from audible-cli or Libation; each title becomes an audiobook with its narrator, length and ASIN, re-imports match on the ASIN, and an audiobook already synced from Audiobookshelf is matched instead of duplicated. Shelf never signs in to Audible
-- **Store Mode (offline PWA)** — scan barcodes in a bookstore with no signal and get an instant Owned / On wishlist / Not in library verdict; unknown books queue on-device and are added to your wishlist automatically when you're back online (see [Store Mode](#store-mode-offline-pwa))
+- **Store Mode (offline PWA)** — scan barcodes in a bookstore with no signal and get an instant Owned / On wishlist / Not in library verdict; unknown books queue on-device and are added to your wishlist automatically when Store is open online (see [Store Mode](#store-mode-offline-pwa))
 
 ### Integrations
 - **[Hardcover](https://hardcover.app)** — bidirectional reading status sync with each reader's own Hardcover account, with ratings and finish dates going both ways (coming in, Hardcover only fills what you have not set) and your Hardcover reads brought in with their dates; import your library, discover new books
@@ -256,13 +256,16 @@ Open **Store** in the nav (or visit `/store`), and Shelf caches your library's
 ISBNs on the device. From then on, scanning a barcode answers instantly from
 the local cache — even with zero signal in a bookstore basement. Books you
 scan that aren't in your library are queued on-device and added to your
-wishlist (with metadata and cover) the next time you're online.
+wishlist (with metadata and cover) the next time Store is open online.
 If you belong to more than one library, a miss also names any other library
 of yours that owns the book, so you don't buy what the family already has.
 
 To install it as an app, use your browser's "Add to Home Screen" while on the
-store page. **One requirement:** service workers (the offline machinery) only
-run on an origin your phone trusts. Options, from simplest to cleanest:
+store page. The app opens on Store; each user can choose Home, Browse or Scan
+instead on their Account page, but only Store works offline.
+
+**One requirement:** service workers (the offline machinery) only run on an
+origin your phone trusts. Options, from simplest to cleanest:
 
 1. **Trust the self-signed cert on your phone** — download the cert from your
    Shelf server and install it (Android: Settings → Security → Install a

@@ -739,7 +739,7 @@ msgstr "Neuerscheinungen"
 msgid "Watch series for newly announced volumes and send a daily digest."
 msgstr "Reihen auf neu angekündigte Bände beobachten und eine tägliche Übersicht senden."
 
-#: app/features.py:400 app/templates/account.html:92
+#: app/features.py:400 app/templates/account.html:106
 #: app/templates/fragments/settings/users.html:83
 msgid "API tokens"
 msgstr "API-Tokens"
@@ -786,7 +786,7 @@ msgstr "%(profile)s trotzdem anwenden?"
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s ist in diesem Shelf ausgeschaltet."
 
-#: app/main.py:1324 app/routers/cover_review.py:277
+#: app/main.py:1327 app/routers/cover_review.py:277
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/items.py:901
 #: app/routers/items.py:1267 app/routers/items.py:1389
@@ -897,56 +897,68 @@ msgstr "einen Bilderkennungsdienst"
 msgid "a Hardcover token"
 msgstr "ein Hardcover-Token"
 
-#: app/nav.py:298
+#: app/nav.py:314
 msgid "Back to series"
 msgstr "Zurück zur Reihe"
 
-#: app/nav.py:299
+#: app/nav.py:315
 msgid "Back to stats"
 msgstr "Zurück zur Statistik"
 
-#: app/nav.py:301
+#: app/nav.py:317
 msgid "Back to collection"
 msgstr "Zurück zur Sammlung"
 
-#: app/routers/account.py:69
+#: app/start_page.py:19 app/templates/home.html:2 app/templates/home.html:28
+msgid "Home"
+msgstr "Start"
+
+#: app/routers/account.py:73
 msgid "Only an owner or member of a library can set a notification URL"
 msgstr ""
 
-#: app/routers/account.py:106 app/routers/account.py:142
+#: app/routers/account.py:113 app/routers/account.py:161
 msgid "Invalid token"
 msgstr ""
 
-#: app/routers/account.py:110
+#: app/routers/account.py:117
 msgid "Hardcover token removed"
 msgstr ""
 
-#: app/routers/account.py:116
+#: app/routers/account.py:123
 msgid "Hardcover token saved"
 msgstr ""
 
-#: app/routers/account.py:118
+#: app/routers/account.py:125
 msgid "No change — your saved token is kept"
 msgstr ""
 
-#: app/routers/account.py:140 app/routers/hardcover.py:55
+#: app/routers/account.py:139
+msgid "That page is not available"
+msgstr ""
+
+#: app/routers/account.py:143
+msgid "Start page saved"
+msgstr ""
+
+#: app/routers/account.py:159 app/routers/hardcover.py:55
 msgid "No token provided"
 msgstr ""
 
-#: app/routers/account.py:162 app/routers/account.py:210
+#: app/routers/account.py:181 app/routers/account.py:229
 #: app/routers/settings.py:217
 msgid "Unknown notification format"
 msgstr "Unbekanntes Benachrichtigungsformat"
 
-#: app/routers/account.py:169
+#: app/routers/account.py:188
 msgid "Notification URL removed"
 msgstr ""
 
-#: app/routers/account.py:175
+#: app/routers/account.py:194
 msgid "Notification settings saved"
 msgstr ""
 
-#: app/routers/account.py:195 app/routers/account.py:200
+#: app/routers/account.py:214 app/routers/account.py:219
 #: app/routers/journal.py:160 app/routers/komga.py:51 app/routers/komga.py:53
 #: app/routers/komga.py:72 app/routers/komga.py:74 app/routers/komga.py:98
 #: app/routers/romm.py:51 app/routers/romm.py:53 app/routers/romm.py:72
@@ -957,15 +969,15 @@ msgstr ""
 msgid "Invalid request"
 msgstr "Ungültige Anfrage"
 
-#: app/routers/account.py:208 app/routers/settings.py:495
+#: app/routers/account.py:227 app/routers/settings.py:495
 msgid "No URL provided"
 msgstr "Keine URL angegeben"
 
-#: app/routers/account.py:216 app/routers/settings.py:500
+#: app/routers/account.py:235 app/routers/settings.py:500
 msgid "Test notification sent"
 msgstr "Testbenachrichtigung gesendet"
 
-#: app/routers/account.py:217 app/routers/settings.py:500
+#: app/routers/account.py:236 app/routers/settings.py:500
 msgid "Send failed — check the URL and server logs"
 msgstr "Senden fehlgeschlagen – prüfe die URL und die Server-Protokolle"
 
@@ -1011,111 +1023,111 @@ msgstr ""
 msgid "Too many attempts — try again in %(n)s s"
 msgstr "Zu viele Versuche – in %(n)s s erneut versuchen"
 
-#: app/routers/auth_routes.py:117 app/routers/auth_routes.py:124
+#: app/routers/auth_routes.py:129 app/routers/auth_routes.py:133
 msgid "Invalid username or password"
 msgstr "Benutzername oder Passwort ist falsch"
 
-#: app/routers/auth_routes.py:213 app/routers/auth_routes.py:299
-#: app/routers/auth_routes.py:388 app/templates/join.html:63
+#: app/routers/auth_routes.py:220 app/routers/auth_routes.py:306
+#: app/routers/auth_routes.py:395 app/templates/join.html:63
 msgid "Password must be at least 8 characters"
 msgstr "Das Passwort muss mindestens 8 Zeichen haben"
 
-#: app/routers/auth_routes.py:216 app/templates/account.html:75
+#: app/routers/auth_routes.py:223 app/templates/account.html:89
 #: app/templates/join.html:64 app/templates/join.html:101
 #: app/templates/setup.html:55
 msgid "Passwords do not match"
 msgstr "Die Passwörter stimmen nicht überein"
 
-#: app/routers/auth_routes.py:219 app/routers/auth_routes.py:301
+#: app/routers/auth_routes.py:226 app/routers/auth_routes.py:308
 #: app/templates/join.html:62
 msgid "Username must be at least 2 characters"
 msgstr "Der Benutzername muss mindestens 2 Zeichen haben"
 
-#: app/routers/auth_routes.py:222
+#: app/routers/auth_routes.py:229
 msgid "Choose how much of Shelf to start with"
 msgstr "Wähle, mit welchem Umfang du Shelf startest"
 
-#: app/routers/auth_routes.py:225 app/routers/libraries.py:101
+#: app/routers/auth_routes.py:232 app/routers/libraries.py:101
 #, python-format
 msgid "A library name is 1 to %(max)s characters."
 msgstr ""
 
-#: app/routers/auth_routes.py:297
+#: app/routers/auth_routes.py:304
 msgid "Invalid role"
 msgstr ""
 
-#: app/routers/auth_routes.py:312
+#: app/routers/auth_routes.py:319
 msgid "Library not found"
 msgstr ""
 
-#: app/routers/auth_routes.py:329 app/templates/join.html:65
+#: app/routers/auth_routes.py:336 app/templates/join.html:65
 msgid "Username already exists"
 msgstr ""
 
-#: app/routers/auth_routes.py:332
+#: app/routers/auth_routes.py:339
 #, python-format
 msgid "User '%(name)s' created"
 msgstr ""
 
-#: app/routers/auth_routes.py:350 app/routers/auth_routes.py:394
-#: app/routers/auth_routes.py:502
+#: app/routers/auth_routes.py:357 app/routers/auth_routes.py:401
+#: app/routers/auth_routes.py:509
 msgid "User not found"
 msgstr ""
 
-#: app/routers/auth_routes.py:352
+#: app/routers/auth_routes.py:359
 msgid "Cannot demote the last admin"
 msgstr ""
 
-#: app/routers/auth_routes.py:363
+#: app/routers/auth_routes.py:370
 msgid "No change"
 msgstr ""
 
-#: app/routers/auth_routes.py:367 app/routers/auth_routes.py:374
+#: app/routers/auth_routes.py:374 app/routers/auth_routes.py:381
 msgid "Updated — user's sessions have been invalidated"
 msgstr ""
 
-#: app/routers/auth_routes.py:401
+#: app/routers/auth_routes.py:408
 msgid "Password updated — user's sessions have been invalidated"
 msgstr ""
 
-#: app/routers/auth_routes.py:414
+#: app/routers/auth_routes.py:421
 msgid "New password must be at least 8 characters"
 msgstr "Das neue Passwort muss mindestens 8 Zeichen haben"
 
-#: app/routers/auth_routes.py:420 app/routers/auth_routes.py:435
+#: app/routers/auth_routes.py:427 app/routers/auth_routes.py:442
 msgid "Current password is incorrect"
 msgstr "Das aktuelle Passwort ist falsch"
 
-#: app/routers/auth_routes.py:441
+#: app/routers/auth_routes.py:448
 msgid "Password changed"
 msgstr "Passwort geändert"
 
-#: app/routers/auth_routes.py:456
+#: app/routers/auth_routes.py:463
 msgid "Display name cannot be empty"
 msgstr "Der Anzeigename darf nicht leer sein"
 
-#: app/routers/auth_routes.py:467
+#: app/routers/auth_routes.py:474
 msgid "Display name updated"
 msgstr "Anzeigename gespeichert"
 
-#: app/routers/auth_routes.py:480
+#: app/routers/auth_routes.py:487
 msgid "Unknown language"
 msgstr "Unbekannte Sprache"
 
-#: app/routers/auth_routes.py:493
+#: app/routers/auth_routes.py:500
 msgid "Cannot delete your own account"
 msgstr ""
 
-#: app/routers/auth_routes.py:504
+#: app/routers/auth_routes.py:511
 msgid "Cannot delete the last admin"
 msgstr ""
 
-#: app/routers/auth_routes.py:507
+#: app/routers/auth_routes.py:514
 #, python-format
 msgid "Cannot delete the last owner of the library “%(name)s”"
 msgstr ""
 
-#: app/routers/auth_routes.py:510
+#: app/routers/auth_routes.py:517
 msgid "User deleted"
 msgstr ""
 
@@ -1855,67 +1867,67 @@ msgstr ""
 msgid "Discogs did not return a concrete release"
 msgstr ""
 
-#: app/routers/pages.py:542
+#: app/routers/pages.py:557
 msgctxt "month abbreviation"
 msgid "Jan"
 msgstr ""
 
-#: app/routers/pages.py:543
+#: app/routers/pages.py:558
 msgctxt "month abbreviation"
 msgid "Feb"
 msgstr ""
 
-#: app/routers/pages.py:544
+#: app/routers/pages.py:559
 msgctxt "month abbreviation"
 msgid "Mar"
 msgstr ""
 
-#: app/routers/pages.py:545
+#: app/routers/pages.py:560
 msgctxt "month abbreviation"
 msgid "Apr"
 msgstr ""
 
-#: app/routers/pages.py:546
+#: app/routers/pages.py:561
 msgctxt "month abbreviation"
 msgid "May"
 msgstr ""
 
-#: app/routers/pages.py:547
+#: app/routers/pages.py:562
 msgctxt "month abbreviation"
 msgid "Jun"
 msgstr ""
 
-#: app/routers/pages.py:548
+#: app/routers/pages.py:563
 msgctxt "month abbreviation"
 msgid "Jul"
 msgstr ""
 
-#: app/routers/pages.py:549
+#: app/routers/pages.py:564
 msgctxt "month abbreviation"
 msgid "Aug"
 msgstr ""
 
-#: app/routers/pages.py:550
+#: app/routers/pages.py:565
 msgctxt "month abbreviation"
 msgid "Sep"
 msgstr ""
 
-#: app/routers/pages.py:551
+#: app/routers/pages.py:566
 msgctxt "month abbreviation"
 msgid "Oct"
 msgstr ""
 
-#: app/routers/pages.py:552
+#: app/routers/pages.py:567
 msgctxt "month abbreviation"
 msgid "Nov"
 msgstr ""
 
-#: app/routers/pages.py:553
+#: app/routers/pages.py:568
 msgctxt "month abbreviation"
 msgid "Dec"
 msgstr ""
 
-#: app/routers/pages.py:688
+#: app/routers/pages.py:703
 msgid "No books finished in the last 12 months"
 msgstr ""
 
@@ -3900,7 +3912,7 @@ msgid "Profile"
 msgstr "Profil"
 
 #: app/templates/account.html:16 app/templates/fragments/settings/users.html:49
-#: app/templates/join.html:74 app/templates/login.html:37
+#: app/templates/join.html:74 app/templates/login.html:38
 #: app/templates/setup.html:29
 msgid "Username"
 msgstr "Benutzername"
@@ -3920,8 +3932,16 @@ msgstr "Rolle"
 msgid "Automatic (browser language)"
 msgstr "Automatisch (Browsersprache)"
 
-#: app/templates/account.html:48 app/templates/account.html:186
-#: app/templates/account.html:247
+#: app/templates/account.html:44
+msgid "Installed app opens on"
+msgstr ""
+
+#: app/templates/account.html:54
+msgid "Store is the only page that works offline. Open it now and then while online to keep its list fresh and send queued scans."
+msgstr ""
+
+#: app/templates/account.html:62 app/templates/account.html:200
+#: app/templates/account.html:261
 #: app/templates/fragments/item_copy_edit.html:105
 #: app/templates/fragments/journal_timeline.html:109
 #: app/templates/fragments/journal_timeline.html:144
@@ -3952,78 +3972,78 @@ msgstr "Automatisch (Browsersprache)"
 msgid "Save"
 msgstr "Speichern"
 
-#: app/templates/account.html:56 app/templates/join.html:88
-#: app/templates/login.html:43 app/templates/setup.html:42
+#: app/templates/account.html:70 app/templates/join.html:88
+#: app/templates/login.html:44 app/templates/setup.html:42
 msgid "Password"
 msgstr "Passwort"
 
-#: app/templates/account.html:60
+#: app/templates/account.html:74
 msgid "Current Password"
 msgstr "Aktuelles Passwort"
 
-#: app/templates/account.html:65
+#: app/templates/account.html:79
 msgid "New Password"
 msgstr "Neues Passwort"
 
-#: app/templates/account.html:68 app/templates/join.html:92
+#: app/templates/account.html:82 app/templates/join.html:92
 #: app/templates/setup.html:46
 msgid "Must be at least 8 characters"
 msgstr "Mindestens 8 Zeichen"
 
-#: app/templates/account.html:71
+#: app/templates/account.html:85
 msgid "Confirm New Password"
 msgstr "Neues Passwort bestätigen"
 
-#: app/templates/account.html:82
+#: app/templates/account.html:96
 msgid "Change Password"
 msgstr "Passwort ändern"
 
-#: app/templates/account.html:95
+#: app/templates/account.html:109
 msgid "Read-only tokens for dashboards and scripts. A token reads <code>/api/v1</code> only, and never more than a viewer can see."
 msgstr "Nur-Lese-Tokens für Dashboards und Skripte. Ein Token liest nur <code>/api/v1</code> und nie mehr, als ein Betrachter sehen darf."
 
-#: app/templates/account.html:97
+#: app/templates/account.html:111
 msgid "Token name, e.g. homepage"
 msgstr "Name des Tokens, z. B. homepage"
 
-#: app/templates/account.html:101
+#: app/templates/account.html:115
 msgid "Create"
 msgstr "Anlegen"
 
-#: app/templates/account.html:109
+#: app/templates/account.html:123
 msgid "This is the only time the token is shown."
 msgstr "Das Token wird nur dieses eine Mal angezeigt."
 
-#: app/templates/account.html:115
+#: app/templates/account.html:129
 #: app/templates/fragments/settings/integrations.html:586
 msgid "Copy"
 msgstr "Kopieren"
 
-#: app/templates/account.html:119
+#: app/templates/account.html:133
 msgid "No tokens yet."
 msgstr "Noch keine Tokens."
 
-#: app/templates/account.html:127
+#: app/templates/account.html:141
 #: app/templates/fragments/settings/users.html:98
 msgid "no library"
 msgstr ""
 
-#: app/templates/account.html:128
+#: app/templates/account.html:142
 msgid "created"
 msgstr "angelegt"
 
-#: app/templates/account.html:129
+#: app/templates/account.html:143
 msgid "last used"
 msgstr "zuletzt benutzt"
 
-#: app/templates/account.html:134
+#: app/templates/account.html:148
 #: app/templates/fragments/settings/data.html:296
 #: app/templates/fragments/settings/users.html:105
 #: app/templates/fragments/sharing_invites.html:71
 msgid "Revoke"
 msgstr "Widerrufen"
 
-#: app/templates/account.html:146 app/templates/account.html:212
+#: app/templates/account.html:160 app/templates/account.html:226
 #: app/templates/fragments/settings/integrations.html:77
 #: app/templates/fragments/settings/integrations.html:282
 #: app/templates/fragments/settings/integrations.html:386
@@ -4036,35 +4056,35 @@ msgstr "Widerrufen"
 msgid "Saved — leave blank to keep"
 msgstr ""
 
-#: app/templates/account.html:146
+#: app/templates/account.html:160
 #: app/templates/fragments/settings/integrations.html:282
 msgid "Your Hardcover API token"
 msgstr ""
 
-#: app/templates/account.html:148
+#: app/templates/account.html:162
 msgid "Reading-status sync, push, import and export use this Hardcover account. Each reader connects their own."
 msgstr ""
 
-#: app/templates/account.html:150
+#: app/templates/account.html:164
 #: app/templates/fragments/settings/feature_off_note.html:19
 msgid "Turned off by the server administrator."
 msgstr ""
 
-#: app/templates/account.html:150
+#: app/templates/account.html:164
 msgid "You can still save a token for when it is turned back on."
 msgstr ""
 
-#: app/templates/account.html:156
+#: app/templates/account.html:170
 msgid "The server's Hardcover token is in use for your account until you save your own."
 msgstr ""
 
-#: app/templates/account.html:160
+#: app/templates/account.html:174
 #: app/templates/fragments/settings/integrations.html:36
 #: app/templates/fragments/settings/integrations.html:74
 msgid "API Token"
 msgstr ""
 
-#: app/templates/account.html:168 app/templates/account.html:233
+#: app/templates/account.html:182 app/templates/account.html:247
 #: app/templates/fragments/settings/integrations.html:83
 #: app/templates/fragments/settings/integrations.html:265
 #: app/templates/fragments/settings/integrations.html:288
@@ -4073,7 +4093,7 @@ msgstr ""
 msgid "Test"
 msgstr "Testen"
 
-#: app/templates/account.html:169
+#: app/templates/account.html:183
 #: app/templates/fragments/settings/integrations.html:84
 #: app/templates/fragments/settings/integrations.html:289
 #: app/templates/fragments/settings/integrations.html:393
@@ -4083,12 +4103,12 @@ msgstr "Testen"
 msgid "Testing..."
 msgstr ""
 
-#: app/templates/account.html:175
+#: app/templates/account.html:189
 #: app/templates/fragments/settings/integrations.html:296
 msgid "Connected as"
 msgstr ""
 
-#: app/templates/account.html:190 app/templates/account.html:251
+#: app/templates/account.html:204 app/templates/account.html:265
 #: app/templates/fragments/settings/library.html:133
 #: app/templates/fragments/settings/library.html:207
 #: app/templates/fragments/settings/library.html:242
@@ -4097,43 +4117,43 @@ msgstr ""
 msgid "Remove"
 msgstr "Entfernen"
 
-#: app/templates/account.html:203
+#: app/templates/account.html:217
 msgid "Hardcover import and export"
 msgstr ""
 
-#: app/templates/account.html:213
+#: app/templates/account.html:227
 msgid "Notifications"
 msgstr ""
 
-#: app/templates/account.html:214
+#: app/templates/account.html:228
 msgid "Overdue reminders for the loans you make, and the price-drop and new-release digests of every library you own or are a member of, are sent here."
 msgstr ""
 
-#: app/templates/account.html:216
+#: app/templates/account.html:230
 msgid "Lending is turned off, so no reminders are sent."
 msgstr ""
 
-#: app/templates/account.html:220
+#: app/templates/account.html:234
 #: app/templates/fragments/settings/library.html:274
 msgid "Notification URL (ntfy topic or webhook)"
 msgstr "Benachrichtigungs-URL (ntfy-Thema oder Webhook)"
 
-#: app/templates/account.html:223
+#: app/templates/account.html:237
 #: app/templates/fragments/related_media_search.html:15
 msgid "Format"
 msgstr "Format"
 
-#: app/templates/account.html:225
+#: app/templates/account.html:239
 #: app/templates/fragments/settings/library.html:278
 msgid "ntfy"
 msgstr "ntfy"
 
-#: app/templates/account.html:226
+#: app/templates/account.html:240
 #: app/templates/fragments/settings/library.html:279
 msgid "Webhook (JSON)"
 msgstr "Webhook (JSON)"
 
-#: app/templates/account.html:234
+#: app/templates/account.html:248
 #: app/templates/fragments/settings/library.html:289
 msgid "Sending..."
 msgstr "Wird gesendet …"
@@ -4938,10 +4958,6 @@ msgstr "Bitte deine Administratorin oder deinen Administrator, es einzuschalten.
 #, python-format
 msgid "Things %(library)s would like. Claim one so nobody else buys it too. %(library)s never sees who claimed what."
 msgstr ""
-
-#: app/templates/home.html:2 app/templates/home.html:28
-msgid "Home"
-msgstr "Start"
 
 #: app/templates/home.html:29
 msgid "A quick view of your collection. Use Browse when you want to search, filter or organise it."
@@ -6173,7 +6189,7 @@ msgstr "Exemplar %(n)s"
 msgid "No physical copies are stored directly at this location yet."
 msgstr "Hier stehen noch keine physischen Exemplare direkt."
 
-#: app/templates/login.html:6 app/templates/login.html:50
+#: app/templates/login.html:6 app/templates/login.html:51
 msgid "Sign In"
 msgstr "Anmelden"
 

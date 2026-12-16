@@ -188,8 +188,8 @@ owner counts, and creates new ones. The **API tokens** card lists every user's
 tokens and the library each one reads, and a server admin can revoke any of
 them — the way to stop a leaked token without its owner.
 
-Every user changes their **own** display name, password and language on the
-[Account page](#the-account-page), from the account menu in the nav. The
+Every user changes their **own** display name, password, language and app start
+page on the [Account page](#the-account-page), from the account menu in the nav. The
 menu's trigger shows your name and the library you are looking at, and the panel opens with your name and your role in that library,
 so it is always clear which account and which library you are in. Its entries
 are **Account** (the Account page), **Libraries**,
@@ -212,6 +212,13 @@ belongs to a library.
 
 - **Profile** — display name and language. Your role in the library you are
   looking at is shown, but an owner changes it on the Sharing page.
+  **Installed app opens on** sets the page Shelf opens on when you launch it as
+  an [installed app](wishlist-and-store-mode.md#installing-it-as-an-app):
+  **Store** (the default), **Home**, **Browse** or **Scan**. Scan needs an
+  owner or member, and Store needs the Store Mode feature on. The choice
+  follows your account, not the device. If your chosen page is not open to you
+  in the library you are looking at, the app opens Store instead, or Home when
+  Store Mode is off. Your choice is kept.
 - **Password** — change your own.
 - **API tokens** — with the API tokens feature on. See below.
 - **Hardcover** — your own Hardcover API token, with **Test**, **Save** and
@@ -286,8 +293,8 @@ load" without touching `docker compose logs`.
 
 ## What's per-user today
 
-Your login, display name, password, language and API tokens, your Hardcover
-account and notification URL, and which libraries you belong to.
+Your login, display name, password, language, app start page and API tokens,
+your Hardcover account and notification URL, and which libraries you belong to.
 
 Inside a library, your **reading status, start and finish dates, rating and
 reading history** are your own, and so is your

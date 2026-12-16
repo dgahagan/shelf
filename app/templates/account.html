@@ -7,7 +7,7 @@
         <p class="text-sm text-shelf-muted mt-1">{{ _('Manage your profile and sign-in details') }}</p>
     </div>
 
-    <div x-data="accountModal" data-display-name="{{ user.display_name or user.username }}" data-language="{{ user.language or '' }}">
+    <div x-data="accountModal" data-display-name="{{ user.display_name or user.username }}" data-language="{{ user.language or '' }}" data-start-page="{{ start_current }}">
     <section class="bg-shelf-card border border-shelf-border rounded-xl p-6 mb-6" data-testid="account-section-profile">
         <h2 class="text-lg font-bold">{{ _('Profile') }}</h2>
         <div class="mt-4">
@@ -40,6 +40,20 @@
                     </select>
                 </div>
                 {% endif %}
+                <div>
+                    <label for="account-start-page" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Installed app opens on') }}</label>
+                    {# Saves on change and says so; no reload, nothing on this page changes. #}
+                    <select id="account-start-page" x-model="startPage" @change="saveStartPage()" data-testid="account-start-page"
+                            {% if start_choices | selectattr('name', 'equalto', 'store') | list %}aria-describedby="account-start-page-hint"{% endif %}
+                            class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
+                        {% for c in start_choices %}
+                        <option value="{{ c.name }}">{{ _(c.label) }}</option>
+                        {% endfor %}
+                    </select>
+                    {% if start_choices | selectattr('name', 'equalto', 'store') | list %}
+                    <p id="account-start-page-hint" data-testid="account-start-page-hint" class="text-xs text-shelf-muted mt-1">{{ _('Store is the only page that works offline. Open it now and then while online to keep its list fresh and send queued scans.') }}</p>
+                    {% endif %}
+                </div>
                 <template x-if="nameResult">
                     <p data-testid="account-name-result" :class="nameResult.ok ? 'text-shelf-success' : 'text-shelf-error'" class="text-sm" x-text="nameResult.message"></p>
                 </template>

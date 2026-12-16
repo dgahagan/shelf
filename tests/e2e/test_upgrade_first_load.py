@@ -19,7 +19,7 @@ from tests.e2e.conftest import (
 )
 from tests.e2e.test_base_path import _login
 from tests.e2e.test_store_pwa import _wait_for_sw_control
-from tests.e2e.upgrade_app import FLAG_ENV, OLD_CACHE_PREFIX, OLD_MARK, STATIC
+from tests.e2e.upgrade_app import FLAG_ENV, MANIFEST, OLD_CACHE_PREFIX, OLD_MARK, STATIC
 
 pytestmark = pytest.mark.e2e
 
@@ -51,6 +51,15 @@ def _fetch_stylesheet(pg):
     return pg.evaluate("() => fetch('/static/css/app.css').then(r => r.text())")
 
 
+def _cached_manifest_identity(pg, cache):
+    """`start_url` and `id` of the manifest held in the named cache."""
+    manifest = pg.evaluate(
+        "([name, url]) => caches.open(name).then(c => c.match(url)).then(r => r.json())",
+        [cache, MANIFEST],
+    )
+    return manifest["start_url"], manifest.get("id")
+
+
 def _upgraded_under_the_old_worker(ctx, server):
     """Open Store on the old release, then upgrade the server under the page."""
     server["flag"].touch()
@@ -65,6 +74,7 @@ def _upgraded_under_the_old_worker(ctx, server):
     names = _store_caches(pg)
     assert len(names) == 1 and names[0].startswith(OLD_CACHE_PREFIX), names
     assert OLD_MARK in _fetch_stylesheet(pg)
+    assert _cached_manifest_identity(pg, names[0]) == ("../store", None)
     return pg
 
 
@@ -114,6 +124,7 @@ def test_store_works_offline_after_an_upgrade(upgradable, browser):
                 break
             assert time.monotonic() < deadline, f"the new worker never took over: {names}"
             pg.wait_for_timeout(100)
+        assert _cached_manifest_identity(pg, names[0]) == ("../start", "/store")
 
         ctx.set_offline(True)
         pg.reload()

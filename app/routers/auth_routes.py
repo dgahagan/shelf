@@ -11,7 +11,7 @@ from app.auth import (
     hash_password, verify_password, create_token,
     set_auth_cookie, clear_auth_cookie, get_user_count, from_proxy_peer,
     require_role, require_server_admin)
-from app import features, i18n
+from app import features, i18n, start_page
 from app.services import membership
 from app.config import get_client_ip
 from app.database import get_db
@@ -64,16 +64,30 @@ def _rate_limited_error(n: int) -> str:
     return i18n.gettext("Too many attempts — try again in %(n)s s") % {"n": n}
 
 
+def _landing(next_word: str) -> str:
+    """Where a sign-in ends. `next` is the one word `start`, never an address."""
+    return start_page.PATH if next_word == "start" else "/"
+
+
+def _login_form(request: Request, next_word: str, error: str | None = None,
+                status_code: int = 200):
+    """The sign-in form. It keeps `next=start` for the following attempt."""
+    return request.app.state.templates.TemplateResponse(
+        request, "login.html",
+        {"error": error, "to_start": _landing(next_word) == start_page.PATH},
+        status_code=status_code)
+
+
 @router.get("/login")
 async def login_page(request: Request):
+    next_word = request.query_params.get("next", "")
     user = getattr(request.state, "user", None)
     if user:
-        return RedirectResponse(url="/", status_code=303)
+        return RedirectResponse(url=_landing(next_word), status_code=303)
     if _from_proxy(request):
         # ?local=1 changes nothing here: through the proxy it is this message.
         return proxy_handled_page(request, 200)
-    templates = request.app.state.templates
-    return templates.TemplateResponse(request, "login.html", {"error": None})
+    return _login_form(request, next_word)
 
 
 def _log_name(username: str) -> str:
@@ -87,21 +101,20 @@ def _log_name(username: str) -> str:
 
 
 @router.post("/login")
-async def login(request: Request, username: str = Form(...), password: str = Form(...)):
+async def login(request: Request, username: str = Form(...), password: str = Form(...),
+                next_word: str = Form("", alias="next")):
     wait = rate_limited(request)
     if wait:
         # First, above the proxy early-out: no lookup, no bcrypt (design §4).
         if _from_proxy(request):
             response = proxy_handled_page(request, 429)
         else:
-            response = request.app.state.templates.TemplateResponse(
-                request, "login.html", {"error": _rate_limited_error(wait)}, status_code=429)
+            response = _login_form(request, next_word, _rate_limited_error(wait), 429)
         response.headers["Retry-After"] = str(wait)
         return response
     if _from_proxy(request):
         # Before the user lookup and the bcrypt work.
         return proxy_handled_page(request, 403)
-    templates = request.app.state.templates
     with get_db() as db:
         user = db.execute(
             "SELECT id, username, password, role, display_name, token_version FROM users WHERE username = ?",
@@ -112,21 +125,15 @@ async def login(request: Request, username: str = Form(...), password: str = For
         # One bcrypt verification on both known and unknown username paths.
         await run_in_threadpool(verify_password, "dummy", _DUMMY_PASSWORD_HASH)
         logger.warning("Failed login attempt for username=%s from %s", _log_name(username), get_client_ip(request))
-        return templates.TemplateResponse(
-            request, "login.html",
-            {"error": i18n.gettext("Invalid username or password")},
-            status_code=401,
-        )
+        return _login_form(
+            request, next_word, i18n.gettext("Invalid username or password"), 401)
     if not await run_in_threadpool(verify_password, password, user["password"]):
         logger.warning("Failed login attempt for username=%s from %s", _log_name(username), get_client_ip(request))
-        return templates.TemplateResponse(
-            request, "login.html",
-            {"error": i18n.gettext("Invalid username or password")},
-            status_code=401,
-        )
+        return _login_form(
+            request, next_word, i18n.gettext("Invalid username or password"), 401)
 
     token = create_token(user["id"], user["username"], user["role"], user["display_name"], user["token_version"])
-    response = RedirectResponse(url="/", status_code=303)
+    response = RedirectResponse(url=_landing(next_word), status_code=303)
     set_auth_cookie(request, response, token)
     logger.info("User %s logged in from %s", _log_name(username), get_client_ip(request))
     return response

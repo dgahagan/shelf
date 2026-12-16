@@ -149,7 +149,8 @@ nothing.
    (`"proxy"`, `"cookie"` or `None`). Otherwise: JWT in an HTTP-only
    cookie, `Secure` only when `request.url.scheme` is `https`; redirects to
    `/setup` when
-   no users exist, `/login` when unauthenticated; sliding refresh past the
+   no users exist, `/login` when unauthenticated (`/login?next=start` from
+   `/start`, see *The installed app's start page* below); sliding refresh past the
    token's half-life, except on a response whose route already set or cleared
    the session cookie (sign-out, a password change), which the refresh would
    otherwise undo. Identity is read from the `users` row on every request,
@@ -261,6 +262,25 @@ linked to them), read on the same connection as the count. So a viewer's
 render runs no query, and an owner's or member's render of the account menu
 opens one connection for at most two statements. Neither value is cached (G13) or a Jinja global (G92). A failed read
 logs one warning and answers 0 and false: a count never fails a page.
+
+### The installed app's start page
+
+`GET /start` (`app/routers/pages.py`, any role) is the address the installed app
+opens. It answers `303` to the user's chosen page with `Cache-Control: no-store`.
+`app/start_page.py` holds the choices: `store`, `home`, `browse` and `scan`. The
+stored value (`user_settings.start_page`) is a name, never an address.
+`start_page.resolve` returns the stored name if it is open to the user, else
+`store` if that is open, else `home`. An unknown value counts as not set. A launch
+never writes the row, so a choice that is closed in one library works again in
+another. The role and feature rules come from `NAV_TABS` through `nav.tab_open`,
+so there is no second list to keep in step. A tab an admin only hid counts as
+open, because its route still serves.
+
+Without a session, `/start` redirects to `/login?next=start`. The form carries
+the word through failed and rate-limited attempts, and a successful sign-in goes
+to `/start`. **`next` accepts the one literal word `start`.** It is never an
+address, so it cannot become an open redirect, and any other value lands on `/`.
+Every other page still redirects to a bare `/login`, and that sign-in ends on `/`.
 
 ### Proxy sign-in
 
@@ -1352,7 +1372,8 @@ state*), `user_item_state` (one user's `reading_status`, `date_started`,
 `user_settings` (per-user key/value: the personal `hardcover_token` and
 `notify_url`, encrypted with the same key and functions as the sensitive
 `settings` rows, plus `notify_format`, `hc_last_sync`,
-`loan_reminder_last_sent` and `hardcover_account_id`, the Hardcover account
+`loan_reminder_last_sent`, `start_page` (the name of the page the installed app
+opens on), `hardcover_account_id`, the Hardcover account
 the reader's stored user-book ids belong to, and
 `reading_goal.<household id>.<year>`, the yearly reading goal, written only
 through `app/services/reading_goals.py` and keyed by library because its count
@@ -3207,8 +3228,14 @@ the outermost request-path stage. Server-supplied path variables (`tab.path`,
 compared with inbound paths, and the template prepends the prefix.
 `make check-base-path` (in `checks-fast`) fails on a root-relative literal in
 a template or script. The service worker resolves every URL against its own
-registration scope and the manifest's URLs are relative to the manifest, so
-both are correct at any prefix; the worker's `activate` deletes only its own
+registration scope and the URLs in the manifest file are relative to the
+manifest, so both are correct at any prefix. The manifest's `id` is the
+exception: it resolves against the origin, so a fixed value in the file would be
+wrong under a prefix. A route in `app/main.py`, registered above the static
+mounts, serves `/static/manifest.webmanifest` as the file plus
+`id: <base path>/store`. **Never change that `id`.** An app installed before the
+`id` existed is known by its old `start_url`, which is the same address, so any
+other value makes the browser treat Shelf as a different app. The worker's `activate` deletes only its own
 `shelf-store-*` caches, because under a sub-path the origin is shared.
 
 **The UI is translated with gettext.** English is the source language: every
@@ -3535,6 +3562,12 @@ existing-row guard uses, rather than failing. Precaching is cache-first, so
 the cache name has to change whenever a precached file does — `SW_VERSION` is
 generated from a digest of the precache contents by `make css` rather than
 typed by hand (see `docs/development.md` § Service worker versioning).
+
+The worker also handles `/start`, the manifest's `start_url`. The navigation goes
+to the network; when that fails, the worker answers with a redirect to `/store`,
+which its Store branch serves from the cache. Nothing about `/start` is ever
+cached. Only the Store page registers the worker, refreshes the dataset and
+flushes the queue, so a launch that opens another page does none of the three.
 
 **Sign-out clears the device's copy of the library.** `static/js/signed-out.js`
 removes every `shelf-store-data*` and `shelf-store-elsewhere*` key and deletes

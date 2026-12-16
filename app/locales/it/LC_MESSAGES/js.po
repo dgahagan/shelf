@@ -235,7 +235,7 @@ msgstr "Sincronizzato con Hardcover"
 #: static/js/components-item.js:473 static/js/components-settings.js:143
 #: static/js/components-settings.js:338 static/js/components-settings.js:422
 #: static/js/components-settings.js:464 static/js/components-settings.js:486
-#: static/js/components-settings.js:508 static/js/components.js:186
+#: static/js/components-settings.js:508 static/js/components.js:222
 #: static/js/komga-settings.js:70 static/js/romm-settings.js:55
 msgid "Connection failed"
 msgstr "Connessione non riuscita"
@@ -261,8 +261,8 @@ msgstr "Risposta inattesa dal server"
 msgid "Request failed ({status})"
 msgstr "Richiesta non riuscita ({status})"
 
-#: static/js/components-settings.js:92 static/js/components.js:153
-#: static/js/components.js:226 static/js/components.js:258
+#: static/js/components-settings.js:92 static/js/components.js:189
+#: static/js/components.js:262 static/js/components.js:294
 #: static/js/komga-settings.js:11 static/js/romm-settings.js:10
 msgid "Request failed"
 msgstr "Richiesta non riuscita"
@@ -633,9 +633,13 @@ msgstr "Impossibile aggiornare le impostazioni delle funzionalità"
 msgid "Could not save feature settings"
 msgstr "Impossibile salvare le impostazioni delle funzionalità"
 
-#: static/js/components.js:103
+#: static/js/components.js:105
 msgid "Could not change the language"
 msgstr "Impossibile cambiare la lingua"
+
+#: static/js/components.js:134
+msgid "Could not save the start page"
+msgstr ""
 
 #: static/js/duplicates.js:53
 #, python-brace-format

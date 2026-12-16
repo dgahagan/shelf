@@ -23,6 +23,10 @@ vocabulary, plus `auth.may_set_notify_url` in the handler: only an owner or
 member of some library may aim server-side POSTs (403 otherwise). The URL is
 encrypted at rest, never rendered back, and never logged here (G76).
 
+The start page (`POST /api/account/start-page`): the page the installed app
+opens on. The stored value is a name from `start_page`, refused unless it is
+open to the caller now, and the live user is re-read before the write.
+
 A session is required (`AuthMiddleware`), and so is a library: a session with
 none gets the no-library page, as on every other path. The page renders no
 library data.
@@ -31,7 +35,7 @@ library data.
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import JSONResponse
 
-from app import i18n, live_user
+from app import i18n, live_user, start_page
 from app.auth import may_set_notify_url, require_role
 from app.database import get_db
 from app.features import require_feature
@@ -77,6 +81,7 @@ async def account_page(request: Request, user=Depends(require_role("viewer"))):
         hc = _hardcover_state(db, user["id"])
         notify_state = _notify_state(db, user["id"])
         hc_may_stand_in = user["id"] == user_settings._stand_in_admin(db)
+        stored_start = user_settings.get(db, user["id"], start_page.SETTING_KEY)
     return request.app.state.templates.TemplateResponse(request, "account.html", {
         "hc_saved": hc["saved"],
         # The stand-in admin (D12): the server's token acts for them until they save one.
@@ -91,6 +96,8 @@ async def account_page(request: Request, user=Depends(require_role("viewer"))):
         "may_set_notify_url": may_set_notify_url(user),
         "notify_saved": notify_state["saved"],
         "notify_format": notify_state["format"],
+        "start_choices": start_page.choices(user),
+        "start_current": start_page.resolve(user, stored_start),
     })
 
 
@@ -122,6 +129,18 @@ async def save_hardcover_token(
     with get_db() as db:
         hc = _hardcover_state(db, user["id"])
     return {"ok": True, "message": message, **hc}
+
+
+@page_router.post("/api/account/start-page")
+async def save_start_page(start_page_name: str = Form("", alias="start_page"),
+                          user=Depends(require_role("viewer"))):
+    """Save the page the installed app opens on. Only a page open to the caller."""
+    if not start_page.is_open(start_page_name, user):
+        return {"ok": False, "message": i18n.gettext("That page is not available")}
+    with get_db() as db:
+        live_user.require_live_user(db, user["id"])
+        user_settings.put(db, user["id"], start_page.SETTING_KEY, start_page_name)
+    return {"ok": True, "message": i18n.gettext("Start page saved")}
 
 
 @page_router.post("/api/account/hardcover-test")

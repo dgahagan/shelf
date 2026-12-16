@@ -81,8 +81,8 @@ INSTANCE = {
 # page then renders each card for the capability its own routes demand (T4).
 EITHER = {("GET", "/settings")}
 
-# Public or self-gated: sign-in, setup, health, the service worker, public
-# share pages, and /covers (the route checks for a session itself).
+# Public or self-gated: sign-in, setup, health, the service worker, the
+# manifest, public share pages, and /covers (the route checks for a session itself).
 UNGATED = {
     ("GET", "/covers/{name}"),
     ("GET", "/health"),
@@ -94,6 +94,8 @@ UNGATED = {
     ("GET", "/setup"),
     ("GET", "/share/{token}"),
     ("GET", "/share/{token}/cover/{item_id}"),
+    # The browser fetches the manifest without credentials.
+    ("GET", "/static/manifest.webmanifest"),
     ("GET", "/sw.js"),
     ("POST", "/login"),
     ("POST", "/logout"),

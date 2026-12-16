@@ -774,6 +774,11 @@ def test_every_top_level_page_is_reachable_from_the_nav():
     EXEMPT = {
         "/": "the brand link in base.html is the Home affordance",
         "/login": "pre-auth",
+        "/start": (
+            "the address the installed app opens (`start_url` in the manifest): "
+            "a redirect to the chosen page, not a page. Pinned by "
+            "test_start_page.py::test_no_row_goes_to_store"
+        ),
         "/setup": "pre-auth, first run only",
         "/health": "machine endpoint, not a page",
         "/sw.js": "service worker asset",

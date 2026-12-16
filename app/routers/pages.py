@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.row_ids import RowId
-from app import browse_filters, features, i18n, nav
+from app import browse_filters, features, i18n, nav, start_page
 from app.auth import require_role, require_server_admin, require_settings_access
 from app.features import require_feature
 from app.config import (
@@ -45,6 +45,21 @@ from app.services import locations as location_svc
 from app.services.home_dashboard import dashboard_summary
 
 router = APIRouter()
+
+
+@router.get(start_page.PATH)
+async def start(user=Depends(require_role("viewer"))):
+    """The address the installed app opens: 303 to the person's chosen page.
+
+    Reads the stored name and never writes it, so a launch changes nothing.
+    The path carries no base path; the header stage adds it.
+    """
+    with get_db() as db:
+        stored = user_settings.get(db, user["id"], start_page.SETTING_KEY)
+    name = start_page.resolve(user, stored)
+    return RedirectResponse(
+        start_page.path_of(name), status_code=303, headers={"Cache-Control": "no-store"}
+    )
 
 
 @router.get("/")
