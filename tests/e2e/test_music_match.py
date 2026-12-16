@@ -6,7 +6,7 @@ import sqlite3
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import _run_setup_wizard, assert_page_clean, attach_page_guard
+from tests.e2e.conftest import _run_setup_wizard, assert_page_clean, attach_page_guard, insert_item
 
 pytestmark = pytest.mark.e2e
 
@@ -67,3 +67,42 @@ def test_review_cancel_then_attach_selected_fields(server_factory, browser):
         assert_page_clean(page)
     finally:
         context.close()
+
+
+@pytest.mark.parametrize("locale, heading, review, instruction", [
+    ("de", "MusicBrainz-Veröffentlichung zuordnen", "Prüfen", "Wähle nur die Katalogfelder"),
+    ("it", "Abbina un’uscita di MusicBrainz", "Esamina", "Seleziona solo i campi"),
+    ("zh-CN", "匹配 MusicBrainz 发行版", "核对", "请仅勾选"),
+])
+@pytest.mark.parametrize("width", [320, 390])
+def test_translated_review_fits_phone(live_server, authed_page, locale, heading, review, instruction, width):
+    item = insert_item(live_server["data_dir"], title=f"Local CD {locale} {width}", media_type="cd")
+    page = authed_page
+    page.set_viewport_size({"width": width, "height": 800})
+    page.set_extra_http_headers({"Accept-Language": locale})
+    page.goto(f"{live_server['url']}/music/item/{item}")
+    summary = page.get_by_text(heading, exact=True)
+    panel = page.locator("details").filter(has=summary)
+
+    def fits():
+        expect(summary).to_be_visible()
+        assert panel.evaluate("""el => {
+            const box = el.getBoundingClientRect();
+            return box.left >= 0 && box.right <= window.innerWidth && el.scrollWidth <= el.clientWidth;
+        }""")
+
+    summary.press("Enter")
+    panel.locator('input[name="q"]').fill("")
+    panel.locator('input[name="barcode"]').fill("5050505050531")
+    fits()
+    panel.get_by_role("button").press("Enter")
+    cd = panel.locator("article").filter(has_text="CD · US")
+    button = cd.get_by_role("button", name=review, exact=True)
+    expect(button).to_be_visible()
+    fits()
+    button.press("Enter")
+    form = panel.locator('form[action$="/match/save"]')
+    expect(form.get_by_text(instruction)).to_be_visible()
+    expect(form.locator('input[value="title"]')).not_to_be_checked()
+    expect(form.get_by_role("button")).to_be_visible()
+    fits()

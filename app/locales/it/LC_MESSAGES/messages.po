@@ -1806,47 +1806,47 @@ msgstr "Uscita musicale non trovata"
 
 #: app/routers/music.py:398
 msgid "This item already has a MusicBrainz release."
-msgstr ""
+msgstr "Questo elemento è già collegato a un’uscita di MusicBrainz."
 
 #: app/routers/music.py:409
 msgid "This release is already in a library or in Trash."
-msgstr ""
+msgstr "Questa uscita è già in una biblioteca o nel Cestino."
 
 #: app/routers/music.py:413
 msgid "The release format does not match this item."
-msgstr ""
+msgstr "Il formato dell’uscita non corrisponde a quello di questo elemento."
 
 #: app/routers/music.py:444
 msgid "Choose a release or enter a search term."
-msgstr ""
+msgstr "Scegli un’uscita o inserisci un termine di ricerca."
 
 #: app/routers/music.py:460
 msgid "MusicBrainz is rate-limiting requests. Try again shortly."
-msgstr ""
+msgstr "MusicBrainz sta limitando il numero di richieste. Riprova tra poco."
 
 #: app/routers/music.py:462
 msgid "No matching releases were found."
-msgstr ""
+msgstr "Nessuna uscita corrisponde alla ricerca."
 
 #: app/routers/music.py:470
 msgid "MusicBrainz could not be reached."
-msgstr ""
+msgstr "Impossibile contattare MusicBrainz."
 
 #: app/routers/music.py:473
 msgid "This release has no complete track listing on MusicBrainz, so it cannot be matched."
-msgstr ""
+msgstr "Su MusicBrainz manca la tracklist completa di questa uscita, quindi non è possibile abbinarla."
 
 #: app/routers/music.py:476 app/routers/music.py:492
 msgid "MusicBrainz returned invalid release details."
-msgstr ""
+msgstr "I dati dell’uscita ricevuti da MusicBrainz non sono validi."
 
 #: app/routers/music.py:497
 msgid "This review is no longer valid. Review the release again."
-msgstr ""
+msgstr "Questa anteprima non è più valida. Esamina di nuovo l’uscita."
 
 #: app/routers/music.py:526
 msgid "The release could not be saved. No changes were made."
-msgstr ""
+msgstr "Impossibile salvare l’uscita. Non è stata apportata alcuna modifica."
 
 #: app/routers/music.py:546
 msgid "MusicBrainz release ID is missing"
@@ -7957,15 +7957,15 @@ msgstr ". I dati del fornitore mostrati qui sono richiesti in tempo reale e non 
 
 #: app/templates/fragments/music_match.html:9
 msgid "Match MusicBrainz release"
-msgstr ""
+msgstr "Abbina un’uscita di MusicBrainz"
 
 #: app/templates/fragments/music_match.html:28
 msgid "Save attaches this release and its track listing. Tick only the catalogue fields you want to replace."
-msgstr ""
+msgstr "Con Salva colleghi questa uscita e la sua tracklist. Seleziona solo i campi del catalogo che vuoi sostituire."
 
 #: app/templates/fragments/music_match.html:60
 msgid "Review"
-msgstr ""
+msgstr "Esamina"
 
 #: app/templates/fragments/music_scan_choices.html:10
 msgid "Choose the matching release below"
