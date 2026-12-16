@@ -275,6 +275,9 @@ def test_the_dialog_places_focus_after_a_refusal(client, people, books):
     html = signed_in(client, people["reader"]).get("/").text
     section = re.search(r"<section\b[^>]*x-data=\"journalUpdate\"[^>]*>", html).group(0)
     assert '@htmx:after-request.window="refused($event)"' in section
+    # These two tie a reply to the dialog opening that sent it.
+    assert '@htmx:before-request="sending($event)"' in section
+    assert '@htmx:before-swap="replied($event)"' in section
     form = re.search(r"<form\b[^>]*data-testid=\"journal-update-form\".*?</form>", html, re.S).group(0)
     progress = re.search(r"<input\b[^>]*data-testid=\"journal-update-progress\"[^>]*>", form).group(0)
     save = re.search(r"<button\b[^>]*data-testid=\"journal-update-save\"[^>]*>", form).group(0)

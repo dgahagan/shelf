@@ -2,6 +2,9 @@ function browsePage() {
     return {
         selectMode: false,
         selectedIds: [],
+        // True while a bulk action is out. Each one reloads the page when it
+        // succeeds, so a second would be cut off, or lose its selection.
+        bulkBusy: false,
         showSelectTip: false,
         bulkLocationVal: '',
         bulkTypeVal: '',
@@ -85,6 +88,11 @@ function browsePage() {
                     sessionStorage.removeItem('shelf-bulk-flash');
                     flash = JSON.parse(flash);
                     showToast(flash.message, flash.type);
+                    // Items bulkDelete could not move come back selected.
+                    if (Array.isArray(flash.ids) && flash.ids.length) {
+                        this.selectMode = true;
+                        this.selectedIds = flash.ids;
+                    }
                 }
             } catch (e) {}
             // Show keyboard shortcut hint on first visit, to keyboards only. The
@@ -523,7 +531,8 @@ function browsePage() {
         },
 
         async bulkUpdate(updates) {
-            if (!this.selectedIds.length) return;
+            if (this.bulkBusy || !this.selectedIds.length) return;
+            this.bulkBusy = true;
             try {
                 var resp = await fetch(shelfUrl('/api/items/bulk-update'), {
                     method: 'POST',
@@ -536,20 +545,24 @@ function browsePage() {
                     this.selectedIds = [];
                     location.reload();
                 } else {
+                    this.bulkBusy = false;
                     showToast(data.message || t('Update failed'), 'error');
                 }
             } catch (e) {
+                this.bulkBusy = false;
                 showToast(t('Update failed') + ': ' + e.message, 'error');
             }
         },
 
         async bulkTags(mode) {
+            if (this.bulkBusy) return;
             // Capture both before the await -- selectedIds/bulkTagVal can
             // change (or the component re-render) while the fetch is in
             // flight (G2).
             var name = (this.bulkTagVal || '').trim();
             if (!name || !this.selectedIds.length) return;
             var ids = this.selectedIds;
+            this.bulkBusy = true;
             try {
                 var resp = await fetch(shelfUrl('/api/items/bulk-tags'), {
                     method: 'POST',
@@ -573,19 +586,23 @@ function browsePage() {
                     this.bulkTagVal = '';
                     location.reload();
                 } else {
+                    this.bulkBusy = false;
                     showToast(data.message || t('Tag update failed'), 'error');
                 }
             } catch (e) {
+                this.bulkBusy = false;
                 showToast(t('Tag update failed') + ': ' + e.message, 'error');
             }
         },
 
         async bulkVisibility() {
+            if (this.bulkBusy) return;
             // Capture before the await (G2): the selection and the chosen
             // value can change while the fetch is in flight.
             var visibility = this.bulkVisibilityVal;
             var ids = this.selectedIds;
             if (!visibility || !ids.length) return;
+            this.bulkBusy = true;
             try {
                 var resp = await fetch(shelfUrl('/api/items/bulk-visibility'), {
                     method: 'POST',
@@ -605,21 +622,97 @@ function browsePage() {
                     this.bulkVisibilityVal = '';
                     location.reload();
                 } else {
+                    this.bulkBusy = false;
                     showToast(data.message || t('Update failed'), 'error');
                 }
             } catch (e) {
+                this.bulkBusy = false;
                 showToast(t('Update failed') + ': ' + e.message, 'error');
             }
         },
 
+        // One DELETE per item, in order. Only a confirmed move is counted, and
+        // the items that did not move stay selected for a retry.
         async bulkDelete() {
+            if (this.bulkBusy || !this.selectedIds.length) return;
             if (!confirm(t('Move {count} items to Trash?').replace('{count}', this.selectedIds.length))) return;
-            for (var id of this.selectedIds) {
-                await fetch(shelfUrl('/api/items/' + id), {method: 'DELETE', headers: {'X-CSRF-Token': window.csrfToken()}});
+            // A copy, taken before the first await (G2): toggling a card
+            // changes selectedIds in place while the run is out.
+            var ids = this.selectedIds.slice();
+            var unmoved = [];
+            var stop = '';
+            var cause = '';
+            this.bulkBusy = true;
+            for (var i = 0; i < ids.length && !stop; i++) {
+                var resp = null;
+                try {
+                    resp = await fetch(shelfUrl('/api/items/' + ids[i]), {method: 'DELETE', headers: {'X-CSRF-Token': window.csrfToken()}});
+                } catch (e) {}
+                // An expired session is a 303 that fetch follows to the sign-in
+                // page's 200, so `redirected` is tested before `ok`.
+                if (!resp) {
+                    stop = 'no-reply';
+                    cause = t('No reply from Shelf. One item may have moved; you can try again.');
+                } else if (resp.redirected || resp.status === 401) {
+                    stop = 'signed-out';
+                    cause = t('You are signed out. Sign in and try again.');
+                } else if (resp.status === 403) {
+                    stop = 'refused';
+                    cause = t('Shelf did not allow it.');
+                } else if (resp.status === 429) {
+                    stop = 'rate';
+                    cause = t('Too many requests — try again in {n} s')
+                        .replace('{n}', String(Number(resp.headers.get('Retry-After')) || 1));
+                }
+                if (stop || !resp.ok) unmoved.push(ids[i]);
             }
-            showToast(t('Moved {count} items to Trash').replace('{count}', this.selectedIds.length), 'success');
-            this.selectedIds = [];
-            location.reload();
+            // A stopped run never tried the rest.
+            unmoved = unmoved.concat(ids.slice(i));
+            var moved = ids.length - unmoved.length;
+
+            if (!unmoved.length) {
+                // The reload would wipe a toast shown now; init() shows this one.
+                try {
+                    sessionStorage.setItem('shelf-bulk-flash', JSON.stringify({
+                        message: t('Moved {count} items to Trash').replace('{count}', moved), type: 'success'
+                    }));
+                } catch (e) {}
+                this.selectedIds = [];
+                location.reload();
+                return;
+            }
+
+            var message;
+            if (moved && stop === 'no-reply') {
+                message = t('Confirmed moves to Trash: {count}. Still selected for retry: {rest}.');
+            } else if (moved) {
+                message = t('Moved to Trash: {count}. Not moved and still selected: {rest}.');
+            } else if (stop === 'no-reply') {
+                // The lost one may have moved, so do not claim none did.
+                message = '';
+            } else {
+                message = t('No items were moved to Trash.');
+            }
+            message = message.replace('{count}', moved).replace('{rest}', unmoved.length);
+            message = [message, cause].filter(Boolean).join(' ');
+
+            // Reload only when Browse is sure to come back and show the message:
+            // signed out, not allowed or offline may land somewhere else.
+            if (moved && (!stop || stop === 'rate')) {
+                try {
+                    sessionStorage.setItem('shelf-bulk-flash', JSON.stringify({
+                        message: message, type: 'error', ids: unmoved
+                    }));
+                    // bulkBusy stays set: a press before the page goes
+                    // would start a run the reload cuts off.
+                    location.reload();
+                    return;
+                } catch (e) {}
+            }
+            this.selectedIds = unmoved;
+            this.selectMode = true;
+            this.bulkBusy = false;
+            showToast(message, 'error');
         }
     }
 }

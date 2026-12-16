@@ -267,19 +267,24 @@ document.addEventListener('alpine:init', function () {
     // to. The form is a plain htmx post (CSRF from csrf.js); the server answers
     // a refusal into the error slot, and a save with the card's progress line
     // out of band plus a `journal-saved` event naming the item, on which the
-    // strip calls saved(): it closes the dialog only while it is still open
-    // for that item, so a late save from a card the reader cancelled does not
-    // close (and lose) a draft since started for another card (codex-D4).
+    // strip calls saved(). One dialog serves every card, so a reply can land
+    // after the reader cancelled and opened it again, for another card or the
+    // same one. Each opening has a number and each request records the one that
+    // sent it; a reply whose numbers differ is stale and leaves the draft on
+    // screen alone. One sender is enough: Save is disabled while a request is
+    // out, which also blocks Enter, so there are never two.
     Alpine.data('journalUpdate', function () {
         return {
             itemId: '', title: '', progress: '', unit: 'percent', body: '',
             noPage: true, noMinute: true,
+            opening: 0, sender: 0,
             // A unit with no progress is refused, so the unit is not sent
             // until a number is typed (a disabled control is not submitted).
             get noProgress() { return String(this.progress).trim() === '' },
             open(ev) {
                 var d = ev.currentTarget.dataset;
                 var units = (d.units || '').split(',');
+                this.opening++;
                 this.itemId = d.itemId || '';
                 this.title = d.title || '';
                 this.noPage = units.indexOf('page') < 0;
@@ -293,6 +298,20 @@ document.addEventListener('alpine:init', function () {
             close() {
                 if (this.$refs.dialog.open) this.$refs.dialog.close();
             },
+            // htmx:before-request: the form's request belongs to this opening.
+            // Any other htmx control in the strip is not the dialog's.
+            sending(ev) {
+                if (this.$refs.dialog.contains(ev.detail.elt)) this.sender = this.opening;
+            },
+            // htmx:before-swap: keep a stale refusal out of the error slot. A
+            // stale save still swaps, since the card's progress line comes out
+            // of band in it. Set shouldSwap only: preventDefault() would make
+            // htmx leave its response handler early.
+            replied(ev) {
+                if (ev.detail.target !== this.$refs.error || this.sender === this.opening) return;
+                var trigger = ev.detail.xhr.getResponseHeader('HX-Trigger') || '';
+                if (trigger.indexOf('journal-saved') < 0) ev.detail.shouldSwap = false;
+            },
             // A refusal answers 200 (G145), so the busy handler in app.js counts
             // it as a success and leaves focus on <body>, where disabling Save
             // dropped it. Put it on the progress field when nothing was typed,
@@ -305,14 +324,23 @@ document.addEventListener('alpine:init', function () {
                 var elt = ev.detail && ev.detail.elt;
                 var dialog = this.$refs.dialog;
                 if (!dialog.open || !elt || !dialog.contains(elt)) return;
+                // A stale reply moves no focus. Save was disabled until this
+                // event, so only the busy handler, which answers a failed
+                // request, can have put focus there: give it back.
+                if (this.sender !== this.opening) {
+                    if (document.activeElement === this.$refs.save) this.$refs.save.blur();
+                    return;
+                }
                 if (!this.$refs.error.textContent.trim()) return;
                 if (document.activeElement !== document.body) return;
                 // The server refuses a note of spaces as empty, so it counts as none.
                 var nothingTyped = this.noProgress && !this.body.trim();
                 (nothingTyped ? this.$refs.progress : this.$refs.save).focus();
             },
+            // Runs before htmx:before-swap, so it checks the opening itself.
             saved(ev) {
                 var detail = ev && ev.detail ? ev.detail : {};
+                if (this.sender !== this.opening) return;
                 if (String(detail.itemId) === String(this.itemId)) this.close();
             }
         };

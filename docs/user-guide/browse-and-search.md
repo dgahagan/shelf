@@ -208,7 +208,10 @@ bar appears with actions:
 - **Visibility** — **Everyone in this library** or **Owners and members
   only**, then **Apply**. See
   [Users & roles → Private items](users-and-roles.md#private-items).
-- **Delete Selected** — moves the items to Trash
+- **Delete Selected** — moves the items to Trash. If some cannot be moved,
+  Shelf says how many it moved and why it stopped, and keeps the rest
+  selected so you can press it again. A very large selection can reach the
+  request limit; the message then says how many seconds to wait
 
 Anyone can use **Select**; what happens next depends on your role. Move,
 Change type, Set status, the wishlist action, Set series and Set language

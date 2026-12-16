@@ -19,6 +19,7 @@ import pytest
 from playwright.sync_api import expect
 
 from tests.e2e.conftest import (
+    assert_page_clean,
     assert_page_quiet,
     attach_page_guard,
     insert_entry,
@@ -718,6 +719,225 @@ def test_a_home_refusal_leaves_focus_the_reader_has_moved(browser, live_server, 
         expect(note).to_be_focused()
 
         assert_page_quiet(page)
+    finally:
+        ctx.close()
+        _cleanup(data_dir, ids)
+
+
+def _seed_home_cards(data_dir, ids, *titles):
+    """One book with an open read per title. Dated, so a full strip keeps them."""
+    for title in titles:
+        item = insert_item(data_dir, title=title, reading_status="reading", page_count=200,
+                           date_started=date.today().isoformat())
+        ids.append(item)
+        # Open, not the helper's finished read: the progress line reads open ones only.
+        insert_read(data_dir, item, outcome=None, ended=None)
+
+
+def _save_and_hold(page, base, label):
+    """Press Save in the Update dialog and hold the server's reply. Returns a
+    function that lets the reply through."""
+    url = f"{base}/api/journal/entries"
+    held = []
+    page.route(url, lambda route: held.append((route, route.fetch())))
+    _press(page.get_by_test_id("journal-update-save"), label)
+    for _ in range(200):
+        if held:
+            break
+        page.wait_for_timeout(25)
+    assert held and held[0][1].status == 200
+    expect(page.get_by_test_id("journal-update-save")).to_be_disabled()
+
+    def release():
+        route, response = held[0]
+        route.fulfill(response=response)
+        page.unroute(url)
+    return release
+
+
+def _reopen_update(page, title, label):
+    """Escape the open dialog, then open it from a card without a page load."""
+    dialog = _home_dialog_open(page)
+    page.keyboard.press("Escape")
+    expect(dialog).not_to_be_visible()
+    _press(_card(page, title).get_by_test_id("home-progress-update"), label)
+    expect(dialog).to_be_visible()
+
+
+@pytest.mark.parametrize("context_kwargs,label", _CONTEXTS)
+def test_a_late_home_refusal_stays_out_of_another_cards_draft(
+        browser, live_server, setup_admin, context_kwargs, label):
+    """The first card's refusal lands after the reader went on to the second:
+    it shows nothing there and takes neither text nor focus. The second card's
+    own refusal still shows."""
+    data_dir, base = live_server["data_dir"], live_server["url"]
+    ids: list[int] = []
+    ctx = browser.new_context(**context_kwargs)
+    try:
+        page = _login(live_server, ctx, setup_admin)
+        titles = [f"E2E Journal Refused {label} First", f"E2E Journal Refused {label} Second"]
+        _seed_home_cards(data_dir, ids, *titles)
+        _open_update(page, base, titles[0], label)
+        dialog = _home_dialog_open(page)
+        note = page.get_by_test_id("journal-update-body")
+        save = page.get_by_test_id("journal-update-save")
+        error = page.get_by_test_id("journal-update-error")
+
+        note.fill("y" * 5001)
+        release = _save_and_hold(page, base, label)
+        _reopen_update(page, titles[1], label)
+        note.fill("second book draft")
+        release()
+        # Enabled again: the reply has landed, and any swap came before this.
+        expect(save).to_be_enabled()
+        _bound(page)
+        assert error.text_content() == ""
+        expect(dialog).to_be_visible()
+        expect(note).to_have_value("second book draft")
+        expect(note).to_be_focused()
+
+        # A refusal of the draft on screen is still shown.
+        note.fill("z" * 5001)
+        _send(page, save, label, "/api/journal/entries")
+        expect(error).to_contain_text(_TOO_LONG)
+        _bound(page)
+        expect(save).to_be_focused()
+        assert [_entries(data_dir, i) for i in ids] == [[], []]
+
+        assert_page_quiet(page)
+        assert_page_clean(page)
+    finally:
+        ctx.close()
+        _cleanup(data_dir, ids)
+
+
+@pytest.mark.parametrize("context_kwargs,label", _CONTEXTS)
+def test_a_late_home_refusal_takes_no_focus_from_the_body(
+        browser, live_server, setup_admin, context_kwargs, label):
+    """The same late refusal with focus on <body>, the one place from which
+    refused() would move it: focus stays there."""
+    data_dir, base = live_server["data_dir"], live_server["url"]
+    ids: list[int] = []
+    ctx = browser.new_context(**context_kwargs)
+    try:
+        page = _login(live_server, ctx, setup_admin)
+        titles = [f"E2E Journal Body {label} First", f"E2E Journal Body {label} Second"]
+        _seed_home_cards(data_dir, ids, *titles)
+        _open_update(page, base, titles[0], label)
+        note = page.get_by_test_id("journal-update-body")
+
+        note.fill("y" * 5001)
+        release = _save_and_hold(page, base, label)
+        _reopen_update(page, titles[1], label)
+        note.fill("second book draft")
+        page.evaluate("document.activeElement.blur()")
+        active = "document.activeElement.dataset.testid || document.activeElement.tagName"
+        assert page.evaluate(active) == "BODY"
+        release()
+        expect(page.get_by_test_id("journal-update-save")).to_be_enabled()
+        _bound(page)
+        assert page.evaluate(active) == "BODY"
+        assert page.get_by_test_id("journal-update-error").text_content() == ""
+        expect(_home_dialog_open(page)).to_be_visible()
+        expect(note).to_have_value("second book draft")
+
+        assert_page_quiet(page)
+        assert_page_clean(page)
+    finally:
+        ctx.close()
+        _cleanup(data_dir, ids)
+
+
+@pytest.mark.parametrize("how", ["gone", "lost"])
+@pytest.mark.parametrize("context_kwargs,label", _CONTEXTS)
+def test_a_late_home_failure_takes_no_focus_from_the_body(
+        browser, live_server, setup_admin, context_kwargs, label, how):
+    """A failed reply: the busy handler puts focus back on Save, which by then
+    is the second card's, so Enter would save that draft early."""
+    data_dir, base = live_server["data_dir"], live_server["url"]
+    ids: list[int] = []
+    ctx = browser.new_context(**context_kwargs)
+    try:
+        page = _login(live_server, ctx, setup_admin)
+        titles = [f"E2E Journal Failed {label} {how} First", f"E2E Journal Failed {label} {how} Second"]
+        _seed_home_cards(data_dir, ids, *titles)
+        _open_update(page, base, titles[0], label)
+        note = page.get_by_test_id("journal-update-body")
+        url = f"{base}/api/journal/entries"
+        held = []
+        page.route(url, lambda route: held.append(route))
+        note.fill("first book note")
+        _press(page.get_by_test_id("journal-update-save"), label)
+        for _ in range(200):
+            if held:
+                break
+            page.wait_for_timeout(25)
+        assert held
+        _reopen_update(page, titles[1], label)
+        note.fill("second book draft")
+        page.evaluate("document.activeElement.blur()")
+        if how == "gone":
+            held[0].fulfill(status=404, body="")
+        else:
+            held[0].abort("failed")
+        page.unroute(url)
+        expect(page.get_by_test_id("journal-update-save")).to_be_enabled()
+        _bound(page)
+        assert page.evaluate("document.activeElement.tagName") == "BODY"
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(300)
+        expect(_home_dialog_open(page)).to_be_visible()
+        expect(note).to_have_value("second book draft")
+        assert [_entries(data_dir, i) for i in ids] == [[], []]
+
+        assert_page_clean(page)
+    finally:
+        ctx.close()
+        _cleanup(data_dir, ids)
+
+
+@pytest.mark.parametrize("context_kwargs,label", _CONTEXTS)
+def test_a_late_home_save_leaves_a_new_draft_for_the_same_card_open(
+        browser, live_server, setup_admin, context_kwargs, label):
+    """Save, Escape, then reopen the same card: the first save names this item
+    too, but came from an earlier opening. Its progress line lands and the new
+    draft stays."""
+    data_dir, base = live_server["data_dir"], live_server["url"]
+    ids: list[int] = []
+    ctx = browser.new_context(**context_kwargs)
+    try:
+        page = _login(live_server, ctx, setup_admin)
+        title = f"E2E Journal Reopened {label}"
+        _seed_home_cards(data_dir, ids, title)
+        _open_update(page, base, title, label)
+        dialog = _home_dialog_open(page)
+        note = page.get_by_test_id("journal-update-body")
+        save = page.get_by_test_id("journal-update-save")
+
+        page.get_by_test_id("journal-update-progress").fill("30")
+        note.fill("first note")
+        release = _save_and_hold(page, base, label)
+        _reopen_update(page, title, label)
+        note.fill("second note")
+        release()
+        # The line changes only when the save's reply is swapped.
+        expect(_card(page, title).get_by_test_id("home-progress")).to_have_text(
+            "p. 30 of 200 · 15%")
+        _bound(page)
+        expect(save).to_be_enabled()
+        expect(note).to_be_focused()
+        expect(dialog).to_be_visible()
+        expect(note).to_have_value("second note")
+        assert [e[1] for e in _entries(data_dir, ids[0])] == ["first note"]
+
+        # The new draft's own save still closes the dialog.
+        _send(page, save, label, "/api/journal/entries")
+        expect(dialog).not_to_be_visible()
+        _bound(page)
+        assert [e[1] for e in _entries(data_dir, ids[0])] == ["first note", "second note"]
+
+        assert_page_quiet(page)
+        assert_page_clean(page)
     finally:
         ctx.close()
         _cleanup(data_dir, ids)

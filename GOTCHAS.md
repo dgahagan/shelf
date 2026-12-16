@@ -6619,12 +6619,13 @@ python -m pytest tests/test_labels_page.py -q -k Continuation
   where a plan author cannot be expected to find it.
   `shelfRefused` and its `target`: plan `request-edge-limits` review codex-R1
   (`070ae617`, `efa1580c`, 2026-12-10).
-- **Verify:** the only `beforeSwap` override is Shelf Fill's, scoped to its
-  summary (`static/js/shelf-fill.js`), and no `responseHandling` override
+- **Verify:** there are two `beforeSwap` overrides: Shelf Fill's, scoped to its
+  summary (`static/js/shelf-fill.js`), and Home's Update dialog, scoped to its
+  error slot (`app/templates/home.html`, G241). No `responseHandling` override
   exists, so the default still applies elsewhere —
 
 ```bash
-grep -rn "responseHandling\|htmx:beforeSwap" static/js/ app/templates/ | grep -v vendor
+grep -rn "responseHandling\|htmx:beforeSwap\|htmx:before-swap" static/js/ app/templates/ | grep -v vendor
 ```
 
 - **Status:** documented. Lint candidate, weakly: an `HTMLResponse(...,
@@ -8445,6 +8446,30 @@ python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_
 ```
 
 - **Status:** documented. Retire if `detect_barcode_type` learns the X.
+
+## G241 — When one dialog or form serves several items
+
+- **Rule:** number each opening, record the number when the request starts
+  (`htmx:before-request`), and compare the two before a reply swaps, moves
+  focus or closes the dialog. An item id is not enough: the same item can be
+  reopened. Cancel a stale refusal with `detail.shouldSwap = false` in
+  `htmx:before-swap`. Let a stale **save** swap when it also carries
+  out-of-band content, or that content is lost.
+- **Why:** closing a `<dialog>` does not abort its request. `HX-Trigger` events
+  fire **before** `htmx:beforeSwap`, so a handler such as `saved()` must check
+  the number itself. A **failed** stale reply needs the check too: the busy
+  handler in `app.js` puts focus back on the shared submit button, which by then
+  belongs to the next draft.
+- **Two actions that each reload the page** need one shared in-flight flag, and
+  a test for both start orders (`bulkBusy` in `static/js/browse.js`).
+- **Related, for a loop of `fetch()` calls:** an expired session is a 303 that
+  `fetch` follows to the sign-in page's 200. Test `resp.redirected` before
+  `resp.ok`, or the page counts it as a success.
+- **Evidence:** plan `defect-sweep-2026-12f`, 2026-12-15: `36ee0a74` (Home's
+  `journalUpdate`; found by the 12e diff review, codex-B3) and `5cc5e2e5`
+  (Browse's `bulkDelete`).
+- **Verify:** `python -m pytest tests/e2e/test_journal.py -q -m e2e -k late`
+- **Status:** documented; pinned for Home's Update dialog.
 
 ## Graveyard
 

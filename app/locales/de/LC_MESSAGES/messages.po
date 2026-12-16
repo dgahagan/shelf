@@ -788,8 +788,8 @@ msgstr "%(feature)s ist in diesem Shelf ausgeschaltet."
 
 #: app/main.py:1309 app/routers/cover_review.py:277
 #: app/routers/cover_review_actions.py:53
-#: app/routers/cover_review_actions.py:234 app/routers/items.py:906
-#: app/routers/items.py:1272 app/routers/items.py:1394
+#: app/routers/cover_review_actions.py:234 app/routers/items.py:901
+#: app/routers/items.py:1267 app/routers/items.py:1389
 #: app/routers/items_covers.py:292 app/routers/items_covers.py:340
 #: app/routers/items_covers.py:374 app/routers/items_covers.py:406
 #: app/routers/items_covers.py:455 app/routers/items_rating.py:57
@@ -1122,7 +1122,7 @@ msgstr ""
 #: app/routers/borrow_requests.py:83 app/routers/checkouts.py:202
 #: app/routers/cover_review_actions.py:54 app/routers/hardcover.py:275
 #: app/routers/item_copies.py:176 app/routers/item_copies.py:233
-#: app/routers/items.py:1450 app/routers/items_catalog.py:631
+#: app/routers/items.py:1445 app/routers/items_catalog.py:631
 #: app/routers/items_scan_modes.py:105 app/routers/related_media.py:45
 #: app/routers/related_media.py:81 app/routers/related_media.py:104
 #: app/routers/related_media.py:121 app/routers/scan_copy.py:56
@@ -1299,87 +1299,87 @@ msgstr "Älterer Buch-Barcode erkannt, aber kein eindeutiges Buch gefunden – s
 msgid "Not in your collection"
 msgstr "Nicht in deiner Sammlung"
 
-#: app/routers/items.py:481 app/routers/items.py:712
+#: app/routers/items.py:476 app/routers/items.py:707
 #: app/routers/items_catalog.py:277
 msgid "Invalid ISBN"
 msgstr "Ungültige ISBN"
 
-#: app/routers/items.py:573
+#: app/routers/items.py:568
 msgid "Network error during lookup — check connectivity"
 msgstr "Netzwerkfehler bei der Suche – prüfe die Verbindung"
 
-#: app/routers/items.py:590 app/routers/items_board_games.py:286
+#: app/routers/items.py:585 app/routers/items_board_games.py:286
 #: app/routers/items_common.py:618 app/routers/items_film_scan.py:166
 #: app/routers/items_music_scan.py:194
 msgid "Not found — add manually below"
 msgstr "Nicht gefunden – unten von Hand eintragen"
 
-#: app/routers/items.py:663
+#: app/routers/items.py:658
 msgctxt "tag"
 msgid "Unresolved"
 msgstr "Ungeklärt"
 
-#: app/routers/items.py:683 app/routers/items_catalog.py:529
+#: app/routers/items.py:678 app/routers/items_catalog.py:529
 #: app/routers/items_film_scan.py:366
 msgid "Title is required"
 msgstr "Ein Titel ist nötig"
 
-#: app/routers/items.py:723 app/routers/items_catalog.py:537
+#: app/routers/items.py:718 app/routers/items_catalog.py:537
 msgid "Invalid publish year"
 msgstr "Ungültiges Erscheinungsjahr"
 
-#: app/routers/items.py:994
+#: app/routers/items.py:989
 msgid "No items or updates specified"
 msgstr "Keine Einträge oder Änderungen angegeben"
 
-#: app/routers/items.py:999 app/routers/items.py:1068 app/routers/items.py:1096
+#: app/routers/items.py:994 app/routers/items.py:1063 app/routers/items.py:1091
 #: app/routers/tags.py:72 app/routers/tags.py:77
 msgid "Invalid item IDs"
 msgstr "Ungültige Eintrags-IDs"
 
-#: app/routers/items.py:1004
+#: app/routers/items.py:999
 msgid "No valid fields to update"
 msgstr "Keine gültigen Felder zum Ändern"
 
-#: app/routers/items.py:1010
+#: app/routers/items.py:1005
 msgid "Series name cannot be empty"
 msgstr "Der Name der Reihe darf nicht leer sein"
 
-#: app/routers/items.py:1070 app/routers/tags.py:79
+#: app/routers/items.py:1065 app/routers/tags.py:79
 msgid "No items selected"
 msgstr "Keine Einträge ausgewählt"
 
-#: app/routers/items.py:1099
+#: app/routers/items.py:1094
 msgid "Specify keep_id and merge_ids"
 msgstr "keep_id und merge_ids angeben"
 
-#: app/routers/items.py:1106
+#: app/routers/items.py:1101
 msgid "Cannot merge an item into itself"
 msgstr "Ein Eintrag kann nicht mit sich selbst zusammengeführt werden"
 
-#: app/routers/items.py:1111
+#: app/routers/items.py:1106
 msgid "Primary item not found"
 msgstr "Haupteintrag nicht gefunden"
 
-#: app/routers/items.py:1127
+#: app/routers/items.py:1122
 #, python-format
 msgid "Cannot merge items that are both on loan: %(titles)s. Check one in first."
 msgstr "Einträge, die beide verliehen sind, können nicht zusammengeführt werden: %(titles)s. Nimm zuerst einen zurück."
 
-#: app/routers/items.py:1159
+#: app/routers/items.py:1154
 #, python-format
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "„%(title)s“ (#%(id)s) kann nicht zusammengeführt werden: %(reason)s"
 
-#: app/routers/items.py:1464
+#: app/routers/items.py:1459
 msgid "No synopsis found"
 msgstr ""
 
-#: app/routers/items.py:1520
+#: app/routers/items.py:1515
 msgid "Synopsis backfill failed — check server logs"
 msgstr ""
 
-#: app/routers/items.py:1583
+#: app/routers/items.py:1578
 msgid "Both Client ID and Client Secret are required"
 msgstr ""
 

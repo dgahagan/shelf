@@ -6,6 +6,25 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.131.2] - 2026-12-15
+
+Two places where Shelf told you the wrong thing. Deleting a selection in Browse
+always claimed success, and Home's **Update** dialog could show one book's
+error while you were writing about another.
+
+### Fixed
+
+- **Delete Selected on Browse says what really happened.** It reported every
+  item as moved to Trash even when your session had ended, Shelf refused the
+  request or the connection dropped. It now counts only the items that moved,
+  says why it stopped, and keeps the rest selected so you can try again.
+  Wait for one bulk action to finish before you start another: a second press
+  is ignored until the first has its answer.
+- **A late answer no longer disturbs another draft on Home.** If you closed the
+  **Update** dialog before Shelf answered and opened it again, the old answer
+  could show its error in another book's draft. If you reopened the same book,
+  it could close the dialog and lose what you had typed.
+
 ## [0.131.1] - 2026-12-15
 
 If you catalogue printed books after connecting Audiobookshelf, some scans went
@@ -8817,6 +8836,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.131.2]: https://github.com/dgahagan/shelf/releases/tag/v0.131.2
 [0.131.1]: https://github.com/dgahagan/shelf/releases/tag/v0.131.1
 [0.131.0]: https://github.com/dgahagan/shelf/releases/tag/v0.131.0
 [0.130.0]: https://github.com/dgahagan/shelf/releases/tag/v0.130.0

@@ -788,8 +788,8 @@ msgstr "%(feature)s 在此 Shelf 上已关闭。"
 
 #: app/main.py:1309 app/routers/cover_review.py:277
 #: app/routers/cover_review_actions.py:53
-#: app/routers/cover_review_actions.py:234 app/routers/items.py:906
-#: app/routers/items.py:1272 app/routers/items.py:1394
+#: app/routers/cover_review_actions.py:234 app/routers/items.py:901
+#: app/routers/items.py:1267 app/routers/items.py:1389
 #: app/routers/items_covers.py:292 app/routers/items_covers.py:340
 #: app/routers/items_covers.py:374 app/routers/items_covers.py:406
 #: app/routers/items_covers.py:455 app/routers/items_rating.py:57
@@ -1122,7 +1122,7 @@ msgstr "用户已删除"
 #: app/routers/borrow_requests.py:83 app/routers/checkouts.py:202
 #: app/routers/cover_review_actions.py:54 app/routers/hardcover.py:275
 #: app/routers/item_copies.py:176 app/routers/item_copies.py:233
-#: app/routers/items.py:1450 app/routers/items_catalog.py:631
+#: app/routers/items.py:1445 app/routers/items_catalog.py:631
 #: app/routers/items_scan_modes.py:105 app/routers/related_media.py:45
 #: app/routers/related_media.py:81 app/routers/related_media.py:104
 #: app/routers/related_media.py:121 app/routers/scan_copy.py:56
@@ -1299,87 +1299,87 @@ msgstr "已识别旧版图书条码，但没有找到唯一匹配的书——请
 msgid "Not in your collection"
 msgstr "不在你的藏品中"
 
-#: app/routers/items.py:481 app/routers/items.py:712
+#: app/routers/items.py:476 app/routers/items.py:707
 #: app/routers/items_catalog.py:277
 msgid "Invalid ISBN"
 msgstr "无效的 ISBN"
 
-#: app/routers/items.py:573
+#: app/routers/items.py:568
 msgid "Network error during lookup — check connectivity"
 msgstr "查询时网络出错 — 请检查网络连接"
 
-#: app/routers/items.py:590 app/routers/items_board_games.py:286
+#: app/routers/items.py:585 app/routers/items_board_games.py:286
 #: app/routers/items_common.py:618 app/routers/items_film_scan.py:166
 #: app/routers/items_music_scan.py:194
 msgid "Not found — add manually below"
 msgstr "未找到 — 请在下方手动添加"
 
-#: app/routers/items.py:663
+#: app/routers/items.py:658
 msgctxt "tag"
 msgid "Unresolved"
 msgstr "待处理"
 
-#: app/routers/items.py:683 app/routers/items_catalog.py:529
+#: app/routers/items.py:678 app/routers/items_catalog.py:529
 #: app/routers/items_film_scan.py:366
 msgid "Title is required"
 msgstr "标题为必填项"
 
-#: app/routers/items.py:723 app/routers/items_catalog.py:537
+#: app/routers/items.py:718 app/routers/items_catalog.py:537
 msgid "Invalid publish year"
 msgstr "无效的出版年份"
 
-#: app/routers/items.py:994
+#: app/routers/items.py:989
 msgid "No items or updates specified"
 msgstr "未指定条目或更新内容"
 
-#: app/routers/items.py:999 app/routers/items.py:1068 app/routers/items.py:1096
+#: app/routers/items.py:994 app/routers/items.py:1063 app/routers/items.py:1091
 #: app/routers/tags.py:72 app/routers/tags.py:77
 msgid "Invalid item IDs"
 msgstr "无效的条目 ID"
 
-#: app/routers/items.py:1004
+#: app/routers/items.py:999
 msgid "No valid fields to update"
 msgstr "没有可更新的有效字段"
 
-#: app/routers/items.py:1010
+#: app/routers/items.py:1005
 msgid "Series name cannot be empty"
 msgstr "系列名称不能为空"
 
-#: app/routers/items.py:1070 app/routers/tags.py:79
+#: app/routers/items.py:1065 app/routers/tags.py:79
 msgid "No items selected"
 msgstr "未选择条目"
 
-#: app/routers/items.py:1099
+#: app/routers/items.py:1094
 msgid "Specify keep_id and merge_ids"
 msgstr "请指定 keep_id 和 merge_ids"
 
-#: app/routers/items.py:1106
+#: app/routers/items.py:1101
 msgid "Cannot merge an item into itself"
 msgstr "不能将条目合并到其自身"
 
-#: app/routers/items.py:1111
+#: app/routers/items.py:1106
 msgid "Primary item not found"
 msgstr "未找到主条目"
 
-#: app/routers/items.py:1127
+#: app/routers/items.py:1122
 #, python-format
 msgid "Cannot merge items that are both on loan: %(titles)s. Check one in first."
 msgstr "无法合并都在借出中的条目：%(titles)s。请先归还其中一个。"
 
-#: app/routers/items.py:1159
+#: app/routers/items.py:1154
 #, python-format
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "无法合并“%(title)s”（#%(id)s）：%(reason)s"
 
-#: app/routers/items.py:1464
+#: app/routers/items.py:1459
 msgid "No synopsis found"
 msgstr "未找到简介"
 
-#: app/routers/items.py:1520
+#: app/routers/items.py:1515
 msgid "Synopsis backfill failed — check server logs"
 msgstr "简介补全失败——请查看服务器日志"
 
-#: app/routers/items.py:1583
+#: app/routers/items.py:1578
 msgid "Both Client ID and Client Secret are required"
 msgstr "Client ID 和 Client Secret 均为必填项"
 

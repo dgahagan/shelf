@@ -141,7 +141,7 @@
         Update button, placed after the card's <a>, never inside it; the
         button opens the strip's one dialog (`journalUpdate`, plan R9). -#}
     {% set journal_strip = feature_on('journal') %}
-    <section class="mb-8"{% if journal_strip %} x-data="journalUpdate" @journal-saved.window="saved($event)" @htmx:after-request.window="refused($event)"{% endif %}>
+    <section class="mb-8"{% if journal_strip %} x-data="journalUpdate" @journal-saved.window="saved($event)" @htmx:before-request="sending($event)" @htmx:before-swap="replied($event)" @htmx:after-request.window="refused($event)"{% endif %}>
         <div class="flex items-center justify-between gap-4 mb-4">
             <h2 class="text-lg font-semibold">{{ _('In progress') }}</h2>
             <a href="{{ base_path }}/browse?reading_status=reading" class="text-sm text-shelf-accent2 hover:text-shelf-accent">{{ _('See all') }}</a>
