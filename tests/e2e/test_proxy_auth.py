@@ -17,8 +17,13 @@ import httpx
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import _run_setup_wizard, assert_page_clean, attach_page_guard
+from tests.e2e.conftest import (
+    _run_setup_wizard, assert_page_clean, assert_page_quiet, attach_page_guard, insert_item,
+)
 from tests.e2e.header_proxy import header_proxy
+from tests.e2e.test_sign_out import (
+    assert_device_cleared, cached, leave_more_on_the_device, open_store,
+)
 
 pytestmark = pytest.mark.e2e
 
@@ -124,6 +129,30 @@ def test_a_member_uses_shelf_through_the_proxy(server_factory, browser, viewport
         assert console_errors == []
         assert server_errors == []
         assert_page_clean(page)
+        ctx.close()
+
+
+def test_sign_out_through_the_proxy_clears_the_store_list(server_factory, browser):
+    """The notice page is the proxy's sign-out page, so it clears the device too."""
+    server = _boot(server_factory, browser)
+    insert_item(server["data_dir"], title="Proxy Store Book", isbn="9789070000066")  # G156
+    with header_proxy(server["port"]) as hop:
+        hop["state"]["user"] = MEMBER
+        ctx = browser.new_context()
+        page = attach_page_guard(ctx.new_page())
+        open_store(page, hop["url"])
+        kept = leave_more_on_the_device(page)
+        before = cached(page)
+
+        page.goto(f"{hop['url']}/")
+        page.get_by_test_id("account-menu-button").click()
+        with page.expect_navigation():
+            page.get_by_test_id("account-menu-logout").click()
+        expect(page.get_by_test_id("proxy-notice")).to_have_attribute("data-kind", "signed_out")
+        assert_device_cleared(page, hop["url"], before, kept)
+        assert page.url == f"{hop['url']}/logout"  # no flag here, so no change of address
+        assert_page_clean(page)
+        assert_page_quiet(page)
         ctx.close()
 
 

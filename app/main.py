@@ -77,6 +77,7 @@ from app.services.national import (
     BOOK_LANGS,
 )
 from app.services import audnexus
+from app.services import backup_tmp
 from app.services import borrow_notify
 from app.services import rating
 from app.services.browse_counts import source_label
@@ -447,7 +448,10 @@ class AuthMiddleware(BaseHTTPMiddleware):
         # Sliding expiry: refresh token if past half-life, preserving CSRF token.
         # Never under a header identity: the cookie there may belong to
         # someone else, and no JWT is minted on the proxy path (G10).
-        if user and auth_via != "proxy":
+        # Never on a response that already sets or deletes access_token: a
+        # refresh there would undo a sign-out, or put a token from before a
+        # password change after the route's new one.
+        if user and auth_via != "proxy" and not _sets_cookie(response, "access_token"):
             fresh_token = should_refresh_token(request, user)
             if fresh_token:
                 set_auth_cookie(request, response, fresh_token, read_cookie(request, "csrf_token"))
@@ -461,6 +465,15 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 and not read_cookie(request, "csrf_token")
                 and not _sets_cookie(response, "csrf_token")):
             set_csrf_cookie(request, response)
+
+        # A signed-in page is not kept by the browser, so Back after sign-out
+        # cannot show it. A route's own Cache-Control wins. The local `user`,
+        # not request.state.user: the proxy sign-out sets that one to None. The
+        # service worker's copy of /store is in the Cache API, which ignores
+        # this header, so offline Store still works.
+        if (user and response.headers.get("content-type", "").startswith("text/html")
+                and "cache-control" not in response.headers):
+            response.headers["Cache-Control"] = "no-store"
 
         return response
 
@@ -1209,6 +1222,8 @@ async def lifespan(app: FastAPI):
     migrate_sensitive_settings()
     # Proxy sign-in verdict, logged once, outside any DB block (G3).
     proxy_trust.startup_report()
+    # A backup copy left by a process that was killed. Never raises.
+    backup_tmp.sweep_stray()
     # Every background task is in this list from the moment it exists, and the
     # try opens before the first one, so a failure part-way through startup
     # (cover_queue.start() reads the database) still cleans up the rest.

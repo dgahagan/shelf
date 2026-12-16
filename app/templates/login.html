@@ -5,6 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ _('Sign In') }} - Shelf</title>
     <link rel="stylesheet" href="{{ base_path }}/static/live/css/app.css">
+    {# Only after a sign-out: an expired session also lands on /login, and must
+       keep the offline Store list. #}
+    {% if request.query_params.get('signed_out') == '1' %}
+    <meta name="shelf-base" content="{{ base_path }}">
+    <script src="{{ base_path }}/static/live/js/shelf-url.js"></script>
+    <script src="{{ base_path }}/static/live/js/signed-out.js"></script>
+    {% endif %}
 </head>
 <body class="min-h-screen flex items-center justify-center px-4">
     <div class="w-full max-w-sm">

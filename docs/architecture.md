@@ -150,7 +150,9 @@ nothing.
    cookie, `Secure` only when `request.url.scheme` is `https`; redirects to
    `/setup` when
    no users exist, `/login` when unauthenticated; sliding refresh past the
-   token's half-life. Identity is read from the `users` row on every request,
+   token's half-life, except on a response whose route already set or cleared
+   the session cookie (sign-out, a password change), which the refresh would
+   otherwise undo. Identity is read from the `users` row on every request,
    and the role from the user's `household_members` row for the **active
    library** (`auth.resolve_memberships`; see *Households*): the JWT proves the
    session and does not carry either, so a token whose version or username no
@@ -187,6 +189,11 @@ nothing.
    `/covers/` is not among the skips: a cover file needs a session of any
    role, and is served `Cache-Control: private, no-cache` so no shared cache
    keeps a copy.
+   On the way out, Auth adds `Cache-Control: no-store` to a signed-in
+   `text/html` response whose route set no `Cache-Control` of its own, so Back
+   after a sign-out cannot show a library page. Signed-out pages, JSON, static
+   files and covers are unchanged. The service worker's copy of `/store` is in
+   the Cache API, which ignores the header.
    Auth also opens the request's **household scope** (see *Households*
    below): its first statement clears the `current_household`,
    `current_user` and `current_public` contextvars, and once the user resolves
@@ -310,7 +317,8 @@ identity and grants nothing.
   proxy" with no form (`?local=1` changes nothing there), and `POST /login`
   answers `403` before any user lookup or bcrypt work.
 - **`/logout`** under a header identity clears Shelf's cookies and shows the
-  "Signed out of Shelf" notice; Shelf cannot end the proxy's session.
+  "Signed out of Shelf" notice, which also clears the device's Store data
+  (*Store Mode*, under [Frontend](#frontend)); Shelf cannot end the proxy's session.
 - **`/join/`** from the trusted proxy never offers or accepts signup. A
   header-signed-in user gets Accept as usual; a refused header gets the
   `403` notice, and no header gets the "handled by your proxy" page with
@@ -1607,10 +1615,18 @@ library's request or another person's wrote. Two halves hold it.
   server. A file it cannot attribute is left to the 30-minute TTL sweep, and
   a pre-upgrade bare plan reads as expired.
 
-The database backup still writes one fixed temp name (`shelf_backup.db`, in
-`settings._vacuum_backup`). That is safe because only a server admin can take
-one, and it holds the whole server rather than one library, so there is no
-other library's request for it to leak into.
+**A database backup leaves no copy behind.** Each download writes its own
+private temp file (`backup_tmp.new_tmp`: `mkstemp` in `DATA_DIR`, mode 0600),
+so two at once cannot collide. `SelfRemovingFileResponse`
+(`app/file_response.py`, shared with the archive export) deletes it when the
+reply ends, however it ends, and both replies carry `Cache-Control: no-store`.
+An encrypted backup deletes the plain copy as soon as it is read. Only a killed
+process leaves a file, so `backup_tmp.sweep_stray` runs at startup and before
+each backup, under the archive sweep's rules and its 6-hour age. It also takes
+the two fixed names older releases left, `shelf_backup.db` and
+`shelf_backup.db.enc`. The temp prefix is `shelf_dbcopy_`, never
+`shelf_backup_`: that is the name of the file the user downloads, and a sweep
+on it would delete a real backup someone copied into the data directory.
 
 **Each archive record imports whole or not at all.** The plan matches a record
 to a live item exactly on ISBN, then on UPC (the key the insert funnel's
@@ -2549,7 +2565,13 @@ Amazon → Google Books → PORBASE (Portuguese ISBNs only, last resort) → IGD
 (`services/manual_cover.py`) and a search picker. Game
 and film artwork does not run the cascade — IGDB and TMDb each supply one URL
 with the metadata, downloaded directly through the same allow-list and
-post-redirect re-check. **Every cover byte is written by `covers.store_cover`**:
+redirect checks. **`covers._download` checks every address before it requests
+it**: it follows redirects itself, at most five, and checks the final address
+again before it keeps the image. `archive.org` is allowed as a redirect hop
+only (`_REDIRECT_HOP_DOMAINS`, `https` only), because Open Library and the
+Cover Art Archive pass through it. It is not on the allow-list, so it can
+neither start a download nor supply the image.
+**Every cover byte is written by `covers.store_cover`**:
 it refuses a name other than `<item id>.jpg` or `preview_<isbn13>.jpg`, a body
 under the floor or over `MAX_COVER_SIZE`, and anything without image magic
 bytes, and writes through a temp file and `os.replace`, so a half-written
@@ -2619,7 +2641,7 @@ bytes must pass the same magic-byte sniff as an upload. Every failure returns
 the same `None` and the same user-facing message, so the route cannot be used
 as a probe of what is reachable from the server. Every provider
 returns URL strings only — nothing fetches an image — so each candidate still
-reaches `_download`'s post-redirect allow-list re-check when the user picks it.
+goes through `_download`'s allow-list check, on every hop, when the user picks it.
 
 `search_covers` returns a `ProviderResult` whose payload is the candidate
 list, so the picker projects the provider's own outcome through the same
@@ -3126,6 +3148,21 @@ pacing exists to be a good citizen on *shared public* metadata and cover hosts.
 A server the user owns is theirs to rate-limit, and pacing it would only slow
 their own sync.
 
+**A saved credential goes only to the address saved beside it.**
+`services/stored_credential.py` answers two questions for all three. A test
+with no typed credential may use the stored one only when no address was sent
+or it is the stored server; otherwise no request is made. A save that would
+point a kept credential at another server is refused and writes nothing. The
+same server means the same scheme, host, port, path, user info and query
+(`url_origin.same_server`). For Audiobookshelf a test compares with the address
+in use, `ABS_URL` included, and a save compares with the saved row, because that
+row applies again once the variable is removed. The form can show `ABS_URL`, so
+saving it back unchanged is not refused: the other fields are saved and the
+address row stays as it was. A token that comes only from `ABS_TOKEN` does not
+block a save, because the page cannot change it, and it follows the new address
+at the next sync. A RomM cover is fetched with the token, so its URL must have
+the configured server's origin: scheme, host and port.
+
 **Provider identity lives in a side table whose primary key is the provider's
 own id** — `romm_records(romm_id, item_id, platform_id)` and
 `komga_records(komga_id, item_id, library_id, series_id, kind)`. That is what
@@ -3498,6 +3535,19 @@ existing-row guard uses, rather than failing. Precaching is cache-first, so
 the cache name has to change whenever a precached file does — `SW_VERSION` is
 generated from a digest of the precache contents by `make css` rather than
 typed by hand (see `docs/development.md` § Service worker versioning).
+
+**Sign-out clears the device's copy of the library.** `static/js/signed-out.js`
+removes every `shelf-store-data*` and `shelf-store-elsewhere*` key and deletes
+the `/store` page from each `shelf-store-*` cache. It keeps
+`shelf-store-queue` (unsent scans exist nowhere else), the display preferences,
+and the worker's static files, which are filled only at install and hold no
+library data. Two pages load it: `/login?signed_out=1`, where the sign-out
+redirects, and the "Signed out of Shelf" notice under proxy sign-in. On the
+first, the script then replaces the history entry with plain `/login`, also when
+the cleanup failed. Otherwise Back to that page after the next sign-in would
+clear the new list. A plain visit to `/login` must not load it, because an
+expired session lands there too and would wipe the offline list from a phone in
+a shop. The next online visit to `/store` fills both again.
 
 **The worker's scope is the whole app, so a page outside Store must not load a
 file from an address the worker caches.** After an upgrade the previous
@@ -4116,6 +4166,19 @@ tokens never read a private item ([Item visibility](#item-visibility)), and
 a gift-claim view that no owner or member of the library can read (*The
 claim-secrecy invariant*, under Households).
 
+**A stored credential goes only to its stored address, and an exported CSV cell
+is never a formula.** The first rule covers the Audiobookshelf, Komga and RomM
+tests and saves, and RomM covers; see
+[Self-hosted library sync](#self-hosted-library-sync). For the second,
+`services/csv_cells.py` puts a `'` in front of a text cell that starts with
+`=`, `+`, `-`, `@`, a tab or a carriage return, after any leading quotes, and
+the import of Shelf's own format removes one. A plain number is left alone.
+Counting the leading quotes is what makes the pair reversible.
+
+**Keys from Open Library are checked before they join a URL.** Only a full
+match of `/works/OL…W` or `/authors/OL…A` is fetched; any other key reads as no
+such record.
+
 **A member's notification URL is a server-side POST to an address they
 choose.** The personal URL on the Account page (`POST /api/account/notify`,
 `/api/account/notify-test`) lets any owner or member of some library aim
@@ -4263,8 +4326,10 @@ ntfy and Discord webhooks carry theirs. So the `httpx` logger is raised to
 WARNING in `main.py`, which drops the line entirely; `httpx` has two log call
 sites and both are `logger.info`, so nothing else is lost with it. Shelf's own
 lines are what remain, and they are written to be safe: a failed notification
-names the target's scheme and host only, and logs the exception's *type* rather
-than the exception, whose string form carries the request URL.
+names the target's scheme, host and port only, and logs the exception's *type* rather
+than the exception, whose string form carries the request URL. A vision
+provider that cannot be reached is named to the user the same way
+(`url_origin.display`), so a `user:pass@` in its address is not shown.
 
 `RedactQueryFilter` stays installed on the `httpx` logger as defence in depth
 rather than as the primary control — it strips a URL's userinfo unconditionally

@@ -23,6 +23,7 @@ test that redirects `DATA_DIR` sees them (G134). Imports only `app.config`.
 import os
 import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from app import config
@@ -42,11 +43,11 @@ def new_tmp_zip(prefix: str) -> Path:
     return Path(name)
 
 
-def sweep_stray(max_age: int = STRAY_MAX_AGE_SECONDS) -> None:
-    """Best effort: delete archive temp files older than `max_age` seconds
-    from the top level of DATA_DIR. Skips symlinks, directories and any name
-    without an archive prefix and a `.zip` suffix. An error on one file is
-    ignored and the sweep carries on."""
+def sweep_old(matches: Callable[[str], bool], max_age: int) -> None:
+    """Best effort: delete the files at the top level of DATA_DIR whose name
+    passes `matches` and that are older than `max_age` seconds. Skips symlinks
+    and directories. An error on one file is ignored and the sweep carries on;
+    a DATA_DIR that cannot be listed is ignored too. `backup_tmp` shares it."""
     data_dir = config.DATA_DIR
     try:
         entries = list(data_dir.iterdir())
@@ -54,8 +55,7 @@ def sweep_stray(max_age: int = STRAY_MAX_AGE_SECONDS) -> None:
         return
     cutoff = time.time() - max_age
     for entry in entries:
-        name = entry.name
-        if not name.startswith(_PREFIXES) or not name.endswith(".zip"):
+        if not matches(entry.name):
             continue
         try:
             if entry.is_symlink() or not entry.is_file():
@@ -64,3 +64,13 @@ def sweep_stray(max_age: int = STRAY_MAX_AGE_SECONDS) -> None:
                 entry.unlink(missing_ok=True)
         except OSError:
             continue
+
+
+def _is_archive_tmp(name: str) -> bool:
+    return name.startswith(_PREFIXES) and name.endswith(".zip")
+
+
+def sweep_stray(max_age: int = STRAY_MAX_AGE_SECONDS) -> None:
+    """Delete archive temp files older than `max_age` seconds: an archive
+    prefix and a `.zip` suffix, under `sweep_old`'s rules."""
+    sweep_old(_is_archive_tmp, max_age)

@@ -8,9 +8,11 @@ Open **Settings → Integrations → RomM** and provide:
 
 - **RomM URL** — the URL Shelf itself can reach, such as a Docker/LAN address.
 - **Browser URL** — optional; use the reverse-proxy/public address if it differs from the server URL.
-- **Client API token** — stored encrypted at rest. Leaving the field blank keeps an existing token.
+- **Client API token** — stored encrypted at rest. Leaving the field blank keeps the saved token while the RomM URL stays the same.
 
 Use **Test Connection** before loading platforms.
+
+**A new RomM URL needs the token again.** Shelf sends the saved token only to the saved address. To test or save a different address, enter the token too. Without it, Shelf contacts nothing and saves nothing. You can also tick **Remove saved token** and save the new address without one.
 
 ## Platforms
 
@@ -37,7 +39,9 @@ Consequently:
 
 **Sync Now** streams ROMs from every included platform using bounded pages, retry handling and repeated-page protection. Settings shows progress as items are created or refreshed.
 
-If an imported game has no local cover, Shelf may fetch RomM-provided artwork. Cover downloads are restricted to the configured RomM host, so provider metadata cannot turn the sync into an arbitrary external fetch.
+If an imported game has no local cover, Shelf may fetch RomM-provided artwork. Shelf downloads a cover only from the configured RomM URL: the scheme, host name and port must all match. The API token goes with that request, so it never reaches another server.
+
+If RomM is behind a proxy and gives `http://` cover links while its address in Shelf is `https://`, its games get no covers. Set RomM or the proxy so that the links use the same address.
 
 ## Open in RomM
 

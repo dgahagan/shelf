@@ -306,15 +306,22 @@ grep -n "htmx.process" static/js/browse.js                  # expect >= 1, in th
 
 ## G11 — When adding a cover/image download source
 
-- **Rule:** Validate the **final** URL after redirects
-  (`str(resp.url)` against `is_allowed_cover_url`), not just the input URL.
-  Cover hosts redirect across domains — Google Books lands on
-  `lh3.googleusercontent.com` — so input-only validation is a bypass.
+- **Rule:** check **every** address before it is requested, and the final one
+  (`str(resp.url)` against `is_allowed_cover_url`) after. `_download` follows
+  redirects itself for this. A host that only passes a download on, and never
+  serves the image, goes in `_REDIRECT_HOP_DOMAINS`, not in
+  `ALLOWED_COVER_DOMAINS`: that list also admits addresses a caller supplies.
+- **Before you tighten a check like this, walk the real chains hop by hop.**
+  `archive.org` is the middle hop of every Open Library and Cover Art Archive
+  cover, and no list named it. A plain per-hop check would have stopped them
+  all, with every mocked test green.
 - **Why:** Every source funnels through `_download()` in
   `app/services/covers.py`, which does this; a new source that fetches on
   its own re-opens the hole.
-- **Evidence:** `3c1248c` (2026-03-28, audit finding H2).
-- **Verify:** the final-URL check is still in the shared downloader:
+- **Evidence:** `3c1248c` (2026-03-28, audit finding H2); per-hop check
+  `10056ccd` (2026-12-15, finding C-1).
+- **Verify:** `python -m pytest tests/test_security_fixes.py -q -k RedirectHops`;
+  the final-URL check is still in the shared downloader:
   `grep -n "str(resp.url)" app/services/covers.py` (expect ≥ 1, inside
   `_download`).
 - **Status:** documented.
@@ -7784,9 +7791,13 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 
 - **Rule:** never rely on `BackgroundTask(path.unlink)` to remove a temp file a
   response streams. Unlink in a `try`/`finally` around the send, as the archive
-  export does (`_SelfRemovingFileResponse` in `app/routers/archive.py`), and
-  keep a sweep of old files of that name pattern (`archive_tmp.sweep_stray`)
-  for process death.
+  export and the database backup do (`SelfRemovingFileResponse` in
+  `app/file_response.py`), and
+  keep a sweep of old files of that name pattern (`archive_tmp.sweep_stray`,
+  `backup_tmp.sweep_stray`) for process death.
+- **Never sweep on the name the user downloads.** Some will copy that file into
+  the data directory, and the sweep would delete a real backup. Give the temp
+  file a prefix of its own.
 - **Why:** Starlette runs a response's `background` only after the body is sent
   in full. A `FileResponse` answering an unsatisfiable `Range` with 416 (or 400)
   returns before reaching it, and a client that disconnects mid-send raises out
@@ -8711,6 +8722,49 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   comment there saying why it is dropped.
 - **Status:** documented. Lint candidate: compare the cascading children of
   `items` against the calls in `reparent_children`.
+
+## G242 — When middleware writes a cookie after the route has run
+
+- **Rule:** check whether the response already sets or deletes that cookie
+  (`_sets_cookie` in `app/main.py`) before you add one. The last `Set-Cookie`
+  wins in the browser.
+- **Why:** `AuthMiddleware` refreshed a session past half its life after
+  `call_next`. On `/logout` the new cookie followed the deletion, so the user
+  stayed signed in. On a password change it followed the new cookie with one at
+  the old `token_version`, so the user was signed out. Both need a session more
+  than 3.5 days old, so no ordinary test met them.
+- **Evidence:** `d72dc3c7`, 2026-12-15 (security-low-batch plan review codex-R1;
+  the password half was found in triage).
+- **Verify:** `python -m pytest tests/test_auth_cookie_secure.py -q`
+- **Status:** documented; pinned for both routes.
+
+## G243 — When an E2E test proves something works offline
+
+- **Rule:** cut the server off as well. Playwright's `context.set_offline(True)`
+  does not stop the **service worker's** own requests, so `/store` can load from
+  the server while the page reports itself offline. Run the page through
+  `header_proxy` and close it first (`_cuttable` in `tests/e2e/test_sign_out.py`).
+- **Why:** a missing cache entry then passes the test that exists to catch it.
+- **Evidence:** a probe saw `GET /store 200` reach the server under
+  `set_offline`, 2026-12-15 (`d72dc3c7`). `test_store_pwa.py`,
+  `test_base_path.py` and `test_upgrade_first_load.py` still use `set_offline`
+  alone.
+- **Verify:** `grep -rln "set_offline" tests/e2e` and check each file for a cut.
+- **Status:** documented; the three older files are in the backlog.
+
+## G244 — When a respx test asserts that a host is not called
+
+- **Rule:** write `with respx.mock(assert_all_called=False) as router:` and
+  register on `router`. With the decorator form **in parentheses**, respx builds
+  a local router, while `respx.get(...)` registers on the global one. Nothing
+  matches, and the test asserts on a route that can never be called.
+- **Why:** a broad `except Exception` in the code under test (`covers._download`
+  has one) hides the unmatched request, so the test is green on old and new code.
+- **Evidence:** caught in security-low-batch T5 (`10056ccd`, 2026-12-15) only
+  because the test stayed green on the old code (G31).
+- **Verify:** `grep -rn "@respx.mock(" tests` — a hit must register no route.
+- **Status:** documented. Lint candidate.
+
 
 ## G209 — When a plan enumerates the writers of a column that names a user
 

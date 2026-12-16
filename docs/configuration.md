@@ -87,7 +87,8 @@ Things to know:
   live in the browser per *origin*, so two Shelf instances at two prefixes on
   one host name share them. Within one Shelf, the offline data is kept per
   library and per user, and each queued scan remembers the library it was
-  made in.
+  made in. Signing out of one instance also removes the other's offline data
+  from that browser. Queued scans stay.
 - **Do not pick a prefix that is also one of Shelf's own paths** (`/item`,
   `/browse`, `/settings` …). Shelf leaves a redirect alone when it already
   starts with the prefix, so such a value would break redirects into that area.
@@ -136,6 +137,12 @@ with two differences worth knowing:
 
 **Test key** works against an env-supplied credential — you do not need to paste
 a second copy into the form to check it.
+
+**`ABS_TOKEN` goes to whichever Audiobookshelf URL is in use.** A token saved in
+Settings must be entered again when the URL changes. A token that comes only
+from `ABS_TOKEN` does not block the save, because Settings cannot change
+it. Shelf sends it to the new URL at the next sync. **Test** still refuses to
+send it to a URL that is not the one in use.
 
 ## The Settings page
 

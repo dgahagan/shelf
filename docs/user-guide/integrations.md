@@ -128,6 +128,16 @@ URL and token, **Test**, then choose which Audiobookshelf libraries to
 include. Set an interval for automatic sync or run it by hand. Items removed
 from ABS can be cleaned up from the same card.
 
+**A new address needs the token again.** Shelf sends the saved token only to
+the saved address. Leave the token field blank while the Audiobookshelf URL
+stays the same. To test or save a different URL, enter the token too, or tick
+**Remove saved token** and save the URL without one. Otherwise Shelf contacts
+nothing and saves nothing. A token that comes only from the `ABS_TOKEN`
+environment variable does not block saving a new URL, and Shelf sends that
+token to the new URL at the next sync. While the `ABS_URL` environment variable
+is set, saving the card with that address and a blank token field keeps the URL
+you saved before; your other changes on the card are saved.
+
 **Each Audiobookshelf library syncs into one Shelf
 [library](libraries-and-sharing.md).** On a server with one Shelf library the
 card looks as it always has, and everything goes there. On a server with
@@ -415,7 +425,8 @@ Every key except the vision providers can come from an environment variable
 `IGDB_CLIENT_ID`/`IGDB_CLIENT_SECRET`, `LIBRARYTHING_TOKEN`), which overrides whatever is stored. The
 secret field stays blank in Settings — Shelf never echoes a secret back — but
 **Test key** still works against it, so you can confirm the key without pasting
-a second copy in. `HARDCOVER_TOKEN` is the metadata token, so it also acts as
+a second copy in. For Audiobookshelf, that works only with the address in use.
+`HARDCOVER_TOKEN` is the metadata token, so it also acts as
 the lowest-id server admin's own account until they save one; it never
 replaces a token a reader saved on their Account page. See
 [Configuration](../configuration.md#credential-overrides).

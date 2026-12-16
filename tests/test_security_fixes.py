@@ -100,6 +100,129 @@ class TestCoverRedirectValidation:
         assert not is_allowed_cover_url("http://ia800505.us.archive.org/a.jpg")
 
 
+_COVER_JPEG = b"\xff\xd8\xff" + b"x" * 2000
+_OL_COVER = "https://covers.openlibrary.org/b/id/123-L.jpg"
+_IA_IMAGE = "https://ia800505.us.archive.org/view_archive.php?x=1"
+
+
+class TestCoverRedirectHops:
+    """Each redirect target is checked before it is requested (G11).
+
+    Pacing is off: the chains visit the same host more than once.
+    """
+
+    @pytest.fixture(autouse=True)
+    def _unpaced(self, monkeypatch):
+        from app.services import outbound
+
+        async def _now(_host):
+            return None
+
+        monkeypatch.setattr(outbound, "acquire", _now)
+
+    @staticmethod
+    async def _run(start, redirects, download=None):
+        """Download `start` through `redirects` ({url: Location}).
+
+        Any other address answers with an image, so a refusal can only come
+        from the code under test. Returns (result, requested URLs, files).
+        """
+        import httpx
+
+        from app.services import covers
+
+        requested = []
+
+        def handler(request):
+            url = str(request.url)
+            requested.append(url)
+            if url in redirects:
+                return httpx.Response(302, headers={"location": redirects[url]})
+            return httpx.Response(200, content=_COVER_JPEG)
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            if download is None:
+                result = await covers._download(start, "1.jpg", client)
+            else:
+                result = await download(1, start, client)
+        files = [p.name for p in covers.COVERS_DIR.iterdir()] if covers.COVERS_DIR.exists() else []
+        return result, requested, files
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("chain", [
+        # Measured live, 2026-12-15.
+        [_OL_COVER, "https://archive.org/download/l_covers_0012/123-L.jpg", _IA_IMAGE],
+        ["https://coverartarchive.org/release/abc/1.jpg",
+         "https://archive.org/download/mbid-abc/mbid-abc-1.jpg",
+         "https://dn710309.ca.archive.org/0/items/mbid-abc/mbid-abc-1.jpg"],
+    ], ids=["open-library", "cover-art-archive"])
+    async def test_a_real_chain_through_archive_org_saves_a_cover(self, chain):
+        result, requested, files = await self._run(chain[0], dict(zip(chain, chain[1:])))
+        assert result is True
+        assert requested == chain
+        assert files == ["1.jpg"]
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("bad", [
+        "https://evil.example/x.jpg",
+        "http://ia800505.us.archive.org/x.jpg",
+        "http://archive.org/download/x.jpg",
+        "https://evil-archive.org/x.jpg",
+        "https://archive.org.evil.example/x.jpg",
+        "https://www.archive.org/x.jpg",
+    ])
+    @pytest.mark.parametrize("position", ["first", "second", "last"])
+    async def test_a_refused_address_is_never_requested(self, bad, position):
+        """Every chain ends on a good image, so only the hop check refuses it."""
+        chain = {
+            "first": [bad, _IA_IMAGE],
+            "second": [_OL_COVER, bad, _IA_IMAGE],
+            "last": [_OL_COVER, "https://archive.org/download/x.jpg", bad],
+        }[position]
+        result, requested, files = await self._run(chain[0], dict(zip(chain, chain[1:])))
+        assert bad not in requested
+        assert requested == chain[:chain.index(bad)]
+        assert result is False
+        assert files == []
+
+    @pytest.mark.anyio
+    async def test_archive_org_may_not_supply_the_image(self):
+        """Regression: the final address must still pass the allowlist."""
+        hop = "https://archive.org/download/x.jpg"
+        result, requested, files = await self._run(_OL_COVER, {_OL_COVER: hop})
+        assert requested == [_OL_COVER, hop]
+        assert result is False
+        assert files == []
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("through_item", [True, False])
+    async def test_archive_org_is_refused_as_a_starting_address(self, through_item):
+        from app.services import covers
+
+        start = "https://archive.org/download/x.jpg"
+        result, requested, files = await self._run(
+            start, {start: _IA_IMAGE}, covers._download_to_item if through_item else None)
+        assert requested == []
+        assert not result
+        assert files == []
+
+    @pytest.mark.anyio
+    async def test_a_relative_location_is_resolved(self):
+        result, requested, files = await self._run(_OL_COVER, {_OL_COVER: "/b/id/123-M.jpg"})
+        assert requested == [_OL_COVER, "https://covers.openlibrary.org/b/id/123-M.jpg"]
+        assert result is True
+        assert files == ["1.jpg"]
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("count, saved", [(5, True), (6, False)])
+    async def test_five_redirects_work_and_six_do_not(self, count, saved):
+        chain = [f"https://covers.openlibrary.org/b/id/{n}-L.jpg" for n in range(count + 1)]
+        result, requested, files = await self._run(chain[0], dict(zip(chain, chain[1:])))
+        assert requested == chain[:6]
+        assert result is saved
+        assert files == (["1.jpg"] if saved else [])
+
+
 # ---------------------------------------------------------------------------
 # H3 — GraphQL mutation injection: int() coercion enforced
 # ---------------------------------------------------------------------------

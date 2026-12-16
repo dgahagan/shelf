@@ -201,7 +201,7 @@ instantly, offline.
 
 Open **Store** in the nav (or `/store`) while online. Shelf caches the
 ISBNs of the library you are looking at — owned and wishlist — on the device. From then on each scan
-answers from that cache:
+answers from that cache, until you [sign out](#signing-out):
 
 | Verdict | Meaning |
 |---|---|
@@ -252,6 +252,16 @@ Mode still works — just not with the signal off.
 The cache refreshes each time you open Store Mode online. Scanned a box of
 books at home this morning? Open the store page once before you leave.
 
+### Signing out
+
+**Sign out** removes the offline list from the device, so the next person to
+use it cannot read your titles. Scans you have not sent yet stay in the queue.
+After you sign in again, open the store page once while online. That fills the
+list, and Store Mode works offline again.
+
+A session that ends by itself keeps the list, so Store Mode still answers in
+the shop.
+
 ### More than one library
 
 The cache and the queue belong to a library. Store Mode answers for the
@@ -276,4 +286,5 @@ in.
   runs out of storage, Shelf keeps your own library's cache and drops the
   note.
 - Two people who share one phone each get their own cache: signing in as
-  someone else does not show them your titles.
+  someone else does not show them your titles, and
+  [signing out](#signing-out) removes them from the phone.

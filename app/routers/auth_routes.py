@@ -142,7 +142,9 @@ async def logout(request: Request):
         response = request.app.state.templates.TemplateResponse(
             request, "proxy_notice.html", {"kind": "signed_out", "name": None})
     else:
-        response = RedirectResponse(url="/login", status_code=303)
+        # signed_out=1 makes the login page clear this device's Store data
+        # (static/js/signed-out.js). An ordinary visit to /login must not.
+        response = RedirectResponse(url="/login?signed_out=1", status_code=303)
     clear_auth_cookie(response)
     return response
 

@@ -84,11 +84,11 @@ async def cover_review_select(
         if key is None:
             return _gone()
 
-    # G11: go through the shared helper. The post-redirect allowlist re-check
-    # lives in `covers._download` (`covers.py:421-423`), which `_download_to_item`
-    # calls — re-implementing the fetch here would drop an off-allowlist redirect
-    # straight onto disk. The leading underscore is cosmetic; seven production
-    # callers and eight test monkeypatches bind this exact name.
+    # G11: go through the shared helper. The allowlist check on every redirect
+    # lives in `covers._download`, which `_download_to_item` calls —
+    # re-implementing the fetch here would follow an off-allowlist redirect.
+    # The leading underscore is cosmetic; seven production callers and eight
+    # test monkeypatches bind this exact name.
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         cover_path = await covers._download_to_item(item_id, url, client)
 

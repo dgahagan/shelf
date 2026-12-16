@@ -1,6 +1,6 @@
 """Tests for the DNB/MVB cover source (T8 — German 978-3 ISBNs only).
 
-The fetch goes through the shared covers._download, so G11's final-URL
+The fetch goes through the shared covers._download, so G11's redirect
 allowlist validation applies; these tests pin the chain position and the
 non-German gating.
 """
@@ -66,21 +66,26 @@ class TestDnbCoverSource:
         assert amazon.called
         assert path == "covers/3.jpg"
 
-    @respx.mock
     async def test_redirect_to_unlisted_host_rejected(self, tmp_path, monkeypatch):
-        """G11: the final URL after redirects must be allowlisted."""
+        """G11: a redirect target must be allowlisted before it is requested."""
         monkeypatch.setattr(covers, "COVERS_DIR", tmp_path)
-        respx.get(OL_ISBN_9783).mock(return_value=httpx.Response(404))
-        respx.get(DNB_URL).mock(return_value=httpx.Response(
-            302, headers={"Location": "https://evil.example.com/x.jpg"}))
-        respx.get("https://evil.example.com/x.jpg").mock(
-            return_value=httpx.Response(200, content=JPEG))
-        amazon = respx.get(url__regex=AMAZON_RE).mock(return_value=httpx.Response(404))
+        # With arguments, `respx.mock` is a local router: the routes go on it,
+        # not on the global `respx`.
+        with respx.mock(assert_all_called=False) as router:
+            router.get(OL_ISBN_9783).mock(return_value=httpx.Response(404))
+            dnb = router.get(DNB_URL).mock(return_value=httpx.Response(
+                302, headers={"Location": "https://evil.example.com/x.jpg"}))
+            evil = router.get("https://evil.example.com/x.jpg").mock(
+                return_value=httpx.Response(200, content=JPEG))
+            amazon = router.get(url__regex=AMAZON_RE).mock(return_value=httpx.Response(404))
 
-        async with httpx.AsyncClient() as client:
-            path = await covers.download_cover(4, "9783608963762", None, None, client)
+            async with httpx.AsyncClient() as client:
+                path = await covers.download_cover(4, "9783608963762", None, None, client)
 
-        assert path is None or amazon.called  # DNB rung must not have saved
+        assert dnb.called
+        assert not evil.called
+        assert path is None
+        assert amazon.called  # DNB rung must not have saved
         assert not (tmp_path / "4.jpg").exists()
 
     def test_portal_dnb_de_is_allowlisted(self):

@@ -319,7 +319,7 @@ class TestLogin:
     def test_logout_clears_cookie(self, admin_client):
         resp = admin_client.post("/logout", follow_redirects=False)
         assert resp.status_code == 303
-        assert resp.headers["location"] == "/login"
+        assert resp.headers["location"] == "/login?signed_out=1"
 
 
 # --- User management ---

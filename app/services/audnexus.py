@@ -175,9 +175,9 @@ async def cover_for_item(item_id: int, asin: str, client: httpx.AsyncClient) -> 
 
     Returns the stored cover path, or `None` on any lookup outcome other than
     `found` with an image. The image goes through `covers._download_to_item`,
-    which checks the host allowlist before and after redirects (G11); this
-    client fetches no image itself. Never raises from the lookup; the cover
-    queue's own retry covers a failure inside the download.
+    which checks every address against the host allowlist before requesting
+    it (G11); this client fetches no image itself. Never raises from the
+    lookup; the cover queue's own retry covers a failure inside the download.
     """
     # Imported here: `covers` imports this module for the picker leg.
     from app.services import covers

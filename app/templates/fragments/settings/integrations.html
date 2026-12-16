@@ -47,6 +47,11 @@
         <form action="{{ base_path }}/api/settings" method="post" class="space-y-3 mb-4">
             <div>
                 <label for="abs_url" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Audiobookshelf URL') }}</label>
+                {% if request.query_params.get('abs_url_error') == 'token_needed' %}
+                <p class="mb-1.5 text-xs text-shelf-error" data-testid="abs-url-error">
+                    {{ _('Changing the address needs the token again. Enter it, or tick "Remove saved token". Nothing was saved.') }}
+                </p>
+                {% endif %}
                 <input type="url" id="abs_url" name="abs_url" x-model="absUrl" value="{{ settings.get('abs_url', '') }}" placeholder="http://localhost:13378"
                        class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
             </div>
@@ -79,7 +84,7 @@
                         <span x-show="absTesting">{{ _('Testing...') }}</span>
                     </button>
                 </div>
-                <div class="mt-1.5 h-5">
+                <div class="mt-1.5 min-h-5">
                     <template x-if="absStatus && absStatus.ok">
                         <p class="text-xs text-shelf-success flex items-center gap-1">
                             <span class="inline-block w-2 h-2 rounded-full bg-shelf-success"></span>
@@ -94,7 +99,7 @@
                     </template>
                 </div>
             </div>
-            {% if secrets_saved['abs_token'] %}
+            {% if abs_token_stored %}
             <label class="flex items-center gap-2 text-xs text-shelf-muted">
                 <input type="checkbox" name="clear_abs_token" class="rounded-sm border-shelf-border"> {{ _('Remove saved token') }}
             </label>

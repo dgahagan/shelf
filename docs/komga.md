@@ -8,9 +8,11 @@ Open **Settings → Integrations → Komga** and provide:
 
 - **Komga URL** — the URL Shelf itself can reach, such as a Docker/LAN address.
 - **Browser URL** — optional; use the reverse-proxy/public address if it differs from the server URL.
-- **API key** — stored encrypted at rest. Leaving the field blank keeps an existing key.
+- **API key** — stored encrypted at rest. Leaving the field blank keeps the saved key while the Komga URL stays the same.
 
 Use **Test Connection** before loading libraries.
+
+**A new Komga URL needs the API key again.** Shelf sends the saved API key only to the saved address. To test or save a different address, enter the API key too. Without it, Shelf contacts nothing and saves nothing. You can also tick **Remove saved API key** and save the new address without one.
 
 ## Libraries
 

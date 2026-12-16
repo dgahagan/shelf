@@ -5,10 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% if kind == 'admin_not_allowed' %}{{ _('Sign in directly') }}{% elif kind == 'signed_out' %}{{ _('Signed out of Shelf') }}{% else %}{{ _('No Shelf account') }}{% endif %} - Shelf</title>
     <link rel="stylesheet" href="{{ base_path }}/static/live/css/app.css">
+    {% if kind == 'signed_out' %}
+    <meta name="shelf-base" content="{{ base_path }}">
+    <script src="{{ base_path }}/static/live/js/shelf-url.js"></script>
+    <script src="{{ base_path }}/static/live/js/signed-out.js"></script>
+    {% endif %}
 </head>
 <body class="min-h-screen flex items-center justify-center px-4">
-    {# Standalone, like no_library.html: a proxy sign-in Shelf refused. No form
-       and no script; the proxy owns sign-in. #}
+    {# Standalone, like no_library.html: a proxy sign-in Shelf refused, or a
+       sign-out through the proxy. No form; the proxy owns sign-in. Only the
+       signed-out page has a script, which clears this device's Store data. #}
     <div class="w-full max-w-sm text-center" data-testid="proxy-notice" data-kind="{{ kind }}">
         <h1 class="text-3xl font-bold text-shelf-accent2 tracking-tight mb-6">Shelf</h1>
         <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 space-y-4">

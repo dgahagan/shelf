@@ -303,8 +303,7 @@ def build_archive(db) -> Path:
     """Assemble a portable library archive zip in this call's own
     archive_tmp_path() and return its path; the caller deletes it. A build
     that fails removes its file. (The DB backup, settings.py's
-    _vacuum_backup, still uses one fixed name: it is server-admin only and
-    not per library.)
+    _vacuum_backup, does the same with its own names: backup_tmp.)
     """
     items, id_map, cover_files = _build_items(db)
     library = {

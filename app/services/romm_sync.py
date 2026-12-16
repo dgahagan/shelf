@@ -14,10 +14,11 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 
+from app import i18n
 from app.config import HTTP_TIMEOUT
 from app.crypto import decrypt_value, encrypt_value, get_encryption_key
 from app.database import get_db
-from app.services import covers, romm_client, romm_records
+from app.services import covers, romm_client, romm_records, stored_credential, url_origin
 from app.services.item_write import update_item_fields
 
 logger = logging.getLogger(__name__)
@@ -29,7 +30,11 @@ def clean_url(value: str | None) -> str:
     text = str(value or "").strip().rstrip("/")
     if not text:
         return ""
-    parsed = urlsplit(text)
+    try:
+        parsed = urlsplit(text)
+        parsed.port  # raises on a bad port
+    except ValueError:
+        raise romm_client.RomMError("RomM URL is invalid") from None
     if parsed.scheme not in {"http", "https"} or not parsed.netloc:
         raise romm_client.RomMError("RomM URL must use http:// or https://")
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
@@ -95,10 +100,24 @@ def save_configuration(
 ) -> None:
     clean_server = clean_url(url)
     clean_public = clean_url(public_url) if public_url else ""
+    typed = token.strip()
     with get_db() as db:
+        # The check and the writes share one lock, so a rival save cannot put a
+        # credential in between them (G18). The raw row answers "is one
+        # stored": decrypting here could log under the lock (G3).
+        if not db.in_transaction:
+            db.execute("BEGIN IMMEDIATE")
+        if stored_credential.save_would_move(
+            clean_server, _read(db, "romm_url"),
+            stored=bool(_read(db, "romm_token")), typed=bool(typed), cleared=clear_token,
+        ):
+            raise romm_client.RomMError(i18n.gettext(
+                'Changing the address needs the token again. Enter it, or tick '
+                '"Remove saved token". Nothing was saved.'
+            ))
         _write(db, "romm_url", clean_server)
         _write(db, "romm_public_url", clean_public)
-        _write_secret(db, "romm_token", token.strip(), clear=clear_token)
+        _write_secret(db, "romm_token", typed, clear=clear_token)
 
 
 def save_platform_selection(rows: list[dict[str, Any]]) -> None:
@@ -122,10 +141,20 @@ async def discover_platforms(
     *, url: str | None = None, token: str | None = None
 ) -> list[dict[str, Any]]:
     config = configuration()
-    server = clean_url(url) if url else clean_url(config["url"])
-    auth = str(token or config["token"] or "").strip()
+    sent = clean_url(url)
+    typed = str(token or "").strip()
+    server = sent or clean_url(config["url"])
+    auth = typed or str(config["token"] or "").strip()
     if not server or not auth:
         raise romm_client.RomMError("RomM URL and API token are required")
+    if not typed:
+        if not stored_credential.may_use_stored(sent, config["url"]):
+            raise romm_client.RomMError(i18n.gettext(
+                "The saved token is only used with the saved address. "
+                "Enter the token to test a different one."
+            ))
+        # The stored address itself, not the caller's spelling of it.
+        server = clean_url(config["url"])
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         platforms = await romm_client.fetch_platforms(client, server, auth)
     return [
@@ -138,15 +167,16 @@ def _cover_target(server: str, cover_url: str | None) -> str | None:
     raw = str(cover_url or "").strip()
     if not raw:
         return None
-    server_parts = urlsplit(server)
-    target = urljoin(server + "/", raw)
-    target_parts = urlsplit(target)
-    if target_parts.scheme not in {"http", "https"}:
+    try:
+        target = urljoin(server + "/", raw)
+    except ValueError:
         return None
     # RomM may return either an absolute cached-resource URL or a relative
     # asset path.  Never let provider metadata turn the sync into an arbitrary
-    # URL fetch: absolute targets must remain on the configured RomM host.
-    if target_parts.hostname != server_parts.hostname:
+    # URL fetch.  The token goes with this request, so the target must have
+    # the server's own origin: scheme and port count as well as host.
+    target_origin = url_origin.origin(target)
+    if target_origin is None or target_origin != url_origin.origin(server):
         return None
     return target
 

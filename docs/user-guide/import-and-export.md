@@ -35,6 +35,13 @@ Re-importing the file into an empty library brings all three back.
 
 `tags` holds the item's tags, separated by `; `.
 
+**Some text cells start with an extra `'`.** A spreadsheet can run a cell that
+starts with `=`, `+`, `-`, `@`, a tab or a carriage return as a formula. Shelf
+puts a `'` in front of such a cell, so the title `=Equals` is written as
+`'=Equals`. A plain number, such as `-1`, is not changed. Importing the file
+into Shelf removes the `'` again. If another program reads the file, it may
+show the `'`.
+
 The CSV carries no reading state: no status, dates or rating. Use the
 [portable archive](#portable-archive) to move those.
 
@@ -80,6 +87,12 @@ the copy you already own — whichever form Shelf stored it under.
 records where an item came from and is always set to the import itself. A
 library rebuilt from its own export gets its platforms, languages, series
 numbers, locations and values back.
+
+**The export's extra `'` is removed.** In Shelf's own format, a cell that
+starts with `'` and then `=`, `+`, `-`, `@`, a tab or a carriage return loses
+one `'`. This applies to a file you write by hand too: to keep a title that
+really starts with `'=`, type `''=`. Files from the reading trackers and
+catalogue apps below are read as they are.
 
 - **`series_position`** — the series number as you want it shown, such as
   `3`, `3.5`, `3.10`, `44a` or `3.6-8`. It must start with a number, and it

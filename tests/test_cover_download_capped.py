@@ -98,16 +98,20 @@ class TestProviderDownload:
         assert (_covers_dir() / "1.jpg").read_bytes() == JPEG
 
     async def test_redirect_off_the_allowlist_writes_nothing(self):
-        """G11: the final URL after redirects is what is checked."""
+        """G11: a redirect target is checked before it is requested."""
         from app.services import covers
 
+        requested = []
+
         def handler(request):
+            requested.append(str(request.url))
             if request.url.host == "covers.openlibrary.org":
                 return httpx.Response(302, headers={"location": "https://evil.example/x.jpg"})
             return httpx.Response(200, content=JPEG)
 
         async with _client(handler) as c:
             assert await covers._download(self.URL, "1.jpg", c) is False
+        assert requested == [self.URL]
         assert _files() == []
 
     async def test_download_cover_leaves_cover_path_null_on_html(self, db):

@@ -194,6 +194,22 @@ class TestDetectSpines:
 
     @respx.mock
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("provider,settings,tail", [
+        ("openai", {"openai_api_key": "sk-test",
+                    "openai_base_url": "http://user:pass@host:11434/v1"}, "/v1/chat/completions"),
+        ("ollama", {"ollama_url": "http://user:pass@host:11434/v1"}, "/v1/api/chat"),
+    ])
+    async def test_unreachable_error_names_only_the_server(self, provider, settings, tail):
+        respx.post(f"http://host:11434{tail}").mock(side_effect=httpx.ConnectError("down"))
+        with pytest.raises(vision.VisionError) as exc:
+            await vision.detect_spines(ONE_IMAGE, {"vision_provider": provider, **settings})
+        msg = str(exc.value)
+        assert "http://host:11434" in msg
+        for bad in ("user", "pass", "@", "/v1"):
+            assert bad not in msg
+
+    @respx.mock
+    @pytest.mark.asyncio
     async def test_ollama_provider(self):
         respx.post(OLLAMA_URL).mock(return_value=httpx.Response(200, json={
             "message": {"role": "assistant",

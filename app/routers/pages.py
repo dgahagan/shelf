@@ -878,6 +878,11 @@ async def settings(request: Request, user=Depends(require_settings_access())):
         with get_db() as db:
             settings = get_all_settings(db)
             item_count = db.execute("SELECT COUNT(*) as c FROM items_live").fetchone()["c"]
+            # The raw row, so a token that no longer decrypts still counts: it
+            # blocks an address change, so the page must offer to remove it.
+            abs_token_stored = db.execute(
+                "SELECT 1 FROM settings WHERE key = 'abs_token' AND value != ''"
+            ).fetchone() is not None
             game_platforms_list = db.execute(
                 "SELECT * FROM game_platforms ORDER BY sort_order, name"
             ).fetchall()
@@ -930,6 +935,7 @@ async def settings(request: Request, user=Depends(require_settings_access())):
         ctx.update({
             "settings": settings, "item_count": item_count, "secrets_saved": secrets_saved,
             "secrets_present": secrets_present, "abs_url_present": abs_url_present,
+            "abs_token_stored": abs_token_stored,
             "game_platforms_list": game_platforms_list,
             "hideable_nav_tab_states": hideable_nav_tab_states,
             "feature_rows": features_rows,

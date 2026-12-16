@@ -40,6 +40,13 @@ ALLOWED_COVER_DOMAINS = {
 # Cover Art Archive's images now land on hosts like dn710309.ca.archive.org.
 ALLOWED_COVER_SUFFIXES = (".us.archive.org", ".ca.archive.org")
 
+# Accepted only as a redirect hop, `https` only, exact host only. Open Library
+# and the Cover Art Archive both pass through it on the way to the hosts above.
+# It stays off `ALLOWED_COVER_DOMAINS`, which also admits addresses a caller
+# supplies.
+_REDIRECT_HOP_DOMAINS = {"archive.org"}
+_MAX_COVER_REDIRECTS = 5
+
 
 async def download_cover(item_id: int, isbn: str | None, cover_url: str | None, cover_id: int | None, client: httpx.AsyncClient, hardcover_cover_url: str | None = None) -> str | None:
     """Download a cover image and return the relative path, or None on failure."""
@@ -698,6 +705,17 @@ def is_allowed_cover_url(url: str) -> bool:
         return False
 
 
+def _is_allowed_redirect_hop(url: str) -> bool:
+    """Check if a cover download may request this redirect target."""
+    if is_allowed_cover_url(url):
+        return True
+    try:
+        parsed = urlparse(url)
+        return parsed.scheme == "https" and parsed.hostname in _REDIRECT_HOP_DOMAINS
+    except Exception:
+        return False
+
+
 async def _download_to_item(item_id: int, url: str, client: httpx.AsyncClient) -> str | None:
     """Download a URL as the cover for an item. Returns relative path or None."""
     if not is_allowed_cover_url(url):
@@ -726,16 +744,33 @@ async def _download(
     past `MAX_COVER_SIZE` is buffered, and written through `store_cover`,
     which refuses a non-image (an allow-listed host's HTML error page) and
     writes atomically.
+
+    Redirects are followed here, not by httpx, so that each address is
+    checked before it is requested (G11).
     """
     try:
-        resp, content = await outbound.fetch_capped(
-            client, url, max_bytes=MAX_COVER_SIZE,
-            follow_redirects=True, retry_timeouts=retry_timeouts,
-        )
+        target = url
+        allowed = is_allowed_cover_url(target)
+        for _ in range(_MAX_COVER_REDIRECTS + 1):
+            if not allowed:
+                logger.warning("Cover redirect to untrusted domain: %s -> %s", url, target)
+                return False
+            resp, content = await outbound.fetch_capped(
+                client, target, max_bytes=MAX_COVER_SIZE,
+                follow_redirects=False, retry_timeouts=retry_timeouts,
+            )
+            if not (resp.is_redirect and resp.next_request):
+                break
+            # httpx has already resolved a relative Location.
+            target = str(resp.next_request.url)
+            allowed = _is_allowed_redirect_hop(target)
+        else:
+            logger.warning("Cover redirect limit reached: %s -> %s", url, target)
+            return False
         if resp.status_code != 200:
             logger.debug("Cover download failed for %s: HTTP %d", url, resp.status_code)
             return False
-        # Validate the final URL after any redirects to prevent allowlist bypass
+        # A hop-only host may pass a download on, but never supply the image
         final_url = str(resp.url)
         if not is_allowed_cover_url(final_url):
             logger.warning("Cover redirect to untrusted domain: %s -> %s", url, final_url)

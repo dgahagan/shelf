@@ -32,12 +32,12 @@ the caller passes, and log nothing; memberships are re-read on every call.
 """
 import base64
 import logging
-from urllib.parse import urlsplit
 
 import httpx
 
 from app.config import HTTP_TIMEOUT
 from app.services import integration_url
+from app.services.url_origin import display as _target
 
 logger = logging.getLogger(__name__)
 
@@ -46,29 +46,6 @@ FORMATS = ("ntfy", "webhook")
 #: The one URL check (D18), shared with Audiobookshelf. Returns an error
 #: message, or None for an http(s) URL with a host.
 validate_url = integration_url.validate_http_url
-
-
-def _target(url: str) -> str:
-    """Return `scheme://host[:port]` for `url`, safe to log — no userinfo, path
-    or query.
-
-    Deliberately not `netloc`: that carries `user:pass@`, and ntfy documents
-    `https://user:pass@host/topic` for authenticated topics. `hostname` and
-    `port` are the parsed halves without it.
-
-    Both reads stay inside the `try`. `parts.port` raises `ValueError` on a
-    non-numeric or out-of-range port, and this is called from inside
-    `send_notification`'s `except` arm — a raise escaping here
-    would break that function's "returns False" contract.
-    """
-    try:
-        parts = urlsplit(url)
-        host, port = parts.hostname, parts.port
-    except ValueError:
-        return "<unparseable url>"
-    if not host:
-        return "<unparseable url>"
-    return f"{parts.scheme}://{host}:{port}" if port else f"{parts.scheme}://{host}"
 
 
 def _ntfy_title(title: str) -> str:

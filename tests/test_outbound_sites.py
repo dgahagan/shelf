@@ -24,6 +24,9 @@ from app.services import covers, googlebooks, igdb, tmdb
 class StubResponse:
     """Minimal httpx.Response stand-in for the paths under test."""
 
+    is_redirect = False
+    next_request = None
+
     def __init__(self, status_code=200, url="https://example.test/x", content=b"", json_data=None):
         self.status_code = status_code
         self.url = url
@@ -69,7 +72,7 @@ class TestCoversDownload:
         call = fake_fetch_capped.await_args
         assert call.args == (client, url)
         assert call.kwargs.get("max_bytes") == covers.MAX_COVER_SIZE
-        assert call.kwargs.get("follow_redirects") is True
+        assert call.kwargs.get("follow_redirects") is False
         assert call.kwargs.get("retry_timeouts") is True
 
     async def test_g11_rejects_untrusted_final_url(self, fake_fetch_capped):
@@ -225,5 +228,5 @@ class TestFetchPreviewCover:
         assert result == "covers/preview_9780441172719.jpg"
         call = fake_fetch_capped.await_args
         assert call.args[0] is client
-        assert call.kwargs.get("follow_redirects") is True
+        assert call.kwargs.get("follow_redirects") is False
         assert _no_retry_timeouts(call)

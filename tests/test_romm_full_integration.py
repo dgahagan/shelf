@@ -100,6 +100,48 @@ def test_romm_cover_target_never_leaves_configured_server():
     assert romm_sync._cover_target("https://romm.example", "https://evil.example/cover.jpg") is None
 
 
+@pytest.mark.parametrize("raw", [
+    "https://romm.example:443/assets/cover.jpg",
+    "assets/cover.jpg",
+])
+def test_romm_cover_target_keeps_the_servers_own_origin(raw):
+    got = romm_sync._cover_target("https://romm.example", raw)
+    assert got is not None and got.endswith("/assets/cover.jpg")
+
+
+@pytest.mark.parametrize("raw", [
+    "https://romm.example:8443/cover.jpg",
+    "http://romm.example/cover.jpg",
+    "https://other.example/cover.jpg",
+    "//evil.example/x",
+    "http://[::1",
+])
+def test_romm_cover_target_refuses_another_origin(raw):
+    assert romm_sync._cover_target("https://romm.example", raw) is None
+
+
+@pytest.mark.parametrize("raw", [
+    "https://romm.example:8443/cover.jpg",
+    "http://romm.example/cover.jpg",
+])
+async def test_romm_cover_on_another_port_or_scheme_gets_no_request(db, raw):
+    import httpx
+    from tests.conftest import _insert_item
+
+    with get_db() as conn:
+        item_id = _insert_item(conn, title="Chrono Trigger", media_type="game")
+    seen = []
+
+    def handler(request):
+        seen.append(str(request.url))
+        return httpx.Response(200, content=b"x")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        done = await romm_sync._ingest_cover(client, "https://romm.example", "tok", item_id, raw)
+    assert done is False
+    assert seen == []
+
+
 def test_romm_router_is_registered_explicitly_on_app():
     from app.main import app
 

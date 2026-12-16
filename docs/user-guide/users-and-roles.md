@@ -256,15 +256,22 @@ the same section. A token stops working if you leave its library. See
 
 Login sets an HTTP-only cookie (marked `Secure` whenever you reached Shelf over
 HTTPS) with a 7-day JWT that refreshes while
-you're active, so a device you use regularly stays logged in. **Log out**
-from the account menu; to force every device out, change your password.
-Restoring a database backup also signs every device out.
+you're active, so a device you use regularly stays logged in.
 Login attempts are rate-limited per IP.
+
+**Sign out**, in the account menu, ends the session on this device only. It
+also removes the [Store Mode](wishlist-and-store-mode.md#signing-out) offline
+list from the device. Scans you have not sent yet stay. After you sign out,
+the browser's Back button does not show your library's pages.
+
+To end every session, change your password. Your other devices are signed out,
+and the one you use to change it stays signed in. Restoring a database backup
+signs every device out.
 
 A sign-in by your proxy sets no session cookie. Shelf reads the proxy's
 header on every request instead, so signing out of the proxy signs you out of
-Shelf at once. **Sign out** in Shelf clears its cookies but does not end the
-proxy's session: the next page you open signs you in again.
+Shelf at once. **Sign out** in Shelf clears its cookies and the offline list,
+but does not end the proxy's session: the next page you open signs you in again.
 
 A role change takes effect on your next click, with no sign-out. So does
 being removed from a library.

@@ -1,4 +1,5 @@
 import logging
+import re
 
 import httpx
 
@@ -18,6 +19,10 @@ USER_AGENT = "Shelf/1.0 (+https://github.com/dgahagan/shelf)"
 # (~1.36 s) to an interactive scan. Pacing is per host, so fetching them
 # concurrently would not be faster.
 MAX_AUTHORS = 5
+
+# Keys are spliced into the request URL, so only these shapes are fetched.
+WORK_KEY = re.compile(r"/works/OL\d+W", re.ASCII)
+AUTHOR_KEY = re.compile(r"/authors/OL\d+A", re.ASCII)
 
 
 async def _rate_limit():
@@ -135,7 +140,13 @@ def _work_key(edition_data: dict) -> str | None:
 
 
 async def _fetch_work(work_key: str, client: httpx.AsyncClient) -> dict | None:
-    """Fetch a work record (e.g. '/works/OL27448W'). Returns the JSON or None."""
+    """Fetch a work record (e.g. '/works/OL27448W'). Returns the JSON or None.
+
+    The key is spliced into the URL, so a malformed one gets no request. It
+    returns None and does not raise (G47).
+    """
+    if not isinstance(work_key, str) or not WORK_KEY.fullmatch(work_key):
+        return None
     await _rate_limit()
     resp = await client.get(
         f"https://openlibrary.org{work_key}.json",
@@ -190,6 +201,8 @@ async def _resolve_authors(edition_data: dict, work: dict | None,
 
 
 async def _fetch_author_name(author_key: str, client: httpx.AsyncClient) -> str | None:
+    if not isinstance(author_key, str) or not AUTHOR_KEY.fullmatch(author_key):
+        return None
     await _rate_limit()
     resp = await client.get(
         f"https://openlibrary.org{author_key}.json",

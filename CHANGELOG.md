@@ -6,6 +6,55 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.131.3] - 2026-12-16
+
+Six small leaks, closed. None of them let a stranger in, but each left
+something where it did not belong: your titles on a phone after you signed out,
+a copy of the database on the server's disk, or a saved token sent to a server
+it was not saved for.
+
+### Changed
+
+- **Signing out clears the library from the device.** Store Mode's offline list
+  used to stay on the phone or computer after you signed out, and the browser's
+  Back button could still show your last library page. Both are gone now. Scans
+  you have not sent yet stay in the queue, and so do your display choices. After
+  you sign in again, open the store page once while online to fill the list. A
+  session that simply runs out keeps the list, so it still works in a shop with
+  no signal.
+- **A new server address needs its token again.** Audiobookshelf, Komga and RomM
+  used to accept a new address with the token field left blank, and then sent
+  the saved token there. Shelf now sends a saved token only to the address it
+  was saved with. To change the address, enter the token too, or remove the
+  saved one. Nothing changes while the address stays the same.
+- **Exported CSV cells cannot run as formulas.** A title such as `=Equals` is
+  now written as `'=Equals`, because a spreadsheet could run the first form.
+  Importing the file into Shelf takes the `'` off again. Plain numbers are left
+  alone.
+- **RomM covers come only from your RomM address.** The scheme and port must
+  match now, not only the host name, because the token goes with the request. If
+  RomM is behind a proxy and hands out `http://` links while Shelf has an
+  `https://` address, its games get no covers until the links match.
+
+### Fixed
+
+- **A database backup no longer leaves a copy on the server.** Each download
+  left a full copy in the data folder. It is now deleted when the download ends,
+  also when you cancel it, and leftovers from older versions are removed. Two
+  backups at once no longer collide.
+- **Signing out, or changing your password, now always takes effect.** With a
+  session more than three and a half days old, signing out could leave you
+  signed in, and changing your password could sign you out of the device you
+  were using.
+- **Covers are checked at every step of a redirect,** not only at the last one,
+  and an odd record key from Open Library is ignored instead of being used in an
+  address.
+- **A connection error for a vision server shows only its address.** A user name
+  or password written into that address is no longer shown.
+- **A badly formed Komga or RomM address gets a clear message** instead of
+  "Request failed", and long messages on those cards no longer cover the next
+  control on a narrow phone.
+
 ## [0.131.2] - 2026-12-15
 
 Two places where Shelf told you the wrong thing. Deleting a selection in Browse
@@ -8836,6 +8885,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.131.3]: https://github.com/dgahagan/shelf/releases/tag/v0.131.3
 [0.131.2]: https://github.com/dgahagan/shelf/releases/tag/v0.131.2
 [0.131.1]: https://github.com/dgahagan/shelf/releases/tag/v0.131.1
 [0.131.0]: https://github.com/dgahagan/shelf/releases/tag/v0.131.0

@@ -11,7 +11,8 @@ Two pieces, both used by the metadata/cover clients in this package:
 **This module throttles; it does not validate.** It must never grow
 RFC1918/loopback/DNS checks — Shelf is self-hosted and LAN endpoints are the
 normal case (GOTCHAS G12). Cover-download URL validation lives in
-`covers._download`, which checks the *final* URL after redirects (G11).
+`covers._download`, which checks every redirect target before requesting it,
+and the *final* URL again (G11).
 
 LAN-facing clients (`audiobookshelf.py`, `notify.py`, `vision.py`) are
 deliberately not routed through here: throttling a user's own server is
