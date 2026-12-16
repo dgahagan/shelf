@@ -827,7 +827,7 @@ H1_MARKERS = (
     "MARKH1ITEM", "MARKH1LOC", "MARKH1TAG", "MARKH1BOR", "MARKH1SERIES",
     "MARKH1AUTHOR", "MARKH1PUB", "MARKH1NOTE", "MARKH1LINK", "MARKH1AUDIT",
     "MARKH1KOMGA", "MARKH1ROMM", "MARKH1MBID", "MARKH1INVITE", "MARKH1REQ",
-    "MARKH1ENTRY",
+    "MARKH1ENTRY", "MARKH1SEARCH",
 )
 
 
@@ -959,6 +959,12 @@ def two_households(client):
             db.execute(
                 "INSERT INTO user_up_next (user_id, item_id, position) VALUES (?, ?, 1)",
                 (user["id"], ids[hid]["item"]))
+            # One saved search per library, owned by that library's admin:
+            # the search routes' {search_id}.
+            ids[hid]["search"] = db.execute(
+                "INSERT INTO saved_searches (household_id, user_id, name, query) "
+                "VALUES (?, ?, ?, 'q=census&sort=newest') RETURNING id",
+                (hid, user["id"], f"MARK{tag}SEARCH")).fetchone()[0]
     # A pending borrow request per library, each from a viewer of that library
     # alone. Not either admin, and not a member of both: /borrowing shows a
     # requester their own rows from every library, which the walk would read

@@ -149,8 +149,11 @@ nothing.
    (`"proxy"`, `"cookie"` or `None`). Otherwise: JWT in an HTTP-only
    cookie, `Secure` only when `request.url.scheme` is `https`; redirects to
    `/setup` when
-   no users exist, `/login` when unauthenticated; sliding refresh past the
-   token's half-life. Identity is read from the `users` row on every request,
+   no users exist, `/login` when unauthenticated (`/login?next=start` from
+   `/start`, see *The installed app's start page* below); sliding refresh past the
+   token's half-life, except on a response whose route already set or cleared
+   the session cookie (sign-out, a password change), which the refresh would
+   otherwise undo. Identity is read from the `users` row on every request,
    and the role from the user's `household_members` row for the **active
    library** (`auth.resolve_memberships`; see *Households*): the JWT proves the
    session and does not carry either, so a token whose version or username no
@@ -187,6 +190,11 @@ nothing.
    `/covers/` is not among the skips: a cover file needs a session of any
    role, and is served `Cache-Control: private, no-cache` so no shared cache
    keeps a copy.
+   On the way out, Auth adds `Cache-Control: no-store` to a signed-in
+   `text/html` response whose route set no `Cache-Control` of its own, so Back
+   after a sign-out cannot show a library page. Signed-out pages, JSON, static
+   files and covers are unchanged. The service worker's copy of `/store` is in
+   the Cache API, which ignores the header.
    Auth also opens the request's **household scope** (see *Households*
    below): its first statement clears the `current_household`,
    `current_user` and `current_public` contextvars, and once the user resolves
@@ -255,6 +263,25 @@ render runs no query, and an owner's or member's render of the account menu
 opens one connection for at most two statements. Neither value is cached (G13) or a Jinja global (G92). A failed read
 logs one warning and answers 0 and false: a count never fails a page.
 
+### The installed app's start page
+
+`GET /start` (`app/routers/pages.py`, any role) is the address the installed app
+opens. It answers `303` to the user's chosen page with `Cache-Control: no-store`.
+`app/start_page.py` holds the choices: `store`, `home`, `browse` and `scan`. The
+stored value (`user_settings.start_page`) is a name, never an address.
+`start_page.resolve` returns the stored name if it is open to the user, else
+`store` if that is open, else `home`. An unknown value counts as not set. A launch
+never writes the row, so a choice that is closed in one library works again in
+another. The role and feature rules come from `NAV_TABS` through `nav.tab_open`,
+so there is no second list to keep in step. A tab an admin only hid counts as
+open, because its route still serves.
+
+Without a session, `/start` redirects to `/login?next=start`. The form carries
+the word through failed and rate-limited attempts, and a successful sign-in goes
+to `/start`. **`next` accepts the one literal word `start`.** It is never an
+address, so it cannot become an open redirect, and any other value lands on `/`.
+Every other page still redirects to a bare `/login`, and that sign-in ends on `/`.
+
 ### Proxy sign-in
 
 `SHELF_TRUSTED_PROXY_AUTH` (off by default) lets an authenticating proxy
@@ -310,7 +337,8 @@ identity and grants nothing.
   proxy" with no form (`?local=1` changes nothing there), and `POST /login`
   answers `403` before any user lookup or bcrypt work.
 - **`/logout`** under a header identity clears Shelf's cookies and shows the
-  "Signed out of Shelf" notice; Shelf cannot end the proxy's session.
+  "Signed out of Shelf" notice, which also clears the device's Store data
+  (*Store Mode*, under [Frontend](#frontend)); Shelf cannot end the proxy's session.
 - **`/join/`** from the trusted proxy never offers or accepts signup. A
   header-signed-in user gets Accept as usual; a refused header gets the
   `403` notice, and no header gets the "handled by your proxy" page with
@@ -638,7 +666,7 @@ because Trash is restorable and `items_live` hides it). The last three answer
 
 - **What is swept is read from the live schema** (`membership.tenant_tables`):
   every table with a `household_id` column and no foreign key from it, less
-  `_NOT_SWEPT`. Twelve tables today. A tenant table added later is swept with
+  `_NOT_SWEPT`. Thirteen tables today. A tenant table added later is swept with
   no edit to the function, for the same reason `insert_item` validates against
   the live `items` table. Each `DELETE` carries the scope predicate. The table
   name is computed, so `make check-deleted` cannot see these statements; the
@@ -705,7 +733,7 @@ unscoped connection reads nothing.**
   steps (migrations, `author_index.rebuild_all`) cover every household on
   purpose.
 - **The views.** `items_live` and `copies_live` add the household to their
-  existing trash predicate. Every other tenant table but one has a view that
+  existing trash predicate. Every other tenant table but two has a view that
   filters on household only, never on `deleted_at`: `locations_live`,
   `tags_live`, `borrowers_live`, `series_meta_live`, `share_links_live`,
   `release_watches_live`, `audit_sessions_live`, `valuation_history_live`,
@@ -715,19 +743,23 @@ unscoped connection reads nothing.**
   `authors_live` (global rows, visible where one of this household's items
   uses them). `items_live`, `copies_live`, `checkouts_live` and `authors_live`
   also take the item visibility predicate (see *Item visibility* below).
-  One view has a predicate of its own: `wishlist_claims_live` adds to the
+  The two exceptions have a predicate of their own. `wishlist_claims_live` adds to the
   household filter that the user in scope is a viewer of that household with
   `can_see_wishlist = 1`. Owners and members read it empty. It is built in
   `get_db()` beside `copies_live`, not from `_DIRECT_TENANT_TABLES`: each stock
   view is `CREATE TEMP VIEW IF NOT EXISTS`, so a stock view made first would
-  win. See *The claim-secrecy invariant* below.
+  win. See *The claim-secrecy invariant* below. `saved_searches_live` adds that
+  the row's `user_id` is the user in scope, and is built there for the same
+  reason: the stock view would show every member's searches to the whole
+  library.
   Three views are personal as well as scoped, and inherit their household
   through the item: `user_reads_live` holds the scope user's own reads of
   untrashed items this connection may see, `reading_entries_live` joins
   it, so a journal entry shows exactly when its read does, and
   `user_up_next_live` holds the scope user's Up Next queue under the same
-  predicates as `user_reads_live` (see *Personal state* below). With no user
-  in scope all three are empty.
+  predicates as `user_reads_live` (see *Personal state* below). A fourth
+  personal view, `saved_searches_live`, names its household itself, because a
+  saved search has no item. With no user in scope all four are empty.
 - **Writes.** `insert_item` stamps the connection's household (no caller
   can pass one), and an `INSERT` into any other direct table names
   `household_id`. Every `UPDATE` and `DELETE` on a direct table carries the
@@ -1337,14 +1369,19 @@ item column of its own; read through `reading_entries_live` — see
 *Households → Personal state*), `user_up_next` (one user's ordered Up Next
 queue: `position` and `created_at`, keyed `(user_id, item_id)`, both `ON DELETE
 CASCADE`; read through `user_up_next_live` — see *Households → Personal
-state*), `user_item_state` (one user's `reading_status`, `date_started`,
+state*), `saved_searches` (one user's named Browse queries in one library: a
+direct tenant table with `household_id`, `user_id` `ON DELETE CASCADE`, `name`,
+`query` and `created_at`, `UNIQUE (user_id, household_id, name)` with names
+compared without case; read only through `saved_searches_live` — see
+*Frontend*), `user_item_state` (one user's `reading_status`, `date_started`,
 `date_finished`, `hardcover_user_book_id` and `rating` for one item, keyed
 `(user_id, item_id)`, both `ON DELETE CASCADE`; the same five columns on
 `items` are frozen pre-upgrade copies, `rating` always NULL there — see *Households → Personal state*),
 `user_settings` (per-user key/value: the personal `hardcover_token` and
 `notify_url`, encrypted with the same key and functions as the sensitive
 `settings` rows, plus `notify_format`, `hc_last_sync`,
-`loan_reminder_last_sent` and `hardcover_account_id`, the Hardcover account
+`loan_reminder_last_sent`, `start_page` (the name of the page the installed app
+opens on), `hardcover_account_id`, the Hardcover account
 the reader's stored user-book ids belong to, and
 `reading_goal.<household id>.<year>`, the yearly reading goal, written only
 through `app/services/reading_goals.py` and keyed by library because its count
@@ -1564,8 +1601,9 @@ before its first write, and the preview names the platform; `skip` and
 The archive's library keys are a closed list (`_LIBRARY_KEYS`, plus
 `game_platforms`), so a table it does not name is not carried: `item_links`,
 `duplicate_dismissals`, the audit tables, the music release tables, the
-periodical tables and `borrow_requests` travel only in a database backup
-(`GOTCHAS.md` G147).
+periodical tables, `borrow_requests` and `saved_searches` travel only in a
+database backup (`GOTCHAS.md` G147). A saved search could not be copied as it
+is: its query names locations and authors by this server's ids.
 The manifest's optional `library` key, the exporting library's name, ships
 without a bump because it changes no import's meaning. It is
 display-only (`archive_reader.library_label`, trimmed and capped at 100
@@ -1607,10 +1645,18 @@ library's request or another person's wrote. Two halves hold it.
   server. A file it cannot attribute is left to the 30-minute TTL sweep, and
   a pre-upgrade bare plan reads as expired.
 
-The database backup still writes one fixed temp name (`shelf_backup.db`, in
-`settings._vacuum_backup`). That is safe because only a server admin can take
-one, and it holds the whole server rather than one library, so there is no
-other library's request for it to leak into.
+**A database backup leaves no copy behind.** Each download writes its own
+private temp file (`backup_tmp.new_tmp`: `mkstemp` in `DATA_DIR`, mode 0600),
+so two at once cannot collide. `SelfRemovingFileResponse`
+(`app/file_response.py`, shared with the archive export) deletes it when the
+reply ends, however it ends, and both replies carry `Cache-Control: no-store`.
+An encrypted backup deletes the plain copy as soon as it is read. Only a killed
+process leaves a file, so `backup_tmp.sweep_stray` runs at startup and before
+each backup, under the archive sweep's rules and its 6-hour age. It also takes
+the two fixed names older releases left, `shelf_backup.db` and
+`shelf_backup.db.enc`. The temp prefix is `shelf_dbcopy_`, never
+`shelf_backup_`: that is the name of the file the user downloads, and a sweep
+on it would delete a real backup someone copied into the data directory.
 
 **Each archive record imports whole or not at all.** The plan matches a record
 to a live item exactly on ISBN, then on UPC (the key the insert funnel's
@@ -2549,7 +2595,13 @@ Amazon → Google Books → PORBASE (Portuguese ISBNs only, last resort) → IGD
 (`services/manual_cover.py`) and a search picker. Game
 and film artwork does not run the cascade — IGDB and TMDb each supply one URL
 with the metadata, downloaded directly through the same allow-list and
-post-redirect re-check. **Every cover byte is written by `covers.store_cover`**:
+redirect checks. **`covers._download` checks every address before it requests
+it**: it follows redirects itself, at most five, and checks the final address
+again before it keeps the image. `archive.org` is allowed as a redirect hop
+only (`_REDIRECT_HOP_DOMAINS`, `https` only), because Open Library and the
+Cover Art Archive pass through it. It is not on the allow-list, so it can
+neither start a download nor supply the image.
+**Every cover byte is written by `covers.store_cover`**:
 it refuses a name other than `<item id>.jpg` or `preview_<isbn13>.jpg`, a body
 under the floor or over `MAX_COVER_SIZE`, and anything without image magic
 bytes, and writes through a temp file and `os.replace`, so a half-written
@@ -2619,7 +2671,7 @@ bytes must pass the same magic-byte sniff as an upload. Every failure returns
 the same `None` and the same user-facing message, so the route cannot be used
 as a probe of what is reachable from the server. Every provider
 returns URL strings only — nothing fetches an image — so each candidate still
-reaches `_download`'s post-redirect allow-list re-check when the user picks it.
+goes through `_download`'s allow-list check, on every hop, when the user picks it.
 
 `search_covers` returns a `ProviderResult` whose payload is the candidate
 list, so the picker projects the provider's own outcome through the same
@@ -2646,7 +2698,14 @@ plus `copy_id`, `copy_number`, `copy_location_id`, `copy_location_name` and
 `copy_in_trash`, all empty unless a copy barcode matched. Inventory and Move
 relocate that copy alone (and clear its `missing_since` mark), Lookup names it, Add and Wishlist report the
 existing item before any provider lookup, and Lend, Return and Quick Rate act
-on the item. No scan status was added for copies: the existing cards carry the
+on the item. The ISBN read orders its rows live before trashed, then a row that
+can sit on a shelf before an `ebook` or a row with an `abs_id`, then by id. It
+is an order and not a filter, so an ebook alone still resolves. Shelf Fill passes
+`shelf_hint`, its media-type choice, and the read then picks by type instead,
+live before trashed. It may answer "no match", and Add then files the physical
+edition. The other modes get an order and not a filter because they have no Add
+path: a lone digital record must still resolve, or the scan would report a miss.
+No scan status was added for copies: the existing cards carry the
 copy in their `data-scan-detail` text, and a trashed copy of a live item uses
 the `in_trash` card with a Trash link in place of the item-restore form.
 
@@ -3119,6 +3178,21 @@ pacing exists to be a good citizen on *shared public* metadata and cover hosts.
 A server the user owns is theirs to rate-limit, and pacing it would only slow
 their own sync.
 
+**A saved credential goes only to the address saved beside it.**
+`services/stored_credential.py` answers two questions for all three. A test
+with no typed credential may use the stored one only when no address was sent
+or it is the stored server; otherwise no request is made. A save that would
+point a kept credential at another server is refused and writes nothing. The
+same server means the same scheme, host, port, path, user info and query
+(`url_origin.same_server`). For Audiobookshelf a test compares with the address
+in use, `ABS_URL` included, and a save compares with the saved row, because that
+row applies again once the variable is removed. The form can show `ABS_URL`, so
+saving it back unchanged is not refused: the other fields are saved and the
+address row stays as it was. A token that comes only from `ABS_TOKEN` does not
+block a save, because the page cannot change it, and it follows the new address
+at the next sync. A RomM cover is fetched with the token, so its URL must have
+the configured server's origin: scheme, host and port.
+
 **Provider identity lives in a side table whose primary key is the provider's
 own id** — `romm_records(romm_id, item_id, platform_id)` and
 `komga_records(komga_id, item_id, library_id, series_id, kind)`. That is what
@@ -3163,8 +3237,14 @@ the outermost request-path stage. Server-supplied path variables (`tab.path`,
 compared with inbound paths, and the template prepends the prefix.
 `make check-base-path` (in `checks-fast`) fails on a root-relative literal in
 a template or script. The service worker resolves every URL against its own
-registration scope and the manifest's URLs are relative to the manifest, so
-both are correct at any prefix; the worker's `activate` deletes only its own
+registration scope and the URLs in the manifest file are relative to the
+manifest, so both are correct at any prefix. The manifest's `id` is the
+exception: it resolves against the origin, so a fixed value in the file would be
+wrong under a prefix. A route in `app/main.py`, registered above the static
+mounts, serves `/static/manifest.webmanifest` as the file plus
+`id: <base path>/store`. **Never change that `id`.** An app installed before the
+`id` existed is known by its old `start_url`, which is the same address, so any
+other value makes the browser treat Shelf as a different app. The worker's `activate` deletes only its own
 `shelf-store-*` caches, because under a sub-path the origin is shared.
 
 **The UI is translated with gettext.** English is the source language: every
@@ -3406,6 +3486,39 @@ range-checked as well as exception-guarded, an id too large for SQLite's signed
 64-bit INTEGER is caught here rather than surfacing from the driver two layers
 out, where a Python int's arbitrary precision means the cast itself succeeds.
 
+A third invariant completes it: **an active filter always keeps its control and
+its value**, on the page and in the swap. Every later request is built from the
+controls, so a filter whose control is missing, or whose `<select>` has no
+option for the value, would drop out at the next change and widen the list
+without a word. So a select that depends on the library (Tag, Language) or on a
+feature (Lent out) also renders while its filter is active, and a value with no
+option gets a selected one of its own. A location or author that is gone
+carries `data-gone`, and its chip then shows the sentence without the filter's
+prefix. `browse_counts.filter_counts` compares Location and Players the way the
+SQL does, as integers, and the page compares Tag without case. The session
+replay in `browse.js` (`restoreFilters`) follows the same rule: a stored value
+this page has no control or option for is loaded as a full page, so the server
+draws it. The one exception is a type key in `media_types_filter` that the page
+does not list: the server refuses an unknown key with a `422`, so the replay
+drops that whole list. The stored set carries the library it was made in, and a
+page drawn for another library discards it.
+
+**A saved search is one stored querystring** (`saved_searches.query`). The Save
+form sends the live filter controls through `filter_includes(riders=False)`, and
+the server reads them with the registry and writes
+`browse_filters.querystring(values)`, so nothing the client invents is stored.
+Opening one is a plain link, `/browse?<query>`, and no result is stored.
+**`sort` is always written, the default included**: `restoreSort()` applies the
+device's last sort to an address that names none. `app/services/saved_searches.py`
+is the only reader and writer of the table (`tests/test_item_write.py` pins the
+writer) and holds the limits: 60 characters for a name, 50 searches per user and
+library, 2,000 characters for a query. The routes
+(`app/routers/saved_searches.py`, viewer) take `BEGIN IMMEDIATE`, re-check the
+user, then compare the library the panel was drawn for with the active one. A
+mismatch writes nothing and answers with a reload link and no form. A search
+that is missing, deleted, another user's or another library's gets one answer.
+Every refusal is a `200` that renders the panel, because htmx swaps no 4xx.
+
 **Multiple media types** use the separate registry entry `media_types_filter`.
 It accepts at most 512 characters of distinct canonical CSV IDs, in configured
 order, ORs those IDs with bound SQL parameters, then ANDs every other filter.
@@ -3491,6 +3604,25 @@ existing-row guard uses, rather than failing. Precaching is cache-first, so
 the cache name has to change whenever a precached file does — `SW_VERSION` is
 generated from a digest of the precache contents by `make css` rather than
 typed by hand (see `docs/development.md` § Service worker versioning).
+
+The worker also handles `/start`, the manifest's `start_url`. The navigation goes
+to the network; when that fails, the worker answers with a redirect to `/store`,
+which its Store branch serves from the cache. Nothing about `/start` is ever
+cached. Only the Store page registers the worker, refreshes the dataset and
+flushes the queue, so a launch that opens another page does none of the three.
+
+**Sign-out clears the device's copy of the library.** `static/js/signed-out.js`
+removes every `shelf-store-data*` and `shelf-store-elsewhere*` key and deletes
+the `/store` page from each `shelf-store-*` cache. It keeps
+`shelf-store-queue` (unsent scans exist nowhere else), the display preferences,
+and the worker's static files, which are filled only at install and hold no
+library data. Two pages load it: `/login?signed_out=1`, where the sign-out
+redirects, and the "Signed out of Shelf" notice under proxy sign-in. On the
+first, the script then replaces the history entry with plain `/login`, also when
+the cleanup failed. Otherwise Back to that page after the next sign-in would
+clear the new list. A plain visit to `/login` must not load it, because an
+expired session lands there too and would wipe the offline list from a phone in
+a shop. The next online visit to `/store` fills both again.
 
 **The worker's scope is the whole app, so a page outside Store must not load a
 file from an address the worker caches.** After an upgrade the previous
@@ -4109,6 +4241,19 @@ tokens never read a private item ([Item visibility](#item-visibility)), and
 a gift-claim view that no owner or member of the library can read (*The
 claim-secrecy invariant*, under Households).
 
+**A stored credential goes only to its stored address, and an exported CSV cell
+is never a formula.** The first rule covers the Audiobookshelf, Komga and RomM
+tests and saves, and RomM covers; see
+[Self-hosted library sync](#self-hosted-library-sync). For the second,
+`services/csv_cells.py` puts a `'` in front of a text cell that starts with
+`=`, `+`, `-`, `@`, a tab or a carriage return, after any leading quotes, and
+the import of Shelf's own format removes one. A plain number is left alone.
+Counting the leading quotes is what makes the pair reversible.
+
+**Keys from Open Library are checked before they join a URL.** Only a full
+match of `/works/OL…W` or `/authors/OL…A` is fetched; any other key reads as no
+such record.
+
 **A member's notification URL is a server-side POST to an address they
 choose.** The personal URL on the Account page (`POST /api/account/notify`,
 `/api/account/notify-test`) lets any owner or member of some library aim
@@ -4216,7 +4361,7 @@ decline (cancel answers 404 instead: the requests cascade with the user),
 a user is in scope, API tokens, the Account page's saves, reading status, the
 personal-state funnel (`item_write._personal_user`, which also covers
 `fill_personal_if_unset`), CSV import (checked once at the top of the import
-connection), gift claims, the Up Next queue, and the Hardcover binding (`hardcover.bind_account`,
+connection), gift claims, the Up Next queue, saved searches, and the Hardcover binding (`hardcover.bind_account`,
 `hardcover.ids_still_bound`).
 **A stream cannot answer 401 once its `200` is sent.** The Hardcover import
 and export streams (`routers/hardcover.py`) therefore catch `UserGone`
@@ -4256,8 +4401,10 @@ ntfy and Discord webhooks carry theirs. So the `httpx` logger is raised to
 WARNING in `main.py`, which drops the line entirely; `httpx` has two log call
 sites and both are `logger.info`, so nothing else is lost with it. Shelf's own
 lines are what remain, and they are written to be safe: a failed notification
-names the target's scheme and host only, and logs the exception's *type* rather
-than the exception, whose string form carries the request URL.
+names the target's scheme, host and port only, and logs the exception's *type* rather
+than the exception, whose string form carries the request URL. A vision
+provider that cannot be reached is named to the user the same way
+(`url_origin.display`), so a `user:pass@` in its address is not shown.
 
 `RedactQueryFilter` stays installed on the `httpx` logger as defence in depth
 rather than as the primary control — it strips a URL's userinfo unconditionally

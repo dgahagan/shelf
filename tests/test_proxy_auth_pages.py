@@ -160,7 +160,7 @@ def test_logout_under_a_header_identity_is_the_signed_out_page(proxied_client, m
 def test_logout_of_a_cookie_session_still_redirects(admin_client):
     r = admin_client.post("/logout", follow_redirects=False)
     assert r.status_code == 303
-    assert r.headers["location"] == "/login"
+    assert r.headers["location"] == "/login?signed_out=1"
 
 
 def test_login_with_a_header_identity_redirects_home(proxied_client, member):

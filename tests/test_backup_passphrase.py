@@ -53,6 +53,12 @@ class TestBackupEndpoint:
 
     def test_post_with_passphrase_encrypts(self, admin_client):
         from app import config
+
+        def listing():
+            return {p.name for p in config.DATA_DIR.iterdir()
+                    if not p.name.endswith(("-wal", "-shm"))}
+
+        before = listing()
         resp = admin_client.post("/api/settings/backup", data={"passphrase": "hunter2"})
         assert resp.status_code == 200
         assert resp.content.startswith(BACKUP_MAGIC)
@@ -60,8 +66,8 @@ class TestBackupEndpoint:
         assert ".db.enc" in resp.headers["content-disposition"]
         # decrypts back to a valid SQLite file
         assert decrypt_backup(resp.content, "hunter2").startswith(b"SQLite format 3")
-        # the plaintext intermediate is not left behind in the data dir
-        assert not (config.DATA_DIR / "shelf_backup.db").exists()
+        # neither the plain copy nor the encrypted one is left in the data dir
+        assert listing() == before
 
 
 class TestRestoreEncrypted:

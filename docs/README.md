@@ -27,7 +27,7 @@ New here? Start with **[Installation](installation.md)**, then
 | [Scanning](user-guide/scanning.md) | Camera and USB/Bluetooth scanners, the 8 scan modes, media-type detection and Auto, title search, Add by hand |
 | [Editing barcodes](user-guide/editing-barcodes.md) | Scanning or typing a retail UPC/EAN on the item edit page |
 | [Photo Intake](user-guide/photo-intake.md) | Bulk-add from a shelf photo: vision backends, tiling, cost, reviewing results |
-| [Browse & search](user-guide/browse-and-search.md) | Filters, views, sorting, tags, bulk editing |
+| [Browse & search](user-guide/browse-and-search.md) | Filters, saved searches, views, sorting, tags, bulk editing |
 | [Creator links](user-guide/creator-captions.md) | The creator link under each Browse card, and when it stays plain text |
 | [RomM platform filter](user-guide/romm-platform-filter.md) | Filtering Browse by the RomM platform an item is saved under |
 | [Items](user-guide/items.md) | The item page, editing, covers, synopses, status (read, watched, played), locations, merging |
@@ -51,7 +51,7 @@ New here? Start with **[Installation](installation.md)**, then
 | [Homelab integration](homelab-integration.md) | API tokens, the `/api/v1/stats` document, Homepage and Home Assistant recipes |
 | [API](API.md) | The read-only `/api/v1` surface: items, loans, series, upcoming, the schema |
 | [Libraries & members](user-guide/libraries-and-sharing.md) | Several libraries on one server: creating one, invite links, owner / member / viewer, switching, leaving |
-| [Users & roles](user-guide/users-and-roles.md) | Owner / member / viewer, server admins, adding users, the Account page (profile, password, language, API tokens, your Hardcover account and notification URL), what is per-user, the log viewer |
+| [Users & roles](user-guide/users-and-roles.md) | Owner / member / viewer, server admins, adding users, the Account page (profile, password, language, the page the installed app opens on, API tokens, your Hardcover account and notification URL), what is per-user, the log viewer |
 | [Settings](user-guide/settings.md) | The five Settings sections and what lives in each |
 
 ## Help

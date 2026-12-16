@@ -62,7 +62,7 @@ PARAM_KIND = {
     "release_id": "release", "link_id": "link", "publication_id": "publication",
     "other_item_id": "other_item", "name": "series", "library_id": "library",
     "user_id": "member", "invite_id": "invite", "request_id": "borrow_request",
-    "read_id": "read", "entry_id": "entry",
+    "read_id": "read", "entry_id": "entry", "search_id": "search",
 }
 MISSING = {"series": "NoSuchSeriesAnywhere"}
 
@@ -108,7 +108,7 @@ def _h1_snapshot():
         for table in ("items", "locations", "tags", "borrowers", "series_meta",
                       "release_watches", "audit_sessions", "valuation_history",
                       "scan_log", "share_links", "periodical_publications",
-                      "borrow_requests"):
+                      "borrow_requests", "saved_searches"):
             out[table] = [tuple(r) for r in db.execute(
                 f"SELECT * FROM {table} WHERE household_id = 1 ORDER BY rowid")]
         for child, key in (("item_copies", "item_id"), ("checkouts", "item_id"),
@@ -151,13 +151,24 @@ def _form(h2):
             "other_item_id": str(h2["other_item"]), "copy_id": str(h2["copy"])}
 
 
-def _request(client, method, path, *, template=None, form=None):
+#: Routes that compare the library the page was drawn for before they look a
+#: row up. A census request names the caller's own library there (the form
+#: field, or the DELETE's query), or it stops at that check and never reaches
+#: the lookup this walk exists to exercise.
+LIBRARY_CHECKED = {"/api/saved-searches/{search_id}/rename", "/api/saved-searches/{search_id}"}
+
+
+def _request(client, method, path, *, template=None, form=None, library=None):
     kwargs = {"follow_redirects": False}
     if method in ("POST", "PUT", "PATCH"):
         if template in JSON_BODY:
             kwargs["json"] = JSON_BODY[template]
         else:
             kwargs["data"] = form or FORM
+            if library is not None and template in LIBRARY_CHECKED:
+                kwargs["data"] = {**kwargs["data"], "household_id": str(library)}
+    elif library is not None and template in LIBRARY_CHECKED:
+        kwargs["params"] = {"household_id": str(library)}
     with respx.mock(assert_all_called=False) as mock:
         mock.route().respond(503)
         return client.request(method, path, **kwargs)
@@ -227,8 +238,9 @@ def test_another_households_id_answers_as_a_missing_one(two_households):
     for method, path in _routes():
         if "{" not in path or path in INSTANCE_WIDE | PUBLIC | NOT_WALKED:
             continue
-        foreign = _request(client, method, _fill(path, h1), template=path, form=form)
-        missing = _request(client, method, _fill(path, None), template=path, form=form)
+        own = two_households["h2"]["library"]
+        foreign = _request(client, method, _fill(path, h1), template=path, form=form, library=own)
+        missing = _request(client, method, _fill(path, None), template=path, form=form, library=own)
         if foreign.status_code == 422:
             problems.append(f"{method} {path}: 422, the census never reached the handler")
         if foreign.status_code != missing.status_code:

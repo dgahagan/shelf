@@ -208,28 +208,44 @@ def hidden_keys(settings: dict[str, str] | None = None) -> set[str]:
     return {k for k in parsed if isinstance(k, str) and k in HIDEABLE_KEYS}
 
 
+def _tab_allowed(tab: dict, user: dict | None, settings: dict[str, str]) -> bool:
+    """Role AND flag AND integration AND feature. Manual hiding is not tested here."""
+    role = (user or {}).get("role")
+    server_admin = bool((user or {}).get("is_server_admin"))
+    roles = tab.get("roles")
+    # `server_admin`: the tab also shows to a server admin; with empty
+    # `roles` it shows to server admins only.
+    allowed = (role in roles) if roles else not tab.get("server_admin")
+    if (roles or tab.get("server_admin")) and not (allowed or (tab.get("server_admin") and server_admin)):
+        return False
+    flag = tab.get("flag")
+    if flag and not (user or {}).get(flag):
+        return False
+    requires = tab.get("requires")
+    if requires and not _is_configured(requires, settings):
+        return False
+    feature = _TAB_FEATURE.get(tab["key"])
+    if feature and not feature_enabled(feature):
+        return False
+    return True
+
+
+def tab_open(key: str, user: dict | None) -> bool:
+    """Whether the tab exists and this user may use it.
+
+    Ignores manual hiding: a hidden tab's route keeps serving.
+    """
+    settings = _nav_settings()
+    return any(t["key"] == key and _tab_allowed(t, user, settings) for t in NAV_TABS)
+
+
 def visible_tabs(user: dict | None) -> list[dict]:
     """The tabs this user should see: role AND flag AND integration AND not hidden."""
     settings = _nav_settings()
     hidden = hidden_keys(settings)
-    role = (user or {}).get("role")
-    server_admin = bool((user or {}).get("is_server_admin"))
     tabs = []
     for tab in NAV_TABS:
-        roles = tab.get("roles")
-        # `server_admin`: the tab also shows to a server admin; with empty
-        # `roles` it shows to server admins only.
-        allowed = (role in roles) if roles else not tab.get("server_admin")
-        if (roles or tab.get("server_admin")) and not (allowed or (tab.get("server_admin") and server_admin)):
-            continue
-        flag = tab.get("flag")
-        if flag and not (user or {}).get(flag):
-            continue
-        requires = tab.get("requires")
-        if requires and not _is_configured(requires, settings):
-            continue
-        feature = _TAB_FEATURE.get(tab["key"])
-        if feature and not feature_enabled(feature):
+        if not _tab_allowed(tab, user, settings):
             continue
         if tab["key"] in hidden:
             continue

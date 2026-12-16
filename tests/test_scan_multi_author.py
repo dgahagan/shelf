@@ -36,7 +36,7 @@ def _unpaced_openlibrary(monkeypatch):
     monkeypatch.setitem(app.config.HOST_RATE_LIMITS, "openlibrary.org", 0.0)
 
 
-def _mock_edition(isbn, work_key="/works/OL117AW"):
+def _mock_edition(isbn, work_key="/works/OL1171W"):
     return respx.get(f"{_OL}/isbn/{isbn}.json").mock(return_value=httpx.Response(
         200,
         json={
@@ -65,7 +65,7 @@ def _mock_author(author_key, name):
 class TestScanStoresEveryAuthor:
     @respx.mock
     def test_two_authors_are_stored_comma_joined_in_order(self, admin_client, db):
-        work_key = "/works/OL117AW"
+        work_key = "/works/OL1171W"
         _mock_edition(TWO_AUTHOR_ISBN, work_key)
         _mock_work(work_key, ["/authors/OL1A", "/authors/OL2A"])
         _mock_author("/authors/OL1A", "Martin Fowler")
@@ -86,7 +86,7 @@ class TestScanStoresEveryAuthor:
 
     @respx.mock
     def test_one_author_is_stored_alone(self, admin_client, db):
-        work_key = "/works/OL117BW"
+        work_key = "/works/OL1172W"
         _mock_edition(ONE_AUTHOR_ISBN, work_key)
         _mock_work(work_key, ["/authors/OL1A"])
         _mock_author("/authors/OL1A", "Martin Fowler")
@@ -106,7 +106,7 @@ class TestScanStoresEveryAuthor:
 
     @respx.mock
     def test_no_authors_stores_null_not_empty_string(self, admin_client, db):
-        work_key = "/works/OL117CW"
+        work_key = "/works/OL1173W"
         _mock_edition(NO_AUTHOR_ISBN, work_key)
         _mock_work(work_key, [])
 

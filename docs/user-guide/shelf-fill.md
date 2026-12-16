@@ -19,10 +19,11 @@ Nothing is locked in: any shelf can be reordered later on its **Arrange** page, 
 
 ## What each scan does
 
-- Existing catalogue items are moved immediately without repeating metadata lookups.
+- An edition already in your catalogue is moved immediately, with no metadata lookup.
+- One ISBN can name more than one record, such as a printed book and its ebook. A scan places the printed edition. If only the ebook or audiobook is catalogued, Shelf looks up the printed edition and adds it. It does not change the digital record. To place the digital record instead, choose **eBook** or **Audiobook** as the media type. On **Auto**, an audiobook is still placed when it is not linked to Audiobookshelf or already has a copy.
 - A copy's own barcode moves that exact copy, not the primary one. This is how two copies of the same book end up on different shelves. You set that barcode on the item page — open a copy's **Edit** panel and fill in **Copy barcode** (see [Items](items.md)). A copy with no barcode of its own is still reached by the item's ISBN or UPC. That moves only the primary copy, and the card says how many other copies stayed where they are.
 - A wishlisted item becomes owned when it is physically shelved.
-- Unknown item barcodes reuse Shelf's normal Add scanner and metadata providers, then land on the shelf.
+- Unknown item barcodes, and ISBNs whose printed edition is not catalogued, reuse Shelf's normal Add scanner and metadata providers, then land on the shelf.
 - Filing an item and giving it its position are two separate steps. Rarely, the second one fails: for example, the shelf was deleted in another tab while you scanned. The card then says **Filed, but Shelf Fill could not finish shelving it in order**, with a **placement incomplete** badge and the reason. The item is filed, but it has no position in the shelf's order. Choose a shelf and scan the item again to finish placing it.
 - A scan that cannot be resolved without you stops here rather than guessing, and stays on this page. A [legacy price-point book barcode](scanning.md#legacy-price-point-book-barcodes) read without its five-digit supplement asks for those digits; once you answer, the book is filed onto the shelf and takes its position like any other scan. A disc whose title could be more than one film, TV series or season lists the candidates the same way the Scan tab does (see [Scanning](scanning.md)); the one you pick is filed onto the shelf and takes its position. Shelf Fill has no add-by-hand panel, so where the Scan tab offers one these cards offer the printed ISBN instead.
 - Hierarchical locations are stored directly on the first-class physical-copy record; the catalogue item's location remains the compatibility projection for its primary copy.
@@ -40,6 +41,7 @@ Both can put an item in a location, and the difference is what you are doing:
 | Target location | chosen per scan | chosen once, stays selected |
 | Position on the shelf | none assigned | next position, in scan order |
 | A barcode you have never catalogued | reports it is not in your library | adds it, then shelves it |
+| An ISBN shared by a printed book and an ebook | acts on the printed book; on the ebook if that is all you have | places the printed book; adds it first if only the ebook is catalogued |
 | A specific copy's own barcode | moves that exact copy | moves that exact copy |
 | An item's ISBN or UPC, with several copies | moves only the primary copy; the card says how many stayed behind | moves only the primary copy; the card says how many stayed behind |
 | A wishlisted item | moved, stays on the wishlist | becomes owned |

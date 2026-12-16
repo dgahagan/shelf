@@ -7,7 +7,7 @@
 {% block content %}
 <div class="max-w-3xl mx-auto" x-data="shelfFillPage">
     <h1 class="text-2xl font-bold mb-1">{{ _('Shelf Fill') }}</h1>
-    <p class="text-sm text-shelf-muted mb-6">{{ _("Choose the physical shelf once, then scan items onto it in the order they sit there — each scan takes the next position on that shelf. Pick a different shelf and its numbering starts again. Items already catalogued move without a fresh metadata lookup; unknown barcodes go through Shelf's normal Add pipeline first. Reorder any shelf later on its <span class=\"text-shelf-text\">Arrange</span> page.") }}</p>
+    <p class="text-sm text-shelf-muted mb-6">{{ _("Choose the physical shelf once, then scan items onto it in the order they sit there — each scan takes the next position on that shelf. Pick a different shelf and its numbering starts again. Shelf moves a matching edition immediately. If that edition is not catalogued yet, Shelf looks it up and adds it first. Reorder any shelf later on its <span class=\"text-shelf-text\">Arrange</span> page.") }}</p>
 
     <div class="bg-shelf-card rounded-xl border border-shelf-border p-6 mb-6">
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">

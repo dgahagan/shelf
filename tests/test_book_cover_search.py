@@ -269,8 +269,9 @@ async def test_a_failed_editions_call_leaves_the_exact_tile_alone(monkeypatch, e
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("works", [
-    [{"key": "/works/../x"}], [{"key": "/works/OL1W/../../admin"}], ["/works/OL893414W"], None,
-], ids=["traversal", "suffix", "not-a-dict", "missing"])
+    [{"key": "/works/../x"}], [{"key": "/works/OL1W/../../admin"}], [{"key": "/works/OL1W\n"}],
+    ["/works/OL893414W"], None,
+], ids=["traversal", "suffix", "newline", "not-a-dict", "missing"])
 async def test_a_bad_work_key_makes_no_editions_request(monkeypatch, works):
     doc = _fixture("ol_isbn_9780441172719.json")
     if works is None:

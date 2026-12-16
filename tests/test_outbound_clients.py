@@ -890,3 +890,57 @@ class TestHardcoverSearchBooksAuthors:
         by_title = {b["title"]: b["authors"] for b in books}
         assert by_title["Mapping Book"] is None
         assert by_title["List Book"] == "B Two"
+
+
+BAD_OL_KEYS = [
+    "/works/../x", "/works/OL1W/../../admin", "/works/OL1W\n",
+    "@evil.example/x", ".evil.example/x", 12345, None,
+]
+
+
+class TestOpenLibraryKeysAreChecked:
+    @pytest.mark.parametrize("key", BAD_OL_KEYS)
+    async def test_fetch_work_makes_no_request(self, key):
+        with respx.mock(assert_all_called=False) as router:
+            route = router.route().mock(return_value=httpx.Response(200, json={}))
+            async with httpx.AsyncClient() as client:
+                assert await openlibrary._fetch_work(key, client) is None
+                assert await openlibrary.get_work_description(key, client) is None
+        assert not route.called
+
+    @pytest.mark.parametrize("key", [
+        k.replace("/works/", "/authors/") if isinstance(k, str) else k for k in BAD_OL_KEYS
+    ] + ["/works/OL1W"])
+    async def test_fetch_author_name_makes_no_request(self, key):
+        with respx.mock(assert_all_called=False) as router:
+            route = router.route().mock(return_value=httpx.Response(200, json={"name": "x"}))
+            async with httpx.AsyncClient() as client:
+                assert await openlibrary._fetch_author_name(key, client) is None
+        assert not route.called
+
+    @respx.mock
+    async def test_well_formed_keys_are_fetched(self, monkeypatch):
+        monkeypatch.setitem(app.config.HOST_RATE_LIMITS, "openlibrary.org", 0.0)
+        respx.get("https://openlibrary.org/works/OL1W.json").mock(
+            return_value=httpx.Response(200, json={"description": "d"}))
+        respx.get("https://openlibrary.org/authors/OL2A.json").mock(
+            return_value=httpx.Response(200, json={"name": "N"}))
+        async with httpx.AsyncClient() as client:
+            assert await openlibrary.get_work_description("/works/OL1W", client) == "d"
+            assert await openlibrary._fetch_author_name("/authors/OL2A", client) == "N"
+
+    @respx.mock
+    async def test_lookup_with_a_bad_work_key_keeps_the_edition_fields(self, monkeypatch):
+        monkeypatch.setitem(app.config.HOST_RATE_LIMITS, "openlibrary.org", 0.0)
+        respx.get("https://openlibrary.org/isbn/9780000000019.json").mock(
+            return_value=httpx.Response(200, json={
+                "title": "Some Book", "publishers": ["Pub"],
+                "works": [{"key": "/works/OL1W/../../admin"}],
+            }))
+        other = respx.route().mock(return_value=httpx.Response(200, json={}))
+        async with httpx.AsyncClient() as client:
+            result = await openlibrary.lookup("9780000000019", client)
+        assert result.found
+        assert result.payload["title"] == "Some Book"
+        assert result.payload["publisher"] == "Pub"
+        assert not other.called

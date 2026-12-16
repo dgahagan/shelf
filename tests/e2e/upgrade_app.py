@@ -3,9 +3,10 @@
 The service worker in control right after an upgrade is the previous release's,
 so a test of that first page load needs two releases from one address. While
 the file named by FLAG_ENV exists, this wrapper plays the old one: `sw.js`
-carries another version, and the files that Store shares with the main pages
-end in OLD_MARK. Delete the file and the next request gets the new release,
-which is the app itself.
+carries another version, the files that Store shares with the main pages end
+in OLD_MARK, and the manifest is the one from before the app had a start page.
+Delete the file and the next request gets the new release, which is the app
+itself.
 
 The old release is made from the working tree and not read from git history:
 CI clones are shallow.
@@ -13,6 +14,7 @@ CI clones are shallow.
 Boot with `uvicorn tests.e2e.upgrade_app:app` and FLAG_ENV set to a path.
 """
 import importlib
+import json
 import os
 from pathlib import Path
 
@@ -20,6 +22,7 @@ FLAG_ENV = "SHELF_E2E_OLD_RELEASE_FLAG"
 OLD_MARK = "/* the old release */"
 OLD_CACHE_PREFIX = "shelf-store-old-"
 SHARED = ("css/app.css", "js/shelf-url.js", "js/scanner-engine.js")
+MANIFEST = "/static/manifest.webmanifest"
 
 STATIC = Path(__file__).resolve().parents[2] / "static"
 _TYPES = {".css": b"text/css; charset=utf-8", ".js": b"text/javascript; charset=utf-8"}
@@ -35,8 +38,17 @@ def _old_worker() -> bytes:
     return source.replace(_STAMP, "const SW_VERSION = 'old-").encode()
 
 
+def _old_manifest() -> bytes:
+    """Opens on Store and has no `id`, which is what 0.131.3 and earlier served."""
+    manifest = json.loads((STATIC / "manifest.webmanifest").read_text())
+    manifest["start_url"] = "../store"
+    manifest.pop("id", None)
+    return json.dumps(manifest).encode()
+
+
 def _old_files() -> dict[str, tuple[bytes, bytes]]:
-    files = {"/sw.js": (b"application/javascript", _old_worker())}
+    files = {"/sw.js": (b"application/javascript", _old_worker()),
+             MANIFEST: (b"application/manifest+json", _old_manifest())}
     for name in SHARED:
         body = (STATIC / name).read_bytes() + f"\n{OLD_MARK}\n".encode()
         # Both addresses: a main page must get past the browser's own HTTP

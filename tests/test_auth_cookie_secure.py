@@ -59,22 +59,68 @@ def test_setup_cookie_secure_follows_scheme(client, scheme, secure):
     assert _is_secure(cookies["csrf_token"]) is secure
 
 
-@pytest.mark.parametrize("scheme,secure", [("http", False), ("https", True)])
-def test_sliding_refresh_reissues_with_request_scheme(client, admin_user, scheme, secure):
+def _past_half_life_token(user) -> str:
+    """A valid session token old enough that the middleware would refresh it."""
     iat = datetime.now(timezone.utc) - timedelta(seconds=JWT_EXPIRY_SECONDS * 0.6)
     payload = {
-        "sub": str(admin_user["id"]),
-        "username": admin_user["username"],
-        "role": admin_user["role"],
-        "display_name": admin_user["display_name"],
+        "sub": str(user["id"]),
+        "username": user["username"],
+        "role": user["role"],
+        "display_name": user["display_name"],
         "tv": 1,
         "iat": iat,
         "exp": iat + timedelta(seconds=JWT_EXPIRY_SECONDS),
     }
-    client.cookies.set("access_token", pyjwt.encode(payload, get_secret_key(), algorithm=JWT_ALGORITHM))
+    return pyjwt.encode(payload, get_secret_key(), algorithm=JWT_ALGORITHM)
+
+
+@pytest.mark.parametrize("scheme,secure", [("http", False), ("https", True)])
+def test_sliding_refresh_reissues_with_request_scheme(client, admin_user, scheme, secure):
+    client.cookies.set("access_token", _past_half_life_token(admin_user))
 
     resp = client.get(f"{scheme}://testserver/browse", follow_redirects=False)
     assert resp.status_code == 200
     cookies = _cookie_headers(resp)
     assert "access_token" in cookies, "past half-life, the middleware must re-issue"
     assert _is_secure(cookies["access_token"]) is secure
+
+
+# --- the route's own session cookie wins over the refresh ---------------------------
+
+def _lines(resp, name) -> list[str]:
+    """Every Set-Cookie line for `name`: a second line would win in the browser."""
+    return [h for h in resp.headers.get_list("set-cookie") if h.split("=", 1)[0].strip() == name]
+
+
+def test_sign_out_past_half_life_is_not_undone_by_the_refresh(client, admin_user):
+    client.cookies.set("access_token", _past_half_life_token(admin_user))
+
+    resp = client.post("/logout", follow_redirects=False)
+    assert resp.status_code == 303
+    for name in ("access_token", "csrf_token"):
+        lines = _lines(resp, name)
+        assert lines, name
+        assert all("max-age=0" in line.lower() for line in lines), lines
+
+    # The browser now holds no session, so the page it lands on is the login
+    # page, with the script that clears this device.
+    client.cookies.clear()
+    landed = client.get(resp.headers["location"], follow_redirects=False)
+    assert landed.status_code == 200
+    assert "/static/live/js/signed-out.js" in landed.text
+
+
+def test_password_change_past_half_life_keeps_the_new_session(client, admin_user):
+    client.cookies.set("access_token", _past_half_life_token(admin_user))
+
+    resp = client.post("/api/account/password",
+                       data={"current_password": "password123", "new_password": "password456"})
+    assert resp.json()["ok"] is True
+    lines = _lines(resp, "access_token")
+    tokens = [line.split(";", 1)[0].split("=", 1)[1] for line in lines]
+    versions = [pyjwt.decode(t, get_secret_key(), algorithms=[JWT_ALGORITHM])["tv"] for t in tokens]
+    assert versions == [2]
+
+    client.cookies.clear()
+    client.cookies.set("access_token", tokens[-1])
+    assert client.get("/browse", follow_redirects=False).status_code == 200

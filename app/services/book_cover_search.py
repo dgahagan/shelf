@@ -14,6 +14,7 @@ import re
 import httpx
 
 from app.services import googlebooks, isbn as isbn_svc, outbound, provider_result
+from app.services.openlibrary import WORK_KEY
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +22,6 @@ logger = logging.getLogger(__name__)
 # (34-39 at 50 in the probe); a thin work stays thin at any limit.
 EDITIONS_LIMIT = 50
 SIBLINGS_MAX = 24
-_WORK_KEY = re.compile(r"^/works/OL\d+W$")
 
 
 def _matching_isbn(identifiers, wanted: str) -> bool:
@@ -104,7 +104,7 @@ async def _sibling_editions(
 ) -> list[dict]:
     """Cover tiles for a verified work's other editions; `[]` on any failure.
 
-    `work_key` must already match `_WORK_KEY`: it is spliced into the URL.
+    `work_key` must already fully match `WORK_KEY`: it is spliced into the URL.
     Tile URLs are built from the integer cover id only (G30: `/b/id/`, never
     ISBN-keyed), and nothing here fetches an image (G11).
     """
@@ -174,7 +174,7 @@ async def openlibrary_candidates(
                 "source": "Open Library · ISBN match", "match": "isbn",
             }] if cover_id else []
             siblings = []
-            if isinstance(work_key, str) and _WORK_KEY.match(work_key):
+            if isinstance(work_key, str) and WORK_KEY.fullmatch(work_key):
                 siblings = await _sibling_editions(work_key, cover_id, client)
             if not exact and not siblings:
                 return provider_result.no_match("openlibrary", status=200)

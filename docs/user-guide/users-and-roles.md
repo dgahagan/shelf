@@ -17,7 +17,7 @@ are looking at. Someone can own one library and only view another.
 |---|---|
 | **Owner** | Everything a member can, plus: the library's members, invites and name (account menu → **Sharing**); locations, borrowers and tags (rename, scope, delete) in Settings; the owner-only Browse bulk actions (Move, Change type, Set status, wishlist, Set series, Set language); **find and merge duplicate records**; CSV import and the portable archive; public share links; the maintenance sweeps (retry covers, backfill synopses, re-run values); **delete permanently and empty expired Trash**; delete an audit |
 | **Member** | Add / edit items, delete them to Trash and restore them from Trash, all scan modes, covers, lend and return, approve or decline [borrow requests](lending.md#borrow-requests), apply tags (one item or a Browse selection), [mark items private](#private-items) (one item or a Browse selection) |
-| **Viewer** | Browse, search, Series, Stats, Store Mode, set their own status (read, watched, played), reads, rating and [journal](journal.md) on an item, set their own [reading goal](stats-and-valuation.md#reading-goal), keep their own [Up Next list](home.md#your-up-next-list), [ask to borrow](lending.md#borrow-requests) an item, export CSV (without the items in Trash). A viewer never sees an item marked [private](#private-items) |
+| **Viewer** | Browse, search, Series, Stats, Store Mode, set their own status (read, watched, played), reads, rating and [journal](journal.md) on an item, set their own [reading goal](stats-and-valuation.md#reading-goal), keep their own [Up Next list](home.md#your-up-next-list) and [saved searches](browse-and-search.md#saved-searches), [ask to borrow](lending.md#borrow-requests) an item, export CSV (without the items in Trash). A viewer never sees an item marked [private](#private-items) |
 
 Before libraries existed, Shelf had one global role per account. An upgrade
 maps each account's old role onto the first library:
@@ -158,7 +158,7 @@ each one belongs to and the role in each. From here a server admin can:
   refuses when they are the last owner of a library, or the last server admin,
   and you cannot delete your own account. Deleting a user doesn't touch any
   catalog: an item stays in its library whoever added it. It does delete
-  that user's API tokens, their reading status, dates, ratings, history, journal entries and Up Next lists, and their
+  that user's API tokens, their reading status, dates, ratings, history, journal entries, Up Next lists and saved searches, and their
   saved Hardcover token and notification URL, the borrow requests they
   made, and their [gift claims](wishlist-and-store-mode.md#gift-ideas). Loans they made stay, with no lender recorded. A loan to them stays
   too, under the borrower's name, with no account linked. If the person is
@@ -188,8 +188,8 @@ owner counts, and creates new ones. The **API tokens** card lists every user's
 tokens and the library each one reads, and a server admin can revoke any of
 them — the way to stop a leaked token without its owner.
 
-Every user changes their **own** display name, password and language on the
-[Account page](#the-account-page), from the account menu in the nav. The
+Every user changes their **own** display name, password, language and app start
+page on the [Account page](#the-account-page), from the account menu in the nav. The
 menu's trigger shows your name and the library you are looking at, and the panel opens with your name and your role in that library,
 so it is always clear which account and which library you are in. Its entries
 are **Account** (the Account page), **Libraries**,
@@ -212,6 +212,13 @@ belongs to a library.
 
 - **Profile** — display name and language. Your role in the library you are
   looking at is shown, but an owner changes it on the Sharing page.
+  **Installed app opens on** sets the page Shelf opens on when you launch it as
+  an [installed app](wishlist-and-store-mode.md#installing-it-as-an-app):
+  **Store** (the default), **Home**, **Browse** or **Scan**. Scan needs an
+  owner or member, and Store needs the Store Mode feature on. The choice
+  follows your account, not the device. If your chosen page is not open to you
+  in the library you are looking at, the app opens Store instead, or Home when
+  Store Mode is off. Your choice is kept.
 - **Password** — change your own.
 - **API tokens** — with the API tokens feature on. See below.
 - **Hardcover** — your own Hardcover API token, with **Test**, **Save** and
@@ -256,15 +263,22 @@ the same section. A token stops working if you leave its library. See
 
 Login sets an HTTP-only cookie (marked `Secure` whenever you reached Shelf over
 HTTPS) with a 7-day JWT that refreshes while
-you're active, so a device you use regularly stays logged in. **Log out**
-from the account menu; to force every device out, change your password.
-Restoring a database backup also signs every device out.
+you're active, so a device you use regularly stays logged in.
 Login attempts are rate-limited per IP.
+
+**Sign out**, in the account menu, ends the session on this device only. It
+also removes the [Store Mode](wishlist-and-store-mode.md#signing-out) offline
+list from the device. Scans you have not sent yet stay. After you sign out,
+the browser's Back button does not show your library's pages.
+
+To end every session, change your password. Your other devices are signed out,
+and the one you use to change it stays signed in. Restoring a database backup
+signs every device out.
 
 A sign-in by your proxy sets no session cookie. Shelf reads the proxy's
 header on every request instead, so signing out of the proxy signs you out of
-Shelf at once. **Sign out** in Shelf clears its cookies but does not end the
-proxy's session: the next page you open signs you in again.
+Shelf at once. **Sign out** in Shelf clears its cookies and the offline list,
+but does not end the proxy's session: the next page you open signs you in again.
 
 A role change takes effect on your next click, with no sign-out. So does
 being removed from a library.
@@ -279,8 +293,8 @@ load" without touching `docker compose logs`.
 
 ## What's per-user today
 
-Your login, display name, password, language and API tokens, your Hardcover
-account and notification URL, and which libraries you belong to.
+Your login, display name, password, language, app start page and API tokens,
+your Hardcover account and notification URL, and which libraries you belong to.
 
 Inside a library, your **reading status, start and finish dates, rating and
 reading history** are your own, and so is your
@@ -289,8 +303,10 @@ other members still see their own status and rating for it. Browse's status
 and rating filters, its status counts, Stats, wrap-ups and the API all show
 yours, and Browse's bulk **Set status** sets yours only.
 
-Your [journal entries](journal.md) and your
-[Up Next list](home.md#your-up-next-list) are yours alone too. Nobody else in
+Your [journal entries](journal.md), your
+[Up Next list](home.md#your-up-next-list) and your
+[saved searches](browse-and-search.md#saved-searches) are yours alone too,
+whatever your role. Nobody else in
 the library sees them, and neither does a share link or an API token, your own
 included. A server admin can reach them only in a database backup, as with
 every personal row.

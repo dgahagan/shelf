@@ -54,7 +54,7 @@ from app import browse_columns, browse_filters, household, i18n
 from app import config as app_config
 from app.base_path import BasePathHeadersMiddleware
 from app.body_limit import BodyLimitMiddleware
-from app import proxy_trust
+from app import proxy_trust, start_page
 from app.proxy_trust import PeerCapture
 from app.routers.auth_routes import _log_name
 from app.config import (
@@ -77,11 +77,12 @@ from app.services.national import (
     BOOK_LANGS,
 )
 from app.services import audnexus
+from app.services import backup_tmp
 from app.services import borrow_notify
 from app.services import rating
 from app.services.browse_counts import source_label
 from app.database import init_db, get_db
-from app.routers import pages, items, items_common, item_copies, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_reads, journal, reading_goals, up_next, items_board_games, items_music_scan, scan_copy, locations, location_order, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing, account, gifts
+from app.routers import pages, items, items_common, item_copies, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_reads, journal, reading_goals, up_next, saved_searches, items_board_games, items_music_scan, scan_copy, locations, location_order, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing, account, gifts
 from app.routers import auth_routes
 # Aliased: `api_tokens` inside the middlewares is the service module.
 from app.routers import api_tokens as api_token_routes
@@ -433,12 +434,15 @@ class AuthMiddleware(BaseHTTPMiddleware):
         # (skip for POST /login, POST /setup to avoid blocking form submissions).
         # A cross-site page navigation arrives without the Strict cookie, so it
         # is re-requested once same-origin first — /login included, where a
-        # live session then goes on to /.
+        # live session then goes on to / (or to /start, with next=start).
         if not user and (path not in _SKIP_AUTH_PATHS or path == "/login"):
             if get_user_count() > 0:
                 bounce = _cross_site_bounce(request)
                 if bounce:
                     return bounce
+                if path == start_page.PATH:
+                    # A constant, never the request's own path (G138).
+                    return RedirectResponse(url="/login?next=start", status_code=303)
                 if path != "/login":
                     return RedirectResponse(url="/login", status_code=303)
 
@@ -447,7 +451,10 @@ class AuthMiddleware(BaseHTTPMiddleware):
         # Sliding expiry: refresh token if past half-life, preserving CSRF token.
         # Never under a header identity: the cookie there may belong to
         # someone else, and no JWT is minted on the proxy path (G10).
-        if user and auth_via != "proxy":
+        # Never on a response that already sets or deletes access_token: a
+        # refresh there would undo a sign-out, or put a token from before a
+        # password change after the route's new one.
+        if user and auth_via != "proxy" and not _sets_cookie(response, "access_token"):
             fresh_token = should_refresh_token(request, user)
             if fresh_token:
                 set_auth_cookie(request, response, fresh_token, read_cookie(request, "csrf_token"))
@@ -461,6 +468,15 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 and not read_cookie(request, "csrf_token")
                 and not _sets_cookie(response, "csrf_token")):
             set_csrf_cookie(request, response)
+
+        # A signed-in page is not kept by the browser, so Back after sign-out
+        # cannot show it. A route's own Cache-Control wins. The local `user`,
+        # not request.state.user: the proxy sign-out sets that one to None. The
+        # service worker's copy of /store is in the Cache API, which ignores
+        # this header, so offline Store still works.
+        if (user and response.headers.get("content-type", "").startswith("text/html")
+                and "cache-control" not in response.headers):
+            response.headers["Cache-Control"] = "no-store"
 
         return response
 
@@ -1209,6 +1225,8 @@ async def lifespan(app: FastAPI):
     migrate_sensitive_settings()
     # Proxy sign-in verdict, logged once, outside any DB block (G3).
     proxy_trust.startup_report()
+    # A backup copy left by a process that was killed. Never raises.
+    backup_tmp.sweep_stray()
     # Every background task is in this list from the moment it exists, and the
     # try opens before the first one, so a failure part-way through startup
     # (cover_queue.start() reads the database) still cleans up the rest.
@@ -1552,6 +1570,28 @@ class CacheControlStaticFiles(StaticFiles):
 
 
 static_dir = Path(__file__).parent.parent / "static"
+
+
+# Above both mounts, which would otherwise answer this path first (G119).
+@app.get("/static/manifest.webmanifest")
+async def web_manifest():
+    """The manifest file plus its `id`, the identity of every installed app.
+
+    Never change the `id`. Apps installed before it existed are known by their
+    old start_url, `<base path>/store`, so any other value makes the browser
+    treat Shelf as a different app. It is not in the file because it resolves
+    against the origin, not the manifest's address: a fixed "/store" is wrong
+    under a sub-path.
+    """
+    manifest = json.loads((static_dir / "manifest.webmanifest").read_text(encoding="utf-8"))
+    manifest["id"] = f"{app_config.BASE_PATH}/store"
+    return JSONResponse(
+        manifest,
+        media_type="application/manifest+json",
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
 # The service worker answers the /static/... paths in its PRECACHE from its own
 # cache, so right after an upgrade it hands out the previous release's files.
 # /static/live is the same directory at an address no worker lists: every page
@@ -1619,6 +1659,7 @@ app.include_router(items_reads.router)
 app.include_router(journal.router)
 app.include_router(reading_goals.router)
 app.include_router(up_next.router)
+app.include_router(saved_searches.router)
 app.include_router(items_board_games.router)
 app.include_router(items_music_scan.router)
 app.include_router(locations.router)

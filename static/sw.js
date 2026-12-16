@@ -6,6 +6,8 @@
  *    CACHE name).
  *  - Network-first with cache fallback for /store navigations, so the page
  *    stays fresh online but still loads with no signal.
+ *  - /start, the address the installed app opens, goes to the network; with no
+ *    connection it redirects to /store. It is never cached.
  *  - Everything else passes through untouched: the service worker must never
  *    interfere with the main app or its API calls.
  *
@@ -18,7 +20,7 @@
 // (scripts/stamp_sw_version.py) and verified by `make checks-fast`. Changing a
 // precached file therefore renames the cache on its own, which is what makes
 // activate() purge the stale one.
-const SW_VERSION = 'v2ac2a805';
+const SW_VERSION = 'v815144f5';
 const CACHE = `shelf-store-${SW_VERSION}`;
 
 const PRECACHE = [
@@ -41,6 +43,7 @@ function shelfUrl(path) {
 
 const PRECACHE_URLS = PRECACHE.map(shelfUrl);
 const STORE_URL = shelfUrl('/store');
+const START_URL = shelfUrl('/start');
 
 self.addEventListener('install', function (event) {
     event.waitUntil(
@@ -72,6 +75,17 @@ self.addEventListener('fetch', function (event) {
     const url = new URL(event.request.url);
     if (url.origin !== self.location.origin || event.request.method !== 'GET') return;
     const bare = url.origin + url.pathname;
+
+    // Installed-app launch: the server picks the page. Offline, only Store
+    // works, so send the launch there and let the branch below answer it.
+    if (bare === START_URL) {
+        event.respondWith(
+            fetch(event.request).catch(function () {
+                return Response.redirect(STORE_URL, 302);
+            })
+        );
+        return;
+    }
 
     // Store page navigation: network-first, cache fallback
     if (bare === STORE_URL) {

@@ -6,10 +6,12 @@ import pytest
 from app.routers import shelf_fill
 from app.services import provider_result
 from app.services import upcitemdb
+from app.services import item_copies
 from app.services import lists
 from app.services import locations as location_svc
 from app.services import tags as tags_svc
-from tests.conftest import _assert_ownership_partition
+from app.services.item_write import trash_item
+from tests.conftest import _assert_ownership_partition, _insert_item
 from tests.test_legacy_book import KRISTY_SUPPLEMENT, KRISTY_UPC
 from tests.test_legacy_book_scan import KRISTY_ISBN13, KRISTY_UPC5
 
@@ -797,3 +799,255 @@ def test_the_unplaced_card_echoes_the_fill_sequence_on_its_summary(editor_client
 
     assert "Shelf could not save its place on the shelf." in resp.text
     assert 'data-fill-seq="42"' in _summary_tag(resp.text)
+
+
+SHARED_ISBN = "9780547928227"
+SHARED_ISBN10 = "054792822X"
+
+
+class TestSharedIsbnPicksTheShelfEdition:
+    """One ISBN can name an ebook, an audiobook and a printed book. Shelf Fill
+    places the printed one, and adds it when only a digital record exists."""
+
+    @pytest.fixture
+    def shelf(self, db):
+        shelf = location_svc.create_location(db, "Shared Shelf")
+        db.commit()
+        return shelf
+
+    def _seed(self, db, media_type, **kwargs):
+        return _insert_item(db, title=f"Stored {media_type}", isbn=SHARED_ISBN,
+                            media_type=media_type, **kwargs)
+
+    def _scan(self, client, db, shelf, hint, code=SHARED_ISBN, url="/api/shelf-fill/scan", **data):
+        """Scan `code` and return the response and the stubbed provider lookup."""
+        db.commit()
+        metadata = {"title": "Looked Up", "authors": "Someone"}
+        lookup = AsyncMock(return_value=(
+            metadata, "openlibrary", {}, provider_result.found("openlibrary", metadata)))
+        with patch("app.routers.items_common._lookup_metadata", new=lookup), \
+                patch("app.routers.items.cover_queue.enqueue"):
+            resp = client.post(url, data={
+                "isbn": code, "location_id": shelf, "media_type": hint, **data})
+        assert resp.status_code == 200
+        return resp, lookup
+
+    def _record(self, db, item_id):
+        """The whole item row and all its copies, to prove nothing was written."""
+        return (
+            dict(db.execute("SELECT * FROM items WHERE id = ?", (item_id,)).fetchone()),
+            [dict(r) for r in db.execute(
+                "SELECT * FROM item_copies WHERE item_id = ? ORDER BY id", (item_id,))],
+        )
+
+    def _assert_shelved(self, db, item_id, media_type, shelf):
+        row, copies = self._record(db, item_id)
+        assert (row["media_type"], row["location_id"]) == (media_type, shelf)
+        assert [(c["location_id"], c["position_order"]) for c in copies
+                if c["deleted_at"] is None] == [(shelf, 1)]
+
+    def _assert_added(self, db, lookup, media_type, shelf, beside):
+        """One new `media_type` row is on the shelf; `beside` is the only other."""
+        lookup.assert_awaited_once()
+        new = db.execute("SELECT id FROM items WHERE id != ?", (beside,)).fetchall()
+        assert len(new) == 1
+        self._assert_shelved(db, new[0]["id"], media_type, shelf)
+
+    @pytest.mark.parametrize("code", [SHARED_ISBN, SHARED_ISBN10])
+    @pytest.mark.parametrize("hint", ["book", "auto"])
+    def test_a_lone_synced_ebook_is_left_alone_and_a_book_is_added(
+            self, editor_client, db, shelf, hint, code):
+        ebook = self._seed(db, "ebook", abs_id="li_1")
+        before = self._record(db, ebook)
+        assert before[0]["location_id"] is None and before[1] == []
+
+        _, lookup = self._scan(editor_client, db, shelf, hint, code)
+
+        assert self._record(db, ebook) == before
+        self._assert_added(db, lookup, "book", shelf, beside=ebook)
+
+    def test_scan_page_files_an_isbn10_ending_in_x_as_a_book(self, editor_client, db, shelf):
+        _, lookup = self._scan(editor_client, db, shelf, "auto", SHARED_ISBN10,
+                               url="/api/scan", mode="add")
+
+        lookup.assert_awaited_once()
+        rows = db.execute("SELECT isbn, media_type FROM items").fetchall()
+        assert [tuple(r) for r in rows] == [(SHARED_ISBN, "book")]
+
+    @pytest.mark.parametrize("code,accepted", [
+        ("030640615X", False), ("0306406150", False),  # wrong check character
+        ("0-306-40615-2", True),
+    ])
+    def test_add_checks_the_isbn10_digit_before_it_buys_a_wishlisted_book(
+            self, editor_client, db, shelf, code, accepted):
+        wished = _insert_item(db, title="Wished", isbn="9780306406157",
+                              owned=0, wishlisted=True)
+
+        resp, lookup = self._scan(editor_client, db, shelf, "auto", code,
+                                  url="/api/scan", mode="add")
+
+        assert ('data-scan-status="error"' in resp.text) is not accepted
+        lookup.assert_not_awaited()
+        rows = db.execute("SELECT id, owned FROM items").fetchall()
+        assert [tuple(r) for r in rows] == [(wished, int(accepted))]
+
+    def test_add_accepts_a_hyphenated_isbn10_with_a_lowercase_x(
+            self, editor_client, db, shelf):
+        _, lookup = self._scan(editor_client, db, shelf, "auto", "0-547-92822-x",
+                               url="/api/scan", mode="add")
+
+        lookup.assert_awaited_once()
+        rows = db.execute("SELECT isbn, media_type FROM items").fetchall()
+        assert [tuple(r) for r in rows] == [(SHARED_ISBN, "book")]
+
+    @pytest.mark.parametrize("hint", ["book", "auto"])
+    @pytest.mark.parametrize("kinds", [("ebook", "book"), ("book", "ebook")])
+    def test_the_book_is_placed_beside_an_ebook(self, editor_client, db, shelf, kinds, hint):
+        ids = {kind: self._seed(db, kind) for kind in kinds}
+        before = self._record(db, ids["ebook"])
+
+        _, lookup = self._scan(editor_client, db, shelf, hint)
+
+        lookup.assert_not_awaited()
+        self._assert_shelved(db, ids["book"], "book", shelf)
+        assert self._record(db, ids["ebook"]) == before
+
+    @pytest.mark.parametrize("hint", ["book", "auto"])
+    def test_a_trashed_book_is_reported_over_a_live_ebook(self, editor_client, db, shelf, hint):
+        ids = [self._seed(db, "ebook"), self._seed(db, "book")]
+        assert trash_item(db, ids[1])
+        before = [self._record(db, i) for i in ids]
+
+        resp, lookup = self._scan(editor_client, db, shelf, hint)
+
+        assert 'data-scan-status="in_trash"' in resp.text
+        logged = db.execute("SELECT item_id FROM scan_log ORDER BY id DESC").fetchone()
+        assert logged["item_id"] == ids[1]
+        lookup.assert_not_awaited()
+        assert [self._record(db, i) for i in ids] == before
+        assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 2
+
+    @pytest.mark.parametrize("hint", ["book", "auto"])
+    def test_a_trashed_ebook_does_not_block_adding_the_book(
+            self, editor_client, db, shelf, hint):
+        ebook = self._seed(db, "ebook")
+        assert trash_item(db, ebook)
+        before = self._record(db, ebook)
+
+        _, lookup = self._scan(editor_client, db, shelf, hint)
+
+        assert self._record(db, ebook) == before
+        self._assert_added(db, lookup, "book", shelf, beside=ebook)
+
+    def test_a_live_book_beats_a_trashed_comic_of_the_chosen_type(
+            self, editor_client, db, shelf):
+        comic, book = self._seed(db, "comic"), self._seed(db, "book")
+        assert trash_item(db, comic)
+        before = self._record(db, comic)
+
+        _, lookup = self._scan(editor_client, db, shelf, "comic")
+
+        lookup.assert_not_awaited()
+        self._assert_shelved(db, book, "book", shelf)
+        assert self._record(db, comic) == before
+
+    @pytest.mark.parametrize("hint,placed", [
+        ("comic", "comic"),  # the chosen type beats a lower id
+        ("auto", "manga"),   # among stand-ins for a book, the lowest id
+    ])
+    def test_several_printed_records_pick_type_then_lowest_id(
+            self, editor_client, db, shelf, hint, placed):
+        ids = {kind: self._seed(db, kind) for kind in ("manga", "comic")}
+        other = ids["comic" if placed == "manga" else "manga"]
+        before = self._record(db, other)
+
+        _, lookup = self._scan(editor_client, db, shelf, hint)
+
+        lookup.assert_not_awaited()
+        self._assert_shelved(db, ids[placed], placed, shelf)
+        assert self._record(db, other) == before
+
+    @pytest.mark.parametrize("kind,hint", [
+        ("comic", "book"), ("comic", "auto"),  # one printed object, filed as a comic
+        ("audiobook", "auto"),                 # a CD set: nothing links it to a server
+        ("ebook", "ebook"),                    # the user chose it
+    ])
+    def test_a_lone_record_that_fits_is_placed(self, editor_client, db, shelf, kind, hint):
+        item_id = self._seed(db, kind)
+
+        _, lookup = self._scan(editor_client, db, shelf, hint)
+
+        lookup.assert_not_awaited()
+        self._assert_shelved(db, item_id, kind, shelf)
+        assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
+
+    @pytest.mark.parametrize("kind,hint", [
+        ("audiobook", "book"), ("book", "audiobook"), ("book", "ebook"),
+    ])
+    def test_an_explicit_type_adds_that_edition(self, editor_client, db, shelf, kind, hint):
+        item_id = self._seed(db, kind)
+        before = self._record(db, item_id)
+
+        _, lookup = self._scan(editor_client, db, shelf, hint)
+
+        assert self._record(db, item_id) == before
+        self._assert_added(db, lookup, hint, shelf, beside=item_id)
+
+    @pytest.mark.parametrize("copy", ["live", "none", "trashed"])
+    def test_a_linked_audiobook_needs_a_live_copy_on_auto(
+            self, editor_client, db, shelf, copy):
+        audio = self._seed(db, "audiobook", abs_id="li_1")
+        if copy != "none":
+            copy_id = item_copies.insert_copy(
+                db, {"item_id": audio, "copy_number": 1, "is_primary": 1})
+            if copy == "trashed":
+                assert item_copies.trash_copy(db, copy_id)
+        before = self._record(db, audio)
+
+        _, lookup = self._scan(editor_client, db, shelf, "auto")
+
+        if copy == "live":
+            lookup.assert_not_awaited()
+            self._assert_shelved(db, audio, "audiobook", shelf)
+        else:
+            assert self._record(db, audio) == before
+            self._assert_added(db, lookup, "book", shelf, beside=audio)
+
+    def test_an_exact_copy_label_still_wins(self, editor_client, db, shelf):
+        book, ebook = self._seed(db, "book"), self._seed(db, "ebook")
+        item_copies.insert_copy(db, {"item_id": ebook, "copy_number": 1,
+                                     "is_primary": 1, "copy_barcode": SHARED_ISBN})
+        before = self._record(db, book)
+
+        _, lookup = self._scan(editor_client, db, shelf, "book")
+
+        lookup.assert_not_awaited()
+        self._assert_shelved(db, ebook, "ebook", shelf)
+        assert self._record(db, book) == before
+
+    def test_another_households_record_is_not_seen(self, editor_client, db, shelf):
+        db.execute("INSERT INTO households (id, name) VALUES (2, 'Second')")
+        theirs = self._seed(db, "book", household_id=2)
+        before = self._record(db, theirs)
+
+        _, lookup = self._scan(editor_client, db, shelf, "book")
+
+        assert self._record(db, theirs) == before
+        self._assert_added(db, lookup, "book", shelf, beside=theirs)
+        assert db.execute("SELECT household_id FROM items WHERE id != ?",
+                          (theirs,)).fetchone()[0] == 1
+
+    def test_a_wishlisted_book_beside_an_owned_ebook_is_bought(
+            self, editor_client, db, shelf):
+        ebook = self._seed(db, "ebook", owned=1)
+        book = self._seed(db, "book", owned=0, wishlisted=True)
+        before = self._record(db, ebook)
+
+        _, lookup = self._scan(editor_client, db, shelf, "book")
+
+        lookup.assert_not_awaited()
+        self._assert_shelved(db, book, "book", shelf)
+        assert db.execute("SELECT owned FROM items WHERE id = ?", (book,)).fetchone()[0] == 1
+        assert not lists.is_member(db, lists.WISHLIST, book)
+        assert self._record(db, ebook) == before
+        _assert_ownership_partition(db)

@@ -2,7 +2,7 @@
   "name": "Shelf",
   "short_name": "Shelf",
   "description": "Home library catalog — offline store mode",
-  "start_url": "../store",
+  "start_url": "../start",
   "scope": "../",
   "display": "standalone",
   "background_color": "#0f1117",

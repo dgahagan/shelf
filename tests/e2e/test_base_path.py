@@ -11,8 +11,12 @@ from playwright.sync_api import expect
 
 from tests.e2e.conftest import (
     ADMIN_PASSWORD, ADMIN_USERNAME, _boot_server, _run_setup_wizard,
-    assert_page_clean, attach_page_guard, insert_item, insert_read,
+    assert_page_clean, assert_page_quiet, attach_page_guard, insert_item, insert_read,
 )
+from tests.e2e.test_sign_out import (
+    _cuttable, assert_device_cleared, cached, leave_more_on_the_device, open_store,
+)
+from tests.e2e.test_start_page import choose, forget_choice
 
 pytestmark = pytest.mark.e2e
 
@@ -71,8 +75,7 @@ def test_login_scopes_cookies_and_logout_clears_both_paths(server, browser):
         {"name": "csrf_token", "value": "legacy", "domain": "127.0.0.1", "path": "/"},
     ])
     pg.evaluate("() => document.querySelector('form[action$=\"/logout\"]').submit()")
-    pg.wait_for_url(lambda u: "/login" in u, timeout=10_000)
-    assert pg.url == f"{server['url']}/login"
+    pg.wait_for_url(f"{server['url']}/login", timeout=10_000)
     assert [c for c in ctx.cookies() if c["name"] == "access_token"] == []
     assert_page_clean(pg)
     ctx.close()
@@ -316,6 +319,53 @@ def test_store_mode_offline_and_foreign_cache_survives(server, browser):
     ctx.set_offline(False)
     assert_page_clean(pg)
     ctx.close()
+
+
+def test_sign_out_clears_only_its_own_store_page(server, browser):
+    insert_item(server["data_dir"], title="Signed Out Under A Prefix", isbn="9789070000059")  # G156
+    ctx = browser.new_context()
+    pg = _login(ctx, server)
+    open_store(pg, server["url"])
+    kept = leave_more_on_the_device(pg)
+    # Another Shelf at the root of the same host, with its own Store page.
+    pg.evaluate("() => caches.open('shelf-store-root').then(c => c.put('/store', new Response('keep')))")
+    before = cached(pg)
+    assert before["shelf-store-root"] == [f"{server['origin']}/store"]
+
+    pg.goto(f"{server['url']}/")
+    pg.get_by_test_id("account-menu-button").click()
+    pg.get_by_test_id("account-menu-logout").click()
+    pg.wait_for_url(f"{server['url']}/login", timeout=10_000)
+    assert_device_cleared(pg, server["url"], before, kept)
+    assert_page_clean(pg)
+    assert_page_quiet(pg)
+    ctx.close()
+
+
+def test_the_installed_app_launch_stays_under_the_prefix_offline(server, browser):
+    insert_item(server["data_dir"], title="Launch Under A Prefix", isbn="9789070000110")  # G156
+    try:
+        with _cuttable(server) as (hop, cut):
+            # The hop answers at its own root: the prefix goes on after it.
+            at = {**hop, "url": hop["url"] + PREFIX}
+            ctx = browser.new_context()
+            pg = _login(ctx, at)
+            choose(pg, at["url"], "browse")
+            open_store(pg, at["url"])
+
+            pg.goto(f"{at['url']}/start")
+            pg.wait_for_url(f"{at['url']}/browse")
+            assert_page_clean(pg)
+            assert_page_quiet(pg)  # before the cut, which logs expected errors
+
+            cut()
+            ctx.set_offline(True)
+            pg.goto(f"{at['url']}/start")
+            pg.wait_for_url(f"{at['url']}/store")
+            expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+            ctx.close()
+    finally:
+        forget_choice(server["data_dir"])
 
 
 def test_wrapup_fonts_and_komga_action(server, browser):

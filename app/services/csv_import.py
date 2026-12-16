@@ -16,6 +16,7 @@ from collections.abc import Set as AbstractSet
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
+from app.services import csv_cells
 from app.services import isbn as isbn_svc
 from app.services import item_copies, item_write, locations, reading_imports
 from app.services import tags as tags_svc
@@ -355,6 +356,10 @@ def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
     request time. `generic`, `librarything` and `audible` say which format
     the file is in, where the row's handling depends on it.
     """
+    if generic:
+        # Shelf's own export escapes formula-looking cells; undo it first,
+        # since normalize and update_from_row both read the raw row.
+        row = csv_cells.unescape_row(row)
     norm = normalize(row)
     out = RowOutcome(drops=set(norm.get("dropped") or []))
     # LibraryThing acquisition columns that held data on this row

@@ -32,6 +32,7 @@ import httpx
 from app import i18n
 from app.config import MAX_TILES_PER_REQUEST
 from app.services import isbn as isbn_svc
+from app.services.url_origin import display
 
 logger = logging.getLogger(__name__)
 
@@ -394,7 +395,7 @@ async def _detect_openai(images: list[tuple[bytes, str]], settings: dict) -> lis
         async with httpx.AsyncClient(timeout=300.0) as client:
             resp = await client.post(f"{base_url}/chat/completions", json=payload, headers=headers)
     except httpx.HTTPError:
-        raise VisionError(i18n.gettext("Could not reach the OpenAI API at %(url)s") % {"url": base_url})
+        raise VisionError(i18n.gettext("Could not reach the OpenAI API at %(url)s") % {"url": display(base_url)})
     if resp.status_code in (401, 403):
         raise VisionError(i18n.gettext("OpenAI API key was rejected — check it in Settings"))
     if resp.status_code != 200:
@@ -439,7 +440,7 @@ async def _detect_ollama(image_bytes: bytes, settings: dict) -> list[dict]:
         async with httpx.AsyncClient(timeout=300.0) as client:
             resp = await client.post(f"{url}/api/chat", json=payload)
     except httpx.HTTPError:
-        raise VisionError(i18n.gettext("Could not reach Ollama at %(url)s") % {"url": url})
+        raise VisionError(i18n.gettext("Could not reach Ollama at %(url)s") % {"url": display(url)})
     if resp.status_code == 404:
         raise VisionError(i18n.gettext("Ollama model %(quoted)s not found — pull it with: ollama pull %(model)s") % {"quoted": repr(model), "model": model})
     if resp.status_code != 200:

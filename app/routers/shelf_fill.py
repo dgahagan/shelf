@@ -11,7 +11,7 @@ from app.features import require_feature
 from app.config import MEDIA_TYPES
 from app.database import get_db, get_game_platforms
 from app.routers import items, items_common, items_film_scan, items_music_scan, items_scan_modes
-from app.services import item_copies, locations as location_svc
+from app.services import barcode_resolve, item_copies, locations as location_svc
 from app.services import upc as upc_svc
 from app.services.item_write import update_item_fields
 
@@ -308,7 +308,9 @@ async def shelf_fill_scan(
     # reading the supplement.  That is deliberate — a row misfiled before the
     # fix stays reachable by the barcode printed on it — so do not "fix" it by
     # completing `raw` above this line.
-    existing = items_scan_modes._find_item_by_barcode(raw)
+    # An ISBN held only by a digital record answers None here on purpose, so
+    # Add files the physical edition.
+    existing = barcode_resolve.resolve(raw, shelf_hint=media_type)
     if existing and existing.get("deleted_at"):
         # A trashed copy's label (or a trashed item's ISBN) is reported, never
         # placed: `_copy_by_barcode` reads the live views, so a trashed copy's

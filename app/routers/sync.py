@@ -13,7 +13,7 @@ from app.features import require_feature
 from app import household
 from app.config import HTTP_TIMEOUT
 from app.database import get_db, get_setting
-from app.services import audiobookshelf, item_write
+from app.services import audiobookshelf, item_write, stored_credential
 
 logger = logging.getLogger(__name__)
 
@@ -46,17 +46,29 @@ async def test_audiobookshelf(request: Request):
             (raw_token is not None and not isinstance(raw_token, str))):
         return {"ok": False, "message": i18n.gettext("Invalid request body")}
 
-    url = (raw_url or "").strip().rstrip("/")
-    token = (raw_token or "").strip()
+    sent_url = (raw_url or "").strip().rstrip("/")
+    sent_token = (raw_token or "").strip()
+    url, token = sent_url, sent_token
 
     # Fall back to database (with env var override) if not provided in body
+    stored_url = ""
     if not url or not token:
         with get_db() as db:
-            url = url or get_setting(db, "abs_url")
+            stored_url = get_setting(db, "abs_url")
+            url = url or stored_url
             token = token or get_setting(db, "abs_token")
 
     if not url or not token:
         return {"ok": False, "message": i18n.gettext("URL and token are required")}
+
+    if not sent_token:
+        if not stored_credential.may_use_stored(sent_url, stored_url):
+            return {"ok": False, "message": i18n.gettext(
+                "The saved token is only used with the saved address. "
+                "Enter the token to test a different one."
+            )}
+        # The stored address itself, not the caller's spelling of it.
+        url = stored_url.rstrip("/")
 
     url_err = _validate_abs_url(url)
     if url_err:

@@ -1,9 +1,10 @@
 import json
 import sqlite3
 from datetime import datetime
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import RedirectResponse, FileResponse
+from fastapi.responses import RedirectResponse
 
 from app import i18n
 from app.auth import require_server_admin
@@ -12,8 +13,9 @@ from app.crypto import SENSITIVE_KEYS, encrypt_value, get_encryption_key
 from app.currency import CURRENCIES, invalidate_cache as invalidate_currency_cache
 from app import features
 from app.database import NewerDatabaseError, get_db, get_setting, refuse_newer_schema, set_setting
+from app.file_response import SelfRemovingFileResponse
 from app.nav import HIDEABLE_KEYS, invalidate_cache as invalidate_nav_cache
-from app.services import audiobookshelf, audnexus
+from app.services import audiobookshelf, audnexus, backup_tmp, stored_credential
 from app.services.national import SEARCH_LANGS
 
 router = APIRouter(prefix="/api/settings", dependencies=[Depends(require_server_admin())])
@@ -51,6 +53,27 @@ def _upsert_setting(db, key: str, value: str, cleared: bool = False):
     set_setting(db, key, value)
 
 
+def _raw_setting(db, key: str) -> str:
+    """The stored row as it is: no environment override and no decryption."""
+    row = db.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+    return (row["value"] or "") if row else ""
+
+
+def _abs_save_would_move(db, form) -> bool:
+    """True when this form would point the kept Audiobookshelf token at another
+    server. The remove box counts only with the token field beside it: the save
+    loop skips an absent key, so without the field the token would be kept.
+    The address compared is the stored row, not `ABS_URL`: the row is the
+    address the token was saved with, and it applies again once the variable is
+    removed."""
+    return stored_credential.save_would_move(
+        form.get("abs_url"), _raw_setting(db, "abs_url"),
+        stored=bool(_raw_setting(db, "abs_token")),
+        typed=bool((form.get("abs_token") or "").strip()),
+        cleared="abs_token" in form and form.get("clear_abs_token") == "on",
+    )
+
+
 @router.post("")
 async def update_settings(request: Request):
     """Save integration settings.
@@ -68,9 +91,24 @@ async def update_settings(request: Request):
             return RedirectResponse(
                 url="/settings?abs_public_url_error=invalid", status_code=303
             )
+    keep_abs_url = False
     with get_db() as db:
+        if "abs_url" in form:
+            # Checked under the lock the writes use, so a rival save cannot
+            # store a token in between (G18). Nothing here may log (G3).
+            if not db.in_transaction:
+                db.execute("BEGIN IMMEDIATE")
+            if _abs_save_would_move(db, form):
+                # The form shows `ABS_URL` when it is set, so saving the card
+                # posts it. Keep the row, so the token stays with its address.
+                keep_abs_url = stored_credential.may_use_stored(
+                    form.get("abs_url"), get_setting(db, "abs_url"))
+                if not keep_abs_url:
+                    return RedirectResponse(
+                        url="/settings?abs_url_error=token_needed", status_code=303
+                    )
         for key in _INTEGRATION_KEYS:
-            if key not in form:
+            if key not in form or (key == "abs_url" and keep_abs_url):
                 continue
             value = (form.get(key) or "").strip()
             if key in ("abs_url", "abs_public_url"):
@@ -462,20 +500,34 @@ async def notify_test(request: Request):
     return {"ok": ok, "message": i18n.gettext("Test notification sent") if ok else i18n.gettext("Send failed — check the URL and server logs")}
 
 
-def _vacuum_backup():
-    backup_path = DATA_DIR / "shelf_backup.db"
-    backup_path.unlink(missing_ok=True)
-    with get_db() as db:
-        db.execute("VACUUM INTO ?", (str(backup_path),))
+def _vacuum_backup() -> Path:
+    """Copy the live database into this request's own temp file and return its
+    path. The caller deletes it; a copy that fails removes its own file."""
+    backup_tmp.sweep_stray()
+    backup_path = backup_tmp.new_tmp()
+    try:
+        with get_db() as db:
+            db.execute("VACUUM INTO ?", (str(backup_path),))
+    except BaseException:
+        backup_path.unlink(missing_ok=True)
+        raise
     return backup_path
+
+
+def _backup_response(path: Path, suffix: str) -> SelfRemovingFileResponse:
+    """Send a backup temp file, deleted when the response ends (G199)."""
+    return SelfRemovingFileResponse(
+        str(path),
+        filename=f"shelf_backup_{datetime.now():%Y%m%d_%H%M}{suffix}",
+        media_type="application/octet-stream",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @router.get("/backup")
 async def download_backup():
     """Download a plain backup of the SQLite database."""
-    backup_path = _vacuum_backup()
-    filename = f"shelf_backup_{datetime.now():%Y%m%d_%H%M}.db"
-    return FileResponse(str(backup_path), filename=filename, media_type="application/octet-stream")
+    return _backup_response(_vacuum_backup(), ".db")
 
 
 @router.post("/backup")
@@ -486,15 +538,22 @@ async def download_backup_encrypted(passphrase: str = Form("")):
 
     backup_path = _vacuum_backup()
     if not passphrase:
-        filename = f"shelf_backup_{datetime.now():%Y%m%d_%H%M}.db"
-        return FileResponse(str(backup_path), filename=filename, media_type="application/octet-stream")
+        return _backup_response(backup_path, ".db")
 
-    encrypted = encrypt_backup(backup_path.read_bytes(), passphrase)
-    enc_path = DATA_DIR / "shelf_backup.db.enc"
-    enc_path.write_bytes(encrypted)
-    backup_path.unlink(missing_ok=True)  # don't leave the plaintext copy behind
-    filename = f"shelf_backup_{datetime.now():%Y%m%d_%H%M}.db.enc"
-    return FileResponse(str(enc_path), filename=filename, media_type="application/octet-stream")
+    # The plain copy goes as soon as it is read, before the slow encryption.
+    try:
+        plain = backup_path.read_bytes()
+    finally:
+        backup_path.unlink(missing_ok=True)
+
+    encrypted = encrypt_backup(plain, passphrase)
+    enc_path = backup_tmp.new_tmp()
+    try:
+        enc_path.write_bytes(encrypted)
+    except BaseException:
+        enc_path.unlink(missing_ok=True)
+        raise
+    return _backup_response(enc_path, ".db.enc")
 
 
 @router.post("/restore")

@@ -774,6 +774,11 @@ def test_every_top_level_page_is_reachable_from_the_nav():
     EXEMPT = {
         "/": "the brand link in base.html is the Home affordance",
         "/login": "pre-auth",
+        "/start": (
+            "the address the installed app opens (`start_url` in the manifest): "
+            "a redirect to the chosen page, not a page. Pinned by "
+            "test_start_page.py::test_no_row_goes_to_store"
+        ),
         "/setup": "pre-auth, first run only",
         "/health": "machine endpoint, not a page",
         "/sw.js": "service worker asset",
@@ -883,12 +888,16 @@ def test_every_browse_link_uses_a_registered_filter_name():
 
     linkable = {name for name, f in BY_NAME.items() if f.in_url}
     roots = [Path("app/templates"), Path("static/js")]
+    # A saved search's whole querystring, which the registry itself wrote
+    # (`saved_searches.canonical_query`), so its names cannot be unknown.
+    # A known pair stands in for it, so anything written after it is still read.
+    stored = "{{ row.query }}"
     bad = []
     for root in roots:
         for path in root.rglob("*"):
             if path.suffix not in (".html", ".js"):
                 continue
-            for m in re.finditer(r"/browse\?([^\"'\s>]+)", path.read_text()):
+            for m in re.finditer(r"/browse\?([^\"'\s>]+)", path.read_text().replace(stored, "q=x")):
                 for pair in m.group(1).split("&amp;" if "&amp;" in m.group(1) else "&"):
                     key = pair.split("=")[0].strip()
                     if key and key not in linkable:

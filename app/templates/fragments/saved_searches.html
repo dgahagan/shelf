@@ -1,0 +1,96 @@
+{#- The Saved searches panel: the contents of `#saved-searches`, which the page
+    includes and every action answers. Expects `saved_panel`
+    (`saved_searches.panel`), or `saved_changed` when the active library changed
+    under an open tab: that answer offers no form, only a link to reload. The
+    route may also pass `saved_outcome` (the refusal, or `gone`), `saved_typed`
+    (the refused text), `saved_type_error`, `saved_focus` and `saved_row`.
+
+    Every form and button replaces these contents (G54) and syncs on
+    `#saved-searches`, which stays in the page outside what is replaced (G212).
+    Each sends the library the panel was drawn for. The sentence is worded here
+    from the outcome (G58); a refusal is a 200, so htmx swaps it (G145).
+
+    Focus (G188, G237): the pressed control is gone after a swap, so the answer
+    puts `autofocus` on exactly one element, as the table says. A page load
+    passes no `saved_focus` and takes none.
+
+      saved, renamed   that row's link
+      refused save     the name field
+      refused rename   that row's field, its details open
+      deleted, gone    the heading
+      library changed  the reload link
+
+    A refusal is worded beside the field that takes focus: the panel scrolls, and
+    above a long list the sentence would be out of sight. -#}
+{%- set outcome = saved_outcome|default(none) -%}
+{%- set focus = saved_focus|default(none) -%}
+{%- macro notice() %}
+<p role="alert" data-testid="saved-searches-notice" id="saved-searches-notice" class="w-full text-sm text-shelf-error wrap-anywhere">
+    {%- if outcome == 'name_empty' %}{{ _('Enter a name.') }}
+    {%- elif outcome == 'name_too_long' %}{{ _('Use 60 characters or fewer.') }}
+    {%- elif outcome == 'nothing_to_save' %}{{ _('Choose a filter or a sort order first.') }}
+    {%- elif outcome == 'query_too_long' %}{{ _('This search is too long to save.') }}
+    {%- elif outcome == 'type_conflict' %}{{ saved_type_error }}
+    {%- elif outcome == 'name_taken' %}{{ _('You already have a saved search with that name.') }}
+    {%- elif outcome == 'full' %}{{ _('You have 50 saved searches here. Delete one first.') }}
+    {%- else %}{{ _('That saved search no longer exists.') }}
+    {%- endif -%}
+</p>
+{%- endmacro %}
+<h2 id="saved-searches-heading" tabindex="-1"{% if focus == 'heading' %} autofocus{% endif %} class="text-lg font-semibold mb-3">{{ _('Saved searches') }}</h2>
+{% if saved_changed|default(false) %}
+<p role="alert" data-testid="saved-searches-notice" class="mb-2 text-sm text-shelf-error">{{ _('The active library has changed. Reload Browse to manage its saved searches.') }}</p>
+<a href="{{ base_path }}/browse?sort=newest" autofocus data-testid="saved-searches-reload"
+   class="inline-block text-sm text-shelf-accent hover:underline">{{ _('Reload Browse') }}</a>
+{% else %}
+{% if outcome and focus not in ('name', 'rename') %}<div class="mb-3">{{ notice() }}</div>{% endif %}
+{% if saved_panel.rows %}
+<ul class="space-y-2 mb-4" data-testid="saved-searches-list">
+    {% for row in saved_panel.rows %}
+    {% set refused_here = focus == 'rename' and saved_row == row.id %}
+    <li class="flex flex-wrap items-start gap-x-3 gap-y-1" data-testid="saved-search-row-{{ row.id }}">
+        <a href="{{ base_path }}/browse?{{ row.query }}" data-testid="saved-search-link-{{ row.id }}"
+           {% if focus == 'row' and saved_row == row.id %}autofocus{% endif %}
+           class="min-w-0 flex-1 text-sm font-medium text-shelf-accent hover:underline wrap-anywhere">{{ row.name }}</a>
+        <details class="text-sm"{% if refused_here %} open{% endif %}>
+            <summary class="cursor-pointer text-shelf-muted hover:text-shelf-text" aria-label="{{ _('Rename %(name)s', name=row.name) }}">{{ _('Rename') }}</summary>
+            <form hx-post="{{ base_path }}/api/saved-searches/{{ row.id }}/rename" hx-target="#saved-searches" hx-swap="innerHTML" hx-sync="#saved-searches:drop"
+                  class="mt-2 flex flex-wrap items-center gap-2" data-testid="saved-search-rename-form-{{ row.id }}">
+                <input type="hidden" name="household_id" value="{{ saved_panel.household_id }}">
+                {% if refused_here %}{{ notice() }}{% endif %}
+                <input type="text" name="name" maxlength="60" required
+                       data-testid="saved-search-rename-input-{{ row.id }}"
+                       value="{{ saved_typed if refused_here else row.name }}"
+                       aria-label="{{ _('New name for %(name)s', name=row.name) }}"
+                       {% if refused_here %}autofocus aria-invalid="true" aria-describedby="saved-searches-notice"{% endif %}
+                       class="min-w-0 max-w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-1.5 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden">
+                <button type="submit" aria-label="{{ _('Rename %(name)s', name=row.name) }}"
+                        class="border border-shelf-border text-shelf-muted hover:text-shelf-text rounded-lg px-3 py-1.5 text-sm transition-colors">{{ _('Rename') }}</button>
+            </form>
+        </details>
+        <button type="button" data-testid="saved-search-delete-{{ row.id }}"
+                hx-delete="{{ base_path }}/api/saved-searches/{{ row.id }}?household_id={{ saved_panel.household_id }}"
+                hx-confirm="{{ _('Delete the saved search %(name)s?', name=row.name) }}" hx-target="#saved-searches" hx-swap="innerHTML" hx-sync="#saved-searches:drop"
+                aria-label="{{ _('Delete %(name)s', name=row.name) }}"
+                class="text-sm text-shelf-error hover:underline">{{ _('Delete') }}</button>
+    </li>
+    {% endfor %}
+</ul>
+{% else %}
+<p class="mb-4 text-sm text-shelf-muted" data-testid="saved-searches-empty">{{ _('No saved searches yet.') }}</p>
+{% endif %}
+<form hx-post="{{ base_path }}/api/saved-searches" hx-include="{{ filter_includes(riders=False) }}" hx-target="#saved-searches" hx-swap="innerHTML" hx-sync="#saved-searches:drop"
+      class="flex flex-wrap items-end gap-2" data-testid="saved-searches-form">
+    <input type="hidden" name="household_id" value="{{ saved_panel.household_id }}">
+    {% if outcome and focus == 'name' %}{{ notice() }}{% endif %}
+    <label class="flex min-w-0 flex-col gap-1 text-sm text-shelf-muted">
+        <span>{{ _('Save the current filters as') }}</span>
+        <input type="text" id="saved-search-name" name="name" maxlength="60" required
+               value="{{ saved_typed if focus == 'name' else '' }}"
+               {% if focus == 'name' %}autofocus aria-invalid="true" aria-describedby="saved-searches-notice"{% endif %}
+               class="min-w-0 max-w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden">
+    </label>
+    <button type="submit" data-testid="saved-searches-save"
+            class="bg-shelf-accent hover:bg-shelf-accent2 text-white rounded-lg px-4 py-2 text-sm font-medium transition-colors">{{ _('Save') }}</button>
+</form>
+{% endif %}

@@ -15,10 +15,11 @@ from urllib.parse import quote, urlsplit
 
 import httpx
 
+from app import i18n
 from app.config import HTTP_TIMEOUT
 from app.crypto import decrypt_value, encrypt_value, get_encryption_key
 from app.database import get_db
-from app.services import covers, komga_books, komga_libraries, komga_records
+from app.services import covers, komga_books, komga_libraries, komga_records, stored_credential
 from app.services.item_write import update_item_fields
 
 logger = logging.getLogger(__name__)
@@ -31,7 +32,11 @@ def clean_url(value: str | None) -> str:
     text = str(value or "").strip().rstrip("/")
     if not text:
         return ""
-    parsed = urlsplit(text)
+    try:
+        parsed = urlsplit(text)
+        parsed.port  # raises on a bad port
+    except ValueError:
+        raise komga_libraries.KomgaError("Komga URL is invalid") from None
     if parsed.scheme not in {"http", "https"} or not parsed.netloc:
         raise komga_libraries.KomgaError("Komga URL must use http:// or https://")
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
@@ -99,10 +104,24 @@ def save_configuration(
 ) -> None:
     clean_server = clean_url(url)
     clean_public = clean_url(public_url) if public_url else ""
+    typed = api_key.strip()
     with get_db() as db:
+        # The check and the writes share one lock, so a rival save cannot put a
+        # credential in between them (G18). The raw row answers "is one
+        # stored": decrypting here could log under the lock (G3).
+        if not db.in_transaction:
+            db.execute("BEGIN IMMEDIATE")
+        if stored_credential.save_would_move(
+            clean_server, _read(db, "komga_url"),
+            stored=bool(_read(db, "komga_api_key")), typed=bool(typed), cleared=clear_api_key,
+        ):
+            raise komga_libraries.KomgaError(i18n.gettext(
+                'Changing the address needs the API key again. Enter it, or tick '
+                '"Remove saved API key". Nothing was saved.'
+            ))
         _write(db, "komga_url", clean_server)
         _write(db, "komga_public_url", clean_public)
-        _write_secret(db, "komga_api_key", api_key.strip(), clear=clear_api_key)
+        _write_secret(db, "komga_api_key", typed, clear=clear_api_key)
 
 
 def save_library_selection(rows: list[dict[str, Any]]) -> None:
@@ -132,10 +151,20 @@ async def discover_libraries(
     *, url: str | None = None, api_key: str | None = None
 ) -> list[dict[str, Any]]:
     config = configuration()
-    server = clean_url(url) if url else clean_url(config["url"])
-    key = str(api_key or config["api_key"] or "").strip()
+    sent = clean_url(url)
+    typed = str(api_key or "").strip()
+    server = sent or clean_url(config["url"])
+    key = typed or str(config["api_key"] or "").strip()
     if not server or not key:
         raise komga_libraries.KomgaError("Komga URL and API key are required")
+    if not typed:
+        if not stored_credential.may_use_stored(sent, config["url"]):
+            raise komga_libraries.KomgaError(i18n.gettext(
+                "The saved API key is only used with the saved address. "
+                "Enter the API key to test a different one."
+            ))
+        # The stored address itself, not the caller's spelling of it.
+        server = clean_url(config["url"])
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         libraries = await komga_libraries.fetch_libraries(
             client, server, key, configured=config["kinds"]

@@ -306,15 +306,22 @@ grep -n "htmx.process" static/js/browse.js                  # expect >= 1, in th
 
 ## G11 — When adding a cover/image download source
 
-- **Rule:** Validate the **final** URL after redirects
-  (`str(resp.url)` against `is_allowed_cover_url`), not just the input URL.
-  Cover hosts redirect across domains — Google Books lands on
-  `lh3.googleusercontent.com` — so input-only validation is a bypass.
+- **Rule:** check **every** address before it is requested, and the final one
+  (`str(resp.url)` against `is_allowed_cover_url`) after. `_download` follows
+  redirects itself for this. A host that only passes a download on, and never
+  serves the image, goes in `_REDIRECT_HOP_DOMAINS`, not in
+  `ALLOWED_COVER_DOMAINS`: that list also admits addresses a caller supplies.
+- **Before you tighten a check like this, walk the real chains hop by hop.**
+  `archive.org` is the middle hop of every Open Library and Cover Art Archive
+  cover, and no list named it. A plain per-hop check would have stopped them
+  all, with every mocked test green.
 - **Why:** Every source funnels through `_download()` in
   `app/services/covers.py`, which does this; a new source that fetches on
   its own re-opens the hole.
-- **Evidence:** `3c1248c` (2026-03-28, audit finding H2).
-- **Verify:** the final-URL check is still in the shared downloader:
+- **Evidence:** `3c1248c` (2026-03-28, audit finding H2); per-hop check
+  `10056ccd` (2026-12-15, finding C-1).
+- **Verify:** `python -m pytest tests/test_security_fixes.py -q -k RedirectHops`;
+  the final-URL check is still in the shared downloader:
   `grep -n "str(resp.url)" app/services/covers.py` (expect ≥ 1, inside
   `_download`).
 - **Status:** documented.
@@ -6619,12 +6626,13 @@ python -m pytest tests/test_labels_page.py -q -k Continuation
   where a plan author cannot be expected to find it.
   `shelfRefused` and its `target`: plan `request-edge-limits` review codex-R1
   (`070ae617`, `efa1580c`, 2026-12-10).
-- **Verify:** the only `beforeSwap` override is Shelf Fill's, scoped to its
-  summary (`static/js/shelf-fill.js`), and no `responseHandling` override
+- **Verify:** there are two `beforeSwap` overrides: Shelf Fill's, scoped to its
+  summary (`static/js/shelf-fill.js`), and Home's Update dialog, scoped to its
+  error slot (`app/templates/home.html`, G241). No `responseHandling` override
   exists, so the default still applies elsewhere —
 
 ```bash
-grep -rn "responseHandling\|htmx:beforeSwap" static/js/ app/templates/ | grep -v vendor
+grep -rn "responseHandling\|htmx:beforeSwap\|htmx:before-swap" static/js/ app/templates/ | grep -v vendor
 ```
 
 - **Status:** documented. Lint candidate, weakly: an `HTMLResponse(...,
@@ -7783,9 +7791,13 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 
 - **Rule:** never rely on `BackgroundTask(path.unlink)` to remove a temp file a
   response streams. Unlink in a `try`/`finally` around the send, as the archive
-  export does (`_SelfRemovingFileResponse` in `app/routers/archive.py`), and
-  keep a sweep of old files of that name pattern (`archive_tmp.sweep_stray`)
-  for process death.
+  export and the database backup do (`SelfRemovingFileResponse` in
+  `app/file_response.py`), and
+  keep a sweep of old files of that name pattern (`archive_tmp.sweep_stray`,
+  `backup_tmp.sweep_stray`) for process death.
+- **Never sweep on the name the user downloads.** Some will copy that file into
+  the data directory, and the sweep would delete a real backup. Give the temp
+  file a prefix of its own.
 - **Why:** Starlette runs a response's `background` only after the body is sent
   in full. A `FileResponse` answering an unsatisfiable `Range` with 416 (or 400)
   returns before reaching it, and a client that disconnects mid-send raises out
@@ -8423,6 +8435,53 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Status:** documented; pinned by `TestPrecachedFilesOutsideStore` and the
   browser test.
 
+## G240 — When code asks `detect_barcode_type` whether a code is an ISBN
+
+- **Rule:** do not read `!= "isbn"` as "not an ISBN". Once
+  `isbn_svc.canonical_isbn_pair` has accepted the number, treat the type as
+  `"isbn"` for everything after it. `== "upc"` is safe to test.
+  Give `canonical_isbn_pair` the code as typed, never `to_isbn13`'s output:
+  that computes a fresh check digit for an ISBN-10, so a wrong one passes.
+- **Why:** `detect_barcode_type` strips everything but digits, so an ISBN-10
+  that ends in X has nine digits and answers `"unknown"`. The ISBN helpers keep
+  the X and accept it. The scan route passed `"unknown"` on to media-type
+  detection, which fell back to DVD, so a typed book was filed as a disc.
+- **Evidence:** plan review codex-R1 for `feat/shelf-fill-shared-isbn`
+  (2026-12-15), fixed in T2 `9e5c8124` (`app/routers/items.py`,
+  `_scan_isbn_inner`). The check digit: diff review codex-B2, `41286723`. Pin:
+  `tests/test_shelf_fill_036.py::TestSharedIsbnPicksTheShelfEdition`.
+- **Verify:** the two readers still disagree (prints `unknown True`):
+
+```bash
+python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_barcode_type(r), bool(isbn.canonical_isbn_pair(r)))"
+```
+
+- **Status:** documented. Retire if `detect_barcode_type` learns the X.
+
+## G241 — When one dialog or form serves several items
+
+- **Rule:** number each opening, record the number when the request starts
+  (`htmx:before-request`), and compare the two before a reply swaps, moves
+  focus or closes the dialog. An item id is not enough: the same item can be
+  reopened. Cancel a stale refusal with `detail.shouldSwap = false` in
+  `htmx:before-swap`. Let a stale **save** swap when it also carries
+  out-of-band content, or that content is lost.
+- **Why:** closing a `<dialog>` does not abort its request. `HX-Trigger` events
+  fire **before** `htmx:beforeSwap`, so a handler such as `saved()` must check
+  the number itself. A **failed** stale reply needs the check too: the busy
+  handler in `app.js` puts focus back on the shared submit button, which by then
+  belongs to the next draft.
+- **Two actions that each reload the page** need one shared in-flight flag, and
+  a test for both start orders (`bulkBusy` in `static/js/browse.js`).
+- **Related, for a loop of `fetch()` calls:** an expired session is a 303 that
+  `fetch` follows to the sign-in page's 200. Test `resp.redirected` before
+  `resp.ok`, or the page counts it as a success.
+- **Evidence:** plan `defect-sweep-2026-12f`, 2026-12-15: `36ee0a74` (Home's
+  `journalUpdate`; found by the 12e diff review, codex-B3) and `5cc5e2e5`
+  (Browse's `bulkDelete`).
+- **Verify:** `python -m pytest tests/e2e/test_journal.py -q -m e2e -k late`
+- **Status:** documented; pinned for Home's Update dialog.
+
 ## Graveyard
 
 Retired entries land here with a one-line reason (refactored away, lint
@@ -8663,6 +8722,113 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   comment there saying why it is dropped.
 - **Status:** documented. Lint candidate: compare the cascading children of
   `items` against the calls in `reparent_children`.
+
+## G242 — When middleware writes a cookie after the route has run
+
+- **Rule:** check whether the response already sets or deletes that cookie
+  (`_sets_cookie` in `app/main.py`) before you add one. The last `Set-Cookie`
+  wins in the browser.
+- **Why:** `AuthMiddleware` refreshed a session past half its life after
+  `call_next`. On `/logout` the new cookie followed the deletion, so the user
+  stayed signed in. On a password change it followed the new cookie with one at
+  the old `token_version`, so the user was signed out. Both need a session more
+  than 3.5 days old, so no ordinary test met them.
+- **Evidence:** `d72dc3c7`, 2026-12-15 (security-low-batch plan review codex-R1;
+  the password half was found in triage).
+- **Verify:** `python -m pytest tests/test_auth_cookie_secure.py -q`
+- **Status:** documented; pinned for both routes.
+
+## G243 — When an E2E test proves something works offline
+
+- **Rule:** cut the server off as well. Playwright's `context.set_offline(True)`
+  does not stop the **service worker's** own requests, so `/store` can load from
+  the server while the page reports itself offline. Run the page through
+  `header_proxy` and close it first (`_cuttable` in `tests/e2e/test_sign_out.py`).
+- **Why:** a missing cache entry then passes the test that exists to catch it.
+- **Evidence:** a probe saw `GET /store 200` reach the server under
+  `set_offline`, 2026-12-15 (`d72dc3c7`). `test_store_pwa.py`,
+  `test_base_path.py` and `test_upgrade_first_load.py` still use `set_offline`
+  alone.
+- **Verify:** `grep -rln "set_offline" tests/e2e` and check each file for a cut.
+- **Status:** documented; the three older files are in the backlog.
+
+## G244 — When a respx test asserts that a host is not called
+
+- **Rule:** write `with respx.mock(assert_all_called=False) as router:` and
+  register on `router`. With the decorator form **in parentheses**, respx builds
+  a local router, while `respx.get(...)` registers on the global one. Nothing
+  matches, and the test asserts on a route that can never be called.
+- **Why:** a broad `except Exception` in the code under test (`covers._download`
+  has one) hides the unmatched request, so the test is green on old and new code.
+- **Evidence:** caught in security-low-batch T5 (`10056ccd`, 2026-12-15) only
+  because the test stayed green on the old code (G31).
+- **Verify:** `grep -rn "@respx.mock(" tests` — a hit must register no route.
+- **Status:** documented. Lint candidate.
+
+
+## G245 — When you change the installed app's manifest
+
+- **Rule:** never change the served `id` (`web_manifest` in `app/main.py`:
+  `<base path>/store`), and never move the manifest's address. Change
+  `start_url` in the file; the `id` stays what it was.
+- **Why:** an app installed before the manifest had an `id` is known by its old
+  `start_url`. Any other `id` makes the browser treat Shelf as a second app, and
+  with no `id` Chrome refuses a changed `start_url`. An `id` resolves against the
+  **origin** of `start_url`, not against the manifest, so it cannot be a fixed
+  string in the file under `SHELF_BASE_PATH`.
+- **A new top-level path has a second cost:** an install whose
+  `SHELF_BASE_PATH` equals it gets that path's redirects unprefixed
+  (`rewrite_location`). Add it to the list in `docs/configuration.md`.
+- **Evidence:** `6d2a2eb3`, 2026-12-16 (#297; MDN's `id` page and web.dev's
+  manifest-updates page, read that day; plan review codex-R1).
+- **Verify:** `python -m pytest tests/test_store.py -q -k manifest`
+- **Status:** documented; the `id` is pinned at the root and under a sub-path.
+
+## G246 — When a browser test holds a routed request
+
+- **Rule:** while a `page.route` handler holds a request, wait with
+  `page.wait_for_timeout`, never `time.sleep`.
+- **Why:** the sync Playwright API runs route handlers only while a Playwright
+  call is in progress. A plain sleep in the polling loop blocks the handler, so
+  the request never arrives and the test times out on a correct page.
+- **Evidence:** `cf719362`, 2026-12-16 (`tests/e2e/test_start_page.py::_poll`).
+- **Verify:** `grep -n "time.sleep" tests/e2e/*.py` — no hit beside a `page.route`.
+- **Status:** documented.
+
+## G247 — When adding an htmx target on Browse that is not the results
+
+- **Rule:** exclude it from the `htmx:afterSwap` listener in
+  `static/js/browse.js`, which rewrites the address and the stored filters
+  after every swap on the page.
+- **Why:** `updateUrl()` rebuilds the query from the controls and drops the
+  default sort. The address loses an explicit `sort=newest`, and a reload then
+  applies the device's last sort instead.
+- **Evidence:** `12072228`, 2026-12-16 (plan review codex-R2).
+- **Verify:** `grep -n "target.id === 'saved-searches'" static/js/browse.js`
+- **Status:** documented; `tests/e2e/test_saved_searches.py` pins the panel.
+
+## G248 — When adding a control to the Browse toolbar
+
+- **Rule:** run the whole browser suite, not only the Browse files. The title
+  row wraps from 640px up, so one more button moves the ones after it.
+- **Why:** the Saved searches button pushed **Columns** under the Select
+  button's hover tip, which took the click. Only `test_rating.py` failed; the
+  widths and the Browse files were all green.
+- **Evidence:** boundary suite at `dca0f34d`, 2026-12-16.
+- **Verify:** `grep -n "pointer-events-none absolute" app/templates/browse.html`
+- **Status:** documented; the tip now lets clicks through.
+
+## G249 — When a message renders inside a panel that scrolls
+
+- **Rule:** put it beside the control that takes focus, and in the browser test
+  compare its rectangle with the panel's. `to_be_visible()` is not enough.
+- **Why:** autofocus scrolls the panel to the field. A message above a long
+  list is then out of sight, and Playwright still calls it visible.
+- **Evidence:** saved searches at 50 rows on a phone, 2026-12-16 (diff review
+  codex-B1).
+- **Verify:** `python -m pytest tests/e2e/test_saved_searches.py -q -m e2e -k full_list`
+- **Status:** documented; the panel words a refusal beside its field.
+
 
 ## G209 — When a plan enumerates the writers of a column that names a user
 

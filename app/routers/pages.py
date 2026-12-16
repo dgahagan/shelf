@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.row_ids import RowId
-from app import browse_filters, features, i18n, nav
+from app import browse_filters, features, i18n, nav, start_page
 from app.auth import require_role, require_server_admin, require_settings_access
 from app.features import require_feature
 from app.config import (
@@ -25,6 +25,7 @@ from app.services import finishes
 from app.services import lists
 from app.services import reading
 from app.services import reading_goals
+from app.services import saved_searches
 from app.services import isbn as isbn_svc
 from app.services import national
 from app.services import upc as upc_svc
@@ -45,6 +46,21 @@ from app.services import locations as location_svc
 from app.services.home_dashboard import dashboard_summary
 
 router = APIRouter()
+
+
+@router.get(start_page.PATH)
+async def start(user=Depends(require_role("viewer"))):
+    """The address the installed app opens: 303 to the person's chosen page.
+
+    Reads the stored name and never writes it, so a launch changes nothing.
+    The path carries no base path; the header stage adds it.
+    """
+    with get_db() as db:
+        stored = user_settings.get(db, user["id"], start_page.SETTING_KEY)
+    name = start_page.resolve(user, stored)
+    return RedirectResponse(
+        start_page.path_of(name), status_code=303, headers={"Cache-Control": "no-store"}
+    )
 
 
 @router.get("/")
@@ -149,10 +165,29 @@ async def browse(
             author_index.name_for(db, values["author_filter"])
             if values["author_filter"] else None
         )
+        author_filter_gone = bool(values["author_filter"]) and author_filter_label is None
+        if author_filter_gone:
+            author_filter_label = i18n.gettext("Author no longer exists")
+
+        # The tag column compares without case, so the stored spelling is found
+        # in SQL; Python's lower() folds more than SQLite does. A tag nothing
+        # carries keeps its own value, so the control still shows the filter.
+        active_tag = values["tag"]
+        tag_missing = False
+        if active_tag:
+            stored = db.execute(
+                "SELECT name FROM tags_live WHERE name = ?", (active_tag,)
+            ).fetchone()
+            if stored:
+                active_tag = stored["name"]
+            else:
+                tag_missing = True
 
         load_more_url = "/api/search?" + browse_filters.querystring(
             values, extra=["page=2"]
         )
+
+        saved_panel = saved_searches.panel(db)
 
     ctx = {
         "items": items,
@@ -169,6 +204,10 @@ async def browse(
         "seven_days_ago": (datetime.now(tz=None) - timedelta(days=7)).strftime("%Y-%m-%d"),
         "initial_query": values["q"],
         "author_filter_label": author_filter_label,
+        "author_filter_gone": author_filter_gone,
+        "active_tag": active_tag,
+        "tag_missing": tag_missing,
+        "saved_panel": saved_panel,
         "initial_filters": {name: values[name] for name in browse_filters.FILTER_NAMES},
     }
     ctx.update(cross_library.browse_context(request.state.user, request.query_params, values["q"]))
@@ -878,6 +917,11 @@ async def settings(request: Request, user=Depends(require_settings_access())):
         with get_db() as db:
             settings = get_all_settings(db)
             item_count = db.execute("SELECT COUNT(*) as c FROM items_live").fetchone()["c"]
+            # The raw row, so a token that no longer decrypts still counts: it
+            # blocks an address change, so the page must offer to remove it.
+            abs_token_stored = db.execute(
+                "SELECT 1 FROM settings WHERE key = 'abs_token' AND value != ''"
+            ).fetchone() is not None
             game_platforms_list = db.execute(
                 "SELECT * FROM game_platforms ORDER BY sort_order, name"
             ).fetchall()
@@ -930,6 +974,7 @@ async def settings(request: Request, user=Depends(require_settings_access())):
         ctx.update({
             "settings": settings, "item_count": item_count, "secrets_saved": secrets_saved,
             "secrets_present": secrets_present, "abs_url_present": abs_url_present,
+            "abs_token_stored": abs_token_stored,
             "game_platforms_list": game_platforms_list,
             "hideable_nav_tab_states": hideable_nav_tab_states,
             "feature_rows": features_rows,

@@ -261,7 +261,8 @@ def test_minting_an_api_token_as_a_deleted_viewer_answers_401_and_writes_nothing
     ("/api/account/hardcover", {"hardcover_token": "hc-personal-secret-0123456789"}),
     ("/api/account/notify", {"notify_url": "https://ntfy.example/personal-topic-0123",
                              "notify_format": "ntfy"}),
-], ids=["hardcover", "notify"])
+    ("/api/account/start-page", {"start_page": "browse"}),
+], ids=["hardcover", "notify", "start-page"])
 def test_saving_account_settings_as_a_deleted_user_answers_401_and_writes_nothing(
         client, admin_user, ghost_user, path, data):
     # An owner: only an owner or member may set a notify URL.
@@ -326,6 +327,33 @@ def test_a_csv_import_by_a_deleted_owner_answers_401_and_imports_no_row(
     assert _count("items") == items_before
     assert _count("user_item_state") == 0
     assert _gone(owner)
+
+
+def test_a_saved_search_by_a_deleted_reader_answers_401_and_writes_nothing(
+        client, admin_user, viewer_user, ghost_user):
+    signed_in(client, viewer_user)
+    ghost_user(viewer_user)
+    resp = client.post("/api/saved-searches", data={
+        "household_id": "1", "name": "Moon", "q": "moon", "sort": "newest"})
+    _assert_expired_api(resp)
+    assert _count("saved_searches") == 0
+    assert _gone(viewer_user)
+
+
+def test_a_saved_search_rename_by_a_deleted_reader_answers_401(
+        client, admin_user, viewer_user, ghost_user):
+    with _seed(None) as db:
+        search = db.execute(
+            "INSERT INTO saved_searches (household_id, user_id, name, query) "
+            "VALUES (1, ?, 'Moon', 'q=moon&sort=newest') RETURNING id",
+            (viewer_user["id"],)).fetchone()[0]
+    signed_in(client, viewer_user)
+    ghost_user(viewer_user)
+    _assert_expired_api(client.post(
+        f"/api/saved-searches/{search}/rename", data={"household_id": "1", "name": "Sun"}))
+    # The row goes with its reader (the foreign key), so the 401 is the pin.
+    assert _count("saved_searches") == 0
+    assert _gone(viewer_user)
 
 
 # --- archive imports (codex-B1) -----------------------------------------------

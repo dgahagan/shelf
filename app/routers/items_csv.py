@@ -17,7 +17,7 @@ from app.auth import require_role
 from app.database import get_db
 from app.routers import items_common
 from app.services import audiobookshelf, cover_queue, csv_import
-from app.services import lists, series_number
+from app.services import csv_cells, lists, series_number
 from app.services import tags as tags_svc
 
 logger = logging.getLogger(__name__)
@@ -65,7 +65,7 @@ async def export_csv(user=Depends(require_role("viewer"))):
         tags_by_item = tags_svc.tags_for_items(db, [row["id"] for row in rows])
 
     for row in rows:
-        writer.writerow([
+        writer.writerow(csv_cells.escape(cell) for cell in [
             row["title"], row["authors"], row["isbn"], row["media_type"],
             row["platform"], row["publisher"], row["publish_year"], row["page_count"],
             row["language"], row["series_name"],

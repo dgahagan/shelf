@@ -291,8 +291,16 @@ class TestSingleWritePath:
         assert "app/services/up_next.py" in writers, writers
         assert set(writers) == {"app/services/up_next.py"}, writers
 
+    def test_only_saved_searches_writes_saved_searches(self):
+        """Saved searches: `app/services/saved_searches.py` is the one writer
+        of `saved_searches`. No migration writes rows, so there is no second
+        allowed file."""
+        writers = _writers_of("saved_searches")
+        assert "app/services/saved_searches.py" in writers, writers
+        assert set(writers) == {"app/services/saved_searches.py"}, writers
+
     def test_the_writer_scan_sees_a_split_literal_and_skips_a_comment(self, tmp_path):
-        """The scan the three pins above share (G53, G88)."""
+        """The scan the pins above share (G53, G88)."""
         source = tmp_path / "rival.py"
         source.write_text(
             'db.execute("UPDATE OR IGNORE "\n'

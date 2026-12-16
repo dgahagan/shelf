@@ -7,13 +7,14 @@
 <select id="players-filter" name="players" data-testid="players-filter" {% if oob %}hx-swap-oob="true"{% endif %}
         hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid"
         hx-include="{{ filter_includes('players') }}"
-        class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+        class="min-w-0 max-w-full bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
     <option value="" {{ 'selected' if not active_players else '' }}>{{ _('Any number of players') }}</option>
     {% for n, count in player_counts.items() %}
     <option value="{{ n }}" {{ 'selected' if active_players == n|string else '' }}>{{ player_labels[n] }} ({{ count }})</option>
     {% endfor %}
-    {% if active_players and active_players|int not in player_counts %}
-    <option value="{{ active_players }}" selected>{{ player_labels.get(active_players|int, active_players) }} (0)</option>
+    {# An active count with no option (a game for that many that no longer exists, or text) stays selected. #}
+    {% if players_missing %}
+    <option value="{{ active_players }}" selected>{{ player_labels.get(active_players|int, active_players) if active_players.isdigit() else active_players }} (0)</option>
     {% endif %}
 </select>
 {% endif %}
@@ -21,7 +22,7 @@
 <select id="play-time-filter" name="play_time" data-testid="play-time-filter" {% if oob %}hx-swap-oob="true"{% endif %}
         hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid"
         hx-include="{{ filter_includes('play_time') }}"
-        class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+        class="min-w-0 max-w-full bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
     <option value="" {{ 'selected' if not active_play_time else '' }}>{{ _('Any play time') }}</option>
     {% for key, label in play_time_labels.items() %}
     {% set count = play_time_counts.get(key, 0) %}
@@ -29,5 +30,8 @@
     <option value="{{ key }}" {{ 'selected' if active_play_time == key else '' }}>{{ label }} ({{ count }})</option>
     {% endif %}
     {% endfor %}
+    {% if active_play_time and active_play_time not in play_time_labels %}
+    <option value="{{ active_play_time }}" selected>{{ active_play_time }} (0)</option>
+    {% endif %}
 </select>
 {% endif %}

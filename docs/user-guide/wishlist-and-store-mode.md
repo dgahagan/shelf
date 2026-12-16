@@ -201,7 +201,7 @@ instantly, offline.
 
 Open **Store** in the nav (or `/store`) while online. Shelf caches the
 ISBNs of the library you are looking at — owned and wishlist — on the device. From then on each scan
-answers from that cache:
+answers from that cache, until you [sign out](#signing-out):
 
 | Verdict | Meaning |
 |---|---|
@@ -235,8 +235,27 @@ made rather than queueing a second one.
 
 ### Installing it as an app
 
-On the store page use the browser's **Add to Home Screen**. It then launches
-full-screen like a native app and works with no connection at all.
+On the store page use the browser's **Add to Home Screen**. Shelf then launches
+full-screen like a native app.
+
+The app opens Store. To open Home, Browse or Scan instead, change **Installed
+app opens on** on your [Account page](users-and-roles.md#the-account-page). If
+you are signed out, the app asks you to sign in first and then opens that page.
+
+Store is the only page that works with no connection, so without one the app
+always opens Store, whatever you chose. For that, you must have opened Store
+online on this device. After you [sign out](#signing-out) and in again, open it
+online once more.
+
+**If you installed the app before this setting existed**, it opens Store until
+the browser picks up the change:
+
+- **Chrome on a computer** does this by itself within about a day, after you
+  close the app.
+- **On a phone**, if the app still opens Store after that, remove it from the
+  Home Screen and add it again. First open Store online so that any queued
+  scans are sent, because removing the app can delete what it stored on the
+  phone. Open Store online once in the new app too.
 
 ### The one requirement
 
@@ -251,6 +270,19 @@ Mode still works — just not with the signal off.
 
 The cache refreshes each time you open Store Mode online. Scanned a box of
 books at home this morning? Open the store page once before you leave.
+
+Only Store fills the list and sends queued scans. If your installed app opens
+on another page, open Store now and then while online.
+
+### Signing out
+
+**Sign out** removes the offline list from the device, so the next person to
+use it cannot read your titles. Scans you have not sent yet stay in the queue.
+After you sign in again, open the store page once while online. That fills the
+list, and Store Mode works offline again.
+
+A session that ends by itself keeps the list, so Store Mode still answers in
+the shop.
 
 ### More than one library
 
@@ -276,4 +308,5 @@ in.
   runs out of storage, Shelf keeps your own library's cache and drops the
   note.
 - Two people who share one phone each get their own cache: signing in as
-  someone else does not show them your titles.
+  someone else does not show them your titles, and
+  [signing out](#signing-out) removes them from the phone.

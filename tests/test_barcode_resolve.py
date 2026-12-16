@@ -1,5 +1,7 @@
 """barcode_resolve.resolve — copy barcode first, then the ISBN and UPC reads."""
 
+import pytest
+
 from app.services import barcode_resolve, item_copies
 from app.services import upc as upc_svc
 from app.services.item_write import trash_item
@@ -91,3 +93,91 @@ def test_isbn_and_upc_still_resolve_without_copy_keys(db):
         assert match["copy_id"] is None and match["copy_number"] is None
         assert match["copy_location_id"] is None and match["copy_location_name"] is None
         assert match["copy_in_trash"] is False
+
+
+ISBN = "9780306406157"
+
+
+@pytest.mark.parametrize("ebook_first", [True, False])
+def test_isbn_prefers_a_book_over_an_ebook(db, ebook_first):
+    kinds = ["ebook", "book"] if ebook_first else ["book", "ebook"]
+    ids = {k: _insert_item(db, title=k, isbn=ISBN, media_type=k) for k in kinds}
+    db.commit()
+
+    assert barcode_resolve.resolve(ISBN)["id"] == ids["book"]
+
+
+def test_isbn_prefers_a_book_over_an_abs_linked_audiobook(db):
+    _insert_item(db, title="Linked", isbn=ISBN, media_type="audiobook", abs_id="li_1")
+    book = _insert_item(db, title="Paper", isbn=ISBN, media_type="book")
+    db.commit()
+
+    assert barcode_resolve.resolve(ISBN)["id"] == book
+
+
+def test_lowest_id_still_decides_between_physical_rows(db):
+    audio = _insert_item(db, title="Audio", isbn=ISBN, media_type="audiobook")
+    _insert_item(db, title="Paper", isbn=ISBN, media_type="book")
+    db.commit()
+
+    assert barcode_resolve.resolve(ISBN)["id"] == audio
+
+
+def test_live_ebook_beats_a_trashed_book(db):
+    ebook = _insert_item(db, title="Ebook", isbn=ISBN, media_type="ebook")
+    book = _insert_item(db, title="Paper", isbn=ISBN, media_type="book")
+    assert trash_item(db, book)
+    db.commit()
+
+    assert barcode_resolve.resolve(ISBN)["id"] == ebook
+
+
+def test_trashed_book_beats_a_trashed_ebook(db):
+    ebook = _insert_item(db, title="Ebook", isbn=ISBN, media_type="ebook")
+    book = _insert_item(db, title="Paper", isbn=ISBN, media_type="book")
+    assert trash_item(db, ebook)
+    assert trash_item(db, book)
+    db.commit()
+
+    assert barcode_resolve.resolve(ISBN)["id"] == book
+
+
+def test_a_lone_ebook_still_resolves(db):
+    ebook = _insert_item(db, title="Ebook", isbn=ISBN, media_type="ebook")
+    db.commit()
+
+    assert barcode_resolve.resolve(ISBN)["id"] == ebook
+
+
+@pytest.mark.parametrize("hint,same_as,expected", [
+    ("", "auto", "audiobook"),
+    ("dvd", "auto", "audiobook"),  # an ISBN overrides it, so it is no choice
+    ("kids_book", "book", None),   # the retired name for Book
+])
+def test_shelf_hint_spellings_choose_alike(db, hint, same_as, expected):
+    # An unlinked audiobook is what tells Auto and Book apart.
+    audio = _insert_item(db, title="Discs", isbn=ISBN, media_type="audiobook")
+    db.commit()
+
+    for value in (hint, same_as):
+        match = barcode_resolve.resolve(ISBN, shelf_hint=value)
+        assert (match and match["media_type"]) == expected
+        assert match is None or match["id"] == audio
+
+
+def test_shelf_hint_answers_none_for_a_lone_ebook(db):
+    ebook = _insert_item(db, title="Ebook", isbn=ISBN, media_type="ebook")
+    db.commit()
+
+    for hint in ("auto", ""):
+        assert barcode_resolve.resolve(ISBN, shelf_hint=hint) is None
+    for hint in ("ebook", None):
+        assert barcode_resolve.resolve(ISBN, shelf_hint=hint)["id"] == ebook
+
+
+def test_a_upc_match_ignores_shelf_hint(db):
+    upc = upc_svc.normalize_upc("012345678905")
+    disc = _insert_item(db, title="Disc", isbn=None, upc=upc, media_type="dvd")
+    db.commit()
+
+    assert barcode_resolve.resolve("012345678905", shelf_hint="book")["id"] == disc

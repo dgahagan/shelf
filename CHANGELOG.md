@@ -11,6 +11,170 @@ All notable changes to Shelf are documented here. The format follows
 - **Related Media search** shows items with the same title and a shared
   creator first. You still choose which items to link and how they relate.
 
+## [0.133.0] - 2026-12-16
+
+If you look at the same part of your library often, you had to set the same
+Browse filters every time, or keep a browser bookmark on each device. Now you
+can save a set of filters under a name and open it again with one click.
+
+**This release updates the database.** Take a backup before you upgrade. It adds
+one empty table and changes nothing you have.
+
+### Added
+
+- **Save a Browse search under a name.** Set the filters and the sort order you
+  want, click **Saved searches** in Browse, type a name and save. Open it later
+  from the same place, on any device you sign in on. You can rename or delete
+  it. Anyone can save searches, viewers included.
+- **A saved search runs again each time you open it.** Shelf keeps the filters,
+  not the results, so a book you add tomorrow shows up if it matches.
+- **Your saved searches are your own.** Nobody else in the library sees them,
+  and each library you belong to has its own list, up to 50 searches. They are
+  in a database backup but not in a portable archive, because they refer to
+  locations and authors by this server's own numbers.
+- To change the filters of a saved search, delete it and save it again. It cannot
+  be edited in place, and there is no shared list.
+
+### Changed
+
+- **A Browse filter that matches nothing stays on until you clear it.** A
+  bookmark or saved search can name a type, location, tag or language that no
+  longer matches anything. Browse shows an empty list and keeps the filter in
+  view, with **Location no longer exists** or **Author no longer exists** where
+  that is the reason.
+- **Browse's remembered filters belong to one library.** After you switch to
+  another library, Browse opens without the filters from the first one.
+
+### Fixed
+
+- **Changing one filter could switch off another and show the whole library.**
+  It happened when the other filter was a type, location, tag, language or
+  "lent out" choice with nothing left to match.
+- **The hint on the Select button no longer blocks the button under it.**
+
+## [0.132.0] - 2026-12-16
+
+The installed app always opened Store Mode. If you use it at home to look
+things up, add books or change a status, every launch started on the wrong page.
+Now you choose where it opens. Requested by
+[@notAnElephant](https://github.com/notAnElephant) in
+[#297](https://github.com/dgahagan/shelf/issues/297).
+
+### Added
+
+- **Choose the page the installed app opens on.** Your Account page has a new
+  setting, **Installed app opens on**: Store, Home, Browse or Scan. It belongs to
+  your account, so two people who share a tablet each get their own page. Store
+  stays the default, so nothing moves unless you change it. If your page is not
+  open to you in the library you are looking at, the app opens Store, and your
+  choice is kept.
+- **With no connection the app still opens Store,** whatever you chose, because
+  Store is the only page that works offline. It is also the only page that
+  refreshes the offline list and sends queued scans. If you choose another page,
+  open Store now and then while online.
+
+**If the app is already installed,** it opens Store until the browser picks up
+the change. Chrome on a computer should do that by itself within about a day,
+after you close the app. On a phone, if it still opens Store after that, open
+Store online once so queued scans are sent, then remove the app from the Home
+Screen and add it again.
+
+### Changed
+
+- **Opening the installed app while signed out** now takes you to your chosen
+  page after you sign in. It used to end on Home. With no choice made, that page
+  is Store.
+- **With Store Mode turned off,** the installed app opens Home. It used to open
+  a page that said the feature was off.
+
+## [0.131.3] - 2026-12-16
+
+Six small leaks, closed. None of them let a stranger in, but each left
+something where it did not belong: your titles on a phone after you signed out,
+a copy of the database on the server's disk, or a saved token sent to a server
+it was not saved for.
+
+### Changed
+
+- **Signing out clears the library from the device.** Store Mode's offline list
+  used to stay on the phone or computer after you signed out, and the browser's
+  Back button could still show your last library page. Both are gone now. Scans
+  you have not sent yet stay in the queue, and so do your display choices. After
+  you sign in again, open the store page once while online to fill the list. A
+  session that simply runs out keeps the list, so it still works in a shop with
+  no signal.
+- **A new server address needs its token again.** Audiobookshelf, Komga and RomM
+  used to accept a new address with the token field left blank, and then sent
+  the saved token there. Shelf now sends a saved token only to the address it
+  was saved with. To change the address, enter the token too, or remove the
+  saved one. Nothing changes while the address stays the same.
+- **Exported CSV cells cannot run as formulas.** A title such as `=Equals` is
+  now written as `'=Equals`, because a spreadsheet could run the first form.
+  Importing the file into Shelf takes the `'` off again. Plain numbers are left
+  alone.
+- **RomM covers come only from your RomM address.** The scheme and port must
+  match now, not only the host name, because the token goes with the request. If
+  RomM is behind a proxy and hands out `http://` links while Shelf has an
+  `https://` address, its games get no covers until the links match.
+
+### Fixed
+
+- **A database backup no longer leaves a copy on the server.** Each download
+  left a full copy in the data folder. It is now deleted when the download ends,
+  also when you cancel it, and leftovers from older versions are removed. Two
+  backups at once no longer collide.
+- **Signing out, or changing your password, now always takes effect.** With a
+  session more than three and a half days old, signing out could leave you
+  signed in, and changing your password could sign you out of the device you
+  were using.
+- **Covers are checked at every step of a redirect,** not only at the last one,
+  and an odd record key from Open Library is ignored instead of being used in an
+  address.
+- **A connection error for a vision server shows only its address.** A user name
+  or password written into that address is no longer shown.
+- **A badly formed Komga or RomM address gets a clear message** instead of
+  "Request failed", and long messages on those cards no longer cover the next
+  control on a narrow phone.
+
+## [0.131.2] - 2026-12-15
+
+Two places where Shelf told you the wrong thing. Deleting a selection in Browse
+always claimed success, and Home's **Update** dialog could show one book's
+error while you were writing about another.
+
+### Fixed
+
+- **Delete Selected on Browse says what really happened.** It reported every
+  item as moved to Trash even when your session had ended, Shelf refused the
+  request or the connection dropped. It now counts only the items that moved,
+  says why it stopped, and keeps the rest selected so you can try again.
+  Wait for one bulk action to finish before you start another: a second press
+  is ignored until the first has its answer.
+- **A late answer no longer disturbs another draft on Home.** If you closed the
+  **Update** dialog before Shelf answered and opened it again, the old answer
+  could show its error in another book's draft. If you reopened the same book,
+  it could close the dialog and lose what you had typed.
+
+## [0.131.1] - 2026-12-15
+
+If you catalogue printed books after connecting Audiobookshelf, some scans went
+to the wrong record. Shelf Fill could put your ebook on the shelf and never add
+the printed book you were holding. This release makes a scan mean the object in
+your hand.
+
+### Fixed
+
+- **Shelf Fill no longer shelves an ebook in place of the printed book.** A
+  printed book and its ebook can share one ISBN. If Audiobookshelf had already
+  synced the ebook or audiobook, a scan could give that record a location and a
+  copy, and add no book. Shelf Fill now places the printed edition, and adds it
+  if only the digital one is catalogued. Choose **eBook** or **Audiobook** to
+  place that record instead. Lend, Return, Move, Inventory, Lookup and Quick
+  Rate also use the printed edition when both exist. Records that an earlier
+  scan shelved are not changed.
+- **An ISBN-10 that ends in X is added as a book.** It was filed as a DVD. An
+  ISBN-10 with a wrong check digit is now refused when you add it.
+
 ## [0.131.0] - 2026-12-15
 
 **Find cover** was little use on a music item. It searched book catalogues for
@@ -8802,6 +8966,11 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.133.0]: https://github.com/dgahagan/shelf/releases/tag/v0.133.0
+[0.132.0]: https://github.com/dgahagan/shelf/releases/tag/v0.132.0
+[0.131.3]: https://github.com/dgahagan/shelf/releases/tag/v0.131.3
+[0.131.2]: https://github.com/dgahagan/shelf/releases/tag/v0.131.2
+[0.131.1]: https://github.com/dgahagan/shelf/releases/tag/v0.131.1
 [0.131.0]: https://github.com/dgahagan/shelf/releases/tag/v0.131.0
 [0.130.0]: https://github.com/dgahagan/shelf/releases/tag/v0.130.0
 [0.129.0]: https://github.com/dgahagan/shelf/releases/tag/v0.129.0

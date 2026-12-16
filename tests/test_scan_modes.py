@@ -1446,3 +1446,54 @@ class TestScanInTrash:
             "isbn": self.ISBN, "mode": "lookup", "render": "scan",
         })
         assert resp.status_code == 403
+
+
+class TestSharedIsbnPrefersTheBook:
+    """An ebook and a book share one ISBN: Move and Lookup act on the book."""
+
+    ISBN = "9780000000781"
+
+    def _post(self, client, mode, loc=None):
+        data = {"isbn": self.ISBN, "mode": mode}
+        if loc:
+            data["location_id"] = str(loc)
+        resp = client.post("/api/scan", data=data)
+        assert resp.status_code == 200
+        return resp
+
+    def _last_item(self, db):
+        return db.execute(
+            "SELECT item_id FROM scan_log ORDER BY id DESC LIMIT 1"
+        ).fetchone()["item_id"]
+
+    def test_move_relocates_the_book_not_the_ebook(self, admin_client, db):
+        loc = _insert_location(db, "Hall")
+        ebook = _insert_item(db, title="E", isbn=self.ISBN, media_type="ebook")
+        book = _insert_item(db, title="B", isbn=self.ISBN, media_type="book")
+        db.commit()
+        self._post(admin_client, "move", loc)
+        rows = {r["id"]: r for r in db.execute(
+            "SELECT id, location_id FROM items WHERE id IN (?, ?)", (ebook, book))}
+        assert rows[book]["location_id"] == loc
+        assert rows[ebook]["location_id"] is None
+        assert db.execute(
+            "SELECT COUNT(*) FROM item_copies WHERE item_id = ?", (ebook,)
+        ).fetchone()[0] == 0
+
+    def test_lookup_logs_the_book(self, admin_client, db):
+        _insert_item(db, title="E", isbn=self.ISBN, media_type="ebook")
+        book = _insert_item(db, title="B", isbn=self.ISBN, media_type="book")
+        db.commit()
+        self._post(admin_client, "lookup")
+        assert self._last_item(db) == book
+
+    def test_a_lone_ebook_is_moved_and_looked_up(self, admin_client, db):
+        loc = _insert_location(db, "Hall")
+        ebook = _insert_item(db, title="E", isbn=self.ISBN, media_type="ebook")
+        db.commit()
+        self._post(admin_client, "move", loc)
+        assert db.execute(
+            "SELECT location_id FROM items WHERE id = ?", (ebook,)
+        ).fetchone()["location_id"] == loc
+        self._post(admin_client, "lookup")
+        assert self._last_item(db) == ebook

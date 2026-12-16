@@ -3,8 +3,8 @@
 [![Release](https://img.shields.io/github/v/release/dgahagan/shelf)](https://github.com/dgahagan/shelf/releases)
 [![Docker Pulls](https://img.shields.io/docker/pulls/dangahagan/shelf)](https://hub.docker.com/r/dangahagan/shelf)
 [![CI](https://github.com/dgahagan/shelf/actions/workflows/test.yml/badge.svg)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
-[![Unit tests](https://img.shields.io/badge/unit%20tests-13273%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
-[![E2E tests](https://img.shields.io/badge/e2e%20tests-791%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
+[![Unit tests](https://img.shields.io/badge/unit%20tests-13794%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
+[![E2E tests](https://img.shields.io/badge/e2e%20tests-882%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
 [![License: AGPL-3.0](https://img.shields.io/github/license/dgahagan/shelf)](LICENSE)
 [![Translation status](https://hosted.weblate.org/widget/shelf-library/svg-badge.svg)](https://hosted.weblate.org/engage/shelf-library/)
 
@@ -205,7 +205,7 @@ each option before anything is sent.
 - **Stats dashboard** — a yearly reading goal with its progress on Home, books read per year and per month (last 12 months, re-reads included), a histogram of your own ratings, collection growth, top authors, and value-over-time charts (server-rendered SVG, no JS)
 - **Wrap-ups** — a shareable image of a month or a year: what you finished, what was added, the top author and a grid of covers. Drawn in your browser and never stored or published; download it, or share it from your phone. Under the image, a closer look at your own reading: your goal, re-reads, what you did not finish, your top rated, longest and shortest books, books per month, and your journal. Only you see it, and it is never in the image. In January, Stats also links to last year's wrap-up ("2025 in Books"). See [Stats → Wrap-ups](docs/user-guide/stats-and-valuation.md#wrap-ups)
 - **Locations** — organize by room, shelf, or any system you like, and nest them: a shelf inside a bookcase inside a room. Rename or move a location and everything beneath it follows. See [Locations](docs/user-guide/locations.md)
-- **Shelf Fill** — pick a room, bookcase or shelf and it stays selected while you scan item after item onto it. Items already catalogued move without a fresh metadata lookup; unrecognised barcodes fall through to the normal Add pipeline. See [Shelf Fill](docs/user-guide/shelf-fill.md)
+- **Shelf Fill** — pick a room, bookcase or shelf and it stays selected while you scan item after item onto it. A catalogued edition moves at once; one that is not catalogued yet goes through the normal Add pipeline first. See [Shelf Fill](docs/user-guide/shelf-fill.md)
 - **Physical copies** — own two of something and track them apart: add a copy on the item page, give each its own location, condition, acquired date, source, price, provenance and barcode, and remove one when it goes. Removing the copy marked primary promotes the next one and the item's location follows it. A removed copy goes to Trash with its details, not away for good
   - **Copy labels** — with Collector tools on, give each copy its own barcode in bulk or one at a time, print the codes on Avery 5160 or L7160 sheets, and scan a copy label in any Scan mode: Inventory and Move act on that exact copy, Lookup names it, Add reports the copy you already own. See [Copy labels](docs/user-guide/labels.md)
   - **Duplicate finder** — with Collector tools on, owners find records filed twice — by ISBN/barcode or by title and author — and merge them; every copy is kept
@@ -220,6 +220,7 @@ each option before anything is sent.
 - **Wishlist** — a list of what you want, kept alongside your catalog. Owning and wishing are separate: an item can also be neither — a book you read from the library stays in your catalog, with its reading history, without being owned or wished for
 - **Series tracking** — a Series page groups your library by series with position numbers, flags likely gaps, and (with Hardcover configured) checks a book series against Hardcover's full list and adds missing volumes to your wishlist in one click. Each series has its own page that lists which volumes you own, have on your wishlist, or are missing, and the Series page is searchable by name. Each series can carry its own synopsis, written inline or fetched from Hardcover. Rename a series (renaming onto an existing name merges the two — the quick fix for duplicate series records left by metadata lookup) or disband it entirely, right from the series card
 - **Release radar** — watch a book series (or every complete one at once) and Shelf checks Hardcover daily for newly announced volumes: an Upcoming releases page lists them by date with one-click wishlisting, and a daily digest goes to each owner's and member's own ntfy or webhook URL. See [Series → Watching for new volumes](docs/user-guide/series.md#watching-for-new-volumes)
+- **Saved searches** — save Browse's filters and sort order under a name and open them again later, with any new items that match. Each person has their own in each library. See [Saved searches](docs/user-guide/browse-and-search.md#saved-searches)
 - **Bulk editing** — select multiple items in Browse to move them, change type or status, add them to or remove them from the wishlist, set and clear their series, add and remove a tag, or mark them private in one go
 - **Private items** — owners and members can mark an item *Owners and members only*, one at a time or from the Browse bulk bar. The library's viewers, public share links and API tokens then never see it; owners and members see a Private badge. See [Users & roles → Private items](docs/user-guide/users-and-roles.md#private-items)
 - **Gift mode** — let chosen family see your wishlist as gift ideas and claim presents, without you ever seeing who claimed what. An owner ticks **Can see gift ideas** for a viewer on the Sharing page; claims never show to the library's owners or members, on any page, export or API. See [Gift ideas](docs/user-guide/wishlist-and-store-mode.md#gift-ideas)
@@ -232,7 +233,7 @@ each option before anything is sent.
 - **Portable archive** — export your whole collection as a single zip (items, tags, the location tree, game platforms, series, your reads, checkouts, physical copies, private items, **and your cover art**) and merge it back into a Shelf instance that reads the archive's format version without refetching a single cover. No credentials or instance-specific data are included, so it's the safe way to move servers or hand your library to someone else — unlike a database backup, which carries password hashes and encrypted API keys but no covers at all. Importing previews first: you see how many items are new, how many are already yours, how each duplicate was matched (exactly on ISBN or UPC, or heuristically on title and author), and you can leave parts of the archive out before anything is written. Trash travels too: what you deleted arrives in Trash on the other side, with its deletion date, and an import never moves a live item to Trash
 - **Goodreads, StoryGraph, LibraryThing & Libib migration** — upload your library export as-is (LibraryThing and Libib in beta); the format is auto-detected, reading statuses and owned/wishlist flags are mapped, star ratings come across from Goodreads, StoryGraph and LibraryThing (filling in only where you have none), and covers are fetched automatically
 - **Audible library import** — upload an export from audible-cli or Libation; each title becomes an audiobook with its narrator, length and ASIN, re-imports match on the ASIN, and an audiobook already synced from Audiobookshelf is matched instead of duplicated. Shelf never signs in to Audible
-- **Store Mode (offline PWA)** — scan barcodes in a bookstore with no signal and get an instant Owned / On wishlist / Not in library verdict; unknown books queue on-device and are added to your wishlist automatically when you're back online (see [Store Mode](#store-mode-offline-pwa))
+- **Store Mode (offline PWA)** — scan barcodes in a bookstore with no signal and get an instant Owned / On wishlist / Not in library verdict; unknown books queue on-device and are added to your wishlist automatically when Store is open online (see [Store Mode](#store-mode-offline-pwa))
 
 ### Integrations
 - **[Hardcover](https://hardcover.app)** — bidirectional reading status sync with each reader's own Hardcover account, with ratings and finish dates going both ways (coming in, Hardcover only fills what you have not set) and your Hardcover reads brought in with their dates; import your library, discover new books
@@ -256,13 +257,16 @@ Open **Store** in the nav (or visit `/store`), and Shelf caches your library's
 ISBNs on the device. From then on, scanning a barcode answers instantly from
 the local cache — even with zero signal in a bookstore basement. Books you
 scan that aren't in your library are queued on-device and added to your
-wishlist (with metadata and cover) the next time you're online.
+wishlist (with metadata and cover) the next time Store is open online.
 If you belong to more than one library, a miss also names any other library
 of yours that owns the book, so you don't buy what the family already has.
 
 To install it as an app, use your browser's "Add to Home Screen" while on the
-store page. **One requirement:** service workers (the offline machinery) only
-run on an origin your phone trusts. Options, from simplest to cleanest:
+store page. The app opens on Store; each user can choose Home, Browse or Scan
+instead on their Account page, but only Store works offline.
+
+**One requirement:** service workers (the offline machinery) only run on an
+origin your phone trusts. Options, from simplest to cleanest:
 
 1. **Trust the self-signed cert on your phone** — download the cert from your
    Shelf server and install it (Android: Settings → Security → Install a
@@ -315,7 +319,7 @@ To let family claim presents without you seeing who claimed what, use
 |------|--------|
 | **Owner** | Everything a member can, plus: members and invites, the library's name, locations, borrowers, tag rename/scope/delete, bulk ops, duplicates, CSV and archive import, share links, delete permanently / empty Trash |
 | **Member** | Add/edit items, delete to Trash and restore, scan (all modes), covers (find/upload/paste URL/remove, and the cover review queue), checkout/checkin, approve or decline borrow requests, apply tags and mark items private (one item or a Browse selection) |
-| **Viewer** | Browse, search, set their own status (read, watched, played), rating, reading journal, reading goal and Up Next list, ask to borrow an item, export CSV, view stats, and see gift ideas if an owner allows it — never an item marked private |
+| **Viewer** | Browse, search, set their own status (read, watched, played), rating, reading journal, reading goal, Up Next list and saved searches, ask to borrow an item, export CSV, view stats, and see gift ideas if an owner allows it — never an item marked private |
 
 Roles are per library. A **server admin** (a flag on the account, not a role) runs the server: server-wide settings, integrations, features, users, libraries, backups and logs. It grants no access to a library's items. Upgrading turns every admin into a server admin and owner, every editor into a member. See [Users & roles](docs/user-guide/users-and-roles.md).
 

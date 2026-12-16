@@ -353,9 +353,10 @@ sign-in. The header grants nothing by itself.
   is refused, `/login?local=1` included.
 - **An unknown username** gets a 403 page, **No Shelf account**. **A server
   admin without the opt-in** gets a 403 page, **Sign in directly**.
-- **Signing out of Shelf** clears Shelf's cookies and shows **Signed out of
-  Shelf**. It does not end the proxy's session, so the next page you open
-  signs you in again. Sign out of the proxy to end it.
+- **Signing out of Shelf** clears Shelf's cookies, removes Store Mode's offline
+  list from the device and shows **Signed out of Shelf**. Unsent scans stay.
+  It does not end the proxy's session, so the next page you open signs you in
+  again. Sign out of the proxy to end it.
 - **`/api/v1/` never reads the header.** Dashboards and scripts keep using
   [API tokens](homelab-integration.md#api-tokens).
 - **Refusals are logged**, at most once a minute per proxy address and reason:
@@ -377,5 +378,6 @@ Store Mode registers a service worker, which browsers only allow on
 `localhost` or an HTTPS origin whose certificate they trust — never a plain
 `http://` LAN address. So for the offline bookstore workflow on a phone you
 need option 1 or 2 above. Once installed
-("Add to Home Screen" from the store page) it keeps working offline until
-you next open it online to sync.
+("Add to Home Screen" from the store page) Store keeps working offline until
+you sign out. Open Store online now and then to sync: the app's other pages do
+not.
