@@ -3,9 +3,44 @@
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import insert_item
+from tests.e2e.conftest import insert_item, scoped_connect
 
 pytestmark = pytest.mark.e2e
+
+
+def test_search_offers_the_shared_creator_first_and_leaves_the_choice_to_the_editor(
+    live_server, authed_page,
+):
+    from app.services import author_index
+
+    data = live_server["data_dir"]
+    title = "Midsummer Almanac"
+    source = insert_item(data, title=title, authors="Val Janes, Mo Lane")
+    earlier = insert_item(data, title="A Midsummer Map", authors="Mo Lane")
+    edition = insert_item(data, title=title, authors="Mo Lane", media_type="ebook")
+    # The raw seed helper bypasses the writer that normally indexes these names.
+    conn = scoped_connect(data / "shelf.db")
+    try:
+        author_index.reindex_item(conn, source, "Val Janes, Mo Lane")
+        author_index.reindex_items(conn, [earlier, edition], "Mo Lane")
+        conn.commit()
+    finally:
+        conn.close()
+
+    page = authed_page
+    page.goto(f"{live_server['url']}/item/{source}")
+    panel = page.locator("#related-media-panel")
+    panel.get_by_text("Link another catalogue item", exact=True).press("Enter")
+    query = panel.locator('input[name="q"]')
+    # Typed, not filled: a value set before htmx has settled the late-loaded
+    # panel counts as unchanged, and the search is never sent.
+    query.press_sequentially("Midsummer", delay=20)
+    offers = panel.locator('input[name="other_item_id"]')
+    expect(offers).to_have_count(2)
+    expect(offers.first).to_have_value(str(edition))
+    expect(offers.last).to_have_value(str(earlier))
+    expect(panel.locator('select[name="link_type"]').first).to_have_value("related")
+    expect(panel.get_by_role("button", name="Unlink", exact=True)).to_have_count(0)
 
 
 @pytest.mark.parametrize("origin", ["", "?from=stats"])
