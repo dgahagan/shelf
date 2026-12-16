@@ -68,3 +68,16 @@ def test_ranking_stays_inside_the_query_and_the_unlinked_live_catalogue(db):
     assert [r["id"] for r in media_groups.search_candidates(db, source, "Lee")] == [outside, match, earlier]
     assert media_groups.search_candidates(db, source, "   ") == []
     assert db.total_changes == before
+
+
+@pytest.mark.parametrize(("mine", "theirs", "first"), [
+    ("A Novel", None, True), (None, "A Novel", True), ("A Novel", "a novel", True),
+    ("A Novel", "A Memoir", False),
+])
+def test_a_subtitle_missing_on_one_side_still_matches(db, mine, theirs, first):
+    source = _item(db, "Night", "Lee Park", subtitle=mine)
+    earlier = _item(db, "A Night", "Lee Park")
+    same = _item(db, "Night", "Lee Park", subtitle=theirs)
+
+    expected = [same, earlier] if first else [earlier, same]
+    assert [r["id"] for r in media_groups.search_candidates(db, source, "Night")] == expected

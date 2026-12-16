@@ -130,13 +130,15 @@ def search_candidates(db, item_id: int, query: str, *, limit: int = 20):
     ).fetchone()
     if not current:
         return []
+    title, subtitle = current
     excluded = sorted(related_ids(db, item_id, include_self=True))
     q = (query or "").strip()
     if not q:
         return []
     like = f"%{q}%"
     placeholders = ",".join("?" for _ in excluded)
-    # Rank before LIMIT. Only look up credits for the same full title, and
+    # Rank before LIMIT. Only look up credits for the same title, where a
+    # subtitle missing on either side agrees and two different ones do not, and
     # count a shared creator once even when several names overlap. A narrator
     # or translator in common isn't enough to move a result up the list.
     creator_roles = "('', 'artist', 'composer', 'illustrations', 'illustrator', 'performer')"
@@ -147,7 +149,8 @@ def search_candidates(db, item_id: int, query: str, *, limit: int = 20):
                OR series_name LIKE ? COLLATE NOCASE)
               AND id NOT IN ({placeholders})
             ORDER BY CASE WHEN trim(title) = ? COLLATE NOCASE AND trim(title) <> ''
-                           AND trim(coalesce(subtitle, '')) = ? COLLATE NOCASE
+                           AND (trim(coalesce(subtitle, '')) = ? COLLATE NOCASE
+                                OR trim(coalesce(subtitle, '')) = '' OR ? = '')
                      THEN EXISTS (
                          SELECT 1 FROM item_authors c
                          JOIN item_authors anchor ON anchor.author_id = c.author_id
@@ -160,5 +163,5 @@ def search_candidates(db, item_id: int, query: str, *, limit: int = 20):
                      ) ELSE 0 END DESC,
                      title COLLATE NOCASE, media_type, id
             LIMIT ?""",
-        (like, like, like, *excluded, *current, item_id, limit),
+        (like, like, like, *excluded, title, subtitle, subtitle, item_id, limit),
     ).fetchall()
