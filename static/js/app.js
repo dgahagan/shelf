@@ -26,7 +26,8 @@
 // successful scan in red (issue #116).
 var SCAN_OK_STATUSES = [
     'added', 'wishlisted', 'returned', 'confirmed', 'marked_read',
-    'checked_out', 'moved', 'found', 'relocated', 'promoted', 'restored'
+    'checked_out', 'moved', 'found', 'relocated', 'promoted', 'restored',
+    'copy_added'
 ];
 var SCAN_WARN_STATUSES = [
     'duplicate', 'already_checked_out', 'not_checked_out', 'legacy_ambiguous',
@@ -45,9 +46,19 @@ var SCAN_WARN_STATUSES = [
 // below lists the candidates and nothing is filed yet.
 var SCAN_INFO_STATUSES = ['elsewhere', 'periodical_confirm', 'board_game_choice', 'music_choice', 'film_choice'];
 
-function scanCardOutcome(root) {
+// `ok` promises that nothing is left to do, so an item filed without its place
+// on the shelf is a `warn`, whatever its status:
+// - Shelf Fill's unplaced card carries the scan's own status ('added', say)
+//   under an amber badge; its data-shelf-fill-unplaced mark outranks the lists.
+// - `needsPlacement` is for a caller whose card replaces one on Shelf Fill. A
+//   placed item comes back as 'moved', so 'added', 'promoted' or 'restored'
+//   there means filed with no position. The card's own Restore asks for no
+//   place, so there the caller passes false.
+function scanCardOutcome(root, needsPlacement) {
     if (!root) return null;
     var status = root.getAttribute('data-scan-status') || '';
+    var unplaced = root.hasAttribute('data-shelf-fill-unplaced') ||
+        (!!needsPlacement && ['added', 'promoted', 'restored'].indexOf(status) !== -1);
     var titleEl = root.querySelector('[data-scan-title]');
     var authorsEl = root.querySelector('[data-scan-authors]');
     var coverEl = root.querySelector('[data-scan-cover]');
@@ -55,15 +66,35 @@ function scanCardOutcome(root) {
     var detailEl = root.querySelector('[data-scan-detail]');
     return {
         status: status,
-        ok: SCAN_OK_STATUSES.indexOf(status) !== -1,
-        warn: SCAN_WARN_STATUSES.indexOf(status) !== -1,
-        info: SCAN_INFO_STATUSES.indexOf(status) !== -1,
+        ok: !unplaced && SCAN_OK_STATUSES.indexOf(status) !== -1,
+        warn: unplaced || SCAN_WARN_STATUSES.indexOf(status) !== -1,
+        info: !unplaced && SCAN_INFO_STATUSES.indexOf(status) !== -1,
         label: badgeEl ? badgeEl.textContent.trim() : '',
         title: titleEl ? titleEl.textContent.trim() : null,
         authors: authorsEl ? authorsEl.textContent.trim() : null,
         detail: detailEl ? detailEl.textContent.trim() : null,
         cover: coverEl ? coverEl.getAttribute('src') : null
     };
+}
+
+// The scan card in a reply's text, or null. A reply without one is not a scan
+// result: after an expired session the request follows the redirect and brings
+// back the sign-in page with a 200. Parsed in a <template>, so nothing loads.
+function scanReplyCard(html) {
+    var tpl = document.createElement('template');
+    tpl.innerHTML = html || '';
+    return tpl.content.querySelector('.scan-result');
+}
+
+// Is this htmx request a scan, or the follow-up of a scan card (a pick, the
+// five digits, Restore)? Ask at htmx:beforeSend only: there detail.elt is the
+// sender, but at htmx:beforeSwap htmx has rewritten it to the swap target.
+function isScanRequest(detail) {
+    var cfg = detail && detail.requestConfig;
+    if (!cfg || !cfg.verb || String(cfg.verb).toLowerCase() === 'get') return false;
+    var elt = detail.elt, target = detail.target;
+    if (elt && elt.getAttribute && elt.getAttribute('data-after-request') === 'clear-scan-input') return true;
+    return !!(target && target.classList && target.classList.contains('scan-result'));
 }
 
 // A notice is a line, not a page: a title can run to 1,500 characters and
@@ -251,6 +282,27 @@ document.body.addEventListener('showToast', function(e) {
         if (!cfg || !xhr || String(cfg.verb).toLowerCase() === 'get') return;
         xhr.addEventListener('error', lostReply, {once: true});
         xhr.addEventListener('timeout', lostReply, {once: true});
+    });
+})();
+
+// A scan answered without a scan card is a failure: the swap is refused, so the
+// sign-in page never lands in the results list. The sender is known only at
+// beforeSend (isScanRequest), so the request's XHR is remembered from there.
+// preventDefault() as well as shouldSwap: with shouldSwap alone htmx still
+// marks the request successful (G237).
+(function() {
+    var scans = new WeakSet();
+    document.body.addEventListener('htmx:beforeSend', function(evt) {
+        var d = evt.detail;
+        if (d && d.xhr && isScanRequest(d)) scans.add(d.xhr);
+    });
+    document.body.addEventListener('htmx:beforeSwap', function(evt) {
+        var d = evt.detail;
+        if (!d || !d.xhr || !scans.has(d.xhr) || !d.shouldSwap) return;
+        if (scanReplyCard(d.serverResponse)) return;
+        d.shouldSwap = false;
+        evt.preventDefault();
+        showToast(t('Scan failed'), 'error');
     });
 })();
 
@@ -538,6 +590,15 @@ document.body.addEventListener('htmx:afterRequest', function (evt) {
         if (card) {
             var toast = scanCardToast(card);
             showToast(toast.text, toast.type);
+        }
+        // An HTTP error swaps nothing, so say so. Not for a refusal that words
+        // its own toast (429 and 413, shelfRefused above) or a redirect. No
+        // reply is lostReply's, and a 200 without a card was toasted at
+        // htmx:beforeSwap.
+        var xhr = evt.detail.xhr;
+        if (!ok && xhr && xhr.status >= 400 &&
+                !xhr.getResponseHeader('HX-Trigger') && !xhr.getResponseHeader('HX-Redirect')) {
+            showToast(t('Scan failed'), 'error');
         }
     } else if (action === 'clear-title-search' && ok) {
         var si = document.getElementById('title-search-input') || document.getElementById('game-search-input');

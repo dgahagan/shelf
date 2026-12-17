@@ -1,0 +1,115 @@
+"""The status lists in app.js agree with the colours the templates give (G62).
+
+The scan card's badge and the persisted history row each colour a status; the
+camera overlay and the toast classify the same status from three lists in
+app.js, where an unlisted one reads as a failure. `copy_added` was green on the
+card and missing from the lists. The files are read as source, and compared in
+both directions, so a status on one side only fails here.
+"""
+import re
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+FRAGMENTS = ROOT / "app" / "templates" / "fragments"
+
+# Which lists a colour may belong to. Blue is both: 'moved' is a success and
+# 'elsewhere' a report.
+COLOUR_LISTS = {
+    "bg-shelf-success": {"OK"},
+    "bg-purple-500": {"OK"},
+    "bg-orange-500": {"OK"},
+    "bg-blue-500": {"OK", "INFO"},
+    "bg-shelf-warning": {"WARN"},
+}
+CHOICES = {"board_game_choice", "music_choice", "film_choice"}
+# Listed statuses that a colour chain does not name. On the card: those with a
+# card or an arm of their own. In the history: those that are never logged,
+# because nothing is filed until the reader answers.
+LEGACY = {"legacy_ambiguous", "legacy_incomplete"}
+NO_CARD_COLOUR = CHOICES | LEGACY | {"periodical_confirm"}
+NO_HISTORY_COLOUR = CHOICES | LEGACY
+
+QUOTED = r"""['"](\w+)['"]"""
+
+
+def _js_lists():
+    js = (ROOT / "static" / "js" / "app.js").read_text()
+    lists = {}
+    for name in ("OK", "WARN", "INFO"):
+        found = re.findall(rf"var SCAN_{name}_STATUSES = \[(.*?)\];", js, re.S)
+        assert len(found) == 1, f"SCAN_{name}_STATUSES not found once in app.js"
+        lists[name] = re.findall(QUOTED, found[0])
+        assert lists[name], f"SCAN_{name}_STATUSES parsed as empty"
+    return lists
+
+
+def _colour_chain(source, variable):
+    """{status: colour} from the first if/elif chain on `variable` in `source`."""
+    start = re.search(rf"{{%\s*if {re.escape(variable)} ", source)
+    assert start, f"no chain on {variable}"
+    end = source.find("{% else %}", start.start())
+    assert end != -1, f"the chain on {variable} has no else arm"
+    chain = source[start.start():end]
+    arms = re.findall(
+        rf"{{%\s*(?:if|elif) {re.escape(variable)} (?:in \(([^)]*)\)|== (['\"]\w+['\"]))\s*%}}(bg-[\w-]+)/",
+        chain,
+    )
+    # An arm the pattern cannot read must not be skipped in silence.
+    assert arms and len(arms) == len(re.findall(r"{%\s*(?:if|elif)\b", chain)), chain
+    colours = {}
+    for many, one, colour in arms:
+        for status in re.findall(QUOTED, many or one):
+            assert status not in colours, f"{status} has two colours"
+            colours[status] = colour
+    return colours
+
+
+def _card_colours():
+    source = (FRAGMENTS / "scan_result.html").read_text()
+    # The last badge: the earlier arms have fixed amber badges of their own.
+    at = source.rfind("data-scan-badge")
+    assert at != -1, "no data-scan-badge in scan_result.html"
+    return _colour_chain(source[at:], "status")
+
+
+def _history_colours():
+    return _colour_chain((FRAGMENTS / "recent_scans.html").read_text(), "scan.result")
+
+
+def test_the_parsers_find_the_statuses_they_should():
+    for colours in (_card_colours(), _history_colours()):
+        assert {"added", "wishlisted", "duplicate", "checked_out", "elsewhere"} <= set(colours)
+    assert "duplicate" in _js_lists()["WARN"]
+
+
+@pytest.mark.parametrize("colours", [_card_colours, _history_colours], ids=["card", "history"])
+def test_every_coloured_status_is_in_one_list_with_the_same_meaning(colours):
+    lists = _js_lists()
+    wrong = {}
+    for status, colour in colours().items():
+        assert colour in COLOUR_LISTS, f"{status} has the unknown colour {colour}"
+        holders = [name for name, members in lists.items() for s in members if s == status]
+        if len(holders) != 1 or holders[0] not in COLOUR_LISTS[colour]:
+            wrong[status] = (colour, holders)
+    assert wrong == {}
+
+
+@pytest.mark.parametrize("colours, without",
+                         [(_card_colours, NO_CARD_COLOUR), (_history_colours, NO_HISTORY_COLOUR)],
+                         ids=["card", "history"])
+def test_every_listed_status_has_a_colour(colours, without):
+    listed = {s for members in _js_lists().values() for s in members}
+    assert listed - set(colours()) == without
+
+
+def test_failures_are_in_no_list():
+    listed = {s for members in _js_lists().values() for s in members}
+    assert listed.isdisjoint({"not_found", "not_owned", "error"})
+
+
+def test_the_choice_cards_are_information():
+    lists = _js_lists()
+    assert CHOICES <= set(lists["INFO"])
+    assert CHOICES.isdisjoint(lists["OK"] + lists["WARN"])

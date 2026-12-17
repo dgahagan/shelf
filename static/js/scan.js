@@ -107,6 +107,8 @@ function scanPage() {
             fetch(shelfUrl('/api/recent-scans?mode=' + encodeURIComponent(m)))
                 .then(function(r) {
                     if (!r.ok) throw new Error('HTTP ' + r.status);
+                    // An expired session follows its redirect to the sign-in page, a 200.
+                    if (r.redirected) throw new Error('signed out');
                     return r.text();
                 })
                 .then(function(html) {
@@ -448,29 +450,23 @@ function scanPage() {
                 try { await this.scanner.pause(); } catch(e) {}
             }
 
-            // Beep
-            try {
-                var ctx = new (window.AudioContext || window.webkitAudioContext)();
-                var osc = ctx.createOscillator();
-                var gain = ctx.createGain();
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                osc.frequency.value = 880;
-                gain.gain.value = 0.3;
-                osc.start();
-                osc.stop(ctx.currentTime + 0.1);
-            } catch(e) {}
-
             // Submit scan via fetch so we can capture the result
             var form = document.querySelector('form[hx-post="' + shelfUrl('/api/scan') + '"]');
             var formData = new FormData(form);
             formData.set('isbn', code);
             formData.set('mode', this.mode);
             if (this.mode === 'lend') formData.set('borrower_id', this.borrowerId);
+            var outcome = null;
             try {
                 var resp = await fetch(shelfUrl('/api/scan'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: formData });
                 if (!resp.ok) throw new Error('HTTP ' + resp.status);
                 var html = await resp.text();
+
+                // Find the card before anything is inserted: a reply without
+                // one is not a scan result (an expired session brings back the
+                // sign-in page), so it goes to the catch below.
+                var card = scanReplyCard(html);
+                if (!card) throw new Error('no scan card in the reply');
 
                 // Insert result into the scan results list
                 var results = document.getElementById('scan-results');
@@ -481,13 +477,11 @@ function scanPage() {
                 syncDefaultTags();
                 syncDefaultReadingStatus();
 
-                // Parse the result to show in overlay. scanCardOutcome (app.js)
+                // Read the card to show in the overlay. scanCardOutcome (app.js)
                 // reads the card's own data-scan-* attributes; it is the same
                 // reader the typed/Enter toast uses, so the two paths cannot
                 // drift apart the way two class-substring parsers did.
-                var tmp = document.createElement('div');
-                tmp.innerHTML = html;
-                var outcome = scanCardOutcome(tmp.querySelector('.scan-result'));
+                outcome = scanCardOutcome(card);
 
                 // Both legacy cards require the user's interaction with the
                 // card below the camera — an ambiguous choice, or the five
@@ -526,9 +520,13 @@ function scanPage() {
                 // the strip's counts (the typed path does this on afterSwap).
                 if (this.mode === 'inventory' && this.auditId) this.refreshAudit();
             } catch (err) {
+                outcome = null;
                 this.scanResult = { ok: false, warn: false, info: false, label: t('error'), title: t('Scan failed'), isbn: code };
+            } finally {
+                // First, so a missing scan-sound.js cannot leave the spinner up.
+                this.scanLoading = false;
+                playScanSound(scanSoundFor(outcome));
             }
-            this.scanLoading = false;
         }
     }
 }

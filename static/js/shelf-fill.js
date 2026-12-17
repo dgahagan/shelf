@@ -166,6 +166,7 @@ function shelfFillPage() {
             formData.set('media_type', this.mediaType);
             formData.set('platform', this.platform);
             formData.set('tags', (document.getElementById('default-tags') || {}).value || '');
+            var outcome = null;
             try {
                 var resp = await fetch(shelfUrl('/api/shelf-fill/scan'), {
                     method: 'POST',
@@ -174,23 +175,25 @@ function shelfFillPage() {
                 });
                 if (!resp.ok) throw new Error('HTTP ' + resp.status);
                 var html = await resp.text();
-                var results = document.getElementById('shelf-fill-results');
                 // Parse once. The reply's out-of-band summary is not a card:
                 // take it out before the rest goes into the results list, and
                 // let it replace the panel only under the #255 rule (#268).
                 var tpl = document.createElement('template');
                 tpl.innerHTML = html;
+                // Checked before the list or the panel is touched: a reply with
+                // no card is not a scan result (an expired session brings back
+                // the sign-in page), so it goes to the catch below.
+                var card = tpl.content.querySelector('.scan-result');
+                if (!card) throw new Error('no scan card in the reply');
+                var results = document.getElementById('shelf-fill-results');
                 var incoming = tpl.content.querySelector('#shelf-fill-summary');
                 if (incoming) {
                     incoming.remove();
                     incoming.removeAttribute('hx-swap-oob');
                 }
-                // Read before insertion: the card root IS .scan-result, and
-                // inserting empties the fragment.
-                var outcome = scanCardOutcome(tpl.content.querySelector('.scan-result'));
-                var card = tpl.content.firstElementChild;
+                outcome = scanCardOutcome(card);
                 results.insertBefore(tpl.content, results.firstChild);
-                if (card) htmx.process(card);
+                htmx.process(card);
                 // Inserting by hand fires no htmx:afterSwap (see app.js, G201).
                 syncDefaultTags();
                 syncDefaultReadingStatus();
@@ -211,9 +214,13 @@ function shelfFillPage() {
                     code: code
                 };
             } catch (err) {
+                outcome = null;
                 this.scanResult = {title: t('Scan failed'), label: t('error'), code: code};
+            } finally {
+                // First, so a missing scan-sound.js cannot leave the spinner up.
+                this.scanLoading = false;
+                playScanSound(scanSoundFor(outcome));
             }
-            this.scanLoading = false;
         }
     };
 }

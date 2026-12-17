@@ -12,24 +12,29 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit"
 
-#: static/js/app.js:86 static/js/app.js:144 static/js/app.js:179
+#: static/js/app.js:117 static/js/app.js:175 static/js/app.js:210
 #: static/js/browse.js:35
 msgid "Done"
 msgstr "Fatto"
 
-#: static/js/app.js:204 static/js/browse.js:727
+#: static/js/app.js:235 static/js/browse.js:727
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr "Troppe richieste: riprova tra {n} s"
 
-#: static/js/app.js:207
+#: static/js/app.js:238
 #, python-brace-format
 msgid "That is larger than the {size} MB limit"
 msgstr "Supera il limite di {size} MB"
 
-#: static/js/app.js:245
+#: static/js/app.js:276
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr "Nessuna risposta da Shelf. Se hai fatto modifiche, ricarica la pagina per verificare se sono state salvate."
+
+#: static/js/app.js:305 static/js/app.js:601 static/js/scan.js:524
+#: static/js/shelf-fill.js:218
+msgid "Scan failed"
+msgstr "Scansione non riuscita"
 
 #: static/js/browse.js:34
 #, python-brace-format
@@ -664,7 +669,7 @@ msgid "No camera found. Use Choose photo instead."
 msgstr "Nessuna fotocamera trovata. Usa invece Scegli una foto."
 
 #: static/js/intake.js:187 static/js/item_edit.js:68 static/js/item_edit.js:155
-#: static/js/scan.js:400
+#: static/js/scan.js:402
 msgid "Camera access denied. Check browser permissions for this site."
 msgstr "Accesso alla fotocamera negato. Controlla i permessi del browser per questo sito."
 
@@ -693,7 +698,7 @@ msgstr "Inquadra un codice a barre ISBN che inizi con 978 o 979."
 msgid "Starting camera…"
 msgstr "Avvio della fotocamera…"
 
-#: static/js/item_edit.js:66 static/js/item_edit.js:153 static/js/scan.js:398
+#: static/js/item_edit.js:66 static/js/item_edit.js:153 static/js/scan.js:400
 msgid "Camera requires HTTPS. Open Shelf through an HTTPS reverse proxy, or leave SHELF_TLS on."
 msgstr "La fotocamera richiede HTTPS. Apri Shelf tramite un reverse proxy HTTPS o lascia attivo SHELF_TLS."
 
@@ -825,23 +830,23 @@ msgstr "Avvio della sincronizzazione RomM…"
 msgid "Created: {created}, updated: {updated}, skipped: {skipped}"
 msgstr "Creati: {created}, aggiornati: {updated}, saltati: {skipped}"
 
-#: static/js/scan.js:30 static/js/scan.js:163
+#: static/js/scan.js:30 static/js/scan.js:165
 msgid "Want to"
 msgstr "Da iniziare"
 
-#: static/js/scan.js:30 static/js/scan.js:163
+#: static/js/scan.js:30 static/js/scan.js:165
 msgid "In progress"
 msgstr "In corso"
 
-#: static/js/scan.js:31 static/js/scan.js:164
+#: static/js/scan.js:31 static/js/scan.js:166
 msgid "Paused"
 msgstr ""
 
-#: static/js/scan.js:31 static/js/scan.js:164
+#: static/js/scan.js:31 static/js/scan.js:166
 msgid "Did not finish"
 msgstr ""
 
-#: static/js/scan.js:31 static/js/scan.js:165
+#: static/js/scan.js:31 static/js/scan.js:167
 msgid "Finished"
 msgstr "Finito"
 
@@ -1021,49 +1026,45 @@ msgstr "Scansiona per controllare se un elemento è nella collezione. Non viene 
 msgid "Scan to mark items as read or completed."
 msgstr "Scansiona per segnare gli elementi come letti o completati."
 
-#: static/js/scan.js:120
+#: static/js/scan.js:122
 msgid "Could not load recent scans"
 msgstr "Impossibile caricare le scansioni recenti"
 
-#: static/js/scan.js:281 static/js/scan.js:430
+#: static/js/scan.js:283 static/js/scan.js:432
 msgid "Select a borrower first"
 msgstr "Prima scegli a chi prestare"
 
-#: static/js/scan.js:286 static/js/scan.js:434
+#: static/js/scan.js:288 static/js/scan.js:436
 msgid "Select a location first"
 msgstr "Prima scegli una posizione"
 
-#: static/js/scan.js:506
+#: static/js/scan.js:500
 msgid "Choose the matching game below"
 msgstr "Scegli il gioco corrispondente qui sotto"
 
-#: static/js/scan.js:507
+#: static/js/scan.js:501
 msgid "Choose the matching release below"
 msgstr ""
 
-#: static/js/scan.js:508
+#: static/js/scan.js:502
 msgid "Choose the matching title below"
 msgstr ""
 
-#: static/js/scan.js:509
+#: static/js/scan.js:503
 msgid "Choose the matching book below"
 msgstr "Scegli il libro corrispondente qui sotto"
 
-#: static/js/scan.js:509
+#: static/js/scan.js:503
 msgid "Type the five digits below"
 msgstr "Scrivi le cinque cifre qui sotto"
 
-#: static/js/scan.js:518
+#: static/js/scan.js:512
 msgid "done"
 msgstr "fatto"
 
-#: static/js/scan.js:529 static/js/shelf-fill.js:214
+#: static/js/scan.js:524 static/js/shelf-fill.js:218
 msgid "error"
 msgstr "errore"
-
-#: static/js/scan.js:529 static/js/shelf-fill.js:214
-msgid "Scan failed"
-msgstr "Scansione non riuscita"
 
 #: static/js/shelf-fill.js:62
 msgid "shelved"

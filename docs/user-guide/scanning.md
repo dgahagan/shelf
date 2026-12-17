@@ -12,8 +12,8 @@ touchpad as the main pointer, so a webcam), html5-qrcode on Android and other
 touch devices — and
 reads EAN-13, EAN-8, UPC-A, UPC-E and Code 128 copy labels
 ([Copy labels](labels.md)). Requires HTTPS (the default, or a TLS reverse proxy in front) and a
-one-time camera permission. Hold steady about 10–15 cm away; the viewfinder
-beeps and fills the field on a read.
+one-time camera permission. Hold steady about 10–15 cm away. When a barcode is read,
+the camera shows the result over the viewfinder.
 
 **USB or Bluetooth barcode scanner.** Any scanner that types the barcode and
 sends Enter (the default for nearly all of them) works: click into the
@@ -24,6 +24,26 @@ previous one is still being looked up is ignored.
 **Keyboard.** Type an ISBN-10, ISBN-13 or UPC. Send it with Enter or with the
 **Scan** button beside the field. On a phone, the button is the way to send a
 typed code. On a narrow screen it wraps below the field.
+
+## Sounds
+
+A scan plays a short sound when Shelf has answered, so you can scan along a
+shelf without looking at the screen:
+
+- **One short note:** done.
+- **Two notes:** look at the screen. It may be a duplicate, a choice for you
+  to make, or an item that is in Trash.
+- **Three falling notes:** it failed. Shelf found nothing for the code, refused
+  it, or did not answer.
+
+They play for the camera, a hardware scanner and typed codes alike. The
+**Sounds** box beside the camera button turns them off on this device. It
+covers Scan and [Shelf Fill](shelf-fill.md) together. Turning it on plays a
+sample.
+
+A phone on silent may stay silent. A browser allows sound only after you tap or
+press a key on the page, so the first scan after opening it can be silent if
+you have touched nothing yet.
 
 ## Scan modes
 

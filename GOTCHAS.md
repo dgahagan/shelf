@@ -2988,6 +2988,14 @@ grep -rn "async def _[a-z_]*(.*client" tests/ | head -40
   **title-link list** and the **detail-line list**, because neither is near the
   badge that everyone remembers.
 
+- **The sound follows the same flags (2026-12-16, `b732ef4b`).**
+  `static/js/scan-sound.js` holds no status list: it plays what
+  `scanCardOutcome` says. `tests/test_scan_status_lists.py` compares the three
+  lists with the card's and the history row's colours, so a status added to one
+  side only now fails a test. One thing outranks the lists: an item Shelf Fill
+  filed without a position is a `warn`, by its `data-shelf-fill-unplaced` mark
+  or by the `needsPlacement` argument.
+
 - **Why:** the client handler already toasts all 17 outcomes and is the only
   side that classifies them; a server trigger double-fires on the typed (htmx)
   path and is invisible on the camera (`fetch`) path. Issue #45.
@@ -8859,6 +8867,25 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
 - **Verify:** `python -m pytest tests/e2e/test_boot_server.py -q -m e2e`
 - **Status:** pinned by that file; `_boot_server` is the one helper to use.
 
+## G252 — When a listener must know which element sent an htmx request
+
+- **Rule:** decide at `htmx:beforeSend`, and remember the request by its XHR
+  (`evt.detail.xhr`, in a `WeakSet` or on a listener added to it). Do not read
+  `detail.elt` at `htmx:beforeSwap`. To act on the reply, read
+  `xhr.responseText`, not the first card in the list.
+- **Also:** an expired session reaches htmx and `fetch` as a **200 sign-in
+  page**: both follow the 303 to `/login`. Check that the reply holds what you
+  asked for before you insert it. `detail.elt` can be absent on a test's
+  synthetic event.
+- **Why:** htmx sets `detail.elt` again for each event, and at `beforeSwap` it is
+  the swap target. Two answers can overlap, so the first card in the list may
+  belong to the other one.
+- **Evidence:** `c08eab57`, `b732ef4b` (2026-12-16, plan `scan-result-sounds`);
+  htmx 2.0.4. Reading the sender at `beforeSwap` let the sign-in page into the
+  results. Other htmx controls still show it after a session ends.
+- **Verify:** `python -m pytest tests/e2e/test_scan_failures.py tests/e2e/test_scan_sounds.py -q -m e2e`
+- **Status:** pinned for the scan form and its cards.
+
 ## G209 — When a plan enumerates the writers of a column that names a user
 
 - **Rule:** grep for the scope user as well as for the column. A census of
@@ -8897,4 +8924,21 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   requests cascade with the user too). `tests/conftest.py::ghost_user` deletes
   inside `app.auth.identify`, once per user.
 - **Verify:** `grep -n "def ghost_user" tests/conftest.py`
+- **Status:** documented.
+
+## G253 — When adding an E2E file, or importing a fixture from another one
+
+- **Rule:** assume earlier files have already used the server. Do not expect an
+  empty list or a free unique name. Make a seeding fixture reuse its row, and
+  stub `/api/recent-scans` when a test counts the cards on the Scan page.
+- **Why:** `make test-e2e` is serial and gives every file one server.
+  `make test-e2e-par` gives each worker its own, so it can pass a file that the
+  serial run, the one a release needs, fails. A fixture imported into a second
+  file is a second fixture, whatever its scope: it runs again.
+- **Evidence:** plan `scan-result-sounds`, 2026-12-17: 66 setup errors at
+  `266598c9` (fixed in `dc99c68b`), then 11 failures from 20 old cards in the
+  scan history. Both had passed `make test-e2e-par`.
+- **Verify:** before the long run, run the new file after a file that uses the
+  same page, in one command without `-n`:
+  `python -m pytest tests/e2e/test_scan.py tests/e2e/test_scan_sounds.py -q -m e2e`
 - **Status:** documented.

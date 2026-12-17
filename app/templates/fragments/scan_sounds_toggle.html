@@ -1,0 +1,6 @@
+{# The per-device switch for scan sounds. static/js/scan-sound.js sets and reads
+   it. No name and no form, so it is never a field of the scan form (G116). #}
+<label class="flex items-center gap-2 text-sm text-shelf-muted cursor-pointer mb-3">
+    <input type="checkbox" id="scan-sounds" data-testid="scan-sounds" checked autocomplete="off" class="rounded-sm border-shelf-border bg-shelf-bg text-shelf-accent focus:ring-shelf-accent">
+    {{ _('Sounds') }}
+</label>

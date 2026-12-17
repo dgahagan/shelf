@@ -13,6 +13,8 @@ Study / Bookcase 1 / Shelf 1     Study / Bookcase 2 / Shelf 2
   #3  Children of Dune
 ```
 
+A scan plays a [sound](scanning.md#sounds) for its result. An item filed without its position plays the two notes, so you look at the card. That includes one filed through **Save anyway** or a board-game pick.
+
 The card for each scanned item shows its position, and the panel under the location picker says how many items are already on the shelf and which position the next scan will take. Both update as you go.
 
 Nothing is locked in: any shelf can be reordered later on its **Arrange** page, by dragging or by sorting on title, creator, series, release or issue. There is a link to it beside the shelf summary.

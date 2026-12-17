@@ -2746,6 +2746,12 @@ shortens a title over 80 characters to 79 and an ellipsis, so a long title
 cannot push the detail line off the screen; the scan card itself still shows
 the whole title.
 
+`scanCardOutcome` has one rule above the three lists: a card marked
+`data-shelf-fill-unplaced`, an item filed without its position, is a warning
+whatever its status says. A scan reply that holds no card is a failure on both
+paths and is never inserted: an expired session answers a scan with the sign-in
+page.
+
 That catch-all error arm can also carry a **manual-add offer** — the button
 that opens the Scan page's Add by hand panel with the typed text as the
 title. It is gated on an `offer_manual` flag that exactly one router branch

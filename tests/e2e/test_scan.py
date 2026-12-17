@@ -1427,10 +1427,10 @@ def test_a_wishlisted_isbn_scanned_in_add_mode_promotes_it(
 # paragraph inside the not_found arm's manual-add form — a hidden element
 # that still yields a (blank) textContent (`G51`).
 #
-# This section pins the fix across the router's full 22-status vocabulary,
-# not just the one status that shipped broken, so a future status — or a
-# regressed data-scan-* attribute on an existing one — fails here instead of
-# reaching a user as a blank toast.
+# This section pins the fix across 23 statuses: all but the three choice cards
+# (board game, film, music), which have their own fragments and test files. So
+# a regressed data-scan-* attribute fails here instead of reaching a user as a
+# blank toast.
 #
 # `G31`: every card is rendered from the real template with fake *data*,
 # never hand-written here — same discipline as `_render_card` above.
@@ -1477,6 +1477,7 @@ _TOAST = "(html) => { const d = document.createElement('div'); d.innerHTML = htm
 _STATUS_CASES = {
     "added": dict(title="Dune", authors="Frank Herbert", item_id=7, source="openlibrary"),
     "restored": dict(title="Dune", authors="Frank Herbert", item_id=7, source="openlibrary"),
+    "copy_added": dict(title="Dune", authors="Frank Herbert", item_id=7, message="Copy #2 · Office Shelf"),
     "wishlisted": dict(title="Dune", authors="Frank Herbert", item_id=7, source="openlibrary"),
     "duplicate": dict(title="Dune", item_id=7),
     "promoted": dict(title="Dune", item_id=7),
@@ -1521,6 +1522,7 @@ _STATUS_CASES = {
 _OK_STATUSES = {
     "added", "wishlisted", "returned", "confirmed", "marked_read",
     "checked_out", "moved", "found", "relocated", "promoted", "restored",
+    "copy_added",
 }
 
 # Per app.js's SCAN_INFO_STATUSES — the scan worked and the answer is a
@@ -1547,6 +1549,7 @@ _INFO_STATUSES = {"elsewhere", "periodical_confirm"}
 _TOAST_MUST_CONTAIN = {
     "added": "Dune",
     "restored": "Restored from Trash",
+    "copy_added": "Copy #2 · Office Shelf",
     "wishlisted": "Dune",
     "duplicate": "Dune",
     "promoted": "Dune",
@@ -1572,7 +1575,7 @@ _TOAST_MUST_CONTAIN = {
 assert set(_STATUS_CASES) == _OK_STATUSES | _INFO_STATUSES | {
     "duplicate", "already_checked_out", "not_checked_out", "in_trash",
     "not_owned", "not_found", "error", "legacy_ambiguous", "legacy_incomplete",
-}, "status table drifted from the 22-status vocabulary"
+}, "status table drifted from its 23 statuses"
 assert not (_OK_STATUSES & _INFO_STATUSES), "a status is one class or the other"
 assert set(_TOAST_MUST_CONTAIN) == set(_STATUS_CASES), (
     "every status case needs the text its toast must carry"
@@ -1583,7 +1586,7 @@ assert set(_TOAST_MUST_CONTAIN) == set(_STATUS_CASES), (
 def test_every_scan_status_toasts_non_empty_text(live_server, authed_page, status):
     """The pin: every status in the router's vocabulary toasts *something*.
 
-    Parametrised over the full 22-status table so a future status — or a
+    Parametrised over the full 23-status table so a future status — or a
     regressed data-scan-* attribute on an existing one — fails here instead
     of shipping a blank toast."""
     authed_page.goto(f"{live_server['url']}/scan")

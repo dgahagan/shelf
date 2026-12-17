@@ -6,6 +6,44 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.135.0] - 2026-12-17
+
+The camera beeped when it read a barcode, before Shelf had an answer. A saved
+book and a refused one sounded the same, and typed scans made no sound. You had
+to look at the screen after every item. Now each result has its own sound.
+
+### Added
+
+- **Scan and Shelf Fill play a sound for each result.** One short note means
+  done. Two notes mean look at the screen. Three falling notes mean the scan
+  failed. They play for the camera, a hardware scanner and typed codes. A
+  **Sounds** box beside the camera button turns them off on that device.
+  Idea from [@Geraven](https://github.com/Geraven)
+- **The music match review speaks German, Italian and Simplified Chinese.**
+  Its texts were still English in those languages. Contributed by
+  [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#304](https://github.com/dgahagan/shelf/pull/304)
+
+### Changed
+
+- **The camera no longer beeps when it reads a barcode.** That beep came
+  before Shelf had an answer. The result sound now plays after it.
+
+### Fixed
+
+- **A scan after your session ended put the sign-in page in the results
+  list.** It now says **Scan failed**.
+- **A typed scan that failed on the server said nothing.** It now says
+  **Scan failed**.
+- **An item that Shelf Fill filed without a position showed green on the
+  camera.** It now shows amber.
+- **Docker Compose ignored two keys set in `.env`.** `.env.example` offers
+  `GOOGLE_BOOKS_API_KEY` and `LIBRARYTHING_TOKEN`, but `docker-compose.yml` did
+  not pass them on. It does now. A key in `.env` wins over the one saved in
+  **Settings**, so check yours if you set it there earlier. Contributed by
+  [@ytbjpnu-spec](https://github.com/ytbjpnu-spec) in
+  [#305](https://github.com/dgahagan/shelf/pull/305)
+
 ## [0.134.0] - 2026-12-16
 
 Browse did not cope well with a long list. One scroll to the bottom loaded
@@ -8991,6 +9029,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.135.0]: https://github.com/dgahagan/shelf/releases/tag/v0.135.0
 [0.134.0]: https://github.com/dgahagan/shelf/releases/tag/v0.134.0
 [0.133.0]: https://github.com/dgahagan/shelf/releases/tag/v0.133.0
 [0.132.0]: https://github.com/dgahagan/shelf/releases/tag/v0.132.0

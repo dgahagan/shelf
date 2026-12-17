@@ -34,11 +34,14 @@
 
     <!-- Camera Scanner -->
     <div class="mb-6">
-        <button @click="toggleCamera()" type="button"
-                :class="cameraActive ? 'bg-shelf-error/20 text-shelf-error border-shelf-error/40' : 'bg-shelf-card text-shelf-muted border-shelf-border hover:text-shelf-text hover:border-shelf-accent/50'"
-                class="border rounded-lg px-4 py-2 text-sm transition-colors mb-3">
-            <span x-show="!cameraActive">{{ _('Scan with Camera') }}</span><span x-show="cameraActive">{{ _('Stop Camera') }}</span>
-        </button>
+        <div class="flex flex-wrap items-center gap-x-4">
+            <button @click="toggleCamera()" type="button"
+                    :class="cameraActive ? 'bg-shelf-error/20 text-shelf-error border-shelf-error/40' : 'bg-shelf-card text-shelf-muted border-shelf-border hover:text-shelf-text hover:border-shelf-accent/50'"
+                    class="border rounded-lg px-4 py-2 text-sm transition-colors mb-3">
+                <span x-show="!cameraActive">{{ _('Scan with Camera') }}</span><span x-show="cameraActive">{{ _('Stop Camera') }}</span>
+            </button>
+            {% include "fragments/scan_sounds_toggle.html" %}
+        </div>
         <div x-show="cameraActive" x-transition class="relative max-w-md mx-auto" style="display:none">
             <div id="camera-reader"
                  class="rounded-xl overflow-hidden border border-shelf-border bg-black"
@@ -295,6 +298,7 @@
 </div>
 
 <script src="{{ base_path }}/static/live/js/scanner-engine.js"></script>
+<script src="{{ base_path }}/static/js/scan-sound.js"></script>
 <script src="{{ base_path }}/static/js/scan.js"></script>
 <script src="{{ base_path }}/static/js/tag-suggest.js"></script>
 {% endblock %}
