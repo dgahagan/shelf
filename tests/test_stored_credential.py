@@ -2,9 +2,11 @@
 
 Audiobookshelf, Komga and RomM each keep an address and a credential. A
 connection test must not send the stored credential to another address, and a
-save must not point a kept credential at another server. Every case runs
-through the HTTP routes, with the real client recorded at its transport.
+save must not point a kept credential at another server. The OpenAI-compatible
+vision card follows the save rule too. Every case runs through the HTTP routes,
+with the real client recorded at its transport.
 """
+import re
 import sqlite3
 from html import unescape
 
@@ -451,6 +453,179 @@ class TestAbsSettingsPage:
         _store(abs_url=PATH_URL, abs_token="")
 
         assert 'name="clear_abs_token"' not in admin_client.get("/settings").text
+
+
+OPENAI_DEFAULT = "https://api.openai.com/v1"
+OPENAI_OTHER = "https://llm.example/v1"
+OPENAI_REFUSAL = (
+    "Changing the OpenAI base URL needs the API key again. "
+    'Enter it, or tick "Remove saved key". Nothing was saved.'
+)
+VISION_KEYS = (
+    "vision_provider", "anthropic_api_key", "anthropic_vision_model",
+    "openai_base_url", "openai_api_key", "openai_vision_model", "openai_ingest_long_edge",
+    "ollama_url", "ollama_model", "ollama_ingest_long_edge",
+)
+
+SAME_OPENAI_SERVER = [
+    ("", ""),
+    ("", OPENAI_DEFAULT),
+    ("", OPENAI_DEFAULT + "/"),
+    (OPENAI_DEFAULT, ""),
+    (OPENAI_OTHER, OPENAI_OTHER),
+    (OPENAI_OTHER, OPENAI_OTHER + "/"),
+    (OPENAI_OTHER, "https://LLM.Example/v1"),
+    (OPENAI_OTHER, "https://llm.example:443/v1"),
+]
+OTHER_OPENAI_SERVER = [
+    ("", OPENAI_OTHER),
+    (OPENAI_OTHER, ""),
+    (OPENAI_OTHER, "/"),  # saved as a blank
+    (OPENAI_OTHER, OPENAI_DEFAULT),
+    (OPENAI_OTHER, "https://llm.example/v2"),
+    (OPENAI_DEFAULT, "https://api.openai.com/v2"),
+]
+
+
+class TestVisionSave:
+    """A blank OpenAI address is a real server here: OpenAI itself."""
+
+    def _store(self, url, key=STORED, secret=None):
+        secret = secret or get_encryption_key()
+        _store(
+            vision_provider="anthropic",
+            anthropic_api_key=encrypt_value("anthropic-old", secret),
+            anthropic_vision_model="claude-old",
+            openai_base_url=url,
+            openai_api_key=encrypt_value(key, secret) if key else "",
+            openai_vision_model="gpt-old",
+            openai_ingest_long_edge="2048",
+            ollama_url="http://ollama-old:11434",
+            ollama_model="gemma-old",
+            ollama_ingest_long_edge="1024",
+        )
+
+    def _rows(self):
+        marks = ", ".join("?" * len(VISION_KEYS))
+        with get_db() as db:
+            rows = {r["key"]: r["value"] for r in db.execute(
+                f"SELECT key, value FROM settings WHERE key IN ({marks})", VISION_KEYS)}
+        assert len(rows) == len(VISION_KEYS)
+        return rows
+
+    def _save(self, client, url, *, key="", clear=False):
+        """Save the card with every other field changed too. Answer whether it
+        was accepted."""
+        data = {
+            "vision_provider": "ollama",
+            "anthropic_api_key": "anthropic-new",
+            "anthropic_vision_model": "claude-new",
+            "openai_base_url": url,
+            "openai_api_key": key,
+            "openai_vision_model": "gpt-new",
+            "openai_ingest_long_edge": "1111",
+            "ollama_url": "http://ollama-new:11434",
+            "ollama_model": "gemma-new",
+            "ollama_ingest_long_edge": "999",
+        }
+        if clear:
+            data["clear_openai_api_key"] = "on"
+        resp = client.post("/api/settings/vision", data=data, follow_redirects=False)
+        assert resp.status_code == 303
+        if resp.headers["location"] == "/settings":
+            return True
+        assert resp.headers["location"] == "/settings?openai_url_error=key_needed"
+        return False
+
+    @pytest.mark.parametrize("stored,saved", SAME_OPENAI_SERVER)
+    def test_the_same_server_keeps_the_key(self, admin_client, stored, saved):
+        self._store(stored)
+        before = self._rows()
+
+        assert self._save(admin_client, saved)
+
+        after = self._rows()
+        assert after["openai_base_url"] == saved.rstrip("/")
+        assert after["openai_api_key"] == before["openai_api_key"]
+        assert after["vision_provider"] == "ollama"
+
+    @pytest.mark.parametrize("stored,saved", OTHER_OPENAI_SERVER)
+    def test_another_server_writes_nothing(self, admin_client, stored, saved):
+        self._store(stored)
+        before = self._rows()
+
+        accepted = self._save(admin_client, saved)
+
+        assert self._rows() == before
+        assert accepted is False
+
+    @pytest.mark.parametrize("change", ["typed", "removed", "no-key"])
+    @pytest.mark.parametrize("stored,saved", SAME_OPENAI_SERVER + OTHER_OPENAI_SERVER)
+    def test_every_address_is_saved_when_no_key_is_kept(
+        self, admin_client, stored, saved, change
+    ):
+        self._store(stored, key="" if change == "no-key" else STORED)
+
+        assert self._save(
+            admin_client, saved, key=TYPED if change == "typed" else "",
+            clear=change == "removed",
+        )
+
+        assert self._rows()["openai_base_url"] == saved.rstrip("/")
+        with get_db() as db:
+            assert get_setting(db, "openai_api_key") == (TYPED if change == "typed" else "")
+
+    def test_the_check_runs_under_the_write_lock(self, admin_client, monkeypatch):
+        """A rival save must not store a key after the check (G18)."""
+        self._store(OPENAI_OTHER)
+        real, seen = stored_credential.save_would_move, []
+
+        def probe(*args, **kwargs):
+            rival = sqlite3.connect(app.config.DATABASE_PATH, timeout=0)
+            try:
+                with pytest.raises(sqlite3.OperationalError, match="locked"):
+                    rival.execute("BEGIN IMMEDIATE")
+                seen.append(True)
+            finally:
+                rival.close()
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(stored_credential, "save_would_move", probe)
+
+        assert self._save(admin_client, "https://third.example/v1") is False
+        assert seen == [True]
+
+    def test_a_key_that_does_not_decrypt_can_be_removed(self, admin_client):
+        self._store(OPENAI_OTHER, secret="some-other-secret-key")
+        with get_db() as db:
+            assert get_setting(db, "openai_api_key") == ""
+        before = self._rows()
+
+        assert self._save(admin_client, "https://third.example/v1") is False
+        assert self._rows() == before
+        page = admin_client.get("/settings?openai_url_error=key_needed").text
+        assert 'name="clear_openai_api_key"' in page
+
+        assert self._save(admin_client, "https://third.example/v1", clear=True)
+        after = self._rows()
+        assert after["openai_base_url"] == "https://third.example/v1"
+        assert after["openai_api_key"] == ""
+
+    def test_remove_is_not_offered_without_a_key(self, admin_client):
+        self._store(OPENAI_OTHER, key="")
+
+        assert 'name="clear_openai_api_key"' not in admin_client.get("/settings").text
+
+    def test_the_refusal_is_shown_above_the_provider(self, admin_client):
+        page = unescape(admin_client.get("/settings?openai_url_error=key_needed").text)
+        form = page.index('action="/api/settings/vision"')
+        assert form < page.index(OPENAI_REFUSAL) < page.index('id="vision_provider"')
+        tag = re.search(r'<p [^>]*data-testid="openai-url-error"[^>]*>', page)
+        assert 'role="alert"' in tag.group()
+
+        plain = unescape(admin_client.get("/settings").text)
+        assert 'data-testid="openai-url-error"' not in plain
+        assert OPENAI_REFUSAL not in plain
 
 
 class TestPredicates:

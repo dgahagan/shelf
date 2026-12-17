@@ -2,8 +2,11 @@
 
 A credential saved in Settings belongs to the address saved beside it. These
 two questions keep the connection tests and the saves of Audiobookshelf, Komga
-and RomM from sending it anywhere else. They compare addresses and never block
-one (GOTCHAS G12).
+and RomM, and the save of the OpenAI-compatible vision card, from sending it
+anywhere else. They compare addresses and never block one (GOTCHAS G12).
+
+A blank address means "off" here. On the OpenAI card it means OpenAI itself, so
+that caller replaces a blank with the default address before it asks.
 """
 from app.services import url_origin
 

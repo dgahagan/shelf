@@ -491,6 +491,44 @@ def ghost_user(monkeypatch):
     return _arm
 
 
+@pytest.fixture
+def removed_member(monkeypatch):
+    """Arm "this user is removed from their library after auth, before the
+    route's write".
+
+    Used as `ghost_user`, and patched in the same place. It deletes the
+    user's membership of the library the request resolved to, once, and keeps
+    the `users` row and any other membership. So the request is admitted, and
+    `require_live_user` passes. Arm a viewer or an editor, so that the library
+    keeps an owner.
+    """
+    import app.auth as auth_mod
+    from app.database import get_db
+
+    real_identify = auth_mod.identify
+    armed: set[int] = set()
+
+    def _identify(request):
+        identity = real_identify(request)
+        user = identity.user
+        if user and user["id"] in armed:
+            armed.discard(user["id"])
+            with get_db() as db:
+                gone = db.execute(
+                    "DELETE FROM household_members WHERE household_id = ? AND user_id = ?",
+                    (user["household_id"], user["id"]))
+                assert gone.rowcount == 1
+        return identity
+
+    monkeypatch.setattr(auth_mod, "identify", _identify)
+
+    def _arm(user):
+        armed.add(user["id"])
+        return user
+
+    return _arm
+
+
 def has_bare_attribute(html: str, name: str) -> bool:
     """Is `name` an attribute in its own right, and not merely the prefix of a
     longer one?

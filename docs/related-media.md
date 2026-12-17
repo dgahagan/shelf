@@ -20,6 +20,8 @@ Direct relationships can be removed from the item page. Removing one edge can sp
 
 The item's "Also available as" links list only direct **Format** links, and they update as soon as you link or unlink one — no reload needed.
 
+Search lists items with the same title and a shared creator first. It is only an order: you still choose what to link and how it relates.
+
 Search excludes every item already in the current connected group, preventing redundant edges from being added just to make a transitive member direct.
 
 Related Media follows Shelf's normal live-catalogue boundary. Soft-deleted items do not appear in panels, searches or relationship-management targets.

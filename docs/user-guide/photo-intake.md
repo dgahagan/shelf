@@ -26,6 +26,10 @@ enter the server URL and model. Both OpenAI-compatible and Ollama have an
 sets the size Shelf uploads when you send a photo as-is, and drives the
 tiling decision below; the defaults match common models.
 
+If you change the OpenAI-compatible base URL after saving a key, enter the key
+again or tick **Remove saved key**. Without one Shelf saves nothing and says so.
+A blank base URL means OpenAI's own address.
+
 **Photo Intake** appears in the nav, under **Tools**, once a provider is saved.
 
 ## Using it

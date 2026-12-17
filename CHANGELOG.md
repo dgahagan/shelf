@@ -6,10 +6,35 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.134.0] - 2026-12-16
+
+Browse did not cope well with a long list. One scroll to the bottom loaded
+everything you own, and Back from an item often left you somewhere else. Both
+are fixed. So are three quieter faults, one of which could send a saved API key
+to the wrong server.
+
 ### Changed
 
 - **Related Media search** shows items with the same title and a shared
   creator first. You still choose which items to link and how they relate.
+  Contributed by [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#303](https://github.com/dgahagan/shelf/pull/303).
+- **Changing the address of an OpenAI-compatible server in Photo Intake needs
+  its key again.** Enter the key, or tick **Remove saved key**. Until you do,
+  Shelf saves nothing on that form and tells you why.
+
+### Fixed
+
+- **Browse loaded the whole list after one scroll to the bottom** and left you
+  at its end. It now loads one batch at a time, and Back or a reload returns
+  you to your place, in the middle of the list too.
+- **A new OpenAI-compatible address could receive the saved key for the old
+  one.** A key now stays with the server it was saved for.
+- **Someone removed from a library during a request could still change their
+  saved searches or reading goal there.** The membership is checked again
+  before the write.
+- **Adding a book from title search accepted an ISBN-10 with a wrong check
+  digit.** It is now refused.
 
 ## [0.133.0] - 2026-12-16
 
@@ -8966,6 +8991,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.134.0]: https://github.com/dgahagan/shelf/releases/tag/v0.134.0
 [0.133.0]: https://github.com/dgahagan/shelf/releases/tag/v0.133.0
 [0.132.0]: https://github.com/dgahagan/shelf/releases/tag/v0.132.0
 [0.131.3]: https://github.com/dgahagan/shelf/releases/tag/v0.131.3

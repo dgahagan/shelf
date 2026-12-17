@@ -65,9 +65,7 @@ function browsePage() {
             // would silently defeat restoreFilters(). afterSwap fires on the
             // same elements, the same number of times, but synchronously.
             document.body.addEventListener('htmx:afterSwap', (event) => {
-                // The Saved searches panel changes no filter. updateUrl() would
-                // drop an explicit sort=newest from the address, and a reload
-                // would then apply this device's last sort instead.
+                // The Saved searches panel changes no filter.
                 if (event.detail.target && event.detail.target.id === 'saved-searches') return;
                 // htmx does not re-process the filter selects swapped in via
                 // hx-swap-oob — their change triggers die with the replaced
@@ -481,20 +479,27 @@ function browsePage() {
             this.filterPills = pills;
         },
 
+        // sort=newest is the default and normally stays out of the address. It
+        // stays in when the address already names it, or when this device's own
+        // sort is another one: restoreSort() would apply that on Back or reload.
         updateUrl() {
             var params = new URLSearchParams();
+            var deviceSort = localStorage.getItem('shelf-sort');
+            var keepNewest = (deviceSort && deviceSort !== 'newest')
+                || new URLSearchParams(window.location.search).get('sort') === 'newest';
             var self = this;
             this.urlFilterNames().forEach(function(name) {
                 var el = document.querySelector('[name="' + name + '"]');
                 if (!el) return;
-                if (name === 'sort' && el.value === 'newest') return;
+                if (name === 'sort' && el.value === 'newest' && !keepNewest) return;
                 var value = self.controlValue(el);
                 if (value) params.set(name, value);
             });
             if (this.allLibrariesOn()) params.set('all_libraries', '1');
             var qs = params.toString();
             var url = window.location.pathname + (qs ? '?' + qs : '');
-            history.replaceState(null, '', url);
+            // Keep the state: it holds the id restoreBrowsePlace() looks up.
+            history.replaceState(history.state, '', url);
             // Session-scoped so filters survive a trip to /series and back,
             // but not a new browser session. restoreFilters() replays this.
             // The library goes with it: its ids mean nothing in another one.
@@ -779,3 +784,84 @@ function browsePage() {
 document.addEventListener('alpine:init', function () {
     Alpine.data('browsePage', browsePage);
 });
+
+// Back and reload return to the same place in the list. The browser alone stops
+// at the end of the first batch, because the later ones are not loaded yet.
+// Places are kept per history entry: a tag link leads from one Browse page to
+// another, and each has its own.
+(function restoreBrowsePlace() {
+    var KEY = 'shelf-browse-place';
+    var KEPT = 10;
+    var INPUTS = ['wheel', 'touchstart', 'pointerdown'];
+
+    function here() { return window.location.pathname + window.location.search; }
+
+    function places() {
+        try {
+            var stored = JSON.parse(sessionStorage.getItem(KEY));
+            return Array.isArray(stored) ? stored.filter(Boolean) : [];
+        } catch (e) { return []; }
+    }
+
+    var id = history.state && history.state.shelfBrowseId;
+    if (!id) {
+        id = Date.now().toString(36) + Math.random().toString(36).slice(2);
+        history.replaceState({...history.state, shelfBrowseId: id}, '');
+    }
+
+    var place = null;
+    var armed = false;
+
+    window.addEventListener('pagehide', function () {
+        var kept = places().filter(function (p) { return p.id !== id; });
+        // Left before the restore was done (a second reload): the aim is still the place.
+        kept.push({id: id, url: here(), y: armed ? place.y : Math.round(window.scrollY)});
+        try {
+            sessionStorage.setItem(KEY, JSON.stringify(kept.slice(-KEPT)));
+        } catch (e) { /* not stored: Back then does not restore */ }
+    });
+
+    var nav = performance.getEntriesByType('navigation')[0];
+    if (!nav || (nav.type !== 'back_forward' && nav.type !== 'reload')) return;
+    place = places().find(function (p) { return p.id === id && p.url === here(); });
+    if (!place || typeof place.y !== 'number' || !(place.y > 0)) return;
+
+    armed = true;
+
+    function end() {
+        armed = false;
+        window.removeEventListener('load', queueStep);
+        document.removeEventListener('htmx:afterSettle', queueStep);
+        INPUTS.forEach(function (name) { window.removeEventListener(name, end); });
+        window.removeEventListener('keydown', onKey);
+    }
+
+    // Keys that scroll nothing: a modifier alone, reload, Back and Forward.
+    // Not every Ctrl or Cmd combination: Ctrl+Home and Cmd+Down do scroll.
+    function scrollsNothing(e) {
+        if (['Shift', 'Control', 'Alt', 'Meta', 'F5'].indexOf(e.key) !== -1) return true;
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'r') return true;
+        if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return true;
+        return e.metaKey && (e.key === '[' || e.key === ']');
+    }
+
+    function onKey(e) { if (!scrollsNothing(e)) end(); }
+
+    // A page still too short scrolls to its end. That reveals the sentinel,
+    // which loads the next batch, and the step runs again when it settles.
+    function step() {
+        if (!armed) return;
+        window.scrollTo(0, place.y);
+        if (Math.abs(window.scrollY - place.y) <= 1 || !document.getElementById('load-more')) end();
+    }
+
+    function queueStep() { requestAnimationFrame(step); }
+
+    // Not before load: until Alpine starts there is no #load-more, and the
+    // first step would take that for the end of the list.
+    window.addEventListener('load', queueStep);
+    document.addEventListener('htmx:afterSettle', queueStep);
+    // The reader's own input ends the restore.
+    INPUTS.forEach(function (name) { window.addEventListener(name, end, {passive: true}); });
+    window.addEventListener('keydown', onKey);
+})();

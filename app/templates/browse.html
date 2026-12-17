@@ -4,7 +4,9 @@
 {% block toast_offset %}{% if user and user.role in ('admin', 'editor') %}bottom-20{% else %}{{ super() }}{% endif %}{% endblock %}
 {% block html_attrs %} data-cover-size-account="{{ user.id|forceescape }}" data-cover-size-mount="{{ base_path|forceescape }}"{% endblock %}
 {% block content %}
-<div x-data="browsePage" data-initial-query="{{ initial_query or '' }}" data-household="{{ user.household_id if user and user.household_id else '' }}" class="flex flex-col">
+{# overflow-anchor: with scroll anchoring on, the browser follows the end of the list as a batch lands,
+   so one scroll loads every batch. It must sit here: on the sentinel or the grid it has no effect. #}
+<div x-data="browsePage" data-initial-query="{{ initial_query or '' }}" data-household="{{ user.household_id if user and user.household_id else '' }}" class="flex flex-col [overflow-anchor:none]">
     {% if user and user.role in ('admin', 'editor') %}
     {# Reserve space after the results so the last row can scroll above the fixed link. #}
     <div x-show="!selectMode" x-cloak class="order-1 h-14">

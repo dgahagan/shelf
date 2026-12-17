@@ -287,6 +287,26 @@ def test_a_deleted_reader_gets_the_expired_session_answer(client, admin_user, vi
     assert _stored() == {}
 
 
+@pytest.mark.parametrize("second_library", [True, False], ids=["second library", "no other library"])
+@pytest.mark.parametrize("fields", [{"goal": "50"}, {"clear": "1"}], ids=["save", "clear"])
+def test_a_removed_reader_writes_nothing(
+        client, admin_user, viewer_user, removed_member, fields, second_library):
+    """Removed from the library after sign-in is checked, before the write."""
+    if second_library:
+        _second_library(viewer_user)
+    _put(viewer_user, "30")
+    before = _stored()
+    signed_in(client, viewer_user)
+    removed_member(viewer_user)
+    resp = _post(client, **fields)
+    assert _stored() == before
+    assert resp.status_code == 200
+    assert "HX-Trigger" not in resp.headers
+    assert LIBRARY_CHANGED in resp.text
+    assert "<form" not in resp.text
+    assert has_bare_attribute(_tag(resp.text, 'data-testid="reading-goal-reload"'), "autofocus")
+
+
 def test_the_card_renders_after_the_write_lock_is_released(admin_client, monkeypatch):
     """A log made while rendering writes on its own connection, so it must not
     meet this route's lock (codex-R2, G3). The probe takes the lock itself."""

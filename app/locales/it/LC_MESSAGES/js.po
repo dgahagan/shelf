@@ -17,7 +17,7 @@ msgstr ""
 msgid "Done"
 msgstr "Fatto"
 
-#: static/js/app.js:204 static/js/browse.js:722
+#: static/js/app.js:204 static/js/browse.js:727
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr "Troppe richieste: riprova tra {n} s"
@@ -40,57 +40,57 @@ msgstr "Selezionati: {count}"
 msgid "Select"
 msgstr "Seleziona"
 
-#: static/js/browse.js:114
+#: static/js/browse.js:112
 msgid "Press ? for keyboard shortcuts"
 msgstr "Premi ? per le scorciatoie da tastiera"
 
-#: static/js/browse.js:602 static/js/browse.js:676
+#: static/js/browse.js:607 static/js/browse.js:681
 #, python-brace-format
 msgid "Updated {count} items"
 msgstr "Elementi aggiornati: {count}"
 
-#: static/js/browse.js:607 static/js/browse.js:611 static/js/browse.js:684
-#: static/js/browse.js:688
+#: static/js/browse.js:612 static/js/browse.js:616 static/js/browse.js:689
+#: static/js/browse.js:693
 msgid "Update failed"
 msgstr "Aggiornamento non riuscito"
 
-#: static/js/browse.js:648 static/js/browse.js:652
+#: static/js/browse.js:653 static/js/browse.js:657
 msgid "Tag update failed"
 msgstr "Aggiornamento dei tag non riuscito"
 
-#: static/js/browse.js:696
+#: static/js/browse.js:701
 #, python-brace-format
 msgid "Move {count} items to Trash?"
 msgstr "Elementi da spostare nel cestino: {count}. Confermi?"
 
-#: static/js/browse.js:713
+#: static/js/browse.js:718
 msgid "No reply from Shelf. One item may have moved; you can try again."
 msgstr ""
 
-#: static/js/browse.js:716
+#: static/js/browse.js:721
 msgid "You are signed out. Sign in and try again."
 msgstr ""
 
-#: static/js/browse.js:719
+#: static/js/browse.js:724
 msgid "Shelf did not allow it."
 msgstr ""
 
-#: static/js/browse.js:735
+#: static/js/browse.js:740
 #, python-brace-format
 msgid "Moved {count} items to Trash"
 msgstr "Elementi spostati nel cestino: {count}"
 
-#: static/js/browse.js:745
+#: static/js/browse.js:750
 #, python-brace-format
 msgid "Confirmed moves to Trash: {count}. Still selected for retry: {rest}."
 msgstr ""
 
-#: static/js/browse.js:747
+#: static/js/browse.js:752
 #, python-brace-format
 msgid "Moved to Trash: {count}. Not moved and still selected: {rest}."
 msgstr ""
 
-#: static/js/browse.js:752
+#: static/js/browse.js:757
 msgid "No items were moved to Trash."
 msgstr ""
 

@@ -1141,7 +1141,8 @@ any of them. The archive has one exception: it never carries
   viewer, then the `stats` feature) is the one route that writes it. Its form
   carries the library and the year the card was drawn for, and a mismatch on
   either writes nothing: every tab shares one active library, and a tab can
-  stay open over New Year. Home's row and the wrap-up of a year read the same
+  stay open over New Year. The reader's membership is read again under the
+  same lock, and a reader who was removed gets the same answer as a mismatch. Home's row and the wrap-up of a year read the same
   `reading_goals.card`.
 - **Up Next is one ordered queue per user and library.** `user_up_next` holds
   one row per queued item: `user_id`, `item_id` (the key, both `ON DELETE
@@ -3179,7 +3180,9 @@ A server the user owns is theirs to rate-limit, and pacing it would only slow
 their own sync.
 
 **A saved credential goes only to the address saved beside it.**
-`services/stored_credential.py` answers two questions for all three. A test
+`services/stored_credential.py` answers two questions for the three library
+integrations and, for saves, the OpenAI-compatible Photo Intake card as a
+fourth. That card has no connection test. A test
 with no typed credential may use the stored one only when no address was sent
 or it is the stored server; otherwise no request is made. A save that would
 point a kept credential at another server is refused and writes nothing. The
@@ -3190,7 +3193,10 @@ row applies again once the variable is removed. The form can show `ABS_URL`, so
 saving it back unchanged is not refused: the other fields are saved and the
 address row stays as it was. A token that comes only from `ABS_TOKEN` does not
 block a save, because the page cannot change it, and it follows the new address
-at the next sync. A RomM cover is fetched with the token, so its URL must have
+at the next sync. For the OpenAI-compatible card a blank address is
+`vision.DEFAULT_OPENAI_BASE_URL`, so the route substitutes it on both sides of
+the comparison; for the other three a blank means "off". A refused save writes
+nothing and redirects back with a message asking for the key again. A RomM cover is fetched with the token, so its URL must have
 the configured server's origin: scheme, host and port.
 
 **Provider identity lives in a side table whose primary key is the provider's
@@ -3514,8 +3520,9 @@ is the only reader and writer of the table (`tests/test_item_write.py` pins the
 writer) and holds the limits: 60 characters for a name, 50 searches per user and
 library, 2,000 characters for a query. The routes
 (`app/routers/saved_searches.py`, viewer) take `BEGIN IMMEDIATE`, re-check the
-user, then compare the library the panel was drawn for with the active one. A
-mismatch writes nothing and answers with a reload link and no form. A search
+user, then compare the library the panel was drawn for with the active one. The
+reader's membership is read again under the same lock, and a reader who was
+removed gets the same answer as a mismatch. A mismatch writes nothing and answers with a reload link and no form. A search
 that is missing, deleted, another user's or another library's gets one answer.
 Every refusal is a `200` that renders the panel, because htmx swaps no 4xx.
 
@@ -4243,7 +4250,7 @@ claim-secrecy invariant*, under Households).
 
 **A stored credential goes only to its stored address, and an exported CSV cell
 is never a formula.** The first rule covers the Audiobookshelf, Komga and RomM
-tests and saves, and RomM covers; see
+tests and saves, the OpenAI-compatible Photo Intake save, and RomM covers; see
 [Self-hosted library sync](#self-hosted-library-sync). For the second,
 `services/csv_cells.py` puts a `'` in front of a text cell that starts with
 `=`, `+`, `-`, `@`, a tab or a carriage return, after any leading quotes, and

@@ -922,6 +922,10 @@ async def settings(request: Request, user=Depends(require_settings_access())):
             abs_token_stored = db.execute(
                 "SELECT 1 FROM settings WHERE key = 'abs_token' AND value != ''"
             ).fetchone() is not None
+            # The same reason: a stored OpenAI key blocks an address change.
+            openai_key_stored = db.execute(
+                "SELECT 1 FROM settings WHERE key = 'openai_api_key' AND value != ''"
+            ).fetchone() is not None
             game_platforms_list = db.execute(
                 "SELECT * FROM game_platforms ORDER BY sort_order, name"
             ).fetchall()
@@ -975,6 +979,7 @@ async def settings(request: Request, user=Depends(require_settings_access())):
             "settings": settings, "item_count": item_count, "secrets_saved": secrets_saved,
             "secrets_present": secrets_present, "abs_url_present": abs_url_present,
             "abs_token_stored": abs_token_stored,
+            "openai_key_stored": openai_key_stored,
             "game_platforms_list": game_platforms_list,
             "hideable_nav_tab_states": hideable_nav_tab_states,
             "feature_rows": features_rows,

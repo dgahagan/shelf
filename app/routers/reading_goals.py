@@ -10,9 +10,10 @@ for the same reason: a typed parameter would answer bad input with a 422.
 
 The form carries the library and the year its card was drawn for. Every tab
 shares one active library, and a tab can stay open over New Year, so either
-may have changed by the time the form is sent. The library is checked first:
-the card that says the year changed offers a form, and that form must not be
-for a library the reader did not choose here.
+may have changed by the time the form is sent. The library is checked first,
+under the lock: it must be this library, and the reader still a member of it.
+The card that says the year changed offers a form, and that form must not be
+for a library the reader did not choose here, or was removed from.
 """
 from datetime import date
 
@@ -23,7 +24,7 @@ from app.auth import require_role
 from app.database import get_db
 from app.features import require_feature
 from app.routers import items_common
-from app.services import reading_goals
+from app.services import membership, reading_goals
 
 router = APIRouter()
 
@@ -48,7 +49,7 @@ async def save_reading_goal(request: Request,
         live_user.require_live_user(db, household.scope_user(db))
         # Read after the lock: the wait for it can cross New Year.
         this_year = _today().year
-        if household_id == str(household.scope_id(db)):
+        if membership.is_current_member_library(db, household_id):
             if year != str(this_year):
                 ctx["goal_notice"] = i18n.gettext(
                     "The year has changed, so nothing was saved. Set your goal for %(year)s."

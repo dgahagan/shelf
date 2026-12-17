@@ -642,6 +642,13 @@
         {{ feature_notes.feature_off_note('intake') }}
         <p class="text-sm text-shelf-muted mb-4">{{ _('Bulk-add books by photographing a shelf, a stack, or covers face-up &mdash; a vision model reads spines and recognizes covers. Use the Anthropic API (best accuracy, pay per photo), any OpenAI-compatible endpoint (OpenAI, OpenRouter, or a local server like vLLM / LM Studio), or a local Ollama model (free and private, needs a vision-capable model like gemma3).') }}</p>
         <form action="{{ base_path }}/api/settings/vision" method="post" class="space-y-3">
+            {# Outside the provider blocks: the refused address may belong to a
+               provider that is not the selected one. #}
+            {% if request.query_params.get('openai_url_error') == 'key_needed' %}
+            <p class="mb-1.5 text-xs text-shelf-error" role="alert" data-testid="openai-url-error">
+                {{ _('Changing the OpenAI base URL needs the API key again. Enter it, or tick "Remove saved key". Nothing was saved.') }}
+            </p>
+            {% endif %}
             <div>
                 <label for="vision_provider" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Provider') }}</label>
                 <select id="vision_provider" name="vision_provider" x-model="visionProvider"
@@ -686,7 +693,7 @@
                            placeholder="{% if secrets_saved['openai_api_key'] %}{{ _('Saved — leave blank to keep') }}{% else %}sk-...{% endif %}"
                            class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
                     <p class="text-xs text-shelf-muted mt-1">{{ _('Stored encrypted; only used server-side. Local servers that need no key can leave this blank.') }}</p>
-                    {% if secrets_saved['openai_api_key'] %}
+                    {% if openai_key_stored %}
                     <label class="flex items-center gap-2 text-xs text-shelf-muted mt-1">
                         <input type="checkbox" name="clear_openai_api_key" class="rounded-sm border-shelf-border"> {{ _('Remove saved key') }}
                     </label>

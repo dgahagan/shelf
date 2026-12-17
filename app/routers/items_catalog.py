@@ -269,8 +269,9 @@ async def add_book_from_search(
              "message": i18n.gettext("Unrecognised media type — pick one and try again")},
         )
     # Check digit before the lookup, as `/api/scan`'s add branch does (#54).
-    isbn13 = isbn_svc.to_isbn13(isbn.strip())
-    pair = isbn_svc.canonical_isbn_pair(isbn13) if isbn13 else None
+    # The number goes in as typed: `to_isbn13` computes a fresh check digit
+    # for an ISBN-10, so a wrong one would pass.
+    pair = isbn_svc.canonical_isbn_pair(isbn)
     if pair is None:
         return templates.TemplateResponse(
             request, "fragments/scan_result.html",

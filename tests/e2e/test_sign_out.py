@@ -97,8 +97,7 @@ def test_back_after_sign_out_shows_the_login_page(live_server, setup_admin, brow
 def test_back_from_an_item_keeps_the_place_on_browse(live_server, setup_admin, browser, size):
     """Regression: `no-store` must not cost the scroll position or the loaded cards.
 
-    The place is the end of the list. Browse restores that one exactly; a place
-    above it, past the first batch, moves to the end with or without the header.
+    The place is the end of the list. `test_browse_place.py` covers places above it.
     """
     prefix = f"BackKeepsPlace{size}"
     for n in range(_SEEDED):

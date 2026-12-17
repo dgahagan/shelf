@@ -4,7 +4,12 @@ import sqlite3
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import insert_item
+from tests.e2e.conftest import (
+    _run_setup_wizard,
+    assert_page_clean,
+    attach_page_guard,
+    insert_item,
+)
 
 pytestmark = pytest.mark.e2e
 
@@ -291,3 +296,65 @@ def test_blocked_borrower_delete_shows_the_settings_banner(live_server, authed_p
     assert messages == [f"Remove borrower '{name}'?"]
     expect(authed_page.get_by_test_id("borrower-error-banner")).to_be_visible()
     expect(_remove_button(authed_page, name)).to_be_visible()
+
+
+def test_openai_address_refusal_shows_while_another_provider_is_chosen(server_factory, browser):
+    """Hidden OpenAI fields still post (G90), so the refusal must show outside
+    them. Own server: it stores vision settings."""
+    server = server_factory()
+    base_url = server["url"]
+    credentials = _run_setup_wizard(browser, base_url)
+
+    def stored():
+        conn = sqlite3.connect(str(server["data_dir"] / "shelf.db"))
+        try:
+            return dict(conn.execute(
+                "SELECT key, value FROM settings WHERE key IN "
+                "('vision_provider', 'openai_base_url', 'openai_api_key')"
+            ).fetchall())
+        finally:
+            conn.close()
+
+    ctx = browser.new_context()
+    page = attach_page_guard(ctx.new_page())
+    page.goto(f"{base_url}/login")
+    page.fill("input[name=username]", credentials["username"])
+    page.fill("input[name=password]", credentials["password"])
+    page.click("button[type=submit]")
+    page.wait_for_url(f"{base_url}/", timeout=10_000)
+    page.goto(f"{base_url}/settings")
+    page.get_by_role("button", name="Integrations").click()
+
+    form = page.locator('form[action$="/api/settings/vision"]')
+    provider = form.locator("#vision_provider")
+    address = form.locator("#openai_base_url")
+    refusal = form.get_by_test_id("openai-url-error")
+
+    # The first save stores the key with its address.
+    provider.select_option("openai")
+    address.fill("https://llm.example/v1")
+    form.locator("#openai_api_key").fill("sk-e2e-stored")
+    provider.select_option("anthropic")
+    expect(address).to_be_hidden()
+    with page.expect_navigation():
+        form.get_by_role("button", name="Save").click()
+    before = stored()
+    assert before["vision_provider"] == "anthropic"
+    assert before["openai_base_url"] == "https://llm.example/v1"
+    assert before["openai_api_key"]
+    expect(provider).to_be_visible()
+    expect(refusal).to_have_count(0)
+
+    provider.select_option("openai")
+    address.fill("https://other.example/v1")
+    provider.select_option("anthropic")
+    expect(address).to_be_hidden()
+    with page.expect_navigation():
+        form.get_by_role("button", name="Save").click()
+
+    expect(refusal).to_be_visible()
+    expect(refusal).to_contain_text("Changing the OpenAI base URL needs the API key again.")
+    expect(address).to_be_hidden()
+    assert stored() == before
+    assert_page_clean(page)
+    ctx.close()

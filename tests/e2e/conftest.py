@@ -71,23 +71,70 @@ class _OutputCapture:
         with self._lock:
             return "\n".join(self._lines)
 
+    def join(self, timeout: float = 2.0) -> None:
+        """Wait briefly for the drain thread, so the last lines are in."""
+        self._thread.join(timeout)
 
-def _wait_for_server(url: str, timeout: float = _SERVER_TIMEOUT, output: "_OutputCapture | None" = None) -> None:
+
+class _PortClash(RuntimeError):
+    """The server process exited because its port was already taken."""
+
+
+_BOOT_ATTEMPTS = 3
+_READY_LINE = "Uvicorn running on"
+
+
+def _is_port_clash(text: str) -> bool:
+    low = text.lower()
+    return "address already in use" in low or "winerror 10048" in low
+
+
+def _wait_for_server(
+    url: str, timeout: float = _SERVER_TIMEOUT, output: "_OutputCapture | None" = None,
+    proc: "subprocess.Popen | None" = None,
+) -> None:
+    """Return once `url` answers ok AND this process printed its ready line.
+
+    The health answer alone can come from another worker's server on the same
+    port, so the process's own `Uvicorn running on` line is required too. An
+    exited process is checked first: a port clash raises `_PortClash`, anything
+    else raises at once with the exit code and the output.
+    """
     import json
     import urllib.request
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
+        if proc is not None and proc.poll() is not None:
+            if output is not None:
+                output.join()
+            text = output.tail() if output else "(not captured)"
+            if _is_port_clash(text):
+                raise _PortClash(f"Server at {url} could not bind its port\nServer output:\n{text}")
+            raise RuntimeError(
+                f"Server at {url} exited with code {proc.returncode} before it was ready\n"
+                f"Server output:\n{text}"
+            )
         try:
             resp = urllib.request.urlopen(url, timeout=1)
             body = json.loads(resp.read())
-            if body.get("status") == "ok":
+            if body.get("status") == "ok" and (output is None or _READY_LINE in output.tail()):
                 return
         except Exception:
-            time.sleep(0.2)
+            pass
+        time.sleep(0.2)
     raise RuntimeError(
         f"Server at {url} did not start within {timeout}s\n"
         f"Server output:\n{output.tail() if output else '(not captured)'}"
     )
+
+
+def _stop_process(proc: "subprocess.Popen") -> None:
+    proc.terminate()
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
 
 
 # ---------------------------------------------------------------------------
@@ -414,7 +461,6 @@ def _boot_server(
     data_dir.mkdir()
     (data_dir / "covers").mkdir()
 
-    port = _free_port()
     # An exported SHELF_BASE_PATH would turn every E2E server into a
     # prefixed one (#165, G50); `env_extra` can still set it.
     # The proxy trust list and proxy sign-in switches are cleared too: a host
@@ -428,6 +474,12 @@ def _boot_server(
         # A host TMDb key must not reach an E2E server (R4); `env_extra` is
         # applied last, so a test that wants one still sets it.
         "TMDB_API_KEY",
+        # An inherited uvicorn setting can hide the ready line or put a
+        # supervisor in front of the process we poll.
+        "UVICORN_LOG_CONFIG",
+        "UVICORN_RELOAD",
+        "UVICORN_LOG_LEVEL",
+        "WEB_CONCURRENCY",
     }
     env = {k: v for k, v in os.environ.items() if k not in set(clear_env) | _always_clear}
     env.update({
@@ -466,34 +518,43 @@ def _boot_server(
     })
     env.update(env_extra or {})
 
-    proc = subprocess.Popen(
-        [
-            sys.executable, "-m", "uvicorn",
-            target,
-            "--host", "127.0.0.1",
-            "--port", str(port),
-            # Production parity: entrypoint.sh starts uvicorn this way, and the
-            # app does the forwarded-header walk itself (D10).
-            "--no-proxy-headers",
-        ],
-        cwd=str(APP_DIR),
-        env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-    )
-    output = _OutputCapture(proc.stdout)
-
-    origin = f"http://127.0.0.1:{port}"
-    base_url = origin + mount
+    proc = None
     try:
-        _wait_for_server(f"{base_url}/health", output=output)
+        # A taken port makes the child exit with "address already in use";
+        # try again on a new one, at most _BOOT_ATTEMPTS times.
+        for attempt in range(1, _BOOT_ATTEMPTS + 1):
+            port = _free_port()
+            proc = subprocess.Popen(
+                [
+                    sys.executable, "-m", "uvicorn",
+                    target,
+                    "--host", "127.0.0.1",
+                    "--port", str(port),
+                    "--log-level", "info",
+                    "--workers", "1",
+                    # Production parity: entrypoint.sh starts uvicorn this way, and the
+                    # app does the forwarded-header walk itself (D10).
+                    "--no-proxy-headers",
+                ],
+                cwd=str(APP_DIR),
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+            )
+            output = _OutputCapture(proc.stdout)
+            origin = f"http://127.0.0.1:{port}"
+            base_url = origin + mount
+            try:
+                _wait_for_server(f"{base_url}/health", output=output, proc=proc)
+                break
+            except _PortClash:
+                if attempt == _BOOT_ATTEMPTS:
+                    raise
+                _stop_process(proc)
         yield {"url": base_url, "origin": origin, "data_dir": data_dir, "port": port, "output": output}
     finally:
-        proc.terminate()
-        try:
-            proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            proc.kill()
+        if proc is not None:
+            _stop_process(proc)
         import shutil
         shutil.rmtree(tmpdir, ignore_errors=True)
 

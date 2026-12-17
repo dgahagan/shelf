@@ -111,7 +111,7 @@ def test_one_household_shows_no_select(abs_page):
     _open_libs(page)
 
     assert page.locator('select[data-testid="abs-lib-target"]:visible').count() == 0
-    with page.expect_request(lambda r: r.method == "POST" and r.url.endswith("/audiobookshelf/libraries")):
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/audiobookshelf/libraries")):
         page.get_by_role("button", name="Save Selection").click()
     assert state["posts"] and "households" not in state["posts"][-1]
     assert errors == [] and bad == []
@@ -130,7 +130,7 @@ def test_two_households_choose_save_and_reopen(abs_page):
     expect(_target(page, "lib-b")).to_be_hidden()
 
     _target(page, "lib-a").select_option("2")
-    with page.expect_request(lambda r: r.method == "POST" and r.url.endswith("/audiobookshelf/libraries")):
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/audiobookshelf/libraries")):
         page.get_by_role("button", name="Save Selection").click()
     assert state["posts"][-1]["households"]["lib-a"] == 2
     expect(page.get_by_text("Library selection saved")).to_be_visible()
@@ -166,7 +166,7 @@ def test_stale_targets_send_no_households_map(abs_page):
     _open_libs(page)
 
     expect(_target(page, "lib-a")).to_have_value("")
-    with page.expect_request(lambda r: r.method == "POST" and r.url.endswith("/audiobookshelf/libraries")):
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/audiobookshelf/libraries")):
         page.get_by_role("button", name="Save Selection").click()
     assert state["posts"][-1] == {"excluded": []}
     assert errors == [] and bad == []
@@ -239,7 +239,7 @@ def test_one_household_left_with_a_stale_target_can_be_repointed(abs_page):
     expect(_target(page, "lib-a")).to_have_value("")
     expect(_target(page, "lib-b")).to_be_hidden()
     _target(page, "lib-a").select_option("1")
-    with page.expect_request(lambda r: r.method == "POST" and r.url.endswith("/audiobookshelf/libraries")):
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/audiobookshelf/libraries")):
         page.get_by_role("button", name="Save Selection").click()
     assert state["posts"][-1]["households"] == {"lib-a": 1}
     expect(page.get_by_text("Library selection saved")).to_be_visible()
@@ -343,7 +343,7 @@ def test_unsaved_draft_survives_deleting_another_library(abs_page):
     page.get_by_test_id("tab-integrations").click()
     expect(_target(page, "lib-a")).to_have_value(str(new_id))
     expect(_target(page, "lib-b")).to_be_hidden()
-    with page.expect_request(lambda r: r.method == "POST" and r.url.endswith("/audiobookshelf/libraries")):
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/audiobookshelf/libraries")):
         page.get_by_role("button", name="Save Selection").click()
     assert state["posts"][-1]["excluded"] == ["lib-b"]
     assert state["posts"][-1]["households"]["lib-a"] == new_id

@@ -116,6 +116,24 @@ def role_of(db, household_id: int, user_id: int) -> str | None:
     return row[0] if row else None
 
 
+def is_current_member_library(db, posted: str) -> bool:
+    """Does `posted`, the library id a form was drawn for, name this
+    connection's library, and is the scope user still a member of it?
+
+    For a write keyed by library and reader, which has no scoped row to miss
+    (G226). The request resolved the membership before it waited for the write
+    lock, so it is read again here, inside the caller's transaction (G18). The
+    ids are compared as text: a blank or odd value is a mismatch, not an
+    error. With no user in scope no row matches, so the answer is False.
+    """
+    _need_transaction(db)
+    household_id = household.scope_id(db)
+    return (
+        posted == str(household_id)
+        and role_of(db, household_id, household.scope_user(db)) is not None
+    )
+
+
 def _owner_count(db, household_id: int) -> int:
     return db.execute(
         "SELECT COUNT(*) FROM household_members WHERE household_id = ? AND role = 'owner'",

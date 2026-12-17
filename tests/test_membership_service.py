@@ -53,11 +53,37 @@ def editor():
     lambda db, u: membership.set_server_admin(db, u, False),
     lambda db, u: membership.delete_user(db, u, high_water_key=TOKEN_VERSION_HIGH_WATER),
     lambda db, u: membership.create_household(db, "X"),
+    lambda db, u: membership.is_current_member_library(db, "1"),
 ])
-def test_a_guarded_write_outside_a_transaction_raises(editor, call):
+def test_a_guarded_call_outside_a_transaction_raises(editor, call):
     with get_db() as db:
         with pytest.raises(RuntimeError, match="BEGIN IMMEDIATE"):
             call(db, editor["id"])
+
+
+# --- this library, and still a member of it ----------------------------------
+
+def _is_current(user_id, posted, household_id=1):
+    with household.household_scope(household_id), household.user_scope(user_id):
+        return _tx(membership.is_current_member_library, posted)
+
+
+def test_a_member_posting_this_library_is_current(editor):
+    assert _is_current(editor["id"], "1") is True
+
+
+@pytest.mark.parametrize("posted", ["2", "", " 1", "01", "abc"])
+def test_any_other_posted_library_is_not_current(library2, editor, posted):
+    _tx(membership.add_member, library2, editor["id"], "viewer")
+    assert _is_current(editor["id"], posted) is False
+
+
+def test_a_user_who_is_not_a_member_is_not_current(library2, editor):
+    assert _is_current(editor["id"], "2", household_id=library2) is False
+
+
+def test_a_connection_with_no_user_is_not_current(owner):
+    assert _is_current(None, "1") is False
 
 
 # --- the last-owner guard, per library --------------------------------------

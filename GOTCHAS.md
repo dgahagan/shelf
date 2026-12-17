@@ -8182,8 +8182,10 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 ## G226 — When a form writes a setting that belongs to one library
 
 - **Rule:** the form sends the library it was drawn for in a hidden field, and
-  the route compares it with `household.scope_id(db)` before it writes
-  anything. A missing or different value writes nothing. Its answer offers no
+  the route asks `membership.is_current_member_library(db, posted)` under the
+  write lock before it writes anything. It compares the library and reads the
+  membership again. A missing or different value, or a reader who was removed
+  after the request was admitted, writes nothing. Its answer offers no
   form, only a link to reload. Check the library before any other stale field.
 - **Why:** the active library is one cookie that every tab shares. A tab left
   open on library A posts after another tab switched to B, and the write lands
@@ -8192,8 +8194,9 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Evidence:** plan `reading-life-goals`, plan-review codex R1, fixed in
   `app/routers/reading_goals.py` (`bb1ca688`, 2026-12-11). Skipping the check
   turns 5 cases in `tests/test_reading_goals.py` red.
-- **Verify:** `grep -n "household.scope_id(db)" app/routers/reading_goals.py`
-  still matches.
+  The membership half: `defect-sweep-2026-12g` T4 (`e5286c37`, 2026-12-16).
+- **Verify:** `grep -n "is_current_member_library(db" app/routers/reading_goals.py app/routers/saved_searches.py`
+  matches four times.
 - **Status:** documented.
 
 ## G227 — When a test expects text that names this year
@@ -8829,6 +8832,32 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
 - **Verify:** `python -m pytest tests/e2e/test_saved_searches.py -q -m e2e -k full_list`
 - **Status:** documented; the panel words a refusal beside its field.
 
+## G250 — When a list loads more rows as the reader scrolls
+
+- **Rule:** set `overflow-anchor: none` on a wrapper around the list, not on
+  the loading sentinel or the grid, where it has no effect. Then check what
+  Back does: without anchoring, the browser stops at the end of the first
+  batch, so the page must restore the place itself. Keep that place per history
+  entry, because one list page can link to another.
+  The reader's own input ends the restore, but a key that scrolls nothing (a
+  bare modifier, reload, Back) must not: the page would save a partial offset.
+- **Why:** with scroll anchoring on, the browser follows the end of the list as
+  each batch lands. The sentinel stays on screen, so one scroll loads every row.
+- **Evidence:** Browse, 300 items: one scroll loaded all 300, and 120 with the
+  wrapper rule. `defect-sweep-2026-12g` T6 (`7b1c515c`, 2026-12-16).
+- **Verify:** `python -m pytest tests/e2e/test_browse_place.py -q -m e2e -k one_scroll`
+- **Status:** pinned by that file.
+
+## G251 — When a test helper waits for a server it started on a port
+
+- **Rule:** a healthy answer on the port does not prove that your process gave
+  it. Check that the process is still alive, and wait for its own ready line.
+- **Why:** the port is picked before the server binds it. Another worker's
+  server can take it first and answer `/health`, and the test then runs against
+  the wrong database.
+- **Evidence:** `defect-sweep-2026-12g` T1 (`b28e1879`, 2026-12-16).
+- **Verify:** `python -m pytest tests/e2e/test_boot_server.py -q -m e2e`
+- **Status:** pinned by that file; `_boot_server` is the one helper to use.
 
 ## G209 — When a plan enumerates the writers of a column that names a user
 

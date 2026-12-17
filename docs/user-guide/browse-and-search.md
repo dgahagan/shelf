@@ -3,6 +3,9 @@
 **Browse** is your catalog. It remembers your view, filters and sort between
 visits.
 
+A long list loads in batches as you scroll. Open an item and go back, or reload
+the page, and you return to the same place in the list.
+
 Owners and members see an **Add** button in the bottom corner. It opens the
 [Add page](scanning.md), ready to add an item. It is hidden while you select
 items.

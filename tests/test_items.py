@@ -1783,6 +1783,42 @@ class TestBooksAddValueFunnel:
         lookup.assert_not_awaited()
         assert db.execute("SELECT COUNT(*) c FROM items").fetchone()["c"] == 0
 
+    @staticmethod
+    def _post(client, isbn):
+        """Post one book add with the lookup and the cover download patched."""
+        meta = {"title": "Typed Book", "authors": "Some Author"}
+        found = (meta, "openlibrary", {}, provider_result.found("openlibrary", meta))
+        with patch("app.routers.items_common._lookup_metadata",
+                   new=AsyncMock(return_value=found)) as lookup, \
+             patch("app.routers.items_catalog.covers.download_cover",
+                   new=AsyncMock(return_value=None)):
+            resp = client.post("/api/books/add", data={"isbn": isbn, "media_type": "book"})
+        return resp, lookup
+
+    def test_wrong_isbn10_check_digit_is_refused(self, editor_client, db):
+        # 0547928220: the right digit is X. `to_isbn13` would recompute it.
+        resp, lookup = self._post(editor_client, "0547928220")
+        assert resp.status_code == 200
+        assert "Invalid ISBN" in resp.text
+        lookup.assert_not_awaited()
+        assert db.execute("SELECT COUNT(*) c FROM items").fetchone()["c"] == 0
+
+    @pytest.mark.parametrize("typed", ["054792822X", "0-547-92822-x", "9780547928227"])
+    def test_valid_isbn_files_the_canonical_pair(self, editor_client, db, typed):
+        resp, lookup = self._post(editor_client, typed)
+        assert resp.status_code == 200
+        assert "Invalid ISBN" not in resp.text
+        lookup.assert_awaited_once()
+        assert lookup.await_args.args[0] == "9780547928227"
+        rows = db.execute("SELECT isbn, isbn10 FROM items").fetchall()
+        assert [(r["isbn"], r["isbn10"]) for r in rows] == [("9780547928227", "054792822X")]
+
+    def test_blank_isbn_is_refused(self, editor_client, db):
+        resp, lookup = self._post(editor_client, "   ")
+        assert "Invalid ISBN" in resp.text
+        lookup.assert_not_awaited()
+        assert db.execute("SELECT COUNT(*) c FROM items").fetchone()["c"] == 0
+
     def test_stale_location_costs_no_lookup(self, editor_client, db):
         loc_id = _insert_location(db, name="Gone")
         db.execute("DELETE FROM locations WHERE id = ?", (loc_id,))

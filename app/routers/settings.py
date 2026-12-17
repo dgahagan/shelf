@@ -15,7 +15,7 @@ from app import features
 from app.database import NewerDatabaseError, get_db, get_setting, refuse_newer_schema, set_setting
 from app.file_response import SelfRemovingFileResponse
 from app.nav import HIDEABLE_KEYS, invalidate_cache as invalidate_nav_cache
-from app.services import audiobookshelf, audnexus, backup_tmp, stored_credential
+from app.services import audiobookshelf, audnexus, backup_tmp, stored_credential, vision
 from app.services.national import SEARCH_LANGS
 
 router = APIRouter(prefix="/api/settings", dependencies=[Depends(require_server_admin())])
@@ -71,6 +71,19 @@ def _abs_save_would_move(db, form) -> bool:
         stored=bool(_raw_setting(db, "abs_token")),
         typed=bool((form.get("abs_token") or "").strip()),
         cleared="abs_token" in form and form.get("clear_abs_token") == "on",
+    )
+
+
+def _openai_save_would_move(db, new_url: str, typed: bool, cleared: bool) -> bool:
+    """True when this save would point the kept OpenAI key at another server.
+    A blank address means OpenAI itself, so both sides are compared as the
+    address the key is really sent to. For the other integrations a blank means
+    "off". The raw key row is read, so a key that no longer decrypts counts."""
+    default = vision.DEFAULT_OPENAI_BASE_URL
+    return stored_credential.save_would_move(
+        new_url or default, _raw_setting(db, "openai_base_url") or default,
+        stored=bool(_raw_setting(db, "openai_api_key")),
+        typed=typed, cleared=cleared,
     )
 
 
@@ -176,13 +189,24 @@ async def update_vision_settings(
     # Each API key clears independently via its own checkbox.
     clears = {"anthropic_api_key": clear_anthropic_api_key == "on",
               "openai_api_key": clear_openai_api_key == "on"}
+    openai_url = openai_base_url.strip().rstrip("/")
+    openai_key = openai_api_key.strip()
     with get_db() as db:
+        # Checked under the lock the writes use, so a rival save cannot store a
+        # key in between (G18). Nothing in this block may log (G3).
+        db.execute("BEGIN IMMEDIATE")
+        if _openai_save_would_move(
+            db, openai_url, typed=bool(openai_key), cleared=clears["openai_api_key"]
+        ):
+            return RedirectResponse(
+                url="/settings?openai_url_error=key_needed", status_code=303
+            )
         for key, value in [
             ("vision_provider", vision_provider),
             ("anthropic_api_key", anthropic_api_key.strip()),
             ("anthropic_vision_model", anthropic_vision_model.strip()),
-            ("openai_base_url", openai_base_url.strip().rstrip("/")),
-            ("openai_api_key", openai_api_key.strip()),
+            ("openai_base_url", openai_url),
+            ("openai_api_key", openai_key),
             ("openai_vision_model", openai_vision_model.strip()),
             ("openai_ingest_long_edge", openai_long_edge),
             ("ollama_url", ollama_url.strip().rstrip("/")),

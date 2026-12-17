@@ -310,6 +310,46 @@ def test_a_delete_after_a_switch_writes_nothing_and_offers_no_save(client, switc
     assert _stored() == before
 
 
+# --- a reader removed from the library during the request ----------------------
+
+WRITES = {
+    "save": lambda client, mine: _save(client, "After removal"),
+    "rename": lambda client, mine: _rename(client, mine, "Renamed"),
+    "delete": lambda client, mine: _delete(client, mine),
+}
+
+
+@pytest.mark.parametrize("second_library", [True, False], ids=["second library", "no other library"])
+@pytest.mark.parametrize("write", WRITES.values(), ids=WRITES.keys())
+def test_a_removed_reader_writes_nothing(
+        client, admin_user, viewer_user, removed_member, write, second_library):
+    if second_library:
+        with household.household_scope(None), get_db() as db:
+            db.execute("INSERT INTO households (id, name) VALUES (2, 'Second')")
+            _add_member(db, viewer_user["id"], household_id=2, role="owner")
+    mine = _seed(viewer_user, "Mine")
+    before = _stored()
+    signed_in(client, viewer_user)
+    removed_member(viewer_user)
+    resp = write(client, mine)
+    assert _stored() == before
+    _only_a_reload(resp)
+    assert "HX-Trigger" not in resp.headers
+
+
+@pytest.mark.parametrize("write", WRITES.values(), ids=WRITES.keys())
+def test_a_deleted_reader_gets_the_expired_session_answer(
+        client, admin_user, viewer_user, ghost_user, write):
+    """`admin_user` stays, or an instance with no user left answers with setup."""
+    mine = _seed(viewer_user, "Mine")
+    signed_in(client, viewer_user)
+    ghost_user(viewer_user)
+    resp = write(client, mine)
+    assert resp.status_code == 401
+    assert resp.text == "Unauthorized"
+    assert _stored() == []
+
+
 # --- where focus goes ---------------------------------------------------------
 
 def test_focus_follows_the_outcome(admin_client, admin_user):

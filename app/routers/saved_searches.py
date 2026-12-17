@@ -12,12 +12,13 @@ what was typed.
 
 All three requests carry the library the panel was drawn for (G226): hidden
 fields on Save and Rename, a query parameter on Delete. Every tab shares one
-active library, so a tab left open may be showing another one. The library is
-compared first, under the lock. A different one writes nothing and gets no
-form, only a link to reload: a Save form there would store this tab's filters,
-which describe the old library, in the new one. Past that check, a search that
-is missing, deleted or another reader's gets one answer, so the answer does not
-say which.
+active library, so a tab left open may be showing another one. Checked
+under the lock, before the search: this library, and still a member of it. A
+different library, or a reader removed from this one during the request, writes
+nothing and gets no form, only a link to reload: a Save form there would store
+this tab's filters, which describe the old library, in the new one. Past that
+check, a search that is missing, deleted or another reader's gets one answer,
+so the answer does not say which.
 """
 
 from fastapi import APIRouter, Depends, Form, Request
@@ -27,7 +28,7 @@ from app.auth import require_role
 from app.database import get_db
 from app.routers import items_common
 from app.row_ids import RowId
-from app.services import browse_query, saved_searches
+from app.services import browse_query, membership, saved_searches
 
 router = APIRouter()
 
@@ -80,7 +81,7 @@ async def save_search(request: Request, household_id: str = Form(""), name: str 
         # The lock first, then the reader re-checked under it (G18, G209).
         db.execute("BEGIN IMMEDIATE")
         live_user.require_live_user(db, household.scope_user(db))
-        if household_id != str(household.scope_id(db)):
+        if not membership.is_current_member_library(db, household_id):
             ctx["saved_changed"] = True
         else:
             type_error = browse_filters.type_selection_error(values)
@@ -103,7 +104,7 @@ async def rename_search(request: Request, search_id: RowId, household_id: str = 
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
         live_user.require_live_user(db, household.scope_user(db))
-        if household_id != str(household.scope_id(db)):
+        if not membership.is_current_member_library(db, household_id):
             ctx["saved_changed"] = True
         else:
             toast = _on_row(saved_searches.rename(db, search_id, name), ctx,
@@ -121,7 +122,7 @@ async def delete_search(request: Request, search_id: RowId, household_id: str = 
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
         live_user.require_live_user(db, household.scope_user(db))
-        if household_id != str(household.scope_id(db)):
+        if not membership.is_current_member_library(db, household_id):
             ctx["saved_changed"] = True
         else:
             result = saved_searches.delete(db, search_id)
