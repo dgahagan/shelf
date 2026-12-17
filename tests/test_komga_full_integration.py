@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from app.database import get_db
-from app.services import komga_sync
+from app.services import komga_records, komga_sync
 
 
 def test_komga_settings_encrypt_api_key_and_round_trip(db):
@@ -122,3 +122,95 @@ def test_komga_item_script_is_loaded_only_from_item_detail_template():
     assert '<script src="{{ base_path }}/static/js/komga-item.js"></script>' in template
     assert "komga-item.js" not in components
     assert "document.createElement('script')" not in components
+
+
+# --- item_urls: several links in one read -------------------------------------
+
+
+def _komga_seed(n, *, private=()):
+    """Commit `n` Komga items, each with one holding; return their item ids."""
+    ids = []
+    with get_db() as conn:
+        for k in range(n):
+            ids.append(komga_records.persist_candidate(conn, {
+                "komga_id": f"book-{k}",
+                "komga_library_id": "lib",
+                "library_kind": "comic",
+                "title": f"Comic {k}",
+            })["item_id"])
+        for item_id in private:
+            conn.execute("UPDATE items SET visibility = 'private' WHERE id = ?", (ids[item_id],))
+    return ids
+
+
+def _komga_set(**values):
+    with get_db() as conn:
+        for key, value in values.items():
+            conn.execute(
+                "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (key, value)
+            )
+
+
+def test_item_urls_equals_item_action_for_each_item(db):
+    komga_sync.save_configuration(url="http://komga:1", public_url="", api_key="s")
+    first, second = _komga_seed(2)
+    urls = komga_sync.item_urls(db, [first, second])
+    assert urls == {
+        first: komga_sync.item_action(first),
+        second: komga_sync.item_action(second),
+    }
+    assert urls[first] != urls[second]
+
+
+def test_item_urls_prefers_the_public_address(db):
+    komga_sync.save_configuration(url="http://komga:1", public_url="https://komga.example", api_key="s")
+    (item,) = _komga_seed(1)
+    assert komga_sync.item_urls(db, [item])[item].startswith("https://komga.example/")
+
+
+def test_item_urls_is_empty_with_no_address_or_no_ids(db):
+    (item,) = _komga_seed(1)
+    assert komga_sync.item_urls(db, [item]) == {}
+    komga_sync.save_configuration(url="http://komga:1", public_url="", api_key="s")
+    assert komga_sync.item_urls(db, []) == {}
+    assert komga_sync.item_action(item) is not None
+
+
+@pytest.mark.parametrize("bad", ["https://[bad", "https://h:bad", "bad-root", "https://:8080"])
+@pytest.mark.parametrize("key", ["komga_url", "komga_public_url"])
+def test_item_urls_gives_no_link_for_a_malformed_saved_address(db, bad, key):
+    komga_sync.save_configuration(url="http://komga:1", public_url="https://komga.example", api_key="s")
+    (item,) = _komga_seed(1)
+    _komga_set(**{key: bad})
+    with get_db() as conn:
+        assert komga_sync.item_urls(conn, [item]) == {}
+    assert komga_sync.item_action(item) is None
+
+
+def test_item_urls_hides_a_private_item_from_a_viewer(db):
+    from app import household
+    from tests.conftest import _create_user
+
+    komga_sync.save_configuration(url="http://komga:1", public_url="", api_key="s")
+    shown, hidden = _komga_seed(2, private=(1,))
+    viewer = _create_user("v", "password123", "V", "viewer")
+    owner = _create_user("o", "password123", "O", "admin")
+    with household.household_scope(1), household.user_scope(viewer["id"]), get_db() as conn:
+        assert set(komga_sync.item_urls(conn, [shown, hidden])) == {shown}
+    with household.household_scope(1), household.user_scope(owner["id"]), get_db() as conn:
+        assert set(komga_sync.item_urls(conn, [shown, hidden])) == {shown, hidden}
+
+
+def test_item_urls_statement_count_does_not_grow_with_the_items(db):
+    komga_sync.save_configuration(url="http://komga:1", public_url="", api_key="s")
+    ids = _komga_seed(12)
+
+    def count(item_ids):
+        seen = []
+        with get_db() as conn:
+            conn.set_trace_callback(seen.append)
+            komga_sync.item_urls(conn, item_ids)
+            conn.set_trace_callback(None)
+        return len(seen)
+
+    assert count(ids[:2]) == count(ids)

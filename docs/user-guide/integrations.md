@@ -173,7 +173,7 @@ so use **Select all** only when every row shown should come back.
 the Browser URL.** Shelf commonly talks to Audiobookshelf over a Docker network
 or a LAN hostname — `http://audiobookshelf:80` — while you open it through a
 reverse proxy at `https://audiobooks.example.com`. The **Listen on
-Audiobookshelf** and **Read on Audiobookshelf** links on an item page are built
+Audiobookshelf** and **Read on Audiobookshelf** links, and the **Open in Audiobookshelf** link in an edition row, on an item page are built
 from the URL you configured, so with only the internal address set they point
 somewhere your browser cannot follow. The optional **Browser URL** field is used
 for those links and nothing else — sync, library discovery and cleanup keep

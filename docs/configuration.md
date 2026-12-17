@@ -106,7 +106,7 @@ priority** over anything stored:
 | `HARDCOVER_TOKEN` | Hardcover **metadata** token (lookups, series, synopses, Discover, release radar). It also acts as the lowest-id server admin's own Hardcover account until they save one on the Account page; every other reader's sync uses the token they saved there, which this never replaces |
 | `GOOGLE_BOOKS_API_KEY` | Optional Google Books API key; anonymous lookups remain available when unset |
 | `ABS_URL`, `ABS_TOKEN` | Audiobookshelf server URL and API token |
-| `ABS_PUBLIC_URL` | Optional browser-facing Audiobookshelf URL, for **Listen** / **Read** links only. Set it when `ABS_URL` is an internal Docker or LAN address |
+| `ABS_PUBLIC_URL` | Optional browser-facing Audiobookshelf URL, for **Listen** / **Read** links and the edition row's **Open in Audiobookshelf** link only. Set it when `ABS_URL` is an internal Docker or LAN address |
 | `ISBNDB_API_KEY` | ISBNdb key (valuation, price alerts) |
 | `TMDB_API_KEY` | TMDb credential (DVD / Blu-ray metadata **and** DVD cover search) — either the 32-character v3 API Key or the v4 Read Access Token |
 | `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | Twitch developer credentials (video game metadata **and** game cover search — both fields are required) |

@@ -73,7 +73,7 @@ def test_first_format_link_and_last_unlink_need_no_reload(live_server, authed_pa
     ):
         form.get_by_role("button", name="Link", exact=True).click()
 
-    expect(formats).to_contain_text("Also available as:")
+    expect(formats).to_contain_text("Your editions")
     expect(formats.locator("a")).to_have_count(1)
     expect(formats.locator("a")).to_have_attribute("href", f"/item/{audio_id}{origin}")
     expect(panel).to_have_count(1)

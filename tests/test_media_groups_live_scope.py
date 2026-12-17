@@ -79,3 +79,49 @@ def test_a_user_who_can_see_the_private_bridge_keeps_the_transitive_group(admin_
     with household.user_scope(admin_user["id"]), get_db() as scoped:
         assert media_groups.related_ids(scoped, first) == sorted([bridge, last])
         assert media_groups.related_ids(scoped, last) == sorted([bridge, first])
+
+
+def _format_chain(db, blocker, *, alternate=False):
+    """A paperback, a middle edition and an audiobook, all linked by format."""
+    middle = _insert_item(db, title="Middle edition", isbn=None)
+    first = _insert_item(db, title="Visible start", isbn=None)
+    last = _insert_item(db, title="Visible destination", isbn=None)
+    media_groups.link_items(db, first, middle, link_type="format")
+    media_groups.link_items(db, middle, last, link_type="format")
+    if alternate:
+        media_groups.link_items(db, first, last, link_type="format")
+    if blocker == "trashed":
+        item_write.trash_item(db, middle)
+    elif blocker == "private":
+        item_write.update_item_fields(db, middle, {"visibility": "private"})
+    db.commit()
+    return first, middle, last
+
+
+@pytest.mark.parametrize("blocker", ["trashed", "private"])
+@pytest.mark.parametrize("alternate", [False, True])
+def test_edition_ids_use_only_live_visible_paths(viewer_user, db, blocker, alternate):
+    first, middle, last = _format_chain(db, blocker, alternate=alternate)
+
+    with household.user_scope(viewer_user["id"]), get_db() as scoped:
+        assert media_groups.edition_ids(scoped, first) == ([last] if alternate else [])
+        assert media_groups.edition_ids(scoped, last) == ([first] if alternate else [])
+        assert media_groups.edition_ids(scoped, middle, include_self=True) == []
+
+
+def test_restoring_a_trashed_edition_restores_the_chain(db):
+    first, middle, last = _format_chain(db, "trashed")
+    assert media_groups.edition_ids(db, first) == []
+
+    item_write.restore_item(db, middle)
+
+    assert media_groups.edition_ids(db, first) == sorted([middle, last])
+    assert media_groups.edition_ids(db, last) == sorted([middle, first])
+
+
+def test_an_owner_still_sees_a_private_edition(admin_user, db):
+    first, middle, last = _format_chain(db, "private")
+
+    with household.user_scope(admin_user["id"]), get_db() as scoped:
+        assert media_groups.edition_ids(scoped, first) == sorted([middle, last])
+        assert media_groups.edition_ids(scoped, last) == sorted([middle, first])

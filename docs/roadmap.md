@@ -106,11 +106,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.137.0](https://github.com/dgahagan/shelf/releases/tag/v0.137.0) | **A page and a QR label for every location.** The page shows what is on a shelf or in a box and where to go from there. Print a label, and scanning it with a phone opens that page. The interface also speaks French, translated by @larsvilhuber. |
 | [0.136.0](https://github.com/dgahagan/shelf/releases/tag/v0.136.0) | **Include sublocations when you browse a location.** One checkbox makes a room show what is on its shelves and in its boxes too. Browse also says how many copies are at a place when that differs from the number of items. |
 | [0.135.0](https://github.com/dgahagan/shelf/releases/tag/v0.135.0) | **A sound for the result of a scan.** Scan and Shelf Fill play one sound for done, one for look at the screen and one for failed, after Shelf has answered. One switch per device turns them off. Idea from @Geraven. |
 | [0.134.0](https://github.com/dgahagan/shelf/releases/tag/v0.134.0) | **Browse keeps its place.** A long list loads one batch at a time, and Back or a reload returns you to where you were. Related Media search puts the same title by a shared creator first. A saved key for an OpenAI-compatible server stays with that server. |
 | [0.133.0](https://github.com/dgahagan/shelf/releases/tag/v0.133.0) | **Save a Browse search under a name.** Keep a set of filters and a sort order, and open it again from any device. Each person has their own in each library. A filter that matches nothing now stays in view instead of dropping out. |
-| [0.132.0](https://github.com/dgahagan/shelf/releases/tag/v0.132.0) | **Choose the page the installed app opens on.** Store, Home, Browse or Scan, set per user on the Account page. Store stays the default and is still where the app opens with no connection. Requested by @notAnElephant. |
 ---
 
 ## Suggesting something

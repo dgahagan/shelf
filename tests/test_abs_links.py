@@ -131,7 +131,7 @@ class TestNonLatinTitles:
         assert _links(db) == []
 
 
-class TestAlsoInAbsBadge:
+class TestEditionRowOpensAbs:
     def _seed_linked(self, db):
         book = _insert_item(db, title="Dune", isbn="9789000006014", media_type="book",
                             authors="Frank Herbert")
@@ -148,16 +148,18 @@ class TestAlsoInAbsBadge:
     def test_physical_item_deep_links_to_abs(self, admin_client, db):
         book, _ = self._seed_linked(db)
         html = admin_client.get(f"/item/{book}").text
-        assert "Also in Audiobookshelf (Audiobook)" in html
-        assert "https://abs.example/item/li_abc" in html
+        assert html.count('data-testid="edition-open-audiobookshelf"') == 1
+        assert 'href="https://abs.example/item/li_abc"' in html
 
-    def test_abs_item_shows_listen_not_also(self, admin_client, db):
+    def test_abs_item_shows_listen_and_its_own_row_link(self, admin_client, db):
         _, audio = self._seed_linked(db)
         html = admin_client.get(f"/item/{audio}").text
         assert "Listen on Audiobookshelf" in html
-        assert "Also in Audiobookshelf (Audiobook)" not in html
+        # The item is a row of its own list, so the same address shows twice.
+        assert html.count('data-testid="edition-open-audiobookshelf"') == 1
+        assert html.count('href="https://abs.example/item/li_abc"') == 2
 
-    def test_no_badge_without_abs_url_setting(self, admin_client, db):
+    def test_no_link_without_abs_url_setting(self, admin_client, db):
         book = _insert_item(db, title="Dune", isbn="9789000006250", media_type="book")
         audio = _insert_item(db, title="Dune A", isbn="9789000006328",
                              media_type="audiobook", abs_id="li_abc")
@@ -165,4 +167,5 @@ class TestAlsoInAbsBadge:
                    (min(book, audio), max(book, audio)))
         db.execute("COMMIT")
         html = admin_client.get(f"/item/{book}").text
-        assert "Also in Audiobookshelf (Audiobook)" not in html
+        assert html.count('data-testid="edition-row"') == 2
+        assert 'data-testid="edition-open-audiobookshelf"' not in html

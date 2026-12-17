@@ -1,9 +1,12 @@
+import re
 from html.parser import HTMLParser
 from urllib.parse import urlencode
 
 import pytest
 
-from app.services import media_groups
+from app import household
+from app.database import get_db
+from app.services import editions, media_groups
 
 
 class _FormatBlock(HTMLParser):
@@ -15,6 +18,7 @@ class _FormatBlock(HTMLParser):
         self.depth = 0
         self.attrs = {}
         self.hrefs = []
+        self.rows = {"edition-row": 0, "adaptation-row": 0}
         self.text = []
         self.feed(html)
 
@@ -29,6 +33,8 @@ class _FormatBlock(HTMLParser):
                 self.depth += 1
             elif tag == "a":
                 self.hrefs.append(attrs["href"])
+            elif attrs.get("data-testid") in self.rows:
+                self.rows[attrs["data-testid"]] += 1
 
     def handle_endtag(self, tag):
         if tag == "div" and self.depth:
@@ -237,12 +243,12 @@ def test_first_format_link_refreshes_an_initially_empty_target(editor_client, db
     assert 'id="related-media-panel"' in response.text
     block = _format_block(response.text, oob=True)
     assert block.hrefs == [f"/item/{b}"]
-    assert "Also available as:" in "".join(block.text)
+    assert "Your editions" in "".join(block.text)
     assert "Audiobook" in "".join(block.text)
 
 
 @pytest.mark.parametrize("keep_another_format", [False, True])
-def test_unlink_refreshes_formats_and_keeps_the_empty_target(
+def test_unlink_refreshes_the_editions_and_keeps_the_adaptation(
     editor_client, db, keep_another_format
 ):
     a = _item(db, "Novel")
@@ -260,11 +266,13 @@ def test_unlink_refreshes_formats_and_keeps_the_empty_target(
     assert response.status_code == 200
     assert "The Film" in response.text  # The panel is still populated.
     block = _format_block(response.text, oob=True)
-    assert block.hrefs == ([f"/item/{c}"] if keep_another_format else [])
-    assert ("Also available as:" in "".join(block.text)) == keep_another_format
+    # The film's link stays in both cases, under its own heading.
+    assert block.hrefs == ([f"/item/{c}"] if keep_another_format else []) + [f"/item/{film}"]
+    assert ("Your editions" in "".join(block.text)) == keep_another_format
+    assert block.rows == {"edition-row": 2 if keep_another_format else 0, "adaptation-row": 1}
 
 
-def test_refresh_only_lists_live_direct_format_neighbours(editor_client, db):
+def test_refresh_lists_the_live_chain_and_direct_adaptations(editor_client, db):
     # Create the neighbour first to cover the reverse orientation of an edge.
     audio = _item(db, "Novel audio", "audiobook")
     a = _item(db, "Novel")
@@ -285,9 +293,12 @@ def test_refresh_only_lists_live_direct_format_neighbours(editor_client, db):
     )
 
     assert response.status_code == 200
-    assert "Novel ebook" in response.text  # Transitive formats remain in the panel.
-    assert _format_block(response.text, oob=True).hrefs == [f"/item/{audio}"]
-    assert _format_block(editor_client.get(f"/item/{a}").text).hrefs == [f"/item/{audio}"]
+    # The ebook is two steps away. The trashed and the related item are absent.
+    expected = [f"/item/{ebook}", f"/item/{audio}", f"/item/{film}"]
+    for block in (_format_block(response.text, oob=True),
+                  _format_block(editor_client.get(f"/item/{a}").text)):
+        assert sorted(block.hrefs) == sorted(expected)
+        assert block.rows == {"edition-row": 3, "adaptation-row": 1}
 
 
 @pytest.mark.parametrize("link_type", ["related", "adaptation"])
@@ -304,8 +315,12 @@ def test_non_format_mutations_do_not_claim_another_format(editor_client, db, lin
     assert response.status_code == 200
     assert "Other work" in response.text
     block = _format_block(response.text, oob=True)
-    assert block.hrefs == []
-    assert "".join(block.text).strip() == ""
+    if link_type == "adaptation":
+        assert block.hrefs == [f"/item/{b}"]
+        assert block.rows == {"edition-row": 0, "adaptation-row": 1}
+    else:
+        assert block.hrefs == []
+        assert "".join(block.text).strip() == ""
 
 
 @pytest.mark.parametrize("existing_type", ["format", "related"])
@@ -421,4 +436,108 @@ def test_format_refresh_keeps_translated_heading_and_media_label(editor_client, 
     assert response.status_code == 200
     refreshed = " ".join("".join(_format_block(response.text, oob=True).text).split())
     initial = " ".join("".join(_format_block(editor_client.get(f"/item/{a}").text).text).split())
-    assert refreshed == initial == "Disponibile anche come: Audiolibro"
+    assert refreshed == initial
+    assert "Audiolibro" in refreshed and "Audiobook" not in refreshed
+
+
+def test_linking_and_unlinking_an_adaptation_adds_and_removes_its_row(editor_client, db):
+    book, film = _item(db, "Novel"), _item(db, "The Film", "dvd")
+    db.commit()
+    base = f"/api/related-media/items/{book}/links"
+
+    linked = editor_client.post(base, data={"other_item_id": str(film), "link_type": "adaptation"})
+    block = _format_block(linked.text, oob=True)
+    assert block.hrefs == [f"/item/{film}"]
+    assert block.rows == {"edition-row": 0, "adaptation-row": 1}
+
+    unlinked = editor_client.delete(f"{base}/{film}")
+    assert "".join(_format_block(unlinked.text, oob=True).text).strip() == ""
+
+
+def test_the_plain_panel_does_not_build_the_editions_block(editor_client, db, monkeypatch):
+    a, b = _item(db, "Novel"), _item(db, "Novel audio", "audiobook")
+    media_groups.link_items(db, a, b, link_type="format")
+    db.commit()
+
+    def refuse(*args):
+        raise AssertionError("the panel's GET built the block")
+
+    monkeypatch.setattr(editions, "block", refuse)
+    panel = editor_client.get(f"/api/related-media/items/{a}/panel")
+    assert panel.status_code == 200
+    assert 'id="also-available-as"' not in panel.text
+
+
+def test_link_and_unlink_sync_on_one_element_outside_the_panel(editor_client, db):
+    """Each write answers with a new panel, so two at once would lose one (G212)."""
+    a, b = _item(db, "Novel"), _item(db, "Novel audio", "audiobook")
+    _item(db, "Novel ebook", "ebook")
+    media_groups.link_items(db, a, b, link_type="format")
+    db.commit()
+
+    base = f"/api/related-media/items/{a}"
+    assert '<div id="related-media-actions">' in editor_client.get(f"/item/{a}").text
+    panel = editor_client.get(f"{base}/panel").text
+    search = editor_client.get(f"{base}/search", params={"q": "ebook"}).text
+    assert 'id="related-media-actions"' not in panel
+    for source in (re.search(r"<button hx-delete.*?>", panel, re.S).group(),
+                   re.search(r"<form hx-post.*?>", search, re.S).group()):
+        assert 'hx-sync="#related-media-actions:drop"' in source
+    assert "hx-sync" not in re.search(r'<input type="search".*?>', panel, re.S).group()
+
+
+@pytest.mark.parametrize("kind", ["format", "adaptation"])
+@pytest.mark.parametrize("already_linked", [False, True])
+def test_unlink_removes_a_link_that_a_merge_stored(admin_client, db, kind, already_linked):
+    """A merge can store the pair the other way round, beside an existing row."""
+    keep = _item(db, "Novel")
+    other = _item(db, "Novel other", "dvd" if kind == "adaptation" else "ebook")
+    alias = _item(db, "Novel alias")
+    if already_linked:
+        media_groups.link_items(db, keep, other, link_type=kind)
+    media_groups.link_items(db, other, alias, link_type=kind)
+    db.commit()
+    merged = admin_client.post("/api/items/merge", json={"keep_id": keep, "merge_ids": [alias]})
+    assert merged.json()["ok"] is True
+    stored = {tuple(row) for row in db.execute("SELECT item_a_id, item_b_id FROM item_links")}
+    assert stored == ({(keep, other), (other, keep)} if already_linked else {(other, keep)})
+
+    reply = admin_client.delete(f"/api/related-media/items/{keep}/links/{other}")
+    assert reply.status_code == 200
+    assert db.execute("SELECT COUNT(*) FROM item_links").fetchone()[0] == 0
+    page = admin_client.get(f"/item/{keep}").text
+    for html in (reply.text, page):
+        assert 'data-testid="edition-row"' not in html
+        assert 'data-testid="adaptation-row"' not in html
+        assert f"/links/{other}" not in html
+
+
+class TestOneSnapshot:
+    """The panel and the editions block in one reply describe one moment (G228)."""
+
+    def test_a_link_written_between_the_two_reads_is_in_neither(
+        self, editor_client, db, monkeypatch
+    ):
+        a, b = _item(db, "Novel"), _item(db, "Novel audio", "audiobook")
+        rival = _item(db, "Rival ebook", "ebook")
+        db.commit()
+        real, raced = editions.block, []
+
+        def block_after_a_rival(conn, item_id):
+            if not raced:
+                raced.append(item_id)
+                with household.household_scope(1), get_db() as other:
+                    assert media_groups.link_items(other, a, rival, link_type="format")
+            return real(conn, item_id)
+
+        monkeypatch.setattr(editions, "block", block_after_a_rival)
+        reply = editor_client.post(
+            f"/api/related-media/items/{a}/links",
+            data={"other_item_id": str(b), "link_type": "format"},
+        )
+
+        assert raced == [a] and reply.status_code == 200
+        assert "Rival ebook" not in reply.text
+        assert _format_block(reply.text, oob=True).hrefs == [f"/item/{b}"]
+        # The rival did commit: the next page shows it.
+        assert f"/item/{rival}" in _format_block(editor_client.get(f"/item/{a}").text).hrefs

@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from app.database import get_db
-from app.services import romm_sync
+from app.services import romm_records, romm_sync
 
 
 def test_romm_settings_encrypt_token_and_round_trip(db):
@@ -157,3 +157,96 @@ def test_romm_item_script_is_loaded_only_from_item_detail_template():
     assert '<script src="{{ base_path }}/static/js/romm-item.js"></script>' in template
     assert "romm-item.js" not in components
     assert "document.createElement('script')" not in components
+
+
+# --- item_urls: several links in one read -------------------------------------
+
+
+def _romm_seed(n, *, private=()):
+    """Commit `n` RomM items, each with one holding; return their item ids."""
+    ids = []
+    with get_db() as conn:
+        for k in range(n):
+            ids.append(romm_records.persist_candidate(conn, {
+                "romm_id": f"rom-{k}",
+                "romm_platform_id": "1",
+                "title": f"Game {k}",
+                "platform": "snes",
+                "platform_name": "SNES",
+            })["item_id"])
+        for item_id in private:
+            conn.execute("UPDATE items SET visibility = 'private' WHERE id = ?", (ids[item_id],))
+    return ids
+
+
+def _romm_set(**values):
+    with get_db() as conn:
+        for key, value in values.items():
+            conn.execute(
+                "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (key, value)
+            )
+
+
+def test_item_urls_equals_item_action_for_each_item(db):
+    romm_sync.save_configuration(url="http://romm:1", public_url="", token="s")
+    first, second = _romm_seed(2)
+    urls = romm_sync.item_urls(db, [first, second])
+    assert urls == {
+        first: romm_sync.item_action(first),
+        second: romm_sync.item_action(second),
+    }
+    assert urls[first] != urls[second]
+
+
+def test_item_urls_prefers_the_public_address(db):
+    romm_sync.save_configuration(url="http://romm:1", public_url="https://romm.example", token="s")
+    (item,) = _romm_seed(1)
+    assert romm_sync.item_urls(db, [item])[item].startswith("https://romm.example/")
+
+
+def test_item_urls_is_empty_with_no_address_or_no_ids(db):
+    (item,) = _romm_seed(1)
+    assert romm_sync.item_urls(db, [item]) == {}
+    romm_sync.save_configuration(url="http://romm:1", public_url="", token="s")
+    assert romm_sync.item_urls(db, []) == {}
+    assert romm_sync.item_action(item) is not None
+
+
+@pytest.mark.parametrize("bad", ["https://[bad", "https://h:bad", "bad-root", "https://:8080"])
+@pytest.mark.parametrize("key", ["romm_url", "romm_public_url"])
+def test_item_urls_gives_no_link_for_a_malformed_saved_address(db, bad, key):
+    romm_sync.save_configuration(url="http://romm:1", public_url="https://romm.example", token="s")
+    (item,) = _romm_seed(1)
+    _romm_set(**{key: bad})
+    with get_db() as conn:
+        assert romm_sync.item_urls(conn, [item]) == {}
+    assert romm_sync.item_action(item) is None
+
+
+def test_item_urls_hides_a_private_item_from_a_viewer(db):
+    from app import household
+    from tests.conftest import _create_user
+
+    romm_sync.save_configuration(url="http://romm:1", public_url="", token="s")
+    shown, hidden = _romm_seed(2, private=(1,))
+    viewer = _create_user("v", "password123", "V", "viewer")
+    owner = _create_user("o", "password123", "O", "admin")
+    with household.household_scope(1), household.user_scope(viewer["id"]), get_db() as conn:
+        assert set(romm_sync.item_urls(conn, [shown, hidden])) == {shown}
+    with household.household_scope(1), household.user_scope(owner["id"]), get_db() as conn:
+        assert set(romm_sync.item_urls(conn, [shown, hidden])) == {shown, hidden}
+
+
+def test_item_urls_statement_count_does_not_grow_with_the_items(db):
+    romm_sync.save_configuration(url="http://romm:1", public_url="", token="s")
+    ids = _romm_seed(12)
+
+    def count(item_ids):
+        seen = []
+        with get_db() as conn:
+            conn.set_trace_callback(seen.append)
+            romm_sync.item_urls(conn, item_ids)
+            conn.set_trace_callback(None)
+        return len(seen)
+
+    assert count(ids[:2]) == count(ids)

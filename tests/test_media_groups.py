@@ -46,6 +46,62 @@ def test_group_is_full_transitive_connected_component(db):
     assert media_groups.related_ids(db, d) == []
 
 
+def test_edition_chain_is_the_same_from_every_member(db):
+    paper = insert_item(db, title="Dune", media_type="book")
+    ebook = insert_item(db, title="Dune", media_type="ebook")
+    audio = insert_item(db, title="Dune", media_type="audiobook")
+    media_groups.link_items(db, paper, ebook, link_type="format")
+    media_groups.link_items(db, ebook, audio, link_type="format")
+
+    everyone = sorted([paper, ebook, audio])
+    for member in (paper, ebook, audio):
+        assert media_groups.edition_ids(db, member, include_self=True) == everyone
+    assert media_groups.edition_ids(db, paper) == sorted([ebook, audio])
+
+
+def test_edition_walk_does_not_follow_related_or_adaptation_edges(db):
+    book = insert_item(db, title="Dune", media_type="book")
+    ebook = insert_item(db, title="Dune", media_type="ebook")
+    film = insert_item(db, title="Dune", media_type="dvd")
+    sequel = insert_item(db, title="Messiah", media_type="book")
+    media_groups.link_items(db, book, ebook, link_type="format")
+    media_groups.link_items(db, book, film, link_type="adaptation")
+    media_groups.link_items(db, ebook, sequel, link_type="related")
+
+    assert media_groups.edition_ids(db, book) == [ebook]
+    assert media_groups.edition_ids(db, ebook) == [book]
+    assert media_groups.edition_ids(db, film) == []
+    assert media_groups.related_ids(db, book) == sorted([ebook, film, sequel])
+
+
+def test_items_joined_by_related_are_editions_when_a_third_links_both_by_format(db):
+    a = insert_item(db, title="A")
+    b = insert_item(db, title="B")
+    c = insert_item(db, title="C")
+    media_groups.link_items(db, a, b, link_type="related")
+    media_groups.link_items(db, c, a, link_type="format")
+    media_groups.link_items(db, b, c, link_type="format")
+
+    assert media_groups.edition_ids(db, a) == sorted([b, c])
+    assert media_groups.edition_ids(db, b) == sorted([a, c])
+
+
+def test_edition_walk_works_in_both_edge_orientations(db):
+    low = insert_item(db, title="Low")
+    high = insert_item(db, title="High")
+    media_groups.link_items(db, high, low, link_type="format")
+    row = db.execute("SELECT item_a_id, item_b_id FROM item_links").fetchone()
+    assert (row["item_a_id"], row["item_b_id"]) == (low, high)
+
+    assert media_groups.edition_ids(db, low) == [high]
+    assert media_groups.edition_ids(db, high) == [low]
+
+
+def test_edition_ids_of_a_missing_item_is_empty(db):
+    assert media_groups.edition_ids(db, 999999) == []
+    assert media_groups.edition_ids(db, 999999, include_self=True) == []
+
+
 def test_direct_links_preserve_relationship_type(db):
     book = insert_item(db, title="Dune", media_type="book")
     ebook = insert_item(db, title="Dune eBook", media_type="ebook")

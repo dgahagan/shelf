@@ -293,10 +293,16 @@ its home.
   shows the whole connected group, so an item reached only through a third item
   still appears, marked apart from a direct link. Members and owners search the
   catalogue here to add a relationship; viewers see the group and nothing else.
-  Nothing is linked automatically — see [Related Media](../related-media.md).
+  Links are made by hand, except that an Audiobookshelf sync links an audiobook
+  to the book it matches and an album's other pressings are linked to each
+  other — see [Related Media](../related-media.md).
+- **Your editions** — appears when the item has another format linked to it.
+  It lists every edition reachable over **Format** links, this one marked, with
+  whether you own it, where it sits and who has it on loan. Items linked as
+  **Adaptation** are listed apart under **Adaptations**.
 - **Loan state** — who has it and since when, with check-in right there.
 - **Value** — ISBNdb list price if valued, or a manual value you enter.
-- **Links** — jump to the item in Audiobookshelf or Hardcover when linked.
+- **Links** — jump to the item in Audiobookshelf, Komga, RomM or Hardcover when linked.
 - **Add another like this** — opens the Scan page's Add by hand panel with this
   item's author, publisher, year, media type, platform, series and location
   filled in. It creates a separate record, not another physical copy of this

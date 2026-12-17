@@ -37,7 +37,7 @@ def clean_url(value: str | None) -> str:
         parsed.port  # raises on a bad port
     except ValueError:
         raise komga_libraries.KomgaError("Komga URL is invalid") from None
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
         raise komga_libraries.KomgaError("Komga URL must use http:// or https://")
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise komga_libraries.KomgaError("Komga URL is invalid")
@@ -271,14 +271,31 @@ async def sync(on_progress: ProgressCallback | None = None) -> dict[str, int]:
     return stats
 
 
+def item_urls(db, item_ids) -> dict[int, str]:
+    """Browser link for each item's first Komga holding, in one read.
+
+    Reads only the saved addresses (no API key). A missing or malformed
+    address gives no link; an invalid public address does not fall back to
+    the server address.
+    """
+    try:
+        server = clean_url(_read(db, "komga_url"))
+        public = clean_url(_read(db, "komga_public_url"))
+    except komga_libraries.KomgaError:
+        return {}
+    if not server:
+        return {}
+    urls: dict[int, str] = {}
+    for item_id, records in komga_records.records_for_items(db, item_ids).items():
+        try:
+            urls[item_id] = komga_libraries.browser_book_url(
+                server, records[0]["komga_id"], public_url=public or None
+            )
+        except komga_libraries.KomgaError:
+            continue
+    return urls
+
+
 def item_action(item_id: int) -> str | None:
-    config = configuration()
-    if not config["url"]:
-        return None
     with get_db() as db:
-        records = komga_records.records_for_item(db, item_id)
-    if not records:
-        return None
-    return komga_libraries.browser_book_url(
-        config["url"], records[0]["komga_id"], public_url=config["public_url"] or None
-    )
+        return item_urls(db, [item_id]).get(item_id)

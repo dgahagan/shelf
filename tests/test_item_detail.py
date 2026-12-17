@@ -6,10 +6,11 @@ import pytest
 
 from app import household
 from app.database import get_db
+from app.features import set_feature_enabled
 from app.services.item_copies import insert_copy
 from app.services import user_settings
 from app.services.item_write import insert_item, update_item_fields
-from tests.conftest import _insert_item, _insert_location
+from tests.conftest import _insert_borrower, _insert_item, _insert_location
 
 
 class TestRecordFooter:
@@ -630,14 +631,16 @@ class TestFetchSynopsisControl:
 
 
 class TestLinkedItemsAreFormatOnly:
-    """"Also available as:" claims the target is the same content in another
-    format. media_groups.link_items() also writes 'related' and 'adaptation'
-    links, for which that claim is false — a novel and its film adaptation are
-    different works — so the item page renders format links only.
+    """An edition row claims the same content in another format.
+    media_groups.link_items() also writes 'related' and 'adaptation' links, for
+    which that claim is false, so only format links give edition rows. An
+    adaptation has a list of its own; a related item has neither.
 
     Found on a live test drive (2026-09-08): an 'adaptation' link between two
-    distinct books rendered as "Also available as: Book".
+    distinct books was listed as another format.
     """
+
+    ROW = 'data-testid="edition-row"'
 
     def test_format_links_are_shown(self, viewer_client, db):
         from app.services import media_groups
@@ -649,7 +652,7 @@ class TestLinkedItemsAreFormatOnly:
 
         html = viewer_client.get(f"/item/{a}").text
 
-        assert "Also available as:" in html
+        assert html.count(self.ROW) == 2  # This item and the other format.
         assert f'/item/{b}' in html
 
     @pytest.mark.parametrize("link_type", ["related", "adaptation"])
@@ -665,7 +668,8 @@ class TestLinkedItemsAreFormatOnly:
 
         html = viewer_client.get(f"/item/{a}").text
 
-        assert "Also available as:" not in html
+        assert self.ROW not in html
+        assert html.count('data-testid="adaptation-row"') == (link_type == "adaptation")
 
     def test_the_audiobookshelf_linker_still_shows_because_it_defaults_to_format(
         self, viewer_client, db
@@ -681,7 +685,7 @@ class TestLinkedItemsAreFormatOnly:
 
         html = viewer_client.get(f"/item/{a}").text
 
-        assert "Also available as:" in html
+        assert html.count(self.ROW) == 2
 
 
 class TestCopiesBlock:
@@ -1184,3 +1188,112 @@ class TestFillFromAudibleControl:
         item_id = _insert_item(db, title="Audio", isbn=None, **fields)
         db.commit()
         assert self.BUTTON not in editor_client.get(f"/item/{item_id}").text
+
+
+def _edition_rows(html):
+    """(rows in the open, rows behind "Show all"), each row as plain text."""
+    opened, _, more = html.partition('data-testid="editions-more"')
+
+    def rows(part):
+        chunks = re.findall(r'data-testid="edition-row"[^>]*>(.*?)</li>', part, re.S)
+        return [" ".join(re.sub(r"<[^>]*>", " ", chunk).split()) for chunk in chunks]
+
+    return rows(opened), rows(more)
+
+
+class TestEditionRowsOnThePage:
+    def _chain(self, db, *ids):
+        from app.services import media_groups
+
+        for a, b in zip(ids, ids[1:]):
+            media_groups.link_items(db, a, b, link_type="format")
+        db.commit()
+
+    def test_a_chain_shows_three_rows_on_each_of_its_pages(self, viewer_client, db):
+        ids = [_insert_item(db, title="Novel", isbn=None, media_type=t)
+               for t in ("book", "ebook", "audiobook")]
+        self._chain(db, *ids)
+
+        for page in ids:
+            html = viewer_client.get(f"/item/{page}?from=stats").text
+            opened, more = _edition_rows(html)
+            assert len(opened) == 3 and more == []
+            assert [("This item" in row) for row in opened] == [True, False, False]
+            for other in ids:
+                assert (f'href="/item/{other}?from=stats"' in html) == (other != page)
+
+    def test_a_wish_and_an_owned_ebook_read_right_on_both_pages(self, viewer_client, db):
+        wish = _insert_item(db, title="Novel", isbn=None, owned=0, wishlisted=True)
+        owned = _insert_item(db, title="Novel", isbn=None, media_type="ebook", owned=1)
+        neither = _insert_item(db, title="Novel", isbn=None, media_type="audiobook", owned=0)
+        self._chain(db, wish, owned, neither)
+
+        assert _edition_rows(viewer_client.get(f"/item/{wish}").text)[0] == [
+            "Book This item Wishlist", "eBook", "Audiobook Not owned"]
+        assert _edition_rows(viewer_client.get(f"/item/{owned}").text)[0] == [
+            "eBook This item", "Book Wishlist", "Audiobook Not owned"]
+
+    @pytest.mark.parametrize("count,behind", [(8, 0), (9, 1), (12, 4)])
+    def test_rows_past_the_eighth_are_behind_show_all(self, viewer_client, db, count, behind):
+        ids = [_insert_item(db, title="Album", isbn=None, media_type="vinyl", publish_year=1970 + n)
+               for n in range(count)]
+        self._chain(db, *ids)
+
+        html = viewer_client.get(f"/item/{ids[0]}").text
+
+        opened, more = _edition_rows(html)
+        assert (len(opened), len(more)) == (8, behind)
+        assert ('data-testid="editions-more"' in html) == bool(behind)
+        assert (f"Show all ({count})" in html) == bool(behind)
+
+    def test_the_second_line_joins_only_what_is_known(self, viewer_client, db):
+        hall = _insert_location(db, "Hall")
+        full = _insert_item(db, title="Novel", isbn=None, publisher="Ace", publish_year=1990,
+                            location_id=hall)
+        bare = _insert_item(db, title="Novel", isbn=None, media_type="ebook")
+        borrower = _insert_borrower(db, "Ada")
+        db.execute("INSERT INTO checkouts (item_id, borrower_id) VALUES (?, ?)", (full, borrower))
+        self._chain(db, full, bare)
+
+        html = viewer_client.get(f"/item/{bare}").text
+
+        assert _edition_rows(html)[0] == ["eBook This item", "Book Ace · 1990 Hall Lent to Ada"]
+        # The bare current row keeps its target, hidden. Seen from the other
+        # page it has no second line at all.
+        assert '<span id="edition-places" class="hidden"></span>' in html
+        assert viewer_client.get(f"/item/{full}").text.count('data-testid="edition-facts"') == 1
+
+        set_feature_enabled(db, "lending", False)
+        db.commit()
+        html = viewer_client.get(f"/item/{bare}").text
+        assert _edition_rows(html)[0][1] == "Book Ace · 1990 Hall"
+        assert "Ada" not in html
+
+    def test_a_title_is_escaped_in_both_lists(self, viewer_client, db):
+        from app.services import media_groups
+
+        book = _insert_item(db, title="Novel", isbn=None)
+        ebook = _insert_item(db, title="<script>one</script>", isbn=None, media_type="ebook")
+        film = _insert_item(db, title="<script>two</script>", isbn=None, media_type="dvd")
+        media_groups.link_items(db, book, film, link_type="adaptation")
+        self._chain(db, book, ebook)
+
+        html = viewer_client.get(f"/item/{book}").text
+
+        for word in ("one", "two"):
+            assert f"<script>{word}" not in html
+            assert f"&lt;script&gt;{word}&lt;/script&gt;" in html
+
+    def test_an_adaptation_shows_its_format_and_year(self, viewer_client, db):
+        from app.services import media_groups
+
+        book = _insert_item(db, title="Novel", isbn=None)
+        film = _insert_item(db, title="The Film", isbn=None, media_type="dvd", publish_year=1984)
+        media_groups.link_items(db, book, film, link_type="adaptation")
+        db.commit()
+
+        html = viewer_client.get(f"/item/{book}?from=stats").text
+
+        row = re.search(r'data-testid="adaptation-row".*?</li>', html, re.S).group()
+        assert f'href="/item/{film}?from=stats"' in row and "· 1984" in row
+        assert ">Adaptations</p>" in html and ">Your editions</p>" not in html

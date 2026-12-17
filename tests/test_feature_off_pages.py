@@ -53,7 +53,7 @@ def _seed_manual_value_item(db):
 
 def _seed_also_in_abs_pair(db):
     """A physical item with no abs_id of its own, linked to a digital item
-    that has one — the "Also in Audiobookshelf" arm, distinct from the
+    that has one: the link in its edition row, distinct from the
     Listen/Read arm (which fires on an item's *own* abs_id)."""
     physical = _insert_item(
         db, title="Sweep Also-In Physical", isbn="9789000091048", media_type="book",
@@ -164,7 +164,7 @@ class TestValuationOnItemPage:
 
 
 class TestAbsSyncOnItemPage:
-    def test_abs_sync_off_hides_playback_and_also_in(self, editor_client, db):
+    def test_abs_sync_off_hides_playback_and_the_row_link(self, editor_client, db):
         item_id, _ = _seed_full_item(db)
         also_in_id = _seed_also_in_abs_pair(db)
         off("abs_sync")
@@ -173,9 +173,9 @@ class TestAbsSyncOnItemPage:
         html_also_in = editor_client.get(f"/item/{also_in_id}").text
 
         assert 'data-testid="abs-playback"' not in html_playback
-        assert 'data-testid="abs-also-in"' not in html_also_in
+        assert 'data-testid="edition-open-audiobookshelf"' not in html_also_in
 
-    def test_abs_sync_on_shows_playback_and_also_in(self, editor_client, db):
+    def test_abs_sync_on_shows_playback_and_the_row_link(self, editor_client, db):
         item_id, _ = _seed_full_item(db)
         also_in_id = _seed_also_in_abs_pair(db)
 
@@ -183,7 +183,7 @@ class TestAbsSyncOnItemPage:
         html_also_in = editor_client.get(f"/item/{also_in_id}").text
 
         assert 'data-testid="abs-playback"' in html_playback
-        assert 'data-testid="abs-also-in"' in html_also_in
+        assert 'data-testid="edition-open-audiobookshelf"' in html_also_in
 
 
 class TestRommKomgaScriptsOnItemPage:

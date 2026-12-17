@@ -1,0 +1,5 @@
+{#- Where the current item's copies stand, in its row of "Your editions".
+    Expects `places` (a string or None). The copies routes swap this span alone
+    out-of-band, so it must not depend on the rest of the row, and it stays on
+    the page, hidden, while there is no place. -#}
+<span id="edition-places"{% if edition_places_oob %} hx-swap-oob="outerHTML"{% endif %} class="{{ 'min-w-0 wrap-anywhere' if places else 'hidden' }}">{{ places or '' }}</span>

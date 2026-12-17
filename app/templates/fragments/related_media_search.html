@@ -8,7 +8,7 @@
         <p class="text-xs text-shelf-muted truncate">{{ candidate.media_type|replace('_', ' ')|title }}{% if candidate.authors %} · {{ candidate.authors }}{% endif %}</p>
     </div>
     <form hx-post="{{ base_path }}/api/related-media/items/{{ item_id }}/links{% if back.key %}?from={{ back.key }}{% endif %}"
-          hx-target="#related-media-panel" hx-swap="outerHTML"
+          hx-sync="#related-media-actions:drop" hx-target="#related-media-panel" hx-swap="outerHTML"
           class="flex items-center gap-1 shrink-0">
         <input type="hidden" name="other_item_id" value="{{ candidate.id }}">
         <select name="link_type" class="bg-shelf-card border border-shelf-border rounded-sm px-2 py-1 text-xs text-shelf-text">

@@ -340,7 +340,7 @@ class TestAutoLinkAfterImport:
         [audio] = _audiobooks(db)
         page = admin_client.get(f"/item/{book}")
         assert page.status_code == 200
-        assert "Also available as:" in page.text
+        assert "Your editions" in page.text
         assert f'href="/item/{audio["id"]}' in page.text
 
     def test_created_audiobook_with_an_invalid_asin_is_linked_too(self, admin_client, db):
@@ -355,7 +355,7 @@ class TestAutoLinkAfterImport:
         [audio] = _audiobooks(db)
         assert not audio["asin"]
         page = admin_client.get(f"/item/{book}")
-        assert "Also available as:" in page.text
+        assert "Your editions" in page.text
         assert f'href="/item/{audio["id"]}' in page.text
 
     def test_row_matched_by_title_is_linked_too(self, admin_client, db):
@@ -369,5 +369,5 @@ class TestAutoLinkAfterImport:
 
         assert result["matched"] == 1
         page = admin_client.get(f"/item/{book}")
-        assert "Also available as:" in page.text
+        assert "Your editions" in page.text
         assert f'href="/item/{existing}' in page.text

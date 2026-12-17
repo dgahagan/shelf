@@ -37,7 +37,7 @@ from app import i18n, row_ids
 from app.auth import require_role
 from app.database import get_db
 from app.routers import items_common
-from app.services import item_copies
+from app.services import editions, item_copies
 
 logger = logging.getLogger(__name__)
 
@@ -73,7 +73,7 @@ def _all_locations(db):
     return db.execute("SELECT * FROM locations_live ORDER BY sort_order, name").fetchall()
 
 
-def _render_block(request: Request, db, item_id: int):
+def _render_block(request: Request, db, item_id: int, *, places_changed: bool = False):
     """Re-render the collapsed Copies block. `user` is injected by the
     TemplateResponse wrapper in app/main.py, so it is not passed here."""
     return request.app.state.templates.TemplateResponse(
@@ -84,6 +84,7 @@ def _render_block(request: Request, db, item_id: int):
             "item": _item_with_location(db, item_id),
             "copies": item_copies.copies_for_item(db, item_id),
             "locations": _all_locations(db),
+            **(editions.places_swap(db, item_id) if places_changed else {}),
         },
     )
 
@@ -252,7 +253,7 @@ async def add_copy(
             failure = (str(exc), 400)
 
         if failure is None:
-            return _render_block(request, db, item_id)
+            return _render_block(request, db, item_id, places_changed=True)
 
     return _refuse(failure, warning)
 
@@ -339,7 +340,7 @@ async def update_copy(
             failure = (str(exc), 400)
 
         if failure is None:
-            return _render_block(request, db, item_id)
+            return _render_block(request, db, item_id, places_changed=True)
 
     return _refuse(failure, warning)
 
@@ -371,7 +372,7 @@ async def remove_copy(
             return _refusal(i18n.gettext("Copy not found"), 404)
 
         item_copies.trash_copy(db, copy_id)
-        return _render_block(request, db, item_id)
+        return _render_block(request, db, item_id, places_changed=True)
 
 
 @router.post("/items/{item_id}/copies/{copy_id}/found")

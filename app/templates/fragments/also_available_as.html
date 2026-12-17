@@ -1,13 +1,81 @@
-{# Keep an empty target so linking the first format can replace it in place. #}
-<div id="also-available-as"{% if linked_items %} class="mb-4"{% endif %}{% if also_available_oob %} hx-swap-oob="outerHTML"{% endif %}>
-    {% if linked_items %}
-    <p class="text-xs text-shelf-muted mb-1">{{ _('Also available as:') }}</p>
-    <div class="flex flex-wrap gap-2">
-        {% for li in linked_items %}
-        <a href="{{ base_path }}/item/{{ li.id }}{% if back.key %}?from={{ back.key }}{% endif %}" class="px-2 py-1 bg-shelf-hover rounded-sm text-xs text-shelf-text hover:bg-shelf-border transition-colors">
-            {{ (_(media_types[li.media_type]) if li.media_type in media_types else li.media_type) }}
-        </a>
+{#- "Your editions" and "Adaptations" on the item page. Expects `editions` and
+    `adaptations` (`services/editions.py::block`), `back` and `media_types`.
+
+    The target stays when both lists are empty, so linking the first item can
+    replace it in place. No element here may carry both `grid` and
+    `grid-cols-2`: the Komga and RomM item scripts look for that pair. -#}
+{%- set from_suffix = '?from=' ~ back.key if back.key else '' %}
+{%- set open_labels = {'audiobookshelf': _('Open in Audiobookshelf'), 'komga': _('Open in Komga'), 'romm': _('Open in RomM')} %}
+{%- macro type_name(media_type) -%}
+{{ _(media_types[media_type]) if media_type in media_types else media_type }}
+{%- endmacro %}
+{%- macro edition_row(row) %}
+<li data-testid="edition-row" class="flex flex-wrap items-center gap-x-4 gap-y-1 py-2 text-sm">
+    <div class="min-w-0 grow basis-48">
+        <p class="flex flex-wrap items-baseline gap-x-2">
+            {% if row.current %}
+            <span class="font-medium">{{ type_name(row.media_type) }}</span>
+            <span class="text-xs text-shelf-muted">{{ _('This item') }}</span>
+            {% else %}
+            <a href="{{ base_path }}/item/{{ row.id }}{{ from_suffix }}" class="font-medium text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ type_name(row.media_type) }}</a>
+            {% endif %}
+            {% if row.title %}<span class="min-w-0 wrap-anywhere">{{ row.title }}</span>{% endif %}
+            {% if row.wishlisted %}
+            <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-border text-shelf-text" data-testid="edition-wishlist">{{ _('Wishlist') }}</span>
+            {% elif not row.owned %}
+            <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-border text-shelf-text" data-testid="edition-not-owned">{{ _('Not owned') }}</span>
+            {% endif %}
+        </p>
+        {#- The current row always has its places target, so this line exists
+            there with nothing to say; it then holds one hidden span and takes
+            no height. Space it with the gap only: a margin or a separator
+            would show. #}
+        {% if row.current or row.details or row.locations or row.lent_to %}
+        <p class="flex flex-wrap gap-x-3 text-xs text-shelf-muted" data-testid="edition-facts">
+            {% if row.details %}<span class="min-w-0 wrap-anywhere">{{ row.details|join(' · ') }}</span>{% endif %}
+            {% if row.current %}
+            {% set places = row.locations %}
+            {% include "fragments/edition_places.html" %}
+            {% elif row.locations %}
+            <span class="min-w-0 wrap-anywhere">{{ row.locations }}</span>
+            {% endif %}
+            {% if row.lent_to %}<span class="min-w-0 wrap-anywhere" data-testid="edition-lent">{{ _('Lent to') }} {{ row.lent_to }}</span>{% endif %}
+        </p>
+        {% endif %}
+    </div>
+    {% if row.links %}
+    <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+        {% for link in row.links %}
+        <a href="{{ link.url }}" target="_blank" rel="noopener" data-testid="edition-open-{{ link.service }}" class="text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ open_labels[link.service] }}</a>
         {% endfor %}
     </div>
+    {% endif %}
+</li>
+{%- endmacro -%}
+<div id="also-available-as"{% if editions or adaptations %} class="mb-4"{% endif %}{% if also_available_oob %} hx-swap-oob="outerHTML"{% endif %}>
+    {% if editions %}
+    <p class="text-sm font-medium text-shelf-muted mb-1">{{ _('Your editions') }}</p>
+    <ul class="divide-y divide-shelf-border">
+        {% for row in editions[:8] %}{{ edition_row(row) }}{% endfor %}
+    </ul>
+    {% if editions|length > 8 %}
+    <details data-testid="editions-more">
+        <summary class="cursor-pointer py-1 text-xs text-shelf-accent2 hover:text-shelf-accent">{{ _('Show all') }} ({{ editions|length }})</summary>
+        <ul class="divide-y divide-shelf-border">
+            {% for row in editions[8:] %}{{ edition_row(row) }}{% endfor %}
+        </ul>
+    </details>
+    {% endif %}
+    {% endif %}
+    {% if adaptations %}
+    <p class="text-sm font-medium text-shelf-muted mb-1{% if editions %} mt-3{% endif %}">{{ _('Adaptations') }}</p>
+    <ul class="divide-y divide-shelf-border">
+        {% for row in adaptations %}
+        <li data-testid="adaptation-row" class="flex flex-wrap items-baseline gap-x-2 py-2 text-sm">
+            <a href="{{ base_path }}/item/{{ row.id }}{{ from_suffix }}" class="min-w-0 wrap-anywhere text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ row.title }}</a>
+            <span class="text-xs text-shelf-muted">{{ type_name(row.media_type) }}{% if row.publish_year %} · {{ row.publish_year }}{% endif %}</span>
+        </li>
+        {% endfor %}
+    </ul>
     {% endif %}
 </div>

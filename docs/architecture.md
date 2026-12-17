@@ -2040,13 +2040,19 @@ from a row, so linking A–B and B–C presents all three together and unlinking
 splits the set without rewriting a group id anywhere.
 
 The item page carries **two** surfaces over that one table, and the split is
-deliberate. The older "Also available as:" block reads `link_type = 'format'`
-only, because it asserts the same content in another format — which `related`
-and `adaptation` are not. It is the shared fragment
-`fragments/also_available_as.html`, which always renders its `#also-available-as`
-target (empty when nothing is linked); a successful link or unlink response
-carries it as an HTMX out-of-band swap beside the panel, so the block follows
-the edit without a reload. The panel's own GETs and refused mutations send no
+deliberate. The **Your editions** block follows `link_type = 'format'` only,
+through as many steps as needed, because it asserts the same content in another
+format — which `related` and `adaptation` are not. Directly linked adaptations
+get their own **Adaptations** list in the same block. `services/editions.py`
+builds it for the page and for the link and unlink replies, and
+`media_groups.edition_ids` and `related_ids` are two calls of one walk that
+checks every edge against `items_live`, so a trashed or invisible item connects
+nothing. The access links in each row come from stored values (`abs_id`, and the
+Komga and RomM holdings); no request leaves the server to build them. The
+block is the shared fragment `fragments/also_available_as.html`, which always
+renders its `#also-available-as` target (empty when nothing is linked); a
+successful link or unlink response carries it as an HTMX out-of-band swap
+beside the panel, so the block follows the edit without a reload. The panel's own GETs and refused mutations send no
 replacement. The **Related Media panel** (`routers/related_media.py`,
 lazy-loaded into `item_detail.html` below the tags) shows the whole connected
 group across all three types, labelling a direct link apart from a member

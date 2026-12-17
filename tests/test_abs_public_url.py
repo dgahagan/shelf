@@ -173,7 +173,7 @@ class TestAbsPublicPlaybackLinks:
 
         html = admin_client.get(f"/item/{book}").text
 
-        assert "Also in Audiobookshelf (Audiobook)" in html
+        assert 'data-testid="edition-open-audiobookshelf"' in html
         assert 'href="https://audio.example.test/item/li_linked"' in html
 
     def test_sync_traffic_still_uses_the_api_url(self, db, monkeypatch):
