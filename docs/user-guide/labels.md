@@ -11,6 +11,11 @@ the Everything profile; turn it on or off in Settings → **Features** (see
 for members and owners, under the menu below your username → **Library** →
 **Labels**.
 
+Labels for **locations** are separate. They carry a QR code that opens the
+location's page, and they do not need Collector tools. The Labels page links to
+the sheet of each location. See
+[Locations → Print a label for a location](locations.md#print-a-label-for-a-location).
+
 ## What a code looks like
 
 Generated codes read **`SHF-000001`**, **`SHF-000002`**, and so on: a prefix,

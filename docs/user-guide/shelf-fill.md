@@ -2,6 +2,8 @@
 
 Shelf Fill is a rapid filing workflow for physical media. Open **Shelf Fill** (under **Tools** in the nav, or a tab of its own when it is the only tool available), choose the precise room/bookcase/shelf once, then scan items while you place them there.
 
+You can also start from the [page of a location](locations.md#the-page-of-a-location). Its **Shelf Fill** button opens this page with that location chosen, in place of the one you used last. The device remembers it like any other choice.
+
 ## The workflow
 
 Pick the shelf, then scan. Each scan takes **the next position on that shelf** — the first item is 1, the next 2, and so on, in the order you scan them. The position belongs to the shelf, so when you finish one and pick another, the new shelf starts again at 1:

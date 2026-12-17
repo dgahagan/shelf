@@ -34,7 +34,7 @@ New here? Start with **[Installation](installation.md)**, then
 | [Reading journal](user-guide/journal.md) | Dated progress, notes and quotes on each read; the Journal page; progress from Home; who sees it |
 | [Music](user-guide/music.md) | Cataloguing exact releases from MusicBrainz: formats, track lists, multi-disc, identifiers |
 | [Periodicals](user-guide/periodicals.md) | Magazines as publication plus issue, and what a 977 barcode resolves to |
-| [Locations](user-guide/locations.md) | Nested locations: creating, moving, renaming and deleting them, and what a full path means |
+| [Locations](user-guide/locations.md) | Nested locations: creating, moving, renaming and deleting them, the page of each one, printing QR labels, and what a full path means |
 | [Finding a copy](user-guide/finding-a-copy.md) | Find this copy: one copy's recorded location, its parents and its neighbours in Arrange order |
 | [Shelf Fill](user-guide/shelf-fill.md) | Rapid placement: keep a shelf selected and scan items onto it one after another |
 | [Copy labels](user-guide/labels.md) | Barcodes for individual copies: assigning codes, printing Avery label sheets, what each Scan mode does with one |

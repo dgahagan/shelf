@@ -1042,6 +1042,12 @@ This backup was made by a newer version of Shelf (database version X; this versi
 Your current data stays as it is, and everyone stays signed in. Update Shelf,
 then restore the backup again. This check is also new in 0.128.3.
 
+**Scan your location labels after you restore an older backup.** A restore
+brings back the number each location had in that backup. Locations made since
+then are gone, and a new location can get one of their numbers. A printed label
+for a lost location can then open another place. See
+[Locations → What a label does when things change](user-guide/locations.md#what-a-label-does-when-things-change).
+
 ### 3. Portable archive
 
 Settings → Data → **Portable archive** exports the library you are looking at
@@ -1064,7 +1070,13 @@ another library reads as expired. Every export and every upload has its own
 temp file, so two owners can export and import at the same time without
 seeing each other's archive.
 **An archive carries the location tree**, with each location's own name, its
-parent and its order, so nested locations arrive nested. **It carries the
+parent and its order, so nested locations arrive nested. **It does not carry
+the numbers of the locations.** A printed
+[location label](user-guide/locations.md#print-a-label-for-a-location) opens a
+location by its number, and every location an import creates gets a new one. A
+label you printed before the move can open another place or none, so print the
+labels again. To keep them working, move `data/` or a database backup instead,
+and keep the address of Shelf the same. **It carries the
 custom game platforms its games use**, and no other platforms. Importing adds
 a platform the receiving server lacks only when a server admin runs the
 import; for anyone else the games on that platform are skipped, and the
@@ -1141,6 +1153,7 @@ backup tool), plus a portable archive before any big change.
 1. Stop the container.
 2. Restore `data/` from the backup taken before the upgrade.
 3. Start the previous image tag (`image: dangahagan/shelf:0.12.0`).
+4. If you have added locations since that backup, scan your printed location labels again.
 
 Do not skip step 2. If the upgrade migrated the database, an older image from
 0.128.3 or later refuses to start on it. An image from before 0.128.3 does not

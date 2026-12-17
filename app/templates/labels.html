@@ -58,5 +58,20 @@
             </button>
         </form>
     </div>
+
+    <!-- Location labels -->
+    <div class="text-sm text-shelf-muted" data-testid="labels-locations">
+        <p>{{ _('Labels for locations are separate. Their QR code opens the page of the location, and they need no barcode.') }}</p>
+        {% if locations %}
+        <details class="mt-2">
+            <summary class="cursor-pointer text-shelf-accent2">{{ _('Print a label for a location') }}</summary>
+            <ul class="mt-2 space-y-1">
+                {% for loc in locations %}
+                <li class="wrap-anywhere"><a href="{{ base_path }}/location/{{ loc.id }}/labels" class="text-shelf-accent2 hover:underline">{{ loc.name }}</a></li>
+                {% endfor %}
+            </ul>
+        </details>
+        {% endif %}
+    </div>
 </div>
 {% endblock %}

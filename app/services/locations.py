@@ -34,6 +34,9 @@ UNDER_CTE = (
     ")"
 )
 
+#: How many places `ancestors` walks before it gives up.
+MAX_ANCESTORS = 32
+
 
 class LocationError(ValueError):
     """Base class for location-tree validation failures."""
@@ -58,6 +61,11 @@ class LocationHasChildren(LocationError):
 def _node_label(row) -> str:
     """Return a migrated node label, falling back for legacy/raw inserts."""
     return row["label"] or row["name"]
+
+
+def _sibling_key(row) -> tuple:
+    """The set order of the places inside one parent."""
+    return (row["sort_order"], _node_label(row).casefold(), row["id"])
 
 
 def _row(db, location_id: int):
@@ -238,6 +246,82 @@ def delete_location(db, location_id: int) -> None:
     )
 
 
+def ancestors(db, location_id: int | None) -> tuple[list[dict], bool]:
+    """(nodes from the top down to the location itself, whether that is all).
+
+    Never repairs the tree. The second value is False when the walk met a
+    cycle, a missing parent or `MAX_ANCESTORS`; the nodes are then the ones
+    nearest the location. An id that names no live location gives no nodes.
+    """
+    nodes: list[dict] = []
+    seen: set[int] = set()
+    complete = True
+    while location_id is not None:
+        if location_id in seen or len(nodes) >= MAX_ANCESTORS:
+            complete = False
+            break
+        seen.add(location_id)
+        node = db.execute(
+            "SELECT id, name, label, parent_id FROM locations_live WHERE id = ?",
+            (location_id,),
+        ).fetchone()
+        if node is None:
+            complete = False
+            break
+        nodes.append(dict(node))
+        location_id = node["parent_id"]
+    return nodes[::-1], complete
+
+
+def children(db, location_id: int) -> list[dict]:
+    """The places directly inside one location, in their set order.
+
+    Read by `parent_id`, so it also answers for a place in a parent cycle,
+    which `location_tree` never reaches. A place that is its own parent does
+    not list itself.
+    """
+    rows = db.execute(
+        "SELECT id, name, label, parent_id, sort_order FROM locations_live "
+        "WHERE parent_id = ? AND id <> ?",
+        (location_id, location_id),
+    ).fetchall()
+    return [{**dict(row), "label": _node_label(row)} for row in sorted(rows, key=_sibling_key)]
+
+
+def subtree(db, location_id: int) -> list[dict]:
+    """The location, then every place below it: each parent before its children,
+    and children in their set order. An id that names no live location gives [].
+
+    Walks with its own stack and a visited set, so a deep chain cannot reach
+    Python's recursion limit and a parent cycle ends, each place listed once.
+    """
+    rows = {row["id"]: row for row in db.execute(
+        "SELECT id, name, label, parent_id, sort_order FROM locations_live"
+    ).fetchall()}
+    if location_id not in rows:
+        return []
+    by_parent: dict[int | None, list] = {}
+    for row in rows.values():
+        by_parent.setdefault(row["parent_id"], []).append(row)
+    out: list[dict] = []
+    seen: set[int] = set()
+    stack = [rows[location_id]]
+    while stack:
+        row = stack.pop()
+        if row["id"] in seen:
+            continue
+        seen.add(row["id"])
+        out.append({**dict(row), "label": _node_label(row)})
+        stack.extend(sorted(by_parent.get(row["id"], []), key=_sibling_key, reverse=True))
+    return out
+
+
+def seed_location(locations, value: str) -> str:
+    """The `?location=` text of a page address when it is the id of one of
+    `locations`, else "". Compared as text, so any value gives a page."""
+    return value if any(str(row["id"]) == value for row in locations) else ""
+
+
 def location_tree(db):
     """Return all nodes in stable depth-first order with a computed depth."""
     rows = db.execute(
@@ -247,7 +331,7 @@ def location_tree(db):
     for row in rows:
         by_parent.setdefault(row["parent_id"], []).append(row)
     for children in by_parent.values():
-        children.sort(key=lambda r: (r["sort_order"], _node_label(r).casefold(), r["id"]))
+        children.sort(key=_sibling_key)
 
     out: list[dict] = []
 

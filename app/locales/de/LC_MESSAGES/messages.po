@@ -672,8 +672,8 @@ msgstr "Zeitschriften"
 msgid "Magazines and other periodicals, grouped by publication."
 msgstr "Zeitschriften und andere Periodika, nach Titel gruppiert."
 
-#: app/features.py:285 app/nav.py:60 app/templates/shelf_fill.html:2
-#: app/templates/shelf_fill.html:9
+#: app/features.py:285 app/nav.py:60 app/templates/location.html:32
+#: app/templates/shelf_fill.html:2 app/templates/shelf_fill.html:9
 msgid "Shelf Fill"
 msgstr "Regal füllen"
 
@@ -786,7 +786,7 @@ msgstr "%(profile)s trotzdem anwenden?"
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s ist in diesem Shelf ausgeschaltet."
 
-#: app/main.py:1327 app/routers/cover_review.py:277
+#: app/main.py:1329 app/routers/cover_review.py:277
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/items.py:901
 #: app/routers/items.py:1267 app/routers/items.py:1389
@@ -813,6 +813,7 @@ msgstr "Werkzeuge"
 
 #: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:481
 #: app/templates/fragments/up_next_list.html:64 app/templates/home.html:105
+#: app/templates/location.html:29
 msgid "Browse"
 msgstr "Sammlung"
 
@@ -844,7 +845,7 @@ msgstr "Laden"
 msgid "Discover"
 msgstr "Entdecken"
 
-#: app/nav.py:66 app/templates/fragments/settings/library.html:335
+#: app/nav.py:66 app/templates/fragments/settings/library.html:366
 #: app/templates/trash.html:2 app/templates/trash.html:6
 msgid "Trash"
 msgstr "Papierkorb"
@@ -964,20 +965,20 @@ msgstr ""
 #: app/routers/romm.py:51 app/routers/romm.py:53 app/routers/romm.py:72
 #: app/routers/romm.py:74 app/routers/romm.py:98 app/routers/settings.py:145
 #: app/routers/settings.py:147 app/routers/settings.py:151
-#: app/routers/settings.py:500 app/routers/settings.py:502
-#: app/routers/settings.py:510
+#: app/routers/settings.py:519 app/routers/settings.py:521
+#: app/routers/settings.py:529
 msgid "Invalid request"
 msgstr "Ungültige Anfrage"
 
-#: app/routers/account.py:227 app/routers/settings.py:519
+#: app/routers/account.py:227 app/routers/settings.py:538
 msgid "No URL provided"
 msgstr "Keine URL angegeben"
 
-#: app/routers/account.py:235 app/routers/settings.py:524
+#: app/routers/account.py:235 app/routers/settings.py:543
 msgid "Test notification sent"
 msgstr "Testbenachrichtigung gesendet"
 
-#: app/routers/account.py:236 app/routers/settings.py:524
+#: app/routers/account.py:236 app/routers/settings.py:543
 msgid "Send failed — check the URL and server logs"
 msgstr "Senden fehlgeschlagen – prüfe die URL und die Server-Protokolle"
 
@@ -1005,7 +1006,7 @@ msgid "Invalid import mode"
 msgstr ""
 
 #: app/routers/archive.py:107 app/routers/archive.py:147
-#: app/routers/items_csv.py:122 app/routers/settings.py:589
+#: app/routers/items_csv.py:122 app/routers/settings.py:608
 msgid "No file uploaded"
 msgstr ""
 
@@ -1023,111 +1024,111 @@ msgstr ""
 msgid "Too many attempts — try again in %(n)s s"
 msgstr "Zu viele Versuche – in %(n)s s erneut versuchen"
 
-#: app/routers/auth_routes.py:129 app/routers/auth_routes.py:133
+#: app/routers/auth_routes.py:130 app/routers/auth_routes.py:134
 msgid "Invalid username or password"
 msgstr "Benutzername oder Passwort ist falsch"
 
-#: app/routers/auth_routes.py:220 app/routers/auth_routes.py:306
-#: app/routers/auth_routes.py:395 app/templates/join.html:63
+#: app/routers/auth_routes.py:221 app/routers/auth_routes.py:307
+#: app/routers/auth_routes.py:396 app/templates/join.html:63
 msgid "Password must be at least 8 characters"
 msgstr "Das Passwort muss mindestens 8 Zeichen haben"
 
-#: app/routers/auth_routes.py:223 app/templates/account.html:89
+#: app/routers/auth_routes.py:224 app/templates/account.html:89
 #: app/templates/join.html:64 app/templates/join.html:101
 #: app/templates/setup.html:55
 msgid "Passwords do not match"
 msgstr "Die Passwörter stimmen nicht überein"
 
-#: app/routers/auth_routes.py:226 app/routers/auth_routes.py:308
+#: app/routers/auth_routes.py:227 app/routers/auth_routes.py:309
 #: app/templates/join.html:62
 msgid "Username must be at least 2 characters"
 msgstr "Der Benutzername muss mindestens 2 Zeichen haben"
 
-#: app/routers/auth_routes.py:229
+#: app/routers/auth_routes.py:230
 msgid "Choose how much of Shelf to start with"
 msgstr "Wähle, mit welchem Umfang du Shelf startest"
 
-#: app/routers/auth_routes.py:232 app/routers/libraries.py:101
+#: app/routers/auth_routes.py:233 app/routers/libraries.py:101
 #, python-format
 msgid "A library name is 1 to %(max)s characters."
 msgstr ""
 
-#: app/routers/auth_routes.py:304
+#: app/routers/auth_routes.py:305
 msgid "Invalid role"
 msgstr ""
 
-#: app/routers/auth_routes.py:319
+#: app/routers/auth_routes.py:320
 msgid "Library not found"
 msgstr ""
 
-#: app/routers/auth_routes.py:336 app/templates/join.html:65
+#: app/routers/auth_routes.py:337 app/templates/join.html:65
 msgid "Username already exists"
 msgstr ""
 
-#: app/routers/auth_routes.py:339
+#: app/routers/auth_routes.py:340
 #, python-format
 msgid "User '%(name)s' created"
 msgstr ""
 
-#: app/routers/auth_routes.py:357 app/routers/auth_routes.py:401
-#: app/routers/auth_routes.py:509
+#: app/routers/auth_routes.py:358 app/routers/auth_routes.py:402
+#: app/routers/auth_routes.py:510
 msgid "User not found"
 msgstr ""
 
-#: app/routers/auth_routes.py:359
+#: app/routers/auth_routes.py:360
 msgid "Cannot demote the last admin"
 msgstr ""
 
-#: app/routers/auth_routes.py:370
+#: app/routers/auth_routes.py:371
 msgid "No change"
 msgstr ""
 
-#: app/routers/auth_routes.py:374 app/routers/auth_routes.py:381
+#: app/routers/auth_routes.py:375 app/routers/auth_routes.py:382
 msgid "Updated — user's sessions have been invalidated"
 msgstr ""
 
-#: app/routers/auth_routes.py:408
+#: app/routers/auth_routes.py:409
 msgid "Password updated — user's sessions have been invalidated"
 msgstr ""
 
-#: app/routers/auth_routes.py:421
+#: app/routers/auth_routes.py:422
 msgid "New password must be at least 8 characters"
 msgstr "Das neue Passwort muss mindestens 8 Zeichen haben"
 
-#: app/routers/auth_routes.py:427 app/routers/auth_routes.py:442
+#: app/routers/auth_routes.py:428 app/routers/auth_routes.py:443
 msgid "Current password is incorrect"
 msgstr "Das aktuelle Passwort ist falsch"
 
-#: app/routers/auth_routes.py:448
+#: app/routers/auth_routes.py:449
 msgid "Password changed"
 msgstr "Passwort geändert"
 
-#: app/routers/auth_routes.py:463
+#: app/routers/auth_routes.py:464
 msgid "Display name cannot be empty"
 msgstr "Der Anzeigename darf nicht leer sein"
 
-#: app/routers/auth_routes.py:474
+#: app/routers/auth_routes.py:475
 msgid "Display name updated"
 msgstr "Anzeigename gespeichert"
 
-#: app/routers/auth_routes.py:487
+#: app/routers/auth_routes.py:488
 msgid "Unknown language"
 msgstr "Unbekannte Sprache"
 
-#: app/routers/auth_routes.py:500
+#: app/routers/auth_routes.py:501
 msgid "Cannot delete your own account"
 msgstr ""
 
-#: app/routers/auth_routes.py:511
+#: app/routers/auth_routes.py:512
 msgid "Cannot delete the last admin"
 msgstr ""
 
-#: app/routers/auth_routes.py:514
+#: app/routers/auth_routes.py:515
 #, python-format
 msgid "Cannot delete the last owner of the library “%(name)s”"
 msgstr ""
 
-#: app/routers/auth_routes.py:517
+#: app/routers/auth_routes.py:518
 msgid "User deleted"
 msgstr ""
 
@@ -1722,11 +1723,11 @@ msgstr ""
 msgid "Komga sync failed — check server logs"
 msgstr ""
 
-#: app/routers/labels.py:46
+#: app/routers/labels.py:37
 msgid "Unknown scope"
 msgstr ""
 
-#: app/routers/labels.py:98
+#: app/routers/labels.py:89
 msgid "Choose a location"
 msgstr ""
 
@@ -1778,7 +1779,8 @@ msgid "Invalid copy order"
 msgstr "Ungültige Reihenfolge der Exemplare"
 
 #: app/routers/location_order.py:84 app/routers/location_order.py:107
-#: app/services/item_copies.py:309 app/services/locations.py:69
+#: app/routers/location_page.py:23 app/services/item_copies.py:309
+#: app/services/locations.py:77
 msgid "Location not found"
 msgstr "Ort nicht gefunden"
 
@@ -1871,67 +1873,67 @@ msgstr ""
 msgid "Author no longer exists"
 msgstr ""
 
-#: app/routers/pages.py:581
+#: app/routers/pages.py:587
 msgctxt "month abbreviation"
 msgid "Jan"
 msgstr ""
 
-#: app/routers/pages.py:582
+#: app/routers/pages.py:588
 msgctxt "month abbreviation"
 msgid "Feb"
 msgstr ""
 
-#: app/routers/pages.py:583
+#: app/routers/pages.py:589
 msgctxt "month abbreviation"
 msgid "Mar"
 msgstr ""
 
-#: app/routers/pages.py:584
+#: app/routers/pages.py:590
 msgctxt "month abbreviation"
 msgid "Apr"
 msgstr ""
 
-#: app/routers/pages.py:585
+#: app/routers/pages.py:591
 msgctxt "month abbreviation"
 msgid "May"
 msgstr ""
 
-#: app/routers/pages.py:586
+#: app/routers/pages.py:592
 msgctxt "month abbreviation"
 msgid "Jun"
 msgstr ""
 
-#: app/routers/pages.py:587
+#: app/routers/pages.py:593
 msgctxt "month abbreviation"
 msgid "Jul"
 msgstr ""
 
-#: app/routers/pages.py:588
+#: app/routers/pages.py:594
 msgctxt "month abbreviation"
 msgid "Aug"
 msgstr ""
 
-#: app/routers/pages.py:589
+#: app/routers/pages.py:595
 msgctxt "month abbreviation"
 msgid "Sep"
 msgstr ""
 
-#: app/routers/pages.py:590
+#: app/routers/pages.py:596
 msgctxt "month abbreviation"
 msgid "Oct"
 msgstr ""
 
-#: app/routers/pages.py:591
+#: app/routers/pages.py:597
 msgctxt "month abbreviation"
 msgid "Nov"
 msgstr ""
 
-#: app/routers/pages.py:592
+#: app/routers/pages.py:598
 msgctxt "month abbreviation"
 msgid "Dec"
 msgstr ""
 
-#: app/routers/pages.py:727
+#: app/routers/pages.py:733
 msgid "No books finished in the last 12 months"
 msgstr ""
 
@@ -2177,50 +2179,50 @@ msgstr ""
 msgid "Series per day must be a whole number from 1 to %(max)s"
 msgstr "Reihen pro Tag müssen eine ganze Zahl von 1 bis %(max)s sein"
 
-#: app/routers/settings.py:593
+#: app/routers/settings.py:612
 msgid "File too large (max 500 MB)"
 msgstr ""
 
-#: app/routers/settings.py:599
+#: app/routers/settings.py:618
 msgid "This backup is encrypted — enter its passphrase"
 msgstr ""
 
-#: app/routers/settings.py:627
+#: app/routers/settings.py:646
 msgid "Database contains triggers — not allowed"
 msgstr ""
 
-#: app/routers/settings.py:636
+#: app/routers/settings.py:655
 msgid "Database contains views — not allowed"
 msgstr ""
 
-#: app/routers/settings.py:646
+#: app/routers/settings.py:665
 msgid "Database contains virtual tables — not allowed"
 msgstr ""
 
-#: app/routers/settings.py:653
+#: app/routers/settings.py:672
 msgid "Database has attached databases — not allowed"
 msgstr ""
 
-#: app/routers/settings.py:668
+#: app/routers/settings.py:687
 #, python-format
 msgid "Not a valid Shelf database (missing tables: %(tables)s)"
 msgstr ""
 
-#: app/routers/settings.py:683
+#: app/routers/settings.py:702
 #, python-format
 msgid "Incompatible schema: '%(table)s' table is missing columns: %(columns)s"
 msgstr ""
 
-#: app/routers/settings.py:696
+#: app/routers/settings.py:715
 #, python-format
 msgid "This backup was made by a newer version of Shelf (database version %(found)s; this version supports up to %(supported)s). Update Shelf, then restore it."
 msgstr ""
 
-#: app/routers/settings.py:704
+#: app/routers/settings.py:723
 msgid "Invalid database file — must be a valid Shelf SQLite database"
 msgstr ""
 
-#: app/routers/settings.py:758
+#: app/routers/settings.py:777
 msgid "Database restored. All sessions invalidated. Restart the container to apply."
 msgstr ""
 
@@ -2265,15 +2267,15 @@ msgstr "Der Regal-Ort existiert nicht mehr"
 msgid "Item no longer exists"
 msgstr "Der Eintrag existiert nicht mehr"
 
-#: app/routers/shelf_fill.py:289
+#: app/routers/shelf_fill.py:291
 msgid "Enter or scan a barcode"
 msgstr "Barcode eingeben oder scannen"
 
-#: app/routers/shelf_fill.py:441
+#: app/routers/shelf_fill.py:443
 msgid "Shelf could not save its place on the shelf."
 msgstr ""
 
-#: app/routers/shelf_fill.py:496
+#: app/routers/shelf_fill.py:498
 msgid "Scan the disc's barcode again"
 msgstr ""
 
@@ -3427,6 +3429,10 @@ msgstr ""
 msgid "The saved API key is only used with the saved address. Enter the API key to test a different one."
 msgstr ""
 
+#: app/services/location_labels.py:48
+msgid "Address too long to print as a code"
+msgstr ""
+
 #: app/services/location_order.py:84
 msgid "Copy order must contain every copy in this location exactly once"
 msgstr ""
@@ -3435,25 +3441,25 @@ msgstr ""
 msgid "Unknown sort order"
 msgstr ""
 
-#: app/services/locations.py:102
+#: app/services/locations.py:110
 msgid "A location cannot be its own parent"
 msgstr ""
 
-#: app/services/locations.py:113
+#: app/services/locations.py:121
 msgid "A location cannot be moved inside itself"
 msgstr ""
 
-#: app/services/locations.py:121 app/services/locations.py:162
-#: app/services/locations.py:194
+#: app/services/locations.py:129 app/services/locations.py:170
+#: app/services/locations.py:202
 msgid "Location name cannot be blank"
 msgstr ""
 
-#: app/services/locations.py:125 app/services/locations.py:135
-#: app/services/locations.py:200 app/services/locations.py:210
+#: app/services/locations.py:133 app/services/locations.py:143
+#: app/services/locations.py:208 app/services/locations.py:218
 msgid "A location with that name already exists here"
 msgstr ""
 
-#: app/services/locations.py:219
+#: app/services/locations.py:227
 msgid "Move or remove child locations first"
 msgstr ""
 
@@ -3981,7 +3987,8 @@ msgstr ""
 #: app/templates/fragments/settings/komga.html:33
 #: app/templates/fragments/settings/library.html:55
 #: app/templates/fragments/settings/library.html:327
-#: app/templates/fragments/settings/library.html:346
+#: app/templates/fragments/settings/library.html:359
+#: app/templates/fragments/settings/library.html:377
 #: app/templates/fragments/settings/price_alerts.html:36
 #: app/templates/fragments/settings/release_radar.html:28
 #: app/templates/fragments/settings/romm.html:32 app/templates/home.html:206
@@ -4807,7 +4814,7 @@ msgstr ""
 msgid "missing since %(date)s"
 msgstr "fehlt seit %(date)s"
 
-#: app/templates/copy_locator.html:15
+#: app/templates/copy_locator.html:15 app/templates/location.html:18
 msgid "The location hierarchy is incomplete, cyclic or too deep to display in full."
 msgstr ""
 
@@ -4822,7 +4829,7 @@ msgstr ""
 #: app/templates/copy_locator.html:24
 #: app/templates/fragments/settings/library.html:129
 #: app/templates/fragments/shelf_fill_summary.html:20
-#: app/templates/home.html:218
+#: app/templates/home.html:218 app/templates/location.html:30
 msgid "Arrange"
 msgstr "Ordnen"
 
@@ -6061,15 +6068,51 @@ msgstr ""
 msgid "Quote"
 msgstr ""
 
-#: app/templates/journal.html:61 app/templates/labels_sheet.html:45
+#: app/templates/journal.html:61 app/templates/label_sheet_base.html:45
 #: app/templates/logs.html:108 app/templates/share.html:13
 msgid "Previous"
 msgstr "Zurück"
 
-#: app/templates/journal.html:62 app/templates/labels_sheet.html:46
+#: app/templates/journal.html:62 app/templates/label_sheet_base.html:46
 #: app/templates/logs.html:114 app/templates/share.html:15
 msgid "Next"
 msgstr "Weiter"
+
+#: app/templates/label_sheet_base.html:39
+#: app/templates/label_sheet_base.html:58 app/templates/labels.html:40
+#: app/templates/labels_sheet.html:2
+msgid "Label sheet"
+msgstr "Etikettenbogen"
+
+#: app/templates/label_sheet_base.html:41
+#, python-format
+msgid "Labels %(first)s&ndash;%(last)s"
+msgstr "Etiketten %(first)s&ndash;%(last)s"
+
+#: app/templates/label_sheet_base.html:47
+msgid "Print"
+msgstr "Drucken"
+
+#: app/templates/label_sheet_base.html:67 app/templates/labels.html:49
+msgid "Start at label"
+msgstr "Beginnen bei Etikett"
+
+#: app/templates/label_sheet_base.html:72
+msgid "Update sheet"
+msgstr ""
+
+#: app/templates/label_sheet_base.html:75
+msgid "Start at label only affects the first sheet of the run. This continuation starts on a fresh sheet."
+msgstr ""
+
+#: app/templates/label_sheet_base.html:78
+msgid "One page holds at most 300 labels. Print this one, then use Next for the rest."
+msgstr "Eine Seite fasst höchstens 300 Etiketten. Drucke diese und nimm dann Weiter für den Rest."
+
+#: app/templates/label_sheet_base.html:81
+#, python-format
+msgid "Print at 100%% scale, with no fit-to-page and no headers or footers."
+msgstr "Drucke mit 100%% Skalierung, ohne „An Seite anpassen“ und ohne Kopf- und Fußzeilen."
 
 #: app/templates/fragments/settings/library.html:311
 #: app/templates/labels.html:9
@@ -6100,15 +6143,6 @@ msgstr "Etiketten drucken"
 msgid "Prints copies that have a barcode. To print one item's labels, use \"Print labels for this item\" on its page."
 msgstr "Druckt Exemplare mit Barcode. Um die Etiketten eines einzelnen Eintrags zu drucken, nutze „Etiketten für diesen Eintrag drucken“ auf seiner Seite."
 
-#: app/templates/labels.html:40 app/templates/labels_sheet.html:2
-#: app/templates/labels_sheet.html:39 app/templates/labels_sheet.html:58
-msgid "Label sheet"
-msgstr "Etikettenbogen"
-
-#: app/templates/labels.html:49 app/templates/labels_sheet.html:67
-msgid "Start at label"
-msgstr "Beginnen bei Etikett"
-
 #: app/templates/labels.html:54
 #, python-format
 msgid "Start at a later position to use up a part-used sheet. Print at 100%% scale with no fit-to-page."
@@ -6118,45 +6152,27 @@ msgstr "Beginne an einer späteren Position, um einen angebrauchten Bogen aufzub
 msgid "Print sheet"
 msgstr "Bogen drucken"
 
-#: app/templates/labels_sheet.html:41
-#, python-format
-msgid "Labels %(first)s&ndash;%(last)s"
-msgstr "Etiketten %(first)s&ndash;%(last)s"
+#: app/templates/labels.html:64
+msgid "Labels for locations are separate. Their QR code opens the page of the location, and they need no barcode."
+msgstr ""
 
-#: app/templates/labels_sheet.html:47
-msgid "Print"
-msgstr "Drucken"
+#: app/templates/labels.html:67
+msgid "Print a label for a location"
+msgstr ""
 
-#: app/templates/labels_sheet.html:48
+#: app/templates/labels_sheet.html:3
 msgid "Back to Labels"
 msgstr "Zurück zu den Etiketten"
 
-#: app/templates/labels_sheet.html:72
-msgid "Update sheet"
-msgstr ""
-
-#: app/templates/labels_sheet.html:75
-msgid "Start at label only affects the first sheet of the run. This continuation starts on a fresh sheet."
-msgstr ""
-
-#: app/templates/labels_sheet.html:78
-msgid "One page holds at most 300 labels. Print this one, then use Next for the rest."
-msgstr "Eine Seite fasst höchstens 300 Etiketten. Drucke diese und nimm dann Weiter für den Rest."
-
-#: app/templates/labels_sheet.html:80
-#, python-format
-msgid "Print at 100%% scale, with no fit-to-page and no headers or footers."
-msgstr "Drucke mit 100%% Skalierung, ohne „An Seite anpassen“ und ohne Kopf- und Fußzeilen."
+#: app/templates/labels_sheet.html:4 app/templates/location_labels.html:29
+msgid "No labels match this selection."
+msgstr "Keine Etiketten passen zu dieser Auswahl."
 
 #: app/templates/fragments/shelf_fill_result.html:12
-#: app/templates/labels_sheet.html:91
+#: app/templates/labels_sheet.html:8
 #, python-format
 msgid "copy %(n)s"
 msgstr "Exemplar %(n)s"
-
-#: app/templates/labels_sheet.html:99
-msgid "No labels match this selection."
-msgstr "Keine Etiketten passen zu dieser Auswahl."
 
 #: app/templates/fragments/account_menu.html:54
 #: app/templates/fragments/settings/komga.html:42
@@ -6182,6 +6198,108 @@ msgstr ""
 msgid "Leave"
 msgstr "Verlassen"
 
+#. the two parts are whole counts, as in "12 items, 14 copies".
+#: app/templates/location.html:6
+#, python-format
+msgid "%(items)s, %(copies)s"
+msgstr ""
+
+#: app/templates/fragments/copies_here.html:9 app/templates/location.html:6
+#: app/templates/location.html:49 app/templates/valuation_report.html:72
+#, python-format
+msgid "%(num)s item"
+msgid_plural "%(num)s items"
+msgstr[0] "%(num)s Eintrag"
+msgstr[1] "%(num)s Einträge"
+
+#: app/templates/fragments/copies_here.html:9 app/templates/location.html:6
+#, python-format
+msgid "%(num)s copy"
+msgid_plural "%(num)s copies"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/templates/location.html:13
+msgid "Path to this location"
+msgstr ""
+
+#: app/templates/location.html:22
+msgid "Here:"
+msgstr ""
+
+#: app/templates/location.html:24
+msgid "Here and below:"
+msgstr ""
+
+#: app/templates/location.html:33
+msgid "Audit"
+msgstr ""
+
+#: app/templates/location.html:34
+msgid "Print label"
+msgstr ""
+
+#: app/templates/location.html:35
+msgid "Print labels for everything below"
+msgstr ""
+
+#: app/templates/location.html:38
+msgid "Edit in Settings"
+msgstr ""
+
+#: app/templates/location.html:44 app/templates/location_order.html:15
+msgid "Inside this location"
+msgstr "In diesem Ort"
+
+#: app/templates/location_labels.html:2
+msgid "Location labels"
+msgstr ""
+
+#: app/templates/location_labels.html:18
+msgid "Back to the location"
+msgstr ""
+
+#: app/templates/location_labels.html:21
+#, python-format
+msgid "%(labels)s, %(n)s on this page"
+msgstr ""
+
+#: app/templates/location_labels.html:21
+#, python-format
+msgid "%(num)s label in all"
+msgid_plural "%(num)s labels in all"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/templates/location_labels.html:23
+msgid "The codes open this address:"
+msgstr ""
+
+#: app/templates/location_labels.html:24
+msgid "Check that it is right before you print. A printed label cannot be changed."
+msgstr ""
+
+#: app/templates/location_labels.html:25
+msgid "This address works only on the computer Shelf runs on. Other devices cannot open it."
+msgstr ""
+
+#: app/templates/location_labels.html:29
+msgid "Labels cannot be printed yet: Shelf does not know the address other devices use to open it. Save it in"
+msgstr ""
+
+#: app/templates/location_labels.html:29
+msgid "Settings → Library → Public address"
+msgstr ""
+
+#: app/templates/location_labels.html:29
+msgid "Labels cannot be printed yet: Shelf does not know the address other devices use to open it. Ask a server admin to save the public address in Settings."
+msgstr ""
+
+#: app/templates/location_labels.html:31
+#, python-format
+msgid "QR code for %(name)s"
+msgstr ""
+
 #: app/templates/location_order.html:2
 #, python-format
 msgid "Arrange %(place)s"
@@ -6197,10 +6315,6 @@ msgid "%(num)s physical copy stored directly here."
 msgid_plural "%(num)s physical copies stored directly here."
 msgstr[0] "%(num)s physisches Exemplar steht direkt hier."
 msgstr[1] "%(num)s physische Exemplare stehen direkt hier."
-
-#: app/templates/location_order.html:15
-msgid "Inside this location"
-msgstr "In diesem Ort"
 
 #: app/templates/location_order.html:27
 msgid "Auto order:"
@@ -7101,14 +7215,6 @@ msgstr "Geschätzte Gesamtsumme"
 msgid "Values are publisher list prices — appropriate for insurance replacement cost claims. Unpriced items are listed for inventory completeness."
 msgstr "Die Werte sind Listenpreise der Verlage – passend für den Wiederbeschaffungswert gegenüber einer Versicherung. Einträge ohne Preis stehen der Vollständigkeit halber mit in der Liste."
 
-#: app/templates/fragments/copies_here.html:9
-#: app/templates/valuation_report.html:72
-#, python-format
-msgid "%(num)s item"
-msgid_plural "%(num)s items"
-msgstr[0] "%(num)s Eintrag"
-msgstr[1] "%(num)s Einträge"
-
 #: app/templates/valuation_report.html:81
 msgid "ISBN / UPC"
 msgstr "ISBN / EAN"
@@ -7319,13 +7425,6 @@ msgstr ""
 #, python-format
 msgid "%(items)s, %(copies)s here"
 msgstr ""
-
-#: app/templates/fragments/copies_here.html:9
-#, python-format
-msgid "%(num)s copy"
-msgid_plural "%(num)s copies"
-msgstr[0] ""
-msgstr[1] ""
 
 #: app/templates/fragments/cover_review_item.html:18
 msgid "That's the end of this pass"
@@ -10533,14 +10632,50 @@ msgid "Code prefix"
 msgstr "Code-Präfix"
 
 #: app/templates/fragments/settings/library.html:336
+msgid "Public address"
+msgstr ""
+
+#: app/templates/fragments/settings/library.html:337
+msgid "The address other devices use to open Shelf. The codes on printed location labels open it, so labels cannot be printed until it is set. Changing it does not change labels already printed."
+msgstr ""
+
+#: app/templates/fragments/settings/library.html:341
+msgid "The address was not saved. It can be at most 100 characters long."
+msgstr ""
+
+#: app/templates/fragments/settings/library.html:342
+msgid "The address was not saved. It must start with http:// or https://."
+msgstr ""
+
+#: app/templates/fragments/settings/library.html:343
+msgid "The address was not saved. Enter only http or https, the host and an optional port, with nothing after them and no user name or password."
+msgstr ""
+
+#: app/templates/fragments/settings/library.html:344
+msgid "The address was not saved. Check the host name and the port."
+msgstr ""
+
+#: app/templates/fragments/settings/library.html:349
+msgid "Address (blank turns location labels off)"
+msgstr ""
+
+#: app/templates/fragments/settings/library.html:355
+msgid "This is the address your browser is using. Save it if other devices can use it too."
+msgstr ""
+
+#: app/templates/fragments/settings/library.html:356
+msgid "Enter http or https, the host and an optional port. If Shelf runs under a sub-path, Shelf adds the sub-path itself."
+msgstr ""
+
+#: app/templates/fragments/settings/library.html:367
 msgid "Deleted items and copies stay in Trash until someone restores them or an admin deletes them permanently. Nothing is deleted on a timer: past this window, an admin is prompted to empty them."
 msgstr "Gelöschte Einträge und Exemplare bleiben im Papierkorb, bis jemand sie wiederherstellt oder eine Administratorin oder ein Administrator sie endgültig löscht. Nichts wird automatisch gelöscht: Nach diesem Zeitraum wird nur gefragt, ob sie gelöscht werden sollen."
 
-#: app/templates/fragments/settings/library.html:339
+#: app/templates/fragments/settings/library.html:370
 msgid "Prompt to empty Trash after (days — 0 never prompts)"
 msgstr "Nachfragen, den Papierkorb zu leeren, nach (Tagen – 0 fragt nie)"
 
-#: app/templates/fragments/settings/library.html:344
+#: app/templates/fragments/settings/library.html:375
 msgid "Browse the deleted items and copies themselves from the account menu → Library → Trash."
 msgstr "Die gelöschten Einträge und Exemplare selbst findest du im Kontomenü → Bibliothek → Papierkorb."
 

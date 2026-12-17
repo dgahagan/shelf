@@ -5,13 +5,13 @@ Open the menu under your username and choose **Settings**. Settings is for a lib
 Each person sees only the cards they can use (see [Users & roles](users-and-roles.md)):
 
 - An **owner** sees the cards that belong to the library they are looking at: locations, borrowers and tags; maintenance, import / export, public share links and the portable archive; and, while those features are on, Hardcover import / export and the valuation run controls.
-- A **server admin** sees the cards that belong to the whole server: display, navigation, game platforms, lending, buy links, copy labels, Trash retention, every integration's credentials, backups, **Users** and **Features**.
+- A **server admin** sees the cards that belong to the whole server: display, navigation, game platforms, lending, buy links, copy labels, the public address, Trash retention, every integration's credentials, backups, **Users** and **Features**.
 
 Most server admins are also an owner of the library they are looking at, and then they see both sets. A section with no card for you is not shown.
 
 The Settings page is organised into five sections, listed in a sidebar on a wide screen and as a row of buttons above the content on a narrow one:
 
-- **Library** — collection display, lending, locations, **tags**, game platforms, navigation preferences, **buy links**, **Trash** retention and the **copy label** prefix.
+- **Library** — collection display, lending, locations, **tags**, game platforms, navigation preferences, **buy links**, **Trash** retention, the **copy label** prefix and the **public address**.
 - **Integrations** — Audiobookshelf, Hardcover (with its release radar), metadata providers, valuation, price alerts and vision services.
 - **Data** — CSV and portable-archive import/export, public share links, backups and maintenance tools.
 - **Users** — accounts, libraries, server admins, and every user's API tokens (server admins only).
@@ -38,6 +38,22 @@ Settings → Library → **Copy labels** sets the prefix generated copy codes us
 one to eight letters or digits, stored in capitals, `SHF` by default. Codes read
 `PREFIX-000001`. Changing the prefix does not renumber existing labels. The
 card shows only while Collector tools is on. See [Copy labels](labels.md).
+
+## Public address
+
+Settings → Library → **Public address** (server admins) is the address other
+devices use to open Shelf, such as `https://shelf.example:8443`. The QR codes on
+[location labels](locations.md#print-a-label-for-a-location) open it, and no
+location label prints until it is saved.
+
+Enter `http` or `https`, the host and an optional port, at most 100 characters.
+A path, a user name or a password is refused, and the saved address stays as it
+was. If Shelf runs under a sub-path, Shelf adds the sub-path itself. While
+nothing is saved, the field offers the address your browser is using. Save it
+only if other devices can use it too.
+
+A blank address turns location labels off. Changing the address does not change
+labels already printed. The card does not need Collector tools.
 
 ## Buy links
 

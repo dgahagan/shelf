@@ -11,3 +11,4 @@ bcrypt==4.3.0
 cryptography==50.0.0
 anthropic==0.116.0
 pymarc==5.4.0
+segno==1.6.6

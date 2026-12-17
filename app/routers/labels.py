@@ -23,6 +23,7 @@ from app.auth import require_role
 from app.database import get_db
 from app.features import require_feature
 from app.routers import item_copies as copies_router
+from app.routers import labels_common
 from app.services import code128, copy_labels, item_copies
 from app.services import locations as location_svc
 
@@ -31,20 +32,10 @@ router = APIRouter(prefix="/api/labels")
 item_router = APIRouter(prefix="/api")
 
 
-def _optional_int(raw: str, name: str, *, minimum: int = 0) -> int | None:
-    """Parse an optional integer query/form value; 400 on anything else."""
-    raw = (raw or "").strip()
-    if not raw:
-        return None
-    if not (raw.isascii() and raw.isdigit()) or int(raw) < minimum:
-        raise HTTPException(status_code=400, detail=f"{name} must be a whole number")
-    return int(raw)
-
-
 def _scope_args(scope: str, location_id: str) -> tuple[str, int | None]:
     if scope not in copy_labels.SCOPES:
         raise HTTPException(status_code=400, detail=i18n.gettext("Unknown scope"))
-    loc = _optional_int(location_id, "location_id", minimum=1)
+    loc = labels_common.optional_int(location_id, "location_id", minimum=1)
     return scope, loc
 
 
@@ -131,7 +122,7 @@ def _label_cell(code: str, title: str, copy_number: int, preset: copy_labels.Pre
                                  module_mm=preset.module_mm(n), with_text=False)
         else:
             note = "Code too long to print as a barcode"
-    return {"code": code, "title": short, "copy_number": copy_number, "svg": symbol, "note": note}
+    return {"key": code, "code": code, "title": short, "copy_number": copy_number, "svg": symbol, "note": note}
 
 
 @page_router.get("/labels/sheet")
@@ -148,15 +139,12 @@ async def labels_sheet(
     _=Depends(require_role("editor")),
     __=Depends(require_feature("collector")),
 ):
-    stock = copy_labels.PRESETS.get(preset) or copy_labels.PRESETS[copy_labels.DEFAULT_PRESET]
-    item = _optional_int(item_id, "item_id", minimum=1)
-    first = _optional_int(start, "start") or 1
-    skip = _optional_int(offset, "offset") or 0
-    first = min(max(first, 1), stock.per_sheet)
+    stock, first, skip = labels_common.resolve_layout(preset, start, offset)
+    item = labels_common.optional_int(item_id, "item_id", minimum=1)
     if scope:
         scope, loc = _scope_args(scope, location_id)
     else:
-        loc = _optional_int(location_id, "location_id", minimum=1)
+        loc = labels_common.optional_int(location_id, "location_id", minimum=1)
 
     # The active selector, carried unchanged into the Previous/Next links.
     if item is not None:
@@ -178,25 +166,15 @@ async def labels_sheet(
     has_next = len(rows) > copy_labels.SHEET_CAP
     rows = rows[:copy_labels.SHEET_CAP]
 
-    # The start position applies to the first sheet of the first chunk only:
-    # later chunks begin on a fresh sheet.
-    blanks = first - 1 if skip == 0 else 0
-    cells = [None] * blanks + [
+    cells = [
         _label_cell(r["copy_barcode"], r["title"], r["copy_number"], stock) for r in rows
     ]
-    sheets = [cells[i:i + stock.per_sheet] for i in range(0, len(cells), stock.per_sheet)] if rows else []
-
-    def _page_url(new_offset: int) -> str:
-        query = {**selector, "preset": stock.key, "start": first}
-        if new_offset:
-            query["offset"] = new_offset
-        return "/labels/sheet?" + urlencode(query)
-
+    laid = labels_common.lay_out(cells, stock=stock, first=first, skip=skip, has_next=has_next,
+                                 path="/labels/sheet", selector=selector)
     return request.app.state.templates.TemplateResponse(
         request, "labels_sheet.html",
-        {"stock": stock, "sheets": sheets, "count": len(rows), "offset": skip,
-         "prev_url": _page_url(max(skip - copy_labels.SHEET_CAP, 0)) if skip > 0 else None,
-         "next_url": _page_url(skip + copy_labels.SHEET_CAP) if has_next else None,
+        {"stock": stock, "count": len(rows), "offset": skip, **laid,
+         "form_action": "/labels/sheet",
          "presets": copy_labels.PRESETS.values(), "selector": selector, "start": first,
          "padding": copy_labels.LABEL_PADDING_MM},
     )

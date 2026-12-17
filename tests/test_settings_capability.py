@@ -25,7 +25,7 @@ LIBRARY_KEYS = {"locations", "share_links", "borrowers", "tags", "missing_covers
 LIBRARY_HEADINGS = ("Locations", "Tags", "Borrowers", "Maintenance", "Import / Export", "Sharing",
                     "Portable archive")
 INSTANCE_HEADINGS = ("Collection", "Navigation", "Game Platforms", "Lending", "Buy links",
-                     "Copy labels", "Audiobookshelf Sync", "Google Books", "Photo Intake (Vision)",
+                     "Copy labels", "Public address", "Audiobookshelf Sync", "Google Books", "Photo Intake (Vision)",
                      "Backup &amp; Restore", "Users", "API tokens", "Features")
 
 

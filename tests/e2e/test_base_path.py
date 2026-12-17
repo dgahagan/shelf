@@ -5,6 +5,8 @@ wrapper strips /ingress/test like Home Assistant ingress does, and records
 every request the browser makes outside the prefix and every in-prefix 404.
 The contract: after each walk, both lists are empty.
 """
+import sqlite3
+
 import httpx
 import pytest
 from playwright.sync_api import expect
@@ -13,6 +15,7 @@ from tests.e2e.conftest import (
     ADMIN_PASSWORD, ADMIN_USERNAME, _boot_server, _run_setup_wizard,
     assert_page_clean, assert_page_quiet, attach_page_guard, insert_item, insert_read,
 )
+from tests.e2e.test_location_labels import decode, set_address
 from tests.e2e.test_sign_out import (
     _cuttable, assert_device_cleared, cached, leave_more_on_the_device, open_store,
 )
@@ -184,7 +187,6 @@ def _seed_cover(data_dir, item):
     The app's own PNG icon, not one drawn here: Pillow is not a project
     dependency, and CI has none (the browser sniffs the bytes, not the name).
     """
-    import sqlite3
     from tests.e2e.conftest import APP_DIR
     image = (APP_DIR / "static" / "icons" / "icon-192.png").read_bytes()
     (data_dir / "covers").mkdir(exist_ok=True)
@@ -386,3 +388,89 @@ def test_wrapup_fonts_and_komga_action(server, browser):
     expect(pg.locator("canvas[data-font]")).to_have_attribute("data-font", "inter", timeout=10_000)
     assert_page_clean(pg)
     ctx.close()
+
+
+def test_location_page_links_and_sign_in_return_stay_under_the_prefix(server, browser):
+    conn = sqlite3.connect(str(server["data_dir"] / "shelf.db"))
+    try:
+        parent = conn.execute(
+            "INSERT INTO locations (name, label) VALUES ('Prefix Room', 'Prefix Room')").lastrowid
+        child = conn.execute(
+            "INSERT INTO locations (name, label, parent_id) VALUES ('Prefix Shelf', 'Prefix Shelf', ?)",
+            (parent,)).lastrowid
+        conn.commit()
+    finally:
+        conn.close()
+    try:
+        ctx = browser.new_context()
+        pg = _login(ctx, server)
+        page = f"{server['url']}/location/{parent}"
+        pg.goto(page)
+        expect(pg.get_by_test_id("location-title")).to_have_text("Prefix Room")
+        pg.get_by_test_id(f"location-child-{child}").click()
+        pg.wait_for_url(f"{server['url']}/location/{child}")
+        expect(pg.get_by_test_id("location-title")).to_have_text("Prefix Shelf")
+
+        pg.get_by_test_id("location-shelf-fill").click()
+        pg.wait_for_url(f"{server['url']}/shelf-fill")
+        expect(pg.locator("#shelf-fill-location")).to_have_value(str(child))
+        pg.goto(f"{server['url']}/location/{child}")
+        pg.get_by_test_id("location-audit").click()
+        pg.wait_for_url(f"{server['url']}/scan")
+        expect(pg.locator("#location")).to_have_value(str(child))
+        assert_page_clean(pg)
+        assert_page_quiet(pg)
+        ctx.close()
+
+        # Signed out: the sign-in ends on the location, inside the prefix.
+        anon = browser.new_context()
+        ap = attach_page_guard(anon.new_page())
+        ap.goto(page)
+        ap.wait_for_url(f"{server['url']}/login?next=location-{parent}")
+        ap.fill("input[name=username]", ADMIN_USERNAME)
+        ap.fill("input[name=password]", ADMIN_PASSWORD)
+        ap.click("button[type=submit]")
+        ap.wait_for_url(page, timeout=10_000)
+        expect(ap.get_by_test_id("location-title")).to_have_text("Prefix Room")
+        assert_page_clean(ap)
+        assert_page_quiet(ap)
+        anon.close()
+    finally:
+        conn = sqlite3.connect(str(server["data_dir"] / "shelf.db"))
+        try:
+            conn.execute("DELETE FROM locations WHERE id IN (?, ?)", (child, parent))
+            conn.commit()
+        finally:
+            conn.close()
+
+
+def test_a_location_label_holds_the_prefixed_address_and_it_opens_the_page(server, browser):
+    conn = sqlite3.connect(str(server["data_dir"] / "shelf.db"))
+    try:
+        room = conn.execute(
+            "INSERT INTO locations (name, label) VALUES ('Label Room', 'Label Room')").lastrowid
+        conn.commit()
+    finally:
+        conn.close()
+    set_address(server, server["origin"])
+    try:
+        ctx = browser.new_context(device_scale_factor=2)
+        pg = _login(ctx, server)
+        pg.goto(f"{server['url']}/location/{room}/labels")
+        code = pg.locator(f'[data-label="{room}"] [data-qr]')
+        expect(code).to_be_visible()
+        address = decode(pg, server["url"], code)
+        assert address == f"{server['origin']}{PREFIX}/location/{room}"
+        pg.goto(address)
+        expect(pg.get_by_test_id("location-title")).to_have_text("Label Room")
+        assert_page_clean(pg)
+        assert_page_quiet(pg)
+        ctx.close()
+    finally:
+        conn = sqlite3.connect(str(server["data_dir"] / "shelf.db"))
+        try:
+            conn.execute("DELETE FROM locations WHERE id = ?", (room,))
+            conn.execute("DELETE FROM settings WHERE key = 'public_address'")
+            conn.commit()
+        finally:
+            conn.close()

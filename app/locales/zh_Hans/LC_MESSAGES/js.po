@@ -23,7 +23,7 @@ msgstr ""
 msgid "Done"
 msgstr "完成"
 
-#: static/js/app.js:235 static/js/browse.js:758
+#: static/js/app.js:235 static/js/browse.js:760
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr ""
@@ -37,8 +37,8 @@ msgstr ""
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr ""
 
-#: static/js/app.js:305 static/js/app.js:601 static/js/scan.js:524
-#: static/js/shelf-fill.js:218
+#: static/js/app.js:305 static/js/app.js:601 static/js/scan.js:542
+#: static/js/shelf-fill.js:242
 msgid "Scan failed"
 msgstr "扫码失败"
 
@@ -55,53 +55,53 @@ msgstr "选择"
 msgid "Press ? for keyboard shortcuts"
 msgstr "按 ? 查看键盘快捷键"
 
-#: static/js/browse.js:638 static/js/browse.js:712
+#: static/js/browse.js:640 static/js/browse.js:714
 #, python-brace-format
 msgid "Updated {count} items"
 msgstr "已更新 {count} 个条目"
 
-#: static/js/browse.js:643 static/js/browse.js:647 static/js/browse.js:720
-#: static/js/browse.js:724
+#: static/js/browse.js:645 static/js/browse.js:649 static/js/browse.js:722
+#: static/js/browse.js:726
 msgid "Update failed"
 msgstr "更新失败"
 
-#: static/js/browse.js:684 static/js/browse.js:688
+#: static/js/browse.js:686 static/js/browse.js:690
 msgid "Tag update failed"
 msgstr "标签更新失败"
 
-#: static/js/browse.js:732
+#: static/js/browse.js:734
 #, python-brace-format
 msgid "Move {count} items to Trash?"
 msgstr "将 {count} 个条目移到回收站？"
 
-#: static/js/browse.js:749
+#: static/js/browse.js:751
 msgid "No reply from Shelf. One item may have moved; you can try again."
 msgstr ""
 
-#: static/js/browse.js:752
+#: static/js/browse.js:754
 msgid "You are signed out. Sign in and try again."
 msgstr ""
 
-#: static/js/browse.js:755
+#: static/js/browse.js:757
 msgid "Shelf did not allow it."
 msgstr ""
 
-#: static/js/browse.js:771
+#: static/js/browse.js:773
 #, python-brace-format
 msgid "Moved {count} items to Trash"
 msgstr "已将 {count} 个条目移到回收站"
 
-#: static/js/browse.js:781
+#: static/js/browse.js:783
 #, python-brace-format
 msgid "Confirmed moves to Trash: {count}. Still selected for retry: {rest}."
 msgstr ""
 
-#: static/js/browse.js:783
+#: static/js/browse.js:785
 #, python-brace-format
 msgid "Moved to Trash: {count}. Not moved and still selected: {rest}."
 msgstr ""
 
-#: static/js/browse.js:788
+#: static/js/browse.js:790
 msgid "No items were moved to Trash."
 msgstr ""
 
@@ -116,7 +116,7 @@ msgid "checked {date}"
 msgstr "检查于 {date}"
 
 #: static/js/components-item.js:96 static/js/components-item.js:100
-#: static/js/components-item.js:172 static/js/components-settings.js:1151
+#: static/js/components-item.js:172 static/js/components-settings.js:1164
 #: static/js/location-order.js:67
 msgid "Saving…"
 msgstr "正在保存…"
@@ -636,11 +636,11 @@ msgstr "复制"
 msgid "Revoke token {name}?"
 msgstr "撤销令牌 {name}？"
 
-#: static/js/components-settings.js:1172
+#: static/js/components-settings.js:1185
 msgid "Could not refresh feature settings"
 msgstr "无法刷新功能设置"
 
-#: static/js/components-settings.js:1188
+#: static/js/components-settings.js:1201
 msgid "Could not save feature settings"
 msgstr "无法保存功能设置"
 
@@ -675,7 +675,7 @@ msgid "No camera found. Use Choose photo instead."
 msgstr "未找到摄像头。请改用“选择照片”。"
 
 #: static/js/intake.js:187 static/js/item_edit.js:68 static/js/item_edit.js:155
-#: static/js/scan.js:402
+#: static/js/scan.js:420
 msgid "Camera access denied. Check browser permissions for this site."
 msgstr "摄像头访问被拒绝。请检查此网站的浏览器权限。"
 
@@ -704,7 +704,7 @@ msgstr "请将摄像头对准 978 或 979 开头的 ISBN 条码。"
 msgid "Starting camera…"
 msgstr "正在启动摄像头…"
 
-#: static/js/item_edit.js:66 static/js/item_edit.js:153 static/js/scan.js:400
+#: static/js/item_edit.js:66 static/js/item_edit.js:153 static/js/scan.js:418
 msgid "Camera requires HTTPS. Open Shelf through an HTTPS reverse proxy, or leave SHELF_TLS on."
 msgstr "摄像头需要 HTTPS。请通过 HTTPS 反向代理打开 Shelf，或保持 SHELF_TLS 开启。"
 
@@ -1036,39 +1036,39 @@ msgstr "扫码将条目标记为已读或已完成。"
 msgid "Could not load recent scans"
 msgstr "无法加载最近的扫码记录"
 
-#: static/js/scan.js:283 static/js/scan.js:432
+#: static/js/scan.js:301 static/js/scan.js:450
 msgid "Select a borrower first"
 msgstr "请先选择借阅人"
 
-#: static/js/scan.js:288 static/js/scan.js:436
+#: static/js/scan.js:306 static/js/scan.js:454
 msgid "Select a location first"
 msgstr "请先选择位置"
 
-#: static/js/scan.js:500
+#: static/js/scan.js:518
 msgid "Choose the matching game below"
 msgstr "请在下方选择匹配的游戏"
 
-#: static/js/scan.js:501
+#: static/js/scan.js:519
 msgid "Choose the matching release below"
 msgstr "请在下方选择匹配的发行版"
 
-#: static/js/scan.js:502
+#: static/js/scan.js:520
 msgid "Choose the matching title below"
 msgstr "请在下方选择匹配的作品"
 
-#: static/js/scan.js:503
+#: static/js/scan.js:521
 msgid "Choose the matching book below"
 msgstr "请在下方选择匹配的图书"
 
-#: static/js/scan.js:503
+#: static/js/scan.js:521
 msgid "Type the five digits below"
 msgstr "请在下方输入五位数字"
 
-#: static/js/scan.js:512
+#: static/js/scan.js:530
 msgid "done"
 msgstr "已完成"
 
-#: static/js/scan.js:524 static/js/shelf-fill.js:218
+#: static/js/scan.js:542 static/js/shelf-fill.js:242
 msgid "error"
 msgstr "错误"
 
@@ -1076,11 +1076,11 @@ msgstr "错误"
 msgid "shelved"
 msgstr "已上架"
 
-#: static/js/shelf-fill.js:91 static/js/shelf-fill.js:109
+#: static/js/shelf-fill.js:115 static/js/shelf-fill.js:133
 msgid "Choose a shelf location first"
 msgstr "请先选择上架位置"
 
-#: static/js/shelf-fill.js:128
+#: static/js/shelf-fill.js:152
 msgid "Camera access failed. Check browser permissions and HTTPS."
 msgstr "摄像头访问失败。请检查浏览器权限和 HTTPS。"
 

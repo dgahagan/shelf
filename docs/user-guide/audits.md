@@ -20,6 +20,11 @@ menu below your username → **Library** → **Audits**.
 2. Pick the location you are standing at in **Auditing Location**, then press
    **Start audit of the selected location**. Or press **Start whole-library
    audit** — see [Location and whole-library audits](#location-and-whole-library-audits).
+   You can also choose **Audit** on the
+   [page of a location](locations.md#the-page-of-a-location). It opens Scan in
+   Inventory mode with that location picked. Nothing starts until you press
+   **Start audit of the selected location**. If an audit of one location is
+   already open in this browser, it resumes and keeps its own location.
 3. Scan. Camera, typed entry and a USB or Bluetooth scanner all count. After
    each scan the strip updates: how many scans, how many found, moved here,
    seen elsewhere and unexpected, and — for a location audit — how many

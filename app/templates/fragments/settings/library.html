@@ -125,7 +125,7 @@
             {% for loc in locations %}
             <div class="bg-shelf-bg rounded-lg px-4 py-2" data-testid="location-row-{{ loc.id }}">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span>{{ loc.name }}</span>
+                    <a href="{{ base_path }}/location/{{ loc.id }}" data-testid="location-link-{{ loc.id }}" class="min-w-0 wrap-anywhere hover:text-shelf-accent2 hover:underline">{{ loc.name }}</a>
                     <a href="{{ base_path }}/locations/{{ loc.id }}/arrange" class="text-shelf-accent2 hover:underline text-sm">{{ _('Arrange') }}</a>
                     <form action="{{ base_path }}/api/locations/{{ loc.id }}/delete" method="post" class="inline"
                           data-confirm="Delete location '{{ loc.name }}'?">
@@ -328,6 +328,37 @@
             </button>
         </form>
         {% endif %}
+    </div>
+
+    <!-- Public address -->
+    {# Not a Collector tools card: location labels are for every library. #}
+    <div class="bg-shelf-card rounded-xl border border-shelf-border p-6">
+        <h2 class="text-lg font-semibold mb-1">{{ _('Public address') }}</h2>
+        <p class="text-sm text-shelf-muted mb-4">{{ _('The address other devices use to open Shelf. The codes on printed location labels open it, so labels cannot be printed until it is set. Changing it does not change labels already printed.') }}</p>
+        {% set public_address_error = request.query_params.get('public_address_error') %}
+        {% if public_address_error in ('too_long', 'scheme', 'extra', 'invalid') %}
+        <p class="text-sm text-shelf-error mb-3" data-testid="public-address-error">
+            {% if public_address_error == 'too_long' %}{{ _('The address was not saved. It can be at most 100 characters long.') }}{% endif %}
+            {% if public_address_error == 'scheme' %}{{ _('The address was not saved. It must start with http:// or https://.') }}{% endif %}
+            {% if public_address_error == 'extra' %}{{ _('The address was not saved. Enter only http or https, the host and an optional port, with nothing after them and no user name or password.') }}{% endif %}
+            {% if public_address_error == 'invalid' %}{{ _('The address was not saved. Check the host name and the port.') }}{% endif %}
+        </p>
+        {% endif %}
+        <form method="POST" action="{{ base_path }}/api/settings/public-address" class="space-y-4">
+            <div>
+                <label for="public_address" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Address (blank turns location labels off)') }}</label>
+                {# No maxlength: the browser would cut a pasted address without a word. #}
+                <input type="text" id="public_address" name="public_address" inputmode="url" autocomplete="off"
+                       placeholder="https://shelf.example:8443" data-public-address
+                       value="{{ settings.get('public_address') or '' }}"
+                       class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text font-mono focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                <p class="text-xs text-shelf-muted mt-2" data-public-address-hint data-testid="public-address-hint" hidden>{{ _('This is the address your browser is using. Save it if other devices can use it too.') }}</p>
+                <p class="text-xs text-shelf-muted mt-2">{{ _('Enter http or https, the host and an optional port. If Shelf runs under a sub-path, Shelf adds the sub-path itself.') }}</p>
+            </div>
+            <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
+                {{ _('Save') }}
+            </button>
+        </form>
     </div>
 
     <!-- Trash -->

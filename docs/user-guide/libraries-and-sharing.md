@@ -235,7 +235,7 @@ them back.
 Some things are shared by every library on the server, and only a server admin
 changes them: the settings in Settings → Library that are not about one
 library's catalog (display, navigation, game platforms, lending, buy links,
-copy labels and Trash retention), every integration's server credentials, the
+copy labels, the public address and Trash retention), every integration's server credentials, the
 feature switches in Settings → **Features**, backups, and accounts.
 
 The server-wide notification URL on the Lending card is one of these, but it

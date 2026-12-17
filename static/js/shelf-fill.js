@@ -83,6 +83,30 @@ function shelfFillPage() {
 
         init() {
             var self = this;
+            // A location page's Shelf Fill link seeds the shelf on the root.
+            // It wins over the stored one and is stored like a pick. Absent
+            // or empty is fine (G91).
+            var seedEl = document.querySelector('[data-seed-location]');
+            var seedLocation = seedEl ? (seedEl.dataset.seedLocation || '') : '';
+            if (seedLocation) {
+                this.location = seedLocation;
+                try { this.persistLocation(); } catch (err) { /* private mode */ }
+                // After the tick the picker holds the seed. Alpine can get
+                // here before htmx has wired the page, so wire the picker
+                // first or the event is lost; a second process() is a no-op.
+                this.$nextTick(function () {
+                    var sel = picker();
+                    if (!sel) return;
+                    htmx.process(sel);
+                    htmx.trigger(sel, 'shelf-fill-summary-refresh');
+                });
+            }
+            // Read once: a reload must not undo a later choice.
+            var address = new URL(window.location.href);
+            if (address.searchParams.has('location')) {
+                address.searchParams.delete('location');
+                history.replaceState(history.state, '', address);
+            }
             var form = document.getElementById('shelf-fill-form');
             if (form) {
                 form.addEventListener('htmx:beforeRequest', function (e) {

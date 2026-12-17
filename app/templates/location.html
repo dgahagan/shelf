@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% set place = location.label or location.name %}
+{% set action = "px-4 py-2 bg-shelf-card border border-shelf-border text-shelf-text rounded-lg text-sm hover:bg-shelf-hover transition-colors" %}
+{% macro numbers(n) -%}
+{# Translators: the two parts are whole counts, as in "12 items, 14 copies". #}
+{{ _('%(items)s, %(copies)s', items=ngettext('%(num)s item', '%(num)s items', n['items']), copies=ngettext('%(num)s copy', '%(num)s copies', n['copies'])) }}
+{%- endmacro %}
+{% block title %}{{ place }} — Shelf{% endblock %}
+{% block content %}
+<div class="max-w-3xl mx-auto space-y-5">
+    <div>
+        {% if ancestors %}
+        <nav aria-label="{{ _('Path to this location') }}" data-testid="location-path"><ol class="flex flex-wrap gap-2 text-sm text-shelf-muted mb-2">
+            {% for node in ancestors %}<li class="min-w-0 wrap-anywhere"><a class="text-shelf-accent hover:underline" href="{{ base_path }}/location/{{ node.id }}">{{ node.label or node.name }}</a> /</li>{% endfor %}
+        </ol></nav>
+        {% endif %}
+        <h1 class="text-2xl font-bold wrap-anywhere" data-testid="location-title">{{ place }}</h1>
+        {% if not hierarchy_complete %}<p role="status" data-testid="location-path-incomplete" class="text-sm text-shelf-warning mt-2">{{ _('The location hierarchy is incomplete, cyclic or too deep to display in full.') }}</p>{% endif %}
+    </div>
+
+    <dl class="space-y-2">
+        <div><dt class="inline text-shelf-muted">{{ _('Here:') }}</dt> <dd class="inline"><a class="text-shelf-accent hover:underline" href="{{ base_path }}/browse?location_filter={{ location.id }}" data-testid="location-here">{{ numbers(here) }}</a></dd></div>
+        {% if below %}
+        <div><dt class="inline text-shelf-muted">{{ _('Here and below:') }}</dt> <dd class="inline"><a class="text-shelf-accent hover:underline" href="{{ base_path }}/browse?location_filter={{ location.id }}&amp;include_sublocations=1" data-testid="location-below">{{ numbers(below) }}</a></dd></div>
+        {% endif %}
+    </dl>
+
+    <div class="flex flex-wrap gap-2" data-testid="location-actions">
+        <a href="{{ base_path }}/browse?location_filter={{ location.id }}" data-testid="location-browse" class="{{ action }}">{{ _('Browse') }}</a>
+        <a href="{{ base_path }}/locations/{{ location.id }}/arrange" data-testid="location-arrange" class="{{ action }}">{{ _('Arrange') }}</a>
+        {% if user.role in ('admin', 'editor') %}
+        {% if feature_on('shelf_fill') %}<a href="{{ base_path }}/shelf-fill?location={{ location.id }}" data-testid="location-shelf-fill" class="{{ action }}">{{ _('Shelf Fill') }}</a>{% endif %}
+        <a href="{{ base_path }}/scan?mode=inventory&amp;location={{ location.id }}" data-testid="location-audit" class="{{ action }}">{{ _('Audit') }}</a>
+        <a href="{{ base_path }}/location/{{ location.id }}/labels" data-testid="location-print-label" class="{{ action }}">{{ _('Print label') }}</a>
+        {% if children %}<a href="{{ base_path }}/location/{{ location.id }}/labels?below=1" data-testid="location-print-labels-below" class="{{ action }}">{{ _('Print labels for everything below') }}</a>{% endif %}
+        {% endif %}
+        {% if user.role == 'admin' %}
+        <a href="{{ base_path }}/settings" data-testid="location-edit" class="{{ action }}">{{ _('Edit in Settings') }}</a>
+        {% endif %}
+    </div>
+
+    {% if children %}
+    <div class="bg-shelf-card rounded-xl border border-shelf-border p-4">
+        <h2 class="font-semibold mb-2">{{ _('Inside this location') }}</h2>
+        <ul class="space-y-2" data-testid="location-children">
+            {% for child in children %}
+            <li class="flex flex-wrap items-center justify-between gap-2">
+                <a class="min-w-0 wrap-anywhere text-shelf-accent hover:underline" href="{{ base_path }}/location/{{ child.id }}" data-testid="location-child-{{ child.id }}">{{ child.label }}</a>
+                <span class="text-sm text-shelf-muted" data-testid="location-child-count-{{ child.id }}">{{ ngettext('%(num)s item', '%(num)s items', child['items']) }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

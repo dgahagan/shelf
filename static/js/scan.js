@@ -197,12 +197,30 @@ function scanPage() {
             var offModes = (offEl && offEl.dataset.offModes) ? offEl.dataset.offModes.split(' ') : [];
             this.modes = this.modes.filter(function(m) { return offModes.indexOf(m.id) === -1; });
             // An audit report's Add link seeds Add mode and a code on the
-            // root. A seeded mode wins over the stored one; the code is
-            // put in the input and never submitted. Absent or empty is fine.
+            // root; a location page's Audit link seeds Inventory mode and a
+            // location. A seed wins over the stored value. The code is put in
+            // the input and never submitted, and no audit is started. Absent
+            // or empty is fine.
             var seedEl = document.querySelector('[data-seed-mode]');
-            if (seedEl && seedEl.dataset.seedMode === 'add') {
-                this.mode = 'add';
-                try { localStorage.setItem('shelf_scan_mode', 'add'); } catch (err) { /* private mode */ }
+            var seedMode = seedEl ? seedEl.dataset.seedMode : '';
+            if (seedMode === 'add' || seedMode === 'inventory') {
+                this.mode = seedMode;
+                try { localStorage.setItem('shelf_scan_mode', seedMode); } catch (err) { /* private mode */ }
+            }
+            // An audit still open in this browser selects its own location
+            // when its strip arrives (syncAuditFromStrip), over this one.
+            var locationEl = document.querySelector('[data-seed-location]');
+            var seedLocation = locationEl ? (locationEl.dataset.seedLocation || '') : '';
+            if (seedLocation) {
+                this.location = seedLocation;
+                try { this.persistLocation(); } catch (err) { /* private mode */ }
+            }
+            // Read once: a reload must not undo a later choice.
+            var address = new URL(window.location.href);
+            if (address.searchParams.has('location')) {
+                address.searchParams.delete('location');
+                if (seedMode === 'inventory') address.searchParams.delete('mode');
+                history.replaceState(history.state, '', address);
             }
             var codeEl = document.querySelector('[data-seed-code]');
             var seedCode = codeEl ? (codeEl.dataset.seedCode || '') : '';

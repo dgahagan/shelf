@@ -56,6 +56,7 @@ INSTANCE = {
     ("POST", "/api/settings/features/{key}/enable"),
     ("POST", "/api/settings/google-books/test"),
     ("POST", "/api/settings/labels"),
+    ("POST", "/api/settings/public-address"),
     ("POST", "/api/settings/lending"),
     ("POST", "/api/settings/nav"),
     ("POST", "/api/settings/notify-test"),

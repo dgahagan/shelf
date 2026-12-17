@@ -11,6 +11,7 @@ client fixtures share one TestClient: anything an admin must create is created
 before cookies are cleared (G173).
 """
 
+import re
 import time
 
 import pytest
@@ -89,7 +90,10 @@ def full(client, limiter, monkeypatch):
     return client
 
 
-@pytest.mark.parametrize("extra, kept", [({}, 0), ({"next": "start"}, 1)], ids=["plain", "start"])
+@pytest.mark.parametrize("extra, kept", [
+    ({}, []), ({"next": "start"}, ["start"]), ({"next": "location-7"}, ["location-7"]),
+    ({"next": "location-07"}, []),
+], ids=["plain", "start", "location", "near miss"])
 def test_login_with_correct_credentials_gets_the_form_and_the_wait(
         full, admin_user, monkeypatch, extra, kept):
     monkeypatch.setattr("app.routers.auth_routes.verify_password", _raise)
@@ -101,8 +105,9 @@ def test_login_with_correct_credentials_gets_the_form_and_the_wait(
     wait = _assert_waits(resp)
     assert 'name="password"' in resp.text
     assert f"{EN_ERROR} {wait} s" in resp.text
-    # A launch of the installed app keeps its way to /start.
-    assert resp.text.count('<input type="hidden" name="next" value="start">') == kept
+    # A launch of the installed app keeps its way to /start, a label its location.
+    assert re.findall(r'<input type="hidden" name="next" value="([^"]*)">', resp.text) == kept
+    assert resp.text.count('name="next"') == len(kept)
 
 
 def test_login_error_follows_accept_language(full, admin_user, monkeypatch):

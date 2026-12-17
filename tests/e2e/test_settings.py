@@ -117,9 +117,10 @@ def test_add_user_surfaces_server_rejection(live_server, authed_page):
 
 
 def _remove_button(page, name):
-    """The Remove button in the settings row whose label span is `name`."""
+    """The Remove button in the settings row whose label is `name`: a link
+    for a location, plain text for the others."""
     return page.locator(
-        f"//span[normalize-space(text())='{name}']/following-sibling::form//button"
+        f"//*[self::span or self::a][normalize-space(text())='{name}']/following-sibling::form//button"
     )
 
 

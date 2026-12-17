@@ -396,6 +396,25 @@ async def update_labels_settings(copy_barcode_prefix: str = Form("")):
         _upsert_setting(db, copy_labels.PREFIX_KEY, value)
     return RedirectResponse(url="/settings", status_code=303)
 
+
+@router.post("/public-address")
+async def update_public_address(public_address: str = Form("")):
+    """Save the address printed location codes open, or clear it when blank.
+
+    Separate from POST /api/settings for the same reason as /labels. A refused
+    address writes nothing; the redirect carries one of the fixed error codes
+    from `public_address.normalise`, never what was typed.
+    """
+    from app.services import public_address as address_rules
+
+    value, error = address_rules.normalise(public_address)
+    if error:
+        return RedirectResponse(url=f"/settings?public_address_error={error}", status_code=303)
+    with get_db() as db:
+        _upsert_setting(db, address_rules.KEY, value)
+    return RedirectResponse(url="/settings", status_code=303)
+
+
 @router.post("/nav")
 async def update_nav_settings(request: Request):
     """Save which nav tabs are visible.

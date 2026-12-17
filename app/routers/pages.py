@@ -240,6 +240,7 @@ async def scan(
     from_: str = Query("", alias="from"),
     mode: str = "",
     code: str = "",
+    location: str = "",
     _=Depends(require_role("editor")),
 ):
     """The scan surface. `?add=manual` opens the manual entry panel (#120),
@@ -266,6 +267,11 @@ async def scan(
             "SELECT * FROM locations_live ORDER BY sort_order, name"
         ).fetchall()
         game_platforms = get_game_platforms(db)
+        # A location page's Audit link seeds Inventory mode and the location,
+        # also only as a pair. It starts no audit.
+        seed_location = location_svc.seed_location(locations, location) if mode == "inventory" else ""
+        if seed_location:
+            seed_mode = "inventory"
         borrowers = db.execute(
             "SELECT * FROM borrowers_live ORDER BY name"
         ).fetchall()
@@ -291,7 +297,7 @@ async def scan(
          "locations": locations, "borrowers": borrowers,
          "manual_open": add == "manual", "manual_prefill": manual_prefill,
          "off_scan_modes": features.disabled_scan_modes(),
-         "seed_mode": seed_mode, "seed_code": seed_code,
+         "seed_mode": seed_mode, "seed_code": seed_code, "seed_location": seed_location,
          "status_label_sets": _status_label_sets()},
     )
 

@@ -90,7 +90,7 @@ Things to know:
   made in. Signing out of one instance also removes the other's offline data
   from that browser. Queued scans stay.
 - **Do not pick a prefix that is also one of Shelf's own paths** (`/item`,
-  `/browse`, `/settings`, `/start` …). Shelf leaves a redirect alone when it already
+  `/browse`, `/settings`, `/start`, `/location` …). Shelf leaves a redirect alone when it already
   starts with the prefix, so such a value would break redirects into that area.
 - **`/api/v1` clients** behind the same proxy add the prefix to their own
   request paths.
@@ -172,6 +172,7 @@ are server admins only.
 | **Game Platforms** | server | The platform list used for video games — 30 built in, add your own |
 | **Lending** | server | "Overdue after N days" for loans without a due date (0 disables). The server-wide notification URL (ntfy topic or JSON webhook), with a **Send test** button. It gets a library's wishlist price-drop digest, its release-radar digest, its new borrow requests and its overdue loans that no lender's own URL takes — but only for a library a server admin owns or is a member of. It never gets the answer to a borrow request. Owners and members get their libraries' digests at their own URL (Account page). See [Lending → Reminders](user-guide/lending.md#reminders) |
 | **Buy links** | server | Your own affiliate tags for the [buy links](user-guide/wishlist-and-store-mode.md#buy-links): `buy_links_bookshop_id` (digits, up to 12), `buy_links_bookshop_host` (`bookshop.org` or `uk.bookshop.org`), `buy_links_amazon_tag` (letters, digits and hyphens, up to 40) and `buy_links_amazon_host` (one of ten Amazon marketplaces, default `www.amazon.com`), and `buy_links_open_library` (`1` adds the untagged Open Library link; anything else is off). A blank tag turns that store off. Not secrets: they are shown as saved |
+| **Public address** | server | The address other devices use to open Shelf (`public_address`). The QR codes on [location labels](user-guide/locations.md#print-a-label-for-a-location) open it, and none print until it is set. It takes `http` or `https`, a host and an optional port, at most 100 characters, such as `https://shelf.example:8443`. A path, query, user name or password is refused: Shelf adds `SHELF_BASE_PATH` itself. Blank turns location labels off. It does not affect share or invite links, which use the address of the browser you copy them in. See [Settings → Public address](user-guide/settings.md#public-address) |
 | **Trash** | server | "Prompt to empty Trash after N days" (`trash_retention_days`, default 180; 0 never prompts). Past the window, each library's owners see a dismissable banner linking to the expired rows; nothing is deleted automatically. See [Trash](user-guide/items.md#trash) |
 
 ### Integrations
@@ -279,7 +280,7 @@ keeps only its setup controls: sync, import, export and run buttons go until
 the feature is back on.
 
 **Collector tools** covers copy labels, the **Audits** pages and the
-**Duplicates** page (owners only). The audit
+**Duplicates** page (owners only). Location labels are not part of it. The audit
 strip on Scan → Inventory is not part of it: with Collector tools off you can
 still start an audit, scan into it and finish it, and its scans are kept; only
 reading the report waits until the feature is on. See [Audits](user-guide/audits.md).

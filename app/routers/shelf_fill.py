@@ -204,7 +204,8 @@ def _render_error(request: Request, raw: str, message: str):
 
 
 @router.get("/shelf-fill")
-async def shelf_fill_page(request: Request, _=Depends(require_role("editor")),
+async def shelf_fill_page(request: Request, location: str = "",
+                          _=Depends(require_role("editor")),
                           __=Depends(require_feature("shelf_fill"))):
     with get_db() as db:
         locations = location_svc.location_tree(db)
@@ -214,6 +215,7 @@ async def shelf_fill_page(request: Request, _=Depends(require_role("editor")),
         "shelf_fill.html",
         {
             "locations": locations,
+            "seed_location": location_svc.seed_location(locations, location),
             "media_types": MEDIA_TYPES,
             "game_platforms": game_platforms,
         },

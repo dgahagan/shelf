@@ -6,13 +6,45 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.137.0] - 2026-12-17
+
+A box in the attic said nothing about what was in it until you opened Shelf and
+looked for the right name. Now every location has its own page, and you can
+print a QR label that opens it. Shelf also speaks French, thanks to
+[@larsvilhuber](https://github.com/larsvilhuber).
+
 ### Added
 
-- **French interface ("Français")**, chosen in Account → Language or picked up
-  from the browser. About three fifths of the interface is translated; the rest
-  shows in English until someone fills it in on Weblate. The text addresses the
-  reader as *vous*, avoids gendered forms, and follows French typography
-  (a no-break space before `: ; ? !` and inside « »). (#302)
+- **A page for every location.** It shows where the location sits, how many
+  items and copies are on it and below it, and the places inside it. From there
+  you can browse, arrange, fill or audit that location without finding it in a
+  list again. Click a location's name in Settings, on its Arrange page or on
+  **Find this copy**.
+- **QR labels for locations.** Print one for a box or shelf, or one for every
+  place below a room, on the same two label stocks as copy labels. Scan it with
+  a phone's camera and the page of that location opens. You can rename or move
+  the box afterwards and the label still works. A label gives no access:
+  whoever scans it signs in as usual.
+- **Public address, a new setting under Settings → Library.** It is the address
+  the printed codes open, and no location label prints until a server admin
+  saves it. Shelf does not guess it from your browser, because a label printed
+  from `localhost` would open on no other device.
+- **Signing in brings you back to the location you opened.** Before, a
+  signed-out scan of a label would have ended on Home.
+- **The interface in French ("Français").** A browser set to French gets it by
+  itself; **Account → Language** changes it. About three fifths of the text is
+  translated so far, and the rest shows in English. You can help fill it in on
+  [Weblate](https://hosted.weblate.org/engage/shelf-library/). Contributed by
+  [@larsvilhuber](https://github.com/larsvilhuber) in
+  [#306](https://github.com/dgahagan/shelf/pull/306).
+
+### Changed
+
+- **The Audit and Shelf Fill links on a location's page choose that location in
+  place of the one you used last.** An audit of one location that is already
+  open in your browser keeps its own.
+- **A label sheet address with a number of more than 18 digits is refused**
+  instead of being passed on to the database.
 
 ## [0.136.0] - 2026-12-17
 
@@ -9064,6 +9096,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.137.0]: https://github.com/dgahagan/shelf/releases/tag/v0.137.0
 [0.136.0]: https://github.com/dgahagan/shelf/releases/tag/v0.136.0
 [0.135.0]: https://github.com/dgahagan/shelf/releases/tag/v0.135.0
 [0.134.0]: https://github.com/dgahagan/shelf/releases/tag/v0.134.0

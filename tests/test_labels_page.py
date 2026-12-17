@@ -173,6 +173,11 @@ class TestSheet:
         assert editor_client.get("/labels/sheet?offset=abc").status_code == 400
         assert editor_client.get("/labels/sheet?start=-1").status_code == 400
 
+    def test_an_offset_of_nineteen_digits_or_more_is_400(self, editor_client):
+        assert editor_client.get("/labels/sheet?offset=" + "1" * 18).status_code == 200
+        assert editor_client.get("/labels/sheet?offset=" + "1" * 19).status_code == 400
+        assert editor_client.get("/labels/sheet?offset=" + "9" * 5000).status_code == 400
+
     def test_item_selector(self, editor_client, db):
         _bare_copies(db, 6)
         _assign(editor_client)

@@ -11,6 +11,10 @@ positions remain explicit: this is catalogue context, **not a sighting or proof
 of physical adjacency**. Incomplete, cyclic or unusually deep hierarchies are
 reported rather than reconstructed from a location name.
 
+The name beside **Location** opens the
+[page of that location](locations.md#the-page-of-a-location). The names in the
+hierarchy open Browse.
+
 Use **Back to item**, **Browse this location**, **Arrange**, or browser Back.
 All links work without JavaScript. A bookmarked copy link follows that exact
 copy if it moves; a missing, trashed or mismatched pair is not substituted.

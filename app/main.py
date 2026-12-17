@@ -54,7 +54,7 @@ from app import browse_columns, browse_filters, household, i18n
 from app import config as app_config
 from app.base_path import BasePathHeadersMiddleware
 from app.body_limit import BodyLimitMiddleware
-from app import proxy_trust, start_page
+from app import proxy_trust, sign_in_return
 from app.proxy_trust import PeerCapture
 from app.routers.auth_routes import _log_name
 from app.config import (
@@ -82,7 +82,7 @@ from app.services import borrow_notify
 from app.services import rating
 from app.services.browse_counts import source_label
 from app.database import init_db, get_db
-from app.routers import pages, items, items_common, item_copies, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_reads, journal, reading_goals, up_next, saved_searches, items_board_games, items_music_scan, scan_copy, locations, location_order, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing, account, gifts
+from app.routers import pages, items, items_common, item_copies, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_reads, journal, reading_goals, up_next, saved_searches, items_board_games, items_music_scan, scan_copy, locations, location_order, location_page, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing, account, gifts
 from app.routers import auth_routes
 # Aliased: `api_tokens` inside the middlewares is the service module.
 from app.routers import api_tokens as api_token_routes
@@ -434,15 +434,17 @@ class AuthMiddleware(BaseHTTPMiddleware):
         # (skip for POST /login, POST /setup to avoid blocking form submissions).
         # A cross-site page navigation arrives without the Strict cookie, so it
         # is re-requested once same-origin first — /login included, where a
-        # live session then goes on to / (or to /start, with next=start).
+        # live session then goes on to / (or where the `next` word leads).
         if not user and (path not in _SKIP_AUTH_PATHS or path == "/login"):
             if get_user_count() > 0:
                 bounce = _cross_site_bounce(request)
                 if bounce:
                     return bounce
-                if path == start_page.PATH:
-                    # A constant, never the request's own path (G138).
-                    return RedirectResponse(url="/login?next=start", status_code=303)
+                # The scope's path, because request.url drops a trailing newline.
+                # The word is never the request's own text (G138).
+                word = sign_in_return.word_for(request.scope["path"]) if request.method == "GET" else None
+                if word:
+                    return RedirectResponse(url=f"/login?next={word}", status_code=303)
                 if path != "/login":
                     return RedirectResponse(url="/login", status_code=303)
 
@@ -1664,6 +1666,7 @@ app.include_router(items_board_games.router)
 app.include_router(items_music_scan.router)
 app.include_router(locations.router)
 app.include_router(location_order.router)
+app.include_router(location_page.router)
 app.include_router(platforms.router)
 app.include_router(settings.router)
 app.include_router(sync.router)

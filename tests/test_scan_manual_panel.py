@@ -279,3 +279,25 @@ class TestAuditSeeds:
         html = editor_client.get('/scan', params={"mode": "add", "code": '"><script>x'}).text
         assert 'data-seed-code="&#34;&gt;&lt;script&gt;x"' in html
         assert '"><script>x' not in html
+
+    def test_inventory_and_a_location_seed_as_a_pair(self, editor_client, db):
+        """A location page's Audit link."""
+        loc = _insert_location(db, "Audit Shelf")
+        db.commit()
+        html = editor_client.get(f"/scan?mode=inventory&location={loc}").text
+        assert 'data-seed-mode="inventory"' in html
+        assert f'data-seed-location="{loc}"' in html
+        assert "data-seed-code" not in html
+        for query in ("mode=inventory", f"location={loc}", f"mode=move&location={loc}",
+                      "mode=inventory&location=999999"):
+            resp = editor_client.get(f"/scan?{query}")
+            assert resp.status_code == 200, query
+            assert "data-seed-" not in resp.text, query
+
+    def test_an_add_seed_takes_no_location(self, editor_client, db):
+        loc = _insert_location(db, "Audit Shelf")
+        db.commit()
+        html = editor_client.get(f"/scan?mode=add&code=9780000000123&location={loc}").text
+        assert 'data-seed-mode="add"' in html
+        assert 'data-seed-code="9780000000123"' in html
+        assert "data-seed-location" not in html

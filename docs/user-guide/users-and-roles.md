@@ -123,8 +123,8 @@ What marking an item private does **not** hide:
 duties that belong to the whole server:
 
 - Settings that are not about one library's catalog: collection display,
-  navigation, game platforms, lending, buy links, copy labels and Trash
-  retention;
+  navigation, game platforms, lending, buy links, copy labels, the
+  public address and Trash retention;
 - every integration's server credentials (Audiobookshelf, the Hardcover
   metadata token, Komga, RomM, the metadata providers, vision), the
   Audiobookshelf, Komga and RomM syncs, and the Hardcover sync schedule. Each

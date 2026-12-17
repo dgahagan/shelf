@@ -11,7 +11,7 @@ from app.auth import (
     hash_password, verify_password, create_token,
     set_auth_cookie, clear_auth_cookie, get_user_count, from_proxy_peer,
     require_role, require_server_admin)
-from app import features, i18n, start_page
+from app import features, i18n, sign_in_return
 from app.services import membership
 from app.config import get_client_ip
 from app.database import get_db
@@ -65,16 +65,17 @@ def _rate_limited_error(n: int) -> str:
 
 
 def _landing(next_word: str) -> str:
-    """Where a sign-in ends. `next` is the one word `start`, never an address."""
-    return start_page.PATH if next_word == "start" else "/"
+    """Where a sign-in ends. `next` is a word `sign_in_return` knows, never an address."""
+    return sign_in_return.landing(next_word) or "/"
 
 
 def _login_form(request: Request, next_word: str, error: str | None = None,
                 status_code: int = 200):
-    """The sign-in form. It keeps `next=start` for the following attempt."""
+    """The sign-in form. It keeps an accepted `next` word for the following attempt."""
+    accepted = sign_in_return.word_for(_landing(next_word)) or ""
     return request.app.state.templates.TemplateResponse(
         request, "login.html",
-        {"error": error, "to_start": _landing(next_word) == start_page.PATH},
+        {"error": error, "next_word": accepted},
         status_code=status_code)
 
 

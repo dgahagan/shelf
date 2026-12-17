@@ -37,8 +37,8 @@ msgstr ""
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr ""
 
-#: static/js/app.js:305 static/js/app.js:601 static/js/scan.js:524
-#: static/js/shelf-fill.js:218
+#: static/js/app.js:305 static/js/app.js:601 static/js/scan.js:542
+#: static/js/shelf-fill.js:242
 msgid "Scan failed"
 msgstr "Échec du scan"
 
@@ -116,7 +116,7 @@ msgid "checked {date}"
 msgstr ""
 
 #: static/js/components-item.js:96 static/js/components-item.js:100
-#: static/js/components-item.js:172 static/js/components-settings.js:1151
+#: static/js/components-item.js:172 static/js/components-settings.js:1164
 #: static/js/location-order.js:67
 msgid "Saving…"
 msgstr "Enregistrement…"
@@ -636,11 +636,11 @@ msgstr "Copier"
 msgid "Revoke token {name}?"
 msgstr "Révoquer le jeton {name} ?"
 
-#: static/js/components-settings.js:1172
+#: static/js/components-settings.js:1185
 msgid "Could not refresh feature settings"
 msgstr ""
 
-#: static/js/components-settings.js:1188
+#: static/js/components-settings.js:1201
 msgid "Could not save feature settings"
 msgstr "Impossible d’enregistrer les réglages des fonctionnalités"
 
@@ -675,7 +675,7 @@ msgid "No camera found. Use Choose photo instead."
 msgstr "Aucune caméra trouvée. Utilisez plutôt « Choisir une photo »."
 
 #: static/js/intake.js:187 static/js/item_edit.js:68 static/js/item_edit.js:155
-#: static/js/scan.js:402
+#: static/js/scan.js:420
 msgid "Camera access denied. Check browser permissions for this site."
 msgstr "Accès à la caméra refusé. Vérifiez les autorisations du navigateur pour ce site."
 
@@ -704,7 +704,7 @@ msgstr "Pointez la caméra vers un code-barres ISBN 978 ou 979."
 msgid "Starting camera…"
 msgstr "Démarrage de la caméra…"
 
-#: static/js/item_edit.js:66 static/js/item_edit.js:153 static/js/scan.js:400
+#: static/js/item_edit.js:66 static/js/item_edit.js:153 static/js/scan.js:418
 msgid "Camera requires HTTPS. Open Shelf through an HTTPS reverse proxy, or leave SHELF_TLS on."
 msgstr "La caméra exige HTTPS. Ouvrez Shelf via un proxy inverse HTTPS, ou laissez SHELF_TLS activé."
 
@@ -1036,39 +1036,39 @@ msgstr "Scannez pour marquer des éléments comme lus ou terminés."
 msgid "Could not load recent scans"
 msgstr "Impossible de charger les scans récents"
 
-#: static/js/scan.js:283 static/js/scan.js:432
+#: static/js/scan.js:301 static/js/scan.js:450
 msgid "Select a borrower first"
 msgstr "Choisissez d’abord un emprunteur"
 
-#: static/js/scan.js:288 static/js/scan.js:436
+#: static/js/scan.js:306 static/js/scan.js:454
 msgid "Select a location first"
 msgstr "Choisissez d’abord un emplacement"
 
-#: static/js/scan.js:500
+#: static/js/scan.js:518
 msgid "Choose the matching game below"
 msgstr ""
 
-#: static/js/scan.js:501
+#: static/js/scan.js:519
 msgid "Choose the matching release below"
 msgstr ""
 
-#: static/js/scan.js:502
+#: static/js/scan.js:520
 msgid "Choose the matching title below"
 msgstr ""
 
-#: static/js/scan.js:503
+#: static/js/scan.js:521
 msgid "Choose the matching book below"
 msgstr "Choisissez le livre correspondant ci-dessous"
 
-#: static/js/scan.js:503
+#: static/js/scan.js:521
 msgid "Type the five digits below"
 msgstr "Saisissez les cinq chiffres ci-dessous"
 
-#: static/js/scan.js:512
+#: static/js/scan.js:530
 msgid "done"
 msgstr ""
 
-#: static/js/scan.js:524 static/js/shelf-fill.js:218
+#: static/js/scan.js:542 static/js/shelf-fill.js:242
 msgid "error"
 msgstr "erreur"
 
@@ -1076,11 +1076,11 @@ msgstr "erreur"
 msgid "shelved"
 msgstr "rangé"
 
-#: static/js/shelf-fill.js:91 static/js/shelf-fill.js:109
+#: static/js/shelf-fill.js:115 static/js/shelf-fill.js:133
 msgid "Choose a shelf location first"
 msgstr "Choisissez d’abord l’emplacement de l’étagère"
 
-#: static/js/shelf-fill.js:128
+#: static/js/shelf-fill.js:152
 msgid "Camera access failed. Check browser permissions and HTTPS."
 msgstr "Échec de l’accès à la caméra. Vérifiez les autorisations du navigateur et HTTPS."
 

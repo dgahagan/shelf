@@ -34,7 +34,7 @@ import pytest
 import respx
 
 from app import household
-from app.database import get_db
+from app.database import get_db, set_setting
 from app.features import set_feature_enabled
 from app.services import api_tokens, covers, item_copies, tags as tags_svc
 from app.services.home_dashboard import dashboard_summary
@@ -399,6 +399,13 @@ UNWALKED = {
     "/series/{name:path}": "a series name, not an id: walked by hand as /series/Brightwater in SURFACES",
 }
 
+#: Container-keyed GETs that show numbers and no titles, so the shared-container
+#: walk has no title to look for. `test_a_counts_only_page_...` covers them.
+COUNTS_ONLY = {
+    "/location/{location_id}": "counts of items and copies; the titles are on Browse, which it links to",
+    "/location/{location_id}/labels": "names of places for printed labels, and no items",
+}
+
 
 def _params(path):
     return {p.split(":")[0] for p in re.findall(r"\{([^}]+)\}", path)}
@@ -490,7 +497,8 @@ def test_a_shared_container_leaves_its_private_contents_out(client, containers):
     """A location or publication is not private; what it holds may be. The
     owner's page carries the private item (the control); a blind one does not."""
     world = containers
-    routes = [p for p in _keyed_routes() if _params(p) and _params(p) <= CONTAINER_PARAMS]
+    routes = [p for p in _keyed_routes() if _params(p) and _params(p) <= CONTAINER_PARAMS
+              and p not in COUNTS_ONLY]
     assert routes, "the walk found no container-keyed GET"
     with respx.mock(assert_all_called=False) as mock:
         mock.route().respond(503)
@@ -503,3 +511,28 @@ def test_a_shared_container_leaves_its_private_contents_out(client, containers):
             viewer = client.get(path, headers=_as(client, world, "viewer"), follow_redirects=False)
             assert HIDDEN not in viewer.text, f"{path}: shows the private item to a viewer"
             assert SHOWN in viewer.text, f"{path}: the viewer's page must carry the household item"
+
+
+def test_a_counts_only_page_names_no_item_and_counts_for_its_reader(client, containers):
+    """The other half of the walk above: no title for anyone, and on the
+    location page a number that leaves the private item out for a viewer."""
+    world = containers
+    with get_db() as db:  # without it the label sheet prints nothing
+        set_setting(db, "public_address", "https://shelf.example")
+    assert set(COUNTS_ONLY) <= set(_keyed_routes()), "COUNTS_ONLY names a route that is gone"
+    for template in COUNTS_ONLY:
+        path = template
+        for param in _params(template):
+            path = path.replace("{" + param + "}", str(world[param]))
+        for who, items in (("owner", "2 items"), ("viewer", "1 item")):
+            resp = client.get(path, headers=_as(client, world, who), follow_redirects=False)
+            if template == "/location/{location_id}/labels" and who == "viewer":
+                assert resp.status_code in (303, 403)  # printing is for members
+                continue
+            assert resp.status_code == 200, (path, who)
+            if template == "/location/{location_id}/labels":
+                assert f'data-label="{world["location_id"]}"' in resp.text
+            assert HIDDEN not in resp.text and SHOWN not in resp.text, (path, who)
+            if template == "/location/{location_id}":
+                here = re.search(r'data-testid="location-here"[^>]*>(.*?)</a>', resp.text, re.S)
+                assert here.group(1).strip().startswith(items + ","), (who, here.group(1))

@@ -1,6 +1,8 @@
 """Read-only, exact-copy location context in the caller's read snapshot."""
 
-MAX_ANCESTORS = 32
+from app.services import locations
+
+MAX_ANCESTORS = locations.MAX_ANCESTORS
 
 
 def context(db, item_id: int, copy_id: int) -> dict | None:
@@ -18,24 +20,8 @@ def context(db, item_id: int, copy_id: int) -> dict | None:
     if copy is None:
         return None
     copy = dict(copy)
-    ancestors, seen = [], set()
-    location_id = copy["location_id"]
-    complete = True
-    while location_id is not None:
-        if location_id in seen or len(ancestors) >= MAX_ANCESTORS:
-            complete = False
-            break
-        seen.add(location_id)
-        node = db.execute(
-            "SELECT id, name, label, parent_id FROM locations_live WHERE id = ?",
-            (location_id,),
-        ).fetchone()
-        if node is None:
-            complete = False
-            break
-        ancestors.append(dict(node))
-        location_id = node["parent_id"]
-    location = ancestors[0] if ancestors else None
+    ancestors, complete = locations.ancestors(db, copy["location_id"])
+    location = ancestors[-1] if ancestors else None
     window = []
     if location is not None:
         # This is exactly Arrange's null-last / position / title / copy order.
@@ -55,5 +41,5 @@ def context(db, item_id: int, copy_id: int) -> dict | None:
             "(SELECT ordinal FROM ordered WHERE copy_id = ?) + 3 ORDER BY ordinal",
             (location["id"], copy_id, copy_id),
         )]
-    return {"copy": copy, "location": location, "ancestors": ancestors[::-1],
+    return {"copy": copy, "location": location, "ancestors": ancestors,
             "hierarchy_complete": complete, "window": window}

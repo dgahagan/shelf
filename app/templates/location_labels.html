@@ -1,0 +1,38 @@
+{% extends "label_sheet_base.html" %}
+{% block title %}{{ _('Location labels') }} — Shelf{% endblock %}
+{% block extra_style %}
+    /* The code on the left, the text on the right. Text is cut to fit the stock. */
+    .label-cell { flex-direction: row; justify-content: flex-start; gap: 1.5mm; text-align: left; }
+    .label-qr { flex: none; width: {{ qr_mm }}mm; height: {{ qr_mm }}mm; background: #fff; }
+    .label-qr svg { width: 100%; height: 100%; }
+    .label-text { min-width: 0; flex: 1; }
+    .label-name, .label-path { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden;
+                               overflow-wrap: anywhere; line-height: 1.15; }
+    .label-name { font-size: 11pt; font-weight: bold; -webkit-line-clamp: 2; }
+    .label-path { font-size: 7pt; margin-top: 0.5mm; -webkit-line-clamp: 3; }
+    /* With no code, the whole address has to fit in its place. */
+    .label-no-code .label-name, .label-no-code .label-path { -webkit-line-clamp: 1; }
+    .label-no-code .label-title { display: block; white-space: normal; }
+    .label-no-code .label-code { display: block; font-size: 6.5pt; }
+{% endblock %}
+{% block back_link %}<a href="{{ base_path }}/location/{{ location.id }}" data-testid="labels-sheet-back" class="px-3 py-2 text-sm text-shelf-muted hover:text-shelf-text">{{ _('Back to the location') }}</a>{% endblock %}
+{% block notice %}
+    {% if address %}
+    <p class="text-sm" data-testid="location-labels-count">{{ _('%(labels)s, %(n)s on this page', labels=ngettext('%(num)s label in all', '%(num)s labels in all', total), n=count) }}</p>
+    <div class="text-sm space-y-1" data-testid="location-labels-address">
+        <p>{{ _('The codes open this address:') }} <span class="font-mono wrap-anywhere" data-testid="location-labels-carried">{{ carried }}</span></p>
+        <p class="text-shelf-warning">{{ _('Check that it is right before you print. A printed label cannot be changed.') }}</p>
+        {% if this_device_only %}<p class="text-shelf-warning" data-testid="location-labels-this-device">{{ _('This address works only on the computer Shelf runs on. Other devices cannot open it.') }}</p>{% endif %}
+    </div>
+    {% endif %}
+{% endblock %}
+{% block empty_text %}{% if address %}{{ _('No labels match this selection.') }}{% elif user.is_server_admin %}{{ _('Labels cannot be printed yet: Shelf does not know the address other devices use to open it. Save it in') }} <a href="{{ base_path }}/settings" class="text-shelf-accent2 hover:underline">{{ _('Settings → Library → Public address') }}</a>.{% else %}{{ _('Labels cannot be printed yet: Shelf does not know the address other devices use to open it. Ask a server admin to save the public address in Settings.') }}{% endif %}{% endblock %}
+{% block label %}
+            {% if cell.svg %}<div class="label-qr" data-qr role="img" aria-label="{{ _('QR code for %(name)s', name=cell.name) }}">{{ cell.svg|safe }}</div>{% endif %}
+            <div class="label-text{% if not cell.svg %} label-no-code{% endif %}">
+                <span class="label-name">{{ cell.name }}</span>
+                {% if cell.path != cell.name %}<span class="label-path">{{ cell.path }}</span>{% endif %}
+                {% if not cell.svg %}<span class="label-title" data-label-note>{{ cell.note }}</span>
+                <span class="label-code">{{ cell.url }}</span>{% endif %}
+            </div>
+{% endblock %}

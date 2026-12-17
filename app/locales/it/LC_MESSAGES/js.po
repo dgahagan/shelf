@@ -17,7 +17,7 @@ msgstr ""
 msgid "Done"
 msgstr "Fatto"
 
-#: static/js/app.js:235 static/js/browse.js:758
+#: static/js/app.js:235 static/js/browse.js:760
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr "Troppe richieste: riprova tra {n} s"
@@ -31,8 +31,8 @@ msgstr "Supera il limite di {size} MB"
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr "Nessuna risposta da Shelf. Se hai fatto modifiche, ricarica la pagina per verificare se sono state salvate."
 
-#: static/js/app.js:305 static/js/app.js:601 static/js/scan.js:524
-#: static/js/shelf-fill.js:218
+#: static/js/app.js:305 static/js/app.js:601 static/js/scan.js:542
+#: static/js/shelf-fill.js:242
 msgid "Scan failed"
 msgstr "Scansione non riuscita"
 
@@ -49,53 +49,53 @@ msgstr "Seleziona"
 msgid "Press ? for keyboard shortcuts"
 msgstr "Premi ? per le scorciatoie da tastiera"
 
-#: static/js/browse.js:638 static/js/browse.js:712
+#: static/js/browse.js:640 static/js/browse.js:714
 #, python-brace-format
 msgid "Updated {count} items"
 msgstr "Elementi aggiornati: {count}"
 
-#: static/js/browse.js:643 static/js/browse.js:647 static/js/browse.js:720
-#: static/js/browse.js:724
+#: static/js/browse.js:645 static/js/browse.js:649 static/js/browse.js:722
+#: static/js/browse.js:726
 msgid "Update failed"
 msgstr "Aggiornamento non riuscito"
 
-#: static/js/browse.js:684 static/js/browse.js:688
+#: static/js/browse.js:686 static/js/browse.js:690
 msgid "Tag update failed"
 msgstr "Aggiornamento dei tag non riuscito"
 
-#: static/js/browse.js:732
+#: static/js/browse.js:734
 #, python-brace-format
 msgid "Move {count} items to Trash?"
 msgstr "Elementi da spostare nel cestino: {count}. Confermi?"
 
-#: static/js/browse.js:749
+#: static/js/browse.js:751
 msgid "No reply from Shelf. One item may have moved; you can try again."
 msgstr ""
 
-#: static/js/browse.js:752
+#: static/js/browse.js:754
 msgid "You are signed out. Sign in and try again."
 msgstr ""
 
-#: static/js/browse.js:755
+#: static/js/browse.js:757
 msgid "Shelf did not allow it."
 msgstr ""
 
-#: static/js/browse.js:771
+#: static/js/browse.js:773
 #, python-brace-format
 msgid "Moved {count} items to Trash"
 msgstr "Elementi spostati nel cestino: {count}"
 
-#: static/js/browse.js:781
+#: static/js/browse.js:783
 #, python-brace-format
 msgid "Confirmed moves to Trash: {count}. Still selected for retry: {rest}."
 msgstr ""
 
-#: static/js/browse.js:783
+#: static/js/browse.js:785
 #, python-brace-format
 msgid "Moved to Trash: {count}. Not moved and still selected: {rest}."
 msgstr ""
 
-#: static/js/browse.js:788
+#: static/js/browse.js:790
 msgid "No items were moved to Trash."
 msgstr ""
 
@@ -110,7 +110,7 @@ msgid "checked {date}"
 msgstr "verificata il {date}"
 
 #: static/js/components-item.js:96 static/js/components-item.js:100
-#: static/js/components-item.js:172 static/js/components-settings.js:1151
+#: static/js/components-item.js:172 static/js/components-settings.js:1164
 #: static/js/location-order.js:67
 msgid "Saving…"
 msgstr "Salvataggio…"
@@ -630,11 +630,11 @@ msgstr "Copia"
 msgid "Revoke token {name}?"
 msgstr "Revocare il token {name}?"
 
-#: static/js/components-settings.js:1172
+#: static/js/components-settings.js:1185
 msgid "Could not refresh feature settings"
 msgstr "Impossibile aggiornare le impostazioni delle funzionalità"
 
-#: static/js/components-settings.js:1188
+#: static/js/components-settings.js:1201
 msgid "Could not save feature settings"
 msgstr "Impossibile salvare le impostazioni delle funzionalità"
 
@@ -669,7 +669,7 @@ msgid "No camera found. Use Choose photo instead."
 msgstr "Nessuna fotocamera trovata. Usa invece Scegli una foto."
 
 #: static/js/intake.js:187 static/js/item_edit.js:68 static/js/item_edit.js:155
-#: static/js/scan.js:402
+#: static/js/scan.js:420
 msgid "Camera access denied. Check browser permissions for this site."
 msgstr "Accesso alla fotocamera negato. Controlla i permessi del browser per questo sito."
 
@@ -698,7 +698,7 @@ msgstr "Inquadra un codice a barre ISBN che inizi con 978 o 979."
 msgid "Starting camera…"
 msgstr "Avvio della fotocamera…"
 
-#: static/js/item_edit.js:66 static/js/item_edit.js:153 static/js/scan.js:400
+#: static/js/item_edit.js:66 static/js/item_edit.js:153 static/js/scan.js:418
 msgid "Camera requires HTTPS. Open Shelf through an HTTPS reverse proxy, or leave SHELF_TLS on."
 msgstr "La fotocamera richiede HTTPS. Apri Shelf tramite un reverse proxy HTTPS o lascia attivo SHELF_TLS."
 
@@ -1030,39 +1030,39 @@ msgstr "Scansiona per segnare gli elementi come letti o completati."
 msgid "Could not load recent scans"
 msgstr "Impossibile caricare le scansioni recenti"
 
-#: static/js/scan.js:283 static/js/scan.js:432
+#: static/js/scan.js:301 static/js/scan.js:450
 msgid "Select a borrower first"
 msgstr "Prima scegli a chi prestare"
 
-#: static/js/scan.js:288 static/js/scan.js:436
+#: static/js/scan.js:306 static/js/scan.js:454
 msgid "Select a location first"
 msgstr "Prima scegli una posizione"
 
-#: static/js/scan.js:500
+#: static/js/scan.js:518
 msgid "Choose the matching game below"
 msgstr "Scegli il gioco corrispondente qui sotto"
 
-#: static/js/scan.js:501
+#: static/js/scan.js:519
 msgid "Choose the matching release below"
 msgstr ""
 
-#: static/js/scan.js:502
+#: static/js/scan.js:520
 msgid "Choose the matching title below"
 msgstr ""
 
-#: static/js/scan.js:503
+#: static/js/scan.js:521
 msgid "Choose the matching book below"
 msgstr "Scegli il libro corrispondente qui sotto"
 
-#: static/js/scan.js:503
+#: static/js/scan.js:521
 msgid "Type the five digits below"
 msgstr "Scrivi le cinque cifre qui sotto"
 
-#: static/js/scan.js:512
+#: static/js/scan.js:530
 msgid "done"
 msgstr "fatto"
 
-#: static/js/scan.js:524 static/js/shelf-fill.js:218
+#: static/js/scan.js:542 static/js/shelf-fill.js:242
 msgid "error"
 msgstr "errore"
 
@@ -1070,11 +1070,11 @@ msgstr "errore"
 msgid "shelved"
 msgstr "sistemato"
 
-#: static/js/shelf-fill.js:91 static/js/shelf-fill.js:109
+#: static/js/shelf-fill.js:115 static/js/shelf-fill.js:133
 msgid "Choose a shelf location first"
 msgstr "Prima scegli la posizione dello scaffale"
 
-#: static/js/shelf-fill.js:128
+#: static/js/shelf-fill.js:152
 msgid "Camera access failed. Check browser permissions and HTTPS."
 msgstr "Accesso alla fotocamera non riuscito. Controlla i permessi del browser e l'HTTPS."
 

@@ -481,6 +481,12 @@ three nested [locations](locations.md). A location you already have, matched
 on its full path, is used as it is. An archive from an earlier Shelf has no
 tree: each full path becomes one top-level location.
 
+**Print your location labels again after a move.** A
+[location label](locations.md#print-a-label-for-a-location) opens a location by
+its number, and the archive does not carry the numbers. Every location the
+import creates gets a new one, so a label you printed before can open another
+place or none. The archive does not carry the **Public address** either.
+
 **Game platforms.** The archive carries the custom game platforms its games
 use. When a game's platform is one the receiving server does not have, a
 server admin's import adds it. For an owner who is not a server admin, those

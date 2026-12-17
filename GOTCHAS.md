@@ -8962,3 +8962,29 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   reply replaces.
 - **Verify:** `grep -n "el.checked\|dropLateReplies" static/js/browse.js`
 - **Status:** documented.
+
+## G255 — When something printed or sent out holds a row id
+
+- **Rule:** an id in a printed code or a shared link is stable only within one
+  database's history. The table needs `AUTOINCREMENT`, so a deleted id is not
+  given out again. A restored backup moves the counter back, and the portable
+  archive carries no ids. Say both on the page that tells people to print it.
+- **Why:** the wrong id does not fail. It opens another row of the same kind,
+  and nobody can correct a label already on a box.
+- **Evidence:** plan `location-page-labels`, 2026-12-17 (`35af046a`); the docs
+  say it in `docs/user-guide/locations.md`, *What a label does when things
+  change*.
+- **Verify:** `grep -n "CREATE TABLE IF NOT EXISTS locations" -A2 app/database.py`
+  shows `AUTOINCREMENT`.
+- **Status:** documented.
+
+## G256 — When a label in a template turns from text into a link
+
+- **Rule:** grep `tests/e2e/` for the old tag before you commit. An XPath such
+  as `//span[normalize-space(text())='…']` names the tag, not the meaning. Give
+  a new control a `data-testid`, and let a shared helper accept both.
+- **Why:** the unit gate does not run the browser tests, so the break appears
+  only at the next boundary suite, several commits later.
+- **Evidence:** `e9ba85ef` made the location names in Settings links;
+  `tests/e2e/test_settings.py` went red at `90665598`, fixed in `9d3d7bed`.
+- **Status:** documented.

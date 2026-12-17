@@ -5,7 +5,7 @@
 <script src="{{ base_path }}/static/vendor/zxing-browser-0.1.5.min.js"></script>
 {% endblock %}
 {% block content %}
-<div class="max-w-3xl mx-auto" x-data="shelfFillPage">
+<div class="max-w-3xl mx-auto" x-data="shelfFillPage"{% if seed_location %} data-seed-location="{{ seed_location }}"{% endif %}>
     <h1 class="text-2xl font-bold mb-1">{{ _('Shelf Fill') }}</h1>
     <p class="text-sm text-shelf-muted mb-6">{{ _("Choose the physical shelf once, then scan items onto it in the order they sit there — each scan takes the next position on that shelf. Pick a different shelf and its numbering starts again. Shelf moves a matching edition immediately. If that edition is not catalogued yet, Shelf looks it up and adds it first. Reorder any shelf later on its <span class=\"text-shelf-text\">Arrange</span> page.") }}</p>
 

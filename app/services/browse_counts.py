@@ -101,8 +101,8 @@ def filter_counts(db, values: dict, total: int) -> dict:
     loc_where, loc_params = _count_where("location_filter")
     _loc_join = " AND" if loc_where else " WHERE"
     with_below = values.get("include_sublocations") == "1"
-    location_counts = _location_counts(db, loc_where, loc_params, with_below)
-    # What clearing the location yields. Never a sum of `location_counts`:
+    counts_by_location = location_counts(db, loc_where, loc_params, with_below)
+    # What clearing the location yields. Never a sum of `counts_by_location`:
     # they overlap.
     all_locations_count = total
     if values["location_filter"]:
@@ -171,7 +171,7 @@ def filter_counts(db, values: dict, total: int) -> dict:
     active_location, location_missing = _location_state(values["location_filter"], locations)
     copies_here = None
     if active_location and active_location != browse_filters.NO_LOCATION and not location_missing:
-        copies_here = _copies_at(db, values, int(active_location), with_below)
+        copies_here = copies_at(db, values, int(active_location), with_below)
 
     # Whether the board game selects render at all: decided over the whole
     # library, not the filtered rows, so a swap that narrows to books keeps
@@ -191,7 +191,7 @@ def filter_counts(db, values: dict, total: int) -> dict:
         "owned_count": owned_count,
         "wishlist_count": wishlist_count,
         "neither_count": neither_count,
-        "location_counts": location_counts,
+        "location_counts": counts_by_location,
         "all_locations_count": all_locations_count,
         "no_location_count": no_location_count,
         "copies_here": copies_here,
@@ -227,7 +227,7 @@ def filter_counts(db, values: dict, total: int) -> dict:
     }
 
 
-def _location_counts(db, where: str, params: list, with_below: bool) -> dict[int, int]:
+def location_counts(db, where: str, params: list, with_below: bool) -> dict[int, int]:
     """{location id: items there}, or there and anywhere below `with_below`.
 
     One item counts once under every place a copy of it sits (and under its
@@ -254,7 +254,7 @@ def _location_counts(db, where: str, params: list, with_below: bool) -> dict[int
     return {row["loc"]: row["c"] for row in db.execute(sql, params + params).fetchall()}
 
 
-def _copies_at(db, values: dict, location_id: int, with_below: bool) -> int:
+def copies_at(db, values: dict, location_id: int, with_below: bool) -> int:
     """Live copies of the listed items that sit at the location, or below it
     `with_below`. An item placed only by its seam has no copy to count."""
     where, params = browse_filters.build_where(values)

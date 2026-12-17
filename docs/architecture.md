@@ -149,8 +149,8 @@ nothing.
    (`"proxy"`, `"cookie"` or `None`). Otherwise: JWT in an HTTP-only
    cookie, `Secure` only when `request.url.scheme` is `https`; redirects to
    `/setup` when
-   no users exist, `/login` when unauthenticated (`/login?next=start` from
-   `/start`, see *The installed app's start page* below); sliding refresh past the
+   no users exist, `/login` when unauthenticated (`/login?next=<word>` from
+   `/start` and a location's page, see *Where a sign-in returns to* below); sliding refresh past the
    token's half-life, except on a response whose route already set or cleared
    the session cookie (sign-out, a password change), which the refresh would
    otherwise undo. Identity is read from the `users` row on every request,
@@ -276,11 +276,23 @@ another. The role and feature rules come from `NAV_TABS` through `nav.tab_open`,
 so there is no second list to keep in step. A tab an admin only hid counts as
 open, because its route still serves.
 
-Without a session, `/start` redirects to `/login?next=start`. The form carries
-the word through failed and rate-limited attempts, and a successful sign-in goes
-to `/start`. **`next` accepts the one literal word `start`.** It is never an
-address, so it cannot become an open redirect, and any other value lands on `/`.
-Every other page still redirects to a bare `/login`, and that sign-in ends on `/`.
+### Where a sign-in returns to
+
+Two pages come back after a sign-in. Without a session, `GET /start` redirects
+to `/login?next=start`, and `GET /location/7` to `/login?next=location-7`. The
+form carries the word through failed and rate-limited attempts, and a successful
+sign-in goes to the page it stands for. `app/sign_in_return.py` holds both
+directions: `word_for` (path to word) is called by Auth, `landing` (word to
+path) by `auth_routes.py`.
+
+**`next` is one of two forms, `start` or `location-<id>`, and never an
+address**, so it cannot become an open redirect. The id is 1 to 19 ASCII digits
+with no leading zero, and at most SQLite's largest integer. The word and the
+path are each built from the matched digits, never from the request's own text.
+Any other value lands on `/`. Whether the location exists is not looked up, so
+the sign-in page says the same for every number. Every other page, the sheet at
+`/location/{id}/labels` included, still redirects to a bare `/login`, and that
+sign-in ends on `/`.
 
 ### Proxy sign-in
 
@@ -450,6 +462,26 @@ be turned off.
 The nav drops a disabled feature's tab in `visible_tabs`, beside the role and
 integration checks. Manual tab hiding (Settings → Navigation) stays
 presentation only: a hidden tab's routes keep serving.
+
+**Location labels are outside every feature.** `app/routers/location_page.py`
+holds the page of a location (`GET /location/{location_id}`, viewer) and its
+label sheet (`GET /location/{location_id}/labels`, editor), and carries no
+feature gate. Both read in one explicit transaction, and an unknown, a deleted
+and another library's id get the same 404. The page's query code is
+`app/services/location_page.py`; its numbers come from `browse_filters` and
+`browse_counts`, so they match the Browse links beside them. With `below=1` the
+sheet prints `locations.subtree`, each parent before its children.
+`app/services/location_labels.py` draws the codes with `segno` (pure Python, no
+dependencies of its own) as inline SVG, at error correction level M and 21 mm
+wide. A code whose modules would be narrower than 0.33 mm is not drawn, and the
+label prints the address as text. Drawing runs in the threadpool. The address
+comes from the **Public address** setting (see
+[Security posture](#security-posture)); without it nothing is drawn.
+
+Both label sheets share `label_sheet_base.html` (the millimetre geometry, the
+toolbar and the print styles) and `app/routers/labels_common.py` (parsing the
+layout, sheets, Previous and Next), with the stocks and the 300-label cap from
+`copy_labels.py`.
 
 **Collector tools** (`collector`) is the copy-label feature: three routers in
 `app/routers/labels.py` — the pages (`GET /labels`, `GET /labels/sheet`), the
@@ -4062,8 +4094,8 @@ does a stale allowlist entry.
 ### Reading items and copies
 
 `GET /item/{item_id}/copies/{copy_id}/locate` is viewer-readable exact-copy
-context. `copy_locator.context` reads the live pair, real parent IDs (at most
-32 nodes) and at most three direct copies on either side in one explicit
+context. `copy_locator.context` reads the live pair, real parent IDs
+(`locations.ancestors`, at most 32 nodes) and at most three direct copies on either side in one explicit
 read transaction. It never substitutes the primary copy/item location or uses
 a caller-supplied location hint. Missing/trashed/mismatched pairs get the same
 404; missing/cyclic/deep hierarchy and null/tied/missing positions stay explicit.
@@ -4343,6 +4375,21 @@ alphabet cannot break out of any of them. A prefix taken from a header such as
 `X-Forwarded-Prefix` would hand that lever to anyone who can reach the
 container. The session and CSRF cookies are scoped to the prefix, and logout
 also clears a pair left at `/` from before the setting was turned on.
+
+**The address on a printed label is configuration too.** A location label's QR
+code holds a full address, and a printed one cannot be corrected. So Shelf does
+not use the request's host: someone printing from `localhost` or through a
+tunnel would print labels that no other device can open. A server admin saves
+the origin in Settings → Library → **Public address**
+(`POST /api/settings/public-address`, the `public_address` row in `settings`).
+`app/services/public_address.py` accepts `http` or `https`, a host and an
+optional port, at most 100 characters, and checks the stored value again on
+every read. `location_url` adds `SHELF_BASE_PATH` and `/location/<id>`. The
+browser suggests its own origin in an empty field, and nothing is stored until
+the admin saves. LAN addresses are accepted, and for `localhost` or a loopback
+address the sheet warns that other devices cannot open it. Share and invite
+links do not use this setting: the page builds them from the browser's own
+origin.
 
 **Proxy sign-in trusts an address, so the address must be the proxy's
 alone.** With `SHELF_TRUSTED_PROXY_AUTH` on, any request from an address in

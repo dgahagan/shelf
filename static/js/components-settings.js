@@ -1132,6 +1132,19 @@ document.addEventListener('submit', function (e) {
     if (msg && !confirm(msg)) e.preventDefault();
 });
 
+// An empty Public address field offers the address this browser is using. Only a
+// suggestion: nothing is stored until the admin saves the form.
+function suggestPublicAddress() {
+    const input = document.querySelector('[data-public-address]');
+    if (!input || input.value) return;
+    input.value = window.location.origin;
+    const hint = document.querySelector('[data-public-address-hint]');
+    if (hint) hint.hidden = false;
+}
+
+// This file runs in the head without `defer`, before the field exists.
+document.addEventListener('DOMContentLoaded', suggestPublicAddress);
+
 // Feature changes keep the user on the current page. Let the server handle
 // the same form POST and redirect, then refresh only the Features panel from
 // the redirected Settings response so its status and profile controls reflect

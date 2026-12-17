@@ -672,8 +672,8 @@ msgstr "期刊"
 msgid "Magazines and other periodicals, grouped by publication."
 msgstr "杂志等期刊，按刊物分组。"
 
-#: app/features.py:285 app/nav.py:60 app/templates/shelf_fill.html:2
-#: app/templates/shelf_fill.html:9
+#: app/features.py:285 app/nav.py:60 app/templates/location.html:32
+#: app/templates/shelf_fill.html:2 app/templates/shelf_fill.html:9
 msgid "Shelf Fill"
 msgstr "定位上架"
 
@@ -786,7 +786,7 @@ msgstr "仍要应用 %(profile)s 吗？"
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s 在此 Shelf 上已关闭。"
 
-#: app/main.py:1327 app/routers/cover_review.py:277
+#: app/main.py:1329 app/routers/cover_review.py:277
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/items.py:901
 #: app/routers/items.py:1267 app/routers/items.py:1389
@@ -813,6 +813,7 @@ msgstr "工具"
 
 #: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:481
 #: app/templates/fragments/up_next_list.html:64 app/templates/home.html:105
+#: app/templates/location.html:29
 msgid "Browse"
 msgstr "浏览"
 
@@ -844,7 +845,7 @@ msgstr "书店模式"
 msgid "Discover"
 msgstr "发现"
 
-#: app/nav.py:66 app/templates/fragments/settings/library.html:335
+#: app/nav.py:66 app/templates/fragments/settings/library.html:366
 #: app/templates/trash.html:2 app/templates/trash.html:6
 msgid "Trash"
 msgstr "回收站"
@@ -964,20 +965,20 @@ msgstr "通知设置已保存"
 #: app/routers/romm.py:51 app/routers/romm.py:53 app/routers/romm.py:72
 #: app/routers/romm.py:74 app/routers/romm.py:98 app/routers/settings.py:145
 #: app/routers/settings.py:147 app/routers/settings.py:151
-#: app/routers/settings.py:500 app/routers/settings.py:502
-#: app/routers/settings.py:510
+#: app/routers/settings.py:519 app/routers/settings.py:521
+#: app/routers/settings.py:529
 msgid "Invalid request"
 msgstr "无效的请求"
 
-#: app/routers/account.py:227 app/routers/settings.py:519
+#: app/routers/account.py:227 app/routers/settings.py:538
 msgid "No URL provided"
 msgstr "未提供 URL"
 
-#: app/routers/account.py:235 app/routers/settings.py:524
+#: app/routers/account.py:235 app/routers/settings.py:543
 msgid "Test notification sent"
 msgstr "测试通知已发送"
 
-#: app/routers/account.py:236 app/routers/settings.py:524
+#: app/routers/account.py:236 app/routers/settings.py:543
 msgid "Send failed — check the URL and server logs"
 msgstr "发送失败——请检查 URL 和服务器日志"
 
@@ -1005,7 +1006,7 @@ msgid "Invalid import mode"
 msgstr "无效的导入模式"
 
 #: app/routers/archive.py:107 app/routers/archive.py:147
-#: app/routers/items_csv.py:122 app/routers/settings.py:589
+#: app/routers/items_csv.py:122 app/routers/settings.py:608
 msgid "No file uploaded"
 msgstr "未上传文件"
 
@@ -1023,111 +1024,111 @@ msgstr "未找到盘点记录"
 msgid "Too many attempts — try again in %(n)s s"
 msgstr ""
 
-#: app/routers/auth_routes.py:129 app/routers/auth_routes.py:133
+#: app/routers/auth_routes.py:130 app/routers/auth_routes.py:134
 msgid "Invalid username or password"
 msgstr "用户名或密码错误"
 
-#: app/routers/auth_routes.py:220 app/routers/auth_routes.py:306
-#: app/routers/auth_routes.py:395 app/templates/join.html:63
+#: app/routers/auth_routes.py:221 app/routers/auth_routes.py:307
+#: app/routers/auth_routes.py:396 app/templates/join.html:63
 msgid "Password must be at least 8 characters"
 msgstr "密码至少需要 8 个字符"
 
-#: app/routers/auth_routes.py:223 app/templates/account.html:89
+#: app/routers/auth_routes.py:224 app/templates/account.html:89
 #: app/templates/join.html:64 app/templates/join.html:101
 #: app/templates/setup.html:55
 msgid "Passwords do not match"
 msgstr "两次输入的密码不一致"
 
-#: app/routers/auth_routes.py:226 app/routers/auth_routes.py:308
+#: app/routers/auth_routes.py:227 app/routers/auth_routes.py:309
 #: app/templates/join.html:62
 msgid "Username must be at least 2 characters"
 msgstr "用户名至少需要 2 个字符"
 
-#: app/routers/auth_routes.py:229
+#: app/routers/auth_routes.py:230
 msgid "Choose how much of Shelf to start with"
 msgstr "请选择 Shelf 的初始功能档位"
 
-#: app/routers/auth_routes.py:232 app/routers/libraries.py:101
+#: app/routers/auth_routes.py:233 app/routers/libraries.py:101
 #, python-format
 msgid "A library name is 1 to %(max)s characters."
 msgstr "书库名称须为 1 到 %(max)s 个字符。"
 
-#: app/routers/auth_routes.py:304
+#: app/routers/auth_routes.py:305
 msgid "Invalid role"
 msgstr "无效的角色"
 
-#: app/routers/auth_routes.py:319
+#: app/routers/auth_routes.py:320
 msgid "Library not found"
 msgstr "未找到书库"
 
-#: app/routers/auth_routes.py:336 app/templates/join.html:65
+#: app/routers/auth_routes.py:337 app/templates/join.html:65
 msgid "Username already exists"
 msgstr "用户名已存在"
 
-#: app/routers/auth_routes.py:339
+#: app/routers/auth_routes.py:340
 #, python-format
 msgid "User '%(name)s' created"
 msgstr "已创建用户“%(name)s”"
 
-#: app/routers/auth_routes.py:357 app/routers/auth_routes.py:401
-#: app/routers/auth_routes.py:509
+#: app/routers/auth_routes.py:358 app/routers/auth_routes.py:402
+#: app/routers/auth_routes.py:510
 msgid "User not found"
 msgstr "未找到用户"
 
-#: app/routers/auth_routes.py:359
+#: app/routers/auth_routes.py:360
 msgid "Cannot demote the last admin"
 msgstr "无法降级最后一位管理员"
 
-#: app/routers/auth_routes.py:370
+#: app/routers/auth_routes.py:371
 msgid "No change"
 msgstr "未更改"
 
-#: app/routers/auth_routes.py:374 app/routers/auth_routes.py:381
+#: app/routers/auth_routes.py:375 app/routers/auth_routes.py:382
 msgid "Updated — user's sessions have been invalidated"
 msgstr "已更新——该用户的所有登录会话已失效"
 
-#: app/routers/auth_routes.py:408
+#: app/routers/auth_routes.py:409
 msgid "Password updated — user's sessions have been invalidated"
 msgstr "密码已更新——该用户的所有会话已失效"
 
-#: app/routers/auth_routes.py:421
+#: app/routers/auth_routes.py:422
 msgid "New password must be at least 8 characters"
 msgstr "新密码至少需要 8 个字符"
 
-#: app/routers/auth_routes.py:427 app/routers/auth_routes.py:442
+#: app/routers/auth_routes.py:428 app/routers/auth_routes.py:443
 msgid "Current password is incorrect"
 msgstr "当前密码不正确"
 
-#: app/routers/auth_routes.py:448
+#: app/routers/auth_routes.py:449
 msgid "Password changed"
 msgstr "密码已修改"
 
-#: app/routers/auth_routes.py:463
+#: app/routers/auth_routes.py:464
 msgid "Display name cannot be empty"
 msgstr "显示名称不能为空"
 
-#: app/routers/auth_routes.py:474
+#: app/routers/auth_routes.py:475
 msgid "Display name updated"
 msgstr "显示名称已更新"
 
-#: app/routers/auth_routes.py:487
+#: app/routers/auth_routes.py:488
 msgid "Unknown language"
 msgstr "未知语言"
 
-#: app/routers/auth_routes.py:500
+#: app/routers/auth_routes.py:501
 msgid "Cannot delete your own account"
 msgstr "无法删除自己的账号"
 
-#: app/routers/auth_routes.py:511
+#: app/routers/auth_routes.py:512
 msgid "Cannot delete the last admin"
 msgstr "无法删除最后一位管理员"
 
-#: app/routers/auth_routes.py:514
+#: app/routers/auth_routes.py:515
 #, python-format
 msgid "Cannot delete the last owner of the library “%(name)s”"
 msgstr "无法删除书库“%(name)s”的最后一位所有者"
 
-#: app/routers/auth_routes.py:517
+#: app/routers/auth_routes.py:518
 msgid "User deleted"
 msgstr "用户已删除"
 
@@ -1720,11 +1721,11 @@ msgstr "Komga 媒体库选择已保存"
 msgid "Komga sync failed — check server logs"
 msgstr "Komga 同步失败——请查看服务器日志"
 
-#: app/routers/labels.py:46
+#: app/routers/labels.py:37
 msgid "Unknown scope"
 msgstr "未知的范围"
 
-#: app/routers/labels.py:98
+#: app/routers/labels.py:89
 msgid "Choose a location"
 msgstr "请选择位置"
 
@@ -1776,7 +1777,8 @@ msgid "Invalid copy order"
 msgstr "无效的册排序"
 
 #: app/routers/location_order.py:84 app/routers/location_order.py:107
-#: app/services/item_copies.py:309 app/services/locations.py:69
+#: app/routers/location_page.py:23 app/services/item_copies.py:309
+#: app/services/locations.py:77
 msgid "Location not found"
 msgstr "未找到位置"
 
@@ -1869,67 +1871,67 @@ msgstr "Discogs 未返回具体的发行版"
 msgid "Author no longer exists"
 msgstr ""
 
-#: app/routers/pages.py:581
+#: app/routers/pages.py:587
 msgctxt "month abbreviation"
 msgid "Jan"
 msgstr "1月"
 
-#: app/routers/pages.py:582
+#: app/routers/pages.py:588
 msgctxt "month abbreviation"
 msgid "Feb"
 msgstr "2月"
 
-#: app/routers/pages.py:583
+#: app/routers/pages.py:589
 msgctxt "month abbreviation"
 msgid "Mar"
 msgstr "3月"
 
-#: app/routers/pages.py:584
+#: app/routers/pages.py:590
 msgctxt "month abbreviation"
 msgid "Apr"
 msgstr "4月"
 
-#: app/routers/pages.py:585
+#: app/routers/pages.py:591
 msgctxt "month abbreviation"
 msgid "May"
 msgstr "5月"
 
-#: app/routers/pages.py:586
+#: app/routers/pages.py:592
 msgctxt "month abbreviation"
 msgid "Jun"
 msgstr "6月"
 
-#: app/routers/pages.py:587
+#: app/routers/pages.py:593
 msgctxt "month abbreviation"
 msgid "Jul"
 msgstr "7月"
 
-#: app/routers/pages.py:588
+#: app/routers/pages.py:594
 msgctxt "month abbreviation"
 msgid "Aug"
 msgstr "8月"
 
-#: app/routers/pages.py:589
+#: app/routers/pages.py:595
 msgctxt "month abbreviation"
 msgid "Sep"
 msgstr "9月"
 
-#: app/routers/pages.py:590
+#: app/routers/pages.py:596
 msgctxt "month abbreviation"
 msgid "Oct"
 msgstr "10月"
 
-#: app/routers/pages.py:591
+#: app/routers/pages.py:597
 msgctxt "month abbreviation"
 msgid "Nov"
 msgstr "11月"
 
-#: app/routers/pages.py:592
+#: app/routers/pages.py:598
 msgctxt "month abbreviation"
 msgid "Dec"
 msgstr "12月"
 
-#: app/routers/pages.py:727
+#: app/routers/pages.py:733
 msgid "No books finished in the last 12 months"
 msgstr "近 12 个月没有读完的书"
 
@@ -2175,50 +2177,50 @@ msgstr "未知的 Amazon 站点"
 msgid "Series per day must be a whole number from 1 to %(max)s"
 msgstr "每天检查的系列数必须是 1 到 %(max)s 之间的整数"
 
-#: app/routers/settings.py:593
+#: app/routers/settings.py:612
 msgid "File too large (max 500 MB)"
 msgstr "文件过大（最大 500 MB）"
 
-#: app/routers/settings.py:599
+#: app/routers/settings.py:618
 msgid "This backup is encrypted — enter its passphrase"
 msgstr "此备份已加密——请输入密码"
 
-#: app/routers/settings.py:627
+#: app/routers/settings.py:646
 msgid "Database contains triggers — not allowed"
 msgstr "数据库包含触发器——不允许"
 
-#: app/routers/settings.py:636
+#: app/routers/settings.py:655
 msgid "Database contains views — not allowed"
 msgstr "数据库包含视图——不允许"
 
-#: app/routers/settings.py:646
+#: app/routers/settings.py:665
 msgid "Database contains virtual tables — not allowed"
 msgstr "数据库包含虚拟表——不允许"
 
-#: app/routers/settings.py:653
+#: app/routers/settings.py:672
 msgid "Database has attached databases — not allowed"
 msgstr "数据库附加了其他数据库——不允许"
 
-#: app/routers/settings.py:668
+#: app/routers/settings.py:687
 #, python-format
 msgid "Not a valid Shelf database (missing tables: %(tables)s)"
 msgstr "不是有效的 Shelf 数据库（缺少数据表：%(tables)s）"
 
-#: app/routers/settings.py:683
+#: app/routers/settings.py:702
 #, python-format
 msgid "Incompatible schema: '%(table)s' table is missing columns: %(columns)s"
 msgstr "数据库结构不兼容：“%(table)s”表缺少以下列：%(columns)s"
 
-#: app/routers/settings.py:696
+#: app/routers/settings.py:715
 #, python-format
 msgid "This backup was made by a newer version of Shelf (database version %(found)s; this version supports up to %(supported)s). Update Shelf, then restore it."
 msgstr ""
 
-#: app/routers/settings.py:704
+#: app/routers/settings.py:723
 msgid "Invalid database file — must be a valid Shelf SQLite database"
 msgstr "无效的数据库文件——必须是有效的 Shelf SQLite 数据库"
 
-#: app/routers/settings.py:758
+#: app/routers/settings.py:777
 msgid "Database restored. All sessions invalidated. Restart the container to apply."
 msgstr "数据库已恢复。所有会话均已失效。请重启容器以生效。"
 
@@ -2263,15 +2265,15 @@ msgstr "该书架位置已不存在"
 msgid "Item no longer exists"
 msgstr "该条目已不存在"
 
-#: app/routers/shelf_fill.py:289
+#: app/routers/shelf_fill.py:291
 msgid "Enter or scan a barcode"
 msgstr "请输入条码或扫码"
 
-#: app/routers/shelf_fill.py:441
+#: app/routers/shelf_fill.py:443
 msgid "Shelf could not save its place on the shelf."
 msgstr "Shelf 未能保存它在这一层书架上的位置。"
 
-#: app/routers/shelf_fill.py:496
+#: app/routers/shelf_fill.py:498
 msgid "Scan the disc's barcode again"
 msgstr "请重新扫描光盘的条码"
 
@@ -3424,6 +3426,10 @@ msgstr ""
 msgid "The saved API key is only used with the saved address. Enter the API key to test a different one."
 msgstr ""
 
+#: app/services/location_labels.py:48
+msgid "Address too long to print as a code"
+msgstr ""
+
 #: app/services/location_order.py:84
 msgid "Copy order must contain every copy in this location exactly once"
 msgstr "册排序必须恰好包含此位置的每一册各一次"
@@ -3432,25 +3438,25 @@ msgstr "册排序必须恰好包含此位置的每一册各一次"
 msgid "Unknown sort order"
 msgstr "未知的排序方式"
 
-#: app/services/locations.py:102
+#: app/services/locations.py:110
 msgid "A location cannot be its own parent"
 msgstr "位置不能是自己的上级"
 
-#: app/services/locations.py:113
+#: app/services/locations.py:121
 msgid "A location cannot be moved inside itself"
 msgstr "位置不能移动到自身内部"
 
-#: app/services/locations.py:121 app/services/locations.py:162
-#: app/services/locations.py:194
+#: app/services/locations.py:129 app/services/locations.py:170
+#: app/services/locations.py:202
 msgid "Location name cannot be blank"
 msgstr "位置名称不能为空"
 
-#: app/services/locations.py:125 app/services/locations.py:135
-#: app/services/locations.py:200 app/services/locations.py:210
+#: app/services/locations.py:133 app/services/locations.py:143
+#: app/services/locations.py:208 app/services/locations.py:218
 msgid "A location with that name already exists here"
 msgstr "此处已存在同名位置"
 
-#: app/services/locations.py:219
+#: app/services/locations.py:227
 msgid "Move or remove child locations first"
 msgstr "请先移动或移除子位置"
 
@@ -3978,7 +3984,8 @@ msgstr ""
 #: app/templates/fragments/settings/komga.html:33
 #: app/templates/fragments/settings/library.html:55
 #: app/templates/fragments/settings/library.html:327
-#: app/templates/fragments/settings/library.html:346
+#: app/templates/fragments/settings/library.html:359
+#: app/templates/fragments/settings/library.html:377
 #: app/templates/fragments/settings/price_alerts.html:36
 #: app/templates/fragments/settings/release_radar.html:28
 #: app/templates/fragments/settings/romm.html:32 app/templates/home.html:206
@@ -4802,7 +4809,7 @@ msgstr "未记录"
 msgid "missing since %(date)s"
 msgstr "自 %(date)s 起缺失"
 
-#: app/templates/copy_locator.html:15
+#: app/templates/copy_locator.html:15 app/templates/location.html:18
 msgid "The location hierarchy is incomplete, cyclic or too deep to display in full."
 msgstr "位置层级不完整、存在循环或层级过深，无法完整显示。"
 
@@ -4817,7 +4824,7 @@ msgstr "浏览此位置"
 #: app/templates/copy_locator.html:24
 #: app/templates/fragments/settings/library.html:129
 #: app/templates/fragments/shelf_fill_summary.html:20
-#: app/templates/home.html:218
+#: app/templates/home.html:218 app/templates/location.html:30
 msgid "Arrange"
 msgstr "排架"
 
@@ -6054,15 +6061,51 @@ msgstr ""
 msgid "Quote"
 msgstr ""
 
-#: app/templates/journal.html:61 app/templates/labels_sheet.html:45
+#: app/templates/journal.html:61 app/templates/label_sheet_base.html:45
 #: app/templates/logs.html:108 app/templates/share.html:13
 msgid "Previous"
 msgstr "上一页"
 
-#: app/templates/journal.html:62 app/templates/labels_sheet.html:46
+#: app/templates/journal.html:62 app/templates/label_sheet_base.html:46
 #: app/templates/logs.html:114 app/templates/share.html:15
 msgid "Next"
 msgstr "下一页"
+
+#: app/templates/label_sheet_base.html:39
+#: app/templates/label_sheet_base.html:58 app/templates/labels.html:40
+#: app/templates/labels_sheet.html:2
+msgid "Label sheet"
+msgstr "标签纸"
+
+#: app/templates/label_sheet_base.html:41
+#, python-format
+msgid "Labels %(first)s&ndash;%(last)s"
+msgstr "标签 %(first)s&ndash;%(last)s"
+
+#: app/templates/label_sheet_base.html:47
+msgid "Print"
+msgstr "打印"
+
+#: app/templates/label_sheet_base.html:67 app/templates/labels.html:49
+msgid "Start at label"
+msgstr "起始标签位置"
+
+#: app/templates/label_sheet_base.html:72
+msgid "Update sheet"
+msgstr "更新标签纸"
+
+#: app/templates/label_sheet_base.html:75
+msgid "Start at label only affects the first sheet of the run. This continuation starts on a fresh sheet."
+msgstr "「起始标签位置」只影响本次打印的第一张标签纸。这张续页从新的一张开始。"
+
+#: app/templates/label_sheet_base.html:78
+msgid "One page holds at most 300 labels. Print this one, then use Next for the rest."
+msgstr "每页最多 300 个标签。打印完本页后，点击「下一页」打印其余标签。"
+
+#: app/templates/label_sheet_base.html:81
+#, python-format
+msgid "Print at 100%% scale, with no fit-to-page and no headers or footers."
+msgstr "请按 100%% 比例打印，不要勾选「适合页面」，也不要打印页眉页脚。"
 
 #: app/templates/fragments/settings/library.html:311
 #: app/templates/labels.html:9
@@ -6093,15 +6136,6 @@ msgstr "打印标签"
 msgid "Prints copies that have a barcode. To print one item's labels, use \"Print labels for this item\" on its page."
 msgstr "打印已有条码的册。如需只打印某个条目的标签，请在该条目页面使用「打印此条目的条码标签」。"
 
-#: app/templates/labels.html:40 app/templates/labels_sheet.html:2
-#: app/templates/labels_sheet.html:39 app/templates/labels_sheet.html:58
-msgid "Label sheet"
-msgstr "标签纸"
-
-#: app/templates/labels.html:49 app/templates/labels_sheet.html:67
-msgid "Start at label"
-msgstr "起始标签位置"
-
 #: app/templates/labels.html:54
 #, python-format
 msgid "Start at a later position to use up a part-used sheet. Print at 100%% scale with no fit-to-page."
@@ -6111,45 +6145,27 @@ msgstr "从靠后的位置开始，可用完已用过一部分的标签纸。请
 msgid "Print sheet"
 msgstr "打印标签页"
 
-#: app/templates/labels_sheet.html:41
-#, python-format
-msgid "Labels %(first)s&ndash;%(last)s"
-msgstr "标签 %(first)s&ndash;%(last)s"
+#: app/templates/labels.html:64
+msgid "Labels for locations are separate. Their QR code opens the page of the location, and they need no barcode."
+msgstr ""
 
-#: app/templates/labels_sheet.html:47
-msgid "Print"
-msgstr "打印"
+#: app/templates/labels.html:67
+msgid "Print a label for a location"
+msgstr ""
 
-#: app/templates/labels_sheet.html:48
+#: app/templates/labels_sheet.html:3
 msgid "Back to Labels"
 msgstr "返回条码标签"
 
-#: app/templates/labels_sheet.html:72
-msgid "Update sheet"
-msgstr "更新标签纸"
-
-#: app/templates/labels_sheet.html:75
-msgid "Start at label only affects the first sheet of the run. This continuation starts on a fresh sheet."
-msgstr "「起始标签位置」只影响本次打印的第一张标签纸。这张续页从新的一张开始。"
-
-#: app/templates/labels_sheet.html:78
-msgid "One page holds at most 300 labels. Print this one, then use Next for the rest."
-msgstr "每页最多 300 个标签。打印完本页后，点击「下一页」打印其余标签。"
-
-#: app/templates/labels_sheet.html:80
-#, python-format
-msgid "Print at 100%% scale, with no fit-to-page and no headers or footers."
-msgstr "请按 100%% 比例打印，不要勾选「适合页面」，也不要打印页眉页脚。"
+#: app/templates/labels_sheet.html:4 app/templates/location_labels.html:29
+msgid "No labels match this selection."
+msgstr "没有符合所选条件的标签。"
 
 #: app/templates/fragments/shelf_fill_result.html:12
-#: app/templates/labels_sheet.html:91
+#: app/templates/labels_sheet.html:8
 #, python-format
 msgid "copy %(n)s"
 msgstr "第 %(n)s 册"
-
-#: app/templates/labels_sheet.html:99
-msgid "No labels match this selection."
-msgstr "没有符合所选条件的标签。"
 
 #: app/templates/fragments/account_menu.html:54
 #: app/templates/fragments/settings/komga.html:42
@@ -6175,6 +6191,105 @@ msgstr "切换"
 msgid "Leave"
 msgstr "退出"
 
+#. the two parts are whole counts, as in "12 items, 14 copies".
+#: app/templates/location.html:6
+#, python-format
+msgid "%(items)s, %(copies)s"
+msgstr ""
+
+#: app/templates/fragments/copies_here.html:9 app/templates/location.html:6
+#: app/templates/location.html:49 app/templates/valuation_report.html:72
+#, python-format
+msgid "%(num)s item"
+msgid_plural "%(num)s items"
+msgstr[0] "%(num)s 个条目"
+
+#: app/templates/fragments/copies_here.html:9 app/templates/location.html:6
+#, python-format
+msgid "%(num)s copy"
+msgid_plural "%(num)s copies"
+msgstr[0] ""
+
+#: app/templates/location.html:13
+msgid "Path to this location"
+msgstr ""
+
+#: app/templates/location.html:22
+msgid "Here:"
+msgstr ""
+
+#: app/templates/location.html:24
+msgid "Here and below:"
+msgstr ""
+
+#: app/templates/location.html:33
+msgid "Audit"
+msgstr ""
+
+#: app/templates/location.html:34
+msgid "Print label"
+msgstr ""
+
+#: app/templates/location.html:35
+msgid "Print labels for everything below"
+msgstr ""
+
+#: app/templates/location.html:38
+msgid "Edit in Settings"
+msgstr ""
+
+#: app/templates/location.html:44 app/templates/location_order.html:15
+msgid "Inside this location"
+msgstr "此位置内"
+
+#: app/templates/location_labels.html:2
+msgid "Location labels"
+msgstr ""
+
+#: app/templates/location_labels.html:18
+msgid "Back to the location"
+msgstr ""
+
+#: app/templates/location_labels.html:21
+#, python-format
+msgid "%(labels)s, %(n)s on this page"
+msgstr ""
+
+#: app/templates/location_labels.html:21
+#, python-format
+msgid "%(num)s label in all"
+msgid_plural "%(num)s labels in all"
+msgstr[0] ""
+
+#: app/templates/location_labels.html:23
+msgid "The codes open this address:"
+msgstr ""
+
+#: app/templates/location_labels.html:24
+msgid "Check that it is right before you print. A printed label cannot be changed."
+msgstr ""
+
+#: app/templates/location_labels.html:25
+msgid "This address works only on the computer Shelf runs on. Other devices cannot open it."
+msgstr ""
+
+#: app/templates/location_labels.html:29
+msgid "Labels cannot be printed yet: Shelf does not know the address other devices use to open it. Save it in"
+msgstr ""
+
+#: app/templates/location_labels.html:29
+msgid "Settings → Library → Public address"
+msgstr ""
+
+#: app/templates/location_labels.html:29
+msgid "Labels cannot be printed yet: Shelf does not know the address other devices use to open it. Ask a server admin to save the public address in Settings."
+msgstr ""
+
+#: app/templates/location_labels.html:31
+#, python-format
+msgid "QR code for %(name)s"
+msgstr ""
+
 #: app/templates/location_order.html:2
 #, python-format
 msgid "Arrange %(place)s"
@@ -6189,10 +6304,6 @@ msgstr "← 设置"
 msgid "%(num)s physical copy stored directly here."
 msgid_plural "%(num)s physical copies stored directly here."
 msgstr[0] "此处直接存放了 %(num)s 册。"
-
-#: app/templates/location_order.html:15
-msgid "Inside this location"
-msgstr "此位置内"
 
 #: app/templates/location_order.html:27
 msgid "Auto order:"
@@ -7086,13 +7197,6 @@ msgstr "估计总计"
 msgid "Values are publisher list prices — appropriate for insurance replacement cost claims. Unpriced items are listed for inventory completeness."
 msgstr "价值为出版社定价——适用于保险理赔中的重置成本。未定价条目也一并列出，以保证清单完整。"
 
-#: app/templates/fragments/copies_here.html:9
-#: app/templates/valuation_report.html:72
-#, python-format
-msgid "%(num)s item"
-msgid_plural "%(num)s items"
-msgstr[0] "%(num)s 个条目"
-
 #: app/templates/valuation_report.html:81
 msgid "ISBN / UPC"
 msgstr "ISBN / UPC"
@@ -7301,12 +7405,6 @@ msgstr "完整署名：%(credit)s"
 #, python-format
 msgid "%(items)s, %(copies)s here"
 msgstr ""
-
-#: app/templates/fragments/copies_here.html:9
-#, python-format
-msgid "%(num)s copy"
-msgid_plural "%(num)s copies"
-msgstr[0] ""
 
 #: app/templates/fragments/cover_review_item.html:18
 msgid "That's the end of this pass"
@@ -10495,14 +10593,50 @@ msgid "Code prefix"
 msgstr "编码前缀"
 
 #: app/templates/fragments/settings/library.html:336
+msgid "Public address"
+msgstr ""
+
+#: app/templates/fragments/settings/library.html:337
+msgid "The address other devices use to open Shelf. The codes on printed location labels open it, so labels cannot be printed until it is set. Changing it does not change labels already printed."
+msgstr ""
+
+#: app/templates/fragments/settings/library.html:341
+msgid "The address was not saved. It can be at most 100 characters long."
+msgstr ""
+
+#: app/templates/fragments/settings/library.html:342
+msgid "The address was not saved. It must start with http:// or https://."
+msgstr ""
+
+#: app/templates/fragments/settings/library.html:343
+msgid "The address was not saved. Enter only http or https, the host and an optional port, with nothing after them and no user name or password."
+msgstr ""
+
+#: app/templates/fragments/settings/library.html:344
+msgid "The address was not saved. Check the host name and the port."
+msgstr ""
+
+#: app/templates/fragments/settings/library.html:349
+msgid "Address (blank turns location labels off)"
+msgstr ""
+
+#: app/templates/fragments/settings/library.html:355
+msgid "This is the address your browser is using. Save it if other devices can use it too."
+msgstr ""
+
+#: app/templates/fragments/settings/library.html:356
+msgid "Enter http or https, the host and an optional port. If Shelf runs under a sub-path, Shelf adds the sub-path itself."
+msgstr ""
+
+#: app/templates/fragments/settings/library.html:367
 msgid "Deleted items and copies stay in Trash until someone restores them or an admin deletes them permanently. Nothing is deleted on a timer: past this window, an admin is prompted to empty them."
 msgstr "已删除的条目和册会一直留在回收站，直到有人恢复或管理员永久删除。不会定时自动删除：超过此期限后，会提示管理员清空。"
 
-#: app/templates/fragments/settings/library.html:339
+#: app/templates/fragments/settings/library.html:370
 msgid "Prompt to empty Trash after (days — 0 never prompts)"
 msgstr "多少天后提示清空回收站（0 表示从不提示）"
 
-#: app/templates/fragments/settings/library.html:344
+#: app/templates/fragments/settings/library.html:375
 msgid "Browse the deleted items and copies themselves from the account menu → Library → Trash."
 msgstr "已删除的条目和册本身可在账号菜单 → 书库 → 回收站中浏览。"
 
