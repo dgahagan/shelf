@@ -139,8 +139,10 @@ Since 0.38.0 (upstream issue #116) these read `item_copies` directly:
 seam *or any live copy* names the location (`browse_filters.LOCATED_AT_SQL`),
 the count beside each location counts an item once per place it sits (so the
 counts may sum past the total), "No location" means no place at all, and the
-list view's Location column names every place (`location_names`). An item is
-still one row — a copy is not a second grid entry.
+list view's Location column names every place (`location_names`). With
+**Include sublocations** on, the filter and the counts take in every place
+below (`browse_filters.LOCATED_BELOW_SQL`). An item is still one row — a copy
+is not a second grid entry.
 
 These still read the `items.location_id` seam: Scan's **Move** mode,
 the **valuation report** (`app/routers/valuation.py`) and the Stats dashboard's

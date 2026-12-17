@@ -24,17 +24,17 @@ msgstr ""
 msgid "Title"
 msgstr "标题"
 
-#: app/browse_columns.py:63 app/browse_filters.py:357 app/config.py:193
+#: app/browse_columns.py:63 app/browse_filters.py:383 app/config.py:193
 #: app/templates/valuation_report.html:80
 msgid "Author"
 msgstr "作者"
 
-#: app/browse_columns.py:64 app/browse_filters.py:343
-#: app/templates/browse.html:475 app/templates/valuation_report.html:82
+#: app/browse_columns.py:64 app/browse_filters.py:366
+#: app/templates/browse.html:490 app/templates/valuation_report.html:82
 msgid "Type"
 msgstr "类型"
 
-#: app/browse_columns.py:65 app/browse_filters.py:347
+#: app/browse_columns.py:65 app/browse_filters.py:370
 #: app/templates/fragments/item_copy_edit.html:37
 #: app/templates/fragments/labels_scope.html:12
 #: app/templates/fragments/manual_add_form.html:160
@@ -43,12 +43,12 @@ msgstr "类型"
 msgid "Location"
 msgstr "位置"
 
-#: app/browse_columns.py:66 app/browse_filters.py:349
+#: app/browse_columns.py:66 app/browse_filters.py:375
 #: app/templates/item_detail.html:257 app/templates/item_edit.html:151
 msgid "Status"
 msgstr "状态"
 
-#: app/browse_columns.py:67 app/browse_filters.py:350
+#: app/browse_columns.py:67 app/browse_filters.py:376
 msgid "Rating"
 msgstr "评分"
 
@@ -83,7 +83,7 @@ msgstr "年份"
 msgid "Pages"
 msgstr "页数"
 
-#: app/browse_columns.py:73 app/browse_filters.py:358
+#: app/browse_columns.py:73 app/browse_filters.py:384
 #: app/templates/account.html:32 app/templates/browse.html:83
 #: app/templates/item_edit.html:136
 msgid "Language"
@@ -109,42 +109,42 @@ msgstr "ISBN/UPC"
 msgid "Tags"
 msgstr "标签"
 
-#: app/browse_filters.py:52
+#: app/browse_filters.py:53
 msgid "Choose distinct known media types, without combining single and multiple type filters."
 msgstr "请选择互不重复的已知媒体类型，且不要同时使用单选和多选类型筛选。"
 
-#: app/browse_filters.py:342 app/templates/browse.html:471
+#: app/browse_filters.py:365 app/templates/browse.html:486
 #: app/templates/fragments/periodical_scan_result.html:29
 #: app/templates/logs.html:32 app/templates/series.html:25
 msgid "Search"
 msgstr "搜索"
 
-#: app/browse_filters.py:344
+#: app/browse_filters.py:367
 msgid "Types"
 msgstr "类型"
 
-#: app/browse_filters.py:345 app/templates/fragments/item_copy_edit.html:67
+#: app/browse_filters.py:368 app/templates/fragments/item_copy_edit.html:67
 msgid "Source"
 msgstr "来源"
 
-#: app/browse_filters.py:346
+#: app/browse_filters.py:369
 #: app/templates/fragments/romm_platform_filter.html:3
 msgid "RomM platform"
 msgstr "RomM 平台"
 
-#: app/browse_filters.py:348
+#: app/browse_filters.py:374
 msgid "Sort"
 msgstr "排序"
 
-#: app/browse_filters.py:353 app/templates/browse.html:101
+#: app/browse_filters.py:379 app/templates/browse.html:101
 msgid "Tag"
 msgstr "标签"
 
-#: app/browse_filters.py:360
+#: app/browse_filters.py:386
 msgid "Players"
 msgstr "玩家人数"
 
-#: app/browse_filters.py:361
+#: app/browse_filters.py:387
 msgid "Play time"
 msgstr "游戏时长"
 
@@ -681,7 +681,7 @@ msgstr "定位上架"
 msgid "Place items on shelves and see how full each location is."
 msgstr "将条目上架，并查看各位置的占用情况。"
 
-#: app/features.py:293 app/services/browse_counts.py:33
+#: app/features.py:293 app/services/browse_counts.py:34
 #: app/templates/intake.html:2 app/templates/intake.html:5
 #: app/templates/intake.html:11
 msgid "Photo Intake"
@@ -811,7 +811,7 @@ msgstr "探索"
 msgid "Tools"
 msgstr "工具"
 
-#: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:466
+#: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:481
 #: app/templates/fragments/up_next_list.html:64 app/templates/home.html:105
 msgid "Browse"
 msgstr "浏览"
@@ -1623,7 +1623,7 @@ msgstr "未选择目标位置"
 
 #: app/routers/items_scan_modes.py:205 app/routers/scan_inventory.py:211
 #: app/templates/browse.html:284
-#: app/templates/fragments/filter_counts_oob.html:46
+#: app/templates/fragments/filter_counts_oob.html:47
 #: app/templates/fragments/item_copies.html:91
 #: app/templates/fragments/item_copies.html:96
 #: app/templates/fragments/item_copies.html:112
@@ -1683,8 +1683,8 @@ msgstr ""
 msgid "Entry deleted"
 msgstr ""
 
-#: app/routers/journal.py:275 app/templates/browse.html:300
-#: app/templates/fragments/filter_counts_oob.html:33
+#: app/routers/journal.py:275 app/templates/browse.html:313
+#: app/templates/fragments/filter_counts_oob.html:34
 #: app/templates/series.html:49
 msgid "All"
 msgstr "全部"
@@ -1776,7 +1776,7 @@ msgid "Invalid copy order"
 msgstr "无效的册排序"
 
 #: app/routers/location_order.py:84 app/routers/location_order.py:107
-#: app/services/item_copies.py:309 app/services/locations.py:46
+#: app/services/item_copies.py:309 app/services/locations.py:69
 msgid "Location not found"
 msgstr "未找到位置"
 
@@ -3165,75 +3165,75 @@ msgid "%(num)d request declined"
 msgid_plural "%(num)d requests declined"
 msgstr[0] "已拒绝 %(num)d 个申请"
 
-#: app/services/browse_counts.py:16
+#: app/services/browse_counts.py:17
 msgid "Manual"
 msgstr "手动添加"
 
-#: app/services/browse_counts.py:32
+#: app/services/browse_counts.py:33
 msgid "Audible import"
 msgstr "Audible 导入"
 
-#: app/services/browse_counts.py:34
+#: app/services/browse_counts.py:35
 msgid "Store Queue"
 msgstr "书店模式队列"
 
-#: app/services/browse_counts.py:35
+#: app/services/browse_counts.py:36
 msgid "CSV Import"
 msgstr "CSV 导入"
 
-#: app/services/browse_counts.py:42
+#: app/services/browse_counts.py:43
 msgid "Solo"
 msgstr "单人"
 
-#: app/services/browse_counts.py:43
+#: app/services/browse_counts.py:44
 msgid "2 players"
 msgstr "2 人"
 
-#: app/services/browse_counts.py:44
+#: app/services/browse_counts.py:45
 msgid "3 players"
 msgstr "3 人"
 
-#: app/services/browse_counts.py:45
+#: app/services/browse_counts.py:46
 msgid "4 players"
 msgstr "4 人"
 
-#: app/services/browse_counts.py:46
+#: app/services/browse_counts.py:47
 msgid "5 players"
 msgstr "5 人"
 
-#: app/services/browse_counts.py:47
+#: app/services/browse_counts.py:48
 msgid "6 players"
 msgstr "6 人"
 
-#: app/services/browse_counts.py:48
+#: app/services/browse_counts.py:49
 msgid "7 players"
 msgstr "7 人"
 
-#: app/services/browse_counts.py:49
+#: app/services/browse_counts.py:50
 msgid "8 players"
 msgstr "8 人"
 
-#: app/services/browse_counts.py:50
+#: app/services/browse_counts.py:51
 msgid "9 players"
 msgstr "9 人"
 
-#: app/services/browse_counts.py:51
+#: app/services/browse_counts.py:52
 msgid "10 or more players"
 msgstr "10 人及以上"
 
-#: app/services/browse_counts.py:57
+#: app/services/browse_counts.py:58
 msgid "Up to 30 min"
 msgstr "30 分钟以内"
 
-#: app/services/browse_counts.py:58
+#: app/services/browse_counts.py:59
 msgid "31–60 min"
 msgstr "31–60 分钟"
 
-#: app/services/browse_counts.py:59
+#: app/services/browse_counts.py:60
 msgid "61–120 min"
 msgstr "61–120 分钟"
 
-#: app/services/browse_counts.py:60
+#: app/services/browse_counts.py:61
 msgid "Over 2 hours"
 msgstr "2 小时以上"
 
@@ -3432,25 +3432,25 @@ msgstr "册排序必须恰好包含此位置的每一册各一次"
 msgid "Unknown sort order"
 msgstr "未知的排序方式"
 
-#: app/services/locations.py:79
+#: app/services/locations.py:102
 msgid "A location cannot be its own parent"
 msgstr "位置不能是自己的上级"
 
-#: app/services/locations.py:90
+#: app/services/locations.py:113
 msgid "A location cannot be moved inside itself"
 msgstr "位置不能移动到自身内部"
 
-#: app/services/locations.py:98 app/services/locations.py:139
-#: app/services/locations.py:171
+#: app/services/locations.py:121 app/services/locations.py:162
+#: app/services/locations.py:194
 msgid "Location name cannot be blank"
 msgstr "位置名称不能为空"
 
-#: app/services/locations.py:102 app/services/locations.py:112
-#: app/services/locations.py:177 app/services/locations.py:187
+#: app/services/locations.py:125 app/services/locations.py:135
+#: app/services/locations.py:200 app/services/locations.py:210
 msgid "A location with that name already exists here"
 msgstr "此处已存在同名位置"
 
-#: app/services/locations.py:196
+#: app/services/locations.py:219
 msgid "Move or remove child locations first"
 msgstr "请先移动或移除子位置"
 
@@ -4577,7 +4577,7 @@ msgstr "列表视图"
 msgid "Tap items to select them for bulk actions such as moving, type/status/series changes, tagging, or deleting."
 msgstr "点选条目即可批量操作：移动、修改类型/状态/系列、打标签或删除。"
 
-#: app/templates/browse.html:177 app/templates/browse.html:487
+#: app/templates/browse.html:177 app/templates/browse.html:502
 #: app/templates/fragments/saved_searches.html:40
 msgid "Saved searches"
 msgstr ""
@@ -4606,12 +4606,12 @@ msgstr "筛选"
 msgid "Search..."
 msgstr "搜索…"
 
-#: app/templates/browse.html:255 app/templates/browse.html:477
-#: app/templates/fragments/filter_counts_oob.html:16
+#: app/templates/browse.html:255 app/templates/browse.html:492
+#: app/templates/fragments/filter_counts_oob.html:17
 msgid "All Types"
 msgstr "全部类型"
 
-#: app/templates/browse.html:270 app/templates/browse.html:481
+#: app/templates/browse.html:270 app/templates/browse.html:496
 #: app/templates/fragments/multiple_type_filter.html:2
 msgid "Select multiple types"
 msgstr "多选类型"
@@ -4621,24 +4621,32 @@ msgid "No selection means all types. Multiple types replace the single Type filt
 msgstr "不选即为全部类型。多选类型会取代单选的「类型」筛选。"
 
 #: app/templates/browse.html:282
-#: app/templates/fragments/filter_counts_oob.html:44
+#: app/templates/fragments/filter_counts_oob.html:45
 msgid "All Locations"
 msgstr "全部位置"
 
 #: app/templates/browse.html:291
-#: app/templates/fragments/filter_counts_oob.html:53
+#: app/templates/fragments/filter_counts_oob.html:54
 msgid "Location no longer exists"
 msgstr ""
 
-#: app/templates/browse.html:301
-#: app/templates/fragments/filter_counts_oob.html:34
+#: app/templates/browse.html:300
+msgid "Including sublocations"
+msgstr ""
+
+#: app/templates/browse.html:304
+msgid "Include sublocations"
+msgstr ""
+
+#: app/templates/browse.html:314
+#: app/templates/fragments/filter_counts_oob.html:35
 #: app/templates/fragments/series_card.html:239 app/templates/home.html:53
 #: app/templates/stats.html:16
 msgid "Owned"
 msgstr "已拥有"
 
-#: app/templates/browse.html:302
-#: app/templates/fragments/filter_counts_oob.html:35
+#: app/templates/browse.html:315
+#: app/templates/fragments/filter_counts_oob.html:36
 #: app/templates/fragments/item_card.html:7
 #: app/templates/fragments/item_row.html:57
 #: app/templates/fragments/series_card.html:205
@@ -4648,106 +4656,106 @@ msgstr "已拥有"
 msgid "Wishlist"
 msgstr "心愿单"
 
-#: app/templates/browse.html:303
-#: app/templates/fragments/filter_counts_oob.html:36
+#: app/templates/browse.html:316
+#: app/templates/fragments/filter_counts_oob.html:37
 msgid "Not owned or wishlisted"
 msgstr "未拥有且不在心愿单"
 
-#: app/templates/browse.html:312
+#: app/templates/browse.html:325
 msgid "All Items"
 msgstr "全部条目"
 
-#: app/templates/browse.html:313
+#: app/templates/browse.html:326
 msgid "Lent Out"
 msgstr "已借出"
 
-#: app/templates/browse.html:324
-#: app/templates/fragments/filter_counts_oob.html:86
+#: app/templates/browse.html:337
+#: app/templates/fragments/filter_counts_oob.html:87
 msgid "All Statuses"
 msgstr "全部状态"
 
-#: app/templates/browse.html:339
+#: app/templates/browse.html:352
 msgid "All Ratings"
 msgstr "全部评分"
 
-#: app/templates/browse.html:340
+#: app/templates/browse.html:353
 msgid "5★"
 msgstr "5★"
 
-#: app/templates/browse.html:341
+#: app/templates/browse.html:354
 msgid "4★ or more"
 msgstr "4★ 及以上"
 
-#: app/templates/browse.html:342
+#: app/templates/browse.html:355
 msgid "3★ or more"
 msgstr "3★ 及以上"
 
-#: app/templates/browse.html:343
+#: app/templates/browse.html:356
 msgid "2★ or more"
 msgstr "2★ 及以上"
 
-#: app/templates/browse.html:344
+#: app/templates/browse.html:357
 msgid "1★ or more"
 msgstr "1★ 及以上"
 
-#: app/templates/browse.html:345
+#: app/templates/browse.html:358
 msgid "Unrated"
 msgstr "未评分"
 
-#: app/templates/browse.html:354
+#: app/templates/browse.html:367
 msgid "All Tags"
 msgstr "全部标签"
 
-#: app/templates/browse.html:370
+#: app/templates/browse.html:383
 msgid "All Languages"
 msgstr "全部语言"
 
-#: app/templates/browse.html:388
-#: app/templates/fragments/filter_counts_oob.html:63
+#: app/templates/browse.html:401
+#: app/templates/fragments/filter_counts_oob.html:64
 msgid "All Sources"
 msgstr "全部来源"
 
-#: app/templates/browse.html:403
+#: app/templates/browse.html:416
 msgid "Most Recent"
 msgstr "最新在前"
 
-#: app/templates/browse.html:404
+#: app/templates/browse.html:417
 msgid "Oldest First"
 msgstr "最早在前"
 
-#: app/templates/browse.html:405
+#: app/templates/browse.html:418
 msgid "Title A–Z"
 msgstr "标题 A–Z"
 
-#: app/templates/browse.html:406
+#: app/templates/browse.html:419
 msgid "Title Z–A"
 msgstr "标题 Z–A"
 
-#: app/templates/browse.html:409
+#: app/templates/browse.html:422
 msgid "Year (Newest)"
 msgstr "年份（从新到旧）"
 
-#: app/templates/browse.html:410
+#: app/templates/browse.html:423
 msgid "Year (Oldest)"
 msgstr "年份（从旧到新）"
 
-#: app/templates/browse.html:411
+#: app/templates/browse.html:424
 msgid "Your Rating"
 msgstr "你的评分"
 
-#: app/templates/browse.html:426
+#: app/templates/browse.html:439
 msgid "Search all my libraries"
 msgstr "搜索我的所有书库"
 
-#: app/templates/browse.html:438
+#: app/templates/browse.html:451
 msgid "Clear all"
 msgstr "全部清除"
 
-#: app/templates/browse.html:484
+#: app/templates/browse.html:499
 msgid "Apply filters"
 msgstr "应用筛选"
 
-#: app/templates/browse.html:500
+#: app/templates/browse.html:515
 #, python-format
 msgid "Showing the first %(shown)s of %(total)s items. Use the filters above to narrow the list; loading more items needs JavaScript."
 msgstr "仅显示 %(total)s 个条目中的前 %(shown)s 个。可用上方的筛选缩小范围；加载更多条目需要 JavaScript。"
@@ -7078,6 +7086,7 @@ msgstr "估计总计"
 msgid "Values are publisher list prices — appropriate for insurance replacement cost claims. Unpriced items are listed for inventory completeness."
 msgstr "价值为出版社定价——适用于保险理赔中的重置成本。未定价条目也一并列出，以保证清单完整。"
 
+#: app/templates/fragments/copies_here.html:9
 #: app/templates/valuation_report.html:72
 #, python-format
 msgid "%(num)s item"
@@ -7285,6 +7294,19 @@ msgstr "没有找到“%(query)s”相关的图书，请换个关键词。"
 #, python-format
 msgid "Full credit: %(credit)s"
 msgstr "完整署名：%(credit)s"
+
+#. the two parts are whole counts, as in "12 items, 14 copies here". "Here" is
+#. the chosen location.
+#: app/templates/fragments/copies_here.html:9
+#, python-format
+msgid "%(items)s, %(copies)s here"
+msgstr ""
+
+#: app/templates/fragments/copies_here.html:9
+#, python-format
+msgid "%(num)s copy"
+msgid_plural "%(num)s copies"
+msgstr[0] ""
 
 #: app/templates/fragments/cover_review_item.html:18
 msgid "That's the end of this pass"

@@ -8942,3 +8942,23 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   same page, in one command without `-n`:
   `python -m pytest tests/e2e/test_scan.py tests/e2e/test_scan_sounds.py -q -m e2e`
 - **Status:** documented.
+
+## G254 — When a Browse filter is a checkbox, or a reply replaces filter controls
+
+- **Rule:** read and write a checkbox through `checked`, never `.value`, and
+  fire `change` when code clears it. Keep it out of `filter_counts_oob.html`.
+  A reply that replaces controls must be dropped when a newer request for the
+  same results is out (`dropLateReplies` in `static/js/browse.js`).
+  Send a reset with `runSearch`, not with a `change` event on a `<select>`: a
+  select whose own search is out queues the event and is then replaced.
+- **Why:** a checkbox's `.value` is `1` ticked or not, so the chip, the address
+  and the stored filters all say it is on, and writing `.value` means it can
+  never be ticked again. A late reply puts back the old `<select>`, and the
+  next request is built from that.
+- **Evidence:** plan `location-sublocations`, 2026-12-17 (`54b81017`). Without
+  each line, `tests/e2e/test_browse_sublocations.py` (`a9f86455`) goes red.
+- **Not covered:** changing one `<select>` twice before its first reply lands
+  still loses the second choice. htmx queues it on the element that the first
+  reply replaces.
+- **Verify:** `grep -n "el.checked\|dropLateReplies" static/js/browse.js`
+- **Status:** documented.

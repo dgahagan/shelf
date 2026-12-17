@@ -8,6 +8,7 @@
 <option id="sort-option-author" value="author" hx-swap-oob="true" {{ 'selected' if active_sort == 'author' else '' }}>{{ _(browse_creator_label(active_type)) }}</option>
 
 <span id="collection-count" hx-swap-oob="true" class="text-shelf-muted text-lg font-normal">({{ filtered_total }})</span>
+{% with oob = true %}{% include "fragments/copies_here.html" %}{% endwith %}
 
 <select id="type-filter" name="media_type_filter" hx-swap-oob="true" data-clears-filter="media_types_filter"
         hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid"
@@ -41,7 +42,7 @@
         hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid"
         hx-include="{{ filter_includes('location_filter') }}"
         class="min-w-0 max-w-full bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
-    <option value="" {{ 'selected' if not active_location else '' }}>{{ _('All Locations') }} ({{ filtered_total }})</option>
+    <option value="" {{ 'selected' if not active_location else '' }}>{{ _('All Locations') }} ({{ all_locations_count }})</option>
     {% if no_location_count or active_location == 'none' %}
     <option value="none" {{ 'selected' if active_location == 'none' else '' }}>{{ _('No location') }} ({{ no_location_count or 0 }})</option>
     {% endif %}

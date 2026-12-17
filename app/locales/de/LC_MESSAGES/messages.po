@@ -24,17 +24,17 @@ msgstr ""
 msgid "Title"
 msgstr "Titel"
 
-#: app/browse_columns.py:63 app/browse_filters.py:357 app/config.py:193
+#: app/browse_columns.py:63 app/browse_filters.py:383 app/config.py:193
 #: app/templates/valuation_report.html:80
 msgid "Author"
 msgstr "Autor"
 
-#: app/browse_columns.py:64 app/browse_filters.py:343
-#: app/templates/browse.html:475 app/templates/valuation_report.html:82
+#: app/browse_columns.py:64 app/browse_filters.py:366
+#: app/templates/browse.html:490 app/templates/valuation_report.html:82
 msgid "Type"
 msgstr "Typ"
 
-#: app/browse_columns.py:65 app/browse_filters.py:347
+#: app/browse_columns.py:65 app/browse_filters.py:370
 #: app/templates/fragments/item_copy_edit.html:37
 #: app/templates/fragments/labels_scope.html:12
 #: app/templates/fragments/manual_add_form.html:160
@@ -43,12 +43,12 @@ msgstr "Typ"
 msgid "Location"
 msgstr "Ort"
 
-#: app/browse_columns.py:66 app/browse_filters.py:349
+#: app/browse_columns.py:66 app/browse_filters.py:375
 #: app/templates/item_detail.html:257 app/templates/item_edit.html:151
 msgid "Status"
 msgstr "Status"
 
-#: app/browse_columns.py:67 app/browse_filters.py:350
+#: app/browse_columns.py:67 app/browse_filters.py:376
 msgid "Rating"
 msgstr ""
 
@@ -83,7 +83,7 @@ msgstr "Jahr"
 msgid "Pages"
 msgstr "Seiten"
 
-#: app/browse_columns.py:73 app/browse_filters.py:358
+#: app/browse_columns.py:73 app/browse_filters.py:384
 #: app/templates/account.html:32 app/templates/browse.html:83
 #: app/templates/item_edit.html:136
 msgid "Language"
@@ -109,42 +109,42 @@ msgstr "ISBN/EAN"
 msgid "Tags"
 msgstr "Schlagwörter"
 
-#: app/browse_filters.py:52
+#: app/browse_filters.py:53
 msgid "Choose distinct known media types, without combining single and multiple type filters."
 msgstr ""
 
-#: app/browse_filters.py:342 app/templates/browse.html:471
+#: app/browse_filters.py:365 app/templates/browse.html:486
 #: app/templates/fragments/periodical_scan_result.html:29
 #: app/templates/logs.html:32 app/templates/series.html:25
 msgid "Search"
 msgstr "Suche"
 
-#: app/browse_filters.py:344
+#: app/browse_filters.py:367
 msgid "Types"
 msgstr ""
 
-#: app/browse_filters.py:345 app/templates/fragments/item_copy_edit.html:67
+#: app/browse_filters.py:368 app/templates/fragments/item_copy_edit.html:67
 msgid "Source"
 msgstr "Quelle"
 
-#: app/browse_filters.py:346
+#: app/browse_filters.py:369
 #: app/templates/fragments/romm_platform_filter.html:3
 msgid "RomM platform"
 msgstr ""
 
-#: app/browse_filters.py:348
+#: app/browse_filters.py:374
 msgid "Sort"
 msgstr "Sortierung"
 
-#: app/browse_filters.py:353 app/templates/browse.html:101
+#: app/browse_filters.py:379 app/templates/browse.html:101
 msgid "Tag"
 msgstr "Schlagwort"
 
-#: app/browse_filters.py:360
+#: app/browse_filters.py:386
 msgid "Players"
 msgstr "Spieler"
 
-#: app/browse_filters.py:361
+#: app/browse_filters.py:387
 msgid "Play time"
 msgstr "Spieldauer"
 
@@ -681,7 +681,7 @@ msgstr "Regal füllen"
 msgid "Place items on shelves and see how full each location is."
 msgstr "Einträge in Regale stellen und sehen, wie voll jeder Ort ist."
 
-#: app/features.py:293 app/services/browse_counts.py:33
+#: app/features.py:293 app/services/browse_counts.py:34
 #: app/templates/intake.html:2 app/templates/intake.html:5
 #: app/templates/intake.html:11
 msgid "Photo Intake"
@@ -811,7 +811,7 @@ msgstr "Stöbern"
 msgid "Tools"
 msgstr "Werkzeuge"
 
-#: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:466
+#: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:481
 #: app/templates/fragments/up_next_list.html:64 app/templates/home.html:105
 msgid "Browse"
 msgstr "Sammlung"
@@ -1625,7 +1625,7 @@ msgstr "Kein Zielort ausgewählt"
 
 #: app/routers/items_scan_modes.py:205 app/routers/scan_inventory.py:211
 #: app/templates/browse.html:284
-#: app/templates/fragments/filter_counts_oob.html:46
+#: app/templates/fragments/filter_counts_oob.html:47
 #: app/templates/fragments/item_copies.html:91
 #: app/templates/fragments/item_copies.html:96
 #: app/templates/fragments/item_copies.html:112
@@ -1685,8 +1685,8 @@ msgstr ""
 msgid "Entry deleted"
 msgstr ""
 
-#: app/routers/journal.py:275 app/templates/browse.html:300
-#: app/templates/fragments/filter_counts_oob.html:33
+#: app/routers/journal.py:275 app/templates/browse.html:313
+#: app/templates/fragments/filter_counts_oob.html:34
 #: app/templates/series.html:49
 msgid "All"
 msgstr "Alle"
@@ -1778,7 +1778,7 @@ msgid "Invalid copy order"
 msgstr "Ungültige Reihenfolge der Exemplare"
 
 #: app/routers/location_order.py:84 app/routers/location_order.py:107
-#: app/services/item_copies.py:309 app/services/locations.py:46
+#: app/services/item_copies.py:309 app/services/locations.py:69
 msgid "Location not found"
 msgstr "Ort nicht gefunden"
 
@@ -3168,75 +3168,75 @@ msgid_plural "%(num)d requests declined"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/services/browse_counts.py:16
+#: app/services/browse_counts.py:17
 msgid "Manual"
 msgstr "Von Hand"
 
-#: app/services/browse_counts.py:32
+#: app/services/browse_counts.py:33
 msgid "Audible import"
 msgstr "Audible-Import"
 
-#: app/services/browse_counts.py:34
+#: app/services/browse_counts.py:35
 msgid "Store Queue"
 msgstr "Laden-Warteschlange"
 
-#: app/services/browse_counts.py:35
+#: app/services/browse_counts.py:36
 msgid "CSV Import"
 msgstr "CSV-Import"
 
-#: app/services/browse_counts.py:42
+#: app/services/browse_counts.py:43
 msgid "Solo"
 msgstr "Allein"
 
-#: app/services/browse_counts.py:43
+#: app/services/browse_counts.py:44
 msgid "2 players"
 msgstr "Zu zweit"
 
-#: app/services/browse_counts.py:44
+#: app/services/browse_counts.py:45
 msgid "3 players"
 msgstr "Zu dritt"
 
-#: app/services/browse_counts.py:45
+#: app/services/browse_counts.py:46
 msgid "4 players"
 msgstr "Zu viert"
 
-#: app/services/browse_counts.py:46
+#: app/services/browse_counts.py:47
 msgid "5 players"
 msgstr "Zu fünft"
 
-#: app/services/browse_counts.py:47
+#: app/services/browse_counts.py:48
 msgid "6 players"
 msgstr "Zu sechst"
 
-#: app/services/browse_counts.py:48
+#: app/services/browse_counts.py:49
 msgid "7 players"
 msgstr "Zu siebt"
 
-#: app/services/browse_counts.py:49
+#: app/services/browse_counts.py:50
 msgid "8 players"
 msgstr "Zu acht"
 
-#: app/services/browse_counts.py:50
+#: app/services/browse_counts.py:51
 msgid "9 players"
 msgstr "Zu neunt"
 
-#: app/services/browse_counts.py:51
+#: app/services/browse_counts.py:52
 msgid "10 or more players"
 msgstr "Zu zehnt oder mehr"
 
-#: app/services/browse_counts.py:57
+#: app/services/browse_counts.py:58
 msgid "Up to 30 min"
 msgstr "Bis 30 Min."
 
-#: app/services/browse_counts.py:58
+#: app/services/browse_counts.py:59
 msgid "31–60 min"
 msgstr "31–60 Min."
 
-#: app/services/browse_counts.py:59
+#: app/services/browse_counts.py:60
 msgid "61–120 min"
 msgstr "61–120 Min."
 
-#: app/services/browse_counts.py:60
+#: app/services/browse_counts.py:61
 msgid "Over 2 hours"
 msgstr "Über 2 Std."
 
@@ -3435,25 +3435,25 @@ msgstr ""
 msgid "Unknown sort order"
 msgstr ""
 
-#: app/services/locations.py:79
+#: app/services/locations.py:102
 msgid "A location cannot be its own parent"
 msgstr ""
 
-#: app/services/locations.py:90
+#: app/services/locations.py:113
 msgid "A location cannot be moved inside itself"
 msgstr ""
 
-#: app/services/locations.py:98 app/services/locations.py:139
-#: app/services/locations.py:171
+#: app/services/locations.py:121 app/services/locations.py:162
+#: app/services/locations.py:194
 msgid "Location name cannot be blank"
 msgstr ""
 
-#: app/services/locations.py:102 app/services/locations.py:112
-#: app/services/locations.py:177 app/services/locations.py:187
+#: app/services/locations.py:125 app/services/locations.py:135
+#: app/services/locations.py:200 app/services/locations.py:210
 msgid "A location with that name already exists here"
 msgstr ""
 
-#: app/services/locations.py:196
+#: app/services/locations.py:219
 msgid "Move or remove child locations first"
 msgstr ""
 
@@ -4582,7 +4582,7 @@ msgstr "Listenansicht"
 msgid "Tap items to select them for bulk actions such as moving, type/status/series changes, tagging, or deleting."
 msgstr "Tippe Einträge an, um sie gemeinsam zu bearbeiten: verschieben, Typ, Status oder Reihe ändern, verschlagworten oder löschen."
 
-#: app/templates/browse.html:177 app/templates/browse.html:487
+#: app/templates/browse.html:177 app/templates/browse.html:502
 #: app/templates/fragments/saved_searches.html:40
 msgid "Saved searches"
 msgstr ""
@@ -4611,12 +4611,12 @@ msgstr "Filter"
 msgid "Search..."
 msgstr "Suchen …"
 
-#: app/templates/browse.html:255 app/templates/browse.html:477
-#: app/templates/fragments/filter_counts_oob.html:16
+#: app/templates/browse.html:255 app/templates/browse.html:492
+#: app/templates/fragments/filter_counts_oob.html:17
 msgid "All Types"
 msgstr "Alle Typen"
 
-#: app/templates/browse.html:270 app/templates/browse.html:481
+#: app/templates/browse.html:270 app/templates/browse.html:496
 #: app/templates/fragments/multiple_type_filter.html:2
 msgid "Select multiple types"
 msgstr ""
@@ -4626,24 +4626,32 @@ msgid "No selection means all types. Multiple types replace the single Type filt
 msgstr ""
 
 #: app/templates/browse.html:282
-#: app/templates/fragments/filter_counts_oob.html:44
+#: app/templates/fragments/filter_counts_oob.html:45
 msgid "All Locations"
 msgstr "Alle Orte"
 
 #: app/templates/browse.html:291
-#: app/templates/fragments/filter_counts_oob.html:53
+#: app/templates/fragments/filter_counts_oob.html:54
 msgid "Location no longer exists"
 msgstr ""
 
-#: app/templates/browse.html:301
-#: app/templates/fragments/filter_counts_oob.html:34
+#: app/templates/browse.html:300
+msgid "Including sublocations"
+msgstr ""
+
+#: app/templates/browse.html:304
+msgid "Include sublocations"
+msgstr ""
+
+#: app/templates/browse.html:314
+#: app/templates/fragments/filter_counts_oob.html:35
 #: app/templates/fragments/series_card.html:239 app/templates/home.html:53
 #: app/templates/stats.html:16
 msgid "Owned"
 msgstr "Im Besitz"
 
-#: app/templates/browse.html:302
-#: app/templates/fragments/filter_counts_oob.html:35
+#: app/templates/browse.html:315
+#: app/templates/fragments/filter_counts_oob.html:36
 #: app/templates/fragments/item_card.html:7
 #: app/templates/fragments/item_row.html:57
 #: app/templates/fragments/series_card.html:205
@@ -4653,106 +4661,106 @@ msgstr "Im Besitz"
 msgid "Wishlist"
 msgstr "Wunschliste"
 
-#: app/templates/browse.html:303
-#: app/templates/fragments/filter_counts_oob.html:36
+#: app/templates/browse.html:316
+#: app/templates/fragments/filter_counts_oob.html:37
 msgid "Not owned or wishlisted"
 msgstr "Weder im Besitz noch auf der Wunschliste"
 
-#: app/templates/browse.html:312
+#: app/templates/browse.html:325
 msgid "All Items"
 msgstr "Alle Einträge"
 
-#: app/templates/browse.html:313
+#: app/templates/browse.html:326
 msgid "Lent Out"
 msgstr "Verliehen"
 
-#: app/templates/browse.html:324
-#: app/templates/fragments/filter_counts_oob.html:86
+#: app/templates/browse.html:337
+#: app/templates/fragments/filter_counts_oob.html:87
 msgid "All Statuses"
 msgstr "Alle Status"
 
-#: app/templates/browse.html:339
+#: app/templates/browse.html:352
 msgid "All Ratings"
 msgstr ""
 
-#: app/templates/browse.html:340
+#: app/templates/browse.html:353
 msgid "5★"
 msgstr ""
 
-#: app/templates/browse.html:341
+#: app/templates/browse.html:354
 msgid "4★ or more"
 msgstr ""
 
-#: app/templates/browse.html:342
+#: app/templates/browse.html:355
 msgid "3★ or more"
 msgstr ""
 
-#: app/templates/browse.html:343
+#: app/templates/browse.html:356
 msgid "2★ or more"
 msgstr ""
 
-#: app/templates/browse.html:344
+#: app/templates/browse.html:357
 msgid "1★ or more"
 msgstr ""
 
-#: app/templates/browse.html:345
+#: app/templates/browse.html:358
 msgid "Unrated"
 msgstr ""
 
-#: app/templates/browse.html:354
+#: app/templates/browse.html:367
 msgid "All Tags"
 msgstr "Alle Schlagwörter"
 
-#: app/templates/browse.html:370
+#: app/templates/browse.html:383
 msgid "All Languages"
 msgstr "Alle Sprachen"
 
-#: app/templates/browse.html:388
-#: app/templates/fragments/filter_counts_oob.html:63
+#: app/templates/browse.html:401
+#: app/templates/fragments/filter_counts_oob.html:64
 msgid "All Sources"
 msgstr "Alle Quellen"
 
-#: app/templates/browse.html:403
+#: app/templates/browse.html:416
 msgid "Most Recent"
 msgstr "Neueste zuerst"
 
-#: app/templates/browse.html:404
+#: app/templates/browse.html:417
 msgid "Oldest First"
 msgstr "Älteste zuerst"
 
-#: app/templates/browse.html:405
+#: app/templates/browse.html:418
 msgid "Title A–Z"
 msgstr "Titel A–Z"
 
-#: app/templates/browse.html:406
+#: app/templates/browse.html:419
 msgid "Title Z–A"
 msgstr "Titel Z–A"
 
-#: app/templates/browse.html:409
+#: app/templates/browse.html:422
 msgid "Year (Newest)"
 msgstr "Jahr (neueste)"
 
-#: app/templates/browse.html:410
+#: app/templates/browse.html:423
 msgid "Year (Oldest)"
 msgstr "Jahr (älteste)"
 
-#: app/templates/browse.html:411
+#: app/templates/browse.html:424
 msgid "Your Rating"
 msgstr ""
 
-#: app/templates/browse.html:426
+#: app/templates/browse.html:439
 msgid "Search all my libraries"
 msgstr ""
 
-#: app/templates/browse.html:438
+#: app/templates/browse.html:451
 msgid "Clear all"
 msgstr "Alles zurücksetzen"
 
-#: app/templates/browse.html:484
+#: app/templates/browse.html:499
 msgid "Apply filters"
 msgstr ""
 
-#: app/templates/browse.html:500
+#: app/templates/browse.html:515
 #, python-format
 msgid "Showing the first %(shown)s of %(total)s items. Use the filters above to narrow the list; loading more items needs JavaScript."
 msgstr ""
@@ -7093,6 +7101,7 @@ msgstr "Geschätzte Gesamtsumme"
 msgid "Values are publisher list prices — appropriate for insurance replacement cost claims. Unpriced items are listed for inventory completeness."
 msgstr "Die Werte sind Listenpreise der Verlage – passend für den Wiederbeschaffungswert gegenüber einer Versicherung. Einträge ohne Preis stehen der Vollständigkeit halber mit in der Liste."
 
+#: app/templates/fragments/copies_here.html:9
 #: app/templates/valuation_report.html:72
 #, python-format
 msgid "%(num)s item"
@@ -7303,6 +7312,20 @@ msgstr "Keine Bücher für „%(query)s“ gefunden. Versuch eine andere Suche."
 #, python-format
 msgid "Full credit: %(credit)s"
 msgstr ""
+
+#. the two parts are whole counts, as in "12 items, 14 copies here". "Here" is
+#. the chosen location.
+#: app/templates/fragments/copies_here.html:9
+#, python-format
+msgid "%(items)s, %(copies)s here"
+msgstr ""
+
+#: app/templates/fragments/copies_here.html:9
+#, python-format
+msgid "%(num)s copy"
+msgid_plural "%(num)s copies"
+msgstr[0] ""
+msgstr[1] ""
 
 #: app/templates/fragments/cover_review_item.html:18
 msgid "That's the end of this pass"

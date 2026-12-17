@@ -45,6 +45,8 @@ function browsePage() {
             // first rather than being populated lazily.
             this.visibleCols = this.loadColumns();
             this.searchQuery = this.$el.dataset.initialQuery || '';
+            // Before the restores below, which may search.
+            this.dropLateReplies();
             // Returning to a bare /browse re-applies the last filter set.
             // Falls through to the sort-only restore when there's nothing stored
             // (sessionStorage is per-tab, so a new tab always lands here).
@@ -118,6 +120,26 @@ function browsePage() {
             this.watchGridForHtmx();
         },
 
+        // Every reply for the results also replaces the filter selects, so a
+        // late one would put back a choice the user has since changed. Only
+        // the reply to the newest request may swap. That request is kept after
+        // it completes, since an older one can still arrive. Load-more targets
+        // itself, so neither listener sees it.
+        dropLateReplies() {
+            var newest = null;
+            var forResults = function(event) {
+                return !!event.detail.target && event.detail.target.id === 'item-grid';
+            };
+            this._searchSentHandler = function(event) {
+                if (forResults(event)) newest = event.detail.xhr;
+            };
+            this._searchReplyHandler = function(event) {
+                if (forResults(event) && event.detail.xhr !== newest) event.preventDefault();
+            };
+            document.addEventListener('htmx:beforeSend', this._searchSentHandler);
+            document.addEventListener('htmx:beforeSwap', this._searchReplyHandler);
+        },
+
         // Both branches of item_grid.html live inside <template x-if="viewMode
         // === ...">. Alpine clones that content into the DOM at runtime, and
         // htmx does not observe DOM mutations — it only wires elements it swaps
@@ -143,6 +165,8 @@ function browsePage() {
 
         destroy() {
             if (this._exclusiveFilterHandler) document.removeEventListener('change', this._exclusiveFilterHandler, true);
+            if (this._searchSentHandler) document.removeEventListener('htmx:beforeSend', this._searchSentHandler);
+            if (this._searchReplyHandler) document.removeEventListener('htmx:beforeSwap', this._searchReplyHandler);
             if (this._keyHandler) document.removeEventListener('keydown', this._keyHandler);
             if (this._gridObserver) this._gridObserver.disconnect();
         },
@@ -299,11 +323,15 @@ function browsePage() {
                 if (el.multiple) {
                     var selected = (value || '').split(',');
                     Array.from(el.options).forEach(function(option) { option.selected = selected.includes(option.value); });
+                } else if (el.type === 'checkbox') {
+                    // Its .value is what it sends when ticked, so leave that alone.
+                    el.checked = value === el.value;
                 } else el.value = value;
             });
         },
 
         controlValue(el) {
+            if (el.type === 'checkbox') return el.checked ? el.value : '';
             return el.multiple ? Array.from(el.selectedOptions).map(function(option) { return option.value; }).join(',') : el.value;
         },
 
@@ -461,8 +489,8 @@ function browsePage() {
                         return opt.text.replace(/ \(\d+\)$/, '');
                     }).join(', ');
                 } else {
-                    // A hidden control may carry a display label (the author
-                    // filter's name) in place of its raw value.
+                    // A hidden control or a checkbox may carry a display label
+                    // (the author filter's name) in place of its raw value.
                     var shown = el.dataset.label || el.value;
                     var prefix = def.prefix;
                     if (def.name === 'author_filter') {
@@ -518,11 +546,14 @@ function browsePage() {
             var el = document.querySelector('[name="' + name + '"]');
             if (el) {
                 this.setControlValue(name, def ? def.clearTo : '');
-                if (el.dataset.label) el.dataset.label = '';
+                // A hidden control's label names the value just cleared. A
+                // checkbox's label is fixed, for the next time it is ticked.
+                if (el.type === 'hidden' && el.dataset.label) el.dataset.label = '';
                 el.removeAttribute('data-gone');
                 // A hidden input ignores keyup, so it listens for change like
-                // a select does; text inputs keep their keyup trigger.
-                var isChange = el.tagName === 'SELECT' || el.type === 'hidden';
+                // a select or a checkbox does; text inputs keep their keyup
+                // trigger.
+                var isChange = el.tagName === 'SELECT' || el.type === 'hidden' || el.type === 'checkbox';
                 htmx.trigger(el, isChange ? 'change' : 'keyup');
             }
         },
@@ -544,8 +575,10 @@ function browsePage() {
             }
             sessionStorage.removeItem('shelf-browse-qs');
             sessionStorage.removeItem('shelf-browse-lib');
-            var trigger = document.querySelector('[name="media_type_filter"]') || document.querySelector('[name="q"]');
-            if (trigger) htmx.trigger(trigger, 'change');
+            // Not a change event on a select: while that select's own search
+            // is out, htmx queues the change on it, and the reply replaces the
+            // select, so the reset would never be sent.
+            this.runSearch(new URLSearchParams());
         },
 
         toggleSelectMode() {

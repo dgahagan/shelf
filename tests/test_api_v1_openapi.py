@@ -50,9 +50,13 @@ def test_the_schema_declares_the_bearer_scheme(client, token):
 
 def test_the_list_route_documents_every_filter(client, token):
     doc = client.get(SCHEMA, headers=token).json()
-    names = {p["name"] for p in doc["paths"]["/api/v1/items"]["get"]["parameters"]}
-    expected = {f.name for f in FILTERS if f.condition is not None} | {"sort", "page", "per_page"}
-    assert names == expected
+    params = {p["name"]: p for p in doc["paths"]["/api/v1/items"]["get"]["parameters"]}
+    expected = {f.name for f in FILTERS if f.condition is not None or f.widens} | {"sort", "page", "per_page"}
+    assert set(params) == expected
+    assert "include_sublocations" in expected
+    assert params["include_sublocations"]["description"] == (
+        "1 also matches the places below location_filter. Any other value is ignored."
+    )
 
 
 def test_servers_follows_the_base_path(client, token, monkeypatch):

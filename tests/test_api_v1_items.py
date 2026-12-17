@@ -10,7 +10,7 @@ import re
 import pytest
 
 from app.browse_filters import FILTERS
-from app.services import api_tokens
+from app.services import api_tokens, locations
 from tests.conftest import _insert_borrower, _insert_item, _insert_location
 from tests.test_features_gate import assert_json_403, off
 
@@ -186,6 +186,26 @@ def test_each_filter_matches_browse(client, token, viewer_user, library, name):
     html = client.get("/api/search", params={name: value, "per_page": 200}).text
     client.cookies.clear()
     assert api_ids == _html_ids(html)
+
+
+def test_include_sublocations_matches_browse(client, token, viewer_user, db, library):
+    from tests.conftest import signed_in
+
+    child = locations.create_location(db, "Box", parent_id=library["loc_a"])
+    boxed = _insert_item(db, "Boxed Book", isbn="9780000070012", location_id=child)
+    db.commit()
+    exact = {"location_filter": str(library["loc_a"])}
+    below = {**exact, "include_sublocations": "1"}
+    assert _ids(client.get(ITEMS, params=exact, headers=token)) == [library["signed"]]
+    api = _ids(client.get(ITEMS, params=below, headers=token))
+    assert set(api) == {library["signed"], boxed}
+    alone = client.get(ITEMS, params={"include_sublocations": "1"}, headers=token)
+    assert set(_ids(alone)) == {*library["ids"], boxed}
+
+    signed_in(client, viewer_user)
+    html = client.get("/api/search", params=below)
+    assert html.status_code == 200
+    assert _html_ids(html.text) == api
 
 
 def test_language_finds_every_spelling_and_returns_the_stored_code(client, token, db, library):

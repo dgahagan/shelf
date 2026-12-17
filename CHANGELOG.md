@@ -6,6 +6,33 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.136.0] - 2026-12-17
+
+Choosing a room in Browse showed only the items filed on the room itself. The
+books on its shelves and in its boxes were left out, so you had to open each
+place in turn. One checkbox now includes them.
+
+### Added
+
+- **Include sublocations, a checkbox beside Browse's Location filter.** Ticked,
+  Garage also finds what is in Garage / Rack / Bin 14. It follows the location
+  tree, not the names, so Garage never matches Garage 2. It is off by default,
+  so your bookmarks and saved searches show what they did before. It appears
+  once one location is inside another, and saved searches keep it.
+- **Browse shows how many copies are at a location** when that differs from the
+  number of items, such as **12 items, 14 copies here**.
+- **The read-only API accepts `include_sublocations=1`** with a
+  `location_filter`.
+
+### Fixed
+
+- **A slow search could undo a newer filter choice in Browse.** If you changed
+  two filters quickly, the first reply put the second filter back. The newest
+  search now wins.
+- **Clear all did nothing while a Type search was still loading.**
+- **All Locations showed the count of the chosen location.** It now shows how
+  many items you get after you clear it.
+
 ## [0.135.0] - 2026-12-17
 
 The camera beeped when it read a barcode, before Shelf had an answer. A saved
@@ -9029,6 +9056,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.136.0]: https://github.com/dgahagan/shelf/releases/tag/v0.136.0
 [0.135.0]: https://github.com/dgahagan/shelf/releases/tag/v0.135.0
 [0.134.0]: https://github.com/dgahagan/shelf/releases/tag/v0.134.0
 [0.133.0]: https://github.com/dgahagan/shelf/releases/tag/v0.133.0

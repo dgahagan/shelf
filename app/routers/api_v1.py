@@ -288,10 +288,23 @@ def _item_from_row(row, tags: list[str], valuation_on: bool, currency: str) -> I
 _CONTROL_PARAMS = ("sort", "page", "per_page")
 
 
+#: Parameters whose description is more than the filter's name.
+_PARAM_DESCRIPTIONS = {
+    "media_types_filter": "Strict comma-separated canonical media IDs; do not combine with media_type_filter.",
+    "include_sublocations": "1 also matches the places below location_filter. Any other value is ignored.",
+}
+
+
+def _is_api_param(f: browse_filters.BrowseFilter) -> bool:
+    """A filter that narrows the list, or widens one that does. The rest
+    (sort, view) are presentation; `sort` is declared here on its own."""
+    return f.condition is not None or bool(f.widens)
+
+
 def _accepted_params() -> set[str]:
     # Read at call time, so a filter added to the registry (or one a test
     # adds) is accepted with no edit here.
-    return {f.name for f in browse_filters.FILTERS if f.condition is not None} | set(_CONTROL_PARAMS)
+    return {f.name for f in browse_filters.FILTERS if _is_api_param(f)} | set(_CONTROL_PARAMS)
 
 
 def _invalid(name: str, message: str) -> JSONResponse:
@@ -351,11 +364,10 @@ def _list_parameters() -> list[dict]:
             "in": "query",
             "required": False,
             "schema": {"type": "string"},
-            "description": ("Strict comma-separated canonical media IDs; do not combine with media_type_filter."
-                            if f.name == "media_types_filter" else f"Browse filter: {f.prefix or f.name}"),
+            "description": _PARAM_DESCRIPTIONS.get(f.name, f"Browse filter: {f.prefix or f.name}"),
         }
         for f in browse_filters.FILTERS
-        if f.condition is not None
+        if _is_api_param(f)
     ]
     params += [
         {"name": "sort", "in": "query", "required": False,

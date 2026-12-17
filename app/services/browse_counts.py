@@ -8,6 +8,7 @@ filters themselves are declared in `app/browse_filters.py`.
 from app import browse_filters, i18n
 from app.i18n import N_
 from app.services import lists
+from app.services.locations import SUBTREE_SQL, UNDER_CTE
 
 # Display names for `items.source` in the Browse Source filter. The dropdown is
 # built from the values actually present, so a source missing here still
@@ -99,21 +100,15 @@ def filter_counts(db, values: dict, total: int) -> dict:
 
     loc_where, loc_params = _count_where("location_filter")
     _loc_join = " AND" if loc_where else " WHERE"
-    # One item counts once under every place a copy of it sits (and under its
-    # seam), matching `browse_filters.LOCATED_AT_SQL`: the number beside a
-    # location is what selecting it yields, so the counts may sum past the total.
-    location_counts = {
-        row["loc"]: row["c"]
-        for row in db.execute(
-            "SELECT loc, COUNT(DISTINCT item_id) AS c FROM ("
-            f"SELECT i.id AS item_id, i.location_id AS loc FROM items_live i {loc_where}"
-            " UNION"
-            " SELECT i.id AS item_id, c.location_id AS loc FROM items_live i"
-            f" JOIN copies_live c ON c.item_id = i.id {loc_where}"
-            ") WHERE loc IS NOT NULL GROUP BY loc",
-            loc_params + loc_params,
-        ).fetchall()
-    }
+    with_below = values.get("include_sublocations") == "1"
+    location_counts = _location_counts(db, loc_where, loc_params, with_below)
+    # What clearing the location yields. Never a sum of `location_counts`:
+    # they overlap.
+    all_locations_count = total
+    if values["location_filter"]:
+        all_locations_count = db.execute(
+            f"SELECT COUNT(*) AS c FROM items_live i {loc_where}", loc_params
+        ).fetchone()["c"]
     no_location_count = db.execute(
         f"SELECT COUNT(*) as c FROM items_live i {loc_where}{_loc_join} {browse_filters.UNLOCATED_SQL}",
         loc_params,
@@ -174,6 +169,9 @@ def filter_counts(db, values: dict, total: int) -> dict:
     ).fetchall()
 
     active_location, location_missing = _location_state(values["location_filter"], locations)
+    copies_here = None
+    if active_location and active_location != browse_filters.NO_LOCATION and not location_missing:
+        copies_here = _copies_at(db, values, int(active_location), with_below)
 
     # Whether the board game selects render at all: decided over the whole
     # library, not the filtered rows, so a swap that narrows to books keeps
@@ -194,7 +192,10 @@ def filter_counts(db, values: dict, total: int) -> dict:
         "wishlist_count": wishlist_count,
         "neither_count": neither_count,
         "location_counts": location_counts,
+        "all_locations_count": all_locations_count,
         "no_location_count": no_location_count,
+        "copies_here": copies_here,
+        "has_sublocations": any(loc["parent_id"] is not None for loc in locations),
         "reading_status_counts": reading_status_counts,
         "source_counts": source_counts,
         "romm_platform_labels": romm_labels,
@@ -211,6 +212,7 @@ def filter_counts(db, values: dict, total: int) -> dict:
         "active_owned": values["owned"],
         "active_location": active_location,
         "location_missing": location_missing,
+        "active_include_sublocations": values.get("include_sublocations", ""),
         "active_reading_status": values["reading_status"],
         "active_source": values["source_filter"],
         "player_counts": player_counts,
@@ -223,6 +225,47 @@ def filter_counts(db, values: dict, total: int) -> dict:
         "players_missing": players_missing,
         "active_play_time": values["play_time"],
     }
+
+
+def _location_counts(db, where: str, params: list, with_below: bool) -> dict[int, int]:
+    """{location id: items there}, or there and anywhere below `with_below`.
+
+    One item counts once under every place a copy of it sits (and under its
+    seam), matching `browse_filters.LOCATED_AT_SQL` and `LOCATED_BELOW_SQL`:
+    the number beside a location is what selecting it yields, so the counts
+    may sum past the total.
+    """
+    placed = (
+        f"SELECT i.id AS item_id, i.location_id AS loc FROM items_live i {where}"
+        " UNION"
+        " SELECT i.id AS item_id, c.location_id AS loc FROM items_live i"
+        f" JOIN copies_live c ON c.item_id = i.id {where}"
+    )
+    if with_below:
+        sql = (
+            f"{UNDER_CTE} SELECT under.root AS loc, COUNT(DISTINCT placed.item_id) AS c "
+            f"FROM ({placed}) placed JOIN under ON under.id = placed.loc GROUP BY under.root"
+        )
+    else:
+        sql = (
+            f"SELECT loc, COUNT(DISTINCT item_id) AS c FROM ({placed}) "
+            "WHERE loc IS NOT NULL GROUP BY loc"
+        )
+    return {row["loc"]: row["c"] for row in db.execute(sql, params + params).fetchall()}
+
+
+def _copies_at(db, values: dict, location_id: int, with_below: bool) -> int:
+    """Live copies of the listed items that sit at the location, or below it
+    `with_below`. An item placed only by its seam has no copy to count."""
+    where, params = browse_filters.build_where(values)
+    place = f"IN ({SUBTREE_SQL})" if with_below else "= ?"
+    # `cp`, not `c`: the conditions use `c` inside their own subqueries.
+    # `where` is never empty here, since a location is chosen.
+    return db.execute(
+        "SELECT COUNT(*) AS c FROM copies_live cp JOIN items_live i ON i.id = cp.item_id "
+        f"{where} AND cp.location_id {place}",
+        params + [location_id],
+    ).fetchone()["c"]
 
 
 def _location_state(value: str, locations) -> tuple[str, bool]:

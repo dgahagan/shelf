@@ -40,6 +40,14 @@ class TestRegistry:
             assert not f.is_active(f.default)
             assert not f.is_active("")
 
+    def test_every_widens_names_a_filter_that_can_be_widened(self):
+        wideners = [f for f in bf.FILTERS if f.widens]
+        assert [f.name for f in wideners] == ["include_sublocations"]
+        for f in wideners:
+            assert f.condition is None, f.name
+            target = bf.BY_NAME[f.widens]
+            assert target.condition is not None and target.widened is not None, f.name
+
 
 class TestFilterIncludes:
     def test_excludes_only_the_named_filter(self):
@@ -161,6 +169,26 @@ class TestBuildWhere:
             f"WHERE {bf.UNLOCATED_SQL}", [],
         )
 
+    def test_including_sublocations_widens_the_location_condition(self):
+        values = {"location_filter": "7", "include_sublocations": "1"}
+        assert bf.build_where(values) == (f"WHERE {bf.LOCATED_BELOW_SQL}", [7, 7])
+        assert bf.build_where(values, exclude="location_filter") == ("", [])
+        exact = bf.build_where({"location_filter": "7"})
+        assert exact == (f"WHERE {bf.LOCATED_AT_SQL}", [7, 7])
+        assert bf.build_where(values, exclude="include_sublocations") == exact
+
+    def test_including_sublocations_needs_a_real_location(self):
+        assert bf.build_where({"include_sublocations": "1"}) == ("", [])
+        assert bf.build_where({"location_filter": "none", "include_sublocations": "1"}) == (
+            f"WHERE {bf.UNLOCATED_SQL}", [],
+        )
+
+    @pytest.mark.parametrize("value", ["abc", "1.5", "7,8", "-", "9" * 22])
+    def test_an_uncastable_location_with_sublocations_matches_nothing(self, value):
+        assert bf.build_where({"location_filter": value, "include_sublocations": "1"}) == (
+            "WHERE 1 = 0", [],
+        )
+
     def test_owned_is_tri_state(self):
         """The URL contract is unchanged — "1" and "0" still mean owned and
         wishlist — but "0" now reads `list_items` rather than `owned = 0`
@@ -195,6 +223,10 @@ class TestValuesFrom:
     @pytest.mark.parametrize("asked,key", [("gle", "ga"), ("EN", "en"), ("zh-hant", "zh-Hant"), ("Klingon", "Klingon")])
     def test_language_becomes_its_key(self, asked, key):
         assert bf.values_from({"language": asked})["language"] == key
+
+    @pytest.mark.parametrize("asked,kept", [("1", "1"), ("yes", ""), ("0", ""), ("true", ""), ("01", "")])
+    def test_include_sublocations_is_1_or_empty(self, asked, kept):
+        assert bf.values_from({"include_sublocations": asked})["include_sublocations"] == kept
 
     def test_unknown_params_are_ignored(self):
         values = bf.values_from({"q": "dune", "drop_table": "items"})
@@ -231,6 +263,9 @@ class TestHasActiveFilters:
 
     def test_presentation_only_filters_do_not_count(self):
         assert not bf.has_active_filters({"sort": "title", "view": "list"})
+
+    def test_a_widening_filter_alone_does_not_count(self):
+        assert not bf.has_active_filters({"include_sublocations": "1"})
 
     def test_every_narrowing_filter_counts(self):
         for f in bf.FILTERS:

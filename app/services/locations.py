@@ -12,6 +12,29 @@ import sqlite3
 from app import household, i18n
 
 
+#: One location and everything below it, by `parent_id` and never by path text.
+#: Binds one id; an id that names no live location selects nothing. `UNION`,
+#: not `UNION ALL`: dropping repeated ids is what ends the walk when a restored
+#: file holds a parent cycle.
+SUBTREE_SQL = (
+    "WITH RECURSIVE below(id) AS ("
+    "SELECT id FROM locations_live WHERE id = ? "
+    "UNION "
+    "SELECT l.id FROM locations_live l JOIN below b ON l.parent_id = b.id"
+    ") SELECT id FROM below"
+)
+
+#: Every (root, id) pair where `id` is `root` or a place below it, as the CTE
+#: `under` for a query to open with. Binds nothing. `UNION` for the same reason.
+UNDER_CTE = (
+    "WITH RECURSIVE under(root, id) AS ("
+    "SELECT id, id FROM locations_live "
+    "UNION "
+    "SELECT u.root, l.id FROM locations_live l JOIN under u ON l.parent_id = u.id"
+    ")"
+)
+
+
 class LocationError(ValueError):
     """Base class for location-tree validation failures."""
 

@@ -3438,6 +3438,14 @@ widens the scope rather than narrowing the set is a **rider**
 `hx-include` carries it, and nothing else in the registry sees it (see
 *Households → The one sanctioned exception*).
 
+A filter can also **widen another filter**. `include_sublocations` has no
+condition of its own: it names `location_filter` in `widens`, and `build_where`
+then uses that filter's `widened` condition in place of its `condition`. Unlike
+a rider it is in the address, in saved searches and in the API. The places below
+a location are found through `parent_id`, never by path text
+(`locations.SUBTREE_SQL`). The query uses `UNION`, not `UNION ALL`, so it ends
+on a parent cycle in a restored file.
+
 Browse grid captions use the read-only `card_credits.for_items` projection to batch-resolve one visible
 creator link per displayed item, outside the title/cover anchor. The item keeps
 its own credit spelling and full original text; absent/stale identities remain
@@ -3468,7 +3476,10 @@ the where-clause with its own filter removed, via
 selecting it would yield. Both routes get them from one helper,
 `browse_counts.filter_counts`, which is what stops the page load and the first
 HTMX swap disagreeing (issue #37: `/browse` used to count globally, so the
-numbers changed the moment any filter was touched). Only `/api/search` sets
+numbers changed the moment any filter was touched). With
+`include_sublocations` on, each location's count takes in the places below it.
+`copies_here` is the number of copies at the chosen place, shown when it differs
+from the number of items. Only `/api/search` sets
 `render_oob_counts`, so only its fragment emits the out-of-band copies of the
 `<select>`s — the initial page render must not, or the ids would duplicate.
 
@@ -3497,6 +3508,10 @@ WHERE clause here, the guard covers both at once — and because the cast is
 range-checked as well as exception-guarded, an id too large for SQLite's signed
 64-bit INTEGER is caught here rather than surfacing from the driver two layers
 out, where a Python int's arbitrary precision means the cast itself succeeds.
+
+The reply to a search also replaces the filter `<select>`s, so a late one could
+put back a choice the reader has since changed. `browse.js` (`dropLateReplies`)
+swaps only the reply to the newest request for the results.
 
 A third invariant completes it: **an active filter always keeps its control and
 its value**, on the page and in the swap. Every later request is built from the

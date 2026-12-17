@@ -279,7 +279,7 @@
                     hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid"
                     hx-include="{{ filter_includes('location_filter') }}"
                     class="min-w-0 max-w-full bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
-                <option value="" {{ 'selected' if not f.location_filter else '' }}>{{ _('All Locations') }} ({{ filtered_total }})</option>
+                <option value="" {{ 'selected' if not f.location_filter else '' }}>{{ _('All Locations') }} ({{ all_locations_count }})</option>
                 {% if no_location_count or f.location_filter == 'none' %}
                 <option value="none" {{ 'selected' if f.location_filter == 'none' else '' }}>{{ _('No location') }} ({{ no_location_count }})</option>
                 {% endif %}
@@ -291,6 +291,19 @@
                 <option value="{{ active_location }}" selected data-gone>{{ _('Location no longer exists') }}</option>
                 {% endif %}
             </select>
+
+            {# Not in filter_counts_oob.html: a swap must not replace it, or focus is lost. #}
+            {% if has_sublocations or active_include_sublocations %}
+            <label class="flex items-center gap-2 text-sm text-shelf-muted cursor-pointer w-fit">
+                <input type="checkbox" name="include_sublocations" value="1" data-testid="include-sublocations"
+                       {{ 'checked' if active_include_sublocations else '' }}
+                       data-label="{{ _('Including sublocations') }}"
+                       hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid"
+                       hx-include="{{ filter_includes('include_sublocations') }}"
+                       class="rounded-sm border-shelf-border bg-shelf-bg text-shelf-accent focus:ring-shelf-accent">
+                <span>{{ _('Include sublocations') }}</span>
+            </label>
+            {% endif %}
 
             <!-- Owned / Wishlist Filter -->
             <select id="owned-filter" name="owned"
@@ -450,6 +463,8 @@
            data-label="{{ author_filter_label or '' }}"{% if author_filter_gone %} data-gone{% endif %}
            hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid"
            hx-include="{{ filter_includes('author_filter') }}">
+
+    {% include "fragments/copies_here.html" %}
 
     <!-- Item Grid -->
     <div id="item-grid">

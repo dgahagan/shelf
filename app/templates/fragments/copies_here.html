@@ -1,0 +1,12 @@
+{# How many copies sit at the chosen location, when that is not the number of
+   items. Rendered by browse.html on first paint and by filter_counts_oob.html
+   on every page-1 swap, so the two cannot drift. `oob` adds hx-swap-oob for
+   the swap. The element is always there, because the swap needs its target. #}
+<div id="copies-here" data-testid="copies-here"{% if oob %} hx-swap-oob="true"{% endif %}>
+    {%- if copies_here is not none and copies_here != filtered_total %}
+    <p class="mb-4 text-sm text-shelf-muted">
+        {# Translators: the two parts are whole counts, as in "12 items, 14 copies here". "Here" is the chosen location. #}
+        {{ _('%(items)s, %(copies)s here', items=ngettext('%(num)s item', '%(num)s items', filtered_total), copies=ngettext('%(num)s copy', '%(num)s copies', copies_here)) }}
+    </p>
+    {% endif -%}
+</div>

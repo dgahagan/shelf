@@ -89,6 +89,7 @@ Filter chips along the top, all combinable:
 | **Type** | Book, audiobook, eBook, DVD / Blu-ray, CD, comic, Manga, video game |
 | **Select multiple types** | An alternative to Type: show any of the selected canonical types, combined with all other filters |
 | **Location** | Any location, or "no location" |
+| **Include sublocations** | A checkbox beside Location. Ticked, the chosen location also matches everything below it: Garage then finds a book in Garage / Rack / Bin 014. Off by default. It appears once a location has another inside it, and it changes nothing with no location chosen or with "no location" |
 | **Status** | Follows the Type filter: Want to read / Reading / Paused / Did not finish / Read for books, Want to watch / Watching / Paused / Stopped watching / Watched for DVDs, Want to play / Playing / Paused / Dropped / Played for video and board games. With no type chosen it shows Want to / In progress / Paused / Did not finish / Finished, and each choice spans every type — one Did not finish choice finds stopped films and dropped games too |
 | **Rating** | Your own rating: 5★, 4★ or more, 3★ or more, 2★ or more, 1★ or more, or Unrated. "4★ or more" includes 4½ |
 | **Owned** | All / Owned / Wishlist / Not owned or wishlisted |
@@ -129,6 +130,15 @@ why "All Types" can show a bigger number than the grid below it: with a type
 filter applied, "All Types" is telling you how many items you would see if you
 cleared it. The same is true of every filter's "All" entry. The **Rating**
 filter shows no counts.
+
+With **Include sublocations** ticked, the count beside each location takes in
+everything below it. One item then counts for the shelf, the bookcase and the
+room, so the numbers add up to more than the total.
+
+Browse lists items, not copies. When the number of copies at the chosen
+location is different, a line above the results gives both, such as **12 items,
+14 copies here**. An item that has a location but no recorded copy counts as an
+item and not as a copy.
 
 Filters persist across tabs and page reloads, and the URL carries them, so a
 filtered view is bookmarkable — and a bookmarked filtered view shows the same

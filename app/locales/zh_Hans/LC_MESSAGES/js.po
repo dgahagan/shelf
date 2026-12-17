@@ -23,7 +23,7 @@ msgstr ""
 msgid "Done"
 msgstr "完成"
 
-#: static/js/app.js:235 static/js/browse.js:727
+#: static/js/app.js:235 static/js/browse.js:758
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr ""
@@ -51,57 +51,57 @@ msgstr "已选 {count} 项"
 msgid "Select"
 msgstr "选择"
 
-#: static/js/browse.js:112
+#: static/js/browse.js:114
 msgid "Press ? for keyboard shortcuts"
 msgstr "按 ? 查看键盘快捷键"
 
-#: static/js/browse.js:607 static/js/browse.js:681
+#: static/js/browse.js:638 static/js/browse.js:712
 #, python-brace-format
 msgid "Updated {count} items"
 msgstr "已更新 {count} 个条目"
 
-#: static/js/browse.js:612 static/js/browse.js:616 static/js/browse.js:689
-#: static/js/browse.js:693
+#: static/js/browse.js:643 static/js/browse.js:647 static/js/browse.js:720
+#: static/js/browse.js:724
 msgid "Update failed"
 msgstr "更新失败"
 
-#: static/js/browse.js:653 static/js/browse.js:657
+#: static/js/browse.js:684 static/js/browse.js:688
 msgid "Tag update failed"
 msgstr "标签更新失败"
 
-#: static/js/browse.js:701
+#: static/js/browse.js:732
 #, python-brace-format
 msgid "Move {count} items to Trash?"
 msgstr "将 {count} 个条目移到回收站？"
 
-#: static/js/browse.js:718
+#: static/js/browse.js:749
 msgid "No reply from Shelf. One item may have moved; you can try again."
 msgstr ""
 
-#: static/js/browse.js:721
+#: static/js/browse.js:752
 msgid "You are signed out. Sign in and try again."
 msgstr ""
 
-#: static/js/browse.js:724
+#: static/js/browse.js:755
 msgid "Shelf did not allow it."
 msgstr ""
 
-#: static/js/browse.js:740
+#: static/js/browse.js:771
 #, python-brace-format
 msgid "Moved {count} items to Trash"
 msgstr "已将 {count} 个条目移到回收站"
 
-#: static/js/browse.js:750
+#: static/js/browse.js:781
 #, python-brace-format
 msgid "Confirmed moves to Trash: {count}. Still selected for retry: {rest}."
 msgstr ""
 
-#: static/js/browse.js:752
+#: static/js/browse.js:783
 #, python-brace-format
 msgid "Moved to Trash: {count}. Not moved and still selected: {rest}."
 msgstr ""
 
-#: static/js/browse.js:757
+#: static/js/browse.js:788
 msgid "No items were moved to Trash."
 msgstr ""
 

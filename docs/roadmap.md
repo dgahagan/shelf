@@ -105,11 +105,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.135.0](https://github.com/dgahagan/shelf/releases/tag/v0.135.0) | **A sound for the result of a scan.** Scan and Shelf Fill play one sound for done, one for look at the screen and one for failed, after Shelf has answered. One switch per device turns them off. Idea from @Geraven. |
 | [0.134.0](https://github.com/dgahagan/shelf/releases/tag/v0.134.0) | **Browse keeps its place.** A long list loads one batch at a time, and Back or a reload returns you to where you were. Related Media search puts the same title by a shared creator first. A saved key for an OpenAI-compatible server stays with that server. |
 | [0.133.0](https://github.com/dgahagan/shelf/releases/tag/v0.133.0) | **Save a Browse search under a name.** Keep a set of filters and a sort order, and open it again from any device. Each person has their own in each library. A filter that matches nothing now stays in view instead of dropping out. |
 | [0.132.0](https://github.com/dgahagan/shelf/releases/tag/v0.132.0) | **Choose the page the installed app opens on.** Store, Home, Browse or Scan, set per user on the Account page. Store stays the default and is still where the app opens with no connection. Requested by @notAnElephant. |
 | [0.131.3](https://github.com/dgahagan/shelf/releases/tag/v0.131.3) | **Signing out clears the library from the device.** The offline Store list and the browser's Back button no longer show your titles afterwards. A saved Audiobookshelf, Komga or RomM token goes only to the address it was saved with, and a database backup leaves no copy on the server. |
-| [0.131.2](https://github.com/dgahagan/shelf/releases/tag/v0.131.2) | **Delete Selected says what really happened.** It counts only the items that moved to Trash, says why it stopped, and keeps the rest selected for another try. On Home, a late answer to the Update dialog no longer lands in another book's draft. |
 ---
 
 ## Suggesting something

@@ -71,6 +71,7 @@ parameters with the same names, plus `sort`, `page` and `per_page`.
 | `media_types_filter` | Strict CSV of distinct canonical media IDs, e.g. `book,dvd`. Matches any selected type, intersected with other filters; cannot combine with a nonempty `media_type_filter` |
 | `source_filter` | Where the record came from, as a stored value — the same values Browse's Source filter offers |
 | `location_filter` | A location id, or `none` for items with no location |
+| `include_sublocations` | `1` also matches the places below `location_filter`. Any other value is ignored, and without a location id it changes nothing |
 | `reading_status` | `want_to_read`, `reading`, `paused`, `dnf` or `read` (the same five for watched and played media), as the token's owner set it |
 | `rating` | The token owner's own rating: `1` to `5` for at least that many stars, or `none` for unrated |
 | `owned` | `1` owned, `0` the wishlist, `none` neither |

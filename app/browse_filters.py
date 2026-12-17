@@ -30,6 +30,7 @@ from app.i18n import N_
 from app.config import MEDIA_TYPES
 from app.row_ids import fits_sqlite_int
 from app.services import lists, national
+from app.services.locations import SUBTREE_SQL
 from urllib.parse import quote
 
 from markupsafe import Markup
@@ -129,6 +130,13 @@ LOCATED_AT_SQL = (
     "WHERE c.item_id = i.id AND c.location_id = ?))"
 )
 
+#: `LOCATED_AT_SQL` for a location or any place below it. Binds the id twice.
+#: `IN`, not a join, so an item matches once however many of its copies do.
+LOCATED_BELOW_SQL = (
+    f"(i.location_id IN ({SUBTREE_SQL}) OR i.id IN (SELECT c.item_id FROM copies_live c "
+    f"WHERE c.location_id IN ({SUBTREE_SQL})))"
+)
+
 #: An item with no location anywhere: neither the seam nor any live copy.
 UNLOCATED_SQL = (
     "(i.location_id IS NULL AND NOT EXISTS (SELECT 1 FROM copies_live c "
@@ -146,6 +154,15 @@ def _location(value):
     if built == _NEVER:
         return _NEVER
     return LOCATED_AT_SQL, built[1] * 2
+
+
+def _location_or_below(value):
+    """`_location`, widened to the places below the chosen one. `none` and a
+    value that addresses no location keep the answer `_location` gives."""
+    sql, params = _location(value)
+    if sql != LOCATED_AT_SQL:
+        return sql, params
+    return LOCATED_BELOW_SQL, params
 
 
 def _search(value):
@@ -307,6 +324,12 @@ class BrowseFilter:
     #: None for presentation-only filters (sort, view) that participate in the
     #: querystring and hx-include but never narrow the result set.
     condition: ConditionBuilder | None = None
+    #: Used in place of `condition` while an active filter names this one in
+    #: its `widens`.
+    widened: ConditionBuilder | None = None
+    #: The filter this one widens. Such a filter narrows nothing itself and
+    #: has no `condition`.
+    widens: str = ""
     #: Render a removable chip when active. False for `view`, which is a
     #: hidden control carrying the grid/list mode — real state, but not
     #: something the user thinks of as a filter.
@@ -344,7 +367,10 @@ FILTERS: tuple[BrowseFilter, ...] = (
     BrowseFilter(MULTI_TYPE_FILTER, prefix=N_("Types"), condition=_media_types),
     BrowseFilter("source_filter", prefix=N_("Source"), condition=_column("i.source")),
     BrowseFilter("romm_platform", prefix=N_("RomM platform"), condition=_romm_platform),
-    BrowseFilter("location_filter", prefix=N_("Location"), condition=_location),
+    BrowseFilter("location_filter", prefix=N_("Location"), condition=_location,
+                 widened=_location_or_below),
+    # A checkbox: its only active value is "1" (see `values_from`).
+    BrowseFilter("include_sublocations", widens="location_filter"),
     BrowseFilter("sort", prefix=N_("Sort"), default="newest", clear_to="newest"),
     BrowseFilter("reading_status", prefix=N_("Status"), condition=_column("i.reading_status")),
     BrowseFilter("rating", prefix=N_("Rating"), condition=_rating),
@@ -417,6 +443,8 @@ def build_where(values: Mapping[str, str], exclude=None) -> "tuple[str, list]":
     Excluding a filter is how each dropdown's cross-filter counts are built:
     the location counts are "everything except the location filter", so the
     numbers next to each location say what selecting it would yield.
+    Excluding a widening filter leaves the filter it widens at its own
+    `condition`.
 
     Returns ``("WHERE a AND b", params)`` or ``("", [])`` when nothing is
     active — the empty string is what the callers interpolate.
@@ -424,13 +452,18 @@ def build_where(values: Mapping[str, str], exclude=None) -> "tuple[str, list]":
     skip = _excluded(exclude)
     conditions: list[str] = []
     params: list = []
+    widened = {
+        f.widens for f in FILTERS
+        if f.widens and f.name not in skip and f.is_active(values.get(f.name, ""))
+    }
     for f in FILTERS:
         if f.name in skip or f.condition is None:
             continue
         value = values.get(f.name, "")
         if not f.is_active(value):
             continue
-        built = f.condition(value)
+        condition = f.widened if f.widened and f.name in widened else f.condition
+        built = condition(value)
         if built is None:
             continue
         sql, sql_params = built
@@ -447,11 +480,15 @@ def values_from(query_params: Mapping[str, str]) -> dict:
     Missing keys become the filter's default, so callers can index the result
     without `.get()` and a new filter needs no route-signature change. Values
     stay raw strings — parsing belongs to each filter's condition builder.
-    `language` alone is rewritten, to its key.
+    Three are rewritten: `language` to its key, `include_sublocations` to
+    empty unless it is `1`, and `media_types_filter` to its canonical order
+    (or to an invalid marker when the request contradicts itself).
     """
     values = {f.name: query_params.get(f.name, f.default) or f.default for f in FILTERS}
     # The option list holds keys: an old ?language=gle must select one, or the next change drops it.
     values["language"] = national.book_lang_key(values["language"])
+    if values["include_sublocations"] != "1":
+        values["include_sublocations"] = ""  # a hand-edited value leaves no chip and no URL entry
     # Native <select multiple> forms submit repeated values. Only this new
     # HTML control accepts that shape; v1 still refuses every repeated key.
     getlist = getattr(query_params, "getlist", None)

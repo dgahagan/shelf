@@ -32,9 +32,14 @@ Deleting a leaf location clears that location from items that used it. When the 
 ## Finding what else is here
 
 A location shown on an item page is a link to Browse, filtered to that
-location. The filter matches **that node only, not the locations nested inside
-it** — clicking a shelf shows what is on that shelf, while clicking a room
-shows only the items filed on the room itself, not the items on its shelves.
+location. It opens **that one location, not the places inside it**: clicking a
+shelf shows what is on that shelf, and clicking a room shows only the items
+filed on the room itself.
+
+To see what is on the shelves in the room too, tick **Include sublocations**
+beside Browse's Location filter. It follows the tree, not the names, so Garage
+never matches Garage 2. A bin you move under another parent takes its contents
+along, and a copy you already moved out of the bin stays where you put it.
 
 ## Compatibility
 
