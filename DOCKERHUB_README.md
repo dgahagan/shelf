@@ -172,7 +172,7 @@ key material.
 - CSV import/export, plus a portable archive — export the whole collection as one zip **including physical copies and cover art** and merge it into a Shelf instance that reads the archive's format version without refetching a cover
 
 ### Multi-User
-- **Translated interface** — English, German, Italian and Simplified Chinese, following the browser or each user's choice. [Help translate on Weblate](https://hosted.weblate.org/engage/shelf-library/)
+- **Translated interface** — English, French, German, Italian and Simplified Chinese, following the browser or each user's choice. [Help translate on Weblate](https://hosted.weblate.org/engage/shelf-library/)
 - **Several libraries** — one server can hold several separate libraries, each private to its members; switch between yours from the account menu
 - **Search across your libraries** — in more than one library? Browse can search them all at once, and a scan says when another of your libraries already owns that barcode. Only the title, author and type cross over, and an item marked private never does
 - **Invite links** — single-use, expiring links let someone create an account or join a library with the role you chose; no email server needed

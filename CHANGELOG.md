@@ -6,6 +6,14 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **French interface ("Français")**, chosen in Account → Language or picked up
+  from the browser. About three fifths of the interface is translated; the rest
+  shows in English until someone fills it in on Weblate. The text addresses the
+  reader as *vous*, avoids gendered forms, and follows French typography
+  (a no-break space before `: ; ? !` and inside « »). (#302)
+
 ## [0.136.0] - 2026-12-17
 
 Choosing a room in Browse showed only the items filed on the room itself. The

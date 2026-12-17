@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
     (None, "", "en"),
     (None, "it-IT,it;q=0.9,en;q=0.8", "it"),
     (None, "en-US,en;q=0.9,it;q=0.8", "en"),
-    (None, "fr-FR,fr;q=0.9,it;q=0.5", "it"),      # unsupported tags are skipped
+    (None, "es-ES,es;q=0.9,it;q=0.5", "it"),      # unsupported tags are skipped
     (None, "it;q=0.4,en;q=0.9", "en"),            # q-value beats position
     (None, "it;q=0", "en"),                       # q=0 means "not this one"
     (None, "it;level=1;q=0", "en"),               # q is read wherever it sits
@@ -348,7 +348,7 @@ def test_settings_data_tab_is_translated(admin_client):
     ("de", None, "de"),               # no browser hint: the configured default
     ("de", "", "de"),
     ("de", "it-IT,it;q=0.9", "it"),   # a supported browser language still wins
-    ("de", "fr-FR", "de"),            # an unsupported one falls to the default
+    ("de", "es-ES", "de"),            # an unsupported one falls to the default
     ("xx", None, "en"),               # an unknown default is ignored
     ("de-DE", None, "de"),            # a regional tag is matched like a header
 ])
