@@ -462,6 +462,9 @@ Make the *Python format* check an **enforced check**, so a broken
 **Adding a language** stays a repository change (`SUPPORTED` and
 `LANGUAGE_NAMES` in `app/i18n.py`, `LANGUAGES` in `scripts/i18n.py`, then
 `make i18n`). A catalog Weblate created on its own would never be served.
+To open a language for translators before users see it, add it to `LANGUAGES`
+only and run `make i18n`; add it to `SUPPORTED` and `LANGUAGE_NAMES` once enough
+is translated.
 
 **Merging a Weblate pull request: merge commit, never squash**
 (`gh pr merge --merge`). Weblate's documentation is explicit that squash
