@@ -12,6 +12,10 @@
   ancestor of it and no target is inherited. All three land back on
   #item-copies, because all three routes answer with the collapsed block.
 
+  Save and Remove wait behind a Link or Unlink in flight (hx-sync), as Add copy
+  does in fragments/item_copies.html. Cancel and Assign code inherit the form's
+  hx-sync, so neither can replace this panel while a Save is still queued.
+
   HTMX only, no Alpine — no x-data here, so G4 and G5 do not apply, and the
   global HTMX hook in base.html supplies the CSRF token.
 
@@ -31,7 +35,7 @@
         {{ _('Copy #%(n)s', n=copy.copy_number) }}{% if copy.is_primary %} · {{ _('primary') }}{% endif %}
     </p>
     <form hx-post="{{ base_path }}/api/items/{{ item_id }}/copies/{{ copy.id }}"
-          hx-target="#item-copies" hx-swap="outerHTML"
+          hx-sync="#related-media-actions:queue all" hx-target="#item-copies" hx-swap="outerHTML"
           class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
             <label for="copy-location-{{ copy.id }}" class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Location') }}</label>
@@ -109,7 +113,7 @@
                     class="px-3 py-1 bg-shelf-card border border-shelf-border text-shelf-text rounded-lg text-xs hover:bg-shelf-hover transition-colors">{{ _('Cancel') }}</button>
             <button type="button" data-testid="remove-copy"
                     hx-delete="{{ base_path }}/api/items/{{ item_id }}/copies/{{ copy.id }}"
-                    hx-target="#item-copies" hx-swap="outerHTML"
+                    hx-sync="#related-media-actions:queue all" hx-target="#item-copies" hx-swap="outerHTML"
                     hx-confirm="Move copy #{{ copy.copy_number }} to Trash? Restore it from Trash to get it back."
                     class="px-3 py-1 bg-shelf-error/20 text-shelf-error rounded-lg text-xs hover:bg-shelf-error/30 transition-colors ml-auto">{{ _('Remove copy') }}</button>
         </div>

@@ -61,7 +61,8 @@
             </div>
 
             <!-- Metadata -->
-            <div class="flex-1 min-w-0">
+            {# data-item-metadata: komga-item.js and romm-item.js add their button here. #}
+            <div class="flex-1 min-w-0" data-item-metadata>
                 <h1 class="text-2xl font-bold mb-1 wrap-anywhere">{{ item.title }}{% if item.wishlisted %} <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-warning/90 text-black shrink-0 align-middle" data-testid="wishlist-badge">{{ _('Wishlist') }}</span>{% endif %}{% if item.visibility == 'private' %} <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-border text-shelf-text shrink-0 align-middle" data-testid="private-badge">{{ _('Private') }}</span>{% endif %}</h1>
                 {% if item.wishlisted and price_line and feature_on('price_alerts') %}<p class="text-sm text-shelf-muted mb-2" data-testid="list-price-line">{{ _('List price %(price)s', price=price_line.current|money) }}{% if price_line.stale %} {{ _('as of %(date)s', date=price_line.current_on) }}{% endif %}{% if price_line.was is not none %} &middot; {{ _('was %(price)s on %(date)s', price=price_line.was|money, date=price_line.was_on) }}{% endif %}</p>{% endif %}
                 {% if item.wishlisted and buy_links and feature_on('buy_links') %}<div class="mb-2" data-testid="buy-links">
@@ -92,7 +93,7 @@
                     <div><span class="text-shelf-muted">{{ _('Platform:') }}</span> {{ game_platforms.get(item.platform, item.platform) }}</div>
                     {% endif %}
                     {% if item.publisher %}
-                    <div><span class="text-shelf-muted">{{ _('Publisher:') }}</span> {{ item.publisher }}</div>
+                    <div class="wrap-anywhere"><span class="text-shelf-muted">{{ _('Publisher:') }}</span> {{ item.publisher }}</div>
                     {% endif %}
                     {% if item.publish_year %}
                     <div><span class="text-shelf-muted">{{ _('Year:') }}</span> {{ item.publish_year }}</div>
@@ -185,8 +186,12 @@
                 {# Outside #item-tags: tag mutations swap that fragment
                    whole, and a loader inside it would reload (and briefly
                    duplicate) this panel on every add/remove. #}
-                <div hx-get="{{ base_path }}/api/related-media/items/{{ item_id }}/panel{% if back.key %}?from={{ back.key }}{% endif %}" hx-trigger="load" hx-swap="outerHTML">
-                    <div class="mt-4 text-xs text-shelf-muted">{{ _('Loading related media…') }}</div>
+                {# This wrapper stays on the page while the panel replaces
+                   itself, so every Link and Unlink syncs on it (G212). #}
+                <div id="related-media-actions">
+                    <div hx-get="{{ base_path }}/api/related-media/items/{{ item_id }}/panel{% if back.key %}?from={{ back.key }}{% endif %}" hx-trigger="load" hx-swap="outerHTML">
+                        <div class="mt-4 text-xs text-shelf-muted">{{ _('Loading related media…') }}</div>
+                    </div>
                 </div>
 
                 {% if item.notes %}
@@ -230,19 +235,7 @@
                 {% endif %}
                 {% endif %}
 
-                {% if not abs_url and linked_abs_items and feature_on('abs_sync') %}
-                <!-- Also in Audiobookshelf (linked digital copy, direct deep link) -->
-                <div class="mb-4" data-testid="abs-also-in">
-                    {% for la in linked_abs_items %}
-                    <a href="{{ la.abs_url }}" target="_blank" rel="noopener"
-                       class="inline-flex items-center gap-1 px-3 py-1.5 bg-shelf-accent/20 text-shelf-accent2 rounded-lg text-sm hover:bg-shelf-accent/30 transition-colors mr-2">
-                        {% if la.media_type == 'ebook' %}&#128214;{% else %}&#9654;{% endif %} {{ _('Also in Audiobookshelf (%(type)s)', type=(_(media_types[la.media_type]) if la.media_type in media_types else la.media_type)) }}
-                    </a>
-                    {% endfor %}
-                </div>
-                {% endif %}
-
-                <!-- Linked Items (other formats) -->
+                {# The item's other editions, and its adaptations. #}
                 {% include "fragments/also_available_as.html" %}
 
                 {# Status — the book family plus the types with their own verb (dvd,

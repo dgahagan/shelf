@@ -35,7 +35,7 @@ def clean_url(value: str | None) -> str:
         parsed.port  # raises on a bad port
     except ValueError:
         raise romm_client.RomMError("RomM URL is invalid") from None
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
         raise romm_client.RomMError("RomM URL must use http:// or https://")
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise romm_client.RomMError("RomM URL is invalid")
@@ -260,14 +260,31 @@ async def sync(on_progress: ProgressCallback | None = None) -> dict[str, int]:
     return stats
 
 
+def item_urls(db, item_ids) -> dict[int, str]:
+    """Browser link for each item's first RomM holding, in one read.
+
+    Reads only the saved addresses (no token). A missing or malformed
+    address gives no link; an invalid public address does not fall back to
+    the server address.
+    """
+    try:
+        server = clean_url(_read(db, "romm_url"))
+        public = clean_url(_read(db, "romm_public_url"))
+    except romm_client.RomMError:
+        return {}
+    if not server:
+        return {}
+    urls: dict[int, str] = {}
+    for item_id, records in romm_records.records_for_items(db, item_ids).items():
+        try:
+            urls[item_id] = romm_client.browser_rom_url(
+                server, records[0]["romm_id"], public_url=public or None
+            )
+        except romm_client.RomMError:
+            continue
+    return urls
+
+
 def item_action(item_id: int) -> str | None:
-    config = configuration()
-    if not config["url"]:
-        return None
     with get_db() as db:
-        records = romm_records.records_for_item(db, item_id)
-    if not records:
-        return None
-    return romm_client.browser_rom_url(
-        config["url"], records[0]["romm_id"], public_url=config["public_url"] or None
-    )
+        return item_urls(db, [item_id]).get(item_id)

@@ -43,7 +43,7 @@ If an imported item has no cover, Shelf requests the book thumbnail from the con
 
 ## Open in Komga
 
-Items with a Komga holding get a compact **Open in Komga** action on the main item card. The action uses the optional Browser URL when configured, so Docker-internal addresses do not leak into browser links.
+Items with a Komga holding get a compact **Open in Komga** action on the main item card. The action uses the optional Browser URL when configured, so Docker-internal addresses do not leak into browser links. It also shows in the row of each of the item's other editions.
 
 ## Series names
 

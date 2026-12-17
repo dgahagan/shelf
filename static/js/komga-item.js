@@ -11,8 +11,8 @@
         }
         if (!data || !data.ok || !data.url) return;
 
-        const card = document.querySelector('.bg-shelf-card.rounded-xl.border.border-shelf-border');
-        const metadata = card && card.querySelector('.flex-1.min-w-0');
+        // Not by card classes: the account menu is an earlier card on the page.
+        const metadata = document.querySelector('[data-item-metadata]');
         if (!metadata || metadata.querySelector('[data-komga-action]')) return;
 
         const wrapper = document.createElement('div');

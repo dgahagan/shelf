@@ -6,6 +6,45 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.138.0] - 2026-12-17
+
+If you own a novel as a paperback, an ebook and an audiobook, its page said
+only "Also available as: Audiobook". It did not say where the paperback stands,
+whether you own the ebook or only want it, or how to open either. Now the page
+lists every edition you have linked, and a film adaptation is kept apart.
+
+### Added
+
+- **Your editions, on the item page.** One row for each format: whether you own
+  it or wish for it, its publisher and year, where its copies are and who has
+  it on loan. The item you are on is in the list, marked. It follows **Format**
+  links all the way, so a paperback linked to an ebook that is linked to an
+  audiobook shows all three. Albums show label and catalogue number for each
+  pressing, and more than eight rows fold behind **Show all**.
+- **Open in Audiobookshelf, Komga or RomM, from each row.** You no longer have
+  to open the audiobook's own page first.
+- **Adaptations have their own list.** A film never takes a book's place among
+  its editions. Nothing is grouped or merged: each item keeps its own record,
+  reading history and copies.
+
+### Changed
+
+- **"Also available as" and "Also in Audiobookshelf" are gone** from the item
+  page. The new rows say the same and more.
+- **Two quick clicks on Link or Unlink send one change, not two.** The second
+  one could leave the page showing an old list.
+
+### Fixed
+
+- **Open in Komga and Open in RomM are back on the item page.** They had been
+  missing since 0.44.0 for everyone who is signed in.
+- **Unlink works after a merge.** Merging two items could store a link in a way
+  that **Unlink** did not find, or store it twice, so it stayed for good.
+- **An address without a host, such as `https://:8080`, is refused** in the
+  Komga and RomM settings. It gave links that opened nothing.
+- **Long publisher, location and linked titles wrap** on the item page instead
+  of pushing it wider than a phone's screen.
+
 ## [0.137.0] - 2026-12-17
 
 A box in the attic said nothing about what was in it until you opened Shelf and
@@ -9096,6 +9135,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.138.0]: https://github.com/dgahagan/shelf/releases/tag/v0.138.0
 [0.137.0]: https://github.com/dgahagan/shelf/releases/tag/v0.137.0
 [0.136.0]: https://github.com/dgahagan/shelf/releases/tag/v0.136.0
 [0.135.0]: https://github.com/dgahagan/shelf/releases/tag/v0.135.0

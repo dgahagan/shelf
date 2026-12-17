@@ -8988,3 +8988,29 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
 - **Evidence:** `e9ba85ef` made the location names in Settings links;
   `tests/e2e/test_settings.py` went red at `90665598`, fixed in `9d3d7bed`.
 - **Status:** documented.
+
+## G257 — When you read or delete `item_links` by pair
+
+- **Rule:** use `DISTINCT`, or key the rows by item id. The same pair can be
+  stored as `(a, b)` and as `(b, a)`. A delete must name both orders, in one
+  parenthesised group, so that the household checks cover the whole of it.
+- **Why:** `link_items` sorts the two ids, but a merge moves each end to the
+  kept item without sorting (`item_merge.py`, two `UPDATE OR IGNORE`). The
+  unique key is on the ordered pair, so it accepts both rows and one item is
+  listed twice.
+- **Evidence:** plan `owned-formats`, 2026-12-17: plan-review codex R9, seen
+  with both updates replayed; `editions._adaptations` (`bbb03d6a`).
+- **Verify:** `grep -n "UPDATE OR IGNORE item_links" app/services/item_merge.py`
+- **Status:** documented.
+
+## G258 — When a script must find an element the server rendered
+
+- **Rule:** give the element a `data-` attribute and select that. Never select
+  by styling classes such as `.bg-shelf-card.rounded-xl`.
+- **Why:** any later element with the same look comes first in the document, and
+  the script then returns early. Nothing fails: the button is just not there.
+- **Evidence:** the account menu took the card's classes in `5bad82e1`
+  (2026-09-19), and **Open in Komga** and **Open in RomM** were gone for three
+  months. Found by the diff review of `owned-formats`, 2026-12-17.
+- **Verify:** `grep -n "data-item-metadata" app/templates/item_detail.html static/js/komga-item.js static/js/romm-item.js`
+- **Status:** documented. Lint candidate: class selectors in `static/js`.

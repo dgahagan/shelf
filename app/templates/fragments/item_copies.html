@@ -16,6 +16,10 @@
   contents — so a control that omitted them would swap the whole block into
   itself.
 
+  Add copy waits behind a Link or Unlink in flight (hx-sync), because that
+  reply also carries this item's places and would put the old ones back.
+  Queue, never drop: a dropped request would lose what the user entered.
+
   HTMX only, no Alpine: no x-data anywhere here, so G4 and G5 do not apply.
   The CSRF token rides along on every request through the global HTMX hook in
   base.html; nothing here uses raw fetch().
@@ -82,10 +86,10 @@
 {% set may_edit = user and user.role in ('admin', 'editor') %}
 <div id="item-copies"{% if listed %} class="col-span-2"{% elif not copies and not legacy and not may_edit %} class="hidden"{% endif %}>
     {%- if legacy %}
-    <span class="text-shelf-muted">{{ _('Location:') }}</span> <a href="{{ base_path }}/browse?location_filter={{ item.location_id }}" class="hover:text-shelf-accent transition-colors">{{ item.location_name }}</a>
+    <span class="text-shelf-muted">{{ _('Location:') }}</span> <a href="{{ base_path }}/browse?location_filter={{ item.location_id }}" class="wrap-anywhere hover:text-shelf-accent transition-colors">{{ item.location_name }}</a>
     {%- elif placed %}
     {%- set copy = copies[0] %}
-    <span class="text-shelf-muted">{{ _('Location:') }}</span> <a href="{{ base_path }}/browse?location_filter={{ copy.location_id }}" class="hover:text-shelf-accent transition-colors">{{ copy.location_name }}</a>{% if copy.position_order is not none %} · {{ _('position %(n)s', n=copy.position_order) }}{% endif %}{{ single_details }}{% if copy.copy_barcode %} · <code>{{ copy.copy_barcode }}</code>{% endif %}{{ missing_mark(copy, may_edit) }}{% if may_edit %} <button type="button" data-testid="edit-copy-{{ copy.id }}" hx-get="{{ base_path }}/api/items/{{ item_id }}/copies/{{ copy.id }}/edit" hx-target="#item-copies" hx-swap="outerHTML" class="text-xs text-shelf-accent hover:text-shelf-accent2 transition-colors">{{ _('Edit') }}</button>{% endif %}
+    <span class="text-shelf-muted">{{ _('Location:') }}</span> <a href="{{ base_path }}/browse?location_filter={{ copy.location_id }}" class="wrap-anywhere hover:text-shelf-accent transition-colors">{{ copy.location_name }}</a>{% if copy.position_order is not none %} · {{ _('position %(n)s', n=copy.position_order) }}{% endif %}{{ single_details }}{% if copy.copy_barcode %} · <code>{{ copy.copy_barcode }}</code>{% endif %}{{ missing_mark(copy, may_edit) }}{% if may_edit %} <button type="button" data-testid="edit-copy-{{ copy.id }}" hx-get="{{ base_path }}/api/items/{{ item_id }}/copies/{{ copy.id }}/edit" hx-target="#item-copies" hx-swap="outerHTML" class="text-xs text-shelf-accent hover:text-shelf-accent2 transition-colors">{{ _('Edit') }}</button>{% endif %}
     {%- elif detailed %}
     {%- set copy = copies[0] %}
     <span class="text-shelf-muted">{{ _('No location') }}</span>{{ single_details }}{% if copy.copy_barcode %} · <code>{{ copy.copy_barcode }}</code>{% endif %}{{ missing_mark(copy, may_edit) }}{% if may_edit %} <button type="button" data-testid="edit-copy-{{ copy.id }}" hx-get="{{ base_path }}/api/items/{{ item_id }}/copies/{{ copy.id }}/edit" hx-target="#item-copies" hx-swap="outerHTML" class="text-xs text-shelf-accent hover:text-shelf-accent2 transition-colors">{{ _('Edit') }}</button>{% endif %}
@@ -93,7 +97,7 @@
     <p class="text-xs font-semibold uppercase tracking-wider text-shelf-muted mb-2">{{ _('Copies') }}</p>
     <div class="space-y-1">
         {%- for copy in copies %}
-        <div><span class="text-shelf-muted">#{{ copy.copy_number }}</span> {% if copy.location_id %}<a href="{{ base_path }}/browse?location_filter={{ copy.location_id }}" class="hover:text-shelf-accent transition-colors">{{ copy.location_name }}</a>{% else %}<span class="text-shelf-muted">{{ _('No location') }}</span>{% endif %}{% if copy.position_order is not none %} · {{ _('position %(n)s', n=copy.position_order) }}{% endif %}{{ detail_suffix(copy) }}{% if copy.copy_barcode %} · <code>{{ copy.copy_barcode }}</code>{% endif %}{{ missing_mark(copy, may_edit) }}{% if may_edit %} <button type="button" data-testid="edit-copy-{{ copy.id }}" hx-get="{{ base_path }}/api/items/{{ item_id }}/copies/{{ copy.id }}/edit" hx-target="#item-copies" hx-swap="outerHTML" class="text-xs text-shelf-accent hover:text-shelf-accent2 transition-colors">{{ _('Edit') }}</button>{% endif %}</div>
+        <div><span class="text-shelf-muted">#{{ copy.copy_number }}</span> {% if copy.location_id %}<a href="{{ base_path }}/browse?location_filter={{ copy.location_id }}" class="wrap-anywhere hover:text-shelf-accent transition-colors">{{ copy.location_name }}</a>{% else %}<span class="text-shelf-muted">{{ _('No location') }}</span>{% endif %}{% if copy.position_order is not none %} · {{ _('position %(n)s', n=copy.position_order) }}{% endif %}{{ detail_suffix(copy) }}{% if copy.copy_barcode %} · <code>{{ copy.copy_barcode }}</code>{% endif %}{{ missing_mark(copy, may_edit) }}{% if may_edit %} <button type="button" data-testid="edit-copy-{{ copy.id }}" hx-get="{{ base_path }}/api/items/{{ item_id }}/copies/{{ copy.id }}/edit" hx-target="#item-copies" hx-swap="outerHTML" class="text-xs text-shelf-accent hover:text-shelf-accent2 transition-colors">{{ _('Edit') }}</button>{% endif %}</div>
         {%- endfor %}
     </div>
     {%- endif %}
@@ -105,10 +109,10 @@
     {% endfor %}
     {%- if may_edit %}
     <form hx-post="{{ base_path }}/api/items/{{ item_id }}/copies"
-          hx-target="#item-copies" hx-swap="outerHTML"
+          hx-sync="#related-media-actions:queue all" hx-target="#item-copies" hx-swap="outerHTML"
           class="flex flex-wrap items-center gap-2 mt-2">
         <select name="location_id" aria-label="{{ _('Location for the new copy') }}" data-narrow-ok
-                class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-xs text-shelf-text focus:ring-1 focus:ring-shelf-accent outline-hidden">
+                class="min-w-0 max-w-full bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-xs text-shelf-text focus:ring-1 focus:ring-shelf-accent outline-hidden">
             <option value="">{{ _('No location') }}</option>
             {% for loc in locations %}
             <option value="{{ loc.id }}">{{ loc.name }}</option>
@@ -119,3 +123,6 @@
     </form>
     {%- endif %}
 </div>
+{%- if edition_places_oob %}
+{% include "fragments/edition_places.html" %}
+{%- endif %}

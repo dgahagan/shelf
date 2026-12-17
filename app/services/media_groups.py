@@ -50,22 +50,25 @@ def unlink_items(db, item_a_id: int, item_b_id: int) -> bool:
     """Remove the direct edge between two items, regardless of orientation."""
     if item_a_id == item_b_id:
         return False
-    a_id, b_id = sorted((item_a_id, item_b_id))
+    # Both orders: an item merge can store a pair either way round, or both.
+    # The outer parentheses keep the household checks on both halves.
     cursor = db.execute(
-        "DELETE FROM item_links WHERE item_a_id = ? AND item_b_id = ? "
+        "DELETE FROM item_links WHERE ((item_a_id = ? AND item_b_id = ?) "
+        "OR (item_a_id = ? AND item_b_id = ?)) "
         # Both ends this household's (Households 1a), as duplicates.restore.
         "AND item_a_id IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope)) AND item_b_id IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope))",
-        (a_id, b_id),
+        (item_a_id, item_b_id, item_b_id, item_a_id),
     )
     return bool(cursor.rowcount)
 
 
-def related_ids(db, item_id: int, *, include_self: bool = False) -> list[int]:
-    """Return the live, visible item-link component containing ``item_id``.
+def _walk_ids(db, item_id: int, link_type: str | None, include_self: bool) -> list[int]:
+    """The one traversal behind ``related_ids`` and ``edition_ids``.
 
     Check every edge before traversing it, not only the hydrated result: an
     unavailable intermediary must not connect two otherwise unrelated items.
     Links stay stored, so restoring an item restores its relationships too.
+    ``link_type`` of None follows every edge type.
     """
     if not db.execute("SELECT 1 FROM items_live WHERE id = ?", (item_id,)).fetchone():
         return []
@@ -83,14 +86,25 @@ def related_ids(db, item_id: int, *, include_self: bool = False) -> list[int]:
                 JOIN items_live b ON b.id = il.item_b_id
                 JOIN connected
                  ON il.item_a_id = connected.id OR il.item_b_id = connected.id
+                WHERE (? IS NULL OR il.link_type = ?)
            )
            SELECT id FROM connected ORDER BY id""",
-        (item_id,),
+        (item_id, link_type, link_type),
     ).fetchall()
     ids = [row["id"] for row in rows]
     if not include_self:
         ids = [value for value in ids if value != item_id]
     return ids
+
+
+def related_ids(db, item_id: int, *, include_self: bool = False) -> list[int]:
+    """Return the live, visible item-link component containing ``item_id``."""
+    return _walk_ids(db, item_id, None, include_self)
+
+
+def edition_ids(db, item_id: int, *, include_self: bool = False) -> list[int]:
+    """Like ``related_ids``, but following only ``format`` links."""
+    return _walk_ids(db, item_id, "format", include_self)
 
 
 def related_items(db, item_id: int, *, include_self: bool = False):

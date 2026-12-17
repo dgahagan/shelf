@@ -36,10 +36,10 @@ import respx
 from app import household
 from app.database import get_db, set_setting
 from app.features import set_feature_enabled
-from app.services import api_tokens, covers, item_copies, tags as tags_svc
+from app.services import api_tokens, covers, item_copies, item_write, tags as tags_svc
 from app.services.home_dashboard import dashboard_summary
 from app.services import collection_value
-from tests.conftest import _create_user, _insert_borrower, _insert_item, signed_in
+from tests.conftest import _create_user, _insert_borrower, _insert_item, _insert_location, signed_in
 from tests.test_household_isolation import INSTANCE_WIDE, NOT_WALKED, PUBLIC, QUERY, _routes
 
 JPEG = b"\xff\xd8\xff\xe0" + b"\x01" * 3000
@@ -265,6 +265,29 @@ def test_the_related_panel_leaves_the_private_item_out(client, world):
     own = client.get(f"/api/related-media/items/{world['hidden']}/panel")
     miss = client.get("/api/related-media/items/999999/panel")
     assert (own.status_code, own.text) == (miss.status_code, miss.text) and own.status_code == 404
+
+
+def test_an_edition_row_of_the_private_item_shows_only_to_its_seers(client, world, db):
+    place = _insert_location(db, "Wainscot Nook")
+    item_write.update_item_fields(db, world["hidden"], {"location_id": place, "abs_id": "li_hushed"})
+    set_setting(db, "abs_url", "https://abs.example.test")
+    db.commit()
+    page = f"/item/{world['shown']}"
+    row_facts = (HIDDEN, "Wainscot Nook", "Some Borrower", "li_hushed", f"/item/{world['hidden']}")
+    for who in SEERS:
+        _as(client, world, who)
+        html = client.get(page).text
+        block = html[html.index('id="also-available-as"'):]
+        assert html.count('data-testid="edition-row"') == 2
+        for fact in row_facts:
+            assert fact in block, (who, fact)
+    _as(client, world, "viewer")
+    html = client.get(page).text
+    assert SHOWN in html
+    for fact in row_facts:
+        assert fact not in html, fact
+    # Its one other edition is hidden, so the shown item has no list at all.
+    assert re.search(r'<div id="also-available-as">\s*</div>', html)
 
 
 # --- 404 where the handler gives it -------------------------------------------

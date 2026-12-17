@@ -21,6 +21,7 @@ from app.services import collection_value
 from app.services import browse_counts
 from app.services import browse_query
 from app.services import cross_library
+from app.services import editions
 from app.services import finishes
 from app.services import lists
 from app.services import reading
@@ -389,40 +390,14 @@ async def item_detail(
                                            borrow_requests_svc.UNAVAILABLE) else None
         )
 
-        # Linked items (different formats of the same work). Scoped to
-        # link_type='format' because the template renders these as "Also
-        # available as:", which asserts the target is the same content in
-        # another format. That is true for a format link and false for the
-        # 'related' and 'adaptation' types media_groups.link_items() also
-        # writes — a novel and its film adaptation are different works.
-        # Every pre-existing writer (the Audiobookshelf linker, which relies
-        # on the column default, and music_catalog, which sets it) produces
-        # 'format', so this changes nothing that is currently rendered.
-        linked_items = db.execute(
-            "SELECT i.id, i.title, i.media_type, i.abs_id FROM item_links il "
-            "JOIN items_live i ON (i.id = CASE WHEN il.item_a_id = ? THEN il.item_b_id ELSE il.item_a_id END) "
-            "WHERE (il.item_a_id = ? OR il.item_b_id = ?) AND il.link_type = 'format'",
-            (item_id, item_id, item_id),
-        ).fetchall()
+        edition_block = editions.block(db, item_id)
 
-        # ABS playback URLs — for this item and for linked formats, so a
-        # physical copy's page can deep-link straight into Audiobookshelf
+        # This item's own playback link.
         abs_url = None
-        linked_abs_items = []
         abs_url_val = get_setting(db, "abs_url")
-        # The browser-facing root, read once here rather than inside
-        # get_playback_url: the comprehension below calls it per linked item,
-        # and a lookup there would open a nested connection each time.
-        abs_public_url_val = get_setting(db, "abs_public_url")
-        if abs_url_val:
+        if abs_url_val and item["abs_id"]:
             from app.services.audiobookshelf import get_playback_url
-            if item["abs_id"]:
-                abs_url = get_playback_url(abs_url_val, item["abs_id"], abs_public_url_val)
-            linked_abs_items = [
-                {"id": li["id"], "media_type": li["media_type"],
-                 "abs_url": get_playback_url(abs_url_val, li["abs_id"], abs_public_url_val)}
-                for li in linked_items if li["abs_id"]
-            ]
+            abs_url = get_playback_url(abs_url_val, item["abs_id"], get_setting(db, "abs_public_url"))
 
         # The push button needs the caller's own effective token (D14), not
         # the instance one: push runs on the caller's Hardcover account.
@@ -516,8 +491,7 @@ async def item_detail(
             "item_pending_requests": item_pending_requests,
             "borrow_notice": borrow_notice,
             "now_date": date.today().isoformat(),
-            "linked_items": linked_items,
-            "linked_abs_items": linked_abs_items,
+            **edition_block,
             "abs_url": abs_url,
             "reading_history": reading_history,
             **journal_ctx,

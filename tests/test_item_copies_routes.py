@@ -14,7 +14,7 @@ import json
 import re
 import time
 
-from app.services import item_copies
+from app.services import item_copies, media_groups
 from tests.conftest import _insert_item, _insert_location
 
 
@@ -702,3 +702,81 @@ class TestARefusalReachesTheUser:
 
         assert resp.status_code == 200
         assert "HX-Trigger" not in resp.headers
+
+
+class TestEditionPlacesFollowTheCopies:
+    """The item's row in "Your editions" holds its places, so each write to a
+    copy sends that span too, and only when the page has it."""
+
+    SPAN = re.compile(r'<span id="edition-places" hx-swap-oob="outerHTML"( [^>]*)>(.*?)</span>')
+
+    def _places(self, resp):
+        assert resp.status_code == 200
+        ((attrs, text),) = self.SPAN.findall(resp.text)
+        assert ("hidden" in attrs) == (text == "")
+        return text
+
+    def _linked(self, db, **kwargs):
+        item_id = _insert_item(db, **kwargs)
+        ebook = _insert_item(db, isbn=None, media_type="ebook")
+        media_groups.link_items(db, item_id, ebook, link_type="format")
+        return item_id
+
+    def test_adding_moving_and_removing_each_send_the_new_places(self, admin_client, db):
+        living, loft = _insert_location(db, "Living <Room>"), _insert_location(db, "Loft")
+        item_id = self._linked(db)
+        db.commit()
+        base = f"/api/items/{item_id}/copies"
+
+        added = admin_client.post(base, data={"location_id": str(living)})
+        assert self._places(added) == "Living &lt;Room&gt;"
+        (copy,) = item_copies.copies_for_item(db, item_id)
+
+        moved = admin_client.post(f"{base}/{copy['id']}", data={"location_id": str(loft)})
+        assert self._places(moved) == "Loft"
+        # The page agrees, without the swap attribute.
+        assert 'id="edition-places" class="min-w-0 wrap-anywhere">Loft<' in (
+            admin_client.get(f"/item/{item_id}").text)
+
+        assert self._places(admin_client.delete(f"{base}/{copy['id']}")) == ""
+
+    def test_a_second_place_joins_the_first(self, admin_client, db):
+        seed = _seed_two_copies(db)
+        ebook = _insert_item(db, isbn=None, media_type="ebook")
+        media_groups.link_items(db, seed["item"], ebook, link_type="format")
+        db.commit()
+        hall = _insert_location(db, "Hall")
+        db.commit()
+        added = admin_client.post(f"/api/items/{seed['item']}/copies", data={"location_id": str(hall)})
+        assert self._places(added) == "Living Room, Hall, Loft"
+
+    def test_no_swap_without_another_edition(self, admin_client, db):
+        seed = _seed_two_copies(db)
+        film = _insert_item(db, isbn=None, media_type="dvd")
+        media_groups.link_items(db, seed["item"], film, link_type="adaptation")
+        db.commit()
+        base = f"/api/items/{seed['item']}/copies"
+        for resp in (admin_client.post(base, data={"location_id": str(seed["loft"])}),
+                     admin_client.post(f"{base}/{seed['primary']}", data={"location_id": str(seed["loft"])}),
+                     admin_client.delete(f"{base}/{seed['secondary']}")):
+            assert resp.status_code == 200
+            assert "edition-places" not in resp.text
+
+    def test_cancel_found_and_a_refusal_carry_no_swap(self, admin_client, db):
+        seed = _seed_two_copies(db)
+        ebook = _insert_item(db, isbn=None, media_type="ebook")
+        media_groups.link_items(db, seed["item"], ebook, link_type="format")
+        other = _insert_item(db, isbn=None, title="Holder")
+        item_copies.insert_copy(db, {"item_id": other, "copy_number": 1, "is_primary": 1,
+                                     "copy_barcode": "TAKEN"})
+        db.commit()
+        base = f"/api/items/{seed['item']}/copies"
+        cancel = admin_client.get(base)
+        found = admin_client.post(f"{base}/{seed['primary']}/found")
+        refused = [admin_client.post(base, data={"copy_barcode": "TAKEN"}),
+                   admin_client.post(f"{base}/{seed['primary']}", data={"copy_barcode": "TAKEN"}),
+                   admin_client.delete(f"{base}/999999")]
+        assert (cancel.status_code, found.status_code) == (200, 200)
+        assert [r.status_code for r in refused] == [400, 400, 404]
+        for resp in (cancel, found, *refused):
+            assert "edition-places" not in resp.text

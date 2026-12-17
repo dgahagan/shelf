@@ -18,7 +18,13 @@ Open an item. The Related Media panel appears below its tags. Members and owners
 
 Direct relationships can be removed from the item page. Removing one edge can split a larger group; other independent links are left intact.
 
-The item's "Also available as" links list only direct **Format** links, and they update as soon as you link or unlink one — no reload needed.
+The item page also has a **Your editions** list. It holds every item reachable over **Format** links, however many steps away, with the item you are on marked **This item**. Each row shows the format, whether you own it, where it sits, who has it on loan, and a link to open it in its own server (Audiobookshelf, Komga or RomM). A **Related** or **Adaptation** link is never followed, so it adds nothing to this list.
+
+Items linked directly as **Adaptation** have their own **Adaptations** heading below it.
+
+Both lists update as soon as you link or unlink an item — no reload needed.
+
+A trashed item connects nothing, and neither does a private item you may not see. Items on the far side of it drop out of the list.
 
 Search lists items with the same title and a shared creator first. It is only an order: you still choose what to link and how it relates.
 

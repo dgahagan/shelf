@@ -8,7 +8,7 @@ from app import i18n, nav
 from app.auth import require_role
 from app.config import MEDIA_TYPES
 from app.database import get_db
-from app.services import media_groups
+from app.services import editions, media_groups
 
 router = APIRouter()
 
@@ -20,8 +20,7 @@ def _panel_context(db, item_id: int) -> dict | None:
     if not item:
         return None
 
-    direct_rows = media_groups.direct_links(db, item_id)
-    direct = {row["item_id"]: row for row in direct_rows}
+    direct = {row["item_id"]: row for row in media_groups.direct_links(db, item_id)}
     related = []
     for row in media_groups.related_items(db, item_id):
         value = dict(row)
@@ -29,18 +28,17 @@ def _panel_context(db, item_id: int) -> dict | None:
         value["direct"] = edge is not None
         value["link_type"] = edge["link_type"] if edge else None
         related.append(value)
-    # Only direct format edges claim the same work in another format; neither
-    # adaptations nor transitive neighbours belong in "Also available as".
-    linked_items = [
-        {"id": row["item_id"], "media_type": row["media_type"]}
-        for row in direct_rows if row["link_type"] == "format"
-    ]
-    return {"item": item, "related_items": related, "linked_items": linked_items}
+    return {"item": item, "related_items": related}
 
 
 def _render_panel(request: Request, item_id: int, *, refresh_also_available: bool = False):
     with get_db() as db:
+        # One read snapshot (G228): the panel and the editions block describe
+        # the same links in one reply.
+        db.execute("BEGIN")
         context = _panel_context(db, item_id)
+        if context is not None and refresh_also_available:
+            context.update(editions.block(db, item_id))
     if context is None:
         return HTMLResponse(i18n.gettext("Item not found"), status_code=404)
     context.update({

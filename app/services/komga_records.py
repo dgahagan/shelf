@@ -282,23 +282,36 @@ def persist_candidate(db, candidate: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def records_for_item(db, item_id: int) -> list[dict[str, Any]]:
-    """Return every Komga holding attached to an item.
+def records_for_items(db, item_ids) -> dict[int, list[dict[str, Any]]]:
+    """Every Komga holding of each item, in one read.
 
     Through its item's household, trashed or not (Households 1a), and only
     when this connection may see the item (`household.visible_sql`, row 14d):
     the viewer-gated `/api/komga/items/{id}/action` must not resolve a
-    private item's holding (G114).
+    private item's holding (G114). An item with no holding is absent.
     """
+    ids = list(dict.fromkeys(item_ids))
+    if not ids:
+        return {}
+    marks = ",".join("?" * len(ids))
     rows = db.execute(
-        "SELECT komga_id, library_id, series_id, kind FROM komga_records "
-        "WHERE item_id = ? AND item_id IN (SELECT id FROM items "
+        "SELECT item_id, komga_id, library_id, series_id, kind FROM komga_records "
+        f"WHERE item_id IN ({marks}) AND item_id IN (SELECT id FROM items "
         "WHERE household_id = (SELECT household_id FROM temp._scope) "
         f"AND {household.visible_sql('items')}) "
-        "ORDER BY library_id, komga_id",
-        (item_id,),
+        "ORDER BY item_id, library_id, komga_id",
+        ids,
     ).fetchall()
-    return [dict(row) for row in rows]
+    found: dict[int, list[dict[str, Any]]] = {}
+    for row in rows:
+        record = dict(row)
+        found.setdefault(record.pop("item_id"), []).append(record)
+    return found
+
+
+def records_for_item(db, item_id: int) -> list[dict[str, Any]]:
+    """Return every Komga holding attached to an item."""
+    return records_for_items(db, [item_id]).get(item_id, [])
 
 
 def detach_record(db, komga_id: str) -> None:
