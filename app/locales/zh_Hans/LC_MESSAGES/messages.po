@@ -1807,47 +1807,47 @@ msgstr "未找到音乐发行版"
 
 #: app/routers/music.py:398
 msgid "This item already has a MusicBrainz release."
-msgstr ""
+msgstr "此条目已关联 MusicBrainz 发行版。"
 
 #: app/routers/music.py:409
 msgid "This release is already in a library or in Trash."
-msgstr ""
+msgstr "此发行版已在某个书库或回收站中。"
 
 #: app/routers/music.py:413
 msgid "The release format does not match this item."
-msgstr ""
+msgstr "发行版的格式与此条目不符。"
 
 #: app/routers/music.py:444
 msgid "Choose a release or enter a search term."
-msgstr ""
+msgstr "请选择发行版或输入搜索词。"
 
 #: app/routers/music.py:460
 msgid "MusicBrainz is rate-limiting requests. Try again shortly."
-msgstr ""
+msgstr "MusicBrainz 正在限制请求频率。请稍后重试。"
 
 #: app/routers/music.py:462
 msgid "No matching releases were found."
-msgstr ""
+msgstr "未找到匹配的发行版。"
 
 #: app/routers/music.py:470
 msgid "MusicBrainz could not be reached."
-msgstr ""
+msgstr "无法连接到 MusicBrainz。"
 
 #: app/routers/music.py:473
 msgid "This release has no complete track listing on MusicBrainz, so it cannot be matched."
-msgstr ""
+msgstr "MusicBrainz 上没有此发行版的完整曲目列表，因此无法匹配。"
 
 #: app/routers/music.py:476 app/routers/music.py:492
 msgid "MusicBrainz returned invalid release details."
-msgstr ""
+msgstr "MusicBrainz 返回的发行版信息无效。"
 
 #: app/routers/music.py:497
 msgid "This review is no longer valid. Review the release again."
-msgstr ""
+msgstr "此预览已失效。请重新核对发行版。"
 
 #: app/routers/music.py:526
 msgid "The release could not be saved. No changes were made."
-msgstr ""
+msgstr "无法保存发行版。未作任何更改。"
 
 #: app/routers/music.py:546
 msgid "MusicBrainz release ID is missing"
@@ -7937,15 +7937,15 @@ msgstr "。此处显示的数据为实时请求，不会复制到 Shelf 的发�
 
 #: app/templates/fragments/music_match.html:9
 msgid "Match MusicBrainz release"
-msgstr ""
+msgstr "匹配 MusicBrainz 发行版"
 
 #: app/templates/fragments/music_match.html:28
 msgid "Save attaches this release and its track listing. Tick only the catalogue fields you want to replace."
-msgstr ""
+msgstr "保存后将关联此发行版及其曲目列表。请仅勾选要替换的目录字段。"
 
 #: app/templates/fragments/music_match.html:60
 msgid "Review"
-msgstr ""
+msgstr "核对"
 
 #: app/templates/fragments/music_scan_choices.html:10
 msgid "Choose the matching release below"
