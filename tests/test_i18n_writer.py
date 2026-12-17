@@ -225,7 +225,7 @@ def test_a_second_update_is_byte_identical(i18n_script, monkeypatch, tmp_path):
     assert po.read_bytes() == first
 
 
-@pytest.mark.parametrize("lang", ["de", "it", "zh_Hans"])
+@pytest.mark.parametrize("lang", ["de", "fr", "it", "zh_Hans"])
 def test_every_book_language_is_named_in_each_committed_catalog(i18n_script, lang):
     from app.services.national import BOOK_LANGS
     catalog = i18n_script._read(i18n_script.LOCALES / lang / "LC_MESSAGES" / "messages.po")
