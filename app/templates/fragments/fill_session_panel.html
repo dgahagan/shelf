@@ -1,0 +1,64 @@
+{# "Filed this session" for an open Shelf Fill session (design § 6): the
+   no-position warning, open decisions first, then what was filed, newest
+   first, one page at a time. It rides out of band after every recorded write
+   (plan decision 6); data-fill-seq lets shelf-fill.js drop a reply older than
+   one it applied. rows_only renders the rows alone, for Show more.
+   A filed row names its item only through live_item_id: a trashed item, or
+   one the reader may not see, is "Item not available", with no title and no
+   barcode (G114). A deferred row names no item, so it shows its barcode. #}
+{% if not rows_only %}
+{# The page's first load brings the counts the out-of-band replies later replace; an out-of-band render already carries them. #}
+{% if not fill_oob %}{% include "fragments/fill_session_counts.html" %}{% endif %}
+<div id="fill-session-panel" data-session-id="{{ fill_session.id }}"{% if fill_seq %} data-fill-seq="{{ fill_seq }}"{% endif %}{% if fill_oob %} hx-swap-oob="true"{% endif %}>
+    {% if fill_panel.no_position %}
+    <p class="text-xs text-shelf-warning mb-2" data-testid="fill-session-no-position">{{ ngettext('%(num)s has no position on the shelf', '%(num)s have no position on the shelf', fill_panel.no_position) }}</p>
+    {% endif %}
+    <ul class="space-y-2" data-fill-session-rows>
+{% endif %}
+    {% for row in fill_panel.rows %}
+    <li class="text-sm flex flex-wrap items-center gap-x-2" data-fill-entry="{{ row.id }}" data-fill-result="{{ row.result }}">
+        {% if row.result == 'deferred' %}
+        <span class="font-mono min-w-0 wrap-anywhere">{{ row.barcode }}</span>
+        <span class="text-xs text-shelf-warning">{{ _('to decide') }}</span>
+        {% if row.location_name %}<span class="text-xs text-shelf-muted min-w-0 wrap-anywhere">{{ row.location_name }}</span>{% endif %}
+        {# A finished session takes no scans: the page sends no session header,
+           so Look up again would file the barcode and leave the entry open.
+           Reopen it first. #}
+        {% if fill_session.is_open %}
+        <form hx-post="{{ base_path }}/api/shelf-fill/scan" hx-target="#shelf-fill-results" hx-swap="afterbegin" class="inline">
+            <input type="hidden" name="isbn" value="{{ row.barcode }}">
+            <input type="hidden" name="location_id" value="{{ row.location_id or 0 }}">
+            <input type="hidden" name="media_type" value="{{ row.media_type }}">
+            <input type="hidden" name="platform" value="{{ row.platform }}">
+            <input type="hidden" name="tags" value="{{ row.tags }}">
+            <input type="hidden" name="fill_entry" value="{{ row.id }}">
+            <button type="submit" class="text-xs text-shelf-accent2 hover:text-shelf-accent">{{ _('Look up again') }}</button>
+        </form>
+        <button type="button" hx-post="{{ base_path }}/api/shelf-fill/sessions/{{ fill_session.id }}/entries/{{ row.id }}/remove" hx-swap="none"
+                class="text-xs text-shelf-muted hover:text-shelf-error">{{ _('Remove') }}</button>
+        {% endif %}
+        {% elif row.live_item_id %}
+        {# Free text in a flex row: one long word must wrap, not widen the page (G43, G195, codex M1). #}
+        <a href="{{ base_path }}/item/{{ row.live_item_id }}" class="hover:text-shelf-accent2 min-w-0 wrap-anywhere" data-fill-item>{{ row.title }}</a>
+        {% if row.authors %}<span class="text-xs text-shelf-muted min-w-0 wrap-anywhere">{{ row.authors }}</span>{% endif %}
+        <span class="text-xs text-shelf-muted min-w-0 wrap-anywhere">{% if row.result == 'added' %}{{ _('added') }}{% else %}{{ _('moved') }}{% endif %}{% if row.location_name %} · {{ row.location_name }}{% endif %}{% if row.scanner_name %} · {{ row.scanner_name }}{% endif %}</span>
+        {% else %}
+        <span class="text-shelf-muted" data-fill-unavailable>{{ _('Item not available') }}</span>
+        {% endif %}
+    </li>
+    {% endfor %}
+    {% if fill_panel.has_more %}
+    <li data-fill-more>
+        <button type="button" hx-get="{{ base_path }}/api/shelf-fill/sessions/{{ fill_session.id }}/panel?offset={{ fill_panel.next_offset }}"
+                hx-target="closest li" hx-swap="outerHTML"
+                class="text-xs text-shelf-accent2 hover:text-shelf-accent">{{ _('Show more') }}</button>
+    </li>
+    {% endif %}
+{% if not rows_only %}
+    </ul>
+    <p class="text-xs mt-3 flex flex-wrap gap-3">
+        {% if fill_session.location_id %}<a href="{{ base_path }}/locations/{{ fill_session.location_id }}/arrange" class="text-shelf-accent2 hover:text-shelf-accent">{{ _('Arrange this shelf') }}</a>{% endif %}
+        <a href="{{ base_path }}/browse?location_filter=none" class="text-shelf-accent2 hover:text-shelf-accent">{{ _('Items with no location') }}</a>
+    </p>
+</div>
+{% endif %}

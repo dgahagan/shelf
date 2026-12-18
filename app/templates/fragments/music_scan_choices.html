@@ -23,7 +23,18 @@
             <input type="hidden" name="media_type" value="{{ media_types.get(release.musicbrainz_release_id, '') }}">
             <input type="hidden" name="mode" value="{{ mode }}">
             <input type="hidden" name="location_id" value="{{ location_id }}">
+            {%- if fill_entry %}
+            {# Resolving a put-aside entry: its own tags, not the live ones (codex R8). #}
+            <input type="hidden" name="tags" value="{{ fill_snapshot.tags }}">
+            <input type="hidden" name="fill_entry" value="{{ fill_entry }}">
+            {%- else %}
             <input type="hidden" name="tags" class="tags-sync" value="">
+            {%- endif %}
+            {%- if fill_session_id %}
+            {# The picker's type and platform at the scan: what the session resumes with (codex B10). #}
+            <input type="hidden" name="fill_media_type" value="{{ fill_snapshot.media_type }}">
+            <input type="hidden" name="fill_platform" value="{{ fill_snapshot.platform }}">
+            {%- endif %}
             <input type="hidden" name="reading_status" class="reading-status-sync" value="">
             <button type="submit"
                     class="px-3 py-1.5 bg-shelf-accent text-white rounded-lg text-xs font-medium hover:bg-shelf-accent2 transition-colors whitespace-nowrap">
@@ -32,5 +43,8 @@
         </form>
     </div>
     {% endfor %}
+    {%- if fill_session_id %}
+    {% include "fragments/fill_decide_later.html" %}
+    {%- endif %}
     <p class="text-xs text-shelf-muted/70">{{ _('Powered by') }} <a href="https://musicbrainz.org" target="_blank" rel="noopener noreferrer" class="underline">MusicBrainz</a></p>
 </div>

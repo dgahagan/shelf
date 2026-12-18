@@ -1,0 +1,42 @@
+{# Shelf Fill's sessions: open ones first, then newest first. Every button
+   swaps this list for the reply, which is the list as it now stands (G145:
+   a refusal answers 200 with the message inline). `viewing` is the session
+   the page shows: every request from the list names it (hx-headers is
+   inherited), and an action on that session's own row reloads the page, so
+   its bar, seeds and scan form follow (codex B1). #}
+<div id="fill-session-list" data-testid="fill-session-list"{% if viewing %} hx-headers='{"X-Fill-Viewing": "{{ viewing }}"}'{% endif %}>
+    {% if not sessions %}
+    <p class="text-sm text-shelf-muted" data-fill-session-empty>{{ _('No sessions yet.') }}</p>
+    {% endif %}
+    <ul class="space-y-3">
+        {% for s in sessions %}
+        <li class="bg-shelf-card rounded-lg border border-shelf-border p-3" data-fill-session="{{ s.id }}" data-fill-state="{{ 'open' if s.is_open else 'finished' }}">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <a href="{{ base_path }}/shelf-fill?session={{ s.id }}" class="font-medium min-w-0 wrap-anywhere hover:text-shelf-accent2" data-fill-session-name>{{ s.name }}</a>
+                <span class="text-xs text-shelf-muted">{{ s.location_name }}{% if s.location_deleted %} · {{ _('shelf deleted') }}{% endif %}</span>
+                <span class="text-xs {{ 'text-shelf-success' if s.is_open else 'text-shelf-muted' }}">{{ _('open') if s.is_open else _('finished') }}</span>
+                {% if s.open_decisions %}<span class="text-xs text-shelf-warning" data-fill-open-decisions>{{ _('%(n)s to decide', n=s.open_decisions) }}</span>{% endif %}
+                {% if s.starter_name %}<span class="text-xs text-shelf-muted min-w-0 wrap-anywhere">{{ s.starter_name }}</span>{% endif %}
+                {# When it started (design § 6), so two sessions of one name tell apart (codex L1). Stored UTC. #}
+                <span class="text-xs text-shelf-muted" data-fill-started><time datetime="{{ s.started_at|replace(' ', 'T') }}Z">{{ _('started %(date)s', date=s.started_at[:16]) }}</time></span>
+            </div>
+            <form hx-post="{{ base_path }}/api/shelf-fill/sessions/{{ s.id }}/rename" hx-target="#fill-session-list" hx-swap="outerHTML" class="mt-2 flex gap-2">
+                <input type="text" name="name" value="{{ s.name }}" maxlength="200" aria-label="{{ _('Session name') }}"
+                       class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-sm px-2 py-1 text-sm">
+                <button type="submit" class="text-xs text-shelf-accent2 hover:text-shelf-accent">{{ _('Rename') }}</button>
+            </form>
+            {% if rename_error and rename_error[0] == s.id %}<p class="text-xs text-shelf-error mt-1" data-fill-rename-error>{{ rename_error[1] }}</p>{% endif %}
+            <div class="mt-2 flex flex-wrap gap-3 text-xs">
+                {% if s.is_open %}
+                <button type="button" hx-post="{{ base_path }}/api/shelf-fill/sessions/{{ s.id }}/finish" hx-target="#fill-session-list" hx-swap="outerHTML" class="text-shelf-accent2 hover:text-shelf-accent">{{ _('Finish') }}</button>
+                {% else %}
+                <button type="button" hx-post="{{ base_path }}/api/shelf-fill/sessions/{{ s.id }}/reopen" hx-target="#fill-session-list" hx-swap="outerHTML" class="text-shelf-accent2 hover:text-shelf-accent">{{ _('Reopen') }}</button>
+                {% endif %}
+                <button type="button" hx-delete="{{ base_path }}/api/shelf-fill/sessions/{{ s.id }}" hx-target="#fill-session-list" hx-swap="outerHTML"
+                        hx-confirm="{% if s.open_decisions %}{{ ngettext('Delete this session? %(num)s scan to decide goes with it. Items and shelf positions stay as they are.', 'Delete this session? %(num)s scans to decide go with it. Items and shelf positions stay as they are.', s.open_decisions) }}{% else %}{{ _('Delete this session? Items and shelf positions stay as they are.') }}{% endif %}"
+                        class="text-shelf-muted hover:text-shelf-error">{{ _('Delete') }}</button>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+</div>

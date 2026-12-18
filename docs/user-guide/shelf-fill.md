@@ -2,6 +2,8 @@
 
 Shelf Fill is a rapid filing workflow for physical media. Open **Shelf Fill** (under **Tools** in the nav, or a tab of its own when it is the only tool available), choose the precise room/bookcase/shelf once, then scan items while you place them there.
 
+Start a [session](#sessions) to keep a record of what you filed, put a hard scan aside to decide later, and stop and come back to it — on this device or another.
+
 You can also start from the [page of a location](locations.md#the-page-of-a-location). Its **Shelf Fill** button opens this page with that location chosen, in place of the one you used last. The device remembers it like any other choice.
 
 ## The workflow
@@ -15,7 +17,9 @@ Study / Bookcase 1 / Shelf 1     Study / Bookcase 2 / Shelf 2
   #3  Children of Dune
 ```
 
-A scan plays a [sound](scanning.md#sounds) for its result. An item filed without its position plays the two notes, so you look at the card. That includes one filed through **Save anyway** or a board-game pick.
+In a session, a scan you put aside and decide later is the exception: it goes back into its place in that order, not to the end (see [Where a decided scan goes on the shelf](#where-a-decided-scan-goes-on-the-shelf)).
+
+A scan plays a [sound](scanning.md#sounds) for its result. An item filed without its position plays the two notes, so you look at the card. That includes one filed through **Save anyway** or a board-game pick: both file the item onto the shelf with no position.
 
 The card for each scanned item shows its position, and the panel under the location picker says how many items are already on the shelf and which position the next scan will take. Both update as you go.
 
@@ -32,8 +36,64 @@ Nothing is locked in: any shelf can be reordered later on its **Arrange** page, 
 - A scan that cannot be resolved without you stops here rather than guessing, and stays on this page. A [legacy price-point book barcode](scanning.md#legacy-price-point-book-barcodes) read without its five-digit supplement asks for those digits; once you answer, the book is filed onto the shelf and takes its position like any other scan. A disc whose title could be more than one film, TV series or season lists the candidates the same way the Scan tab does (see [Scanning](scanning.md)); the one you pick is filed onto the shelf and takes its position. Shelf Fill has no add-by-hand panel, so where the Scan tab offers one these cards offer the printed ISBN instead.
 - Hierarchical locations are stored directly on the first-class physical-copy record; the catalogue item's location remains the compatibility projection for its primary copy.
 - A typed code is sent with Enter or the **Scan** button beside the barcode field. On a phone, use the button. The field clears after each scan, ready for the next.
-- The selected location, media type and game platform stay on the device between scans.
-- **Default tags** on the Shelf Fill card tag every item a scan *adds* — an unknown barcode Shelf catalogues, or one it brings back from Trash. An item that was already in your library, or a wishlisted one that becomes owned, is moved but not tagged. It works as the Scan tab's field does (see [Default tags](scanning.md#default-tags)): `;` between several, new names created on first use, suggestions for the selected media type. It is kept on the device separately from the Scan tab's, so each can hold its own session.
+- The selected location, media type and game platform stay on the device between scans. Opening a [session](#sessions) replaces them, and the default tags, with the session's own.
+- **Default tags** on the Shelf Fill card tag every item a scan *adds* — an unknown barcode Shelf catalogues, or one it brings back from Trash. An item that was already in your library, or a wishlisted one that becomes owned, is moved but not tagged. It works as the Scan tab's field does (see [Default tags](scanning.md#default-tags)): `;` between several, new names created on first use, suggestions for the selected media type. It is kept on the device separately from the Scan tab's, so each can hold its own list.
+
+## Sessions
+
+A session is a named run of scans onto shelves. It keeps what you filed and the scans you put aside, so you can stop and pick it up later. Shelf Fill works as before without one; under **Filed this session** you then see only the cards from this visit to the page, and they are gone when you reload it.
+
+### Starting and resuming
+
+Below the scan form, **Start a session** asks for a name and a shelf. The name starts as the shelf and today's date. Press **Start session** and the page reloads with the session open: its name, **Finish**, and a **⋯** menu for renaming and deleting it sit above the shelf picker.
+
+The open session is in the page's address (`/shelf-fill?session=…`), so a reload, Back or a bookmark brings you back to it. A session belongs to the library, not to one device or person: anyone who can use Shelf Fill in this library can open it from the **Sessions** list on any device, and scan into it alongside you.
+
+A session resumes as its last scan left it. Each scan stores its shelf, media type, game platform and default tags on the session, and opening the session puts them back, in place of what this device last used. If that shelf has been deleted since, the session says so and nothing is filed until you choose another.
+
+While no session is open on the page, the **Sessions** list under the start form shows the open sessions first, then the rest, newest first. Each row has its name, shelf, whether it is open or finished, how many scans are left to decide, and who started it. Rename, finish, reopen or delete a session from there.
+
+### What a session records
+
+Every scan that files an item while the session is open is recorded, together with the shelf it went to and who scanned it. That includes an item picked from a film, music or board-game list, one filed through **Save anyway**, and one filed without its position. A barcode new to your catalogue, or a wishlisted item that becomes owned, counts as **added**; an item already in your library counts as **moved**.
+
+If a scan gets no answer (the connection drops, or the card says **Scan failed**) and you scan the same code again for the same shelf, Shelf recognises it and does not file it twice.
+
+With a session open, **Filed this session** comes from the server, so everyone in the session sees the same thing:
+
+- the counts: added, moved, and to decide;
+- a warning such as **3 have no position on the shelf**. It is worked out from the items as they are now, so it goes away once someone gives them positions on the shelf's Arrange page;
+- the scans left to decide, then what was filed, newest first, 50 at a time;
+- links to **Arrange this shelf** and to **Items with no location** in Browse.
+
+An item filed in the session that has since gone to Trash shows as **Item not available**.
+
+### Decide later
+
+Some cards stop and ask you rather than guess: which older book a legacy barcode means, its five-digit supplement, which film, TV series or season a disc is, which pressing of an album, which board game, or a barcode that was not found. While a session is open, each of these cards also offers **Decide later**. It puts the scan aside: nothing is filed, and the card becomes one line, **Put aside**. The session keeps the barcode with the card's own shelf, media type, platform and tags, even if you have chosen another shelf since that card appeared.
+
+The scans to decide are listed first under **Filed this session**, each with two buttons:
+
+- **Look up again** sends the barcode through again, with its own shelf, type, platform and tags. The card comes back, and what you pick or confirm is filed and counts as added or moved. This card does not offer **Decide later** again: the barcode is already put aside.
+- **Remove** drops the barcode, for a misread one. Only a scan still to decide can be removed.
+
+If two people decide the same scan, the second gets **Already decided** and nothing is filed twice.
+
+### Where a decided scan goes on the shelf
+
+A scan you decide later is placed where it would have gone. It goes straight after the item that was filed just before it in the session, on the same shelf, by the person who put it aside, and the items behind it each move up one. Two scans put aside in a row come back in the right order, whichever you decide first.
+
+Only that one item counts. If it has left the shelf, gone to Trash, or has no position, the decided scan goes to the end of the shelf instead, and the card says **Placed at the end of the shelf**. It also goes to the end when nothing was filed before it.
+
+**Save anyway** and a board-game pick are the exception: as on any Shelf Fill scan, they file the item onto the shelf without a position, and it counts in the no-position warning.
+
+### Finishing, reopening and deleting
+
+**Finish** ends the session. On the session's own bar, if scans are left to decide, it says how many and asks first. The page reloads with the session marked finished, and scans are no longer recorded into it. A scan sent to it afterwards, from another tab or device still showing it, is refused: the card says **This session is finished, so nothing was filed.**, with **Reopen** and **Go on without a session**. What was filed stays filed.
+
+A finished session can be reopened from the **Sessions** list, and scans then record into it again. Reopen it to decide the scans it still holds.
+
+**Delete** asks first; on the session's own bar it also names how many scans to decide go with the session. It deletes only the session's record and those scans. Every item filed during it stays where it is, with its position. A scan sent to a deleted session is refused too: the card says **This session no longer exists, so nothing was filed.**, with **Go on without a session**.
 
 ## Shelf Fill or the Scan tab?
 
@@ -54,4 +114,4 @@ If you are standing at a bookcase putting books away, Shelf Fill is the one. If 
 
 ## Items that arrive without a position
 
-An item put on a shelf before ordering existed, moved there from the Scan tab, or left behind by a **placement incomplete** card has no position. Those sort after the ordered ones on the Arrange page, and the shelf summary counts them separately so a partly-ordered shelf is not described as fully ordered. Give them positions by dragging them on Arrange, or by using one of its automatic sorts.
+An item put on a shelf before ordering existed, moved there from the Scan tab, filed through **Save anyway** or a board-game pick, or left behind by a **placement incomplete** card has no position. In a session, **Filed this session** warns how many of its items have none. Those sort after the ordered ones on the Arrange page, and the shelf summary counts them separately so a partly-ordered shelf is not described as fully ordered. Give them positions by dragging them on Arrange, or by using one of its automatic sorts.

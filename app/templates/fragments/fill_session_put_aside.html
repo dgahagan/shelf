@@ -1,0 +1,12 @@
+{# A scan put aside to decide later (design § 6): a .scan-result card, so the
+   Decide later button's `closest .scan-result` target swaps it and
+   scanReplyCard recognises it (codex R14). The barcode is shown, never an item. #}
+<div class="scan-result bg-shelf-card rounded-lg border border-shelf-border p-4" data-scan-status="put_aside" data-fill-put-aside{% if entry and entry.id %} data-fill-entry="{{ entry.id }}"{% endif %}>
+    <p class="font-mono text-sm">{{ isbn }}</p>
+    <p class="font-medium" data-scan-title>{{ _('Put aside') }}</p>
+    <p class="text-xs text-shelf-muted" data-scan-detail>{{ _('Nothing was filed. Decide it later from this session.') }}</p>
+</div>
+{% if fill_panel %}
+{% include "fragments/fill_session_counts.html" %}
+{% include "fragments/fill_session_panel.html" %}
+{% endif %}

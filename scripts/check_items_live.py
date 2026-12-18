@@ -850,6 +850,8 @@ TENANT_VIEWS: dict[str, str] = {
     "reading_entries": "reading_entries_live",
     "user_up_next": "user_up_next_live",
     "saved_searches": "saved_searches_live",
+    "fill_sessions": "fill_sessions_live",
+    "fill_entries": "fill_entries_live",
 }
 
 #: Tables that carry `household_id`: rules 2 and 3 apply to them.
@@ -871,6 +873,8 @@ DIRECT_TABLES: frozenset[str] = frozenset(
         "borrow_requests",
         "wishlist_claims",
         "saved_searches",
+        "fill_sessions",
+        "fill_entries",
     }
 )
 

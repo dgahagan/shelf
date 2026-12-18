@@ -1,0 +1,6 @@
+{# A session write's reply when it has no card of its own (Remove): the
+   counts and the panel's first page, out of band (plan decision 6). #}
+{% if fill_panel %}
+{% include "fragments/fill_session_counts.html" %}
+{% include "fragments/fill_session_panel.html" %}
+{% endif %}

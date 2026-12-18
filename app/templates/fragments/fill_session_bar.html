@@ -1,0 +1,44 @@
+{# The open session on the Shelf Fill page: its name, Finish, and a menu with
+   rename and delete. They send X-Fill-Bar, so the route answers with a reload
+   of the page (a finished or deleted session must stop taking scans at once);
+   #fill-session-list is only the target if that header is lost. The name is user text: escaped by
+   autoescape, and wrapped with wrap-anywhere so one long word cannot widen the
+   page (G195). The start and rename forms are their own forms with submit
+   buttons; nothing here carries form="shelf-fill-form" (G116). #}
+<div id="fill-session-bar" class="bg-shelf-card rounded-xl border border-shelf-border p-4 mb-6" data-testid="fill-session-bar">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span class="font-semibold min-w-0 wrap-anywhere" data-fill-session-title>{{ fill_session.name }}</span>
+        {% if fill_session.is_open %}
+        <span class="text-xs text-shelf-success">{{ _('open') }}</span>
+        {% set left = fill_session.open_decisions %}
+        <button type="button" hx-post="{{ base_path }}/api/shelf-fill/sessions/{{ fill_session.id }}/finish" hx-headers='{"X-Fill-Bar": "1"}' hx-target="#fill-session-list" hx-swap="outerHTML"
+                {% if left %}hx-confirm="{{ ngettext('Finish this session? %(num)s scan is still to decide.', 'Finish this session? %(num)s scans are still to decide.', left) }}"{% endif %}
+                class="px-3 py-1.5 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors" data-testid="fill-session-finish">{{ _('Finish') }}</button>
+        {% else %}
+        <span class="text-xs text-shelf-muted">{{ _('finished') }}</span>
+        {# Finish reloads the page, which drops its toast: the count left to
+           decide shows here instead, read as the session now is (codex B3). #}
+        {% if fill_session.open_decisions %}<span class="text-xs text-shelf-warning" data-fill-open-decisions>{{ _('%(n)s to decide', n=fill_session.open_decisions) }}</span>{% endif %}
+        {% endif %}
+        <details class="relative ml-auto">
+            <summary class="cursor-pointer text-sm text-shelf-muted hover:text-shelf-text list-none px-2 py-1" aria-label="{{ _('Session menu') }}">&#8943;</summary>
+            <div class="mt-2 w-64 max-w-full bg-shelf-bg border border-shelf-border rounded-lg p-3 space-y-3">
+                <form hx-post="{{ base_path }}/api/shelf-fill/sessions/{{ fill_session.id }}/rename" hx-headers='{"X-Fill-Bar": "1"}' hx-target="#fill-session-list" hx-swap="outerHTML" class="flex gap-2">
+                    <input type="text" name="name" value="{{ fill_session.name }}" maxlength="200" aria-label="{{ _('Session name') }}"
+                           class="flex-1 min-w-0 bg-shelf-card border border-shelf-border rounded-sm px-2 py-1 text-sm">
+                    <button type="submit" class="text-xs text-shelf-accent2 hover:text-shelf-accent">{{ _('Rename') }}</button>
+                </form>
+                <button type="button" hx-delete="{{ base_path }}/api/shelf-fill/sessions/{{ fill_session.id }}" hx-headers='{"X-Fill-Bar": "1"}' hx-target="#fill-session-list" hx-swap="outerHTML"
+                        hx-confirm="{% if fill_session.open_decisions %}{{ ngettext('Delete this session? %(num)s scan to decide goes with it. Items and shelf positions stay as they are.', 'Delete this session? %(num)s scans to decide go with it. Items and shelf positions stay as they are.', fill_session.open_decisions) }}{% else %}{{ _('Delete this session? Items and shelf positions stay as they are.') }}{% endif %}"
+                        class="text-xs text-shelf-muted hover:text-shelf-error">{{ _('Delete') }}</button>
+            </div>
+        </details>
+    </div>
+    <p class="text-xs text-shelf-muted mt-1 min-w-0 wrap-anywhere">
+        {% if fill_session.location_deleted %}<span class="text-shelf-warning" data-testid="fill-session-shelf-gone">{{ _('%(name)s no longer exists — choose another shelf', name=fill_session.location_name) }}</span>
+        {% else %}{{ fill_session.location_name }}{% endif %}
+    </p>
+</div>
+{# The list the bar's buttons swap; the full list sits below on a page with no
+   open session, so an open one needs a target of its own. #}
+{% if fill_session_open %}<div id="fill-session-list" class="hidden"></div>{% endif %}

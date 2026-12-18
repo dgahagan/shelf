@@ -28,6 +28,9 @@
             {% if borrower_id %}<input type="hidden" name="borrower_id" value="{{ borrower_id }}">{% endif %}
             {% if tags %}<input type="hidden" name="tags" value="{{ tags }}">{% endif %}
             {% if reading_status %}<input type="hidden" name="reading_status" value="{{ reading_status }}">{% endif %}
+            {%- if fill_entry %}
+            <input type="hidden" name="fill_entry" value="{{ fill_entry }}">
+            {%- endif %}
             <button type="submit"
                     class="w-full text-left bg-shelf-bg border border-shelf-border rounded-lg px-4 py-3 hover:border-shelf-accent hover:bg-shelf-hover transition-colors">
                 <span class="block font-medium text-shelf-text">{{ candidate.title }}</span>
@@ -41,6 +44,9 @@
     </div>
 
     <p class="text-xs text-shelf-muted mt-3">{{ _('If none matches, scan the printed ISBN instead.') }}</p>
+    {%- if fill_session_id %}
+    {% include "fragments/fill_decide_later.html" %}
+    {%- endif %}
 </div>
 
 {% elif status == 'legacy_incomplete' %}
@@ -73,6 +79,9 @@
         {% if borrower_id %}<input type="hidden" name="borrower_id" value="{{ borrower_id }}">{% endif %}
         {% if tags %}<input type="hidden" name="tags" value="{{ tags }}">{% endif %}
         {% if reading_status %}<input type="hidden" name="reading_status" value="{{ reading_status }}">{% endif %}
+        {%- if fill_entry %}
+        <input type="hidden" name="fill_entry" value="{{ fill_entry }}">
+        {%- endif %}
         {# `required` and not `pattern` alone: pattern does not reject an empty
            value, so without it "Look it up" on an untouched field posts and the
            same card comes back with nothing to say (diff-review codex B2). #}
@@ -106,6 +115,9 @@
         </button>
     </p>
     {% endif %}
+    {%- if fill_session_id %}
+    {% include "fragments/fill_decide_later.html" %}
+    {%- endif %}
 </div>
 
 {% elif status == 'not_found' %}
@@ -186,13 +198,24 @@
         <button type="button" data-testid="save-unresolved"
                 hx-post="{{ base_path }}/api/items/manual" hx-target="closest .scan-result" hx-swap="outerHTML"
                 hx-include="#location, #shelf-fill-location, #scan-mode, #default-tags, #default-reading-status"
+                {%- if fill_session_id %}
+                {#- Shelf Fill's session (codex R7): the card's own shelf, and the entry a
+                    put-aside scan resolves with its own tags, never the live pickers'.
+                    The picker's type and platform at the scan are what the session
+                    resumes with, not the item's type (codex B10). #}
+                hx-vals='{{ dict({"isbn": isbn, "media_type": media_type or "book", "unresolved": "1", "location_id": fill_snapshot.location_id, "fill_media_type": fill_snapshot.media_type, "fill_platform": fill_snapshot.platform}, **({"fill_entry": fill_entry|string, "tags": fill_snapshot.tags} if fill_entry else {}))|tojson }}'
+                {%- else %}
                 hx-vals='{{ {"isbn": isbn, "media_type": media_type or "book", "unresolved": "1"}|tojson }}'
+                {%- endif %}
                 class="px-3 py-1.5 bg-shelf-accent/20 text-shelf-accent2 rounded-lg text-xs hover:bg-shelf-accent/30 transition-colors">
             {{ _('Save anyway') }}
         </button>
         <span class="text-xs text-shelf-muted">{{ _('as “Unresolved”, to complete later') }}</span>
     </div>
     {% endif %}
+    {%- if fill_session_id %}
+    {% include "fragments/fill_decide_later.html" %}
+    {%- endif %}
 </div>
 
 {% else %}

@@ -8,6 +8,68 @@ function picker() { return document.getElementById('shelf-fill-location'); }
 var fillSeq = 0;
 function nextFillSeq() { fillSeq += 1; return String(fillSeq); }
 
+// The page root; the open session rides on it (data-fill-session). The session
+// list's rows carry the same attribute, so the selector names the component.
+function fillRoot() { return document.querySelector('[x-data="shelfFillPage"]'); }
+function fillSessionId() {
+    var root = fillRoot();
+    return root ? (root.getAttribute('data-fill-session') || '') : '';
+}
+
+// The request key (decision 4). One pending key per (path, code, shelf): a
+// request repeating the triple while one is pending repeats its key, so the
+// server answers a double-send from the first one's record. An answered
+// request clears it; a failed one keeps it, so the retry is the same request.
+// crypto.getRandomValues, because randomUUID is absent on plain http.
+var pendingKeys = {};
+function newFillKey() {
+    var out = '';
+    try {
+        var bytes = new Uint8Array(16);
+        crypto.getRandomValues(bytes);
+        for (var i = 0; i < bytes.length; i++) out += ('0' + bytes[i].toString(16)).slice(-2);
+    } catch (err) {
+        for (var j = 0; j < 32; j++) out += Math.floor(Math.random() * 16).toString(16);
+    }
+    return out;
+}
+function fillKeyFor(path, code, shelf) {
+    var triple = path + '|' + code + '|' + shelf;
+    if (!pendingKeys[triple]) pendingKeys[triple] = newFillKey();
+    return pendingKeys[triple];
+}
+function clearFillKey(key) {
+    Object.keys(pendingKeys).forEach(function (triple) {
+        if (pendingKeys[triple] === key) delete pendingKeys[triple];
+    });
+}
+
+// Replies carry the session's counts and panel out of band, each with the
+// request's sequence. One older than the last applied is dropped, like the
+// shelf summary's (#278).
+var FILL_OOB_IDS = ['fill-session-counts', 'fill-session-panel'];
+var lastFillOob = {};
+// The counts or panel element an out-of-band swap brings, or null. htmx hands
+// htmx:oobBeforeSwap a DocumentFragment, whose id is undefined, so the
+// element is looked up inside it; the camera path passes the element itself
+// (codex B5).
+function fillOobElement(frag) {
+    for (var i = 0; i < FILL_OOB_IDS.length; i++) {
+        if (frag.id === FILL_OOB_IDS[i]) return frag;
+        var inner = frag.querySelector && frag.querySelector('#' + FILL_OOB_IDS[i]);
+        if (inner) return inner;
+    }
+    return null;
+}
+function fillOobIsNewest(frag) {
+    var raw = frag.getAttribute && frag.getAttribute('data-fill-seq');
+    var seq = raw ? parseInt(raw, 10) : NaN;
+    if (isNaN(seq)) return true;
+    if (seq < (lastFillOob[frag.id] || 0)) return false;
+    lastFillOob[frag.id] = seq;
+    return true;
+}
+
 // The highest sequence applied to the panel, per shelf (data-location-id).
 var lastApplied = {};
 
@@ -101,7 +163,51 @@ function shelfFillPage() {
                     htmx.trigger(sel, 'shelf-fill-summary-refresh');
                 });
             }
-            // Read once: a reload must not undo a later choice.
+            // An open session's root also seeds the type, platform and tags.
+            // They win over the stored ones and are stored like a pick (G91:
+            // read through dataset, absent is fine). A session whose shelf is
+            // gone has an empty seed: no shelf, nothing filed until one is
+            // chosen (R9).
+            var root = fillRoot();
+            if (root && root.getAttribute('data-fill-session')) {
+                var d = root.dataset;
+                if (d.seedLocation === '' && !seedLocation) {
+                    this.location = '';
+                    try { this.persistLocation(); } catch (err) { /* private mode */ }
+                    this.$nextTick(function () {
+                        var sel = picker();
+                        if (!sel) return;
+                        htmx.process(sel);
+                        htmx.trigger(sel, 'shelf-fill-summary-refresh');
+                    });
+                }
+                if (d.seedMediaType) {
+                    this.mediaType = d.seedMediaType;
+                    try { this.persistMediaType(); } catch (err) { /* private mode */ }
+                }
+                if (d.seedPlatform !== undefined) {
+                    this.platform = d.seedPlatform;
+                    try { this.persistPlatform(); } catch (err) { /* private mode */ }
+                }
+                if (d.seedTags !== undefined) {
+                    // tag-suggest.js restores the stored value on
+                    // DOMContentLoaded, after this init may have run; set the
+                    // field last, and let its input listener store it.
+                    var seedTags = d.seedTags;
+                    var applyTags = function () {
+                        var field = document.getElementById('default-tags');
+                        if (!field) return;
+                        field.value = seedTags;
+                        field.dispatchEvent(new Event('input'));
+                    };
+                    if (document.readyState === 'loading') {
+                        document.addEventListener('DOMContentLoaded', applyTags);
+                    } else {
+                        setTimeout(applyTags, 0);
+                    }
+                }
+            }
+            // Read once (session= stays: it names the open session): a reload must not undo a later choice.
             var address = new URL(window.location.href);
             if (address.searchParams.has('location')) {
                 address.searchParams.delete('location');
@@ -191,10 +297,19 @@ function shelfFillPage() {
             formData.set('platform', this.platform);
             formData.set('tags', (document.getElementById('default-tags') || {}).value || '');
             var outcome = null;
+            var scanHeaders = {};
+            var sessionId = fillSessionId();
+            var scanKey = '';
+            var scanPath = shelfUrl('/api/shelf-fill/scan');
+            if (sessionId) {
+                scanKey = fillKeyFor(scanPath, code, String(this.location));
+                scanHeaders['X-Shelf-Fill-Session'] = sessionId;
+                scanHeaders['X-Shelf-Fill-Key'] = scanKey;
+            }
             try {
-                var resp = await fetch(shelfUrl('/api/shelf-fill/scan'), {
+                var resp = await fetch(scanPath, {
                     method: 'POST',
-                    headers: {'X-CSRF-Token': window.csrfToken(), 'X-Shelf-Fill-Seq': nextFillSeq()},
+                    headers: Object.assign({'X-CSRF-Token': window.csrfToken(), 'X-Shelf-Fill-Seq': nextFillSeq()}, scanHeaders),
                     body: formData
                 });
                 if (!resp.ok) throw new Error('HTTP ' + resp.status);
@@ -215,12 +330,31 @@ function shelfFillPage() {
                     incoming.remove();
                     incoming.removeAttribute('hx-swap-oob');
                 }
+                // The session's counts and panel ride out of band too: take
+                // them out of the list, and apply the newer ones in place.
+                var oobs = [];
+                FILL_OOB_IDS.forEach(function (id) {
+                    var el = tpl.content.querySelector('#' + id);
+                    if (!el) return;
+                    el.remove();
+                    el.removeAttribute('hx-swap-oob');
+                    oobs.push(el);
+                });
                 outcome = scanCardOutcome(card);
                 results.insertBefore(tpl.content, results.firstChild);
                 htmx.process(card);
                 // Inserting by hand fires no htmx:afterSwap (see app.js, G201).
                 syncDefaultTags();
                 syncDefaultReadingStatus();
+                // The card is parsed: this request is answered.
+                if (scanKey) clearFillKey(scanKey);
+                oobs.forEach(function (el) {
+                    var live = document.getElementById(el.id);
+                    if (live && fillOobIsNewest(el)) {
+                        live.replaceWith(el);
+                        htmx.process(el);
+                    }
+                });
                 if (incoming && summaryMaySwap(incoming)) {
                     var panel = document.getElementById('shelf-fill-summary');
                     if (panel) {
@@ -275,11 +409,47 @@ document.addEventListener('alpine:init', function () {
         if ((evt.detail.path || '').indexOf(shelfUrl('/api/shelf-fill/')) !== -1) {
             evt.detail.headers['X-Shelf-Fill-Seq'] = nextFillSeq();
         }
+        // An open session's requests carry its id and the request key
+        // (decisions 4 and 5): the Shelf Fill routes, and the two shared
+        // routes a Shelf Fill card posts to.
+        var path = evt.detail.path || '';
+        var sessionId = fillSessionId();
+        if (sessionId && [shelfUrl('/api/shelf-fill/'), shelfUrl('/api/items/manual'),
+                          shelfUrl('/api/board-games/add')].some(function (p) {
+            return path.indexOf(p) !== -1;
+        })) {
+            var params = evt.detail.parameters || {};
+            var code = params['isbn'] || params['upc'] || params['item_id'] || params['fill_entry'] || '';
+            var shelf = params['location_id'] || '';
+            evt.detail.headers['X-Shelf-Fill-Session'] = sessionId;
+            evt.detail.headers['X-Shelf-Fill-Key'] = fillKeyFor(path, String(code), String(shelf));
+            // The shared routes' replies carry the counts and panel too (codex B4).
+            if (!evt.detail.headers['X-Shelf-Fill-Seq']) evt.detail.headers['X-Shelf-Fill-Seq'] = nextFillSeq();
+        }
+    });
+
+    // An answered request clears its pending key; a failed one keeps it, so
+    // the retry repeats the request.
+    document.addEventListener('htmx:afterRequest', function (evt) {
+        var cfg = evt.detail.requestConfig || {};
+        var key = (cfg.headers || {})['X-Shelf-Fill-Key'];
+        var xhr = evt.detail.xhr;
+        if (!key || !xhr || xhr.status < 200 || xhr.status > 299) return;
+        // A card route is answered only by a card.
+        var needsCard = (cfg.path || '').indexOf(shelfUrl('/api/shelf-fill/sessions/')) === -1;
+        if (needsCard && (xhr.responseText || '').indexOf('scan-result') === -1) return;
+        clearFillKey(key);
     });
 
     document.addEventListener('htmx:oobBeforeSwap', function (evt) {
         var frag = evt.detail.fragment;
         if (!frag) return;
+        var fillEl = fillOobElement(frag);
+        if (fillEl && !fillOobIsNewest(fillEl)) {
+            evt.detail.shouldSwap = false;
+            evt.preventDefault();
+            return;
+        }
         var incoming = frag.id === 'shelf-fill-summary' ? frag
             : (frag.querySelector && frag.querySelector('#shelf-fill-summary'));
         if (!incoming) return;

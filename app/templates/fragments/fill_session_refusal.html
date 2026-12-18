@@ -1,0 +1,14 @@
+{# A scan into a finished or missing Shelf Fill session: nothing was filed.
+   A refusal the user can correct, so it answers 200 with the message inline
+   (G145). Reopen is offered only for a finished session. #}
+<div class="scan-result bg-shelf-card rounded-lg border border-shelf-border p-4" data-scan-status="error" data-fill-refusal>
+    <p class="font-mono text-sm">{{ isbn }}</p>
+    <p class="text-sm text-shelf-error" data-scan-error>{{ message }}</p>
+    <div class="mt-3 flex flex-wrap gap-3 text-sm">
+        {% if closed %}
+        <button type="button" hx-post="{{ base_path }}/api/shelf-fill/sessions/{{ session_id }}/reopen" hx-swap="none"
+                class="text-shelf-accent2 hover:text-shelf-accent">{{ _('Reopen') }}</button>
+        {% endif %}
+        <a href="{{ base_path }}/shelf-fill" class="text-shelf-accent2 hover:text-shelf-accent">{{ _('Go on without a session') }}</a>
+    </div>
+</div>

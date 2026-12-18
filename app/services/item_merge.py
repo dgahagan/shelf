@@ -33,7 +33,7 @@ own conflict rule, and getting one wrong raises ``IntegrityError`` mid-merge:
 """
 
 from app import household
-from app.services import borrow_requests, gifts, item_copies, lists, reading, up_next
+from app.services import borrow_requests, fill_sessions, gifts, item_copies, lists, reading, up_next
 
 # The fields a merge fills on the kept row from the merged-away one when the
 # kept row has none. The merge route applies it; the Duplicates page reads it too.
@@ -229,7 +229,9 @@ def reparent_children(db, keep_id: int, other_id: int) -> None:
     record's rows go with it (ON DELETE CASCADE).
     Everything whose loss the user would notice, and could not reconstruct, is
     moved here. That includes ``audit_entries``: an audit report keeps the
-    merged-away record's *found* and *moved here* rows. It also includes a
+    merged-away record's *found* and *moved here* rows. So does a Shelf Fill
+    session's ``fill_entries`` (``fill_sessions.reparent``): what was filed
+    stays in the session. It also includes a
     trashed copy, which is restorable, so losing it is exactly what this
     rule forbids; ``_reparent_copies`` selects from the physical table for
     that reason.
@@ -250,6 +252,7 @@ def reparent_children(db, keep_id: int, other_id: int) -> None:
         (keep_id, other_id),
     )
     db.execute("UPDATE audit_entries SET item_id = ? WHERE item_id = ?", (keep_id, other_id))
+    fill_sessions.reparent(db, keep_id, other_id)
     db.execute("UPDATE checkouts SET item_id = ? WHERE item_id = ?", (keep_id, other_id))
     _reparent_requests(db, keep_id, other_id)
     _reparent_tags(db, keep_id, other_id)

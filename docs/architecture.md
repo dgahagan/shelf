@@ -577,6 +577,21 @@ it off where Statistics is off (`INSERT OR IGNORE … WHERE EXISTS` a
 surfaces down gains no tab on upgrade. The data model is under
 *Households → Personal state*.
 
+**Shelf Fill** (`shelf_fill`, Standard profile) owns two modules:
+`app/routers/shelf_fill.py` (the page, `GET /shelf-fill`, and the scan and pick
+routes under `/api/shelf-fill/`) and `app/routers/fill_sessions.py` (start,
+list, rename, finish, reopen and delete a session, its panel, put a scan aside
+and remove one, under `/api/shelf-fill/sessions`). Every route is editor then
+feature. `fill_sessions.router` is registered after `shelf_fill.router`, and
+its static `/sessions` paths come before the `{session_id}` ones. A missing
+session, or another library's id, answers 404 with an `HX-Trigger` toast; a
+refusal the user can correct answers 200 inline. The session bar's Finish,
+rename and delete send `X-Fill-Bar` and answer with `HX-Redirect`, so the page
+reloads: a finished session stops taking scans at once. The two shared routes
+a Shelf Fill card posts to, `POST /api/items/manual` (Save anyway) and
+`POST /api/board-games/add`, are core and ungated; they read the session
+header themselves. The data model is under *Data*.
+
 **Trash** is two routers in `app/routers/trash.py`, registered separately: the
 unprefixed page (`GET /trash`, editor) and the API under `/api/trash/` —
 restore an item or copy (editor), delete permanently, **Empty expired** and
@@ -768,7 +783,8 @@ unscoped connection reads nothing.**
   existing trash predicate. Every other tenant table but two has a view that
   filters on household only, never on `deleted_at`: `locations_live`,
   `tags_live`, `borrowers_live`, `series_meta_live`, `share_links_live`,
-  `release_watches_live`, `audit_sessions_live`, `valuation_history_live`,
+  `release_watches_live`, `audit_sessions_live`, `fill_sessions_live`,
+  `fill_entries_live`, `valuation_history_live`,
   `scan_log_live`, `periodical_publications_live`, `borrow_requests_live`,
   `checkouts_live` (a
   loan belongs to its item's household, trashed item or not), and
@@ -1440,7 +1456,8 @@ and a 978/979 ISBN), `item_links`, and the per-family side tables described
 below — `music_releases` + `music_media` + `music_tracks` +
 `music_identifiers`, `periodical_publications` + `periodical_issues`,
 `romm_records` and `komga_records`, `audit_sessions` + `audit_entries`
-(shelf audits, below), `release_watches` + `upcoming_releases` (the release
+(shelf audits, below), `fill_sessions` + `fill_entries` (Shelf Fill
+sessions, below), `release_watches` + `upcoming_releases` (the release
 radar, under *Background tasks*), `api_tokens` and `user_identities`
 (both below), and `duplicate_dismissals` (one row per pair of records
 the user called *not duplicates*, stored `(min id, max id)` under a `CHECK`;
@@ -1580,6 +1597,71 @@ once: a later `relocated` entry for the same item and location is its
 resolution, which hides it from the report and makes `/resolve` refuse a
 replay under the same write lock. Audits and the mark are not in the portable
 archive.
+
+**Shelf Fill sessions: the entries are the record of a filing run.** A
+`fill_sessions` row is one named run of scans (migration 128): its `name`, the
+last shelf (`location_id`, `ON DELETE SET NULL`, with `location_name` as
+text), the `media_type`, `platform` and default `tags` the last scan used,
+`started_by` (`SET NULL`), `started_at` and `finished_at` (NULL while open).
+A `fill_entries` row is one scan recorded into it (migration 129,
+`ON DELETE CASCADE` from the session): a `request_key`, the `barcode`, the
+shelf with its name, the scan's own type, platform and tags, `result`
+(`added` / `moved` / `deferred`), `item_id` and `copy_id` (both `SET NULL`),
+`scanned_by`, `scanned_at` and `resolved_at`, under
+`UNIQUE (session_id, request_key)`. Both are direct tenant tables read only
+through their `_live` views, and both ids are `AUTOINCREMENT`, because the
+session id is in the page address (`/shelf-fill?session=N`). As for audits,
+**a NULL foreign key never carries domain meaning**: a deleted shelf, item or
+user leaves `result` as it was. `app/services/fill_sessions.py` is the only
+module that names either table.
+
+- **The open session is in the address, not on the server.** There is no
+  "active session" per user: `static/js/shelf-fill.js` sends
+  `X-Shelf-Fill-Session` from the page and an `X-Shelf-Fill-Key` per
+  submission, made with `crypto.getRandomValues`. A submission that got no
+  answer, or a failed one, repeats its key for the same path, code and shelf;
+  an answered one clears it. A missing or malformed key gets a server-made one, which means no
+  dedup for that request. Without the session header every Shelf Fill path is
+  the one it was before sessions.
+- **Recording happens in the placement's transaction.** `_place_recording`
+  (`app/routers/shelf_fill.py`) takes `BEGIN IMMEDIATE`, re-reads the session
+  and the key, places the item and writes the entry, then commits once: the
+  scan is recorded exactly when it took effect. A key already in the session
+  rolls the placement back and answers from the recorded entry, and the route
+  looks the key up before any work too. A finished or deleted session refuses
+  the scan before anything is filed. An item the Add funnel committed before
+  that block is still recorded if the session was finished meanwhile; an item
+  filed without its position is recorded in a short transaction of its own
+  after the failed placement rolled back. **Save anyway** (`POST
+  /api/items/manual`) and the board-game pick (`POST /api/board-games/add`) record through
+  `fill_sessions.record_for_request`, called twice inside their own write lock:
+  once before the duplicate guard, to refuse, and once with the filed item.
+  Both file with no shelf position. Each recorded scan also writes its shelf,
+  type, platform and tags back to the session, which is how a session resumes.
+- **Decide later stores a barcode, not an item.** `POST
+  /api/shelf-fill/sessions/{id}/defer` writes a `deferred` entry with the
+  card's own scan snapshot. **Look up again** posts that snapshot through the
+  ordinary scan route with `fill_entry`, every card that comes back carries
+  it, and the filing turns the entry into `added` or `moved` under the same
+  lock (`resolve`, whose `WHERE result = 'deferred'` makes a second resolver
+  find it decided). `scanned_by` stays the person who put it aside.
+- **A decided entry goes back in its place.** `anchor_for` reads the nearest
+  earlier *filed* entry of the same session, shelf and `scanned_by`; only that
+  one counts. If its copy is still on the shelf with a position,
+  `_insert_copy_after` puts the new copy at the next position and moves every
+  copy behind it up one, through the copy write funnel with
+  `expect_location_id`, in the same transaction. Otherwise the copy is
+  appended and the card says *Placed at the end of the shelf*.
+- **The panel is read, never stored.** Counts read the entries; the
+  no-position warning reads the recorded copies as they are now
+  (`copies_live`, `position_order IS NULL`), so arranging the shelf clears it.
+  A filed row names its item only through `items_live`; a trashed one is
+  *Item not available*, without its barcode.
+- **Deleting a session deletes only the record.** The cascade takes the
+  entries; no item, copy or position changes. A merge moves `fill_entries`
+  onto the kept record (`fill_sessions.reparent`, from
+  `item_merge.reparent_children`). Sessions are in a database backup and not
+  in the portable archive.
 
 **Duplicates: groups are computed, dismissals are the record.** A duplicate
 group is computed per request from `items_live` — no cache, no stored key —

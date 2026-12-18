@@ -344,19 +344,22 @@ async def file_scan(request: Request, templates, *, release: dict | None, title:
 
 def _choice_card(request: Request, templates, *, upc_norm: str, releases: list[dict],
                  media_types: dict, location_id: int | None, mode: str,
-                 pick_action: str = "/api/music/scan-add"):
+                 pick_action: str = "/api/music/scan-add", fill_session_id: int | None = None,
+                 fill_entry: int | str = "", fill_snapshot: dict | None = None):
     """The pressings a barcode names: one Add button each, carrying the barcode.
 
     Not logged: nothing was filed yet, and the pick logs itself. `media_types`
     maps each release id to the type its row files as. `pick_action` is
     where the rows post, so Shelf Fill can send the pick back through its own
-    route (triage codex-R1).
+    route (triage codex-R1). The `fill_*` keywords are Shelf Fill's session
+    (T9): Decide later, and the put-aside entry a pick resolves.
     """
     return templates.TemplateResponse(
         request, "fragments/music_scan_choices.html",
         {"status": "music_choice", "upc": upc_norm, "releases": releases,
          "media_types": media_types, "location_id": location_id or "", "mode": mode,
-         "pick_action": pick_action},
+         "pick_action": pick_action, "fill_session_id": fill_session_id,
+         "fill_entry": fill_entry, "fill_snapshot": fill_snapshot},
     )
 
 

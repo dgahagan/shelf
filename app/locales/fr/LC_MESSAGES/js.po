@@ -38,7 +38,7 @@ msgid "No reply from Shelf. If you made a change, reload to check whether it was
 msgstr ""
 
 #: static/js/app.js:305 static/js/app.js:601 static/js/scan.js:542
-#: static/js/shelf-fill.js:242
+#: static/js/shelf-fill.js:376
 msgid "Scan failed"
 msgstr "Échec du scan"
 
@@ -1068,19 +1068,19 @@ msgstr "Saisissez les cinq chiffres ci-dessous"
 msgid "done"
 msgstr ""
 
-#: static/js/scan.js:542 static/js/shelf-fill.js:242
+#: static/js/scan.js:542 static/js/shelf-fill.js:376
 msgid "error"
 msgstr "erreur"
 
-#: static/js/shelf-fill.js:62
+#: static/js/shelf-fill.js:124
 msgid "shelved"
 msgstr "rangé"
 
-#: static/js/shelf-fill.js:115 static/js/shelf-fill.js:133
+#: static/js/shelf-fill.js:221 static/js/shelf-fill.js:239
 msgid "Choose a shelf location first"
 msgstr "Choisissez d’abord l’emplacement de l’étagère"
 
-#: static/js/shelf-fill.js:152
+#: static/js/shelf-fill.js:258
 msgid "Camera access failed. Check browser permissions and HTTPS."
 msgstr "Échec de l’accès à la caméra. Vérifiez les autorisations du navigateur et HTTPS."
 

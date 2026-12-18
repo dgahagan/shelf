@@ -1,0 +1,9 @@
+{# A Shelf Fill session's counts: added, moved, to decide (design § 6). They
+   read the entries alone, so every editor sees the same numbers. Rides out of
+   band after every recorded write; data-fill-seq lets shelf-fill.js drop a
+   reply older than one it already applied (plan decision 6). #}
+<div id="fill-session-counts" class="text-xs text-shelf-muted" data-testid="fill-session-counts"{% if fill_seq %} data-fill-seq="{{ fill_seq }}"{% endif %}{% if fill_oob %} hx-swap-oob="true"{% endif %}>
+    <span data-fill-count="added">{{ _('%(n)s added', n=fill_panel.counts.added) }}</span>
+    · <span data-fill-count="moved">{{ _('%(n)s moved', n=fill_panel.counts.moved) }}</span>
+    · <span data-fill-count="deferred">{{ _('%(n)s to decide', n=fill_panel.counts.deferred) }}</span>
+</div>
