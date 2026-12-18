@@ -1328,9 +1328,10 @@ msgid "Not found — add manually below"
 msgstr "Introuvable : ajoutez-le manuellement ci-dessous"
 
 #: app/routers/items.py:658
+#, fuzzy
 msgctxt "tag"
 msgid "Unresolved"
-msgstr ""
+msgstr "Non résolu"
 
 #: app/routers/items.py:678 app/routers/items_catalog.py:530
 #: app/routers/items_film_scan.py:366
@@ -3955,12 +3956,14 @@ msgid "Automatic (browser language)"
 msgstr "Automatique (langue du navigateur)"
 
 #: app/templates/account.html:44
+#, fuzzy
 msgid "Installed app opens on"
-msgstr ""
+msgstr "L’application installée s’ouvre sur"
 
 #: app/templates/account.html:54
+#, fuzzy
 msgid "Store is the only page that works offline. Open it now and then while online to keep its list fresh and send queued scans."
-msgstr ""
+msgstr "Magasin est la seule page qui fonctionne hors ligne. Ouvrez-la de temps en temps quand vous êtes en ligne pour garder sa liste à jour et envoyer les scans en attente."
 
 #: app/templates/account.html:62 app/templates/account.html:200
 #: app/templates/account.html:261
@@ -4049,8 +4052,9 @@ msgstr "Aucun jeton pour le moment."
 
 #: app/templates/account.html:141
 #: app/templates/fragments/settings/users.html:98
+#, fuzzy
 msgid "no library"
-msgstr ""
+msgstr "aucune bibliothèque"
 
 #: app/templates/account.html:142
 msgid "created"
@@ -4086,21 +4090,25 @@ msgid "Your Hardcover API token"
 msgstr "Votre jeton d’API Hardcover"
 
 #: app/templates/account.html:162
+#, fuzzy
 msgid "Reading-status sync, push, import and export use this Hardcover account. Each reader connects their own."
-msgstr ""
+msgstr "La synchronisation du statut de lecture, l’envoi, l’import et l’export utilisent ce compte Hardcover. Chaque personne connecte son propre compte."
 
 #: app/templates/account.html:164
 #: app/templates/fragments/settings/feature_off_note.html:19
+#, fuzzy
 msgid "Turned off by the server administrator."
-msgstr ""
+msgstr "Désactivé par l’administrateur du serveur."
 
 #: app/templates/account.html:164
+#, fuzzy
 msgid "You can still save a token for when it is turned back on."
-msgstr ""
+msgstr "Vous pouvez tout de même enregistrer un jeton pour le moment où il sera réactivé."
 
 #: app/templates/account.html:170
+#, fuzzy
 msgid "The server's Hardcover token is in use for your account until you save your own."
-msgstr ""
+msgstr "Le jeton Hardcover du serveur est utilisé pour votre compte jusqu’à ce que vous enregistriez le vôtre."
 
 #: app/templates/account.html:174
 #: app/templates/fragments/settings/integrations.html:36
@@ -4142,20 +4150,24 @@ msgid "Remove"
 msgstr "Retirer"
 
 #: app/templates/account.html:217
+#, fuzzy
 msgid "Hardcover import and export"
-msgstr ""
+msgstr "Import et export Hardcover"
 
 #: app/templates/account.html:227
+#, fuzzy
 msgid "Notifications"
-msgstr ""
+msgstr "Notifications"
 
 #: app/templates/account.html:228
+#, fuzzy
 msgid "Overdue reminders for the loans you make, and the price-drop and new-release digests of every library you own or are a member of, are sent here."
-msgstr ""
+msgstr "Les rappels de retard pour les prêts que vous faites, ainsi que les résumés de baisses de prix et de nouvelles parutions de chaque bibliothèque dont vous êtes propriétaire ou membre, sont envoyés ici."
 
 #: app/templates/account.html:230
+#, fuzzy
 msgid "Lending is turned off, so no reminders are sent."
-msgstr ""
+msgstr "Le prêt est désactivé, aucun rappel n’est donc envoyé."
 
 #: app/templates/account.html:234
 #: app/templates/fragments/settings/library.html:274
@@ -4169,8 +4181,9 @@ msgstr "Format"
 
 #: app/templates/account.html:239
 #: app/templates/fragments/settings/library.html:278
+#, fuzzy
 msgid "ntfy"
-msgstr ""
+msgstr "ntfy"
 
 #: app/templates/account.html:240
 #: app/templates/fragments/settings/library.html:279
@@ -4319,61 +4332,74 @@ msgid "Shortcuts are disabled when typing in inputs"
 msgstr "Les raccourcis sont désactivés pendant la saisie dans un champ"
 
 #: app/templates/borrow_requests.html:7
+#, fuzzy
 msgid "Viewers of this library ask to borrow an item here. Approving a request records the loan."
-msgstr ""
+msgstr "Les personnes qui consultent cette bibliothèque y demandent à emprunter un élément. Approuver une demande enregistre le prêt."
 
 #: app/templates/borrow_requests.html:15
+#, fuzzy
 msgid "Request approved. The loan is recorded."
-msgstr ""
+msgstr "Demande approuvée. Le prêt est enregistré."
 
 #: app/templates/borrow_requests.html:16
+#, fuzzy
 msgid "Request declined."
-msgstr ""
+msgstr "Demande refusée."
 
 #: app/templates/borrow_requests.html:17 app/templates/borrowing.html:16
+#, fuzzy
 msgid "That request was already decided or cancelled."
-msgstr ""
+msgstr "Cette demande a déjà été traitée ou annulée."
 
 #: app/templates/borrow_requests.html:18
+#, fuzzy
 msgid "You made this request, so another owner or member must approve it."
-msgstr ""
+msgstr "Vous avez fait cette demande : elle doit donc être approuvée par une autre personne propriétaire ou membre."
 
 #: app/templates/borrow_requests.html:19
+#, fuzzy
 msgid "That item is in Trash. Restore it before you approve the request."
-msgstr ""
+msgstr "Cet élément est dans la corbeille. Restaurez-le avant d’approuver la demande."
 
 #: app/templates/borrow_requests.html:20
+#, fuzzy
 msgid "That item is private. Make it visible before you approve the request."
-msgstr ""
+msgstr "Cet élément est privé. Rendez-le visible avant d’approuver la demande."
 
 #: app/templates/borrow_requests.html:21
+#, fuzzy
 msgid "That item is no longer owned, so it cannot be lent."
-msgstr ""
+msgstr "Cet élément n’est plus possédé, il ne peut donc pas être prêté."
 
 #: app/templates/borrow_requests.html:22
+#, fuzzy
 msgid "That item is already on loan. Approve the request when it comes back."
-msgstr ""
+msgstr "Cet élément est déjà en prêt. Approuvez la demande à son retour."
 
 #: app/templates/borrow_requests.html:23
+#, fuzzy
 msgid "The requester is no longer in this library. Decline the request to clear it."
-msgstr ""
+msgstr "La personne qui a fait la demande ne fait plus partie de cette bibliothèque. Refusez la demande pour l’effacer."
 
 #: app/templates/borrow_requests.html:24
+#, fuzzy
 msgid "That due date could not be set. Choose another and try again."
-msgstr ""
+msgstr "Impossible de fixer cette date d’échéance. Choisissez-en une autre et réessayez."
 
 #: app/templates/borrow_requests.html:30 app/templates/borrowing.html:39
+#, fuzzy
 msgid "Pending"
-msgstr ""
+msgstr "En attente"
 
 #: app/templates/borrow_requests.html:39
-#, python-format
+#, fuzzy, python-format
 msgid "Asked by %(name)s"
-msgstr ""
+msgstr "Demande de %(name)s"
 
 #: app/templates/borrow_requests.html:43
+#, fuzzy
 msgid "Due"
-msgstr ""
+msgstr "Échéance"
 
 #: app/templates/borrow_requests.html:45 app/templates/item_detail.html:302
 msgid "2 weeks"
@@ -4392,83 +4418,100 @@ msgid "No due date"
 msgstr "Sans échéance"
 
 #: app/templates/borrow_requests.html:50
+#, fuzzy
 msgid "Approve"
-msgstr ""
+msgstr "Approuver"
 
 #: app/templates/borrow_requests.html:53 app/templates/borrow_requests.html:54
+#, fuzzy
 msgid "Reply (optional)"
-msgstr ""
+msgstr "Réponse (facultative)"
 
 #: app/templates/borrow_requests.html:56
+#, fuzzy
 msgid "Decline"
-msgstr ""
+msgstr "Refuser"
 
 #: app/templates/borrow_requests.html:63
+#, fuzzy
 msgid "No one is waiting on a request."
-msgstr ""
+msgstr "Aucune demande en attente."
 
 #: app/templates/borrow_requests.html:69
+#, fuzzy
 msgid "Recently decided"
-msgstr ""
+msgstr "Traitées récemment"
 
 #: app/templates/borrow_requests.html:77 app/templates/borrowing.html:43
+#, fuzzy
 msgid "Approved"
-msgstr ""
+msgstr "Approuvée"
 
 #: app/templates/borrow_requests.html:77 app/templates/borrowing.html:44
+#, fuzzy
 msgid "Declined"
-msgstr ""
+msgstr "Refusée"
 
 #: app/templates/borrow_requests.html:77 app/templates/borrowing.html:45
+#, fuzzy
 msgid "Cancelled"
-msgstr ""
+msgstr "Annulée"
 
 #: app/templates/borrowing.html:2 app/templates/borrowing.html:6
 #: app/templates/fragments/account_menu.html:63
+#, fuzzy
 msgid "Borrowing"
-msgstr ""
+msgstr "Emprunts"
 
 #: app/templates/borrowing.html:7
+#, fuzzy
 msgid "Your requests to borrow, and what is on loan to you, in every library you belong to."
-msgstr ""
+msgstr "Vos demandes d’emprunt, et ce qui vous est prêté, dans toutes les bibliothèques dont vous faites partie."
 
 #: app/templates/borrowing.html:15
+#, fuzzy
 msgid "Request cancelled."
-msgstr ""
+msgstr "Demande annulée."
 
 #: app/templates/borrowing.html:26
+#, fuzzy
 msgid "Your requests"
-msgstr ""
+msgstr "Vos demandes"
 
 #: app/templates/borrowing.html:34
+#, fuzzy
 msgid "An item no longer shown"
-msgstr ""
+msgstr "Un élément qui n’est plus affiché"
 
 #: app/templates/borrowing.html:41
+#, fuzzy
 msgid "Approved, on loan"
-msgstr ""
+msgstr "Approuvée, en prêt"
 
 #: app/templates/borrowing.html:41 app/templates/borrowing.html:69
-#, python-format
+#, fuzzy, python-format
 msgid "due %(date)s"
-msgstr ""
+msgstr "échéance le %(date)s"
 
 #: app/templates/borrowing.html:42
+#, fuzzy
 msgid "Returned"
-msgstr ""
+msgstr "Rendu"
 
 #: app/templates/borrowing.html:52
+#, fuzzy
 msgid "Cancel request"
-msgstr ""
+msgstr "Annuler la demande"
 
 #: app/templates/borrowing.html:61
+#, fuzzy
 msgid "On loan to you"
-msgstr ""
+msgstr "Vos emprunts en cours"
 
 #: app/templates/borrowing.html:68
-#, python-format
+#, fuzzy, python-format
 msgid "Lent %(date)s"
-msgstr ""
+msgstr "Prêté le %(date)s"
 
 #: app/templates/borrowing.html:70 app/templates/fragments/item_card.html:13
 #: app/templates/fragments/item_row.html:64
@@ -4477,8 +4520,9 @@ msgid "Overdue"
 msgstr "En retard"
 
 #: app/templates/borrowing.html:79
+#, fuzzy
 msgid "Nothing here yet. To ask to borrow an item, open it in a library you can view and choose Request to borrow."
-msgstr ""
+msgstr "Rien pour l’instant. Pour demander à emprunter un élément, ouvrez-le dans une bibliothèque que vous pouvez consulter et choisissez Demander à emprunter."
 
 #: app/templates/browse.html:18 app/templates/fragments/audit_report.html:118
 #: app/templates/fragments/board_game_search_results.html:48
@@ -4557,16 +4601,19 @@ msgid "Remove tag"
 msgstr "Retirer un tag"
 
 #: app/templates/browse.html:117
+#, fuzzy
 msgid "Visibility"
-msgstr ""
+msgstr "Visibilité"
 
 #: app/templates/browse.html:121 app/templates/item_edit.html:350
+#, fuzzy
 msgid "Everyone in this library"
-msgstr ""
+msgstr "Tout le monde dans cette bibliothèque"
 
 #: app/templates/browse.html:122 app/templates/item_edit.html:351
+#, fuzzy
 msgid "Owners and members only"
-msgstr ""
+msgstr "Propriétaires et membres uniquement"
 
 #: app/templates/browse.html:128
 msgid "Delete Selected"
@@ -4591,8 +4638,9 @@ msgstr "Touchez des éléments pour les sélectionner et agir sur plusieurs à l
 
 #: app/templates/browse.html:177 app/templates/browse.html:502
 #: app/templates/fragments/saved_searches.html:40
+#, fuzzy
 msgid "Saved searches"
-msgstr ""
+msgstr "Recherches enregistrées"
 
 #: app/templates/browse.html:187
 msgid "Select All"
@@ -4625,12 +4673,14 @@ msgstr "Tous les types"
 
 #: app/templates/browse.html:270 app/templates/browse.html:496
 #: app/templates/fragments/multiple_type_filter.html:2
+#, fuzzy
 msgid "Select multiple types"
-msgstr ""
+msgstr "Sélectionner plusieurs types"
 
 #: app/templates/browse.html:272
+#, fuzzy
 msgid "No selection means all types. Multiple types replace the single Type filter."
-msgstr ""
+msgstr "Sans sélection, tous les types sont inclus. Plusieurs types remplacent le filtre Type unique."
 
 #: app/templates/browse.html:282
 #: app/templates/fragments/filter_counts_oob.html:45
@@ -4639,16 +4689,19 @@ msgstr "Tous les emplacements"
 
 #: app/templates/browse.html:291
 #: app/templates/fragments/filter_counts_oob.html:54
+#, fuzzy
 msgid "Location no longer exists"
-msgstr ""
+msgstr "L’emplacement n’existe plus"
 
 #: app/templates/browse.html:300
+#, fuzzy
 msgid "Including sublocations"
-msgstr ""
+msgstr "Sous-emplacements inclus"
 
 #: app/templates/browse.html:304
+#, fuzzy
 msgid "Include sublocations"
-msgstr ""
+msgstr "Inclure les sous-emplacements"
 
 #: app/templates/browse.html:314
 #: app/templates/fragments/filter_counts_oob.html:35
@@ -4688,32 +4741,39 @@ msgid "All Statuses"
 msgstr "Tous les statuts"
 
 #: app/templates/browse.html:352
+#, fuzzy
 msgid "All Ratings"
-msgstr ""
+msgstr "Toutes les notes"
 
 #: app/templates/browse.html:353
+#, fuzzy
 msgid "5★"
-msgstr ""
+msgstr "5★"
 
 #: app/templates/browse.html:354
+#, fuzzy
 msgid "4★ or more"
-msgstr ""
+msgstr "4★ ou plus"
 
 #: app/templates/browse.html:355
+#, fuzzy
 msgid "3★ or more"
-msgstr ""
+msgstr "3★ ou plus"
 
 #: app/templates/browse.html:356
+#, fuzzy
 msgid "2★ or more"
-msgstr ""
+msgstr "2★ ou plus"
 
 #: app/templates/browse.html:357
+#, fuzzy
 msgid "1★ or more"
-msgstr ""
+msgstr "1★ ou plus"
 
 #: app/templates/browse.html:358
+#, fuzzy
 msgid "Unrated"
-msgstr ""
+msgstr "Sans note"
 
 #: app/templates/browse.html:367
 msgid "All Tags"
@@ -4753,25 +4813,28 @@ msgid "Year (Oldest)"
 msgstr "Année (plus ancienne)"
 
 #: app/templates/browse.html:424
+#, fuzzy
 msgid "Your Rating"
-msgstr ""
+msgstr "Votre note"
 
 #: app/templates/browse.html:439
+#, fuzzy
 msgid "Search all my libraries"
-msgstr ""
+msgstr "Rechercher dans toutes mes bibliothèques"
 
 #: app/templates/browse.html:451
 msgid "Clear all"
 msgstr "Tout effacer"
 
 #: app/templates/browse.html:499
+#, fuzzy
 msgid "Apply filters"
-msgstr ""
+msgstr "Appliquer les filtres"
 
 #: app/templates/browse.html:515
-#, python-format
+#, fuzzy, python-format
 msgid "Showing the first %(shown)s of %(total)s items. Use the filters above to narrow the list; loading more items needs JavaScript."
-msgstr ""
+msgstr "Affichage des %(shown)s premiers éléments sur %(total)s. Utilisez les filtres ci-dessus pour affiner la liste ; charger plus d’éléments nécessite JavaScript."
 
 #: app/templates/copy_locator.html:2 app/templates/copy_locator.html:6
 msgid "Find this copy"
@@ -5384,8 +5447,9 @@ msgid "Find cover"
 msgstr "Trouver une couverture"
 
 #: app/templates/item_detail.html:55
+#, fuzzy
 msgid "Update from BGG"
-msgstr ""
+msgstr "Mettre à jour depuis BGG"
 
 #: app/templates/fragments/item_card.html:29
 #: app/templates/fragments/item_row.html:52 app/templates/item_detail.html:66
@@ -5427,8 +5491,9 @@ msgid "Bookshop.org supports independent bookstores."
 msgstr "Bookshop.org soutient les librairies indépendantes."
 
 #: app/templates/item_detail.html:74
+#, fuzzy
 msgid "Original title:"
-msgstr ""
+msgstr "Titre original :"
 
 #: app/templates/item_detail.html:87
 msgid "Type:"
@@ -5477,20 +5542,24 @@ msgid "Narrator:"
 msgstr "Narration :"
 
 #: app/templates/item_detail.html:125
+#, fuzzy
 msgid "Players:"
-msgstr ""
+msgstr "Joueurs :"
 
 #: app/templates/item_detail.html:128
+#, fuzzy
 msgid "Play time:"
-msgstr ""
+msgstr "Durée de partie :"
 
 #: app/templates/item_detail.html:131
+#, fuzzy
 msgid "Age:"
-msgstr ""
+msgstr "Âge :"
 
 #: app/templates/item_detail.html:134
+#, fuzzy
 msgid "View on BoardGameGeek"
-msgstr ""
+msgstr "Voir sur BoardGameGeek"
 
 #: app/templates/item_detail.html:134
 msgid "Powered by BGG"
@@ -5602,37 +5671,41 @@ msgid "Check Out"
 msgstr "Prêter"
 
 #: app/templates/item_detail.html:310
-#, python-format
+#, fuzzy, python-format
 msgid "Add borrowers in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2\">Settings</a> first."
-msgstr ""
+msgstr "Ajoutez d’abord des emprunteurs dans les <a href=\"%(settings_url)s\" class=\"text-shelf-accent2\">Paramètres</a>."
 
 #: app/templates/item_detail.html:319
+#, fuzzy
 msgid "Request to borrow"
-msgstr ""
+msgstr "Demander à emprunter"
 
 #: app/templates/item_detail.html:327
-#, python-format
+#, fuzzy, python-format
 msgid "You asked to borrow this on %(date)s."
-msgstr ""
+msgstr "Vous avez demandé à emprunter cet élément le %(date)s."
 
 #: app/templates/item_detail.html:328
+#, fuzzy
 msgid "See your requests"
-msgstr ""
+msgstr "Voir vos demandes"
 
 #: app/templates/item_detail.html:335
-#, python-format
+#, fuzzy, python-format
 msgid "%(num)s pending request"
 msgid_plural "%(num)s pending requests"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%(num)s demande en attente"
+msgstr[1] "%(num)s demandes en attente"
 
 #: app/templates/item_detail.html:339
+#, fuzzy
 msgid "Your request was sent."
-msgstr ""
+msgstr "Votre demande a été envoyée."
 
 #: app/templates/item_detail.html:341
+#, fuzzy
 msgid "This item is not available to borrow right now."
-msgstr ""
+msgstr "Cet élément ne peut pas être emprunté pour le moment."
 
 #: app/templates/item_detail.html:346
 msgid "Checkout history"
@@ -8599,32 +8672,33 @@ msgid "(cover found on Amazon)"
 msgstr "(couverture trouvée sur Amazon)"
 
 #: app/templates/fragments/scan_result.html:158
-#, python-format
+#, fuzzy, python-format
 msgid "%(provider)s rejected the configured key &mdash; this may not be a genuine miss. Check it in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Settings</a> &rarr; Integrations, or add it below."
-msgstr ""
+msgstr "%(provider)s a refusé la clé configurée &mdash; ce n’est peut-être pas un vrai échec. Vérifiez-la dans <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Paramètres</a> &rarr; Intégrations, ou ajoutez l’élément ci-dessous."
 
 #: app/templates/fragments/scan_result.html:161
-#, python-format
+#, fuzzy, python-format
 msgid "%(provider)s is rate-limiting us right now &mdash; this may not be a genuine miss. Try again later, or add it below."
-msgstr ""
+msgstr "%(provider)s nous limite en ce moment &mdash; ce n’est peut-être pas un vrai échec. Réessayez plus tard, ou ajoutez l’élément ci-dessous."
 
 #: app/templates/fragments/scan_result.html:163
 msgid "A metadata source is rate-limiting us right now &mdash; this may not be a genuine miss. Try again later, or add it below."
 msgstr "Une source de métadonnées nous limite en ce moment &mdash; ce n’est peut-être pas un vrai échec. Réessayez plus tard, ou ajoutez l’élément ci-dessous."
 
 #: app/templates/fragments/scan_result.html:167
-#, python-format
+#, fuzzy, python-format
 msgid "Could not reach %(provider)s &mdash; this may not be a genuine miss. Check connectivity and try again, or add it below."
-msgstr ""
+msgstr "Impossible de joindre %(provider)s &mdash; ce n’est peut-être pas un vrai échec. Vérifiez la connexion et réessayez, ou ajoutez l’élément ci-dessous."
 
 #: app/templates/fragments/scan_result.html:170
-#, python-format
+#, fuzzy, python-format
 msgid "%(provider)s returned an error &mdash; this may not be a genuine miss. Try again shortly, or add it below."
-msgstr ""
+msgstr "%(provider)s a renvoyé une erreur &mdash; ce n’est peut-être pas un vrai échec. Réessayez dans un instant, ou ajoutez l’élément ci-dessous."
 
 #: app/templates/fragments/scan_result.html:174
+#, fuzzy
 msgid "try again"
-msgstr ""
+msgstr "réessayer"
 
 #: app/templates/fragments/scan_result.html:174
 #: app/templates/fragments/scan_result.html:386
@@ -8632,12 +8706,14 @@ msgid "not found"
 msgstr "introuvable"
 
 #: app/templates/fragments/scan_result.html:191
+#, fuzzy
 msgid "Save anyway"
-msgstr ""
+msgstr "Enregistrer quand même"
 
 #: app/templates/fragments/scan_result.html:193
+#, fuzzy
 msgid "as “Unresolved”, to complete later"
-msgstr ""
+msgstr "comme « Non résolu », à compléter plus tard"
 
 #: app/templates/fragments/scan_result.html:231
 msgid "Restored from Trash"
@@ -8669,35 +8745,38 @@ msgid "Already in collection"
 msgstr "Déjà dans la collection"
 
 #: app/templates/fragments/scan_result.html:272
+#, fuzzy
 msgid "+ Another copy"
-msgstr ""
+msgstr "+ Un autre exemplaire"
 
 #: app/templates/fragments/scan_result.html:276
+#, fuzzy
 msgid "On your wishlist"
-msgstr ""
+msgstr "Dans votre liste de souhaits"
 
 #: app/templates/fragments/scan_result.html:276
+#, fuzzy
 msgid "In your collection, not marked owned"
-msgstr ""
+msgstr "Dans votre collection, non marqué comme possédé"
 
 #: app/templates/fragments/scan_result.html:323
-#, python-format
+#, fuzzy, python-format
 msgid "Also in %(libraries)s"
-msgstr ""
+msgstr "Aussi dans %(libraries)s"
 
 #: app/templates/fragments/scan_result.html:342
 msgid "Added with title only &mdash; the title names console hardware, so no film or game lookup was attempted. Change the type on the item if that's wrong."
 msgstr "Ajouté avec le titre seul &mdash; le titre désigne une console, donc aucune recherche de film ou de jeu n’a été tentée. Changez le type sur l’élément si c’est faux."
 
 #: app/templates/fragments/scan_result.html:344
-#, python-format
+#, fuzzy, python-format
 msgid "Added with title only. Add an %(provider)s API key in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Settings</a> &rarr; Integrations for descriptions and cover art."
-msgstr ""
+msgstr "Ajouté avec le titre seul. Ajoutez une clé d’API %(provider)s dans <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Paramètres</a> &rarr; Intégrations pour les descriptions et les couvertures."
 
 #: app/templates/fragments/scan_result.html:344
-#, python-format
+#, fuzzy, python-format
 msgid "Added with title only. Add a %(provider)s API key in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Settings</a> &rarr; Integrations for descriptions and cover art."
-msgstr ""
+msgstr "Ajouté avec le titre seul. Ajoutez une clé d’API %(provider)s dans <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Paramètres</a> &rarr; Intégrations pour les descriptions et les couvertures."
 
 #: app/templates/fragments/scan_result.html:346
 #, python-format
@@ -8705,19 +8784,19 @@ msgid "Added with title only &mdash; %(provider)s rejected the configured key."
 msgstr "Ajouté avec le titre seul &mdash; %(provider)s a refusé la clé configurée."
 
 #: app/templates/fragments/scan_result.html:348
-#, python-format
+#, fuzzy, python-format
 msgid "Added with title only &mdash; a metadata provider is rate-limiting us right now. Add the details on its <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">edit page</a>."
-msgstr ""
+msgstr "Ajouté avec le titre seul &mdash; un fournisseur de métadonnées nous limite en ce moment. Ajoutez les détails sur sa <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">page de modification</a>."
 
 #: app/templates/fragments/scan_result.html:350
-#, python-format
+#, fuzzy, python-format
 msgid "Added with title only &mdash; could not reach %(provider)s. Add the details on its <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">edit page</a>."
-msgstr ""
+msgstr "Ajouté avec le titre seul &mdash; impossible de joindre %(provider)s. Ajoutez les détails sur sa <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">page de modification</a>."
 
 #: app/templates/fragments/scan_result.html:352
-#, python-format
+#, fuzzy, python-format
 msgid "Added with title only &mdash; %(provider)s returned an error. Add the details on its <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">edit page</a>."
-msgstr ""
+msgstr "Ajouté avec le titre seul &mdash; %(provider)s a renvoyé une erreur. Ajoutez les détails sur sa <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">page de modification</a>."
 
 #: app/templates/fragments/scan_result.html:354
 msgid "Added with title only &mdash; Shelf has no metadata source for this format yet."
