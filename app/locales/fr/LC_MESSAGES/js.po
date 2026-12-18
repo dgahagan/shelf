@@ -75,16 +75,19 @@ msgid "Move {count} items to Trash?"
 msgstr "Déplacer {count} éléments vers la corbeille ?"
 
 #: static/js/browse.js:751
+#, fuzzy
 msgid "No reply from Shelf. One item may have moved; you can try again."
-msgstr ""
+msgstr "Aucune réponse de Shelf. Un élément a peut-être été déplacé ; vous pouvez réessayer."
 
 #: static/js/browse.js:754
+#, fuzzy
 msgid "You are signed out. Sign in and try again."
-msgstr ""
+msgstr "Votre session est fermée. Connectez-vous et réessayez."
 
 #: static/js/browse.js:757
+#, fuzzy
 msgid "Shelf did not allow it."
-msgstr ""
+msgstr "Shelf ne l’a pas autorisé."
 
 #: static/js/browse.js:773
 #, python-brace-format
@@ -92,18 +95,19 @@ msgid "Moved {count} items to Trash"
 msgstr "{count} éléments déplacés vers la corbeille"
 
 #: static/js/browse.js:783
-#, python-brace-format
+#, fuzzy, python-brace-format
 msgid "Confirmed moves to Trash: {count}. Still selected for retry: {rest}."
-msgstr ""
+msgstr "Déplacements vers la corbeille confirmés : {count}. Toujours sélectionnés pour une nouvelle tentative : {rest}."
 
 #: static/js/browse.js:785
-#, python-brace-format
+#, fuzzy, python-brace-format
 msgid "Moved to Trash: {count}. Not moved and still selected: {rest}."
-msgstr ""
+msgstr "Déplacés vers la corbeille : {count}. Non déplacés et toujours sélectionnés : {rest}."
 
 #: static/js/browse.js:790
+#, fuzzy
 msgid "No items were moved to Trash."
-msgstr ""
+msgstr "Aucun élément n’a été déplacé vers la corbeille."
 
 #: static/js/components-item.js:90
 #, python-brace-format
