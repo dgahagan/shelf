@@ -74,3 +74,103 @@ def test_the_body_names_the_requester_without_a_mention(script):
     assert "`Dawid55a`" in text
     assert '"pl"' in text
     assert "@" not in text
+
+
+def _pages(results):
+    return {"next": None, "results": results}
+
+
+def _weblate(listed=("de", "nl", "pt_BR", "zh_Hans"), comments=()):
+    """A fake Weblate: its language list, comment history, and every POST it is sent."""
+    posts = []
+
+    def get(url, data=None):
+        if data is not None:
+            posts.append((url, data))
+            return {}
+        if url.endswith("/languages/"):
+            return [{"code": code} for code in listed]
+        if "/changes/" in url:
+            code = url.split("/messages/")[1].split("/")[0]
+            return _pages([{"details": {"comment": c}} for lang, c in comments if lang == code])
+        if "/units/" in url:
+            return _pages([{"id": 42}])
+        raise AssertionError(url)
+
+    return get, posts
+
+
+def test_only_open_unwelcomed_languages_with_a_requester_are_due(script):
+    get, _ = _weblate(comments=[("de", f"@a German {script.WELCOME} here")])
+    requests = {"de": ["a"], "nl": ["b"], "pt_br": ["c"], "zh_Hans": [], "es": ["d"]}
+    # de: welcomed. zh_Hans: nobody to tell. es: not open yet.
+    assert script.to_welcome(requests, get) == ["nl", "pt_BR"]
+
+
+def test_a_comment_without_the_marker_is_not_a_welcome(script):
+    get, _ = _weblate(comments=[("pt_BR", "Is this the right word?")])
+    assert script.to_welcome({"pt_BR": ["c"]}, get) == ["pt_BR"]
+
+
+def test_the_welcome_mentions_every_requester(script):
+    text = script.welcome("Spanish", ["a.b", "c"])
+    assert text.startswith("@a.b @c ") and f"Spanish {script.WELCOME}" in text
+
+
+def test_the_welcome_goes_on_the_first_string(script):
+    get, posts = _weblate()
+    script.post_welcome("pt_BR", "hello", get)
+    assert posts == [(script.API + "units/42/comments/", {"scope": "translation", "comment": "hello"})]
+
+
+def test_the_token_goes_only_to_weblate(script, monkeypatch):
+    sent = []
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return b""
+
+    monkeypatch.setattr(script.urllib.request, "urlopen",
+                        lambda request, timeout: sent.append(request) or Response())
+    assert script.fetch(script.API + "x/", token="wlp_secret", data={"a": 1}) == {}
+    assert sent[0].get_header("Authorization") == "Token wlp_secret"
+    assert sent[0].get_method() == "POST"
+    script.fetch(script.API + "x/")
+    assert sent[1].get_header("Authorization") is None
+    with pytest.raises(ValueError):
+        script.fetch("https://example.com/api/", token="wlp_secret")
+
+
+def _main(script, monkeypatch, capsys, token, argv=()):
+    get, posts = _weblate()
+    monkeypatch.setattr(script, "fetch", lambda url, token="", data=None: get(url, data))
+    monkeypatch.setattr(script, "requested", lambda get: {"pt_BR": ["c"]})
+    monkeypatch.setattr(script, "existing_titles", lambda: ["Language request: Portuguese (pt_BR)"])
+    monkeypatch.setattr(script, "language_name", lambda code, get: "Portuguese")
+    if token:
+        monkeypatch.setenv("WEBLATE_TOKEN", token)
+    else:
+        monkeypatch.delenv("WEBLATE_TOKEN", raising=False)
+    code = script.main(list(argv))
+    return code, posts, capsys.readouterr().out
+
+
+def test_a_due_welcome_without_a_token_fails_the_run(script, monkeypatch, capsys):
+    code, posts, out = _main(script, monkeypatch, capsys, "")
+    assert code == 1 and posts == [] and "pt_BR" in out
+
+
+def test_a_dry_run_posts_nothing(script, monkeypatch, capsys):
+    code, posts, out = _main(script, monkeypatch, capsys, "", ["--dry-run"])
+    assert code == 0 and posts == [] and "would welcome on pt_BR: @c " in out
+
+
+def test_a_due_welcome_is_posted(script, monkeypatch, capsys):
+    code, posts, out = _main(script, monkeypatch, capsys, "wlp_secret")
+    assert code == 0 and len(posts) == 1 and "wlp_secret" not in out

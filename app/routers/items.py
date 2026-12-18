@@ -40,7 +40,7 @@ from app.services import cover_queue
 from app.services import legacy_book
 from app.services import periodicals as periodicals_svc
 from app.services import scan_outcome
-from app.services import item_merge
+from app.services import fill_sessions, item_merge
 from app.services import restore_report
 from app.services import tags as tags_svc
 from app.services import item_template
@@ -741,47 +741,60 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
     # Rendered after the block so nothing runs under the write.
     value_error = None
     promoted = False
-    with get_db() as db:
-        # The duplicate guard and the insert (or the promotion below) share
-        # one write lock, taken before the guard reads (G18).
-        db.execute("BEGIN IMMEDIATE")
-        existing = _find_duplicate_item(db, isbn13, upc_code, media_type)
-        if existing is None:
-            # Wishlist intent rides the insert, not a second transaction: a
-            # restoring funnel has to be told it, and the demote this
-            # replaced also sat outside the lock above.
-            wishlist = {"owned": 0, "wishlisted": True} if mode == "wishlist" else {}
-            try:
-                with tags_svc.default_tags(tags_raw), \
-                        item_write.default_reading_status(form.get("reading_status") or ""):
-                    item_id = insert_item(
-                        db,
-                        **wishlist,
-                        title=title,
-                        authors=form.get("authors"),
-                        isbn=isbn13,
-                        upc=upc_code,
-                        media_type=media_type,
-                        publisher=form.get("publisher"),
-                        publish_year=pub_year,
-                        platform=platform,
-                        series_name=series_name,
-                        location_id=location_id,
-                        language=language,
-                        source="manual",
-                    )
-            except ItemValueError as e:
-                value_error = str(e)
-            except sqlite3.IntegrityError:
-                # Lost a race with a concurrent add, or the barcode is on a row
-                # filed before the #20 re-file migration. Either way the user
-                # gets the duplicate card rather than a 500.
-                existing = _find_duplicate_item(db, isbn13, upc_code, media_type)
-                if existing is None:
-                    raise
-        # Adding a wishlisted item in Add mode is buying it (#125).
-        if existing and mode != "wishlist":
-            promoted = item_write.promote_wishlisted(db, existing["id"])
+    fill_entry = form.get("fill_entry", "")
+    try:
+        with get_db() as db:
+            # The duplicate guard and the insert (or the promotion below) share
+            # one write lock, taken before the guard reads (G18).
+            db.execute("BEGIN IMMEDIATE")
+            # A Shelf Fill session refuses before the guard reads (codex R4).
+            fill_sessions.record_for_request(db, request, barcode=isbn, fill_entry=fill_entry)
+            existing = _find_duplicate_item(db, isbn13, upc_code, media_type)
+            if existing is None:
+                # Wishlist intent rides the insert, not a second transaction: a
+                # restoring funnel has to be told it, and the demote this
+                # replaced also sat outside the lock above.
+                wishlist = {"owned": 0, "wishlisted": True} if mode == "wishlist" else {}
+                try:
+                    with tags_svc.default_tags(tags_raw), \
+                            item_write.default_reading_status(form.get("reading_status") or ""):
+                        item_id = insert_item(
+                            db,
+                            **wishlist,
+                            title=title,
+                            authors=form.get("authors"),
+                            isbn=isbn13,
+                            upc=upc_code,
+                            media_type=media_type,
+                            publisher=form.get("publisher"),
+                            publish_year=pub_year,
+                            platform=platform,
+                            series_name=series_name,
+                            location_id=location_id,
+                            language=language,
+                            source="manual",
+                        )
+                except ItemValueError as e:
+                    value_error = str(e)
+                except sqlite3.IntegrityError:
+                    # Lost a race with a concurrent add, or the barcode is on a row
+                    # filed before the #20 re-file migration. Either way the user
+                    # gets the duplicate card rather than a 500.
+                    existing = _find_duplicate_item(db, isbn13, upc_code, media_type)
+                    if existing is None:
+                        raise
+            # Adding a wishlisted item in Add mode is buying it (#125).
+            if existing and mode != "wishlist":
+                promoted = item_write.promote_wishlisted(db, existing["id"])
+            if mode != "wishlist" and not value_error and (existing is None or promoted):
+                fill_sessions.record_for_request(
+                    db, request, barcode=isbn, item_id=existing["id"] if existing else item_id,
+                    location_id=location_id, fill_entry=fill_entry, defaults=form)
+    except fill_sessions.REFUSALS:
+        from app.routers import shelf_fill  # deferred: shelf_fill imports this module
+        fill = shelf_fill._fill_context(request)
+        return (shelf_fill._preflight(request, fill, isbn, shelf_fill._fill_entry_id(fill, fill_entry))
+                or shelf_fill._render_refusal(request, fill, isbn, closed=True))
 
     if value_error:
         return templates.TemplateResponse(
@@ -790,8 +803,8 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
         )
 
     if existing:
-        return items_common._duplicate_card(
-            request, templates, isbn13 or upc_code or "", media_type, existing, promoted, mode)
+        return items_common.with_fill_oob(request, items_common._duplicate_card(
+            request, templates, isbn13 or upc_code or "", media_type, existing, promoted, mode))
 
 
     status = restore_report.restored_status(
@@ -865,7 +878,7 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
     resp.headers["HX-Trigger"] = items_common._toast_header(
         toast_message, "warning" if cover_failed else "success"
     )
-    return resp
+    return items_common.with_fill_oob(request, resp)
 
 
 @router.get("/items/suggest")

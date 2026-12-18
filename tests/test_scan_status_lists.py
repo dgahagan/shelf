@@ -28,8 +28,10 @@ CHOICES = {"board_game_choice", "music_choice", "film_choice"}
 # card or an arm of their own. In the history: those that are never logged,
 # because nothing is filed until the reader answers.
 LEGACY = {"legacy_ambiguous", "legacy_incomplete"}
-NO_CARD_COLOUR = CHOICES | LEGACY | {"periodical_confirm"}
-NO_HISTORY_COLOUR = CHOICES | LEGACY
+# 'put_aside' is a Shelf Fill session card (fill_session_put_aside.html): its own
+# template, never a scan_result badge and never logged to the history.
+NO_CARD_COLOUR = CHOICES | LEGACY | {"periodical_confirm", "put_aside"}
+NO_HISTORY_COLOUR = CHOICES | LEGACY | {"put_aside"}
 
 QUOTED = r"""['"](\w+)['"]"""
 
@@ -113,3 +115,10 @@ def test_the_choice_cards_are_information():
     lists = _js_lists()
     assert CHOICES <= set(lists["INFO"])
     assert CHOICES.isdisjoint(lists["OK"] + lists["WARN"])
+
+
+def test_put_aside_is_information():
+    # A put-aside card is a report, not a failure and not a shelved success (decision 10).
+    lists = _js_lists()
+    assert "put_aside" in lists["INFO"]
+    assert "put_aside" not in lists["OK"] + lists["WARN"]

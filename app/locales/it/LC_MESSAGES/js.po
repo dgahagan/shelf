@@ -32,7 +32,7 @@ msgid "No reply from Shelf. If you made a change, reload to check whether it was
 msgstr "Nessuna risposta da Shelf. Se hai fatto modifiche, ricarica la pagina per verificare se sono state salvate."
 
 #: static/js/app.js:305 static/js/app.js:601 static/js/scan.js:542
-#: static/js/shelf-fill.js:242
+#: static/js/shelf-fill.js:376
 msgid "Scan failed"
 msgstr "Scansione non riuscita"
 
@@ -1062,19 +1062,19 @@ msgstr "Scrivi le cinque cifre qui sotto"
 msgid "done"
 msgstr "fatto"
 
-#: static/js/scan.js:542 static/js/shelf-fill.js:242
+#: static/js/scan.js:542 static/js/shelf-fill.js:376
 msgid "error"
 msgstr "errore"
 
-#: static/js/shelf-fill.js:62
+#: static/js/shelf-fill.js:124
 msgid "shelved"
 msgstr "sistemato"
 
-#: static/js/shelf-fill.js:115 static/js/shelf-fill.js:133
+#: static/js/shelf-fill.js:221 static/js/shelf-fill.js:239
 msgid "Choose a shelf location first"
 msgstr "Prima scegli la posizione dello scaffale"
 
-#: static/js/shelf-fill.js:152
+#: static/js/shelf-fill.js:258
 msgid "Camera access failed. Check browser permissions and HTTPS."
 msgstr "Accesso alla fotocamera non riuscito. Controlla i permessi del browser e l'HTTPS."
 

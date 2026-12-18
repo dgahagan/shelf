@@ -5,9 +5,16 @@
 <script src="{{ base_path }}/static/vendor/zxing-browser-0.1.5.min.js"></script>
 {% endblock %}
 {% block content %}
-<div class="max-w-3xl mx-auto" x-data="shelfFillPage"{% if seed_location %} data-seed-location="{{ seed_location }}"{% endif %}>
+<div class="max-w-3xl mx-auto" x-data="shelfFillPage"{% if seed_location %} data-seed-location="{{ seed_location }}"{% elif fill_session_open %} data-seed-location=""{% endif %}{% if fill_session_open %} data-fill-session="{{ fill_session.id }}" data-seed-media-type="{{ fill_session.media_type }}" data-seed-platform="{{ fill_session.platform }}" data-seed-tags="{{ fill_session.tags }}"{% endif %}>
     <h1 class="text-2xl font-bold mb-1">{{ _('Shelf Fill') }}</h1>
     <p class="text-sm text-shelf-muted mb-6">{{ _("Choose the physical shelf once, then scan items onto it in the order they sit there — each scan takes the next position on that shelf. Pick a different shelf and its numbering starts again. Shelf moves a matching edition immediately. If that edition is not catalogued yet, Shelf looks it up and adds it first. Reorder any shelf later on its <span class=\"text-shelf-text\">Arrange</span> page.") }}</p>
+
+    {% if fill_session_unknown %}
+    <p class="text-sm text-shelf-warning mb-4" data-testid="fill-session-unknown">{{ _('That session no longer exists.') }}</p>
+    {% endif %}
+    {% if fill_session %}
+    {% include "fragments/fill_session_bar.html" %}
+    {% endif %}
 
     <div class="bg-shelf-card rounded-xl border border-shelf-border p-6 mb-6">
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -104,7 +111,39 @@
     </form>
 
     <h2 class="text-lg font-semibold mb-3">{{ _('Filed this session') }}</h2>
+    {% if fill_session %}
+    <div id="fill-session-panel-slot" hx-get="{{ base_path }}/api/shelf-fill/sessions/{{ fill_session.id }}/panel" hx-trigger="load" hx-swap="outerHTML"></div>
+    {% endif %}
     <div id="shelf-fill-results" class="space-y-3"></div>
+
+    {% if not fill_session_open %}
+    <div class="bg-shelf-card rounded-xl border border-shelf-border p-6 mt-8" data-testid="fill-session-start">
+        <h2 class="text-lg font-semibold mb-3">{{ _('Start a session') }}</h2>
+        <p class="text-sm text-shelf-muted mb-3">{{ _('A session keeps what you file, and the scans you put aside to decide, so you can stop and come back to it.') }}</p>
+        <form hx-post="{{ base_path }}/api/shelf-fill/sessions" hx-include="#shelf-fill-media-type, #shelf-fill-platform, #default-tags" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="min-w-0">
+                <label for="fill-start-name" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Session name') }}</label>
+                <input type="text" id="fill-start-name" name="name" value="{{ start_name }}" maxlength="200" autocomplete="off"
+                       class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2.5 text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden">
+            </div>
+            <div class="min-w-0">
+                <label for="fill-start-location" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Shelf location') }}</label>
+                <select id="fill-start-location" name="location_id" required
+                        class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2.5 text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden">
+                    <option value="">{{ _('Choose a location…') }}</option>
+                    {% for loc in locations %}
+                    <option value="{{ loc.id }}"{% if loc.id|string == seed_location %} selected{% endif %}>{{ '— ' * loc.depth }}{{ loc.label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="sm:col-span-2">
+                <button type="submit" class="px-4 py-2.5 bg-shelf-accent text-white rounded-lg text-sm font-medium hover:bg-shelf-accent2 transition-colors">{{ _('Start session') }}</button>
+            </div>
+        </form>
+    </div>
+    <h2 class="text-lg font-semibold mt-8 mb-3">{{ _('Sessions') }}</h2>
+    {% with sessions = fill_sessions, rename_error = none, viewing = fill_session.id if fill_session else none %}{% include "fragments/fill_session_list.html" %}{% endwith %}
+    {% endif %}
 </div>
 <script src="{{ base_path }}/static/live/js/scanner-engine.js"></script>
 <script src="{{ base_path }}/static/js/scan-sound.js"></script>

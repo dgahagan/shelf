@@ -865,7 +865,8 @@ H1_MARKERS = (
     "MARKH1ITEM", "MARKH1LOC", "MARKH1TAG", "MARKH1BOR", "MARKH1SERIES",
     "MARKH1AUTHOR", "MARKH1PUB", "MARKH1NOTE", "MARKH1LINK", "MARKH1AUDIT",
     "MARKH1KOMGA", "MARKH1ROMM", "MARKH1MBID", "MARKH1INVITE", "MARKH1REQ",
-    "MARKH1ENTRY", "MARKH1SEARCH",
+    "MARKH1ENTRY", "MARKH1SEARCH", "MARKH1FILL", "MARKH1FILLSHELF", "MARKH1FILLCODE",
+    "MARKH1BC",  # a copy barcode; seeded since 09188b4a, never in the census
 )
 
 
@@ -1003,6 +1004,17 @@ def two_households(client):
                 "INSERT INTO saved_searches (household_id, user_id, name, query) "
                 "VALUES (?, ?, ?, 'q=census&sort=newest') RETURNING id",
                 (hid, user["id"], f"MARK{tag}SEARCH")).fetchone()[0]
+            # One Shelf Fill session per library with a put-aside entry: the
+            # session routes' {session_id} and {fill_entry_id}.
+            ids[hid]["fill_session"] = db.execute(
+                "INSERT INTO fill_sessions (household_id, name, location_name, started_by) "
+                "VALUES (?, ?, ?, ?) RETURNING id",
+                (hid, f"MARK{tag}FILL", f"MARK{tag}FILLSHELF", user["id"])).fetchone()[0]
+            ids[hid]["fill_entry"] = db.execute(
+                "INSERT INTO fill_entries (household_id, session_id, request_key, barcode, "
+                "result, scanned_by) VALUES (?, ?, ?, ?, 'deferred', ?) RETURNING id",
+                (hid, ids[hid]["fill_session"], f"census-key-{tag}-aaaa", f"MARK{tag}FILLCODE",
+                 user["id"])).fetchone()[0]
     # A pending borrow request per library, each from a viewer of that library
     # alone. Not either admin, and not a member of both: /borrowing shows a
     # requester their own rows from every library, which the walk would read

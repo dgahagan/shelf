@@ -9014,3 +9014,20 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   months. Found by the diff review of `owned-formats`, 2026-12-17.
 - **Verify:** `grep -n "data-item-metadata" app/templates/item_detail.html static/js/komga-item.js static/js/romm-item.js`
 - **Status:** documented. Lint candidate: class selectors in `static/js`.
+
+## G259 — When a reply sends an element out of band (`hx-swap-oob`)
+
+- **Rule:** make sure the page already renders an element with that id before
+  the first reply arrives. An out-of-band swap only replaces an element that is
+  there; it never inserts one. Pin it with a browser test that reads the
+  element after a real reply, not with a unit test of the reply alone.
+- **Why:** htmx drops an out-of-band element with no target without an error,
+  and every unit test of the reply still passes, because the reply is right.
+- **Evidence:** Shelf Fill sessions sent `#fill-session-counts` out of band
+  with every recorded scan, but the page never rendered it, so the counts were
+  never shown. Found by the browser test of `cataloging-sessions` and fixed in
+  `5cc07b2b` (2026-12-17). The same commit's unit pin first counted
+  `id="fill-session-counts"`, which also matches
+  `data-testid="fill-session-counts"`: count ` id="…"` with its leading space.
+- **Verify:** `grep -n "fill_session_counts.html" app/templates/fragments/fill_session_panel.html`
+- **Status:** documented.

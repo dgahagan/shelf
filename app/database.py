@@ -1051,6 +1051,56 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
     created_at   TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE (user_id, household_id, name)
 )"""),
+    # Shelf Fill sessions: one named run of scans onto shelves. Direct tenant
+    # tables, read only through fill_sessions_live / fill_entries_live (stock
+    # views from _DIRECT_TENANT_TABLES). household_id has no foreign key, as
+    # in 127. The id appears in the page address, so AUTOINCREMENT keeps a
+    # deleted id from being given out again (G255). A NULL location_id means
+    # that shelf was deleted (location_name keeps what it was); a NULL
+    # started_by or scanned_by means that user was deleted; a NULL
+    # finished_at means the session is open; a NULL item_id or copy_id means
+    # the row was deleted or the scan was deferred, and never changes
+    # `result`; a NULL resolved_at means a deferred entry is still undecided.
+    # The entry's own location, media_type, platform and tags are what the
+    # scan used, so Look up again replays them. The unique key leads with
+    # session_id, which also serves the per-session reads; nothing leads with
+    # household_id (G180). 128-129 are numbered entries *and* identical
+    # MIGRATION_TABLES copies, as 127 is. No column line in any copy carries
+    # an inline SQL comment (G193).
+    (128, "Add Shelf Fill sessions",
+     """CREATE TABLE IF NOT EXISTS fill_sessions (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id  INTEGER NOT NULL,
+    name          TEXT NOT NULL,
+    location_id   INTEGER REFERENCES locations(id) ON DELETE SET NULL,
+    location_name TEXT NOT NULL,
+    media_type    TEXT NOT NULL DEFAULT 'auto',
+    platform      TEXT NOT NULL DEFAULT '',
+    tags          TEXT NOT NULL DEFAULT '',
+    started_by    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    started_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    finished_at   TEXT
+)"""),
+    (129, "Add Shelf Fill session entries",
+     """CREATE TABLE IF NOT EXISTS fill_entries (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id  INTEGER NOT NULL,
+    session_id    INTEGER NOT NULL REFERENCES fill_sessions(id) ON DELETE CASCADE,
+    request_key   TEXT NOT NULL,
+    barcode       TEXT NOT NULL,
+    location_id   INTEGER REFERENCES locations(id) ON DELETE SET NULL,
+    location_name TEXT NOT NULL DEFAULT '',
+    media_type    TEXT NOT NULL DEFAULT 'auto',
+    platform      TEXT NOT NULL DEFAULT '',
+    tags          TEXT NOT NULL DEFAULT '',
+    result        TEXT NOT NULL CHECK (result IN ('added', 'moved', 'deferred')),
+    item_id       INTEGER REFERENCES items(id) ON DELETE SET NULL,
+    copy_id       INTEGER REFERENCES item_copies(id) ON DELETE SET NULL,
+    scanned_by    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    scanned_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    resolved_at   TEXT,
+    UNIQUE (session_id, request_key)
+)"""),
 )
 
 MIGRATION_TABLES = """
@@ -1633,6 +1683,43 @@ CREATE TABLE IF NOT EXISTS saved_searches (
     query        TEXT NOT NULL,
     created_at   TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE (user_id, household_id, name)
+);
+
+-- Shelf Fill sessions and their entries. Direct tenant tables, read only
+-- through fill_sessions_live / fill_entries_live (built in get_db()). Also
+-- created by migrations 128 and 129 for upgrades, which these copies must
+-- equal; the NULL meanings are stated above those entries.
+CREATE TABLE IF NOT EXISTS fill_sessions (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id  INTEGER NOT NULL,
+    name          TEXT NOT NULL,
+    location_id   INTEGER REFERENCES locations(id) ON DELETE SET NULL,
+    location_name TEXT NOT NULL,
+    media_type    TEXT NOT NULL DEFAULT 'auto',
+    platform      TEXT NOT NULL DEFAULT '',
+    tags          TEXT NOT NULL DEFAULT '',
+    started_by    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    started_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    finished_at   TEXT
+);
+CREATE TABLE IF NOT EXISTS fill_entries (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id  INTEGER NOT NULL,
+    session_id    INTEGER NOT NULL REFERENCES fill_sessions(id) ON DELETE CASCADE,
+    request_key   TEXT NOT NULL,
+    barcode       TEXT NOT NULL,
+    location_id   INTEGER REFERENCES locations(id) ON DELETE SET NULL,
+    location_name TEXT NOT NULL DEFAULT '',
+    media_type    TEXT NOT NULL DEFAULT 'auto',
+    platform      TEXT NOT NULL DEFAULT '',
+    tags          TEXT NOT NULL DEFAULT '',
+    result        TEXT NOT NULL CHECK (result IN ('added', 'moved', 'deferred')),
+    item_id       INTEGER REFERENCES items(id) ON DELETE SET NULL,
+    copy_id       INTEGER REFERENCES item_copies(id) ON DELETE SET NULL,
+    scanned_by    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    scanned_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    resolved_at   TEXT,
+    UNIQUE (session_id, request_key)
 );
 """
 
@@ -2450,7 +2537,8 @@ def commit_hook_pending(conn, callback) -> bool:
 _DIRECT_TENANT_TABLES = (
     "locations", "tags", "borrowers", "series_meta", "share_links",
     "release_watches", "audit_sessions", "valuation_history", "scan_log",
-    "periodical_publications", "borrow_requests",
+    "periodical_publications", "borrow_requests", "fill_sessions",
+    "fill_entries",
 )
 
 

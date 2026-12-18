@@ -418,18 +418,21 @@ def _merge_rows(first: list[dict], second: list[dict]) -> list[dict]:
 
 def _choice_card(request: Request, templates, *, upc_norm: str, choices: list[dict],
                  fallback_title: str, location_id: int | None, mode: str,
-                 pick_action: str = "/api/dvds/add"):
+                 pick_action: str = "/api/dvds/add", fill_session_id: int | None = None,
+                 fill_entry: int | str = "", fill_snapshot: dict | None = None):
     """The films a doubtful scan could be: one Add button each, carrying the barcode.
 
     Not logged: nothing was filed yet, and the pick logs itself. The last
     button files `fallback_title` (the ladder's `queries[0]`) with no TMDb
     id. `pick_action` is where the rows post, so Shelf Fill can send the pick
     back through its own route (decision 11). The context is the card's whole
-    state, so Shelf Fill can re-render from it.
+    state, so Shelf Fill can re-render from it. The `fill_*` keywords are
+    Shelf Fill's session (T9): Decide later, and the entry a pick resolves.
     """
     return templates.TemplateResponse(
         request, "fragments/dvd_search_results.html",
         {"from_scan": True, "status": "film_choice", "upc": upc_norm, "results": choices,
          "fallback_title": fallback_title, "location_id": location_id or "", "mode": mode,
-         "pick_action": pick_action},
+         "pick_action": pick_action, "fill_session_id": fill_session_id,
+         "fill_entry": fill_entry, "fill_snapshot": fill_snapshot},
     )

@@ -47,6 +47,21 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to X.Y.Z
+
+**Shelf Fill has sessions.** Start one to keep what you file, put a scan
+aside to decide later, and come back to it on any device. Without one, Shelf
+Fill works as before. See
+[Shelf Fill → Sessions](user-guide/shelf-fill.md#sessions).
+
+**Two migrations run.** Migration 128 adds an empty table, `fill_sessions`,
+and migration 129 another, `fill_entries`. No item, copy or shelf position
+changes, and there is nothing to do. Take a backup first, as before any
+upgrade that migrates the database.
+
+**A database backup carries every Shelf Fill session.** A portable archive
+carries none.
+
 ### After upgrading to 0.133.0
 
 **You can save a Browse search under a name** and open it again from the
@@ -1140,6 +1155,9 @@ too, and is not rebuilt — the receiving server starts recording prices afresh.
   and authors by number, and those numbers can mean something else on another
   server. Save them again after a move.
 - **Shelf audits** and the missing marks they set.
+- **Shelf Fill sessions** (`fill_sessions`, `fill_entries`) — what each
+  session filed and the scans it put aside. The items and their shelf
+  positions are carried; the sessions are not.
 - **Gift claims** (`wishlist_claims`) — by design, not as a gap. The archive
   is the owner's, and the owner never sees who claimed what. A database
   backup does hold them, so a server admin with the backup file could read

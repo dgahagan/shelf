@@ -16,6 +16,7 @@ leave the test.
 """
 
 import re
+from pathlib import Path
 
 import pytest
 import respx
@@ -63,6 +64,7 @@ PARAM_KIND = {
     "other_item_id": "other_item", "name": "series", "library_id": "library",
     "user_id": "member", "invite_id": "invite", "request_id": "borrow_request",
     "read_id": "read", "entry_id": "entry", "search_id": "search",
+    "session_id": "fill_session", "fill_entry_id": "fill_entry",
 }
 MISSING = {"series": "NoSuchSeriesAnywhere"}
 
@@ -108,7 +110,8 @@ def _h1_snapshot():
         for table in ("items", "locations", "tags", "borrowers", "series_meta",
                       "release_watches", "audit_sessions", "valuation_history",
                       "scan_log", "share_links", "periodical_publications",
-                      "borrow_requests", "saved_searches"):
+                      "borrow_requests", "saved_searches", "fill_sessions",
+                      "fill_entries"):
             out[table] = [tuple(r) for r in db.execute(
                 f"SELECT * FROM {table} WHERE household_id = 1 ORDER BY rowid")]
         for child, key in (("item_copies", "item_id"), ("checkouts", "item_id"),
@@ -176,6 +179,16 @@ def _request(client, method, path, *, template=None, form=None, library=None):
 
 def _leaks(text, markers=H1_MARKERS):
     return [m for m in markers if m in text]
+
+
+def test_every_marker_the_fixture_seeds_is_in_the_census():
+    """codex-M3: a marker `two_households` writes but `H1_MARKERS` omits is
+    one no walk can see leak. Read off the fixture's own source."""
+    import tests.conftest as fixture_module
+    source = Path(fixture_module.__file__).read_text()
+    seeded = {f"MARKH1{suffix}" for suffix in re.findall(r"MARK\{tag\}([A-Z]+)", source)}
+    assert seeded, "the fixture writes its markers as f\"MARK{tag}...\""
+    assert sorted(seeded - set(H1_MARKERS)) == []
 
 
 def test_every_route_is_classified():

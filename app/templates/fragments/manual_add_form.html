@@ -31,6 +31,7 @@
         {% else %}
         <form hx-post="{{ base_path }}/api/items/manual" hx-target="closest .scan-result" hx-swap="outerHTML"
               hx-include="#scan-mode, #default-tags, #default-reading-status" enctype="multipart/form-data"
+              {%- if fill_entry %} hx-vals='{{ {"fill_entry": fill_entry|string, "tags": fill_snapshot.tags}|tojson }}'{% endif %}
               class="border-t border-shelf-border pt-3 space-y-3">
         {% endif %}
             {% if manual_host == 'panel' %}
@@ -159,7 +160,8 @@
                         class="bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
                     <option value="">{{ _('Location') }}</option>
                     {% for loc in locations or [] %}
-                    <option value="{{ loc.id }}"{% if manual_prefill and manual_prefill.location_id == loc.id %} selected{% endif %}>{{ loc.name }}</option>
+                    <option value="{{ loc.id }}"{% if manual_prefill and manual_prefill.location_id == loc.id %} selected{% endif %}
+                        {%- if fill_session_id and fill_snapshot.location_id == loc.id|string %} selected{% endif %}>{{ loc.name }}</option>
                     {% endfor %}
                 </select>
             </div>

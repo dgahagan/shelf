@@ -369,6 +369,29 @@ def _also_in(request: Request, **key) -> list[str]:
     return cross_library.owners(getattr(request.state, "user", None), **key)
 
 
+def with_fill_oob(request: Request, response):
+    """A shared route's card, plus its Shelf Fill session's counts and panel.
+
+    Save anyway and a board-game pick file through `/api/items/manual` and
+    `/api/board-games/add`. From a Shelf Fill card (the session header set)
+    their reply carries the counts and the panel's first page out of band,
+    read after the write committed and stamped with the request's sequence,
+    as Shelf Fill's own replies do, so the decided entry leaves the panel at
+    once (codex B4). Without the header, or once the session is gone, the
+    response is returned as it was.
+    """
+    from app.routers import shelf_fill  # deferred: shelf_fill imports this module
+    fill = shelf_fill._fill_context(request)
+    context = {"fill_seq": shelf_fill._fill_seq(request), **shelf_fill._session_oob(fill)}
+    if not context.get("fill_panel"):
+        return response
+    oob = request.app.state.templates.TemplateResponse(
+        request, "fragments/fill_session_oob.html", context)
+    response.body = response.body + oob.body
+    response.headers["content-length"] = str(len(response.body))
+    return response
+
+
 def _duplicate_card(request: Request, templates, code: str, log_type: str, existing, promoted: bool, mode: str,
                     *, extra: dict | None = None, **key):
     """The only builder of the duplicate/promoted scan card.

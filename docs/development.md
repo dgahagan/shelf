@@ -475,4 +475,18 @@ still squash-merged.
 **Language requests become issues.** `.github/workflows/language-requests.yml`
 runs `scripts/language_requests.py` once a day. It opens a "Language request"
 issue for each language asked for on Weblate that has no catalog and no issue
-yet. Closing the issue declines the language for good.
+yet. Closing the issue declines the language for good. Once the language is
+listed on Weblate, the same run mentions its requesters in a comment on its
+first string, which Weblate sends them as a notification. That needs the
+`WEBLATE_TOKEN` repository secret: a Weblate project token (Shelf Library →
+API access) in a team whose only role is Translate. A welcome due with no token
+fails the run. A language is welcomed once; the script finds its earlier
+comment in Weblate's history.
+
+**Translators are credited in `TRANSLATORS.md`**, linked from the README.
+`make translators` writes it from git history: a commit counts for a language
+when it adds translated text that its parent had in no catalog, so new
+untranslated strings, a reworded source string or a renamed catalog credit no
+one. It needs the whole public history, so run it at release time against a
+full clone of `dgahagan/shelf` (`make translators HISTORY=<clone>`); a shallow
+clone is refused.

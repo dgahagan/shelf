@@ -21,9 +21,10 @@ from tests.conftest import _add_member, _create_user, _insert_item
 # Today's swept set (R3): every table with `household_id` and no foreign key
 # on it, less `items`. A new tenant table is a deliberate edit here.
 TODAY = [
-    "audit_sessions", "borrow_requests", "borrowers", "locations",
-    "periodical_publications", "release_watches", "saved_searches", "scan_log",
-    "series_meta", "share_links", "tags", "valuation_history", "wishlist_claims",
+    "audit_sessions", "borrow_requests", "borrowers", "fill_entries", "fill_sessions",
+    "locations", "periodical_publications", "release_watches", "saved_searches",
+    "scan_log", "series_meta", "share_links", "tags", "valuation_history",
+    "wishlist_claims",
 ]
 
 # Tables whose rows go with the `households` row by ON DELETE CASCADE.
@@ -90,6 +91,17 @@ def _seed_every_table(hid: int, item_id: int, user_id: int) -> None:
             (hid, item_id, user_id),
         )
         db.execute("INSERT INTO borrowers (name, household_id) VALUES (?, ?)", (f"B{hid}", hid))
+        session = db.execute(
+            "INSERT INTO fill_sessions (household_id, name, location_id, location_name, "
+            "started_by) VALUES (?, ?, ?, ?, ?) RETURNING id",
+            (hid, f"Room {hid} fill", parent, f"Room {hid}", user_id),
+        ).fetchone()[0]
+        db.execute(
+            "INSERT INTO fill_entries (household_id, session_id, request_key, barcode, "
+            "location_id, location_name, result, scanned_by) "
+            "VALUES (?, ?, ?, '0123456789012', ?, ?, 'deferred', ?)",
+            (hid, session, f"req-{hid}", parent, f"Room {hid}", user_id),
+        )
         db.execute(
             "INSERT INTO periodical_publications (title, household_id) VALUES (?, ?)",
             (f"Mag {hid}", hid),

@@ -6,6 +6,46 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.139.0] - 2026-12-18
+
+Filling a bookcase with Shelf Fill took one sitting. Close the tab, switch
+phones or hand the scanner to someone else, and the list of what you had filed
+was gone. A barcode Shelf Fill could not settle had to be decided on the spot
+or written down by hand. Now a Shelf Fill run can be a **session**. It keeps
+what was filed, holds the scans you put aside, and can be picked up on any
+device.
+
+### Added
+
+- **Shelf Fill sessions.** Start one from the Shelf Fill page, give it a name,
+  and every item you file is recorded in it: added or moved, on which shelf, by
+  whom. The session is in the page's address, so any editor can open it on
+  another device and carry on where the last scan left off. A session's
+  counts and its list of what was filed update after every scan.
+- **Decide later.** A card that asks you to choose (a barcode that was not
+  found, several pressings of an album, several films or board games) has a
+  **Decide later** button. The scan goes into the session's list of scans to
+  decide, on the shelf you scanned it at. **Look up again** files it later
+  in its place: straight after the item you scanned before it. If that item
+  has since moved or gone, the new one goes to the end of the shelf, and the
+  card says so.
+- **Finish, reopen, rename and delete.** Finishing asks first when scans are
+  still to decide. A finished session takes no scans until you reopen it.
+  Deleting a session removes only its record and its undecided scans: every
+  item and every shelf position stays as it is.
+
+### Changed
+
+- **Save anyway and the board-game pick on a Shelf Fill card are recorded in
+  the session.** They still land with no shelf position; the session warns how
+  many items have none, with a link to Arrange.
+- **A repeated scan request is filed once.** A scan sent again after a lost
+  answer (a dropped connection, a double tap) is recognised and filed only
+  once. A deliberate second scan of the same barcode is still a second scan.
+
+Sessions are kept in the database, so a database backup holds them. The
+portable library archive does not.
+
 ## [0.138.0] - 2026-12-17
 
 If you own a novel as a paperback, an ebook and an audiobook, its page said
@@ -9135,6 +9175,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.139.0]: https://github.com/dgahagan/shelf/releases/tag/v0.139.0
 [0.138.0]: https://github.com/dgahagan/shelf/releases/tag/v0.138.0
 [0.137.0]: https://github.com/dgahagan/shelf/releases/tag/v0.137.0
 [0.136.0]: https://github.com/dgahagan/shelf/releases/tag/v0.136.0

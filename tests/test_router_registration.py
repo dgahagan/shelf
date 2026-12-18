@@ -46,6 +46,9 @@ def test_no_router_includes_another_router_at_import_time():
     "/api/shelf-fill/scan",
     "/api/shelf-fill/music-pick",
     "/api/shelf-fill/film-pick",
+    "/api/shelf-fill/sessions",
+    "/api/shelf-fill/sessions/{session_id}/panel",
+    "/api/shelf-fill/sessions/{session_id}/defer",
 ])
 def test_shelf_fill_routes_reachable_through_main(route):
     """Shelf Fill survives the move off the package-init composition."""

@@ -1,0 +1,20 @@
+{# Decide later (design § 4), on a Shelf Fill card that asks. Each card
+   includes this only inside `{% if fill_session_id %}`, so a render with no
+   session is unchanged. It posts the card's own scan (`fill_snapshot`:
+   barcode, shelf, type, platform, tags) through hx-vals, never the live
+   pickers, so a card left from another shelf is put aside on its own shelf
+   (codex R8), and it swaps the whole card for the Put aside line (codex R14).
+   A card that is resolving a put-aside entry does not offer it: that barcode
+   is already put aside, and a second entry would list it twice. #}
+{% if not fill_entry %}
+<div class="mt-3 flex flex-wrap items-center gap-2" data-fill-decide-later>
+    <button type="button" data-testid="fill-decide-later"
+            hx-post="{{ base_path }}/api/shelf-fill/sessions/{{ fill_session_id }}/defer"
+            hx-target="closest .scan-result" hx-swap="outerHTML"
+            hx-vals='{{ fill_snapshot|tojson }}'
+            class="px-3 py-1.5 bg-shelf-card border border-shelf-border text-shelf-text rounded-lg text-xs font-medium hover:border-shelf-accent transition-colors">
+        {{ _('Decide later') }}
+    </button>
+    <span class="text-xs text-shelf-muted">{{ _('keep the barcode in this session, file nothing') }}</span>
+</div>
+{% endif %}

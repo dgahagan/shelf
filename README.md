@@ -3,8 +3,8 @@
 [![Release](https://img.shields.io/github/v/release/dgahagan/shelf)](https://github.com/dgahagan/shelf/releases)
 [![Docker Pulls](https://img.shields.io/docker/pulls/dangahagan/shelf)](https://hub.docker.com/r/dangahagan/shelf)
 [![CI](https://github.com/dgahagan/shelf/actions/workflows/test.yml/badge.svg)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
-[![Unit tests](https://img.shields.io/badge/unit%20tests-14347%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
-[![E2E tests](https://img.shields.io/badge/e2e%20tests-1058%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
+[![Unit tests](https://img.shields.io/badge/unit%20tests-14573%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
+[![E2E tests](https://img.shields.io/badge/e2e%20tests-1061%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
 [![License: AGPL-3.0](https://img.shields.io/github/license/dgahagan/shelf)](LICENSE)
 [![Translation status](https://hosted.weblate.org/widget/shelf-library/svg-badge.svg)](https://hosted.weblate.org/engage/shelf-library/)
 
@@ -206,7 +206,7 @@ each option before anything is sent.
 - **Stats dashboard** — a yearly reading goal with its progress on Home, books read per year and per month (last 12 months, re-reads included), a histogram of your own ratings, collection growth, top authors, and value-over-time charts (server-rendered SVG, no JS)
 - **Wrap-ups** — a shareable image of a month or a year: what you finished, what was added, the top author and a grid of covers. Drawn in your browser and never stored or published; download it, or share it from your phone. Under the image, a closer look at your own reading: your goal, re-reads, what you did not finish, your top rated, longest and shortest books, books per month, and your journal. Only you see it, and it is never in the image. In January, Stats also links to last year's wrap-up ("2025 in Books"). See [Stats → Wrap-ups](docs/user-guide/stats-and-valuation.md#wrap-ups)
 - **Locations** — organize by room, shelf, or any system you like, and nest them: a shelf inside a bookcase inside a room. Rename or move a location and everything beneath it follows. Each location has its own page, and you can print a QR label for a box or shelf that opens it. See [Locations](docs/user-guide/locations.md)
-- **Shelf Fill** — pick a room, bookcase or shelf and it stays selected while you scan item after item onto it. A catalogued edition moves at once; one that is not catalogued yet goes through the normal Add pipeline first. See [Shelf Fill](docs/user-guide/shelf-fill.md)
+- **Shelf Fill** — pick a room, bookcase or shelf and it stays selected while you scan item after item onto it. A catalogued edition moves at once; one that is not catalogued yet goes through the normal Add pipeline first. Start a **session** to keep what you filed, put a scan aside to decide later, and finish it or come back to it on any device. See [Shelf Fill](docs/user-guide/shelf-fill.md)
 - **Physical copies** — own two of something and track them apart: add a copy on the item page, give each its own location, condition, acquired date, source, price, provenance and barcode, and remove one when it goes. Removing the copy marked primary promotes the next one and the item's location follows it. A removed copy goes to Trash with its details, not away for good
   - **Copy labels** — with Collector tools on, give each copy its own barcode in bulk or one at a time, print the codes on Avery 5160 or L7160 sheets, and scan a copy label in any Scan mode: Inventory and Move act on that exact copy, Lookup names it, Add reports the copy you already own. See [Copy labels](docs/user-guide/labels.md)
   - **Duplicate finder** — with Collector tools on, owners find records filed twice — by ISBN/barcode or by title and author — and merge them; every copy is kept
@@ -298,7 +298,7 @@ To let family claim presents without you seeing who claimed what, use
 ### Administration
 - **Role-based access** — owner, member and viewer roles in each library, plus a server-admin flag for accounts, integrations, backups and logs
 - **Invite links** — single-use, expiring links that let someone create an account or join with the role you chose; no email server needed
-- **Translated interface** — English, French, German, Italian and Simplified Chinese, following the browser or each user's choice in Account → Language. [Help translate on Weblate](https://hosted.weblate.org/engage/shelf-library/)
+- **Translated interface** — English, French, German, Italian and Simplified Chinese, following the browser or each user's choice in Account → Language. [Help translate on Weblate](https://hosted.weblate.org/engage/shelf-library/); the [translators](TRANSLATORS.md) are credited by language
 - **Sign-in by your proxy** — optional: let Authelia or Authentik sign people in with a header, for accounts that already exist ([setup](docs/https-and-reverse-proxy.md#sign-in-by-your-proxy-authelia-authentik))
 - **Web log viewer** — monitor auth events, sync activity, and errors from the browser
 - **HTTPS** — self-signed TLS certificates generated on first run

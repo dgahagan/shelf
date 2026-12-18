@@ -12,7 +12,8 @@ from app.database import get_db
 DIRECT = (
     "locations", "tags", "borrowers", "series_meta", "share_links",
     "release_watches", "audit_sessions", "valuation_history", "scan_log",
-    "periodical_publications", "borrow_requests",
+    "periodical_publications", "borrow_requests", "fill_sessions",
+    "fill_entries",
 )
 
 
@@ -38,6 +39,14 @@ def _seed_row(conn, table, hid, n):
             "INSERT INTO users (username, password, display_name, role)"
             " VALUES (?, 'x', ?, 'viewer') RETURNING id",
             (f"asker-{hid}-{n}", f"asker-{hid}-{n}"),
+        ).fetchone()[0]
+    if table == "fill_entries":
+        # A real session of the same household: get_db() enforces foreign keys.
+        values["result"] = "deferred"
+        values["session_id"] = conn.execute(
+            "INSERT INTO fill_sessions (household_id, name, location_name)"
+            " VALUES (?, ?, 'Shelf') RETURNING id",
+            (hid, f"fill-{hid}-{n}"),
         ).fetchone()[0]
     cols = ", ".join(values)
     conn.execute(

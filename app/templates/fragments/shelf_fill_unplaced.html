@@ -17,4 +17,6 @@
     </div>
     <span class="text-xs px-2 py-1 rounded-full shrink-0 bg-shelf-warning/20 text-shelf-warning" data-scan-badge>{{ _('placement incomplete') }}</span>
 </div>
-{% if summary %}{% include "fragments/shelf_fill_summary.html" %}{% endif %}
+{% if summary %}{% include "fragments/shelf_fill_summary.html" %}{% endif %}{% if fill_panel %}
+{% include "fragments/fill_session_counts.html" %}
+{% include "fragments/fill_session_panel.html" %}{% endif %}

@@ -34,7 +34,7 @@ from app import config as app_config
 from app.config import HTTP_TIMEOUT
 from app.database import get_db, get_setting
 from app.routers import items_common
-from app.services import bgg, bgg_tags, covers, gameupc, item_write, provider_result, restore_report, scan_outcome
+from app.services import bgg, bgg_tags, covers, fill_sessions, gameupc, item_write, provider_result, restore_report, scan_outcome
 from app.services import tags as tags_svc
 from app.services import upc as upc_svc
 from app.services.item_write import ItemValueError, insert_item
@@ -91,7 +91,7 @@ def _find_duplicate(db, upc_key: str | None, bgg_id: int | None):
 async def _file_game(
     request: Request, templates, *, meta: dict, source: str, upc_raw: str | None,
     location_id: int | None, mode: str, enrich_status: str | None = None,
-    toast: bool = False,
+    toast: bool = False, fill_entry: str | None = None, fill_defaults: dict | None = None,
 ):
     """Insert one board game under the write lock and render the scan card.
 
@@ -100,6 +100,11 @@ async def _file_game(
     Both arms carry the "Also in" line (`items_common._also_in`), so the
     choice-card pick on `/api/board-games/add` shows it too: that pick is a
     scan's second step. A title-search add has no barcode and reads nothing.
+
+    `fill_entry` (a string, even empty) records the filing in the request's
+    Shelf Fill session; only `add_board_game`'s explicit pick passes it. The
+    automatic GameUPC/BGG match returns to Shelf Fill, which places and records
+    it (codex R3). A refusal raises one of `fill_sessions.REFUSALS`, rolled back.
     """
     upc_key = upc_svc.normalize_upc(upc_raw) if upc_raw else None
     log_key = upc_raw or ""
@@ -118,6 +123,8 @@ async def _file_game(
     value_error = None
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")  # G18: the guard and the insert see one state
+        if fill_entry is not None:  # refuse before the guard reads (codex R4)
+            fill_sessions.record_for_request(db, request, barcode=log_key, fill_entry=fill_entry)
         existing = _find_duplicate(db, upc_key, meta.get("bgg_id"))
         if existing is None:
             try:
@@ -141,6 +148,10 @@ async def _file_game(
                 if existing is None:
                     raise
         promoted = bool(existing) and mode != "wishlist" and item_write.promote_wishlisted(db, existing["id"])
+        if fill_entry is not None and mode != "wishlist" and not value_error and (not existing or promoted):
+            fill_sessions.record_for_request(
+                db, request, barcode=log_key, item_id=existing["id"] if existing else item_id,
+                location_id=location_id, fill_entry=fill_entry, defaults=fill_defaults)
 
     if value_error:
         items_common._log_scan(log_key, MEDIA_TYPE, "error", None, mode)
@@ -148,8 +159,13 @@ async def _file_game(
             request, "fragments/scan_result.html",
             {"status": "error", "isbn": log_key, "message": value_error},
         )
+    def reply(resp):
+        """An explicit pick from a Shelf Fill card carries the session's panel (codex B4)."""
+        return items_common.with_fill_oob(request, resp) if fill_entry is not None else resp
+
     if existing:
-        return items_common._duplicate_card(request, templates, log_key, MEDIA_TYPE, existing, promoted, mode, upc=upc_key)
+        return reply(items_common._duplicate_card(
+            request, templates, log_key, MEDIA_TYPE, existing, promoted, mode, upc=upc_key))
 
     cover_path = None
     cover_url = meta.get("cover_url") or meta.get("thumbnail_url")
@@ -177,7 +193,7 @@ async def _file_game(
     )
     if toast:  # G62: a /api/scan response never sets HX-Trigger; the card is the toast's input
         resp.headers["HX-Trigger"] = items_common._toast_header(f"Added: {title[:50]}")
-    return resp
+    return reply(resp)
 
 
 def _choice_card(request, templates, *, upc_raw: str | None, candidates: list[dict],
@@ -327,9 +343,16 @@ async def add_board_game(
     mode: str = Form("add"),
     tags: str = Form(""),
     reading_status: str = Form(""),
+    fill_entry: str = Form(""),
+    fill_media_type: str = Form(""),
+    fill_platform: str = Form(""),
     _=Depends(require_role("editor")),
 ):
-    """Add the chosen BGG game, from title search or a scan's choice card."""
+    """Add the chosen BGG game, from title search or a scan's choice card.
+
+    From Shelf Fill (its session header set) the pick is recorded in the
+    session, or resolves the put-aside entry `fill_entry` names (T6).
+    """
     templates = request.app.state.templates
     mode = "wishlist" if mode == "wishlist" else "add"
     upc_raw = upc.strip() or None
@@ -360,7 +383,14 @@ async def add_board_game(
         with tags_svc.default_tags(tags), item_write.default_reading_status(reading_status):
             return await _file_game(request, templates, meta=meta, source=source,
                                     upc_raw=upc_raw, location_id=location_id, mode=mode,
-                                    toast=not upc_raw)
+                                    toast=not upc_raw, fill_entry=fill_entry,
+                                    fill_defaults={"tags": tags, "fill_media_type": fill_media_type,
+                                                   "fill_platform": fill_platform})
+    except fill_sessions.REFUSALS:
+        from app.routers import shelf_fill  # deferred: shelf_fill imports this module
+        fill = shelf_fill._fill_context(request)
+        return (shelf_fill._preflight(request, fill, upc_raw or "", shelf_fill._fill_entry_id(fill, fill_entry))
+                or shelf_fill._render_refusal(request, fill, upc_raw or "", closed=True))
     except item_write.InvalidReadingStatus as e:
         return templates.TemplateResponse(
             request, "fragments/scan_result.html",

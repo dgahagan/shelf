@@ -287,7 +287,7 @@ FEATURES: dict[str, Feature] = {
         profile="standard",
         nav_tabs=("shelf-fill",),
         entry_path="/shelf-fill",
-        modules=("app.routers.shelf_fill",),
+        modules=("app.routers.shelf_fill", "app.routers.fill_sessions"),
     ),
     "intake": Feature(
         label=N_("Photo Intake"),

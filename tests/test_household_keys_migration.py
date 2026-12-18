@@ -45,6 +45,8 @@ def _seed(conn, table, made, overrides=None):
         values["scope"] = "library"
     if table in ("komga_records",):
         values["kind"] = "comic"
+    if table == "fill_entries":
+        values["result"] = "deferred"
     if not values:
         made[table] = conn.execute(f'INSERT INTO "{table}" DEFAULT VALUES').lastrowid
         return made[table]
