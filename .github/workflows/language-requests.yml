@@ -1,0 +1,31 @@
+name: Language requests
+
+# Files an issue for each new language requested on Weblate, so requests reach
+# the issue list and not only the maintainer's email. See scripts/language_requests.py.
+on:
+  schedule:
+    - cron: '23 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Two runs at once could both see an issue as missing.
+concurrency:
+  group: language-requests
+
+jobs:
+  check:
+    if: github.repository == 'dgahagan/shelf'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/language_requests.py
+        env:
+          GH_TOKEN: ${{ github.token }}

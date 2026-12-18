@@ -95,7 +95,7 @@ than on a push to `main`:
 | `css` | Rebuilds with `make css`. The **rebuild** runs on every event, so a template or `static/css/input.css` change (it holds the `@theme` colours and the `@source` paths) that breaks compilation still fails cheaply. The **comparison** against the committed output fails on push to `main` and is advisory (a `::notice::`) on a pull request |
 | `generated-output` | Pull requests only. Fails if the merge result changes `static/css/app.css`, `sw.js`'s `SW_VERSION`, either README badge count, or adds, changes or deletes any `app/locales/**/*.mo`, relative to the base branch |
 
-**Every action in both workflows is pinned by commit SHA**, with its exact
+**Every action in every workflow is pinned by commit SHA**, with its exact
 release (`vX.Y.Z`) in a comment beside it, because a tag can be moved to
 different code and the `restamp` and publish jobs hold write tokens. Python
 and Node are set once, in `test.yml`'s top-level `env:`, and Python is held
@@ -471,3 +471,8 @@ is translated.
 merging breaks its rebase. A merge commit also keeps each translator as the
 author of their own commits in the public history. Human pull requests are
 still squash-merged.
+
+**Language requests become issues.** `.github/workflows/language-requests.yml`
+runs `scripts/language_requests.py` once a day. It opens a "Language request"
+issue for each language asked for on Weblate that has no catalog and no issue
+yet. Closing the issue declines the language for good.
