@@ -8890,12 +8890,12 @@ msgstr "Illisibles ? Scannez plutôt l’ISBN imprimé, ou"
 msgid "(cover found on Amazon)"
 msgstr "(couverture trouvée sur Amazon)"
 
-#: app/templates/fragments/scan_result.html:158
+#: app/templates/fragments/scan_result.html:170
 #, fuzzy, python-format
 msgid "%(provider)s rejected the configured key &mdash; this may not be a genuine miss. Check it in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Settings</a> &rarr; Integrations, or add it below."
 msgstr "%(provider)s a refusé la clé configurée &mdash; ce n’est peut-être pas un vrai échec. Vérifiez-la dans <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Paramètres</a> &rarr; Intégrations, ou ajoutez l’élément ci-dessous."
 
-#: app/templates/fragments/scan_result.html:161
+#: app/templates/fragments/scan_result.html:173
 #, fuzzy, python-format
 msgid "%(provider)s is rate-limiting us right now &mdash; this may not be a genuine miss. Try again later, or add it below."
 msgstr "%(provider)s nous limite en ce moment &mdash; ce n’est peut-être pas un vrai échec. Réessayez plus tard, ou ajoutez l’élément ci-dessous."
@@ -8904,17 +8904,17 @@ msgstr "%(provider)s nous limite en ce moment &mdash; ce n’est peut-être pas 
 msgid "A metadata source is rate-limiting us right now &mdash; this may not be a genuine miss. Try again later, or add it below."
 msgstr "Une source de métadonnées nous limite en ce moment &mdash; ce n’est peut-être pas un vrai échec. Réessayez plus tard, ou ajoutez l’élément ci-dessous."
 
-#: app/templates/fragments/scan_result.html:167
+#: app/templates/fragments/scan_result.html:179
 #, fuzzy, python-format
 msgid "Could not reach %(provider)s &mdash; this may not be a genuine miss. Check connectivity and try again, or add it below."
 msgstr "Impossible de joindre %(provider)s &mdash; ce n’est peut-être pas un vrai échec. Vérifiez la connexion et réessayez, ou ajoutez l’élément ci-dessous."
 
-#: app/templates/fragments/scan_result.html:170
+#: app/templates/fragments/scan_result.html:182
 #, fuzzy, python-format
 msgid "%(provider)s returned an error &mdash; this may not be a genuine miss. Try again shortly, or add it below."
 msgstr "%(provider)s a renvoyé une erreur &mdash; ce n’est peut-être pas un vrai échec. Réessayez dans un instant, ou ajoutez l’élément ci-dessous."
 
-#: app/templates/fragments/scan_result.html:174
+#: app/templates/fragments/scan_result.html:186
 #, fuzzy
 msgid "try again"
 msgstr "réessayer"
@@ -8924,12 +8924,12 @@ msgstr "réessayer"
 msgid "not found"
 msgstr "introuvable"
 
-#: app/templates/fragments/scan_result.html:191
+#: app/templates/fragments/scan_result.html:211
 #, fuzzy
 msgid "Save anyway"
 msgstr "Enregistrer quand même"
 
-#: app/templates/fragments/scan_result.html:193
+#: app/templates/fragments/scan_result.html:213
 #, fuzzy
 msgid "as “Unresolved”, to complete later"
 msgstr "comme « Non résolu », à compléter plus tard"
@@ -8963,75 +8963,56 @@ msgstr "Maintenant possédé &mdash; était dans votre liste de souhaits"
 msgid "Already in collection"
 msgstr "Déjà dans la collection"
 
-#: app/templates/fragments/scan_result.html:272
+#: app/templates/fragments/scan_result.html:295
 #, fuzzy
 msgid "+ Another copy"
 msgstr "+ Un autre exemplaire"
 
-#: app/templates/fragments/scan_result.html:276
+#: app/templates/fragments/scan_result.html:299
 #, fuzzy
 msgid "On your wishlist"
 msgstr "Dans votre liste de souhaits"
 
-#: app/templates/fragments/scan_result.html:276
+#: app/templates/fragments/scan_result.html:299
 #, fuzzy
 msgid "In your collection, not marked owned"
 msgstr "Dans votre collection, non marqué comme possédé"
 
-#: app/templates/fragments/scan_result.html:323
+#: app/templates/fragments/scan_result.html:346
 #, fuzzy, python-format
 msgid "Also in %(libraries)s"
 msgstr "Aussi dans %(libraries)s"
-
-#: app/templates/fragments/scan_result.html:342
-msgid "Added with title only &mdash; the title names console hardware, so no film or game lookup was attempted. Change the type on the item if that's wrong."
-msgstr "Ajouté avec le titre seul &mdash; le titre désigne une console, donc aucune recherche de film ou de jeu n’a été tentée. Changez le type sur l’élément si c’est faux."
-
-#: app/templates/fragments/scan_result.html:344
-#, fuzzy, python-format
-msgid "Added with title only. Add an %(provider)s API key in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Settings</a> &rarr; Integrations for descriptions and cover art."
-msgstr "Ajouté avec le titre seul. Ajoutez une clé d’API %(provider)s dans <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Paramètres</a> &rarr; Intégrations pour les descriptions et les couvertures."
-
-#: app/templates/fragments/scan_result.html:344
-#, fuzzy, python-format
-msgid "Added with title only. Add a %(provider)s API key in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Settings</a> &rarr; Integrations for descriptions and cover art."
-msgstr "Ajouté avec le titre seul. Ajoutez une clé d’API %(provider)s dans <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Paramètres</a> &rarr; Intégrations pour les descriptions et les couvertures."
-
-#: app/templates/fragments/scan_result.html:346
-#, python-format
-msgid "Also in %(libraries)s"
-msgstr ""
 
 #: app/templates/fragments/scan_result.html:365
 msgid "Added with title only &mdash; the title names console hardware, so no film or game lookup was attempted. Change the type on the item if that's wrong."
 msgstr "Ajouté avec le titre seul &mdash; le titre désigne une console, donc aucune recherche de film ou de jeu n’a été tentée. Changez le type sur l’élément si c’est faux."
 
 #: app/templates/fragments/scan_result.html:367
-#, python-format
+#, fuzzy, python-format
 msgid "Added with title only. Add an %(provider)s API key in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Settings</a> &rarr; Integrations for descriptions and cover art."
-msgstr ""
+msgstr "Ajouté avec le titre seul. Ajoutez une clé d’API %(provider)s dans <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Paramètres</a> &rarr; Intégrations pour les descriptions et les couvertures."
 
 #: app/templates/fragments/scan_result.html:367
-#, python-format
+#, fuzzy, python-format
 msgid "Added with title only. Add a %(provider)s API key in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Settings</a> &rarr; Integrations for descriptions and cover art."
-msgstr ""
+msgstr "Ajouté avec le titre seul. Ajoutez une clé d’API %(provider)s dans <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Paramètres</a> &rarr; Intégrations pour les descriptions et les couvertures."
 
 #: app/templates/fragments/scan_result.html:369
 #, python-format
 msgid "Added with title only &mdash; %(provider)s rejected the configured key."
 msgstr "Ajouté avec le titre seul &mdash; %(provider)s a refusé la clé configurée."
 
-#: app/templates/fragments/scan_result.html:348
+#: app/templates/fragments/scan_result.html:371
 #, fuzzy, python-format
 msgid "Added with title only &mdash; a metadata provider is rate-limiting us right now. Add the details on its <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">edit page</a>."
 msgstr "Ajouté avec le titre seul &mdash; un fournisseur de métadonnées nous limite en ce moment. Ajoutez les détails sur sa <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">page de modification</a>."
 
-#: app/templates/fragments/scan_result.html:350
+#: app/templates/fragments/scan_result.html:373
 #, fuzzy, python-format
 msgid "Added with title only &mdash; could not reach %(provider)s. Add the details on its <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">edit page</a>."
 msgstr "Ajouté avec le titre seul &mdash; impossible de joindre %(provider)s. Ajoutez les détails sur sa <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">page de modification</a>."
 
-#: app/templates/fragments/scan_result.html:352
+#: app/templates/fragments/scan_result.html:375
 #, fuzzy, python-format
 msgid "Added with title only &mdash; %(provider)s returned an error. Add the details on its <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">edit page</a>."
 msgstr "Ajouté avec le titre seul &mdash; %(provider)s a renvoyé une erreur. Ajoutez les détails sur sa <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">page de modification</a>."
