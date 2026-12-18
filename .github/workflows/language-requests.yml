@@ -1,7 +1,8 @@
 name: Language requests
 
 # Files an issue for each new language requested on Weblate, so requests reach
-# the issue list and not only the maintainer's email. See scripts/language_requests.py.
+# the issue list and not only the maintainer's email, and tells the requesters on
+# Weblate once their language is open. See scripts/language_requests.py.
 on:
   schedule:
     - cron: '23 7 * * *'
@@ -29,3 +30,5 @@ jobs:
       - run: python3 scripts/language_requests.py
         env:
           GH_TOKEN: ${{ github.token }}
+          # A Weblate project token that can comment, and nothing more.
+          WEBLATE_TOKEN: ${{ secrets.WEBLATE_TOKEN }}
