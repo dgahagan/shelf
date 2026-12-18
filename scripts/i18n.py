@@ -51,8 +51,9 @@ from ci_context import staleness_is_enforceable  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCALES = ROOT / "app" / "locales"
-# Every language with a catalog. English is the source and has none.
-LANGUAGES = ("de", "fr", "it", "zh_Hans")
+# Every language with a catalog. English is the source and has none. A language
+# may be listed here before app/i18n.py serves it, so translators can start.
+LANGUAGES = ("de", "fr", "it", "nl", "pl", "zh_Hans")
 # domain -> (directory, Babel method map relative to it, keywords)
 DOMAINS = {
     "messages": ("app", [("**.py", "python"), ("templates/**.html", "jinja2")],
