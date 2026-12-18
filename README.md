@@ -298,7 +298,7 @@ To let family claim presents without you seeing who claimed what, use
 ### Administration
 - **Role-based access** — owner, member and viewer roles in each library, plus a server-admin flag for accounts, integrations, backups and logs
 - **Invite links** — single-use, expiring links that let someone create an account or join with the role you chose; no email server needed
-- **Translated interface** — English, French, German, Italian and Simplified Chinese, following the browser or each user's choice in Account → Language. [Help translate on Weblate](https://hosted.weblate.org/engage/shelf-library/)
+- **Translated interface** — English, French, German, Italian and Simplified Chinese, following the browser or each user's choice in Account → Language. [Help translate on Weblate](https://hosted.weblate.org/engage/shelf-library/); the [translators](TRANSLATORS.md) are credited by language
 - **Sign-in by your proxy** — optional: let Authelia or Authentik sign people in with a header, for accounts that already exist ([setup](docs/https-and-reverse-proxy.md#sign-in-by-your-proxy-authelia-authentik))
 - **Web log viewer** — monitor auth events, sync activity, and errors from the browser
 - **HTTPS** — self-signed TLS certificates generated on first run

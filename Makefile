@@ -16,7 +16,7 @@ PYTEST_FLAGS ?= -q --tb=short --no-header
 PYTEST_PAR   ?= -n auto --dist loadfile
 
 .PHONY: setup css test test-verbose test-fast test-cov test-e2e test-e2e-par test-contract test-all \
-        check-deps check-licenses check-secrets check-csrf check-alpine check-sw-version check-tests check-ruff check-deleted check-base-path check-i18n i18n check-workflows check-actions \
+        check-deps check-licenses check-secrets check-csrf check-alpine check-sw-version check-tests check-ruff check-deleted check-base-path check-i18n i18n translators check-workflows check-actions \
         badges check-badges check-roadmap lock lock-upgrade check-lock check-lock-selftest \
         pin-base check-base-image \
         checks checks-fast \
@@ -60,6 +60,11 @@ css:
 i18n:
 	python scripts/i18n.py update
 	python scripts/i18n.py compile
+
+# TRANSLATORS.md, from git history: who added translated text, by language.
+# Needs a full clone of dgahagan/shelf: HISTORY=<path> names one, else this checkout.
+translators:
+	python scripts/translators.py $(if $(HISTORY),--history $(HISTORY))
 
 # ---------------------------------------------------------------------------
 # Tests

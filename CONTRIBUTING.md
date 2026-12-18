@@ -155,7 +155,9 @@ Notes:
   script or region in gettext's form (`zh_Hans`, `pt_BR`); a region that stands 
   for a script goes in `ALIASES`.
   A language listed only in `scripts/i18n.py` can be translated on Weblate but is
-  not offered in Shelf until it is added to `app/i18n.py`.
+  not offered in Shelf until it is added to `app/i18n.py`. Translators are
+  credited by language in [TRANSLATORS.md](TRANSLATORS.md), written from the git
+  history at each release.
 - Phrase a translation so it doesn't depend on the reader's gender: Shelf doesn't
   ask for it, and the setup page runs before any user exists. Rewrite the
   sentence rather than pick a form ("Ti diamo il benvenuto", not "Benvenuto").
