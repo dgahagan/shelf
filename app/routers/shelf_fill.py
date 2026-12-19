@@ -753,7 +753,7 @@ async def shelf_fill_scan(
             request, request.app.state.templates, upc_norm=context["upc"],
             choices=context["results"], fallback_title=context["fallback_title"],
             location_id=location_id, mode="add", pick_action="/api/shelf-fill/film-pick",
-            **card)
+            disc_format=context["disc_format"], **card)
     if card and _asks(response, context):
         # Passed through untouched without a session; with one, the same card
         # again with Decide later and the entry it resolves (T9).
@@ -880,6 +880,9 @@ def _place_and_render(request, response, raw, location_id, fill=None, defaults=N
         note = placed.pop("stayed_note")
         if status == "promoted":
             placed["was_wishlist"] = True
+        if status == "added":
+            # What the scan recorded by itself is said where it was recorded.
+            placed["disc_format_label"] = context.get("disc_format_label", "")
         return _render_result(request, placed, newly_added=status == "added",
                               stayed_note=note, fill=fill)
     return response
@@ -947,6 +950,7 @@ async def shelf_fill_film_pick(
     reading_status: str = Form(""),
     kind: str = Form("movie"),
     season_number: str = Form(""),
+    disc_format: str = Form(""),
     fill_entry: str = Form(""),
     fill_media_type: str = Form(""),
     fill_platform: str = Form(""),
@@ -973,7 +977,8 @@ async def shelf_fill_film_pick(
             request, request.app.state.templates, tmdb_id=tmdb_id, title=title,
             description=description, publish_year=publish_year, cover_url=cover_url,
             upc=upc, location_id=location_id, mode="add", tags=tags,
-            reading_status=reading_status, kind=kind, season_number=season_number),
+            reading_status=reading_status, kind=kind, season_number=season_number,
+            disc_format=disc_format),
         location_id=location_id, entry_id=entry_id, defaults=defaults)
     if refusal is not None:
         return refusal

@@ -45,7 +45,9 @@ def test_item_edit_is_sectioned_without_changing_the_save_contract():
     # Media-specific groups stay in the DOM so changing Media Type can reveal
     # them immediately without changing what the form submits.
     assert 'data-media-types="book audiobook ebook comic manga"' in template
-    assert 'data-media-types="video_game audiobook board_game"' in template
+    assert template.count('data-media-types="video_game audiobook board_game dvd"') == 2
+    assert 'name="disc_format"' in template
+    assert 'item.platform or item.disc_format or item.narrator' in template
     assert 'data-media-types="board_game"' in template
     assert "updateEditSectionVisibility" in script
     assert "mediaSelect.addEventListener('change'" in script

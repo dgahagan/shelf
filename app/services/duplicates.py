@@ -38,7 +38,7 @@ from dataclasses import dataclass
 from itertools import combinations
 
 from app.config import MUSIC_MEDIA_TYPES, PERIODICAL_MEDIA_TYPES
-from app.services import authors, item_merge
+from app.services import authors, disc_format, item_merge
 from app.services.isbn import to_isbn13
 from app.services.title_match import fold_title
 
@@ -52,7 +52,7 @@ _IDENTIFIER_COLUMNS = ("isbn", "isbn10", "upc")
 _COLUMNS = (
     "id", "title", "subtitle", "authors", "isbn", "isbn10", "upc", "media_type",
     "cover_path", "created_at", "publisher", "publish_year", "page_count",
-    "description", "series_name", "narrator", "asin",
+    "description", "series_name", "narrator", "asin", "disc_format",
 )
 
 
@@ -226,7 +226,11 @@ def groups(db, *, cap: int = 200) -> tuple[list[Group], list[Group], dict]:
             rooms=tuple(rooms.get(row["id"], ())),
             tag_count=tags.get(row["id"], 0),
             on_loan=row["id"] in loans,
-            values=tuple((f, row[f]) for f in fillable if row[f]),
+            values=tuple(
+                (f, disc_format.label(row[f]) if f == "disc_format" else row[f])
+                for f in fillable
+                if row[f] and (f != "disc_format" or row["media_type"] == "dvd")
+            ),
         )
 
     def build(kind, found) -> list[Group]:

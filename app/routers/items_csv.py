@@ -39,7 +39,7 @@ async def export_csv(user=Depends(require_role("viewer"))):
 
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(["title", "authors", "isbn", "media_type", "platform", "publisher", "publish_year", "page_count", "language", "series_name", "series_position", "location", "source", "estimated_value", "manual_value", "owned", "wishlisted", "deleted", "tags"])
+    writer.writerow(["title", "authors", "isbn", "media_type", "platform", "disc_format", "publisher", "publish_year", "page_count", "language", "series_name", "series_position", "location", "source", "estimated_value", "manual_value", "owned", "wishlisted", "deleted", "tags"])
 
     # editor/admin exports carry Trash; the Trash page itself is editor+, so
     # a viewer export must not become the one place a viewer sees a trashed
@@ -67,8 +67,8 @@ async def export_csv(user=Depends(require_role("viewer"))):
     for row in rows:
         writer.writerow(csv_cells.escape(cell) for cell in [
             row["title"], row["authors"], row["isbn"], row["media_type"],
-            row["platform"], row["publisher"], row["publish_year"], row["page_count"],
-            row["language"], row["series_name"],
+            row["platform"], row["disc_format"], row["publisher"],
+            row["publish_year"], row["page_count"], row["language"], row["series_name"],
             series_number.display(row["series_position"], row["series_label"]),
             row["location_name"], row["source"],
             row["estimated_value"], row["manual_value"],
@@ -291,7 +291,9 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
         # the column), `existing_item` (LibraryThing acquisition data on a
         # row that matched an item already in Shelf), `game_platform` (a
         # Libib game's `creators`), `invalid_number` (a page count or year
-        # cell that was not a whole number; the row still imported).
+        # cell that was not a whole number; the row still imported),
+        # `invalid_disc_format` (a `disc_format` cell that was not a set of
+        # known formats; the row still imported).
         "dropped": [{"column": c, "reason": r} for c, r in dropped],
         # Locations a `location` cell named that did not exist, each once.
         "locations_created": locs.created,

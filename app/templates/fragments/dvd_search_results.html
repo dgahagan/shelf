@@ -2,8 +2,8 @@
    the choice a scan asks for when no one title is the disc's whole title (#252).
    Every row posts its `kind` (movie/tv/season; a season row also its
    `season_number`) so the pick files by kind. A scan's choice
-   carries the barcode, location and mode in hidden fields so the pick still
-   stores them, posts to `pick_action` (Shelf Fill sends its own), and ends
+   carries the barcode, location, mode and disc format in hidden fields so the
+   pick still stores them, posts to `pick_action` (Shelf Fill sends its own), and ends
    with a button that files the cleaned title without details. A title-search
    result syncs location, tags and status from the Scan page. Every `from_scan`
    addition is whitespace-controlled so the title-search markup moves only by
@@ -48,6 +48,7 @@
             <input type="hidden" name="upc" value="{{ upc }}">
             <input type="hidden" name="mode" value="{{ mode }}">
             <input type="hidden" name="location_id" value="{{ location_id }}">
+            <input type="hidden" name="disc_format" value="{{ disc_format or '' }}">
             {%- else %}
             <input type="hidden" name="location_id" class="dvd-loc-sync" value="">
             {%- endif %}
@@ -96,6 +97,7 @@
         <input type="hidden" name="upc" value="{{ upc }}">
         <input type="hidden" name="mode" value="{{ mode }}">
         <input type="hidden" name="location_id" value="{{ location_id }}">
+        <input type="hidden" name="disc_format" value="{{ disc_format or '' }}">
         {%- if fill_entry %}
         <input type="hidden" name="tags" value="{{ fill_snapshot.tags }}">
         <input type="hidden" name="fill_entry" value="{{ fill_entry }}">

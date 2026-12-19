@@ -12,6 +12,7 @@ function browsePage() {
         bulkWishlistVal: '',
         bulkSeriesVal: '',
         bulkLanguageVal: '',
+        bulkDiscFormatVal: '',
         bulkTagVal: '',
         bulkVisibilityVal: '',
         filterPills: [],
@@ -639,7 +640,12 @@ function browsePage() {
                 });
                 var data = await resp.json();
                 if (data.ok) {
-                    showToast(t('Updated {count} items').replace('{count}', data.updated), 'success');
+                    // The reload would wipe a toast shown now; init() shows it after.
+                    try {
+                        sessionStorage.setItem('shelf-bulk-flash', JSON.stringify({
+                            message: t('Updated {count} items').replace('{count}', data.updated), type: 'success'
+                        }));
+                    } catch (e) {}
                     this.selectedIds = [];
                     location.reload();
                 } else {

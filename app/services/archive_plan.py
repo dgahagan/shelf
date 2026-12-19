@@ -9,6 +9,7 @@ from app import household, i18n
 from app.database import get_game_platforms
 from app.services import archive_format
 from app.services import archive_reader
+from app.services import disc_format
 from app.services import isbn as isbn_svc
 from app.services import item_write
 from app.services import rating as rating_svc
@@ -258,35 +259,32 @@ def _update_fields(item_norm: dict) -> dict:
     return updates
 
 
-def _record_preflight(db, verdict: str, item_norm: dict, item_id: int | None = None) -> dict:
-    """Every refusal a selected `create` or `update` can meet, raised before
-    the record's first write — its platform registration and its location
-    get-or-create both come after this (G85). Writes nothing.
+def _record_preflight(db, verdict: str, item_norm: dict, item_id=None, *, max_id: int) -> dict:
+    """Every refusal a selected `create` or `update` can meet, raised before the
+    record's first write — its platform registration and location get-or-create
+    come after (G85). Writes nothing. `max_id` is the lookups' pre-import bound.
 
-    `apply_plan` acts on the answer; `plan_archive` only asks whether it
-    raises, to decide whether the preview names the record's new platform
-    and locations. One function, so the two cannot drift apart again.
+    `apply_plan` acts on the answer; `plan_archive` only asks whether it raises,
+    to decide if the preview names the record's new platform and locations.
+    One function, so the two cannot drift apart again.
 
-    Returns what apply needs next: for a create, `fields` (without
-    `location_id`), the validated `copies` and the record's `visibility`;
-    for an update, `updates` (without `location_id`).
+    Returns what apply needs next, without `location_id`: for a create, `fields`,
+    the validated `copies` and the `visibility`; for an update, `updates`.
     """
     if verdict == "create":
         copies = archive_reader._validated_copies(item_norm)
         rating_svc.validate(item_norm.get("rating"))
         visibility = _archive_visibility(item_norm)
         fields = _create_fields(db, item_norm)
-        # The funnel's own checks — media type, reading status, owned, an
-        # owned item on the wishlist, personal state's user. The platform is
-        # left to the write: `_platform_decision` has judged it, and a slug
-        # this record registers is not in the table yet.
+        # The funnel's own checks — media type, reading status, owned, an owned
+        # item on the wishlist, personal state's user. The platform is left to the
+        # write: `_platform_decision` has judged it, and it may not be registered yet.
         item_write.preflight_write(db, fields, defer=("platform",))
         return {"fields": fields, "copies": copies, "visibility": visibility}
 
     updates = _update_fields(item_norm)
-    # The collision-with-Trash check, while `updates` still holds every
-    # identifier this record can move (isbn, upc, media_type), so the answer
-    # is the same one the update funnel would give.
+    # The collision-with-Trash check, while `updates` still holds every identifier
+    # the record carries, so one a trashed row holds is refused, never dropped.
     item_write.refuse_trash_collision(db, "id = ?", [item_id], updates)
     rating_svc.validate(updates.get("rating"))
     # Visibility only ever tightens here, the `item_merge.merge_fill` rule:
@@ -297,6 +295,17 @@ def _record_preflight(db, verdict: str, item_norm: dict, item_id: int | None = N
     if _archive_visibility(item_norm) == "private":
         updates["visibility"] = "private"
     item_write.preflight_write(db, updates, item_id=item_id, defer=("platform",))
+    if item_norm["media_type"] == "dvd" or "disc_format" in updates:  # last, so a bad value is always refused
+        row = db.execute("SELECT isbn, upc, disc_format FROM items_live WHERE id = ?",
+                         (item_id,)).fetchone()
+        same_title = db.execute(  # `_dedupe_lookup`'s title arm, Trash included
+            "SELECT COUNT(*) FROM items WHERE (isbn IS NULL OR isbn = '') AND media_type = ? "
+            "AND title = ? COLLATE NOCASE AND COALESCE(authors, '') = ? COLLATE NOCASE "
+            "AND id <= ? AND household_id = (SELECT household_id FROM temp._scope)",
+            (item_norm["media_type"], item_norm["title"], item_norm.get("authors") or "", max_id),
+        ).fetchone()[0]
+        for column in disc_format.withheld(row, item_norm, same_title):
+            updates.pop(column, None)
     return {"updates": updates}
 
 
@@ -873,7 +882,7 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
                         db, verdict,
                         _normalized_item(item, title, isbn_pair,
                                          _archive_asin(item)[1], media),
-                        row["id"] if verdict == "update" else None)
+                        row["id"] if verdict == "update" else None, max_id=max_id)
                     passes = True
                 except Exception:
                     passes = False

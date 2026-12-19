@@ -22,12 +22,15 @@ Trash, and **an import never moves a live item to Trash** — see
 
 **Import / Export → Export CSV** writes one row per item:
 
-`title, authors, isbn, media_type, platform, publisher, publish_year,
-page_count, language, series_name, series_position, location, source,
+`title, authors, isbn, media_type, platform, disc_format, publisher,
+publish_year, page_count, language, series_name, series_position, location, source,
 estimated_value, manual_value, owned, wishlisted, deleted, tags`
 
 `location` is the location's full path, such as `Office / Shelf 2`.
 `language` is the stored code, such as `ja` or `zh-Hant`.
+`disc_format` is a film's [disc format](items.md#disc-formats): `dvd`, `bluray`,
+`uhd`, or several joined by commas, such as `bluray,uhd`. It is empty when none
+is recorded.
 
 `owned` and `wishlisted` are each `1` or `0`, so the file records all three
 states: owned (`1`, `0`), on your wishlist (`0`, `1`) and neither (`0`, `0`).
@@ -85,8 +88,9 @@ the copy you already own — whichever form Shelf stored it under.
 
 **Everything the export writes, the import reads** — except `source`, which
 records where an item came from and is always set to the import itself. A
-library rebuilt from its own export gets its platforms, languages, series
-numbers, locations and values back.
+library rebuilt from its own export gets its platforms, disc formats,
+languages, series numbers, locations and values back. Two releases of one film
+are the exception: see `disc_format` below.
 
 **The export's extra `'` is removed.** In Shelf's own format, a cell that
 starts with `'` and then `=`, `+`, `-`, `@`, a tab or a carriage return loses
@@ -109,6 +113,16 @@ catalogue apps below are read as they are.
   two letters: `ja-JP` and `jpn` both become `ja`, and `zh-TW` becomes plain
   `zh`. A value Shelf does not recognise is stored in lower case, as typed.
 - **`platform`** — one of your game platforms.
+- **`disc_format`** — `dvd`, `bluray` or `uhd`. `Blu-ray`, `Blu ray`, `BD`,
+  `4K`, `Ultra HD`, `4K UHD` and `4K Ultra HD` work too, in any case. `4K
+  Blu-ray` means the 4K disc alone. For a combo pack, separate the formats with
+  a comma, a semicolon, `+` or `/`, as in `Blu-ray + DVD`.
+
+  **Two releases of one film look the same in a CSV**, because the file has no
+  barcode column. When two items share a title, director and type, an
+  **Update** leaves both their disc formats alone. Within one file, a second
+  row with the same title, director and type is skipped. To move both releases
+  to an empty library, use the [portable archive](#portable-archive).
 - **`location`** — matched against your locations' full paths. Matching
   ignores the case of the letters A–Z only: `Office` and `office` are the
   same location, but `Straße` and `Strasse` are two. A name that matches nothing **creates a new top-level location**,
@@ -119,11 +133,12 @@ catalogue apps below are read as they are.
 A cell in one of these columns that Shelf cannot read — `vol. 3` as a series
 number, `£5 (2 for 1)` as a value, a negative value, an unknown platform —
 is a **row error**. That row is not imported, and nothing it named is
-created; the rest of the file still imports.
+created; the rest of the file still imports. `disc_format` is the exception:
+the row imports without it (see **Not imported** below).
 
 **An empty cell leaves a field alone.** For these columns an empty cell and a
 missing column mean the same thing, so a CSV cannot clear a location, a
-language, a series number or a value. Use the item edit page for that. A
+language, a series number, a disc format or a value. Use the item edit page for that. A
 file written before these columns existed imports exactly as it did.
 
 **Tags.** Import is **additive**: a `tags` cell adds tags, and never removes
@@ -213,6 +228,11 @@ not a row error: the row still imports without that value, and in
 **Update** mode the item keeps the value it already has. A blank cell or
 `0` means the file has no value, and is not listed. LibraryThing and Libib
 files are read differently — see their sections below.
+
+A `disc_format` cell that Shelf cannot read in full, such as `VHS` or
+`dvd, vhs`, works the same way. It is listed as *not a disc format Shelf
+knows*, the row imports without it, and in **Update** mode the item keeps the
+format it has.
 
 ## Reading trackers and catalogue apps
 
@@ -474,6 +494,16 @@ when the archive marks it private, and **an import never makes a private item
 visible**: an archive that shows it to everyone leaves your setting alone. An archive from
 an earlier Shelf does not record the setting, so its items arrive visible to
 everyone.
+
+**Disc formats go to the right release.** On an item you already have, the
+archive's [disc format](items.md#disc-formats) replaces yours when both have
+the same ISBN or barcode. When the two were matched by title and director, it
+is used only if your item has no format and you have no other item with that
+title and director, in Trash or out of it: a DVD and a Blu-ray of one film
+share both. If the two have different barcodes, they are different releases.
+Whenever your film keeps its format over a different one in the archive, it
+does not take the archive's barcode either. Its other details still update.
+An archive with no format for a film leaves yours alone.
 
 **Locations arrive as a tree.** The archive carries each location's own name,
 its parent and its order, so `Living Room / Bookcase / Shelf 1` arrives as

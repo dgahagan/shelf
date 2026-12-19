@@ -67,7 +67,7 @@ from app.config import (
     status_labels,
 )
 from app.currency import CURRENCIES, format_money, get_currency
-from app.services import series_number
+from app.services import disc_format, series_number
 from app.features import feature_enabled
 from app.nav import nav_row
 from app.services.national import (
@@ -1387,6 +1387,8 @@ templates.env.globals["search_langs"] = SEARCH_LANGS
 templates.env.globals["book_langs"] = BOOK_LANGS
 templates.env.globals["book_lang_options"] = book_lang_options
 templates.env.globals["book_lang_name"] = book_lang_name
+templates.env.globals["disc_format_options"] = disc_format.options
+templates.env.globals["format_disc_set"] = disc_format.label
 templates.env.globals["audible_regions"] = audnexus.REGIONS
 # The creator field's label per media type — declared once in app/config.py.
 # A global rather than route context, so neither host route grows a key for it.

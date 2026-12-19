@@ -14,6 +14,7 @@
         <p class="text-xs text-shelf-muted" data-scan-detail>{{ _('Filed, but Shelf Fill could not finish shelving it in order') }}</p>
         <p class="text-xs text-shelf-muted">{{ reason }}</p>
         <p class="text-xs text-shelf-muted">{{ _('Choose a shelf and scan it again to finish placing it.') }}</p>
+        {% if disc_format_label %}<p class="text-xs text-shelf-muted" data-scan-format>{{ _('Format: %(format)s', format=disc_format_label) }}</p>{% endif %}
     </div>
     <span class="text-xs px-2 py-1 rounded-full shrink-0 bg-shelf-warning/20 text-shelf-warning" data-scan-badge>{{ _('placement incomplete') }}</span>
 </div>

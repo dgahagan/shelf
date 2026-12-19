@@ -115,7 +115,9 @@ def update_from_row(db, item_id: int, row: dict, *, generic: bool = False,
     date alone: Shelf's own export writes the date, and the parsed year is
     only its year. With `twins` (the row matched by title, and another item has
     the same title and author) no year replaces a stored full date: the row may
-    be the other item's.
+    be the other item's. For the same reason such a row writes no disc format,
+    not even into an empty one: a DVD and a Blu-ray of one film are exactly
+    such a pair, and the file has no barcode to tell them apart.
     The `FILL_EMPTY` audiobook fields apply to every format, and only into a
     column the existing row leaves empty.
     `location_id` reaches `sync_primary_location` through the seam, which
@@ -164,6 +166,8 @@ def update_from_row(db, item_id: int, row: dict, *, generic: bool = False,
         for key in ("language", "manual_value", "platform"):
             if row.get(key) is not None:
                 updates[key] = row[key]
+        if row.get("disc_format") is not None and not twins:
+            updates["disc_format"] = row["disc_format"]
         if row.get("series_position") is not None:
             updates["series_position"] = row["series_position"]
             updates["series_label"] = row.get("series_label")
@@ -597,8 +601,8 @@ def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
 
     # Only keys with a value: a None would bypass the SCHEMA
     # default, and location_id=None would still call the seam.
-    extra = {k: norm[k] for k in ("language", "platform", "manual_value",
-                                  "estimated_value", *FILL_EMPTY)
+    extra = {k: norm[k] for k in ("language", "platform", "disc_format",
+                                  "manual_value", "estimated_value", *FILL_EMPTY)
              if norm.get(k) is not None}
     if norm.get("location"):
         # Created only now, after every pre-check passed (G85). A

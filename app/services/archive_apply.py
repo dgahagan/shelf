@@ -317,7 +317,7 @@ def _merge_series(db, series_list: list[dict]) -> None:
 
 
 def _apply_item_update(db, item_id: int, item: dict, loc_name: str | None,
-                       get_location_id, provision_platform=None) -> None:
+                       get_location_id, provision_platform=None, *, max_id: int) -> None:
     """Refresh an existing item's metadata columns from an archive item —
     `_update_fields` says which.
 
@@ -341,7 +341,8 @@ def _apply_item_update(db, item_id: int, item: dict, loc_name: str | None,
     # one transaction under a broad per-item except — so a refusal raised by
     # the update would land after them, committed beside a report that says
     # this record failed (G85).
-    updates = archive_plan._record_preflight(db, "update", item, item_id)["updates"]
+    updates = archive_plan._record_preflight(
+        db, "update", item, item_id, max_id=max_id)["updates"]
     # The record's platform decision was made by the caller before this
     # function ran (an unknown slug never gets here). A slug the importer may
     # register is registered now — after every refusal and before the
@@ -1010,7 +1011,8 @@ def _apply_update(run: ImportRun, existing, item_norm: dict, item_tag_names,
     # item that already has one keeps it, and the archive's is not
     # created as a side effect of ignoring it. B1.
     _apply_item_update(db, real_id, item_norm, loc_name,
-                       run.get_location_id, provision_platform)
+                       run.get_location_id, provision_platform,
+                       max_id=run.pre_import_max_id)
     for tag_name in item_tag_names:
         tag_id = run.get_tag_id(tag_name)
         if tag_id:
@@ -1064,7 +1066,8 @@ def _apply_create(run: ImportRun, item: dict, archive_id, title: str,
     # insert funnel makes, in one place archive_plan.plan_archive shares — so a
     # record the funnel would refuse registers no platform and
     # writes no location (G85).
-    pre = archive_plan._record_preflight(db, "create", item_norm)
+    pre = archive_plan._record_preflight(
+        db, "create", item_norm, max_id=run.pre_import_max_id)
     planned_copies = pre["copies"]
     visibility = pre["visibility"]
     fields = pre["fields"]

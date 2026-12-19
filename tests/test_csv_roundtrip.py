@@ -97,7 +97,7 @@ class TestDeletedColumn:
     A viewer export omits the trashed row entirely and its `deleted` cells
     are all 0 — the Trash page is editor+, and the CSV must not be the one
     place a viewer sees a trashed row (design plan-soft-delete-export,
-    Decision 1). The file shape (19 columns) is identical for every role."""
+    Decision 1). The file shape (20 columns) is identical for every role."""
 
     def _seed_live_and_trashed(self, db):
         from app.services import item_write
@@ -132,12 +132,13 @@ class TestDeletedColumn:
         assert live_row["deleted"] == "0"
         assert trashed_row["deleted"] == "1"
 
-    def test_viewer_export_omits_trashed_row_and_keeps_the_nineteen_column_header(self, viewer_client, db):
+    def test_viewer_export_omits_trashed_row_and_keeps_the_twenty_column_header(self, viewer_client, db):
         self._seed_live_and_trashed(db)
 
         exported = _export(viewer_client)
         header = exported.splitlines()[0].split(",")
-        assert len(header) == 19
+        assert len(header) == 20
+        assert header[header.index("platform") + 1] == "disc_format"
         assert header[-4:] == ["owned", "wishlisted", "deleted", "tags"]
 
         rows = list(csv.DictReader(io.StringIO(exported)))
@@ -619,8 +620,8 @@ class TestUploadReadIsBounded:
         assert calls == [items_csv.MAX_CSV_UPLOAD_SIZE + 1]
 
 
-# The 19-column export header (#145), for hand-written generic files below.
-HEADER = ("title,authors,isbn,media_type,platform,publisher,publish_year,page_count,"
+# The 20-column export header (#145), for hand-written generic files below.
+HEADER = ("title,authors,isbn,media_type,platform,disc_format,publisher,publish_year,page_count,"
           "language,series_name,series_position,location,source,estimated_value,"
           "manual_value,owned,wishlisted,deleted,tags")
 ROUND_TRIP = ("platform", "language", "series_position", "location",
@@ -1144,3 +1145,81 @@ class TestDateValuedYear:
         _import(admin_client, "title,authors,media_type,publish_year\nAlone,A,audiobook,2014\n",
                 mode="update")
         assert self._year(db, "Alone") == 2014
+
+
+class TestDiscFormat:
+    """`disc_format` leaves in the export and comes back, and a row that could
+    be a film's other edition never writes one (G101, G232)."""
+
+    FILM = {"title": "Film", "authors": "Dir", "media_type": "dvd"}
+
+    def _film(self, db, title="Film", **fields):
+        item_id = _insert_item(db, title=title, isbn=None, authors="Dir",
+                               media_type="dvd", **fields)
+        db.execute("COMMIT")
+        return item_id
+
+    @staticmethod
+    def _format(db, item_id):
+        return db.execute(
+            "SELECT disc_format FROM items WHERE id = ?", (item_id,)).fetchone()[0]
+
+    def test_a_combo_pack_survives_into_an_empty_library(self, admin_client, db):
+        self._film(db, disc_format="bluray,uhd")
+        exported = _export(admin_client)
+        assert next(csv.DictReader(io.StringIO(exported)))["disc_format"] == "bluray,uhd"
+        _wipe_library(db)
+        result = _import(admin_client, exported)
+        assert (result["imported"], result["errors"]) == (1, [])
+        # A real export always reports its `source` column.
+        assert result["dropped"] == [{"column": "source", "reason": "unmapped"}]
+        assert _item(db, "Film")["disc_format"] == "bluray,uhd"
+
+    @pytest.mark.parametrize("cell", ["Blu-ray + 4K", "4K Ultra HD; blu-ray", "BLURAY/UHD"])
+    @pytest.mark.parametrize("mode", ["skip", "update"])
+    def test_a_typed_spelling_is_stored_in_the_one_form(self, admin_client, db, cell, mode):
+        if mode == "update":
+            self._film(db, disc_format="dvd")
+        result = _import(admin_client, _csv({**self.FILM, "disc_format": cell}), mode=mode)
+        assert (result["imported"], result["errors"], result["dropped"]) == (1, [], [])
+        assert _item(db, "Film")["disc_format"] == "bluray,uhd"
+
+    @pytest.mark.parametrize("content", [
+        _csv({**FILM, "disc_format": " "}),
+        "title,authors,media_type\nFilm,Dir,dvd\n",
+    ], ids=["blank", "no-column"])
+    def test_no_opinion_leaves_the_stored_value(self, admin_client, db, content):
+        item_id = self._film(db, disc_format="bluray")
+        result = _import(admin_client, content, mode="update")
+        assert (result["imported"], result["errors"], result["dropped"]) == (1, [], [])
+        assert self._format(db, item_id) == "bluray"
+
+    @pytest.mark.parametrize("cell", ["VHS", "dvd, vhs"])
+    @pytest.mark.parametrize("stored", [None, "bluray"])
+    def test_an_unreadable_cell_is_reported_and_writes_nothing(
+            self, admin_client, db, cell, stored):
+        """With a stored value the row updates that film; without, it creates one."""
+        if stored:
+            self._film(db, disc_format=stored)
+        result = _import(admin_client, _csv(
+            {**self.FILM, "disc_format": cell, "publisher": "Studio"}), mode="update")
+        assert (result["imported"], result["errors"]) == (1, [])
+        assert result["dropped"] == [
+            {"column": "disc_format", "reason": "invalid_disc_format"}]
+        row = _item(db, "Film")
+        assert (row["disc_format"], row["publisher"]) == (stored, "Studio")
+
+    @pytest.mark.parametrize("trashed", [None, 0, 1])
+    @pytest.mark.parametrize("titles", [("film", "Film"), ("Film", "Film")])
+    @pytest.mark.parametrize("formats", [("dvd", "bluray"), ("bluray", "dvd"), (None, "bluray")])
+    def test_twins_keep_their_own_formats(self, admin_client, db, titles, formats, trashed):
+        """A DVD and a Blu-ray of one film share one match, so a row of an
+        unedited export can land on the other edition."""
+        from app.services import item_write
+        ids = [self._film(db, title, disc_format=f) for title, f in zip(titles, formats)]
+        if trashed is not None:
+            item_write.trash_item(db, ids[trashed])
+            db.execute("COMMIT")
+        result = _import(admin_client, _export(admin_client), mode="update")
+        assert result["errors"] == []
+        assert tuple(self._format(db, i) for i in ids) == formats

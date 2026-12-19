@@ -59,6 +59,10 @@
     <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
         {{ _("That game platform isn't in your platform list — pick one, or add it under Settings first. Nothing was saved.") }}
     </div>
+    {% elif error == "invalid_disc_format" %}
+    <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
+        {{ _("That disc format isn't one Shelf knows — pick one from the list. Nothing was saved.") }}
+    </div>
     {% elif error == "invalid_reading_status" %}
     <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
         {{ _("That status isn't one Shelf recognises. Nothing was saved.") }}
@@ -91,7 +95,7 @@
         <a href="#edit-series" data-section-nav="series" data-media-types="book audiobook ebook comic manga" data-always-visible="{{ 'true' if item.series_name or item.series_position is not none or item.page_count is not none else 'false' }}" class="px-3 py-2 bg-shelf-card border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-text hover:border-shelf-accent/50 transition-colors">{{ _('Series') }}</a>
         <a href="#edit-identifiers" data-section-nav="identifiers" data-media-types="book audiobook ebook comic manga dvd cd video_game" data-always-visible="{{ 'true' if item.isbn or item.upc else 'false' }}" class="px-3 py-2 bg-shelf-card border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-text hover:border-shelf-accent/50 transition-colors">{{ _('Identifiers') }}</a>
         <a href="#edit-location" class="px-3 py-2 bg-shelf-card border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-text hover:border-shelf-accent/50 transition-colors">{{ _('Location') }}</a>
-        <a href="#edit-media" data-section-nav="media" data-media-types="video_game audiobook board_game" data-always-visible="{{ 'true' if item.platform or item.narrator or item.duration_mins is not none or item.asin or item.min_players is not none or item.max_players is not none or item.min_age is not none else 'false' }}" class="px-3 py-2 bg-shelf-card border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-text hover:border-shelf-accent/50 transition-colors">{{ _('Media Details') }}</a>
+        <a href="#edit-media" data-section-nav="media" data-media-types="video_game audiobook board_game dvd" data-always-visible="{{ 'true' if item.platform or item.disc_format or item.narrator or item.duration_mins is not none or item.asin or item.min_players is not none or item.max_players is not none or item.min_age is not none else 'false' }}" class="px-3 py-2 bg-shelf-card border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-text hover:border-shelf-accent/50 transition-colors">{{ _('Media Details') }}</a>
         <a href="#edit-tags" class="px-3 py-2 bg-shelf-card border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-text hover:border-shelf-accent/50 transition-colors">{{ _('Tags') }}</a>
     </nav>
 
@@ -385,7 +389,7 @@
             </div>
         </section>
 
-        <section id="edit-media" data-testid="edit-section-media" data-media-types="video_game audiobook board_game" data-always-visible="{{ 'true' if item.platform or item.narrator or item.duration_mins is not none or item.asin or item.min_players is not none or item.max_players is not none or item.min_age is not none else 'false' }}" class="bg-shelf-card rounded-xl border border-shelf-border p-6 space-y-4">
+        <section id="edit-media" data-testid="edit-section-media" data-media-types="video_game audiobook board_game dvd" data-always-visible="{{ 'true' if item.platform or item.disc_format or item.narrator or item.duration_mins is not none or item.asin or item.min_players is not none or item.max_players is not none or item.min_age is not none else 'false' }}" class="bg-shelf-card rounded-xl border border-shelf-border p-6 space-y-4">
             <div>
                 <h2 class="text-lg font-semibold">{{ _('Media Details') }}</h2>
                 <p class="text-sm text-shelf-muted mt-1">{{ _('Fields specific to the selected media type.') }}</p>
@@ -398,6 +402,17 @@
                     <option value="">{{ _('None') }}</option>
                     {% for key, label in game_platforms.items() %}
                     <option value="{{ key }}" {% if item.platform == key %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div data-media-types="dvd" data-always-visible="{{ 'true' if item.disc_format else 'false' }}">
+                <label for="disc_format" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Disc format') }}</label>
+                <select id="disc_format" name="disc_format" data-testid="disc-format-select"
+                        class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                    <option value="">{{ _('Unspecified') }}</option>
+                    {% for value, name in disc_format_options() %}
+                    <option value="{{ value }}" {% if item.disc_format == value %}selected{% endif %}>{{ name }}</option>
                     {% endfor %}
                 </select>
             </div>

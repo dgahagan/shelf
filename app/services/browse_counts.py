@@ -7,7 +7,7 @@ filters themselves are declared in `app/browse_filters.py`.
 
 from app import browse_filters, i18n
 from app.i18n import N_
-from app.services import lists
+from app.services import disc_format, lists
 from app.services.locations import SUBTREE_SQL, UNDER_CTE
 
 # Display names for `items.source` in the Browse Source filter. The dropdown is
@@ -176,11 +176,14 @@ def filter_counts(db, values: dict, total: int) -> dict:
     # Whether the board game selects render at all: decided over the whole
     # library, not the filtered rows, so a swap that narrows to books keeps
     # the select in the page (with no options) instead of leaving a stale copy.
-    has_players, has_play_time = db.execute(
+    has_players, has_play_time, has_disc_format = db.execute(
         "SELECT EXISTS(SELECT 1 FROM items_live WHERE min_players IS NOT NULL), "
         "EXISTS(SELECT 1 FROM items_live WHERE media_type = 'board_game' "
-        "AND duration_mins IS NOT NULL)"
+        "AND duration_mins IS NOT NULL), "
+        "EXISTS(SELECT 1 FROM items_live WHERE media_type = 'dvd' "
+        "AND disc_format IS NOT NULL)"
     ).fetchone()
+    disc_format_counts = _disc_format_counts(db, _count_where("disc_format"))
     player_counts = _player_counts(db, _count_where("players"))
     play_time_counts = _play_time_counts(db, _count_where("play_time"))
     active_players, players_missing = _players_state(values["players"], player_counts)
@@ -224,6 +227,9 @@ def filter_counts(db, values: dict, total: int) -> dict:
         "active_players": active_players,
         "players_missing": players_missing,
         "active_play_time": values["play_time"],
+        "has_disc_format_filter": bool(has_disc_format),
+        "disc_format_counts": disc_format_counts,
+        "active_disc_format": values["disc_format"],
     }
 
 
@@ -352,3 +358,23 @@ def _play_time_counts(db, where_params) -> dict[str, int]:
     if not row["total"]:
         return {}
     return {key: row[key] for key in browse_filters.PLAY_TIME_BUCKETS}
+
+
+def _disc_format_counts(db, where_params) -> dict[str, int]:
+    """{filter value: films it finds} for the Disc format filter.
+
+    One query, one SUM per value, each built from `disc_format.condition`, so
+    a count and the filter it stands beside cannot disagree. A combo pack
+    counts under each of its formats. Keyed `dvd`, `bluray`, `uhd`, `none`.
+    """
+    where, params = where_params
+    cases = []
+    case_params: list = []
+    for value in (*disc_format.KEYS, disc_format.NONE):
+        sql, sql_params = disc_format.condition(value)
+        cases.append(f"COALESCE(SUM(CASE WHEN {sql} THEN 1 ELSE 0 END), 0) AS {value}")
+        case_params.extend(sql_params)
+    row = db.execute(
+        f"SELECT {', '.join(cases)} FROM items_live i {where}", case_params + params
+    ).fetchone()
+    return {value: row[value] for value in (*disc_format.KEYS, disc_format.NONE)}

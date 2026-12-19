@@ -56,6 +56,7 @@ from app.routers import items_common
 from app.services import (
     covers, item_write, provider_result, restore_report, scan_outcome, title_lookup, tmdb, upcitemdb,
 )
+from app.services import disc_format as disc_formats
 from app.services import tags as tags_svc
 from app.services import upc as upc_svc
 from app.services.item_write import ItemValueError, insert_item
@@ -77,6 +78,13 @@ async def scan_film(request: Request, templates, *, upc_norm: str, upc_key: str,
     # A type with no metadata provider is filed under its cleaned title with no
     # outbound request (#44). Music forks above (#251); only a titleless miss lands here.
     no_metadata_provider = media_type not in items_common.UPC_METADATA_PROVIDERS
+
+    # The discs the retail title names, read before `film_queries` strips the
+    # tags. "Blu-ray" on a console is a feature, and the scan's type pick is one
+    # choice for every disc format, so neither is evidence.
+    disc_format = None
+    if media_type == "dvd" and not is_hardware:
+        disc_format = disc_formats.from_title((product or {}).get("title"))
 
     # Get TMDb API key
     with get_db() as db:
@@ -149,6 +157,7 @@ async def scan_film(request: Request, templates, *, upc_norm: str, upc_key: str,
                 return _choice_card(
                     request, templates, upc_norm=upc_norm, choices=choices,
                     fallback_title=queries[0], location_id=location_id, mode=mode,
+                    disc_format=disc_format,
                 )
 
     if not queries:
@@ -220,14 +229,21 @@ async def scan_film(request: Request, templates, *, upc_norm: str, upc_key: str,
         request, templates, metadata=metadata, source=source, media_type=media_type,
         upc_norm=upc_norm, upc_key=upc_key, location_id=location_id, mode=mode,
         enrich_status=enrich_status, enrich_provider=enrich_provider,
-        detect_reason=detect_reason, detect_overrode=detect_overrode,
+        detect_reason=detect_reason, detect_overrode=detect_overrode, disc_format=disc_format,
     )
 
 
 async def file_film(request: Request, templates, *, metadata: dict, source: str, media_type: str,
                     upc_norm: str, upc_key: str, location_id: int | None, mode: str,
-                    enrich_status, enrich_provider, detect_reason="", detect_overrode=False):
-    """The media-type guard, the insert, the cover and the filed card."""
+                    enrich_status, enrich_provider, detect_reason="", detect_overrode=False,
+                    disc_format: str | None = None):
+    """The media-type guard, the insert, the cover and the filed card.
+
+    `disc_format` is written by the insert alone: a duplicate, a promoted
+    wishlist film and a restored one keep the value they have.
+    """
+    if media_type != "dvd":
+        disc_format = None
     # --- Duplicate check, part 2 of 2: media_type-keyed, under the write lock.
     #
     # `G18` — this is a guard-then-write route. The barcode-alone pre-check at
@@ -255,6 +271,7 @@ async def file_film(request: Request, templates, *, metadata: dict, source: str,
                     duration_mins=metadata.get("duration_mins"),
                     location_id=location_id,
                     upc=upc_key,
+                    disc_format=disc_format,
                     source=source,
                     # Was a follow-up UPDATE in a second transaction; owned is
                     # an item-creation field, so it belongs in the insert.
@@ -304,6 +321,8 @@ async def file_film(request: Request, templates, *, metadata: dict, source: str,
             "item_id": item_id,
             "source": source, "media_type_label": i18n.gettext(MEDIA_TYPES.get(media_type, media_type)),
             "media_type": media_type,
+            # Names what this filing recorded; a restored film kept its own.
+            "disc_format_label": disc_formats.label(disc_format) if status != "restored" else "",
             # T5 renders these; T4 only has to carry them.
             "detect_reason": detect_reason, "detect_overrode": detect_overrode,
             "enrich_status": enrich_status, "enrich_provider": enrich_provider,
@@ -328,14 +347,20 @@ def parse_season_number(raw: str | None) -> int | None:
 async def pick_film(request: Request, templates, *, tmdb_id: int, title: str, description: str,
                     publish_year: str, cover_url: str, upc: str, location_id: int | None,
                     mode: str, tags: str, reading_status: str,
-                    kind: str = "movie", season_number: str = ""):
+                    kind: str = "movie", season_number: str = "", disc_format: str = ""):
     """File the film a choice card's Add button named, with the card's barcode.
 
     Shared by `POST /api/dvds/add` (a scan with a barcode) and Shelf Fill's
     own pick route, so each host's post-processing wraps the same filing
     (G103). The card posts the barcode as scanned; the key is normalised
     here. Answers no `HX-Trigger`: the card is the confirmation (G62).
+    An unknown `disc_format` is dropped, not refused: the card carried it in a
+    hidden field, so the person choosing a film never saw it.
     """
+    try:
+        recorded_format = disc_formats.parse(disc_format)
+    except ValueError:
+        recorded_format = None
     mode = "wishlist" if mode == "wishlist" else "add"
     upc_raw = (upc or "").strip() or None
     if upc_raw and upc_svc.detect_barcode_type(upc_raw) != "upc":
@@ -376,7 +401,8 @@ async def pick_film(request: Request, templates, *, tmdb_id: int, title: str, de
                 request, templates, metadata=metadata,
                 source="tmdb" if tmdb_id > 0 else "upc", media_type="dvd",
                 upc_norm=upc_raw or "", upc_key=upc_svc.normalize_upc(upc_raw or ""),
-                location_id=location_id, mode=mode, enrich_status=None, enrich_provider=None)
+                location_id=location_id, mode=mode, enrich_status=None, enrich_provider=None,
+                disc_format=recorded_format)
     except item_write.InvalidReadingStatus as e:
         return error(str(e))
 
@@ -425,14 +451,16 @@ def _merge_rows(first: list[dict], second: list[dict]) -> list[dict]:
 def _choice_card(request: Request, templates, *, upc_norm: str, choices: list[dict],
                  fallback_title: str, location_id: int | None, mode: str,
                  pick_action: str = "/api/dvds/add", fill_session_id: int | None = None,
-                 fill_entry: int | str = "", fill_snapshot: dict | None = None):
+                 fill_entry: int | str = "", fill_snapshot: dict | None = None,
+                 disc_format: str | None = None):
     """The films a doubtful scan could be: one Add button each, carrying the barcode.
 
     Not logged: nothing was filed yet, and the pick logs itself. The last
     button files `fallback_title` (the ladder's `queries[0]`) with no TMDb
     id. `pick_action` is where the rows post, so Shelf Fill can send the pick
     back through its own route (decision 11). The context is the card's whole
-    state, so Shelf Fill can re-render from it. The `fill_*` keywords are
+    state, so Shelf Fill can re-render from it. `disc_format` is what the retail
+    title said: the pick has only the cleaned title. The `fill_*` keywords are
     Shelf Fill's session (T9): Decide later, and the entry a pick resolves.
     """
     return templates.TemplateResponse(
@@ -440,5 +468,6 @@ def _choice_card(request: Request, templates, *, upc_norm: str, choices: list[di
         {"from_scan": True, "status": "film_choice", "upc": upc_norm, "results": choices,
          "fallback_title": fallback_title, "location_id": location_id or "", "mode": mode,
          "pick_action": pick_action, "fill_session_id": fill_session_id,
-         "fill_entry": fill_entry, "fill_snapshot": fill_snapshot},
+         "fill_entry": fill_entry, "fill_snapshot": fill_snapshot,
+         "disc_format": disc_format},
     )

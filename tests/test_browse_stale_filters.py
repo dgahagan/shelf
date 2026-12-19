@@ -204,3 +204,12 @@ def test_the_scriptless_form_keeps_the_multiple_select_for_a_current_type(admin_
     form = _scriptless_form(r.text)
     assert 'name="media_types_filter"' in form
     assert "nojs-single-type" not in form
+
+
+@pytest.mark.parametrize("path", ["/browse", "/api/search"])
+def test_an_unknown_disc_format_keeps_its_control(admin_client, one_book, path):
+    r = admin_client.get(path, params={"disc_format": "laserdisc"})
+    assert r.status_code == 200
+    assert ' id="disc-format-control"' in r.text
+    ((value, text, _),) = _selected(r.text, "disc_format")
+    assert (value, text) == ("laserdisc", "laserdisc (0)")

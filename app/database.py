@@ -1110,6 +1110,10 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
      "CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_abs_finish "
      "ON user_reads(user_id, abs_finish_id) "
      "WHERE abs_finish_id IS NOT NULL"),
+    # Which discs a film comes on, as app/services/disc_format.py spells it.
+    # Migration-only, like 56 and 58: the column is NOT in SCHEMA. NULL means
+    # unspecified, so no existing row needs a value.
+    (132, "Add items disc format", "ALTER TABLE items ADD COLUMN disc_format TEXT"),
 )
 
 MIGRATION_TABLES = """

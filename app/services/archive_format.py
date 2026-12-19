@@ -79,6 +79,8 @@ _ITEM_COLUMNS = (
     "original_title",
     # Migration 64; absent in older archives, so NULL on import.
     "series_label",
+    # Migration 132; absent in older archives, so NULL on import.
+    "disc_format",
     "created_at", "updated_at",
 ) + household.PERSONAL_ITEM_COLUMNS
 

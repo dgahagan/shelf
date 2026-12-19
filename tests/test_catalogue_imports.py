@@ -126,6 +126,7 @@ class TestConsumedColumnsPins:
             "series", "owned", "wishlisted", "deleted", "tags",
             "series_position", "series_number", "series_#", "series_index",
             "manual_value", "estimated_value", "language", "platform", "location",
+            "disc_format",
         })
         row = {
             "title": "Dune",
@@ -408,6 +409,12 @@ class TestLibraryThingMedia:
     ])
     def test_media_mapping(self, media, expected):
         assert normalize_librarything(_lt_row(media=media))["media_type"] == expected
+
+    def test_a_blu_ray_cell_files_a_film_with_no_disc_format(self, admin_client, db):
+        """Only a barcode's title sets a format by itself; `media` does not."""
+        _post_csv(admin_client, _lt_content([_lt_route_row(media="Blu-ray")], "\t"))
+        row = db.execute("SELECT media_type, disc_format FROM items").fetchone()
+        assert (row["media_type"], row["disc_format"]) == ("dvd", None)
 
 
 class TestLibraryThingCopy:

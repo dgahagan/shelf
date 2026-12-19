@@ -92,6 +92,9 @@
                     {% if item.platform %}
                     <div><span class="text-shelf-muted">{{ _('Platform:') }}</span> {{ game_platforms.get(item.platform, item.platform) }}</div>
                     {% endif %}
+                    {% if item.media_type == 'dvd' and item.disc_format %}
+                    <div data-testid="disc-format"><span class="text-shelf-muted">{{ _('Disc format:') }}</span> {{ format_disc_set(item.disc_format) }}</div>
+                    {% endif %}
                     {% if item.publisher %}
                     <div class="wrap-anywhere"><span class="text-shelf-muted">{{ _('Publisher:') }}</span> {{ item.publisher }}</div>
                     {% endif %}

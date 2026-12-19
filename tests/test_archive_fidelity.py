@@ -18,6 +18,9 @@ T5 pins visibility: export writes it on every item; a private record is
 created private; an unknown value refuses its record before any write; the
 update path may tighten visibility and never widens it; a restore keeps the
 row's own.
+
+The disc format round trips, and an update writes one only on the edition the
+record names: a title match may be the film's other edition.
 """
 import json
 import shutil
@@ -30,7 +33,9 @@ from app.services import archive_apply
 from app.services import archive_format
 from app.services import archive_plan
 from app.services import archive as archive_svc
+from app.services import disc_format
 from app.services import item_copies
+from app.services import item_write
 from app.services import locations as locations_svc
 from app.services.item_write import insert_item
 from app.services.archive import (
@@ -1434,3 +1439,167 @@ def test_a_record_whose_ref_disagrees_with_its_position_is_drift(db, tmp_path):
         report = apply_plan(db, reader, plan)
     assert report["drifted"] == 1 and report["imported"] == 0, report
     assert report["errors"] == []
+
+
+# -- disc format --------------------------------------------------------------
+
+
+UPC_A, UPC_B = "0012345678905", "0036000291452"
+
+
+class TestDiscFormat:
+    def _film(self, db, **fields):
+        item = insert_item(db, {"title": "Film", "authors": "Dir",
+                                "media_type": "dvd", "source": "test", **fields})
+        db.execute("COMMIT")
+        return item
+
+    @staticmethod
+    def _formats(db, *ids):
+        return [db.execute("SELECT disc_format FROM items WHERE id = ?", (i,)
+                           ).fetchone()[0] for i in ids]
+
+    def _update(self, db, tmp_path, *records):
+        path = _library(tmp_path, items=[
+            {"id": n, "title": "Film", "authors": "Dir", "media_type": "dvd", **r}
+            for n, r in enumerate(records, 1)])
+        with read_archive(path) as reader:
+            return merge_archive(db, reader, mode="update")
+
+    def test_it_round_trips_into_an_empty_library(self, db, tmp_path, monkeypatch):
+        self._film(db, disc_format="bluray,uhd")
+        db.execute("BEGIN")
+        source = _export(db, tmp_path)
+        with _fresh_destination(tmp_path, monkeypatch) as dest:
+            with read_archive(source) as reader:
+                report = merge_archive(dest, reader)
+            assert report["errors"] == []
+            assert dest.execute("SELECT disc_format FROM items").fetchone()[0] == "bluray,uhd"
+
+    @pytest.mark.parametrize("formats", [
+        ["dvd", "bluray"], ["bluray", "dvd"], [None, "bluray"], ["bluray", None]])
+    # Not a trashed film with a barcode: its own record is refused.
+    @pytest.mark.parametrize("upcs,trash_second", [
+        ((None, None), False), ((None, None), True), ((UPC_A, None), False),
+        ((UPC_A, None), True), ((None, UPC_B), False)],
+        ids=["no-upc", "no-upc-trash", "first-upc", "first-upc-trash", "second-upc"])
+    def test_two_editions_matched_by_title_keep_their_own(
+            self, db, tmp_path, upcs, formats, trash_second):
+        ids = [self._film(db, upc=u, disc_format=f) for u, f in zip(upcs, formats)]
+        if trash_second:
+            item_write.trash_item(db, ids[1])
+            db.execute("COMMIT")
+        db.execute("BEGIN")
+        with read_archive(_export(db, tmp_path)) as reader:
+            report = merge_archive(db, reader, mode="update")
+        assert report["errors"] == [] and report["updated"] == 2, report
+        assert self._formats(db, *ids) == formats
+
+    @pytest.mark.parametrize("stored,record,after", [
+        ({"upc": UPC_A}, {"upc": UPC_B}, None),
+        ({"upc": UPC_A, "disc_format": "dvd"}, {"upc": UPC_B}, "dvd"),
+        ({"upc": UPC_A, "disc_format": "dvd"}, {"upc": UPC_A}, "bluray"),
+        ({"disc_format": "dvd"}, {}, "dvd"),
+        ({"upc": UPC_A, "disc_format": "dvd"}, {}, "dvd"),
+        ({}, {}, "bluray"),
+        ({"upc": UPC_A}, {}, "bluray"),
+    ], ids=["other-upc-empty", "other-upc", "same-upc", "title", "title-one-upc",
+            "title-fills", "title-one-upc-fills"])
+    def test_an_update_writes_it_only_on_the_same_edition(
+            self, db, tmp_path, stored, record, after):
+        item = self._film(db, **stored)
+        report = self._update(db, tmp_path, {**record, "disc_format": "bluray"})
+        assert report["updated"] == 1 and report["errors"] == [], report
+        assert self._formats(db, item) == [after]
+
+    @pytest.mark.parametrize("new", [{"disc_format": "bluray"}, {}],
+                             ids=["format", "no-format-key"])
+    def test_a_repeated_update_never_crosses_to_the_other_edition(self, db, tmp_path, new):
+        """The first pass must not write the barcode the second would match on."""
+        self._film(db, upc=UPC_A, disc_format="dvd")
+        for archive in ({"upc": UPC_B, **new}, {"upc": UPC_B, "disc_format": "bluray"}):
+            report = self._update(db, tmp_path, {**archive, "publisher": "Studio"})
+            assert report["updated"] == 1 and report["errors"] == [], report
+            assert [tuple(r) for r in db.execute(
+                "SELECT upc, disc_format, publisher FROM items")] == [(UPC_A, "dvd", "Studio")]
+
+    def test_a_repeated_update_leaves_a_film_with_no_barcode_alone(self, db, tmp_path):
+        self._film(db, disc_format="dvd")
+        for _ in range(2):
+            self._update(db, tmp_path, {"upc": UPC_B, "disc_format": "bluray"})
+            assert [tuple(r) for r in db.execute("SELECT upc, disc_format FROM items")] == [
+                (None, "dvd")]
+
+    def test_a_film_of_the_same_format_takes_the_records_barcode(self, db, tmp_path):
+        self._film(db, disc_format="dvd")
+        self._update(db, tmp_path, {"upc": UPC_B, "disc_format": "DVD"})
+        assert [tuple(r) for r in db.execute("SELECT upc, disc_format FROM items")] == [
+            (UPC_B, "dvd")]
+
+    def test_a_film_with_no_barcode_takes_the_records(self, db, tmp_path):
+        self._film(db)
+        self._update(db, tmp_path, {"upc": UPC_B, "disc_format": "bluray"})
+        assert [tuple(r) for r in db.execute("SELECT upc, disc_format FROM items")] == [
+            (UPC_B, "bluray")]
+
+    def test_another_media_type_still_takes_the_records_barcode(self, db, tmp_path):
+        self._film(db, media_type="cd", upc=UPC_A)
+        self._update(db, tmp_path, {"media_type": "cd", "upc": UPC_B})
+        assert db.execute("SELECT upc FROM items").fetchone()[0] == UPC_B
+
+    def test_a_film_by_another_director_is_no_second_edition(self, db, tmp_path):
+        item = self._film(db)
+        self._film(db, authors="Someone Else")
+        self._update(db, tmp_path, {"title": "FILM", "disc_format": "bluray"})
+        assert self._formats(db, item) == ["bluray"]
+
+    def test_an_archive_without_the_key_sets_and_clears_nothing(self, db, tmp_path):
+        item = self._film(db, upc=UPC_A, disc_format="dvd")
+        report = self._update(db, tmp_path, {"upc": UPC_A},
+                              {"title": "New Film"})
+        assert report["updated"] == 1 and report["imported"] == 1, report
+        assert report["errors"] == []
+        new = db.execute("SELECT id FROM items WHERE title = 'New Film'").fetchone()["id"]
+        assert self._formats(db, item, new) == ["dvd", None]
+
+    def test_a_bad_value_fails_its_own_record_only(self, db, tmp_path):
+        """A create, and an update on a row that would not have taken even a
+        good value: both are reported and write nothing."""
+        item = self._film(db, disc_format="dvd")
+        path = _library(tmp_path, items=[
+            {"id": 1, "title": "Bad", "media_type": "dvd", "disc_format": "vhs"},
+            {"id": 2, "title": "Film", "authors": "Dir", "media_type": "dvd",
+             "disc_format": "vhs", "publisher": "Studio"},
+            {"id": 3, "title": "Good", "media_type": "dvd", "disc_format": "uhd"}])
+        with read_archive(path) as reader:
+            report = merge_archive(db, reader, mode="update")
+        assert len(report["errors"]) == 2 and report["imported"] == 1, report
+        assert [tuple(r) for r in db.execute(
+            "SELECT title, disc_format, publisher FROM items ORDER BY id")] == [
+                ("Film", "dvd", None), ("Good", "uhd", None)]
+        assert self._formats(db, item) == ["dvd"]
+
+
+_BOTH, _FORMAT = {"upc", "disc_format"}, {"disc_format"}
+
+
+@pytest.mark.parametrize("row,record,same_title,expected", [
+    (("", "", "dvd"), {"isbn": "", "upc": ""}, 1, _FORMAT),
+    ((None, "  ", "dvd"), {"isbn": None, "upc": "  "}, 1, _FORMAT),
+    (("", "", None), {"isbn": "", "upc": ""}, 1, set()),
+    (("", "", None), {"isbn": "", "upc": ""}, 2, _FORMAT),
+    ((None, UPC_A, None), {"upc": ""}, 1, set()),
+    ((None, UPC_A, None), {"upc": ""}, 2, _FORMAT),
+    ((None, None, None), {"upc": UPC_B}, 1, set()),
+    ((None, None, None), {"upc": UPC_B}, 2, _FORMAT),
+    (("9780441013593", UPC_A, "dvd"), {"isbn": "9780441013593", "upc": UPC_B}, 2, set()),
+    ((None, UPC_A, "dvd"), {"upc": UPC_A}, 2, set()),
+    # One barcode, in its 12-digit and its stored 13-digit form.
+    ((None, UPC_A, "dvd"), {"upc": UPC_A[1:]}, 2, set()),
+    ((None, UPC_A, None), {"upc": UPC_B}, 1, _BOTH),
+    ((None, UPC_A, None), {"upc": UPC_B, "media_type": "cd"}, 1, _FORMAT),
+])
+def test_what_a_record_may_not_write_on_the_film_it_matched(row, record, same_title, expected):
+    stored = dict(zip(("isbn", "upc", "disc_format"), row))
+    record = {"media_type": "dvd", **record}
+    assert disc_format.withheld(stored, record, same_title) == expected

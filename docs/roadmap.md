@@ -106,11 +106,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.140.0](https://github.com/dgahagan/shelf/releases/tag/v0.140.0) | **Import the books you finished in Audiobookshelf.** Save your own Audiobookshelf key on the Account page, look through what Shelf found, and choose which finished books go into your reading history. Nothing runs by itself, and Shelf changes nothing in Audiobookshelf. |
 | [0.139.1](https://github.com/dgahagan/shelf/releases/tag/v0.139.1) | **Six fixes for filing, sign-in, Browse and Scan.** One Shelf Fill decision files one item. A first copy with no location no longer leaves the item at its old shelf. An expired session sends you to the sign-in page, and a barcode no database knows keeps the type you picked. |
 | [0.139.0](https://github.com/dgahagan/shelf/releases/tag/v0.139.0) | **Shelf Fill sessions.** A cataloging run can be a session you finish, reopen and rename. A scan whose answer needs thought can be put aside with **Decide later** and settled at the end, and each copy lands on the shelf next to the one scanned before it. |
 | [0.138.0](https://github.com/dgahagan/shelf/releases/tag/v0.138.0) | **Show the formats you own.** An item page lists every edition you have linked, with where it stands, whether you own it, and a link to open it in Audiobookshelf, Komga or RomM. Film adaptations get their own list. **Open in Komga** and **Open in RomM** are back. |
 | [0.137.0](https://github.com/dgahagan/shelf/releases/tag/v0.137.0) | **A page and a QR label for every location.** The page shows what is on a shelf or in a box and where to go from there. Print a label, and scanning it with a phone opens that page. The interface also speaks French, translated by @larsvilhuber. |
-| [0.136.0](https://github.com/dgahagan/shelf/releases/tag/v0.136.0) | **Include sublocations when you browse a location.** One checkbox makes a room show what is on its shelves and in its boxes too. Browse also says how many copies are at a place when that differs from the number of items. |
 ---
 
 ## Suggesting something

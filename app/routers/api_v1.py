@@ -30,7 +30,7 @@ from app.currency import get_currency
 from app.database import get_db
 from app.features import feature_enabled, require_feature
 from app.routers.checkouts import count_overdue, get_open_loans
-from app.services import browse_query, collection_value, covers, item_copies, release_radar, series_list
+from app.services import browse_query, collection_value, covers, disc_format, item_copies, release_radar, series_list
 from app.services import tags as tags_svc
 from app.services.home_dashboard import dashboard_summary
 
@@ -444,6 +444,8 @@ class ItemDetail(Item):
     min_age: int | None
     date_started: str | None
     date_finished: str | None
+    # Keys in stored order; empty unless the item is a film with a format.
+    disc_formats: list[str]
     copies: list[Copy]
 
 
@@ -486,6 +488,8 @@ async def get_item(
         **_item_fields(row, tags, valuation_on, currency),
         **{name: (_int(row[name]) if name in _INT_DETAIL_FIELDS else _text(row[name]))
            for name in _DETAIL_FIELDS},
+        disc_formats=(disc_format.keys(row["disc_format"])
+                      if row["media_type"] == "dvd" else []),
         copies=[
             Copy(
                 id=c["id"],

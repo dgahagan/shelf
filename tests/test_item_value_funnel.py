@@ -17,7 +17,9 @@ before the request (G48); `_lookup_metadata`/`_save_item` are patched on
 import io
 from unittest.mock import AsyncMock, patch
 
+import pytest
 
+from app.services import item_write
 from tests.conftest import _insert_item
 from tests.test_items import _rendered_form
 
@@ -152,3 +154,56 @@ class TestIsbn10CanonicalPairStored:
             "SELECT isbn, isbn10 FROM items WHERE id = ?", (item_id,)
         ).fetchone()
         assert (row["isbn"], row["isbn10"]) == (CANONICAL13, ISBN10)
+
+
+class TestDiscFormatIsStoredInOneForm:
+    """Every writer goes through the funnel, so `items.disc_format` holds the
+    canonical set or NULL, whatever spelling arrived."""
+
+    @pytest.fixture
+    def film(self, db):
+        item_id = item_write.insert_item(
+            db, title="Film", media_type="dvd", disc_format="dvd")
+        db.commit()
+        return item_id
+
+    def _stored(self, db, item_id):
+        return tuple(db.execute(
+            "SELECT title, disc_format FROM items WHERE id = ?", (item_id,)).fetchone())
+
+    @pytest.mark.parametrize("sent, stored", [
+        ("4K UHD + Blu-ray", "bluray,uhd"), ("Blu Ray/dvd", "dvd,bluray"),
+        ("", None), ("  ", None), (None, None),
+    ])
+    def test_insert_and_both_updates(self, db, film, sent, stored):
+        new = item_write.insert_item(
+            db, title="New Film", media_type="dvd", disc_format=sent)
+        assert self._stored(db, new) == ("New Film", stored)
+        item_write.update_item_fields(db, film, {"disc_format": sent})
+        assert self._stored(db, film) == ("Film", stored)
+        item_write.update_item_fields(db, film, {"disc_format": "dvd"})
+        item_write.update_items_fields(db, [film], {"disc_format": sent})
+        assert self._stored(db, film) == ("Film", stored)
+
+    @pytest.mark.parametrize("bad", ["VHS", "dvd,vhs", ",", 3, ["dvd"]])
+    def test_a_bad_value_writes_nothing(self, db, film, bad):
+        writes = (
+            lambda: item_write.insert_item(
+                db, title="New Film", media_type="dvd", disc_format=bad),
+            lambda: item_write.update_item_fields(
+                db, film, {"title": "Changed", "disc_format": bad}),
+            lambda: item_write.update_items_fields(
+                db, [film], {"title": "Changed", "disc_format": bad}),
+        )
+        for write in writes:
+            with pytest.raises(item_write.InvalidDiscFormat) as exc:
+                write()
+            assert isinstance(exc.value, item_write.ItemValueError)
+            assert (exc.value.code, exc.value.field) == ("invalid_disc_format", "disc_format")
+            assert exc.value.value == bad
+        assert self._stored(db, film) == ("Film", "dvd")
+        assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
+
+    def test_an_absent_field_is_left_alone(self, db, film):
+        item_write.update_item_fields(db, film, {"notes": "x"})
+        assert self._stored(db, film) == ("Film", "dvd")

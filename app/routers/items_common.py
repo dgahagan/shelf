@@ -34,7 +34,7 @@ from app.services import authors as authors_svc
 from app.services import cross_library, scan_outcome, title_lookup, title_match, upcitemdb
 from app.services import upc as upc_svc
 from app.services import isbn as isbn_svc
-from app.services.item_write import ItemValueError, insert_item, update_item_fields
+from app.services.item_write import ItemValueError, insert_item, update_item_fields, update_items_fields
 from app.services import item_write  # promote_wishlisted (scan) — call through the module (patchable)
 from app.services import fill_sessions, lists, restore_report
 
@@ -780,3 +780,34 @@ def _manual_form_locations():
     with get_db() as db:
         return db.execute("SELECT id, name FROM locations_live ORDER BY sort_order, name").fetchall()
 
+
+def bulk_set_disc_format(item_ids: list[int], fields: dict) -> dict:
+    """Set (or clear) the disc format on the films in a selection.
+
+    Only `dvd` items are written; the rest of the selection is left alone and
+    `updated` counts the films. It takes no other field, so "which rows did
+    this touch" has one answer.
+    """
+    if len(fields) != 1:
+        return {"ok": False, "message": i18n.gettext("Set the disc format on its own, not with another field.")}
+    value = fields["disc_format"]
+    if value in ("", None, "__clear__"):
+        value = None
+    marks = ",".join("?" for _ in item_ids)
+    with get_db() as db:
+        # The film list is read under the write lock, so a row trashed or
+        # retyped while we waited is not written (G18).
+        db.execute("BEGIN IMMEDIATE")
+        films = [
+            r["id"] for r in db.execute(
+                f"SELECT id FROM items_live WHERE media_type = 'dvd' AND id IN ({marks})", item_ids
+            ).fetchall()
+        ]
+        if not films:
+            return {"ok": False, "message": i18n.gettext(
+                "None of the selected items is a DVD or Blu-ray, so no disc format was set.")}
+        try:
+            updated = update_items_fields(db, films, {"disc_format": value})
+        except ItemValueError as e:
+            return {"ok": False, "message": str(e)}
+    return {"ok": True, "updated": updated}

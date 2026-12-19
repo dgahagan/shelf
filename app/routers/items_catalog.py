@@ -464,12 +464,14 @@ async def add_dvd_from_search(
     reading_status: str = Form(""),
     kind: str = Form("movie"),
     season_number: str = Form(""),
+    disc_format: str = Form(""),
     _=Depends(require_role("editor")),
 ):
     """Add a DVD/Blu-ray to the collection from a TMDb search result.
 
     With a barcode (a scan's choice card) the pick files through
     `items_film_scan.pick_film`: deduped on the barcode, no toast (G62).
+    `disc_format` comes from the barcode's title, so a title search ignores it.
     """
     templates = request.app.state.templates
 
@@ -478,7 +480,7 @@ async def add_dvd_from_search(
             request, templates, tmdb_id=tmdb_id, title=title, description=description,
             publish_year=publish_year, cover_url=cover_url, upc=upc, location_id=location_id,
             mode=mode, tags=tags, reading_status=reading_status,
-            kind=kind, season_number=season_number)
+            kind=kind, season_number=season_number, disc_format=disc_format)
 
     kind = items_film_scan.normalise_kind(kind)
     season = None

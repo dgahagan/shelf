@@ -44,7 +44,8 @@ def library(viewer_user, db):
                           reading_status="read", language="eng", rating=8,
                           created_at="2026-01-01 10:00:00", state_user=viewer_user["id"])
     dvd = _insert_item(db, "DVD One", isbn="9780000020017", media_type="dvd",
-                       location_id=loc_b, source="other", created_at="2026-01-02 10:00:00")
+                       location_id=loc_b, source="other", disc_format="bluray,uhd",
+                       created_at="2026-01-02 10:00:00")
     wish = _insert_item(db, "Wishlist Book", isbn="9780000030016", owned=0, wishlisted=True,
                         created_at="2026-01-03 10:00:00")
     neither = _insert_item(db, "Neither Book", isbn="9780000060013", owned=0,
@@ -87,6 +88,7 @@ def _samples(lib) -> dict[str, str]:
         "language": "deu",
         "players": "3",
         "play_time": "medium",
+        "disc_format": "uhd",
     }
 
 
@@ -355,6 +357,18 @@ def test_detail_carries_copies_tags_and_extended_fields(client, token, db, libra
     assert resp.headers["cache-control"] == "no-store"
     for internal in ("notes", "provenance", "acquisition_price", "copy_barcode"):
         assert all(internal not in c for c in body["copies"])
+
+
+def test_detail_gives_the_disc_formats_of_a_film_only(client, token, db):
+    combo = _insert_item(db, title="Combo", isbn=None, media_type="dvd", disc_format="bluray,uhd")
+    plain = _insert_item(db, title="Plain", isbn=None, media_type="dvd")
+    # A dormant value: the type changed after the format was set.
+    album = _insert_item(db, title="Album", isbn=None, media_type="cd")
+    db.execute("UPDATE items SET disc_format = 'dvd' WHERE id = ?", (album,))
+    db.commit()
+    got = {i: client.get(f"{ITEMS}/{i}", headers=token).json()["disc_formats"]
+           for i in (combo, plain, album)}
+    assert got == {combo: ["bluray", "uhd"], plain: [], album: []}
 
 
 def test_detail_404s_for_unknown_and_trashed(client, token, db, library):

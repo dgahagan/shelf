@@ -132,7 +132,7 @@ def _card(kind):
             return items_film_scan._choice_card(
                 request, templates, upc_norm=raw, fallback_title="Heat",
                 choices=[{"tmdb_id": 9, "title": "Heat", "kind": "movie"}],
-                location_id=loc, mode="add")
+                location_id=loc, mode="add", disc_format="bluray")
         return items_board_games._choice_card(
             request, templates, upc_raw=raw, location_id=loc, mode="add",
             candidates=[{"bgg_id": 2, "title": "Cascadia"}])
@@ -306,6 +306,15 @@ class TestThePickerRidesTheCard:
         for fields in filing:
             assert (fields.get("fill_media_type"), fields.get("fill_platform")) == (
                 "video_game", "PC")
+
+    @pytest.mark.parametrize("in_session", (True, False))
+    def test_every_film_form_carries_the_disc_format(
+            self, editor_client, shelf, session, monkeypatch, in_session):
+        resp = _scan(editor_client, shelf, _headers(session, 1) if in_session else None,
+                     kind="film_choice", monkeypatch=monkeypatch)
+        forms = [_fields(f) for f in _Controls(resp.text).forms if f["action"]]
+        assert len(forms) == 2
+        assert [f["disc_format"] for f in forms] == ["bluray", "bluray"]
 
     def test_without_a_session_no_picker_rides(self, editor_client, shelf, monkeypatch):
         resp = _scan(editor_client, shelf, kind="music_choice", monkeypatch=monkeypatch)

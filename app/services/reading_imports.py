@@ -34,6 +34,10 @@ Each normalizer returns the shelf-native shape consumed by the CSV import:
                                       # Goodreads/StoryGraph emit None, since
                                       # neither tracker has a Trash concept.
         "upc": str | None,            # Libib only — normalized EAN-13 storage form
+        "disc_format": str | None,    # generic only — a canonical set
+                                       # (disc_format.parse); None when absent,
+                                       # blank or unreadable (the last is
+                                       # reported in "dropped")
         "copy": dict | None,          # LibraryThing only — acquisition fields for
                                        # the new item's primary copy (see add_copy)
         "dropped": list[tuple[str, str]],  # Goodreads, generic, LibraryThing and
@@ -58,6 +62,7 @@ import unicodedata
 from app import config
 from app.row_ids import fits_sqlite_int
 from app.services import bib_normalize
+from app.services import disc_format
 from app.services import isbn as isbn_svc
 from app.services import rating as rating_svc
 from app.services import series_number
@@ -377,6 +382,19 @@ def _generic_language(row: dict) -> str | None:
     )
 
 
+def _generic_disc_format(drops: list, row: dict) -> str | None:
+    """The `disc_format` cell in its stored form, or None for no opinion.
+
+    A cell with any part Shelf does not know is dropped whole and reported,
+    never half-read: the film's other fields are still worth importing.
+    """
+    try:
+        return disc_format.parse(row.get("disc_format"))
+    except ValueError:
+        drops.append(("disc_format", "invalid_disc_format"))
+        return None
+
+
 def normalize_generic(row: dict) -> dict:
     """Shelf's own CSV format — mirrors the pre-existing import behavior."""
     raw_media = (row.get("media_type") or "book").strip()
@@ -413,7 +431,7 @@ def normalize_generic(row: dict) -> dict:
         "page_count": _whole_number(dropped, pages_col, pages_text),
         "series_name": (row.get("series_name") or row.get("series") or "").strip() or None,
         # Round-trip columns (#145). An empty cell and an absent column are the
-        # SAME answer for these six: None, "no opinion" (the tags rule, not
+        # SAME answer for these: None, "no opinion" (the tags rule, not
         # G87's state-flag rule). A file written before these columns existed
         # therefore imports exactly as it always did (G101's old-file rule).
         "series_position": series_position,
@@ -422,6 +440,7 @@ def normalize_generic(row: dict) -> dict:
         "estimated_value": estimated_value,
         "language": language,
         "platform": (row.get("platform") or "").strip() or None,
+        "disc_format": _generic_disc_format(dropped, row),
         "location": (row.get("location") or "").strip() or None,
         "reading_status": None,
         "date_finished": None,
@@ -925,6 +944,7 @@ CONSUMED_COLUMNS: dict[str, frozenset[str]] = {
         "series", "owned", "wishlisted", "deleted", "tags",
         "series_position", "series_number", "series_#", "series_index",
         "manual_value", "estimated_value", "language", "platform", "location",
+        "disc_format",
     }),
     GOODREADS: frozenset({
         "title", "author", "additional_authors", "exclusive_shelf", "isbn13",

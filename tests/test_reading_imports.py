@@ -1205,3 +1205,19 @@ class TestFullDateYear:
         n = normalize_generic({"title": "T", "publish_year": "2013-07"})
         assert n["publish_year"] is None
         assert n["dropped"] == [("publish_year", "invalid_number")]
+
+
+class TestDiscFormatCell:
+    @pytest.mark.parametrize("cell,stored,dropped", [
+        ("4K Ultra HD; blu-ray", "bluray,uhd", []),
+        (" ", None, []), (None, None, []),
+        ("dvd, vhs", None, [("disc_format", "invalid_disc_format")]),
+        (",", None, [("disc_format", "invalid_disc_format")]),
+    ])
+    def test_generic_normalizer_reads_it_whole_or_not_at_all(self, cell, stored, dropped):
+        n = normalize_generic({"title": "T", "disc_format": cell})
+        assert (n["disc_format"], n["dropped"]) == (stored, dropped)
+
+    def test_an_absent_column_is_no_opinion(self):
+        n = normalize_generic({"title": "T"})
+        assert (n["disc_format"], n["dropped"]) == (None, [])

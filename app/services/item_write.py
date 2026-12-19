@@ -18,8 +18,8 @@ raises instead of being ignored.
 values are the second. `validate_item_fields()` enforces, once, every value
 rule an item row carries — the ISBN check digit and the canonical 13/10 pair,
 `media_type` membership, location existence, game-platform membership, the
-reading-status domain, the `owned` flag — and raises a typed `ItemValueError`
-subclass when one fails. `insert_item()` runs it before building the
+disc format, the reading-status domain, the `owned` flag — and raises a typed
+`ItemValueError` subclass when one fails. `insert_item()` runs it before building the
 statement, and so do the two update funnels:
 
 - `update_item_fields(db, item_id, fields)` — one row, always stamps
@@ -109,6 +109,7 @@ from app.config import (
 from app.database import get_game_platforms
 from app.services import author_index
 from app.services import borrow_requests
+from app.services import disc_format
 from app.services import fill_sessions
 from app.services import isbn as isbn_svc
 from app.services import item_copies
@@ -145,6 +146,11 @@ class UnknownMediaType(ItemValueError):
 class UnknownPlatform(ItemValueError):
     code = "unknown_platform"
     field = "platform"
+
+
+class InvalidDiscFormat(ItemValueError):
+    code = "invalid_disc_format"
+    field = "disc_format"
 
 
 class InvalidReadingStatus(ItemValueError):
@@ -255,7 +261,7 @@ def validate_item_fields(db, fields: Mapping[str, Any]) -> dict[str, Any]:
 
     Raises the matching `ItemValueError` subclass: `InvalidIsbn`,
     `UnknownMediaType`, `UnknownLocationError`, `UnknownPlatform`,
-    `InvalidReadingStatus`, `InvalidRating`, `InvalidOwned`,
+    `InvalidDiscFormat`, `InvalidReadingStatus`, `InvalidRating`, `InvalidOwned`,
     `InvalidVisibility`.
     """
     out: dict[str, Any] = dict(fields)
@@ -314,6 +320,15 @@ def validate_item_fields(db, fields: Mapping[str, Any]) -> dict[str, Any]:
         if plat is not None and plat not in get_game_platforms(db):
             raise UnknownPlatform(i18n.gettext("Unknown game platform: %(value)r") % {"value": plat}, value=plat)
         out["platform"] = plat
+
+    if "disc_format" in out:
+        # Checked whatever the media type: the value stays on an item whose
+        # type changes, so changing the type back finds it again.
+        raw = out["disc_format"]
+        try:
+            out["disc_format"] = disc_format.parse(raw)
+        except ValueError:
+            raise InvalidDiscFormat(f"Unknown disc format: {raw!r}", value=raw) from None
 
     if "reading_status" in out:
         status = out["reading_status"]
@@ -743,8 +758,9 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
 
     Raises `ItemValueError` (a `ValueError`) — `InvalidIsbn`,
     `UnknownMediaType`, `UnknownLocationError`, `UnknownPlatform`,
-    `InvalidReadingStatus`, `InvalidRating`, `InvalidOwned` — when a value fails its
-    invariant; see `validate_item_fields`. `sqlite3.IntegrityError` still
+    `InvalidDiscFormat`, `InvalidReadingStatus`, `InvalidRating`,
+    `InvalidOwned` — when a value fails its invariant; see
+    `validate_item_fields`. `sqlite3.IntegrityError` still
     reaches the caller — which now means a **lost race**, exactly as the
     handlers' comments say, rather than an ordinary duplicate: a live twin is
     still caught by the callers' own guards, and a trashed twin is resolved

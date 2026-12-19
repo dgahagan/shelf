@@ -1,0 +1,23 @@
+{# Disc format (films). The wrapper is always rendered, so a swap that finds no
+   select can still put one in: an out-of-band swap only replaces an element
+   the page already has. #}
+<span id="disc-format-control"{% if disc_format_oob %} hx-swap-oob="true"{% endif %} class="contents">
+{% if has_disc_format_filter or active_disc_format %}
+    <select id="disc-format-filter" name="disc_format" data-testid="disc-format-filter" aria-label="{{ _('Disc format') }}"
+            hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"
+            hx-include="{{ filter_includes('disc_format') }}"
+            class="min-w-0 max-w-full bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+        <option value="" {{ 'selected' if not active_disc_format else '' }}>{{ _('Any disc format') }}</option>
+        {% for key in ('dvd', 'bluray', 'uhd', 'none') %}
+        {% set count = disc_format_counts.get(key, 0) %}
+        {% if count or active_disc_format == key %}
+        <option value="{{ key }}" {{ 'selected' if active_disc_format == key else '' }}>{{ _('Unspecified') if key == 'none' else format_disc_set(key) }} ({{ count }})</option>
+        {% endif %}
+        {% endfor %}
+        {# A value no option names stays selected, so the control never lies about state. #}
+        {% if active_disc_format and active_disc_format not in disc_format_counts %}
+        <option value="{{ active_disc_format }}" selected>{{ active_disc_format }} (0)</option>
+        {% endif %}
+    </select>
+{% endif %}
+</span>

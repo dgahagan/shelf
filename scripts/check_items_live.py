@@ -631,6 +631,15 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         "AND COALESCE(authors, '') = ? COLLATE NOCASE "
         "AND deleted_at IS NOT NULL AND id <= ? AND household_id = (SELECT household_id FROM temp._scope) "
         "ORDER BY id LIMIT 1": 1,
+        # _record_preflight — how many items a film record's title and authors
+        # match. Physical so a film's other edition counts from Trash too: with
+        # one there, a title match does not say which edition the record is,
+        # and its disc format is not written. NOT a UNIQUE-prediction read.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
+        "SELECT COUNT(*) FROM items WHERE (isbn IS NULL OR isbn = '') AND media_type = ? "
+        "AND title = ? COLLATE NOCASE AND COALESCE(authors, '') = ? COLLATE NOCASE "
+        "AND id <= ? AND household_id = (SELECT household_id FROM temp._scope)": 1,
     },
     "app/services/membership.py": {
         # delete_household's HasItems probe (issue #292). Physical so a

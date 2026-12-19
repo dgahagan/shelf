@@ -1865,6 +1865,29 @@ class TestARecognisedHardwareScanAsksNobody:
         assert tmdb_calls == []
         assert self._stored(db)["title"] == "PlayStation 5 Console"
 
+    def test_a_console_naming_blu_ray_records_no_disc_format(
+        self, editor_client, db, monkeypatch, tmdb_calls
+    ):
+        """On a console "Blu-ray" is a feature; it files as `dvd` all the same."""
+        resp = self._scan(monkeypatch, editor_client, "PlayStation 5 Console Blu-ray")
+
+        row = self._stored(db)
+        assert (row["media_type"], row["disc_format"]) == ("dvd", None)
+        assert "data-scan-format" not in resp.text
+
+    @pytest.mark.parametrize("title, hint, media_type", [
+        ("Elden Ring (PlayStation 5) Blu-ray", "auto", "video_game"),
+        ("Fleetwood Mac - Rumours - CD", "cd", "cd"),
+    ])
+    def test_a_game_and_a_cd_record_no_disc_format(
+        self, editor_client, db, monkeypatch, tmdb_calls, title, hint, media_type
+    ):
+        resp = self._scan(monkeypatch, editor_client, title, hint=hint)
+
+        row = self._stored(db)
+        assert (row["media_type"], row["disc_format"]) == (media_type, None)
+        assert "data-scan-format" not in resp.text
+
     def test_a_controller_is_the_same_defect_and_the_same_fix(
         self, editor_client, db, monkeypatch, tmdb_calls
     ):

@@ -9137,3 +9137,39 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   2026-12-19); observed in Chromium with htmx 2.0.4 over eight endings.
 - **Verify:** `grep -n "loadend" static/js/components.js static/js/app.js`
 - **Status:** pinned by `test_check_waits_for_the_import_however_it_ends`.
+
+## G267 — When an action reports success and then reloads the page
+
+- **Rule:** save the message under `shelf-bulk-flash` before the reload, as
+  Browse's bulk actions do. Read the toast after the navigation in a browser test.
+- **Why:** the reload discards a toast shown on the outgoing page, whatever its
+  timer says. Nothing fails, so the message is simply never seen.
+- **Evidence:** `3626323e` (2026-12-19). `bulkUpdate()` had always called
+  `showToast` and then reloaded; found by the plan review of `disc-formats`.
+- **Verify:** `grep -n "showToast\|shelf-bulk-flash\|location.reload" static/js/browse.js`
+- **Status:** pinned by `test_bulk_sets_and_clears_the_disc_format_of_the_films_only`.
+
+## G268 — When adding a group to Browse's bulk bar
+
+- **Rule:** the bar sticks to the bottom and wraps, so each group adds height on
+  a phone. Keep its half-screen cap and inner scroll, and run the whole browser
+  suite: the test that breaks may be about something else.
+- **Why:** at 320 px wide the stack reached the page's own controls and covered
+  **Done**, so select mode could not be left without clearing the selection.
+- **Evidence:** `93ccd4e5` (2026-12-19). The disc format group turned a base-path
+  test red; five files of bulk and layout tests had passed. Width is G43's half.
+- **Verify:** `grep -n "max-h-\[50vh\] overflow-y-auto" app/templates/browse.html`
+- **Status:** pinned by `test_bulk_bar_leaves_half_the_screen_and_reaches_its_last_control`.
+
+## G269 — When an import refuses one field because the match is doubtful
+
+- **Rule:** refuse the identifier too. Test the same file imported twice, and
+  compare every guarded field after each pass.
+- **Why:** an identifier written on a doubtful match is the proof the next run
+  trusts. The guard then holds once and fails on the second import.
+- **Evidence:** diff review of `disc-formats` (codex-B1, 2026-12-19). An archive
+  Update kept a film's DVD format but wrote the Blu-ray's UPC, so the second
+  Update matched by UPC and replaced the format.
+- **Verify:** `python -m pytest tests/test_archive_fidelity.py -q -k repeated_update`
+- **Status:** pinned for the disc format (`disc_format.withheld`). Other fields of
+  a title match still follow the older rule and are written.

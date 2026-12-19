@@ -215,3 +215,11 @@ def test_a_same_named_film_and_series_file_two_items(editor_client, db, monkeypa
         assert 'data-scan-status="duplicate"' not in resp.text
 
     assert _titles(db) == ["Fargo", "Fargo (TV series)"]
+
+
+def test_a_season_pick_records_the_cards_disc_format(editor_client, db, tv):
+    resp = _post(editor_client, kind="season", season_number="1", disc_format="bluray")
+
+    row = db.execute("SELECT * FROM items WHERE upc = ?", (KEY,)).fetchone()
+    assert (row["title"], row["disc_format"]) == (SEASON_TITLE, "bluray")
+    assert "Format: Blu-ray<" in resp.text

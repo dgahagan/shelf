@@ -246,6 +246,19 @@ def test_description_renders_as_plain_text(admin_client, db):
     assert "&lt;p&gt;" not in html and "&lt;b&gt;" not in html
 
 
+def test_disc_format_shows_its_label_for_a_film_only(admin_client, db):
+    _insert_item(db, title="Twin Film", isbn=None, media_type="dvd", disc_format="bluray,uhd")
+    _insert_item(db, title="Twin Film", isbn=None, media_type="dvd")
+    # A pair of books, one holding a dormant value, shows no such row.
+    dormant = _book(db, "Twin Book")
+    _book(db, "Twin Book")
+    db.execute("UPDATE items SET disc_format = 'dvd' WHERE id = ?", (dormant,))
+    db.commit()
+    html = admin_client.get("/duplicates").text
+    assert html.count('data-field="disc_format"') == 1
+    assert 'data-field="disc_format">4K UHD + Blu-ray' in html
+
+
 def test_route_order_reaches_each_duplicates_handler(client):
     """G119: nothing included earlier shadows these paths."""
     assert _first_endpoint("GET", "/duplicates") == "app.routers.duplicates.duplicates_page"

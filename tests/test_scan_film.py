@@ -871,3 +871,210 @@ def test_card_rows_appear_once_per_kind_id_and_season():
     merged = _merge_rows([season, series, film, idless], [dict(film), dict(season), idless])
 
     assert merged == [season, series, film, idless, idless]
+
+
+# --- The disc format the barcode's title states ----------------------------
+
+GOODFELLAS = provider_result.found("tmdb", [_film(769, "Goodfellas", 1990)])
+COMBO_RAW = "Appleseed (4K Ultra HD + Blu-ray + Digital)"
+
+
+def _forms(text):
+    """Every form on a card: (action, the hidden fields it would post)."""
+    import html
+
+    return [(action, {name: html.unescape(value) for name, value in re.findall(
+                r'<input type="hidden" name="([^"]+)"[^>]*?value="([^"]*)"', body)})
+            for action, body in re.findall(
+                r'<form hx-post="([^"]+)"[^>]*>(.*?)</form>', text, re.DOTALL)]
+
+
+def _shelf(db):
+    from app.services import locations as location_svc
+
+    room = location_svc.create_location(db, "Room")
+    shelf = location_svc.create_location(db, "Shelf 1", parent_id=room)
+    db.commit()
+    return shelf
+
+
+@pytest.mark.parametrize("mode, status", [("add", "added"), ("wishlist", "wishlisted")])
+def test_a_filed_film_records_and_shows_its_titles_format(
+    editor_client, db, stub_upc, search, mode, status
+):
+    stub_upc("Goodfellas [Blu-ray]")
+    search(GOODFELLAS)
+
+    resp = _scan(editor_client, mode=mode)
+
+    assert f'data-scan-status="{status}"' in resp.text
+    assert _row(db)["disc_format"] == "bluray"
+    assert resp.text.count("data-scan-format") == 1
+    assert "Format: Blu-ray<" in resp.text
+
+
+def test_a_4k_and_blu_ray_pack_is_filed_and_shown_with_both(editor_client, db, stub_upc):
+    stub_upc("Goodfellas [4K + Blu-ray]")
+
+    resp = _scan(editor_client)
+
+    assert _row(db)["disc_format"] == "bluray,uhd"
+    assert "Format: 4K UHD + Blu-ray<" in resp.text
+
+
+def test_a_film_filed_with_no_tmdb_key_records_its_format(editor_client, db, stub_upc):
+    stub_upc("Goodfellas [Blu-ray]")
+
+    resp = _scan(editor_client)
+
+    assert _row(db)["source"] == "upc"
+    assert _row(db)["disc_format"] == "bluray"
+    assert "Format: Blu-ray<" in resp.text
+
+
+def test_a_season_box_records_its_format(
+    editor_client, db, monkeypatch, stub_upc, search, tmdb_tv_calls, cover_urls
+):
+    stub_upc(f"{GITS_NAME} - Season 1 [Blu-ray]")
+    search(provider_result.no_match("tmdb"))
+    _tv(monkeypatch, tmdb_tv_calls,
+        search=provider_result.found("tmdb", [_show(1095, GITS_NAME, 2002)]),
+        details=provider_result.found("tmdb", GITS_SERIES),
+        season=provider_result.found("tmdb", GITS_SEASON_1))
+
+    resp = _scan(editor_client)
+
+    assert _row(db)["title"] == f"{GITS_NAME} — Season 1"
+    assert _row(db)["disc_format"] == "bluray"
+    assert "Format: Blu-ray<" in resp.text
+
+
+def test_a_title_naming_no_format_records_none(editor_client, db, stub_upc, search):
+    """The type pick says "DVD / Blu-ray" for every disc, so it is no evidence."""
+    stub_upc("Goodfellas Sealed")
+    search(GOODFELLAS)
+
+    resp = _scan(editor_client)
+
+    assert 'data-scan-status="added"' in resp.text
+    assert _row(db)["disc_format"] is None
+    assert "data-scan-format" not in resp.text
+
+
+@pytest.mark.parametrize("which", [0, -1], ids=["row", "without_details"])
+def test_the_choice_card_files_the_scanned_titles_format(
+    editor_client, db, stub_upc, search, which
+):
+    stub_upc(COMBO_RAW)
+    search(provider_result.found("tmdb", [APPLESEED_1988, APPLESEED_2004]))
+    forms = _forms(_scan(editor_client).text)
+    assert len(forms) == 3
+    action, fields = forms[which]
+    assert action == "/api/dvds/add"
+    assert ("tmdb_id" in fields) is (which == 0)
+
+    resp = editor_client.post(action, data=fields)
+
+    assert 'data-scan-status="added"' in resp.text
+    assert _row(db)["disc_format"] == "bluray,uhd"
+    assert "Format: 4K UHD + Blu-ray<" in resp.text
+
+
+@pytest.mark.parametrize("which", [0, -1], ids=["row", "without_details"])
+def test_shelf_fills_choice_card_files_the_scanned_titles_format(
+    editor_client, db, stub_upc, search, which
+):
+    """Shelf Fill renders the card again, against its own route (G103)."""
+    shelf = _shelf(db)
+    held = _insert_item(db, title="Already Here", isbn=None, location_id=shelf)
+    db.execute("INSERT INTO item_copies (item_id, copy_number, location_id, is_primary, position_order) "
+               "VALUES (?, 1, ?, 1, 4)", (held, shelf))
+    db.commit()
+    stub_upc(COMBO_RAW)
+    search(provider_result.found("tmdb", [APPLESEED_1988, APPLESEED_2004]))
+    card = _scan(editor_client, url="/api/shelf-fill/scan", location_id=shelf)
+    action, fields = _forms(card.text)[which]
+    assert action == "/api/shelf-fill/film-pick"
+
+    resp = editor_client.post(action, data=fields)
+
+    assert 'data-scan-status="moved"' in resp.text
+    row = _row(db)
+    assert row["disc_format"] == "bluray,uhd"
+    assert "Format: 4K UHD + Blu-ray<" in resp.text
+    copy = db.execute("SELECT location_id, position_order FROM item_copies WHERE item_id = ?",
+                      (row["id"],)).fetchone()
+    assert (copy["location_id"], copy["position_order"]) == (shelf, 5)
+
+
+def test_a_film_shelf_fill_files_at_once_says_its_format(editor_client, db, stub_upc, search):
+    shelf = _shelf(db)
+    stub_upc("Goodfellas [Blu-ray]")
+    search(GOODFELLAS)
+
+    resp = _scan(editor_client, url="/api/shelf-fill/scan", location_id=shelf)
+
+    assert 'data-scan-status="moved"' in resp.text
+    assert _row(db)["disc_format"] == "bluray"
+    assert "Format: Blu-ray<" in resp.text
+
+    # The second scan finds it on the shelf and records nothing.
+    again = _scan(editor_client, url="/api/shelf-fill/scan", location_id=shelf)
+
+    assert 'data-scan-status="moved"' in again.text
+    assert "data-scan-format" not in again.text
+
+
+@pytest.mark.parametrize("trashed", [False, True])
+def test_the_incomplete_placement_card_says_what_this_filing_recorded(
+    editor_client, db, monkeypatch, trashed
+):
+    """A film back from Trash kept its own value, so its card names none."""
+    from app.routers import shelf_fill
+
+    def _fail(db, item_id, location_id):
+        raise ValueError("no place")
+
+    shelf = _shelf(db)
+    if trashed:
+        item_id = _insert_item(db, title="Goodfellas", isbn=None, media_type="dvd", upc=KEY)
+        db.execute("UPDATE items SET deleted_at = datetime('now') WHERE id = ?", (item_id,))
+        db.commit()
+    monkeypatch.setattr(shelf_fill, "_place_item", _fail)
+
+    # The pick, because a scan reports a trashed film instead of restoring it.
+    resp = editor_client.post("/api/shelf-fill/film-pick", data={
+        "title": "Goodfellas", "upc": DVD_UPC, "location_id": shelf, "disc_format": "bluray"})
+
+    assert "data-shelf-fill-unplaced" in resp.text
+    assert ("Format: Blu-ray<" in resp.text) is not trashed
+    assert _row(db)["disc_format"] == (None if trashed else "bluray")
+
+
+@pytest.mark.parametrize("state, status", [
+    ("owned", "duplicate"), ("wishlisted", "promoted"), ("trashed", "restored"),
+])
+@pytest.mark.parametrize("via", ["scan", "pick"])
+@pytest.mark.parametrize("stored", ["dvd", None])
+def test_a_film_already_in_the_library_keeps_its_format(
+    editor_client, db, stub_upc, search, state, status, via, stored
+):
+    item_id = _insert_item(db, title="Goodfellas", isbn=None, media_type="dvd", upc=KEY,
+                           owned=0 if state == "wishlisted" else 1,
+                           wishlisted=state == "wishlisted", disc_format=stored)
+    if state == "trashed":
+        db.execute("UPDATE items SET deleted_at = datetime('now') WHERE id = ?", (item_id,))
+    db.commit()
+    stub_upc("Goodfellas [Blu-ray]")
+    search(GOODFELLAS)
+
+    if via == "scan":
+        resp = _scan(editor_client)
+    else:
+        resp = editor_client.post("/api/dvds/add", data={
+            "title": "Goodfellas", "upc": DVD_UPC, "disc_format": "bluray"})
+
+    assert f'data-scan-status="{status}"' in resp.text
+    assert _item_count(db) == 1
+    assert _row(db)["disc_format"] == stored
+    assert "data-scan-format" not in resp.text

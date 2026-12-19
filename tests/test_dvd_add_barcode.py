@@ -230,3 +230,30 @@ def test_shelf_fill_pick_with_an_unknown_location_files_nothing(
     assert _count(db) == 0
     assert tmdb_details_calls == []
     assert details == []
+
+
+@pytest.mark.parametrize("url", ["/api/dvds/add", "/api/shelf-fill/film-pick"])
+@pytest.mark.parametrize("posted", ["laserdisc", "bluray,laserdisc", "<b>", ",",
+                                    pytest.param("bluray" * 500, id="long")])
+def test_an_unknown_disc_format_is_dropped_and_the_film_is_filed(
+        editor_client, db, details, url, posted):
+    """The hidden field is not something the person choosing a film can see."""
+    shelf = location_svc.create_location(db, "Shelf")
+    db.commit()
+
+    resp = _pick(editor_client, url=url, location_id=shelf, disc_format=posted)
+
+    assert resp.status_code == 200
+    assert 'data-scan-status="error"' not in resp.text
+    assert _row(db)["title"] == "Goodfellas"
+    assert _row(db)["disc_format"] is None
+    assert "data-scan-format" not in resp.text
+
+
+def test_a_title_search_add_ignores_a_posted_disc_format(editor_client, db, details):
+    resp = _pick(editor_client, upc="", disc_format="bluray")
+
+    assert 'data-scan-status="added"' in resp.text
+    row = db.execute("SELECT upc, disc_format FROM items").fetchone()
+    assert (row["upc"], row["disc_format"]) == (None, None)
+    assert "data-scan-format" not in resp.text

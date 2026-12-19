@@ -97,6 +97,7 @@ Filter chips along the top, all combinable:
 | **Tag** | Any custom tag |
 | **Author** | One author, set by clicking their name on an [item page](items.md#whats-on-the-page) |
 | **Language** | Edition language (captured on lookup). Only languages your library contains are listed, by name, once each. A book stored with an older three-letter code, such as `gle` for Irish, is listed and found under its language. Chinese (Traditional), Chinese (Simplified) and plain Chinese are separate choices: plain Chinese means no script was recorded |
+| **Disc format** | DVD, Blu-ray, 4K UHD or Unspecified. It appears once a film in your library has a [disc format](items.md#disc-formats). A combo pack is listed under each of its formats, so the numbers can add up to more than the result total, which counts it once. **Unspecified** finds the films with no format recorded, and never a book or a game |
 | **Source** | How the item arrived — a sync (RomM, Komga, Audiobookshelf), a metadata provider, a CSV import, Photo Intake, or Manual. Only sources your library actually contains are listed |
 
 The **Author** filter has no dropdown — a library can hold hundreds of names.
@@ -260,7 +261,8 @@ filters Browse by that tag.
 ## Bulk editing
 
 Tick the checkbox on items (or **Select all** for the current filter), and a
-bar appears with actions:
+bar appears with actions. The bar takes at most half the screen: on a small
+phone, scroll inside it to reach them all.
 
 - **Move** to a location
 - **Change type**
@@ -270,6 +272,9 @@ bar appears with actions:
 - **Set language** (or clear it) — pick from the book-language list, the
   same one the item edit page uses. It is longer than the preferred search
   language list in Settings and has both Chinese scripts
+- **Set disc format** (or clear it) — changes only the DVD / Blu-ray items in
+  the selection, and the message says how many. It replaces the whole value, so
+  set combo packs separately. See [Disc formats](items.md#disc-formats)
 - **Add tag** / **Remove tag** — type a tag name or pick one, then choose the
   button. Removing a tag from the last item that carries it deletes the tag.
 - **Visibility** — **Everyone in this library** or **Owners and members
@@ -281,8 +286,9 @@ bar appears with actions:
   request limit; the message then says how many seconds to wait
 
 Anyone can use **Select**; what happens next depends on your role. Move,
-Change type, Set status, the wishlist action, Set series and Set language
-are for the library's **owners** only — and only an owner sees Set language at all. Add tag, Remove tag and Visibility are for **members and owners** — a
+Change type, Set status, the wishlist action, Set series, Set language and Set
+disc format are for the library's **owners** only — and only an owner sees the
+last two at all. Add tag, Remove tag and Visibility are for **members and owners** — a
 viewer does not see them. Delete Selected moves items to Trash and needs a
 **member** or owner. Bulk actions are immediate — filter carefully first.
 Only Delete is undoable (restore from Trash); a tag you added by mistake is

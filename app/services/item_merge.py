@@ -38,7 +38,8 @@ from app.services import borrow_requests, fill_sessions, gifts, item_copies, lis
 # The fields a merge fills on the kept row from the merged-away one when the
 # kept row has none. The merge route applies it; the Duplicates page reads it too.
 MERGE_FILLABLE = frozenset(["subtitle", "authors", "publisher", "publish_year", "page_count",
-                            "description", "series_name", "narrator", "isbn", "asin"])
+                            "description", "series_name", "narrator", "isbn", "asin",
+                            "disc_format"])
 
 
 def merge_fill(primary, other) -> dict:

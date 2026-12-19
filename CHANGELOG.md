@@ -6,6 +6,55 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.141.0] - 2026-12-19
+
+Shelf keeps DVDs and Blu-rays as one type, so it could not tell you which disc
+you have. People used tags for it. Now a film can record its disc format, a scan
+fills it in when the barcode's title names it, and Browse can filter by it.
+
+### Added
+
+- **Record which disc a film is on.** A DVD / Blu-ray item can now say DVD,
+  Blu-ray, 4K UHD, or a set of them for a combo pack. Set it with **Edit**, under
+  **Media Details**. The films you already have stay Unspecified until you
+  choose. See
+  [Disc formats](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/items.md#disc-formats).
+- **A scan fills it in when the barcode's title names it.** The card shows what
+  was recorded, such as *Format: Blu-ray*. Shelf does not guess, and scanning a
+  film you already have changes nothing.
+- **Filter Browse by disc format.** A combo pack is found under each of its
+  formats and counted once in the total. **Unspecified** finds the films with
+  none recorded. The filter appears once a film has a format.
+- **Set the format on many films at once.** Owners get a **Disc format** control
+  in Browse's bulk bar. It changes only the films in the selection. If you have
+  been using a `Blu-ray` or `4K` tag, filter by it first; your tags stay as they
+  are.
+- **The format travels with your library.** The CSV export has a new
+  `disc_format` column, after `platform`, and the import reads it. The portable
+  archive carries it too. A file without it clears nothing.
+- **Disc formats in the API.** `/api/v1/items` takes a `disc_format` filter, and
+  an item's detail has a `disc_formats` list.
+
+### Fixed
+
+- **A bulk change in Browse says what it did.** The *Updated N items* message
+  was wiped when the page reloaded. Now it shows after the reload.
+- **The bulk bar no longer covers the list on a small phone.** It takes at most
+  half the screen, and you scroll inside it to reach the rest.
+
+### Notes
+
+- **Two releases of one film stay apart when you import an archive.** In
+  **Update** mode, a DVD matched to a Blu-ray by title alone keeps its own
+  format and its own barcode. Before, the archive's barcode replaced it.
+- **A CSV cannot tell two releases of one film apart**, because it has no
+  barcode column. To move both, use the portable archive.
+
+### Upgrading
+
+- **One migration runs.** It adds one empty column to the items and changes no
+  data. Take a backup first, as always.
+
 ## [0.140.0] - 2026-12-19
 
 If you listen in Audiobookshelf, Shelf never knew when you finished a book. The
@@ -9248,6 +9297,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.141.0]: https://github.com/dgahagan/shelf/releases/tag/v0.141.0
 [0.140.0]: https://github.com/dgahagan/shelf/releases/tag/v0.140.0
 [0.139.1]: https://github.com/dgahagan/shelf/releases/tag/v0.139.1
 [0.139.0]: https://github.com/dgahagan/shelf/releases/tag/v0.139.0

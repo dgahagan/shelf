@@ -46,7 +46,8 @@ its home.
   a provider Shelf could not reach each say so by name — so **"No covers found
   for this title." now means only that the provider answered and had nothing.**
 - **Metadata** — title, authors, publisher, year, pages, ISBN, language,
-  series and position, platform (games), synopsis. **Fetch synopsis** pulls
+  series and position, platform (games), [disc format](#disc-formats) (films),
+  synopsis. **Fetch synopsis** pulls
   a description from Open Library, Google Books or Hardcover if one wasn't
   captured on add.
 
@@ -320,7 +321,8 @@ and the cover upload. It is organised into six sections — **General**,
 Details** — with a row of links at the top to jump straight to one.
 
 Sections that do not apply to the item's media type are hidden: a video game
-does not show Series or ISBN, an audiobook shows narrator and duration, and
+does not show Series or ISBN, an audiobook shows narrator and duration, a DVD
+shows its disc format, and
 changing the **Media type** dropdown updates what is shown straight away.
 Anything the item *already* has a value for stays visible even when its
 media type would normally hide it, so an existing value is never put out of
@@ -350,7 +352,7 @@ else on the form is saved** — correct it or empty the field and save again.
 Entering an ISBN-10 stores both forms (the ISBN-13 and the ISBN-10 it
 implies); a 979 ISBN has no ISBN-10 and stores none. Emptying the field
 clears the ISBN. The same banner appears for a media type, location, game
-platform, status, rating or visibility Shelf doesn't recognise, and for a
+platform, disc format, status, rating or visibility Shelf doesn't recognise, and for a
 non-number in a number field.
 
 **An ISBN you leave alone is left as it is**, even when it would not pass
@@ -533,8 +535,8 @@ left out; their identity lives on the issue or release.
 
 In each group, pick the record to **keep** (the oldest is picked for you) and
 press **Merge**. The fields the kept record lacks — subtitle, authors,
-publisher, year, pages, description, series, narrator, ISBN — are copied from
-the others, first by age; the page marks each value that *will be copied*
+publisher, year, pages, description, series, narrator, ISBN, disc format — are
+copied from the others, first by age; the page marks each value that *will be copied*
 before you press. Everything else comes across too: **every physical copy**,
 tags, loans, lists, reading history and audit history. Each member's reading
 status, dates and rating are merged on their own, one field at a time: where
@@ -643,8 +645,10 @@ Looked up through TMDb — title, year, poster — either by UPC scan, by title
 search on the Scan page, or from a [Photo Intake](photo-intake.md) row you
 typed DVD, matched by title when you confirm. The intake path takes an exact
 title match only and marks the row **declined** rather than file a
-confidently wrong film. Shelf doesn't distinguish DVD from Blu-ray — it's one
-type; use a tag if you care.
+confidently wrong film.
+
+DVDs, Blu-rays and 4K discs are all one media type, **DVD / Blu-ray**. Which
+disc you have is the item's [disc format](#disc-formats).
 
 A TV season or a whole TV series on disc is a DVD too; there is no separate
 type. A scan of a box whose title names a season files that season, and
@@ -653,3 +657,54 @@ series (see [Scanning](scanning.md#title-search-no-barcode)). A season is
 titled *Series — Season 1*, a whole series *Name (TV series)*, and the
 series' creators are stored where a film's director goes. Photo Intake looks
 up films only.
+
+### Disc formats
+
+A DVD / Blu-ray item can record which discs are in the box: **DVD**,
+**Blu-ray**, **4K UHD**, or a set of them. A combo pack has one value that names
+every disc, such as **4K UHD + Blu-ray**. The item page shows it as **Disc
+format**. To set, change or clear it, open **Edit** and use **Disc format**
+under **Media Details**.
+
+**Unspecified is normal.** It means nobody has recorded a format. Films you
+added before Shelf had this field are Unspecified, and Shelf does not guess a
+format for them or ask you for one.
+
+**A scan records the format only when the barcode's title names it**, as in
+`Ghost in the Shell [Blu-ray]`. The result card then shows it, for example
+*Format: Blu-ray*. If Shelf asks which film it is, the one you pick gets the
+format too. Some things to know:
+
+- It happens only when the scan adds the film. Scanning a film you already
+  have, on your wishlist or in Trash included, does not change its format.
+- The **DVD / Blu-ray** choice on the Scan page does not count, because it
+  covers every disc. Title search, **Add by hand** and Photo Intake record no
+  format either. Set it with **Edit** afterwards.
+- A title that says only *4K* records nothing, since *4K* can mean the
+  restoration and not the disc. *4K UHD*, *4K Ultra HD* and *4K Blu-ray* do
+  count, as the 4K disc. *4K + Blu-ray* counts as both discs, and so it does
+  with `/`, `&` or a comma between them, in either order.
+- A combo pack whose title does not name every disc is recorded with the ones
+  it names. Correct it with **Edit**.
+
+**One release is one item.** A combo pack counts once in your totals, however
+many discs it holds. If you own the DVD and the Blu-ray as separate releases,
+keep them as two items.
+
+If you change an item's type to something else, Shelf keeps the format but
+stops showing and counting it. Change the type back and it returns.
+
+#### Set the format from a tag you already use
+
+If you have tagged films `Blu-ray` or `4K`, the tags stay as they are. An owner
+can set the format for all of them in Browse:
+
+1. Filter by the tag, and set **Type** to **DVD / Blu-ray**.
+2. Scroll down until every match has loaded. **Select All** takes only the
+   items that are loaded.
+3. Press **Select**, then **Select All**, and check the number selected.
+4. In the bar, choose a **Disc format** and press **Apply**.
+
+**Apply** replaces the whole value, so do combo packs separately. It changes
+DVD / Blu-ray items only, and the message afterwards says how many. To find
+films by format, use Browse's [Disc format filter](browse-and-search.md#filters).

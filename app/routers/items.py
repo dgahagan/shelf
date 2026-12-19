@@ -1003,10 +1003,13 @@ async def bulk_update(request: Request, _=Depends(require_role("admin"))):
     except (ValueError, TypeError):
         return {"ok": False, "message": i18n.gettext("Invalid item IDs")}
 
-    allowed = {"media_type", "location_id", "reading_status", "owned", "wishlisted", "series_name", "language"}
+    allowed = {"media_type", "location_id", "reading_status", "owned", "wishlisted", "series_name", "language", "disc_format"}
     filtered = {k: v for k, v in updates.items() if k in allowed}
     if not filtered:
         return {"ok": False, "message": i18n.gettext("No valid fields to update")}
+    if "disc_format" in filtered:
+        # The raw updates, so a field dropped above refuses the request too.
+        return items_common.bulk_set_disc_format(item_ids, updates)
 
     if "series_name" in filtered:
         if filtered["series_name"] == "__clear__":
@@ -1207,7 +1210,7 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
                     "series_position", "narrator", "duration_mins", "location_id", "notes",
                     "reading_status", "date_started", "date_finished", "owned", "wishlisted",
                     "platform", "manual_value", "language", "asin",
-                    "min_players", "max_players", "min_age", "original_title"):
+                    "min_players", "max_players", "min_age", "original_title", "disc_format"):
             val = form.get(key)
             if val is not None:
                 if key == "wishlisted":

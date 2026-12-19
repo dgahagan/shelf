@@ -11,6 +11,7 @@
         <p class="text-xs text-shelf-muted" data-scan-detail>
             {% if fill_unplaced %}{{ _('Already recorded in this session') }}{% elif newly_added %}{{ _('Added and shelved at %(place)s', place=location_name) }}{% elif was_wishlist %}{{ _('Moved from wishlist and shelved at %(place)s', place=location_name) }}{% else %}{{ _('Shelved at %(place)s', place=location_name) }}{% endif %}{% if copy_number and copy_number > 1 %} · {{ _('copy %(n)s', n=copy_number) }}{% endif %}{% if stayed_note %} · {{ stayed_note }}{% endif %}{% if order_note %} · <span data-fill-order-note>{{ order_note }}</span>{% endif %}
         </p>
+        {% if disc_format_label %}<p class="text-xs text-shelf-muted" data-scan-format>{{ _('Format: %(format)s', format=disc_format_label) }}</p>{% endif %}
     </div>
     {% if position_order %}
     {# The position is what makes this Shelf Fill rather than Scan's Move mode:

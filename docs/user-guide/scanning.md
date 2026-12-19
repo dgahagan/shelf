@@ -417,6 +417,10 @@ only the title's first part, so the genre words some listings add after it
 (`Feature Thriller Drama …`) are not taken for the film's title, and a
 listing that writes `Momma s` for *Momma's* still matches.
 
+When a disc's barcode title names DVD, Blu-ray or 4K UHD, the film you add gets
+that [disc format](items.md#disc-formats), and the card shows it as *Format:
+Blu-ray*.
+
 For a disc, if that still finds nothing it retries with progressively shorter
 versions of the title. It stops short of searching a single short word,
 because a one-word search comes back with a *different* film rather than

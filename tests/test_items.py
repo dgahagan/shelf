@@ -1924,6 +1924,7 @@ class TestEditFormValueFunnel:
         ({"media_type": "widget"}, "unknown_media_type"),
         ({"location_id": "999999"}, "unknown_location"),
         ({"platform": "ps9"}, "unknown_platform"),
+        ({"disc_format": "laserdisc"}, "invalid_disc_format"),
         ({"reading_status": "done"}, "invalid_reading_status"),
         ({"owned": "2"}, "invalid_owned"),
         ({"wishlisted": "2"}, "invalid_wishlisted"),
@@ -1942,6 +1943,64 @@ class TestEditFormValueFunnel:
         assert after == before
         banner = editor_client.get(resp.headers["location"]).text
         assert 'data-testid="edit-error"' in banner
+
+    def test_a_film_keeps_its_disc_format_through_the_rendered_form(self, editor_client, db):
+        film = _insert_item(db, title="Combo Film", isbn=None, upc="012345678905",
+                            media_type="dvd", disc_format="bluray,uhd")
+        db.commit()
+        fields, html = _rendered_form(editor_client, film)
+        assert fields["disc_format"] == "bluray,uhd"
+        assert self._post(editor_client, film).status_code == 303
+        assert self._row(film, "disc_format")["disc_format"] == "bluray,uhd"
+        # The label reads best format first; the stored value does not.
+        assert "4K UHD + Blu-ray" in html
+
+    def test_a_dormant_disc_format_survives_a_save_and_a_type_round_trip(self, editor_client, db):
+        cd = _insert_item(db, title="Dormant", isbn=None, upc="036000291452",
+                          media_type="cd", disc_format="dvd,bluray")
+        db.commit()
+        fields, _ = _rendered_form(editor_client, cd)
+        assert fields["disc_format"] == "dvd,bluray"
+        assert self._post(editor_client, cd).status_code == 303
+        assert self._row(cd, "disc_format")["disc_format"] == "dvd,bluray"
+        for media_type in ("dvd", "cd"):
+            assert self._post(editor_client, cd, media_type=media_type).status_code == 303
+        fields, _ = _rendered_form(editor_client, cd)
+        assert fields["disc_format"] == "dvd,bluray"
+        assert self._row(cd, "disc_format")["disc_format"] == "dvd,bluray"
+
+    def test_choosing_a_set_stores_it_unspecified_clears_it_and_absence_leaves_it(self, editor_client, db):
+        film = _insert_item(db, title="Choose", isbn=None, upc="012345678905", media_type="dvd")
+        db.commit()
+        assert self._post(editor_client, film, disc_format="uhd,dvd").status_code == 303
+        assert self._row(film, "disc_format")["disc_format"] == "dvd,uhd"
+        # No such key in the form: left alone (G87).
+        resp = editor_client.post(f"/api/items/{film}", data={"title": "Choose"}, follow_redirects=False)
+        assert resp.status_code == 303
+        assert self._row(film, "disc_format")["disc_format"] == "dvd,uhd"
+        assert self._post(editor_client, film, disc_format="").status_code == 303
+        assert self._row(film, "disc_format")["disc_format"] is None
+
+    def test_the_bad_format_banner_uses_the_plan_wording(self, editor_client, db):
+        film = _insert_item(db, title="Banner Film", isbn=None, upc="012345678905", media_type="dvd")
+        db.commit()
+        html = editor_client.get(f"/item/{film}/edit?error=invalid_disc_format").text
+        assert 'data-testid="edit-error"' in html
+        assert "That disc format isn&#39;t one Shelf knows" in html or "That disc format isn't one Shelf knows" in html
+        assert "Nothing was saved." in html
+
+    def test_the_item_page_shows_the_set_for_a_film_only(self, editor_client, db):
+        combo = _insert_item(db, title="Combo Page", isbn=None, upc="012345678905",
+                             media_type="dvd", disc_format="bluray,uhd")
+        plain = _insert_item(db, title="Plain Page", isbn=None, upc="036000291452", media_type="dvd")
+        cd = _insert_item(db, title="Cd Page", isbn=None, upc="096009311212",
+                          media_type="cd", disc_format="dvd")
+        db.commit()
+        page = editor_client.get(f"/item/{combo}").text
+        assert 'data-testid="disc-format"' in page
+        assert "4K UHD + Blu-ray" in page
+        for other in (plain, cd):
+            assert 'data-testid="disc-format"' not in editor_client.get(f"/item/{other}").text
 
     def test_wishlist_state_round_trips_through_the_rendered_form(self, editor_client, db):
         """G36: the edit page renders a wishlisted row's box checked, and
@@ -2321,6 +2380,22 @@ class TestMergeValueFunnel:
         assert body["item_id"] == other
         assert db.execute("SELECT isbn FROM items WHERE id = ?", (keep,)).fetchone()["isbn"] is None
         assert db.execute("SELECT 1 FROM items WHERE id = ?", (other,)).fetchone() is not None
+
+
+class TestMergeDiscFormat:
+    def _merge(self, admin_client, db, keep_fmt, other_fmt):
+        keep = _insert_item(db, title="Film", isbn=None, media_type="dvd", disc_format=keep_fmt)
+        other = _insert_item(db, title="Film", isbn=None, media_type="dvd", disc_format=other_fmt)
+        db.commit()
+        resp = admin_client.post("/api/items/merge", json={"keep_id": keep, "merge_ids": [other]})
+        assert resp.json() == {"ok": True, "merged": 1}
+        return db.execute("SELECT disc_format FROM items WHERE id = ?", (keep,)).fetchone()[0]
+
+    def test_an_unspecified_kept_film_takes_the_others_set(self, admin_client, db):
+        assert self._merge(admin_client, db, None, "bluray,uhd") == "bluray,uhd"
+
+    def test_a_kept_format_is_never_joined_with_the_others(self, admin_client, db):
+        assert self._merge(admin_client, db, "dvd", "bluray") == "dvd"
 
 
 class TestReadingStatusValueFunnel:

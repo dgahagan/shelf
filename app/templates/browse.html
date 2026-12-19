@@ -22,9 +22,11 @@
 
     <!-- Bulk Action Bar. order-last + sticky, not fixed: it takes its own height in the
          flow below the grid, so the last row can always scroll clear of it. The bar wraps,
-         so that height changes with the viewport width (issue #159). -->
+         so that height changes with the viewport width (issue #159). It scrolls past half
+         the screen: on a small phone the whole stack would cover the list and Done. -->
     <div x-show="selectMode && selectedIds.length > 0" x-transition
-         class="order-last sticky bottom-0 z-40 -mx-4 sm:-mx-6 lg:-mx-8 -mb-6 bg-shelf-card border-t border-shelf-border py-3 px-4 sm:px-6 lg:px-8 shadow-lg">
+         data-testid="bulk-bar"
+         class="order-last sticky bottom-0 z-40 max-h-[50vh] overflow-y-auto -mx-4 sm:-mx-6 lg:-mx-8 -mb-6 bg-shelf-card border-t border-shelf-border py-3 px-4 sm:px-6 lg:px-8 shadow-lg">
         <div class="max-w-7xl mx-auto flex items-center gap-3 flex-wrap">
             <span class="text-sm text-shelf-muted" x-text="selectedLabel"></span>
             <select x-model="bulkLocationVal" class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text">
@@ -91,6 +93,20 @@
                 <button @click="bulkUpdate({language: bulkLanguageVal})" :disabled="!bulkLanguageVal" data-testid="bulk-language-apply"
                         class="px-3 py-1 bg-shelf-accent text-white rounded-lg text-xs disabled:opacity-40 disabled:cursor-not-allowed">{{ _('Apply') }}</button>
                 <button @click="bulkUpdate({language: '__clear__'})" data-testid="bulk-language-clear"
+                        class="px-3 py-1 bg-shelf-bg border border-shelf-border text-shelf-muted rounded-lg text-xs hover:text-shelf-text">{{ _('Clear') }}</button>
+            </div>
+            <div class="flex items-center flex-wrap gap-1.5 sm:pl-3 sm:border-l border-shelf-border" data-testid="bulk-disc-format">
+                <label for="bulk-disc-format-select" class="text-sm text-shelf-muted shrink-0">{{ _('Disc format') }}</label>
+                <select id="bulk-disc-format-select" x-model="bulkDiscFormatVal"
+                        class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text w-56 max-w-full">
+                    <option value="">{{ _('Choose…') }}</option>
+                    {% for value, name in disc_format_options() %}
+                    <option value="{{ value }}">{{ name }}</option>
+                    {% endfor %}
+                </select>
+                <button @click="bulkUpdate({disc_format: bulkDiscFormatVal})" :disabled="!bulkDiscFormatVal" data-testid="bulk-disc-format-apply"
+                        class="px-3 py-1 bg-shelf-accent text-white rounded-lg text-xs disabled:opacity-40 disabled:cursor-not-allowed">{{ _('Apply') }}</button>
+                <button @click="bulkUpdate({disc_format: '__clear__'})" data-testid="bulk-disc-format-clear"
                         class="px-3 py-1 bg-shelf-bg border border-shelf-border text-shelf-muted rounded-lg text-xs hover:text-shelf-text">{{ _('Clear') }}</button>
             </div>
             {% endif %}
@@ -392,6 +408,9 @@
 
             <!-- Board game filters: players and play time -->
             {% with oob = false %}{% include "fragments/board_game_filters.html" %}{% endwith %}
+
+            <!-- Disc format (films) -->
+            {% include "fragments/disc_format_filter.html" %}
 
             <!-- Source Filter (how the item arrived: a provider, a sync, a scan by hand) -->
             <select id="source-filter" name="source_filter" data-testid="source-filter"

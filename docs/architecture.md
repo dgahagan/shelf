@@ -3982,6 +3982,49 @@ change, so a search for "Ticket to Ride" still finds the game. **Update from
 BGG** renames a title only while it is still BGG's English name, and fills
 `original_title` only when it is empty.
 
+**Disc formats live on the film, as one column.** `items.disc_format`
+(migration 132) is NULL for unspecified, or a comma-joined set of `dvd`,
+`bluray` and `uhd`, always in that order. `services/disc_format.py` is the one
+owner: the keys and labels, the parser, the reader of a barcode's title and the
+Browse condition. `validate_item_fields()` runs its `parse` on every write, so
+only the canonical form is stored. It is a column and not a child table because
+nothing needs a value per disc, and a combo pack stays one row in every count.
+
+- **The value is dormant on any other type.** Changing a film's type keeps it,
+  as with `platform`. The item page, the Browse filter, the Duplicates page and
+  API v1 read it on `dvd` items only, so it is neither shown nor counted until
+  the type changes back.
+- **A scan takes it from the raw retail title, and only when it files the
+  film.** `scan_film` (`items_film_scan.py`) calls `from_title` before the title
+  is cleaned, because cleaning strips the format tags. A bare "4K" is the
+  transfer, not a disc, unless `+`, `/`, `&` or `,` joins it to "Blu-ray", in
+  either order. The type hint is one
+  choice for every disc, and "Blu-ray" on a console is a feature, so neither
+  counts. The insert alone writes it: a duplicate, a promoted wishlist film and
+  a restored one keep what they have.
+- **The choice card carries it in a hidden field.** The pick is a second
+  request and has only the cleaned title. Both pick routes
+  (`/api/dvds/add`, `/api/shelf-fill/film-pick`) accept it, and drop an unknown
+  value instead of refusing a pick over a field nobody saw.
+- **Bulk edit writes films only.** `items_common.bulk_set_disc_format` takes
+  the field alone (any other key in the request refuses it, supported or not),
+  picks the `dvd` rows of the selection under the write lock,
+  and reports that number.
+- **A file writes it only where the edition is clear.** A DVD and a Blu-ray of
+  one film share title and director, and the CSV has no barcode. So a CSV row
+  that matched by title while another item has the same title and author
+  (`twins` in `csv_import.update_from_row`) writes no format, not even into an
+  empty one. The archive does carry the barcode, and `disc_format.withheld`
+  names the columns a record must not write on the row it matched. A record
+  replaces a stored format only on a shared ISBN or UPC. A title match may only
+  fill an empty one, and only when no other item of the household, live or
+  trashed, has the same title and authors with no ISBN; `_record_preflight`
+  counts them as the title lookup matches them. When the two UPCs differ (in
+  their 13-digit form), or a title match refuses a format that differs from the
+  film's, the film takes neither the format nor the UPC. Writing
+  the UPC would make the next run of the same archive match on it and replace
+  the format.
+
 ### Writing items
 
 Every path that creates an item — scan, manual add, CSV import, photo intake,
@@ -4006,7 +4049,8 @@ The rules, enforced once: an ISBN must pass its check digit, and setting
 either ISBN column rewrites **both** from the canonical 13/10 pair
 (`isbn.canonical_isbn_pair`, a 979 has no ISBN-10); `media_type` must be a
 `MEDIA_TYPES` key; a `location_id` must exist; a `platform` must be a
-configured game platform; `reading_status` is one of `want_to_read`,
+configured game platform; a `disc_format` must parse, and is stored in its
+canonical form; `reading_status` is one of `want_to_read`,
 `reading`, `paused`, `dnf`, `read`; `owned` is 0 or 1. A field an update does not carry is not
 validated, so touching `notes` never reads `isbn`; `rating` is an integer
 from 1 to 10 (`rating.validate`). The five personal columns

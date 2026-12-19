@@ -81,6 +81,8 @@ def test_a_disc_with_one_agreeing_film_is_filed_with_director_and_runtime(
 
     expect(card).to_have_attribute("data-scan-status", "added", timeout=20_000)
     expect(card).to_contain_text("Lantern Harbor Chronicle")
+    # The stub's title ends in [DVD], so the card names the format it recorded.
+    expect(card.locator("[data-scan-format]")).to_have_text("Format: DVD")
     assert _tmdb_paths(upc_stub, "/tmdb/search/movie"), upc_stub["requests"]
     assert "/tmdb/movie/920001" in _tmdb_paths(upc_stub, "/tmdb/movie/"), upc_stub["requests"]
 
@@ -91,6 +93,7 @@ def test_a_disc_with_one_agreeing_film_is_filed_with_director_and_runtime(
     body = film_page.locator("body")
     expect(body).to_contain_text("Odalys Verrimont")
     expect(body).to_contain_text("1h 57m")
+    expect(film_page.get_by_test_id("disc-format")).to_contain_text("DVD")
     assert_page_clean(film_page)
 
 

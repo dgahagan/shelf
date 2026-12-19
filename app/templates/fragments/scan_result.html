@@ -339,6 +339,12 @@
         {% endif %}
         {% endif %}
 
+        {# The disc format read off the barcode's title, so a value nobody typed
+           is visible. The key is optional: only a film filing sends it. #}
+        {% if disc_format_label and status in ('added', 'wishlisted') %}
+        <p class="text-xs text-shelf-muted" data-scan-format>{{ _('Format: %(format)s', format=disc_format_label) }}</p>
+        {% endif %}
+
         {# Another library the user belongs to owns this barcode. A card line
            only: no data-scan-* attribute, so the toast and the camera overlay
            are unchanged (G62). Names are escaped; nothing here is |safe. #}

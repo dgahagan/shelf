@@ -130,6 +130,7 @@ PINNED = {
         "min_age",
         "date_started",
         "date_finished",
+        "disc_formats",
         "copies",
     },
     "Copy": {
