@@ -2,6 +2,8 @@
 
 import importlib.util
 import json
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -145,6 +147,32 @@ def test_the_token_goes_only_to_weblate(script, monkeypatch):
     assert sent[1].get_header("Authorization") is None
     with pytest.raises(ValueError):
         script.fetch("https://example.com/api/", token="wlp_secret")
+
+
+def test_a_redirect_does_not_carry_the_token(script, monkeypatch):
+    seen = {}
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen[self.path] = self.headers.get("Authorization")
+            self.send_response(302 if self.path == "/api/" else 200)
+            if self.path == "/api/":
+                self.send_header("Location", "/elsewhere")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+    with HTTPServer(("127.0.0.1", 0), Handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            monkeypatch.setattr(script, "API", f"http://127.0.0.1:{server.server_port}/api/")
+            script.fetch(script.API, token="wlp_secret")
+        finally:
+            server.shutdown()
+    assert seen == {"/api/": "Token wlp_secret", "/elsewhere": None}
 
 
 def _main(script, monkeypatch, capsys, token, argv=()):

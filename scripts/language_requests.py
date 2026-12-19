@@ -56,12 +56,13 @@ def fetch(url: str, token: str = "", data: dict | None = None):
     if not url.startswith(API):
         raise ValueError("Weblate returned a link outside its API")
     headers = {"User-Agent": "shelf-language-requests"}
-    if token:
-        headers["Authorization"] = f"Token {token}"
     if data is not None:
         headers["Content-Type"] = "application/json"
     request = urllib.request.Request(url, headers=headers,
                                      data=None if data is None else json.dumps(data).encode())
+    if token:
+        # An ordinary header is copied onto a redirect, whatever host it names.
+        request.add_unredirected_header("Authorization", f"Token {token}")
     # Listing a translation's strings has taken a minute.
     with urllib.request.urlopen(request, timeout=120) as response:
         raw = response.read()
