@@ -4,18 +4,23 @@ Service-level: every test drives the module on its own scoped connections,
 committing seeds first. Routes come later and are pinned in their own files.
 """
 
+import asyncio
 import contextlib
+import contextvars
 import datetime
 import inspect
+import sqlite3
+from types import SimpleNamespace
 
 import pytest
 
 from app import household
 from app.database import get_db
 from app.live_user import UserGone
+from app.routers import items, items_common, items_music_scan
 from app.services import fill_sessions as fs
-from app.services import item_copies, item_merge
-from app.services.item_write import trash_item
+from app.services import item_copies, item_merge, lists
+from app.services.item_write import insert_item, promote_wishlisted, trash_item, was_restored
 from tests.conftest import _create_user, _insert_item, _insert_location
 
 
@@ -372,3 +377,319 @@ def test_a_ghost_user_writes_nothing(db, shelf, ed):
 def test_nothing_in_the_module_logs():
     # G3: every write here runs inside the caller's write transaction.
     assert "logging" not in inspect.getsource(fs) and "logger" not in inspect.getsource(fs)
+
+
+KEY = "claim-key-0000001"
+ISBN = "9780000000118"
+
+
+def _fill(sid, key=KEY):
+    return {"session_id": sid, "key": key}
+
+
+def _entries():
+    return _raw("SELECT id, result, item_id, copy_id, request_key, barcode, location_id, "
+                "media_type, platform, tags, scanned_by FROM fill_entries ORDER BY id")
+
+
+def _defer(sid, shelf_id, user_id=None, key="aside-key-0000001"):
+    with _conn(user_id) as c:
+        return fs.defer(c, fs.get_session(c, sid), key=key, barcode="aside", location_id=shelf_id)
+
+
+def _file(shelf_id, isbn=ISBN, title="Dune"):
+    """One filing in a transaction of its own, as the add routes make it."""
+    with _conn() as c:
+        return insert_item(c, title=title, isbn=isbn, location_id=shelf_id)
+
+
+class TestClaim:
+    """`claiming`: the filing records its decision in its own transaction."""
+
+    def test_a_new_row_records_one_added_entry(self, shelf):
+        sid = _start(shelf_id=shelf)
+        with fs.claiming(_fill(sid), barcode="123", location_id=shelf,
+                         defaults={"media_type": "book", "tags": "sf"}) as claim:
+            assert claim.entry is None
+            item = _file(shelf)
+        (entry,) = _entries()
+        copy = _raw("SELECT id FROM item_copies WHERE item_id = ?", (item,))[0][0]
+        # The platform the request did not carry keeps the session's value.
+        assert entry == (claim.entry, "added", item, copy, KEY, "123", shelf, "book", "", "sf", None)
+        assert _session(sid)["tags"] == "sf"
+
+    def test_a_restored_twin_records_one_and_moves_to_the_shelf(self, db, shelf):
+        den = _insert_location(db, "Den")
+        db.commit()
+        item = _file(den)
+        with _conn() as c:
+            trash_item(c, item)
+        sid = _start(shelf_id=shelf)
+        with fs.claiming(_fill(sid), barcode="123", location_id=shelf):
+            again = _file(shelf)
+        assert again == item and was_restored(again)
+        ((copy, where),) = _raw("SELECT id, location_id FROM item_copies WHERE item_id = ?", (item,))
+        assert where == shelf
+        assert [(e[1], e[2], e[3]) for e in _entries()] == [("added", item, copy)]
+
+    @pytest.mark.parametrize("on_the_shelf", [True, False])
+    def test_a_promoted_item_with_no_copy_records_one_with_a_copy(self, db, shelf, on_the_shelf):
+        item = _insert_item(db, isbn=ISBN, owned=0, wishlisted=True,
+                            location_id=shelf if on_the_shelf else None)
+        db.commit()
+        assert _raw("SELECT id FROM item_copies") == []
+        sid = _start(shelf_id=shelf)
+        with fs.claiming(_fill(sid), barcode="123", location_id=shelf), _conn() as c:
+            assert promote_wishlisted(c, item)
+        ((copy, where),) = _raw("SELECT id, location_id FROM item_copies WHERE item_id = ?", (item,))
+        assert where == shelf
+        assert [(e[1], e[2], e[3]) for e in _entries()] == [("added", item, copy)]
+
+    def test_an_owned_item_is_no_promotion_and_records_nothing(self, db, shelf):
+        item = _insert_item(db, isbn=ISBN)
+        db.commit()
+        sid = _start(shelf_id=shelf)
+        with fs.claiming(_fill(sid), barcode="123", location_id=shelf) as claim, _conn() as c:
+            assert not promote_wishlisted(c, item)
+        assert _entries() == [] and claim.entry is None
+
+    def test_a_put_aside_entry_is_resolved_and_keeps_its_scanner_and_key(self, ed, shelf):
+        sid = _start(ed["id"], shelf)
+        aside = _defer(sid, shelf, ed["id"])
+        with fs.claiming(_fill(sid), barcode="123", location_id=shelf, entry_id=aside) as claim:
+            item = _file(shelf)
+        (entry,) = _entries()
+        assert claim.entry == aside
+        assert entry[:3] == (aside, "added", item) and entry[3] is not None
+        assert (entry[4], entry[5], entry[10]) == ("aside-key-0000001", "aside", ed["id"])
+
+    def test_a_taken_key_leaves_no_item(self, shelf):
+        sid = _start(shelf_id=shelf)
+        _defer(sid, shelf, key=KEY)
+        with pytest.raises(fs.KeyTaken), fs.claiming(
+                _fill(sid), barcode="123", location_id=shelf) as claim:
+            _file(shelf)
+        assert _raw("SELECT id FROM items") == [] and claim.entry is None
+        assert [e[1] for e in _entries()] == ["deferred"]
+
+    @pytest.mark.parametrize("rival", ["decided", "removed"])
+    def test_a_decided_or_removed_entry_leaves_no_item_and_no_promotion(self, db, shelf, rival):
+        other = _insert_item(db, isbn="9780000000125")
+        wished = _insert_item(db, isbn="9780000000132", owned=0, wishlisted=True)
+        db.commit()
+        sid = _start(shelf_id=shelf)
+        aside = _defer(sid, shelf)
+        with fs.claiming(_fill(sid), barcode="123", location_id=shelf, entry_id=aside):
+            with _conn() as c:
+                session = fs.get_session(c, sid)
+                if rival == "decided":
+                    fs.resolve(c, aside, session, result="added", item_id=other)
+                else:
+                    assert fs.remove_entry(c, session, aside)
+            before = _entries()
+            with pytest.raises(fs.AlreadyResolved):
+                _file(shelf)
+            with pytest.raises(fs.AlreadyResolved), _conn() as c:
+                promote_wishlisted(c, wished)
+        assert _raw("SELECT id FROM items ORDER BY id") == [(other,), (wished,)]
+        assert _raw("SELECT owned FROM items WHERE id = ?", (wished,)) == [(0,)]
+        with _conn() as c:
+            assert lists.is_member(c, lists.WISHLIST, wished)
+        assert _entries() == before
+
+    def test_a_finished_session_records_and_a_deleted_one_only_files(self, shelf):
+        done, gone = _start(shelf_id=shelf), _start(shelf_id=shelf)
+        with fs.claiming(_fill(done), barcode="123", location_id=shelf):
+            with _conn() as c:
+                fs.finish(c, done)
+            first = _file(shelf)
+        with fs.claiming(_fill(gone), barcode="123", location_id=shelf) as claim:
+            with _conn() as c:
+                fs.delete_session(c, gone)
+            _file(shelf, isbn="9780000000125")
+            fs.check_claim()
+        assert claim.entry is None
+        assert [(e[1], e[2]) for e in _entries()] == [("added", first)]
+        assert _raw("SELECT COUNT(*) FROM items") == [(2,)]
+
+    def test_only_the_first_filing_in_the_block_claims(self, shelf):
+        sid = _start(shelf_id=shelf)
+        with fs.claiming(_fill(sid), barcode="123", location_id=shelf), _conn() as c:
+            first = insert_item(c, title="One", isbn=ISBN, location_id=shelf)
+            insert_item(c, title="Two", isbn="9780000000125", location_id=shelf)
+        _file(shelf, isbn="9780000000132")
+        assert [e[2] for e in _entries()] == [first]
+
+    def test_a_copied_context_cannot_claim_after_the_block(self, shelf):
+        sid = _start(shelf_id=shelf)
+        with fs.claiming(_fill(sid), barcode="123", location_id=shelf):
+            unused = contextvars.copy_context()
+        unused.run(_file, shelf)
+        unused.run(fs.rearm_claim)
+        unused.run(_file, shelf, "9780000000125")
+        with fs.claiming(_fill(sid), barcode="123", location_id=shelf) as claim:
+            _file(shelf, isbn="9780000000132")
+            spent = contextvars.copy_context()
+        spent.run(fs.rearm_claim)
+        spent.run(_file, shelf, "9780000000149")
+        assert [e[0] for e in _entries()] == [claim.entry]
+
+    @pytest.mark.parametrize("rearm", [True, False])
+    def test_a_rolled_back_claim_is_spent_until_it_is_rearmed(self, shelf, rearm):
+        sid = _start(shelf_id=shelf)
+        with fs.claiming(_fill(sid), barcode="123", location_id=shelf) as claim:
+            fs.stage_legacy_mapping("0" * 17, ISBN)
+            with pytest.raises(sqlite3.IntegrityError, match="a later write"), _conn() as c:
+                insert_item(c, title="One", isbn=ISBN, location_id=shelf)
+                raise sqlite3.IntegrityError("a later write in the same block")
+            assert _entries() == []
+            if rearm:
+                fs.rearm_claim()
+                assert claim.entry is None
+            item = _file(shelf)
+        assert [e[2] for e in _entries()] == ([item] if rearm else [])
+        assert len(_raw("SELECT * FROM legacy_book_mappings")) == int(rearm)
+
+    def test_no_session_changes_nothing(self, shelf):
+        _start(shelf_id=shelf)
+        with fs.claiming(None, barcode="123", location_id=shelf) as claim:
+            _file(shelf)
+            fs.check_claim()
+            fs.rearm_claim()
+            assert not fs.stage_legacy_mapping("0" * 17, ISBN)
+        assert _entries() == [] and claim.entry is None
+
+    def test_complete_claim_names_the_copy_of_that_entry_only(self, db, shelf):
+        sid = _start(shelf_id=shelf)
+        with fs.claiming(_fill(sid), barcode="123", location_id=shelf) as claim:
+            item = _file(shelf)
+        with _conn() as c:
+            second = item_copies.add_copy(c, item, {"location_id": shelf})
+            session = fs.get_session(c, sid)
+            assert not fs.complete_claim(c, session, claim.entry, item_id=item + 1, copy_id=second)
+            assert not fs.complete_claim(c, {"id": sid + 1}, claim.entry, item_id=item, copy_id=second)
+            assert fs.complete_claim(c, session, claim.entry, item_id=item, copy_id=second)
+        assert _entries()[0][3] == second
+
+
+# The Hound at the Hospital barcode and one of its two candidate ISBNs
+# (tests/test_legacy_book_scan.py).
+LEGACY = "07807300399044891"
+LEGACY_ISBN = "9780439448918"
+
+
+class TestStagedLegacyMapping:
+    """A learned barcode is saved with the decision, or not at all."""
+
+    def _learn(self):
+        items._save_confirmed_legacy_mapping(LEGACY, LEGACY_ISBN)
+
+    def _saved(self):
+        return [r[0] for r in _raw("SELECT isbn13 FROM legacy_book_mappings")]
+
+    def _card(self, db_item):
+        """Build the duplicate card without a template engine."""
+        request = SimpleNamespace(state=SimpleNamespace(user=None))
+        templates = SimpleNamespace(TemplateResponse=lambda req, name, context: context)
+        with household.household_scope(1), household.user_scope(None):
+            return items_common._duplicate_card(
+                request, templates, "123", "book", {"id": db_item, "title": "Dune"}, False, "add")
+
+    def test_without_a_claim_it_is_saved_at_once(self, shelf):
+        with household.household_scope(1), household.user_scope(None):
+            self._learn()
+        assert self._saved() == [LEGACY_ISBN]
+
+    def test_an_accepted_filing_saves_it(self, shelf):
+        sid = _start(shelf_id=shelf)
+        with fs.claiming(_fill(sid), barcode=LEGACY, location_id=shelf):
+            self._learn()
+            assert self._saved() == []
+            _file(shelf)
+        assert self._saved() == [LEGACY_ISBN]
+
+    def test_a_filing_whose_session_was_deleted_saves_it(self, shelf):
+        sid = _start(shelf_id=shelf)
+        with fs.claiming(_fill(sid), barcode=LEGACY, location_id=shelf):
+            self._learn()
+            with _conn() as c:
+                fs.delete_session(c, sid)
+            _file(shelf)
+        assert self._saved() == [LEGACY_ISBN]
+
+    def test_a_refused_filing_does_not(self, shelf):
+        sid = _start(shelf_id=shelf)
+        _defer(sid, shelf, key=KEY)
+        with fs.claiming(_fill(sid), barcode=LEGACY, location_id=shelf):
+            self._learn()
+            with pytest.raises(fs.KeyTaken):
+                _file(shelf)
+        assert self._saved() == []
+
+    def test_an_accepted_duplicate_saves_it_and_logs_once(self, db, shelf):
+        item = _insert_item(db, isbn=ISBN)
+        db.commit()
+        sid = _start(shelf_id=shelf)
+        with fs.claiming(_fill(sid), barcode=LEGACY, location_id=shelf) as claim:
+            self._learn()
+            assert self._card(item)["status"] == "duplicate"
+        assert self._saved() == [LEGACY_ISBN]
+        assert claim.entry is None and _entries() == []
+        assert _raw("SELECT result FROM scan_log") == [("duplicate",)]
+
+    @pytest.mark.parametrize("refusal", ["key", "entry"])
+    def test_a_refused_duplicate_saves_and_logs_nothing(self, db, shelf, refusal):
+        item = _insert_item(db, isbn=ISBN)
+        db.commit()
+        sid = _start(shelf_id=shelf)
+        aside = _defer(sid, shelf, key=KEY)
+        entry_id = None
+        if refusal == "entry":
+            entry_id = aside
+            with _conn() as c:
+                fs.resolve(c, aside, fs.get_session(c, sid), result="added", item_id=item)
+        key = KEY if refusal == "key" else "another-key-00001"
+        with fs.claiming(_fill(sid, key), barcode=LEGACY, location_id=shelf, entry_id=entry_id):
+            self._learn()
+            with pytest.raises(fs.KeyTaken if refusal == "key" else fs.AlreadyResolved):
+                self._card(item)
+        assert self._saved() == [] and _raw("SELECT id FROM scan_log") == []
+
+    def test_the_card_of_our_own_promotion_is_not_refused(self, db, shelf):
+        item = _insert_item(db, isbn=ISBN, owned=0, wishlisted=True)
+        db.commit()
+        sid = _start(shelf_id=shelf)
+        aside = _defer(sid, shelf)
+        with fs.claiming(_fill(sid), barcode="123", location_id=shelf, entry_id=aside):
+            with _conn() as c:
+                assert promote_wishlisted(c, item)
+            self._card(item)
+        assert len(_raw("SELECT id FROM scan_log")) == 1
+
+
+def test_a_lost_music_release_race_still_claims_the_retry(db, shelf):
+    """`file_scan` files again after its first transaction rolled back: the
+    claim that transaction spent is rearmed."""
+    item = _insert_item(db, title="Disc", isbn=None, media_type="cd", upc="724384960650",
+                        owned=0, wishlisted=True)
+    db.commit()
+    sid = _start(shelf_id=shelf)
+
+    def lost_race(conn, release, **kwargs):
+        insert_item(conn, title="Disc", media_type="cd", location_id=shelf)
+        raise sqlite3.IntegrityError("UNIQUE constraint failed: music_releases")
+
+    guards = iter([(None, True), ({"id": item, "title": "Disc"}, True)])
+    request = SimpleNamespace(state=SimpleNamespace(user=None))
+    templates = SimpleNamespace(TemplateResponse=lambda req, name, context: context)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(items_music_scan, "_guard", lambda *a: next(guards))
+        mp.setattr(items_music_scan.music, "insert_release_item", lost_race)
+        with household.household_scope(1), household.user_scope(None), fs.claiming(
+                _fill(sid), barcode="724384960650", location_id=shelf) as claim:
+            card = asyncio.run(items_music_scan.file_scan(
+                request, templates, release={"title": "Disc"}, title=None, media_type="cd",
+                upc_norm="724384960650", location_id=shelf, mode="add"))
+    assert card["status"] == "promoted"
+    assert [(e[0], e[2]) for e in _entries()] == [(claim.entry, item)]
+    assert _raw("SELECT id FROM items") == [(item,)]

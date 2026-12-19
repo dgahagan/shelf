@@ -79,6 +79,14 @@ def test_only_a_get_carries_the_word(signed_out, method):
     _lands(signed_out.request(method, "/location/7", follow_redirects=False), "/login")
 
 
+@pytest.mark.parametrize("path", ["/location/7", "/start"])
+def test_an_htmx_request_carries_no_word(signed_out, path):
+    resp = _get(signed_out, path, headers={"HX-Request": "true"})
+    assert resp.status_code == 401
+    assert resp.headers["hx-redirect"] == "/login"
+    assert "location" not in resp.headers
+
+
 def test_with_no_users_a_location_goes_to_setup(client):
     _lands(_get(client, "/location/7"), "/setup")
 

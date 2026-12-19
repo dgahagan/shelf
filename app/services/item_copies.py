@@ -386,10 +386,10 @@ def add_copy(db, item_id: int, fields: Mapping[str, Any] | None = None) -> int:
     **Primary is decided by what is already there, never by the caller.** An
     item with no copies at all gets its first copy as the primary, which is
     what `sync_primary_location` would have produced for the same input, and
-    the legacy `items.location_id` seam is re-pointed at that copy so the
-    primary and the seam still mirror each other (the invariant in this
-    module's docstring, and what `trash_copy`'s promotion preserves from the
-    other direction). An item that already has a copy gets a **secondary**:
+    the legacy `items.location_id` seam is set to that copy's location — a
+    copy with none clears it — so the primary and the seam still mirror each
+    other (the invariant in this module's docstring, and what `trash_copy`'s
+    promotion preserves from the other direction). An item that already has a copy gets a **secondary**:
     `is_primary` is 0, the existing primary is untouched, and the seam does
     not move — adding a second copy is not a move of the first.
 
@@ -436,16 +436,22 @@ def add_copy(db, item_id: int, fields: Mapping[str, Any] | None = None) -> int:
     values["is_primary"] = 1 if first_copy else 0
     copy_id = insert_copy(db, values)
 
-    if first_copy and values.get("location_id") is not None:
-        # The seam mirrors the primary. Writing it through the item funnel
-        # rather than a raw statement re-enters `sync_primary_location`, which
-        # finds the copy just inserted and re-applies the same location — a
-        # no-op move, so the position survives.
-        from app.services import item_write
+    if first_copy:
+        # The first copy is the primary, and the seam mirrors the primary, so
+        # the item takes the copy's location — a copy with none clears it,
+        # otherwise Browse keeps listing the item at a shelf its only copy is
+        # not on. The copy goes in first: the funnel re-enters
+        # `sync_primary_location`, which must find it and not invent one
+        # (G96). Equal locations write nothing, so `updated_at` stays put.
+        item_loc = db.execute(
+            "SELECT location_id FROM items_live WHERE id = ?", (item_id,)
+        ).fetchone()["location_id"]
+        if item_loc != values.get("location_id"):
+            from app.services import item_write
 
-        item_write.update_item_fields(
-            db, item_id, {"location_id": values["location_id"]}
-        )
+            item_write.update_item_fields(
+                db, item_id, {"location_id": values.get("location_id")}
+            )
     return copy_id
 
 

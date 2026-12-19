@@ -6,6 +6,38 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.139.1] - 2026-12-19
+
+Six fixes. Two of them stop Shelf from saving the wrong thing: two people who
+answered the same Shelf Fill question at once could both file an item, and a
+first copy added with no location left the item listed at its old shelf. The
+others keep a slow search, an expired session or a browser without storage from
+getting in your way.
+
+### Fixed
+
+- **One Shelf Fill decision files one item.** When two people answered the same
+  scan to decide at nearly the same moment, or one scan was sent twice, both
+  answers could be filed. Now only the first is. The second answer's card says
+  *Already decided*. A repeated scan shows what the first one filed, and says
+  *Already recorded in this session* when that has no position on the shelf.
+- **The first copy decides where an item is.** Adding a first copy with no
+  location to an item that had one left the item listed at its old shelf. Now
+  the item has no location either.
+- **An expired session sends you to the sign-in page.** A search, a filter or
+  a form could paste the sign-in page into the middle of the page you were on.
+  A scan still says *Scan failed* and keeps your results and any open card.
+- **The newest Browse choice wins.** Changing a filter again while the list was
+  still loading could lose the second choice. Now it replaces the first one.
+- **Scan and Shelf Fill work when the browser's storage is switched off or
+  full.** The pages could fail to start, or not finish switching mode. Now they
+  work, but the browser does not remember the choices it cannot store.
+- **A barcode no database knows keeps the type you picked.** A book with a
+  shop's own barcode, scanned as Book, was saved as a DVD from the **Not found**
+  card. Now it is saved as a book. On **Auto** it is still saved as a DVD.
+  Reported by [@michaelccc](https://github.com/michaelccc) in
+  [#299](https://github.com/dgahagan/shelf/issues/299).
+
 ## [0.139.0] - 2026-12-18
 
 Filling a bookcase with Shelf Fill took one sitting. Close the tab, switch
@@ -9175,6 +9207,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.139.1]: https://github.com/dgahagan/shelf/releases/tag/v0.139.1
 [0.139.0]: https://github.com/dgahagan/shelf/releases/tag/v0.139.0
 [0.138.0]: https://github.com/dgahagan/shelf/releases/tag/v0.138.0
 [0.137.0]: https://github.com/dgahagan/shelf/releases/tag/v0.137.0

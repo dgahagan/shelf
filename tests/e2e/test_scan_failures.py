@@ -1,8 +1,9 @@
 """E2E: a scan that comes back without a scan card is reported as a failure.
 
-After an expired session both the typed path (htmx) and the camera path (fetch)
-follow the redirect and get the sign-in page with a 200. It must not land in the
-results list. An HTTP error on a typed scan must say something.
+After an expired session the typed path (htmx) gets a 401 that names the sign-in
+page, and must stay where it is. The camera path (fetch) follows the redirect and
+gets the sign-in page with a 200, which must not land in the results list. An HTTP
+error on a typed scan must say something.
 
 Toasts are recorded by a `MutationObserver` installed before the first
 navigation (G82): a toast removes itself after 3 s. The recorder takes every
@@ -112,6 +113,12 @@ def _sign_in_page(r):
     return r.request.method == "GET" and r.url.split("?")[0].endswith("/login")
 
 
+def _refused(where):
+    """The scan route's answer to an expired session."""
+    return lambda r: (r.request.method == "POST" and r.status == 401
+                      and r.url.split("?")[0].endswith(where["api"]))
+
+
 def _toasts(pg):
     """Every toast raised so far, once the reply has been handled."""
     waited = 0
@@ -133,10 +140,12 @@ def _pill(pg):
 
 def test_a_typed_scan_with_an_expired_session(scan_at, where):
     pg = scan_at(where)
+    address = pg.url
     pg.context.clear_cookies()
-    with pg.expect_response(_sign_in_page):
+    with pg.expect_response(_refused(where)):
         _type(pg, where)
     toasts = _toasts(pg)
+    assert pg.url == address
     _assert_no_sign_in_page(pg, where)
     assert toasts == [["Scan failed", "bg-shelf-error"]]
 
@@ -201,12 +210,48 @@ def test_a_pick_with_an_expired_session_keeps_its_card(scan_at, where):
     pg.unroute("**" + where["api"])
     pg.evaluate("window.__toasts = []")
 
+    address = pg.url
+    pick = shown.locator("form button[type=submit]").first
     pg.context.clear_cookies()
-    with pg.expect_response(_sign_in_page):
-        shown.locator("form button[type=submit]").first.click()
+    with pg.expect_response(_refused(where)):
+        pick.click()
     toasts = _toasts(pg)
+    assert pg.url == address
     _assert_no_sign_in_page(pg, where)
     expect(shown).to_have_count(1)
+    expect(pick).to_be_focused()
+    assert toasts == [["Scan failed", "bg-shelf-error"]]
+
+
+def test_look_up_again_with_an_expired_session_keeps_the_page(scan_at, live_server, shelf_id):
+    """The session panel's button scans too, though it has no mark of a scan form."""
+    where = PAGES["shelf_fill"]
+    conn = sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
+    try:
+        session = conn.execute(
+            "INSERT INTO fill_sessions (household_id, name, location_id, location_name) "
+            "SELECT household_id, 'Expired look up', id, name FROM locations WHERE id = ?",
+            (shelf_id,)).lastrowid
+        conn.execute(
+            "INSERT INTO fill_entries (household_id, session_id, request_key, barcode, location_id, result) "
+            "SELECT household_id, id, 'expired-look-up', ?, location_id, 'deferred' FROM fill_sessions WHERE id = ?",
+            (CODE, session))
+        conn.commit()
+    finally:
+        conn.close()
+    pg = scan_at(where)
+    pg.goto(f"{live_server['url']}/shelf-fill?session={session}")
+    pg.wait_for_load_state("networkidle")
+    button = pg.get_by_role("button", name="Look up again")
+    expect(button).to_have_count(1)
+    address = pg.url
+    pg.context.clear_cookies()
+    with pg.expect_response(_refused(where)):
+        button.click()
+    toasts = _toasts(pg)
+    assert pg.url == address
+    _assert_no_sign_in_page(pg, where)
+    expect(button).to_be_focused()
     assert toasts == [["Scan failed", "bg-shelf-error"]]
 
 
@@ -225,6 +270,24 @@ def test_an_unplaced_item_is_a_warning_in_the_overlay(scan_at):
     outcome = pg.evaluate("(html) => scanCardOutcome(scanReplyCard(html))", card)
     assert (outcome["status"], outcome["ok"], outcome["warn"], outcome["info"]) == (
         "added", False, True, False)
+
+
+@pytest.mark.parametrize("context, label", [
+    ({"fill_unplaced": True, "title": "Dune", "item_id": 7, "media_type": "book",
+      "location_name": "Shelf 9"}, "Already recorded in this session"),
+    ({"item_unavailable": True}, "Already recorded in this session"),
+    ({"fill_decided": True, "isbn": CODE},
+     "Someone has filed or removed this one, so nothing was filed."),
+], ids=["unplaced", "unavailable", "decided"])
+def test_a_card_without_a_badge_never_says_shelved_in_the_overlay(scan_at, context, label):
+    where = PAGES["shelf_fill"]
+    card = template_env().get_template("fragments/shelf_fill_result.html").render(
+        fill_no_summary=True, **context)
+    pg = scan_at(where)
+    pg.route("**" + where["api"],
+             lambda route: route.fulfill(content_type="text/html", body=card))
+    _on_scan(pg, where)
+    expect(_pill(pg)).to_have_text(label)
 
 
 def test_a_filed_item_that_needs_a_place_is_a_warning(scan_at):

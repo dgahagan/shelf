@@ -155,7 +155,10 @@ def _get_confirmed_legacy_mapping(raw: str) -> str | None:
 
 
 def _save_confirmed_legacy_mapping(raw: str, isbn13: str) -> None:
-    """Persist one explicitly selected, positively verified ISBN candidate."""
+    """Persist one explicitly selected, positively verified ISBN candidate.
+
+    Within a Shelf Fill claim it is only staged, and saved with the filing.
+    """
 
     key = legacy_book.mapping_key(raw)
     candidates = legacy_book.isbn13_candidates(raw)
@@ -163,15 +166,9 @@ def _save_confirmed_legacy_mapping(raw: str, isbn13: str) -> None:
     if key is None or pair is None or pair[0] != isbn13 or isbn13 not in candidates:
         raise ValueError("Legacy barcode confirmation is not a valid candidate")
 
-    with get_db() as db:
-        db.execute(
-            """INSERT INTO legacy_book_mappings (barcode, isbn13)
-               VALUES (?, ?)
-               ON CONFLICT(barcode) DO UPDATE SET
-                   isbn13 = excluded.isbn13,
-                   confirmed_at = datetime('now')""",
-            (key, isbn13),
-        )
+    if not fill_sessions.stage_legacy_mapping(key, isbn13):
+        with get_db() as db:
+            fill_sessions.save_legacy_mapping(db, key, isbn13)
 
 
 def _legacy_choice_context(
@@ -343,7 +340,7 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
                 legacy_hc_ids = selected.hc_ids
                 legacy_cascade = selected.cascade
                 logger.info(
-                    "Learned legacy UPC+5 mapping %s -> %s",
+                    "Confirmed legacy UPC+5 mapping %s -> %s",
                     legacy_book.mapping_key(raw),
                     legacy_isbn13,
                 )

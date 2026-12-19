@@ -150,7 +150,8 @@ nothing.
    cookie, `Secure` only when `request.url.scheme` is `https`; redirects to
    `/setup` when
    no users exist, `/login` when unauthenticated (`/login?next=<word>` from
-   `/start` and a location's page, see *Where a sign-in returns to* below); sliding refresh past the
+   `/start` and a location's page, and a 401 with `HX-Redirect` for htmx, see
+   *Where a sign-in returns to* below); sliding refresh past the
    token's half-life, except on a response whose route already set or cleared
    the session cookie (sign-out, a password change), which the refresh would
    otherwise undo. Identity is read from the `users` row on every request,
@@ -293,6 +294,13 @@ Any other value lands on `/`. Whether the location exists is not looked up, so
 the sign-in page says the same for every number. Every other page, the sheet at
 `/location/{id}/labels` included, still redirects to a bare `/login`, and that
 sign-in ends on `/`.
+
+**A request from htmx is told to leave the page instead.** Without a session,
+Auth answers any request with an `HX-Request` header, whatever its method, with
+401, `HX-Redirect: /login` and no body (`auth.auth_required_response`). htmx
+would follow a 303 and paste the sign-in page into the page on screen. This
+answer never carries a `next` word, because the path is a fragment's and not
+the page's. A page load and a `fetch()` without that header still get the 303.
 
 ### Proxy sign-in
 
@@ -1623,17 +1631,37 @@ module that names either table.
   an answered one clears it. A missing or malformed key gets a server-made one, which means no
   dedup for that request. Without the session header every Shelf Fill path is
   the one it was before sessions.
-- **Recording happens in the placement's transaction.** `_place_recording`
-  (`app/routers/shelf_fill.py`) takes `BEGIN IMMEDIATE`, re-reads the session
-  and the key, places the item and writes the entry, then commits once: the
-  scan is recorded exactly when it took effect. A key already in the session
-  rolls the placement back and answers from the recorded entry, and the route
-  looks the key up before any work too. A finished or deleted session refuses
-  the scan before anything is filed. An item the Add funnel committed before
-  that block is still recorded if the session was finished meanwhile; an item
-  filed without its position is recorded in a short transaction of its own
-  after the failed placement rolled back. **Save anyway** (`POST
-  /api/items/manual`) and the board-game pick (`POST /api/board-games/add`) record through
+- **A filing and its decision commit together.** The scan, the pressing pick
+  and the film pick run their filing inside `fill_sessions.claiming`, a
+  `ContextVar` block that holds the session, the key, the shelf and the
+  put-aside entry, if any. `insert_item` (a new or a restored row) and
+  `promote_wishlisted` consume it through `claim_pending`, on their own
+  connection: it records the entry as `added`, or resolves the put-aside one,
+  in the transaction that files the item. If another request has used the key
+  or decided the entry meanwhile, it raises and the filing rolls back, so two
+  answers to one decision file one item. A session finished during the lookup
+  still records the item; after a deleted one the item is filed without an
+  entry or a position, and the card says so. An ISBN confirmed for an older
+  book barcode is saved with the claim too, so a refused answer does not change
+  it.
+- **The placement is a second transaction, and completes that entry.**
+  `_place_recording` (`app/routers/shelf_fill.py`) takes `BEGIN IMMEDIATE`,
+  re-reads the session and the key, sets the position and names the placed copy
+  on the claimed entry. If it fails, the item stays filed and recorded, without
+  a position.
+- **A duplicate claims nothing, because it files nothing new.**
+  `check_claim` refuses it before it is logged when its key is used or its
+  entry is decided. Otherwise `_place_recording` places the item and writes the
+  entry, then commits once, so the scan is recorded exactly when it took
+  effect; a key or a decision that arrived in between rolls the placement back.
+- **A repeated key is answered from its entry.** The route looks the key up
+  before any work. The card says *Already recorded in this session*, not
+  *shelved*, when the recorded copy has no position on the entry's shelf: its
+  placement failed, or the first request is still at it. A finished or deleted
+  session refuses a scan at the same point, before anything is filed.
+- **The shared routes check and record in their own write lock.** **Save
+  anyway** (`POST /api/items/manual`) and the board-game pick (`POST
+  /api/board-games/add`) record through
   `fill_sessions.record_for_request`, called twice inside their own write lock:
   once before the duplicate guard, to refuse, and once with the filed item.
   Both file with no shelf position. Each recorded scan also writes its shelf,
@@ -1642,9 +1670,11 @@ module that names either table.
   /api/shelf-fill/sessions/{id}/defer` writes a `deferred` entry with the
   card's own scan snapshot. **Look up again** posts that snapshot through the
   ordinary scan route with `fill_entry`, every card that comes back carries
-  it, and the filing turns the entry into `added` or `moved` under the same
-  lock (`resolve`, whose `WHERE result = 'deferred'` makes a second resolver
-  find it decided). `scanned_by` stays the person who put it aside.
+  it, and the filing turns the entry into `added` or `moved` in its own
+  transaction (`resolve`, whose `WHERE result = 'deferred'` makes a second
+  resolver find it decided). A second answer adds no item and places nothing:
+  its card says *Already decided*, also when the entry was removed during the
+  lookup. `scanned_by` stays the person who put it aside.
 - **A decided entry goes back in its place.** `anchor_for` reads the nearest
   earlier *filed* entry of the same session, shelf and `scanned_by`; only that
   one counts. If its copy is still on the shelf with a position,
@@ -2030,7 +2060,8 @@ unique index allows at most one `is_primary = 1` row per item; permanently
 deleting an item cascades to its copies (trashing one writes nothing to them). **`items.location_id` is the compatibility seam**:
 `item_write.py` mirrors a written `location_id` into that item's primary copy
 (creating it if needed), a null never invents a copy, and secondary copies are
-never moved by the legacy field — see `app/services/item_copies.py` and
+never moved by the legacy field. In the other direction, `add_copy` sets the
+item's location to its first copy's, and clears it when that copy has none — see `app/services/item_copies.py` and
 `docs/item-copies.md`. The upgrade backfill creates a primary
 copy only for an item that is *both* owned and already located; `owned` alone
 is not treated as evidence that a row is physical.
@@ -2869,8 +2900,13 @@ the whole title.
 `scanCardOutcome` has one rule above the three lists: a card marked
 `data-shelf-fill-unplaced`, an item filed without its position, is a warning
 whatever its status says. A scan reply that holds no card is a failure on both
-paths and is never inserted: an expired session answers a scan with the sign-in
-page.
+paths and is never inserted. An expired session is the usual cause, and each
+path sees it differently. A typed scan goes through htmx and gets the 401 with
+`HX-Redirect`. `app.js` refuses it at `htmx:beforeOnLoad`, before htmx reads that
+header, so the page, its results and an open choice card stay. A pick on a card
+and Shelf Fill's **Look up again** are treated the same. The camera uses
+`fetch()`, follows the 303 and reads the sign-in page with a 200, which holds no
+card. Both say *Scan failed*.
 
 That catch-all error arm can also carry a **manual-add offer** — the button
 that opens the Scan page's Add by hand panel with the typed text as the
@@ -3630,8 +3666,14 @@ range-checked as well as exception-guarded, an id too large for SQLite's signed
 out, where a Python int's arbitrary precision means the cast itself succeeds.
 
 The reply to a search also replaces the filter `<select>`s, so a late one could
-put back a choice the reader has since changed. `browse.js` (`dropLateReplies`)
-swaps only the reply to the newest request for the results.
+put back a choice the reader has since changed. Every control that searches
+carries `hx-sync="#item-grid:replace"`, so its search cancels one still in
+flight from any control, itself included. The sync is on the grid because the reply replaces the
+controls, and a request queued on a replaced control is lost. The grid element
+itself stays. The load-more markers carry no `hx-sync`, so a scroll never cancels
+a search. Searches that `browse.js` starts with `htmx.ajax` (a restored filter
+set, a reset) belong to no control. For those, `dropLateReplies` swaps only the
+reply to the newest request for the results.
 
 A third invariant completes it: **an active filter always keeps its control and
 its value**, on the page and in the swap. Every later request is built from the
@@ -4514,7 +4556,9 @@ row on the caller's own connection, and raises `UserGone` when it is gone.
 `get_db()` rolls the transaction back, so nothing is written. `app/main.py`
 registers one handler for `UserGone`, which returns
 `auth.auth_required_response`: the expired-session answer (htmx: 401 with
-`HX-Redirect: /login`; `/api/`: 401; a page: 303 to `/login`). It catches
+`HX-Redirect: /login`; `/api/`: 401; a page: 303 to `/login`). Auth gives an htmx
+request without a session the same answer, and everything else a 303, `/api/`
+included (see **Where a sign-in returns to**). The handler catches
 only this exception, never every `IntegrityError`. The module imports
 nothing of the app, so `item_write` and the services call it without a
 cycle. The writers that call it: share links, invites (create and consume),

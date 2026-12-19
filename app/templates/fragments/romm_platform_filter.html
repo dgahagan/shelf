@@ -1,7 +1,7 @@
 <span id="romm-platform-control"{% if romm_oob %} hx-swap-oob="true"{% endif %}>
 {% if feature_on('romm') and (romm_platform_labels or active_romm_platform) %}
     <select id="romm-platform-filter" name="romm_platform" aria-label="{{ _('RomM platform') }}"
-            hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid"
+            hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"
             hx-include="{{ filter_includes('romm_platform') }}"
             class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
         <option value="" {{ 'selected' if not active_romm_platform else '' }}>{{ _('All RomM platforms') }}</option>
@@ -13,7 +13,7 @@
     {# Feature-off is not permission to silently drop a bookmarked filter. #}
     {# It still answers the chip's clear: browse.js blanks it and fires change. #}
     <input type="hidden" name="romm_platform" value="{{ active_romm_platform }}"
-           hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid"
+           hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"
            hx-include="{{ filter_includes('romm_platform') }}">
 {% endif %}
 </span>

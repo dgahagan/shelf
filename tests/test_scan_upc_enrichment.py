@@ -2872,3 +2872,101 @@ class TestUpcBranchesRefuseBadValues:
         assert "data-scan-error" in resp.text
         assert "ps9" in resp.text
         assert db.execute("SELECT COUNT(*) c FROM items").fetchone()["c"] == 0
+
+
+class TestNotFoundCardKeepsThePickedType:
+    """A retailer EAN with no UPC Item DB record: the card files the pick.
+
+    Detection has only the barcode then, and it answers DVD. A book pick must
+    reach the card, Save anyway and the scan log instead; a record with a
+    format-only title keeps detection's answer.
+    """
+
+    CODE = "2928377166533"
+
+    @pytest.fixture
+    def lookup(self, monkeypatch):
+        state = {"answer": provider_result.no_match("upcitemdb")}
+
+        async def _lookup(upc, client):
+            return state["answer"]
+
+        monkeypatch.setattr(upcitemdb, "lookup", _lookup)
+        # CD asks MusicBrainz first; it knows nothing here.
+        from app.services import musicbrainz
+
+        async def _search(barcode, client, **kwargs):
+            return provider_result.no_match("musicbrainz")
+
+        monkeypatch.setattr(musicbrainz, "search_by_barcode", _search)
+        return state
+
+    @staticmethod
+    def _card_type(text):
+        import re
+        hidden = re.search(r'<input type="hidden" name="media_type" value="([^"]*)"', text)
+        vals = re.search(r'data-testid="save-unresolved".*?hx-vals=\'([^\']*)\'', text, re.S)
+        assert hidden and vals, text
+        import json
+        import html
+        return hidden.group(1), json.loads(html.unescape(vals.group(1)))["media_type"]
+
+    def _scan(self, client, pick, url="/api/scan", **extra):
+        data = {"isbn": self.CODE, "media_type": pick, "mode": "add", **extra}
+        return client.post(url, data=data)
+
+    @pytest.mark.parametrize("pick,expected", [
+        ("book", "book"), ("comic", "comic"), ("cd", "cd"), ("auto", "dvd"),
+    ])
+    @pytest.mark.parametrize("url", ["/api/scan", "/api/shelf-fill/scan"])
+    def test_no_record_files_the_pick(self, editor_client, db, lookup, pick, expected, url):
+        extra = {}
+        if url != "/api/scan":
+            from app.services import locations as location_svc
+            extra["location_id"] = location_svc.create_location(db, "Shelf")
+            db.commit()
+        resp = self._scan(editor_client, pick, url, **extra)
+        assert resp.status_code == 200
+        assert self._card_type(resp.text) == (expected, expected)
+        row = db.execute("SELECT media_type FROM scan_log ORDER BY id DESC LIMIT 1").fetchone()
+        assert row["media_type"] == expected
+
+    @pytest.mark.parametrize("answer", [
+        provider_result.rate_limited("upcitemdb"),
+        provider_result.transport_failed("upcitemdb", status=503),
+    ])
+    def test_a_refused_lookup_files_the_pick(self, editor_client, lookup, answer):
+        lookup["answer"] = answer
+        resp = self._scan(editor_client, "book")
+        assert resp.status_code == 200
+        assert self._card_type(resp.text) == ("book", "book")
+
+    def test_a_format_only_title_keeps_detections_answer(self, editor_client, lookup):
+        lookup["answer"] = provider_result.found("upcitemdb", _product("[DVD]"))
+        resp = self._scan(editor_client, "book")
+        assert self._card_type(resp.text) == ("dvd", "dvd")
+
+    @pytest.mark.parametrize("pick", ["book", "comic"])
+    @pytest.mark.parametrize("unresolved", [False, True], ids=["form", "save-anyway"])
+    def test_saving_the_card_files_the_pick_and_a_second_scan_finds_it(
+        self, editor_client, db, lookup, pick, unresolved
+    ):
+        """Posts what the card itself carries, so a card that lost its barcode fails."""
+        import html
+        import json
+        import re
+
+        card = self._scan(editor_client, pick).text
+        if unresolved:
+            vals = re.search(r'data-testid="save-unresolved".*?hx-vals=\'([^\']*)\'', card, re.S)
+            form = json.loads(html.unescape(vals.group(1)))
+        else:
+            form = {k: html.unescape(v) for k, v in re.findall(
+                r'<input type="hidden" name="([^"]+)" value="([^"]*)"', card)}
+            form["title"] = "Mine"
+        assert editor_client.post("/api/items/manual", data=form).status_code == 200
+        row = db.execute("SELECT id, media_type, upc, isbn FROM items").fetchone()
+        assert (row["media_type"], row["upc"], row["isbn"]) == (pick, self.CODE, None)
+        again = self._scan(editor_client, pick).text
+        assert 'data-scan-status="duplicate"' in again
+        assert f'/item/{row["id"]}"' in again

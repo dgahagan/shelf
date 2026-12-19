@@ -2,8 +2,8 @@
 
 With an `X-Shelf-Fill-Session` header each placement and its entry commit in
 one transaction (G118); a repeated request key answers from the first record.
-An item the Add funnel or a pick committed before that transaction is still
-recorded when the session was finished meanwhile, and not when it was
+An item the Add funnel or a pick files is recorded in the filing's own
+transaction, also when the session was finished meanwhile, and not when it was
 deleted (codex R1). Without the header nothing here changes.
 """
 
@@ -25,7 +25,8 @@ from tests.conftest import _insert_item
 from tests.test_dvd_pick_kind import movie_calls  # noqa: F401  (fixture)
 from tests.test_legacy_book import KRISTY_SUPPLEMENT, KRISTY_UPC
 from tests.test_legacy_book_scan import KRISTY_ISBN13
-from tests.test_scan_music import CODE, MBID, _release
+from tests.test_fill_sessions_resolve import _Rival
+from tests.test_scan_music import CODE, KEY, MBID, MBID_2, _release
 from tests.test_scan_upc_enrichment import DVD_UPC, _set_tmdb_key
 
 NEW_ISBN = "9780306406157"
@@ -76,8 +77,8 @@ async def _found(isbn, hc_token, client, *, google_api_key=None):
 @contextlib.contextmanager
 def _lookup(side_effect=_found):
     with patch("app.routers.items_common._lookup_metadata", new=AsyncMock(side_effect=side_effect)), \
-            patch("app.routers.items.cover_queue.enqueue"):
-        yield
+            patch("app.routers.items.cover_queue.enqueue") as enqueue:
+        yield enqueue
 
 
 def _scan(client, shelf, code, headers=None, **form):
@@ -269,6 +270,8 @@ class TestRequestKey:
         for resp in (first, again):
             assert "Added and shelved at" in resp.text
             assert 'data-testid="shelf-fill-position"' in resp.text
+            assert "data-scan-badge" in resp.text
+            assert "data-shelf-fill-unplaced" not in resp.text
             assert 'id="fill-session-counts"' in resp.text
 
     def test_a_rival_with_the_same_key_during_the_lookup_leaves_one_entry(
@@ -282,12 +285,64 @@ class TestRequestKey:
                           location_id=shelf, result="moved", item_id=other)
             return await _found(isbn, hc_token, client)
 
-        with _lookup(rival_then_found):
-            resp = _scan(editor_client, shelf, NEW_ISBN, _headers(session))
+        with _lookup(rival_then_found) as enqueue:
+            resp = _scan(editor_client, shelf, NEW_ISBN, _headers(session), tags="refused")
         assert resp.status_code == 200
         [e] = _entries()
         assert (e["request_key"], e["item_id"]) == (KEY_A, other)
         assert "Known Book" in resp.text
+        # The refused filing leaves nothing behind.
+        assert _item_by_isbn(NEW_ISBN) is None
+        assert _raw("SELECT id FROM scan_log") == []
+        assert _raw("SELECT id FROM tags WHERE name = 'refused'") == []
+        enqueue.assert_not_called()
+
+    @pytest.mark.parametrize("second_key, filed", [
+        (KEY_A, ["First Pressing"]), (KEY_B, ["First Pressing", "Second Pressing"])])
+    def test_two_picks_at_once_are_one_filing_only_under_one_key(
+            self, editor_client, db, shelf, session, monkeypatch, second_key, filed):
+        """A CD and a vinyl of one barcode: two items unless the key says otherwise."""
+        def pick(key, release, media_type):
+            return editor_client.post("/api/shelf-fill/music-pick", headers=_headers(session, key),
+                                      data={"release_id": release, "upc": CODE, "mode": "add",
+                                            "media_type": media_type, "location_id": shelf})
+
+        rival = _Rival(lambda: pick(KEY_A, MBID, "cd"))
+
+        async def _release_after_rival(release_id, client):
+            await rival()
+            title = "First Pressing" if release_id == MBID else "Second Pressing"
+            return provider_result.found("musicbrainz", _release(release_id, title))
+
+        async def _art(release_id, client):
+            return provider_result.found("coverartarchive", [], status=404)
+
+        monkeypatch.setattr(musicbrainz, "lookup_release", _release_after_rival)
+        monkeypatch.setattr(musicbrainz, "cover_art", _art)
+        resp = pick(second_key, MBID_2, "vinyl")
+        assert [i["title"] for i in _raw("SELECT title FROM items ORDER BY id")] == filed
+        assert len(_entries()) == len(filed)
+        assert len(_raw("SELECT id FROM scan_log")) == len(filed)
+        card = resp.text[:resp.text.index('id="shelf-fill-summary"')]
+        assert filed[-1] in card and "Added and shelved at" in card
+
+    def test_an_accepted_duplicate_is_placed_and_logs_once(
+            self, editor_client, db, shelf, session):
+        """Two scans of one new ISBN, each with its own key: two entries, one item."""
+        rival = _Rival(lambda: _scan(editor_client, shelf, NEW_ISBN, _headers(session, KEY_A)))
+
+        async def found_after_rival(isbn, hc_token, client, *, google_api_key=None):
+            await rival()
+            return await _found(isbn, hc_token, client)
+
+        with _lookup(found_after_rival):
+            resp = _scan(editor_client, shelf, NEW_ISBN, _headers(session, KEY_B))
+        assert 'data-scan-status="moved"' in resp.text and "shelved at" in resp.text.lower()
+        assert len(_raw("SELECT id FROM items")) == 1
+        assert [(e["request_key"], e["result"]) for e in _entries()] == [
+            (KEY_A, "added"), (KEY_B, "moved")]
+        assert [r["result"] for r in _raw("SELECT result FROM scan_log ORDER BY id")] == [
+            "added", "duplicate"]
 
     def test_a_repeated_key_whose_item_was_trashed_is_item_not_available(
             self, editor_client, db, shelf, session):
@@ -420,17 +475,94 @@ class TestRecordFailure:
         assert _primary(item_id)["location_id"] == shelf
         assert _primary(item_id)["position_order"] == 1
 
-    def test_a_new_isbn_stays_filed_and_is_recorded_as_added(
+    def test_a_new_isbn_commits_neither_and_the_retry_files_both(
             self, editor_client, db, shelf, session, monkeypatch):
-        calls = self._fail_once(monkeypatch)
+        self._fail_once(monkeypatch)
+        with _lookup() as enqueue, pytest.raises(sqlite3.OperationalError):
+            _scan(editor_client, shelf, NEW_ISBN, _headers(session))
+        assert _item_by_isbn(NEW_ISBN) is None
+        assert _entries() == []
+        enqueue.assert_not_called()
+
         with _lookup():
             resp = _scan(editor_client, shelf, NEW_ISBN, _headers(session))
-        assert len(calls) == 2
-        assert "placement incomplete" in resp.text
-        item = _item_by_isbn(NEW_ISBN)
-        assert item["location_id"] == shelf
+        assert "Added and shelved at" in resp.text
         [e] = _entries()
-        assert (e["result"], e["item_id"]) == ("added", item["id"])
+        assert (e["result"], e["item_id"]) == ("added", _item_by_isbn(NEW_ISBN)["id"])
+        assert len(_raw("SELECT id FROM items")) == 1
+
+
+class TestRepeatAfterAFailedPlacement:
+    """The item is filed and recorded, so a repeat adds neither and says which it is."""
+
+    @pytest.fixture
+    def unplaced(self, monkeypatch):
+        def _boom(*args, **kwargs):
+            raise sqlite3.OperationalError("database is locked")
+        monkeypatch.setattr(shelf_fill, "_place_item", _boom)
+
+    def _assert_recorded_not_shelved(self, resp, item_id, shelf):
+        card = resp.text[:resp.text.index('id="shelf-fill-summary"')]
+        assert "data-shelf-fill-unplaced" in card
+        assert "Already recorded in this session" in card
+        assert "data-scan-badge" not in card and "shelved at" not in card
+        assert "shelf-fill-position" not in card
+        [e] = _entries()
+        assert (e["result"], e["item_id"]) == ("added", item_id)
+        copy = _primary(item_id)
+        assert e["copy_id"] == copy["id"]
+        assert (copy["location_id"], copy["position_order"]) == (shelf, None)
+        assert "1 has no position on the shelf" in resp.text
+
+    def test_a_new_isbn(self, editor_client, db, shelf, session, unplaced):
+        with _lookup():
+            first = _scan(editor_client, shelf, NEW_ISBN, _headers(session))
+            again = _scan(editor_client, shelf, NEW_ISBN, _headers(session))
+        assert "placement incomplete" in first.text
+        assert len(_raw("SELECT id FROM items")) == 1
+        self._assert_recorded_not_shelved(again, _item_by_isbn(NEW_ISBN)["id"], shelf)
+
+    @pytest.mark.parametrize("located", [False, True])
+    def test_a_wishlisted_item_with_no_copy(
+            self, editor_client, db, shelf, session, monkeypatch, unplaced, located):
+        async def _lookup_release(release_id, client):
+            return provider_result.found("musicbrainz", _release(release_id))
+        monkeypatch.setattr(musicbrainz, "lookup_release", _lookup_release)
+        wanted = _insert_item(db, title="Wanted", isbn=None, upc=KEY, media_type="cd", owned=0,
+                              wishlisted=True, location_id=shelf if located else None)
+        db.commit()
+        for _ in range(2):
+            resp = editor_client.post(
+                "/api/shelf-fill/music-pick", headers=_headers(session), data={
+                    "release_id": MBID, "upc": CODE, "media_type": "cd", "location_id": shelf})
+        assert len(_raw("SELECT id FROM items")) == 1
+        self._assert_recorded_not_shelved(resp, wanted, shelf)
+
+    def test_a_book_restored_from_another_shelf(
+            self, editor_client, db, shelf, session, monkeypatch):
+        other = location_svc.create_location(db, "Elsewhere")
+        item_id = _known(db, shelf_id=other, isbn=NEW_ISBN)
+        trash_item(db, item_id)
+        db.commit()
+        # The lookup misses, as the in-Trash card would answer before the funnel.
+        monkeypatch.setattr(shelf_fill.barcode_resolve, "resolve", lambda raw, shelf_hint=None: None)
+
+        def _boom(*args, **kwargs):
+            raise sqlite3.OperationalError("database is locked")
+        monkeypatch.setattr(shelf_fill, "_place_item", _boom)
+        with _lookup():
+            _scan(editor_client, shelf, NEW_ISBN, _headers(session))
+            again = _scan(editor_client, shelf, NEW_ISBN, _headers(session))
+        self._assert_recorded_not_shelved(again, item_id, shelf)
+
+    def test_a_copy_moved_to_another_shelf_since(self, editor_client, db, shelf, session):
+        item_id = _known(db)
+        _scan(editor_client, shelf, KNOWN_ISBN, _headers(session))
+        with _conn() as c:
+            shelf_fill._place_item(c, item_id, location_svc.create_location(c, "Elsewhere"))
+        again = _scan(editor_client, shelf, KNOWN_ISBN, _headers(session))
+        assert "data-shelf-fill-unplaced" in again.text
+        assert "shelf-fill-position" not in again.text
 
 
 class TestPanelRidesAlong:

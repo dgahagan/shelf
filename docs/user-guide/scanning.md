@@ -312,8 +312,9 @@ doesn't get you throttled.
 A 978/979 prefix is an ISBN, and that is certain — so a book scanned while the
 dropdown still says "DVD" is filed as a book anyway, and the card tells you it
 overrode you. The reverse mostly holds too: a non-ISBN barcode is almost
-certainly not a book, so a disc scanned under "Book" is not filed as one. The
-one documented exception is the legacy price-point barcode below.
+certainly not a book, so a disc scanned under "Book" is not filed as one. There
+are two exceptions: the legacy price-point barcode below, and a barcode that
+no product database knows.
 
 A 977 prefix is a periodical (GS1's ISSN prefix), and that is just as certain.
 In Add and Wishlist mode it opens the periodical confirmation card, whatever the
@@ -391,6 +392,13 @@ says it — and the choice stands.
 Books further divide into book, audiobook, eBook, comic / graphic
 novel and Manga — the barcode cannot tell those apart, so they stay yours to
 pick. Change the type on the item page or in bulk from Browse.
+
+**When no product database knows the barcode** and it is not an ISBN, as with a
+shop's own label on a book, the type you picked stands. What you save from the **Not found** card, with
+its form or with **Save anyway**, is a **Book** if you scanned it as Book and a
+**Comic / Graphic Novel** if you scanned it as that. The same holds when the
+product lookup was rate-limited or failed. **Auto** has no pick to keep, so the
+item is saved as a DVD. If you know the type, pick it before you scan.
 
 Whatever it decides, the card says so: *"Title names the Nintendo Switch
 platform — filed as Video Game."* or *"ISBN barcodes are books — overriding
@@ -625,7 +633,10 @@ Instead of typing it in now, tap **Save anyway** on the **Not found** card. Shel
 files the barcode itself as the title, at the location chosen on the scan page
 (or the shelf you are filling, in Shelf Fill),
 tagged **Unresolved** (in the library's language), and keeps the Amazon
-preview cover when the card showed one. Filter Browse by that tag later to
+preview cover when the card showed one. An ISBN is saved as a book, or as
+the book type you picked, such as **Comic / Graphic Novel**. Any other
+barcode no database knows gets the type you picked, or DVD if the scan was on
+**Auto** (see [Media types](#media-types)). Filter Browse by that tag later to
 complete them.
 
 ### Owning two

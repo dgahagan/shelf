@@ -14,7 +14,7 @@ Reads go through `fill_sessions_live`, `fill_entries_live`, `items_live`,
 `copies_live` and `locations_live` (G105), so another library's session reads
 as missing everywhere. Writes take the caller's connection and transaction:
 the caller holds `BEGIN IMMEDIATE` around the decision and the write together
-(G18). Every INSERT names `household_id`; every UPDATE and DELETE carries the
+(G18). `check_claim` is the one function that opens a connection of its own. Every INSERT names `household_id`; every UPDATE and DELETE carries the
 household predicate. Nothing here logs: it runs inside write transactions (G3).
 
 Functions return data and raise outcome exceptions, never copy: the route
@@ -25,10 +25,14 @@ from __future__ import annotations
 
 import datetime
 import sqlite3
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 from app import household
+from app.database import get_db
 from app.live_user import require_live_user
+from app.services import item_copies
 
 #: The results a filed entry may carry. `deferred` is written only by `defer`.
 FILED = ("added", "moved")
@@ -571,3 +575,197 @@ def record_for_request(
         record(db, session, key=fill["key"], barcode=barcode, location_id=location_id,
                result=result, item_id=item_id, **_scan_defaults(session, defaults))
     return session
+
+
+# ── The claim: a filing and its decision in one transaction ─────────────────
+
+
+class Claim:
+    """One request's right to record its filing, once.
+
+    `entry` is the id of the entry the filing recorded or resolved, and None
+    until then. It stays readable after the block.
+    """
+
+    def __init__(self, fill: dict | None, barcode: str, location_id: int | None,
+                 entry_id: int | None, defaults):
+        self.fill = fill
+        self.barcode = barcode
+        self.location_id = location_id
+        self.entry_id = entry_id
+        self.defaults = defaults or {}
+        self.mapping: tuple[str, str] | None = None
+        self.entry: int | None = None
+        self.armed = fill is not None
+
+
+_claim: ContextVar = ContextVar("pending_fill_claim", default=None)
+
+
+@contextmanager
+def claiming(fill: dict | None, *, barcode: str, location_id: int | None,
+             entry_id: int | None = None, defaults=None):
+    """Within this block, the first item filed records itself in the session.
+
+    `fill` is the request's session id and key (`shelf_fill._fill_context`);
+    None yields a claim that does nothing. `entry_id` names the put-aside
+    entry the filing resolves. The item funnel consumes the claim
+    (`claim_pending`) in the transaction that files the item, so of two
+    answers to one decision the second raises `KeyTaken` or `AlreadyResolved`
+    and its filing rolls back.
+
+    The claim is closed on exit, not only unset: a task spawned inside the
+    block copies the context, and must not record what it files later (as
+    `tags.default_tags`).
+    """
+    claim = Claim(fill, barcode, location_id, entry_id, defaults)
+    if fill is None:
+        yield claim
+        return
+    token = _claim.set(claim)
+    try:
+        yield claim
+    finally:
+        claim.armed = False
+        claim.fill = None
+        _claim.reset(token)
+
+
+def _armed_claim() -> Claim | None:
+    claim = _claim.get()
+    return claim if claim is not None and claim.armed else None
+
+
+def _refuse_decided(db, session: dict, claim: Claim) -> None:
+    """Raise when another request has already answered this decision."""
+    if find_by_key(db, session["id"], claim.fill["key"]) is not None:
+        raise KeyTaken(claim.fill["key"])
+    if claim.entry_id is not None:
+        entry = get_entry(db, session["id"], claim.entry_id)
+        if entry is None or entry["result"] != "deferred":
+            raise AlreadyResolved(claim.entry_id)
+
+
+def claim_pending(db, item_id: int) -> None:
+    """Record the item just filed as the enclosing `claiming` block's decision.
+
+    A no-op outside a block and after the claim is spent. Call it after the
+    filing's first write, on the same connection: the transaction then holds
+    the write lock, so it reads the latest state (G18). Raises `KeyTaken` or
+    `AlreadyResolved` for the caller's transaction to roll back. A session
+    finished since the request began still records the item; a deleted one
+    cannot, and the item is filed without an entry.
+    """
+    claim = _armed_claim()
+    if claim is None:
+        return
+    item_id = int(item_id)
+    session = get_session(db, claim.fill["session_id"])
+    if session is not None:
+        _refuse_decided(db, session, claim)
+    if claim.mapping is not None:
+        save_legacy_mapping(db, *claim.mapping)
+    if session is None:
+        return
+    _file_on_shelf(db, item_id, claim.location_id)
+    if _primary_copy(db, item_id) is None and _shelf_name(db, claim.location_id) is not None:
+        # Already at this location, but with no copy (G86): the entry needs one.
+        item_copies.sync_primary_location(db, item_id, claim.location_id)
+    if claim.entry_id is not None:
+        resolve(db, claim.entry_id, session, result="added", item_id=item_id)
+        entry = claim.entry_id
+    else:
+        entry = record(
+            db, session, key=claim.fill["key"], barcode=claim.barcode,
+            location_id=claim.location_id, result="added", item_id=item_id,
+            media_type=claim.defaults.get("media_type", session["media_type"]),
+            platform=claim.defaults.get("platform", session["platform"]),
+            tags=claim.defaults.get("tags", session["tags"]),
+        )
+    claim.entry = entry
+    claim.armed = False
+
+
+def refuse_decided(db) -> None:
+    """Refuse on the caller's locked connection when the decision is made.
+
+    For a write that comes before the filing consumes the claim, such as a
+    restore from Trash: the raise rolls it back. Does nothing without an armed
+    claim, or when its session was deleted.
+    """
+    claim = _armed_claim()
+    if claim is None:
+        return
+    session = get_session(db, claim.fill["session_id"])
+    if session is not None:
+        _refuse_decided(db, session, claim)
+
+
+def check_claim() -> None:
+    """Refuse a duplicate whose decision is already made, before it is logged.
+
+    A duplicate files nothing, so it never reaches `claim_pending`. Raises
+    `KeyTaken` or `AlreadyResolved` as that does, and otherwise saves a staged
+    legacy mapping. Does nothing without a claim, or once it is spent: the
+    entry is then this request's own. A deleted session refuses nothing.
+
+    Opens its own connection, so call it outside every `get_db()` block (G112).
+    """
+    claim = _armed_claim()
+    if claim is None:
+        return
+    with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        refuse_decided(db)
+        if claim.mapping is not None:
+            save_legacy_mapping(db, *claim.mapping)
+
+
+def rearm_claim() -> None:
+    """Let the next filing claim again, after a spent claim was rolled back.
+
+    For a caller that catches an error outside its transaction and files
+    again in a new one. A staged mapping is kept, so that attempt writes it.
+    Does nothing when the claim was not spent, or its block has ended.
+    """
+    claim = _claim.get()
+    if claim is not None and claim.fill is not None and claim.entry is not None:
+        claim.entry = None
+        claim.armed = True
+
+
+def complete_claim(db, session: dict, entry_id: int, *, item_id: int, copy_id: int) -> bool:
+    """Name the copy that was placed on a claimed entry. False when none matched."""
+    return db.execute(
+        "UPDATE fill_entries SET copy_id = ? WHERE id = ? AND session_id = ? AND item_id = ? "
+        "AND household_id = (SELECT household_id FROM temp._scope)",
+        (copy_id, entry_id, session["id"], item_id),
+    ).rowcount > 0
+
+
+def stage_legacy_mapping(barcode: str, isbn13: str) -> bool:
+    """Hold a learned barcode's ISBN until the filing claims its decision.
+
+    Saved at once, the losing answer to a decision would overwrite what the
+    winner taught Shelf. False without an armed claim: the caller saves it.
+    """
+    claim = _armed_claim()
+    if claim is None:
+        return False
+    claim.mapping = (barcode, isbn13)
+    return True
+
+
+def save_legacy_mapping(db, barcode: str, isbn13: str) -> None:
+    """Remember the ISBN a person chose for an older book barcode.
+
+    The pair is already validated (`items._save_confirmed_legacy_mapping`).
+    """
+    db.execute(
+        """INSERT INTO legacy_book_mappings (barcode, isbn13)
+           VALUES (?, ?)
+           ON CONFLICT(barcode) DO UPDATE SET
+               isbn13 = excluded.isbn13,
+               confirmed_at = datetime('now')""",
+        (barcode, isbn13),
+    )

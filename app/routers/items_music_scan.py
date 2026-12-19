@@ -42,7 +42,7 @@ from app.auth import require_role
 from app.config import HTTP_TIMEOUT, MEDIA_TYPES, MUSIC_MEDIA_TYPES
 from app.database import get_db
 from app.routers import items_common, music
-from app.services import item_write, musicbrainz, provider_result, restore_report, scan_outcome, upcitemdb
+from app.services import fill_sessions, item_write, musicbrainz, provider_result, restore_report, scan_outcome, upcitemdb
 from app.services import tags as tags_svc
 from app.services import upc as upc_svc
 from app.services.item_write import ItemValueError, insert_item
@@ -253,6 +253,8 @@ def _guard(db, upc_key: str | None, media_type: str, release_id: str | None):
     existing = items_common._find_upc_row(db, upc_key, media_type) if upc_key else None
     holder = music._release_holder(db, release_id) if release_id else None
     if existing is None and holder is not None and holder["ours"]:
+        # A Shelf Fill decision someone else made meanwhile must leave it in Trash.
+        fill_sessions.refuse_decided(db)
         item_write.restore_item(db, holder["item_id"])
         existing = db.execute(
             "SELECT id, title FROM items_live WHERE id = ?", (holder["item_id"],)
@@ -295,7 +297,9 @@ async def file_scan(request: Request, templates, *, release: dict | None, title:
     except sqlite3.IntegrityError:
         # Caught outside the block: `get_db` commits on a normal exit, so a
         # catch inside it would commit a half-written release (triage
-        # codex-R4). The block above rolled back; re-find in a fresh one.
+        # codex-R4). The block above rolled back; re-find in a fresh one. A
+        # Shelf Fill claim spent in it was rolled back too, so arm it again.
+        fill_sessions.rearm_claim()
         with get_db() as db:
             db.execute("BEGIN IMMEDIATE")
             existing, _bind = _guard(db, upc_key, media_type, release_id)

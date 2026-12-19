@@ -120,7 +120,10 @@ function browsePage() {
             this.watchGridForHtmx();
         },
 
-        // Every reply for the results also replaces the filter selects, so a
+        // The controls cancel each other's searches (hx-sync on each one), so
+        // a late reply from one of them cannot arrive. This is for the
+        // searches no control owns: runSearch uses htmx.ajax, which has no
+        // element to sync on. A reply also replaces the filter selects, so a
         // late one would put back a choice the user has since changed. Only
         // the reply to the newest request may swap. That request is kept after
         // it completes, since an older one can still arrive. Load-more targets
@@ -575,9 +578,8 @@ function browsePage() {
             }
             sessionStorage.removeItem('shelf-browse-qs');
             sessionStorage.removeItem('shelf-browse-lib');
-            // Not a change event on a select: while that select's own search
-            // is out, htmx queues the change on it, and the reply replaces the
-            // select, so the reset would never be sent.
+            // runSearch, not a change event on a select: it sends at once and
+            // does not depend on which control's search is out.
             this.runSearch(new URLSearchParams());
         },
 

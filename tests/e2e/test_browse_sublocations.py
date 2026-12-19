@@ -213,38 +213,112 @@ def test_ticked_before_a_location_widens_only_once_one_is_chosen(server_factory,
     _finish(pg, ctx)
 
 
-@pytest.mark.parametrize("newest_first", [False, True], ids=["oldest-first", "newest-first"])
-def test_a_late_reply_does_not_undo_the_newer_choice(server_factory, browser, newest_first):
+_SEEN_HINT = "() => localStorage.setItem('shelf-shortcuts-seen', '1')"
+_COUNT_TOASTS = """() => {
+    window.__toasts = [];
+    new MutationObserver((records) => {
+        for (const r of records) {
+            if (r.target.id !== 'toast-container') continue;
+            for (const n of r.addedNodes) window.__toasts.push(n.textContent);
+        }
+    }).observe(document, {childList: true, subtree: true});
+}"""
+
+
+def _watch_aborts(ctx, pg):
+    """Hide the shortcut hint, count toasts, and record failed search requests.
+
+    Call before the page under test loads.
+    """
+    ctx.add_init_script(f"({_SEEN_HINT})()")
+    ctx.add_init_script(f"({_COUNT_TOASTS})()")
+    failed = []
+    pg.on("requestfailed", lambda r: failed.append(r.url) if _is_search(r) else None)
+    return failed
+
+
+def _finish_aborted(pg, ctx):
+    """No console error (app.js drops htmx's for an abort), no toast, no control stuck busy."""
+    assert pg.evaluate("window.__toasts") == []
+    expect(pg.locator("[aria-busy='true']")).to_have_count(0)
+    expect(pg.locator("[data-busy-owned]")).to_have_count(0)
+    _finish(pg, ctx)
+
+
+def _first_held(pg):
+    held = []
+    _hold(pg, "**/api/search?*", "GET", held, only_first=True)
+    return held
+
+
+def _agree(pg, failed, ids, *, location, type_value=""):
+    """The grid, address, chip and controls all name the last choice."""
+    _settled(pg)
+    expect(pg.locator("#location-filter")).to_have_value(str(ids[location]))
+    expect(pg.locator('select[name="media_type_filter"]')).to_have_value(type_value)
+    expect(pg).to_have_url(re.compile(rf"location_filter={ids[location]}"))
+    if type_value:
+        expect(pg).to_have_url(re.compile(rf"media_type_filter={type_value}"))
+    expect(_chips(pg)).to_have_count(2 if type_value else 1)
+    assert len(failed) == 1, failed
+
+
+def test_a_second_location_cancels_the_first_and_wins(server_factory, browser):
     base, ctx, pg, ids, _ = _boot(server_factory, browser, DESKTOP)
+    failed = _watch_aborts(ctx, pg)
     pg.goto(f"{base}/browse")
     expect(_cards(pg)).to_have_count(3)
-    pg.evaluate("""() => {
-        window.__replies = 0;
-        document.addEventListener('htmx:beforeSwap', () => { window.__replies += 1; });
-    }""")
-    held = []
-    _hold(pg, "**/api/search?*", "GET", held)
-    # The box goes first and its reply names no location; Garage goes second.
-    _box(pg).check()
-    _wait_until(pg, lambda: len(held) == 1, "the checkbox request")
+    held = _first_held(pg)
     pg.locator("#location-filter").select_option(str(ids["Garage"]))
-    _wait_until(pg, lambda: len(held) == 2, "the location request")
+    _wait_until(pg, lambda: len(held) == 1, "the first Location request")
+    pg.locator("#location-filter").select_option(str(ids["Office"]))
+    _wait_until(pg, lambda: len(failed) == 1, "the first request to be cancelled")
 
-    order = list(reversed(held)) if newest_first else list(held)
-    seen = 0
-    for route, response in order:
-        route.fulfill(response=response)
-        seen += 1
-        _wait_until(pg, lambda: pg.evaluate("window.__replies") == seen, f"reply {seen} to be handled")
-    held.clear()
+    expect(_cards(pg)).to_have_count(1)
+    expect(_cards(pg).first).to_have_attribute("data-item-id", str(ids["at_office"]))
+    _agree(pg, failed, ids, location="Office")
     pg.unroute("**/api/search?*")
+    _finish_aborted(pg, ctx)
 
-    _settled(pg)
-    _is_wide(pg, ids)
-    expect(pg.locator("#copies-here")).to_have_text("2 items, 3 copies here")
-    _in_url(pg, True)
-    expect(pg).to_have_url(re.compile(rf"location_filter={ids['Garage']}"))
-    _finish(pg, ctx)
+
+def test_a_type_chosen_after_a_location_cancels_it_and_both_stand(server_factory, browser):
+    base, ctx, pg, ids, _ = _boot(server_factory, browser, DESKTOP)
+    failed = _watch_aborts(ctx, pg)
+    pg.goto(f"{base}/browse")
+    expect(_cards(pg)).to_have_count(3)
+    held = _first_held(pg)
+    pg.locator("#location-filter").select_option(str(ids["Office"]))
+    _wait_until(pg, lambda: len(held) == 1, "the Location request")
+    pg.locator('select[name="media_type_filter"]').select_option("book")
+    _wait_until(pg, lambda: len(failed) == 1, "the Location request to be cancelled")
+
+    expect(_cards(pg)).to_have_count(1)
+    _agree(pg, failed, ids, location="Office", type_value="book")
+    pg.unroute("**/api/search?*")
+    _finish_aborted(pg, ctx)
+
+
+def test_typing_during_a_search_cancels_it_and_the_box_is_not_left_busy(server_factory, browser):
+    base, ctx, pg, ids, _ = _boot(server_factory, browser, DESKTOP)
+    failed = _watch_aborts(ctx, pg)
+    pg.goto(f"{base}/browse")
+    expect(_cards(pg)).to_have_count(3)
+    held = _first_held(pg)
+    box = pg.locator('[data-testid="search-input"]:visible')
+    box.press_sequentially("Bi")
+    _wait_until(pg, lambda: len(held) == 1, "the first search")
+    expect(box).to_have_attribute("aria-busy", "true")
+    box.press_sequentially("n")
+    _wait_until(pg, lambda: len(failed) == 1, "the first search to be cancelled")
+
+    expect(_cards(pg)).to_have_count(1)
+    expect(_cards(pg).first).to_have_attribute("data-item-id", str(ids["at_bin"]))
+    expect(box).to_have_value("Bin")
+    expect(pg).to_have_url(re.compile(r"q=Bin"))
+    expect(box).not_to_have_attribute("aria-busy", "true")
+    assert len(failed) == 1, failed
+    pg.unroute("**/api/search?*")
+    _finish_aborted(pg, ctx)
 
 
 # 3 --------------------------------------------------------------------------
@@ -386,6 +460,40 @@ def test_clear_all_pressed_while_a_search_is_out_still_clears(server_factory, br
     expect(pg.locator('select[name="media_type_filter"]')).to_have_value("")
     expect(pg).to_have_url(re.compile(r"/browse$"))
     assert not pg.evaluate("sessionStorage.getItem('shelf-browse-qs')")
+    pg.unroute("**/api/search?*")
+    _finish(pg, ctx)
+
+
+def test_a_held_control_reply_does_not_undo_a_search_no_control_owns(server_factory, browser):
+    """The pin for `dropLateReplies`. Clear all searches by htmx.ajax, so it
+    belongs to no control. The Type reply is released only after Clear all
+    has answered, so it is a late reply and not an early one."""
+    base, ctx, pg, ids, _ = _boot(server_factory, browser, DESKTOP)
+    failed = _watch_aborts(ctx, pg)
+    pg.goto(f"{base}/browse")
+    _choose(pg, ids["Garage"])
+    _settled(pg)
+    failed.clear()
+    held = _first_held(pg)
+    pg.locator('select[name="media_type_filter"]').select_option("book")
+    _wait_until(pg, lambda: len(held) == 1, "the Type request")
+    pg.get_by_role("button", name="Clear all", exact=True).click()
+    expect(_cards(pg)).to_have_count(3)
+    expect(pg.locator("#location-filter")).to_have_value("")
+    expect(pg.locator('select[name="media_type_filter"]')).to_have_value("")
+    for route, response in held:
+        try:
+            route.fulfill(response=response)
+        except Exception:
+            pass  # htmx already cancelled it: the attribute did the work
+    held.clear()
+    pg.wait_for_timeout(500)
+    _settled(pg)
+    expect(_cards(pg)).to_have_count(3)
+    expect(pg.locator("#location-filter")).to_have_value("")
+    expect(pg.locator('select[name="media_type_filter"]')).to_have_value("")
+    expect(_chips(pg)).to_have_count(0)
+    expect(pg).to_have_url(re.compile(r"/browse$"))
     pg.unroute("**/api/search?*")
     _finish(pg, ctx)
 

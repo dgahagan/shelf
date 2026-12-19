@@ -2,12 +2,16 @@
 
 A scan, music pick or film pick that carries `fill_entry` files the item after
 the entry's anchor (decision 2) and turns the entry into its result, in the
-transaction that places it (G118). An entry no longer deferred files nothing:
-the preflight answers **Already decided**, and the placement block re-checks
-under its write lock (G18), so the second of two racing resolves rolls back.
+transaction that files it (`fill_sessions.claiming`), or that places it when
+the item was in the library already (G118). An entry no longer deferred files
+nothing: the preflight answers **Already decided**, and the filing and the
+placement each re-check under their write lock (G18), so the second of two
+racing answers rolls back.
 """
 
+import asyncio
 import contextlib
+import contextvars
 import sqlite3
 from unittest.mock import AsyncMock, patch
 
@@ -18,9 +22,11 @@ from app.database import get_db
 from app.routers import shelf_fill
 from app.services import fill_sessions as fs
 from app.services import locations as location_svc
-from app.services import musicbrainz, provider_result
+from app.services import lists, musicbrainz, provider_result, tmdb
 from tests.conftest import _insert_item
-from tests.test_scan_music import CODE, MBID, _release
+from tests.test_legacy_book_scan import KRISTY_ISBN13, KRISTY_OTHER_ISBN13, KRISTY_UPC5
+from tests.test_scan_music import CODE, KEY, MBID, MBID_2, _release
+from tests.test_scan_upc_enrichment import DVD_UPC, _set_tmdb_key
 
 SCAN = "/api/shelf-fill/scan"
 NEW_ISBN = "9780306406157"
@@ -114,6 +120,10 @@ def _order(shelf):
         "ORDER BY c.position_order", (shelf,))]
 
 
+def _order_count():
+    return _raw("SELECT COUNT(*) AS n FROM item_copies WHERE position_order IS NOT NULL")[0]["n"]
+
+
 async def _found(isbn, hc_token, client, *, google_api_key=None):
     md = {"title": "Filed Book", "authors": "A. Author"}
     return md, "openlibrary", {}, provider_result.found("openlibrary", md)
@@ -123,8 +133,8 @@ async def _found(isbn, hc_token, client, *, google_api_key=None):
 def _lookup(side_effect=_found):
     with patch("app.routers.items_common._lookup_metadata",
                new=AsyncMock(side_effect=side_effect)), \
-            patch("app.routers.items.cover_queue.enqueue"):
-        yield
+            patch("app.routers.items.cover_queue.enqueue") as enqueue:
+        yield enqueue
 
 
 class TestResolvePlacesInOrder:
@@ -217,10 +227,9 @@ class TestResolvePlacesInOrder:
 
 
 class TestPlacementFails:
-    def test_the_put_aside_entry_is_resolved_not_recorded_twice(
+    def test_a_failed_resolve_files_nothing_and_the_retry_files_both(
             self, editor_client, editor_user, shelf, session, monkeypatch):
-        """codex-B2: Add commits, the placement fails; the recovery record
-        resolves the put-aside entry, so one book is one decision."""
+        """The item and its decision commit together, so one failing takes both."""
         entry = _defer(editor_user["id"], session, NEW_ISBN, shelf)
         real, calls = fs.resolve, []
 
@@ -231,17 +240,39 @@ class TestPlacementFails:
             return real(*args, **kwargs)
 
         monkeypatch.setattr(fs, "resolve", flaky)
+        with _lookup(), pytest.raises(sqlite3.OperationalError):
+            _look_up_again(editor_client, session, 1, entry, NEW_ISBN, shelf)
+        assert _raw("SELECT id FROM items") == []
+        assert _entry(entry)["result"] == "deferred"
+
+        with _lookup():
+            resp = _look_up_again(editor_client, session, 1, entry, NEW_ISBN, shelf)
+        assert "Added and shelved at" in resp.text
+        [item] = _raw("SELECT id FROM items")
+        assert [(e["id"], e["result"], e["item_id"]) for e in _raw(
+            "SELECT * FROM fill_entries ORDER BY id")] == [(entry, "added", item["id"])]
+
+    def test_a_failed_placement_leaves_one_item_and_the_entry_resolved(
+            self, editor_client, editor_user, shelf, session, monkeypatch):
+        entry = _defer(editor_user["id"], session, NEW_ISBN, shelf)
+
+        def _boom(*args, **kwargs):
+            raise sqlite3.OperationalError("database is locked")
+
+        monkeypatch.setattr(shelf_fill, "_place_item", _boom)
         with _lookup():
             resp = _look_up_again(editor_client, session, 1, entry, NEW_ISBN, shelf)
         assert "placement incomplete" in resp.text
-        [item] = _raw("SELECT id FROM items WHERE isbn = ?", (NEW_ISBN,))
-        assert [(e["id"], e["result"], e["item_id"]) for e in _raw(
-            "SELECT * FROM fill_entries ORDER BY id")] == [(entry, "added", item["id"])]
+        [item] = _raw("SELECT id FROM items")
+        resolved = _entry(entry)
+        assert (resolved["result"], resolved["item_id"]) == ("added", item["id"])
+        assert _position(item["id"]) == (shelf, None)
         # A retry of the same request finds the entry decided and files nothing.
         with _lookup():
             again = _look_up_again(editor_client, session, 1, entry, NEW_ISBN, shelf)
-        assert "placement incomplete" not in again.text
-        assert len(_raw("SELECT id FROM fill_entries")) == 1
+        assert "Already decided" in again.text
+        assert len(_raw("SELECT id FROM items")) == 1
+        assert _raw("SELECT * FROM fill_entries") == [resolved]
 
 
 class TestAlreadyDecided:
@@ -329,11 +360,8 @@ class TestAlreadyDecided:
         assert _order(shelf) == ["A", "Rival Book"]
         assert len(_raw("SELECT id FROM fill_entries")) == 2
 
-
-    def test_an_entry_removed_while_a_pick_files_its_item_records_the_item(
+    def test_an_entry_removed_while_a_pick_is_looked_up_files_nothing(
             self, editor_client, editor_user, shelf, session, books, monkeypatch):
-        # The pick committed the item before the placement block, so the
-        # session lists it as a scan of its own rather than losing it.
         _scan(editor_client, session, 1, A_ISBN, shelf)
         entry = _defer(editor_user["id"], session, CODE, shelf, media_type="cd")
 
@@ -342,21 +370,207 @@ class TestAlreadyDecided:
                 fs.remove_entry(db, fs.get_session(db, session), entry)
             return provider_result.found("musicbrainz", _release(release_id))
 
-        async def _art(release_id, client):
-            return provider_result.found("coverartarchive", [], status=404)
-
         monkeypatch.setattr(musicbrainz, "lookup_release", _remove_then_release)
-        monkeypatch.setattr(musicbrainz, "cover_art", _art)
         resp = editor_client.post("/api/shelf-fill/music-pick", headers=_headers(session, 2), data={
             "release_id": MBID, "upc": CODE, "media_type": "cd", "mode": "add",
             "location_id": shelf, "fill_entry": str(entry)})
-        assert "Already decided" not in resp.text
-        assert 'data-scan-status="moved"' in resp.text
-        rows = _raw("SELECT result, request_key, item_id FROM fill_entries ORDER BY id")
-        assert [(r["result"], r["request_key"]) for r in rows] == [
-            ("moved", _key(1)), ("added", _key(2))]
-        title = _raw("SELECT title FROM items WHERE id = ?", (rows[1]["item_id"],))[0]["title"]
-        assert _order(shelf) == ["A", title]
+        assert "Already decided" in resp.text
+        assert _raw("SELECT id FROM items WHERE upc = ?", (KEY,)) == []
+        rows = _raw("SELECT result, request_key FROM fill_entries ORDER BY id")
+        assert [(r["result"], r["request_key"]) for r in rows] == [("moved", _key(1))]
+        assert _order(shelf) == ["A"]
+
+
+class _Rival:
+    """Another person's whole request, sent once from inside a provider stub.
+
+    It runs on a thread of its own with an empty context: a copied one would
+    carry the held request's claim, and the rival would spend it.
+    """
+
+    def __init__(self, post):
+        self.post, self.fired, self.reply = post, False, None
+
+    async def __call__(self):
+        if not self.fired:
+            self.fired = True
+            self.reply = await asyncio.get_running_loop().run_in_executor(
+                None, contextvars.Context().run, self.post)
+
+
+class TestTwoAnswersAtOnce:
+    """The rival answers the same put-aside entry during the first one's lookup."""
+
+    def _assert_refused(self, resp, rival, entry, *, title):
+        """Only the rival's filing is left, and nothing of the refused answer."""
+        assert rival.reply.status_code == 200 and "Already decided" not in rival.reply.text
+        assert resp.status_code == 200
+        assert "Already decided" in resp.text
+        [only] = _raw("SELECT * FROM fill_entries")
+        assert (only["id"], only["result"]) == (entry, "added")
+        owned = _raw("SELECT id, title FROM items WHERE owned = 1")
+        assert owned == [{"id": only["item_id"], "title": title}]
+        assert _order_count() == 1
+        assert _raw("SELECT name FROM tags WHERE name = 'refused'") == []
+        return only
+
+    @staticmethod
+    def _pick_music(client, sid, n, entry, shelf, release, media_type, tags=""):
+        return client.post("/api/shelf-fill/music-pick", headers=_headers(sid, n), data={
+            "release_id": release, "upc": CODE, "media_type": media_type, "mode": "add",
+            "location_id": shelf, "tags": tags, "fill_entry": str(entry)})
+
+    @staticmethod
+    def _stub_releases(monkeypatch, rival):
+        async def _release_after_rival(release_id, client):
+            await rival()
+            title = "First Pressing" if release_id == MBID else "Second Pressing"
+            return provider_result.found("musicbrainz", _release(release_id, title))
+
+        async def _art(release_id, client):
+            return provider_result.found("coverartarchive", [], status=404)
+
+        monkeypatch.setattr(musicbrainz, "lookup_release", _release_after_rival)
+        monkeypatch.setattr(musicbrainz, "cover_art", _art)
+
+    def test_two_pressings_of_different_types_file_one(
+            self, editor_client, editor_user, shelf, session, monkeypatch):
+        entry = _defer(editor_user["id"], session, CODE, shelf)
+        rival = _Rival(lambda: self._pick_music(editor_client, session, 1, entry, shelf, MBID, "cd"))
+        self._stub_releases(monkeypatch, rival)
+        resp = self._pick_music(editor_client, session, 2, entry, shelf, MBID_2, "vinyl",
+                                tags="refused")
+        self._assert_refused(resp, rival, entry, title="First Pressing")
+        assert len(_raw("SELECT id FROM items")) == 1
+        assert [r["result"] for r in _raw("SELECT result FROM scan_log")] == ["added"]
+
+    @pytest.mark.parametrize("rivalled", [True, False])
+    def test_a_refused_pick_leaves_its_trashed_item_in_trash(
+            self, editor_client, editor_user, db, shelf, session, monkeypatch, rivalled):
+        """The held pick's release sits on a trashed row, which the guard restores."""
+        mine = _insert_item(db, title="Our Sap", isbn=None, media_type="cd")
+        db.execute("INSERT INTO music_releases (item_id, musicbrainz_release_id) VALUES (?, ?)",
+                   (mine, MBID))
+        db.execute("UPDATE items SET deleted_at = datetime('now') WHERE id = ?", (mine,))
+        db.commit()
+        entry = _defer(editor_user["id"], session, CODE, shelf)
+        rival = _Rival(lambda: self._pick_music(
+            editor_client, session, 1, entry, shelf, MBID_2, "vinyl"))
+        rival.fired = not rivalled
+        self._stub_releases(monkeypatch, rival)
+        resp = self._pick_music(editor_client, session, 2, entry, shelf, MBID, "cd")
+        live = [r["title"] for r in _raw("SELECT title FROM items WHERE deleted_at IS NULL")]
+        if rivalled:
+            assert "Already decided" in resp.text
+            assert live == ["Second Pressing"]
+        else:  # accepted: back from Trash and on the shelf
+            assert live == ["Our Sap"]
+            assert _order_count() == 1
+            assert _entry(entry)["item_id"] == mine
+
+    @pytest.mark.parametrize("wishlisted, title", [("vinyl", "First Pressing"), ("cd", "Wanted")])
+    def test_buying_a_wishlisted_item_is_an_answer_too(
+            self, editor_client, editor_user, db, shelf, session, monkeypatch, wishlisted, title):
+        """The rival files a CD, the held pick a vinyl; one of them is a promotion."""
+        wanted = _insert_item(db, title="Wanted", isbn=None, upc=KEY, media_type=wishlisted,
+                              owned=0, wishlisted=True)
+        db.commit()
+        entry = _defer(editor_user["id"], session, CODE, shelf)
+        rival = _Rival(lambda: self._pick_music(editor_client, session, 1, entry, shelf, MBID, "cd"))
+        self._stub_releases(monkeypatch, rival)
+        resp = self._pick_music(editor_client, session, 2, entry, shelf, MBID_2, "vinyl")
+        self._assert_refused(resp, rival, entry, title=title)
+        if wishlisted == "vinyl":  # the refused promotion is undone
+            assert _raw("SELECT owned, location_id FROM items WHERE id = ?", (wanted,)) == [
+                {"owned": 0, "location_id": None}]
+            with _conn() as c:
+                assert lists.is_member(c, lists.WISHLIST, wanted)
+        assert len(_raw("SELECT id FROM scan_log")) == 1
+
+    def test_two_films_file_one_and_log_one(
+            self, editor_client, editor_user, shelf, session, monkeypatch):
+        # One type, so the barcode's own guard already stops the second item;
+        # the scan history is what the refusal has to keep clean.
+        _set_tmdb_key(monkeypatch)
+        entry = _defer(editor_user["id"], session, DVD_UPC, shelf)
+
+        def pick(n, tmdb_id):
+            return editor_client.post(
+                "/api/shelf-fill/film-pick", headers=_headers(session, n), data={
+                    "tmdb_id": str(tmdb_id), "title": "Posted", "upc": DVD_UPC,
+                    "location_id": shelf, "fill_entry": str(entry)})
+
+        rival = _Rival(lambda: pick(1, 1))
+
+        async def _movie(tmdb_id, api_key, client, **kwargs):
+            await rival()
+            return provider_result.found("tmdb", {
+                "tmdb_id": tmdb_id, "title": f"Film {tmdb_id}", "description": "",
+                "publish_year": 1996, "cover_url": None, "duration_mins": 98, "directors": ""})
+
+        monkeypatch.setattr(tmdb, "movie_details", _movie)
+        resp = pick(2, 2)
+        self._assert_refused(resp, rival, entry, title="Film 1")
+        assert [r["result"] for r in _raw("SELECT result FROM scan_log")] == ["added"]
+
+    def test_a_scan_and_a_save_anyway_of_another_type_file_one(
+            self, editor_client, editor_user, shelf, session):
+        entry = _defer(editor_user["id"], session, NEW_ISBN, shelf)
+        rival = _Rival(lambda: editor_client.post(
+            "/api/items/manual", headers=_headers(session, 1), data={
+                "title": "Saved Anyway", "isbn": NEW_ISBN, "media_type": "audiobook",
+                "location_id": shelf, "fill_entry": str(entry)}))
+
+        async def found_after_rival(isbn, hc_token, client, *, google_api_key=None):
+            await rival()
+            return await _found(isbn, hc_token, client)
+
+        with _lookup(found_after_rival) as enqueue:
+            resp = _look_up_again(editor_client, session, 2, entry, NEW_ISBN, shelf,
+                                  tags="refused")
+        assert "Already decided" in resp.text and "Already decided" not in rival.reply.text
+        assert [i["title"] for i in _raw("SELECT title FROM items")] == ["Saved Anyway"]
+        [only] = _raw("SELECT * FROM fill_entries")
+        assert (only["id"], only["result"]) == (entry, "added")
+        assert _raw("SELECT id FROM scan_log WHERE media_type = 'book'") == []
+        assert _raw("SELECT id FROM tags WHERE name = 'refused'") == []
+        enqueue.assert_not_called()
+
+    def test_two_scans_of_one_isbn_log_one(self, editor_client, editor_user, shelf, session):
+        entry = _defer(editor_user["id"], session, NEW_ISBN, shelf)
+        rival = _Rival(lambda: _look_up_again(editor_client, session, 1, entry, NEW_ISBN, shelf))
+
+        async def found_after_rival(isbn, hc_token, client, *, google_api_key=None):
+            await rival()
+            return await _found(isbn, hc_token, client)
+
+        with _lookup(found_after_rival) as enqueue:
+            resp = _look_up_again(editor_client, session, 2, entry, NEW_ISBN, shelf)
+        self._assert_refused(resp, rival, entry, title="Filed Book")
+        assert [r["result"] for r in _raw("SELECT result FROM scan_log")] == ["added"]
+        enqueue.assert_called_once()
+
+    def test_the_refused_choice_does_not_teach_its_barcode(
+            self, editor_client, editor_user, shelf, session):
+        """An older book's barcode fits two ISBNs, and each person picked one."""
+        entry = _defer(editor_user["id"], session, KRISTY_UPC5, shelf)
+
+        def choose(n, isbn):
+            return _look_up_again(editor_client, session, n, entry, KRISTY_UPC5, shelf,
+                                  legacy_confirm_isbn13=isbn)
+
+        rival = _Rival(lambda: choose(1, KRISTY_ISBN13))
+
+        async def verified_after_rival(isbn, hc_token, client, *, google_api_key=None):
+            await rival()
+            md = {"title": f"Book {isbn}", "authors": "A. Author"}
+            return md, "openlibrary", {}, provider_result.found("openlibrary", md)
+
+        with _lookup(verified_after_rival):
+            resp = choose(2, KRISTY_OTHER_ISBN13)
+        self._assert_refused(resp, rival, entry, title=f"Book {KRISTY_ISBN13}")
+        assert [m["isbn13"] for m in _raw("SELECT isbn13 FROM legacy_book_mappings")] == [
+            KRISTY_ISBN13]
 
 
 class TestEdges:

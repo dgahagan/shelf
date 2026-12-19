@@ -601,8 +601,9 @@ def auth_required_response(request: Request) -> Response:
     """The expired-session answer: 401 with `HX-Redirect: /login` for htmx,
     401 `Unauthorized` for `/api/`, otherwise a 303 to `/login`.
 
-    One builder for both callers: a dependency that finds no user, and the
-    `live_user.UserGone` handler in `app/main.py` (a user deleted mid-request).
+    One builder for its three callers: `AuthMiddleware` (htmx requests only), a
+    dependency that finds no user, and the `live_user.UserGone` handler in
+    `app/main.py` (a user deleted mid-request).
     """
     if request.headers.get("HX-Request"):
         resp = HTMLResponse(status_code=401)

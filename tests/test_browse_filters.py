@@ -374,3 +374,44 @@ def test_rider_is_not_a_filter():
     assert "all_libraries" not in [c["name"] for c in bf.client_config()]
     assert "all_libraries" not in bf.querystring({"all_libraries": "1"})
     assert "all_libraries" not in bf.values_from({"all_libraries": "1"})
+
+
+class TestNewestChoiceWins:
+    """A new Browse choice cancels the search in flight (hx-sync on each control)."""
+
+    TEMPLATES = REPO_ROOT / "app" / "templates"
+    SYNC = 'hx-sync="#item-grid:replace"'
+
+    def _controls(self):
+        found = []
+        for path in sorted(self.TEMPLATES.rglob("*.html")):
+            text = path.read_text()
+            for m in re.finditer(r'hx-target="#item-grid"', text):
+                start = text.rfind("<", 0, m.start())
+                end = text.find(">", m.end())
+                found.append((path.name, text[start:end]))
+        return found
+
+    def test_every_control_that_targets_the_grid_carries_the_sync(self):
+        controls = self._controls()
+        assert len(controls) >= 25
+        for name, tag in controls:
+            assert self.SYNC in tag, f"{name}: {tag[:80]}"
+
+    def test_the_sync_sits_on_the_controls_alone(self):
+        # Not on a wrapper: the load-more markers would inherit it, and a scroll
+        # could then cancel a search.
+        total = sum(p.read_text().count("hx-sync=\"#item-grid") for p in self.TEMPLATES.rglob("*.html"))
+        assert total == len(self._controls())
+
+    def test_neither_load_more_marker_nor_anything_around_it_syncs(self):
+        text = (self.TEMPLATES / "fragments" / "item_grid.html").read_text()
+        markers = list(re.finditer(r'<[a-z]+[^<>]*id="load-more"[^<>]*>', text))
+        assert len(markers) == 2
+        assert "hx-sync" not in text
+        # The grid, the Browse page and the base layout wrap the markers.
+        for name in ("browse.html", "base.html"):
+            for tag in re.findall(r"<[a-z]+[^<>]*hx-sync[^<>]*>", (self.TEMPLATES / name).read_text()):
+                assert 'hx-target="#item-grid"' in tag, tag
+        grid_div = re.search(r'<div id="item-grid"[^>]*>', (self.TEMPLATES / "browse.html").read_text())
+        assert grid_div and "hx-sync" not in grid_div.group(0)

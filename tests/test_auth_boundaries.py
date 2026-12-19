@@ -238,3 +238,62 @@ def test_change_own_password_refuses_when_the_hash_changed_underneath(admin_clie
     finally:
         conn.close()
     assert stored == "x"
+
+
+# --- an expired session, as htmx sees it ----------------------------------------
+
+HTMX = {"HX-Request": "true"}
+
+
+@pytest.fixture
+def signed_out(client, admin_user):
+    client.cookies.delete("access_token")
+    return client
+
+
+@pytest.mark.parametrize("method, path", [
+    ("GET", "/api/search?q=dune"), ("POST", "/api/scan"), ("DELETE", "/api/items/1"),
+    ("GET", "/browse"),
+])
+def test_an_htmx_request_without_a_session_is_sent_to_sign_in(signed_out, method, path):
+    resp = signed_out.request(method, path, headers=HTMX, follow_redirects=False)
+    assert resp.status_code == 401
+    assert resp.headers["hx-redirect"] == "/login"
+    assert "location" not in resp.headers
+    assert resp.content == b""
+
+
+@pytest.mark.parametrize("method, path", [
+    ("GET", "/api/search?q=dune"), ("POST", "/api/scan"), ("GET", "/browse"),
+])
+def test_any_other_request_without_a_session_keeps_the_redirect(signed_out, method, path):
+    resp = signed_out.request(method, path, follow_redirects=False)
+    assert resp.status_code == 303
+    assert resp.headers["location"] == "/login"
+    assert "hx-redirect" not in resp.headers
+
+
+@pytest.mark.parametrize("method, path", [("GET", "/api/search"), ("POST", "/api/scan")])
+def test_the_htmx_sign_in_address_keeps_the_base_path(signed_out, with_base_path, method, path):
+    from starlette.testclient import TestClient
+
+    from app.base_path import BasePathHeadersMiddleware
+
+    # The header stage is installed at import only when a base path is set.
+    outer = TestClient(BasePathHeadersMiddleware(signed_out.app, with_base_path),
+                       base_url="https://testserver")
+    resp = outer.request(method, path, headers=HTMX, follow_redirects=False)
+    assert resp.status_code == 401
+    assert resp.headers["hx-redirect"] == f"{with_base_path}/login"
+
+
+def test_the_sign_in_page_itself_still_renders_for_htmx(signed_out):
+    resp = signed_out.get("/login", headers=HTMX, follow_redirects=False)
+    assert resp.status_code == 200
+    assert 'name="password"' in resp.text
+
+
+def test_with_no_users_an_htmx_request_still_goes_to_setup(client):
+    resp = client.get("/api/search", headers=HTMX, follow_redirects=False)
+    assert resp.status_code == 303
+    assert resp.headers["location"] == "/setup"

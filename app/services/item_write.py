@@ -109,6 +109,7 @@ from app.config import (
 from app.database import get_game_platforms
 from app.services import author_index
 from app.services import borrow_requests
+from app.services import fill_sessions
 from app.services import isbn as isbn_svc
 from app.services import item_copies
 from app.services import lists
@@ -769,6 +770,13 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
     The return is an `ItemId` — an `int` subclass every existing caller can
     keep treating as an `int`. Read the flag with `was_restored(item_id)`
     **before** the id is transformed (see `ItemId`).
+
+    **Three pending things are applied here**, on this connection, for a row
+    inserted or restored: the tags of `tags.default_tags`, the status of
+    `default_reading_status`, and the Shelf Fill decision of
+    `fill_sessions.claiming`. The last raises `KeyTaken` or `AlreadyResolved`
+    (each a `RuntimeError`) when another request already made the decision:
+    let it leave the transaction, so the row rolls back with it.
     """
     values: dict[str, Any] = dict(fields or {})
     values.update(kwargs)
@@ -822,6 +830,7 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
             if pending_status is not None:
                 _restore_default_status(db, row["id"], pending_status)
             tags.attach_pending(db, row["id"])
+            fill_sessions.claim_pending(db, row["id"])
             return ItemId(row["id"], restored=True)
         # The row stopped being trashed between the lookup and the write —
         # most add routes hold no `BEGIN IMMEDIATE` around their insert, so
@@ -846,6 +855,7 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
     # restore changes no field, and the trashed row's index is still there.
     if values.get("authors"):
         author_index.reindex_item(db, item_id, values["authors"])
+    fill_sessions.claim_pending(db, item_id)
     return item_id
 
 
@@ -1188,10 +1198,14 @@ def promote_wishlisted(db, item_id: int) -> bool:
     `BEGIN IMMEDIATE` across the duplicate read that found `item_id` (G18).
     It never logs: a log handler opening its own connection would wait on
     that same lock (G3).
+
+    Buying a wishlisted item answers a Shelf Fill decision as an insert does,
+    so it consumes the same claim and may raise as `insert_item` does.
     """
     if not lists.is_member(db, lists.WISHLIST, item_id):
         return False
     update_item_fields(db, item_id, {"owned": 1})
+    fill_sessions.claim_pending(db, item_id)
     return True
 
 

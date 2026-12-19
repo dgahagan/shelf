@@ -78,8 +78,9 @@ function scanCardOutcome(root, needsPlacement) {
 }
 
 // The scan card in a reply's text, or null. A reply without one is not a scan
-// result: after an expired session the request follows the redirect and brings
-// back the sign-in page with a 200. Parsed in a <template>, so nothing loads.
+// result: after an expired session the camera's fetch() follows the redirect and
+// brings back the sign-in page with a 200 (htmx gets a 401 instead). Parsed in a
+// <template>, so nothing loads.
 function scanReplyCard(html) {
     var tpl = document.createElement('template');
     tpl.innerHTML = html || '';
@@ -285,16 +286,34 @@ document.body.addEventListener('showToast', function(e) {
     });
 })();
 
-// A scan answered without a scan card is a failure: the swap is refused, so the
-// sign-in page never lands in the results list. The sender is known only at
-// beforeSend (isScanRequest), so the request's XHR is remembered from there.
-// preventDefault() as well as shouldSwap: with shouldSwap alone htmx still
-// marks the request successful (G237).
+// A scan answered without a scan card is a failure, and the page stays: its
+// results and an open choice card would be lost with it. The sender is known only
+// at beforeSend (isScanRequest), so the request's XHR is remembered from there.
+// - An expired session answers 401 with HX-Redirect. htmx follows that header
+//   before htmx:beforeSwap, so it is refused at htmx:beforeOnLoad. A 401 without
+//   the header is left to clear-scan-input, which words it: one toast, not two.
+// - Any other reply without a card is refused at htmx:beforeSwap.
+//   preventDefault() as well as shouldSwap: with shouldSwap alone htmx still
+//   marks the request successful (G237).
 (function() {
     var scans = new WeakSet();
+    // Look up again, in Shelf Fill's session panel, scans too. It is not in
+    // isScanRequest because scan-sound.js shares that, and this button is silent.
+    function isLookUpAgain(d) {
+        var cfg = d.requestConfig;
+        return !!cfg && String(cfg.verb).toLowerCase() === 'post' &&
+            cfg.path === shelfUrl('/api/shelf-fill/scan') &&
+            !!d.target && d.target.id === 'shelf-fill-results';
+    }
     document.body.addEventListener('htmx:beforeSend', function(evt) {
         var d = evt.detail;
-        if (d && d.xhr && isScanRequest(d)) scans.add(d.xhr);
+        if (d && d.xhr && (isScanRequest(d) || isLookUpAgain(d))) scans.add(d.xhr);
+    });
+    document.body.addEventListener('htmx:beforeOnLoad', function(evt) {
+        var xhr = evt.detail && evt.detail.xhr;
+        if (!xhr || !scans.has(xhr) || xhr.status !== 401 || !xhr.getResponseHeader('HX-Redirect')) return;
+        evt.preventDefault();
+        showToast(t('Scan failed'), 'error');
     });
     document.body.addEventListener('htmx:beforeSwap', function(evt) {
         var d = evt.detail;
@@ -570,6 +589,14 @@ function syncDefaultReadingStatus() {
 // CSP: hx-on:: attributes and hx-vals='js:...' need unsafe-eval, which the CSP
 // forbids — equivalent behavior via delegated listeners keyed by data attributes.
 htmx.config.allowEval = false;
+
+// A newer Browse search cancels the one in flight on purpose (hx-sync), but htmx
+// writes a console error for any event whose detail carries `error`. It calls
+// this hook first, with that same detail. Nothing is hidden: a lost reply and a
+// timeout still log their own event (htmx:sendError, htmx:timeout).
+htmx.logger = function(elt, name, detail) {
+    if (name === 'htmx:sendAbort' || name === 'htmx:afterRequest') delete detail.error;
+};
 
 document.body.addEventListener('htmx:afterRequest', function (evt) {
     var el = evt.detail.elt;

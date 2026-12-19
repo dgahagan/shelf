@@ -50,7 +50,7 @@ import httpx
 from fastapi import Request
 
 from app import i18n
-from app.config import HTTP_TIMEOUT, MEDIA_TYPES
+from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT, MEDIA_TYPES, canonical_media_type
 from app.database import get_db, get_setting
 from app.routers import items_common
 from app.services import (
@@ -65,7 +65,7 @@ logger = logging.getLogger(__name__)
 
 async def scan_film(request: Request, templates, *, upc_norm: str, upc_key: str, product, product_result,
                     media_type: str, detection, detect_reason, detect_overrode,
-                    location_id: int | None, mode: str):
+                    location_id: int | None, mode: str, pick: str | None = None):
     """File a scanned film (or hardware, or a no-provider type) — the tail of `_scan_upc`."""
     # A recognised console: file it, ask nobody. The ladder below climbs to
     # "PlayStation", which TMDb answers with a confident match for another
@@ -159,6 +159,12 @@ async def scan_film(request: Request, templates, *, upc_norm: str, upc_key: str,
         # rendered as an unknown one — the same dishonesty as #44, one phase
         # earlier. The `not_found` card renders it beside the message.
         state = scan_outcome.not_found_status(product_result)
+        # No record at all (not found, 429, 5xx): detection had only the barcode
+        # and the pick, and a book pick must not turn into a DVD on the card.
+        # A record with a blank or format-only title keeps detection's answer.
+        picked = canonical_media_type(pick)
+        if not product and picked in BOOK_MEDIA_TYPES:
+            media_type = picked
         items_common._log_scan(upc_norm, media_type, "error" if state == "unavailable" else "not_found", mode=mode)
         return templates.TemplateResponse(
             request, "fragments/scan_result.html",

@@ -248,9 +248,10 @@ def _render_result(request: Request, placed: dict, *, newly_added: bool = False,
 # ── Sessions (plan cataloging-sessions T4) ──────────────────────────────────
 # With no X-Shelf-Fill-Session header every path below is today's. With one,
 # each placement and its entry commit in one transaction (G118). An item the
-# Add funnel or a pick committed before that transaction (design #255a) is
-# still recorded when the session was finished meanwhile; only a deleted
-# session leaves it unrecorded (codex R1).
+# Add funnel or a pick files records its entry in the filing's own transaction
+# (`fill_sessions.claiming`), also when the session was finished meanwhile;
+# only a deleted session leaves it unrecorded (codex R1). Its position is a
+# second transaction (design #255a), which completes that entry.
 
 _FILL_KEY = re.compile(r"[A-Za-z0-9-]{16,64}")
 
@@ -336,6 +337,8 @@ def _render_recorded(request: Request, fill: dict, entry: dict | None):
 
     The item is read through `items_live`: one that is trashed or that the
     reader may not see is "Item not available", with no title or barcode.
+    A copy with no position on the entry's shelf is not called shelved: its
+    placement failed, or the first request is still placing it.
     """
     item = copy = summary = None
     with get_db() as db:
@@ -347,11 +350,13 @@ def _render_recorded(request: Request, fill: dict, entry: dict | None):
             ).fetchone()
         if item and entry["copy_id"]:
             copy = db.execute(
-                "SELECT copy_number, position_order FROM copies_live "
+                "SELECT copy_number, location_id, position_order FROM copies_live "
                 "WHERE id = ? AND item_id = ?", (entry["copy_id"], item["id"]),
             ).fetchone()
         if item and entry["location_id"]:
             summary = _shelf_summary(db, entry["location_id"])
+    unplaced = (copy is None or copy["position_order"] is None
+                or copy["location_id"] != entry["location_id"])
     if item is None:
         context = {"item_unavailable": True}
     else:
@@ -359,7 +364,8 @@ def _render_recorded(request: Request, fill: dict, entry: dict | None):
             "item_id": item["id"], "title": item["title"], "authors": item["authors"],
             "media_type": item["media_type"], "cover_path": item["cover_path"],
             "copy_number": copy["copy_number"] if copy else None,
-            "position_order": copy["position_order"] if copy else None,
+            "position_order": None if unplaced else copy["position_order"],
+            "fill_unplaced": unplaced,
             "location_id": entry["location_id"], "location_name": entry["location_name"],
             "newly_added": entry["result"] == "added", "was_wishlist": False,
             "stayed_note": "", "summary": summary, "render_oob_summary": True,
@@ -404,23 +410,47 @@ def _preflight(request: Request, fill: dict | None, raw: str, entry_id: int | No
     return None
 
 
-def _place_recording(fill, place, *, barcode, result, filed=False, defaults=None,
+async def _claimed_filing(request: Request, fill: dict | None, raw: str, filing, *,
+                          location_id: int, entry_id: int | None, defaults: dict):
+    """Await ``filing`` under this request's claim: ``(response, claimed, refusal)``.
+
+    ``claimed`` is the entry the filing recorded or resolved, in the filing's
+    own transaction; None when it filed nothing new, has no session, or the
+    session was deleted meanwhile. ``refusal`` is the card to answer with when
+    another request made this decision during the lookup: the filing rolled
+    back, so there is nothing to place.
+    """
+    try:
+        with fill_sessions.claiming(fill, barcode=raw, location_id=location_id,
+                                    entry_id=entry_id, defaults=defaults) as claim:
+            response = await filing
+    except fill_sessions.KeyTaken:
+        return None, None, _render_recorded(request, fill, _entry_for(fill))
+    except fill_sessions.AlreadyResolved:
+        return None, None, _render_decided(request, fill, raw)
+    return response, claim.entry, None
+
+
+def _place_recording(fill, place, *, barcode, result, claimed=None, defaults=None,
                      entry_id=None, location_id=None):
     """Run ``place(db, anchor)`` and record its entry in one transaction; return ``placed``.
 
     Without a session this is the plain placement block. With one, the write
     lock is the first statement (G18), then the session and the key are read
-    again; ``filed`` means the item was committed before this block, so a
-    finished session still records it. ``result(placed)`` names the entry's
-    result. Raises `_Recorded` (rolled back), `SessionMissing` or
-    `SessionClosed` (nothing placed). ``place`` may return None: nothing placed,
-    nothing recorded.
+    again. ``result(placed)`` names the entry's result. Raises `_Recorded`
+    (rolled back), `SessionMissing` or `SessionClosed` (nothing placed).
+    ``place`` may return None: nothing placed, nothing recorded.
+
+    ``claimed`` is the entry this request's own filing already recorded or
+    resolved (`_claimed_filing`). The item is filed, so a finished session
+    still takes the placement, which names its copy on that entry and records
+    no second one.
 
     With ``entry_id`` the scan resolves that put-aside entry (T5): the anchor
     is read under the same lock, and only when the form's shelf is the entry's
     own; no anchor appends and sets ``order_note``. An entry no longer
-    deferred raises `_AlreadyDecided`, rolled back, unless the item was filed
-    before this block: then it is recorded as a scan of its own.
+    deferred, unless this request claimed it, raises `_AlreadyDecided`, rolled
+    back.
     """
     try:
         with get_db() as db:
@@ -428,35 +458,38 @@ def _place_recording(fill, place, *, barcode, result, filed=False, defaults=None
             if fill is not None:
                 db.execute("BEGIN IMMEDIATE")
                 session = fill_sessions.open_session_for_write(
-                    db, fill["session_id"], allow_finished=filed)
+                    db, fill["session_id"], allow_finished=claimed is not None)
                 prior = fill_sessions.find_by_key(db, session["id"], fill["key"])
-                if prior is not None:
+                if prior is not None and prior["id"] != claimed:
                     raise _Recorded(prior)
                 if entry_id is not None:
                     entry = fill_sessions.get_entry(db, session["id"], entry_id)
-                    if entry is None or entry["result"] != "deferred":
-                        if not filed:
-                            raise _AlreadyDecided()
-                        entry = None
-                    elif entry["location_id"] == location_id:
+                    if entry is None or (entry["result"] != "deferred" and entry_id != claimed):
+                        raise _AlreadyDecided()
+                    if entry["location_id"] == location_id:
                         anchor = fill_sessions.anchor_for(db, entry)
             placed = place(db, anchor)
-            if session is not None and placed is not None and entry is not None:
-                fill_sessions.resolve(
-                    db, entry["id"], session, result=result(placed),
-                    item_id=placed["item_id"], copy_id=placed["copy_id"])
-                if anchor is None:
+            if session is not None and placed is not None:
+                if claimed is not None:
+                    fill_sessions.complete_claim(
+                        db, session, claimed, item_id=placed["item_id"],
+                        copy_id=placed["copy_id"])
+                elif entry is not None:
+                    fill_sessions.resolve(
+                        db, entry["id"], session, result=result(placed),
+                        item_id=placed["item_id"], copy_id=placed["copy_id"])
+                else:
+                    defaults = defaults or {}
+                    fill_sessions.record(
+                        db, session, key=fill["key"], barcode=barcode,
+                        location_id=placed["location_id"], result=result(placed),
+                        item_id=placed["item_id"], copy_id=placed["copy_id"],
+                        media_type=defaults.get("media_type", session["media_type"]),
+                        platform=defaults.get("platform", session["platform"]),
+                        tags=defaults.get("tags", session["tags"]),
+                    )
+                if entry is not None and anchor is None:
                     placed["order_note"] = i18n.gettext("Placed at the end of the shelf")
-            elif session is not None and placed is not None:
-                defaults = defaults or {}
-                fill_sessions.record(
-                    db, session, key=fill["key"], barcode=barcode,
-                    location_id=placed["location_id"], result=result(placed),
-                    item_id=placed["item_id"], copy_id=placed["copy_id"],
-                    media_type=defaults.get("media_type", session["media_type"]),
-                    platform=defaults.get("platform", session["platform"]),
-                    tags=defaults.get("tags", session["tags"]),
-                )
     except fill_sessions.KeyTaken:
         raise _Recorded(_entry_for(fill)) from None
     except fill_sessions.AlreadyResolved:
@@ -467,43 +500,6 @@ def _place_recording(fill, place, *, barcode, result, filed=False, defaults=None
 def _moved_or_added(placed: dict) -> str:
     """Decision 1 for a barcode already in the library: a wishlisted one is an add."""
     return "added" if placed["was_wishlist"] else "moved"
-
-
-def _record_unplaced(fill, *, barcode, item_id, location_id, result, defaults,
-                     entry_id=None):
-    """Record an item filed without its position, in its own short transaction.
-
-    Runs after the failed placement rolled back. A scan resolving a put-aside
-    entry resolves it here, read again under the lock, so one book is one
-    decision (codex B2); an entry someone else decided meanwhile leaves the
-    item recorded as a scan of its own, as `_place_recording` does. A failure
-    here is swallowed, and logged only once the block has closed (G3): the
-    card still renders.
-    """
-    failed = None
-    try:
-        with get_db() as db:
-            db.execute("BEGIN IMMEDIATE")
-            session = fill_sessions.open_session_for_write(
-                db, fill["session_id"], allow_finished=True)
-            entry = (fill_sessions.get_entry(db, session["id"], entry_id)
-                     if entry_id is not None else None)
-            if entry is not None and entry["result"] == "deferred":
-                fill_sessions.resolve(db, entry["id"], session, result=result,
-                                      item_id=item_id)
-            elif fill_sessions.find_by_key(db, session["id"], fill["key"]) is None:
-                fill_sessions.record(
-                    db, session, key=fill["key"], barcode=barcode,
-                    location_id=location_id, result=result, item_id=item_id,
-                    media_type=defaults.get("media_type", session["media_type"]),
-                    platform=defaults.get("platform", session["platform"]),
-                    tags=defaults.get("tags", session["tags"]),
-                )
-    except (sqlite3.Error, LookupError, RuntimeError) as exc:
-        failed = exc
-    if failed is not None:
-        logger.warning("Shelf Fill could not record item %s in its session: %s",
-                       item_id, type(failed).__name__)
 
 
 def _render_error(request: Request, raw: str, message: str):
@@ -702,20 +698,25 @@ async def shelf_fill_scan(
     # provider pacing, validation and duplicate guards. Passing the precise
     # hierarchical location means a successful add creates/updates its primary
     # physical copy through the normal item-write compatibility hook.
-    response = await items.scan_isbn(
-        request,
-        isbn=raw,
-        media_type=media_type,
-        location_id=location_id,
-        platform=platform,
-        mode="add",
-        borrower_id=None,
-        legacy_confirm_isbn13=legacy_confirm_isbn13,
-        legacy_supplement=legacy_supplement,
-        tags=tags,
-        reading_status="",
-        _=_,
-    )
+    response, claimed, refusal = await _claimed_filing(
+        request, fill, raw,
+        items.scan_isbn(
+            request,
+            isbn=raw,
+            media_type=media_type,
+            location_id=location_id,
+            platform=platform,
+            mode="add",
+            borrower_id=None,
+            legacy_confirm_isbn13=legacy_confirm_isbn13,
+            legacy_supplement=legacy_supplement,
+            tags=tags,
+            reading_status="",
+            _=_,
+        ),
+        defaults=defaults, **resolving)
+    if refusal is not None:
+        return refusal
     context = getattr(response, "context", None) or {}
     status = context.get("status")
 
@@ -758,7 +759,8 @@ async def shelf_fill_scan(
         # again with Decide later and the entry it resolves (T9).
         return request.app.state.templates.TemplateResponse(
             request, response.template.name, {**context, **card})
-    return _place_and_render(request, response, raw, location_id, fill, defaults, entry_id)
+    return _place_and_render(request, response, raw, location_id, fill, defaults, entry_id,
+                             claimed)
 
 
 def _fill_card(fill: dict | None, entry_id: int | None, raw: str, location_id: int,
@@ -828,30 +830,23 @@ def _render_unplaced(request, context, reason, location_id, fill=None):
 
 
 def _place_and_render(request, response, raw, location_id, fill=None, defaults=None,
-                      entry_id=None):
+                      entry_id=None, claimed=None):
     """Place a filed item and render Shelf Fill's card; else `response` as is."""
     context = getattr(response, "context", None) or {}
     item_id = context.get("item_id")
     status = context.get("status")
     if item_id and status in {"added", "duplicate", "restored", "promoted"}:
-        # Placement is a second transaction: the scan funnel committed the item
-        # (with its location) before this block runs, so a failure here leaves
-        # a filed item whose position is unsaved. A fresh status says so instead
-        # of reading as a failure to file. One transaction was rejected (design
-        # #255a, G118); revisit if the filing funnel ever takes a caller's
-        # connection.
-        # The entry's result comes from the scan's own status, never from the
-        # item after placement: the funnel has already made it owned (R1).
+        # Placement is a second transaction: the scan funnel committed the item,
+        # its location and its session entry (`claimed`) before this block runs,
+        # so a failure here leaves a filed, recorded item whose position is
+        # unsaved. A fresh status says so instead of reading as a failure to
+        # file. One transaction was rejected (design #255a, G118); revisit if
+        # the filing funnel ever takes a caller's connection.
         filed = status != "duplicate"
-        defaults = defaults or {}
-
-        def result(placed):
-            return "added" if filed else _moved_or_added(placed)
-
         try:
             placed = _place_recording(
                 fill, lambda db, anchor: _place_with_note(db, int(item_id), location_id, anchor),
-                barcode=raw, result=result, filed=filed, defaults=defaults,
+                barcode=raw, result=_moved_or_added, claimed=claimed, defaults=defaults,
                 entry_id=entry_id, location_id=location_id)
         except _Recorded as rec:
             return _render_recorded(request, fill, rec.entry)
@@ -881,10 +876,6 @@ def _place_and_render(request, response, raw, location_id, fill=None, defaults=N
                 str(exc) if isinstance(exc, ValueError)
                 else i18n.gettext("Shelf could not save its place on the shelf.")
             )
-            if fill is not None:
-                _record_unplaced(fill, barcode=raw, item_id=int(item_id),
-                                 location_id=location_id, result="added",
-                                 defaults=defaults, entry_id=entry_id)
             return _render_unplaced(request, context, reason, location_id, fill)
         note = placed.pop("stayed_note")
         if status == "promoted":
@@ -926,14 +917,20 @@ async def shelf_fill_music_pick(
     early = _preflight(request, fill, upc.strip(), entry_id)
     if early is not None:
         return early
-    response = await items_music_scan.pick_release(
-        request, request.app.state.templates, release_id=release_id, upc=upc,
-        media_type=media_type, location_id=location_id, mode="add", tags=tags,
-        reading_status=reading_status)
     # The session keeps the picker's type and platform; the pressing's own
     # type is not what the next scan should use.
-    return _place_and_render(request, response, upc.strip(), location_id, fill,
-                             _pick_defaults(tags, fill_media_type, fill_platform), entry_id)
+    defaults = _pick_defaults(tags, fill_media_type, fill_platform)
+    response, claimed, refusal = await _claimed_filing(
+        request, fill, upc.strip(),
+        items_music_scan.pick_release(
+            request, request.app.state.templates, release_id=release_id, upc=upc,
+            media_type=media_type, location_id=location_id, mode="add", tags=tags,
+            reading_status=reading_status),
+        location_id=location_id, entry_id=entry_id, defaults=defaults)
+    if refusal is not None:
+        return refusal
+    return _place_and_render(request, response, upc.strip(), location_id, fill, defaults,
+                             entry_id, claimed)
 
 
 @router.post("/api/shelf-fill/film-pick")
@@ -969,10 +966,16 @@ async def shelf_fill_film_pick(
     early = _preflight(request, fill, upc.strip(), entry_id)
     if early is not None:
         return early
-    response = await items_film_scan.pick_film(
-        request, request.app.state.templates, tmdb_id=tmdb_id, title=title,
-        description=description, publish_year=publish_year, cover_url=cover_url,
-        upc=upc, location_id=location_id, mode="add", tags=tags,
-        reading_status=reading_status, kind=kind, season_number=season_number)
-    return _place_and_render(request, response, upc.strip(), location_id, fill,
-                             _pick_defaults(tags, fill_media_type, fill_platform), entry_id)
+    defaults = _pick_defaults(tags, fill_media_type, fill_platform)
+    response, claimed, refusal = await _claimed_filing(
+        request, fill, upc.strip(),
+        items_film_scan.pick_film(
+            request, request.app.state.templates, tmdb_id=tmdb_id, title=title,
+            description=description, publish_year=publish_year, cover_url=cover_url,
+            upc=upc, location_id=location_id, mode="add", tags=tags,
+            reading_status=reading_status, kind=kind, season_number=season_number),
+        location_id=location_id, entry_id=entry_id, defaults=defaults)
+    if refusal is not None:
+        return refusal
+    return _place_and_render(request, response, upc.strip(), location_id, fill, defaults,
+                             entry_id, claimed)

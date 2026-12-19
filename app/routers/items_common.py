@@ -36,7 +36,7 @@ from app.services import upc as upc_svc
 from app.services import isbn as isbn_svc
 from app.services.item_write import ItemValueError, insert_item, update_item_fields
 from app.services import item_write  # promote_wishlisted (scan) — call through the module (patchable)
-from app.services import lists, restore_report
+from app.services import fill_sessions, lists, restore_report
 
 logger = logging.getLogger(__name__)
 
@@ -405,8 +405,12 @@ def _duplicate_card(request: Request, templates, code: str, log_type: str, exist
     `on_wishlist`, read in ONE statement so both describe one snapshot: two
     reads let a rival commit between them compose a pair the write funnel
     forbids (codex-D1). A row trashed since the guard reads as neither.
+
+    In a Shelf Fill claim, a decision someone else made meanwhile raises
+    (`fill_sessions.check_claim`) before the scan is logged.
     """
     status = "promoted" if promoted else "duplicate"
+    fill_sessions.check_claim()
     _log_scan(code, log_type, status, existing["id"], mode)
     with get_db() as db:
         row = db.execute(
@@ -576,7 +580,7 @@ async def _scan_upc(request: Request, templates, upc_code: str, media_type: str,
         request, templates, upc_norm=upc_norm, upc_key=upc_key, product=product,
         product_result=product_result, media_type=media_type, detection=detection,
         detect_reason=detect_reason, detect_overrode=detect_overrode,
-        location_id=location_id, mode=mode,
+        location_id=location_id, mode=mode, pick=hint,
     )
 
 async def _first_hit(queries, search):

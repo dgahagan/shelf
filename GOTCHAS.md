@@ -5885,7 +5885,11 @@ grep -n 'type="submit" class="sr-only"' app/templates/scan.html app/templates/sh
   `duplicate-audit` T4 specified "editor gets 403 on `GET /duplicates`" and
   the probe read 303 (`69b0121`, 2026-10-21). Pin the page with
   `follow_redirects=False` and `location == "/browse"`.
-- **`/api/v1/` is the one exception: it answers 401 JSON, never the 303.**
+- **An htmx request gets 401, not the 303.** With an `HX-Request` header the
+  same middleware answers `401` + `HX-Redirect: /login` with an empty body, for
+  any path but `/login` (`auth.auth_required_response`; `ea346a05`, 2026-12-18).
+  A test that sends the header and expects 303, or the other way round, fails.
+- **`/api/v1/` answers 401 JSON, never the 303.**
   The bearer branch in `AuthMiddleware` (`_is_v1`) refuses a v1 request with
   no cookie and no token with `401` + `WWW-Authenticate: Bearer`, and a bad
   token or a non-GET bearer the same way. Every other `/api/` path keeps the
@@ -5899,7 +5903,8 @@ grep -n 'type="submit" class="sr-only"' app/templates/scan.html app/templates/sh
 - **Verify:** `grep -n 'RedirectResponse(url="/login", status_code=303)' app/main.py`
   still finds the anonymous branch in `AuthMiddleware` (below its
   `if not user and (path not in _SKIP_AUTH_PATHS …)`), and `grep -n "def _is_v1" app/main.py` still names the
-  one prefix that answers 401 instead.
+  one prefix that answers 401 JSON instead. The htmx branch is the
+  `return auth_required_response(request)` above that redirect.
 - **Status:** documented.
 
 ## G118 — When a response-required write runs after the primary row commits
@@ -8873,16 +8878,18 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   (`evt.detail.xhr`, in a `WeakSet` or on a listener added to it). Do not read
   `detail.elt` at `htmx:beforeSwap`. To act on the reply, read
   `xhr.responseText`, not the first card in the list.
-- **Also:** an expired session reaches htmx and `fetch` as a **200 sign-in
-  page**: both follow the 303 to `/login`. Check that the reply holds what you
-  asked for before you insert it. `detail.elt` can be absent on a test's
+- **Also:** an expired session reaches `fetch` as a **200 sign-in page**,
+  because it follows the 303 to `/login`. Check that the reply holds what you
+  asked for before you insert it. htmx gets **401 with `HX-Redirect`** instead
+  (G117), and leaves the page before `htmx:beforeSwap`. A control that must stay
+  on the page cancels at `htmx:beforeOnLoad`. `detail.elt` can be absent on a test's
   synthetic event.
 - **Why:** htmx sets `detail.elt` again for each event, and at `beforeSwap` it is
   the swap target. Two answers can overlap, so the first card in the list may
   belong to the other one.
 - **Evidence:** `c08eab57`, `b732ef4b` (2026-12-16, plan `scan-result-sounds`);
   htmx 2.0.4. Reading the sender at `beforeSwap` let the sign-in page into the
-  results. Other htmx controls still show it after a session ends.
+  results. The 401 for htmx came in `ea346a05` (2026-12-18).
 - **Verify:** `python -m pytest tests/e2e/test_scan_failures.py tests/e2e/test_scan_sounds.py -q -m e2e`
 - **Status:** pinned for the scan form and its cards.
 
@@ -8949,17 +8956,15 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   fire `change` when code clears it. Keep it out of `filter_counts_oob.html`.
   A reply that replaces controls must be dropped when a newer request for the
   same results is out (`dropLateReplies` in `static/js/browse.js`).
-  Send a reset with `runSearch`, not with a `change` event on a `<select>`: a
-  select whose own search is out queues the event and is then replaced.
+  Send a reset with `runSearch`, not with a `change` event on a `<select>`.
 - **Why:** a checkbox's `.value` is `1` ticked or not, so the chip, the address
   and the stored filters all say it is on, and writing `.value` means it can
   never be ticked again. A late reply puts back the old `<select>`, and the
   next request is built from that.
 - **Evidence:** plan `location-sublocations`, 2026-12-17 (`54b81017`). Without
   each line, `tests/e2e/test_browse_sublocations.py` (`a9f86455`) goes red.
-- **Not covered:** changing one `<select>` twice before its first reply lands
-  still loses the second choice. htmx queues it on the element that the first
-  reply replaces.
+- **Two choices before the first reply:** the controls cancel each other with
+  `hx-sync` (G261). `dropLateReplies` now covers only `htmx.ajax` searches.
 - **Verify:** `grep -n "el.checked\|dropLateReplies" static/js/browse.js`
 - **Status:** documented.
 
@@ -9031,3 +9036,37 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   `data-testid="fill-session-counts"`: count ` id="…"` with its leading space.
 - **Verify:** `grep -n "fill_session_counts.html" app/templates/fragments/fill_session_panel.html`
 - **Status:** documented.
+
+## G260 — When a card asks a question that several devices can answer
+
+- **Rule:** claim the decision in the transaction that inserts the row, not
+  before it and not after. Open `fill_sessions.claiming(...)` round the filing;
+  `insert_item` and `promote_wishlisted` consume it on their own connection, and
+  a lost race raises, so the row rolls back. Anything the same request saves on
+  another connection first (a learned barcode, a log row) must wait for the claim.
+- **A claim can be spent and then rolled back.** A caller that catches an error
+  outside its block and files again must call `rearm_claim()` first, or the second
+  attempt files an item that no entry records.
+- **Why:** a check before a network lookup is stale when the lookup returns, and a
+  check after the insert finds the item already filed. Both answers then file one.
+- **Evidence:** `baf8c569`, `6b28fc07` (2026-12-18, plan `defect-sweep-2026-12h`).
+  Two pressings picked for one put-aside scan filed two items. The learned barcode
+  was found by the plan review: it committed long before the insert.
+- **Verify:** `python -m pytest tests/test_fill_sessions_resolve.py tests/test_fill_sessions_service.py -q`
+- **Status:** pinned for Shelf Fill.
+
+## G261 — When a control's own reply replaces that control
+
+- **Rule:** give it `hx-sync="<selector>:replace"`, naming an element that stays
+  in the page, and write it on the control, in the page copy and in the
+  out-of-band copy. Never write it on a wrapper: `hx-sync` is inherited, so a
+  load-more marker inside would cancel a search.
+- **Why:** htmx queues a second request on the element that sent the first. The
+  first reply replaces that element, and the queued request is lost with it.
+- **Test it with the first reply held.** htmx writes a console error for every
+  cancelled request; the `htmx.logger` hook in `static/js/app.js` drops it, so
+  such a test ends with `assert_page_quiet` like any other.
+- **Evidence:** `b91fdae2` (2026-12-18, plan `defect-sweep-2026-12h`); htmx 2.0.4.
+  Changing Location twice on Browse kept the first choice.
+- **Verify:** `python -m pytest tests/test_browse_filters.py -q -k NewestChoice`
+- **Status:** pinned for every control that targets `#item-grid`.

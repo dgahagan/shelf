@@ -1,3 +1,15 @@
+// Storage can be switched off (null) or full, and then the calls throw. A refused
+// read gives the default; a refused write is dropped.
+function fillPref(key) {
+    try { return localStorage.getItem(key) || ''; } catch (e) { return ''; }
+}
+function setFillPref(key, value) {
+    try {
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+    } catch (e) { /* storage refused */ }
+}
+
 // The page's shelf picker. Read from the DOM, never from component state (G2).
 function picker() { return document.getElementById('shelf-fill-location'); }
 
@@ -122,18 +134,18 @@ function shelfFillPage() {
     return {
         // The badge's fallback word; a CSP-build expression can't call t().
         get shelvedLabel() { return t('shelved'); },
-        location: localStorage.getItem('shelf_fill_location') || '',
+        location: fillPref('shelf_fill_location') || '',
         // `kids_book` no longer exists as an option; normalize a cached
         // reading of it to `book` and correct the stored value.
         mediaType: (function () {
-            var v = localStorage.getItem('shelf_fill_media_type') || 'auto';
+            var v = fillPref('shelf_fill_media_type') || 'auto';
             if (v === 'kids_book') {
                 v = 'book';
-                localStorage.setItem('shelf_fill_media_type', v);
+                setFillPref('shelf_fill_media_type', v);
             }
             return v;
         })(),
-        platform: localStorage.getItem('shelf_fill_platform') || '',
+        platform: fillPref('shelf_fill_platform') || '',
         cameraActive: false,
         scanPaused: false,
         scanLoading: false,
@@ -225,9 +237,9 @@ function shelfFillPage() {
             }
         },
 
-        persistLocation() { localStorage.setItem('shelf_fill_location', this.location); },
-        persistMediaType() { localStorage.setItem('shelf_fill_media_type', this.mediaType); },
-        persistPlatform() { localStorage.setItem('shelf_fill_platform', this.platform); },
+        persistLocation() { setFillPref('shelf_fill_location', this.location); },
+        persistMediaType() { setFillPref('shelf_fill_media_type', this.mediaType); },
+        persistPlatform() { setFillPref('shelf_fill_platform', this.platform); },
 
         async toggleCamera() {
             if (this.cameraActive) await this.stopCamera();
@@ -368,7 +380,9 @@ function shelfFillPage() {
                     warn: outcome && outcome.warn,
                     info: outcome && outcome.info,
                     title: outcome && outcome.title,
-                    label: outcome && outcome.label,
+                    // "Already recorded" and "Already decided" cards carry no
+                    // badge; without one the overlay would say "shelved".
+                    label: outcome && (outcome.label || outcome.detail),
                     code: code
                 };
             } catch (err) {

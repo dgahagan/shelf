@@ -440,6 +440,11 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 bounce = _cross_site_bounce(request)
                 if bounce:
                     return bounce
+                # htmx would follow a 303 and paste the sign-in page into the
+                # old one, so it is told to leave the page instead. No `next`
+                # word: the path is a fragment's, not the page's.
+                if path != "/login" and request.headers.get("HX-Request"):
+                    return auth_required_response(request)
                 # The scope's path, because request.url drops a trailing newline.
                 # The word is never the request's own text (G138).
                 word = sign_in_return.word_for(request.scope["path"]) if request.method == "GET" else None

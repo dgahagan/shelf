@@ -100,3 +100,42 @@ def test_setup_page_unavailable_after_setup(live_server, browser, setup_admin):
         assert_page_clean(pg)
     finally:
         ctx.close()
+
+
+# --- an htmx request after the session has ended --------------------------------
+
+def _search_by_title(pg):
+    pg.locator("#title-search-input").press_sequentially("dune")  # `fill` sends no keyup
+
+
+def _add_by_hand(pg):
+    form = pg.locator("[data-manual-open] form")
+    form.locator("input[name=title]").fill("Expired by hand")
+    form.locator("button[type=submit]").click()
+
+
+def _filter_browse(pg):
+    pg.locator("#owned-filter").select_option("1")
+
+
+@pytest.mark.parametrize("path, act", [
+    ("/scan", _search_by_title),
+    ("/scan?add=manual", _add_by_hand),
+    ("/browse", _filter_browse),
+], ids=["title search", "add by hand", "browse filter"])
+def test_an_expired_htmx_request_lands_on_the_sign_in_page(live_server, authed_page, path, act):
+    pg = authed_page
+    pg.goto(live_server["url"] + path)
+    pg.wait_for_load_state("networkidle")
+    # Records a sign-in form pasted into the old page, however briefly.
+    pg.evaluate("""() => {
+        sessionStorage.removeItem('pasted');
+        new MutationObserver(() => {
+            if (document.querySelector('input[type=password]')) sessionStorage.setItem('pasted', '1');
+        }).observe(document.body, { childList: true, subtree: true });
+    }""")
+    pg.context.clear_cookies()
+    act(pg)
+    pg.wait_for_url(f"{live_server['url']}/login", timeout=10_000)
+    expect(pg.locator("input[name=password]")).to_be_visible()
+    assert pg.evaluate("sessionStorage.getItem('pasted')") is None

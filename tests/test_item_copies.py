@@ -431,6 +431,46 @@ class TestAddCopy:
 
         assert _item_row(db, item_id)["location_id"] is None
 
+    @pytest.mark.parametrize("owned", [0, 1])
+    def test_a_first_copy_with_no_location_clears_the_items_location(self, db, owned):
+        living = _location(db)
+        item_id = _item(db, location_id=living, owned=owned)
+
+        item_copies.add_copy(db, item_id, {"condition": "Fair"})
+
+        assert _item_row(db, item_id)["location_id"] is None
+        assert len(item_copies.copies_for_item(db, item_id)) == 1
+
+    @pytest.mark.parametrize("owned", [0, 1])
+    def test_a_first_copy_at_another_shelf_moves_the_item(self, db, owned):
+        living = _location(db)
+        loft = _location(db, "Loft")
+        item_id = _item(db, location_id=living, owned=owned)
+
+        item_copies.add_copy(db, item_id, {"location_id": loft})
+
+        assert _item_row(db, item_id)["location_id"] == loft
+        assert len(item_copies.copies_for_item(db, item_id)) == 1
+
+    def test_a_second_copy_with_no_location_moves_nothing(self, db):
+        living = _location(db)
+        item_id = _item(db, location_id=living)
+        item_copies.add_copy(db, item_id, {"location_id": living})
+
+        item_copies.add_copy(db, item_id, {"condition": "Fair"})
+
+        assert _item_row(db, item_id)["location_id"] == living
+
+    def test_a_first_copy_at_the_items_own_location_leaves_updated_at_alone(self, db):
+        living = _location(db)
+        item_id = _item(db, location_id=living)
+        db.execute("UPDATE items SET updated_at = '2001-01-01 00:00:00' WHERE id = ?",
+                   (item_id,))
+
+        item_copies.add_copy(db, item_id, {"location_id": living})
+
+        assert _item_row(db, item_id)["updated_at"] == "2001-01-01 00:00:00"
+
     def test_copy_detail_reaches_the_row(self, db):
         item_id = _item(db)
         new_id = item_copies.add_copy(db, item_id, {

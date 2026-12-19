@@ -14,6 +14,8 @@ import json
 import re
 import time
 
+import pytest
+
 from app.services import item_copies, media_groups
 from tests.conftest import _insert_item, _insert_location
 
@@ -73,6 +75,25 @@ class TestAddRoute:
         assert len(copies) == 1
         assert copies[0]["is_primary"] == 1
         assert _seam(db, item_id) == living
+
+    @pytest.mark.parametrize("owned", [0, 1])
+    def test_a_first_copy_with_no_location_takes_the_item_off_its_shelf(
+        self, admin_client, db, owned
+    ):
+        living = _insert_location(db, "Living Room")
+        item_id = _insert_item(db, title="Shelved", location_id=living, owned=owned)
+        db.execute("COMMIT")
+        browse = admin_client.get(f"/browse?location_filter={living}")
+        assert "Shelved" in browse.text
+
+        resp = admin_client.post(f"/api/items/{item_id}/copies",
+                                 data={"location_id": ""})
+
+        assert resp.status_code == 200
+        assert _seam(db, item_id) is None
+        assert len(item_copies.copies_for_item(db, item_id)) == 1
+        browse = admin_client.get(f"/browse?location_filter={living}")
+        assert "Shelved" not in browse.text
 
     def test_an_empty_location_select_means_no_location(self, admin_client, db):
         """The picker's first option submits `""`. It must bind to None, not

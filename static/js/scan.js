@@ -1,6 +1,18 @@
+// Storage can be switched off (null) or full, and then the calls throw. A refused
+// read gives the default; a refused write is dropped.
+function scanPref(key) {
+    try { return localStorage.getItem(key) || ''; } catch (e) { return ''; }
+}
+function setScanPref(key, value) {
+    try {
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+    } catch (e) { /* storage refused */ }
+}
+
 function scanPage() {
     return {
-        mode: localStorage.getItem('shelf_scan_mode') || 'add',
+        mode: scanPref('shelf_scan_mode') || 'add',
         // Auto for a *new* user. A stored value is deliberately never
         // migrated: "book" is also what someone who scans books chose, and
         // reinterpreting that as "no choice" is guessing at intent. The
@@ -9,19 +21,19 @@ function scanPage() {
         // device whose cache still holds it is normalized to `book` here
         // and the stored value corrected, not merely reinterpreted.
         mediaType: (function () {
-            var v = localStorage.getItem('shelf_media_type') || 'auto';
+            var v = scanPref('shelf_media_type') || 'auto';
             if (v === 'kids_book') {
                 v = 'book';
-                localStorage.setItem('shelf_media_type', v);
+                setScanPref('shelf_media_type', v);
             }
             return v;
         })(),
-        platform: localStorage.getItem('shelf_platform') || '',
-        location: localStorage.getItem('shelf_location') || '',
+        platform: scanPref('shelf_platform') || '',
+        location: scanPref('shelf_location') || '',
         readingStatus: (function () {
             // Validated against the server's status values in init(), once
             // data-status-labels has been parsed.
-            return localStorage.getItem('shelf_reading_status') || '';
+            return scanPref('shelf_reading_status') || '';
         })(),
         // The default-status words for the current media type, and whether
         // that type carries a status at all (refreshStatusLabels).
@@ -44,7 +56,7 @@ function scanPage() {
         // localStorage so a reload resumes it. The strip is the authority:
         // syncAuditFromStrip() overwrites this from every fragment it renders.
         auditId: (function() {
-            try { return localStorage.getItem('shelf_audit_id') || ''; } catch (e) { return ''; }
+            return scanPref('shelf_audit_id');
         })(),
         isZxingFallback: false,
         manualOpen: false,
@@ -129,7 +141,7 @@ function scanPage() {
 
         setMode(m) {
             this.mode = m;
-            localStorage.setItem('shelf_scan_mode', m);
+            setScanPref('shelf_scan_mode', m);
             this.loadRecentScans(m);
             if (m === 'inventory') this.refreshAudit();
             var si = document.getElementById('title-search-input');
@@ -140,7 +152,7 @@ function scanPage() {
 
         // @change handlers (CSP build: no localStorage/document in templates)
         persistMediaType() {
-            localStorage.setItem('shelf_media_type', this.mediaType);
+            setScanPref('shelf_media_type', this.mediaType);
             var si = document.getElementById('title-search-input');
             if (si) si.value = '';
             var sr = document.getElementById('title-search-results');
@@ -148,15 +160,15 @@ function scanPage() {
         },
 
         persistLocation() {
-            localStorage.setItem('shelf_location', this.location);
+            setScanPref('shelf_location', this.location);
         },
 
         persistPlatform() {
-            localStorage.setItem('shelf_platform', this.platform);
+            setScanPref('shelf_platform', this.platform);
         },
 
         persistReadingStatus() {
-            localStorage.setItem('shelf_reading_status', this.readingStatus);
+            setScanPref('shelf_reading_status', this.readingStatus);
         },
 
         // The neutral pairs, for a page whose data-status-labels is missing
@@ -205,7 +217,7 @@ function scanPage() {
             var seedMode = seedEl ? seedEl.dataset.seedMode : '';
             if (seedMode === 'add' || seedMode === 'inventory') {
                 this.mode = seedMode;
-                try { localStorage.setItem('shelf_scan_mode', seedMode); } catch (err) { /* private mode */ }
+                setScanPref('shelf_scan_mode', seedMode);
             }
             // An audit still open in this browser selects its own location
             // when its strip arrives (syncAuditFromStrip), over this one.
@@ -226,7 +238,7 @@ function scanPage() {
             var seedCode = codeEl ? (codeEl.dataset.seedCode || '') : '';
             if (!this.modes.some(function(m) { return m.id === self.mode; })) {
                 this.mode = 'add';
-                localStorage.setItem('shelf_scan_mode', 'add');
+                setScanPref('shelf_scan_mode', 'add');
             }
 
             // The manual panel's open state is seeded server-side from
@@ -258,7 +270,7 @@ function scanPage() {
             // arriving by deep link must not move someone off wishlist mode.
             if (this.manualOpen && this.mode !== 'add' && this.mode !== 'wishlist') {
                 this.mode = 'add';
-                localStorage.setItem('shelf_scan_mode', 'add');
+                setScanPref('shelf_scan_mode', 'add');
             }
             this.loadRecentScans(this.mode);
 
@@ -361,10 +373,7 @@ function scanPage() {
             var id = root.dataset.auditId || '';
             var auditLocation = root.dataset.auditLocation || '';
             this.auditId = id;
-            try {
-                if (id) localStorage.setItem('shelf_audit_id', id);
-                else localStorage.removeItem('shelf_audit_id');
-            } catch (e) { /* private mode */ }
+            setScanPref('shelf_audit_id', id || null);
             // A location audit takes scans only at its own location, so
             // starting, joining or resuming one selects it — through state,
             // so x-model keeps the select in step.
@@ -377,7 +386,7 @@ function scanPage() {
         // Leave: this device stops scanning into the audit; the audit stays open.
         leaveAudit() {
             this.auditId = '';
-            try { localStorage.removeItem('shelf_audit_id'); } catch (e) { /* private mode */ }
+            setScanPref('shelf_audit_id', null);
             this.refreshAudit();
         },
 
