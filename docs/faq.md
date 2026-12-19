@@ -66,7 +66,7 @@ Yes. Invite people into your library as an owner, member or viewer, and one
 server can hold several separate libraries, each private to its members. See
 [Libraries & members](user-guide/libraries-and-sharing.md). Reading status,
 dates, history and the [reading journal](user-guide/journal.md) are each person's own, and each reader can connect their
-own Hardcover account.
+own Hardcover and Audiobookshelf accounts.
 
 **Can I hide an item from some of the people in my library?**
 Yes, from its viewers. Mark the item **Owners and members only** on its edit

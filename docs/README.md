@@ -45,13 +45,13 @@ New here? Start with **[Installation](installation.md)**, then
 | [Sharing (public links)](user-guide/sharing.md) | Public read-only wishlist and collection links |
 | [Stats & valuation](user-guide/stats-and-valuation.md) | Stats dashboard, ISBNdb valuation, the insurance report, display currency |
 | [Import & export](user-guide/import-and-export.md) | CSV, Goodreads/StoryGraph/LibraryThing/Libib migration, Audible library import, portable archive, database backup |
-| [Integrations](user-guide/integrations.md) | Hardcover, Audiobookshelf, IGDB, TMDb, ISBNdb, Google Books, vision providers — what each adds and how to connect it |
+| [Integrations](user-guide/integrations.md) | Hardcover, Audiobookshelf, IGDB, TMDb, ISBNdb, Google Books, vision providers — what each adds and how to connect it; importing the books you finished in Audiobookshelf |
 | [RomM](romm.md) | Connecting a self-hosted RomM server for digital games |
 | [Komga](komga.md) | Connecting a self-hosted Komga server for digital comics and manga |
 | [Homelab integration](homelab-integration.md) | API tokens, the `/api/v1/stats` document, Homepage and Home Assistant recipes |
 | [API](API.md) | The read-only `/api/v1` surface: items, loans, series, upcoming, the schema |
 | [Libraries & members](user-guide/libraries-and-sharing.md) | Several libraries on one server: creating one, invite links, owner / member / viewer, switching, leaving |
-| [Users & roles](user-guide/users-and-roles.md) | Owner / member / viewer, server admins, adding users, the Account page (profile, password, language, the page the installed app opens on, API tokens, your Hardcover account and notification URL), what is per-user, the log viewer |
+| [Users & roles](user-guide/users-and-roles.md) | Owner / member / viewer, server admins, adding users, the Account page (profile, password, language, the page the installed app opens on, API tokens, your Hardcover account, Audiobookshelf key and notification URL), what is per-user, the log viewer |
 | [Settings](user-guide/settings.md) | The five Settings sections and what lives in each |
 
 ## Help

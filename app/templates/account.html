@@ -220,6 +220,70 @@
     </section>
     {% endif %}
 
+    {% if abs_state != 'no_server' %}
+    <section class="bg-shelf-card border border-shelf-border rounded-xl p-6 mb-6" data-testid="account-section-abs"
+             x-data="absAccount" data-abs-saved="{{ '1' if abs_state in ('ready', 'address_changed') else '' }}" data-abs-usable="{{ '1' if abs_state == 'ready' else '' }}"
+             data-placeholder-saved="{{ _('Saved — leave blank to keep') }}" data-placeholder-empty="{{ _('Your Audiobookshelf API key') }}">
+        <h2 class="text-lg font-bold">Audiobookshelf</h2>
+        <p class="text-sm text-shelf-muted mt-1">{{ _('Your finished books are read from this Audiobookshelf account. Each reader connects their own.') }}</p>
+        {% if not feature_on('abs_sync') %}
+        <p class="text-xs text-shelf-muted mt-2" data-testid="feature-off-note" data-feature="abs_sync">{{ _('Turned off by the server administrator.') }} {{ _('You can still save a key for when it is turned back on.') }}</p>
+        {% endif %}
+        {% if abs_state == 'address_changed' %}
+        <p class="text-sm mt-2" data-testid="account-abs-moved" x-show="moved">{{ _('The Audiobookshelf server address has changed since you saved your key. Enter your key again.') }}</p>
+        {% endif %}
+        <form @submit.prevent="save()" class="mt-4 space-y-3">
+            <div>
+                <label for="account-abs-token" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('API key') }}</label>
+                <div class="flex gap-2">
+                    {# No name: without Alpine a native submit would put the key in the address bar. #}
+                    <input type="password" id="account-abs-token" x-model="token" :placeholder="placeholder"
+                           autocomplete="new-password" aria-describedby="account-abs-hint" data-testid="account-abs-token"
+                           class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
+                    {% if feature_on('abs_sync') %}
+                    <button type="button" @click="test()" :disabled="testing || !canTest" data-testid="account-abs-test"
+                            class="px-3 py-2 border border-shelf-border rounded-lg text-sm hover:bg-shelf-hover transition-colors disabled:opacity-50 whitespace-nowrap shrink-0">
+                        <span x-show="!testing">{{ _('Test') }}</span>
+                        <span x-show="testing">{{ _('Testing...') }}</span>
+                    </button>
+                    {% endif %}
+                </div>
+                <p id="account-abs-hint" class="text-xs text-shelf-muted mt-1">{{ _('An Audiobookshelf administrator can make an API key for your account.') }}</p>
+            </div>
+            <template x-if="testResult && testResult.ok">
+                <p class="text-sm wrap-anywhere" data-testid="account-abs-test-result">{{ _('Connected as') }} <span x-text="testResult.username"></span></p>
+            </template>
+            <template x-if="testResult && !testResult.ok">
+                <p class="text-sm text-shelf-error" data-testid="account-abs-test-result" x-text="testResult.message"></p>
+            </template>
+            <template x-if="result">
+                <p class="text-sm" :class="result.ok ? '' : 'text-shelf-error'" data-testid="account-abs-result" x-text="result.message"></p>
+            </template>
+            <div class="flex flex-wrap gap-2">
+                <button type="submit" :disabled="saving || !token.trim()" data-testid="account-abs-save"
+                        class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors disabled:opacity-50">
+                    {{ _('Save') }}
+                </button>
+                <button type="button" x-show="saved" @click="remove()" :disabled="saving" data-testid="account-abs-remove"
+                        class="px-4 py-2 border border-shelf-border rounded-lg text-sm text-shelf-muted hover:bg-shelf-hover transition-colors disabled:opacity-50">
+                    {{ _('Remove') }}
+                </button>
+            </div>
+        </form>
+        {% if feature_on('abs_sync') %}
+        <div class="mt-4 pt-4 border-t border-shelf-border">
+            <button type="button" id="abs-finished-check" :disabled="!usable || importing" data-testid="abs-finished-check"
+                    hx-post="{{ base_path }}/api/account/audiobookshelf/finished" hx-target="#abs-finished-result" hx-swap="innerHTML"
+                    class="px-4 py-2 border border-shelf-border rounded-lg text-sm hover:bg-shelf-hover transition-colors disabled:opacity-50">
+                {{ _('Check for finished books') }}
+            </button>
+            <p class="text-xs text-shelf-muted mt-1">{{ _('Shows what an import would add. Nothing is changed until you import.') }}</p>
+        </div>
+        <div id="abs-finished-result" data-testid="abs-finished-result" @htmx:before-send="importSent($event)"></div>
+        {% endif %}
+    </section>
+    {% endif %}
+
     {% if may_set_notify_url %}
     <section class="bg-shelf-card border border-shelf-border rounded-xl p-6 mb-6" data-testid="account-section-notify"
              x-data="notifyAccount" data-notify-saved="{{ '1' if notify_saved else '' }}" data-notify-format="{{ notify_format }}"

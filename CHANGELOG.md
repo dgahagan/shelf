@@ -6,6 +6,47 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.140.0] - 2026-12-19
+
+If you listen in Audiobookshelf, Shelf never knew when you finished a book. The
+library sync brings in the books themselves, but your reading status and history
+had to be kept up by hand. Now each reader can connect their own Audiobookshelf
+account and bring their finished books into their own history. This is the first
+part of [#193](https://github.com/dgahagan/shelf/issues/193), asked for by
+[@akouwenberg](https://github.com/akouwenberg).
+
+### Added
+
+- **Import the books you finished in Audiobookshelf.** Save your own
+  Audiobookshelf API key on your **Account** page, and press **Check for
+  finished books**. Shelf lists what an import would do, and you choose what to
+  import. A new finish becomes a finished read with its dates. A book you are
+  reading in Shelf is closed as finished, and keeps its start date and journal.
+  Any role can do it, and each reader sees only their own account's books. An
+  Audiobookshelf admin has to make the key, and it needs Audiobookshelf 2.26 or
+  newer. See
+  [Import your finished books](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/integrations.md#import-your-finished-books).
+- **Reads you already have are not added twice.** A finish within a day of a
+  finished read in your history is left out. One that may be the same read, for
+  example because yours has no end date, is listed but not ticked. If you
+  finish a book again later, check again, and Shelf offers the new finish.
+
+### Notes
+
+- **Nothing runs by itself.** There is no schedule, and Shelf changes nothing in
+  Audiobookshelf or on Hardcover. If Hardcover has another status for the book,
+  its next sync may put that one back; the finished read stays in your history.
+- **Audiobookshelf keeps only the latest finish of each book.** An earlier
+  listen that you did not import cannot be brought in. Podcasts are left out,
+  and so is a book that the library sync has not linked.
+- **Your key goes only to the server address you saved it for.** If an admin
+  changes the Audiobookshelf address, Shelf asks for your key again.
+
+### Upgrading
+
+- **Two migrations run.** They add one empty column to the reads, with an index,
+  and change no data. Take a backup first, as always.
+
 ## [0.139.1] - 2026-12-19
 
 Six fixes. Two of them stop Shelf from saving the wrong thing: two people who
@@ -9207,6 +9248,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.140.0]: https://github.com/dgahagan/shelf/releases/tag/v0.140.0
 [0.139.1]: https://github.com/dgahagan/shelf/releases/tag/v0.139.1
 [0.139.0]: https://github.com/dgahagan/shelf/releases/tag/v0.139.0
 [0.138.0]: https://github.com/dgahagan/shelf/releases/tag/v0.138.0

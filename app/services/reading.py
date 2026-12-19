@@ -65,6 +65,12 @@ every link (`clear_hardcover_read_ids`). `idx_user_reads_hardcover` allows
 one read per Hardcover read id per user; every write of an id predicts it
 first.
 
+**An Audiobookshelf finish** (`record_finish`) adds a finished read, or
+closes the open read, and stores the finish's identity in `abs_finish_id`.
+`idx_user_reads_abs_finish` allows one read per identity per user, and
+`finish_held` predicts it. As with the pull, the caller then writes the
+summary (`summary_after_finish`) inside `writing_back`.
+
 Every function here takes the caller's `db` and opens no connection of its
 own (G112). None takes the write lock: the funnel's `_personal_user` has
 already taken it through `live_user.require_live_user` (G18), and the
@@ -166,13 +172,17 @@ LOCAL_NOW = "datetime('now', 'localtime')"
 
 
 def _insert_read(db, user_id: int, item_id: int, started_at, ended_at, outcome,
-                 hardcover_read_id: int | None = None) -> int:
+                 hardcover_read_id: int | None = None,
+                 abs_finish_id: str | None = None) -> int:
     """Insert one read and return its id. `hardcover_read_id` is set only by
-    `merge_remote_reads`, after it has predicted `idx_user_reads_hardcover`."""
+    `merge_remote_reads`, after it has predicted `idx_user_reads_hardcover`;
+    `abs_finish_id` only by `record_finish`, whose caller has predicted
+    `idx_user_reads_abs_finish` through `finish_held`."""
     return db.execute(
         "INSERT INTO user_reads (user_id, item_id, started_at, ended_at, outcome, "
-        f"hardcover_read_id, created_at) VALUES (?, ?, ?, ?, ?, ?, {LOCAL_NOW}) RETURNING id",
-        (user_id, item_id, started_at, ended_at, outcome, hardcover_read_id),
+        "hardcover_read_id, abs_finish_id, created_at) "
+        f"VALUES (?, ?, ?, ?, ?, ?, ?, {LOCAL_NOW}) RETURNING id",
+        (user_id, item_id, started_at, ended_at, outcome, hardcover_read_id, abs_finish_id),
     ).fetchone()[0]
 
 
@@ -1068,3 +1078,76 @@ def clear_hardcover_read_ids(db, user_id: int) -> int:
         "WHERE user_id = ? AND hardcover_read_id IS NOT NULL",
         (user_id,),
     ).rowcount
+
+
+# --- Audiobookshelf finishes -------------------------------------------------
+#
+# The reader's own import of finished listens (`app/services/abs_finished.py`),
+# which decides what a finish means and writes the summary. The caller holds
+# `BEGIN IMMEDIATE` in the item's library and the reader's scope, has gated the
+# item on `items_live`, and classified the finish under that lock (G18).
+
+def finish_held(db, user_id: int, finish_id: str) -> bool:
+    """Whether any read of the user holds this finish's identity, on any item
+    and in any library. Physical, because it predicts
+    `idx_user_reads_abs_finish`, which a trashed item's read still holds (G107)."""
+    return db.execute(
+        "SELECT 1 FROM user_reads WHERE user_id = ? AND abs_finish_id = ?",
+        (user_id, finish_id),
+    ).fetchone() is not None
+
+
+def finish_candidates(db, item_id: int) -> list[dict]:
+    """The scope user's reads of the item that a finish is compared with,
+    latest first, each as `{id, started_at, ended_at, outcome, sort_day}`.
+    `sort_day` is the day `LATEST_ORDER` sorts a closed read by."""
+    return [dict(row) for row in db.execute(
+        "SELECT id, started_at, ended_at, outcome, "
+        "substr(COALESCE(ended_at, created_at), 1, 10) AS sort_day "
+        f"FROM user_reads_live WHERE item_id = ? ORDER BY {LATEST_ORDER}",
+        (item_id,),
+    )]
+
+
+def record_finish(db, user_id: int, item_id: int, started: str | None, ended: str,
+                  finish_id: str, *, closing: int | None = None) -> int:
+    """Record one finish as a `finished` read and return the read's id.
+
+    Without `closing`, a new read. With it, the user's open read `closing` is
+    closed as finished: its start is filled only when blank, and its journal
+    entries and Hardcover link stay. Raises LookupError when `closing` is not
+    the user's open read of the item. Re-checks the user first (G209).
+    """
+    live_user.require_live_user(db, user_id)
+    if closing is None:
+        return _insert_read(db, user_id, item_id, started, ended, "finished",
+                            abs_finish_id=finish_id)
+    read = next((r for r in _open_reads(db, user_id, item_id) if r["id"] == closing), None)
+    if read is None:
+        raise LookupError(f"read {closing} is not open")
+    _set_read(db, closing, outcome="finished", started_at=read["started_at"] or started,
+              ended_at=ended, abs_finish_id=finish_id)
+    return closing
+
+
+def summary_after_finish(db, user_id: int, item_id: int, before: tuple | None) -> dict | None:
+    """The summary write that follows `record_finish`, or None when nothing
+    must be written. `before` is `latest` as it was before the finish.
+
+    None when the latest read did not change: the finish is older than what
+    the summary describes, or an open read is still there. Otherwise as
+    `projected_summary`, with one difference: a summary of no status or Want
+    to Read becomes Read when the latest read is now a finished one, because
+    an unread book that was listened to is what the import is for.
+    `projected_summary` itself must keep leaving such a summary alone, for a
+    past read added by hand (codex-R5).
+    """
+    if latest(db, user_id, item_id) == before:
+        return None
+    if _summary(db, user_id, item_id)[0] in PROJECTING:
+        return projected_summary(db, user_id, item_id)
+    read = _latest_read(db, user_id, item_id)
+    if read is None or read["outcome"] != "finished":
+        return None
+    return {"reading_status": "read", "date_started": read["started_at"],
+            "date_finished": read["ended_at"]}

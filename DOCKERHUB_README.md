@@ -190,7 +190,7 @@ Shelf works fully out of the box with no API keys. These optional integrations a
 | Service | What it adds | Free? |
 |---------|-------------|-------|
 | [Hardcover](https://hardcover.app) | Reading status sync (each reader connects their own account), with ratings and finish dates both ways and your Hardcover reads brought in, richer metadata, series gap checks, release radar for new volumes, Discover page | Yes |
-| [Audiobookshelf](https://www.audiobookshelf.org) | Sync selected audiobook libraries, link physical + digital formats | Yes |
+| [Audiobookshelf](https://www.audiobookshelf.org) | Sync selected audiobook libraries, link physical + digital formats, import the books each reader finished there | Yes |
 | [IGDB](https://dev.twitch.tv/console) (Twitch) | Video game metadata, cover art, platform info — on UPC scan, title search, and Photo Intake confirm | Yes |
 | [RomM](https://romm.app) | Sync a self-hosted RomM server's digital game library | Yes |
 | [Komga](https://komga.org) | Sync a self-hosted Komga server's digital comics and manga | Yes |

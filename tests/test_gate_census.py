@@ -211,6 +211,17 @@ def test_the_personal_hardcover_routes_are_viewer_library_routes():
         assert route not in INSTANCE | EITHER | UNGATED, route
 
 
+def test_the_personal_audiobookshelf_routes_are_viewer_library_routes():
+    """Saving and testing one's own Audiobookshelf key is any reader's, and so
+    are previewing and importing the finished books it opens."""
+    rows = {(m, p): _gate_kind(g) for m, p, g in _routes()}
+    for route in (("POST", "/api/account/audiobookshelf"), ("POST", "/api/account/audiobookshelf-test"),
+                  ("POST", "/api/account/audiobookshelf/finished"),
+                  ("POST", "/api/account/audiobookshelf/import")):
+        assert rows[route] == "viewer", route
+        assert route not in INSTANCE | EITHER | UNGATED, route
+
+
 def test_the_personal_notify_routes_are_viewer_library_routes():
     """T12 (D17): the route gate is viewer; `may_set_notify_url` in the handler
     narrows it to owners and members (tests/test_account_notify.py)."""

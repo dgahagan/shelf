@@ -23,6 +23,14 @@ vocabulary, plus `auth.may_set_notify_url` in the handler: only an owner or
 member of some library may aim server-side POSTs (403 otherwise). The URL is
 encrypted at rest, never rendered back, and never logged here (G76).
 
+The personal Audiobookshelf account: `POST /api/account/audiobookshelf` saves
+or clears the caller's own key with the server address it is for, and `POST
+/api/account/audiobookshelf-test` says whose account a key opens. The Test is
+refused while the Audiobookshelf feature is off, and a saved key is refused
+once the administrator has changed the address
+(`user_settings.abs_key_for`). No route returns or logs the key (G76).
+Importing that account's finished books is in `account_abs.py`.
+
 The start page (`POST /api/account/start-page`): the page the installed app
 opens on. The stored value is a name from `start_page`, refused unless it is
 open to the caller now, and the live user is re-read before the write.
@@ -37,8 +45,9 @@ from fastapi.responses import JSONResponse
 
 from app import i18n, live_user, start_page
 from app.auth import may_set_notify_url, require_role
-from app.database import get_db
+from app.database import get_db, get_setting
 from app.features import require_feature
+from app.services import audiobookshelf
 from app.services import hardcover as hc_svc
 from app.services import notify
 from app.services import user_settings
@@ -68,6 +77,47 @@ def _malformed_token(token: str) -> bool:
     return any(ord(c) < 32 or ord(c) == 127 for c in token)
 
 
+def abs_key(user_id: int) -> tuple[str, str, str]:
+    """`user_settings.abs_key_for` in one read transaction, closed on return,
+    so nothing is held open while Audiobookshelf answers."""
+    with get_db() as db:
+        db.execute("BEGIN")
+        return user_settings.abs_key_for(db, user_id)
+
+
+def _abs_state(user_id: int) -> dict:
+    """Whether the user saved an Audiobookshelf key, and whether it is usable."""
+    state, _url, _key = abs_key(user_id)
+    return {"saved": state in ("ready", "address_changed"), "usable": state == "ready"}
+
+
+def _abs_key_is_sendable(key: str) -> bool:
+    """Printable ASCII without spaces. Nothing else can go in a header, and the
+    transport's error would quote the key."""
+    return all(33 <= ord(c) <= 126 for c in key)
+
+
+def abs_no_server() -> str:
+    return i18n.gettext("Ask a server administrator to connect Audiobookshelf first")
+
+
+def abs_address_changed() -> str:
+    return i18n.gettext(
+        "The Audiobookshelf server address has changed since you saved your key. Enter your key again."
+    )
+
+
+def abs_failure_message(kind: str) -> str:
+    if kind == "refused":
+        return i18n.gettext(
+            "Audiobookshelf refused this key. Use an API key: the token that the "
+            "Audiobookshelf web app uses stops working after an hour."
+        )
+    if kind == "unreachable":
+        return i18n.gettext("Could not reach Audiobookshelf")
+    return i18n.gettext("Audiobookshelf sent an unexpected reply")
+
+
 def _notify_forbidden():
     return JSONResponse(
         {"ok": False, "message": i18n.gettext("Only an owner or member of a library can set a notification URL")},
@@ -82,6 +132,7 @@ async def account_page(request: Request, user=Depends(require_role("viewer"))):
         notify_state = _notify_state(db, user["id"])
         hc_may_stand_in = user["id"] == user_settings._stand_in_admin(db)
         stored_start = user_settings.get(db, user["id"], start_page.SETTING_KEY)
+    abs_state, _url, _key = abs_key(user["id"])
     return request.app.state.templates.TemplateResponse(request, "account.html", {
         "hc_saved": hc["saved"],
         # The stand-in admin (D12): the server's token acts for them until they save one.
@@ -93,6 +144,7 @@ async def account_page(request: Request, user=Depends(require_role("viewer"))):
         "hc_streams": user.get("role") in ("admin", "editor"),
         "has_personal_hardcover": hc["effective"],
         "hc_on_account": True,
+        "abs_state": abs_state,
         "may_set_notify_url": may_set_notify_url(user),
         "notify_saved": notify_state["saved"],
         "notify_format": notify_state["format"],
@@ -162,6 +214,71 @@ async def test_hardcover_token(request: Request, user=Depends(require_role("view
     result = await hc_svc.test_connection(token)
     # Only the fields the page reads: never echo anything token-shaped.
     return {k: result[k] for k in ("ok", "username", "message") if k in result}
+
+
+@page_router.post("/api/account/audiobookshelf")
+async def save_abs_key(
+    abs_token: str = Form(""),
+    clear: str = Form(""),
+    user=Depends(require_role("viewer")),
+):
+    """Save or clear the caller's own Audiobookshelf key. A blank key keeps it."""
+    key = abs_token.strip()
+    if clear != "on" and not _abs_key_is_sendable(key):
+        return {"ok": False, "message": i18n.gettext("Invalid key")}
+    with get_db() as db:
+        if clear == "on":
+            user_settings.clear(db, user["id"], "abs_token")
+            user_settings.clear(db, user["id"], "abs_token_url")
+            message = i18n.gettext("Audiobookshelf key removed")
+        elif key:
+            live_user.require_live_user(db, user["id"])  # as above
+            # Read after the lock, so the key is filed under the address in force now.
+            url = (get_setting(db, "abs_url") or "").strip()
+            if not url:
+                return {"ok": False, "message": abs_no_server()}
+            user_settings.put(db, user["id"], "abs_token", key)
+            user_settings.put(db, user["id"], "abs_token_url", url)
+            message = i18n.gettext("Audiobookshelf key saved")
+        else:
+            message = i18n.gettext("No change — your saved key is kept")
+    # After the write committed (G3), as above.
+    return {"ok": True, "message": message, **_abs_state(user["id"])}
+
+
+@page_router.post("/api/account/audiobookshelf-test")
+async def test_abs_key(request: Request, user=Depends(require_role("viewer")),
+                       _=Depends(require_feature("abs_sync"))):
+    """Say whose account a typed key opens, or the caller's saved one when blank.
+
+    Answers only `{ok, username}` or `{ok, message}`: the reply also carries
+    the account's own token, which must not reach the page.
+    """
+    try:
+        data = await request.json()
+    except ValueError:
+        data = None
+    typed = data.get("token") if isinstance(data, dict) else None
+    if not isinstance(data, dict) or not (typed is None or isinstance(typed, str)):
+        return {"ok": False, "message": i18n.gettext("Invalid request")}
+    key = (typed or "").strip()
+    state, url, saved_key = abs_key(user["id"])
+    if state == "no_server":
+        return {"ok": False, "message": abs_no_server()}
+    if not key:
+        if state == "address_changed":
+            return {"ok": False, "message": abs_address_changed()}
+        key = saved_key
+    if not key:
+        return {"ok": False, "message": i18n.gettext("No key provided")}
+    if not _abs_key_is_sendable(key):
+        return {"ok": False, "message": i18n.gettext("Invalid key")}
+    if url_err := audiobookshelf.validate_url(url):
+        return {"ok": False, "message": url_err}
+    result = await audiobookshelf.finished_listens(url, key)
+    if isinstance(result, audiobookshelf.AbsFailure):
+        return {"ok": False, "message": abs_failure_message(result.kind)}
+    return {"ok": True, "username": result.username}
 
 
 @page_router.post("/api/account/notify")

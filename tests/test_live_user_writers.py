@@ -13,7 +13,7 @@ decline that trashing an item makes (`decline_pending_for_items`, codex-R1).
 
 The personal writers (T10): ask to borrow, cancel a request (404, see its
 test), mint an API token, save the Hardcover token and the notify settings,
-set a reading status, rate an item (the funnel's `_personal_user`), a CSV
+set a reading status, import finished Audiobookshelf books, rate an item (the funnel's `_personal_user`), a CSV
 import (checked once, before the first row, codex-R3), and an archive import,
 direct and staged (checked once, at the top of the apply, codex-B1).
 
@@ -262,9 +262,12 @@ def test_minting_an_api_token_as_a_deleted_viewer_answers_401_and_writes_nothing
     ("/api/account/notify", {"notify_url": "https://ntfy.example/personal-topic-0123",
                              "notify_format": "ntfy"}),
     ("/api/account/start-page", {"start_page": "browse"}),
-], ids=["hardcover", "notify", "start-page"])
+    ("/api/account/audiobookshelf", {"abs_token": "abs-personal-secret-0123456789"}),
+], ids=["hardcover", "notify", "start-page", "audiobookshelf"])
 def test_saving_account_settings_as_a_deleted_user_answers_401_and_writes_nothing(
-        client, admin_user, ghost_user, path, data):
+        client, admin_user, ghost_user, monkeypatch, path, data):
+    # With no Audiobookshelf address its route refuses, and would write nothing anyway.
+    monkeypatch.setenv("ABS_URL", "http://abs.example")
     # An owner: only an owner or member may set a notify URL.
     owner = _create_user("settler", "password123", "Settler", "admin")
     signed_in(client, owner)
@@ -273,6 +276,34 @@ def test_saving_account_settings_as_a_deleted_user_answers_401_and_writes_nothin
     _assert_expired_api(resp)
     assert _count("user_settings") == 0
     assert _gone(owner)
+
+
+def test_importing_finished_books_as_a_deleted_reader_answers_401_and_writes_nothing(
+        client, book, monkeypatch):
+    """Deleted while Audiobookshelf answers: `ghost_user` would delete the
+    reader's key with them, and the route would refuse before its writes."""
+    from app.services import audiobookshelf, user_settings
+    monkeypatch.setenv("ABS_URL", "http://abs.example")
+    reader = _create_user("listener", "password123", "Listener", "viewer")
+    with _seed(None) as db:
+        db.execute("UPDATE items SET abs_id = 'li_1' WHERE id = ?", (book,))
+        user_settings.put(db, reader["id"], "abs_token", "abs-personal-secret-0123456789")
+        user_settings.put(db, reader["id"], "abs_token_url", "http://abs.example")
+
+    async def answer(url, key):
+        with _seed(None) as db:
+            db.execute("DELETE FROM users WHERE id = ?", (reader["id"],))
+        return audiobookshelf.FinishedListens("usr_1", "listener", [
+            audiobookshelf.Finish("p-1:1000", "li_1", 1000, "2026-03-14", None)], 0)
+
+    monkeypatch.setattr(audiobookshelf, "finished_listens", answer)
+    signed_in(client, reader)
+    resp = client.post("/api/account/audiobookshelf/import", follow_redirects=False,
+                       data={"account_id": "usr_1", "pick": f"5:{book}:0:p-1:1000"})
+    _assert_expired_api(resp)
+    assert _count("user_reads") == 0
+    assert _count("user_item_state") == 0
+    assert _gone(reader)
 
 
 def test_marking_an_item_read_as_a_deleted_viewer_answers_401_and_writes_nothing(

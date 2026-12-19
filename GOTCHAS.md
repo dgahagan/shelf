@@ -9070,3 +9070,70 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   Changing Location twice on Browse kept the first choice.
 - **Verify:** `python -m pytest tests/test_browse_filters.py -q -k NewestChoice`
 - **Status:** pinned for every control that targets `#item-grid`.
+
+## G262 — When a feature gets its first gated URL on a page that stays open
+
+- **Rule:** check `tests/test_feature_sweep.py` as well as the feature registry.
+  If the page's body now renders a URL the feature gates, move the feature into
+  `SWEPT`, and render that control only when the feature is on.
+- **Why:** the sweep compares the whole set. A disabled button with an `hx-post`
+  counts as a gated URL; a link to the provider's own site does not.
+- **Evidence:** `18c2c379` (2026-12-19, plan `abs-finished-listens`). The Check
+  button on the Account page was the first page control of `abs_sync`.
+- **Verify:** `python -m pytest tests/test_feature_sweep.py -q`
+- **Status:** pinned by the sweep.
+
+## G263 — When one person's request reads or writes across their libraries
+
+- **Rule:** open every other library under `household_scope(hid)`,
+  `user_scope(uid)` **and** `public_scope()`, and take the library ids from a
+  fresh membership read. Check the **role** and the match again under the write
+  lock, not only membership: a view keeps the role its connection opened with, so
+  a reader made a viewer meanwhile still sees private items through it. Use `cross_library.each_library` or `abs_finished.open_library`; do not
+  write a third loop.
+- **Why:** a connection fixes what it may see when it opens. Without
+  `public_scope()` an owner or member sees private items there, and no
+  cross-library page may name one. The library ids in the request's user dict
+  can be older than the membership.
+- **Evidence:** `18c2c379`, `14fb8b2c` (2026-12-19, plan `abs-finished-listens`).
+  Found by the plan review before any code was written; the role half by the
+  diff review.
+- **Verify:** `python -m pytest tests/test_cross_library.py tests/test_abs_finished_import.py -q -k private`
+- **Status:** pinned for both helpers.
+
+## G264 — When one request opens a connection for each of many rows
+
+- **Rule:** hold one idle `with get_db():` round the loop, with no statement run
+  on it, and measure the loop on a real disk, not on tmpfs.
+- **Why:** SQLite checkpoints the WAL and deletes it each time the last
+  connection closes. A loop that opens and closes its only connection pays for
+  that on every row. An idle connection has no transaction, so it holds no lock
+  and keeps no old snapshot.
+- **Evidence:** `14fb8b2c` (2026-12-19). Importing 500 finishes took 10.7 s, and
+  4.6 s with the idle connection; on tmpfs the slow form took 1.7 s.
+- **Verify:** `grep -n "An idle connection" -A4 app/services/abs_finished.py`
+- **Status:** documented.
+
+## G265 — When a capped list mixes rows the reader will take with rows they may skip
+
+- **Rule:** fill the cap with the rows that are ticked by default first, then with
+  the optional ones. "Act on these, then check again" must always move the list on.
+- **Why:** rows the reader leaves come back on every check. Enough of them fill
+  the cap for good, and everything older can never be reached.
+- **Evidence:** the diff review of `abs-finished-listens` (codex-B3, 2026-12-19).
+  500 possible duplicates hid every older new finish.
+- **Verify:** `python -m pytest tests/test_abs_finished_import.py -q -k possible_duplicates`
+- **Status:** pinned for the Audiobookshelf import.
+
+## G266 — When a flag must clear as soon as an htmx request ends
+
+- **Rule:** if the element that sent the request can leave the page first, clear
+  the flag on the request's own XHR `loadend`, not on `htmx:afterRequest` or a
+  swap event.
+- **Why:** a detached element's events reach nobody in the page. A swap event
+  still fires on the target for a good reply, but not for a 500, a retargeted
+  refusal or a dropped connection, so the control stays disabled for good.
+- **Evidence:** the Check button on the Account page (diff review codex-B7,
+  2026-12-19); observed in Chromium with htmx 2.0.4 over eight endings.
+- **Verify:** `grep -n "loadend" static/js/components.js static/js/app.js`
+- **Status:** pinned by `test_check_waits_for_the_import_however_it_ends`.

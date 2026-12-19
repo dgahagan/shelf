@@ -1,0 +1,90 @@
+{#- What an import of the reader's finished Audiobookshelf books would do
+    (`account_abs.preview_finished`), swapped into `#abs-finished-result`.
+
+    Context: `error`, a refusal that stands alone; or `listens`, `preview`
+    (`abs_finished.Preview`), `active_library`, `several_libraries` and
+    `hardcover_may_undo`. Focus goes to the first line (htmx focuses
+    [autofocus] in what it swaps in), because the button that was pressed lost
+    it. The username is another server's text and titles are free text, so both
+    wrap anywhere (G195).
+
+    The form posts each ticked row's `Row.pick` and takes every date from
+    Audiobookshelf again. Sending it cancels a Check still running and disables
+    the Check button until the import ends (`importSent` in components.js), so
+    no preview lands on top of the result. Save and Remove empty this region,
+    form included; the import's answer is still swapped in.
+
+    A title is a link only in the active library: an item page of another one
+    answers 404 until the reader switches. -#}
+{% if error %}
+<p class="mt-4 text-sm text-shelf-error" role="alert" tabindex="-1" autofocus data-testid="abs-finished-error">{{ error }}</p>
+{% else %}
+<h3 class="mt-4 text-sm font-bold wrap-anywhere" tabindex="-1" autofocus data-testid="abs-finished-heading">
+    {%- if listens.username %}{{ _("Finished books in %(username)s's Audiobookshelf account", username=listens.username) }}{% else %}{{ _('Finished books in your Audiobookshelf account') }}{% endif -%}
+</h3>
+{% if preview.rows %}
+<form class="mt-3" data-testid="abs-finished-form"
+      hx-post="{{ base_path }}/api/account/audiobookshelf/import" hx-target="#abs-finished-result" hx-swap="innerHTML">
+    <input type="hidden" name="account_id" value="{{ listens.account_id }}">
+    {% if preview.more %}<input type="hidden" name="more" value="1">{% endif %}
+    <ul class="divide-y divide-shelf-border">
+        {% for row in preview.rows %}
+        {% set v = row.verdict %}
+        {% set sl = status_labels(row.item.media_type) %}
+        <li class="flex gap-3 py-3 text-sm" data-testid="abs-finished-row">
+            <input type="checkbox" name="pick" value="{{ row.pick }}"{% if v.rule != 3 %} checked{% endif %}
+                   aria-labelledby="abs-finished-title-{{ loop.index }}" aria-describedby="abs-finished-what-{{ loop.index }}"
+                   class="mt-0.5 h-5 w-5 shrink-0 rounded-sm border-shelf-border bg-shelf-bg text-shelf-accent focus:ring-shelf-accent">
+            <div class="min-w-0">
+                {% if row.library.id == active_library %}
+                <a href="{{ base_path }}/item/{{ row.item.id }}" id="abs-finished-title-{{ loop.index }}" class="font-medium text-shelf-accent hover:underline wrap-anywhere">{{ row.item.title }}</a>
+                {% else %}
+                <span id="abs-finished-title-{{ loop.index }}" class="font-medium wrap-anywhere">{{ row.item.title }}</span>
+                {% endif %}
+                {% if several_libraries %}<p class="text-xs text-shelf-muted wrap-anywhere" data-testid="abs-finished-library">{{ row.library.name }}</p>{% endif %}
+                <p class="text-xs text-shelf-muted">
+                    {%- if v.start %}{{ _('Started: %(date)s', date=v.start) }} · {% endif %}{{ _('Finished: %(date)s', date=row.finish.day) -}}
+                </p>
+                <p class="mt-1 text-xs" id="abs-finished-what-{{ loop.index }}">
+                    {%- if v.rule == 3 -%}
+                    {{ _('You may already have this one.') }}
+                    {% if v.read.outcome == 'dnf' %}{{ _('Your history has a read you did not finish, which ended %(date)s.', date=v.read.ended_at) }}
+                    {%- elif v.read.ended_at %}{{ _('Your history has a finished read that ended %(date)s.', date=v.read.ended_at) }}
+                    {%- else %}{{ _('Your history has a finished read with no end date.') }}{% endif %}
+                    {{ _('Importing adds another read.') }}
+                    {%- elif v.rule == 4 -%}
+                    {% if v.read.started_at %}{{ _('Finishes your current read and keeps its start date, %(date)s.', date=v.read.started_at[:10]) }}
+                    {%- else %}{{ _('Finishes your current read.') }}{% endif %}
+                    {%- else -%}
+                    {{ _('Adds a finished read.') }}
+                    {%- endif -%}
+                </p>
+                {% if v.status_after != row.item.reading_status %}
+                <p class="text-xs text-shelf-muted" data-testid="abs-finished-status">{{ _(sl.label(row.item.reading_status)) if row.item.reading_status else _('No status') }} → {{ _(sl.label(v.status_after)) }}</p>
+                {% endif %}
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% if preview.more %}<p class="text-sm text-shelf-muted" data-testid="abs-finished-more">{{ _('and %(num)s more. Import these first, then check again.', num=preview.more) }}</p>{% endif %}
+    {% if hardcover_may_undo %}<p class="mt-3 text-xs text-shelf-muted" data-testid="abs-finished-hardcover">{{ _("Hardcover's next sync may set a book back to the status it has there. The finished read stays in your history.") }}</p>{% endif %}
+    <div id="abs-finished-refusal"></div>
+    <button type="submit" data-testid="abs-finished-import"
+            class="mt-3 px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors disabled:opacity-50">
+        {{ _('Import') }}
+    </button>
+</form>
+{% elif listens.finishes or preview.unusable %}
+<p class="mt-2 text-sm" data-testid="abs-finished-nothing">{{ _('There is nothing new to import.') }}</p>
+{% else %}
+<p class="mt-2 text-sm" data-testid="abs-finished-nothing">{{ _('This account has no finished books yet.') }}</p>
+{% endif %}
+{% if preview.imported or preview.in_history or preview.not_in_shelf or preview.unusable %}
+<ul class="mt-3 text-xs text-shelf-muted" data-testid="abs-finished-counts">
+    {% if preview.imported %}<li>{{ _('Already imported: %(num)s', num=preview.imported) }}</li>{% endif %}
+    {% if preview.in_history %}<li>{{ _('Already in your history: %(num)s', num=preview.in_history) }}</li>{% endif %}
+    {% if preview.not_in_shelf %}<li>{{ _('Not in Shelf: %(num)s', num=preview.not_in_shelf) }}</li>{% endif %}
+    {% if preview.unusable %}<li>{{ _('With no usable date: %(num)s', num=preview.unusable) }}</li>{% endif %}
+</ul>
+{% endif %}
+{% endif %}

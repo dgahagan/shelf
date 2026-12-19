@@ -105,7 +105,7 @@ priority** over anything stored:
 |---|---|
 | `HARDCOVER_TOKEN` | Hardcover **metadata** token (lookups, series, synopses, Discover, release radar). It also acts as the lowest-id server admin's own Hardcover account until they save one on the Account page; every other reader's sync uses the token they saved there, which this never replaces |
 | `GOOGLE_BOOKS_API_KEY` | Optional Google Books API key; anonymous lookups remain available when unset |
-| `ABS_URL`, `ABS_TOKEN` | Audiobookshelf server URL and API token |
+| `ABS_URL`, `ABS_TOKEN` | Audiobookshelf server URL and the API token for the library sync. `ABS_URL` is also the address each reader's own Audiobookshelf key is used with; `ABS_TOKEN` never replaces that key |
 | `ABS_PUBLIC_URL` | Optional browser-facing Audiobookshelf URL, for **Listen** / **Read** links and the edition row's **Open in Audiobookshelf** link only. Set it when `ABS_URL` is an internal Docker or LAN address |
 | `ISBNDB_API_KEY` | ISBNdb key (valuation, price alerts) |
 | `TMDB_API_KEY` | TMDb credential (DVD / Blu-ray metadata **and** DVD cover search) — either the 32-character v3 API Key or the v4 Read Access Token |
@@ -143,6 +143,11 @@ Settings must be entered again when the URL changes. A token that comes only
 from `ABS_TOKEN` does not block the save, because Settings cannot change
 it. Shelf sends it to the new URL at the next sync. **Test** still refuses to
 send it to a URL that is not the one in use.
+
+**A reader's own Audiobookshelf key is separate.** Each reader saves it on
+their Account page, and Shelf sends it only to the address it was saved for.
+When the address changes, in Settings or through `ABS_URL`, Shelf stops using
+the key and asks that reader for it again. `ABS_TOKEN` never stands in for it.
 
 ## The Settings page
 
@@ -295,13 +300,14 @@ pause.
 Every user (any role) has an **Account page** — account menu → **Account** —
 not part of Settings. On it they change their own display name, language,
 password and the page the installed app opens on, and manage their own API
-tokens. Two settings there are personal
+tokens. Three settings there are personal
 credentials, stored encrypted and shown write-only, like the keys in
 Settings:
 
 | Setting | Who | What it does |
 |---|---|---|
 | **Hardcover** token | every role | The reader's own Hardcover account. Their reading-status sync, **Push to Hardcover**, and Hardcover import and export run on it. See [Integrations → Hardcover](user-guide/integrations.md#hardcover) |
+| **Audiobookshelf** API key | every role, once the server has an Audiobookshelf address | The reader's own Audiobookshelf account. Shelf reads the books they finished from it, when they ask. See [Integrations → Import your finished books](user-guide/integrations.md#import-your-finished-books) |
 | **Notifications** URL and format | owners and members of any library | An ntfy topic or JSON webhook for the overdue reminders of the loans they make, for the price-drop and release-radar digests and new borrow requests of every library they own or are a member of, and for the answer to each borrow request they make. See [Lending → Reminders](user-guide/lending.md#reminders) |
 
 See [Users & roles → The Account page](user-guide/users-and-roles.md#the-account-page).

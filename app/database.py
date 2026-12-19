@@ -1101,6 +1101,15 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
     resolved_at   TEXT,
     UNIQUE (session_id, request_key)
 )"""),
+    # Audiobookshelf finishes. abs_finish_id names one finish in one person's
+    # Audiobookshelf account; NULL means the read was not imported from there.
+    # The MIGRATION_TABLES copy of user_reads carries the column too (G1, G109).
+    (130, "Link reads to Audiobookshelf finishes",
+     "ALTER TABLE user_reads ADD COLUMN abs_finish_id TEXT"),
+    (131, "Index Audiobookshelf finishes per reader",
+     "CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_abs_finish "
+     "ON user_reads(user_id, abs_finish_id) "
+     "WHERE abs_finish_id IS NOT NULL"),
 )
 
 MIGRATION_TABLES = """
@@ -1165,12 +1174,14 @@ CREATE TABLE IF NOT EXISTS user_reads (
     ended_at    TEXT,
     outcome     TEXT CHECK (outcome IN ('finished','dnf')),
     created_at  TEXT NOT NULL DEFAULT (datetime('now')),
-    hardcover_read_id INTEGER
+    hardcover_read_id INTEGER,
+    abs_finish_id TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_user_reads_user_item ON user_reads(user_id, item_id);
 CREATE INDEX IF NOT EXISTS idx_user_reads_item ON user_reads(item_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_open ON user_reads(user_id, item_id) WHERE outcome IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_hardcover ON user_reads(user_id, hardcover_read_id) WHERE hardcover_read_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_abs_finish ON user_reads(user_id, abs_finish_id) WHERE abs_finish_id IS NOT NULL;
 
 -- Reading journal. Also created by migrations 120-121 for upgrades. One row
 -- per dated update on a read; read through reading_entries_live (get_db()).

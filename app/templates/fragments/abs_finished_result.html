@@ -1,0 +1,21 @@
+{#- What an import of finished Audiobookshelf books did
+    (`account_abs.import_finished`). It replaces the preview in
+    `#abs-finished-result`, and focus goes to its first line.
+
+    Context: `result` (`abs_finished.ImportResult`), and `more`, true when the
+    preview had more finishes than it could list. -#}
+<h3 class="mt-4 text-sm font-bold" tabindex="-1" autofocus data-testid="abs-finished-imported">
+    {%- if result.stopped %}{{ _('Import stopped') }}{% else %}{{ _('Import finished') }}{% endif -%}
+</h3>
+{% if result.stopped %}
+<p class="mt-2 text-sm text-shelf-error" role="alert" data-testid="abs-finished-stopped">{{ _('Your Audiobookshelf account changed during the import. The books already imported are kept.') }}</p>
+{% endif %}
+<ul class="mt-2 text-sm" data-testid="abs-finished-result-counts">
+    {% if result.imported %}<li>{{ _('Imported: %(num)s', num=result.imported) }}</li>{% endif %}
+    {% if result.skipped %}<li>{{ _('Already imported: %(num)s', num=result.skipped) }}</li>{% endif %}
+    {% if result.changed %}<li>{{ _('Changed since you checked: %(num)s', num=result.changed) }}</li>{% endif %}
+    {% if result.failed %}<li>{{ _('Failed: %(num)s', num=result.failed) }}</li>{% endif %}
+</ul>
+{% if result.changed or result.failed or result.stopped or more %}
+<p class="mt-2 text-sm" data-testid="abs-finished-again">{{ _('Check for finished books again to see what is left.') }}</p>
+{% endif %}

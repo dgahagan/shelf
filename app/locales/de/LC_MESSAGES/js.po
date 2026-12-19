@@ -15,27 +15,27 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit"
 
-#: static/js/app.js:117 static/js/app.js:175 static/js/app.js:210
+#: static/js/app.js:118 static/js/app.js:176 static/js/app.js:211
 #: static/js/browse.js:35
 msgid "Done"
 msgstr "Erledigt"
 
-#: static/js/app.js:235 static/js/browse.js:760
+#: static/js/app.js:236 static/js/browse.js:762
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr "Zu viele Anfragen – in {n} s erneut versuchen"
 
-#: static/js/app.js:238
+#: static/js/app.js:239
 #, python-brace-format
 msgid "That is larger than the {size} MB limit"
 msgstr "Das überschreitet das Limit von {size} MB"
 
-#: static/js/app.js:276
+#: static/js/app.js:277
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr "Keine Antwort von Shelf. Falls du etwas geändert hast, lade die Seite neu, um zu prüfen, ob es gespeichert wurde."
 
-#: static/js/app.js:305 static/js/app.js:601 static/js/scan.js:542
-#: static/js/shelf-fill.js:376
+#: static/js/app.js:316 static/js/app.js:324 static/js/app.js:628
+#: static/js/scan.js:551 static/js/shelf-fill.js:390
 msgid "Scan failed"
 msgstr "Scannen fehlgeschlagen"
 
@@ -52,53 +52,53 @@ msgstr "Auswählen"
 msgid "Press ? for keyboard shortcuts"
 msgstr "? drücken für Tastenkürzel"
 
-#: static/js/browse.js:640 static/js/browse.js:714
+#: static/js/browse.js:642 static/js/browse.js:716
 #, python-brace-format
 msgid "Updated {count} items"
 msgstr "{count} Einträge geändert"
 
-#: static/js/browse.js:645 static/js/browse.js:649 static/js/browse.js:722
-#: static/js/browse.js:726
+#: static/js/browse.js:647 static/js/browse.js:651 static/js/browse.js:724
+#: static/js/browse.js:728
 msgid "Update failed"
 msgstr "Ändern fehlgeschlagen"
 
-#: static/js/browse.js:686 static/js/browse.js:690
+#: static/js/browse.js:688 static/js/browse.js:692
 msgid "Tag update failed"
 msgstr "Schlagwort konnte nicht geändert werden"
 
-#: static/js/browse.js:734
+#: static/js/browse.js:736
 #, python-brace-format
 msgid "Move {count} items to Trash?"
 msgstr "{count} Einträge in den Papierkorb legen?"
 
-#: static/js/browse.js:751
+#: static/js/browse.js:753
 msgid "No reply from Shelf. One item may have moved; you can try again."
 msgstr ""
 
-#: static/js/browse.js:754
+#: static/js/browse.js:756
 msgid "You are signed out. Sign in and try again."
 msgstr ""
 
-#: static/js/browse.js:757
+#: static/js/browse.js:759
 msgid "Shelf did not allow it."
 msgstr ""
 
-#: static/js/browse.js:773
+#: static/js/browse.js:775
 #, python-brace-format
 msgid "Moved {count} items to Trash"
 msgstr "{count} Einträge in den Papierkorb gelegt"
 
-#: static/js/browse.js:783
+#: static/js/browse.js:785
 #, python-brace-format
 msgid "Confirmed moves to Trash: {count}. Still selected for retry: {rest}."
 msgstr ""
 
-#: static/js/browse.js:785
+#: static/js/browse.js:787
 #, python-brace-format
 msgid "Moved to Trash: {count}. Not moved and still selected: {rest}."
 msgstr ""
 
-#: static/js/browse.js:790
+#: static/js/browse.js:792
 msgid "No items were moved to Trash."
 msgstr ""
 
@@ -244,7 +244,8 @@ msgstr "Mit Hardcover abgeglichen"
 #: static/js/components-settings.js:338 static/js/components-settings.js:422
 #: static/js/components-settings.js:464 static/js/components-settings.js:486
 #: static/js/components-settings.js:508 static/js/components.js:222
-#: static/js/komga-settings.js:70 static/js/romm-settings.js:55
+#: static/js/components.js:315 static/js/komga-settings.js:70
+#: static/js/romm-settings.js:55
 msgid "Connection failed"
 msgstr "Verbindung fehlgeschlagen"
 
@@ -270,8 +271,9 @@ msgid "Request failed ({status})"
 msgstr "Anfrage fehlgeschlagen ({status})"
 
 #: static/js/components-settings.js:92 static/js/components.js:189
-#: static/js/components.js:262 static/js/components.js:294
-#: static/js/komga-settings.js:11 static/js/romm-settings.js:10
+#: static/js/components.js:263 static/js/components.js:355
+#: static/js/components.js:387 static/js/komga-settings.js:11
+#: static/js/romm-settings.js:10
 msgid "Request failed"
 msgstr "Anfrage fehlgeschlagen"
 
@@ -672,7 +674,7 @@ msgid "No camera found. Use Choose photo instead."
 msgstr "Keine Kamera gefunden. Nutze stattdessen Foto auswählen."
 
 #: static/js/intake.js:187 static/js/item_edit.js:68 static/js/item_edit.js:155
-#: static/js/scan.js:420
+#: static/js/scan.js:429
 msgid "Camera access denied. Check browser permissions for this site."
 msgstr "Kein Zugriff auf die Kamera. Prüfe die Browser-Berechtigungen für diese Seite."
 
@@ -701,7 +703,7 @@ msgstr "Halte die Kamera auf einen ISBN-Barcode, der mit 978 oder 979 beginnt."
 msgid "Starting camera…"
 msgstr "Kamera startet …"
 
-#: static/js/item_edit.js:66 static/js/item_edit.js:153 static/js/scan.js:418
+#: static/js/item_edit.js:66 static/js/item_edit.js:153 static/js/scan.js:427
 msgid "Camera requires HTTPS. Open Shelf through an HTTPS reverse proxy, or leave SHELF_TLS on."
 msgstr "Die Kamera braucht HTTPS. Öffne Shelf über einen HTTPS-Reverse-Proxy oder lass SHELF_TLS an."
 
@@ -833,251 +835,251 @@ msgstr ""
 msgid "Created: {created}, updated: {updated}, skipped: {skipped}"
 msgstr ""
 
-#: static/js/scan.js:30 static/js/scan.js:165
+#: static/js/scan.js:42 static/js/scan.js:177
 msgid "Want to"
 msgstr "Geplant"
 
-#: static/js/scan.js:30 static/js/scan.js:165
+#: static/js/scan.js:42 static/js/scan.js:177
 msgid "In progress"
 msgstr "In Arbeit"
 
-#: static/js/scan.js:31 static/js/scan.js:166
+#: static/js/scan.js:43 static/js/scan.js:178
 msgid "Paused"
 msgstr ""
 
-#: static/js/scan.js:31 static/js/scan.js:166
+#: static/js/scan.js:43 static/js/scan.js:178
 msgid "Did not finish"
 msgstr ""
 
-#: static/js/scan.js:31 static/js/scan.js:167
+#: static/js/scan.js:43 static/js/scan.js:179
 msgid "Finished"
 msgstr "Fertig"
 
-#: static/js/scan.js:54
+#: static/js/scan.js:66
 msgid "Add"
 msgstr "Hinzufügen"
 
-#: static/js/scan.js:55
+#: static/js/scan.js:67
 msgid "Wishlist"
 msgstr "Wunschliste"
 
-#: static/js/scan.js:56
+#: static/js/scan.js:68
 msgid "Lend"
 msgstr "Verleihen"
 
-#: static/js/scan.js:57
+#: static/js/scan.js:69
 msgid "Return"
 msgstr "Zurücknehmen"
 
-#: static/js/scan.js:58
+#: static/js/scan.js:70
 msgid "Move"
 msgstr "Verschieben"
 
-#: static/js/scan.js:59
+#: static/js/scan.js:71
 msgid "Inventory"
 msgstr "Inventur"
 
-#: static/js/scan.js:60 static/js/scan.js:96
+#: static/js/scan.js:72 static/js/scan.js:108
 msgid "Lookup"
 msgstr "Nachschauen"
 
-#: static/js/scan.js:61 static/js/scan.js:97
+#: static/js/scan.js:73 static/js/scan.js:109
 msgid "Quick Rate"
 msgstr "Schnell bewerten"
 
-#: static/js/scan.js:67
+#: static/js/scan.js:79
 msgid "Target Location"
 msgstr "Zielort"
 
-#: static/js/scan.js:67
+#: static/js/scan.js:79
 msgid "Auditing Location"
 msgstr "Ort der Inventur"
 
-#: static/js/scan.js:67
+#: static/js/scan.js:79
 msgid "Location"
 msgstr "Ort"
 
-#: static/js/scan.js:72
+#: static/js/scan.js:84
 msgid "Barcode"
 msgstr "Barcode"
 
-#: static/js/scan.js:72
+#: static/js/scan.js:84
 msgid "ISBN / UPC"
 msgstr "ISBN / EAN"
 
-#: static/js/scan.js:74
+#: static/js/scan.js:86
 msgid "Scan barcode..."
 msgstr "Barcode scannen …"
 
-#: static/js/scan.js:75
+#: static/js/scan.js:87
 msgid "Scan any barcode..."
 msgstr "Barcode scannen …"
 
-#: static/js/scan.js:76
+#: static/js/scan.js:88
 msgid "Scan UPC barcode..."
 msgstr "EAN-Barcode scannen …"
 
-#: static/js/scan.js:76
+#: static/js/scan.js:88
 msgid "Scan or type ISBN..."
 msgstr "ISBN scannen oder eintippen …"
 
-#: static/js/scan.js:79
+#: static/js/scan.js:91
 msgid "Title or author..."
 msgstr "Titel oder Autor …"
 
-#: static/js/scan.js:79
+#: static/js/scan.js:91
 msgid "Game title..."
 msgstr "Spieltitel …"
 
-#: static/js/scan.js:79
+#: static/js/scan.js:91
 msgid "Movie or TV title..."
 msgstr ""
 
-#: static/js/scan.js:80
+#: static/js/scan.js:92
 msgid "Book title or author..."
 msgstr "Buchtitel oder Autor …"
 
-#: static/js/scan.js:83
+#: static/js/scan.js:95
 msgid "Recently Added"
 msgstr "Zuletzt hinzugefügt"
 
-#: static/js/scan.js:83
+#: static/js/scan.js:95
 msgid "Added to Wishlist"
 msgstr "Auf die Wunschliste gesetzt"
 
-#: static/js/scan.js:83
+#: static/js/scan.js:95
 msgid "Checked Out"
 msgstr "Verliehen"
 
-#: static/js/scan.js:83
+#: static/js/scan.js:95
 msgid "Returned"
 msgstr "Zurückgegeben"
 
-#: static/js/scan.js:84
+#: static/js/scan.js:96
 msgid "Moved"
 msgstr "Verschoben"
 
-#: static/js/scan.js:84
+#: static/js/scan.js:96
 msgid "Scanned Items"
 msgstr "Gescannte Einträge"
 
-#: static/js/scan.js:84
+#: static/js/scan.js:96
 msgid "Lookup Results"
 msgstr "Suchergebnisse"
 
-#: static/js/scan.js:85
+#: static/js/scan.js:97
 msgid "Marked as finished"
 msgstr "Als fertig markiert"
 
-#: static/js/scan.js:85
+#: static/js/scan.js:97
 msgid "Results"
 msgstr "Ergebnisse"
 
-#: static/js/scan.js:90
+#: static/js/scan.js:102
 msgid "Add Items"
 msgstr "Einträge hinzufügen"
 
-#: static/js/scan.js:90
+#: static/js/scan.js:102
 msgid "Scan barcodes to add items to your collection."
 msgstr "Scanne Barcodes, um Einträge zur Sammlung hinzuzufügen."
 
-#: static/js/scan.js:91
+#: static/js/scan.js:103
 msgid "Add to Wishlist"
 msgstr "Auf die Wunschliste"
 
-#: static/js/scan.js:91
+#: static/js/scan.js:103
 msgid "Scan to save items you want but haven't bought yet."
 msgstr "Scanne, was du dir wünschst, aber noch nicht gekauft hast."
 
-#: static/js/scan.js:92
+#: static/js/scan.js:104
 msgid "Lend Items"
 msgstr "Einträge verleihen"
 
-#: static/js/scan.js:92
+#: static/js/scan.js:104
 msgid "Select a borrower, then scan items to check them out."
 msgstr "Wähle eine Person aus und scanne dann, was du verleihst."
 
-#: static/js/scan.js:93
+#: static/js/scan.js:105
 msgid "Return Items"
 msgstr "Einträge zurücknehmen"
 
-#: static/js/scan.js:93
+#: static/js/scan.js:105
 msgid "Scan items to check them back in."
 msgstr "Scanne, was zurückgegeben wurde."
 
-#: static/js/scan.js:94
+#: static/js/scan.js:106
 msgid "Move Items"
 msgstr "Einträge verschieben"
 
-#: static/js/scan.js:94
+#: static/js/scan.js:106
 msgid "Select a target location, then scan items to move them."
 msgstr "Wähle einen Zielort aus und scanne dann, was dorthin kommt."
 
-#: static/js/scan.js:95
+#: static/js/scan.js:107
 msgid "Inventory Audit"
 msgstr "Inventur"
 
-#: static/js/scan.js:95
+#: static/js/scan.js:107
 msgid "Select a location and scan every item you find there. Start an audit to get a report."
 msgstr "Wähle einen Ort und scanne alles, was dort steht. Starte eine Inventur, um einen Bericht zu bekommen."
 
-#: static/js/scan.js:96
+#: static/js/scan.js:108
 msgid "Scan to check if an item is in your collection. No changes are made."
 msgstr "Scanne, um nachzusehen, ob etwas schon in der Sammlung ist. Es wird nichts geändert."
 
-#: static/js/scan.js:97
+#: static/js/scan.js:109
 msgid "Scan to mark items as read or completed."
 msgstr "Scanne, um Einträge als gelesen oder gespielt zu markieren."
 
-#: static/js/scan.js:122
+#: static/js/scan.js:134
 msgid "Could not load recent scans"
 msgstr "Die letzten Scans konnten nicht geladen werden"
 
-#: static/js/scan.js:301 static/js/scan.js:450
+#: static/js/scan.js:313 static/js/scan.js:459
 msgid "Select a borrower first"
 msgstr "Wähle zuerst eine Person aus"
 
-#: static/js/scan.js:306 static/js/scan.js:454
+#: static/js/scan.js:318 static/js/scan.js:463
 msgid "Select a location first"
 msgstr "Wähle zuerst einen Ort aus"
 
-#: static/js/scan.js:518
+#: static/js/scan.js:527
 msgid "Choose the matching game below"
 msgstr "Wähle unten das passende Spiel"
 
-#: static/js/scan.js:519
+#: static/js/scan.js:528
 msgid "Choose the matching release below"
 msgstr ""
 
-#: static/js/scan.js:520
+#: static/js/scan.js:529
 msgid "Choose the matching title below"
 msgstr ""
 
-#: static/js/scan.js:521
+#: static/js/scan.js:530
 msgid "Choose the matching book below"
 msgstr "Wähle unten das passende Buch"
 
-#: static/js/scan.js:521
+#: static/js/scan.js:530
 msgid "Type the five digits below"
 msgstr "Gib unten die fünf Ziffern ein"
 
-#: static/js/scan.js:530
+#: static/js/scan.js:539
 msgid "done"
 msgstr "erledigt"
 
-#: static/js/scan.js:542 static/js/shelf-fill.js:376
+#: static/js/scan.js:551 static/js/shelf-fill.js:390
 msgid "error"
 msgstr "Fehler"
 
-#: static/js/shelf-fill.js:124
+#: static/js/shelf-fill.js:136
 msgid "shelved"
 msgstr "einsortiert"
 
-#: static/js/shelf-fill.js:221 static/js/shelf-fill.js:239
+#: static/js/shelf-fill.js:233 static/js/shelf-fill.js:251
 msgid "Choose a shelf location first"
 msgstr "Wähle zuerst einen Regal-Ort"
 
-#: static/js/shelf-fill.js:258
+#: static/js/shelf-fill.js:270
 msgid "Camera access failed. Check browser permissions and HTTPS."
 msgstr "Kamerazugriff fehlgeschlagen. Prüfe die Browser-Berechtigungen und HTTPS."
 

@@ -168,8 +168,9 @@ to it, Browse lists its items, Stats counts it. Shelf remembers the choice in
 this browser. A different browser or device opens the oldest library you
 belong to until you switch there too.
 
-Four things look into your other libraries without switching. Three only
-read; the fourth, **Borrowing**, also lets you cancel a request of your own.
+Five things look into your other libraries without switching. Three only
+read. **Borrowing** also lets you cancel a request of your own, and importing
+your finished books from Audiobookshelf adds to your own reading history.
 See [What your other libraries show](#what-your-other-libraries-show).
 
 ## What your other libraries show
@@ -190,6 +191,11 @@ from the one you are looking at:
 - **Borrowing.** Account menu → **Borrowing** lists your own borrow requests
   and the loans to you in every library you belong to, the one you are
   looking at included. See [Lending → The Borrowing page](lending.md#the-borrowing-page).
+- **Your finished Audiobookshelf books.** **Check for finished books** on your
+  Account page looks for them in every library you belong to. Each line shows
+  the title, the library's name and your own dates. Importing one changes only
+  your own history and status for that item. See
+  [Integrations → Import your finished books](integrations.md#import-your-finished-books).
 
 In search and scans, Shelf shows only the **title, author and type** of an
 item another library **owns**, and the library's name. No cover, location,
@@ -204,12 +210,14 @@ switch to that library.
 
 **A private item never crosses**, whatever your role in its library. An owner
 of both libraries does not see it from the other one either, and the
-Borrowing page leaves it out even in a library you own.
+Borrowing page leaves it out even in a library you own. To import a finish for
+a private item, switch to its library first.
 
 So when you share a library with someone, and they also belong to a library of
 their own, they can see these few facts about your library's items from
-theirs: in their search, in their scans, in their Store Mode cache, and on
-their Borrowing page for their own requests and loans. They see nothing
+theirs: in their search, in their scans, in their Store Mode cache, on
+their Borrowing page for their own requests and loans, and in the list of
+books they finished in Audiobookshelf. They see nothing
 that they could not already see by switching to your library. A person outside your library
 sees nothing of it, and neither does a server admin who is not a member. A
 [public share link](sharing.md) and an API token read one library only.
@@ -249,7 +257,8 @@ The Audiobookshelf connection is server-wide too. A server admin chooses, on
 the Audiobookshelf Sync card, which Shelf library each Audiobookshelf library
 fills; one not yet chosen fills the first Shelf library created on the server.
 Its items arrive in that one Shelf library only and are not shared with the
-others. See [Integrations → Audiobookshelf](integrations.md#audiobookshelf).
+others. Each reader's own Audiobookshelf key is separate and theirs alone. See
+[Integrations → Audiobookshelf](integrations.md#audiobookshelf).
 
 ## What is yours, and what is the library's
 
@@ -260,8 +269,8 @@ Your **reading status, start and finish dates, rating, reading history,
 changes it for you only; each other member keeps their own status and rating
 for the same book, and nobody else ever sees your journal, your
 Up Next list or your saved searches. You have one Up Next list and one set of
-saved searches in each library you belong to. Your Hardcover account and your
-notification URL are yours too, set on your
+saved searches in each library you belong to. Your Hardcover account, your
+Audiobookshelf key and your notification URL are yours too, set on your
 [Account page](users-and-roles.md#the-account-page).
 
 **Tags, the wishlist** and the rest of the catalog belong to the library:

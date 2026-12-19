@@ -842,10 +842,10 @@ unscoped connection reads nothing.**
   (a user's memberships, a token's hash), not by the connection's scope.
   `tests/test_household_isolation.py` walks every registered route as a
   second household and fails on a route it cannot classify.
-- **The one sanctioned exception: the cross-library read.** A request reads
-  one household, the active one, with one exception.
-  `app/services/cross_library.py` reads the requester's other memberships,
-  and it is the only code that does. Two loops share one body (`_read`):
+- **The sanctioned exceptions: cross-library reads.** A request reads
+  one household, the active one, with two exceptions: this module, and a
+  reader's Audiobookshelf import, which has its own loop (below).
+  `app/services/cross_library.py` reads the requester's other memberships. Two loops share one body (`_read`):
   `find(user, fn)` reads every library of the user's *except* the active one,
   and `each_library(user, fn)` reads *every* one, the active library
   included, under the same rules. Both take the libraries from
@@ -902,14 +902,29 @@ unscoped connection reads nothing.**
     approved request's loan row was deleted, so a request whose checkout is
     gone never reads as on loan.
 
-  **The one cross-library write** is Cancel (`borrow_requests.cancel`, for
+  **Two requests write to another library.** The first is Cancel (`borrow_requests.cancel`, for
   `POST /api/borrow-requests/{id}/cancel`). It finds the library holding the
   user's request through `each_library` — never from a library id in the
   form — then opens its own connection scoped to that library and the user,
   and its guarded `UPDATE` also requires the user to be a member there now
   and the request to be theirs and pending. It opens its own connections, so
   the route holds none (G112). Every other borrow-request write (ask,
-  approve, decline) runs on the active library's connection.
+  approve, decline) runs on the active library's connection. The second is the
+  Audiobookshelf import, next.
+
+  **A reader's Audiobookshelf import reads and writes across libraries**
+  (`app/services/abs_finished.py`), because a finish names an Audiobookshelf
+  item, not a Shelf library. `match_items` asks the libraries in id order, and
+  the first item found takes the finish. It asks only a library that is in
+  `user["households"]` and still has a membership row. `open_library` opens one
+  connection per library inside `household_scope(hid)` and `user_scope(uid)`.
+  The active library is read as every page reads it. **Any other library adds
+  `public_scope()`**, so a private item there is never named or written,
+  whatever the reader's role. Unlike `cross_library`, it reads items that are
+  not owned too. The preview shows the title, the library's name and the
+  reader's own dates and status. The import writes only the reader's own
+  `user_reads` and `user_item_state` rows, and what follows from a status change
+  (Up Next). See *Reads are personal too*, below.
 
 **The claim-secrecy invariant: no one in the owning library reads a gift
 claim.** A `wishlist_claims` row says that a gifter claimed a wishlist item.
@@ -1040,7 +1055,8 @@ any of them. The archive has one exception: it never carries
   ignores it, old archives included (`archive_plan._NOT_IMPORTED`): the
   archive cannot say which account the id belongs to. It never carries a
   read id at all: the export selects `user_reads` columns by name and the
-  import inserts named ones, and neither names `hardcover_read_id`. A create stores none,
+  import inserts named ones, and neither names `hardcover_read_id` or
+  `abs_finish_id`. A create stores none,
   an update keeps the recipient's own, and the link is recovered on the
   recipient's next push or export.
 - **Rating is half-stars, 1-10.** `app/services/rating.py` holds the scale:
@@ -1115,7 +1131,7 @@ any of them. The archive has one exception: it never carries
   exact dates moves none. So every
   status writer — the toggle, the edit form, bulk edit, the CSV importers,
   the Hardcover sync and import, the default scan status — records a read
-  with no code of its own. The one writer path beside the funnel's hook is
+  with no code of its own. The first of two writer paths beside the funnel's hook is
   `reading.merge_remote_reads`, for a Hardcover entry that carries reads:
   `hardcover.apply_remote_reads` (both pulls, under `BEGIN IMMEDIATE`; each
   has already checked `ids_still_bound` and stopped on a no) merges the remote
@@ -1130,7 +1146,9 @@ any of them. The archive has one exception: it never carries
   of precision 2 or 3 is stored as `YYYY-MM` or `YYYY`, which `finishes.py`
   reads by prefix (`names_month`, `names_year`), so it counts in its month
   or year and asserts no day; the read editor keeps such a stored value
-  unchanged on save and otherwise demands a full day. When a `reading` / `paused` summary is left
+  unchanged on save and otherwise demands a full day. The second writer path
+  beside the hook is `reading.record_finish`, for an Audiobookshelf finish (next
+  bullet). When a `reading` / `paused` summary is left
   carrying a `date_finished`, `reconcile` returns a correction and the
   funnel clears that date with one `UPDATE`. A rating-only write takes no snapshot.
   `fill_personal_if_unset` refuses a `READ_COLUMNS` name, so it cannot
@@ -1164,6 +1182,39 @@ any of them. The archive has one exception: it never carries
   merge of two histories keeps both reads' dates. The archive import ends
   with the same call. The merge also moves each user's Up Next row
   (`up_next.reparent`, after the status fold; below).
+- **An Audiobookshelf finish is imported beside the Hardcover reads, by the
+  reader and after a preview.** `routers/account_abs.py` has two routes, the
+  preview and the import (viewer, then the `abs_sync` feature).
+  `audiobookshelf.finished_listens` makes one `GET /api/me` with the reader's
+  own key, and no connection is open while it waits. A finish's identity is
+  `<progress id>:<finishedAt ms>`, stored in `user_reads.abs_finish_id` and
+  unique per user. Both halves are needed: Audiobookshelf keeps one progress
+  row per item and overwrites its finish, so a second listen has the same id.
+  `abs_finished.classify` is pure and picks the first rule that fits: the
+  identity is held; a finished read ended within one day; a read that may be
+  the same; an open read that had started by then; anything else. The first two
+  write nothing, the fourth closes the open read, and the others add a read.
+  **The form only selects.** The import reads Audiobookshelf again, takes every
+  date from that reply, and stops if it is another account's.
+  **Each finish is one transaction on its own connection**, opened in the
+  item's library and the reader's scope, with `BEGIN IMMEDIATE` first. Under
+  that lock it checks again that the reader exists, that the stored `abs_token`
+  ciphertext and `abs_url` are the ones the run began with (compared, never
+  decrypted there), that the reader is still a member, and that the item is
+  live and still the match. A private item also needs a role above viewer as
+  read there, because the view fixed what it admits when the connection opened.
+  Then it classifies again. An identity already held
+  is counted as skipped; a different item, read or rule writes nothing and is
+  counted as changed. A changed key or address ends
+  the run and keeps what was written. One finish that fails does not stop the
+  next. `abs_finished.apply_finish` writes the read through
+  `reading.record_finish` and the summary inside `reading.writing_back()`. The
+  summary moves only when the latest read changed, and here `want_to_read` or
+  no status also becomes `read`. Nothing is pushed to Hardcover.
+  **`abs_finish_id` is not cleared when the reader connects another account**,
+  unlike `hardcover_read_id`. It holds Audiobookshelf's own progress id and is
+  only compared with the finishes a reply names, never sent anywhere, so one
+  from another account matches nothing.
 - **Finished means a finished read, spelled once.** `app/services/finishes.py`
   holds the one predicate, over `user_reads_live` joined to `items_live`:
   `outcome = 'finished'` with an `ended_at`. Stats, the wrap-up
@@ -1418,7 +1469,8 @@ deliberately not archived; a failed lookup never overwrites it, and a check
 whose series was removed during the Hardcover call stores nothing), `user_reads` (one row per
 read: `user_id`, `item_id`, `started_at`, `ended_at`, `outcome` NULL while open
 or `finished`/`dnf`, `created_at`, and `hardcover_read_id`, the Hardcover read
-it is linked to, unique per user where set; both keys `ON DELETE CASCADE`, at
+it is linked to, and `abs_finish_id`, the Audiobookshelf finish it was imported
+from, each unique per user where set; both keys `ON DELETE CASCADE`, at
 most one open read per user and item; it replaced `reading_log` in migration 119 — see
 *Households → Personal state*), `reading_entries` (the reading journal: one
 row per dated update on a read, `read_id` `ON DELETE CASCADE`, no user or
@@ -1434,9 +1486,10 @@ compared without case; read only through `saved_searches_live` — see
 `date_finished`, `hardcover_user_book_id` and `rating` for one item, keyed
 `(user_id, item_id)`, both `ON DELETE CASCADE`; the same five columns on
 `items` are frozen pre-upgrade copies, `rating` always NULL there — see *Households → Personal state*),
-`user_settings` (per-user key/value: the personal `hardcover_token` and
-`notify_url`, encrypted with the same key and functions as the sensitive
-`settings` rows, plus `notify_format`, `hc_last_sync`,
+`user_settings` (per-user key/value: the personal `hardcover_token`,
+`notify_url` and `abs_token`, encrypted with the same key and functions as the
+sensitive `settings` rows, plus `abs_token_url`, the server address `abs_token`
+was saved for, stored plain, `notify_format`, `hc_last_sync`,
 `loan_reminder_last_sent`, `start_page` (the name of the page the installed app
 opens on), `hardcover_account_id`, the Hardcover account
 the reader's stored user-book ids belong to, and
@@ -1865,7 +1918,9 @@ change in behaviour.
 **The archive carries `reads`**, the exporting user's reads of every exported
 item, Trash included, as `{item_id, started_at, ended_at, outcome,
 created_at}`, with no format-version bump: an older reader ignores the key and
-imports no history. On import a non-empty `reads` wins; otherwise a non-empty
+imports no history. The two provider links, `hardcover_read_id` and
+`abs_finish_id`, do not travel: each names a row in one person's account. After
+a restore, the one-day rule recognises an imported Audiobookshelf finish. On import a non-empty `reads` wins; otherwise a non-empty
 legacy `reading_log` is read as `finished` reads
 (`archive_history._archived_reads`) — the reader turns an absent key into
 `[]`, so absent and empty are one answer. Reads attach only to an item the
@@ -3355,7 +3410,13 @@ row applies again once the variable is removed. The form can show `ABS_URL`, so
 saving it back unchanged is not refused: the other fields are saved and the
 address row stays as it was. A token that comes only from `ABS_TOKEN` does not
 block a save, because the page cannot change it, and it follows the new address
-at the next sync. For the OpenAI-compatible card a blank address is
+at the next sync. **A reader's own Audiobookshelf key is the second use of
+`abs_url`**, under the same rule: `user_settings.abs_key_for` returns the key
+only when `may_use_stored` accepts the address in use against the reader's
+`abs_token_url`. An admin who changes the address therefore disconnects every
+reader until each enters a key again, but no row is deleted, so putting the old
+address back reconnects them. The server's `abs_token` never stands in for a
+reader's key. For the OpenAI-compatible card a blank address is
 `vision.DEFAULT_OPENAI_BASE_URL`, so the route substitutes it on both sides of
 the comparison; for the other three a blank means "off". A refused save writes
 nothing and redirects back with a message asking for the key again. A RomM cover is fetched with the token, so its URL must have
@@ -3592,7 +3653,7 @@ declaration out of a `type="application/json"` block. A parameter that
 widens the scope rather than narrowing the set is a **rider**
 (`browse_filters.RIDERS`, today only `all_libraries`): every control's
 `hx-include` carries it, and nothing else in the registry sees it (see
-*Households → The one sanctioned exception*).
+*Households → The sanctioned exceptions*).
 
 A filter can also **widen another filter**. `include_sublocations` has no
 condition of its own: it names `location_filter` in `widens`, and `build_where`
@@ -4455,8 +4516,11 @@ rule as the server-wide URL and the Audiobookshelf URL
 **no address-range check** — LAN and localhost targets are the normal case
 for a self-hosted ntfy. A test send answers only a fixed `{ok, message}`;
 nothing from the target's response reaches the caller. The personal
-Hardcover token on the same page follows the same write-only rule and is
-never returned or logged.
+Hardcover token and the personal Audiobookshelf key on the same page follow the
+same write-only rule and are never returned or logged. The Audiobookshelf key
+is sent in one request, `GET /api/me`, with no redirect followed. That reply
+holds the account's own token, so it is never logged, and only the username
+and the account id from it are rendered.
 
 **Covers are private to signed-in users, and to their household.** `/covers/`
 needs a session, so the sequential `<item id>.jpg` names enumerate nothing for
@@ -4576,7 +4640,9 @@ themselves and end with one `{"type": "session_ended"}` frame instead of
 `done` or `error`; the settings component then sends the page to `/login`.
 Both check the reader again before `done`, and the import also before its
 cover phase and before each cover write. A per-item failure does not swallow
-`UserGone`: it re-raises past the item loop's `except Exception`.
+`UserGone`: it re-raises past the item loop's `except Exception`. The
+Audiobookshelf import is not a stream: it re-raises `UserGone` the same way, and
+the handler gives the expired-session answer.
 
 **bcrypt never runs on the event loop.** Every hash and verify in a route goes
 through the thread pool, and never while a write transaction is open, so a

@@ -193,7 +193,7 @@ msgid "Manga"
 msgstr "日漫"
 
 #: app/config.py:27 app/routers/items_catalog.py:184
-#: app/routers/items_common.py:759
+#: app/routers/items_common.py:763
 msgid "Video Game"
 msgstr "电子游戏"
 
@@ -708,89 +708,89 @@ msgstr "Audiobookshelf 同步"
 msgid "Import and link items from Audiobookshelf libraries."
 msgstr "从 Audiobookshelf 媒体库导入并关联条目。"
 
-#: app/features.py:343
+#: app/features.py:345
 msgid "Komga"
 msgstr "Komga"
 
-#: app/features.py:344
+#: app/features.py:346
 msgid "Link comics and manga to a Komga server."
 msgstr "将漫画关联到 Komga 服务器。"
 
-#: app/features.py:358
+#: app/features.py:360
 msgid "RomM"
 msgstr "RomM"
 
-#: app/features.py:359
+#: app/features.py:361
 msgid "Link video games to a RomM server."
 msgstr "将电子游戏关联到 RomM 服务器。"
 
-#: app/features.py:373
+#: app/features.py:375
 msgid "Collector tools"
 msgstr "收藏工具"
 
-#: app/features.py:374
+#: app/features.py:376
 msgid "Copy barcode labels, shelf audits and the duplicate finder."
 msgstr "册条码标签、书架盘点与重复项查找。"
 
-#: app/features.py:386 app/templates/fragments/settings/release_radar.html:8
+#: app/features.py:388 app/templates/fragments/settings/release_radar.html:8
 msgid "Release radar"
 msgstr "新卷雷达"
 
-#: app/features.py:387
+#: app/features.py:389
 msgid "Watch series for newly announced volumes and send a daily digest."
 msgstr "关注系列的新卷公告，每天发送汇总。"
 
-#: app/features.py:400 app/templates/account.html:106
+#: app/features.py:402 app/templates/account.html:106
 #: app/templates/fragments/settings/users.html:83
 msgid "API tokens"
 msgstr "API 令牌"
 
-#: app/features.py:401
+#: app/features.py:403
 msgid "Read-only API tokens for dashboards and scripts, and the /api/v1 endpoints they read."
 msgstr "供仪表盘和脚本使用的只读 API 令牌，以及它们读取的 /api/v1 接口。"
 
-#: app/features.py:412
+#: app/features.py:414
 msgid "Minimal"
 msgstr "精简"
 
-#: app/features.py:412
+#: app/features.py:414
 msgid "Scan, catalogue and browse. Nothing optional."
 msgstr "扫码、编目和浏览，不含任何可选功能。"
 
-#: app/features.py:413
+#: app/features.py:415
 msgid "Standard"
 msgstr "标准"
 
-#: app/features.py:413
+#: app/features.py:415
 msgid "The everyday extras for a home library."
 msgstr "家庭书库的日常扩展功能。"
 
-#: app/features.py:415
+#: app/features.py:417
 msgid "Everything"
 msgstr "全部"
 
-#: app/features.py:416
+#: app/features.py:418
 msgid "Every feature, including sharing, valuation, photo intake and the integrations."
 msgstr "所有功能，包括分享、估值、拍照入库和各项集成。"
 
-#: app/features.py:559 app/features.py:588
+#: app/features.py:561 app/features.py:590
 msgid "Turn it off anyway?"
 msgstr "仍要关闭吗？"
 
-#: app/features.py:615
+#: app/features.py:617
 #, python-format
 msgid "Apply %(profile)s anyway?"
 msgstr "仍要应用 %(profile)s 吗？"
 
-#: app/features.py:621 app/templates/feature_disabled.html:7
+#: app/features.py:623 app/templates/feature_disabled.html:7
 #, python-format
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s 在此 Shelf 上已关闭。"
 
-#: app/main.py:1329 app/routers/cover_review.py:277
+#: app/main.py:1334 app/routers/cover_review.py:277
 #: app/routers/cover_review_actions.py:53
-#: app/routers/cover_review_actions.py:234 app/routers/items.py:914
-#: app/routers/items.py:1280 app/routers/items.py:1402
+#: app/routers/cover_review_actions.py:234 app/routers/items.py:911
+#: app/routers/items.py:1277 app/routers/items.py:1399
 #: app/routers/items_covers.py:292 app/routers/items_covers.py:340
 #: app/routers/items_covers.py:374 app/routers/items_covers.py:406
 #: app/routers/items_covers.py:455 app/routers/items_rating.py:57
@@ -915,73 +915,135 @@ msgstr "返回藏品"
 msgid "Home"
 msgstr "首页"
 
-#: app/routers/account.py:73
+#: app/routers/account.py:101
+msgid "Ask a server administrator to connect Audiobookshelf first"
+msgstr ""
+
+#: app/routers/account.py:106 app/templates/account.html:233
+msgid "The Audiobookshelf server address has changed since you saved your key. Enter your key again."
+msgstr ""
+
+#: app/routers/account.py:113
+msgid "Audiobookshelf refused this key. Use an API key: the token that the Audiobookshelf web app uses stops working after an hour."
+msgstr ""
+
+#: app/routers/account.py:117
+msgid "Could not reach Audiobookshelf"
+msgstr ""
+
+#: app/routers/account.py:118
+msgid "Audiobookshelf sent an unexpected reply"
+msgstr ""
+
+#: app/routers/account.py:123
 msgid "Only an owner or member of a library can set a notification URL"
 msgstr "只有书库的所有者或成员才能设置通知 URL"
 
-#: app/routers/account.py:113 app/routers/account.py:161
+#: app/routers/account.py:165 app/routers/account.py:213
 msgid "Invalid token"
 msgstr "令牌无效"
 
-#: app/routers/account.py:117
+#: app/routers/account.py:169
 msgid "Hardcover token removed"
 msgstr "已移除 Hardcover 令牌"
 
-#: app/routers/account.py:123
+#: app/routers/account.py:175
 msgid "Hardcover token saved"
 msgstr "已保存 Hardcover 令牌"
 
-#: app/routers/account.py:125
+#: app/routers/account.py:177
 msgid "No change — your saved token is kept"
 msgstr "未更改——已保存的令牌保持不变"
 
-#: app/routers/account.py:139
+#: app/routers/account.py:191
 msgid "That page is not available"
 msgstr ""
 
-#: app/routers/account.py:143
+#: app/routers/account.py:195
 msgid "Start page saved"
 msgstr ""
 
-#: app/routers/account.py:159 app/routers/hardcover.py:55
+#: app/routers/account.py:211 app/routers/hardcover.py:55
 msgid "No token provided"
 msgstr "未提供令牌"
 
-#: app/routers/account.py:181 app/routers/account.py:229
-#: app/routers/settings.py:241
-msgid "Unknown notification format"
-msgstr "未知的通知格式"
+#: app/routers/account.py:228 app/routers/account.py:275
+msgid "Invalid key"
+msgstr ""
 
-#: app/routers/account.py:188
-msgid "Notification URL removed"
-msgstr "已移除通知 URL"
+#: app/routers/account.py:233
+msgid "Audiobookshelf key removed"
+msgstr ""
 
-#: app/routers/account.py:194
-msgid "Notification settings saved"
-msgstr "通知设置已保存"
+#: app/routers/account.py:242
+msgid "Audiobookshelf key saved"
+msgstr ""
 
-#: app/routers/account.py:214 app/routers/account.py:219
-#: app/routers/journal.py:160 app/routers/komga.py:51 app/routers/komga.py:53
-#: app/routers/komga.py:72 app/routers/komga.py:74 app/routers/komga.py:98
-#: app/routers/romm.py:51 app/routers/romm.py:53 app/routers/romm.py:72
-#: app/routers/romm.py:74 app/routers/romm.py:98 app/routers/settings.py:145
+#: app/routers/account.py:244
+msgid "No change — your saved key is kept"
+msgstr ""
+
+#: app/routers/account.py:263 app/routers/account.py:331
+#: app/routers/account.py:336 app/routers/journal.py:160
+#: app/routers/komga.py:51 app/routers/komga.py:53 app/routers/komga.py:72
+#: app/routers/komga.py:74 app/routers/komga.py:98 app/routers/romm.py:51
+#: app/routers/romm.py:53 app/routers/romm.py:72 app/routers/romm.py:74
+#: app/routers/romm.py:98 app/routers/settings.py:145
 #: app/routers/settings.py:147 app/routers/settings.py:151
 #: app/routers/settings.py:519 app/routers/settings.py:521
 #: app/routers/settings.py:529
 msgid "Invalid request"
 msgstr "无效的请求"
 
-#: app/routers/account.py:227 app/routers/settings.py:538
+#: app/routers/account.py:273
+msgid "No key provided"
+msgstr ""
+
+#: app/routers/account.py:298 app/routers/account.py:346
+#: app/routers/settings.py:241
+msgid "Unknown notification format"
+msgstr "未知的通知格式"
+
+#: app/routers/account.py:305
+msgid "Notification URL removed"
+msgstr "已移除通知 URL"
+
+#: app/routers/account.py:311
+msgid "Notification settings saved"
+msgstr "通知设置已保存"
+
+#: app/routers/account.py:344 app/routers/settings.py:538
 msgid "No URL provided"
 msgstr "未提供 URL"
 
-#: app/routers/account.py:235 app/routers/settings.py:543
+#: app/routers/account.py:352 app/routers/settings.py:543
 msgid "Test notification sent"
 msgstr "测试通知已发送"
 
-#: app/routers/account.py:236 app/routers/settings.py:543
+#: app/routers/account.py:353 app/routers/settings.py:543
 msgid "Send failed — check the URL and server logs"
 msgstr "发送失败——请检查 URL 和服务器日志"
+
+#: app/routers/account_abs.py:43
+msgid "Save your Audiobookshelf key first"
+msgstr ""
+
+#: app/routers/account_abs.py:95
+#, python-format
+msgid "Select at most %(num)s books to import at once."
+msgstr ""
+
+#: app/routers/account_abs.py:96
+msgid "That selection could not be read. Check for finished books again."
+msgstr ""
+
+#: app/routers/account_abs.py:110
+msgid "No book is selected."
+msgstr ""
+
+#: app/routers/account_abs.py:118
+msgid "Your key now opens another Audiobookshelf account. Nothing was imported. Check for finished books again."
+msgstr ""
 
 #: app/routers/api_tokens.py:64
 msgid "Give the token a name"
@@ -1136,7 +1198,7 @@ msgstr "用户已删除"
 #: app/routers/borrow_requests.py:83 app/routers/checkouts.py:202
 #: app/routers/cover_review_actions.py:54 app/routers/hardcover.py:275
 #: app/routers/item_copies.py:177 app/routers/item_copies.py:234
-#: app/routers/items.py:1458 app/routers/items_catalog.py:632
+#: app/routers/items.py:1455 app/routers/items_catalog.py:632
 #: app/routers/items_scan_modes.py:105 app/routers/related_media.py:43
 #: app/routers/related_media.py:79 app/routers/related_media.py:102
 #: app/routers/related_media.py:119 app/routers/scan_copy.py:56
@@ -1345,103 +1407,103 @@ msgstr "该册备注不能超过 10,000 个字符。"
 msgid "Could not save that copy."
 msgstr "无法保存这一册。"
 
-#: app/routers/items.py:198
+#: app/routers/items.py:195
 msgid "Older book barcode matches more than one book — scan the printed ISBN"
 msgstr "旧版图书条码对应多本书——请扫描印刷的 ISBN"
 
-#: app/routers/items.py:201
+#: app/routers/items.py:198
 msgid "Couldn’t safely verify this older book barcode right now — try again later or scan the printed ISBN"
 msgstr "暂时无法可靠核验这个旧版图书条码——请稍后重试，或扫描印刷的 ISBN"
 
-#: app/routers/items.py:205
+#: app/routers/items.py:202
 msgid "Older book barcode recognized, but no unique book match was found — scan the printed ISBN instead"
 msgstr "已识别旧版图书条码，但没有找到唯一匹配的书——请改扫印刷的 ISBN"
 
-#: app/routers/items.py:390 app/routers/items_scan_modes.py:266
+#: app/routers/items.py:387 app/routers/items_scan_modes.py:266
 msgid "Not in your collection"
 msgstr "不在你的藏品中"
 
-#: app/routers/items.py:476 app/routers/items.py:707
+#: app/routers/items.py:473 app/routers/items.py:704
 #: app/routers/items_catalog.py:278
 msgid "Invalid ISBN"
 msgstr "无效的 ISBN"
 
-#: app/routers/items.py:568
+#: app/routers/items.py:565
 msgid "Network error during lookup — check connectivity"
 msgstr "查询时网络出错 — 请检查网络连接"
 
-#: app/routers/items.py:585 app/routers/items_board_games.py:302
-#: app/routers/items_common.py:641 app/routers/items_film_scan.py:166
+#: app/routers/items.py:582 app/routers/items_board_games.py:302
+#: app/routers/items_common.py:645 app/routers/items_film_scan.py:172
 #: app/routers/items_music_scan.py:194
 msgid "Not found — add manually below"
 msgstr "未找到 — 请在下方手动添加"
 
-#: app/routers/items.py:658
+#: app/routers/items.py:655
 msgctxt "tag"
 msgid "Unresolved"
 msgstr "待处理"
 
-#: app/routers/items.py:678 app/routers/items_catalog.py:530
-#: app/routers/items_film_scan.py:366
+#: app/routers/items.py:675 app/routers/items_catalog.py:530
+#: app/routers/items_film_scan.py:372
 msgid "Title is required"
 msgstr "标题为必填项"
 
-#: app/routers/items.py:718 app/routers/items_catalog.py:538
+#: app/routers/items.py:715 app/routers/items_catalog.py:538
 msgid "Invalid publish year"
 msgstr "无效的出版年份"
 
-#: app/routers/items.py:1002
+#: app/routers/items.py:999
 msgid "No items or updates specified"
 msgstr "未指定条目或更新内容"
 
-#: app/routers/items.py:1007 app/routers/items.py:1076
-#: app/routers/items.py:1104 app/routers/tags.py:72 app/routers/tags.py:77
+#: app/routers/items.py:1004 app/routers/items.py:1073
+#: app/routers/items.py:1101 app/routers/tags.py:72 app/routers/tags.py:77
 msgid "Invalid item IDs"
 msgstr "无效的条目 ID"
 
-#: app/routers/items.py:1012
+#: app/routers/items.py:1009
 msgid "No valid fields to update"
 msgstr "没有可更新的有效字段"
 
-#: app/routers/items.py:1018
+#: app/routers/items.py:1015
 msgid "Series name cannot be empty"
 msgstr "系列名称不能为空"
 
-#: app/routers/items.py:1078 app/routers/tags.py:79
+#: app/routers/items.py:1075 app/routers/tags.py:79
 msgid "No items selected"
 msgstr "未选择条目"
 
-#: app/routers/items.py:1107
+#: app/routers/items.py:1104
 msgid "Specify keep_id and merge_ids"
 msgstr "请指定 keep_id 和 merge_ids"
 
-#: app/routers/items.py:1114
+#: app/routers/items.py:1111
 msgid "Cannot merge an item into itself"
 msgstr "不能将条目合并到其自身"
 
-#: app/routers/items.py:1119
+#: app/routers/items.py:1116
 msgid "Primary item not found"
 msgstr "未找到主条目"
 
-#: app/routers/items.py:1135
+#: app/routers/items.py:1132
 #, python-format
 msgid "Cannot merge items that are both on loan: %(titles)s. Check one in first."
 msgstr "无法合并都在借出中的条目：%(titles)s。请先归还其中一个。"
 
-#: app/routers/items.py:1167
+#: app/routers/items.py:1164
 #, python-format
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "无法合并“%(title)s”（#%(id)s）：%(reason)s"
 
-#: app/routers/items.py:1472
+#: app/routers/items.py:1469
 msgid "No synopsis found"
 msgstr "未找到简介"
 
-#: app/routers/items.py:1528
+#: app/routers/items.py:1525
 msgid "Synopsis backfill failed — check server logs"
 msgstr "简介补全失败——请查看服务器日志"
 
-#: app/routers/items.py:1591
+#: app/routers/items.py:1588
 msgid "Both Client ID and Client Secret are required"
 msgstr "Client ID 和 Client Secret 均为必填项"
 
@@ -1486,7 +1548,7 @@ msgstr "无法识别的媒体类型 — 请选择后重试"
 msgid "Could not fetch metadata for this ISBN"
 msgstr "无法获取该 ISBN 的元数据"
 
-#: app/routers/items_catalog.py:491 app/routers/items_film_scan.py:354
+#: app/routers/items_catalog.py:491 app/routers/items_film_scan.py:360
 msgid "Choose the season again"
 msgstr "请重新选择季"
 
@@ -1522,7 +1584,7 @@ msgid "Filled %(count)s field from Audible: %(fields)s."
 msgid_plural "Filled %(count)s fields from Audible: %(fields)s."
 msgstr[0] "已从 Audible 补全 %(count)s 个字段：%(fields)s。"
 
-#: app/routers/items_common.py:476
+#: app/routers/items_common.py:480
 msgid "Metadata lookup failed — check connectivity"
 msgstr "元数据查询失败 — 请检查网络连接"
 
@@ -1580,7 +1642,7 @@ msgstr "文件过大（最大 50 MB）"
 msgid "The file is not UTF-8 text. Re-export it as UTF-8 (in a spreadsheet app: Save As → CSV UTF-8) and upload it again."
 msgstr "该文件不是 UTF-8 文本。请重新导出为 UTF-8（在电子表格软件中：另存为 → CSV UTF-8）后再上传。"
 
-#: app/routers/items_music_scan.py:385 app/routers/items_music_scan.py:389
+#: app/routers/items_music_scan.py:389 app/routers/items_music_scan.py:393
 #: app/routers/music.py:464
 msgid "Could not fetch this release from MusicBrainz"
 msgstr "无法从 MusicBrainz 获取这个发行版"
@@ -2314,31 +2376,31 @@ msgstr "该书架位置已不存在"
 msgid "Item no longer exists"
 msgstr "该条目已不存在"
 
-#: app/routers/shelf_fill.py:323
+#: app/routers/shelf_fill.py:324
 msgid "This session is finished, so nothing was filed."
 msgstr ""
 
-#: app/routers/shelf_fill.py:324
+#: app/routers/shelf_fill.py:325
 msgid "This session no longer exists, so nothing was filed."
 msgstr ""
 
-#: app/routers/shelf_fill.py:449
+#: app/routers/shelf_fill.py:492
 msgid "Placed at the end of the shelf"
 msgstr ""
 
-#: app/routers/shelf_fill.py:634
+#: app/routers/shelf_fill.py:630
 msgid "Enter or scan a barcode"
 msgstr "请输入条码或扫码"
 
-#: app/routers/shelf_fill.py:869
+#: app/routers/shelf_fill.py:864
 msgid "The session was deleted, so this scan is not in it."
 msgstr ""
 
-#: app/routers/shelf_fill.py:882
+#: app/routers/shelf_fill.py:877
 msgid "Shelf could not save its place on the shelf."
 msgstr "Shelf 未能保存它在这一层书架上的位置。"
 
-#: app/routers/shelf_fill.py:966
+#: app/routers/shelf_fill.py:963
 msgid "Scan the disc's barcode again"
 msgstr "请重新扫描光盘的条码"
 
@@ -2475,7 +2537,7 @@ msgstr "未找到价格"
 msgid "Valuation failed — check server logs"
 msgstr "估值失败——请查看服务器日志"
 
-#: app/services/archive_plan.py:85 app/services/item_write.py:340
+#: app/services/archive_plan.py:85 app/services/item_write.py:341
 #, python-format
 msgid "Invalid visibility: %(value)r"
 msgstr "无效的可见范围：%(value)r"
@@ -2656,7 +2718,7 @@ msgstr "归档中的 library.json 结构不正确（%(key)s 的第 %(n)s 项不�
 msgid "library.json inside the archive has the wrong shape (the name of entry %(n)s of %(key)s is not text)."
 msgstr "归档中的 library.json 结构不正确（%(key)s 的第 %(n)s 项的名称不是文本）。"
 
-#: app/services/audiobookshelf.py:274
+#: app/services/audiobookshelf.py:277
 msgid "Shelf could not read any Audiobookshelf library, so nothing was synced. Try again, or check the Audiobookshelf server."
 msgstr ""
 
@@ -3312,45 +3374,45 @@ msgstr "Discogs 发行版 ID 必须是正整数"
 msgid "Discogs selection requires an existing music release"
 msgstr "选择 Discogs 版本需要一个已存在的音乐发行版"
 
-#: app/services/item_write.py:275
+#: app/services/item_write.py:276
 #, python-format
 msgid "Invalid ISBN: %(value)s"
 msgstr "无效的 ISBN：%(value)s"
 
-#: app/services/item_write.py:292
+#: app/services/item_write.py:293
 #, python-format
 msgid "Unknown media type: %(value)r"
 msgstr "未知的媒体类型：%(value)r"
 
-#: app/services/item_write.py:314
+#: app/services/item_write.py:315
 #, python-format
 msgid "Unknown game platform: %(value)r"
 msgstr "未知的游戏平台：%(value)r"
 
-#: app/services/item_write.py:362
+#: app/services/item_write.py:363
 msgid "Owned must be 0 or 1"
 msgstr "“已拥有”必须为 0 或 1"
 
-#: app/services/item_write.py:380
+#: app/services/item_write.py:381
 msgid "Wishlisted must be true or false"
 msgstr "“心愿单”必须为 true 或 false"
 
-#: app/services/item_write.py:514 app/services/item_write.py:519
-#: app/services/item_write.py:528
+#: app/services/item_write.py:515 app/services/item_write.py:520
+#: app/services/item_write.py:529
 msgid "An owned item cannot be on the wishlist"
 msgstr "已拥有的条目不能在心愿单中"
 
-#: app/services/item_write.py:810
+#: app/services/item_write.py:818
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this %(field)s. Restore it from Trash, or delete it permanently, before adding this item."
 msgstr "“%(title)s”在回收站中，已占用此 %(field)s。请先从回收站恢复它或将其永久删除，再添加此条目。"
 
-#: app/services/item_write.py:982
+#: app/services/item_write.py:992
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this ISBN. Restore it from Trash, or delete it permanently, before using this ISBN here."
 msgstr "“%(title)s”在回收站中，已占用此 ISBN。请先从回收站恢复它或将其永久删除，再在此使用该 ISBN。"
 
-#: app/services/item_write.py:999
+#: app/services/item_write.py:1009
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this UPC. Restore it from Trash, or delete it permanently, before using this UPC here."
 msgstr "“%(title)s”在回收站中，已占用此 UPC。请先从回收站恢复它或将其永久删除，再在此使用该 UPC。"
@@ -4025,7 +4087,7 @@ msgid "Store is the only page that works offline. Open it now and then while onl
 msgstr ""
 
 #: app/templates/account.html:62 app/templates/account.html:200
-#: app/templates/account.html:261
+#: app/templates/account.html:265 app/templates/account.html:325
 #: app/templates/fragments/item_copy_edit.html:109
 #: app/templates/fragments/journal_timeline.html:109
 #: app/templates/fragments/journal_timeline.html:144
@@ -4130,6 +4192,7 @@ msgid "Revoke"
 msgstr "撤销"
 
 #: app/templates/account.html:160 app/templates/account.html:226
+#: app/templates/account.html:290
 #: app/templates/fragments/settings/integrations.html:77
 #: app/templates/fragments/settings/integrations.html:282
 #: app/templates/fragments/settings/integrations.html:386
@@ -4151,7 +4214,7 @@ msgstr "你的 Hardcover API 令牌"
 msgid "Reading-status sync, push, import and export use this Hardcover account. Each reader connects their own."
 msgstr "阅读状态同步、推送、导入和导出都使用这个 Hardcover 账号。每位读者各自关联自己的账号。"
 
-#: app/templates/account.html:164
+#: app/templates/account.html:164 app/templates/account.html:230
 #: app/templates/fragments/settings/feature_off_note.html:19
 msgid "Turned off by the server administrator."
 msgstr "已被服务器管理员关闭。"
@@ -4170,7 +4233,8 @@ msgstr "在你保存自己的令牌之前，你的账号使用服务器的 Hardc
 msgid "API Token"
 msgstr "API 令牌"
 
-#: app/templates/account.html:182 app/templates/account.html:247
+#: app/templates/account.html:182 app/templates/account.html:246
+#: app/templates/account.html:311
 #: app/templates/fragments/settings/integrations.html:83
 #: app/templates/fragments/settings/integrations.html:265
 #: app/templates/fragments/settings/integrations.html:288
@@ -4179,7 +4243,7 @@ msgstr "API 令牌"
 msgid "Test"
 msgstr "测试"
 
-#: app/templates/account.html:183
+#: app/templates/account.html:183 app/templates/account.html:247
 #: app/templates/fragments/settings/integrations.html:84
 #: app/templates/fragments/settings/integrations.html:289
 #: app/templates/fragments/settings/integrations.html:393
@@ -4189,12 +4253,13 @@ msgstr "测试"
 msgid "Testing..."
 msgstr "正在测试…"
 
-#: app/templates/account.html:189
+#: app/templates/account.html:189 app/templates/account.html:254
 #: app/templates/fragments/settings/integrations.html:296
 msgid "Connected as"
 msgstr "已连接为"
 
-#: app/templates/account.html:204 app/templates/account.html:265
+#: app/templates/account.html:204 app/templates/account.html:269
+#: app/templates/account.html:329
 #: app/templates/fragments/fill_session_panel.html:38
 #: app/templates/fragments/settings/library.html:133
 #: app/templates/fragments/settings/library.html:207
@@ -4208,39 +4273,68 @@ msgstr "移除"
 msgid "Hardcover import and export"
 msgstr "Hardcover 导入和导出"
 
-#: app/templates/account.html:227
+#: app/templates/account.html:226
+msgid "Your Audiobookshelf API key"
+msgstr ""
+
+#: app/templates/account.html:228
+msgid "Your finished books are read from this Audiobookshelf account. Each reader connects their own."
+msgstr ""
+
+#: app/templates/account.html:230
+msgid "You can still save a key for when it is turned back on."
+msgstr ""
+
+#: app/templates/account.html:237
+#: app/templates/fragments/settings/komga.html:25
+msgid "API key"
+msgstr "API 密钥"
+
+#: app/templates/account.html:251
+msgid "An Audiobookshelf administrator can make an API key for your account."
+msgstr ""
+
+#: app/templates/account.html:278
+msgid "Check for finished books"
+msgstr ""
+
+#: app/templates/account.html:280
+msgid "Shows what an import would add. Nothing is changed until you import."
+msgstr ""
+
+#: app/templates/account.html:291
 msgid "Notifications"
 msgstr "通知"
 
-#: app/templates/account.html:228
+#: app/templates/account.html:292
 msgid "Overdue reminders for the loans you make, and the price-drop and new-release digests of every library you own or are a member of, are sent here."
 msgstr "你借出条目的逾期提醒，以及你拥有或所属的每个书库的降价汇总和新卷汇总，都会发送到这里。"
 
-#: app/templates/account.html:230
+#: app/templates/account.html:294
 msgid "Lending is turned off, so no reminders are sent."
 msgstr "借出功能已关闭，因此不会发送提醒。"
 
-#: app/templates/account.html:234
+#: app/templates/account.html:298
 #: app/templates/fragments/settings/library.html:274
 msgid "Notification URL (ntfy topic or webhook)"
 msgstr "通知 URL（ntfy 主题或 webhook）"
 
-#: app/templates/account.html:237
+#: app/templates/account.html:301
 #: app/templates/fragments/related_media_search.html:15
 msgid "Format"
 msgstr "格式"
 
-#: app/templates/account.html:239
+#: app/templates/account.html:303
 #: app/templates/fragments/settings/library.html:278
 msgid "ntfy"
 msgstr "ntfy"
 
-#: app/templates/account.html:240
+#: app/templates/account.html:304
 #: app/templates/fragments/settings/library.html:279
 msgid "Webhook (JSON)"
 msgstr "Webhook (JSON)"
 
-#: app/templates/account.html:248
+#: app/templates/account.html:312
 #: app/templates/fragments/settings/library.html:289
 msgid "Sending..."
 msgstr "正在发送…"
@@ -7318,6 +7412,140 @@ msgstr "ISBNdb 价格为美元定价。Shelf 不做汇率换算——上面的�
 msgid "No items in the library yet."
 msgstr "书库中还没有条目。"
 
+#: app/templates/fragments/abs_finished_preview.html:23
+#, python-format
+msgid "Finished books in %(username)s's Audiobookshelf account"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:23
+msgid "Finished books in your Audiobookshelf account"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:46
+#: app/templates/fragments/reading_status.html:51
+#, python-format
+msgid "Started: %(date)s"
+msgstr "开始：%(date)s"
+
+#: app/templates/fragments/abs_finished_preview.html:46
+#: app/templates/fragments/reading_status.html:53
+#, python-format
+msgid "Finished: %(date)s"
+msgstr "完成：%(date)s"
+
+#: app/templates/fragments/abs_finished_preview.html:50
+msgid "You may already have this one."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:51
+#, python-format
+msgid "Your history has a read you did not finish, which ended %(date)s."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:52
+#, python-format
+msgid "Your history has a finished read that ended %(date)s."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:53
+msgid "Your history has a finished read with no end date."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:54
+msgid "Importing adds another read."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:56
+#, python-format
+msgid "Finishes your current read and keeps its start date, %(date)s."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:57
+msgid "Finishes your current read."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:59
+msgid "Adds a finished read."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:63
+msgid "No status"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:69
+#, python-format
+msgid "and %(num)s more. Import these first, then check again."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:70
+msgid "Hardcover's next sync may set a book back to the status it has there. The finished read stays in your history."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:74
+#: app/templates/fragments/settings/data.html:168
+msgid "Import"
+msgstr "导入"
+
+#: app/templates/fragments/abs_finished_preview.html:78
+msgid "There is nothing new to import."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:80
+msgid "This account has no finished books yet."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:84
+#: app/templates/fragments/abs_finished_result.html:15
+#, python-format
+msgid "Already imported: %(num)s"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:85
+#, python-format
+msgid "Already in your history: %(num)s"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:86
+#, python-format
+msgid "Not in Shelf: %(num)s"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:87
+#, python-format
+msgid "With no usable date: %(num)s"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_result.html:8
+msgid "Import stopped"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_result.html:8
+msgid "Import finished"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_result.html:11
+msgid "Your Audiobookshelf account changed during the import. The books already imported are kept."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_result.html:14
+#, python-format
+msgid "Imported: %(num)s"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_result.html:16
+#, python-format
+msgid "Changed since you checked: %(num)s"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_result.html:17
+#, python-format
+msgid "Failed: %(num)s"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_result.html:20
+msgid "Check for finished books again to see what is left."
+msgstr ""
+
 #: app/templates/fragments/account_menu.html:3
 msgid "Account menu"
 msgstr "账号菜单"
@@ -8479,16 +8707,6 @@ msgstr ""
 msgid "Clear status"
 msgstr "清除状态"
 
-#: app/templates/fragments/reading_status.html:51
-#, python-format
-msgid "Started: %(date)s"
-msgstr "开始：%(date)s"
-
-#: app/templates/fragments/reading_status.html:53
-#, python-format
-msgid "Finished: %(date)s"
-msgstr "完成：%(date)s"
-
 #: app/templates/fragments/reading_status.html:78
 #: app/templates/fragments/reading_status.html:139
 msgid "Add a past read"
@@ -9223,6 +9441,7 @@ msgid "Someone has filed or removed this one, so nothing was filed."
 msgstr ""
 
 #: app/templates/fragments/shelf_fill_result.html:1
+#: app/templates/fragments/shelf_fill_result.html:12
 msgid "Already recorded in this session"
 msgstr ""
 
@@ -9245,7 +9464,7 @@ msgstr "已上架到 %(place)s"
 msgid "Position on this shelf"
 msgstr "在本层的位置"
 
-#: app/templates/fragments/shelf_fill_result.html:22
+#: app/templates/fragments/shelf_fill_result.html:23
 msgid "shelved"
 msgstr "已上架"
 
@@ -9580,10 +9799,6 @@ msgstr "跳过重复项"
 #: app/templates/fragments/settings/data.html:395
 msgid "Update duplicates"
 msgstr "更新重复项"
-
-#: app/templates/fragments/settings/data.html:168
-msgid "Import"
-msgstr "导入"
 
 #: app/templates/fragments/settings/data.html:175
 msgid "Fetch covers after import"
@@ -10604,10 +10819,6 @@ msgstr "Komga URL"
 #: app/templates/fragments/settings/komga.html:22
 msgid "Use this when Shelf reaches Komga over Docker/LAN but browsers use a reverse-proxy address."
 msgstr "当 Shelf 通过 Docker/局域网访问 Komga、而浏览器使用反向代理地址时填写此项。"
-
-#: app/templates/fragments/settings/komga.html:25
-msgid "API key"
-msgstr "API 密钥"
 
 #: app/templates/fragments/settings/komga.html:26
 msgid "Leave blank to keep the saved key"

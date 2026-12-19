@@ -225,6 +225,99 @@ document.addEventListener('alpine:init', function () {
         };
     });
 
+    // account.html — the reader's own Audiobookshelf key. Write-only: the page
+    // learns whether one is saved and whether it may be used, never its value.
+    Alpine.data('absAccount', function () {
+        return {
+            token: '', saved: false, usable: false, gen: 0,
+            saving: false, testing: false, result: false, testResult: false,
+            importing: false, placeholderSaved: '', placeholderEmpty: '',
+            init() {
+                var d = this.$el.dataset;
+                this.saved = d.absSaved === '1';
+                this.usable = d.absUsable === '1';
+                this.placeholderSaved = d.placeholderSaved || '';
+                this.placeholderEmpty = d.placeholderEmpty || '';
+                // An edit makes a test in flight stale (G39), as on the Hardcover card.
+                this.$watch('token', () => { this.gen++; this.testResult = false; this.testing = false; });
+            },
+            // Saved for another server address: kept, but not to be sent to this one.
+            get moved() { return this.saved && !this.usable; },
+            get placeholder() { return this.usable ? this.placeholderSaved : this.placeholderEmpty; },
+            // Blank tests the saved key, so a saved key that may not be used is
+            // not enough. The button and test() both read this getter (G49).
+            get canTest() { return !!this.token.trim() || this.usable; },
+            async submit(form, sent) {
+                // A Test in flight is stale the moment Save or Remove starts (G39);
+                // `gen` then marks the field as sent, and an edit bumps it again.
+                this.gen++; this.testing = false;
+                var gen = this.gen;
+                this.saving = true; this.result = false; this.testResult = false;
+                // A refusal can be plain text (a CSRF 403), not our JSON.
+                const r = await fetch(shelfUrl('/api/account/audiobookshelf'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: form })
+                    .catch(() => null);
+                const data = r ? await r.json().catch(() => null) : null;
+                this.saving = false;
+                // An error is about the value that was sent: drop it beside a newer one.
+                if ((data && data.ok) || gen === this.gen) {
+                    this.result = data || { ok: false, message: t('Request failed') };
+                }
+                if (data && data.ok) {
+                    // Clear the field only if the reader has not edited it since.
+                    if (this.token === sent) this.token = '';
+                    this.saved = !!data.saved; this.usable = !!data.usable;
+                    // A check still running reads the old account: drop its reply.
+                    this.dropCheck();
+                    // Finishes listed for the old account must not stay on the page.
+                    var finished = document.getElementById('abs-finished-result');
+                    if (finished) finished.replaceChildren();
+                }
+            },
+            // Only the check's own button, so an import is never cut off.
+            dropCheck() {
+                var check = document.getElementById('abs-finished-check');
+                if (check) htmx.trigger(check, 'htmx:abort');
+            },
+            // htmx:before-send inside the result region, where the import form is
+            // the only sender. A check still running would replace the import's
+            // result, so drop it and let none start until the import ends. Its
+            // end is read from the XHR: Save and Remove take the form off the
+            // page, and an event htmx sends to it then never gets here.
+            importSent(ev) {
+                this.importing = true;
+                ev.detail.xhr.addEventListener('loadend', () => { this.importing = false; }, { once: true });
+                this.dropCheck();
+            },
+            save() {
+                if (!this.token.trim()) return;
+                // The input has no name, so the field is added here.
+                const form = new FormData();
+                form.append('abs_token', this.token);
+                return this.submit(form, this.token);
+            },
+            remove() {
+                const form = new FormData();
+                form.append('clear', 'on');
+                return this.submit(form, '');
+            },
+            async test() {
+                if (!this.canTest) return;
+                var gen = ++this.gen;
+                this.testing = true; this.testResult = false;
+                const r = await fetch(shelfUrl('/api/account/audiobookshelf-test'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() },
+                    body: JSON.stringify({ token: this.token })
+                }).catch(() => null);
+                if (gen !== this.gen) return;
+                const data = r ? await r.json().catch(() => null) : null;
+                if (gen !== this.gen) return;
+                this.testResult = data || { ok: false, message: t('Connection failed') };
+                this.testing = false;
+            }
+        };
+    });
+
     // account.html — the member's own notify URL (Households 2b, T12).
     // Write-only: the page learns whether one is saved, never its value.
     Alpine.data('notifyAccount', function () {

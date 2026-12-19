@@ -18,27 +18,27 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: static/js/app.js:117 static/js/app.js:175 static/js/app.js:210
+#: static/js/app.js:118 static/js/app.js:176 static/js/app.js:211
 #: static/js/browse.js:35
 msgid "Done"
 msgstr "完成"
 
-#: static/js/app.js:235 static/js/browse.js:760
+#: static/js/app.js:236 static/js/browse.js:762
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr ""
 
-#: static/js/app.js:238
+#: static/js/app.js:239
 #, python-brace-format
 msgid "That is larger than the {size} MB limit"
 msgstr ""
 
-#: static/js/app.js:276
+#: static/js/app.js:277
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr ""
 
-#: static/js/app.js:305 static/js/app.js:601 static/js/scan.js:542
-#: static/js/shelf-fill.js:376
+#: static/js/app.js:316 static/js/app.js:324 static/js/app.js:628
+#: static/js/scan.js:551 static/js/shelf-fill.js:390
 msgid "Scan failed"
 msgstr "扫码失败"
 
@@ -55,53 +55,53 @@ msgstr "选择"
 msgid "Press ? for keyboard shortcuts"
 msgstr "按 ? 查看键盘快捷键"
 
-#: static/js/browse.js:640 static/js/browse.js:714
+#: static/js/browse.js:642 static/js/browse.js:716
 #, python-brace-format
 msgid "Updated {count} items"
 msgstr "已更新 {count} 个条目"
 
-#: static/js/browse.js:645 static/js/browse.js:649 static/js/browse.js:722
-#: static/js/browse.js:726
+#: static/js/browse.js:647 static/js/browse.js:651 static/js/browse.js:724
+#: static/js/browse.js:728
 msgid "Update failed"
 msgstr "更新失败"
 
-#: static/js/browse.js:686 static/js/browse.js:690
+#: static/js/browse.js:688 static/js/browse.js:692
 msgid "Tag update failed"
 msgstr "标签更新失败"
 
-#: static/js/browse.js:734
+#: static/js/browse.js:736
 #, python-brace-format
 msgid "Move {count} items to Trash?"
 msgstr "将 {count} 个条目移到回收站？"
 
-#: static/js/browse.js:751
+#: static/js/browse.js:753
 msgid "No reply from Shelf. One item may have moved; you can try again."
 msgstr ""
 
-#: static/js/browse.js:754
+#: static/js/browse.js:756
 msgid "You are signed out. Sign in and try again."
 msgstr ""
 
-#: static/js/browse.js:757
+#: static/js/browse.js:759
 msgid "Shelf did not allow it."
 msgstr ""
 
-#: static/js/browse.js:773
+#: static/js/browse.js:775
 #, python-brace-format
 msgid "Moved {count} items to Trash"
 msgstr "已将 {count} 个条目移到回收站"
 
-#: static/js/browse.js:783
+#: static/js/browse.js:785
 #, python-brace-format
 msgid "Confirmed moves to Trash: {count}. Still selected for retry: {rest}."
 msgstr ""
 
-#: static/js/browse.js:785
+#: static/js/browse.js:787
 #, python-brace-format
 msgid "Moved to Trash: {count}. Not moved and still selected: {rest}."
 msgstr ""
 
-#: static/js/browse.js:790
+#: static/js/browse.js:792
 msgid "No items were moved to Trash."
 msgstr ""
 
@@ -247,7 +247,8 @@ msgstr "已同步到 Hardcover"
 #: static/js/components-settings.js:338 static/js/components-settings.js:422
 #: static/js/components-settings.js:464 static/js/components-settings.js:486
 #: static/js/components-settings.js:508 static/js/components.js:222
-#: static/js/komga-settings.js:70 static/js/romm-settings.js:55
+#: static/js/components.js:315 static/js/komga-settings.js:70
+#: static/js/romm-settings.js:55
 msgid "Connection failed"
 msgstr "连接失败"
 
@@ -273,8 +274,9 @@ msgid "Request failed ({status})"
 msgstr "请求失败（{status}）"
 
 #: static/js/components-settings.js:92 static/js/components.js:189
-#: static/js/components.js:262 static/js/components.js:294
-#: static/js/komga-settings.js:11 static/js/romm-settings.js:10
+#: static/js/components.js:263 static/js/components.js:355
+#: static/js/components.js:387 static/js/komga-settings.js:11
+#: static/js/romm-settings.js:10
 msgid "Request failed"
 msgstr "请求失败"
 
@@ -675,7 +677,7 @@ msgid "No camera found. Use Choose photo instead."
 msgstr "未找到摄像头。请改用“选择照片”。"
 
 #: static/js/intake.js:187 static/js/item_edit.js:68 static/js/item_edit.js:155
-#: static/js/scan.js:420
+#: static/js/scan.js:429
 msgid "Camera access denied. Check browser permissions for this site."
 msgstr "摄像头访问被拒绝。请检查此网站的浏览器权限。"
 
@@ -704,7 +706,7 @@ msgstr "请将摄像头对准 978 或 979 开头的 ISBN 条码。"
 msgid "Starting camera…"
 msgstr "正在启动摄像头…"
 
-#: static/js/item_edit.js:66 static/js/item_edit.js:153 static/js/scan.js:418
+#: static/js/item_edit.js:66 static/js/item_edit.js:153 static/js/scan.js:427
 msgid "Camera requires HTTPS. Open Shelf through an HTTPS reverse proxy, or leave SHELF_TLS on."
 msgstr "摄像头需要 HTTPS。请通过 HTTPS 反向代理打开 Shelf，或保持 SHELF_TLS 开启。"
 
@@ -836,251 +838,251 @@ msgstr "正在开始 RomM 同步…"
 msgid "Created: {created}, updated: {updated}, skipped: {skipped}"
 msgstr "新建：{created}，已更新：{updated}，已跳过：{skipped}"
 
-#: static/js/scan.js:30 static/js/scan.js:165
+#: static/js/scan.js:42 static/js/scan.js:177
 msgid "Want to"
 msgstr "想要"
 
-#: static/js/scan.js:30 static/js/scan.js:165
+#: static/js/scan.js:42 static/js/scan.js:177
 msgid "In progress"
 msgstr "进行中"
 
-#: static/js/scan.js:31 static/js/scan.js:166
+#: static/js/scan.js:43 static/js/scan.js:178
 msgid "Paused"
 msgstr "已暂停"
 
-#: static/js/scan.js:31 static/js/scan.js:166
+#: static/js/scan.js:43 static/js/scan.js:178
 msgid "Did not finish"
 msgstr "弃读"
 
-#: static/js/scan.js:31 static/js/scan.js:167
+#: static/js/scan.js:43 static/js/scan.js:179
 msgid "Finished"
 msgstr "已完成"
 
-#: static/js/scan.js:54
+#: static/js/scan.js:66
 msgid "Add"
 msgstr "添加"
 
-#: static/js/scan.js:55
+#: static/js/scan.js:67
 msgid "Wishlist"
 msgstr "心愿单"
 
-#: static/js/scan.js:56
+#: static/js/scan.js:68
 msgid "Lend"
 msgstr "借出"
 
-#: static/js/scan.js:57
+#: static/js/scan.js:69
 msgid "Return"
 msgstr "归还"
 
-#: static/js/scan.js:58
+#: static/js/scan.js:70
 msgid "Move"
 msgstr "移动"
 
-#: static/js/scan.js:59
+#: static/js/scan.js:71
 msgid "Inventory"
 msgstr "盘点"
 
-#: static/js/scan.js:60 static/js/scan.js:96
+#: static/js/scan.js:72 static/js/scan.js:108
 msgid "Lookup"
 msgstr "查询"
 
-#: static/js/scan.js:61 static/js/scan.js:97
+#: static/js/scan.js:73 static/js/scan.js:109
 msgid "Quick Rate"
 msgstr "快速评分"
 
-#: static/js/scan.js:67
+#: static/js/scan.js:79
 msgid "Target Location"
 msgstr "目标位置"
 
-#: static/js/scan.js:67
+#: static/js/scan.js:79
 msgid "Auditing Location"
 msgstr "正在盘点的位置"
 
-#: static/js/scan.js:67
+#: static/js/scan.js:79
 msgid "Location"
 msgstr "位置"
 
-#: static/js/scan.js:72
+#: static/js/scan.js:84
 msgid "Barcode"
 msgstr "条码"
 
-#: static/js/scan.js:72
+#: static/js/scan.js:84
 msgid "ISBN / UPC"
 msgstr "ISBN / UPC"
 
-#: static/js/scan.js:74
+#: static/js/scan.js:86
 msgid "Scan barcode..."
 msgstr "扫描条码..."
 
-#: static/js/scan.js:75
+#: static/js/scan.js:87
 msgid "Scan any barcode..."
 msgstr "扫描任意条码..."
 
-#: static/js/scan.js:76
+#: static/js/scan.js:88
 msgid "Scan UPC barcode..."
 msgstr "扫描 UPC 条码..."
 
-#: static/js/scan.js:76
+#: static/js/scan.js:88
 msgid "Scan or type ISBN..."
 msgstr "扫码或输入 ISBN..."
 
-#: static/js/scan.js:79
+#: static/js/scan.js:91
 msgid "Title or author..."
 msgstr "标题或作者..."
 
-#: static/js/scan.js:79
+#: static/js/scan.js:91
 msgid "Game title..."
 msgstr "游戏名称..."
 
-#: static/js/scan.js:79
+#: static/js/scan.js:91
 msgid "Movie or TV title..."
 msgstr "电影或电视剧名称…"
 
-#: static/js/scan.js:80
+#: static/js/scan.js:92
 msgid "Book title or author..."
 msgstr "书名或作者..."
 
-#: static/js/scan.js:83
+#: static/js/scan.js:95
 msgid "Recently Added"
 msgstr "最近添加"
 
-#: static/js/scan.js:83
+#: static/js/scan.js:95
 msgid "Added to Wishlist"
 msgstr "已加入心愿单"
 
-#: static/js/scan.js:83
+#: static/js/scan.js:95
 msgid "Checked Out"
 msgstr "已借出"
 
-#: static/js/scan.js:83
+#: static/js/scan.js:95
 msgid "Returned"
 msgstr "已归还"
 
-#: static/js/scan.js:84
+#: static/js/scan.js:96
 msgid "Moved"
 msgstr "已移动"
 
-#: static/js/scan.js:84
+#: static/js/scan.js:96
 msgid "Scanned Items"
 msgstr "已扫码条目"
 
-#: static/js/scan.js:84
+#: static/js/scan.js:96
 msgid "Lookup Results"
 msgstr "查询结果"
 
-#: static/js/scan.js:85
+#: static/js/scan.js:97
 msgid "Marked as finished"
 msgstr "已标记为完成"
 
-#: static/js/scan.js:85
+#: static/js/scan.js:97
 msgid "Results"
 msgstr "结果"
 
-#: static/js/scan.js:90
+#: static/js/scan.js:102
 msgid "Add Items"
 msgstr "添加条目"
 
-#: static/js/scan.js:90
+#: static/js/scan.js:102
 msgid "Scan barcodes to add items to your collection."
 msgstr "扫码将条目添加到你的收藏。"
 
-#: static/js/scan.js:91
+#: static/js/scan.js:103
 msgid "Add to Wishlist"
 msgstr "加入心愿单"
 
-#: static/js/scan.js:91
+#: static/js/scan.js:103
 msgid "Scan to save items you want but haven't bought yet."
 msgstr "扫码保存想要但还没买的条目。"
 
-#: static/js/scan.js:92
+#: static/js/scan.js:104
 msgid "Lend Items"
 msgstr "借出条目"
 
-#: static/js/scan.js:92
+#: static/js/scan.js:104
 msgid "Select a borrower, then scan items to check them out."
 msgstr "选择借阅人，然后扫码借出条目。"
 
-#: static/js/scan.js:93
+#: static/js/scan.js:105
 msgid "Return Items"
 msgstr "归还条目"
 
-#: static/js/scan.js:93
+#: static/js/scan.js:105
 msgid "Scan items to check them back in."
 msgstr "扫码归还条目。"
 
-#: static/js/scan.js:94
+#: static/js/scan.js:106
 msgid "Move Items"
 msgstr "移动条目"
 
-#: static/js/scan.js:94
+#: static/js/scan.js:106
 msgid "Select a target location, then scan items to move them."
 msgstr "选择目标位置，然后扫码移动条目。"
 
-#: static/js/scan.js:95
+#: static/js/scan.js:107
 msgid "Inventory Audit"
 msgstr "盘点"
 
-#: static/js/scan.js:95
+#: static/js/scan.js:107
 msgid "Select a location and scan every item you find there. Start an audit to get a report."
 msgstr "选择一个位置，扫描在那里找到的每个条目。开始盘点即可生成报告。"
 
-#: static/js/scan.js:96
+#: static/js/scan.js:108
 msgid "Scan to check if an item is in your collection. No changes are made."
 msgstr "扫码查看条目是否已在收藏中，不会做任何更改。"
 
-#: static/js/scan.js:97
+#: static/js/scan.js:109
 msgid "Scan to mark items as read or completed."
 msgstr "扫码将条目标记为已读或已完成。"
 
-#: static/js/scan.js:122
+#: static/js/scan.js:134
 msgid "Could not load recent scans"
 msgstr "无法加载最近的扫码记录"
 
-#: static/js/scan.js:301 static/js/scan.js:450
+#: static/js/scan.js:313 static/js/scan.js:459
 msgid "Select a borrower first"
 msgstr "请先选择借阅人"
 
-#: static/js/scan.js:306 static/js/scan.js:454
+#: static/js/scan.js:318 static/js/scan.js:463
 msgid "Select a location first"
 msgstr "请先选择位置"
 
-#: static/js/scan.js:518
+#: static/js/scan.js:527
 msgid "Choose the matching game below"
 msgstr "请在下方选择匹配的游戏"
 
-#: static/js/scan.js:519
+#: static/js/scan.js:528
 msgid "Choose the matching release below"
 msgstr "请在下方选择匹配的发行版"
 
-#: static/js/scan.js:520
+#: static/js/scan.js:529
 msgid "Choose the matching title below"
 msgstr "请在下方选择匹配的作品"
 
-#: static/js/scan.js:521
+#: static/js/scan.js:530
 msgid "Choose the matching book below"
 msgstr "请在下方选择匹配的图书"
 
-#: static/js/scan.js:521
+#: static/js/scan.js:530
 msgid "Type the five digits below"
 msgstr "请在下方输入五位数字"
 
-#: static/js/scan.js:530
+#: static/js/scan.js:539
 msgid "done"
 msgstr "已完成"
 
-#: static/js/scan.js:542 static/js/shelf-fill.js:376
+#: static/js/scan.js:551 static/js/shelf-fill.js:390
 msgid "error"
 msgstr "错误"
 
-#: static/js/shelf-fill.js:124
+#: static/js/shelf-fill.js:136
 msgid "shelved"
 msgstr "已上架"
 
-#: static/js/shelf-fill.js:221 static/js/shelf-fill.js:239
+#: static/js/shelf-fill.js:233 static/js/shelf-fill.js:251
 msgid "Choose a shelf location first"
 msgstr "请先选择上架位置"
 
-#: static/js/shelf-fill.js:258
+#: static/js/shelf-fill.js:270
 msgid "Camera access failed. Check browser permissions and HTTPS."
 msgstr "摄像头访问失败。请检查浏览器权限和 HTTPS。"
 

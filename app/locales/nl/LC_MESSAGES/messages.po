@@ -190,7 +190,7 @@ msgid "Manga"
 msgstr ""
 
 #: app/config.py:27 app/routers/items_catalog.py:184
-#: app/routers/items_common.py:759
+#: app/routers/items_common.py:763
 msgid "Video Game"
 msgstr ""
 
@@ -705,89 +705,89 @@ msgstr ""
 msgid "Import and link items from Audiobookshelf libraries."
 msgstr ""
 
-#: app/features.py:343
+#: app/features.py:345
 msgid "Komga"
 msgstr ""
 
-#: app/features.py:344
+#: app/features.py:346
 msgid "Link comics and manga to a Komga server."
 msgstr ""
 
-#: app/features.py:358
+#: app/features.py:360
 msgid "RomM"
 msgstr ""
 
-#: app/features.py:359
+#: app/features.py:361
 msgid "Link video games to a RomM server."
 msgstr ""
 
-#: app/features.py:373
+#: app/features.py:375
 msgid "Collector tools"
 msgstr ""
 
-#: app/features.py:374
+#: app/features.py:376
 msgid "Copy barcode labels, shelf audits and the duplicate finder."
 msgstr ""
 
-#: app/features.py:386 app/templates/fragments/settings/release_radar.html:8
+#: app/features.py:388 app/templates/fragments/settings/release_radar.html:8
 msgid "Release radar"
 msgstr ""
 
-#: app/features.py:387
+#: app/features.py:389
 msgid "Watch series for newly announced volumes and send a daily digest."
 msgstr ""
 
-#: app/features.py:400 app/templates/account.html:106
+#: app/features.py:402 app/templates/account.html:106
 #: app/templates/fragments/settings/users.html:83
 msgid "API tokens"
 msgstr ""
 
-#: app/features.py:401
+#: app/features.py:403
 msgid "Read-only API tokens for dashboards and scripts, and the /api/v1 endpoints they read."
 msgstr ""
 
-#: app/features.py:412
+#: app/features.py:414
 msgid "Minimal"
 msgstr ""
 
-#: app/features.py:412
+#: app/features.py:414
 msgid "Scan, catalogue and browse. Nothing optional."
 msgstr ""
 
-#: app/features.py:413
+#: app/features.py:415
 msgid "Standard"
 msgstr ""
 
-#: app/features.py:413
+#: app/features.py:415
 msgid "The everyday extras for a home library."
 msgstr ""
 
-#: app/features.py:415
+#: app/features.py:417
 msgid "Everything"
 msgstr ""
 
-#: app/features.py:416
+#: app/features.py:418
 msgid "Every feature, including sharing, valuation, photo intake and the integrations."
 msgstr ""
 
-#: app/features.py:559 app/features.py:588
+#: app/features.py:561 app/features.py:590
 msgid "Turn it off anyway?"
 msgstr ""
 
-#: app/features.py:615
+#: app/features.py:617
 #, python-format
 msgid "Apply %(profile)s anyway?"
 msgstr ""
 
-#: app/features.py:621 app/templates/feature_disabled.html:7
+#: app/features.py:623 app/templates/feature_disabled.html:7
 #, python-format
 msgid "%(feature)s is turned off on this Shelf."
 msgstr ""
 
-#: app/main.py:1329 app/routers/cover_review.py:277
+#: app/main.py:1334 app/routers/cover_review.py:277
 #: app/routers/cover_review_actions.py:53
-#: app/routers/cover_review_actions.py:234 app/routers/items.py:914
-#: app/routers/items.py:1280 app/routers/items.py:1402
+#: app/routers/cover_review_actions.py:234 app/routers/items.py:911
+#: app/routers/items.py:1277 app/routers/items.py:1399
 #: app/routers/items_covers.py:292 app/routers/items_covers.py:340
 #: app/routers/items_covers.py:374 app/routers/items_covers.py:406
 #: app/routers/items_covers.py:455 app/routers/items_rating.py:57
@@ -912,72 +912,134 @@ msgstr ""
 msgid "Home"
 msgstr ""
 
-#: app/routers/account.py:73
-msgid "Only an owner or member of a library can set a notification URL"
+#: app/routers/account.py:101
+msgid "Ask a server administrator to connect Audiobookshelf first"
 msgstr ""
 
-#: app/routers/account.py:113 app/routers/account.py:161
-msgid "Invalid token"
+#: app/routers/account.py:106 app/templates/account.html:233
+msgid "The Audiobookshelf server address has changed since you saved your key. Enter your key again."
+msgstr ""
+
+#: app/routers/account.py:113
+msgid "Audiobookshelf refused this key. Use an API key: the token that the Audiobookshelf web app uses stops working after an hour."
 msgstr ""
 
 #: app/routers/account.py:117
-msgid "Hardcover token removed"
+msgid "Could not reach Audiobookshelf"
+msgstr ""
+
+#: app/routers/account.py:118
+msgid "Audiobookshelf sent an unexpected reply"
 msgstr ""
 
 #: app/routers/account.py:123
+msgid "Only an owner or member of a library can set a notification URL"
+msgstr ""
+
+#: app/routers/account.py:165 app/routers/account.py:213
+msgid "Invalid token"
+msgstr ""
+
+#: app/routers/account.py:169
+msgid "Hardcover token removed"
+msgstr ""
+
+#: app/routers/account.py:175
 msgid "Hardcover token saved"
 msgstr ""
 
-#: app/routers/account.py:125
+#: app/routers/account.py:177
 msgid "No change — your saved token is kept"
 msgstr ""
 
-#: app/routers/account.py:139
+#: app/routers/account.py:191
 msgid "That page is not available"
 msgstr ""
 
-#: app/routers/account.py:143
+#: app/routers/account.py:195
 msgid "Start page saved"
 msgstr ""
 
-#: app/routers/account.py:159 app/routers/hardcover.py:55
+#: app/routers/account.py:211 app/routers/hardcover.py:55
 msgid "No token provided"
 msgstr ""
 
-#: app/routers/account.py:181 app/routers/account.py:229
-#: app/routers/settings.py:241
-msgid "Unknown notification format"
+#: app/routers/account.py:228 app/routers/account.py:275
+msgid "Invalid key"
 msgstr ""
 
-#: app/routers/account.py:188
-msgid "Notification URL removed"
+#: app/routers/account.py:233
+msgid "Audiobookshelf key removed"
 msgstr ""
 
-#: app/routers/account.py:194
-msgid "Notification settings saved"
+#: app/routers/account.py:242
+msgid "Audiobookshelf key saved"
 msgstr ""
 
-#: app/routers/account.py:214 app/routers/account.py:219
-#: app/routers/journal.py:160 app/routers/komga.py:51 app/routers/komga.py:53
-#: app/routers/komga.py:72 app/routers/komga.py:74 app/routers/komga.py:98
-#: app/routers/romm.py:51 app/routers/romm.py:53 app/routers/romm.py:72
-#: app/routers/romm.py:74 app/routers/romm.py:98 app/routers/settings.py:145
+#: app/routers/account.py:244
+msgid "No change — your saved key is kept"
+msgstr ""
+
+#: app/routers/account.py:263 app/routers/account.py:331
+#: app/routers/account.py:336 app/routers/journal.py:160
+#: app/routers/komga.py:51 app/routers/komga.py:53 app/routers/komga.py:72
+#: app/routers/komga.py:74 app/routers/komga.py:98 app/routers/romm.py:51
+#: app/routers/romm.py:53 app/routers/romm.py:72 app/routers/romm.py:74
+#: app/routers/romm.py:98 app/routers/settings.py:145
 #: app/routers/settings.py:147 app/routers/settings.py:151
 #: app/routers/settings.py:519 app/routers/settings.py:521
 #: app/routers/settings.py:529
 msgid "Invalid request"
 msgstr ""
 
-#: app/routers/account.py:227 app/routers/settings.py:538
+#: app/routers/account.py:273
+msgid "No key provided"
+msgstr ""
+
+#: app/routers/account.py:298 app/routers/account.py:346
+#: app/routers/settings.py:241
+msgid "Unknown notification format"
+msgstr ""
+
+#: app/routers/account.py:305
+msgid "Notification URL removed"
+msgstr ""
+
+#: app/routers/account.py:311
+msgid "Notification settings saved"
+msgstr ""
+
+#: app/routers/account.py:344 app/routers/settings.py:538
 msgid "No URL provided"
 msgstr ""
 
-#: app/routers/account.py:235 app/routers/settings.py:543
+#: app/routers/account.py:352 app/routers/settings.py:543
 msgid "Test notification sent"
 msgstr ""
 
-#: app/routers/account.py:236 app/routers/settings.py:543
+#: app/routers/account.py:353 app/routers/settings.py:543
 msgid "Send failed — check the URL and server logs"
+msgstr ""
+
+#: app/routers/account_abs.py:43
+msgid "Save your Audiobookshelf key first"
+msgstr ""
+
+#: app/routers/account_abs.py:95
+#, python-format
+msgid "Select at most %(num)s books to import at once."
+msgstr ""
+
+#: app/routers/account_abs.py:96
+msgid "That selection could not be read. Check for finished books again."
+msgstr ""
+
+#: app/routers/account_abs.py:110
+msgid "No book is selected."
+msgstr ""
+
+#: app/routers/account_abs.py:118
+msgid "Your key now opens another Audiobookshelf account. Nothing was imported. Check for finished books again."
 msgstr ""
 
 #: app/routers/api_tokens.py:64
@@ -1133,7 +1195,7 @@ msgstr ""
 #: app/routers/borrow_requests.py:83 app/routers/checkouts.py:202
 #: app/routers/cover_review_actions.py:54 app/routers/hardcover.py:275
 #: app/routers/item_copies.py:177 app/routers/item_copies.py:234
-#: app/routers/items.py:1458 app/routers/items_catalog.py:632
+#: app/routers/items.py:1455 app/routers/items_catalog.py:632
 #: app/routers/items_scan_modes.py:105 app/routers/related_media.py:43
 #: app/routers/related_media.py:79 app/routers/related_media.py:102
 #: app/routers/related_media.py:119 app/routers/scan_copy.py:56
@@ -1344,103 +1406,103 @@ msgstr ""
 msgid "Could not save that copy."
 msgstr ""
 
-#: app/routers/items.py:198
+#: app/routers/items.py:195
 msgid "Older book barcode matches more than one book — scan the printed ISBN"
 msgstr ""
 
-#: app/routers/items.py:201
+#: app/routers/items.py:198
 msgid "Couldn’t safely verify this older book barcode right now — try again later or scan the printed ISBN"
 msgstr ""
 
-#: app/routers/items.py:205
+#: app/routers/items.py:202
 msgid "Older book barcode recognized, but no unique book match was found — scan the printed ISBN instead"
 msgstr ""
 
-#: app/routers/items.py:390 app/routers/items_scan_modes.py:266
+#: app/routers/items.py:387 app/routers/items_scan_modes.py:266
 msgid "Not in your collection"
 msgstr ""
 
-#: app/routers/items.py:476 app/routers/items.py:707
+#: app/routers/items.py:473 app/routers/items.py:704
 #: app/routers/items_catalog.py:278
 msgid "Invalid ISBN"
 msgstr ""
 
-#: app/routers/items.py:568
+#: app/routers/items.py:565
 msgid "Network error during lookup — check connectivity"
 msgstr ""
 
-#: app/routers/items.py:585 app/routers/items_board_games.py:302
-#: app/routers/items_common.py:641 app/routers/items_film_scan.py:166
+#: app/routers/items.py:582 app/routers/items_board_games.py:302
+#: app/routers/items_common.py:645 app/routers/items_film_scan.py:172
 #: app/routers/items_music_scan.py:194
 msgid "Not found — add manually below"
 msgstr ""
 
-#: app/routers/items.py:658
+#: app/routers/items.py:655
 msgctxt "tag"
 msgid "Unresolved"
 msgstr ""
 
-#: app/routers/items.py:678 app/routers/items_catalog.py:530
-#: app/routers/items_film_scan.py:366
+#: app/routers/items.py:675 app/routers/items_catalog.py:530
+#: app/routers/items_film_scan.py:372
 msgid "Title is required"
 msgstr ""
 
-#: app/routers/items.py:718 app/routers/items_catalog.py:538
+#: app/routers/items.py:715 app/routers/items_catalog.py:538
 msgid "Invalid publish year"
 msgstr ""
 
-#: app/routers/items.py:1002
+#: app/routers/items.py:999
 msgid "No items or updates specified"
 msgstr ""
 
-#: app/routers/items.py:1007 app/routers/items.py:1076
-#: app/routers/items.py:1104 app/routers/tags.py:72 app/routers/tags.py:77
+#: app/routers/items.py:1004 app/routers/items.py:1073
+#: app/routers/items.py:1101 app/routers/tags.py:72 app/routers/tags.py:77
 msgid "Invalid item IDs"
 msgstr ""
 
-#: app/routers/items.py:1012
+#: app/routers/items.py:1009
 msgid "No valid fields to update"
 msgstr ""
 
-#: app/routers/items.py:1018
+#: app/routers/items.py:1015
 msgid "Series name cannot be empty"
 msgstr ""
 
-#: app/routers/items.py:1078 app/routers/tags.py:79
+#: app/routers/items.py:1075 app/routers/tags.py:79
 msgid "No items selected"
 msgstr ""
 
-#: app/routers/items.py:1107
+#: app/routers/items.py:1104
 msgid "Specify keep_id and merge_ids"
 msgstr ""
 
-#: app/routers/items.py:1114
+#: app/routers/items.py:1111
 msgid "Cannot merge an item into itself"
 msgstr ""
 
-#: app/routers/items.py:1119
+#: app/routers/items.py:1116
 msgid "Primary item not found"
 msgstr ""
 
-#: app/routers/items.py:1135
+#: app/routers/items.py:1132
 #, python-format
 msgid "Cannot merge items that are both on loan: %(titles)s. Check one in first."
 msgstr ""
 
-#: app/routers/items.py:1167
+#: app/routers/items.py:1164
 #, python-format
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr ""
 
-#: app/routers/items.py:1472
+#: app/routers/items.py:1469
 msgid "No synopsis found"
 msgstr ""
 
-#: app/routers/items.py:1528
+#: app/routers/items.py:1525
 msgid "Synopsis backfill failed — check server logs"
 msgstr ""
 
-#: app/routers/items.py:1591
+#: app/routers/items.py:1588
 msgid "Both Client ID and Client Secret are required"
 msgstr ""
 
@@ -1485,7 +1547,7 @@ msgstr ""
 msgid "Could not fetch metadata for this ISBN"
 msgstr ""
 
-#: app/routers/items_catalog.py:491 app/routers/items_film_scan.py:354
+#: app/routers/items_catalog.py:491 app/routers/items_film_scan.py:360
 msgid "Choose the season again"
 msgstr ""
 
@@ -1522,7 +1584,7 @@ msgid_plural "Filled %(count)s fields from Audible: %(fields)s."
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/routers/items_common.py:476
+#: app/routers/items_common.py:480
 msgid "Metadata lookup failed — check connectivity"
 msgstr ""
 
@@ -1580,7 +1642,7 @@ msgstr ""
 msgid "The file is not UTF-8 text. Re-export it as UTF-8 (in a spreadsheet app: Save As → CSV UTF-8) and upload it again."
 msgstr ""
 
-#: app/routers/items_music_scan.py:385 app/routers/items_music_scan.py:389
+#: app/routers/items_music_scan.py:389 app/routers/items_music_scan.py:393
 #: app/routers/music.py:464
 msgid "Could not fetch this release from MusicBrainz"
 msgstr ""
@@ -2315,31 +2377,31 @@ msgstr ""
 msgid "Item no longer exists"
 msgstr ""
 
-#: app/routers/shelf_fill.py:323
+#: app/routers/shelf_fill.py:324
 msgid "This session is finished, so nothing was filed."
 msgstr ""
 
-#: app/routers/shelf_fill.py:324
+#: app/routers/shelf_fill.py:325
 msgid "This session no longer exists, so nothing was filed."
 msgstr ""
 
-#: app/routers/shelf_fill.py:449
+#: app/routers/shelf_fill.py:492
 msgid "Placed at the end of the shelf"
 msgstr ""
 
-#: app/routers/shelf_fill.py:634
+#: app/routers/shelf_fill.py:630
 msgid "Enter or scan a barcode"
 msgstr ""
 
-#: app/routers/shelf_fill.py:869
+#: app/routers/shelf_fill.py:864
 msgid "The session was deleted, so this scan is not in it."
 msgstr ""
 
-#: app/routers/shelf_fill.py:882
+#: app/routers/shelf_fill.py:877
 msgid "Shelf could not save its place on the shelf."
 msgstr ""
 
-#: app/routers/shelf_fill.py:966
+#: app/routers/shelf_fill.py:963
 msgid "Scan the disc's barcode again"
 msgstr ""
 
@@ -2476,7 +2538,7 @@ msgstr ""
 msgid "Valuation failed — check server logs"
 msgstr ""
 
-#: app/services/archive_plan.py:85 app/services/item_write.py:340
+#: app/services/archive_plan.py:85 app/services/item_write.py:341
 #, python-format
 msgid "Invalid visibility: %(value)r"
 msgstr ""
@@ -2657,7 +2719,7 @@ msgstr ""
 msgid "library.json inside the archive has the wrong shape (the name of entry %(n)s of %(key)s is not text)."
 msgstr ""
 
-#: app/services/audiobookshelf.py:274
+#: app/services/audiobookshelf.py:277
 msgid "Shelf could not read any Audiobookshelf library, so nothing was synced. Try again, or check the Audiobookshelf server."
 msgstr ""
 
@@ -3314,45 +3376,45 @@ msgstr ""
 msgid "Discogs selection requires an existing music release"
 msgstr ""
 
-#: app/services/item_write.py:275
+#: app/services/item_write.py:276
 #, python-format
 msgid "Invalid ISBN: %(value)s"
 msgstr ""
 
-#: app/services/item_write.py:292
+#: app/services/item_write.py:293
 #, python-format
 msgid "Unknown media type: %(value)r"
 msgstr ""
 
-#: app/services/item_write.py:314
+#: app/services/item_write.py:315
 #, python-format
 msgid "Unknown game platform: %(value)r"
 msgstr ""
 
-#: app/services/item_write.py:362
+#: app/services/item_write.py:363
 msgid "Owned must be 0 or 1"
 msgstr ""
 
-#: app/services/item_write.py:380
+#: app/services/item_write.py:381
 msgid "Wishlisted must be true or false"
 msgstr ""
 
-#: app/services/item_write.py:514 app/services/item_write.py:519
-#: app/services/item_write.py:528
+#: app/services/item_write.py:515 app/services/item_write.py:520
+#: app/services/item_write.py:529
 msgid "An owned item cannot be on the wishlist"
 msgstr ""
 
-#: app/services/item_write.py:810
+#: app/services/item_write.py:818
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this %(field)s. Restore it from Trash, or delete it permanently, before adding this item."
 msgstr ""
 
-#: app/services/item_write.py:982
+#: app/services/item_write.py:992
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this ISBN. Restore it from Trash, or delete it permanently, before using this ISBN here."
 msgstr ""
 
-#: app/services/item_write.py:999
+#: app/services/item_write.py:1009
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this UPC. Restore it from Trash, or delete it permanently, before using this UPC here."
 msgstr ""
@@ -4027,7 +4089,7 @@ msgid "Store is the only page that works offline. Open it now and then while onl
 msgstr ""
 
 #: app/templates/account.html:62 app/templates/account.html:200
-#: app/templates/account.html:261
+#: app/templates/account.html:265 app/templates/account.html:325
 #: app/templates/fragments/item_copy_edit.html:109
 #: app/templates/fragments/journal_timeline.html:109
 #: app/templates/fragments/journal_timeline.html:144
@@ -4132,6 +4194,7 @@ msgid "Revoke"
 msgstr ""
 
 #: app/templates/account.html:160 app/templates/account.html:226
+#: app/templates/account.html:290
 #: app/templates/fragments/settings/integrations.html:77
 #: app/templates/fragments/settings/integrations.html:282
 #: app/templates/fragments/settings/integrations.html:386
@@ -4153,7 +4216,7 @@ msgstr ""
 msgid "Reading-status sync, push, import and export use this Hardcover account. Each reader connects their own."
 msgstr ""
 
-#: app/templates/account.html:164
+#: app/templates/account.html:164 app/templates/account.html:230
 #: app/templates/fragments/settings/feature_off_note.html:19
 msgid "Turned off by the server administrator."
 msgstr ""
@@ -4172,7 +4235,8 @@ msgstr ""
 msgid "API Token"
 msgstr ""
 
-#: app/templates/account.html:182 app/templates/account.html:247
+#: app/templates/account.html:182 app/templates/account.html:246
+#: app/templates/account.html:311
 #: app/templates/fragments/settings/integrations.html:83
 #: app/templates/fragments/settings/integrations.html:265
 #: app/templates/fragments/settings/integrations.html:288
@@ -4181,7 +4245,7 @@ msgstr ""
 msgid "Test"
 msgstr ""
 
-#: app/templates/account.html:183
+#: app/templates/account.html:183 app/templates/account.html:247
 #: app/templates/fragments/settings/integrations.html:84
 #: app/templates/fragments/settings/integrations.html:289
 #: app/templates/fragments/settings/integrations.html:393
@@ -4191,12 +4255,13 @@ msgstr ""
 msgid "Testing..."
 msgstr ""
 
-#: app/templates/account.html:189
+#: app/templates/account.html:189 app/templates/account.html:254
 #: app/templates/fragments/settings/integrations.html:296
 msgid "Connected as"
 msgstr ""
 
-#: app/templates/account.html:204 app/templates/account.html:265
+#: app/templates/account.html:204 app/templates/account.html:269
+#: app/templates/account.html:329
 #: app/templates/fragments/fill_session_panel.html:38
 #: app/templates/fragments/settings/library.html:133
 #: app/templates/fragments/settings/library.html:207
@@ -4210,39 +4275,68 @@ msgstr ""
 msgid "Hardcover import and export"
 msgstr ""
 
-#: app/templates/account.html:227
-msgid "Notifications"
+#: app/templates/account.html:226
+msgid "Your Audiobookshelf API key"
 msgstr ""
 
 #: app/templates/account.html:228
-msgid "Overdue reminders for the loans you make, and the price-drop and new-release digests of every library you own or are a member of, are sent here."
+msgid "Your finished books are read from this Audiobookshelf account. Each reader connects their own."
 msgstr ""
 
 #: app/templates/account.html:230
+msgid "You can still save a key for when it is turned back on."
+msgstr ""
+
+#: app/templates/account.html:237
+#: app/templates/fragments/settings/komga.html:25
+msgid "API key"
+msgstr ""
+
+#: app/templates/account.html:251
+msgid "An Audiobookshelf administrator can make an API key for your account."
+msgstr ""
+
+#: app/templates/account.html:278
+msgid "Check for finished books"
+msgstr ""
+
+#: app/templates/account.html:280
+msgid "Shows what an import would add. Nothing is changed until you import."
+msgstr ""
+
+#: app/templates/account.html:291
+msgid "Notifications"
+msgstr ""
+
+#: app/templates/account.html:292
+msgid "Overdue reminders for the loans you make, and the price-drop and new-release digests of every library you own or are a member of, are sent here."
+msgstr ""
+
+#: app/templates/account.html:294
 msgid "Lending is turned off, so no reminders are sent."
 msgstr ""
 
-#: app/templates/account.html:234
+#: app/templates/account.html:298
 #: app/templates/fragments/settings/library.html:274
 msgid "Notification URL (ntfy topic or webhook)"
 msgstr ""
 
-#: app/templates/account.html:237
+#: app/templates/account.html:301
 #: app/templates/fragments/related_media_search.html:15
 msgid "Format"
 msgstr ""
 
-#: app/templates/account.html:239
+#: app/templates/account.html:303
 #: app/templates/fragments/settings/library.html:278
 msgid "ntfy"
 msgstr ""
 
-#: app/templates/account.html:240
+#: app/templates/account.html:304
 #: app/templates/fragments/settings/library.html:279
 msgid "Webhook (JSON)"
 msgstr ""
 
-#: app/templates/account.html:248
+#: app/templates/account.html:312
 #: app/templates/fragments/settings/library.html:289
 msgid "Sending..."
 msgstr ""
@@ -7335,6 +7429,140 @@ msgstr ""
 msgid "No items in the library yet."
 msgstr ""
 
+#: app/templates/fragments/abs_finished_preview.html:23
+#, python-format
+msgid "Finished books in %(username)s's Audiobookshelf account"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:23
+msgid "Finished books in your Audiobookshelf account"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:46
+#: app/templates/fragments/reading_status.html:51
+#, python-format
+msgid "Started: %(date)s"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:46
+#: app/templates/fragments/reading_status.html:53
+#, python-format
+msgid "Finished: %(date)s"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:50
+msgid "You may already have this one."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:51
+#, python-format
+msgid "Your history has a read you did not finish, which ended %(date)s."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:52
+#, python-format
+msgid "Your history has a finished read that ended %(date)s."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:53
+msgid "Your history has a finished read with no end date."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:54
+msgid "Importing adds another read."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:56
+#, python-format
+msgid "Finishes your current read and keeps its start date, %(date)s."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:57
+msgid "Finishes your current read."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:59
+msgid "Adds a finished read."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:63
+msgid "No status"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:69
+#, python-format
+msgid "and %(num)s more. Import these first, then check again."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:70
+msgid "Hardcover's next sync may set a book back to the status it has there. The finished read stays in your history."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:74
+#: app/templates/fragments/settings/data.html:168
+msgid "Import"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:78
+msgid "There is nothing new to import."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:80
+msgid "This account has no finished books yet."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:84
+#: app/templates/fragments/abs_finished_result.html:15
+#, python-format
+msgid "Already imported: %(num)s"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:85
+#, python-format
+msgid "Already in your history: %(num)s"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:86
+#, python-format
+msgid "Not in Shelf: %(num)s"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_preview.html:87
+#, python-format
+msgid "With no usable date: %(num)s"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_result.html:8
+msgid "Import stopped"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_result.html:8
+msgid "Import finished"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_result.html:11
+msgid "Your Audiobookshelf account changed during the import. The books already imported are kept."
+msgstr ""
+
+#: app/templates/fragments/abs_finished_result.html:14
+#, python-format
+msgid "Imported: %(num)s"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_result.html:16
+#, python-format
+msgid "Changed since you checked: %(num)s"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_result.html:17
+#, python-format
+msgid "Failed: %(num)s"
+msgstr ""
+
+#: app/templates/fragments/abs_finished_result.html:20
+msgid "Check for finished books again to see what is left."
+msgstr ""
+
 #: app/templates/fragments/account_menu.html:3
 msgid "Account menu"
 msgstr ""
@@ -8509,16 +8737,6 @@ msgstr ""
 msgid "Clear status"
 msgstr ""
 
-#: app/templates/fragments/reading_status.html:51
-#, python-format
-msgid "Started: %(date)s"
-msgstr ""
-
-#: app/templates/fragments/reading_status.html:53
-#, python-format
-msgid "Finished: %(date)s"
-msgstr ""
-
 #: app/templates/fragments/reading_status.html:78
 #: app/templates/fragments/reading_status.html:139
 msgid "Add a past read"
@@ -9254,6 +9472,7 @@ msgid "Someone has filed or removed this one, so nothing was filed."
 msgstr ""
 
 #: app/templates/fragments/shelf_fill_result.html:1
+#: app/templates/fragments/shelf_fill_result.html:12
 msgid "Already recorded in this session"
 msgstr ""
 
@@ -9276,7 +9495,7 @@ msgstr ""
 msgid "Position on this shelf"
 msgstr ""
 
-#: app/templates/fragments/shelf_fill_result.html:22
+#: app/templates/fragments/shelf_fill_result.html:23
 msgid "shelved"
 msgstr ""
 
@@ -9619,10 +9838,6 @@ msgstr ""
 #: app/templates/fragments/settings/data.html:164
 #: app/templates/fragments/settings/data.html:395
 msgid "Update duplicates"
-msgstr ""
-
-#: app/templates/fragments/settings/data.html:168
-msgid "Import"
 msgstr ""
 
 #: app/templates/fragments/settings/data.html:175
@@ -10643,10 +10858,6 @@ msgstr ""
 
 #: app/templates/fragments/settings/komga.html:22
 msgid "Use this when Shelf reaches Komga over Docker/LAN but browsers use a reverse-proxy address."
-msgstr ""
-
-#: app/templates/fragments/settings/komga.html:25
-msgid "API key"
 msgstr ""
 
 #: app/templates/fragments/settings/komga.html:26

@@ -9,12 +9,16 @@ from app.services import user_settings
 from tests.conftest import _create_user
 
 
+def _raw_on(db, uid, key):
+    row = db.execute(
+        "SELECT value FROM user_settings WHERE user_id = ? AND key = ?", (uid, key)
+    ).fetchone()
+    return row[0] if row else None
+
+
 def _raw(uid, key):
     with get_db() as db:
-        row = db.execute(
-            "SELECT value FROM user_settings WHERE user_id = ? AND key = ?", (uid, key)
-        ).fetchone()
-    return row[0] if row else None
+        return _raw_on(db, uid, key)
 
 
 @pytest.fixture
@@ -39,6 +43,26 @@ def test_the_notify_url_is_a_credential_too(reader):
     with get_db() as db:
         user_settings.put(db, reader, "notify_url", "https://ntfy.example/me")
     assert crypto.is_fernet_token(_raw(reader, "notify_url"))
+
+
+def test_raw_is_the_stored_text_undecrypted(reader):
+    with get_db() as db:
+        assert user_settings.raw(db, reader, "abs_token") == ""
+        user_settings.put(db, reader, "abs_token", "abs-key")
+        first = user_settings.raw(db, reader, "abs_token")
+        assert crypto.is_fernet_token(first) and first == _raw_on(db, reader, "abs_token")
+        user_settings.put(db, reader, "abs_token", "abs-key")
+        assert user_settings.raw(db, reader, "abs_token") != first  # every save differs
+
+
+def test_an_audiobookshelf_key_with_no_address_is_not_usable(reader, monkeypatch):
+    monkeypatch.setenv("ABS_URL", "http://abs.example")
+    with get_db() as db:
+        assert user_settings.abs_key_for(db, reader) == ("no_key", "http://abs.example", "")
+        user_settings.put(db, reader, "abs_token", "abs-key")
+        assert user_settings.abs_key_for(db, reader) == ("address_changed", "http://abs.example", "")
+        user_settings.put(db, reader, "abs_token_url", "http://abs.example/")
+        assert user_settings.abs_key_for(db, reader) == ("ready", "http://abs.example", "abs-key")
 
 
 def test_a_plain_key_is_stored_as_given(reader):

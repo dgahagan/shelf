@@ -330,7 +330,9 @@ FEATURES: dict[str, Feature] = {
         description=N_("Import and link items from Audiobookshelf libraries."),
         profile="everything",
         job="abs_sync",
-        modules=("app.routers.sync",),
+        modules=("app.routers.sync", "app.routers.account_abs"),
+        # The Account page's Test calls Audiobookshelf; saving a key stays open.
+        routes=(("POST", "/api/account/audiobookshelf-test"),),
         configured=_abs_configured,
         ungated={
             ("POST", "/api/sync/audiobookshelf/test"): _CONFIG,

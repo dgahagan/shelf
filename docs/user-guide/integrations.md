@@ -1,11 +1,12 @@
 # Integrations
 
 Shelf works fully with no accounts anywhere. Each integration below adds
-something specific. All are configured under Settings → Integrations, each
-card has an inline setup guide, and every key is stored encrypted and shown
-write-only. Two things are each person's own instead, on their
-[Account page](users-and-roles.md#the-account-page): their Hardcover account
-and their notification URL.
+something specific. A server admin connects them under Settings →
+Integrations, where each card has an inline setup guide. Three things are each
+person's own instead, on their
+[Account page](users-and-roles.md#the-account-page): their Hardcover account,
+their Audiobookshelf key and their notification URL. Every key, in both
+places, is stored encrypted and shown write-only.
 
 ## Hardcover
 
@@ -121,10 +122,16 @@ audiobook/podcast server.
 
 **Adds:** sync of selected ABS libraries into Shelf as audiobook / eBook
 items, each with its ASIN, cross-linking with physical copies (the item page shows both and
-deep-links into ABS), periodic re-sync.
+deep-links into ABS), periodic re-sync. Each reader can also
+[import the books they finished there](#import-your-finished-books).
 
-**Setup:** in ABS, Settings → Users → your user → API Token. Enter the ABS
-URL and token, **Test**, then choose which Audiobookshelf libraries to
+**Two kinds of key.** The server's token, set up here by a server admin, syncs
+the catalogue and nothing personal. A reader's own key, on their Account page,
+reads that reader's finished books and nothing else. Neither stands in for the
+other.
+
+**Setup of the sync:** in ABS, Settings → Users → your user → API Token. Enter
+the ABS URL and token, **Test**, then choose which Audiobookshelf libraries to
 include. Set an interval for automatic sync or run it by hand. Items removed
 from ABS can be cleaned up from the same card.
 
@@ -136,7 +143,9 @@ nothing and saves nothing. A token that comes only from the `ABS_TOKEN`
 environment variable does not block saving a new URL, and Shelf sends that
 token to the new URL at the next sync. While the `ABS_URL` environment variable
 is set, saving the card with that address and a blank token field keeps the URL
-you saved before; your other changes on the card are saved.
+you saved before; your other changes on the card are saved. All of this is
+about the server's token. A reader's own key is never replaced by `ABS_TOKEN`,
+and after a change of address each reader enters their key again.
 
 **Each Audiobookshelf library syncs into one Shelf
 [library](libraries-and-sharing.md).** On a server with one Shelf library the
@@ -230,6 +239,95 @@ Audiobookshelf serves, sync Audiobookshelf first, then import Libation's
 [library export](import-and-export.md#audible). The import matches the
 synced audiobooks by ASIN, or by title and author where the sync has not
 recorded one yet, instead of adding each title a second time.
+
+### Import your finished books
+
+If you finish a book in Audiobookshelf, Shelf can add that to your reading
+history. You connect your own Audiobookshelf account, look at what Shelf found,
+and choose what to import. Any role can do it, viewers included. Nothing runs
+on a schedule.
+
+**Before you start.** A server admin must have set up the Audiobookshelf sync,
+and the books must have come into Shelf through it. The import finds a book by
+its link to Audiobookshelf. It does not match by title and adds no new items.
+Podcasts are left out.
+
+**Get an API key.** This needs Audiobookshelf 2.26 or newer. Only an
+Audiobookshelf admin can make a key, so ask them if
+that is not you. In ABS they open Settings → Users → **API Keys** and choose
+your account in the **User** field. The key then reads your account, not
+theirs. If it has an expiry date, you need a new key after that date. Do not
+use the token that the Audiobookshelf web app uses for itself: it stops
+working after an hour.
+
+**Connect and import:**
+
+1. Open your [Account page](users-and-roles.md#the-account-page) and find
+   **Audiobookshelf**. The section shows once the server has an Audiobookshelf
+   address.
+2. Paste the key and press **Test**. It answers **Connected as** and a
+   username. Check that it is yours, then press **Save**.
+3. Press **Check for finished books**. Shelf lists what it found. Nothing is
+   changed yet.
+4. Untick what you do not want, and press **Import**.
+
+When the import ends, Shelf says what it did. The list shows at most 500 books,
+the newest first. If there are more, import these and check again. Books you may
+already have come last: they are listed only when the others leave room.
+
+**What each line means:**
+
+| The line says | Ticked | Import does |
+|---|---|---|
+| **Adds a finished read.** | yes | adds a finished read to your history |
+| **Finishes your current read** | yes | closes the read you have in progress as finished. It is not added a second time, and its start date and journal entries stay |
+| **You may already have this one.** | no | adds another read. Your history has a finished read with no end date, or with only the month or year the book was finished in, or a read you did not finish that ended within a day. Tick it only if it was a different read |
+
+Under the list, Shelf counts the books it left out:
+
+- **Already imported** — this finish is in your history from an earlier import.
+- **Already in your history** — you have a finished read that ended on that
+  day, or one day before or after. So a second listen finished within a
+  day of the first is left out. Add it by hand on the item page.
+- **Not in Shelf** — no item you can see is linked to that Audiobookshelf book.
+- **With no usable date** — Audiobookshelf gave no finish date that Shelf can
+  use.
+
+If you belong to several libraries, Shelf looks in all of them, and each line
+names its library. A book that is in two of them goes to one only. A
+[private item](users-and-roles.md#private-items) is found only in the library
+you are looking at, and only if you are an owner or member there.
+
+**Your status follows your latest read.** When the imported finish is the
+latest, the book becomes **Read** with its dates, even if it was on Want to
+read. The line shows the change before you import. When you have started the
+book again since, it stays Reading and the finish goes into the history.
+
+**The dates are only as good as the ones in Audiobookshelf:**
+
+- **It keeps only the latest finish of each book.** If you listened twice
+  before you imported, Shelf can add only the second. Starting a book again
+  there removes its finish until you finish it again, so import before you
+  start over. A read already in Shelf stays. If you finish the book again
+  later, check again, and Shelf offers that as a new read.
+- **Mark as finished gives the day you pressed it**, not the day you finished
+  the book, and no start date.
+- **A start date may be missing.** Shelf leaves it out when it belongs to an
+  earlier listen or is not before the finish.
+
+You can correct the dates or delete the read in the
+[item's history](items.md#whats-on-the-page). If you delete an imported read,
+the next check offers that book again.
+
+**Nothing is sent out.** The import only reads from Audiobookshelf, and it does
+not tell Hardcover. If you sync with Hardcover and the book has another status
+there, the next sync may set Shelf's status back to that one. The finished
+read stays in your history. To keep the status, change it on Hardcover too.
+
+**Your key goes only to the address it was saved for.** If a server admin
+changes the Audiobookshelf address, Shelf stops using your key and asks you to
+enter it again. If your key or the address changes while an import runs, the
+import stops. The books it already imported stay.
 
 A scan that comes back thin tells you **on the card** which of five things
 happened: no credential configured, a credential the provider rejected, a

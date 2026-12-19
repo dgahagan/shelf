@@ -148,6 +148,10 @@ its home.
     date is required, and the start date is optional. An added read is
     always a finished one. On an item with no reads yet, the form sits
     under its own **Add a past read** heading.
+  - **Reads you import from Audiobookshelf** appear here like any other, and
+    you can correct or delete them the same way. A read you delete is offered
+    again the next time you check. See
+    [Import your finished books](integrations.md#import-your-finished-books).
 
   When an edit or a delete changes which read is the latest, the status and
   its dates follow the new latest read: deleting a re-read brings back the
@@ -497,6 +501,12 @@ Hardcover read, so where the two disagree, Shelf's value wins at the next
 push. A read you add, edit or delete in the history is not pushed by
 itself. See [Integrations](integrations.md#hardcover) for what each push
 sends and when.
+
+**Books you finish in Audiobookshelf come in another way.** You import them
+yourself from your Account page, and the import sends nothing to Hardcover. If
+Hardcover has another status for the book, the next sync may put that one back.
+The finished read stays in the history. See
+[Import your finished books](integrations.md#import-your-finished-books).
 
 ## Duplicates and merging
 

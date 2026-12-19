@@ -964,6 +964,13 @@ TENANT_READ_ALLOWLIST: dict[str, dict[str, dict[str, int]]] = {
             # [class 2: predicts a per-user UNIQUE; names no other household's row]
             "SELECT id, item_id, started_at, ended_at, outcome FROM user_reads "
             "WHERE user_id = ? AND hardcover_read_id = ?": 1,
+            # finish_held — predicts idx_user_reads_abs_finish (one read per
+            # Audiobookshelf finish per user) before record_finish stores an
+            # identity. Physical because the index is: a trashed item's read
+            # still holds it, and the index spans every household the reader
+            # belongs to. Answers only "held or not".
+            # [class 2: predicts a per-user UNIQUE; names no other household's row]
+            "SELECT 1 FROM user_reads WHERE user_id = ? AND abs_finish_id = ?": 1,
             # _unlinked_reads — the reads of one item a remote read may adopt
             # in merge_remote_reads. Keyed on an explicit user and item, like
             # _latest_read: the pull names the reader, who may not be the

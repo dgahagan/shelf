@@ -539,7 +539,42 @@ Keep `encryption.key` with any copy of `data/` you intend to restore from — se
   if you changed the key in Settings and nothing changed, check your `.env`.
   `HARDCOVER_TOKEN` replaces the metadata token, and so the lowest-id server
   admin's sync while they have no token of their own; it never replaces a
-  token a reader saved on their Account page.
+  token a reader saved on their Account page. `ABS_TOKEN` is for the library
+  sync only and never replaces a reader's own Audiobookshelf key.
+- A book you finished in Audiobookshelf does not become Read by a sync. See
+  the next section.
+
+## My finished Audiobookshelf books do not import
+
+The import is on your Account page, under **Audiobookshelf**, and it runs only
+when you start it. See
+[Integrations → Import your finished books](user-guide/integrations.md#import-your-finished-books).
+
+- **There is no Audiobookshelf section.** The server has no Audiobookshelf
+  address yet. A server admin sets it under Settings → Integrations.
+- **"Audiobookshelf refused this key."** The key is wrong, expired or turned
+  off in Audiobookshelf. Use an API key that an Audiobookshelf admin made for
+  your account. The token that the web app uses for itself stops working after
+  an hour.
+- **"The Audiobookshelf server address has changed since you saved your key."**
+  Shelf sends your key only to the address you saved it for. Enter the key
+  again and press **Save**.
+- **Test names another person.** The key was made for that account. Ask the
+  Audiobookshelf admin for one made for yours.
+- **A book is missing, and Not in Shelf is counted.** No item you can see is
+  linked to that Audiobookshelf book. Its Audiobookshelf library may not be
+  synced, the item may be in Trash, or it may be in a Shelf library you do not
+  belong to. An item you added by hand counts only after a sync has linked it.
+  A private item is found only when you are looking at its library, as an
+  owner or member.
+- **A book is missing, and With no usable date is counted.** Audiobookshelf has
+  no finish date for it that Shelf can use, or has one in the future. Add the
+  read by hand on the item page, with **Add a past read**.
+- **An earlier listen is missing.** Audiobookshelf keeps only the latest finish
+  of each book, and none while you are listening to it again.
+- **An imported book went back to its old status.** A Hardcover sync set it to
+  the status it has there. The finished read is still in the history. Change
+  the status on Hardcover too.
 
 ## The Listen / Read on Audiobookshelf link goes nowhere
 

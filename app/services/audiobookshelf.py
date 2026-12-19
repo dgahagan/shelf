@@ -1,11 +1,14 @@
 import json
 import logging
 import re
+import time
+from dataclasses import dataclass
+from datetime import datetime
 from typing import NamedTuple
 
 import httpx
 
-from app import household, i18n
+from app import config, household, i18n
 from app.database import get_db
 from app.services import covers, integration_url, outbound
 from app.services.item_write import IdentifierInTrash, insert_item
@@ -581,6 +584,130 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
                 _auto_link_items()
 
     return stats
+
+
+# --- A reader's own finished listens (GET /api/me) -------------------------
+
+_ME_MAX_BYTES = 10 * 1024 * 1024
+_USERNAME_MAX = 100
+_ID_MAX = 100
+_FUTURE_SLACK_MS = 24 * 3600 * 1000
+
+
+@dataclass(frozen=True)
+class Finish:
+    identity: str  # "<progress id>:<finishedAt ms>"
+    library_item_id: str
+    finished_ms: int
+    day: str  # YYYY-MM-DD on the server's clock
+    start: str | None  # a day, or None when startedAt cannot be trusted
+
+
+@dataclass(frozen=True)
+class FinishedListens:
+    account_id: str
+    username: str
+    finishes: list  # newest first
+    unusable: int  # finished books whose id or date could not be used
+
+
+@dataclass(frozen=True)
+class AbsFailure:
+    kind: str  # "unreachable" | "refused" | "unexpected"
+
+
+def _ms_day(value, *, limit_ms: int | None = None) -> str | None:
+    """A Unix-ms int above zero as a local day, else None. A bool is not an int here."""
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        return None
+    if limit_ms is not None and value > limit_ms:
+        return None
+    try:
+        return datetime.fromtimestamp(value / 1000).strftime("%Y-%m-%d")
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
+def _usable_id(value) -> bool:
+    return isinstance(value, str) and 1 <= len(value) <= _ID_MAX and value.isprintable()
+
+
+def _is_finished_book(row: dict) -> bool:
+    if row.get("isFinished") is not True or row.get("episodeId") is not None:
+        return False
+    return row.get("mediaItemType") in (None, "book")
+
+
+def _read_finish(row: dict, now_ms: float) -> Finish | None:
+    progress_id = row.get("id")
+    item_id = row.get("libraryItemId")
+    finished = row.get("finishedAt")
+    if not (_usable_id(progress_id) and _usable_id(item_id)):
+        return None
+    day = _ms_day(finished, limit_ms=int(now_ms) + _FUTURE_SLACK_MS)
+    if day is None:
+        return None
+    started = row.get("startedAt")
+    start = _ms_day(started)
+    if start is not None and started >= finished:
+        start = None  # equal is a click on "Mark as finished"; later is a past-dated finish
+    return Finish(f"{progress_id}:{finished}", item_id, finished, day, start)
+
+
+async def finished_listens(url: str, token: str) -> FinishedListens | AbsFailure:
+    """The finished books on one reader's own Audiobookshelf account.
+
+    One GET /api/me, no redirect followed, so the key cannot leave for another
+    host. The reply is untrusted: capped, then checked field by field. Nothing
+    from it, the header or an exception's text is logged (httpcore puts an
+    illegal header value, the key, into its message).
+    """
+    target = f"{url.rstrip('/')}/api/me"
+    try:
+        async with httpx.AsyncClient(timeout=config.HTTP_TIMEOUT) as client:
+            resp, body = await outbound.fetch_capped(
+                client,
+                target,
+                max_bytes=_ME_MAX_BYTES,
+                retries=0,
+                follow_redirects=False,
+                headers={"Authorization": f"Bearer {token}"},
+            )
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
+        logger.warning("Audiobookshelf finished listens: %s", type(exc).__name__)
+        return AbsFailure("unreachable")
+    if resp.status_code in (401, 403):
+        return AbsFailure("refused")
+    if resp.status_code != 200 or not body:
+        return AbsFailure("unexpected")
+    try:
+        data = json.loads(body)
+    except (ValueError, RecursionError):
+        return AbsFailure("unexpected")
+    if not isinstance(data, dict):
+        return AbsFailure("unexpected")
+    account_id = data.get("id")
+    progress = data.get("mediaProgress")
+    if not _usable_id(account_id) or not isinstance(progress, list):
+        return AbsFailure("unexpected")
+    username = data.get("username")
+    # A lone surrogate is legal in JSON and cannot be sent to a browser.
+    username = (username[:_USERNAME_MAX].encode("utf-8", "replace").decode()
+                if isinstance(username, str) else "")
+
+    now_ms = time.time() * 1000
+    seen: dict[str, Finish] = {}
+    unusable = 0
+    for row in progress:
+        if not isinstance(row, dict) or not _is_finished_book(row):
+            continue
+        finish = _read_finish(row, now_ms)
+        if finish is None:
+            unusable += 1
+        else:
+            seen.setdefault(finish.identity, finish)
+    finishes = sorted(seen.values(), key=lambda f: (-f.finished_ms, f.identity))
+    return FinishedListens(account_id, username, finishes, unusable)
 
 
 def get_playback_url(abs_url: str, abs_id: str, public_url: str | None = None) -> str:

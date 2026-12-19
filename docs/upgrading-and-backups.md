@@ -47,7 +47,23 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
-### After upgrading to X.Y.Z
+### After upgrading to 0.140.0
+
+**Each reader can import the books they finished in Audiobookshelf.** Connect
+your own Audiobookshelf account on your Account page, check what Shelf found,
+and import what you choose. Nothing is imported unless you ask. See
+[Integrations → Import your finished books](user-guide/integrations.md#import-your-finished-books).
+
+**Two migrations run.** Migration 130 adds an empty column to the reads, which
+links an imported read to its finish in Audiobookshelf. Migration 131 adds an
+index on it. No read, date or status changes, and there is nothing to do. Take
+a backup first, as before any upgrade that migrates the database.
+
+**A database backup carries that link and each reader's saved key.** A portable
+archive carries neither. It does carry the imported reads with their dates, so
+after a restore from one, a new check recognises them by their finish date.
+
+### After upgrading to 0.139.0
 
 **Shelf Fill has sessions.** Start one to keep what you file, put a scan
 aside to decide later, and come back to it on any device. Without one, Shelf
@@ -1016,7 +1032,7 @@ Everything is in the `data/` directory:
 
 | Path | Contains | Needed to restore? |
 |---|---|---|
-| `shelf.db` (+ `-wal`, `-shm`) | Every library's catalog, users and their library memberships, settings, loans, gift claims, every person's reading status, reads, journal entries, reading goals, Up Next lists and saved searches, encrypted credentials (each person's own Hardcover token and notification URL included) | Yes |
+| `shelf.db` (+ `-wal`, `-shm`) | Every library's catalog, users and their library memberships, settings, loans, gift claims, every person's reading status, reads, journal entries, reading goals, Up Next lists and saved searches, encrypted credentials (each person's own Hardcover token, Audiobookshelf key and notification URL included) | Yes |
 | `covers/` | Cover images | Optional — covers re-fetch, but "Retry missing covers" on a big library takes a while |
 | `certs/` | Self-signed TLS cert | Optional — regenerated if missing (re-trust on devices) |
 | `encryption.key` | Decrypts stored API credentials | Only if you want to keep them; otherwise re-enter keys in Settings |

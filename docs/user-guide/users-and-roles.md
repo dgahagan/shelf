@@ -128,7 +128,8 @@ duties that belong to the whole server:
 - every integration's server credentials (Audiobookshelf, the Hardcover
   metadata token, Komga, RomM, the metadata providers, vision), the
   Audiobookshelf, Komga and RomM syncs, and the Hardcover sync schedule. Each
-  person's own Hardcover account and notification URL are theirs, on the
+  person's own Hardcover account, Audiobookshelf key and notification URL are
+  theirs, on the
   [Account page](#the-account-page);
 - **Features**, the feature switches;
 - **Backup & Restore**;
@@ -159,7 +160,7 @@ each one belongs to and the role in each. From here a server admin can:
   and you cannot delete your own account. Deleting a user doesn't touch any
   catalog: an item stays in its library whoever added it. It does delete
   that user's API tokens, their reading status, dates, ratings, history, journal entries, Up Next lists and saved searches, and their
-  saved Hardcover token and notification URL, the borrow requests they
+  saved Hardcover token, Audiobookshelf key and notification URL, the borrow requests they
   made, and their [gift claims](wishlist-and-store-mode.md#gift-ideas). Loans they made stay, with no lender recorded. A loan to them stays
   too, under the borrower's name, with no account linked. If the person is
   using Shelf at that moment, their next click takes them to the sign-in
@@ -237,6 +238,14 @@ belongs to a library.
   Hardcover feature on. **Import from Hardcover** and **Export to Hardcover**
   work on the library you are looking at, with your own token. Owners also
   find them on the Hardcover card in Settings.
+- **Audiobookshelf** — your own Audiobookshelf API key, with **Test**, **Save**
+  and **Remove**, for every role. The section shows once a server admin has set
+  up the Audiobookshelf address. **Check for finished books** lists the books
+  you finished there, and you choose which to add to your reading history. If
+  the server's address changes, the section asks for your key again. While the
+  Audiobookshelf sync feature is off, the section says so and has no **Test**
+  and no check; you can still save a key for later. See
+  [Integrations → Import your finished books](integrations.md#import-your-finished-books).
 - **Notifications** — your own ntfy topic or webhook URL, with **Test**,
   **Save** and **Remove**. Overdue reminders for the loans you make go here,
   and so do the price-drop and new-release digests and the new borrow
@@ -246,8 +255,8 @@ belongs to a library.
   lend. A person who is a viewer everywhere sees the answer to a request on
   their Borrowing page instead. While Lending is off, the section says no reminders are sent. See [Lending → Reminders](lending.md#reminders).
 
-The Hardcover token and the notification URL are stored encrypted and are
-never shown again after you save them.
+The Hardcover token, the Audiobookshelf key and the notification URL are
+stored encrypted and are never shown again after you save them.
 
 With the API tokens feature on, the Account page also has an **API tokens**
 section, for every role. A token lets a dashboard or script read `/api/v1/`. It
@@ -294,7 +303,8 @@ load" without touching `docker compose logs`.
 ## What's per-user today
 
 Your login, display name, password, language, app start page and API tokens,
-your Hardcover account and notification URL, and which libraries you belong to.
+your Hardcover account, Audiobookshelf key and notification URL, and which
+libraries you belong to.
 
 Inside a library, your **reading status, start and finish dates, rating and
 reading history** are your own, and so is your

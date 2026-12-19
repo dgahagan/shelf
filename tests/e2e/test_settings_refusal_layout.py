@@ -69,6 +69,9 @@ def test_the_refusal_does_not_overlap_the_next_control(browser, server_factory):
         page.fill(credential, "saved-credential")
         page.click(f"#{name}-save")
         expect(status).to_contain_text("settings saved")
+        # The card then reloads the saved address over the field, and sets this
+        # placeholder in the same step. An address typed before that is lost.
+        expect(page.locator(credential)).to_have_attribute("placeholder", "Saved — leave blank to keep")
         page.fill(f"#{name}-url", "http://other.invalid")
         page.click(f"#{name}-test")
         expect(status).to_contain_text(_REFUSAL)

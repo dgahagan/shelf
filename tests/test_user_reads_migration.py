@@ -123,6 +123,7 @@ _DESIGNED_COLUMNS = [
     ("outcome", "TEXT", 0, None, 0),
     ("created_at", "TEXT", 1, "datetime('now')", 0),
     ("hardcover_read_id", "INTEGER", 0, None, 0),
+    ("abs_finish_id", "TEXT", 0, None, 0),
 ]
 _DESIGNED_FKS = sorted([
     ("items", "item_id", "id", "CASCADE"),
@@ -133,6 +134,7 @@ _DESIGNED_INDEXES = {
     "idx_user_reads_item": (0, "c", 0, ("item_id",)),
     "idx_user_reads_open": (1, "c", 1, ("user_id", "item_id")),
     "idx_user_reads_hardcover": (1, "c", 1, ("user_id", "hardcover_read_id")),
+    "idx_user_reads_abs_finish": (1, "c", 1, ("user_id", "abs_finish_id")),
 }
 
 
@@ -194,18 +196,19 @@ def test_the_bootstrap_copy_matches_the_numbered_entries():
     copy = database.MIGRATION_TABLES
     table = re.search(rf"CREATE TABLE IF NOT EXISTS {_TABLE} \(.*?\n\);", copy, re.S)
     assert table
-    # Entry 125 adds the Hardcover read id, which the copy carries as its
-    # last column.
+    # Entries 125 and 130 add the two provider ids, which the copy carries as
+    # its last columns.
     assert _ddl(table.group(0)) == _ddl(entries[115]).replace(
         "created_at TEXT NOT NULL DEFAULT (datetime('now')) )",
         "created_at TEXT NOT NULL DEFAULT (datetime('now')), "
-        "hardcover_read_id INTEGER )",
+        "hardcover_read_id INTEGER, abs_finish_id TEXT )",
     )
     for version, name in (
         (116, "idx_user_reads_user_item"),
         (117, "idx_user_reads_item"),
         (118, "idx_user_reads_open"),
         (126, "idx_user_reads_hardcover"),
+        (131, "idx_user_reads_abs_finish"),
     ):
         index = re.search(rf"CREATE (?:UNIQUE )?INDEX IF NOT EXISTS {name} [^;]*;", copy)
         assert index, name
@@ -290,8 +293,9 @@ def _entry(version):
     return next(e for e in MIGRATIONS if e[0] == version)
 
 
-def _legacy_124(tmp_path, up_to=124):
-    """A database as an install at version `up_to` (124 by default) left it."""
+def _legacy_124(tmp_path, up_to=124, bootstrap=None):
+    """A database as an install at version `up_to` (124 by default) left it.
+    `bootstrap` replaces the derived `bootstrap_sql_before(up_to)` text."""
     conn = sqlite3.connect(str(tmp_path / "legacy.db"))
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
@@ -306,7 +310,7 @@ def _legacy_124(tmp_path, up_to=124):
             "INSERT INTO schema_version (version, description) VALUES (?, ?)",
             (version, description),
         )
-    conn.executescript(bootstrap_sql_before(up_to))
+    conn.executescript(bootstrap or bootstrap_sql_before(up_to))
     conn.commit()
     return conn
 
@@ -315,10 +319,10 @@ def _cols(conn):
     return {r[1] for r in conn.execute("PRAGMA table_info(user_reads)")}
 
 
-def _idx_sql(conn):
+def _idx_sql(conn, name=_HC_INDEX):
     row = conn.execute(
         "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?",
-        (_HC_INDEX,),
+        (name,),
     ).fetchone()
     return row[0] if row else None
 
@@ -418,6 +422,7 @@ def test_an_upgrade_gains_both_and_keeps_existing_reads(tmp_path):
         assert _idx_sql(conn) is not None
         after = dict(conn.execute("SELECT * FROM user_reads").fetchone())
         assert after.pop("hardcover_read_id") is None
+        assert after.pop("abs_finish_id") is None
         assert after == before
     finally:
         conn.close()
@@ -445,5 +450,116 @@ def test_the_index_is_unique_per_reader_and_ignores_nulls(tmp_path):
         for _ in range(3):
             add(u1, None)  # any number of NULLs
         add(u1, 8)
+    finally:
+        conn.close()
+
+
+# -- Migrations 130-131: the Audiobookshelf finish id -------------------------
+
+_ABS_INDEX = "idx_user_reads_abs_finish"
+
+
+def _bootstrap_sql_before_130():
+    """`bootstrap_sql_before(129)`, with both additions also stripped by name:
+    the helper reads them from MIGRATIONS, so with an entry deleted it would
+    leave its column or index in the fixture (G109)."""
+    sql = bootstrap_sql_before(129)
+    sql = re.sub(r",\n\s*abs_finish_id TEXT(?=\n)", "", sql)
+    sql = re.sub(rf"CREATE UNIQUE INDEX IF NOT EXISTS {_ABS_INDEX} [^\n]*\n", "", sql)
+    assert "abs_finish_id" not in sql
+    return sql
+
+
+def _legacy_129(tmp_path, monkeypatch):
+    """A database as a version 129 install left it. The runtime bootstrap is
+    held at the same text, so only the numbered entries can add anything (G98)."""
+    sql = _bootstrap_sql_before_130()
+    conn = _legacy_124(tmp_path, up_to=129, bootstrap=sql)
+    _patch_bootstrap(monkeypatch, sql)
+    return conn
+
+
+def test_entries_130_and_131_are_pinned_by_text():
+    got = [e for e in MIGRATIONS if 130 <= e[0] <= 131]
+    assert got == [
+        (130, "Link reads to Audiobookshelf finishes",
+         "ALTER TABLE user_reads ADD COLUMN abs_finish_id TEXT"),
+        (131, "Index Audiobookshelf finishes per reader",
+         "CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_abs_finish "
+         "ON user_reads(user_id, abs_finish_id) "
+         "WHERE abs_finish_id IS NOT NULL"),
+    ]
+
+
+def test_bootstrap_sql_before_drops_the_abs_column_and_index():
+    assert "abs_finish_id" not in bootstrap_sql_before(129)
+    at_130 = bootstrap_sql_before(130)
+    assert "abs_finish_id TEXT" in at_130
+    assert _ABS_INDEX not in at_130
+    assert _ABS_INDEX in bootstrap_sql_before(131)
+
+
+def test_an_upgrade_from_129_gains_both_and_keeps_existing_reads(tmp_path, monkeypatch):
+    conn = _legacy_129(tmp_path, monkeypatch)
+    try:
+        assert "hardcover_read_id" in _cols(conn)
+        assert "abs_finish_id" not in _cols(conn)
+        assert _idx_sql(conn, _ABS_INDEX) is None
+        uid, iid = _seed_reader(conn)
+        conn.execute(
+            "INSERT INTO user_reads (user_id, item_id, started_at, ended_at, "
+            "outcome, created_at, hardcover_read_id) VALUES (?, ?, '2024-01-02', "
+            "'2024-02-03', 'finished', '2024-03-04 05:06:07', 55)",
+            (uid, iid),
+        )
+        conn.commit()
+        before = dict(conn.execute("SELECT * FROM user_reads").fetchone())
+
+        _run_migrations(conn)
+
+        assert "abs_finish_id" in _cols(conn)
+        assert "WHERE abs_finish_id IS NOT NULL" in (_idx_sql(conn, _ABS_INDEX) or "")
+        after = dict(conn.execute("SELECT * FROM user_reads").fetchone())
+        assert after.pop("abs_finish_id") is None
+        assert after == before
+    finally:
+        conn.close()
+
+
+def test_a_130_install_has_the_column_and_131_alone_adds_the_index(tmp_path, monkeypatch):
+    sql = bootstrap_sql_before(130)
+    conn = _legacy_124(tmp_path, up_to=130, bootstrap=sql)
+    try:
+        assert "abs_finish_id" in _cols(conn)
+        assert _idx_sql(conn, _ABS_INDEX) is None
+        _patch_bootstrap(monkeypatch, sql)
+        _run_migrations(conn)
+        assert "WHERE abs_finish_id IS NOT NULL" in (_idx_sql(conn, _ABS_INDEX) or "")
+    finally:
+        conn.close()
+
+
+def test_the_abs_index_is_unique_per_reader_and_ignores_nulls(tmp_path, monkeypatch):
+    conn = _legacy_129(tmp_path, monkeypatch)
+    try:
+        u1, iid = _seed_reader(conn, "one")
+        u2, _ = _seed_reader(conn, "two")
+        conn.commit()
+        _run_migrations(conn)
+
+        def add(uid, finish):
+            conn.execute(
+                "INSERT INTO user_reads (user_id, item_id, outcome, "
+                "abs_finish_id) VALUES (?, ?, 'finished', ?)",
+                (uid, iid, finish),
+            )
+
+        add(u1, "p1:1000")
+        with pytest.raises(sqlite3.IntegrityError, match="UNIQUE"):
+            add(u1, "p1:1000")
+        add(u2, "p1:1000")  # the same id for another reader is allowed
+        add(u1, "p1:2000")  # a later finish on the same progress row
+        for _ in range(3):
+            add(u1, None)  # any number of NULLs
     finally:
         conn.close()

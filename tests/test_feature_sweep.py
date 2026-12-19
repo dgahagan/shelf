@@ -32,14 +32,14 @@ _URL_ATTRS = {"href", "action", "src", "hx-get", "hx-post", "hx-put", "hx-patch"
 # Features with at least one gated URL or client name in the body of a page
 # that stays on (nav tab links excluded), with everything on and the seed
 # below. Why the rest are absent:
-# - abs_sync: its item-page links point at the ABS server (external URLs)
-#   and its Settings controls start their requests from JS; T2 and T5 pin
-#   them by data-testid instead.
 # - store, music, periodicals, shelf_fill, intake: nothing in a page body
 #   that stays on reaches their gated routes. They appear only as nav tabs,
 #   which nav.visible_tabs filters and the negative half still reads. Photo
 #   Intake's and Discogs' Settings cards are configuration only.
 SWEPT = frozenset({
+    "abs_sync",   # Account page's Check for finished books. The item page's
+                  # links go to the ABS server (external URLs), and the
+                  # Settings controls start their requests from JS.
     "api",        # account modal tokens tab (client apiTokensPanel);
                   # Settings → Users card (client adminTokensPanel)
     "hardcover",  # item page push (client hardcoverPush)

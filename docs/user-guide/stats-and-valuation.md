@@ -33,7 +33,7 @@ image you can share (see [Wrap-ups](#wrap-ups)). The page shows:
 
 **Every finished read counts, on the day it ended.** The reads are the ones in
 the history on the [item page](items.md#whats-on-the-page). Imports from
-Goodreads / StoryGraph / Hardcover bring their dates with them, so the charts
+Goodreads / StoryGraph / Hardcover / Audiobookshelf bring their dates with them, so the charts
 fill in retroactively.
 A Hardcover read that knows only the month it ended counts in that month and
 year; one that knows only the year counts in that year's totals and in no

@@ -32,6 +32,7 @@
         accountMenu: 'components.js',
         accountModal: 'components.js',
         hardcoverAccount: 'components.js',
+        absAccount: 'components.js',
         notifyAccount: 'components.js',
         journalUpdate: 'components.js',
 
