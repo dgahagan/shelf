@@ -23,7 +23,7 @@ import respx
 
 from app import household
 from app.database import get_db
-from tests.conftest import H1_MARKERS, _add_member, _create_user, signed_in
+from tests.conftest import H1_MARKERS, _add_member, _create_user, _insert_item, signed_in
 
 H2_MARKERS = tuple(m.replace("MARKH1", "MARKH2") for m in H1_MARKERS)
 
@@ -279,6 +279,12 @@ def test_an_anonymous_api_request_is_redirected(client, admin_user):
 
 def test_body_supplied_ids_from_another_household_change_nothing(two_households):
     client, h1, h2 = two_households["client"], two_households["h1"], two_households["h2"]
+    # The seeded items are books, which the digitization route leaves alone
+    # anyway; a foreign owned CD is what it would otherwise write.
+    with household.household_scope(None), get_db() as db:
+        foreign_disc = _insert_item(db, title="Foreign disc", isbn=None, media_type="cd",
+                                    owned=1, household_id=1)
+        db.commit()
     before = _h1_snapshot()
     responses = [
         client.post(f"/api/items/{h2['item']}", data={
@@ -296,6 +302,7 @@ def test_body_supplied_ids_from_another_household_change_nothing(two_households)
         client.post("/api/items/bulk-tags", json={"item_ids": [h1["item"]], "add": ["Census"], "remove": ["MARKH1TAG"]}),
         client.post(f"/api/items/{h2['item']}/copies/{h1['copy']}", data={"condition": "x"},
                     follow_redirects=False),
+        client.post("/api/digitization/bulk", json={"item_ids": [foreign_disc], "state": "done"}),
     ]
     for resp in responses:
         assert resp.status_code < 500, (resp.request.url.path, resp.status_code)
@@ -312,6 +319,24 @@ def test_body_supplied_ids_from_another_household_change_nothing(two_households)
             "SELECT COUNT(*) FROM checkouts WHERE item_id = ? AND borrower_id = ?",
             (h2["other_item"], h1["borrower"]),
         ).fetchone()[0] == 0
+
+
+def test_a_bulk_digitization_selection_counts_only_its_own_library(two_households):
+    """One owned CD per library, both ids sent by library 2's admin: only its own
+    is written, and the other is in neither number."""
+    client = two_households["client"]
+    with household.household_scope(None), get_db() as db:
+        discs = {hid: _insert_item(db, title=f"Disc {hid}", isbn=None, media_type="cd",
+                                   owned=1, household_id=hid) for hid in (1, 2)}
+        db.commit()
+    resp = client.post("/api/digitization/bulk",
+                       json={"item_ids": [discs[1], discs[2]], "state": "done"})
+    body = resp.json()
+    assert (body["updated"], body["left"]) == (1, 0), body
+    with household.household_scope(None), get_db() as db:
+        stored = {hid: db.execute("SELECT digitization FROM items WHERE id = ?",
+                                  (discs[hid],)).fetchone()[0] for hid in (1, 2)}
+    assert stored == {1: None, 2: "done"}
 
 
 @pytest.mark.parametrize("path", ["/api/store/data", "/stats", "/stats/wrapup", "/api/valuation/report"])

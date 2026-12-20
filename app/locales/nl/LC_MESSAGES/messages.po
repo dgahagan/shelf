@@ -21,17 +21,17 @@ msgstr ""
 msgid "Title"
 msgstr ""
 
-#: app/browse_columns.py:63 app/browse_filters.py:389 app/config.py:193
+#: app/browse_columns.py:63 app/browse_filters.py:396 app/config.py:193
 #: app/templates/valuation_report.html:80
 msgid "Author"
 msgstr ""
 
-#: app/browse_columns.py:64 app/browse_filters.py:372
-#: app/templates/browse.html:507 app/templates/valuation_report.html:82
+#: app/browse_columns.py:64 app/browse_filters.py:379
+#: app/templates/browse.html:527 app/templates/valuation_report.html:82
 msgid "Type"
 msgstr ""
 
-#: app/browse_columns.py:65 app/browse_filters.py:376
+#: app/browse_columns.py:65 app/browse_filters.py:383
 #: app/templates/fragments/item_copy_edit.html:41
 #: app/templates/fragments/labels_scope.html:12
 #: app/templates/fragments/manual_add_form.html:161
@@ -40,12 +40,12 @@ msgstr ""
 msgid "Location"
 msgstr ""
 
-#: app/browse_columns.py:66 app/browse_filters.py:381
+#: app/browse_columns.py:66 app/browse_filters.py:388
 #: app/templates/item_detail.html:253 app/templates/item_edit.html:155
 msgid "Status"
 msgstr ""
 
-#: app/browse_columns.py:67 app/browse_filters.py:382
+#: app/browse_columns.py:67 app/browse_filters.py:389
 msgid "Rating"
 msgstr ""
 
@@ -54,7 +54,7 @@ msgid "Value"
 msgstr ""
 
 #: app/browse_columns.py:69 app/features.py:178 app/nav.py:51
-#: app/services/audnexus.py:210 app/templates/browse.html:67
+#: app/services/audnexus.py:210 app/templates/browse.html:69
 #: app/templates/fragments/manual_add_form.html:156 app/templates/home.html:110
 #: app/templates/item_edit.html:95 app/templates/item_edit.html:248
 #: app/templates/item_edit.html:252 app/templates/series.html:2
@@ -80,8 +80,8 @@ msgstr ""
 msgid "Pages"
 msgstr ""
 
-#: app/browse_columns.py:73 app/browse_filters.py:390
-#: app/templates/account.html:32 app/templates/browse.html:83
+#: app/browse_columns.py:73 app/browse_filters.py:397
+#: app/templates/account.html:32 app/templates/browse.html:85
 #: app/templates/item_edit.html:140
 msgid "Language"
 msgstr ""
@@ -110,45 +110,51 @@ msgstr ""
 msgid "Choose distinct known media types, without combining single and multiple type filters."
 msgstr ""
 
-#: app/browse_filters.py:371 app/templates/browse.html:503
+#: app/browse_filters.py:378 app/templates/browse.html:523
 #: app/templates/fragments/periodical_scan_result.html:29
 #: app/templates/logs.html:32 app/templates/series.html:25
 msgid "Search"
 msgstr ""
 
-#: app/browse_filters.py:373
+#: app/browse_filters.py:380
 msgid "Types"
 msgstr ""
 
-#: app/browse_filters.py:374 app/templates/fragments/item_copy_edit.html:71
+#: app/browse_filters.py:381 app/templates/fragments/item_copy_edit.html:71
 msgid "Source"
 msgstr ""
 
-#: app/browse_filters.py:375
+#: app/browse_filters.py:382
 #: app/templates/fragments/romm_platform_filter.html:3
 msgid "RomM platform"
 msgstr ""
 
-#: app/browse_filters.py:380
+#: app/browse_filters.py:387
 msgid "Sort"
 msgstr ""
 
-#: app/browse_filters.py:385 app/templates/browse.html:115
+#: app/browse_filters.py:392 app/templates/browse.html:117
 msgid "Tag"
 msgstr ""
 
-#: app/browse_filters.py:392
+#: app/browse_filters.py:399
 msgid "Players"
 msgstr ""
 
-#: app/browse_filters.py:393
+#: app/browse_filters.py:400
 msgid "Play time"
 msgstr ""
 
-#: app/browse_filters.py:394 app/templates/browse.html:97
+#: app/browse_filters.py:401 app/templates/browse.html:99
 #: app/templates/fragments/disc_format_filter.html:6
 #: app/templates/item_edit.html:410
 msgid "Disc format"
+msgstr ""
+
+#: app/browse_filters.py:402 app/features.py:376
+#: app/templates/fragments/digitization_filter.html:6
+#: app/templates/fragments/digitization_root.html:12
+msgid "Digitization"
 msgstr ""
 
 #: app/config.py:16
@@ -577,7 +583,7 @@ msgid "South African Rand"
 msgstr ""
 
 #: app/features.py:167 app/templates/fragments/settings/library.html:262
-#: app/templates/item_detail.html:274
+#: app/templates/item_detail.html:277
 msgid "Lending"
 msgstr ""
 
@@ -656,7 +662,7 @@ msgstr ""
 msgid "Open Library, Bookshop.org and Amazon links on wishlisted books and missing series volumes. Bookshop.org and Amazon carry your own affiliate tags; Open Library supports the Internet Archive."
 msgstr ""
 
-#: app/features.py:263 app/nav.py:52 app/templates/item_detail.html:376
+#: app/features.py:263 app/nav.py:52 app/templates/item_detail.html:379
 #: app/templates/music.html:2 app/templates/music.html:8
 #: app/templates/music_item.html:2
 msgid "Music"
@@ -685,7 +691,7 @@ msgstr ""
 msgid "Place items on shelves and see how full each location is."
 msgstr ""
 
-#: app/features.py:293 app/services/browse_counts.py:34
+#: app/features.py:293 app/services/browse_counts.py:35
 #: app/templates/intake.html:2 app/templates/intake.html:5
 #: app/templates/intake.html:11
 msgid "Photo Intake"
@@ -727,73 +733,77 @@ msgstr ""
 msgid "Link video games to a RomM server."
 msgstr ""
 
-#: app/features.py:375
+#: app/features.py:377
+msgid "Record which discs and tapes you have copied to a server, and list what is left."
+msgstr ""
+
+#: app/features.py:383
 msgid "Collector tools"
 msgstr ""
 
-#: app/features.py:376
+#: app/features.py:384
 msgid "Copy barcode labels, shelf audits and the duplicate finder."
 msgstr ""
 
-#: app/features.py:388 app/templates/fragments/settings/release_radar.html:8
+#: app/features.py:396 app/templates/fragments/settings/release_radar.html:8
 msgid "Release radar"
 msgstr ""
 
-#: app/features.py:389
+#: app/features.py:397
 msgid "Watch series for newly announced volumes and send a daily digest."
 msgstr ""
 
-#: app/features.py:402 app/templates/account.html:106
+#: app/features.py:410 app/templates/account.html:106
 #: app/templates/fragments/settings/users.html:83
 msgid "API tokens"
 msgstr ""
 
-#: app/features.py:403
+#: app/features.py:411
 msgid "Read-only API tokens for dashboards and scripts, and the /api/v1 endpoints they read."
 msgstr ""
 
-#: app/features.py:414
+#: app/features.py:422
 msgid "Minimal"
 msgstr ""
 
-#: app/features.py:414
+#: app/features.py:422
 msgid "Scan, catalogue and browse. Nothing optional."
 msgstr ""
 
-#: app/features.py:415
+#: app/features.py:423
 msgid "Standard"
 msgstr ""
 
-#: app/features.py:415
+#: app/features.py:423
 msgid "The everyday extras for a home library."
 msgstr ""
 
-#: app/features.py:417
+#: app/features.py:425
 msgid "Everything"
 msgstr ""
 
-#: app/features.py:418
+#: app/features.py:426
 msgid "Every feature, including sharing, valuation, photo intake and the integrations."
 msgstr ""
 
-#: app/features.py:561 app/features.py:590
+#: app/features.py:569 app/features.py:598
 msgid "Turn it off anyway?"
 msgstr ""
 
-#: app/features.py:617
+#: app/features.py:625
 #, python-format
 msgid "Apply %(profile)s anyway?"
 msgstr ""
 
-#: app/features.py:623 app/templates/feature_disabled.html:7
+#: app/features.py:631 app/templates/feature_disabled.html:7
 #, python-format
 msgid "%(feature)s is turned off on this Shelf."
 msgstr ""
 
-#: app/main.py:1334 app/routers/cover_review.py:277
+#: app/main.py:1335 app/routers/cover_review.py:277
 #: app/routers/cover_review_actions.py:53
-#: app/routers/cover_review_actions.py:234 app/routers/items.py:911
-#: app/routers/items.py:1279 app/routers/items.py:1401
+#: app/routers/cover_review_actions.py:234 app/routers/digitization.py:62
+#: app/routers/items.py:911 app/routers/items.py:1279 app/routers/items.py:1401
 #: app/routers/items_covers.py:292 app/routers/items_covers.py:340
 #: app/routers/items_covers.py:374 app/routers/items_covers.py:406
 #: app/routers/items_covers.py:455 app/routers/items_rating.py:57
@@ -815,7 +825,7 @@ msgstr ""
 msgid "Tools"
 msgstr ""
 
-#: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:498
+#: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:518
 #: app/templates/fragments/up_next_list.html:64 app/templates/home.html:105
 #: app/templates/location.html:29
 msgid "Browse"
@@ -1072,7 +1082,7 @@ msgid "Invalid import mode"
 msgstr ""
 
 #: app/routers/archive.py:107 app/routers/archive.py:147
-#: app/routers/items_csv.py:122 app/routers/settings.py:608
+#: app/routers/items_csv.py:123 app/routers/settings.py:608
 msgid "No file uploaded"
 msgstr ""
 
@@ -1235,6 +1245,51 @@ msgstr ""
 #: app/routers/checkouts.py:247 app/routers/checkouts.py:257
 msgid "Checkout already checked in"
 msgstr ""
+
+#: app/routers/digitization.py:66
+msgid "Only owned DVDs, CDs, vinyl and cassettes can be marked as digitized."
+msgstr ""
+
+#: app/routers/digitization.py:76 app/routers/digitization.py:125
+msgid "Choose one of the listed states."
+msgstr ""
+
+#: app/routers/digitization.py:91
+msgid "Marked as digitized"
+msgstr ""
+
+#: app/routers/digitization.py:92
+msgid "Digitization saved"
+msgstr ""
+
+#: app/routers/digitization.py:116 app/routers/digitization.py:119
+#: app/routers/items.py:1004 app/routers/items.py:1075
+#: app/routers/items.py:1103 app/routers/tags.py:72 app/routers/tags.py:77
+msgid "Invalid item IDs"
+msgstr ""
+
+#: app/routers/digitization.py:121 app/routers/items.py:1077
+#: app/routers/tags.py:79
+msgid "No items selected"
+msgstr ""
+
+#: app/routers/digitization.py:142
+msgid "Only owned DVDs, CDs, vinyl and cassettes take this, so nothing was changed."
+msgstr ""
+
+#: app/routers/digitization.py:145
+#, python-format
+msgid "Updated %(num)s item."
+msgid_plural "Updated %(num)s items."
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/routers/digitization.py:149
+#, python-format
+msgid "%(num)s was left alone: only owned DVDs, CDs, vinyl and cassettes take this."
+msgid_plural "%(num)s were left alone: only owned DVDs, CDs, vinyl and cassettes take this."
+msgstr[0] ""
+msgstr[1] ""
 
 #: app/routers/fill_sessions.py:51
 msgid "That session no longer exists"
@@ -1461,21 +1516,12 @@ msgstr ""
 msgid "No items or updates specified"
 msgstr ""
 
-#: app/routers/items.py:1004 app/routers/items.py:1075
-#: app/routers/items.py:1103 app/routers/tags.py:72 app/routers/tags.py:77
-msgid "Invalid item IDs"
-msgstr ""
-
 #: app/routers/items.py:1009
 msgid "No valid fields to update"
 msgstr ""
 
-#: app/routers/items.py:1017
+#: app/routers/items.py:1018
 msgid "Series name cannot be empty"
-msgstr ""
-
-#: app/routers/items.py:1077 app/routers/tags.py:79
-msgid "No items selected"
 msgstr ""
 
 #: app/routers/items.py:1106
@@ -1639,20 +1685,20 @@ msgstr ""
 msgid "Cover retry failed — check server logs"
 msgstr ""
 
-#: app/routers/items_csv.py:90
+#: app/routers/items_csv.py:91
 msgid "This file could not be read as CSV, so nothing was imported. The usual cause is a quotation mark that is never closed. Export the file again and upload it."
 msgstr ""
 
-#: app/routers/items_csv.py:113
+#: app/routers/items_csv.py:114
 #, python-format
 msgid "Unknown import mode '%(mode)s' (use skip or update)"
 msgstr ""
 
-#: app/routers/items_csv.py:126
+#: app/routers/items_csv.py:127
 msgid "File too large (max 50 MB)"
 msgstr ""
 
-#: app/routers/items_csv.py:135
+#: app/routers/items_csv.py:136
 msgid "The file is not UTF-8 text. Re-export it as UTF-8 (in a spreadsheet app: Save As → CSV UTF-8) and upload it again."
 msgstr ""
 
@@ -1749,7 +1795,7 @@ msgid "No target location selected"
 msgstr ""
 
 #: app/routers/items_scan_modes.py:205 app/routers/scan_inventory.py:211
-#: app/templates/browse.html:298
+#: app/templates/browse.html:315
 #: app/templates/fragments/filter_counts_oob.html:47
 #: app/templates/fragments/item_copies.html:95
 #: app/templates/fragments/item_copies.html:100
@@ -1810,7 +1856,7 @@ msgstr ""
 msgid "Entry deleted"
 msgstr ""
 
-#: app/routers/journal.py:275 app/templates/browse.html:327
+#: app/routers/journal.py:275 app/templates/browse.html:344
 #: app/templates/fragments/filter_counts_oob.html:34
 #: app/templates/series.html:49
 msgid "All"
@@ -2552,7 +2598,7 @@ msgstr ""
 msgid "Valuation failed — check server logs"
 msgstr ""
 
-#: app/services/archive_plan.py:86 app/services/item_write.py:356
+#: app/services/archive_plan.py:84 app/services/item_write.py:386
 #, python-format
 msgid "Invalid visibility: %(value)r"
 msgstr ""
@@ -3310,76 +3356,92 @@ msgid_plural "%(num)d requests declined"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/services/browse_counts.py:17
+#: app/services/browse_counts.py:18
 msgid "Manual"
 msgstr ""
 
-#: app/services/browse_counts.py:33
+#: app/services/browse_counts.py:34
 msgid "Audible import"
 msgstr ""
 
-#: app/services/browse_counts.py:35
+#: app/services/browse_counts.py:36
 msgid "Store Queue"
 msgstr ""
 
-#: app/services/browse_counts.py:36
+#: app/services/browse_counts.py:37
 msgid "CSV Import"
 msgstr ""
 
-#: app/services/browse_counts.py:43
+#: app/services/browse_counts.py:44
 msgid "Solo"
 msgstr ""
 
-#: app/services/browse_counts.py:44
+#: app/services/browse_counts.py:45
 msgid "2 players"
 msgstr ""
 
-#: app/services/browse_counts.py:45
+#: app/services/browse_counts.py:46
 msgid "3 players"
 msgstr ""
 
-#: app/services/browse_counts.py:46
+#: app/services/browse_counts.py:47
 msgid "4 players"
 msgstr ""
 
-#: app/services/browse_counts.py:47
+#: app/services/browse_counts.py:48
 msgid "5 players"
 msgstr ""
 
-#: app/services/browse_counts.py:48
+#: app/services/browse_counts.py:49
 msgid "6 players"
 msgstr ""
 
-#: app/services/browse_counts.py:49
+#: app/services/browse_counts.py:50
 msgid "7 players"
 msgstr ""
 
-#: app/services/browse_counts.py:50
+#: app/services/browse_counts.py:51
 msgid "8 players"
 msgstr ""
 
-#: app/services/browse_counts.py:51
+#: app/services/browse_counts.py:52
 msgid "9 players"
 msgstr ""
 
-#: app/services/browse_counts.py:52
+#: app/services/browse_counts.py:53
 msgid "10 or more players"
 msgstr ""
 
-#: app/services/browse_counts.py:58
+#: app/services/browse_counts.py:59
 msgid "Up to 30 min"
 msgstr ""
 
-#: app/services/browse_counts.py:59
+#: app/services/browse_counts.py:60
 msgid "31–60 min"
 msgstr ""
 
-#: app/services/browse_counts.py:60
+#: app/services/browse_counts.py:61
 msgid "61–120 min"
 msgstr ""
 
-#: app/services/browse_counts.py:61
+#: app/services/browse_counts.py:62
 msgid "Over 2 hours"
+msgstr ""
+
+#: app/services/digitization.py:26
+msgid "Digitized"
+msgstr ""
+
+#: app/services/digitization.py:27
+msgid "Digitized and checked"
+msgstr ""
+
+#: app/services/digitization.py:28
+msgid "Skipped"
+msgstr ""
+
+#: app/services/digitization.py:33
+msgid "Not digitized"
 msgstr ""
 
 #: app/services/discogs_selection.py:25 app/services/discogs_selection.py:27
@@ -3390,45 +3452,45 @@ msgstr ""
 msgid "Discogs selection requires an existing music release"
 msgstr ""
 
-#: app/services/item_write.py:282
+#: app/services/item_write.py:295
 #, python-format
 msgid "Invalid ISBN: %(value)s"
 msgstr ""
 
-#: app/services/item_write.py:299
+#: app/services/item_write.py:312
 #, python-format
 msgid "Unknown media type: %(value)r"
 msgstr ""
 
-#: app/services/item_write.py:321
+#: app/services/item_write.py:334
 #, python-format
 msgid "Unknown game platform: %(value)r"
 msgstr ""
 
-#: app/services/item_write.py:378
+#: app/services/item_write.py:408
 msgid "Owned must be 0 or 1"
 msgstr ""
 
-#: app/services/item_write.py:396
+#: app/services/item_write.py:426
 msgid "Wishlisted must be true or false"
 msgstr ""
 
-#: app/services/item_write.py:530 app/services/item_write.py:535
-#: app/services/item_write.py:544
+#: app/services/item_write.py:560 app/services/item_write.py:565
+#: app/services/item_write.py:574
 msgid "An owned item cannot be on the wishlist"
 msgstr ""
 
-#: app/services/item_write.py:834
+#: app/services/item_write.py:864
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this %(field)s. Restore it from Trash, or delete it permanently, before adding this item."
 msgstr ""
 
-#: app/services/item_write.py:1008
+#: app/services/item_write.py:1038
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this ISBN. Restore it from Trash, or delete it permanently, before using this ISBN here."
 msgstr ""
 
-#: app/services/item_write.py:1025
+#: app/services/item_write.py:1055
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this UPC. Restore it from Trash, or delete it permanently, before using this UPC here."
 msgstr ""
@@ -4104,6 +4166,7 @@ msgstr ""
 
 #: app/templates/account.html:62 app/templates/account.html:200
 #: app/templates/account.html:265 app/templates/account.html:325
+#: app/templates/fragments/digitization_control.html:65
 #: app/templates/fragments/item_copy_edit.html:109
 #: app/templates/fragments/journal_timeline.html:109
 #: app/templates/fragments/journal_timeline.html:144
@@ -4551,19 +4614,19 @@ msgstr ""
 msgid "Due"
 msgstr ""
 
-#: app/templates/borrow_requests.html:45 app/templates/item_detail.html:305
+#: app/templates/borrow_requests.html:45 app/templates/item_detail.html:308
 msgid "2 weeks"
 msgstr ""
 
-#: app/templates/borrow_requests.html:46 app/templates/item_detail.html:306
+#: app/templates/borrow_requests.html:46 app/templates/item_detail.html:309
 msgid "1 week"
 msgstr ""
 
-#: app/templates/borrow_requests.html:47 app/templates/item_detail.html:307
+#: app/templates/borrow_requests.html:47 app/templates/item_detail.html:310
 msgid "1 month"
 msgstr ""
 
-#: app/templates/borrow_requests.html:48 app/templates/item_detail.html:308
+#: app/templates/borrow_requests.html:48 app/templates/item_detail.html:311
 msgid "No due date"
 msgstr ""
 
@@ -4670,171 +4733,176 @@ msgstr ""
 msgid "Add"
 msgstr ""
 
-#: app/templates/browse.html:31
+#: app/templates/browse.html:33
 msgid "Move to location..."
 msgstr ""
 
-#: app/templates/browse.html:37 app/templates/browse.html:45
-#: app/templates/browse.html:55 app/templates/browse.html:62
-#: app/templates/browse.html:77 app/templates/browse.html:92
-#: app/templates/browse.html:106 app/templates/browse.html:139
+#: app/templates/browse.html:39 app/templates/browse.html:47
+#: app/templates/browse.html:57 app/templates/browse.html:64
+#: app/templates/browse.html:79 app/templates/browse.html:94
+#: app/templates/browse.html:108 app/templates/browse.html:141
+#: app/templates/browse.html:155
 msgid "Apply"
 msgstr ""
 
-#: app/templates/browse.html:39
+#: app/templates/browse.html:41
 msgid "Change type..."
 msgstr ""
 
-#: app/templates/browse.html:48
+#: app/templates/browse.html:50
 msgid "Set status..."
 msgstr ""
 
-#: app/templates/browse.html:52
+#: app/templates/browse.html:54
 msgid "Clear Status"
 msgstr ""
 
-#: app/templates/browse.html:57
+#: app/templates/browse.html:59
 msgid "Wishlist..."
 msgstr ""
 
-#: app/templates/browse.html:58
+#: app/templates/browse.html:60
 msgid "Add to wishlist"
 msgstr ""
 
-#: app/templates/browse.html:59
+#: app/templates/browse.html:61
 msgid "Remove from wishlist"
 msgstr ""
 
-#: app/templates/browse.html:69
+#: app/templates/browse.html:71
 msgid "Type or pick a series..."
 msgstr ""
 
-#: app/templates/browse.html:79 app/templates/browse.html:94
-#: app/templates/browse.html:108 app/templates/fragments/reading_goal.html:65
+#: app/templates/browse.html:81 app/templates/browse.html:96
+#: app/templates/browse.html:110 app/templates/fragments/reading_goal.html:65
 #: app/templates/fragments/trash_list.html:70 app/templates/logs.html:63
 #: app/templates/music.html:36 app/templates/series.html:26
 msgid "Clear"
 msgstr ""
 
-#: app/templates/browse.html:86 app/templates/browse.html:100
-#: app/templates/browse.html:134
+#: app/templates/browse.html:88 app/templates/browse.html:102
+#: app/templates/browse.html:136 app/templates/browse.html:149
 msgid "Choose…"
 msgstr ""
 
-#: app/templates/browse.html:117
+#: app/templates/browse.html:119
 msgid "Type or pick a tag..."
 msgstr ""
 
-#: app/templates/browse.html:126
+#: app/templates/browse.html:128
 msgid "Add tag"
 msgstr ""
 
-#: app/templates/browse.html:128 app/templates/fragments/item_tags.html:11
+#: app/templates/browse.html:130 app/templates/fragments/item_tags.html:11
 msgid "Remove tag"
 msgstr ""
 
-#: app/templates/browse.html:131
+#: app/templates/browse.html:133
 msgid "Visibility"
 msgstr ""
 
-#: app/templates/browse.html:135 app/templates/item_edit.html:354
+#: app/templates/browse.html:137 app/templates/item_edit.html:354
 msgid "Everyone in this library"
 msgstr ""
 
-#: app/templates/browse.html:136 app/templates/item_edit.html:355
+#: app/templates/browse.html:138 app/templates/item_edit.html:355
 msgid "Owners and members only"
 msgstr ""
 
-#: app/templates/browse.html:142
+#: app/templates/browse.html:146
+msgid "Digitization (every disc)"
+msgstr ""
+
+#: app/templates/browse.html:159
 msgid "Delete Selected"
 msgstr ""
 
-#: app/templates/browse.html:156 app/templates/fragments/settings/data.html:309
+#: app/templates/browse.html:173 app/templates/fragments/settings/data.html:309
 #: app/templates/fragments/settings/library.html:12
 msgid "Collection"
 msgstr ""
 
-#: app/templates/browse.html:160
+#: app/templates/browse.html:177
 msgid "Grid view"
 msgstr ""
 
-#: app/templates/browse.html:164
+#: app/templates/browse.html:181
 msgid "List view"
 msgstr ""
 
-#: app/templates/browse.html:181
+#: app/templates/browse.html:198
 msgid "Tap items to select them for bulk actions such as moving, type/status/series changes, tagging, or deleting."
 msgstr ""
 
-#: app/templates/browse.html:191 app/templates/browse.html:519
+#: app/templates/browse.html:208 app/templates/browse.html:539
 #: app/templates/fragments/saved_searches.html:40
 msgid "Saved searches"
 msgstr ""
 
-#: app/templates/browse.html:201
+#: app/templates/browse.html:218
 msgid "Select All"
 msgstr ""
 
-#: app/templates/browse.html:202
+#: app/templates/browse.html:219
 msgid "Deselect All"
 msgstr ""
 
-#: app/templates/browse.html:212
+#: app/templates/browse.html:229
 msgid "Columns"
 msgstr ""
 
-#: app/templates/browse.html:231
+#: app/templates/browse.html:248
 msgid "Reset to defaults"
 msgstr ""
 
-#: app/templates/browse.html:244
+#: app/templates/browse.html:261
 msgid "Filters"
 msgstr ""
 
-#: app/templates/browse.html:248 app/templates/browse.html:256
+#: app/templates/browse.html:265 app/templates/browse.html:273
 msgid "Search..."
 msgstr ""
 
-#: app/templates/browse.html:269 app/templates/browse.html:509
+#: app/templates/browse.html:286 app/templates/browse.html:529
 #: app/templates/fragments/filter_counts_oob.html:17
 msgid "All Types"
 msgstr ""
 
-#: app/templates/browse.html:284 app/templates/browse.html:513
+#: app/templates/browse.html:301 app/templates/browse.html:533
 #: app/templates/fragments/multiple_type_filter.html:2
 msgid "Select multiple types"
 msgstr ""
 
-#: app/templates/browse.html:286
+#: app/templates/browse.html:303
 msgid "No selection means all types. Multiple types replace the single Type filter."
 msgstr ""
 
-#: app/templates/browse.html:296
+#: app/templates/browse.html:313
 #: app/templates/fragments/filter_counts_oob.html:45
 msgid "All Locations"
 msgstr ""
 
-#: app/templates/browse.html:305
+#: app/templates/browse.html:322
 #: app/templates/fragments/filter_counts_oob.html:54
 msgid "Location no longer exists"
 msgstr ""
 
-#: app/templates/browse.html:314
+#: app/templates/browse.html:331
 msgid "Including sublocations"
 msgstr ""
 
-#: app/templates/browse.html:318
+#: app/templates/browse.html:335
 msgid "Include sublocations"
 msgstr ""
 
-#: app/templates/browse.html:328
+#: app/templates/browse.html:345
 #: app/templates/fragments/filter_counts_oob.html:35
 #: app/templates/fragments/series_card.html:239 app/templates/home.html:53
 #: app/templates/stats.html:16
 msgid "Owned"
 msgstr ""
 
-#: app/templates/browse.html:329
+#: app/templates/browse.html:346
 #: app/templates/fragments/also_available_as.html:24
 #: app/templates/fragments/filter_counts_oob.html:36
 #: app/templates/fragments/item_card.html:7
@@ -4846,106 +4914,106 @@ msgstr ""
 msgid "Wishlist"
 msgstr ""
 
-#: app/templates/browse.html:330
+#: app/templates/browse.html:347
 #: app/templates/fragments/filter_counts_oob.html:37
 msgid "Not owned or wishlisted"
 msgstr ""
 
-#: app/templates/browse.html:339
+#: app/templates/browse.html:356
 msgid "All Items"
 msgstr ""
 
-#: app/templates/browse.html:340
+#: app/templates/browse.html:357
 msgid "Lent Out"
 msgstr ""
 
-#: app/templates/browse.html:351
-#: app/templates/fragments/filter_counts_oob.html:91
+#: app/templates/browse.html:368
+#: app/templates/fragments/filter_counts_oob.html:95
 msgid "All Statuses"
 msgstr ""
 
-#: app/templates/browse.html:366
+#: app/templates/browse.html:383
 msgid "All Ratings"
 msgstr ""
 
-#: app/templates/browse.html:367
+#: app/templates/browse.html:384
 msgid "5★"
 msgstr ""
 
-#: app/templates/browse.html:368
+#: app/templates/browse.html:385
 msgid "4★ or more"
 msgstr ""
 
-#: app/templates/browse.html:369
+#: app/templates/browse.html:386
 msgid "3★ or more"
 msgstr ""
 
-#: app/templates/browse.html:370
+#: app/templates/browse.html:387
 msgid "2★ or more"
 msgstr ""
 
-#: app/templates/browse.html:371
+#: app/templates/browse.html:388
 msgid "1★ or more"
 msgstr ""
 
-#: app/templates/browse.html:372
+#: app/templates/browse.html:389
 msgid "Unrated"
 msgstr ""
 
-#: app/templates/browse.html:381
+#: app/templates/browse.html:398
 msgid "All Tags"
 msgstr ""
 
-#: app/templates/browse.html:397
+#: app/templates/browse.html:414
 msgid "All Languages"
 msgstr ""
 
-#: app/templates/browse.html:418
+#: app/templates/browse.html:438
 #: app/templates/fragments/filter_counts_oob.html:64
 msgid "All Sources"
 msgstr ""
 
-#: app/templates/browse.html:433
+#: app/templates/browse.html:453
 msgid "Most Recent"
 msgstr ""
 
-#: app/templates/browse.html:434
+#: app/templates/browse.html:454
 msgid "Oldest First"
 msgstr ""
 
-#: app/templates/browse.html:435
+#: app/templates/browse.html:455
 msgid "Title A–Z"
 msgstr ""
 
-#: app/templates/browse.html:436
+#: app/templates/browse.html:456
 msgid "Title Z–A"
 msgstr ""
 
-#: app/templates/browse.html:439
+#: app/templates/browse.html:459
 msgid "Year (Newest)"
 msgstr ""
 
-#: app/templates/browse.html:440
+#: app/templates/browse.html:460
 msgid "Year (Oldest)"
 msgstr ""
 
-#: app/templates/browse.html:441
+#: app/templates/browse.html:461
 msgid "Your Rating"
 msgstr ""
 
-#: app/templates/browse.html:456
+#: app/templates/browse.html:476
 msgid "Search all my libraries"
 msgstr ""
 
-#: app/templates/browse.html:468
+#: app/templates/browse.html:488
 msgid "Clear all"
 msgstr ""
 
-#: app/templates/browse.html:516
+#: app/templates/browse.html:536
 msgid "Apply filters"
 msgstr ""
 
-#: app/templates/browse.html:532
+#: app/templates/browse.html:552
 #, python-format
 msgid "Showing the first %(shown)s of %(total)s items. Use the filters above to narrow the list; loading more items needs JavaScript."
 msgstr ""
@@ -5290,8 +5358,9 @@ msgstr ""
 msgid "minutes"
 msgstr ""
 
-#: app/templates/home.html:196 app/templates/item_detail.html:319
-#: app/templates/item_detail.html:320
+#: app/templates/fragments/digitization_control.html:59
+#: app/templates/home.html:196 app/templates/item_detail.html:322
+#: app/templates/item_detail.html:323
 msgid "Note (optional)"
 msgstr ""
 
@@ -5752,79 +5821,79 @@ msgid "Added to your Hardcover library"
 msgstr ""
 
 #: app/templates/fragments/also_available_as.html:42
-#: app/templates/item_detail.html:277
+#: app/templates/item_detail.html:280
 msgid "Lent to"
 msgstr ""
 
-#: app/templates/item_detail.html:278
+#: app/templates/item_detail.html:281
 #, python-format
 msgid "on %(date)s"
 msgstr ""
 
-#: app/templates/item_detail.html:280
+#: app/templates/item_detail.html:283
 msgid "Due:"
 msgstr ""
 
-#: app/templates/item_detail.html:286
+#: app/templates/item_detail.html:289
 msgid "Check In"
 msgstr ""
 
-#: app/templates/item_detail.html:294
+#: app/templates/item_detail.html:297
 msgid "Lend this item"
 msgstr ""
 
 #: app/templates/fragments/settings/library.html:202
-#: app/templates/item_detail.html:301 app/templates/scan.html:169
+#: app/templates/item_detail.html:304 app/templates/scan.html:169
 msgid "Shelf account"
 msgstr ""
 
-#: app/templates/item_detail.html:310
+#: app/templates/item_detail.html:313
 msgid "Check Out"
 msgstr ""
 
-#: app/templates/item_detail.html:313
+#: app/templates/item_detail.html:316
 #, python-format
 msgid "Add borrowers in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2\">Settings</a> first."
 msgstr ""
 
-#: app/templates/item_detail.html:322
+#: app/templates/item_detail.html:325
 msgid "Request to borrow"
 msgstr ""
 
-#: app/templates/item_detail.html:330
+#: app/templates/item_detail.html:333
 #, python-format
 msgid "You asked to borrow this on %(date)s."
 msgstr ""
 
-#: app/templates/item_detail.html:331
+#: app/templates/item_detail.html:334
 msgid "See your requests"
 msgstr ""
 
-#: app/templates/item_detail.html:338
+#: app/templates/item_detail.html:341
 #, python-format
 msgid "%(num)s pending request"
 msgid_plural "%(num)s pending requests"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/templates/item_detail.html:342
+#: app/templates/item_detail.html:345
 msgid "Your request was sent."
 msgstr ""
 
-#: app/templates/item_detail.html:344
+#: app/templates/item_detail.html:347
 msgid "This item is not available to borrow right now."
 msgstr ""
 
-#: app/templates/item_detail.html:349
+#: app/templates/item_detail.html:352
 msgid "Checkout history"
 msgstr ""
 
-#: app/templates/item_detail.html:356
+#: app/templates/item_detail.html:359
 #, python-format
 msgid "returned %(date)s"
 msgstr ""
 
-#: app/templates/item_detail.html:358
+#: app/templates/item_detail.html:361
 msgid "out"
 msgstr ""
 
@@ -5834,11 +5903,11 @@ msgstr ""
 #: app/templates/fragments/journal_timeline.html:105
 #: app/templates/fragments/settings/library.html:138
 #: app/templates/fragments/settings/tags.html:29
-#: app/templates/item_detail.html:372
+#: app/templates/item_detail.html:375
 msgid "Edit"
 msgstr ""
 
-#: app/templates/item_detail.html:380
+#: app/templates/item_detail.html:383
 msgid "Add another like this"
 msgstr ""
 
@@ -5850,26 +5919,26 @@ msgstr ""
 #: app/templates/fragments/settings/libraries.html:21
 #: app/templates/fragments/settings/tags.html:24
 #: app/templates/fragments/settings/users.html:38
-#: app/templates/item_detail.html:386
+#: app/templates/item_detail.html:389
 msgid "Delete"
 msgstr ""
 
-#: app/templates/item_detail.html:392
+#: app/templates/item_detail.html:395
 #, python-format
 msgid "Added %(date)s"
 msgstr ""
 
-#: app/templates/item_detail.html:392
+#: app/templates/item_detail.html:395
 #, python-format
 msgid "Updated %(date)s"
 msgstr ""
 
-#: app/templates/item_detail.html:392
+#: app/templates/item_detail.html:395
 #, python-format
 msgid "via %(source)s"
 msgstr ""
 
-#: app/templates/item_detail.html:397
+#: app/templates/item_detail.html:400
 msgid "Integration IDs"
 msgstr ""
 
@@ -7914,6 +7983,34 @@ msgstr ""
 msgid "Enable JavaScript to change cover size."
 msgstr ""
 
+#: app/templates/fragments/digitization_control.html:37
+msgid "Mark as digitized"
+msgstr ""
+
+#: app/templates/fragments/digitization_control.html:38
+msgid "This means every disc in this item."
+msgstr ""
+
+#: app/templates/fragments/digitization_control.html:43
+msgid "Change"
+msgstr ""
+
+#: app/templates/fragments/digitization_control.html:43
+msgid "More choices"
+msgstr ""
+
+#: app/templates/fragments/digitization_control.html:51
+msgid "State"
+msgstr ""
+
+#: app/templates/fragments/digitization_control.html:63
+msgid "The note is too long (500 characters at most). Nothing was saved."
+msgstr ""
+
+#: app/templates/fragments/digitization_filter.html:10
+msgid "Any digitization"
+msgstr ""
+
 #: app/templates/fragments/disc_format_filter.html:10
 msgid "Any disc format"
 msgstr ""
@@ -9858,7 +9955,7 @@ msgid "Export CSV"
 msgstr ""
 
 #: app/templates/fragments/settings/data.html:156
-msgid "Import items from a CSV file (columns: title, authors, isbn, media_type, publisher, publish_year, page_count, series_name, series_position, language, manual_value, platform, disc_format)"
+msgid "Import items from a CSV file (columns: title, authors, isbn, media_type, publisher, publish_year, page_count, series_name, series_position, language, manual_value, platform, disc_format, digitization, digitization_note)"
 msgstr ""
 
 #: app/templates/fragments/settings/data.html:157
@@ -9960,6 +10057,14 @@ msgstr ""
 
 #: app/templates/fragments/settings/data.html:252
 msgid "(not a disc format Shelf knows)"
+msgstr ""
+
+#: app/templates/fragments/settings/data.html:252
+msgid "(not a digitization state Shelf knows)"
+msgstr ""
+
+#: app/templates/fragments/settings/data.html:252
+msgid "(longer than 500 characters)"
 msgstr ""
 
 #: app/templates/fragments/settings/data.html:268

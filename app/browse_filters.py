@@ -29,7 +29,7 @@ from app import i18n
 from app.i18n import N_
 from app.config import MEDIA_TYPES
 from app.row_ids import fits_sqlite_int
-from app.services import disc_format, lists, national
+from app.services import digitization, disc_format, lists, national
 from app.services.locations import SUBTREE_SQL
 from urllib.parse import quote
 
@@ -291,6 +291,13 @@ def _disc_format(value):
     return disc_format.condition(value) or _NEVER
 
 
+def _digitization(value):
+    """Owned discs and tapes in one digitization state, or still to do. A value
+    that names no state matches nothing. It reads the item's own columns, so
+    it applies with the feature off, as a saved link still should."""
+    return digitization.condition(value) or _NEVER
+
+
 def _rating(value):
     """Your rating: `1`-`5` means "at least N stars" (half-stars are stored
     doubled, so N stars is `2 * N`), `none` means unrated. `i.rating` is the
@@ -392,6 +399,7 @@ FILTERS: tuple[BrowseFilter, ...] = (
     BrowseFilter("players", prefix=N_("Players"), condition=_players),
     BrowseFilter("play_time", prefix=N_("Play time"), condition=_play_time),
     BrowseFilter("disc_format", prefix=N_("Disc format"), condition=_disc_format),
+    BrowseFilter("digitization", prefix=N_("Digitization"), condition=_digitization),
     # `view` is the odd one: client-owned state (localStorage) that is sent to
     # the server so it can pick the grid or list template. It is not a filter
     # the user clears, chips, or reads out of the URL — hence all three opt-outs.

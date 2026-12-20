@@ -213,3 +213,26 @@ def test_an_unknown_disc_format_keeps_its_control(admin_client, one_book, path):
     assert ' id="disc-format-control"' in r.text
     ((value, text, _),) = _selected(r.text, "disc_format")
     assert (value, text) == ("laserdisc", "laserdisc (0)")
+
+
+@pytest.mark.parametrize("path", ["/browse", "/api/search"])
+def test_an_unknown_digitization_keeps_its_control(admin_client, one_book, path):
+    r = admin_client.get(path, params={"digitization": "laserdisc"})
+    assert r.status_code == 200
+    assert ' id="digitization-filter-control"' in r.text
+    ((value, text, _),) = _selected(r.text, "digitization")
+    assert (value, text) == ("laserdisc", "laserdisc (0)")
+
+
+@pytest.mark.parametrize("path", ["/browse", "/api/search"])
+def test_digitization_off_hides_the_select_unless_the_filter_is_in_use(admin_client, db, path):
+    _insert_item(db, "Marked CD", isbn="9780000300018", media_type="cd", digitization="done")
+    _insert_item(db, "Unmarked CD", isbn="9780000300025", media_type="cd")
+    db.commit()
+    off("digitization")
+    r = admin_client.get(path)
+    assert ' id="digitization-filter-control"' in r.text
+    assert 'name="digitization"' not in r.text
+    r = admin_client.get(path, params={"digitization": "done"})
+    assert [t for _, t, _ in _selected(r.text, "digitization")] == ["Digitized (1)"]
+    assert len(re.findall(r'<a\b[^>]*\bdata-item-id="', r.text)) == 1

@@ -67,6 +67,7 @@ from app.config import (
     status_labels,
 )
 from app.currency import CURRENCIES, format_money, get_currency
+from app.services import digitization as digitization_values
 from app.services import disc_format, series_number
 from app.features import feature_enabled
 from app.nav import nav_row
@@ -82,7 +83,7 @@ from app.services import borrow_notify
 from app.services import rating
 from app.services.browse_counts import source_label
 from app.database import init_db, get_db
-from app.routers import pages, items, items_common, item_copies, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_reads, journal, reading_goals, up_next, saved_searches, items_board_games, items_music_scan, scan_copy, locations, location_order, location_page, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, fill_sessions, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing, account, account_abs, gifts
+from app.routers import pages, items, items_common, item_copies, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_reads, journal, reading_goals, up_next, saved_searches, items_board_games, items_music_scan, scan_copy, locations, location_order, location_page, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, fill_sessions, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing, account, account_abs, gifts, digitization
 from app.routers import auth_routes
 # Aliased: `api_tokens` inside the middlewares is the service module.
 from app.routers import api_tokens as api_token_routes
@@ -1389,6 +1390,10 @@ templates.env.globals["book_lang_options"] = book_lang_options
 templates.env.globals["book_lang_name"] = book_lang_name
 templates.env.globals["disc_format_options"] = disc_format.options
 templates.env.globals["format_disc_set"] = disc_format.label
+templates.env.globals["digitization_takes"] = digitization_values.takes
+# These two give untranslated words, so a template wraps them in _().
+templates.env.globals["digitization_options"] = digitization_values.options
+templates.env.globals["digitization_words"] = digitization_values.label
 templates.env.globals["audible_regions"] = audnexus.REGIONS
 # The creator field's label per media type — declared once in app/config.py.
 # A global rather than route context, so neither host route grows a key for it.
@@ -1666,6 +1671,7 @@ app.include_router(items_csv.router)
 app.include_router(items_catalog.router)
 app.include_router(items_rating.router)
 app.include_router(items_reads.router)
+app.include_router(digitization.router)
 app.include_router(journal.router)
 app.include_router(reading_goals.router)
 app.include_router(up_next.router)

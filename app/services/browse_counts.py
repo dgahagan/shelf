@@ -7,7 +7,8 @@ filters themselves are declared in `app/browse_filters.py`.
 
 from app import browse_filters, i18n
 from app.i18n import N_
-from app.services import disc_format, lists
+from app.features import feature_enabled
+from app.services import digitization, disc_format, lists
 from app.services.locations import SUBTREE_SQL, UNDER_CTE
 
 # Display names for `items.source` in the Browse Source filter. The dropdown is
@@ -184,6 +185,8 @@ def filter_counts(db, values: dict, total: int) -> dict:
         "AND disc_format IS NOT NULL)"
     ).fetchone()
     disc_format_counts = _disc_format_counts(db, _count_where("disc_format"))
+    has_digitization, digitization_counts = _digitization_state(
+        db, values, _count_where("digitization"))
     player_counts = _player_counts(db, _count_where("players"))
     play_time_counts = _play_time_counts(db, _count_where("play_time"))
     active_players, players_missing = _players_state(values["players"], player_counts)
@@ -230,6 +233,9 @@ def filter_counts(db, values: dict, total: int) -> dict:
         "has_disc_format_filter": bool(has_disc_format),
         "disc_format_counts": disc_format_counts,
         "active_disc_format": values["disc_format"],
+        "has_digitization_filter": has_digitization,
+        "digitization_counts": digitization_counts,
+        "active_digitization": values["digitization"],
     }
 
 
@@ -378,3 +384,33 @@ def _disc_format_counts(db, where_params) -> dict[str, int]:
         f"SELECT {', '.join(cases)} FROM items_live i {where}", case_params + params
     ).fetchone()
     return {value: row[value] for value in (*disc_format.KEYS, disc_format.NONE)}
+
+
+def _digitization_state(db, values, where_params) -> tuple[bool, dict[str, int]]:
+    """(whether the Digitization select renders, {filter value: items it finds}).
+
+    Neither query runs unless the filter is in use or the feature is on. The
+    select shows for a filter in use, or, with the feature on, when the whole
+    library owns a disc or tape. One query, one SUM per value, each built from
+    `digitization.condition`, so a count and its filter cannot disagree.
+    """
+    in_use = bool(values["digitization"])
+    if not (in_use or feature_enabled("digitization")):
+        return False, {}
+    where, params = where_params
+    cases = []
+    case_params: list = []
+    keys = [value for value, _word in digitization.options()]
+    for value in keys:
+        sql, sql_params = digitization.condition(value)
+        cases.append(f"COALESCE(SUM(CASE WHEN {sql} THEN 1 ELSE 0 END), 0) AS {value}")
+        case_params.extend(sql_params)
+    row = db.execute(
+        f"SELECT {', '.join(cases)} FROM items_live i {where}", case_params + params
+    ).fetchone()
+    counts = {value: row[value] for value in keys}
+    any_disc = " OR ".join(sql for sql, _ in map(digitization.condition, keys))
+    shows = in_use or bool(db.execute(
+        f"SELECT EXISTS(SELECT 1 FROM items_live i WHERE {any_disc})", case_params
+    ).fetchone()[0])
+    return shows, counts

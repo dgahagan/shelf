@@ -24,3 +24,20 @@ RowId = Annotated[int, Path(ge=SQLITE_INT_MIN, le=SQLITE_INT_MAX)]
 def fits_sqlite_int(n: int) -> bool:
     """Whether `n` fits SQLite's signed 64-bit INTEGER."""
     return SQLITE_INT_MIN <= n <= SQLITE_INT_MAX
+
+
+def id_list(raw, limit: int) -> list[int] | None:
+    """`raw` as a list of row ids, or None when it is not one.
+
+    A body-supplied list gets the strictness a path id gets from `RowId`: at
+    most `limit` long, every member an `int` (a JSON `true` is not item 1,
+    G182) above zero and inside SQLite's range. An empty list is a list; the
+    caller decides what it means.
+    """
+    if not isinstance(raw, list) or len(raw) > limit:
+        return None
+    for i in raw:
+        if not (isinstance(i, int) and not isinstance(i, bool)
+                and 0 < i and fits_sqlite_int(i)):
+            return None
+    return raw

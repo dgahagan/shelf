@@ -259,6 +259,26 @@ def test_disc_format_shows_its_label_for_a_film_only(admin_client, db):
     assert 'data-field="disc_format">4K UHD + Blu-ray' in html
 
 
+def test_digitization_shows_as_one_value_and_both_endings_are_visible(admin_client, db):
+    from tests.test_features_gate import off
+    lead = "x" * 300
+    a = _insert_item(db, title="Twin Film", isbn=None, media_type="dvd",
+                     digitization="done", digitization_note=f"{lead} ending-one")
+    b = _insert_item(db, title="Twin Film", isbn=None, media_type="dvd", owned=0,
+                     digitization_note=f"{lead} ending-two")
+    # A book holding a dormant value shows no such row.
+    dormant = _book(db, "Twin Book")
+    _book(db, "Twin Book")
+    db.execute("UPDATE items SET digitization = 'done' WHERE id = ?", (dormant,))
+    db.commit()
+    off("digitization")
+    html = admin_client.get("/duplicates").text
+    assert html.count('data-field="digitization"') == 2
+    assert "ending-one" in html and "ending-two" in html
+    assert "Digitized — " in html and "Not digitized — " in html
+    assert a != b
+
+
 def test_route_order_reaches_each_duplicates_handler(client):
     """G119: nothing included earlier shadows these paths."""
     assert _first_endpoint("GET", "/duplicates") == "app.routers.duplicates.duplicates_page"

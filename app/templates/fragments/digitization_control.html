@@ -1,0 +1,68 @@
+{#- The contents of `#digitization-control` (`digitization_root.html`): the item
+    page includes them there, and the route answers them, never the root.
+    Expects `item` and `user`. The route also passes `saved` after a write, or
+    `typed` (the refused state and note) when the note was too long.
+
+    Focus (G188): the button and Save keep one id each, and
+    data-busy-keep-enabled stops the busy listener from disabling them first.
+    Both write the same value again when repeated. After a saved answer the
+    button is gone or the form is closed, so the summary takes the focus; after
+    a refused note htmx gives it back to Save. A page load sets none.
+
+    Both requests disable the two fields until the reply, which replaces them:
+    anything typed meanwhile would be lost, and a Save of it dropped.
+
+    The note has no `maxlength`. A browser cuts a long paste without a word and
+    counts an emoji as two; the server counts characters and gives the typed
+    text back. `novalidate` stays so that no later attribute can make htmx drop
+    a submit in silence (G270). -#}
+{%- set recorded = item.digitization or item.digitization_note -%}
+{%- if recorded %}
+<p class="text-sm text-shelf-text" data-testid="digitization-state">{{ _(digitization_words(item.digitization)) }}</p>
+{%- if item.digitization_note %}
+<p class="mt-1 text-sm text-shelf-muted whitespace-pre-line wrap-anywhere" data-testid="digitization-note">{{ item.digitization_note }}</p>
+{%- endif %}
+{%- endif %}
+{%- if user and user.role in ('admin', 'editor') %}
+{%- set ctl = "bg-shelf-bg border border-shelf-border rounded-lg px-2 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden" %}
+{%- set btn = "inline-flex items-center justify-center min-h-11 sm:min-h-0 px-3 py-1.5 rounded-lg text-xs transition-colors bg-shelf-hover text-shelf-text hover:bg-shelf-border" %}
+{%- if not item.digitization %}
+{#- Hidden while the form is open: its answer would discard a note typed there. #}
+<div class="flex group-has-[details[open]]/digitization:hidden flex-wrap items-center gap-x-3 gap-y-1{% if recorded %} mt-2{% endif %}">
+    <button type="button" id="digitization-done" data-testid="digitization-done" data-busy-keep-enabled
+            aria-describedby="digitization-every-disc"
+            hx-post="{{ base_path }}/api/digitization/items/{{ item.id }}" hx-vals='{"state": "done"}'
+            hx-sync="#digitization-control:drop" hx-target="#digitization-control" hx-swap="innerHTML"
+            hx-disabled-elt="#digitization-choice, #digitization-note-text"
+            class="{{ btn }}">{{ _('Mark as digitized') }}</button>
+    <span id="digitization-every-disc" class="text-xs text-shelf-muted">{{ _('This means every disc in this item.') }}</span>
+</div>
+{%- endif %}
+<details class="mt-1" data-testid="digitization-more"{% if typed %} open{% endif %}>
+    <summary data-testid="digitization-summary"{% if saved %} autofocus{% endif %} class="py-2 text-xs text-shelf-muted cursor-pointer hover:text-shelf-text">
+        {{- _('Change') if recorded else _('More choices') -}}
+    </summary>
+    <form novalidate hx-post="{{ base_path }}/api/digitization/items/{{ item.id }}"
+          hx-sync="#digitization-control:drop" hx-target="#digitization-control" hx-swap="innerHTML"
+          hx-disabled-elt="#digitization-choice, #digitization-note-text"
+          class="mt-1 max-w-md space-y-2">
+        {%- set chosen = typed.state if typed else (item.digitization or 'todo') %}
+        <label class="flex flex-col gap-0.5">
+            <span class="text-xs text-shelf-muted">{{ _('State') }}</span>
+            <select name="state" id="digitization-choice" data-testid="digitization-choice" class="{{ ctl }}">
+                {%- for key, word in digitization_options() %}
+                <option value="{{ key }}"{% if key == chosen %} selected{% endif %}>{{ _(word) }}</option>
+                {%- endfor %}
+            </select>
+        </label>
+        <label class="flex flex-col gap-0.5">
+            <span class="text-xs text-shelf-muted">{{ _('Note (optional)') }}</span>
+            <textarea name="note" id="digitization-note-text" data-testid="digitization-note-text" rows="2"{% if typed %} aria-invalid="true" aria-describedby="digitization-error"{% endif %} class="{{ ctl }} w-full">{{ typed.note if typed else (item.digitization_note or '') }}</textarea>
+        </label>
+        {%- if typed %}
+        <p role="alert" id="digitization-error" data-testid="digitization-error" class="text-sm text-shelf-error">{{ _('The note is too long (500 characters at most). Nothing was saved.') }}</p>
+        {%- endif %}
+        <button type="submit" id="digitization-save" data-testid="digitization-save" data-busy-keep-enabled class="{{ btn }}">{{ _('Save') }}</button>
+    </form>
+</details>
+{%- endif %}

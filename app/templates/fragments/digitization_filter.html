@@ -1,0 +1,24 @@
+{# Digitization (owned discs and tapes). The wrapper is always rendered, so a
+   swap that finds no select can still put one in: an out-of-band swap only
+   replaces an element the page already has. #}
+<span id="digitization-filter-control"{% if digitization_oob %} hx-swap-oob="true"{% endif %} class="contents">
+{% if has_digitization_filter or active_digitization %}
+    <select id="digitization-filter" name="digitization" data-testid="digitization-filter" aria-label="{{ _('Digitization') }}"
+            hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"
+            hx-include="{{ filter_includes('digitization') }}"
+            class="min-w-0 max-w-full bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+        <option value="" {{ 'selected' if not active_digitization else '' }}>{{ _('Any digitization') }}</option>
+        {% for value, word in digitization_options() %}
+        {% set count = digitization_counts.get(value, 0) %}
+        {# A zero is good news for "todo", so it stays; the others hide unless active. #}
+        {% if count or value == 'todo' or active_digitization == value %}
+        <option value="{{ value }}" {{ 'selected' if active_digitization == value else '' }}>{{ _(word) }} ({{ count }})</option>
+        {% endif %}
+        {% endfor %}
+        {# A value no option names stays selected, so the control never lies about state. #}
+        {% if active_digitization and active_digitization not in digitization_counts %}
+        <option value="{{ active_digitization }}" selected>{{ active_digitization }} (0)</option>
+        {% endif %}
+    </select>
+{% endif %}
+</span>

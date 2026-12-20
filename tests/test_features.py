@@ -168,7 +168,7 @@ def test_registry_has_the_designed_features():
     assert list(FEATURES) == [
         "lending", "series", "stats", "journal", "store", "share", "gifts", "valuation", "price_alerts", "buy_links", "music",
         "periodicals", "shelf_fill", "intake", "hardcover", "abs_sync", "komga", "romm",
-        "collector", "release_radar", "api",
+        "digitization", "collector", "release_radar", "api",
     ]
 
 

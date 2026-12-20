@@ -215,6 +215,34 @@ class TestCards:
         assert second.filled == ()
 
 
+class TestDigitizationMember:
+    def _film(self, db, **kw):
+        return _insert_item(db, title="Twin", isbn=None, media_type="dvd", **kw)
+
+    def test_the_pair_is_one_value_in_words(self, db):
+        both = self._film(db, digitization="verified", digitization_note="disc 2 missing")
+        note_only = self._film(db, digitization_note="later")
+        state_only = self._film(db, digitization="skipped", owned=0)
+        none = self._film(db)
+
+        (group,) = duplicates.groups(db)[1]
+        got = {m.id: [v for k, v in m.values if k == "digitization"] for m in group.members}
+
+        assert got == {both: ["Digitized and checked — disc 2 missing"],
+                       note_only: ["Not digitized — later"],
+                       state_only: ["Skipped"],
+                       none: []}
+
+    def test_a_book_with_a_dormant_value_shows_nothing(self, db):
+        a = _book(db, "Twin")
+        _book(db, "Twin")
+        db.execute("UPDATE items SET digitization = 'done' WHERE id = ?", (a,))
+
+        (group,) = duplicates.groups(db)[1]
+
+        assert all("digitization" not in m.filled for m in group.members)
+
+
 class TestAsinMembers:
     def test_members_with_an_asin_render_without_error(self, db):
         a = _book(db, "Twin", media_type="audiobook", asin="B0D1234567")

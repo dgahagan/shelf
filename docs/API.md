@@ -82,6 +82,7 @@ parameters with the same names, plus `sort`, `page` and `per_page`.
 | `players` | Board games for this many players (`10` means 10 or more) |
 | `play_time` | Board games by length: `short`, `medium`, `long`, `epic` |
 | `disc_format` | Films on this disc: `dvd`, `bluray` or `uhd`, or `none` for films with no format recorded. A combo pack is found under each of its formats |
+| `digitization` | Owned DVDs, CDs, vinyl and cassettes in one [digitization state](user-guide/items.md#digitization): `todo` (not digitized), `done`, `verified` or `skipped`. It works with the Digitization feature off too |
 | `romm_platform` | Items with a RomM attachment saved under this RomM platform id |
 | `sort` | `newest` (default), `oldest`, `title_asc`, `title_desc`, `author`, `year_desc`, `year_asc`, `rating` (the token owner's rating, highest first, unrated last) |
 | `page` | Page number, from `1` (default `1`) |
@@ -156,15 +157,21 @@ same rule as the Stats page.
 `GET /api/v1/items/{id}` adds `description`, `page_count`, `narrator`,
 `duration_mins`, `platform`, `original_title`, `min_players`, `max_players`,
 `min_age`, `date_started`, `date_finished` (the token owner's own, like
-`reading_status`), `disc_formats`, and `copies`: each copy's `id`,
+`reading_status`), `digitization`, `digitization_note`, `disc_formats`, and
+`copies`: each copy's `id`,
 `copy_number`, `location`, `condition` and `is_primary`, in copy-number order.
 
 `disc_formats` is a list drawn from `dvd`, `bluray` and `uhd`, in that order: a
 4K combo pack is `["bluray", "uhd"]`. It is empty when no format is recorded,
 and for every item that is not a `dvd`.
 
-Notes, sync record ids, copy provenance and acquisition prices are not part
-of the API.
+`digitization` is `done`, `verified` or `skipped`, or `null` when the item is
+not digitized. `digitization_note` is its note, or `null`. An item can have a
+note and no state. Both are `null` when the Digitization feature is off, and for
+every item that is not an owned DVD, CD, vinyl record or cassette.
+
+An item's or a copy's **Notes**, sync record ids, copy provenance and
+acquisition prices are not part of the API.
 
 A number field whose stored value is not a number (an import can leave text
 there) is `null`, never an error.

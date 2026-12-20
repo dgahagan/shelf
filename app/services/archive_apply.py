@@ -11,6 +11,7 @@ from pathlib import Path
 from app import household, live_user
 from app.services import archive_format
 from app.services import archive_history
+from app.services import archive_match
 from app.services import archive_plan
 from app.services import archive_reader
 from app.services import archive_tmp
@@ -870,7 +871,7 @@ def _apply_record(run: ImportRun, pos: int, item: dict) -> _Landed | None:
     # Re-classify now and compare against what the user reviewed. The
     # DB can change between plan and apply; anything that moved is
     # left alone rather than acted on under a stale verdict.
-    verdict, _basis, twin, _deleted, _in_trash = archive_plan._classify(
+    verdict, _basis, twin, _deleted, _in_trash = archive_match._classify(
         db, item, title=title, isbn_val=isbn_val, media=media,
         mode=run.mode, max_id=run.pre_import_max_id,
     )
@@ -1099,7 +1100,7 @@ def _apply_create(run: ImportRun, item: dict, archive_id, title: str,
     # that property, which a helper taking its own connection
     # would not.
     # A record in its source's Trash never restores a local row:
-    # `archive_plan._classify` has already found no trashed twin, so a refusal
+    # `archive_match._classify` has already found no trashed twin, so a refusal
     # here is a race, and it lands in `errors` like any other.
     real_id = insert_item(db, fields,
                           restore_trashed=trash_stamp is None)
@@ -1160,7 +1161,7 @@ def _apply_create(run: ImportRun, item: dict, archive_id, title: str,
     if not restored:
         _import_copies(db, real_id, planned_copies, run.get_location_id,
                        run.errors, archive_id, title)
-    # The race backstop: `archive_plan._classify` found no trashed twin, but
+    # The race backstop: `archive_match._classify` found no trashed twin, but
     # one appeared before the insert and the funnel restored it.
     # Counted as what it is, not as an import.
     if restored:

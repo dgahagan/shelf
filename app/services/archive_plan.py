@@ -2,14 +2,12 @@
 classifies what an import would do, with no writes. `plan_archive` is its
 public entry; the rest is the lookups and preflights `apply_plan` shares.
 """
-from typing import NamedTuple
-
 from app import config
 from app import household, i18n
 from app.database import get_game_platforms
 from app.services import archive_format
+from app.services import archive_match
 from app.services import archive_reader
-from app.services import disc_format
 from app.services import isbn as isbn_svc
 from app.services import item_write
 from app.services import rating as rating_svc
@@ -295,17 +293,7 @@ def _record_preflight(db, verdict: str, item_norm: dict, item_id=None, *, max_id
     if _archive_visibility(item_norm) == "private":
         updates["visibility"] = "private"
     item_write.preflight_write(db, updates, item_id=item_id, defer=("platform",))
-    if item_norm["media_type"] == "dvd" or "disc_format" in updates:  # last, so a bad value is always refused
-        row = db.execute("SELECT isbn, upc, disc_format FROM items_live WHERE id = ?",
-                         (item_id,)).fetchone()
-        same_title = db.execute(  # `_dedupe_lookup`'s title arm, Trash included
-            "SELECT COUNT(*) FROM items WHERE (isbn IS NULL OR isbn = '') AND media_type = ? "
-            "AND title = ? COLLATE NOCASE AND COALESCE(authors, '') = ? COLLATE NOCASE "
-            "AND id <= ? AND household_id = (SELECT household_id FROM temp._scope)",
-            (item_norm["media_type"], item_norm["title"], item_norm.get("authors") or "", max_id),
-        ).fetchone()[0]
-        for column in disc_format.withheld(row, item_norm, same_title):
-            updates.pop(column, None)
+    archive_match.withhold_doubtful(db, item_id, item_norm, updates, max_id)
     return {"updates": updates}
 
 
@@ -409,143 +397,6 @@ def _location_fold(name: str) -> str:
     """A location name as `locations_svc.find_by_path` compares it: stripped,
     ASCII letters folded (SQLite `NOCASE`), everything else as written."""
     return name.strip().translate(archive_reader._ASCII_FOLD)
-
-
-def _dedupe_lookup(db, *, title: str, isbn_val: str | None,
-                   upc: str | None = None, media: str, authors, max_id: int):
-    """The merge's dedupe lookup, plus the path that found it.
-
-    Returns (row_or_None, basis) where basis is "isbn" for the exact path,
-    "upc" for the barcode path and "title_authors" for the casefolded
-    fallback. Every branch is bounded to rows that predate the import
-    (id <= max_id) for the reason merge_archive documents — at plan time
-    nothing has been inserted, so the bound covers every row and archive
-    duplicates classify independently.
-
-    The arms run in `_trashed_twin_lookup`'s order, with its guard: a record
-    that carries an ISBN never reaches the title/author heuristic, so a valid
-    unseen ISBN is a create even when an ISBN-less row shares its title (G81).
-    `upc` is the archive's raw value, tested `is not None` as the funnel
-    tests it. A live row holding it is a match: the insert funnel's UNIQUE
-    key on (household, upc, media_type) would otherwise fail the record."""
-    if isbn_val:
-        row = db.execute(
-            "SELECT id FROM items_live WHERE isbn = ? AND media_type = ? AND id <= ?",
-            (isbn_val, media, max_id),
-        ).fetchone()
-        if row is not None:
-            return row, "isbn"
-    if upc is not None:
-        row = db.execute(
-            "SELECT id FROM items_live WHERE upc = ? AND media_type = ? AND id <= ?",
-            (upc, media, max_id),
-        ).fetchone()
-        if row is not None:
-            return row, "upc"
-    if not isbn_val:
-        row = db.execute(
-            "SELECT id FROM items_live WHERE (isbn IS NULL OR isbn = '') "
-            "AND media_type = ? AND title = ? COLLATE NOCASE "
-            "AND COALESCE(authors, '') = ? COLLATE NOCASE AND id <= ?",
-            (media, title, authors or "", max_id),
-        ).fetchone()
-        if row is not None:
-            return row, "title_authors"
-    return None, None
-
-
-def _trashed_twin_lookup(db, *, title: str, isbn_val: str | None,
-                         upc: str | None, media: str, authors, max_id: int):
-    """The trashed row an archive record would bring back, plus the path that
-    found it — `(row_or_None, basis)`, `row` carrying `id` and `cover_path`.
-
-    Physical on purpose: it exists to find the row items_live hides. It runs
-    only after `_dedupe_lookup` has found no live twin, so a live row always
-    wins over a trashed one sharing its key.
-
-    `_dedupe_lookup`'s three bases, the same `id <= max_id` bound, over the
-    trashed rows. UPC is in both because the insert funnel's own collision rule
-    keys on it: a live archive row whose UPC a trashed row holds is restored
-    by `insert_item` whatever this says, so the plan must say `restore` for
-    it or plan and apply disagree (G85). `upc` is the archive's raw value and
-    is tested `is not None`, exactly as `item_write._trashed_twin` sees and
-    tests it, for the same reason. The title/author base is the one the
-    funnel cannot see at all — without it an ISBN-less row with a trashed
-    twin was created as a second live row.
-    """
-    if isbn_val:
-        row = db.execute(
-            "SELECT id, cover_path FROM items WHERE isbn = ? AND media_type = ? "
-            "AND deleted_at IS NOT NULL AND id <= ? AND household_id = (SELECT household_id FROM temp._scope) "
-            "ORDER BY id LIMIT 1",
-            (isbn_val, media, max_id),
-        ).fetchone()
-        if row is not None:
-            return row, "isbn"
-    if upc is not None:
-        row = db.execute(
-            "SELECT id, cover_path FROM items WHERE upc = ? AND media_type = ? "
-            "AND deleted_at IS NOT NULL AND id <= ? AND household_id = (SELECT household_id FROM temp._scope) "
-            "ORDER BY id LIMIT 1",
-            (upc, media, max_id),
-        ).fetchone()
-        if row is not None:
-            return row, "upc"
-    if not isbn_val:
-        row = db.execute(
-            "SELECT id, cover_path FROM items WHERE (isbn IS NULL OR isbn = '') "
-            "AND media_type = ? AND title = ? COLLATE NOCASE "
-            "AND COALESCE(authors, '') = ? COLLATE NOCASE "
-            "AND deleted_at IS NOT NULL AND id <= ? AND household_id = (SELECT household_id FROM temp._scope) "
-            "ORDER BY id LIMIT 1",
-            (media, title, authors or "", max_id),
-        ).fetchone()
-        if row is not None:
-            return row, "title_authors"
-    return None, None
-
-class _Verdict(NamedTuple):
-    """One archive record's classification — see `_classify`."""
-    verdict: str            # create / skip / update / restore
-    basis: str | None       # the lookup path that found the twin
-    twin: object            # the matched row (live or trashed), or None
-    deleted: bool           # the incoming record is in its source's Trash
-    twin_in_trash: bool     # the matched row is in local Trash
-
-
-def _classify(db, item: dict, *, title: str, isbn_val: str | None,
-              media: str, mode: str, max_id: int) -> _Verdict:
-    """The import rule table, in one place. `plan_archive` and `apply_plan`
-    both call it, so the drift check compares two answers the same code gave.
-
-    | incoming | local twin | verdict |
-    |---|---|---|
-    | either  | live    | `skip` / `update` by mode — an import never trashes a live row |
-    | live    | trashed | `restore` |
-    | deleted | trashed | `skip` — left in Trash, its own deletion date kept |
-    | either  | none    | `create` (a deleted one is created into Trash) |
-
-    `deleted` is whether the record carries a non-null `deleted_at`. Read
-    with `.get` on purpose (G87): an absent key is a v1 archive, and every
-    one of its rows is live.
-    """
-    deleted = item.get("deleted_at") is not None
-    authors = item.get("authors")
-    row, basis = _dedupe_lookup(
-        db, title=title, isbn_val=isbn_val, upc=item.get("upc"), media=media,
-        authors=authors, max_id=max_id,
-    )
-    if row is not None:
-        return _Verdict("update" if mode == "update" else "skip", basis, row,
-                        deleted, False)
-    twin, basis = _trashed_twin_lookup(
-        db, title=title, isbn_val=isbn_val, upc=item.get("upc"), media=media,
-        authors=authors, max_id=max_id,
-    )
-    if twin is not None:
-        return _Verdict("skip" if deleted else "restore", basis, twin,
-                        deleted, True)
-    return _Verdict("create", None, None, deleted, False)
 
 
 def _item_media_and_tags(item: dict) -> tuple[str, list[str]]:
@@ -855,7 +706,7 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
             cover_arcname = item.get("cover")
             has_cover_entry = bool(cover_arcname) and cover_arcname in cover_names
 
-            verdict, basis, row, deleted, twin_in_trash = _classify(
+            verdict, basis, row, deleted, twin_in_trash = archive_match._classify(
                 db, item, title=title, isbn_val=isbn_val, media=media,
                 mode=mode, max_id=max_id,
             )

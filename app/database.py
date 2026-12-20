@@ -1114,6 +1114,21 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
     # Migration-only, like 56 and 58: the column is NOT in SCHEMA. NULL means
     # unspecified, so no existing row needs a value.
     (132, "Add items disc format", "ALTER TABLE items ADD COLUMN disc_format TEXT"),
+    # Whether a disc or tape has been copied to a server, as
+    # app/services/digitization.py spells it, and a note about it.
+    # Migration-only, like 132. NULL means not done, so no existing row needs
+    # a value.
+    (133, "Add items digitization", "ALTER TABLE items ADD COLUMN digitization TEXT"),
+    (134, "Add items digitization note",
+     "ALTER TABLE items ADD COLUMN digitization_note TEXT"),
+    # A flag with no row reads as on, so an upgrade would switch digitization
+    # on for an install that chose Standard or Minimal (G135). Start it off
+    # where Valuation is off, same shape as 55.
+    (135, "Start digitization off where Valuation is off",
+     """INSERT OR IGNORE INTO settings (key, value)
+        SELECT 'feature.digitization', '0'
+        WHERE EXISTS (SELECT 1 FROM settings
+                      WHERE key = 'feature.valuation' AND value = '0')"""),
 )
 
 MIGRATION_TABLES = """

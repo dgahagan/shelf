@@ -1,0 +1,17 @@
+{#- The item page's Digitization section and the permanent root of its control.
+    Expects `item` and `user`.
+
+    A viewer sees it only when something is recorded. Nothing replaces
+    `#digitization-control`: the route answers only its contents, and both
+    controls sync on it, so a second press during a request is dropped and
+    neither reply can lose its target (G212). -#}
+{%- if feature_on('digitization') and digitization_takes(item)
+       and ((user and user.role in ('admin', 'editor')) or item.digitization or item.digitization_note) %}
+<!-- Digitization -->
+<div class="mb-6" data-testid="digitization-section">
+    <p class="text-sm font-medium text-shelf-muted mb-2">{{ _('Digitization') }}</p>
+    <div id="digitization-control" class="group/digitization">
+    {%- include "fragments/digitization_control.html" -%}
+    </div>
+</div>
+{%- endif -%}

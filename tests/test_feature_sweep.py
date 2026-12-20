@@ -42,6 +42,8 @@ SWEPT = frozenset({
                   # Settings controls start their requests from JS.
     "api",        # account modal tokens tab (client apiTokensPanel);
                   # Settings → Users card (client adminTokensPanel)
+    "digitization",  # item page control for a disc (the seed's owned DVD);
+                  # Browse's bulk bar group (client bulkDigitization)
     "hardcover",  # item page push (client hardcoverPush)
     "journal",    # item page timeline: GET refresh and entry form; Home's
                   # In-progress Update dialog (client journalUpdate; the
@@ -138,7 +140,10 @@ def _pages(item_id: int, key: str | None) -> list[str]:
     pages = ["/", "/browse", "/browse?view=list", f"/item/{item_id}", "/scan", "/settings", "/trash", "/account"]
     if key != "stats":
         pages.insert(5, "/stats")
-    return pages
+    # The disc's page: the book's has no digitization section.
+    with get_db() as db:
+        disc = db.execute("SELECT id FROM items WHERE title = 'Census Disc'").fetchone()
+    return pages + [f"/item/{disc['id']}"]
 
 
 @pytest.fixture
@@ -151,6 +156,8 @@ def census_seed(db, admin_user):
     reading the book, so Home's In-progress strip renders the journal's
     Update dialog (client journalUpdate)."""
     borrower = _insert_borrower(db, name="Census Borrower")
+    # An owned DVD (a CD page would add the music refresh link): the item page shows the digitization control for it only.
+    _insert_item(db, title="Census Disc", isbn=None, media_type="dvd", owned=1)
     item_id = _insert_item(
         db, title="Census Book", isbn="9789000092014", media_type="book",
         series_name="Census Saga", series_position=1, owned=1,

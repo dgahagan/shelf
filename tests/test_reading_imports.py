@@ -1221,3 +1221,30 @@ class TestDiscFormatCell:
     def test_an_absent_column_is_no_opinion(self):
         n = normalize_generic({"title": "T"})
         assert (n["disc_format"], n["dropped"]) == (None, [])
+
+
+class TestDigitizationCells:
+    @pytest.mark.parametrize("cell,stored,dropped", [
+        (" VERIFIED ", "verified", []), ("done", "done", []), ("skipped", "skipped", []),
+        (" ", None, []), (None, None, []),
+        ("ripped", None, [("digitization", "invalid_digitization")]),
+        # The word a form sends for "not done". A file leaves the cell blank.
+        ("todo", None, [("digitization", "invalid_digitization")]),
+    ])
+    def test_a_state_is_read_or_reported(self, cell, stored, dropped):
+        n = normalize_generic({"title": "T", "digitization": cell})
+        assert (n["digitization"], n["dropped"]) == (stored, dropped)
+
+    @pytest.mark.parametrize("cell,stored,dropped", [
+        (" a\r\nb ", "a\nb", []), (" ", None, []), (None, None, []),
+        ("x" * 500, "x" * 500, []),
+        ("x" * 501, None, [("digitization_note", "digitization_note_too_long")]),
+        ("x" * 100_000, None, [("digitization_note", "digitization_note_too_long")]),
+    ], ids=["break", "blank", "none", "500", "501", "100000"])
+    def test_a_note_is_read_whole_or_reported(self, cell, stored, dropped):
+        n = normalize_generic({"title": "T", "digitization_note": cell})
+        assert (n["digitization_note"], n["dropped"]) == (stored, dropped)
+
+    def test_absent_columns_are_no_opinion(self):
+        n = normalize_generic({"title": "T"})
+        assert (n["digitization"], n["digitization_note"], n["dropped"]) == (None, None, [])

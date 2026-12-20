@@ -6,6 +6,52 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.142.0] - 2026-12-19
+
+If you are copying your discs and tapes to a server, Shelf could not tell you
+which ones were left. People used a "ripped" tag, which says what is done but
+not what is still on the shelf. Now each disc or tape can record whether you
+have digitized it, and Browse lists what is left, by location.
+
+### Added
+
+- **Record what you have digitized.** The item page of an owned DVD, CD, vinyl
+  record or cassette has a **Digitization** section. One button marks it as
+  digitized. **More choices** also has *Digitized and checked* and *Skipped*,
+  and a note of up to 500 characters, such as "disc 2 missing". Digitized means
+  every disc in the item. See
+  [Digitization](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/items.md#digitization).
+- **List what is left.** Browse can filter by digitization. Choose **Not
+  digitized** with a location to see which stack to copy next.
+- **Set it on many items at once.** Browse's bulk bar has a **Digitization**
+  control for members and owners. It changes only the discs and tapes you own in
+  the selection, says how many it left alone, and never touches a note. If you
+  have been using a "ripped" tag, filter by it first; your tags stay as they are.
+- **It travels with your library.** The CSV export has two new columns,
+  `digitization` and `digitization_note`, after `disc_format`, and the import
+  reads them. The portable archive carries both. A file without them clears
+  nothing.
+- **Digitization in the API.** `/api/v1/items` takes a `digitization` filter,
+  and an item's detail has `digitization` and `digitization_note`.
+
+### Notes
+
+- **You keep the record by hand.** Shelf does not connect to your media server
+  or look at your files, and marking a disc does not mark it watched or listened
+  to.
+- **Selling an item or changing its type hides the record and keeps it.** It
+  comes back if you change the item back.
+- **An archive does not overwrite your record on a title match.** In **Update**
+  mode, only a matching barcode or ISBN lets it replace one. A CSV has no
+  barcode column, so there a row with the same title does replace it.
+
+### Upgrading
+
+- **Three migrations run.** Two add an empty column to the items. The third
+  turns the new feature off where Valuation is off, so a library set up as
+  Standard or Minimal looks the same as before. Turn it on under **Settings →
+  Features**. Take a backup first, as always.
+
 ## [0.141.0] - 2026-12-19
 
 Shelf keeps DVDs and Blu-rays as one type, so it could not tell you which disc
@@ -9297,6 +9343,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.142.0]: https://github.com/dgahagan/shelf/releases/tag/v0.142.0
 [0.141.0]: https://github.com/dgahagan/shelf/releases/tag/v0.141.0
 [0.140.0]: https://github.com/dgahagan/shelf/releases/tag/v0.140.0
 [0.139.1]: https://github.com/dgahagan/shelf/releases/tag/v0.139.1

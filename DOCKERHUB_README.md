@@ -156,6 +156,7 @@ key material.
 - Stats dashboard — a yearly reading goal with its progress on Home, books read per year and per month (last 12 months, re-reads included), a histogram of your own ratings, collection growth, top authors, and value-over-time charts
 - Wrap-ups — a shareable image of a month or a year: what you finished, what was added, the top author and a grid of covers, drawn in your browser and never stored or published. Under the image, a closer look at your own reading: your goal, re-reads, what you did not finish, your top rated, longest and shortest books, books per month, and your journal. Only you see it, and it is never in the image.
 - Locations — organize by room, shelf, or any system you like, and nest them: a shelf inside a bookcase inside a room. Each location has its own page, and you can print a QR label for a box or shelf that opens it
+- Digitization — mark each DVD, CD, record and cassette as copied to your server, checked or skipped, with a note, one at a time or many at once; Browse then lists what is left, by location. You keep the record by hand: Shelf does not connect to the server
 - Checkout system — lend to borrowers and track who has what, with overdue badges and an optional daily reminder digest (ntfy/webhook), sent to whoever lent the item when they have their own notification URL, else to the server-wide URL for a library a server admin belongs to
 - Borrow requests — a viewer asks to borrow an item, with a note; an owner or member approves (recording the loan) or declines with a reply, and a Borrowing page shows each person their requests and loans across their libraries
 - Wishlist — a list of what you want, alongside your catalog; an item can also be neither owned nor wished for, keeping its reading history
@@ -164,7 +165,7 @@ key material.
 - Goodreads, StoryGraph, LibraryThing, Libib & Audible (audible-cli or Libation) import — upload your export as-is (LibraryThing and Libib in beta); format auto-detected, covers fetched automatically, and Goodreads, StoryGraph and LibraryThing star ratings fill in where you have none
 - Custom tags — free-form tags (`signed`, `first-edition`, …) on the item and edit pages or applied in bulk from Browse, with a tag filter and an optional Tags column on Browse, a tag manager in Settings (rename, scope, delete, counts), and default tags for a scanning session on Scan, Shelf Fill or Photo Intake
 - Saved searches — save Browse's filters and sort order under a name and open them again later, with any new items that match; each person has their own in each library
-- Bulk editing — select items in Browse to move them, change type or status, add to or remove from the wishlist, set and clear series, add and remove a tag, or mark them private in one go
+- Bulk editing — select items in Browse to move them, change type or status, add to or remove from the wishlist, set and clear series, add and remove a tag, mark them private, or record discs and tapes as digitized in one go
 - Valuation report — location-grouped, print-ready collection value report for insurance (via ISBNdb)
 - Price alerts — Shelf checks the list price of wishlisted books nightly through ISBNdb and sends each library's owners and members a digest when one drops past your threshold; list price, not used-market price
 - Buy links — wishlisted books and missing series volumes can show Bookshop.org and Amazon links carrying your own affiliate tags, and an untagged Open Library link that supports the Internet Archive; nothing shows until you enter a tag or tick Open Library
@@ -179,7 +180,7 @@ key material.
 - **Private items** — owners and members can mark an item *Owners and members only*, one at a time or in bulk from Browse; the library's viewers, share links and API tokens then never see it
 - Roles are per library:
   - **Owner** — members and invites, locations, borrowers, tag rename/scope/delete, bulk ops, imports, share links, delete permanently / empty Trash, plus everything a member can do
-  - **Member** — add/edit items, delete to Trash and restore, scan, manage covers, apply tags, mark items private, checkout/checkin, approve borrow requests
+  - **Member** — add/edit items, delete to Trash and restore, scan, manage covers, apply tags, mark items private, record what is digitized, checkout/checkin, approve borrow requests
   - **Viewer** — browse, search, set their own status (read, watched, played), rating, reading journal, reading goal, Up Next list and saved searches, ask to borrow, export, view stats, and see gift ideas if an owner allows it — never an item marked private
 - **Server admin** — a flag on the account, not a library role: server-wide settings, integrations, users, libraries, backups and logs. Upgrading makes every admin a server admin and owner, and every editor a member
 

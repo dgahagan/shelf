@@ -220,8 +220,8 @@ class TestMigration:
             assert "disc_format" not in before
             _run_migrations(conn)
             after = dict(conn.execute("SELECT * FROM items").fetchone())
-            assert after.pop("disc_format") is None
-            assert after == before
+            assert after["disc_format"] is None
+            assert {k: after[k] for k in before} == before
         finally:
             conn.close()
 

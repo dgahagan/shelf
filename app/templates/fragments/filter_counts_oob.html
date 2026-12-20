@@ -80,6 +80,10 @@
 {% with disc_format_oob = true %}{% include "fragments/disc_format_filter.html" %}{% endwith %}
 {% endif %}
 
+{% if digitization_counts is defined %}
+{% with digitization_oob = true %}{% include "fragments/digitization_filter.html" %}{% endwith %}
+{% endif %}
+
 {% if reading_status_counts is defined %}
 {% set rsc = reading_status_counts or {} %}
 {% set sl = status_labels(active_type or none) %}

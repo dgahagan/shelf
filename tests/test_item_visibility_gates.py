@@ -25,6 +25,8 @@ _GATED_ROUTES = [
     ("POST", "/api/items/merge"),
     ("POST", "/api/scan"),
     ("GET", "/item/1/edit"),
+    ("POST", "/api/digitization/items/1"),
+    ("POST", "/api/digitization/bulk"),
     # item_copies service and its router
     ("POST", "/api/items/1/copies"),
     ("POST", "/api/items/1/copies/1"),

@@ -126,7 +126,7 @@ class TestConsumedColumnsPins:
             "series", "owned", "wishlisted", "deleted", "tags",
             "series_position", "series_number", "series_#", "series_index",
             "manual_value", "estimated_value", "language", "platform", "location",
-            "disc_format",
+            "disc_format", "digitization", "digitization_note",
         })
         row = {
             "title": "Dune",

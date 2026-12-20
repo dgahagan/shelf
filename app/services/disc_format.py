@@ -161,14 +161,29 @@ def _barcode(value) -> str | None:
     return text and (upc_svc.normalize_upc(text) or text)
 
 
-def withheld(row, item, same_title: int) -> set[str]:
+def release_match(row, item) -> tuple[bool, bool]:
+    """Whether a stored row and an archive record name the same release, and
+    whether they name two different ones: `(same, different)`.
+
+    Both are false when nothing settles it. A shared ISBN is the same release
+    whatever the barcodes say.
+    """
+    isbn, upc = _identifier(row["isbn"]), _barcode(row["upc"])
+    item_upc = _barcode(item.get("upc"))
+    same = bool((isbn and isbn == _identifier(item.get("isbn")))
+                or (upc and upc == item_upc))
+    return same, bool(not same and upc and item_upc)
+
+
+def withheld(row, item, same_title: int, *, match=None) -> set[str]:
     """The columns an archive record must not write on the row it matched:
     none, `disc_format`, or `upc` as well.
 
     `row` is the stored row, with `isbn`, `upc` and `disc_format`. `item` is
     the record, with `media_type` and any of the same keys. `same_title`
     counts the library's items, Trash included, that the record's title and
-    authors match, the row itself among them.
+    authors match, the row itself among them. `match` is `release_match`'s
+    answer, for a caller that already has it.
 
     A match by title alone can be the film's other edition: a DVD and a
     Blu-ray share title and director. So only a shared ISBN or UPC lets a
@@ -178,13 +193,10 @@ def withheld(row, item, same_title: int) -> set[str]:
     too, or the next run of the same archive would match on the one this
     wrote.
     """
-    isbn, upc = _identifier(row["isbn"]), _barcode(row["upc"])
-    item_upc = _barcode(item.get("upc"))
-    if isbn and isbn == _identifier(item.get("isbn")):
+    same, different = match or release_match(row, item)
+    if same:
         return set()
-    if upc and item_upc:
-        if upc == item_upc:
-            return set()
+    if different:
         return {"upc", "disc_format"} if item["media_type"] == "dvd" else {"disc_format"}
     if not row["disc_format"] and same_title == 1:
         return set()

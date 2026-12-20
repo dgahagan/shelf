@@ -153,7 +153,7 @@
             </div>
 
             <div class="border-t border-shelf-border pt-4">
-                <p class="text-sm text-shelf-muted mb-2">{{ _('Import items from a CSV file (columns: title, authors, isbn, media_type, publisher, publish_year, page_count, series_name, series_position, language, manual_value, platform, disc_format)') }}</p>
+                <p class="text-sm text-shelf-muted mb-2">{{ _('Import items from a CSV file (columns: title, authors, isbn, media_type, publisher, publish_year, page_count, series_name, series_position, language, manual_value, platform, disc_format, digitization, digitization_note)') }}</p>
                 <p class="text-sm text-shelf-muted mb-2">{{ _('Series numbers are kept as typed — 44a and 3.10 stay as they are. The series_number, series_# and series_index headers also work.') }}</p>
                 <p class="text-sm text-shelf-muted mb-2">{{ _('<strong class="text-shelf-text">Goodreads</strong>, <strong class="text-shelf-text">StoryGraph</strong>, <strong class="text-shelf-text">LibraryThing</strong> and <strong class="text-shelf-text">Libib</strong> library exports, and <strong class="text-shelf-text">Audible (audible-cli or Libation)</strong> exports, are detected automatically — reading status, dates, and owned/wishlist flags are mapped for you.') }}</p>
                 <form @submit.prevent="doImport">
@@ -249,7 +249,7 @@
                                     {{ _('Not imported:') }}
                                     <template x-for="(d, i) in importResult.dropped" :key="i">
                                         <span>
-                                            <span x-text="d.column"></span><span x-show="d.reason === 'existing_item'"> {{ _('(items already in Shelf)') }}</span><span x-show="d.reason === 'game_platform'"> {{ _('(game platform)') }}</span><span x-show="d.reason === 'invalid_number'"> {{ _('(not a number Shelf can read)') }}</span><span x-show="d.reason === 'invalid_disc_format'"> {{ _('(not a disc format Shelf knows)') }}</span><span x-show="i < importResult.dropped.length - 1">, </span>
+                                            <span x-text="d.column"></span><span x-show="d.reason === 'existing_item'"> {{ _('(items already in Shelf)') }}</span><span x-show="d.reason === 'game_platform'"> {{ _('(game platform)') }}</span><span x-show="d.reason === 'invalid_number'"> {{ _('(not a number Shelf can read)') }}</span><span x-show="d.reason === 'invalid_disc_format'"> {{ _('(not a disc format Shelf knows)') }}</span><span x-show="d.reason === 'invalid_digitization'"> {{ _('(not a digitization state Shelf knows)') }}</span><span x-show="d.reason === 'digitization_note_too_long'"> {{ _('(longer than 500 characters)') }}</span><span x-show="i < importResult.dropped.length - 1">, </span>
                                         </span>
                                     </template>
                                 </p>

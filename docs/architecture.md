@@ -520,6 +520,16 @@ admin. The grouping is `app/services/duplicates.py`. A merge of several records
 is one transaction: a refusal on any target rolls back the targets already
 merged, so an `ok: false` answer means nothing was written.
 
+**Digitization** (`digitization`, Everything profile) owns one module,
+`app/routers/digitization.py`, whose two routes are editor then feature. The
+item page's section and Browse's bulk group are gated inline, and API v1 answers
+null for both fields while it is off. The Browse filter is not refused: a
+bookmark or saved search that names it still filters and still shows its select,
+because dropping it would widen the list. Its counts are not queried while the
+feature is off and the filter unused. Migration 135 starts it off where
+Valuation is off, like migration 44. The rules for the two values are
+under *Frontend*, after disc formats.
+
 **Release radar** (`release_radar`, profile Everything) is the watched-series
 feature and depends on **Hardcover**: every one of its routes declares
 `require_feature("release_radar")` **and** `require_feature("hardcover")`, so
@@ -1762,9 +1772,10 @@ other child tables, so an audit report keeps the merged-away record's rows;
 are not in the portable archive.
 
 **The portable archive is versioned, and an older reader refuses a newer
-archive.** The code is split six ways behind the `services/archive.py`
+archive.** The code is split seven ways behind the `services/archive.py`
 facade: `archive_format` (the format contract), `archive_reader`,
-`archive_export`, `archive_plan` (reads only), `archive_apply` (the item
+`archive_export`, `archive_match` (which local row a record is, and what an
+update must not write onto it), `archive_plan` (reads only), `archive_apply` (the item
 writes) and `archive_history` (the reads, checkout and valuation-history
 merges `apply_plan` runs after its item loop; it never imports
 `archive_apply`, and reaches the run's savepoint through the run it is passed).
@@ -1860,7 +1871,7 @@ on it would delete a real backup someone copied into the data directory.
 to a live item exactly on ISBN, then on UPC (the key the insert funnel's
 collision rule uses, so a UPC twin is a `skip` or `update`, not a failed
 insert), then — only for a record with no ISBN (G81) — on title + authors
-(`archive_plan._dedupe_lookup`). A record is
+(`archive_match._dedupe_lookup`). A record is
 preflighted first (`archive_plan._record_preflight`, and the platform decision in
 `archive_apply._apply_record`), so the preview names every refusal it can
 predict before anything is written (`GOTCHAS.md` G190). It is then written
@@ -3741,7 +3752,7 @@ its value**, on the page and in the swap. Every later request is built from the
 controls, so a filter whose control is missing, or whose `<select>` has no
 option for the value, would drop out at the next change and widen the list
 without a word. So a select that depends on the library (Tag, Language) or on a
-feature (Lent out) also renders while its filter is active, and a value with no
+feature (Lent out, Digitization) also renders while its filter is active, and a value with no
 option gets a selected one of its own. A location or author that is gone
 carries `data-gone`, and its chip then shows the sentence without the filter's
 prefix. `browse_counts.filter_counts` compares Location and Players the way the
@@ -4018,12 +4029,56 @@ nothing needs a value per disc, and a combo pack stays one row in every count.
   names the columns a record must not write on the row it matched. A record
   replaces a stored format only on a shared ISBN or UPC. A title match may only
   fill an empty one, and only when no other item of the household, live or
-  trashed, has the same title and authors with no ISBN; `_record_preflight`
+  trashed, has the same title and authors with no ISBN;
+  `archive_match.withhold_doubtful`, the last step of `_record_preflight`,
   counts them as the title lookup matches them. When the two UPCs differ (in
   their 13-digit form), or a title match refuses a format that differs from the
   film's, the film takes neither the format nor the UPC. Writing
   the UPC would make the next run of the same archive match on it and replace
   the format.
+
+**Digitization is two columns on the item, with one owner.**
+`items.digitization` (migration 133) is NULL for not done, or `done`, `verified`
+or `skipped`. `items.digitization_note` (migration 134) is free text of at most
+500 characters, kept whatever the state, because "disc 2 missing" is a reason
+for an item not being done. `services/digitization.py` owns the states and their
+words, the types that take one (`dvd` and the physical music types), both
+parsers and the Browse condition, as pure functions. `validate_item_fields()`
+runs the parsers on every write. The form and the filter say `todo` for NULL;
+it is never stored, and a file may not hold it. The state belongs to the item
+and not to a copy, so the condition joins nothing and an item with two copies
+counts once.
+
+- **The values are dormant on an item that takes no state.** `takes` is true for
+  an owned item of those types only. Selling the item or changing its type
+  clears nothing. The item page, Browse and API v1 then neither show nor count
+  it, and both write routes leave it alone. The Duplicates page is the
+  exception: it tests the type but neither ownership nor the feature flag,
+  because a merge moves the values either way.
+- **Only a person, an import or a merge writes them.** No scan, sync or provider
+  does. They are shared facts, not personal state, and writing them touches no
+  status or read.
+- **Two routes write from the UI** (`app/routers/digitization.py`, both editor
+  then feature). `POST /api/digitization/items/{item_id}` always sets the state,
+  and the note only when the form carries one: the one-tap button sends none, so
+  it cannot clear it, and an empty field does. `POST /api/digitization/bulk`
+  writes the state and never a note, on the rows of the selection that take one,
+  and reports how many it left. Both read the rows through `items_live` under
+  `BEGIN IMMEDIATE`.
+- **A merge and the archive treat the two as a pair**, so one release's note
+  never lands beside another's state. A merge copies them only when the kept row
+  has neither (`item_merge.MERGE_PAIR`). An archive record that may write them
+  writes both, a missing half as NULL; one with neither changes nothing.
+- **An archive record writes them only where the release is clear.**
+  `digitization.withheld` shares `disc_format.release_match` with the disc
+  format rule. A shared ISBN or UPC lets a record replace the pair. A title
+  match may only fill a row that has neither half, and only when no other item
+  has that title, the two UPCs do not differ and the disc format rule did not
+  refuse the UPC. A refused pair refuses the UPC too, or the next run of the
+  same archive would match on it and replace the pair.
+- **A CSV row applies each column on its own**, and a blank cell is no opinion,
+  so a state with a blank note keeps the stored note. A row whose title matches
+  more than one item (`twins`) writes neither.
 
 ### Writing items
 
@@ -4050,7 +4105,8 @@ either ISBN column rewrites **both** from the canonical 13/10 pair
 (`isbn.canonical_isbn_pair`, a 979 has no ISBN-10); `media_type` must be a
 `MEDIA_TYPES` key; a `location_id` must exist; a `platform` must be a
 configured game platform; a `disc_format` must parse, and is stored in its
-canonical form; `reading_status` is one of `want_to_read`,
+canonical form; a `digitization` state must be one of its three keys, and its
+note at most 500 characters; `reading_status` is one of `want_to_read`,
 `reading`, `paused`, `dnf`, `read`; `owned` is 0 or 1. A field an update does not carry is not
 validated, so touching `notes` never reads `isbn`; `rating` is an integer
 from 1 to 10 (`rating.validate`). The five personal columns
@@ -4248,7 +4304,7 @@ join, so they restore at that guard, before a redirect to a page that would
 bounce to Browse. CSV import's dedup reads find an existing row directly — no
 `INSERT` to fold into — and restore it there. The portable archive import
 classifies every record before it writes anything (`_classify` in
-`services/archive_plan.py`, shared by the plan and apply stages): a live record
+`services/archive_match.py`, shared by the plan and apply stages): a live record
 whose twin is in Trash gets a **`restore`** verdict, found by its own physical
 lookup over ISBN, UPC *and* title/author — the funnel keys on ISBN and UPC
 only, so an ISBN-less record would otherwise land as a second live row beside
@@ -4407,7 +4463,7 @@ path — never by basename — with its reason at the entry. On the **items** si
   (`services/archive_export.py`) and the CSV export's editor/admin branch
   (`routers/items_csv.py` — a viewer's export stays on `items_live`, because
   the Trash page is editor-only);
-- the archive import's trashed-twin lookup (`services/archive_plan.py`, three
+- the archive import's trashed-twin lookup (`services/archive_match.py`, three
   statements: ISBN, UPC, title/author) and its pre-import `MAX(id)` bound, one
   statement text read by both the plan and apply stages
   (`services/archive_plan.py`, `services/archive_apply.py`). The bound is physical

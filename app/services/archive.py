@@ -1,16 +1,17 @@
 """Portable library archive — export/import between Shelf instances.
 
 A facade: it re-exports the names importers read, and holds no logic. The code
-lives in six sibling modules, each depending only on the ones before it:
+lives in seven sibling modules, each depending only on the ones before it:
 
 - `archive_format` — the format contract (manifest, library.json, covers).
 - `archive_reader` — validates and opens an untrusted archive file.
 - `archive_export` — builds an archive from this instance's database.
+- `archive_match` — which local row an import record is (the dedupe and trash lookups).
 - `archive_plan` — classifies what an import would do, with no writes.
 - `archive_apply` — writes a staged plan into this instance's database.
 - `archive_history` — the history merges apply runs after its item loop.
 
-The dependency direction is format <- reader <- plan <- history <- apply, and
+The dependency direction is format <- reader <- match <- plan <- history <- apply, and
 format <- export. No module imports this facade. The reader takes no `db`:
 it is the trust boundary for a hostile file, so its checks must run, and be
 testable, with no database at all (`tests/test_archive_modules.py`).

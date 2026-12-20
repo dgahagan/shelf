@@ -1069,10 +1069,9 @@ async def bulk_visibility(request: Request, _=Depends(require_role("editor"))):
     except ValueError:
         data = None
     raw_ids = data.get("item_ids") if isinstance(data, dict) else None
-    # Strict ids, as bulk-tags: a JSON `true` is not item 1 (G182). Each must
-    # fit a SQLite INTEGER and the list the variable limit, or it is a 500 (DR1).
-    if not isinstance(raw_ids, list) or len(raw_ids) > BULK_VISIBILITY_MAX or not all(
-            isinstance(i, int) and not isinstance(i, bool) and 0 < i and row_ids.fits_sqlite_int(i) for i in raw_ids):
+    # Strict ids, as bulk-tags (G182, DR1).
+    raw_ids = row_ids.id_list(raw_ids, BULK_VISIBILITY_MAX)
+    if raw_ids is None:
         return JSONResponse({"ok": False, "message": i18n.gettext("Invalid item IDs")}, status_code=400)
     if not raw_ids:
         return JSONResponse({"ok": False, "message": i18n.gettext("No items selected")}, status_code=400)

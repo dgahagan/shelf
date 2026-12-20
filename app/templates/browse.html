@@ -140,6 +140,21 @@
                 <button @click="bulkVisibility()" x-show="bulkVisibilityVal" data-testid="bulk-visibility-apply"
                         class="px-3 py-1 bg-shelf-accent text-white rounded-lg text-xs">{{ _('Apply') }}</button>
             </div>
+            {% if feature_on('digitization') %}
+            <!-- No name on the select: the filter's control is found by [name="digitization"]. -->
+            <div class="flex items-center flex-wrap gap-1.5 sm:pl-3 sm:border-l border-shelf-border" data-testid="bulk-digitization">
+                <label for="bulk-digitization-select" class="text-sm text-shelf-muted shrink-0">{{ _('Digitization (every disc)') }}</label>
+                <select id="bulk-digitization-select" x-model="bulkDigitizationVal"
+                        class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text w-56 max-w-full">
+                    <option value="">{{ _('Choose…') }}</option>
+                    {% for value, word in digitization_options() %}
+                    <option value="{{ value }}">{{ _(word) }}</option>
+                    {% endfor %}
+                </select>
+                <button @click="bulkDigitization()" x-show="bulkDigitizationVal" data-testid="bulk-digitization-apply"
+                        class="px-3 py-1 bg-shelf-accent text-white rounded-lg text-xs">{{ _('Apply') }}</button>
+            </div>
+            {% endif %}
             {% endif %}
             <button @click="bulkDelete()" class="px-3 py-1 bg-shelf-error/20 text-shelf-error rounded-lg text-xs ml-auto">{{ _('Delete Selected') }}</button>
         </div>
@@ -411,6 +426,9 @@
 
             <!-- Disc format (films) -->
             {% include "fragments/disc_format_filter.html" %}
+
+            <!-- Digitization (owned discs and tapes) -->
+            {% include "fragments/digitization_filter.html" %}
 
             <!-- Source Filter (how the item arrived: a provider, a sync, a scan by hand) -->
             <select id="source-filter" name="source_filter" data-testid="source-filter"

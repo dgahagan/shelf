@@ -20,7 +20,8 @@ update path may tighten visibility and never widens it; a restore keeps the
 row's own.
 
 The disc format round trips, and an update writes one only on the edition the
-record names: a title match may be the film's other edition.
+record names: a title match may be the film's other edition. The digitization
+state and its note follow the same rule, as one value.
 """
 import json
 import shutil
@@ -31,8 +32,10 @@ import pytest
 from app.database import get_db, init_db
 from app.services import archive_apply
 from app.services import archive_format
+from app.services import archive_match
 from app.services import archive_plan
 from app.services import archive as archive_svc
+from app.services import digitization
 from app.services import disc_format
 from app.services import item_copies
 from app.services import item_write
@@ -1270,14 +1273,14 @@ def test_a_twin_the_insert_funnel_restores_keeps_its_own_visibility(
                             "isbn": "9780441013593"})
     item_write.trash_item(db, twin)
     db.execute("COMMIT")
-    real_classify = archive_plan._classify
+    real_classify = archive_match._classify
 
     def blind(*args, **kwargs):
         verdict = real_classify(*args, **kwargs)
         if verdict.verdict == "restore":
             return verdict._replace(verdict="create", twin=None, basis=None)
         return verdict
-    monkeypatch.setattr(archive_plan, "_classify", blind)
+    monkeypatch.setattr(archive_match, "_classify", blind)
 
     path = _library(tmp_path, items=[{"id": 1, "title": "Dune", "media_type": "book",
                                       "isbn": "9780441013593",
@@ -1603,3 +1606,244 @@ def test_what_a_record_may_not_write_on_the_film_it_matched(row, record, same_ti
     stored = dict(zip(("isbn", "upc", "disc_format"), row))
     record = {"media_type": "dvd", **record}
     assert disc_format.withheld(stored, record, same_title) == expected
+
+
+# -- digitization -------------------------------------------------------------
+
+
+ISBN = "9780441013593"
+DONE, SKIPPED = ("done", "ripped in May"), ("skipped", "scratched")
+EMPTY = (None, None)
+
+
+def _pair(state, note):
+    """A record's or a row's two fields; a half that is None is left out."""
+    both = {"digitization": state, "digitization_note": note}
+    return {k: v for k, v in both.items() if v is not None}
+
+
+class TestDigitization:
+    def _disc(self, db, media_type="cd", **fields):
+        item = insert_item(db, {"title": "Album", "authors": "Band",
+                                "media_type": media_type, "source": "test", **fields})
+        db.execute("COMMIT")
+        return item
+
+    @staticmethod
+    def _row(db, item_id):
+        """(upc, (state, note))"""
+        upc, *pair = db.execute("SELECT upc, digitization, digitization_note "
+                                "FROM items WHERE id = ?", (item_id,)).fetchone()
+        return upc, tuple(pair)
+
+    def _import(self, db, tmp_path, monkeypatch, *records):
+        """Preview, then apply, in Update mode. The preview writes nothing, and
+        both decide on the same writes for a single record."""
+        path = _library(tmp_path, items=[
+            {"id": n, "title": "Album", "authors": "Band", "media_type": "cd", **r}
+            for n, r in enumerate(records, 1)])
+        decided = []
+        real = archive_plan._record_preflight
+
+        def spy(*args, **kwargs):
+            decided.append(None)  # stays None when the record is refused
+            out = real(*args, **kwargs)
+            decided[-1] = dict(out.get("updates") or {})
+            return out
+
+        monkeypatch.setattr(archive_plan, "_record_preflight", spy)
+        with read_archive(path) as reader:
+            before = [tuple(r) for r in db.execute("SELECT * FROM items ORDER BY id")]
+            plan = plan_archive(db, reader, mode="update")
+            assert [tuple(r) for r in db.execute("SELECT * FROM items ORDER BY id")] == before
+            previewed = list(decided)
+            decided.clear()
+            report = apply_plan(db, reader, plan)
+        monkeypatch.setattr(archive_plan, "_record_preflight", real)
+        assert len(previewed) == len(decided) == len(records)
+        if len(records) == 1:
+            assert previewed == decided
+        assert report["drifted"] == 0, report
+        return report
+
+    def _twice(self, db, tmp_path, monkeypatch, item_id, record, after):
+        for run in (1, 2):
+            report = self._import(db, tmp_path, monkeypatch,
+                                  {**record, "publisher": f"Label {run}"})
+            assert report["updated"] == 1 and report["errors"] == [], report
+            assert self._row(db, item_id) == after, f"run {run}"
+            # The record did match: its other fields land.
+            assert db.execute("SELECT publisher FROM items WHERE id = ?", (item_id,)
+                              ).fetchone()[0] == f"Label {run}"
+
+    def test_it_round_trips_into_an_empty_library(self, db, tmp_path, monkeypatch):
+        self._disc(db, **_pair("verified", "two discs,\n=both checked"))
+        db.execute("BEGIN")
+        source = _export(db, tmp_path)
+        with _fresh_destination(tmp_path, monkeypatch) as dest:
+            with read_archive(source) as reader:
+                report = merge_archive(dest, reader)
+            assert report["errors"] == []
+            assert self._row(dest, 1)[1] == ("verified", "two discs,\n=both checked")
+
+    @pytest.mark.parametrize("key", [{"upc": UPC_A}, {"upc": UPC_A[1:]}, {"isbn": ISBN}],
+                             ids=["upc", "upc-12-digits", "isbn"])
+    @pytest.mark.parametrize("pair", [SKIPPED, ("verified", None), (None, "disc 2 missing")],
+                             ids=["both", "state-only", "note-only"])
+    def test_the_same_release_replaces_the_pair_whole(
+            self, db, tmp_path, monkeypatch, key, pair):
+        stored = {"upc": UPC_A} if "upc" in key else key
+        item = self._disc(db, **stored, **_pair(*DONE))
+        for run in (1, 2):
+            report = self._import(db, tmp_path, monkeypatch, {**key, **_pair(*pair)})
+            assert report["updated"] == 1 and report["errors"] == [], report
+            assert self._row(db, item)[1] == pair, f"run {run}"
+
+    def test_a_shared_isbn_settles_it_whatever_the_barcodes_say(
+            self, db, tmp_path, monkeypatch):
+        item = self._disc(db, isbn=ISBN, upc=UPC_A, **_pair(*DONE))
+        self._twice(db, tmp_path, monkeypatch, item,
+                    {"isbn": ISBN, "upc": UPC_B, **_pair(*SKIPPED)}, (UPC_B, SKIPPED))
+
+    @pytest.mark.parametrize("row_upc,record_upc,after_upc", [
+        (None, None, None), (UPC_A, None, UPC_A), (None, UPC_B, UPC_B)],
+        ids=["no-upc", "row-upc", "record-upc"])
+    @pytest.mark.parametrize("pair", [DONE, ("done", None), (None, "disc 2 missing")],
+                             ids=["both", "state-only", "note-only"])
+    def test_a_title_match_fills_an_item_with_neither_half(
+            self, db, tmp_path, monkeypatch, row_upc, record_upc, after_upc, pair):
+        item = self._disc(db, upc=row_upc)
+        self._twice(db, tmp_path, monkeypatch, item,
+                    {"upc": record_upc, **_pair(*pair)}, (after_upc, pair))
+
+    @pytest.mark.parametrize("media_type", ["cd", "dvd"])
+    @pytest.mark.parametrize("stored", [DONE, ("done", None), (None, "disc 2 missing")],
+                             ids=["both", "state-only", "note-only"])
+    @pytest.mark.parametrize("row_upc,record_upc", [
+        (None, None), (UPC_A, None), (None, UPC_B), (UPC_A, UPC_B)],
+        ids=["no-upc", "row-upc", "record-upc", "two-upcs"])
+    def test_a_title_match_never_changes_a_stored_pair_or_its_barcode(
+            self, db, tmp_path, monkeypatch, media_type, stored, row_upc, record_upc):
+        item = self._disc(db, media_type, upc=row_upc, **_pair(*stored))
+        self._twice(db, tmp_path, monkeypatch, item,
+                    {"media_type": media_type, "upc": record_upc, **_pair(*SKIPPED)},
+                    (row_upc, stored))
+
+    @pytest.mark.parametrize("media_type", ["cd", "dvd"])
+    def test_another_barcode_gives_an_empty_item_nothing(
+            self, db, tmp_path, monkeypatch, media_type):
+        item = self._disc(db, media_type, upc=UPC_A)
+        self._twice(db, tmp_path, monkeypatch, item,
+                    {"media_type": media_type, "upc": UPC_B, **_pair(*DONE)}, (UPC_A, EMPTY))
+
+    def test_another_barcode_without_a_pair_leaves_no_proof_for_a_later_one(
+            self, db, tmp_path, monkeypatch):
+        """The first file has no state, so only its barcode could be wrong."""
+        item = self._disc(db, upc=UPC_A, **_pair(*DONE))
+        self._twice(db, tmp_path, monkeypatch, item, {"upc": UPC_B}, (UPC_A, DONE))
+        self._twice(db, tmp_path, monkeypatch, item,
+                    {"upc": UPC_B, **_pair(*SKIPPED)}, (UPC_A, DONE))
+
+    @pytest.mark.parametrize("record_upc", [None, UPC_B], ids=["no-upc", "upc"])
+    @pytest.mark.parametrize("title", ["Album", "ALBUM"])
+    def test_a_same_title_item_in_trash_stops_the_fill(
+            self, db, tmp_path, monkeypatch, record_upc, title):
+        item = self._disc(db)
+        item_write.trash_item(db, self._disc(db, title=title))
+        db.execute("COMMIT")
+        self._twice(db, tmp_path, monkeypatch, item,
+                    {"upc": record_upc, **_pair(*DONE)}, (None, EMPTY))
+
+    @pytest.mark.parametrize("record_upc", [None, UPC_B], ids=["no-upc", "upc"])
+    def test_a_film_whose_disc_format_is_refused_takes_no_pair(
+            self, db, tmp_path, monkeypatch, record_upc):
+        item = self._disc(db, "dvd", disc_format="dvd")
+        self._twice(db, tmp_path, monkeypatch, item,
+                    {"media_type": "dvd", "upc": record_upc, "disc_format": "bluray",
+                     **_pair(*DONE)}, (None, EMPTY))
+        assert db.execute("SELECT disc_format FROM items").fetchone()[0] == "dvd"
+
+    @pytest.mark.parametrize("pairs", [(DONE, SKIPPED), (EMPTY, DONE), (DONE, EMPTY)],
+                             ids=["both", "first-empty", "second-empty"])
+    @pytest.mark.parametrize("trash_second", [False, True])
+    def test_a_librarys_own_export_changes_no_pair(
+            self, db, tmp_path, pairs, trash_second):
+        ids = [self._disc(db, **_pair(*p)) for p in pairs]
+        if trash_second:
+            item_write.trash_item(db, ids[1])
+            db.execute("COMMIT")
+        db.execute("BEGIN")
+        source = _export(db, tmp_path)
+        for _ in range(2):
+            with read_archive(source) as reader:
+                report = merge_archive(db, reader, mode="update")
+            assert report["errors"] == [] and report["updated"] == 2, report
+            assert [self._row(db, i) for i in ids] == [(None, p) for p in pairs]
+
+    @pytest.mark.parametrize("keys", [{}, {"digitization": None, "digitization_note": None},
+                                      {"digitization": " ", "digitization_note": " "}],
+                             ids=["absent", "null", "blank"])
+    def test_a_record_with_neither_half_sets_and_clears_nothing(
+            self, db, tmp_path, monkeypatch, keys):
+        item = self._disc(db, upc=UPC_A, **_pair(*DONE))
+        report = self._import(db, tmp_path, monkeypatch,
+                              {"upc": UPC_A, **keys}, {"title": "New", **keys})
+        assert (report["updated"], report["imported"], report["errors"]) == (1, 1, []), report
+        assert self._row(db, item) == (UPC_A, DONE)
+        new = db.execute("SELECT id FROM items WHERE title = 'New'").fetchone()[0]
+        assert self._row(db, new)[1] == EMPTY
+
+    @pytest.mark.parametrize("bad,message", [
+        ({"digitization": "ripped"}, "Unknown digitization state: 'ripped'"),
+        ({"digitization": "todo"}, "Unknown digitization state: 'todo'"),
+        ({"digitization": 0}, "Unknown digitization state: 0"),
+        ({"digitization_note": "x" * 501}, "digitization note is longer than 500 characters"),
+        ({"digitization_note": 5}, "not a digitization note: 5"),
+        ({"digitization_note": ["a"]}, "not a digitization note: ['a']"),
+    ], ids=["state", "todo", "number", "long-note", "number-note", "list-note"])
+    def test_a_bad_value_fails_its_own_record_only(
+            self, db, tmp_path, monkeypatch, bad, message):
+        """A create, and an update on a row that would not take a good value."""
+        item = self._disc(db, **_pair(*DONE))
+        report = self._import(db, tmp_path, monkeypatch, {"title": "Bad", **bad},
+                              {"publisher": "Label", **bad}, {"title": "Good", **_pair(*SKIPPED)})
+        assert len(report["errors"]) == 2 and report["imported"] == 1, report
+        assert all(e.endswith(message) for e in report["errors"]), report["errors"]
+        assert [tuple(r) for r in db.execute("SELECT title, publisher FROM items ORDER BY id")] == [
+            ("Album", None), ("Good", None)]
+        assert self._row(db, item) == (None, DONE)
+
+
+_PAIR = {"digitization", "digitization_note"}
+
+
+@pytest.mark.parametrize("stored,record,same_title,facts,expected", [
+    (DONE, SKIPPED, 2, {"same_release": True}, set()),
+    (EMPTY, DONE, 1, {}, set()),
+    (EMPTY, DONE, 2, {}, {"upc", *_PAIR}),
+    (EMPTY, DONE, 1, {"different_release": True}, {"upc", *_PAIR}),
+    (EMPTY, DONE, 1, {"format_refused": True}, {"upc", *_PAIR}),
+    (DONE, SKIPPED, 1, {}, {"upc", *_PAIR}),
+    ((None, "note"), SKIPPED, 1, {}, {"upc", *_PAIR}),
+    # A record with no pair of its own: only another release's barcode is refused.
+    (DONE, EMPTY, 1, {}, _PAIR),
+    (DONE, EMPTY, 1, {"different_release": True}, {"upc", *_PAIR}),
+    (EMPTY, EMPTY, 1, {"different_release": True}, _PAIR),
+])
+def test_what_a_record_may_not_write_on_the_disc_it_matched(
+        stored, record, same_title, facts, expected):
+    facts = {"same_release": False, "different_release": False, "format_refused": False, **facts}
+    row = dict(zip(digitization.COLUMNS, stored))
+    assert digitization.withheld(row, _pair(*record), same_title, **facts) == expected
+
+
+@pytest.mark.parametrize("stored,record,expected", [
+    ((None, UPC_A), {"upc": UPC_A[1:]}, (True, False)),
+    ((None, UPC_A), {"upc": UPC_B}, (False, True)),
+    # A shared ISBN is the same release whatever the barcodes say.
+    ((ISBN, UPC_A), {"isbn": ISBN, "upc": UPC_B}, (True, False)),
+    ((None, UPC_A), {}, (False, False)),
+    (("", ""), {"isbn": "", "upc": " "}, (False, False)),
+])
+def test_whether_a_record_and_a_row_are_one_release(stored, record, expected):
+    assert disc_format.release_match(dict(zip(("isbn", "upc"), stored)), record) == expected

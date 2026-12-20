@@ -207,3 +207,73 @@ class TestDiscFormatIsStoredInOneForm:
     def test_an_absent_field_is_left_alone(self, db, film):
         item_write.update_item_fields(db, film, {"notes": "x"})
         assert self._stored(db, film) == ("Film", "dvd")
+
+
+class TestDigitizationIsStoredInOneForm:
+    """Every writer goes through the funnel, so `items.digitization` holds a
+    known state or NULL, and no stored note is over the limit."""
+
+    @pytest.fixture
+    def disc(self, db):
+        item_id = item_write.insert_item(
+            db, title="Album", media_type="cd", digitization="done",
+            digitization_note="disc 2 missing")
+        db.commit()
+        return item_id
+
+    def _stored(self, db, item_id):
+        return tuple(db.execute(
+            "SELECT title, digitization, digitization_note FROM items WHERE id = ?",
+            (item_id,)).fetchone())
+
+    @pytest.mark.parametrize("sent, stored", [
+        ({"digitization": " Verified "}, ("verified", "disc 2 missing")),
+        ({"digitization": ""}, (None, "disc 2 missing")),
+        ({"digitization": None}, (None, "disc 2 missing")),
+        ({"digitization_note": " a\r\nb "}, ("done", "a\nb")),
+        ({"digitization_note": "x" * 500}, ("done", "x" * 500)),
+        ({"digitization_note": "  "}, ("done", None)),
+        ({"digitization_note": None}, ("done", None)),
+        ({"digitization": "skipped", "digitization_note": "scratched"},
+         ("skipped", "scratched")),
+        ({"digitization": None, "digitization_note": None}, (None, None)),
+    ], ids=["state", "blank-state", "no-state", "note", "500-note", "blank-note",
+            "no-note", "both", "neither"])
+    def test_insert_and_both_updates(self, db, disc, sent, stored):
+        before = {"digitization": "done", "digitization_note": "disc 2 missing"}
+        new = item_write.insert_item(
+            db, title="New Album", media_type="cd", **{**before, **sent})
+        assert self._stored(db, new) == ("New Album", *stored)
+        item_write.update_item_fields(db, disc, sent)
+        assert self._stored(db, disc) == ("Album", *stored)
+        item_write.update_item_fields(db, disc, before)
+        item_write.update_items_fields(db, [disc], sent)
+        assert self._stored(db, disc) == ("Album", *stored)
+
+    @pytest.mark.parametrize("field, bad, error, code", [
+        *[("digitization", bad, "InvalidDigitization", "invalid_digitization")
+          for bad in ("todo", "ripped", 1, False, ["done"])],
+        *[("digitization_note", bad, "DigitizationNoteTooLong", "digitization_note_too_long")
+          for bad in ("x" * 501, 3, ["x"])],
+    ], ids=["todo", "unknown", "1", "False", "list", "501-note", "3-note", "list-note"])
+    def test_a_bad_value_writes_nothing(self, db, disc, field, bad, error, code):
+        writes = (
+            lambda: item_write.insert_item(
+                db, title="New Album", media_type="cd", **{field: bad}),
+            lambda: item_write.update_item_fields(
+                db, disc, {"title": "Changed", field: bad}),
+            lambda: item_write.update_items_fields(
+                db, [disc], {"title": "Changed", field: bad}),
+        )
+        for write in writes:
+            with pytest.raises(getattr(item_write, error)) as exc:
+                write()
+            assert isinstance(exc.value, item_write.ItemValueError)
+            assert (exc.value.code, exc.value.field) == (code, field)
+            assert exc.value.value == bad
+        assert self._stored(db, disc) == ("Album", "done", "disc 2 missing")
+        assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
+
+    def test_an_absent_field_is_left_alone(self, db, disc):
+        item_write.update_item_fields(db, disc, {"notes": "x"})
+        assert self._stored(db, disc) == ("Album", "done", "disc 2 missing")

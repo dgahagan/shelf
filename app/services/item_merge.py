@@ -41,6 +41,10 @@ MERGE_FILLABLE = frozenset(["subtitle", "authors", "publisher", "publish_year", 
                             "description", "series_name", "narrator", "isbn", "asin",
                             "disc_format"])
 
+# Fields that move together or not at all. A note under another release's
+# state would be wrong, so they are filled only when the kept row has neither.
+MERGE_PAIR = ("digitization", "digitization_note")
+
 
 def merge_fill(primary, other) -> dict:
     """The values a merge writes onto the kept row from one merged-away row.
@@ -54,6 +58,8 @@ def merge_fill(primary, other) -> dict:
     a private kept row visible.
     """
     fill = {f: other[f] for f in MERGE_FILLABLE if not primary[f] and other[f]}
+    if not any(primary[f] for f in MERGE_PAIR) and any(other[f] for f in MERGE_PAIR):
+        fill.update({f: other[f] for f in MERGE_PAIR})
     if other["visibility"] == "private" and primary["visibility"] != "private":
         fill["visibility"] = "private"
     return fill

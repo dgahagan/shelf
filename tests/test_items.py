@@ -2398,6 +2398,35 @@ class TestMergeDiscFormat:
         assert self._merge(admin_client, db, "dvd", "bluray") == "dvd"
 
 
+class TestMergeDigitization:
+    def _merge(self, admin_client, db, kept, *others):
+        def seed(pair):
+            state, note = pair
+            return _insert_item(db, title="Disc", isbn=None, media_type="cd",
+                                digitization=state, digitization_note=note)
+        keep = seed(kept)
+        ids = [seed(o) for o in others]
+        db.commit()
+        resp = admin_client.post("/api/items/merge", json={"keep_id": keep, "merge_ids": ids})
+        assert resp.json() == {"ok": True, "merged": len(ids)}
+        row = db.execute("SELECT digitization, digitization_note FROM items WHERE id = ?",
+                         (keep,)).fetchone()
+        return tuple(row)
+
+    def test_a_kept_item_with_neither_half_takes_both(self, admin_client, db):
+        assert self._merge(admin_client, db, (None, None), ("verified", "disc 2")) == ("verified", "disc 2")
+
+    def test_a_kept_item_with_only_a_note_keeps_exactly_that(self, admin_client, db):
+        assert self._merge(admin_client, db, (None, "mine"), ("done", "theirs")) == (None, "mine")
+
+    def test_a_kept_item_with_only_a_state_keeps_exactly_that(self, admin_client, db):
+        assert self._merge(admin_client, db, ("skipped", None), ("done", "theirs")) == ("skipped", None)
+
+    def test_with_two_merged_rows_the_first_pair_wins_whole(self, admin_client, db):
+        got = self._merge(admin_client, db, (None, None), (None, "only a note"), ("done", "second"))
+        assert got == (None, "only a note")
+
+
 class TestReadingStatusValueFunnel:
     def test_out_of_domain_status_is_a_400_and_stores_nothing(self, admin_client, db):
         item_id = _insert_item(db, title="Status", isbn=None, reading_status="reading")

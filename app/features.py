@@ -371,6 +371,14 @@ FEATURES: dict[str, Feature] = {
             ("POST", "/api/romm/platforms"): _CONFIG,
         },
     ),
+    # Starts off where Valuation is off (migration 135, G135).
+    "digitization": Feature(
+        label=N_("Digitization"),
+        description=N_("Record which discs and tapes you have copied to a server, and list what is left."),
+        profile="everything",
+        modules=("app.routers.digitization",),
+        client=("bulkDigitization",),
+    ),
     "collector": Feature(
         label=N_("Collector tools"),
         description=N_("Copy barcode labels, shelf audits and the duplicate finder."),

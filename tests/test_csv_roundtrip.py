@@ -132,13 +132,14 @@ class TestDeletedColumn:
         assert live_row["deleted"] == "0"
         assert trashed_row["deleted"] == "1"
 
-    def test_viewer_export_omits_trashed_row_and_keeps_the_twenty_column_header(self, viewer_client, db):
+    def test_viewer_export_omits_trashed_row_and_keeps_the_whole_header(self, viewer_client, db):
         self._seed_live_and_trashed(db)
 
         exported = _export(viewer_client)
         header = exported.splitlines()[0].split(",")
-        assert len(header) == 20
-        assert header[header.index("platform") + 1] == "disc_format"
+        assert len(header) == 22
+        at = header.index("platform")
+        assert header[at + 1:at + 4] == ["disc_format", "digitization", "digitization_note"]
         assert header[-4:] == ["owned", "wishlisted", "deleted", "tags"]
 
         rows = list(csv.DictReader(io.StringIO(exported)))
@@ -620,8 +621,9 @@ class TestUploadReadIsBounded:
         assert calls == [items_csv.MAX_CSV_UPLOAD_SIZE + 1]
 
 
-# The 20-column export header (#145), for hand-written generic files below.
-HEADER = ("title,authors,isbn,media_type,platform,disc_format,publisher,publish_year,page_count,"
+# The 22-column export header (#145), for hand-written generic files below.
+HEADER = ("title,authors,isbn,media_type,platform,disc_format,digitization,"
+          "digitization_note,publisher,publish_year,page_count,"
           "language,series_name,series_position,location,source,estimated_value,"
           "manual_value,owned,wishlisted,deleted,tags")
 ROUND_TRIP = ("platform", "language", "series_position", "location",
@@ -1223,3 +1225,115 @@ class TestDiscFormat:
         result = _import(admin_client, _export(admin_client), mode="update")
         assert result["errors"] == []
         assert tuple(self._format(db, i) for i in ids) == formats
+
+
+# An export header from before the digitization columns.
+OLD_HEADER = ("title,authors,isbn,media_type,platform,disc_format,publisher,publish_year,"
+              "page_count,language,series_name,series_position,location,source,"
+              "estimated_value,manual_value,owned,wishlisted,deleted,tags")
+
+
+class TestDigitization:
+    """The digitization state and note leave in the export and come back, and a
+    row that could be another item's never writes either (G101, G232)."""
+
+    CD = {"title": "Album", "authors": "Band", "media_type": "cd"}
+    NOTE = '=disc 2, the "live" one,\nis missing'
+
+    def _cd(self, db, title="Album", **fields):
+        item_id = _insert_item(db, title=title, isbn=None, authors="Band",
+                               media_type="cd", **fields)
+        db.execute("COMMIT")
+        return item_id
+
+    @staticmethod
+    def _pair(db, item_id):
+        return tuple(db.execute(
+            "SELECT digitization, digitization_note FROM items WHERE id = ?",
+            (item_id,)).fetchone())
+
+    @pytest.mark.parametrize("state", ["done", "verified", "skipped", None])
+    @pytest.mark.parametrize("note", [NOTE, None], ids=["note", "no-note"])
+    def test_a_pair_survives_into_an_empty_library(self, admin_client, db, state, note):
+        self._cd(db, digitization=state, digitization_note=note)
+        exported = _export(admin_client)
+        _wipe_library(db)
+        result = _import(admin_client, exported)
+        assert (result["imported"], result["errors"]) == (1, [])
+        assert result["dropped"] == [{"column": "source", "reason": "unmapped"}]
+        row = _item(db, "Album")
+        assert (row["digitization"], row["digitization_note"]) == (state, note)
+
+    @pytest.mark.parametrize("mode", ["skip", "update"])
+    def test_a_state_is_read_in_any_case(self, admin_client, db, mode):
+        if mode == "update":
+            self._cd(db, digitization="done")
+        result = _import(admin_client, _csv({**self.CD, "digitization": "VERIFIED"}), mode=mode)
+        assert (result["imported"], result["errors"], result["dropped"]) == (1, [], [])
+        assert _item(db, "Album")["digitization"] == "verified"
+
+    @pytest.mark.parametrize("column,cell,reason", [
+        ("digitization", "ripped", "invalid_digitization"),
+        ("digitization", "todo", "invalid_digitization"),
+        ("digitization_note", "x" * 501, "digitization_note_too_long"),
+    ], ids=["unknown", "todo", "long-note"])
+    @pytest.mark.parametrize("stored", [(None, None), ("done", "mine")], ids=["create", "update"])
+    def test_a_refused_cell_is_reported_once_and_writes_nothing(
+            self, admin_client, db, column, cell, reason, stored):
+        if stored[0]:
+            self._cd(db, digitization=stored[0], digitization_note=stored[1])
+        result = _import(admin_client, _csv(
+            {**self.CD, column: cell, "publisher": "Label"}), mode="update")
+        assert (result["imported"], result["errors"]) == (1, [])
+        assert result["dropped"] == [{"column": column, "reason": reason}]
+        row = _item(db, "Album")
+        assert (row["digitization"], row["digitization_note"], row["publisher"]) == (
+            *stored, "Label")
+
+    @pytest.mark.parametrize("content", [
+        _csv({**CD, "digitization": " ", "digitization_note": " "}),
+        OLD_HEADER + "\nAlbum,Band,,cd" + "," * 16 + "\n",
+    ], ids=["blank", "old-file"])
+    def test_no_opinion_leaves_the_stored_pair(self, admin_client, db, content):
+        item_id = self._cd(db, digitization="skipped", digitization_note="scratched")
+        result = _import(admin_client, content, mode="update")
+        assert (result["imported"], result["errors"], result["dropped"]) == (1, [], [])
+        assert self._pair(db, item_id) == ("skipped", "scratched")
+
+    @pytest.mark.parametrize("cells,after", [
+        ({"digitization": "done"}, ("done", "scratched")),
+        ({"digitization_note": "new"}, ("skipped", "new")),
+    ], ids=["state", "note"])
+    def test_each_half_applies_on_its_own(self, admin_client, db, cells, after):
+        item_id = self._cd(db, digitization="skipped", digitization_note="scratched")
+        result = _import(admin_client, _csv({**self.CD, **cells}), mode="update")
+        assert (result["imported"], result["errors"], result["dropped"]) == (1, [], [])
+        assert self._pair(db, item_id) == after
+
+    @pytest.mark.parametrize("trashed", [None, 0, 1])
+    @pytest.mark.parametrize("titles", [("album", "Album"), ("Album", "Album")])
+    @pytest.mark.parametrize("pairs", [
+        (("done", "a"), ("skipped", "b")), (("skipped", None), ("verified", None)),
+        ((None, None), ("done", "b")), ((None, "a"), ("done", None)),
+    ], ids=["both", "states", "first-empty", "halves"])
+    def test_twins_keep_their_own_pairs(self, admin_client, db, titles, pairs, trashed):
+        """Two CDs with one title and artist share one match, so a row of an
+        unedited export can land on the other disc."""
+        from app.services import item_write
+        ids = [self._cd(db, title, digitization=s, digitization_note=n)
+               for title, (s, n) in zip(titles, pairs)]
+        if trashed is not None:
+            item_write.trash_item(db, ids[trashed])
+            db.execute("COMMIT")
+        result = _import(admin_client, _export(admin_client), mode="update")
+        assert result["errors"] == []
+        assert tuple(self._pair(db, i) for i in ids) == pairs
+
+    @pytest.mark.parametrize("column,reason,words", [
+        ("digitization", "invalid_digitization", "(not a digitization state Shelf knows)"),
+        ("digitization_note", "digitization_note_too_long", "(longer than 500 characters)")])
+    def test_the_import_card_names_the_column_and_explains_the_reason(
+            self, admin_client, column, reason, words):
+        html = admin_client.get("/settings").text
+        assert f"{column})" in html or f"{column}," in html
+        assert f"""<span x-show="d.reason === '{reason}'"> {words}</span>""" in html

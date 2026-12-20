@@ -9171,5 +9171,26 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   Update kept a film's DVD format but wrote the Blu-ray's UPC, so the second
   Update matched by UPC and replaced the format.
 - **Verify:** `python -m pytest tests/test_archive_fidelity.py -q -k repeated_update`
-- **Status:** pinned for the disc format (`disc_format.withheld`). Other fields of
-  a title match still follow the older rule and are written.
+- **Status:** pinned for the disc format (`disc_format.withheld`) and for the
+  digitization state and note, which are refused together
+  (`digitization.withheld`). Other fields of a title match still follow the older
+  rule and are written.
+
+## G270 — When an htmx form field has a limit the server also checks
+
+- **Rule:** if the server can answer with the field still invalid, put
+  `novalidate` on the form and let the server judge it. In a test, make the value
+  invalid with a real key press, never with `fill()`.
+- **Why:** htmx asks the browser whether the form is valid and, when it is not,
+  sends nothing and says nothing. A note refused as too long, then edited but
+  still too long, could not be sent again and the reader saw no reason. The
+  browser counts `maxlength` only on text a person edited, so a page load or
+  `fill()` never shows the fault. For free text, leave `maxlength` off as well:
+  it cuts a long paste without a word and counts an emoji as two where Python
+  counts one.
+- **Evidence:** `fcbc8497` (2026-12-19), the item page's digitization note. The
+  first browser test of it passed with `novalidate` removed. The diff review
+  (codex-B6) then found its `maxlength` cutting a valid note by one letter.
+- **Verify:** `python -m pytest tests/e2e/test_digitization.py -q -m e2e`
+- **Status:** pinned for that form. Lint candidate: an `hx-post` form holding a
+  `maxlength` field without `novalidate`.

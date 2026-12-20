@@ -16,7 +16,7 @@ from collections.abc import Set as AbstractSet
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
-from app.services import csv_cells
+from app.services import csv_cells, digitization
 from app.services import isbn as isbn_svc
 from app.services import item_copies, item_write, locations, reading_imports
 from app.services import tags as tags_svc
@@ -117,7 +117,10 @@ def update_from_row(db, item_id: int, row: dict, *, generic: bool = False,
     the same title and author) no year replaces a stored full date: the row may
     be the other item's. For the same reason such a row writes no disc format,
     not even into an empty one: a DVD and a Blu-ray of one film are exactly
-    such a pair, and the file has no barcode to tell them apart.
+    such a pair, and the file has no barcode to tell them apart. Nor does it
+    write a digitization state or note: they say what was done with one of the
+    two items, and the file cannot say which. Otherwise each of those two
+    applies on its own, so a state with a blank note keeps the stored note.
     The `FILL_EMPTY` audiobook fields apply to every format, and only into a
     column the existing row leaves empty.
     `location_id` reaches `sync_primary_location` through the seam, which
@@ -166,8 +169,10 @@ def update_from_row(db, item_id: int, row: dict, *, generic: bool = False,
         for key in ("language", "manual_value", "platform"):
             if row.get(key) is not None:
                 updates[key] = row[key]
-        if row.get("disc_format") is not None and not twins:
-            updates["disc_format"] = row["disc_format"]
+        if not twins:
+            for key in ("disc_format", *digitization.COLUMNS):
+                if row.get(key) is not None:
+                    updates[key] = row[key]
         if row.get("series_position") is not None:
             updates["series_position"] = row["series_position"]
             updates["series_label"] = row.get("series_label")
@@ -602,7 +607,8 @@ def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
     # Only keys with a value: a None would bypass the SCHEMA
     # default, and location_id=None would still call the seam.
     extra = {k: norm[k] for k in ("language", "platform", "disc_format",
-                                  "manual_value", "estimated_value", *FILL_EMPTY)
+                                  *digitization.COLUMNS, "manual_value",
+                                  "estimated_value", *FILL_EMPTY)
              if norm.get(k) is not None}
     if norm.get("location"):
         # Created only now, after every pre-check passed (G85). A

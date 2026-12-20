@@ -98,6 +98,7 @@ Filter chips along the top, all combinable:
 | **Author** | One author, set by clicking their name on an [item page](items.md#whats-on-the-page) |
 | **Language** | Edition language (captured on lookup). Only languages your library contains are listed, by name, once each. A book stored with an older three-letter code, such as `gle` for Irish, is listed and found under its language. Chinese (Traditional), Chinese (Simplified) and plain Chinese are separate choices: plain Chinese means no script was recorded |
 | **Disc format** | DVD, Blu-ray, 4K UHD or Unspecified. It appears once a film in your library has a [disc format](items.md#disc-formats). A combo pack is listed under each of its formats, so the numbers can add up to more than the result total, which counts it once. **Unspecified** finds the films with no format recorded, and never a book or a game |
+| **Digitization** | Not digitized, Digitized, Digitized and checked, or Skipped. It finds only the DVDs, CDs, vinyl and cassettes you own. It appears while the [Digitization](items.md#digitization) feature is on and your library owns at least one of them. See [Which stack is next?](#which-stack-is-next) |
 | **Source** | How the item arrived — a sync (RomM, Komga, Audiobookshelf), a metadata provider, a CSV import, Photo Intake, or Manual. Only sources your library actually contains are listed |
 
 The **Author** filter has no dropdown — a library can hold hundreds of names.
@@ -140,6 +141,20 @@ Browse lists items, not copies. When the number of copies at the chosen
 location is different, a line above the results gives both, such as **12 items,
 14 copies here**. An item that has a location but no recorded copy counts as an
 item and not as a copy.
+
+### Which stack is next?
+
+To see which discs and tapes you still have to copy to your server, set
+**Digitization** to **Not digitized**. The count beside each **Location** then
+says how many are left there. Choose one to list them. Tick **Include
+sublocations** to take in everything below it, such as all the shelves in one
+room.
+
+Each disc or tape is in one state only, so with no other filter the four counts
+add up to the number of discs and tapes you own. A release with copies in two
+places is listed under both, and counts once in each.
+
+### Keeping a filtered view
 
 Filters persist across tabs and page reloads, and the URL carries them, so a
 filtered view is bookmarkable — and a bookmarked filtered view shows the same
@@ -280,6 +295,12 @@ phone, scroll inside it to reach them all.
 - **Visibility** — **Everyone in this library** or **Owners and members
   only**, then **Apply**. See
   [Users & roles → Private items](users-and-roles.md#private-items).
+- **Digitization (every disc)** — **Not digitized**, **Digitized**, **Digitized
+  and checked** or **Skipped**, then **Apply**. It changes only the DVDs, CDs,
+  vinyl and cassettes you own, and the message says how many items it changed
+  and how many it left alone. It sets the state and never touches a note. The
+  bar has it while the feature is on. See
+  [Digitization](items.md#digitization)
 - **Delete Selected** — moves the items to Trash. If some cannot be moved,
   Shelf says how many it moved and why it stopped, and keeps the rest
   selected so you can press it again. A very large selection can reach the
@@ -288,12 +309,13 @@ phone, scroll inside it to reach them all.
 Anyone can use **Select**; what happens next depends on your role. Move,
 Change type, Set status, the wishlist action, Set series, Set language and Set
 disc format are for the library's **owners** only — and only an owner sees the
-last two at all. Add tag, Remove tag and Visibility are for **members and owners** — a
-viewer does not see them. Delete Selected moves items to Trash and needs a
+last two at all. Add tag, Remove tag, Visibility and Digitization are for
+**members and owners** — a viewer does not see them. Delete Selected moves items to Trash and needs a
 **member** or owner. Bulk actions are immediate — filter carefully first.
 Only Delete is undoable (restore from Trash); a tag you added by mistake is
-removed the same way it was added, and a Visibility change by applying the
-other choice. A bulk action whose target no longer exists — a location
+removed the same way it was added, a Visibility change by applying the
+other choice, and a Digitization change by applying the state the items had
+before. A bulk action whose target no longer exists — a location
 deleted from another tab while the bar was open, say — is refused with a
 message and changes nothing.
 

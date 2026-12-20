@@ -44,7 +44,7 @@ def library(viewer_user, db):
                           reading_status="read", language="eng", rating=8,
                           created_at="2026-01-01 10:00:00", state_user=viewer_user["id"])
     dvd = _insert_item(db, "DVD One", isbn="9780000020017", media_type="dvd",
-                       location_id=loc_b, source="other", disc_format="bluray,uhd",
+                       location_id=loc_b, source="other", disc_format="bluray,uhd", digitization="done",
                        created_at="2026-01-02 10:00:00")
     wish = _insert_item(db, "Wishlist Book", isbn="9780000030016", owned=0, wishlisted=True,
                         created_at="2026-01-03 10:00:00")
@@ -89,6 +89,7 @@ def _samples(lib) -> dict[str, str]:
         "players": "3",
         "play_time": "medium",
         "disc_format": "uhd",
+        "digitization": "done",
     }
 
 
@@ -188,6 +189,13 @@ def test_each_filter_matches_browse(client, token, viewer_user, library, name):
     html = client.get("/api/search", params={name: value, "per_page": 200}).text
     client.cookies.clear()
     assert api_ids == _html_ids(html)
+
+
+def test_digitization_todo_lists_what_is_left(client, token, db, library):
+    left = _insert_item(db, "Unmarked CD", isbn="9780000090010", media_type="cd")
+    db.commit()
+    resp = client.get(ITEMS, params={"digitization": "todo"}, headers=token)
+    assert _ids(resp) == [left]
 
 
 def test_include_sublocations_matches_browse(client, token, viewer_user, db, library):
@@ -369,6 +377,35 @@ def test_detail_gives_the_disc_formats_of_a_film_only(client, token, db):
     got = {i: client.get(f"{ITEMS}/{i}", headers=token).json()["disc_formats"]
            for i in (combo, plain, album)}
     assert got == {combo: ["bluray", "uhd"], plain: [], album: []}
+
+
+def test_detail_gives_the_digitization_pair_of_an_owned_disc_only(client, token, db):
+    from tests.test_features_gate import _set
+
+    def seed(title, **kw):
+        return _insert_item(db, title=title, isbn=None, media_type="cd", **kw)
+
+    done = seed("Done", digitization="verified", digitization_note="disc 2 is scratched")
+    bare = seed("Bare")
+    wish = seed("Wish", digitization="done", owned=0, wishlisted=True)
+    book = _insert_item(db, title="Book", isbn=None)
+    db.execute("UPDATE items SET digitization = 'done', digitization_note = 'n' WHERE id = ?",
+               (book,))
+    db.commit()
+
+    def pairs():
+        out = {}
+        for i in (done, bare, wish, book):
+            body = client.get(f"{ITEMS}/{i}", headers=token).json()
+            out[i] = (body["digitization"], body["digitization_note"])
+        return out
+
+    assert pairs() == {done: ("verified", "disc 2 is scratched"), bare: (None, None),
+                       wish: (None, None), book: (None, None)}
+    off("digitization")
+    assert pairs() == {i: (None, None) for i in (done, bare, wish, book)}
+    _set("digitization", True)
+    assert pairs()[done] == ("verified", "disc 2 is scratched")
 
 
 def test_detail_404s_for_unknown_and_trashed(client, token, db, library):

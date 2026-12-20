@@ -609,6 +609,8 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # [class 4: an instance-wide number or lookup]
         # [visibility: sees-all, gated]
         "SELECT COALESCE(MAX(id), 0) AS m FROM items": 1,
+    },
+    "app/services/archive_match.py": {
         # _trashed_twin_lookup — finds the row the view hides, so an archive
         # record can be classified `restore` (or left alone in Trash) before
         # anything is written (G85). NOT a UNIQUE-prediction read: the
@@ -631,10 +633,11 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         "AND COALESCE(authors, '') = ? COLLATE NOCASE "
         "AND deleted_at IS NOT NULL AND id <= ? AND household_id = (SELECT household_id FROM temp._scope) "
         "ORDER BY id LIMIT 1": 1,
-        # _record_preflight — how many items a film record's title and authors
-        # match. Physical so a film's other edition counts from Trash too: with
-        # one there, a title match does not say which edition the record is,
-        # and its disc format is not written. NOT a UNIQUE-prediction read.
+        # withhold_doubtful — how many items a record's title and authors
+        # match. Physical so another release counts from Trash too: with one
+        # there, a title match does not say which release the record is, and
+        # its disc format and digitization state are not written. NOT a
+        # UNIQUE-prediction read.
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, gated]
         "SELECT COUNT(*) FROM items WHERE (isbn IS NULL OR isbn = '') AND media_type = ? "

@@ -37,8 +37,9 @@ import json
 from dataclasses import dataclass
 from itertools import combinations
 
+from app import i18n
 from app.config import MUSIC_MEDIA_TYPES, PERIODICAL_MEDIA_TYPES
-from app.services import authors, disc_format, item_merge
+from app.services import authors, digitization, disc_format, item_merge
 from app.services.isbn import to_isbn13
 from app.services.title_match import fold_title
 
@@ -53,6 +54,7 @@ _COLUMNS = (
     "id", "title", "subtitle", "authors", "isbn", "isbn10", "upc", "media_type",
     "cover_path", "created_at", "publisher", "publish_year", "page_count",
     "description", "series_name", "narrator", "asin", "disc_format",
+    "digitization", "digitization_note",
 )
 
 
@@ -73,7 +75,8 @@ class Member:
     tag_count: int
     on_loan: bool
     #: ``(field, value)`` for every ``MERGE_FILLABLE`` field this record has
-    #: non-empty, in sorted field order — what a merge could copy from it.
+    #: non-empty, in sorted field order — what a merge could copy from it. The
+    #: digitization pair comes last, as the one value `digitization`.
     values: tuple[tuple[str, object], ...]
 
     @property
@@ -216,7 +219,21 @@ def groups(db, *, cap: int = 200) -> tuple[list[Group], list[Group], dict]:
     copies, rooms, tags, loans = _card_facts(db, ids)
     fillable = sorted(item_merge.MERGE_FILLABLE)
 
+    def digitization_value(row):
+        """One value for the pair, so the page shows it as one thing to copy.
+
+        Shown whatever the ownership or the feature flag: the merge moves the
+        pair either way, and nothing may be lost unseen.
+        """
+        if (not (row["digitization"] or row["digitization_note"])
+                or row["media_type"] not in digitization.MEDIA_TYPES):
+            return None
+        word = i18n.gettext(digitization.label(row["digitization"]))
+        note = row["digitization_note"]
+        return f"{word} — {note}" if note else word
+
     def member(row) -> Member:
+        shown = digitization_value(row)
         return Member(
             id=row["id"], title=row["title"], subtitle=row["subtitle"],
             authors=row["authors"], isbn=row["isbn"], isbn10=row["isbn10"],
@@ -230,7 +247,7 @@ def groups(db, *, cap: int = 200) -> tuple[list[Group], list[Group], dict]:
                 (f, disc_format.label(row[f]) if f == "disc_format" else row[f])
                 for f in fillable
                 if row[f] and (f != "disc_format" or row["media_type"] == "dvd")
-            ),
+            ) + ((("digitization", shown),) if shown else ()),
         )
 
     def build(kind, found) -> list[Group]:

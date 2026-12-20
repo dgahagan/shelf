@@ -228,6 +228,10 @@ its home.
   in-progress button. Changing the status refreshes the list without
   clearing a note you are typing. Like the status, the journal is yours
   alone. See [Reading journal](journal.md).
+- **Digitization** — on a DVD, CD, vinyl record or cassette you own, whether
+  you have copied it to a server, with an optional note. Members and owners set
+  it here, not on the **Edit** form. Unlike the status, it is shared by the
+  whole library. See [Digitization](#digitization).
 - **Location**. Locations can be nested, and an item shows the full path —
   see [Locations](locations.md). Every location shown here is a link to
   Browse filtered to that location.
@@ -315,8 +319,8 @@ its home.
 
 ## Editing
 
-**Edit** opens the full form: every field above plus notes, a manual value,
-and the cover upload. It is organised into six sections — **General**,
+**Edit** opens the full form: the item's details, its status and rating, notes,
+a manual value, and the cover upload. It is organised into six sections — **General**,
 **Artwork**, **Series**, **Identifiers**, **Location** and **Media
 Details** — with a row of links at the top to jump straight to one.
 
@@ -537,7 +541,8 @@ In each group, pick the record to **keep** (the oldest is picked for you) and
 press **Merge**. The fields the kept record lacks — subtitle, authors,
 publisher, year, pages, description, series, narrator, ISBN, disc format — are
 copied from the others, first by age; the page marks each value that *will be copied*
-before you press. Everything else comes across too: **every physical copy**,
+before you press. A [digitization](#digitization) state and its note are copied
+together, and only when the kept record has neither. Everything else comes across too: **every physical copy**,
 tags, loans, lists, reading history and audit history. Each member's reading
 status, dates and rating are merged on their own, one field at a time: where
 the kept record has a value for someone, theirs is kept; where that field is
@@ -708,3 +713,69 @@ can set the format for all of them in Browse:
 **Apply** replaces the whole value, so do combo packs separately. It changes
 DVD / Blu-ray items only, and the message afterwards says how many. To find
 films by format, use Browse's [Disc format filter](browse-and-search.md#filters).
+
+## Digitization
+
+If you copy your discs and tapes to a server, Shelf can record which ones are
+done and list what is left. This is an optional feature, named **Digitization**
+under Settings → **Features** (see
+[Configuration → Features](../configuration.md#features)).
+
+The **Digitization** section is on the page of every DVD / Blu-ray, CD, vinyl
+record and cassette you own. Books, games, digital music and items you do not
+own have no such section.
+
+An item is in one of four states:
+
+| State | Meaning |
+|---|---|
+| **Not digitized** | Not copied yet. Every item starts here |
+| **Digitized** | Copied |
+| **Digitized and checked** | Copied, and you have checked the copy |
+| **Skipped** | You have decided not to copy it |
+
+- **Mark as digitized** sets **Digitized** in one press. It leaves the note as
+  it is.
+- **More choices** opens a form with all four states and a note. Once a state
+  or a note is recorded, it is named **Change**. While the form is open, the
+  **Mark as digitized** button is hidden.
+- **The note** is optional and holds up to 500 characters. You can keep one in
+  any state, **Not digitized** included. To remove it, empty the field and press
+  **Save**. A note that is too long is refused, and your text stays in the field.
+
+**A box set is one item, so Digitized means every disc in it.** Shelf does not
+track single discs. If one is missing, leave the set as **Not digitized** and
+write "disc 2 missing" in the note.
+
+**Two copies of one release are one item, with one state.** Two releases of a
+film, such as the DVD and the Blu-ray, are two items, each with its own state.
+
+Members and owners can set the state, here or for
+[many items at once in Browse](browse-and-search.md#bulk-editing). Viewers see
+the state and the note once there is one, and cannot change them.
+
+To see what is left to copy, use Browse's
+[Digitization filter](browse-and-search.md#which-stack-is-next).
+
+**It is a record you keep by hand.** Shelf does not connect to your media
+server or check that a copy exists. No scan or sync changes the state. Setting
+it does not mark a film watched, and changes no rating, copy or tag.
+
+If you sell the item or change its type to one without this section, Shelf
+keeps the state and the note but stops showing and counting them. They return
+if you change the item back.
+
+### Set the state from a tag you already use
+
+If you have tagged items `ripped`, for example, the tag stays as it is. A
+member or owner can set the state for all of them in Browse:
+
+1. Filter by the tag.
+2. Scroll down until every match has loaded. **Select All** takes only the
+   items that are loaded.
+3. Press **Select**, then **Select All**, and check the number selected.
+4. In the bar, choose **Digitized** under **Digitization (every disc)** and
+   press **Apply**.
+
+Items that cannot have a state are left alone, and the message afterwards says
+how many.

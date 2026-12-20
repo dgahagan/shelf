@@ -30,7 +30,8 @@ from app.currency import get_currency
 from app.database import get_db
 from app.features import feature_enabled, require_feature
 from app.routers.checkouts import count_overdue, get_open_loans
-from app.services import browse_query, collection_value, covers, disc_format, item_copies, release_radar, series_list
+from app.services import (browse_query, collection_value, covers, digitization, disc_format, item_copies,
+                          release_radar, series_list)
 from app.services import tags as tags_svc
 from app.services.home_dashboard import dashboard_summary
 
@@ -291,6 +292,7 @@ _CONTROL_PARAMS = ("sort", "page", "per_page")
 #: Parameters whose description is more than the filter's name.
 _PARAM_DESCRIPTIONS = {
     "media_types_filter": "Strict comma-separated canonical media IDs; do not combine with media_type_filter.",
+    "digitization": "One of todo, done, verified or skipped: owned DVDs, CDs, vinyl and cassettes in that state.",
     "include_sublocations": "1 also matches the places below location_filter. Any other value is ignored.",
 }
 
@@ -444,6 +446,9 @@ class ItemDetail(Item):
     min_age: int | None
     date_started: str | None
     date_finished: str | None
+    # Null unless the feature is on and this is an owned disc or tape.
+    digitization: str | None
+    digitization_note: str | None
     # Keys in stored order; empty unless the item is a film with a format.
     disc_formats: list[str]
     copies: list[Copy]
@@ -476,6 +481,7 @@ async def get_item(
 ):
     """One live item, with its physical copies. A trashed item is 404."""
     valuation_on = feature_enabled("valuation")
+    shows_digitization = feature_enabled("digitization")
     currency = get_currency().code
     with get_db() as db:
         row = browse_query.row_by_id(db, item_id)
@@ -488,6 +494,10 @@ async def get_item(
         **_item_fields(row, tags, valuation_on, currency),
         **{name: (_int(row[name]) if name in _INT_DETAIL_FIELDS else _text(row[name]))
            for name in _DETAIL_FIELDS},
+        digitization=(_text(row["digitization"])
+                      if shows_digitization and digitization.takes(row) else None),
+        digitization_note=(_text(row["digitization_note"])
+                           if shows_digitization and digitization.takes(row) else None),
         disc_formats=(disc_format.keys(row["disc_format"])
                       if row["media_type"] == "dvd" else []),
         copies=[

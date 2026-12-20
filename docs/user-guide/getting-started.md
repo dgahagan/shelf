@@ -23,8 +23,9 @@ form lists what each choice turns on:
 - **Minimal** — scan, catalogue and browse, with nothing optional.
 - **Standard** (preselected) — adds Lending, Series, Statistics, Store Mode,
   Music, Periodicals and Shelf Fill.
-- **Everything** — adds Sharing, Valuation, Photo Intake and the Hardcover,
-  Audiobookshelf, Komga and RomM integrations as well.
+- **Everything** — adds Sharing, Valuation, Photo Intake,
+  [Digitization](items.md#digitization) and the Hardcover, Audiobookshelf,
+  Komga and RomM integrations as well.
 
 This is only a starting point. Settings → **Features** turns any one of them
 on or off later, or applies a different profile in one step. See

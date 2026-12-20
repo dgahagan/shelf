@@ -22,15 +22,19 @@ Trash, and **an import never moves a live item to Trash** — see
 
 **Import / Export → Export CSV** writes one row per item:
 
-`title, authors, isbn, media_type, platform, disc_format, publisher,
-publish_year, page_count, language, series_name, series_position, location, source,
-estimated_value, manual_value, owned, wishlisted, deleted, tags`
+`title, authors, isbn, media_type, platform, disc_format, digitization,
+digitization_note, publisher, publish_year, page_count, language, series_name,
+series_position, location, source, estimated_value, manual_value, owned,
+wishlisted, deleted, tags`
 
 `location` is the location's full path, such as `Office / Shelf 2`.
 `language` is the stored code, such as `ja` or `zh-Hant`.
 `disc_format` is a film's [disc format](items.md#disc-formats): `dvd`, `bluray`,
 `uhd`, or several joined by commas, such as `bluray,uhd`. It is empty when none
 is recorded.
+`digitization` is a disc's or tape's [digitization state](items.md#digitization):
+`done`, `verified` (Digitized and checked) or `skipped`. It is empty for an item
+that is not digitized. `digitization_note` is its note.
 
 `owned` and `wishlisted` are each `1` or `0`, so the file records all three
 states: owned (`1`, `0`), on your wishlist (`0`, `1`) and neither (`0`, `0`).
@@ -89,8 +93,9 @@ the copy you already own — whichever form Shelf stored it under.
 **Everything the export writes, the import reads** — except `source`, which
 records where an item came from and is always set to the import itself. A
 library rebuilt from its own export gets its platforms, disc formats,
-languages, series numbers, locations and values back. Two releases of one film
-are the exception: see `disc_format` below.
+digitization states and notes, languages, series numbers, locations and values
+back. Two releases with the same title are the exception: see `disc_format`
+below.
 
 **The export's extra `'` is removed.** In Shelf's own format, a cell that
 starts with `'` and then `=`, `+`, `-`, `@`, a tab or a carriage return loses
@@ -123,6 +128,14 @@ catalogue apps below are read as they are.
   **Update** leaves both their disc formats alone. Within one file, a second
   row with the same title, director and type is skipped. To move both releases
   to an empty library, use the [portable archive](#portable-archive).
+- **`digitization`** — `done`, `verified` or `skipped`, in any case. For an
+  item that is not digitized, leave the cell empty.
+- **`digitization_note`** — free text, up to 500 characters.
+
+  In **Update** mode, each of these two columns applies on its own: a row with
+  a state and an empty note changes the state and keeps the note you have. When
+  two items share a title, artist or director, and type, an **Update** leaves
+  the state and the note of both alone, as it does the disc format.
 - **`location`** — matched against your locations' full paths. Matching
   ignores the case of the letters A–Z only: `Office` and `office` are the
   same location, but `Straße` and `Strasse` are two. A name that matches nothing **creates a new top-level location**,
@@ -133,12 +146,14 @@ catalogue apps below are read as they are.
 A cell in one of these columns that Shelf cannot read — `vol. 3` as a series
 number, `£5 (2 for 1)` as a value, a negative value, an unknown platform —
 is a **row error**. That row is not imported, and nothing it named is
-created; the rest of the file still imports. `disc_format` is the exception:
-the row imports without it (see **Not imported** below).
+created; the rest of the file still imports. `disc_format`, `digitization` and
+`digitization_note` are the exceptions: the row imports without the value (see
+**Not imported** below).
 
 **An empty cell leaves a field alone.** For these columns an empty cell and a
 missing column mean the same thing, so a CSV cannot clear a location, a
-language, a series number, a disc format or a value. Use the item edit page for that. A
+language, a series number, a disc format or a value. Use the item edit page for
+that. Nor can it clear a digitization state or note: do that on the item page. A
 file written before these columns existed imports exactly as it did.
 
 **Tags.** Import is **additive**: a `tags` cell adds tags, and never removes
@@ -233,6 +248,11 @@ A `disc_format` cell that Shelf cannot read in full, such as `VHS` or
 `dvd, vhs`, works the same way. It is listed as *not a disc format Shelf
 knows*, the row imports without it, and in **Update** mode the item keeps the
 format it has.
+
+So does a `digitization` cell with any other word, listed as *not a
+digitization state Shelf knows*, and a `digitization_note` that is too long,
+listed as *longer than 500 characters*. Shelf does not shorten the note. If only
+one of the two cells is refused, the other still imports.
 
 ## Reading trackers and catalogue apps
 
@@ -504,6 +524,17 @@ share both. If the two have different barcodes, they are different releases.
 Whenever your film keeps its format over a different one in the archive, it
 does not take the archive's barcode either. Its other details still update.
 An archive with no format for a film leaves yours alone.
+
+**A digitization state and its note travel together.** On an item you already
+have, the archive's [digitization](items.md#digitization) state and note replace
+yours when both items have the same ISBN or barcode. The two are replaced as a
+pair: if the archive has a state and no note, your note is cleared. When the two
+items were matched by title and artist or director, the pair is used only if
+your item has neither a state nor a note, you have no other item with that title
+and artist or director, in Trash or out of it, and the barcodes and disc formats
+do not show two different releases. When your item does not take the pair, it
+does not take the archive's barcode either. Its other details still update. An
+archive with neither a state nor a note for an item leaves yours alone.
 
 **Locations arrive as a tree.** The archive carries each location's own name,
 its parent and its order, so `Living Room / Bookcase / Shelf 1` arrives as

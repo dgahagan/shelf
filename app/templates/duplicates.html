@@ -50,7 +50,7 @@
                         {% for name, value in m.values if name != 'isbn' %}
                         {# Synced descriptions carry HTML; show them as the item page does (test-drive Obs 1). #}
                         {% set shown = value|string|strip_html if name == 'description' else value|string %}
-                        <div><dt class="inline text-shelf-muted">{{ name|replace('_', ' ')|capitalize }}:</dt> <dd class="inline break-words" data-field="{{ name }}">{{ shown|truncate(160, true, '…') }} <span data-fill-marker class="hidden font-medium text-shelf-accent2">{{ _('— will be copied') }}</span></dd></div>
+                        <div><dt class="inline text-shelf-muted">{{ name|replace('_', ' ')|capitalize }}:</dt> <dd class="inline break-words{% if name == 'digitization' %} wrap-anywhere whitespace-pre-line{% endif %}" data-field="{{ name }}">{{ shown if name == 'digitization' else shown|truncate(160, true, '…') }} <span data-fill-marker class="hidden font-medium text-shelf-accent2">{{ _('— will be copied') }}</span></dd></div>
                         {% endfor %}
                     </dl>
                 </div>

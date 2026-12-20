@@ -38,6 +38,10 @@ Each normalizer returns the shelf-native shape consumed by the CSV import:
                                        # (disc_format.parse); None when absent,
                                        # blank or unreadable (the last is
                                        # reported in "dropped")
+        "digitization": str | None,   # generic only — a stored state
+                                       # (digitization.parse_state); None as above
+        "digitization_note": str | None,  # generic only — None when absent,
+                                           # blank or too long (reported)
         "copy": dict | None,          # LibraryThing only — acquisition fields for
                                        # the new item's primary copy (see add_copy)
         "dropped": list[tuple[str, str]],  # Goodreads, generic, LibraryThing and
@@ -62,6 +66,7 @@ import unicodedata
 from app import config
 from app.row_ids import fits_sqlite_int
 from app.services import bib_normalize
+from app.services import digitization
 from app.services import disc_format
 from app.services import isbn as isbn_svc
 from app.services import rating as rating_svc
@@ -395,6 +400,27 @@ def _generic_disc_format(drops: list, row: dict) -> str | None:
         return None
 
 
+def _generic_digitization(drops: list, row: dict) -> str | None:
+    """The `digitization` cell as a stored state, or None for no opinion."""
+    try:
+        return digitization.parse_state(row.get("digitization"))
+    except ValueError:
+        drops.append(("digitization", "invalid_digitization"))
+        return None
+
+
+def _generic_digitization_note(drops: list, row: dict) -> str | None:
+    """The `digitization_note` cell, or None for no opinion.
+
+    A note that is too long is dropped whole and reported, never cut short.
+    """
+    try:
+        return digitization.parse_note(row.get("digitization_note"))
+    except ValueError:
+        drops.append(("digitization_note", "digitization_note_too_long"))
+        return None
+
+
 def normalize_generic(row: dict) -> dict:
     """Shelf's own CSV format — mirrors the pre-existing import behavior."""
     raw_media = (row.get("media_type") or "book").strip()
@@ -441,6 +467,8 @@ def normalize_generic(row: dict) -> dict:
         "language": language,
         "platform": (row.get("platform") or "").strip() or None,
         "disc_format": _generic_disc_format(dropped, row),
+        "digitization": _generic_digitization(dropped, row),
+        "digitization_note": _generic_digitization_note(dropped, row),
         "location": (row.get("location") or "").strip() or None,
         "reading_status": None,
         "date_finished": None,
@@ -944,7 +972,7 @@ CONSUMED_COLUMNS: dict[str, frozenset[str]] = {
         "series", "owned", "wishlisted", "deleted", "tags",
         "series_position", "series_number", "series_#", "series_index",
         "manual_value", "estimated_value", "language", "platform", "location",
-        "disc_format",
+        "disc_format", "digitization", "digitization_note",
     }),
     GOODREADS: frozenset({
         "title", "author", "additional_authors", "exclusive_shelf", "isbn13",

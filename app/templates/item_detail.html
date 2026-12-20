@@ -268,6 +268,9 @@
                 {% include "fragments/up_next_root.html" %}
                 {% endif %}
 
+                {# Outside the status block above: a CD carries no status. #}
+                {% include "fragments/digitization_root.html" %}
+
                 {% if feature_on('lending') and ((user and user.role in ('admin', 'editor')) or current_checkout or checkout_history or can_request_borrow or own_borrow_request or borrow_notice) %}
                 <!-- Lending -->
                 <div class="mb-6" x-data="{ showLendForm: false }">

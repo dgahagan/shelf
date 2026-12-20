@@ -15,6 +15,7 @@ function browsePage() {
         bulkDiscFormatVal: '',
         bulkTagVal: '',
         bulkVisibilityVal: '',
+        bulkDigitizationVal: '',
         filterPills: [],
         viewMode: localStorage.getItem('shelf-view') || 'grid',
         // viewMode is the only thing that decides whether the list view
@@ -724,6 +725,41 @@ function browsePage() {
                     } catch (e) {}
                     this.selectedIds = [];
                     this.bulkVisibilityVal = '';
+                    location.reload();
+                } else {
+                    this.bulkBusy = false;
+                    showToast(data.message || t('Update failed'), 'error');
+                }
+            } catch (e) {
+                this.bulkBusy = false;
+                showToast(t('Update failed') + ': ' + e.message, 'error');
+            }
+        },
+
+        async bulkDigitization() {
+            if (this.bulkBusy) return;
+            // Capture before the await (G2).
+            var state = this.bulkDigitizationVal;
+            var ids = this.selectedIds;
+            if (!state || !ids.length) return;
+            this.bulkBusy = true;
+            try {
+                var resp = await fetch(shelfUrl('/api/digitization/bulk'), {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken()},
+                    body: JSON.stringify({item_ids: ids, state: state})
+                });
+                var data = await resp.json();
+                if (data.ok) {
+                    // Saved for init() to show after the reload (G267); the
+                    // message is the server's, which names what was left.
+                    try {
+                        sessionStorage.setItem('shelf-bulk-flash', JSON.stringify({
+                            message: data.message, type: 'success'
+                        }));
+                    } catch (e) {}
+                    this.selectedIds = [];
+                    this.bulkDigitizationVal = '';
                     location.reload();
                 } else {
                     this.bulkBusy = false;
