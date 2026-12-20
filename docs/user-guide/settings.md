@@ -15,9 +15,9 @@ The Settings page is organised into five sections, listed in a sidebar on a wide
 - **Integrations** — Audiobookshelf, Hardcover (with its release radar), metadata providers, valuation, price alerts and vision services.
 - **Data** — CSV and portable-archive import/export, public share links, backups and maintenance tools.
 - **Users** — accounts, libraries, server admins, and every user's API tokens (server admins only).
-- **Features** — turn optional parts of Shelf, such as Lending, Sharing, Hardcover, Digitization or Collector tools, on or off, one at a time or all at once with a Minimal, Standard or Everything profile (server admins only). Collector tools gates the copy-label, **Audits** and **Duplicates** pages (Duplicates is for owners); the Scan page's audit strip works without it. See [Configuration → Features](../configuration.md#features).
+- **Features** — turn optional parts of Shelf, such as Lending, Sharing, Hardcover, Digitization or Collector tools, on or off, one at a time or all at once with a Minimal, Standard or Everything profile (server admins only). **Help me choose** asks three questions and suggests which ones to turn on; nothing changes until you save. Collector tools gates the copy-label, **Audits** and **Duplicates** pages (Duplicates is for owners); the Scan page's audit strip works without it. See [Configuration → Features](../configuration.md#features).
 
-The selected section is remembered in the browser, so returning to Settings opens the area you were working in. The redesign changes navigation and presentation only: existing settings forms, endpoints and stored values keep their current behaviour.
+The selected section is remembered in the browser, so returning to Settings opens the area you were working in. A link that names a section, such as **Set it up** in the feature guide, opens that section instead. The redesign changes navigation and presentation only: existing settings forms, endpoints and stored values keep their current behaviour.
 
 ## Trash retention
 

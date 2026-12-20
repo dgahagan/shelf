@@ -143,7 +143,7 @@ key material.
 - Board game support — scan a barcode (matched through GameUPC) or search BoardGameGeek by title; players, play time, minimum age, designers and box art per printing
 
 ### Collection Management
-- Choose your features — pick Minimal, Standard or Everything in the setup wizard, then turn any optional part (Lending, Sharing, Valuation, Price alerts, Release radar, Collector tools, the integrations, …) on or off in Settings → Features; data is kept while a feature is off
+- Choose your features — pick Minimal, Standard or Everything in the setup wizard, let **Help me choose** suggest a set from your answers to three questions, then turn any optional part (Lending, Sharing, Valuation, Price alerts, Release radar, Collector tools, the integrations, …) on or off in Settings → Features; data is kept while a feature is off
 - Homelab integration — read-only API tokens and a `/api/v1/stats` document for Homepage, Homarr and Home Assistant dashboards, and a documented read-only JSON API for items, loans, series and upcoming releases
 - Home overview — totals, what is lent out, missing covers, a media-type breakdown, recent additions and your own strips: In progress, Up next (a short list you put in order yourself) and Want to read, watch or play, with Browse kept for searching and bulk editing
 - Filter and search by media type, location (with or without the places inside it), status (read, watched, played), your own star rating, ownership, lending status, source (which sync, provider or import an item arrived from), custom tags, and author — every author on an item page is a link to everything by that person, co-authors and translators each counted on their own

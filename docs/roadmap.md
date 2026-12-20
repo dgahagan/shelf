@@ -106,11 +106,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.142.0](https://github.com/dgahagan/shelf/releases/tag/v0.142.0) | **Record which discs and tapes you have digitized.** Mark an owned DVD, CD, record or cassette as digitized, checked or skipped, with a note, one at a time or many at once. Browse then lists what is left, by location. Shelf does not connect to your media server. |
 | [0.141.0](https://github.com/dgahagan/shelf/releases/tag/v0.141.0) | **Record which disc a film is on.** A DVD / Blu-ray item can say DVD, Blu-ray, 4K UHD, or a set of them for a combo pack. A scan fills it in when the barcode's title names it, bulk edit can set it, and Browse can filter by it. |
 | [0.140.0](https://github.com/dgahagan/shelf/releases/tag/v0.140.0) | **Import the books you finished in Audiobookshelf.** Save your own Audiobookshelf key on the Account page, look through what Shelf found, and choose which finished books go into your reading history. Nothing runs by itself, and Shelf changes nothing in Audiobookshelf. |
 | [0.139.1](https://github.com/dgahagan/shelf/releases/tag/v0.139.1) | **Six fixes for filing, sign-in, Browse and Scan.** One Shelf Fill decision files one item. A first copy with no location no longer leaves the item at its old shelf. An expired session sends you to the sign-in page, and a barcode no database knows keeps the type you picked. |
 | [0.139.0](https://github.com/dgahagan/shelf/releases/tag/v0.139.0) | **Shelf Fill sessions.** A cataloging run can be a session you finish, reopen and rename. A scan whose answer needs thought can be put aside with **Decide later** and settled at the end, and each copy lands on the shelf next to the one scanned before it. |
-| [0.138.0](https://github.com/dgahagan/shelf/releases/tag/v0.138.0) | **Show the formats you own.** An item page lists every edition you have linked, with where it stands, whether you own it, and a link to open it in Audiobookshelf, Komga or RomM. Film adaptations get their own list. **Open in Komga** and **Open in RomM** are back. |
 ---
 
 ## Suggesting something

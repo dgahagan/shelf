@@ -429,6 +429,29 @@ be turned off.
   read, so a hand-flipped switch reads as Custom. `/setup` applies the chosen profile in the same
   transaction as the first admin's insert: no install holds an admin and half
   a profile.
+- **What a feature needs is in the registry.** `needs` is `""` (works at
+  once), `"free"`, `"server"` or `"paid"`; `needs_text` is the sentence that
+  says what is missing, and `setup_field` is the Settings tab and element id
+  where it is entered. The three are set together. A row on the Features card
+  shows the sentence and a **Set it up** button while the feature's
+  `configured()` check is false. Valuation has `needs` and no such check, so
+  its row shows neither.
+- **The feature guide is core, so no feature gates it.**
+  `app/routers/setup_guide.py` holds its three routes, all
+  `require_server_admin()`: `GET /settings/guide` (the questions and the
+  preview), `POST /settings/guide` (save) and `GET /settings/guide/done` (one
+  first task). The questions are a GET form, so the answers live in the
+  address and only the POST writes: one `set_feature_enabled` per feature the
+  page showed, in one transaction. A feature the page did not show keeps its
+  switch. The `own` answers go on to the last page in its address, to pick
+  the optional keys it lists.
+- **The guide's rules are tables.** `app/services/setup_guide.py` is pure: no
+  I/O and no DB. `TASKS` maps each task to the features it turns on,
+  `MEDIA_FEATURES` names the features that owning some media turns on, `BOUND`
+  names those the third question never adds without the right media, and
+  `OPTIONAL_KEYS` lists the keys that improve a media type and have no switch.
+  `tests/test_setup_guide.py` fails when a registered feature is in neither
+  `TASKS` nor `MEDIA_FEATURES`, so a new feature must be placed in one of them.
 - **The gate is a route dependency, not a middleware.**
   `require_feature(key)` runs after the middlewares above and is declared
   **after** the route's `require_role`, so a user without the role gets the

@@ -45,10 +45,34 @@ document.addEventListener('alpine:init', function () {
                     return b.getAttribute('data-testid').slice(4);
                 });
                 this.tab = (saved && names.indexOf(saved) !== -1) ? saved : (names[0] || 'library');
+                this.openFromAddress(names);
+                // A second link to this page changes the #id at most, so the page
+                // does not load again. The browser then scrolls by itself, which
+                // can leave the field under the sticky bar or on a hidden tab.
+                // The very same link fires popstate alone; a new #id may fire
+                // both, and opening a field twice is harmless.
+                this._onAddress = () => this.openFromAddress(names);
+                window.addEventListener('hashchange', this._onAddress);
+                window.addEventListener('popstate', this._onAddress);
+            },
+            destroy() {
+                window.removeEventListener('hashchange', this._onAddress);
+                window.removeEventListener('popstate', this._onAddress);
+            },
+            // A link may name the tab (?tab=) and one field on it (#id). An
+            // unknown tab leaves the open one, and a malformed #id counts as
+            // no id.
+            openFromAddress(names) {
+                var wanted = new URLSearchParams(window.location.search).get('tab');
+                if (!wanted || names.indexOf(wanted) === -1) return;
+                var id = '';
+                try { id = decodeURIComponent(window.location.hash.slice(1)); } catch (e) { id = ''; }
+                if (id) { this.goToField(wanted, id); } else { this.setTab(wanted); }
             },
             setTab(name) {
                 this.tab = name;
-                localStorage.setItem('shelf_settings_tab', name);
+                // A blocked store must not stop a tab from opening.
+                try { localStorage.setItem('shelf_settings_tab', name); } catch (e) { /* not remembered */ }
             },
             // Switch tab, then bring one field on it into view and focus it —
             // setTab alone keeps the old tab's scroll offset, which can leave

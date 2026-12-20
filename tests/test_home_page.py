@@ -167,3 +167,31 @@ def test_home_row_is_absent_with_statistics_off(admin_client, admin_user):
     with get_db() as db:
         set_feature_enabled(db, "stats", False)
     assert 'data-testid="home-reading-goal"' not in admin_client.get("/").text
+
+
+def test_guide_card_shows_to_a_server_admin_with_an_empty_library(admin_client):
+    html = admin_client.get("/").text
+    assert 'data-testid="home-guide-card"' in html
+    assert 'href="/settings/guide"' in html
+
+
+def test_guide_card_shows_to_a_server_admin_who_is_only_a_viewer(server_admin_viewer_client):
+    assert 'data-testid="home-guide-card"' in server_admin_viewer_client.get("/").text
+
+
+def test_guide_card_is_absent_for_an_editor(editor_client):
+    assert 'data-testid="home-guide-card"' not in editor_client.get("/").text
+
+
+def test_guide_card_is_absent_for_a_viewer(viewer_client):
+    assert 'data-testid="home-guide-card"' not in viewer_client.get("/").text
+
+
+def test_guide_card_is_absent_for_an_owner_who_is_not_a_server_admin(owner_only_client):
+    assert 'data-testid="home-guide-card"' not in owner_only_client.get("/").text
+
+
+def test_guide_card_goes_when_the_library_holds_an_item(admin_client, db):
+    _insert_item(db, title="First Item", media_type="book", owned=1)
+    db.commit()
+    assert 'data-testid="home-guide-card"' not in admin_client.get("/").text

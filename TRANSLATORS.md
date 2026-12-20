@@ -23,7 +23,7 @@ commits name them. To change how you are listed, open an issue.
 
 ## Nederlands · Dutch
 
-No one yet. [Help translate](https://hosted.weblate.org/engage/shelf-library/)
+- cosmicVoid0
 
 ## Polski · Polish
 

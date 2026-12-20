@@ -17,7 +17,8 @@
            something that stops for other people. #}
         <div data-testid="feature-profiles" data-profile-current="{{ current_profile or 'custom' }}"
              class="mb-4 pb-4 border-b border-shelf-border">
-            <p class="text-sm text-shelf-muted mb-3">{{ _('Apply a profile to set every feature below at once.') }}</p>
+            <p class="text-sm text-shelf-muted mb-3">{{ _('Apply a profile to set every feature below at once.') }}
+                <a href="{{ base_path }}/settings/guide" data-testid="features-guide-link" class="text-shelf-accent2 hover:underline">{{ _('Help me choose') }}</a></p>
             {# Each profile's description and its "Turns on:" / "Turns off:" lines
                are visible text, not a title tooltip: a touch screen has no hover.
                The lines are the change from the current flags, not setup's
@@ -65,7 +66,8 @@
                     </div>
                     <p class="text-sm text-shelf-muted mt-1">{{ _(row.description) }}</p>
                     {% if row.configured is false %}
-                    <p class="text-xs text-shelf-muted mt-1" data-feature-needs-setup>{{ _('Needs setup — configure it under Integrations before it can do anything.') }}</p>
+                    <p class="text-xs text-shelf-muted mt-1" data-feature-needs-setup>{{ _(row.needs_text) }}
+                        {% if row.setup_field %}<button type="button" @click="goToField('{{ row.setup_field[0] }}', '{{ row.setup_field[1] }}')" data-testid="feature-setup-{{ row.key }}" class="text-shelf-accent2 hover:underline">{{ _('Set it up') }}</button>{% endif %}</p>
                     {% endif %}
                 </div>
                 <form method="post" action="{{ base_path }}/api/settings/features/{{ row.key }}"

@@ -63,6 +63,7 @@ def test_an_owner_who_is_not_a_server_admin_sees_the_library_cards_only(owner_on
                    "price-alerts-block", "release-radar-block"):
         assert f'data-testid="{testid}"' not in html, testid
     assert 'data-testid="tab-library"' in html and 'data-testid="tab-data"' in html
+    assert html.count('id="import-export"') == 1
 
 
 def test_the_owner_context_holds_no_instance_key(owner_only_client, seen_context):
@@ -127,6 +128,7 @@ def test_a_server_admin_viewer_sees_the_instance_cards_and_no_library_control(
     # Their token and key fields are theirs to manage.
     assert "isbndb_api_key" in html and "hardcover_token" in html
     assert html.count('data-testid="tab-') == 5
+    assert 'id="import-export"' not in html
 
 
 def test_a_user_who_is_both_sees_every_card(admin_client):

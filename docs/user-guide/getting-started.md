@@ -21,14 +21,47 @@ The same page asks how much of Shelf to start with — a feature profile. The
 form lists what each choice turns on:
 
 - **Minimal** — scan, catalogue and browse, with nothing optional.
-- **Standard** (preselected) — adds Lending, Series, Statistics, Store Mode,
-  Music, Periodicals and Shelf Fill.
-- **Everything** — adds Sharing, Valuation, Photo Intake,
-  [Digitization](items.md#digitization) and the Hardcover, Audiobookshelf,
-  Komga and RomM integrations as well.
+- **Standard** (preselected) — adds Lending, Series, Statistics, Reading
+  journal, Store Mode, Gift ideas, Music, Periodicals and Shelf Fill.
+- **Everything** — all of Standard, plus Sharing, Valuation, Price alerts,
+  Buy links, Photo Intake, Release radar,
+  [Digitization](items.md#digitization), Collector tools, API tokens, and the
+  Hardcover, Audiobookshelf, Komga and RomM integrations.
 
-This is only a starting point. Settings → **Features** turns any one of them
-on or off later, or applies a different profile in one step. See
+Not sure? Keep **Standard**. This is only a starting point, and Shelf can help
+you choose once you are signed in.
+
+### Help me choose
+
+**Help me choose** asks three questions and suggests which features to turn
+on. Only a server admin can open it. Find it in two places:
+
+- on **Home**, while your library is still empty,
+- under Settings → **Features**, at any time.
+
+The questions are:
+
+1. **What do you own?** Tick the kinds of things you have, such as books, CDs
+   or board games.
+2. **What do you want to do?** Tick what sounds useful, such as lending things
+   to friends or checking what you own while you shop.
+3. **How much do you want to see?** Choose only what you picked, the everyday
+   extras too, or everything that fits what you own.
+
+Press **Show me** to see what Shelf suggests. Each feature has a box, and the
+reason for the suggestion is below it. You also see whether the feature works
+now, is free to set up, needs your own server, or may cost money. **Now on**
+and **Now off** mark the boxes that would change something. You can tick or
+clear any box.
+
+Nothing is saved until you press **Save these features**. Your choice then
+applies to every library on the server. Turning a feature off deletes nothing.
+
+The next page suggests what to do first, such as scanning an item, importing a
+file or connecting a service. You can open the guide again whenever you like.
+
+You can also skip the guide. Settings → **Features** turns any one feature on
+or off, or applies a different profile in one step. See
 [Configuration → Features](../configuration.md#features).
 
 ## 2. The screens

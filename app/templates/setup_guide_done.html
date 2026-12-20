@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Your choice is saved') }} — Shelf{% endblock %}
+{% block content %}
+{# Where saving the feature guide lands: one first task, with scanning the
+   large one. Scanning takes a role that may add items and importing takes an
+   owner, so a server admin who only views this library sees neither. #}
+{% set may_scan = user and user.role in ('admin', 'editor') %}
+{% set may_import = user and user.role == 'admin' %}
+{% macro service(name, text, field, optional=false) %}
+<div class="py-3 text-sm">
+    <p class="font-medium">{{ name }}</p>
+    <p class="text-shelf-muted">{% if optional %}<span class="text-shelf-text">{{ _('Optional') }}</span> &middot; {% endif %}{{ text }}
+        <a href="{{ base_path }}/settings?tab={{ field[0] }}#{{ field[1] }}" class="text-shelf-accent2 hover:underline whitespace-nowrap">{{ _('Set it up') }}<span class="sr-only">: {{ name }}</span></a></p>
+</div>
+{% endmacro %}
+<div data-testid="guide-done" class="max-w-3xl mx-auto space-y-6">
+    <div>
+        <h1 class="text-2xl font-bold">{{ _('Your choice is saved') }}</h1>
+        <p data-testid="guide-on-count" class="mt-2">
+            {%- if on_count %}{{ ngettext('%(num)s optional feature is on.', '%(num)s optional features are on.', on_count) }}
+            {%- else %}{{ _('No optional feature is on. Scan and Browse are always there.') }}
+            {%- endif -%}
+        </p>
+        {% if radar_waits_for %}
+        <p data-testid="guide-radar-note" class="mt-2">{{ _('Release radar also needs Hardcover on, and Series to add watches. Off now: %(features)s.', features=radar_waits_for | join(', ')) }}
+            <a href="{{ base_path }}/settings/guide" class="text-shelf-accent2 hover:underline whitespace-nowrap">{{ _('Change it in the guide') }}</a></p>
+        {% endif %}
+    </div>
+
+    {% if may_scan or may_import or to_connect or optional_keys %}
+    <div class="space-y-4">
+        <h2 class="text-lg font-semibold">{{ _('Pick one thing to do next') }}</h2>
+
+        {% if may_scan %}
+        <a href="{{ base_path }}/scan" data-testid="guide-next-scan"
+           class="block bg-shelf-accent hover:bg-shelf-accent2 text-white rounded-xl p-6 transition-colors">
+            <span class="block text-xl font-semibold">{{ _('Scan your first item') }}</span>
+            <span class="block mt-1">{{ _('Scan a barcode, or type its number.') }}</span>
+        </a>
+        {% endif %}
+
+        {% if may_import %}
+        <a href="{{ base_path }}/settings?tab=data#import-export" data-testid="guide-next-import"
+           class="block bg-shelf-card hover:bg-shelf-hover border border-shelf-border rounded-xl p-4 transition-colors">
+            <span class="block font-semibold">{{ _('Import a file') }}</span>
+            <span class="block text-sm text-shelf-muted mt-1">{{ _('Bring in a CSV file, or an export from Goodreads, StoryGraph, LibraryThing, Libib or Audible.') }}</span>
+        </a>
+        {% endif %}
+
+        {% if to_connect or optional_keys %}
+        <div data-testid="guide-next-connect" class="bg-shelf-card border border-shelf-border rounded-xl px-4 pt-4 pb-1">
+            <h3 class="font-semibold">{{ _('Connect a service') }}</h3>
+            <div class="divide-y divide-shelf-border">
+                {% for entry in to_connect %}{{ service(entry.names | join(', '), _(entry.text), entry.setup_field) }}{% endfor %}
+                {% for key in optional_keys %}{{ service(key.name, _(key.text), key.setup_field, optional=true) }}{% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <p class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+        <a href="{{ base_path }}/" class="text-shelf-accent2 hover:underline">{{ _('Go to Home') }}</a>
+        <a href="{{ base_path }}/settings/guide" class="text-shelf-accent2 hover:underline">{{ _('Back to the guide') }}</a>
+    </p>
+</div>
+{% endblock %}

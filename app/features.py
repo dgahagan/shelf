@@ -70,6 +70,14 @@ class Feature:
     # Whether an integration feature has what it needs to do anything.
     # None for features that need no setup.
     configured: Callable[[], bool] | None = None
+    # What it takes before the feature does anything: "" (nothing: it works
+    # now), "free", "server" (a server the household already runs) or "paid".
+    needs: str = ""
+    # One marked sentence saying what is needed. Set with `needs`.
+    needs_text: str = ""
+    # (Settings tab, element id) of the field that sets it up; the Features
+    # card's "Set it up" button opens it. Set with `needs`.
+    setup_field: tuple[str, str] | None = None
 
 
 _CONFIG = "configuration: an admin can set an integration up before turning it on"
@@ -243,6 +251,9 @@ FEATURES: dict[str, Feature] = {
             ("POST", "/api/valuate/test-key"): _CONFIG,
             ("POST", "/api/tmdb/test-key"): "TMDb is core DVD scanning",
         },
+        needs="paid",
+        needs_text=N_("Needs an ISBNdb key, which is a paid service."),
+        setup_field=("integrations", "isbndb_api_key"),
     ),
     "price_alerts": Feature(
         label=N_("Price alerts"),
@@ -251,6 +262,9 @@ FEATURES: dict[str, Feature] = {
         job="price_alerts",
         entry_path="/settings",
         configured=_price_alerts_configured,
+        needs="paid",
+        needs_text=N_("Needs an ISBNdb key, which is a paid service."),
+        setup_field=("integrations", "isbndb_api_key"),
     ),
     "buy_links": Feature(
         label=N_("Buy links"),
@@ -258,6 +272,9 @@ FEATURES: dict[str, Feature] = {
         profile="everything",
         entry_path="/settings",
         configured=_buy_links_configured,
+        needs="free",
+        needs_text=N_("Choose which shops to link to. There is nothing to pay."),
+        setup_field=("library", "buy_links_bookshop_id"),
     ),
     "music": Feature(
         label=N_("Music"),
@@ -298,6 +315,9 @@ FEATURES: dict[str, Feature] = {
         modules=("app.routers.intake",),
         routes=(("GET", "/intake"),),
         configured=_intake_configured,
+        needs="paid",
+        needs_text=N_("Needs a vision service. Most charge for use; Ollama is free on your own machine."),
+        setup_field=("integrations", "vision_provider"),
     ),
     "hardcover": Feature(
         label=N_("Hardcover"),
@@ -324,6 +344,9 @@ FEATURES: dict[str, Feature] = {
             ("POST", "/api/hardcover/test"): _CONFIG,
             ("POST", "/api/hardcover/schedule"): _CONFIG,
         },
+        needs="free",
+        needs_text=N_("Needs a free Hardcover token."),
+        setup_field=("integrations", "hardcover_token"),
     ),
     "abs_sync": Feature(
         label=N_("Audiobookshelf sync"),
@@ -340,6 +363,9 @@ FEATURES: dict[str, Feature] = {
             ("POST", "/api/sync/audiobookshelf/libraries"): _CONFIG,
             ("POST", "/api/sync/audiobookshelf/schedule"): _CONFIG,
         },
+        needs="server",
+        needs_text=N_("Needs your own Audiobookshelf server and its API key."),
+        setup_field=("integrations", "abs_url"),
     ),
     "komga": Feature(
         label=N_("Komga"),
@@ -355,6 +381,9 @@ FEATURES: dict[str, Feature] = {
             ("GET", "/api/komga/libraries"): _CONFIG,
             ("POST", "/api/komga/libraries"): _CONFIG,
         },
+        needs="server",
+        needs_text=N_("Needs your own Komga server and its API key."),
+        setup_field=("integrations", "komga-url"),
     ),
     "romm": Feature(
         label=N_("RomM"),
@@ -370,6 +399,9 @@ FEATURES: dict[str, Feature] = {
             ("GET", "/api/romm/platforms"): _CONFIG,
             ("POST", "/api/romm/platforms"): _CONFIG,
         },
+        needs="server",
+        needs_text=N_("Needs your own RomM server and its API token."),
+        setup_field=("integrations", "romm-url"),
     ),
     # Starts off where Valuation is off (migration 135, G135).
     "digitization": Feature(
@@ -405,6 +437,9 @@ FEATURES: dict[str, Feature] = {
             ("GET", "/api/v1/upcoming"),
         ),
         configured=_hardcover_configured,
+        needs="free",
+        needs_text=N_("Needs a free Hardcover token."),
+        setup_field=("integrations", "hardcover_token"),
     ),
     "api": Feature(
         label=N_("API tokens"),
@@ -595,6 +630,9 @@ def feature_rows() -> list[dict]:
             "description": f.description,
             "enabled": flags[key],
             "configured": f.configured() if f.configured else None,
+            "needs": f.needs,
+            "needs_text": f.needs_text,
+            "setup_field": f.setup_field,
             "confirm": _confirm_text(phrases, i18n.gettext("Turn it off anyway?")),
             "phrases": phrases,
         })

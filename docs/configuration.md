@@ -165,6 +165,12 @@ lives. Who sees what:
 A tab shows only when it holds a card you can see. **Users** and **Features**
 are server admins only.
 
+A link can open one card. `/settings?tab=NAME` opens a tab, where `NAME` is
+`library`, `integrations`, `data`, `users` or `features`. Add `#` and the id
+of a field or card to go straight to it: `/settings?tab=integrations#tmdb_api_key`
+opens the TMDb key, and `/settings?tab=data#import-export` opens Import /
+Export. A tab you cannot see is ignored.
+
 ### Library
 
 | Card | Who | Options |
@@ -233,11 +239,11 @@ off. API tokens start off on every upgrade: turn them on to use
 [Homelab integration](homelab-integration.md). Release radar also needs
 Hardcover on to do anything. A new
 install starts with the profile chosen in the
-setup wizard.
+setup wizard. **Help me choose**, below, can suggest a better fit afterwards.
 Scanning, Browse, items, locations, tags, Trash, settings, users, backups and
 logs are core and cannot be turned off.
 Buy links can be on and still show nothing: no link appears until a tag is
-saved under Library → **Buy links**.
+saved, or the Open Library box is ticked, under Library → **Buy links**.
 **Gift ideas** is in the Standard profile and starts on, also on an upgrade.
 It does nothing until a library owner ticks **Can see gift ideas** for a
 viewer on the **Sharing** page. Only those viewers ever see its page; for
@@ -262,6 +268,30 @@ lose, as the individual switches do. It does not ask before turning off an
 integration you have set up, such as Hardcover or Audiobookshelf sync — check
 its **Turns off** line first.
 
+**Help me choose.** The link beside the profiles opens a guide at
+`/settings/guide`. Home links to it too, for a server admin whose library is
+empty. Only a server admin can open it. It asks what you own, what you want to
+do and how much you want to see. **Show me** then lists every feature, ticked
+or clear, with the reason and what it needs: **Works now**, **Free to set
+up**, **Needs your own server** or **May cost money**. **Now on** and **Now
+off** mark the boxes that differ from the switches in use. Below the features
+it lists optional keys that suit what you own, such as TMDb for DVDs, if they
+are not saved yet.
+
+Change any box you like. Nothing changes until **Save these features**, which
+sets the same switches as the rows below, for every library on the server.
+It asks nothing more first. Instead, when Sharing or Lending would go off, the
+preview says beside the clear box what would stop. To undo a save, apply a
+profile or change the switches.
+
+The guide opens with the boxes that match the switches in use, as closely as
+its questions allow. Some answers cover more than one feature. If only some of
+those are on, such as Price alerts without Buy links, the preview can suggest
+turning them off, so look for **Now on** beside a clear box before you save.
+
+Shelf saves only the switches. Your answers are in the page address, so your
+browser history and the server's logs can keep them.
+
 A feature that is off:
 
 - **hides its tab** from the nav,
@@ -279,9 +309,11 @@ A feature that is off:
 This is stronger than hiding a tab under **Navigation**, which only takes the
 tab out of the nav bar. An integration's own card under **Integrations** stays
 usable while its feature is off, so you can set it up and test the connection
-before you turn it on; its row here says **Needs setup** until it is
-configured. The card says the feature is turned off, links back here, and
-keeps only its setup controls: sync, import, export and run buttons go until
+before you turn it on. Until it is set up, its row here says what it still
+needs, such as a free Hardcover token, and a **Set it up** button opens the
+right field. Valuation is the exception: its row does not check for a key.
+While the feature is off, the card under **Integrations** says so, links back
+here, and keeps only its setup controls: sync, import, export and run buttons go until
 the feature is back on.
 
 **Digitization** covers the **Digitization** section on the page of a disc or
@@ -295,8 +327,8 @@ strip on Scan → Inventory is not part of it: with Collector tools off you can
 still start an audit, scan into it and finish it, and its scans are kept; only
 reading the report waits until the feature is on. See [Audits](user-guide/audits.md).
 
-Two features ask before they turn off, because the change reaches other
-people: **Sharing** says how many share links will stop working, and
+Two features ask before a switch or a profile turns them off, because the
+change reaches other people: **Sharing** says how many share links will stop working, and
 **Lending** says how many loans are open and that overdue reminders will
 pause.
 

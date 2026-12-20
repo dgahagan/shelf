@@ -37,6 +37,8 @@ INSTANCE = {
     ("GET", "/api/tokens/all"),
     ("GET", "/api/users"),
     ("GET", "/logs"),
+    ("GET", "/settings/guide"),
+    ("GET", "/settings/guide/done"),
     ("POST", "/api/hardcover/schedule"),
     ("POST", "/api/hardcover/test"),
     ("POST", "/api/igdb/test-key"),
@@ -76,6 +78,7 @@ INSTANCE = {
     ("POST", "/api/users/{user_id}/password"),
     ("POST", "/api/users/{user_id}/server-admin"),
     ("POST", "/api/valuate/test-key"),
+    ("POST", "/settings/guide"),
 }
 
 # Open to either capability: a server admin or the active library's owner. The

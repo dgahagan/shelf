@@ -474,6 +474,9 @@ def _boot_server(
         # A host TMDb key must not reach an E2E server (R4); `env_extra` is
         # applied last, so a test that wants one still sets it.
         "TMDB_API_KEY",
+        # Likewise the ISBNdb key: it decides whether Price alerts reads as
+        # configured.
+        "ISBNDB_API_KEY",
         # An inherited uvicorn setting can hide the ready line or put a
         # supervisor in front of the process we poll.
         "UVICORN_LOG_CONFIG",

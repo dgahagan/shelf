@@ -831,6 +831,16 @@ def test_every_top_level_page_is_reachable_from_the_nav():
             "from Home"
         ),
         "/upcoming": "reached from the Upcoming releases link in the Series page header, not the nav (release-radar plan); pinned by tests/test_upcoming_page.py",
+        "/settings/guide": (
+            "reached from the Help me choose link on Settings -> Features, not "
+            "the nav: a server admin opens it once or twice, and it is about the "
+            "switches that card holds. The link is pinned by "
+            "test_setup_guide_page.py::test_the_features_card_links_to_the_guide"
+        ),
+        "/settings/guide/done": (
+            "where saving the guide lands, not the nav. The redirect is pinned by "
+            "test_setup_guide_page.py::test_saving_writes_the_boxes_as_sent"
+        ),
         "/cover-review": (
             "reached from Settings -> Data -> Maintenance, not the nav: a "
             "maintenance chore does not earn permanent nav real estate "

@@ -6845,6 +6845,9 @@ grep -rn "import gettext as _" app/routers/            # expect no hits
   A plan that writes the Jinja form in Python is a `TypeError` on first call.
   Evidence: `audnexus-provider` T7's plan specified the kwarg form; caught at
   drafting, `fc096dd`, 2026-11-13.
+- **Also:** never pass `gettext()` a subscript. The extractor reads
+  `gettext(row["label"])` as the string "label" and adds it to every catalog.
+  Put the value in a local variable first. Evidence: `2e1c76fd`, 2026-12-20.
 
 ## G155 — When the Audiobookshelf sync gains a field in its `desired` dict
 
@@ -9194,3 +9197,34 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
 - **Verify:** `python -m pytest tests/e2e/test_digitization.py -q -m e2e`
 - **Status:** pinned for that form. Lint candidate: an `hx-post` form holding a
   `maxlength` field without `novalidate`.
+
+## G271 — When a server-wide switch warns with a count from one library
+
+- **Rule:** trace the warning's query and the switch's effect separately. When
+  the effect reaches every library, say so whenever the switch would go off,
+  even when the count here is zero. Keep the count scoped to this library, and
+  never show another library's number.
+- **Why:** `checkouts_live` and `items_live` hold only what the active library
+  shows this reader. Turning Lending off stops the overdue reminders before the
+  job enters its loop over libraries. From an empty library the count is zero,
+  and the only warning disappeared.
+- **Evidence:** `d8295e64` (2026-12-20), the feature guide, found by the plan
+  review (codex-R2). `_probe_open_loans` in `app/features.py` still feeds the
+  Features card this way.
+- **Verify:** `python -m pytest tests/test_setup_guide_page.py -q -k lending`
+- **Status:** pinned for the guide. The Features card is an open follow-up.
+
+## G272 — When a page reads its own address to choose what to show
+
+- **Rule:** read it on `hashchange` and `popstate` as well as at load. In a
+  browser test, follow a second link from the open page and compare the field's
+  top with the sticky bar's bottom; `to_be_in_viewport()` accepts a field the
+  bar covers.
+- **Why:** a link that changes only the `#id` does not load the page again, so
+  a component's `init()` never runs. The browser scrolls to the field by
+  itself, under the sticky bar, or nowhere when its tab is hidden. The very
+  same address again fires `popstate` but no `hashchange`.
+- **Evidence:** Settings' `?tab=…#…` links, 2026-12-20, found by the diff review
+  (codex-B1). Every earlier test began with a fresh load and passed.
+- **Verify:** `python -m pytest tests/e2e/test_settings_links.py -q -m e2e`
+- **Status:** pinned for Settings.

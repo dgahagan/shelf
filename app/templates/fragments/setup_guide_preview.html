@@ -1,0 +1,84 @@
+{# The guide's preview: one row per feature, its box set as suggested.
+   Included by setup_guide.html when the questions are answered.
+
+   Every row sends its key as `shown`, and as `on` while its box is ticked.
+
+   The change marker and the loss text follow the box in CSS alone. Each row is
+   a `group/row` and must keep to one checkbox, because `group-has-checked/row`
+   asks whether anything in the row is ticked. Both texts sit inside the label,
+   so a screen reader hears the one that shows; aria-describedby would read a
+   hidden one too. #}
+<section data-testid="guide-preview" class="bg-shelf-card rounded-xl border border-shelf-border p-4 sm:p-6">
+    {# scroll-mt clears the sticky nav bar when the form's address lands here. #}
+    <h2 id="guide-preview" tabindex="-1" class="text-lg font-semibold scroll-mt-20 outline-hidden">{{ _('What we suggest') }}</h2>
+    <p data-testid="guide-change-count" class="mt-2">
+        {%- if change_count %}{{ ngettext('%(num)s switch would change.', '%(num)s switches would change.', change_count) }}
+        {%- else %}{{ _('This is what you have now. No switch would change.') }}
+        {%- endif -%}
+    </p>
+    <p class="text-sm text-shelf-muted mt-1">{{ _('This applies to every library on this server.') }} {{ _('Turning a feature off removes no data and no saved key.') }}</p>
+
+    <form method="post" action="{{ base_path }}/settings/guide" autocomplete="off">
+        {% for type in own %}<input type="hidden" name="own" value="{{ type }}">
+        {% endfor %}
+        {% for heading, rows in [(_('On'), preview_rows | selectattr('on') | list), (_('Off'), preview_rows | rejectattr('on') | list)] %}
+        {% if rows or loop.first %}
+        {% set group_id = 'guide-group-' ~ loop.index %}
+        <div role="group" aria-labelledby="{{ group_id }}" class="mt-6">
+            <h3 id="{{ group_id }}" class="font-semibold pb-2 border-b border-shelf-border">{{ heading }}</h3>
+            {% if not rows %}<p class="pt-3 text-sm text-shelf-muted">{{ _('None of the optional features. Scan and Browse are always there.') }}</p>{% endif %}
+            <div class="divide-y divide-shelf-border">
+                {% for row in rows %}
+                <div data-testid="guide-row-{{ row.key }}" class="group/row py-3">
+                    <input type="hidden" name="shown" value="{{ row.key }}">
+                    <label class="flex items-start gap-3 py-1 cursor-pointer">
+                        <input type="checkbox" name="on" value="{{ row.key }}" data-testid="guide-box-{{ row.key }}" {% if row.on %}checked{% endif %}
+                               aria-describedby="guide-why-{{ row.key }}"
+                               class="mt-1 size-4 shrink-0 rounded-sm border-shelf-border bg-shelf-bg text-shelf-accent focus:ring-shelf-accent">
+                        <span class="min-w-0">
+                            <span class="font-medium">{{ _(row.label) }}</span>
+                            <span data-testid="guide-change-{{ row.key }}" class="text-xs px-2 py-0.5 rounded-sm bg-shelf-hover text-shelf-text whitespace-nowrap {{ 'group-has-checked/row:hidden' if row.enabled else 'hidden group-has-checked/row:inline' }}">{{ _('Now on') if row.enabled else _('Now off') }}</span>
+                            {% if row.loss or row.phrases %}
+                            <span data-testid="guide-loss-{{ row.key }}" class="block text-sm mt-1 group-has-checked/row:hidden">{% if row.loss %}{{ _(row.loss) }} {% endif %}{{ row.phrases | join(' ') }}</span>
+                            {% endif %}
+                        </span>
+                    </label>
+                    <div class="pl-7 space-y-1 text-sm text-shelf-muted">
+                        <p>{{ _(row.description) }}</p>
+                        <p id="guide-why-{{ row.key }}">{{ _(row.reason_text, task=_(row.task) if row.task else '') }}</p>
+                        <p><span class="text-shelf-text">{{ _(row.need_word) }}</span>
+                            {%- if not row.ready %} &middot; {{ _(row.needs_text) }}
+                            <a href="{{ base_path }}/settings?tab={{ row.setup_field[0] }}#{{ row.setup_field[1] }}" class="text-shelf-accent2 hover:underline whitespace-nowrap">{{ _('Set it up') }}<span class="sr-only">: {{ _(row.label) }}</span></a>
+                            {%- endif %}</p>
+                        {% for note in row.notes %}
+                        <p>{{ _(note) }}</p>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+        {% endfor %}
+        <div class="mt-4 pt-4 border-t border-shelf-border">
+            <p class="text-sm text-shelf-muted mb-3">{{ _('You can change any box before you save.') }}</p>
+            <button type="submit" data-testid="guide-save"
+                    class="px-4 py-2 bg-shelf-accent hover:bg-shelf-accent2 text-white font-medium rounded-lg transition-colors">{{ _('Save these features') }}</button>
+        </div>
+    </form>
+
+    {% if optional_keys %}
+    <div data-testid="guide-keys" class="mt-6">
+        <h3 class="font-semibold pb-2 border-b border-shelf-border">{{ _('Optional keys for what you own') }}</h3>
+        <div class="divide-y divide-shelf-border">
+            {% for key in optional_keys %}
+            <div class="py-3 text-sm">
+                <p class="font-medium">{{ key.name }}</p>
+                <p class="text-shelf-muted">{{ _(key.text) }}
+                    <a href="{{ base_path }}/settings?tab={{ key.setup_field[0] }}#{{ key.setup_field[1] }}" class="text-shelf-accent2 hover:underline whitespace-nowrap">{{ _('Set it up') }}<span class="sr-only">: {{ key.name }}</span></a></p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</section>

@@ -305,3 +305,27 @@ def test_a_977_scan_from_scan_with_every_feature_off(server_factory, browser, up
         assert_page_clean(page)
     finally:
         ctx.close()
+
+
+def test_set_it_up_on_price_alerts_focuses_the_key_field(live_server, authed_page):
+    """The button opens the key field, and still does after a switch was
+    flipped, which replaces the panel's markup."""
+    _open_features_tab(authed_page, live_server["url"])
+    row = authed_page.locator('[data-testid="feature-row-price_alerts"]')
+    button = row.locator('[data-testid="feature-setup-price_alerts"]')
+    expect(button).to_be_visible()
+    button.click()
+    expect(authed_page.locator("#isbndb_api_key")).to_be_focused()
+
+    # Flip another switch (the panel is replaced), then put it back.
+    authed_page.click('[data-testid="tab-features"]')
+    toggle = authed_page.locator('[data-testid="feature-toggle-series"]')
+    toggle.click()
+    expect(authed_page.locator('[data-testid="feature-row-series"] [data-feature-state="off"]')).to_be_visible()
+    try:
+        authed_page.locator('[data-testid="feature-setup-price_alerts"]').click()
+        expect(authed_page.locator("#isbndb_api_key")).to_be_focused()
+    finally:
+        authed_page.click('[data-testid="tab-features"]')
+        authed_page.locator('[data-testid="feature-toggle-series"]').click()
+        expect(authed_page.locator('[data-testid="feature-row-series"] [data-feature-state="on"]')).to_be_visible()

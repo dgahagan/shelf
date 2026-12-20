@@ -4,6 +4,7 @@ Shelf opens on **Home**, a collection overview. It is deliberately separate from
 
 Home shows:
 
+- a **Help me choose** card, for a server admin while the library is empty, that opens [the feature guide](getting-started.md#help-me-choose);
 - catalogue, owned and wishlist totals;
 - items currently lent out;
 - missing-cover count — items you have marked **Not available** in the

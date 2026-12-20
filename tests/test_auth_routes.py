@@ -179,6 +179,20 @@ class TestSetupProfile:
         assert resp.status_code == 303
         assert self._rows() == self._expected("standard")
 
+    def test_setup_page_points_to_the_guide_and_keeps_standard(self, client):
+        html = client.get("/setup").text
+        assert 'data-testid="setup-guide-hint"' in html
+        assert "Keep Standard" in html and "Help me choose" in html
+        assert [v for v, c in self._radios(html) if c] == ["standard"]
+
+    def test_guide_is_not_a_profile(self, client):
+        from app.auth import get_user_count
+        resp = client.post("/setup", data={**self._ACCOUNT, "profile": "guide"})
+        assert resp.status_code == 200
+        assert b"Choose how much of Shelf to start with" in resp.content
+        assert get_user_count() == 0
+        assert self._rows() == {}
+
     def test_password_mismatch_keeps_the_chosen_profile(self, client):
         resp = client.post("/setup", data={
             **self._ACCOUNT, "password_confirm": "password456", "profile": "minimal",

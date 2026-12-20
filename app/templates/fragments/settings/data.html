@@ -142,7 +142,7 @@
     </div>
 
     <!-- Import / Export -->
-    <div class="bg-shelf-card rounded-xl border border-shelf-border p-6" x-data="csvImportPanel">
+    <div id="import-export" tabindex="-1" class="bg-shelf-card rounded-xl border border-shelf-border p-6 focus:outline-none" x-data="csvImportPanel">
         <h2 class="text-lg font-semibold mb-4">{{ _('Import / Export') }}</h2>
 
         <div class="space-y-4">

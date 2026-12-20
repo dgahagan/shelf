@@ -114,7 +114,7 @@ second-hand deals, which ISBNdb does not track.
 It needs two things: an ISBNdb API key (Settings → Integrations →
 **Collection Valuation**) and the **Price alerts** feature, which is on in
 the Everything profile (Settings → **Features**). Until a key is saved, the
-Features row says it needs setup.
+Features row says it needs an ISBNdb key.
 
 Once a day Shelf looks up wishlisted books that have an ISBN, starting with
 the ones it has never checked and then the ones it checked longest ago. It

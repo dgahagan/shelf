@@ -508,3 +508,36 @@ def test_buy_links_configured_by_just_an_amazon_tag(db):
     set_setting(db, "buy_links_amazon_tag", "shelf-20")
     db.commit()
     assert _buy_links_row()["configured"] is True
+
+
+# --- What a feature needs ------------------------------------------------------
+
+NEEDS_WORDS = {"", "free", "server", "paid"}
+SETTINGS_TABS = {"library", "integrations", "data", "users", "features"}
+
+
+def test_every_configured_feature_says_what_it_needs():
+    missing = [k for k, f in FEATURES.items() if f.configured and not f.needs]
+    assert not missing, f"a feature with a configured check needs a `needs`: {missing}"
+
+
+def test_needs_fields_are_set_together_and_well_formed():
+    for key, f in FEATURES.items():
+        assert f.needs in NEEDS_WORDS, key
+        assert bool(f.needs) == bool(f.needs_text) == bool(f.setup_field), key
+        if f.setup_field:
+            assert f.setup_field[0] in SETTINGS_TABS, key
+
+
+def test_valuation_is_paid_without_a_configured_check():
+    f = FEATURES["valuation"]
+    assert f.needs == "paid"
+    assert f.configured is None
+
+
+def test_feature_rows_carry_the_needs_fields():
+    rows = {r["key"]: r for r in features.feature_rows()}
+    for key, f in FEATURES.items():
+        assert rows[key]["needs"] == f.needs
+        assert rows[key]["needs_text"] == f.needs_text
+        assert rows[key]["setup_field"] == f.setup_field

@@ -2,6 +2,7 @@
 
 import html
 import re
+from html.parser import HTMLParser
 
 import pytest
 
@@ -361,3 +362,64 @@ def test_price_alerts_row_says_needs_setup_without_a_key(admin_client, monkeypat
     assert 'data-testid="feature-row-price_alerts"' in page
     row = _row(page, "price_alerts")
     assert "data-feature-needs-setup" in row
+
+
+class _IdCensus(HTMLParser):
+    """Counts elements with a given id, and those inside a `tab` panel."""
+
+    VOID = {"input", "br", "img", "hr", "meta", "link"}
+
+    def __init__(self, tab, element_id):
+        super().__init__()
+        self.panel = f"tab === '{tab}'"
+        self.element_id = element_id
+        self.stack = []  # per open element: whether it is a panel of the tab
+        self.total = 0
+        self.inside = 0
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if attrs.get("id") == self.element_id:
+            self.total += 1
+            if any(self.stack):
+                self.inside += 1
+        if tag not in self.VOID:
+            self.stack.append(attrs.get("x-show") == self.panel)
+
+    def handle_endtag(self, tag):
+        if tag not in self.VOID and self.stack:
+            self.stack.pop()
+
+
+def _panels_holding(page, tab, element_id):
+    """(how many such ids sit inside a `tab` panel, how many exist at all)."""
+    census = _IdCensus(tab, element_id)
+    census.feed(page)
+    return census.inside, census.total
+
+
+def test_each_setup_field_is_on_the_page_once_inside_its_tab(admin_client):
+    page = admin_client.get("/settings").text
+    for key, f in FEATURES.items():
+        if not f.setup_field:
+            continue
+        tab, element_id = f.setup_field
+        assert _panels_holding(page, tab, element_id) == (1, 1), (key, element_id)
+
+
+def test_hardcover_row_shows_its_sentence_without_a_token(admin_client):
+    row = _row(admin_client.get("/settings").text, "hardcover")
+    assert "Needs a free Hardcover token." in row
+    assert "Set it up" in row
+
+
+def test_hardcover_row_drops_the_sentence_with_an_env_only_token(admin_client, monkeypatch):
+    monkeypatch.setenv("HARDCOVER_TOKEN", "env-only")
+    row = _row(admin_client.get("/settings").text, "hardcover")
+    assert "Needs a free Hardcover token." not in row
+    assert "Set it up" not in row
+
+
+def test_the_old_needs_setup_sentence_is_gone(admin_client):
+    page = admin_client.get("/settings").text
+    assert "configure it under Integrations" not in page

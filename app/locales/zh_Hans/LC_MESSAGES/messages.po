@@ -56,9 +56,9 @@ msgstr "评分"
 msgid "Value"
 msgstr "价值"
 
-#: app/browse_columns.py:69 app/features.py:178 app/nav.py:51
+#: app/browse_columns.py:69 app/features.py:186 app/nav.py:51
 #: app/services/audnexus.py:210 app/templates/browse.html:69
-#: app/templates/fragments/manual_add_form.html:156 app/templates/home.html:110
+#: app/templates/fragments/manual_add_form.html:156 app/templates/home.html:118
 #: app/templates/item_edit.html:95 app/templates/item_edit.html:248
 #: app/templates/item_edit.html:252 app/templates/series.html:2
 #: app/templates/series.html:7 app/templates/series_detail.html:2
@@ -154,7 +154,7 @@ msgstr "游戏时长"
 msgid "Disc format"
 msgstr ""
 
-#: app/browse_filters.py:402 app/features.py:376
+#: app/browse_filters.py:402 app/features.py:408
 #: app/templates/fragments/digitization_filter.html:6
 #: app/templates/fragments/digitization_root.html:12
 msgid "Digitization"
@@ -295,7 +295,7 @@ msgstr "再玩一遍"
 msgid "Want to"
 msgstr "想要"
 
-#: app/config.py:92 app/templates/home.html:146
+#: app/config.py:92 app/templates/home.html:154
 msgid "In progress"
 msgstr "进行中"
 
@@ -585,220 +585,248 @@ msgstr "墨西哥比索"
 msgid "South African Rand"
 msgstr "南非兰特"
 
-#: app/features.py:167 app/templates/fragments/settings/library.html:262
+#: app/features.py:175 app/templates/fragments/settings/library.html:262
 #: app/templates/item_detail.html:277
 msgid "Lending"
 msgstr "借出"
 
-#: app/features.py:168
+#: app/features.py:176
 msgid "Lend items to borrowers, track loans and send overdue reminders."
 msgstr "把条目借给借阅人、跟踪借出情况并发送逾期提醒。"
 
-#: app/features.py:179
+#: app/features.py:187
 msgid "Track series, find gaps and mark series complete."
 msgstr "跟踪系列、找出缺卷并标记系列已集齐。"
 
-#: app/features.py:187 app/templates/home.html:38 app/templates/home.html:116
+#: app/features.py:195 app/templates/home.html:38 app/templates/home.html:124
 msgid "Statistics"
 msgstr "统计"
 
-#: app/features.py:188
+#: app/features.py:196
 msgid "Charts and counts about your collection."
 msgstr "藏品的图表与数量统计。"
 
-#: app/features.py:197
+#: app/features.py:205
 msgid "Reading journal"
 msgstr ""
 
-#: app/features.py:198
+#: app/features.py:206
 msgid "Dated progress, notes and quotes for what you are reading, private to you."
 msgstr ""
 
-#: app/features.py:206 app/templates/store.html:22
+#: app/features.py:214 app/templates/store.html:22
 msgid "Store Mode"
 msgstr "书店模式"
 
-#: app/features.py:207
+#: app/features.py:215
 msgid "An offline page for checking what you own while out shopping."
 msgstr "外出购物时离线查询自己已有哪些藏品的页面。"
 
-#: app/features.py:217 app/templates/fragments/account_menu.html:70
+#: app/features.py:225 app/templates/fragments/account_menu.html:70
 #: app/templates/fragments/settings/data.html:266 app/templates/sharing.html:2
 #: app/templates/sharing.html:6
 msgid "Sharing"
 msgstr "分享"
 
-#: app/features.py:218
+#: app/features.py:226
 msgid "Public read-only links to your collection."
 msgstr "藏品的公开只读链接。"
 
-#: app/features.py:230 app/nav.py:63 app/templates/gifts.html:2
+#: app/features.py:238 app/nav.py:63 app/templates/gifts.html:2
 #: app/templates/gifts.html:6
 msgid "Gift ideas"
 msgstr "礼物清单"
 
-#: app/features.py:231
+#: app/features.py:239
 msgid "Let chosen viewers see your wishlist as gift ideas and claim items, without you ever seeing who claimed what."
 msgstr "让指定的查看者把你的心愿单当作礼物清单查看并认领条目，而你永远不会知道谁认领了什么。"
 
-#: app/features.py:238
+#: app/features.py:246
 msgid "Valuation"
 msgstr "估值"
 
-#: app/features.py:239
+#: app/features.py:247
 msgid "Price lookups and the insurance valuation report."
 msgstr "价格查询与保险估值报告。"
 
-#: app/features.py:248 app/templates/fragments/settings/price_alerts.html:7
+#: app/features.py:255 app/features.py:266
+msgid "Needs an ISBNdb key, which is a paid service."
+msgstr ""
+
+#: app/features.py:259 app/templates/fragments/settings/price_alerts.html:7
 msgid "Price alerts"
 msgstr "降价提醒"
 
-#: app/features.py:249
+#: app/features.py:260
 msgid "Watch wishlist list prices nightly and send a drop digest."
 msgstr "每晚检查心愿单的标价，降价时发送汇总。"
 
-#: app/features.py:256 app/templates/fragments/settings/buy_links.html:7
+#: app/features.py:270 app/templates/fragments/settings/buy_links.html:7
 msgid "Buy links"
 msgstr "购买链接"
 
-#: app/features.py:257
+#: app/features.py:271
 msgid "Open Library, Bookshop.org and Amazon links on wishlisted books and missing series volumes. Bookshop.org and Amazon carry your own affiliate tags; Open Library supports the Internet Archive."
 msgstr "在心愿单图书和系列缺卷上显示 Open Library、Bookshop.org 与 Amazon 链接。Bookshop.org 与 Amazon 附带你自己的联盟标签；Open Library 支持互联网档案馆（Internet Archive）。"
 
-#: app/features.py:263 app/nav.py:52 app/templates/item_detail.html:379
+#: app/features.py:276
+msgid "Choose which shops to link to. There is nothing to pay."
+msgstr ""
+
+#: app/features.py:280 app/nav.py:52 app/templates/item_detail.html:379
 #: app/templates/music.html:2 app/templates/music.html:8
 #: app/templates/music_item.html:2
 msgid "Music"
 msgstr "音乐"
 
-#: app/features.py:264
+#: app/features.py:281
 msgid "Music releases with Discogs details."
 msgstr "音乐发行版，附 Discogs 详细信息。"
 
-#: app/features.py:272 app/nav.py:53
+#: app/features.py:289 app/nav.py:53
 #: app/templates/periodical_publication.html:2 app/templates/periodicals.html:2
 #: app/templates/periodicals.html:8
 msgid "Periodicals"
 msgstr "期刊"
 
-#: app/features.py:273
+#: app/features.py:290
 msgid "Magazines and other periodicals, grouped by publication."
 msgstr "杂志等期刊，按刊物分组。"
 
-#: app/features.py:285 app/nav.py:60 app/templates/location.html:32
+#: app/features.py:302 app/nav.py:60 app/templates/location.html:32
 #: app/templates/shelf_fill.html:2 app/templates/shelf_fill.html:9
 msgid "Shelf Fill"
 msgstr "定位上架"
 
-#: app/features.py:286
+#: app/features.py:303
 msgid "Place items on shelves and see how full each location is."
 msgstr "将条目上架，并查看各位置的占用情况。"
 
-#: app/features.py:293 app/services/browse_counts.py:35
+#: app/features.py:310 app/services/browse_counts.py:35
 #: app/templates/intake.html:2 app/templates/intake.html:5
 #: app/templates/intake.html:11
 msgid "Photo Intake"
 msgstr "拍照入库"
 
-#: app/features.py:294
+#: app/features.py:311
 msgid "Add many books at once from a photo of a shelf."
 msgstr "拍一张书架照片，一次添加多本书。"
 
-#: app/features.py:303
+#: app/features.py:319
+msgid "Needs a vision service. Most charge for use; Ollama is free on your own machine."
+msgstr ""
+
+#: app/features.py:323
 msgid "Hardcover"
 msgstr "Hardcover"
 
-#: app/features.py:304
+#: app/features.py:324
 msgid "Discover, reading-status sync and transfers with Hardcover."
 msgstr "「发现」、阅读状态同步，以及与 Hardcover 互相导入导出。"
 
-#: app/features.py:329
+#: app/features.py:348 app/features.py:441
+msgid "Needs a free Hardcover token."
+msgstr ""
+
+#: app/features.py:352
 msgid "Audiobookshelf sync"
 msgstr "Audiobookshelf 同步"
 
-#: app/features.py:330
+#: app/features.py:353
 msgid "Import and link items from Audiobookshelf libraries."
 msgstr "从 Audiobookshelf 媒体库导入并关联条目。"
 
-#: app/features.py:345
+#: app/features.py:367
+msgid "Needs your own Audiobookshelf server and its API key."
+msgstr ""
+
+#: app/features.py:371
 msgid "Komga"
 msgstr "Komga"
 
-#: app/features.py:346
+#: app/features.py:372
 msgid "Link comics and manga to a Komga server."
 msgstr "将漫画关联到 Komga 服务器。"
 
-#: app/features.py:360
+#: app/features.py:385
+msgid "Needs your own Komga server and its API key."
+msgstr ""
+
+#: app/features.py:389
 msgid "RomM"
 msgstr "RomM"
 
-#: app/features.py:361
+#: app/features.py:390
 msgid "Link video games to a RomM server."
 msgstr "将电子游戏关联到 RomM 服务器。"
 
-#: app/features.py:377
+#: app/features.py:403
+msgid "Needs your own RomM server and its API token."
+msgstr ""
+
+#: app/features.py:409
 msgid "Record which discs and tapes you have copied to a server, and list what is left."
 msgstr ""
 
-#: app/features.py:383
+#: app/features.py:415
 msgid "Collector tools"
 msgstr "收藏工具"
 
-#: app/features.py:384
+#: app/features.py:416
 msgid "Copy barcode labels, shelf audits and the duplicate finder."
 msgstr "册条码标签、书架盘点与重复项查找。"
 
-#: app/features.py:396 app/templates/fragments/settings/release_radar.html:8
+#: app/features.py:428 app/templates/fragments/settings/release_radar.html:8
 msgid "Release radar"
 msgstr "新卷雷达"
 
-#: app/features.py:397
+#: app/features.py:429
 msgid "Watch series for newly announced volumes and send a daily digest."
 msgstr "关注系列的新卷公告，每天发送汇总。"
 
-#: app/features.py:410 app/templates/account.html:106
+#: app/features.py:445 app/templates/account.html:106
 #: app/templates/fragments/settings/users.html:83
 msgid "API tokens"
 msgstr "API 令牌"
 
-#: app/features.py:411
+#: app/features.py:446
 msgid "Read-only API tokens for dashboards and scripts, and the /api/v1 endpoints they read."
 msgstr "供仪表盘和脚本使用的只读 API 令牌，以及它们读取的 /api/v1 接口。"
 
-#: app/features.py:422
+#: app/features.py:457
 msgid "Minimal"
 msgstr "精简"
 
-#: app/features.py:422
+#: app/features.py:457
 msgid "Scan, catalogue and browse. Nothing optional."
 msgstr "扫码、编目和浏览，不含任何可选功能。"
 
-#: app/features.py:423
+#: app/features.py:458
 msgid "Standard"
 msgstr "标准"
 
-#: app/features.py:423
+#: app/features.py:458
 msgid "The everyday extras for a home library."
 msgstr "家庭书库的日常扩展功能。"
 
-#: app/features.py:425
+#: app/features.py:460
 msgid "Everything"
 msgstr "全部"
 
-#: app/features.py:426
+#: app/features.py:461
 msgid "Every feature, including sharing, valuation, photo intake and the integrations."
 msgstr "所有功能，包括分享、估值、拍照入库和各项集成。"
 
-#: app/features.py:569 app/features.py:598
+#: app/features.py:604 app/features.py:636
 msgid "Turn it off anyway?"
 msgstr "仍要关闭吗？"
 
-#: app/features.py:625
+#: app/features.py:663
 #, python-format
 msgid "Apply %(profile)s anyway?"
 msgstr "仍要应用 %(profile)s 吗？"
 
-#: app/features.py:631 app/templates/feature_disabled.html:7
+#: app/features.py:669 app/templates/feature_disabled.html:7
 #, python-format
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s 在此 Shelf 上已关闭。"
@@ -829,7 +857,7 @@ msgid "Tools"
 msgstr "工具"
 
 #: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:518
-#: app/templates/fragments/up_next_list.html:64 app/templates/home.html:105
+#: app/templates/fragments/up_next_list.html:64 app/templates/home.html:113
 #: app/templates/location.html:29
 msgid "Browse"
 msgstr "浏览"
@@ -2392,6 +2420,79 @@ msgstr "无效的数据库文件——必须是有效的 Shelf SQLite 数据库"
 #: app/routers/settings.py:777
 msgid "Database restored. All sessions invalidated. Restart the container to apply."
 msgstr "数据库已恢复。所有会话均已失效。请重启容器以生效。"
+
+#: app/routers/setup_guide.py:29
+msgid "Only what I picked"
+msgstr ""
+
+#: app/routers/setup_guide.py:30
+msgid "Turns on what your answers above need, and nothing else."
+msgstr ""
+
+#: app/routers/setup_guide.py:33
+msgid "The everyday extras too"
+msgstr ""
+
+#: app/routers/setup_guide.py:34
+msgid "Adds what the Standard profile turns on, such as Lending, Series and Statistics. Leaves out what is for things you do not own."
+msgstr ""
+
+#: app/routers/setup_guide.py:37
+msgid "Everything that fits what I own"
+msgstr ""
+
+#: app/routers/setup_guide.py:38
+msgid "Adds every other feature too, including ones that need a key or your own server. Leaves out what is for things you do not own."
+msgstr ""
+
+#: app/routers/setup_guide.py:44
+#, python-format
+msgid "You picked: %(task)s"
+msgstr ""
+
+#: app/routers/setup_guide.py:45
+msgid "For what you own"
+msgstr ""
+
+#: app/routers/setup_guide.py:46
+msgid "An everyday extra"
+msgstr ""
+
+#: app/routers/setup_guide.py:47
+msgid "Fits what you own"
+msgstr ""
+
+#: app/routers/setup_guide.py:48
+msgid "Not needed for what you picked"
+msgstr ""
+
+#: app/routers/setup_guide.py:53
+msgid "Works now"
+msgstr ""
+
+#: app/routers/setup_guide.py:54
+msgid "Free to set up"
+msgstr ""
+
+#: app/routers/setup_guide.py:55
+msgid "Needs your own server"
+msgstr ""
+
+#: app/routers/setup_guide.py:56
+msgid "May cost money"
+msgstr ""
+
+#: app/routers/setup_guide.py:59
+msgid "Alerts go to a notification URL. Each owner or member can set one on their Account page."
+msgstr ""
+
+#: app/routers/setup_guide.py:64
+msgid "Also needs Hardcover on, and Series to add watches."
+msgstr ""
+
+#: app/routers/setup_guide.py:70
+msgid "Turning off Lending pauses overdue reminders in every library."
+msgstr ""
 
 #: app/routers/share.py:183
 msgid "Invalid share scope"
@@ -3995,6 +4096,130 @@ msgstr "必须提供 RomM ROM ID"
 msgid "Changing the address needs the token again. Enter it, or tick \"Remove saved token\". Nothing was saved."
 msgstr ""
 
+#: app/services/setup_guide.py:22
+msgid "Books"
+msgstr ""
+
+#: app/services/setup_guide.py:23
+msgid "Audiobooks and eBooks"
+msgstr ""
+
+#: app/services/setup_guide.py:24
+msgid "Comics and manga"
+msgstr ""
+
+#: app/services/setup_guide.py:25
+msgid "Magazines"
+msgstr ""
+
+#: app/services/setup_guide.py:26
+msgid "DVDs and Blu-rays"
+msgstr ""
+
+#: app/services/setup_guide.py:27
+msgid "Music on disc or tape"
+msgstr ""
+
+#: app/services/setup_guide.py:28
+msgid "Digital music"
+msgstr ""
+
+#: app/services/setup_guide.py:29
+msgid "Video games"
+msgstr ""
+
+#: app/services/setup_guide.py:30
+msgid "Board games"
+msgstr ""
+
+#: app/services/setup_guide.py:35
+msgid "Lend things to friends and family"
+msgstr ""
+
+#: app/services/setup_guide.py:36
+msgid "Follow series and find the gaps"
+msgstr ""
+
+#: app/services/setup_guide.py:37
+msgid "See statistics and keep a reading journal"
+msgstr ""
+
+#: app/services/setup_guide.py:38
+msgid "Check what I own while I am shopping"
+msgstr ""
+
+#: app/services/setup_guide.py:39
+msgid "Get gift ideas to family without spoiling the surprise"
+msgstr ""
+
+#: app/services/setup_guide.py:40
+msgid "Show my collection to people without an account"
+msgstr ""
+
+#: app/services/setup_guide.py:41
+msgid "Know which shelf each thing is on and how full it is"
+msgstr ""
+
+#: app/services/setup_guide.py:42
+msgid "Add a whole shelf from a photo"
+msgstr ""
+
+#: app/services/setup_guide.py:43
+msgid "Know what the collection is worth"
+msgstr ""
+
+#: app/services/setup_guide.py:44
+msgid "Hear when a wished-for book gets cheaper, and where to buy it"
+msgstr ""
+
+#: app/services/setup_guide.py:46
+msgid "Hear about new volumes in my series"
+msgstr ""
+
+#: app/services/setup_guide.py:48
+msgid "Keep track of which discs and tapes I have copied to a server"
+msgstr ""
+
+#: app/services/setup_guide.py:49
+msgid "Print labels, check shelves, find duplicates"
+msgstr ""
+
+#: app/services/setup_guide.py:50
+msgid "Connect Hardcover"
+msgstr ""
+
+#: app/services/setup_guide.py:51
+msgid "Connect Audiobookshelf"
+msgstr ""
+
+#: app/services/setup_guide.py:52
+msgid "Connect Komga"
+msgstr ""
+
+#: app/services/setup_guide.py:53
+msgid "Connect RomM"
+msgstr ""
+
+#: app/services/setup_guide.py:54
+msgid "Show my library on a dashboard"
+msgstr ""
+
+#: app/services/setup_guide.py:96
+msgid "A free key adds the poster, the director and a description. Without it, a scan still saves the title."
+msgstr ""
+
+#: app/services/setup_guide.py:103
+msgid "Free Twitch credentials add the cover, the publisher and a description. Without them, a scan still saves the title."
+msgstr ""
+
+#: app/services/setup_guide.py:110
+msgid "A free token adds player counts, play times and a description. You can scan without it: set the type to Board Game first."
+msgstr ""
+
+#: app/services/setup_guide.py:119
+msgid "With Music on, a free token lets you pick the exact pressing you own. MusicBrainz fills in the release without it."
+msgstr ""
+
 #: app/services/tags.py:156
 #, python-format
 msgid "%(n)s selected item(s) no longer exist"
@@ -4190,7 +4415,7 @@ msgstr ""
 #: app/templates/fragments/settings/library.html:377
 #: app/templates/fragments/settings/price_alerts.html:36
 #: app/templates/fragments/settings/release_radar.html:28
-#: app/templates/fragments/settings/romm.html:32 app/templates/home.html:206
+#: app/templates/fragments/settings/romm.html:32 app/templates/home.html:214
 #: app/templates/item_edit.html:437
 msgid "Save"
 msgstr "保存"
@@ -4891,7 +5116,7 @@ msgstr ""
 
 #: app/templates/browse.html:345
 #: app/templates/fragments/filter_counts_oob.html:35
-#: app/templates/fragments/series_card.html:239 app/templates/home.html:53
+#: app/templates/fragments/series_card.html:239 app/templates/home.html:61
 #: app/templates/stats.html:16
 msgid "Owned"
 msgstr "已拥有"
@@ -4903,7 +5128,7 @@ msgstr "已拥有"
 #: app/templates/fragments/item_row.html:57
 #: app/templates/fragments/series_card.html:205
 #: app/templates/fragments/settings/data.html:308 app/templates/home.html:8
-#: app/templates/home.html:57 app/templates/item_detail.html:66
+#: app/templates/home.html:65 app/templates/item_detail.html:66
 #: app/templates/series.html:83 app/templates/stats.html:20
 msgid "Wishlist"
 msgstr "心愿单"
@@ -5069,7 +5294,7 @@ msgstr "浏览此位置"
 #: app/templates/copy_locator.html:24
 #: app/templates/fragments/settings/library.html:129
 #: app/templates/fragments/shelf_fill_summary.html:20
-#: app/templates/home.html:218 app/templates/location.html:30
+#: app/templates/home.html:226 app/templates/location.html:30
 msgid "Arrange"
 msgstr "排架"
 
@@ -5100,6 +5325,7 @@ msgstr "所有没有封面的条目——包括自动扫描无法处理的光盘
 #: app/templates/cover_review.html:20
 #: app/templates/fragments/cover_review_item.html:31
 #: app/templates/fragments/cover_review_item.html:44
+#: app/templates/setup_guide.html:10
 msgid "Back to Settings"
 msgstr "返回设置"
 
@@ -5256,54 +5482,67 @@ msgstr "扫码添加"
 msgid "Add by hand"
 msgstr "手动添加"
 
-#: app/templates/home.html:49 app/templates/music.html:7
+#: app/templates/home.html:45
+msgid "Help me choose what Shelf shows"
+msgstr ""
+
+#: app/templates/home.html:46
+msgid "Answer three short questions and see which features suit your collection."
+msgstr ""
+
+#: app/templates/fragments/settings/features.html:21 app/templates/home.html:47
+#: app/templates/setup_guide.html:2 app/templates/setup_guide.html:11
+msgid "Help me choose"
+msgstr ""
+
+#: app/templates/home.html:57 app/templates/music.html:7
 #: app/templates/periodicals.html:7
 msgid "Catalogue"
 msgstr "目录"
 
-#: app/templates/home.html:62
+#: app/templates/home.html:70
 msgid "Lent out"
 msgstr "已借出"
 
-#: app/templates/home.html:67
+#: app/templates/home.html:75
 msgid "Missing covers"
 msgstr "缺少封面"
 
-#: app/templates/home.html:71
+#: app/templates/home.html:79
 msgid "Media types"
 msgstr "媒体类型"
 
-#: app/templates/home.html:79
+#: app/templates/home.html:87
 msgid "Collection mix"
 msgstr "藏品构成"
 
-#: app/templates/home.html:80
+#: app/templates/home.html:88
 msgid "Browse all"
 msgstr "浏览全部"
 
-#: app/templates/home.html:97
+#: app/templates/home.html:105
 msgid "Your collection is empty."
 msgstr "你的藏品还是空的。"
 
-#: app/templates/home.html:102
+#: app/templates/home.html:110
 msgid "Useful places"
 msgstr "常用入口"
 
-#: app/templates/home.html:106
+#: app/templates/home.html:114
 msgid "Search, filter, sort and bulk-edit the full catalogue."
 msgstr "对全部藏品进行搜索、筛选、排序和批量编辑。"
 
-#: app/templates/home.html:111
+#: app/templates/home.html:119
 msgid "See runs, gaps and completeness without crowding Browse."
 msgstr "查看连续卷、缺卷与完整度，不挤占浏览页。"
 
-#: app/templates/home.html:117
+#: app/templates/home.html:125
 msgid "Open the deeper collection dashboard and charts."
 msgstr "打开更详细的藏品仪表盘和图表。"
 
 #: app/templates/fragments/reading_goal.html:30
 #: app/templates/fragments/wrapup_closer_look.html:21
-#: app/templates/home.html:125
+#: app/templates/home.html:133
 #, python-format
 msgid "%(count)s of %(num)s book in %(year)s"
 msgid_plural "%(count)s of %(num)s books in %(year)s"
@@ -5312,47 +5551,47 @@ msgstr[0] ""
 #: app/templates/fragments/reading_goal.html:20
 #: app/templates/fragments/reading_goal.html:35
 #: app/templates/fragments/wrapup_closer_look.html:20
-#: app/templates/home.html:129
+#: app/templates/home.html:137
 msgid "Reading goal"
 msgstr ""
 
 #: app/templates/fragments/reading_goal.html:33
 #: app/templates/fragments/wrapup_closer_look.html:21
-#: app/templates/home.html:131
+#: app/templates/home.html:139
 msgid "Goal reached"
 msgstr ""
 
-#: app/templates/home.html:147 app/templates/home.html:232
+#: app/templates/home.html:155 app/templates/home.html:240
 msgid "See all"
 msgstr "查看全部"
 
-#: app/templates/home.html:158
+#: app/templates/home.html:166
 #, python-format
 msgid "Update progress: %(title)s"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:435 app/templates/home.html:159
+#: app/templates/fragments/settings/data.html:435 app/templates/home.html:167
 msgid "Update"
 msgstr "更新"
 
-#: app/templates/fragments/journal_timeline.html:45 app/templates/home.html:178
+#: app/templates/fragments/journal_timeline.html:45 app/templates/home.html:186
 msgid "Progress"
 msgstr ""
 
-#: app/templates/fragments/journal_timeline.html:49 app/templates/home.html:186
+#: app/templates/fragments/journal_timeline.html:49 app/templates/home.html:194
 msgid "Unit"
 msgstr ""
 
-#: app/templates/fragments/journal_timeline.html:23 app/templates/home.html:189
+#: app/templates/fragments/journal_timeline.html:23 app/templates/home.html:197
 msgid "pages"
 msgstr ""
 
-#: app/templates/fragments/journal_timeline.html:23 app/templates/home.html:190
+#: app/templates/fragments/journal_timeline.html:23 app/templates/home.html:198
 msgid "minutes"
 msgstr ""
 
 #: app/templates/fragments/digitization_control.html:59
-#: app/templates/home.html:196 app/templates/item_detail.html:322
+#: app/templates/home.html:204 app/templates/item_detail.html:322
 #: app/templates/item_detail.html:323
 msgid "Note (optional)"
 msgstr "备注（可选）"
@@ -5361,37 +5600,37 @@ msgstr "备注（可选）"
 #: app/templates/fragments/music_match.html:39
 #: app/templates/fragments/series_card.html:129
 #: app/templates/fragments/series_card.html:143
-#: app/templates/fragments/series_card.html:182 app/templates/home.html:204
+#: app/templates/fragments/series_card.html:182 app/templates/home.html:212
 #: app/templates/intake.html:49 app/templates/item_edit.html:440
 msgid "Cancel"
 msgstr "取消"
 
-#: app/templates/fragments/up_next_list.html:29 app/templates/home.html:217
+#: app/templates/fragments/up_next_list.html:29 app/templates/home.html:225
 #: app/templates/up_next.html:2
 msgid "Up next"
 msgstr "接下来"
 
-#: app/templates/home.html:231
+#: app/templates/home.html:239
 msgid "Want to read, watch or play"
 msgstr ""
 
-#: app/templates/home.html:245
+#: app/templates/home.html:253
 msgid "Recently added"
 msgstr "最近添加"
 
-#: app/templates/home.html:246
+#: app/templates/home.html:254
 msgid "The latest items to enter your catalogue."
 msgstr "最新加入目录的条目。"
 
-#: app/templates/home.html:248
+#: app/templates/home.html:256
 msgid "See more"
 msgstr "查看更多"
 
-#: app/templates/home.html:259
+#: app/templates/home.html:267
 msgid "No items yet."
 msgstr "还没有条目。"
 
-#: app/templates/home.html:259
+#: app/templates/home.html:267
 msgid "Start scanning"
 msgstr "开始扫码"
 
@@ -7087,13 +7326,105 @@ msgstr "新增：%(features)s"
 msgid "You can change this any time in Settings → Features."
 msgstr "之后可随时在 设置 → 功能 中修改。"
 
-#: app/templates/setup.html:90
+#: app/templates/setup.html:85
+msgid "Not sure? Keep Standard. After you sign in, “Help me choose” is on the Home page."
+msgstr ""
+
+#: app/templates/setup.html:91
 msgid "Create Account"
 msgstr "创建账号"
 
-#: app/templates/setup.html:94
+#: app/templates/setup.html:95
 msgid "This will be the admin account with full access to your library."
 msgstr "这将是管理员账号，拥有书库的全部权限。"
+
+#: app/templates/setup_guide.html:12
+msgid "Answer three questions to see which features suit you. Looking changes nothing."
+msgstr ""
+
+#: app/templates/setup_guide.html:20
+msgid "What do you own?"
+msgstr ""
+
+#: app/templates/setup_guide.html:42
+msgid "What do you want to do?"
+msgstr ""
+
+#: app/templates/setup_guide.html:57
+msgid "How much do you want to see?"
+msgstr ""
+
+#: app/templates/setup_guide.html:72
+msgid "Show me"
+msgstr ""
+
+#: app/templates/setup_guide_done.html:2 app/templates/setup_guide_done.html:18
+msgid "Your choice is saved"
+msgstr ""
+
+#: app/templates/fragments/periodical_scan_result.html:61
+#: app/templates/fragments/periodical_scan_result.html:65
+#: app/templates/setup_guide_done.html:12
+msgid "Optional"
+msgstr "可选"
+
+#: app/templates/fragments/settings/features.html:70
+#: app/templates/fragments/setup_guide_preview.html:51
+#: app/templates/fragments/setup_guide_preview.html:78
+#: app/templates/setup_guide_done.html:13
+msgid "Set it up"
+msgstr ""
+
+#: app/templates/setup_guide_done.html:20
+#, python-format
+msgid "%(num)s optional feature is on."
+msgid_plural "%(num)s optional features are on."
+msgstr[0] ""
+
+#: app/templates/setup_guide_done.html:21
+msgid "No optional feature is on. Scan and Browse are always there."
+msgstr ""
+
+#: app/templates/setup_guide_done.html:25
+#, python-format
+msgid "Release radar also needs Hardcover on, and Series to add watches. Off now: %(features)s."
+msgstr ""
+
+#: app/templates/setup_guide_done.html:26
+msgid "Change it in the guide"
+msgstr ""
+
+#: app/templates/setup_guide_done.html:32
+msgid "Pick one thing to do next"
+msgstr ""
+
+#: app/templates/setup_guide_done.html:37
+msgid "Scan your first item"
+msgstr ""
+
+#: app/templates/setup_guide_done.html:38
+msgid "Scan a barcode, or type its number."
+msgstr ""
+
+#: app/templates/setup_guide_done.html:45
+msgid "Import a file"
+msgstr ""
+
+#: app/templates/setup_guide_done.html:46
+msgid "Bring in a CSV file, or an export from Goodreads, StoryGraph, LibraryThing, Libib or Audible."
+msgstr ""
+
+#: app/templates/setup_guide_done.html:52
+msgid "Connect a service"
+msgstr ""
+
+#: app/templates/setup_guide_done.html:63
+msgid "Go to Home"
+msgstr ""
+
+#: app/templates/setup_guide_done.html:64
+msgid "Back to the guide"
+msgstr ""
 
 #: app/templates/share.html:14
 #, python-format
@@ -7904,7 +8235,7 @@ msgid "Current: English cover from another edition"
 msgstr "当前：另一版本的英文封面"
 
 #: app/templates/fragments/cover_search.html:46
-#: app/templates/fragments/settings/features.html:45
+#: app/templates/fragments/settings/features.html:46
 msgid "Current"
 msgstr "当前"
 
@@ -8764,11 +9095,6 @@ msgstr "当可信结果或印刷的刊头另有证明时，这里可能与根据
 msgid "Volume"
 msgstr "卷"
 
-#: app/templates/fragments/periodical_scan_result.html:61
-#: app/templates/fragments/periodical_scan_result.html:65
-msgid "Optional"
-msgstr "可选"
-
 #: app/templates/fragments/periodical_scan_result.html:64
 msgid "Issue number"
 msgstr "期号"
@@ -9445,6 +9771,64 @@ msgstr "缺少"
 #: app/templates/fragments/series_card.html:255
 msgid "Wishlisted"
 msgstr "已加入心愿单"
+
+#: app/templates/fragments/setup_guide_preview.html:13
+msgid "What we suggest"
+msgstr ""
+
+#: app/templates/fragments/setup_guide_preview.html:15
+#, python-format
+msgid "%(num)s switch would change."
+msgid_plural "%(num)s switches would change."
+msgstr[0] ""
+
+#: app/templates/fragments/setup_guide_preview.html:16
+msgid "This is what you have now. No switch would change."
+msgstr ""
+
+#: app/templates/fragments/setup_guide_preview.html:19
+msgid "This applies to every library on this server."
+msgstr ""
+
+#: app/templates/fragments/setup_guide_preview.html:19
+msgid "Turning a feature off removes no data and no saved key."
+msgstr ""
+
+#: app/templates/fragments/settings/features.html:62
+#: app/templates/fragments/setup_guide_preview.html:24
+msgid "On"
+msgstr "开"
+
+#: app/templates/fragments/settings/features.html:64
+#: app/templates/fragments/settings/integrations.html:178
+#: app/templates/fragments/settings/integrations.html:330
+#: app/templates/fragments/setup_guide_preview.html:24
+msgid "Off"
+msgstr "关"
+
+#: app/templates/fragments/setup_guide_preview.html:29
+msgid "None of the optional features. Scan and Browse are always there."
+msgstr ""
+
+#: app/templates/fragments/setup_guide_preview.html:40
+msgid "Now on"
+msgstr ""
+
+#: app/templates/fragments/setup_guide_preview.html:40
+msgid "Now off"
+msgstr ""
+
+#: app/templates/fragments/setup_guide_preview.html:64
+msgid "You can change any box before you save."
+msgstr ""
+
+#: app/templates/fragments/setup_guide_preview.html:66
+msgid "Save these features"
+msgstr ""
+
+#: app/templates/fragments/setup_guide_preview.html:72
+msgid "Optional keys for what you own"
+msgstr ""
 
 #: app/templates/fragments/sharing_invites.html:5
 msgid "Invite links"
@@ -10248,44 +10632,30 @@ msgstr "开启或关闭 Shelf 的可选部分。功能关闭后会隐藏其标�
 msgid "Apply a profile to set every feature below at once."
 msgstr "应用一个档位，一次性设置下方所有功能。"
 
-#: app/templates/fragments/settings/features.html:36
+#: app/templates/fragments/settings/features.html:37
 #, python-format
 msgid "Turns on: %(features)s"
 msgstr "开启：%(features)s"
 
-#: app/templates/fragments/settings/features.html:39
+#: app/templates/fragments/settings/features.html:40
 #, python-format
 msgid "Turns off: %(features)s"
 msgstr "关闭：%(features)s"
 
-#: app/templates/fragments/settings/features.html:45
+#: app/templates/fragments/settings/features.html:46
 #, python-format
 msgid "Apply %(profile)s"
 msgstr "应用 %(profile)s"
 
-#: app/templates/fragments/settings/features.html:51
+#: app/templates/fragments/settings/features.html:52
 msgid "Custom — the switches below match none of these."
 msgstr "自定义——下方开关与以上档位均不匹配。"
 
-#: app/templates/fragments/settings/features.html:61
-msgid "On"
-msgstr "开"
-
-#: app/templates/fragments/settings/features.html:63
-#: app/templates/fragments/settings/integrations.html:178
-#: app/templates/fragments/settings/integrations.html:330
-msgid "Off"
-msgstr "关"
-
-#: app/templates/fragments/settings/features.html:68
-msgid "Needs setup — configure it under Integrations before it can do anything."
-msgstr "需要设置——请先在「集成」中完成配置才能使用。"
-
-#: app/templates/fragments/settings/features.html:76
+#: app/templates/fragments/settings/features.html:78
 msgid "Turn off"
 msgstr "关闭"
 
-#: app/templates/fragments/settings/features.html:76
+#: app/templates/fragments/settings/features.html:78
 msgid "Turn on"
 msgstr "开启"
 

@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Help me choose') }} — Shelf{% endblock %}
+{% block content %}
+{# The feature guide. The questions are a GET form with no script: the answers
+   live in the address, so Back, reload and a bookmark all work, and nothing is
+   written. autocomplete="off" stops a browser from putting old ticks back over
+   the ones the server chose. #}
+<div class="max-w-3xl mx-auto space-y-6">
+    <div>
+        <a href="{{ base_path }}/settings?tab=features" class="text-sm text-shelf-accent2 hover:underline">&larr; {{ _('Back to Settings') }}</a>
+        <h1 class="text-2xl font-bold mt-2">{{ _('Help me choose') }}</h1>
+        <p class="text-sm text-shelf-muted mt-1">{{ _('Answer three questions to see which features suit you. Looking changes nothing.') }}</p>
+    </div>
+
+    <form method="get" action="{{ base_path }}/settings/guide#guide-preview" autocomplete="off" class="space-y-6">
+        <input type="hidden" name="go" value="1">
+
+        <div class="bg-shelf-card rounded-xl border border-shelf-border p-4 sm:p-6">
+            <fieldset class="min-w-0">
+                <legend class="text-lg font-semibold mb-3">{{ _('What do you own?') }}</legend>
+                <div class="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+                    {% for label, types in media_groups %}
+                    <div role="group" aria-labelledby="guide-own-group-{{ loop.index }}" class="min-w-0">
+                        <p id="guide-own-group-{{ loop.index }}" class="text-sm text-shelf-muted">{{ _(label) }}</p>
+                        <div class="flex flex-wrap gap-x-5">
+                            {% for type in types %}
+                            <label class="flex items-center gap-2 py-1.5 cursor-pointer">
+                                <input type="checkbox" name="own" value="{{ type }}" data-testid="guide-own-{{ type }}" {% if type in own %}checked{% endif %}
+                                       class="size-4 shrink-0 rounded-sm border-shelf-border bg-shelf-bg text-shelf-accent focus:ring-shelf-accent">
+                                <span>{{ _(media_types[type]) }}</span>
+                            </label>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </fieldset>
+        </div>
+
+        <div class="bg-shelf-card rounded-xl border border-shelf-border p-4 sm:p-6">
+            <fieldset class="min-w-0">
+                <legend class="text-lg font-semibold mb-3">{{ _('What do you want to do?') }}</legend>
+                <div class="grid gap-x-6 sm:grid-cols-2">
+                    {% for key, (label, _features) in tasks.items() %}
+                    <label class="flex items-start gap-2 py-1.5 cursor-pointer">
+                        <input type="checkbox" name="want" value="{{ key }}" data-testid="guide-want-{{ key }}" {% if key in want %}checked{% endif %}
+                               class="mt-1 size-4 shrink-0 rounded-sm border-shelf-border bg-shelf-bg text-shelf-accent focus:ring-shelf-accent">
+                        <span class="min-w-0">{{ _(label) }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </fieldset>
+        </div>
+
+        <div class="bg-shelf-card rounded-xl border border-shelf-border p-4 sm:p-6">
+            <fieldset class="min-w-0 space-y-2">
+                <legend class="text-lg font-semibold mb-3">{{ _('How much do you want to see?') }}</legend>
+                {% for value, (label, text) in details.items() %}
+                <label class="flex items-start gap-3 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 cursor-pointer has-checked:border-shelf-accent">
+                    <input type="radio" name="detail" value="{{ value }}" data-testid="guide-detail-{{ value }}" {% if value == detail %}checked{% endif %}
+                           class="mt-1 size-4 shrink-0 bg-shelf-bg border-shelf-border text-shelf-accent focus:ring-shelf-accent">
+                    <span class="min-w-0">
+                        <span class="block">{{ _(label) }}</span>
+                        <span class="block text-sm text-shelf-muted">{{ _(text) }}</span>
+                    </span>
+                </label>
+                {% endfor %}
+            </fieldset>
+        </div>
+
+        <button type="submit" data-testid="guide-show"
+                class="px-4 py-2 bg-shelf-accent hover:bg-shelf-accent2 text-white font-medium rounded-lg transition-colors">{{ _('Show me') }}</button>
+    </form>
+
+    {% if answered %}{% include "fragments/setup_guide_preview.html" %}{% endif %}
+</div>
+{% endblock %}

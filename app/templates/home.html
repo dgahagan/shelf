@@ -40,6 +40,14 @@
         </div>
     </div>
 
+    {% if total_count == 0 and user and user.is_server_admin %}
+    <div class="bg-shelf-card border border-shelf-border rounded-lg p-5 mb-8" data-testid="home-guide-card">
+        <h2 class="text-lg font-semibold">{{ _('Help me choose what Shelf shows') }}</h2>
+        <p class="text-sm text-shelf-muted mt-1">{{ _('Answer three short questions and see which features suit your collection.') }}</p>
+        <a href="{{ base_path }}/settings/guide" class="inline-block mt-3 text-sm text-shelf-accent2 hover:underline">{{ _('Help me choose') }}</a>
+    </div>
+    {% endif %}
+
     {# Lending off drops the Lent-out tile. The five that remain fill whole
        rows only if the grid has five columns at lg and the last tile spans
        the gap at the narrower widths. #}

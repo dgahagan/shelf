@@ -6,6 +6,50 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.143.0] - 2026-12-20
+
+A new Shelf asks you to pick Minimal, Standard or Everything before you know
+what the features are. A family with films, music and an Audiobookshelf server
+fits none of the three, and had to read 22 switches to find the right ones. Now
+**Help me choose** asks what you own and what you want to do, and suggests the
+rest. This release also carries Dutch translations from cosmicVoid0.
+
+### Added
+
+- **Help me choose.** Three questions on one page: what you own, what you want
+  to do, and how much you want to see. Shelf then suggests which features to
+  turn on, with a short reason for each, and marks what would change. You can
+  change any box, and nothing is saved until you press **Save these features**.
+  A server admin finds it on Home while the library is empty, and at any time
+  under **Settings → Features**. See
+  [Help me choose](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/getting-started.md#help-me-choose).
+- **What a feature costs to set up.** The guide says whether each feature works
+  now, needs a free key, needs your own server, or may cost money. It also
+  lists optional keys that suit what you own, such as TMDb for DVDs.
+- **A first thing to do.** After you save, the guide offers one next step: scan
+  an item, import a file, or connect a service.
+- **More of Shelf in Dutch.** Contributed by cosmicVoid0 through Weblate in
+  [#313](https://github.com/dgahagan/shelf/pull/313).
+
+### Changed
+
+- **A feature that needs setup now says what it needs.** Its row under
+  **Settings → Features** names the key or server, and a **Set it up** button
+  opens the right field. Before, every row said "configure it under
+  Integrations", which was wrong for Buy links.
+- **A link can open one Settings card.** For example,
+  `/settings?tab=integrations#tmdb_api_key` opens the TMDb key.
+
+### Notes
+
+- **The three profiles are unchanged**, and a new install still starts on
+  Standard unless you choose another.
+- **The guide does not store your answers.** It saves only the switches. The
+  answers are in the page address, so your browser history and the server's
+  logs can keep them.
+- **Switches apply to every library on the server.** Turning a feature off
+  removes no data and no saved key.
+
 ## [0.142.0] - 2026-12-19
 
 If you are copying your discs and tapes to a server, Shelf could not tell you
@@ -9343,6 +9387,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.143.0]: https://github.com/dgahagan/shelf/releases/tag/v0.143.0
 [0.142.0]: https://github.com/dgahagan/shelf/releases/tag/v0.142.0
 [0.141.0]: https://github.com/dgahagan/shelf/releases/tag/v0.141.0
 [0.140.0]: https://github.com/dgahagan/shelf/releases/tag/v0.140.0
