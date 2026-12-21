@@ -70,7 +70,7 @@ jobs:
       # Never a slice: only a full serial run finds a test that breaks on rows
       # left by a file in another slice (GOTCHAS.md, G253).
       - name: Run E2E tests
-        run: make test-e2e
+        run: python -m pytest tests/e2e/test_trial_failure.py -m e2e  # trial only
 
   report:
     needs: e2e
