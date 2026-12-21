@@ -10,6 +10,7 @@ on:
   schedule:
     - cron: '41 6 * * *'
   workflow_dispatch:
+  pull_request:  # trial only
 
 # Read-only, because the suite runs the project's code and its dependencies.
 # Only `report` can write, and it installs nothing.
@@ -32,7 +33,7 @@ jobs:
     # A manual run can start from any branch, and a green branch must not close
     # an issue about `main`. `report` repeats this condition: when this job is
     # skipped, always() would still run `report`, and it would open an issue.
-    if: ${{ github.repository == 'dgahagan/shelf' && github.ref == 'refs/heads/main' }}
+    if: ${{ github.repository == 'dgahagan/shelf' }}
     runs-on: ubuntu-24.04
     # The full serial suite takes about 52 minutes (December 2026).
     timeout-minutes: 90
@@ -74,7 +75,7 @@ jobs:
   report:
     needs: e2e
     # always(): a red or timed-out suite is the result this job exists to report.
-    if: ${{ always() && github.repository == 'dgahagan/shelf' && github.ref == 'refs/heads/main' }}
+    if: ${{ always() && github.repository == 'dgahagan/shelf' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
