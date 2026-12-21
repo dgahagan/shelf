@@ -8770,11 +8770,12 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   `header_proxy` and close it first (`_cuttable` in `tests/e2e/test_sign_out.py`).
 - **Why:** a missing cache entry then passes the test that exists to catch it.
 - **Evidence:** a probe saw `GET /store 200` reach the server under
-  `set_offline`, 2026-12-15 (`d72dc3c7`). `test_store_pwa.py`,
-  `test_base_path.py` and `test_upgrade_first_load.py` still use `set_offline`
-  alone.
+  `set_offline`, 2026-12-15 (`d72dc3c7`). `test_upgrade_first_load.py` cuts
+  the server since `65c6415d` (2026-12-21): with one library missing from the
+  cache, its Store test went red with the cut and green without it.
+  `test_store_pwa.py` and `test_base_path.py` still use `set_offline` alone.
 - **Verify:** `grep -rln "set_offline" tests/e2e` and check each file for a cut.
-- **Status:** documented; the three older files are in the backlog.
+- **Status:** documented; the two older files are in the backlog.
 
 ## G244 — When a respx test asserts that a host is not called
 

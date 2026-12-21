@@ -6,6 +6,20 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.145.1] - 2026-12-21
+
+Nothing you can see changes. This release strengthens the automated tests that
+protect two things after an upgrade: that a page loads the new version of its
+files, and that Store still works with no connection.
+
+### Changed
+
+- **The upgrade tests catch more.** They now fail if one page loads the same
+  file twice, an old copy and then a new one. They also start Store's camera
+  with the server switched off, on a computer and on a touch device, where
+  before they only checked that the scanner files had loaded. Both already
+  worked; the tests now prove it for every release.
+
 ## [0.145.0] - 2026-12-21
 
 Typing a barcode on a phone opened the full keyboard, so every digit of an
@@ -9438,6 +9452,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.145.1]: https://github.com/dgahagan/shelf/releases/tag/v0.145.1
 [0.145.0]: https://github.com/dgahagan/shelf/releases/tag/v0.145.0
 [0.144.0]: https://github.com/dgahagan/shelf/releases/tag/v0.144.0
 [0.143.0]: https://github.com/dgahagan/shelf/releases/tag/v0.143.0
