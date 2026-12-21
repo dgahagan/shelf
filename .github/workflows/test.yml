@@ -282,14 +282,22 @@ jobs:
             echo "push to main and locally."
           }
 
-  # Playwright suite, in its own job: it is the slowest gate and the only one
-  # that sees rendered geometry, so a failure here should be attributable at a
-  # glance rather than buried behind a unit-test run.
+  # Playwright suite, in its own job: it is the only gate that sees rendered
+  # geometry, so a failure here should be attributable at a glance rather than
+  # buried behind a unit-test run.
   e2e:
     needs: restamp
     # See the `test` job: a skipped `needs` skips the dependent job, and this
     # gate must still run on every pull request.
     if: ${{ !failure() && !cancelled() }}
+    # Three consecutive slices of the serial suite, about 17 minutes each
+    # against 52 for the whole. More would not end the run sooner: the `test`
+    # job takes 26. tests/test_e2e_shard.py checks that the list and the /3
+    # below agree, so no slice can go missing.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -313,8 +321,8 @@ jobs:
       # — a `hidden lg:flex` element is simply visible, and a test passes or
       # fails for the wrong reason, undiagnosable from the PR's own diff.
       # Rebuilt on every event, not only pull requests: one code path, and on
-      # a current `main` it is a no-op. Observed cost 16 s against 11 m 17 s
-      # for the suite itself. Nothing built here is pushed anywhere.
+      # a current `main` it is a no-op. Observed cost 16 s.
+      # Nothing built here is pushed anywhere.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -331,4 +339,4 @@ jobs:
         run: python scripts/i18n.py compile
 
       - name: Run E2E tests
-        run: make test-e2e
+        run: make test-e2e E2E_SHARD=${{ matrix.shard }}/3

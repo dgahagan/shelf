@@ -22,6 +22,8 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 import pytest
 from playwright.sync_api import sync_playwright
 
+from tests.e2e.shard import in_shard, parse_shard
+
 APP_DIR = Path(__file__).parents[2]  # shelf/
 ADMIN_USERNAME = "e2eadmin"
 ADMIN_PASSWORD = "e2epassword1"
@@ -1293,6 +1295,26 @@ _ENV_RETRY_PROPERTY = "e2e_env_retry"
 _ENV_RETRY_LINES_KEY = pytest.StashKey[list]()
 _RECORD_ATTACHED_KEY = pytest.StashKey[bool]()
 _CONFIG: list = []  # the session's config, set by pytest_configure
+
+
+def pytest_addoption(parser):
+    parser.addoption("--e2e-shard", metavar="I/N", help="run slice I of N of the E2E suite (CI)")
+
+
+# trylast: -m must drop its tests first, or the slices are cut from the wrong list.
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(config, items):
+    value = config.getoption("--e2e-shard", default=None)
+    if value is None:
+        return
+    try:
+        index, total = parse_shard(value)
+    except ValueError as exc:
+        raise pytest.UsageError(f"--e2e-shard: {exc}") from exc
+    keep = in_shard([item.nodeid.split("::")[0] for item in items], index, total)
+    dropped = [item for item, kept in zip(items, keep, strict=True) if not kept]
+    items[:] = [item for item, kept in zip(items, keep, strict=True) if kept]
+    config.hook.pytest_deselected(items=dropped)
 
 
 def pytest_configure(config):

@@ -1,0 +1,90 @@
+name: Nightly serial E2E
+
+# Runs the whole browser suite serially once a night and reports the result in
+# an issue. It blocks nothing.
+#
+# This is not a `schedule` on test.yml: those runs would be named `Tests`, so a
+# red night on the release commit would look like a red gate, and test.yml's
+# other jobs would run again for nothing.
+on:
+  schedule:
+    - cron: '41 6 * * *'
+  workflow_dispatch:
+
+# Read-only, because the suite runs the project's code and its dependencies.
+# Only `report` can write, and it installs nothing.
+permissions:
+  contents: read
+
+# Two runs at once could both find no open issue and open one each.
+concurrency:
+  group: nightly-e2e
+
+# The same values as test.yml; tests/test_nightly_workflow.py compares them.
+env:
+  PYTHON_VERSION: '3.12'
+  NODE_VERSION: '20'
+
+jobs:
+  # The same setup steps as test.yml's `e2e` job, which gives the reasons for
+  # them. tests/test_nightly_workflow.py fails if they differ.
+  e2e:
+    # A manual run can start from any branch, and a green branch must not close
+    # an issue about `main`. `report` repeats this condition: when this job is
+    # skipped, always() would still run `report`, and it would open an issue.
+    if: ${{ github.repository == 'dgahagan/shelf' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    # The full serial suite takes about 52 minutes (December 2026).
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Install Chromium
+        run: playwright install --with-deps chromium
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install Tailwind
+        run: npm ci
+
+      - name: Rebuild the stylesheet the tests will be served
+        run: make css
+
+      - name: Compile the UI catalogs the tests will read
+        run: python scripts/i18n.py compile
+
+      # Never a slice: only a full serial run finds a test that breaks on rows
+      # left by a file in another slice (GOTCHAS.md, G253).
+      - name: Run E2E tests
+        run: make test-e2e
+
+  report:
+    needs: e2e
+    # always(): a red or timed-out suite is the result this job exists to report.
+    if: ${{ always() && github.repository == 'dgahagan/shelf' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/nightly_report.py
+        env:
+          RESULT: ${{ needs.e2e.result }}
+          GH_TOKEN: ${{ github.token }}

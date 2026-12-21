@@ -1,7 +1,7 @@
 """Workflow lint runs with the unit suite.
 
 Every action in .github/workflows/ is pinned by commit SHA with an exact
-version comment, and Python/Node are set once. This wraps
+version comment, and Python/Node are set once per workflow. This wraps
 scripts/check_workflows.py so the tripwire fires in `make test`, and proves
 each rule against a throwaway tree.
 """

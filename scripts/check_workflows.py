@@ -5,9 +5,9 @@ A tag such as `@v4` is a branch-like pointer the action's owner can move; a
 commit SHA cannot move. The workflows therefore pin every non-local `uses:` as
 `owner/repo@<40 lowercase hex> # vX.Y.Z`, where the comment records the exact
 release the SHA stands for (an exact tag, not a moving major like `# v7`).
-This lint also holds Python and Node to one place: `python-version:` and
-`node-version:` must read the workflow's top-level `env:` block, and the
-defined PYTHON_VERSION must equal the X.Y of the Dockerfile's first
+This lint also holds Python and Node to one place per workflow:
+`python-version:` and `node-version:` must read the workflow's top-level `env:`
+block, and the defined PYTHON_VERSION must equal the X.Y of the Dockerfile's first
 `FROM python:X.Y` line.
 
 Rules, each reported as "path:line: message":
@@ -305,7 +305,7 @@ def main() -> int:
     violations = find_violations()
     if violations:
         return _report(violations, "Workflow lint")
-    print("Workflow lint: every action is SHA-pinned; Python and Node are set once.")
+    print("Workflow lint: every action is SHA-pinned; Python and Node are set once per workflow.")
     return 0
 
 

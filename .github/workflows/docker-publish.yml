@@ -24,7 +24,7 @@ jobs:
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      # Every action in both workflows is pinned by commit SHA, not by tag, and
+      # Every action in every workflow is pinned by commit SHA, not by tag, and
       # `make check-workflows` enforces it; `make check-actions` proves each pin
       # against the live tags. A tag can be moved to different code, and these
       # steps run with the Docker Hub write token in scope. Bump the SHA and the

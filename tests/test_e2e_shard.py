@@ -1,0 +1,42 @@
+"""CI runs the E2E suite in slices. Every test must be in exactly one."""
+
+import re
+from pathlib import Path
+
+import pytest
+
+from tests.e2e.shard import in_shard, parse_shard
+
+FILES = ["a"] * 5 + ["b"] + ["c"] * 30 + ["d"] * 2 + ["e"] * 9 + ["f"]
+WORKFLOW = Path(__file__).resolve().parent.parent / ".github" / "workflows" / "test.yml"
+
+
+@pytest.mark.parametrize("total", [1, 2, 3, 4, 7])
+def test_every_test_is_in_exactly_one_slice(total):
+    slices = [in_shard(FILES, i, total) for i in range(1, total + 1)]
+    assert all(sum(picked) == 1 for picked in zip(*slices, strict=True))
+
+
+def test_a_file_is_never_split_and_the_order_is_kept():
+    order = []
+    for i in (1, 2, 3):
+        order += dict.fromkeys(f for f, keep in zip(FILES, in_shard(FILES, i, 3), strict=True) if keep)
+    assert order == ["a", "b", "c", "d", "e", "f"]
+
+
+def test_no_tests_is_no_error():
+    assert in_shard([], 1, 3) == []
+
+
+@pytest.mark.parametrize("value", ["", "2", "0/3", "4/3", "1/0", "a/3", "1/3/5", "-1/3"])
+def test_a_bad_shard_is_refused(value):
+    with pytest.raises(ValueError):
+        parse_shard(value)
+
+
+def test_ci_runs_every_slice():
+    """`shard: [1, 2, 3]` with `E2E_SHARD=…/4` would skip a quarter of the suite."""
+    text = WORKFLOW.read_text()
+    listed = re.search(r"shard: \[([\d, ]+)\]", text)
+    total = re.search(r"E2E_SHARD=\$\{\{ matrix\.shard \}\}/(\d+)", text)
+    assert [int(n) for n in listed[1].split(",")] == list(range(1, int(total[1]) + 1))
