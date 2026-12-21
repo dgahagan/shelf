@@ -18,7 +18,7 @@ make test                  # unit/integration tests — quiet + parallel (exclud
 make test-fast             # re-run only last run's failures (--lf, serial)
 make test-verbose          # per-test roll-call, for humans
 make test-cov              # unit suite + line coverage of app/ (missing lines per file) — reports, never gates
-make test-e2e              # Playwright E2E, serial (~50 min; CI runs this form) — spins up its own server, no dev server needed
+make test-e2e              # Playwright E2E, serial (~50 min; CI runs it whole each night, and in three slices, E2E_SHARD=I/3, on a push or PR) — spins up its own server, no dev server needed
 make test-e2e-par          # the same suite on 8 workers (~7 min) — boundary, final and release runs use this
 make test-contract         # live UPC Item DB contract check — run at release, never on a gate
 python -m pytest tests/test_items.py::test_name -v           # single unit test
@@ -43,7 +43,7 @@ make check-lock            # lint: the committed locks, hashes included, are wha
 make check-lock-selftest   # lint: proves check-lock fails on an invented hash (needs the package index)
 make pin-base              # refresh the Dockerfile's python base-image digest pin to the tag's current one (needs Docker Hub)
 make check-base-image      # lint: the Dockerfile's base-image digest is the tag's current one; red -> make pin-base (needs Docker Hub)
-make check-workflows       # lint: every workflow action pinned by SHA + `# vX.Y.Z`; Python/Node set once, Python = Dockerfile's
+make check-workflows       # lint: every workflow action pinned by SHA + `# vX.Y.Z`; Python/Node set once per workflow, Python = Dockerfile's
 make check-actions         # lint: every pinned SHA is what its version tag points at (needs GitHub); red is a stop
 make dev / dev-down / dev-logs   # docker compose up/down/logs
 uvicorn app.main:app --reload    # run without Docker

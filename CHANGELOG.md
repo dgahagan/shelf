@@ -6,6 +6,22 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.146.1] - 2026-12-21
+
+Nothing you can see changes. This release halves the time the automated checks
+take before a release can go out, from about 54 minutes to about 27.
+
+### Changed
+
+- **The browser tests run in three parts at once.** Each part runs its share of
+  the files in order on its own test server, and all three must pass before a
+  release is tagged. `make test-e2e E2E_SHARD=2/3` runs one part locally.
+- **The whole browser suite also runs in one piece every night.** That is the
+  only run that finds a test broken by data another part's tests left behind.
+  If it fails, it opens an issue on GitHub, and the next passing night closes
+  it. It does not hold up a release, so a fault like that can be found after
+  one. Both times so far, such a fault was in the tests, not in Shelf.
+
 ## [0.146.0] - 2026-12-21
 
 When a book was given away, Shelf had no good place to say so. Removing the copy
@@ -9498,6 +9514,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.146.1]: https://github.com/dgahagan/shelf/releases/tag/v0.146.1
 [0.146.0]: https://github.com/dgahagan/shelf/releases/tag/v0.146.0
 [0.145.1]: https://github.com/dgahagan/shelf/releases/tag/v0.145.1
 [0.145.0]: https://github.com/dgahagan/shelf/releases/tag/v0.145.0

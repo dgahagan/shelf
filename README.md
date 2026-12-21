@@ -3,7 +3,7 @@
 [![Release](https://img.shields.io/github/v/release/dgahagan/shelf)](https://github.com/dgahagan/shelf/releases)
 [![Docker Pulls](https://img.shields.io/docker/pulls/dangahagan/shelf)](https://hub.docker.com/r/dangahagan/shelf)
 [![CI](https://github.com/dgahagan/shelf/actions/workflows/test.yml/badge.svg)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
-[![Unit tests](https://img.shields.io/badge/unit%20tests-16025%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
+[![Unit tests](https://img.shields.io/badge/unit%20tests-16071%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
 [![E2E tests](https://img.shields.io/badge/e2e%20tests-1169%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
 [![License: AGPL-3.0](https://img.shields.io/github/license/dgahagan/shelf)](LICENSE)
 [![Translation status](https://hosted.weblate.org/widget/shelf-library/svg-badge.svg)](https://hosted.weblate.org/engage/shelf-library/)
@@ -414,7 +414,7 @@ make install-playwright   # downloads headless Chromium
 | `make check-lock-selftest` | Prove `check-lock` fails on an invented hash |
 | `make pin-base` | Refresh the Dockerfile's base-image digest pin to the tag's current one |
 | `make check-base-image` | Fail if the Dockerfile's base-image digest is not the tag's current one |
-| `make check-workflows` | Lint that every workflow action is pinned by commit SHA and that Python and Node are set once |
+| `make check-workflows` | Lint that every workflow action is pinned by commit SHA and that each workflow sets Python and Node once |
 | `make check-actions` | Fail unless every pinned action's SHA is the commit its version tag points at |
 | `make check-licenses` | License compliance report |
 | `make check-secrets` | Scan tracked files for accidentally hardcoded secrets |

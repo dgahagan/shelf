@@ -8950,8 +8950,10 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   stub `/api/recent-scans` when a test counts the cards on the Scan page.
 - **Why:** `make test-e2e` is serial and gives every file one server.
   `make test-e2e-par` gives each worker its own, so it can pass a file that the
-  serial run fails. Local runs are parallel, so CI's serial run, which a release
-  needs before it tags, is the first to see it. The check below finds it sooner. A fixture imported into a second
+  serial run fails. Local runs are parallel. CI runs three serial slices before a
+  release is tagged, and a slice sees a clash only between its own files. The
+  nightly run on `main` is the only full serial run, and it can find a clash
+  after the tag. The check below finds it sooner. A fixture imported into a second
   file is a second fixture, whatever its scope: it runs again.
 - **Evidence:** plan `scan-result-sounds`, 2026-12-17: 66 setup errors at
   `266598c9` (fixed in `dc99c68b`), then 11 failures from 20 old cards in the

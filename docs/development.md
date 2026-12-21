@@ -59,7 +59,8 @@ before you go back to `main`.
 | `make test-fast` | Re-run only the last failures |
 | `make test-verbose` | Per-test output |
 | `make test-cov` | Unit suite with line coverage of `app/`, missing lines per file (reports only; not on any gate) |
-| `make test-e2e` | Playwright E2E; starts its own server |
+| `make test-e2e` | Playwright E2E, serial; starts its own server. `E2E_SHARD=2/3` runs the second of three slices, as CI does |
+| `make test-e2e-par` | The same suite on 8 workers, each with its own server |
 | `make test-contract` | Live UPC Item DB contract check — spends one trial lookup; run at release, never on a gate |
 | `python -m pytest tests/test_items.py::test_x -v` | One unit test |
 | `python -m pytest tests/e2e/test_scan.py -v -m e2e` | One E2E file |
@@ -84,23 +85,36 @@ tests fails CI.
 `make check-ruff` runs ruff with the rule set in `ruff.toml`, and
 `python -m ruff check --fix app tests scripts` repairs most findings.
 
-**CI runs five jobs**, and three of them behave differently on a pull request
-than on a push to `main`:
+**CI has five jobs** in `test.yml`, one of which (`e2e`) runs as three. Three of
+the five behave differently on a pull request than on a push to `main`:
 
 | Job | What it does |
 |---|---|
 | `restamp` | Push to `main` only. Rebuilds with `make css` and `make badges`, recompiles the UI catalogs with `python scripts/i18n.py compile` (compile only, never extraction), then commits **only the generated paths that actually changed** — any of `README.md`, `static/css/app.css`, `static/sw.js`, `app/locales/*/LC_MESSAGES/*.mo`, and never one already current — as `github-actions[bot]` (`Restamp generated output after merge`) and pushes to `main`. `test`, `css` and `e2e` below check out whatever this job produced (or the pushed commit unchanged, on a pull request or when nothing needed restamping) rather than the raw push |
 | `test` | `make check-lock`, `make check-lock-selftest`, `make test` and `make checks-fast` |
-| `e2e` | `make css`, then `make test-e2e` — the suite is always judged against a stylesheet rebuilt from the templates in that checkout |
+| `e2e` | Three parallel jobs, each `make css`, then one third of the suite: `make test-e2e E2E_SHARD=1/3`, `2/3` and `3/3`. A slice is a run of whole files in order. The suite is always judged against a stylesheet rebuilt from the templates in that checkout |
 | `css` | Rebuilds with `make css`. The **rebuild** runs on every event, so a template or `static/css/input.css` change (it holds the `@theme` colours and the `@source` paths) that breaks compilation still fails cheaply. The **comparison** against the committed output fails on push to `main` and is advisory (a `::notice::`) on a pull request |
 | `generated-output` | Pull requests only. Fails if the merge result changes `static/css/app.css`, `sw.js`'s `SW_VERSION`, either README badge count, or adds, changes or deletes any `app/locales/**/*.mo`, relative to the base branch |
 
+**The whole browser suite runs serially once a night**, on `main`, in
+`nightly-e2e.yml`. All its files share one server there, so it is the only run
+that finds a test that breaks on rows left by a file in another slice. A slice
+on a push or a pull request finds such a clash only between its own files, and
+`make test-e2e-par` only between the files one worker happened to run. A red
+night opens an issue, **Nightly serial E2E run is failing**, or comments on it
+if it is already open; the next green night closes it. It never blocks a
+release, so a clash between slices may be found after a tag. Such a fault is
+usually in a test, not in Shelf.
+
 **Every action in every workflow is pinned by commit SHA**, with its exact
 release (`vX.Y.Z`) in a comment beside it, because a tag can be moved to
-different code and the `restamp` and publish jobs hold write tokens. Python
-and Node are set once, in `test.yml`'s top-level `env:`, and Python is held
-equal to the Dockerfile's `FROM python:X.Y`. `make check-workflows` enforces
-both. To upgrade an action, change the SHA and the version comment together,
+different code. The `restamp` and publish jobs hold write tokens, and the nightly
+run's `report` job and the language-request check can write issues. Python and
+Node are set once in each workflow that uses them, `test.yml` and
+`nightly-e2e.yml`, in its top-level `env:`. Python is held equal to the
+Dockerfile's `FROM python:X.Y`. `make check-workflows` enforces the pins and
+those two rules, and `tests/test_nightly_workflow.py` holds the two workflows
+equal. To upgrade an action, change the SHA and the version comment together,
 then run `make check-actions`, which asks GitHub what the tag points at.
 
 The split exists because **a pull request carries no generated output** — see
