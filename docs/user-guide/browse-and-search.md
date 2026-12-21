@@ -174,6 +174,22 @@ change the others, until you clear it. The exception is a hand-edited
 **Rating**, **Owned** or **Lent out** value that Shelf does not know: it is
 ignored.
 
+## Surprise me
+
+Click **Surprise me**, in the row beside the Collection count, to open one item
+picked at random from everything the current search and filters match. That is
+the whole result, not only the cards loaded on screen, so a long list can turn
+up something from far down it. Click it again for another pick.
+
+Press Back to return to the same results, with the same filters and sort order.
+Opening an item this way changes nothing about it.
+
+The pick comes only from the library you are in, even with
+[Search all my libraries](#searching-all-your-libraries) ticked. It never opens
+an item you could not find in Browse yourself, such as a private item when your
+role is viewer. When nothing matches the filters, a message says so and the
+page stays where it is.
+
 ## Saved searches
 
 Save a set of filters under a name, such as "Bedtime books" or "CDs with no

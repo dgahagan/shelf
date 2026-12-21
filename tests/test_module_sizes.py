@@ -65,6 +65,7 @@ def test_module_stays_under_its_cap(rel_path, cap, advice):
 # is simply absent from the app and every route beside it 404s too.
 _ROUTE_PER_MODULE = {
     "items": "/api/search",
+    "items_browse": "/api/browse/random",
     "items_covers": "/api/items/{item_id}/cover-status",
     "items_csv": "/api/export/csv",
     "items_catalog": "/api/games/search",

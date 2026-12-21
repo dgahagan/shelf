@@ -116,6 +116,21 @@ def page(db, values: dict, *, page: int, per_page: int) -> BrowsePage:
     return BrowsePage(rows=rows, total=total, tags_by_item=tags_by_item)
 
 
+def random_id(db, values: dict) -> int | None:
+    """The id of one live item drawn at random from the whole filtered set.
+
+    One statement, so the caller opens no transaction (unlike `page()`). It
+    ignores sort and view: they carry no WHERE. It lives here so a filter
+    added to `app/browse_filters.py` reaches it with no edit. `items_live`
+    carries household scope, trash and private visibility.
+    """
+    where, params = browse_filters.build_where(values)
+    row = db.execute(
+        f"SELECT i.id FROM items_live i {where} ORDER BY RANDOM() LIMIT 1", params
+    ).fetchone()
+    return row["id"] if row else None
+
+
 def row_by_id(db, item_id: int):
     """One live item with the same columns a page row carries, or None."""
     from app.routers.checkouts import get_overdue_days

@@ -249,6 +249,12 @@
                     </button>
                 </div>
             </div>
+            <!-- Surprise me: opens one random item from the current filters. -->
+            <button type="button" id="browse-random" data-testid="browse-random"
+                    hx-get="{{ base_path }}/api/browse/random" hx-include="{{ filter_includes(riders=False) }}" hx-swap="none"
+                    aria-label="{{ _('Surprise me: open a random item from these results') }}"
+                    title="{{ _('Open a random item from these results') }}"
+                    class="shrink-0 px-3 py-1 rounded-lg text-xs border border-shelf-border bg-shelf-card text-shelf-muted hover:border-shelf-accent/50 transition-colors">{{ _('Surprise me') }}</button>
         </div>
         <div x-show="viewMode === 'grid'" class="min-w-0 max-w-full no-print">
             {% include "fragments/cover_size_control.html" %}

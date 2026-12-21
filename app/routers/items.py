@@ -20,7 +20,7 @@ from app.config import MEDIA_TYPES, BOOK_MEDIA_TYPES, HTTP_TIMEOUT, DEFAULT_PAGE
 from app.database import get_db, get_setting, gc_orphaned_series_meta
 from app.services import reading
 from app.routers.series import MAX_SERIES_NAME
-from app.routers import items_common
+from app.routers import items_browse, items_common
 from app.routers import items_scan_modes, scan_inventory
 from app.routers import periodicals as periodicals_router
 from app.services import isbn as isbn_svc
@@ -930,12 +930,9 @@ async def search_items(
     templates = request.app.state.templates
 
     values = browse_query.read_values(request.query_params)
-    type_error = browse_filters.type_selection_error(values)
-    if type_error:
-        message = i18n.gettext(type_error)
-        return HTMLResponse(message, status_code=422, headers={
-            "HX-Trigger": items_common._toast_header(message, "error"),
-        })
+    refusal = items_browse.type_selection_refusal(values)
+    if refusal is not None:
+        return refusal
     sort = values["sort"]
     view = values["view"]
     offset = (max(page, 1) - 1) * per_page

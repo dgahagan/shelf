@@ -27,7 +27,7 @@ msgid "Author"
 msgstr "Autore"
 
 #: app/browse_columns.py:64 app/browse_filters.py:379
-#: app/templates/browse.html:527 app/templates/valuation_report.html:82
+#: app/templates/browse.html:533 app/templates/valuation_report.html:82
 msgid "Type"
 msgstr "Tipo"
 
@@ -110,7 +110,7 @@ msgstr "Tag"
 msgid "Choose distinct known media types, without combining single and multiple type filters."
 msgstr ""
 
-#: app/browse_filters.py:378 app/templates/browse.html:523
+#: app/browse_filters.py:378 app/templates/browse.html:529
 #: app/templates/fragments/periodical_scan_result.html:29
 #: app/templates/logs.html:32 app/templates/series.html:25
 msgid "Search"
@@ -831,7 +831,7 @@ msgstr "%(feature)s è disattivato su questo Shelf."
 #: app/main.py:1335 app/routers/cover_review.py:277
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/digitization.py:62
-#: app/routers/items.py:911 app/routers/items.py:1279 app/routers/items.py:1401
+#: app/routers/items.py:911 app/routers/items.py:1276 app/routers/items.py:1398
 #: app/routers/items_covers.py:292 app/routers/items_covers.py:340
 #: app/routers/items_covers.py:374 app/routers/items_covers.py:406
 #: app/routers/items_covers.py:455 app/routers/items_rating.py:57
@@ -853,7 +853,7 @@ msgstr "Esplora"
 msgid "Tools"
 msgstr "Strumenti"
 
-#: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:518
+#: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:524
 #: app/templates/fragments/up_next_list.html:64 app/templates/home.html:113
 #: app/templates/location.html:29
 msgid "Browse"
@@ -1239,7 +1239,7 @@ msgstr "Utente eliminato"
 #: app/routers/borrow_requests.py:83 app/routers/checkouts.py:202
 #: app/routers/cover_review_actions.py:54 app/routers/hardcover.py:275
 #: app/routers/item_copies.py:177 app/routers/item_copies.py:234
-#: app/routers/items.py:1457 app/routers/items_catalog.py:634
+#: app/routers/items.py:1454 app/routers/items_catalog.py:634
 #: app/routers/items_scan_modes.py:105 app/routers/related_media.py:43
 #: app/routers/related_media.py:79 app/routers/related_media.py:102
 #: app/routers/related_media.py:119 app/routers/scan_copy.py:56
@@ -1291,12 +1291,12 @@ msgid "Digitization saved"
 msgstr ""
 
 #: app/routers/digitization.py:116 app/routers/digitization.py:119
-#: app/routers/items.py:1004 app/routers/items.py:1075
-#: app/routers/items.py:1103 app/routers/tags.py:72 app/routers/tags.py:77
+#: app/routers/items.py:1001 app/routers/items.py:1072
+#: app/routers/items.py:1100 app/routers/tags.py:72 app/routers/tags.py:77
 msgid "Invalid item IDs"
 msgstr "ID elemento non validi"
 
-#: app/routers/digitization.py:121 app/routers/items.py:1077
+#: app/routers/digitization.py:121 app/routers/items.py:1074
 #: app/routers/tags.py:79
 msgid "No items selected"
 msgstr "Nessun elemento selezionato"
@@ -1540,49 +1540,49 @@ msgstr "Il titolo è obbligatorio"
 msgid "Invalid publish year"
 msgstr "Anno di pubblicazione non valido"
 
-#: app/routers/items.py:999
+#: app/routers/items.py:996
 msgid "No items or updates specified"
 msgstr "Nessun elemento o modifica specificati"
 
-#: app/routers/items.py:1009
+#: app/routers/items.py:1006
 msgid "No valid fields to update"
 msgstr "Nessun campo valido da aggiornare"
 
-#: app/routers/items.py:1018
+#: app/routers/items.py:1015
 msgid "Series name cannot be empty"
 msgstr "Il nome della serie non può essere vuoto"
 
-#: app/routers/items.py:1106
+#: app/routers/items.py:1103
 msgid "Specify keep_id and merge_ids"
 msgstr "Indica keep_id e merge_ids"
 
-#: app/routers/items.py:1113
+#: app/routers/items.py:1110
 msgid "Cannot merge an item into itself"
 msgstr "Non puoi unire un elemento con se stesso"
 
-#: app/routers/items.py:1118
+#: app/routers/items.py:1115
 msgid "Primary item not found"
 msgstr "Elemento principale non trovato"
 
-#: app/routers/items.py:1134
+#: app/routers/items.py:1131
 #, python-format
 msgid "Cannot merge items that are both on loan: %(titles)s. Check one in first."
 msgstr "Non puoi unire elementi se entrambi sono in prestito: %(titles)s. Prima registra la restituzione di uno dei due."
 
-#: app/routers/items.py:1166
+#: app/routers/items.py:1163
 #, python-format
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "Impossibile unire \"%(title)s\" (#%(id)s): %(reason)s"
 
-#: app/routers/items.py:1471
+#: app/routers/items.py:1468
 msgid "No synopsis found"
 msgstr "Nessuna sinossi trovata"
 
-#: app/routers/items.py:1527
+#: app/routers/items.py:1524
 msgid "Synopsis backfill failed — check server logs"
 msgstr "Recupero delle sinossi non riuscito: controlla i log del server"
 
-#: app/routers/items.py:1590
+#: app/routers/items.py:1587
 msgid "Both Client ID and Client Secret are required"
 msgstr "Servono sia il Client ID sia il Client Secret"
 
@@ -1610,6 +1610,10 @@ msgstr "Impossibile raggiungere BoardGameGeek: controlla la connessione e riprov
 #: app/routers/items_board_games.py:475
 msgid "Updated from BoardGameGeek"
 msgstr "Aggiornato da BoardGameGeek"
+
+#: app/routers/items_browse.py:57
+msgid "No item matches these filters."
+msgstr ""
 
 #: app/routers/items_catalog.py:95
 msgid "Unrecognised game platform — pick one and try again"
@@ -1823,7 +1827,7 @@ msgid "No target location selected"
 msgstr "Nessuna posizione di destinazione selezionata"
 
 #: app/routers/items_scan_modes.py:205 app/routers/scan_inventory.py:211
-#: app/templates/browse.html:315
+#: app/templates/browse.html:321
 #: app/templates/fragments/filter_counts_oob.html:47
 #: app/templates/fragments/item_copies.html:95
 #: app/templates/fragments/item_copies.html:100
@@ -1884,7 +1888,7 @@ msgstr ""
 msgid "Entry deleted"
 msgstr ""
 
-#: app/routers/journal.py:275 app/templates/browse.html:344
+#: app/routers/journal.py:275 app/templates/browse.html:350
 #: app/templates/fragments/filter_counts_oob.html:34
 #: app/templates/series.html:49
 msgid "All"
@@ -5059,7 +5063,7 @@ msgstr "Vista elenco"
 msgid "Tap items to select them for bulk actions such as moving, type/status/series changes, tagging, or deleting."
 msgstr "Tocca gli elementi per selezionarli e agire su più elementi insieme: spostarli, cambiarne tipo, stato o serie, assegnare tag o eliminarli."
 
-#: app/templates/browse.html:208 app/templates/browse.html:539
+#: app/templates/browse.html:208 app/templates/browse.html:545
 #: app/templates/fragments/saved_searches.html:40
 msgid "Saved searches"
 msgstr ""
@@ -5080,54 +5084,66 @@ msgstr "Colonne"
 msgid "Reset to defaults"
 msgstr "Ripristina predefiniti"
 
-#: app/templates/browse.html:261
+#: app/templates/browse.html:255
+msgid "Surprise me: open a random item from these results"
+msgstr ""
+
+#: app/templates/browse.html:256
+msgid "Open a random item from these results"
+msgstr ""
+
+#: app/templates/browse.html:257
+msgid "Surprise me"
+msgstr ""
+
+#: app/templates/browse.html:267
 msgid "Filters"
 msgstr "Filtri"
 
-#: app/templates/browse.html:265 app/templates/browse.html:273
+#: app/templates/browse.html:271 app/templates/browse.html:279
 msgid "Search..."
 msgstr "Cerca..."
 
-#: app/templates/browse.html:286 app/templates/browse.html:529
+#: app/templates/browse.html:292 app/templates/browse.html:535
 #: app/templates/fragments/filter_counts_oob.html:17
 msgid "All Types"
 msgstr "Tutti i tipi"
 
-#: app/templates/browse.html:301 app/templates/browse.html:533
+#: app/templates/browse.html:307 app/templates/browse.html:539
 #: app/templates/fragments/multiple_type_filter.html:2
 msgid "Select multiple types"
 msgstr ""
 
-#: app/templates/browse.html:303
+#: app/templates/browse.html:309
 msgid "No selection means all types. Multiple types replace the single Type filter."
 msgstr ""
 
-#: app/templates/browse.html:313
+#: app/templates/browse.html:319
 #: app/templates/fragments/filter_counts_oob.html:45
 msgid "All Locations"
 msgstr "Tutte le posizioni"
 
-#: app/templates/browse.html:322
+#: app/templates/browse.html:328
 #: app/templates/fragments/filter_counts_oob.html:54
 msgid "Location no longer exists"
 msgstr ""
 
-#: app/templates/browse.html:331
+#: app/templates/browse.html:337
 msgid "Including sublocations"
 msgstr ""
 
-#: app/templates/browse.html:335
+#: app/templates/browse.html:341
 msgid "Include sublocations"
 msgstr ""
 
-#: app/templates/browse.html:345
+#: app/templates/browse.html:351
 #: app/templates/fragments/filter_counts_oob.html:35
 #: app/templates/fragments/series_card.html:239 app/templates/home.html:61
 #: app/templates/stats.html:16
 msgid "Owned"
 msgstr "Posseduti"
 
-#: app/templates/browse.html:346
+#: app/templates/browse.html:352
 #: app/templates/fragments/also_available_as.html:24
 #: app/templates/fragments/filter_counts_oob.html:36
 #: app/templates/fragments/item_card.html:7
@@ -5139,106 +5155,106 @@ msgstr "Posseduti"
 msgid "Wishlist"
 msgstr "Lista desideri"
 
-#: app/templates/browse.html:347
+#: app/templates/browse.html:353
 #: app/templates/fragments/filter_counts_oob.html:37
 msgid "Not owned or wishlisted"
 msgstr "Né posseduti né in lista desideri"
 
-#: app/templates/browse.html:356
+#: app/templates/browse.html:362
 msgid "All Items"
 msgstr "Tutti gli elementi"
 
-#: app/templates/browse.html:357
+#: app/templates/browse.html:363
 msgid "Lent Out"
 msgstr "In prestito"
 
-#: app/templates/browse.html:368
+#: app/templates/browse.html:374
 #: app/templates/fragments/filter_counts_oob.html:95
 msgid "All Statuses"
 msgstr "Tutti gli stati"
 
-#: app/templates/browse.html:383
+#: app/templates/browse.html:389
 msgid "All Ratings"
 msgstr ""
 
-#: app/templates/browse.html:384
+#: app/templates/browse.html:390
 msgid "5★"
 msgstr ""
 
-#: app/templates/browse.html:385
+#: app/templates/browse.html:391
 msgid "4★ or more"
 msgstr ""
 
-#: app/templates/browse.html:386
+#: app/templates/browse.html:392
 msgid "3★ or more"
 msgstr ""
 
-#: app/templates/browse.html:387
+#: app/templates/browse.html:393
 msgid "2★ or more"
 msgstr ""
 
-#: app/templates/browse.html:388
+#: app/templates/browse.html:394
 msgid "1★ or more"
 msgstr ""
 
-#: app/templates/browse.html:389
+#: app/templates/browse.html:395
 msgid "Unrated"
 msgstr ""
 
-#: app/templates/browse.html:398
+#: app/templates/browse.html:404
 msgid "All Tags"
 msgstr "Tutti i tag"
 
-#: app/templates/browse.html:414
+#: app/templates/browse.html:420
 msgid "All Languages"
 msgstr "Tutte le lingue"
 
-#: app/templates/browse.html:438
+#: app/templates/browse.html:444
 #: app/templates/fragments/filter_counts_oob.html:64
 msgid "All Sources"
 msgstr "Tutte le origini"
 
-#: app/templates/browse.html:453
+#: app/templates/browse.html:459
 msgid "Most Recent"
 msgstr "Più recenti"
 
-#: app/templates/browse.html:454
+#: app/templates/browse.html:460
 msgid "Oldest First"
 msgstr "Meno recenti"
 
-#: app/templates/browse.html:455
+#: app/templates/browse.html:461
 msgid "Title A–Z"
 msgstr "Titolo A–Z"
 
-#: app/templates/browse.html:456
+#: app/templates/browse.html:462
 msgid "Title Z–A"
 msgstr "Titolo Z–A"
 
-#: app/templates/browse.html:459
+#: app/templates/browse.html:465
 msgid "Year (Newest)"
 msgstr "Anno (dal più recente)"
 
-#: app/templates/browse.html:460
+#: app/templates/browse.html:466
 msgid "Year (Oldest)"
 msgstr "Anno (dal meno recente)"
 
-#: app/templates/browse.html:461
+#: app/templates/browse.html:467
 msgid "Your Rating"
 msgstr ""
 
-#: app/templates/browse.html:476
+#: app/templates/browse.html:482
 msgid "Search all my libraries"
 msgstr ""
 
-#: app/templates/browse.html:488
+#: app/templates/browse.html:494
 msgid "Clear all"
 msgstr "Azzera tutto"
 
-#: app/templates/browse.html:536
+#: app/templates/browse.html:542
 msgid "Apply filters"
 msgstr ""
 
-#: app/templates/browse.html:552
+#: app/templates/browse.html:558
 #, python-format
 msgid "Showing the first %(shown)s of %(total)s items. Use the filters above to narrow the list; loading more items needs JavaScript."
 msgstr ""

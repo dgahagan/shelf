@@ -395,6 +395,10 @@ def test_a_saved_search_keeps_the_box(server_factory, browser):
     _tick(pg)
     _is_wide(pg, ids)
     _save(pg, "Garage and below")
+    # Close the panel as a reader would: open, it hangs over the filter pills,
+    # and where depends on how the title row wraps (G248).
+    pg.get_by_test_id("saved-searches-button").click()
+    expect(pg.get_by_test_id("saved-searches-panel")).to_be_hidden()
 
     pg.get_by_role("button", name="Clear all", exact=True).click()
     expect(_cards(pg)).to_have_count(3)

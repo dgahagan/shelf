@@ -355,7 +355,9 @@ document.body.addEventListener('showToast', function(e) {
 // - Disabling a button drops its keyboard focus to <body>. After a failed
 //   request the page is as it was, so the button gets its focus back, unless
 //   the user has moved focus since. After a success the swap or the handler
-//   decides where focus goes, so this leaves it alone.
+//   decides where focus goes, so this leaves it alone, with one exception: a
+//   204 without HX-Redirect swaps nothing and navigates nowhere (Surprise me
+//   with no match), so the button gets its focus back as after a failure.
 // - Scan and Shelf Fill are the exception: their own handler
 //   (clear-scan-input, below) puts focus in the barcode field after every
 //   outcome, because a barcode scanner types into whatever has focus.
@@ -413,7 +415,9 @@ document.body.addEventListener('showToast', function(e) {
                 rec.el.disabled = false;
                 rec.el.removeAttribute('data-busy-owned');
             }
-            if (rec.hadFocus && failed(evt.detail.xhr) && document.activeElement === document.body &&
+            var xhr = evt.detail.xhr;
+            var stays = failed(xhr) || (xhr.status === 204 && !xhr.getResponseHeader('HX-Redirect'));
+            if (rec.hadFocus && stays && document.activeElement === document.body &&
                 rec.el.isConnected && !rec.el.disabled) {
                 rec.el.focus({preventScroll: true});
             }

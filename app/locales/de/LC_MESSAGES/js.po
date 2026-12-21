@@ -20,7 +20,7 @@ msgstr ""
 msgid "Done"
 msgstr "Erledigt"
 
-#: static/js/app.js:236 static/js/browse.js:804
+#: static/js/app.js:236 static/js/browse.js:814
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr "Zu viele Anfragen – in {n} s erneut versuchen"
@@ -48,57 +48,57 @@ msgstr "{count} ausgewählt"
 msgid "Select"
 msgstr "Auswählen"
 
-#: static/js/browse.js:116
+#: static/js/browse.js:126
 msgid "Press ? for keyboard shortcuts"
 msgstr "? drücken für Tastenkürzel"
 
-#: static/js/browse.js:647 static/js/browse.js:723
+#: static/js/browse.js:657 static/js/browse.js:733
 #, python-brace-format
 msgid "Updated {count} items"
 msgstr "{count} Einträge geändert"
 
-#: static/js/browse.js:654 static/js/browse.js:658 static/js/browse.js:731
-#: static/js/browse.js:735 static/js/browse.js:766 static/js/browse.js:770
+#: static/js/browse.js:664 static/js/browse.js:668 static/js/browse.js:741
+#: static/js/browse.js:745 static/js/browse.js:776 static/js/browse.js:780
 msgid "Update failed"
 msgstr "Ändern fehlgeschlagen"
 
-#: static/js/browse.js:695 static/js/browse.js:699
+#: static/js/browse.js:705 static/js/browse.js:709
 msgid "Tag update failed"
 msgstr "Schlagwort konnte nicht geändert werden"
 
-#: static/js/browse.js:778
+#: static/js/browse.js:788
 #, python-brace-format
 msgid "Move {count} items to Trash?"
 msgstr "{count} Einträge in den Papierkorb legen?"
 
-#: static/js/browse.js:795
+#: static/js/browse.js:805
 msgid "No reply from Shelf. One item may have moved; you can try again."
 msgstr ""
 
-#: static/js/browse.js:798
+#: static/js/browse.js:808
 msgid "You are signed out. Sign in and try again."
 msgstr ""
 
-#: static/js/browse.js:801
+#: static/js/browse.js:811
 msgid "Shelf did not allow it."
 msgstr ""
 
-#: static/js/browse.js:817
+#: static/js/browse.js:827
 #, python-brace-format
 msgid "Moved {count} items to Trash"
 msgstr "{count} Einträge in den Papierkorb gelegt"
 
-#: static/js/browse.js:827
+#: static/js/browse.js:837
 #, python-brace-format
 msgid "Confirmed moves to Trash: {count}. Still selected for retry: {rest}."
 msgstr ""
 
-#: static/js/browse.js:829
+#: static/js/browse.js:839
 #, python-brace-format
 msgid "Moved to Trash: {count}. Not moved and still selected: {rest}."
 msgstr ""
 
-#: static/js/browse.js:834
+#: static/js/browse.js:844
 msgid "No items were moved to Trash."
 msgstr ""
 

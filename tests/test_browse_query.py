@@ -184,3 +184,49 @@ class TestOneSnapshot:
         assert rival
         body = client.get("/api/v1/items?q=Snapshot", headers=headers).json()
         assert body["total"] == len(body["items"]) == 2
+
+
+def _values(qs=""):
+    from starlette.datastructures import QueryParams
+
+    from app.services import browse_query
+    return browse_query.read_values(QueryParams(qs))
+
+
+def test_random_id_no_filter_returns_a_live_id(db, library):
+    from app.services import browse_query
+
+    assert browse_query.random_id(db, _values()) in library
+
+
+def test_random_id_no_match_is_none_and_one_match_is_that_id(db, library):
+    from app.services import browse_query
+
+    assert browse_query.random_id(db, _values("q=zzzznomatch")) is None
+    assert browse_query.random_id(db, _values("q=Banana")) == library[2]
+
+
+def test_random_id_draws_from_the_whole_result_not_page_one(db, library):
+    from app.services import browse_query
+
+    matching = {
+        _insert_item(db, f"Quokka {n:03d}", isbn=f"97800001{n:05d}")
+        for n in range(120)
+    }
+    db.commit()
+    values = _values("q=Quokka")
+    first_page = {r["id"] for r in browse_query.page(db, values, page=1, per_page=60).rows}
+    draws = [browse_query.random_id(db, values) for _ in range(50)]
+    assert all(d in matching for d in draws)
+    assert any(d not in first_page for d in draws)
+
+
+def test_random_id_skips_a_trashed_item(db):
+    from app.services import browse_query, item_write
+
+    only = _insert_item(db, "Lonely Quokka", isbn="9780000000301")
+    db.commit()
+    assert browse_query.random_id(db, _values("q=Lonely")) == only
+    item_write.trash_item(db, only)
+    db.commit()
+    assert browse_query.random_id(db, _values("q=Lonely")) is None

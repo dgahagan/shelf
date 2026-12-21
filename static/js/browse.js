@@ -71,6 +71,10 @@ function browsePage() {
             document.body.addEventListener('htmx:afterSwap', (event) => {
                 // The Saved searches panel changes no filter.
                 if (event.detail.target && event.detail.target.id === 'saved-searches') return;
+                // The random pick answers 204, which htmx 2.0.4 does not swap, so
+                // this does not run today. It stops a future reply body from
+                // rewriting the address and dropping an explicit sort (G247).
+                if (event.detail.target && event.detail.target.id === 'browse-random') return;
                 // htmx does not re-process the filter selects swapped in via
                 // hx-swap-oob — their change triggers die with the replaced
                 // node, so every dropdown change after the first would
@@ -84,6 +88,12 @@ function browsePage() {
                 });
                 this.syncFilters();
                 this.updateUrl();
+            });
+            // The pick leaves the page, so Back must land on the values it sent.
+            // A click inside the search's 300 ms debounce would otherwise leave
+            // the history entry on the previous address.
+            document.body.addEventListener('htmx:beforeRequest', (event) => {
+                if (event.detail.elt && event.detail.elt.id === 'browse-random') this.updateUrl();
             });
             // Persist sort preference on change
             document.querySelector('[name="sort"]')?.addEventListener('change', function(e) {

@@ -4192,6 +4192,11 @@ grep -n "__guardToastAppends" tests/e2e/test_component_load_guard.py
     protects. The rule is what is shared — this entry and
     `docs/development.md` — not a function.
 
+- **An `HX-Redirect` navigation needs its URL named.** A bare
+  `with page.expect_navigation():` around a click whose reply is a 204 with
+  `HX-Redirect` resolved on an earlier navigation, and the next line read the
+  old URL. Pass `url=re.compile(r"/item/\d+")` (or whatever the redirect
+  names). Hit by `tests/e2e/test_browse_random.py`, `17cf987d`, 2026-12-20.
 - **Evidence:** two flakes found by accident on unrelated branches before
   anyone went looking: `tests/e2e/test_bulk_actions.py` (fixed inside community
   PR #79, later closed unmerged, so the fix never reached `main`) and
@@ -9228,3 +9233,16 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   (codex-B1). Every earlier test began with a fresh load and passed.
 - **Verify:** `python -m pytest tests/e2e/test_settings_links.py -q -m e2e`
 - **Status:** pinned for Settings.
+
+## G273 — When a Browse control navigates away using the live filters
+
+- **Rule:** write the address before the request leaves. In an
+  `htmx:beforeRequest` listener for that control, call `updateUrl()`, so the
+  history entry Back returns to holds exactly the values the request sent.
+- **Why:** `updateUrl()` otherwise runs only in `htmx:afterSwap`, after the
+  search's 300 ms debounce has fired and swapped the grid. A click inside that
+  window sends the typed query, but the page leaves before the swap, and Back
+  lands on the previous address.
+- **Evidence:** Surprise me, `17cf987d`, 2026-12-20 (plan review codex-R2).
+- **Verify:** `grep -n "browse-random') this.updateUrl" static/js/browse.js`
+- **Status:** pinned by `test_click_inside_the_search_debounce_keeps_the_typed_query` in `tests/e2e/test_browse_random.py`.

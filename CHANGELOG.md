@@ -6,6 +6,31 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.144.0] - 2026-12-20
+
+Browse shows a long list 60 items at a time, so a book on page six was only
+found by someone who scrolled to it. Now **Surprise me** opens one item picked
+at random from everything the current search and filters match, and Back
+returns to the same list.
+
+### Added
+
+- **Surprise me on Browse.** A button beside the Collection count opens one
+  item at random from the whole filtered result, not only the cards loaded on
+  screen. Set a filter first, such as unread books on one shelf, to narrow the
+  pick. Back returns to the same results, with the same filters and sort order.
+  See
+  [Surprise me](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/browse-and-search.md#surprise-me).
+
+### Notes
+
+- **Opening an item this way changes nothing about it.** No status, rating or
+  history is recorded.
+- **The pick stays in the library you are in**, even with **Search all my
+  libraries** ticked, and never opens an item you could not find in Browse
+  yourself.
+- **The same item can come up twice in a row.** Each pick is independent.
+
 ## [0.143.0] - 2026-12-20
 
 A new Shelf asks you to pick Minimal, Standard or Everything before you know
@@ -9387,6 +9412,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.144.0]: https://github.com/dgahagan/shelf/releases/tag/v0.144.0
 [0.143.0]: https://github.com/dgahagan/shelf/releases/tag/v0.143.0
 [0.142.0]: https://github.com/dgahagan/shelf/releases/tag/v0.142.0
 [0.141.0]: https://github.com/dgahagan/shelf/releases/tag/v0.141.0
