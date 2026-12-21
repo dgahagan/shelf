@@ -8,6 +8,8 @@ of the same item is unchanged.
 
 from unittest.mock import AsyncMock, patch
 
+import pytest
+
 from app.services import item_copies
 from tests.conftest import _insert_borrower, _insert_item, _insert_location
 
@@ -242,3 +244,73 @@ class TestLend:
             (borrower,),
         ).fetchone()
         assert row["item_id"] == item_id
+
+
+class TestDepartedCopyLabel:
+    """A label whose copy has left is reported in every mode and changes nothing."""
+
+    MODES = ["lend", "return", "move", "inventory", "lookup", "quick_rate", "add", "wishlist"]
+
+    @staticmethod
+    def _state(db):
+        return [
+            [tuple(r) for r in db.execute(sql).fetchall()]
+            for sql in (
+                "SELECT * FROM items ORDER BY id",
+                "SELECT * FROM item_copies ORDER BY id",
+                "SELECT * FROM checkouts",
+                "SELECT * FROM list_items",
+            )
+        ]
+
+    @pytest.mark.parametrize("mode", MODES)
+    def test_every_mode_says_so_and_acts_on_nothing(self, admin_client, db, mode):
+        item_id, ids, _office, den = _seed_three_copies(db)
+        borrower = _insert_borrower(db, "Alice")
+        item_copies.depart_copy(db, ids[1], on="2026-12-20", reason="donated", note=None)
+        db.commit()
+        before = self._state(db)
+
+        resp = _scan(admin_client, "SHF-000002", mode, borrower_id=borrower,
+                     location_id=den, rating=5)
+
+        assert resp.status_code == 200
+        assert resp.context["status"] == "copy_left"
+        assert "Copy #2 was donated on 2026-12-20" in resp.text
+        assert self._state(db) == before
+        logged = db.execute("SELECT isbn, result, item_id, mode FROM scan_log").fetchall()
+        assert [tuple(r) for r in logged] == [("SHF-000002", "copy_left", item_id, mode)]
+
+    def test_shelf_fill_reports_it_and_places_nothing(self, editor_client, db):
+        item_id, ids, office, den = _seed_three_copies(db)
+        item_copies.depart_copy(db, ids[1], on="2026-12-20", reason="sold", note=None)
+        db.commit()
+        before = self._state(db)
+
+        resp = editor_client.post("/api/shelf-fill/scan",
+                                  data={"isbn": "SHF-000002", "location_id": str(den)})
+
+        assert 'data-scan-status="copy_left"' in resp.text
+        assert "Copy #2 was sold on 2026-12-20" in resp.text
+        assert self._state(db) == before
+        assert db.execute("SELECT COUNT(*) FROM scan_log WHERE result = 'copy_left'").fetchone()[0] == 1
+
+    def test_an_item_in_trash_still_reports_trash(self, admin_client, db):
+        item_id, ids, _office, _den = _seed_three_copies(db)
+        item_copies.depart_copy(db, ids[1], on="2026-12-20", reason="lost", note=None)
+        from app.services.item_write import trash_item
+        assert trash_item(db, item_id)
+        db.commit()
+
+        resp = _scan(admin_client, "SHF-000002", "lookup")
+
+        assert resp.context["status"] == "in_trash"
+
+    def test_the_isbn_of_an_item_with_a_departed_copy_is_unchanged(self, admin_client, db):
+        _item_id, ids, _office, _den = _seed_three_copies(db)
+        item_copies.depart_copy(db, ids[1], on="2026-12-20", reason="donated", note=None)
+        db.commit()
+
+        resp = _scan(admin_client, "9780306406157", "lookup")
+
+        assert resp.context["status"] == "found"

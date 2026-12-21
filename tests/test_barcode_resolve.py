@@ -181,3 +181,42 @@ def test_a_upc_match_ignores_shelf_hint(db):
     db.commit()
 
     assert barcode_resolve.resolve("012345678905", shelf_hint="book")["id"] == disc
+
+
+def test_a_departed_copys_label_resolves_with_when_and_why(db):
+    item_id = _insert_item(db, title="Dune")
+    _copy(db, item_id, 1, "SHF-000001", is_primary=1)
+    gone = _copy(db, item_id, 2, "SHF-000002")
+    item_copies.depart_copy(db, gone, on="2026-12-20", reason="gifted", note="to Sam")
+    db.commit()
+
+    match = barcode_resolve.resolve("SHF-000002")
+
+    assert match["copy_id"] == gone and match["copy_number"] == 2
+    assert (match["copy_left_on"], match["copy_left_reason"]) == ("2026-12-20", "gifted")
+    assert match["deleted_at"] is None and match["copy_in_trash"] is False
+    live = barcode_resolve.resolve("SHF-000001")
+    assert (live["copy_left_on"], live["copy_left_reason"]) == (None, None)
+
+
+def test_an_isbn_match_carries_no_departure(db):
+    item_id = _insert_item(db, title="Dune", isbn=ISBN)
+    gone = _copy(db, item_id, 1, "SHF-000001", is_primary=1)
+    item_copies.depart_copy(db, gone, on="2026-12-20", reason="sold", note=None)
+    db.commit()
+
+    match = barcode_resolve.resolve(ISBN)
+
+    assert match["id"] == item_id
+    assert (match["copy_left_on"], match["copy_left_reason"]) == (None, None)
+
+
+def test_a_departed_copy_of_another_library_is_not_found(two_households):
+    from app.database import get_db
+    from app import household
+    with household.household_scope(None), get_db() as db:
+        db.execute("UPDATE item_copies SET left_on = '2026-12-20', left_reason = 'lost' "
+                   "WHERE copy_barcode IN ('MARKH1BC', 'MARKH2BC')")
+    with household.household_scope(1):
+        assert barcode_resolve.resolve("MARKH2BC") is None
+        assert barcode_resolve.resolve("MARKH1BC")["copy_left_reason"] == "lost"

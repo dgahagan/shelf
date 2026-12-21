@@ -6,6 +6,52 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.146.0] - 2026-12-21
+
+When a book was given away, Shelf had no good place to say so. Removing the copy
+called it a mistake, and unticking *I own this item* forgot when it went and
+why. Now you can record that a copy left, and Shelf keeps its history.
+
+### Added
+
+- **Record that a copy left.** On the item page, press **Edit** beside a copy,
+  then **This copy has left…**. Say whether it was donated, sold, given as a
+  gift, replaced or lost, and when, with a note if you want one. The copy moves
+  to a **No longer here** list. It is no longer counted in Browse, audits, Shelf
+  Fill, Arrange or on label sheets, and your reading history does not change.
+  An owned item with no copy recorded has its own **This item has left…**
+  button. See
+  [When a copy leaves](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/items.md#when-a-copy-leaves).
+- **When the last copy goes, Shelf asks whether you still own the item.** You
+  may have it another way, such as a digital copy, so Shelf does not guess.
+- **Correct it or undo it.** **Edit** changes the reason, date or note. **Put
+  back** returns the copy with its details, barcode and location, and marks the
+  item as owned again if it was not.
+- **Scanning the label of a copy that left says what happened to it**, such as
+  *Copy #2 was donated on 2026-12-20*, in every scan mode, and changes nothing.
+  In an audit it is listed under **Unexpected**.
+- **The portable archive carries this history**, and merging two items keeps it.
+
+### Changed
+
+- **Edit is shown for every copy.** A single copy with no location and no
+  details had no **Edit** button. It now shows *No location* with **Edit**
+  beside it, for members and owners.
+- **+ Another copy** on the scan card adds one copy, not two, when the item's
+  only copy has left.
+
+### Notes
+
+- **Only members and owners see the note**, because it may name a person.
+  Viewers see the reason and the date. The note is in a portable archive, so
+  think of it before you give one to someone else.
+- **An item on loan keeps its last copy** until the loan is checked in. A loan
+  is of the item, so with another copy left Shelf does not guess which is out.
+- **Remove copy** is still there, for a copy recorded by mistake.
+- **An older Shelf ignores this history.** If you import a new archive into one,
+  copies that had left come back as ordinary copies.
+- Three small database migrations run at first start. No existing copy changes.
+
 ## [0.145.1] - 2026-12-21
 
 Nothing you can see changes. This release strengthens the automated tests that
@@ -9452,6 +9498,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.146.0]: https://github.com/dgahagan/shelf/releases/tag/v0.146.0
 [0.145.1]: https://github.com/dgahagan/shelf/releases/tag/v0.145.1
 [0.145.0]: https://github.com/dgahagan/shelf/releases/tag/v0.145.0
 [0.144.0]: https://github.com/dgahagan/shelf/releases/tag/v0.144.0

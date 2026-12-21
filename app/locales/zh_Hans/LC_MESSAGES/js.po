@@ -31,21 +31,21 @@ msgstr "数字键盘"
 msgid "Full keyboard"
 msgstr "完整键盘"
 
-#: static/js/app.js:285 static/js/browse.js:814
+#: static/js/app.js:309 static/js/browse.js:814
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr ""
 
-#: static/js/app.js:288
+#: static/js/app.js:312
 #, python-brace-format
 msgid "That is larger than the {size} MB limit"
 msgstr ""
 
-#: static/js/app.js:326
+#: static/js/app.js:350
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr ""
 
-#: static/js/app.js:365 static/js/app.js:373 static/js/app.js:681
+#: static/js/app.js:389 static/js/app.js:397 static/js/app.js:705
 #: static/js/scan.js:551 static/js/shelf-fill.js:390
 msgid "Scan failed"
 msgstr "扫码失败"

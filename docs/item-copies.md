@@ -26,8 +26,8 @@ owned and already has an explicit legacy location receives a primary copy.
 The partial unique index on `item_copies(item_id)` permits at most one primary
 copy, `(item_id, copy_number)` is unique, and `copy_barcode` is unique across
 the whole server, across every library. Deleting an item permanently (a purge from Trash, or a merge's
-husk) cascades to its copies; moving it to Trash hides them through the view
-and writes nothing to them. Deleting a location
+husk) cascades to its copies, those that have left included; moving it to Trash
+hides them through the view and writes nothing to them. Deleting a location
 sets copy locations to `NULL`.
 
 The copy table references the existing `locations` row rather than storing a
@@ -78,8 +78,9 @@ rather than move one.
 
 Removal is reversible. The copy keeps its row, with its condition, acquisition
 details and provenance, and gets a `deleted_at` stamp; every read of copies
-goes through the `copies_live` view, which hides a copy whose own column is set
-and every copy of an item whose column is set. The **Trash** page lists it
+goes through the `copies_live` view, which hides a copy whose own column is set,
+every copy of an item whose column is set, and every copy that has left (the
+next section). The **Trash** page lists it
 under its item, and **Restore** (`restore_copy`) brings it back. Only two
 things still `DELETE` a copy row: an owner's **Delete permanently** on the
 Trash page (`purge_copy`, which accepts only a trashed copy), and the archive
@@ -93,25 +94,71 @@ the demote, trashing an item's only primary copy and then adding another would
 collide with the trashed row still holding the slot. A restored copy comes back
 as a secondary, or as the primary when the item has none.
 
+## When a copy leaves
+
+Trash is for a record made by mistake. A copy that was real and is gone keeps
+its row, and three nullable columns say what happened (migrations 136–138):
+
+- `left_on` — the day, `YYYY-MM-DD`. NULL means the copy is still here.
+- `left_reason` — `donated`, `sold`, `gifted`, `replaced` or `lost`.
+- `left_note` — free text of at most 500 characters, or NULL. It may name a
+  person, so only a member or owner is shown it.
+
+`copies_live` hides a copy whose `left_on` is set, so every reader of that view
+stops counting it. No purge from the Trash page selects it on its own, because
+its `deleted_at` is NULL. It goes only when its item is deleted permanently.
+
+**Three functions in `app/services/item_copies.py` write these columns**, and
+both row-level funnels refuse the names:
+
+- `depart_copy` stamps a live copy. The same statement demotes it, for the
+  reason `trash_copy` does, ends its missing mark and clears its
+  `position_order`. Then it settles the item exactly as Remove copy does: a
+  survivor is promoted, or the last copy's going clears `items.location_id`.
+- `edit_departure` corrects the day, reason and note of a copy that has left.
+- `return_copy` clears the three columns. The copy comes back under a restored
+  copy's primary rule. If the item was not owned it becomes owned, and the item
+  funnel then takes it off the wishlist.
+
+**A departed copy keeps** its number, its barcode, its condition, acquisition
+details, provenance and notes, and its `location_id`, which is the shelf it goes
+back to. The number and the barcode stay taken, so no other copy can get either.
+
+**The rules a person meets are in `app/services/copy_departures.py`**, called by
+`app/routers/copy_departures.py`. Two apply only when the item's last live copy
+leaves: an open loan refuses it, because a loan names an item and not a copy,
+and an owned item needs an answer about ownership. An owned item that never had
+a copy row can be recorded too: the copy is created at the item's location and
+leaves in the same transaction. That is not offered for an ebook, for an item
+with an `abs_id`, or once a copy of the item has left. A copy that has left
+cannot be trashed; it is put back first.
+
+`departed_for_item` and `departed_copy` read these rows from the physical table,
+joined to `items_live`, so the household, private-item and Trash rules still
+apply.
+
 ## Copy barcodes
 
-`copy_barcode` is free text and `UNIQUE` across every copy, trashed or live. Two
+`copy_barcode` is free text and `UNIQUE` across every copy: live, trashed or
+departed. Two
 kinds share the column:
 
 - **Generated codes** (`app/services/copy_labels.py`, Collector tools) follow
   `PREFIX-NNNNNN` — the prefix is the `copy_barcode_prefix` setting (`SHF` by
   default, 1–8 alphanumerics), the number one past the highest any copy has held
-  under it, read from the physical table because a trashed copy still holds its
-  slot. Bulk assignment writes a whole scope in one `BEGIN IMMEDIATE`.
+  under it, read from the physical table because a trashed or departed copy still
+  holds its slot. Bulk assignment writes a whole scope in one `BEGIN IMMEDIATE`.
 - **Hand-typed codes** stay exactly as typed. They follow no format, never
   advance the generated counter, and never fall inside a printed code range.
 
 ## Which surfaces write copies
 
 The **item page** is a writer as well as a reader: a copy can be
-added, edited in place and removed there, through five `editor` routes in
-`app/routers/item_copies.py`. Before it, the only way a second copy came into
-being was merging two items, which is a side effect rather than a way to say
+added, edited in place and removed there, through the `editor` routes in
+`app/routers/item_copies.py`, and recorded as gone, corrected or put back
+through those in `app/routers/copy_departures.py`. Before the first of these,
+the only way a second copy came into being was merging two items, which is a
+side effect rather than a way to say
 "I own two of these" — so the condition, acquisition and provenance columns,
 and the per-copy barcode Shelf Fill scans, had no producer at all.
 
@@ -132,8 +179,10 @@ Since 0.38.0 (upstream issue #116) these read `item_copies` directly:
   scanned **copy barcode** resolves to its copy before any ISBN or UPC read,
   and Inventory and Move then relocate that one copy (`item_copies.relocate_copy`
   — the primary through the item funnel so the seam follows, any other copy
-  alone), while Lend, Return and Quick Rate act on its item;
-- the portable archive, which carries a `copies` array per item.
+  alone), while Lend, Return and Quick Rate act on its item. The label of a
+  copy that has left is reported in every mode and acted on in none;
+- the portable archive, which carries a `copies` array per item, trashed and
+  departed copies included.
 
 **Browse** reads the copies too: its Location filter matches an item when the
 seam *or any live copy* names the location (`browse_filters.LOCATED_AT_SQL`),
@@ -152,12 +201,22 @@ an oversight: emitting one row per physical copy would change the totals of an
 insurance report, and that question — is a second copy valued separately, or is
 value per title? — deserves answering on its own rather than as a side effect.
 
-Where an item has no copy rows at all, every copy-reading surface falls back to
-the seam. That is a real state, not only a legacy one: the backfill above is
-deliberately conservative, so a wishlist item with a location has no copy row.
+Where an item has no live copy, every copy-reading surface falls back to the
+seam, which is NULL once a last copy was removed or left. An item with a
+location and no copy row is a real state, not only a legacy one: the backfill
+above is deliberately conservative, so a wishlist item with a location has no
+copy row.
 
 **Copies are not reconciled onto a matched item on re-import.** An archive
 restores copies for items it creates; an item that already exists locally keeps
 its own copies untouched, because merging two copy sets by `copy_number` is a
 guess and would duplicate on every repeat import. Revisit if a user asks for
 copies to sync on re-import.
+
+**A departure in an archive** is checked before the item's first write
+(`archive_reader._valid_departure`), by the form's own parsers. A bad reason,
+date or note, a reason or note with no date, or a copy that is also in Trash
+refuses the whole item. A date later than this server's today is accepted,
+because the source server may be in another time zone. The import writes the copy
+live, then replays the departure through `depart_copy`, without asking about
+loans or ownership: it records a past fact.

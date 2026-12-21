@@ -47,6 +47,22 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.146.0
+
+**You can record that a physical copy left.** On the item page, say that a copy
+was donated, sold, given as a gift, replaced or lost, with a date and a note.
+Shelf stops counting the copy and keeps its history. See
+[Items → When a copy leaves](user-guide/items.md#when-a-copy-leaves).
+
+**Three migrations run.** Migrations 136, 137 and 138 add three empty columns to
+the copies: the date a copy left, the reason and the note. No existing copy
+changes, and there is nothing to do. Take a backup first, as before any upgrade
+that migrates the database.
+
+**A database backup and a portable archive both carry this history.** If you
+import a new archive into an older Shelf, that Shelf ignores it: copies that had
+left come back as ordinary copies.
+
 ### After upgrading to 0.140.0
 
 **Each reader can import the books they finished in Audiobookshelf.** Connect
@@ -1083,7 +1099,7 @@ for a lost location can then open another place. See
 
 Settings → Data → **Portable archive** exports the library you are looking at
 as a zip with items, tags,
-locations, series, your reads and journal entries, checkouts, physical copies **and cover
+locations, series, your reads and journal entries, checkouts, physical copies (those that have left included) **and cover
 images** — and no
 credentials, users, library members, invites, external sign-in links or
 instance-specific data. That includes the

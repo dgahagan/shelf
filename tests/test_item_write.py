@@ -145,6 +145,10 @@ ITEM_COPIES_MODULE = "app/services/item_copies.py"
 #: deliberately hiding one.
 DELETED_AT_ASSIGNMENT = re.compile(r"deleted\s*_\s*at\s*=")
 
+#: The same pattern for `item_copies.left_on`, the date that hides a departed
+#: copy. `(?!=)` leaves a Python `==` comparison alone.
+LEFT_ON_ASSIGNMENT = re.compile(r"left\s*_\s*on\s*=(?!=)")
+
 
 def _raw_update_hits(path: Path, needle: str = "UPDATE items SET",
                      flags: int = 0) -> list[tuple[int, str]]:
@@ -547,6 +551,26 @@ class TestSingleWritePath:
                 f"{rel}'s `deleted_at` assignments must live in {sorted(names)}, "
                 f"found {sorted(enclosing)}"
             )
+
+    def test_left_on_is_written_by_exactly_three_functions(self):
+        """The departure twin of the `deleted_at` pin above.
+
+        `left_on` hides a copy from every live reader, so a fourth writer
+        would hide one without the demote and the seam settle that keep
+        `add_copy` and `items.location_id` right. Both funnels also refuse the
+        name (`tests/test_item_copies.py`), so this holds of behaviour too.
+        """
+        found = []
+        for path in APP_DIR.rglob("*.py"):
+            buf, line_for = _normalised_source(path)
+            for m in LEFT_ON_ASSIGNMENT.finditer(buf):
+                found.append((str(path.relative_to(REPO_ROOT)),
+                              _enclosing_function(path, line_for(m.start()))))
+        assert sorted(found) == [
+            (ITEM_COPIES_MODULE, "depart_copy"),
+            (ITEM_COPIES_MODULE, "edit_departure"),
+            (ITEM_COPIES_MODULE, "return_copy"),
+        ]
 
     def test_the_deleted_at_guard_is_exempted_by_path_not_by_basename(self, tmp_path):
         """G88's bypass, checked for this guard rather than assumed from the

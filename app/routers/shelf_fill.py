@@ -12,7 +12,7 @@ from app.auth import require_role
 from app.features import require_feature
 from app.config import MEDIA_TYPES
 from app.database import get_db, get_game_platforms
-from app.routers import items, items_common, items_film_scan, items_music_scan, items_scan_modes
+from app.routers import items, items_common, items_film_scan, items_music_scan, items_scan_modes, scan_copy_left
 from app.services import barcode_resolve, fill_sessions, item_copies, locations as location_svc
 from app.services import upc as upc_svc
 from app.services.item_write import update_item_fields
@@ -674,6 +674,11 @@ async def shelf_fill_scan(
         # label lands here, and `_place_item` would move the item's live
         # primary — a different physical book from the one in the user's hand.
         return items_scan_modes._scan_mode_in_trash(
+            request, request.app.state.templates, existing, raw, "move")
+    if existing and existing.get("copy_left_on"):
+        # A departed copy's label is reported, never placed: placing it would
+        # move the item's other copy, a different book from the one in hand.
+        return scan_copy_left.report(
             request, request.app.state.templates, existing, raw, "move")
     if existing:
         try:

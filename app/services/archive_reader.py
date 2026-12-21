@@ -11,6 +11,7 @@ from pathlib import Path
 from app import i18n
 from app.row_ids import fits_sqlite_int
 from app.services import archive_format
+from app.services.copy_departure_values import parse_date, parse_note, parse_reason
 from app.services.covers import MAX_COVER_SIZE, MIN_COVER_SIZE, _looks_like_image
 
 # The reader keeps the logger name it had inside archive.py: app/log_handler.py
@@ -66,6 +67,25 @@ def _valid_deleted_at(value) -> str | None:
         if stamp <= datetime.now(timezone.utc).replace(tzinfo=None):
             return value
     return DELETED_NOW
+
+
+def _valid_departure(entry: dict, trashed: bool) -> dict:
+    """What a departed entry overrides, or `ValueError`. No date means the
+    copy is here (G87). A later day than today is kept: the source server may
+    be in another time zone. A copy that left has no shelf position."""
+    on, reason, note = (entry.get(f"left_{key}") for key in ("on", "reason", "note"))
+    if on is None and reason is None and note is None:
+        return {}
+    where = f"copy {entry.get('copy_number')}, departure"
+    if on is None:
+        raise ValueError(f"{where}: a reason or note with no date")
+    if trashed:
+        raise ValueError(f"{where}: the copy is also in Trash")
+    try:
+        return {"left_on": parse_date(on), "left_reason": parse_reason(reason),
+                "left_note": parse_note(note), "position_order": None}
+    except ValueError as e:
+        raise ValueError(f"{where}: {e}") from None
 
 
 def _validated_copies(item: dict) -> list[dict] | None:
@@ -164,18 +184,19 @@ def _validated_copies(item: dict) -> list[dict] | None:
         # refuse the key by name. `_import_copies` replays it through
         # `trash_copy` after the row is written.
         copy["deleted_at"] = _valid_deleted_at(entry.get("deleted_at"))
-        # A trashed copy is never primary — `trash_copy` demotes in the same
-        # statement that stamps it, and an archive cannot say otherwise.
-        copy["is_primary"] = (
-            1 if entry.get("is_primary") and copy["deleted_at"] is None else 0
-        )
+        copy.update(_valid_departure(entry, copy["deleted_at"] is not None))
+        # A trashed or departed copy is never primary — `trash_copy` and
+        # `depart_copy` demote in the statement that stamps it — and an
+        # archive cannot say otherwise.
+        here = copy["deleted_at"] is None and copy["left_on"] is None
+        copy["is_primary"] = 1 if entry.get("is_primary") and here else 0
         out.append(copy)
 
     out.sort(key=lambda c: c["copy_number"])
-    # Repaired over the live copies only. An item whose copies are all in
-    # Trash has no primary, which is its source's own state after the last
-    # `trash_copy` (G86: a located item with no live copy is real).
-    live = [c for c in out if c["deleted_at"] is None]
+    # Repaired over the live copies only. An item whose copies are all in Trash
+    # or gone has no primary, its source's own state after the last one went
+    # (G86: a located item with no live copy is real).
+    live = [c for c in out if c["deleted_at"] is None and c["left_on"] is None]
     if live and sum(c["is_primary"] for c in live) != 1:
         for index, copy in enumerate(live):
             copy["is_primary"] = 1 if index == 0 else 0

@@ -37,7 +37,8 @@ async def scan_add_copy(
     second pass over the same shelf must not double the library); owning two
     is the one tap after it. An item with no copy row yet (it was filed
     without a location) first gets one for the copy already there, so the
-    scan adds the second copy rather than relabelling the first.
+    scan adds the second copy rather than relabelling the first. An item whose
+    only copy has left has nothing there to record, so it gets one copy.
     """
     templates = request.app.state.templates
     try:
@@ -59,7 +60,11 @@ async def scan_add_copy(
             error = i18n.gettext("This item is not owned yet — add a copy once you own it")
         else:
             try:
-                if not db.execute("SELECT 1 FROM copies_live WHERE item_id = ?", (item_id,)).fetchone():
+                # An owned item with no live copy and no departed one never had
+                # a copy record, so the copy already there is added first. One
+                # whose copy left has nothing there to add, only the new one.
+                if not (db.execute("SELECT 1 FROM copies_live WHERE item_id = ?", (item_id,)).fetchone()
+                        or item_copies.departed_for_item(db, item_id)):
                     item_copies.add_copy(db, item_id, {"location_id": item["location_id"]})
                 copy_id = item_copies.add_copy(db, item_id, {"location_id": location})
             except (ValueError, sqlite3.IntegrityError) as exc:

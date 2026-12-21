@@ -1,0 +1,77 @@
+{#
+  The form that records that a copy left, or corrects what was recorded.
+
+  Swapped in over #item-copies by "This copy has left…" in
+  fragments/item_copy_edit.html, and by "This item has left…" and a departed
+  row's Edit in fragments/item_copies.html. The routes are
+  routers/copy_departures.py; Save and Cancel answer with the block again.
+
+  Expects `copy` (None for an item with no copy row), `correcting`, `reasons`,
+  `ask_ownership`, `today`, `typed` and `error`.
+
+  Nothing is preselected but the date: a reason or an ownership answer that the
+  person did not give would be a guess stored as a fact.
+
+  The server judges every field, so the form is `novalidate`, and the textarea
+  has no maxlength: a browser cuts a long paste without a word, and htmx drops
+  an invalid submit in silence (G270). A refusal is a 200 with this form again.
+
+  Focus: the control that opened this form is gone, so the first reason takes
+  the focus; after a refusal the submit button does, beside the message.
+
+  G54: Save and Cancel each carry their own hx-target and hx-swap. Cancel
+  inherits the form's hx-sync, so it cannot replace a form whose Save is queued.
+#}
+{%- set target = ("/copies/" ~ copy.id if copy else "") ~ "/departure" ~ ("/edit" if correcting else "") %}
+{%- set code = error.code if error else "" %}
+{%- set field = "bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text focus:ring-1 focus:ring-shelf-accent outline-hidden" %}
+<div id="item-copies" class="col-span-2 border border-shelf-border rounded-lg p-3 bg-shelf-bg/40">
+    <p id="departure-heading" class="text-xs font-semibold uppercase tracking-wider text-shelf-muted mb-2">
+        {%- if correcting %}{{ _('Copy #%(n)s: correct the departure', n=copy.copy_number) }}
+        {%- elif copy %}{{ _('Copy #%(n)s has left', n=copy.copy_number) }}
+        {%- else %}{{ _('This item has left') }}{% endif -%}
+    </p>
+    <form novalidate data-testid="departure-form" aria-labelledby="departure-heading"
+          hx-post="{{ base_path }}/api/items/{{ item_id }}{{ target }}"
+          hx-sync="#related-media-actions:queue all" hx-target="#item-copies" hx-swap="outerHTML"
+          class="space-y-3">
+        <fieldset{% if code == 'reason' %} aria-describedby="departure-error"{% endif %}>
+            <legend class="text-xs font-medium text-shelf-muted mb-1">{{ _('Why it left') }}</legend>
+            <div class="flex flex-wrap gap-x-4 gap-y-1">
+                {%- for key, label in reasons %}
+                <label class="flex items-center gap-2 py-1 text-sm text-shelf-text"><input type="radio" name="reason" value="{{ key }}" data-testid="departure-reason-{{ key }}"{% if typed.reason == key %} checked{% endif %}{% if loop.first and not error %} autofocus{% endif %}> {{ label }}</label>
+                {%- endfor %}
+            </div>
+        </fieldset>
+        <div>
+            <label for="departure-date" class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Date it left') }}</label>
+            <input type="date" id="departure-date" name="left_on" data-testid="departure-date" data-narrow-ok
+                   value="{{ typed.on or '' }}" max="{{ today }}"{% if code in ('date', 'date_future') %} aria-invalid="true" aria-describedby="departure-error"{% endif %}
+                   class="{{ field }}">
+        </div>
+        <div>
+            <label for="departure-note" class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Note (optional)') }}</label>
+            <textarea id="departure-note" name="note" rows="2" data-testid="departure-note"{% if code == 'note' %} aria-invalid="true" aria-describedby="departure-error"{% endif %}
+                      class="{{ field }} w-full">
+{{ typed.note or '' }}</textarea>
+        </div>
+        {%- if ask_ownership %}
+        <fieldset data-testid="departure-ownership"{% if code == 'ownership' %} aria-describedby="departure-error"{% endif %}>
+            <legend class="text-xs font-medium text-shelf-muted mb-1">{{ _('Do you still own this item?') }}</legend>
+            <label class="flex items-center gap-2 py-1 text-sm text-shelf-text"><input type="radio" name="ownership" value="gone" data-testid="departure-gone"{% if typed.ownership == 'gone' %} checked{% endif %}> {{ _('We no longer own this') }}</label>
+            <label class="flex items-center gap-2 py-1 text-sm text-shelf-text"><input type="radio" name="ownership" value="kept" data-testid="departure-kept"{% if typed.ownership == 'kept' %} checked{% endif %}> {{ _('We still have it another way, such as a digital copy') }}</label>
+        </fieldset>
+        {%- endif %}
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="submit" data-testid="departure-save"{% if error %} autofocus{% endif %}
+                    class="px-3 py-1 bg-shelf-accent/20 text-shelf-accent2 rounded-lg text-xs hover:bg-shelf-accent/30 transition-colors">{{ _('Save') if correcting else _('Record') }}</button>
+            <button type="button" data-testid="departure-cancel"
+                    hx-get="{{ base_path }}/api/items/{{ item_id }}/copies"
+                    hx-target="#item-copies" hx-swap="outerHTML"
+                    class="px-3 py-1 bg-shelf-card border border-shelf-border text-shelf-text rounded-lg text-xs hover:bg-shelf-hover transition-colors">{{ _('Cancel') }}</button>
+            {%- if error %}
+            <p role="alert" id="departure-error" data-testid="departure-error" class="text-sm text-shelf-error">{{ error.message }}</p>
+            {%- endif %}
+        </div>
+    </form>
+</div>

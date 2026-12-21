@@ -9,6 +9,7 @@ import shutil
 import sqlite3
 import time
 import zipfile
+from datetime import date, timedelta
 
 import pytest
 
@@ -180,6 +181,7 @@ class TestBuildArchive:
             "position_order": None, "condition": None, "acquired_date": None,
             "acquisition_source": None, "acquisition_price": None,
             "provenance": None, "notes": None, "copy_barcode": None,
+            "left_on": None, "left_reason": None, "left_note": None,
             "deleted_at": None,
         }]
         for forbidden in ("abs_id", "abs_library_id", "location_id", "cover_path"):
@@ -298,6 +300,7 @@ class TestBuildArchive:
             "acquired_date": "2020-01-01", "acquisition_source": "Gift",
             "acquisition_price": 12.5, "provenance": "From Grandma",
             "notes": "First copy", "copy_barcode": "ASSET-001",
+            "left_on": None, "left_reason": None, "left_note": None,
             "deleted_at": None,
         }
         assert copies[1] == {
@@ -306,6 +309,7 @@ class TestBuildArchive:
             "acquired_date": "2021-06-15", "acquisition_source": "Used bookstore",
             "acquisition_price": 4.0, "provenance": None,
             "notes": "Second copy", "copy_barcode": "ASSET-002",
+            "left_on": None, "left_reason": None, "left_note": None,
             "deleted_at": None,
         }
 
@@ -4449,3 +4453,203 @@ class TestArchiveCarriesReads:
         assert report["trashed"] == 1 and report["errors"] == []
         assert _reads_of(db, _only_item(db, "Binned")) == [
             ("2022-01-01", "2022-02-02", "finished", "2022-02-02 12:00:00")]
+
+
+_COPY_ROWS = (
+    "SELECT c.copy_number, c.is_primary, c.position_order, c.condition, c.copy_barcode, "
+    "c.left_on, c.left_reason, c.left_note, c.deleted_at, c.missing_since, "
+    "l.name AS location FROM item_copies c JOIN items i ON i.id = c.item_id "
+    "LEFT JOIN locations l ON l.id = c.location_id "
+    "WHERE i.title = ? ORDER BY c.copy_number"
+)
+
+
+def _copy_rows(db, title):
+    """Every physical copy of one title, whether or not it is live."""
+    return [dict(r) for r in db.execute(_COPY_ROWS, (title,))]
+
+
+def _seam_of(db, title):
+    """The item's own `owned` and shelf, whether or not it is in Trash."""
+    return tuple(db.execute(
+        "SELECT i.owned, l.name FROM items i LEFT JOIN locations l "
+        "ON l.id = i.location_id WHERE i.title = ?", (title,)).fetchone())
+
+
+class TestArchiveCarriesDepartures:
+    """A copy that left keeps its date, reason and note through the archive.
+    The values are checked before the first write; the departure itself is
+    replayed through `item_copies.depart_copy`."""
+
+    def test_each_kind_of_copy_comes_back_as_it_was(self, db):
+        den = _insert_location(db, name="Den")
+        loft = _insert_location(db, name="Loft")
+        item_id = _insert_item(db, title="Mixed", isbn="9780553293357", owned=1)
+        departed = item_copies.add_copy(db, item_id, {
+            "location_id": loft, "condition": "Good", "copy_barcode": "ASSET-001"})
+        item_copies.add_copy(db, item_id, {"location_id": den, "position_order": 4})
+        trashed = item_copies.add_copy(db, item_id, {"location_id": loft})
+        missing = item_copies.add_copy(db, item_id, {"location_id": loft})
+        # Copy 1 was the primary, so copy 2 inherits that and the shelf.
+        item_copies.depart_copy(
+            db, departed, on="2026-12-20", reason="gifted", note="To Sam\nfor the birthday")
+        item_copies.trash_copy(db, trashed, at="2026-01-01 01:01:01")
+        item_copies.mark_missing(db, missing)
+        db.execute("COMMIT")
+        before, seam = _copy_rows(db, "Mixed"), _seam_of(db, "Mixed")
+        assert seam == (1, "Den")
+        assert [r["is_primary"] for r in before] == [0, 1, 0, 0]
+
+        report = _import_into_fresh(db, build_archive(db))
+
+        assert report["errors"] == []
+        # The missing mark is the one thing the archive leaves behind.
+        before[3]["missing_since"] = None
+        assert _copy_rows(db, "Mixed") == before
+        assert _seam_of(db, "Mixed") == seam
+        assert [r["copy_number"] for r in db.execute(
+            "SELECT copy_number FROM copies_live ORDER BY copy_number")] == [2, 4]
+
+    @pytest.mark.parametrize("owned", [0, 1])
+    def test_an_item_whose_copies_have_all_left_gets_no_copy_back(self, db, owned):
+        """The loan and ownership questions the form asks are not asked of a
+        past fact, and nothing invents a copy in the departed ones' place."""
+        den = _insert_location(db, name="Den")
+        item_id = _insert_item(db, title="All Gone", isbn="9780553293357", owned=1)
+        for on, reason in (("2025-05-05", "sold"), ("2026-06-06", "lost")):
+            copy_id = item_copies.add_copy(db, item_id, {"location_id": den})
+            item_copies.depart_copy(db, copy_id, on=on, reason=reason, note=None)
+        item_write.update_item_fields(db, item_id, {"owned": owned})
+        db.execute("INSERT INTO checkouts (item_id, borrower_id) VALUES (?, ?)",
+                   (item_id, _insert_borrower(db, name="Bea")))
+        db.execute("COMMIT")
+        before = _copy_rows(db, "All Gone")
+
+        report = _import_into_fresh(db, build_archive(db))
+
+        assert report["errors"] == []
+        assert db.execute("SELECT COUNT(*) FROM copies_live").fetchone()[0] == 0
+        assert _copy_rows(db, "All Gone") == before
+        assert [(r["left_on"], r["left_reason"], r["location"]) for r in before] == [
+            ("2025-05-05", "sold", "Den"), ("2026-06-06", "lost", "Den")]
+        assert _seam_of(db, "All Gone") == (owned, None)
+
+    def test_a_trashed_items_departed_copy_shows_once_it_is_restored(self, db):
+        item_id = _insert_item(db, title="Binned", isbn="9780553293357", owned=1)
+        copy_id = item_copies.add_copy(db, item_id)
+        item_copies.add_copy(db, item_id)
+        item_copies.depart_copy(
+            db, copy_id, on="2026-12-20", reason="donated", note="School fair")
+        item_write.trash_item(db, item_id, at=_ITEM_GONE_AT)
+        db.execute("COMMIT")
+
+        report = _import_into_fresh(db, build_archive(db))
+
+        assert report["errors"] == [] and report["trashed"] == 1
+        new_id = db.execute("SELECT id FROM items").fetchone()["id"]
+        assert item_copies.departed_for_item(db, new_id) == []
+        item_write.restore_item(db, new_id)
+        assert [(r["copy_number"], r["left_on"], r["left_reason"], r["left_note"])
+                for r in item_copies.departed_for_item(db, new_id)] == [
+            (1, "2026-12-20", "donated", "School fair")]
+        assert [r["copy_number"] for r in item_copies.copies_for_item(db, new_id)] == [2]
+
+    def test_a_barcode_a_departed_copy_here_still_holds_is_dropped(self, db, tmp_path):
+        """A departed copy keeps its UNIQUE slot, so the clash check has to
+        see it. The archive's own departed copy keeps its details."""
+        holder = _insert_item(db, title="Holder", isbn="9780441013593", owned=1)
+        copy_id = item_copies.add_copy(db, holder, {"copy_barcode": "ASSET-001"})
+        item_copies.depart_copy(db, copy_id, on="2026-12-20", reason="sold", note=None)
+        db.execute("COMMIT")
+
+        report = _apply(db, tmp_path, {"items": [{
+            "id": 1, "title": "Newcomer", "media_type": "book", "owned": 1,
+            "copies": [{"copy_number": 1, "copy_barcode": "ASSET-001",
+                        "left_on": "2026-12-01", "left_reason": "lost"}],
+        }]})
+
+        assert report["imported"] == 1
+        assert len(report["errors"]) == 1
+        assert "ASSET-001" in report["errors"][0] and f"item {holder}" in report["errors"][0]
+        [row] = _copy_rows(db, "Newcomer")
+        assert (row["copy_barcode"], row["left_on"]) == (None, "2026-12-01")
+        assert _copy_rows(db, "Holder")[0]["copy_barcode"] == "ASSET-001"
+
+    def test_a_hand_built_departed_primary_gives_way_to_the_copy_here(self, db, tmp_path):
+        report = _apply(db, tmp_path, {"items": [{
+            "id": 1, "title": "Hand Built", "media_type": "book", "owned": 1,
+            "location": "Attic",
+            "copies": [
+                {"copy_number": 1, "location": "Attic", "is_primary": 1, "position_order": 3,
+                 "left_on": "2026-12-01", "left_reason": "replaced", "left_note": "  "},
+                {"copy_number": 2, "location": "Den", "is_primary": 0, "position_order": 5},
+            ],
+        }]})
+
+        assert report["errors"] == []
+        assert [(r["is_primary"], r["position_order"], r["left_on"], r["left_note"])
+                for r in _copy_rows(db, "Hand Built")] == [
+            (0, None, "2026-12-01", None), (1, 5, None, None)]
+
+    def test_a_shelf_on_the_item_does_not_bring_a_departed_copy_back(self, db, tmp_path):
+        """The item's own location makes `insert_item` create a placeholder
+        primary. A repair that counted departed copies would reconcile one
+        into it, and the copy would come back as if it had never left."""
+        report = _apply(db, tmp_path, {"items": [{
+            "id": 1, "title": "Emptied", "media_type": "book", "owned": 1,
+            "location": "Den",
+            "copies": [{"copy_number": 1, "location": "Den",
+                        "left_on": "2026-12-01", "left_reason": "sold"}],
+        }]})
+        assert report["errors"] == []
+        assert db.execute("SELECT COUNT(*) FROM copies_live").fetchone()[0] == 0
+        assert [r["left_on"] for r in _copy_rows(db, "Emptied")] == ["2026-12-01"]
+        assert _seam_of(db, "Emptied") == (1, None)
+
+    def test_a_date_ahead_of_this_servers_day_imports(self, db, tmp_path):
+        """The source may be in a time zone where it is already tomorrow."""
+        tomorrow = (date.today() + timedelta(days=1)).isoformat()
+        report = _apply(db, tmp_path, {"items": [{
+            "id": 1, "title": "Ahead", "media_type": "book",
+            "copies": [{"copy_number": 1, "left_on": tomorrow, "left_reason": "sold"}],
+        }]})
+        assert report["errors"] == [] and report["imported"] == 1
+        assert _copy_rows(db, "Ahead")[0]["left_on"] == tomorrow
+
+    @pytest.mark.parametrize("bad, fragment", [
+        ({"left_on": "2026-12-20", "left_reason": "burnt"}, "Choose why it left"),
+        ({"left_on": "2026-12-20"}, "Choose why it left"),
+        ({"left_on": "2026-02-30", "left_reason": "sold"}, "valid date"),
+        ({"left_on": "20261220", "left_reason": "sold"}, "valid date"),
+        ({"left_on": "", "left_reason": "sold"}, "valid date"),
+        ({"left_on": 20261220, "left_reason": "sold"}, "left_on"),
+        ({"left_on": "2026-12-20", "left_reason": ["sold"]}, "left_reason"),
+        ({"left_on": "2026-12-20", "left_reason": "sold", "left_note": {}}, "left_note"),
+        ({"left_on": "2026-12-20", "left_reason": "sold", "left_note": "x" * 501},
+         "too long"),
+        ({"left_reason": "sold"}, "no date"),
+        ({"left_note": "To Sam"}, "no date"),
+        ({"left_on": "2026-12-20", "left_reason": "sold",
+          "deleted_at": "2026-12-21 00:00:00"}, "also in Trash"),
+        ({"left_on": "2026-12-20", "left_reason": "sold", "deleted_at": "nonsense"},
+         "also in Trash"),
+    ], ids=["unknown-reason", "no-reason", "impossible-date", "compact-date", "empty-date",
+            "number-date", "list-reason", "object-note", "long-note", "reason-without-date",
+            "note-without-date", "in-trash-too", "in-trash-with-a-bad-date"])
+    def test_a_malformed_departure_refuses_the_whole_record(self, db, tmp_path, bad, fragment):
+        """The plan keeps its `create` verdict, so apply reaches the record's
+        own checks rather than reporting a refusal the plan had made. The
+        preview names nothing the refused record would have created."""
+        plan, report = _plan_and_apply(db, _zip_for(tmp_path, {"items": [{
+            "id": 1, "title": "Malformed", "media_type": "book", "owned": 1,
+            "location": "Only Here", "tags": ["only-here"],
+            "copies": [{"copy_number": 1, "location": "Only Here", "is_primary": 1},
+                       {"copy_number": 2, "location": "Only There", **bad}],
+        }]}))
+
+        assert [r["verdict"] for r in plan["items"]] == ["create"]
+        assert plan["summary"]["would_create"]["locations"] == []
+        assert report["imported"] == 0
+        assert len(report["errors"]) == 1 and fragment in report["errors"][0]
+        for table in ("items", "item_copies", "locations", "tags", "item_tags"):
+            assert db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0, table

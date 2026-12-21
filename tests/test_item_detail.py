@@ -959,10 +959,11 @@ class TestCopiesBlock:
         `assert "hx-target" in html` is satisfiable by any sibling and defends
         nothing."""
         fragments = Path(__file__).resolve().parents[1] / "app" / "templates" / "fragments"
-        # Both halves of the surface: the collapsed block and the panel that
-        # replaces it. The panel is swapped-in content twice over, so its
-        # Save, Cancel and Remove have no ancestor inside the page at all.
-        for name in ("item_copies.html", "item_copy_edit.html"):
+        # The whole surface: the collapsed block and the two panels that
+        # replace it. A panel is swapped-in content twice over, so its
+        # controls have no ancestor inside the page at all.
+        for name in ("item_copies.html", "item_copy_edit.html",
+                     "item_copy_departure.html"):
             body = re.sub(r"\{#.*?#\}", "", (fragments / name).read_text(), flags=re.S)
             issuing = re.findall(r"<[a-z]+\b[^>]*hx-(?:post|get|put|delete)=[^>]*>",
                                  body, re.S)

@@ -113,7 +113,7 @@
 
 {% call section('unexpected', 'Unexpected', report.unexpected, 'Nothing unexpected scanned.') %}
 {% for line in report.unexpected %}
-{% call row(line, '' if line.deleted else '(in Trash)' if line.kind == 'in_trash' else 'not in the collection') %}
+{% call row(line, '' if line.deleted else '(in Trash)' if line.kind == 'in_trash' else '(no longer here)' if line.kind == 'copy_left' else 'not in the collection') %}
 {% if line.kind == 'not_owned' %}
 <a href="{{ base_path }}/scan?mode=add&amp;code={{ line.raw_code|urlencode }}" data-testid="audit-add-{{ loop.index }}" class="px-2 py-1 rounded-lg border border-shelf-border text-xs hover:bg-shelf-hover transition-colors">{{ _('Add') }}</a>
 {% elif line.kind == 'in_trash' and not line.deleted %}

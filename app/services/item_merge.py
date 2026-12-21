@@ -193,8 +193,10 @@ def _reparent_copies(db, keep_id: int, other_id: int) -> None:
     # most of this module's exemptions are: reading copies_live here would
     # make a trashed copy of the losing item invisible, so it would stay
     # parented to `other_id` and be destroyed by the caller's cascading
-    # DELETE two lines later — a restorable row lost for good. `deleted_at`
-    # and `is_primary` are carried through untouched below; this read only
+    # DELETE two lines later — a restorable row lost for good. A copy that has
+    # left is hidden the same way, and its date, reason and note are the
+    # history kept for it. `deleted_at`, the three `left_*` columns and
+    # `is_primary` are carried through untouched below; this read only
     # changes which rows are found, not what is done with them.
     rows = db.execute(
         "SELECT id FROM item_copies WHERE item_id = ? ORDER BY copy_number, id",
@@ -207,8 +209,9 @@ def _reparent_copies(db, keep_id: int, other_id: int) -> None:
     # guarantees that), so demoting every moved copy when the kept row already
     # has one leaves exactly one primary either way. A trashed copy always
     # carries is_primary = 0 by trash_copy's own demote contract (it demotes
-    # in the same statement that stamps deleted_at), so moving one along with
-    # the rest can never mint a second primary.
+    # in the same statement that stamps deleted_at), and a departed one by
+    # depart_copy's, so moving one along with the rest can never mint a second
+    # primary.
     for offset, row in enumerate(rows, start=1):
         fields = {"item_id": keep_id, "copy_number": highest + offset}
         if keep_has_primary:
@@ -239,8 +242,8 @@ def reparent_children(db, keep_id: int, other_id: int) -> None:
     merged-away record's *found* and *moved here* rows. So does a Shelf Fill
     session's ``fill_entries`` (``fill_sessions.reparent``): what was filed
     stays in the session. It also includes a
-    trashed copy, which is restorable, so losing it is exactly what this
-    rule forbids; ``_reparent_copies`` selects from the physical table for
+    trashed copy, which is restorable, and a copy that has left, whose row is
+    its only history, so losing either is exactly what this rule forbids; ``_reparent_copies`` selects from the physical table for
     that reason.
 
     ``user_item_state`` is moved too, per user (``_reparent_state``): each

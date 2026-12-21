@@ -38,7 +38,7 @@ WHOLE_LIBRARY = "Whole library"
 
 #: The results an entry may carry — the inventory arm's statuses, minus
 #: `error`, which records nothing.
-RESULTS = ("confirmed", "relocated", "elsewhere", "not_owned", "in_trash")
+RESULTS = ("confirmed", "relocated", "elsewhere", "not_owned", "in_trash", "copy_left")
 
 SECTIONS = ("found", "moved", "elsewhere", "loan", "missing", "unexpected")
 
@@ -228,7 +228,7 @@ def add_entry(
 def record_standalone(audit_id: int, **entry) -> str | None:
     """Record an entry for a scan arm that holds no connection of its own.
 
-    The `not_owned` and `in_trash` arms write nothing else, so they have no
+    The `not_owned`, `in_trash` and `copy_left` arms write nothing else, so they have no
     transaction to share. Opens its own connection, takes the write lock
     first, re-reads the session under it and applies the location rule.
     Returns None on success, or the refusal to render as the `error` card.
@@ -402,6 +402,8 @@ def build_report(db, session: dict[str, Any]) -> Report:
       → Missing;
     - `not_owned` (grouped by code, with a scan count) and `in_trash` →
       Unexpected;
+    - `copy_left`, a scan of a copy that has left, → Unexpected, one line per
+      copy; it is never expected, so it is never Missing;
     - an entry whose item was purged still counts, as "a record since deleted".
     - a location audit whose location was deleted expects nothing, so its
       `confirmed` entries render as Found straight from the entries.
@@ -462,6 +464,7 @@ def build_report(db, session: dict[str, Any]) -> Report:
     elsewhere: dict[tuple, dict] = {}
     not_owned: dict[str, dict] = {}
     trashed: dict[tuple, dict] = {}
+    departed: dict[tuple, dict] = {}
     deleted_found: dict[tuple, dict] = {}
     for e in entries:
         result = e["result"]
@@ -491,6 +494,10 @@ def build_report(db, session: dict[str, Any]) -> Report:
             key = (e["item_id"] if e["item_id"] is not None else e["raw_code"],)
             if key not in trashed:
                 trashed[key] = _entry_line(e, kind="in_trash")
+        elif result == "copy_left":
+            key = (e["copy_id"] if e["copy_id"] is not None else e["raw_code"],)
+            if key not in departed:
+                departed[key] = _entry_line(e, kind="copy_left")
         elif result == "confirmed" and e["item_id"] is None:
             # The item was purged since: it still counts, as a deleted record.
             key = (e["raw_code"], e["location_id"])
@@ -518,7 +525,7 @@ def build_report(db, session: dict[str, Any]) -> Report:
             ).fetchall()]
         else:
             line["item_copies"] = []
-    report.unexpected = list(not_owned.values()) + list(trashed.values())
+    report.unexpected = list(not_owned.values()) + list(trashed.values()) + list(departed.values())
 
     report.counts = {
         "found": sum(line["count"] for line in report.found),

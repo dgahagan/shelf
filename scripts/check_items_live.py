@@ -485,6 +485,7 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         "SELECT i.*, l.name AS location_name, c.id AS copy_id, "
         "c.copy_number, c.location_id AS copy_location_id, "
         "cl.name AS copy_location_name, "
+        "c.left_on AS copy_left_on, c.left_reason AS copy_left_reason, "
         "COALESCE(i.deleted_at, c.deleted_at) AS trash_stamp, "
         "(i.deleted_at IS NULL AND c.deleted_at IS NOT NULL) AS copy_trashed "
         "FROM item_copies c JOIN items i ON i.id = c.item_id": 1,
@@ -680,6 +681,7 @@ COPIES_ALLOWLIST: dict[str, dict[str, int]] = {
         "SELECT i.*, l.name AS location_name, c.id AS copy_id, "
         "c.copy_number, c.location_id AS copy_location_id, "
         "cl.name AS copy_location_name, "
+        "c.left_on AS copy_left_on, c.left_reason AS copy_left_reason, "
         "COALESCE(i.deleted_at, c.deleted_at) AS trash_stamp, "
         "(i.deleted_at IS NULL AND c.deleted_at IS NOT NULL) AS copy_trashed "
         "FROM item_copies c JOIN items i ON i.id = c.item_id": 1,
@@ -736,6 +738,26 @@ COPIES_ALLOWLIST: dict[str, dict[str, int]] = {
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, gated]
         "SELECT id FROM item_copies WHERE id = ? AND deleted_at IS NOT NULL": 1,
+        # return_copy — finds a copy that has left, which `copies_live` hides.
+        # The item half reads items_live, so the household, the private-item
+        # rule and a trashed item are the view's.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
+        "SELECT c.id, c.item_id, c.location_id, i.owned FROM item_copies c "
+        "JOIN items_live i ON i.id = c.item_id": 1,
+        # departed_for_item — the item page's list of copies that have left.
+        # A viewer reaches it, after the page has read the item through
+        # items_live; the join repeats that rule.
+        # [class 1: this household's row the view hides]
+        # [visibility: caller-guarded]
+        "SELECT c.* FROM item_copies c JOIN items_live i ON i.id = c.item_id "
+        "WHERE c.item_id = ? AND c.left_on IS NOT NULL": 1,
+        # departed_copy — the same read for one copy, behind the editor's
+        # correct and put-back controls.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
+        "SELECT c.* FROM item_copies c JOIN items_live i ON i.id = c.item_id "
+        "WHERE c.id = ? AND c.item_id = ? AND c.left_on IS NOT NULL": 1,
     },
     "app/services/item_merge.py": {
         # _reparent_copies — numbers the losing item's copies above the

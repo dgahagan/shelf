@@ -95,13 +95,15 @@ _COPY_FIELDS = (
     "copy_number", "location", "is_primary", "position_order", "condition",
     "acquired_date", "acquisition_source", "acquisition_price",
     "provenance", "notes", "copy_barcode",
+    # Migrations 136-138; absent in older archives, which means the copy is here.
+    "left_on", "left_reason", "left_note",
 )
 #: The subset of _COPY_FIELDS that reaches `.strip()` or a TEXT column. Checked
 #: before the first write, because the import cannot roll one back — see
 #: _validated_copies.
 _COPY_TEXT_FIELDS = (
     "location", "condition", "acquired_date", "acquisition_source",
-    "provenance", "notes", "copy_barcode",
+    "provenance", "notes", "copy_barcode", "left_on", "left_reason", "left_note",
 )
 
 

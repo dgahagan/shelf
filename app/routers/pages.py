@@ -42,7 +42,7 @@ from app.services.rating import stars_text as rating_stars_text
 from app.database import get_db, get_setting, get_game_platforms
 from app.routers.series import find_gaps
 from app.routers import journal as journal_routes
-from app.services import item_copies, item_template, item_write
+from app.services import copy_departures, item_copies, item_template, item_write
 from app.services import locations as location_svc
 from app.services.home_dashboard import dashboard_summary
 
@@ -409,6 +409,8 @@ async def item_detail(
         # the compatibility seam and names only one place; a merged item can
         # legitimately have copies in two (issue #116).
         copies = item_copies.copies_for_item(db, item_id)
+        departures = copy_departures.block_context(
+            db, item, editor=user["role"] in ("admin", "editor"))
         # The copies block's controls build their location <select> from this;
         # a fragment re-rendered without it loses every picker. There is no
         # shared all_locations() helper — four routes inline this same query.
@@ -473,6 +475,7 @@ async def item_detail(
             "item_id": item_id,
             "back": back,
             "copies": copies,
+            **departures,
             "locations": locations,
             "item_tags": item_tags,
             "all_tags": all_tags,

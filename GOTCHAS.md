@@ -5202,8 +5202,9 @@ EOF
   views are created per connection in `get_db()`:
   - `items_live` — `items` where `deleted_at IS NULL`.
   - `copies_live` — `item_copies` **joined to `items`**, where *both*
-    `deleted_at` columns are NULL. A copy is live only if it and its item are
-    untrashed, so trashing an item needs no write to its copies at all, and the
+    `deleted_at` columns and the copy's `left_on` are NULL. A copy is live only
+    if it and its item are untrashed and it has not left the household
+    (`item_copies.depart_copy`, 2026-12-21), so trashing an item needs no write to its copies at all, and the
     readers that never join the items relation stop counting them with no
     per-site predicate.
 
@@ -8949,12 +8950,13 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   stub `/api/recent-scans` when a test counts the cards on the Scan page.
 - **Why:** `make test-e2e` is serial and gives every file one server.
   `make test-e2e-par` gives each worker its own, so it can pass a file that the
-  serial run, the one a release needs, fails. A fixture imported into a second
+  serial run fails. Local runs are parallel, so CI's serial run, which a release
+  needs before it tags, is the first to see it. The check below finds it sooner. A fixture imported into a second
   file is a second fixture, whatever its scope: it runs again.
 - **Evidence:** plan `scan-result-sounds`, 2026-12-17: 66 setup errors at
   `266598c9` (fixed in `dc99c68b`), then 11 failures from 20 old cards in the
   scan history. Both had passed `make test-e2e-par`.
-- **Verify:** before the long run, run the new file after a file that uses the
+- **Verify:** before the final run, run the new file after a file that uses the
   same page, in one command without `-n`:
   `python -m pytest tests/e2e/test_scan.py tests/e2e/test_scan_sounds.py -q -m e2e`
 - **Status:** documented.

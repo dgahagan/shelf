@@ -14,6 +14,12 @@ _ALLOWED_APP_IMPORTS = {
     "app.i18n",
     "app.services",  # `from app.services import archive_format`
     "app.services.archive_format",
+    # The reasons and the parsers of a copy's departure. Imports only app.i18n;
+    # `app.services.copy_departures`, which writes, stays off this list.
+    "app.services.copy_departure_values",
+    "app.services.copy_departure_values.parse_date",
+    "app.services.copy_departure_values.parse_note",
+    "app.services.copy_departure_values.parse_reason",
     "app.services.covers",  # size limits and the image sniff only
     "app.services.covers.MAX_COVER_SIZE",
     "app.services.covers.MIN_COVER_SIZE",
@@ -55,6 +61,15 @@ def test_the_reader_imports_nothing_that_reaches_a_database():
         "boundary for an untrusted file, and part 2 adds checks there with no "
         "DB fixture, so it must not be able to reach a database."
     )
+
+
+def test_the_departure_values_import_nothing_from_the_app_but_i18n():
+    """The reader's own list stops at the module it names; this one is
+    trusted because it reaches nothing further."""
+    path = READER.with_name("copy_departure_values.py")
+    found = _imported_modules(ast.parse(path.read_text()))
+    assert {m for m in found if m.split(".")[0] in {"app", *_FORBIDDEN_STDLIB}} == {
+        "app", "app.i18n", "app.i18n.N_"}
 
 
 def test_no_reader_function_takes_a_db():

@@ -23,6 +23,16 @@ the only writers of ``deleted_at`` here — the twin of
 refuse the column as a caller-supplied field name, so it cannot be reached
 through ``insert_copy`` or ``update_copy`` either. The item page's Remove copy
 calls ``trash_copy``; the Trash page restores and purges.
+
+**A departure is how a copy that really left is remembered.** Trash is for a
+record made by mistake; a copy given away, sold, replaced or lost keeps its
+row, with ``left_on``, ``left_reason`` and ``left_note`` saying when and why.
+``depart_copy``, ``edit_departure`` and ``return_copy`` are the only writers of
+those three columns, and both funnels refuse the names, as they do
+``deleted_at``. A departed copy keeps its number, barcode, shelf and details,
+so putting it back restores what was there. ``departed_for_item`` and
+``departed_copy`` read them.
+
 Column names are validated against ``PRAGMA table_info(item_copies)``, so an
 unknown column raises instead of being silently dropped, and unset columns are
 left out of the statement so the ``SCHEMA`` defaults apply. Two set-based
@@ -33,16 +43,17 @@ are ``INSERT ... SELECT`` over the whole table, which a per-row funnel cannot
 express.
 
 **The read seam.** Every read of copies in this module goes through the
-``copies_live`` view, which hides a copy whose own ``deleted_at`` is set and
-every copy of an item whose ``deleted_at`` is set (``app/database.py``,
-``get_db``). Three reads deliberately stay on the physical table, because
-each one exists to predict a UNIQUE violation and the constraint sees trashed
-rows: ``backfill_legacy_locations`` (its ``NOT EXISTS`` guard against the
+``copies_live`` view, which hides a copy whose own ``deleted_at`` is set,
+every copy of an item whose ``deleted_at`` is set, and a copy whose
+``left_on`` is set (``app/database.py``, ``get_db``). Three reads deliberately
+stay on the physical table, because each one exists to predict a UNIQUE
+violation and the constraint sees trashed and departed rows: ``backfill_legacy_locations`` (its ``NOT EXISTS`` guard against the
 literal copy number 1), ``sync_primary_location`` (numbering the new primary)
-and ``add_copy``'s numbering read. ``restore_copy`` reads the physical table
-for a different reason — it must find the row the view is hiding — and is
+and ``add_copy``'s numbering read. ``restore_copy``, ``purge_copy``,
+``return_copy`` and the two departed-copy reads use the physical table for a
+different reason — each must find the row the view is hiding — and are
 allowlisted with that reason stated, because a reader who assumes the
-UNIQUE-prediction rule would draw the wrong conclusion from it.
+UNIQUE-prediction rule would draw the wrong conclusion from them.
 
 **The position-clearing rule is the funnel's, for every copy.** A location
 change clears the copy's location-scoped ``position_order``, because a shelf
@@ -66,9 +77,11 @@ from app.services.write_targets import validated_location_id
 #: else. `update_copy` builds its `SET` clause from caller-supplied field
 #: names, so refusing the name here is what makes that ownership true of
 #: behaviour rather than only of the spelling a source pin can grep for.
-_MANAGED = frozenset({"id", "deleted_at"})
+#: The three departure columns are owned the same way, by `depart_copy`,
+#: `edit_departure` and `return_copy`.
+_MANAGED = frozenset({"id", "deleted_at", "left_on", "left_reason", "left_note"})
 #: On update, `created_at` joins the list: it is set once, by SQLite.
-_MANAGED_ON_UPDATE = frozenset({"id", "created_at", "deleted_at"})
+_MANAGED_ON_UPDATE = _MANAGED | {"created_at"}
 
 # Cached column set for the `item_copies` table. Read from the live schema
 # rather than hardcoded, so this cannot drift from SCHEMA/MIGRATIONS the way a
@@ -458,8 +471,8 @@ def add_copy(db, item_id: int, fields: Mapping[str, Any] | None = None) -> int:
 def _settle_after_removal(db, item_id: int, was_primary: bool) -> dict[str, Any]:
     """Promote a survivor and re-point the seam, after a copy has gone.
 
-    Called by `trash_copy` once the copy is stamped out of `copies_live`. The
-    two writes below are order-dependent (G96). A purge needs no settle: the
+    Called by `trash_copy` and `depart_copy` once the copy is stamped out of
+    `copies_live`. The two writes below are order-dependent (G96). A purge needs no settle: the
     copy was settled when it was trashed.
 
     Caller must already have removed the copy from the view and must hold the
@@ -563,6 +576,51 @@ def trash_copy(db, copy_id: int, *, at: str | None = None) -> dict[str, Any] | N
     return _settle_after_removal(db, item_id, was_primary)
 
 
+def _settle_after_return(db, copy: Mapping[str, Any]) -> dict[str, Any]:
+    """Decide what a copy comes back as, once it is live again.
+
+    Shared by `restore_copy` (from Trash) and `return_copy` (put back after it
+    had left). `copy` carries `id`, `item_id` and `location_id`, and its row
+    must already be visible through `copies_live`. Returns `item_id`,
+    `copy_id`, `is_primary` and `remaining`, the item's live copy count.
+
+    The copy returns as a **secondary**, mirroring `add_copy`'s rule that
+    primary is decided by what the item already has. When the item has no live
+    primary the returning copy becomes one, and the `items.location_id` seam
+    follows it — but only when its location is non-null, since clearing a
+    location never invents a seam write (`sync_primary_location`).
+
+    Order matters, as it does in `_settle_after_removal` (G96): promote first,
+    write the seam second. The seam write re-enters `sync_primary_location`,
+    which mints a fresh primary when it finds none.
+    """
+    item_id = copy["item_id"]
+    has_primary = db.execute(
+        "SELECT 1 FROM copies_live WHERE item_id = ? AND is_primary = 1",
+        (item_id,),
+    ).fetchone()
+    is_primary = False
+    if not has_primary:
+        update_copy(db, copy["id"], {"is_primary": 1})
+        is_primary = True
+        if copy["location_id"] is not None:
+            from app.services import item_write
+
+            item_write.update_item_fields(
+                db, item_id, {"location_id": copy["location_id"]}
+            )
+
+    remaining = db.execute(
+        "SELECT COUNT(*) AS n FROM copies_live WHERE item_id = ?", (item_id,)
+    ).fetchone()["n"]
+    return {
+        "item_id": item_id,
+        "copy_id": copy["id"],
+        "is_primary": is_primary,
+        "remaining": remaining,
+    }
+
+
 def restore_copy(db, copy_id: int) -> dict[str, Any] | None:
     """Bring one trashed copy back, and say what it came back as.
 
@@ -573,15 +631,8 @@ def restore_copy(db, copy_id: int) -> dict[str, Any] | None:
     change nothing a reader can see, and the honest way to get it back is to
     restore the item.
 
-    The copy returns as a **secondary**, mirroring `add_copy`'s rule that
-    primary is decided by what the item already has. When the item has no live
-    primary the restored copy becomes one, and the `items.location_id` seam
-    follows it — but only when its location is non-null, since clearing a
-    location never invents a seam write (`sync_primary_location`).
-
-    Order matters, as it does in `_settle_after_removal` (G96): promote first,
-    write the seam second. The seam write re-enters `sync_primary_location`,
-    which mints a fresh primary when it finds none.
+    What it comes back as, primary or secondary, is `_settle_after_return`'s
+    rule.
 
     **It cannot collide.** A trashed copy never gave up its
     `UNIQUE(item_id, copy_number)` or `UNIQUE(copy_barcode)` slot.
@@ -615,32 +666,10 @@ def restore_copy(db, copy_id: int) -> dict[str, Any] | None:
         (copy_id,),
     )
 
-    has_primary = db.execute(
-        "SELECT 1 FROM copies_live WHERE item_id = ? AND is_primary = 1",
-        (item_id,),
-    ).fetchone()
-    is_primary = False
-    if not has_primary:
-        update_copy(db, copy_id, {"is_primary": 1})
-        is_primary = True
-        if copy["location_id"] is not None:
-            from app.services import item_write
-
-            item_write.update_item_fields(
-                db, item_id, {"location_id": copy["location_id"]}
-            )
-
-    remaining = db.execute(
-        "SELECT COUNT(*) AS n FROM copies_live WHERE item_id = ?", (item_id,)
-    ).fetchone()["n"]
+    result = _settle_after_return(db, copy)
     trash.settle_marker(db)
     trash.invalidate(db)
-    return {
-        "item_id": item_id,
-        "copy_id": copy_id,
-        "is_primary": is_primary,
-        "remaining": remaining,
-    }
+    return result
 
 
 def purge_copy(db, copy_id: int) -> bool:
@@ -668,3 +697,131 @@ def purge_copy(db, copy_id: int) -> bool:
     trash.settle_marker(db)
     trash.invalidate(db)
     return True
+
+
+def depart_copy(
+    db, copy_id: int, *, on: str, reason: str, note: str | None
+) -> dict[str, Any] | None:
+    """Record that one live copy has left, promoting a survivor if it was primary.
+
+    Returns `None`, writing nothing, when the copy is not live — a second call
+    therefore keeps the first departure. Otherwise the dict
+    `_settle_after_removal` builds, the same as `trash_copy`'s.
+
+    `on`, `reason` and `note` are trusted verbatim, as `trash_copy` trusts
+    `at`: the caller has already judged them.
+
+    **The copy is demoted in the statement that stamps it**, for the reason
+    `trash_copy` gives: `idx_item_copies_one_primary` sees the physical row,
+    while `add_copy` decides primary from `copies_live`. The same statement
+    ends the missing mark (the copy's absence is now explained) and drops the
+    shelf position (it is not on the shelf). `location_id` stays, so putting
+    the copy back knows its shelf, and so do the number and the barcode, whose
+    UNIQUE slots it still holds.
+
+    Loans and ownership are untouched. A loan names an item, not a copy, and
+    whether the household still owns the title is a person's answer. Caller
+    must hold the write lock (G18). It never logs (G3).
+    """
+    copy = db.execute(
+        "SELECT id, item_id, is_primary FROM copies_live WHERE id = ?",
+        (copy_id,),
+    ).fetchone()
+    if copy is None:
+        return None
+
+    was_primary = bool(copy["is_primary"])
+    db.execute(
+        "UPDATE item_copies SET left_on = ?, left_reason = ?, left_note = ?, "
+        "is_primary = 0, missing_since = NULL, position_order = NULL, "
+        "updated_at = datetime('now') WHERE id = ?",
+        (on, reason, note, copy_id),
+    )
+    return _settle_after_removal(db, copy["item_id"], was_primary)
+
+
+def edit_departure(
+    db, copy_id: int, *, on: str, reason: str, note: str | None
+) -> bool:
+    """Correct the date, reason and note of a copy that has already left.
+
+    Returns whether it did. A copy that is still here, is in Trash, or belongs
+    to an item `items_live` hides (trashed, or another household's) is not
+    written. The guard is the statement's own `WHERE`, so there is no read to
+    go stale (G18). The values are trusted, as in `depart_copy`.
+    """
+    cursor = db.execute(
+        "UPDATE item_copies SET left_on = ?, left_reason = ?, left_note = ?, "
+        "updated_at = datetime('now') "
+        "WHERE id = ? AND left_on IS NOT NULL AND deleted_at IS NULL "
+        "AND item_id IN (SELECT id FROM items_live)",
+        (on, reason, note, copy_id),
+    )
+    return cursor.rowcount > 0
+
+
+def return_copy(db, copy_id: int) -> dict[str, Any] | None:
+    """Put back one copy that had left, and say what it came back as.
+
+    Returns `None`, writing nothing, when the copy has not left, is in Trash,
+    does not exist, or belongs to an item `items_live` hides. Otherwise
+    `_settle_after_return`'s dict plus `became_owned`: a copy in hand means
+    the household owns the title, so an unowned item is marked owned again,
+    and the item funnel takes it off the wishlist with that write.
+
+    It cannot collide, for the reason `restore_copy` cannot: the departed copy
+    kept its number and its barcode. Same lock and logging rules as
+    `depart_copy`.
+    """
+    # The physical table, deliberately: this read exists to find the row
+    # `copies_live` hides. `items_live` answers for the item.
+    copy = db.execute(
+        "SELECT c.id, c.item_id, c.location_id, i.owned FROM item_copies c "
+        "JOIN items_live i ON i.id = c.item_id "
+        "WHERE c.id = ? AND c.left_on IS NOT NULL AND c.deleted_at IS NULL",
+        (copy_id,),
+    ).fetchone()
+    if copy is None:
+        return None
+
+    db.execute(
+        "UPDATE item_copies SET left_on = NULL, left_reason = NULL, "
+        "left_note = NULL, updated_at = datetime('now') WHERE id = ?",
+        (copy_id,),
+    )
+    result = _settle_after_return(db, copy)
+    result["became_owned"] = not copy["owned"]
+    if result["became_owned"]:
+        from app.services import item_write
+
+        item_write.update_item_fields(db, copy["item_id"], {"owned": 1})
+    return result
+
+
+def departed_for_item(db, item_id: int):
+    """The item's copies that have left, in the order its live copies use.
+
+    Physical, because `copies_live` hides them. The join to `items_live`
+    carries the household, the private-item rule and the item's own Trash
+    state. The rows include `left_note`, which only an editor may be shown.
+    """
+    return db.execute(
+        "SELECT c.* FROM item_copies c JOIN items_live i ON i.id = c.item_id "
+        "WHERE c.item_id = ? AND c.left_on IS NOT NULL AND c.deleted_at IS NULL "
+        "ORDER BY c.copy_number, c.id",
+        (item_id,),
+    ).fetchall()
+
+
+def departed_copy(db, item_id: int, copy_id: int):
+    """One copy of this item that has left, or `None`.
+
+    Both ids must match, so a copy id under the wrong item answers like a
+    missing one. Same joins and rules as `departed_for_item`.
+    """
+    return db.execute(
+        "SELECT c.* FROM item_copies c JOIN items_live i ON i.id = c.item_id "
+        "WHERE c.id = ? AND c.item_id = ? AND c.left_on IS NOT NULL "
+        "AND c.deleted_at IS NULL",
+        (copy_id, item_id),
+    ).fetchone()

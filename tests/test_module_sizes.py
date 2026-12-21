@@ -23,6 +23,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 LIMITS = {
     "app/routers/items.py": (1600, "split by feature area, as items_covers/csv/catalog were"),
     "app/routers/item_copies.py": (400, "split the edit panel's routes out"),
+    "app/routers/copy_departures.py": (300, "the rules belong in app/services/copy_departures.py"),
     "app/routers/items_scan_modes.py": (400, "one module per mode, if it comes to that"),
     "app/routers/scan_inventory.py": (300, "one arm per module — plan 2 rewrites this one"),
     "app/routers/items_common.py": (900, "move domain logic to app/services/"),
@@ -70,6 +71,7 @@ _ROUTE_PER_MODULE = {
     "items_csv": "/api/export/csv",
     "items_catalog": "/api/games/search",
     "item_copies": "/api/items/{item_id}/copies",
+    "copy_departures": "/api/items/{item_id}/departure",
     "scan_copy": "/api/items/{item_id}/scan-copy",
     "items_music_scan": "/api/music/scan-add",
 }

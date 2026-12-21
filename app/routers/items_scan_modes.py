@@ -16,7 +16,7 @@ from app import features
 from app import household, live_user
 from app.config import status_labels
 from app.database import get_db
-from app.routers import items_common
+from app.routers import items_common, scan_copy_left
 from app.services import audits
 from app.services import barcode_resolve
 from app.services import item_copies
@@ -374,5 +374,7 @@ def _copy_label_duplicate(request, templates, raw: str, mode: str):
         return None
     if match.get("deleted_at"):
         return _scan_mode_in_trash(request, templates, match, raw, mode)
+    if match.get("copy_left_on"):
+        return scan_copy_left.report(request, templates, match, raw, mode)
     return items_common._duplicate_card(
         request, templates, raw, match.get("media_type", ""), match, False, mode)

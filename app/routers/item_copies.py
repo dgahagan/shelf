@@ -4,7 +4,8 @@
 Arrange orders copies on a shelf, and the columns for condition, acquisition
 and provenance have existed since 0.36.0 — but until now the only way a second
 copy came into being was merging two items, which is a side effect rather than
-a way to say "I own two of these". These five routes are that missing end.
+a way to say "I own two of these". These routes are that missing end.
+Recording that a copy left the household is `routers/copy_departures.py`.
 
 Every route is `editor`; the item detail page itself is `viewer`, so the
 template gates each control on the same roles and a viewer's page is unchanged.
@@ -37,7 +38,7 @@ from app import i18n, row_ids
 from app.auth import require_role
 from app.database import get_db
 from app.routers import items_common
-from app.services import editions, item_copies
+from app.services import copy_departures, editions, item_copies
 
 logger = logging.getLogger(__name__)
 
@@ -75,15 +76,18 @@ def _all_locations(db):
 
 def _render_block(request: Request, db, item_id: int, *, places_changed: bool = False):
     """Re-render the collapsed Copies block. `user` is injected by the
-    TemplateResponse wrapper in app/main.py, so it is not passed here."""
+    TemplateResponse wrapper in app/main.py, so it is not passed here.
+    Every caller is an `editor` route, hence `editor=True`."""
+    item = _item_with_location(db, item_id)
     return request.app.state.templates.TemplateResponse(
         request,
         "fragments/item_copies.html",
         {
             "item_id": item_id,
-            "item": _item_with_location(db, item_id),
+            "item": item,
             "copies": item_copies.copies_for_item(db, item_id),
             "locations": _all_locations(db),
+            **copy_departures.block_context(db, item, editor=True),
             **(editions.places_swap(db, item_id) if places_changed else {}),
         },
     )

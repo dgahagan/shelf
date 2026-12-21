@@ -9,7 +9,7 @@ import json
 import pytest
 
 from app.services import archive_apply, archive_format, archive_plan
-from app.services.archive_reader import read_archive
+from app.services.archive_reader import _validated_copies, read_archive
 from tests.test_archive import _write_zip
 
 
@@ -81,6 +81,17 @@ def test_a_tag_with_a_non_text_media_type_imports_as_global(db, tmp_path, bad):
         report = archive_apply.merge_archive(db, reader)
     assert report["errors"] == []
     assert report["imported"] == 1
+
+
+def test_a_copy_without_departure_keys_and_one_with_nulls_read_alike():
+    """Absent means an archive older than departures; null is what an export
+    writes for a copy that is here. Both mean here (G87)."""
+    nulls = {"left_on": None, "left_reason": None, "left_note": None}
+    old, new = ({"copy_number": 1, "is_primary": 1, "position_order": 2, **extra}
+                for extra in ({}, nulls))
+    assert _validated_copies({"copies": [old]}) == _validated_copies({"copies": [new]})
+    [copy] = _validated_copies({"copies": [new]})
+    assert (copy["is_primary"], copy["position_order"], copy["left_on"]) == (1, 2, None)
 
 
 # -- The reader's refusal messages go through gettext (G154) ----------------

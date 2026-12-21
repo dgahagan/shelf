@@ -122,3 +122,9 @@ def test_put_aside_is_information():
     lists = _js_lists()
     assert "put_aside" in lists["INFO"]
     assert "put_aside" not in lists["OK"] + lists["WARN"]
+
+
+def test_a_copy_that_left_is_amber_on_the_card_and_in_the_history():
+    assert _card_colours()["copy_left"] == "bg-shelf-warning"
+    assert _history_colours()["copy_left"] == "bg-shelf-warning"
+    assert "copy_left" in _js_lists()["WARN"]

@@ -500,6 +500,30 @@ class TestMergeReparentsTrashedCopies:
             "SELECT COUNT(*) AS n FROM item_copies WHERE item_id = ?", (husk_id,)
         ).fetchone()["n"] == 0
 
+    def test_both_items_departed_copies_keep_their_history_on_the_keeper(self, db):
+        """`copies_live` hides a departed copy as it hides a trashed one, so
+        the same physical read is what saves its history from the cascade."""
+        keep_id, keep_primary = _item_with_copy(db, location_id=_location(db, "Living Room"))
+        keep_gone = item_copies.add_copy(db, keep_id)
+        husk_id, husk_primary = _item_with_copy(db, location_id=_location(db, "Study"))
+        husk_gone = item_copies.add_copy(db, husk_id)
+        item_copies.depart_copy(
+            db, keep_gone, on="2025-01-02", reason="sold", note="At the market")
+        item_copies.depart_copy(
+            db, husk_gone, on="2026-03-04", reason="gifted", note="To Sam")
+
+        item_merge.reparent_children(db, keep_id, husk_id)
+        db.execute("DELETE FROM items WHERE id = ?", (husk_id,))
+
+        assert [(r["id"], r["copy_number"], r["left_on"], r["left_reason"], r["left_note"])
+                for r in item_copies.departed_for_item(db, keep_id)] == [
+            (keep_gone, 2, "2025-01-02", "sold", "At the market"),
+            (husk_gone, 4, "2026-03-04", "gifted", "To Sam"),
+        ]
+        assert [(r["id"], r["copy_number"], r["is_primary"])
+                for r in item_copies.copies_for_item(db, keep_id)] == [
+            (keep_primary, 1, 1), (husk_primary, 3, 0)]
+
 
 class TestNoRouteCallsThem:
     def test_only_the_named_soft_delete_sites_put_anything_into_trash(self):

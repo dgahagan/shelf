@@ -21,7 +21,7 @@ from app.database import get_db, get_setting, gc_orphaned_series_meta
 from app.services import reading
 from app.routers.series import MAX_SERIES_NAME
 from app.routers import items_browse, items_common
-from app.routers import items_scan_modes, scan_inventory
+from app.routers import items_scan_modes, scan_copy_left, scan_inventory
 from app.routers import periodicals as periodicals_router
 from app.services import isbn as isbn_svc
 from app.services import rating, series_names, series_number
@@ -368,6 +368,10 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
         item = items_scan_modes._find_item_by_barcode(lookup_barcode)
         if item and item.get("deleted_at"):  # in Trash: report, never act
             return items_scan_modes._scan_mode_in_trash(
+                request, templates, item, raw, mode, location_id=location_id,
+                audit_id=audit_id if mode == "inventory" else None)
+        if item and item.get("copy_left_on"):  # a copy that left: say so, never act
+            return scan_copy_left.report(
                 request, templates, item, raw, mode, location_id=location_id,
                 audit_id=audit_id if mode == "inventory" else None)
         # inventory mode handles not-found specially

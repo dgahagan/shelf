@@ -6,7 +6,7 @@ UPC. The answer is a `Match`.
 
 **`Match` is the item row as a `dict`** — `SELECT i.*` plus `location_name`, the
 shape every mode has always read (`item["id"]`, `item.get("media_type")`,
-`item["title"]`) — with five more keys:
+`item["title"]`) — with seven more keys:
 
 - `copy_id`, `copy_number`, `copy_location_id`, `copy_location_name` — set only
   when the match came from a copy barcode, `None` otherwise. A mode that acts on
@@ -16,6 +16,11 @@ shape every mode has always read (`item["id"]`, `item.get("media_type")`,
   existing `item.get("deleted_at")` check still routes to the in-Trash card. A
   trashed *item* carries the item's own `deleted_at` and `copy_in_trash` stays
   `False`.
+- `copy_left_on`, `copy_left_reason` — set only when the match is a copy that
+  has left (donated, sold and so on), `None` otherwise. Such a copy is not
+  trashed, so its row carries no `deleted_at`: a mode must test these two before
+  it acts, or it would treat a copy that is gone as one on the shelf. An item
+  in Trash outranks it, because the item's own stamp still routes first.
 
 A dict rather than a dataclass because every caller already indexes it, and
 `tests/test_upc_manual_add.py` from-imports the old resolver by name.
@@ -61,6 +66,8 @@ _NO_COPY = {
     "copy_location_id": None,
     "copy_location_name": None,
     "copy_in_trash": False,
+    "copy_left_on": None,
+    "copy_left_reason": None,
 }
 
 
@@ -129,6 +136,7 @@ def resolve(raw: str, *, shelf_hint: str | None = None) -> Match | None:
             "SELECT i.*, l.name AS location_name, c.id AS copy_id, "
             "c.copy_number, c.location_id AS copy_location_id, "
             "cl.name AS copy_location_name, "
+            "c.left_on AS copy_left_on, c.left_reason AS copy_left_reason, "
             "COALESCE(i.deleted_at, c.deleted_at) AS trash_stamp, "
             "(i.deleted_at IS NULL AND c.deleted_at IS NOT NULL) AS copy_trashed "
             "FROM item_copies c JOIN items i ON i.id = c.item_id "

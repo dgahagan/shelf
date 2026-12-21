@@ -249,6 +249,19 @@ class TestCopyWriteFunnel:
         with pytest.raises(ValueError, match="deleted_at"):
             item_copies.update_copy(db, copy_id, {"deleted_at": "2020-01-01"})
 
+    @pytest.mark.parametrize("name", ["left_on", "left_reason", "left_note"])
+    def test_both_functions_refuse_the_departure_columns(self, db, name):
+        """`depart_copy`, `edit_departure` and `return_copy` own them. Written
+        through a funnel, `left_on` would hide a copy that is still primary."""
+        item_id = _item(db)
+        with pytest.raises(ValueError, match=name):
+            item_copies.insert_copy(
+                db, {"item_id": item_id, "copy_number": 1, name: "2026-12-20"}
+            )
+        copy_id = item_copies.insert_copy(db, {"item_id": item_id, "copy_number": 1})
+        with pytest.raises(ValueError, match=name):
+            item_copies.update_copy(db, copy_id, {name: "2026-12-20"})
+
     def test_insert_requires_item_id_and_copy_number(self, db):
         item_id = _item(db)
         with pytest.raises(ValueError, match="copy_number"):

@@ -418,3 +418,22 @@ class TestSessions:
         assert {s["id"] for s in audits.list_sessions(db)} == {a, b}
         assert audits.open_session_for_write(db, a) is None
         assert audits.open_session_for_write(db, b)["id"] == b
+
+
+class TestCopyLeftEntries:
+    def test_one_unexpected_line_per_copy(self, db):
+        here = _insert_location(db, "Shelf")
+        item = _insert_item(db, title="Parted", isbn="9780000100099", location_id=here)
+        kept = _copy(db, item, 1, here)
+        gone = _copy(db, item, 2, here)
+        item_copies.depart_copy(db, gone, on="2026-12-20", reason="sold", note=None)
+        audit = _session(db, here)
+        _entry(db, audit, item, here, result="copy_left", copy_id=gone, raw="LBL-2")
+        _entry(db, audit, item, here, result="copy_left", copy_id=gone, raw="LBL-2")
+
+        report = _report(db, audit)
+
+        assert [line["kind"] for line in report.unexpected] == ["copy_left"]
+        assert report.unexpected[0]["item_id"] == item
+        assert report.counts["unexpected"] == 1
+        assert [c["copy_id"] for line in report.missing for c in line["copies"]] == [kept]

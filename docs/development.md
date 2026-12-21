@@ -320,7 +320,8 @@ it posted from.
   `AND household_id = (SELECT household_id FROM temp._scope)`; `make
   check-deleted` enforces all three. Items and copies, in particular: `items_live`
   filters `deleted_at IS NULL`; `copies_live` joins the items relation, so a
-  copy is live only if it and its item are untrashed. Write `FROM items_live` /
+  copy is live only if it and its item are untrashed and the copy has not left
+  the household (`left_on IS NULL`). Write `FROM items_live` /
   `JOIN copies_live`, never the bare tables; `make check-deleted` enforces both
   and matches `JOIN` as well as `FROM`, because several files reach a table
   through a join alone. Writes stay on the physical tables, as do the reads

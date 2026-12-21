@@ -38,7 +38,7 @@ shelf without looking at the screen:
 
 - **One short note:** done.
 - **Two notes:** look at the screen. It may be a duplicate, a choice for you
-  to make, or an item that is in Trash.
+  to make, an item that is in Trash, or a copy that has left.
 - **Three falling notes:** it failed. Shelf found nothing for the code, refused
   it, or did not answer.
 
@@ -137,6 +137,13 @@ loan is of the book, not of one physical copy. **Add** and **Wishlist** report
 the item you already own, without any metadata lookup. A label whose copy is in
 Trash shows *Copy N is in Trash* with a link to the Trash page, where the copy
 is restored.
+
+**The label of a copy that has left** only tells you so, in every mode and in
+[Shelf Fill](shelf-fill.md). The card says what happened and when, such as *Copy
+#2 was donated on 2026-12-20*, with an amber **no longer here** badge. Nothing
+else happens: no loan, no move, no rating. An Inventory scan in an open audit is
+listed under *Unexpected*. If the copy is back in your hands, open the item from
+the card and press **Put back** — see [When a copy leaves](items.md#when-a-copy-leaves).
 
 A copy barcode is matched exactly as typed, before Shelf treats a scan as an
 ISBN or UPC. The match is case-sensitive: a scanner sends `SHF-000001` as
@@ -656,7 +663,8 @@ so a second pass over a shelf never doubles the library. When you really own
 two, tap **+ Another copy** on the duplicate card: Shelf adds a physical copy at
 the location chosen on the scan page, and the card turns into **copy added**
 with the copy's number and place. An item filed without a location first gets
-a copy for the one already there, so it ends up with two.
+a copy for the one already there, so it ends up with two. An item whose only
+copy [has left](items.md#when-a-copy-leaves) gets just the new one.
 
 Only an item you own offers **+ Another copy**. A duplicate that is on your
 wishlist reads *On your wishlist*, and one not marked owned reads *In your

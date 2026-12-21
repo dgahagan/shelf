@@ -354,3 +354,24 @@ class TestFinishRace:
         worker.join(timeout=10)
         assert b"That audit is finished" in result["resp"].content
         assert _entries(db) == []
+
+
+class TestCopyLeft:
+    def test_a_departed_label_is_recorded_once_as_unexpected_and_never_missing(
+            self, admin_client, db):
+        here = _insert_location(db, "Shelf")
+        item = _insert_item(db, title="Parted", isbn="9780000200028", location_id=here)
+        _copy(db, item, 1, here, barcode="LBL-1")
+        gone = _copy(db, item, 2, here, barcode="LBL-2")
+        item_copies.depart_copy(db, gone, on="2026-12-20", reason="donated", note=None)
+        audit = _audit(db, here)
+        db.commit()
+
+        resp = _scan(admin_client, "LBL-2", here, audit)
+
+        assert resp.context["status"] == "copy_left"
+        assert [(e["result"], e["item_id"], e["copy_id"]) for e in _entries(db)] == [
+            ("copy_left", item, gone)]
+        report = audits.build_report(db, audits.get_session(db, audit))
+        assert [line["kind"] for line in report.unexpected] == ["copy_left"]
+        assert gone not in [c["copy_id"] for line in report.missing for c in line["copies"]]

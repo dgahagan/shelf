@@ -66,6 +66,8 @@ are expected nowhere. Use it to walk the whole house in one audit, changing
 the location as you go from room to room. The audit strip says **Scanning at**
 the selected location, so you can see where the next scan will file the book.
 
+Neither kind expects a copy that [has left](items.md#when-a-copy-leaves).
+
 ## The report
 
 The report has six sections, each with its count. While the audit is open
@@ -78,11 +80,11 @@ they read "so far", and the page has its own **Finish audit** button.
 | **Seen here, filed elsewhere** | A book with copies in other rooms, scanned by its ISBN here. Shelf could not tell which copy you were holding, so it moved nothing | Per copy: **It was this one — move it here** moves that copy, clears its missing mark and lists it under Moved here. One scan moves one copy: a second click — from another tab or device — is refused with "That scan was already resolved" |
 | **Out on loan** | Expected items you did not scan that are checked out. Not counted missing | — |
 | **Missing** | Expected copies nobody scanned and nobody has borrowed. Copies already marked show *missing since* the date | **Mark missing** marks that line's copies; **Mark all missing** marks every copy in the section. A line with *no copy record* has nothing to mark |
-| **Unexpected** | Barcodes Shelf does not know (grouped, with how many times each was scanned), and items that are in Trash | **Add** opens Scan in Add mode with the code typed in; *in Trash* links to the Trash page |
+| **Unexpected** | Barcodes Shelf does not know (grouped, with how many times each was scanned), items that are in Trash, and copies that have left (*no longer here*) | **Add** opens Scan in Add mode with the code typed in; *in Trash* links to the Trash page |
 
 **The report reads the collection as it stands now.** It is worked out from the
 recorded scans each time you open it, not saved when you finish. If a copy is
-moved, deleted or bought after the audit, an old report's *Missing* changes
+moved, deleted, recorded as gone or bought after the audit, an old report's *Missing* changes
 with it. A scanned record that has since been deleted for good still counts, as
 "a record since deleted".
 
@@ -113,6 +115,10 @@ A mark clears when there is evidence that exact copy is in your hand:
 
 An ISBN scan of a book with more than one copy clears nothing: the ISBN cannot
 say which copy you are holding. A mark never clears with time.
+
+If you decide that a missing copy is gone for good, open its **Edit** panel on
+the item page and use **This copy has left…** with the reason **Lost**. That
+also ends the mark. See [When a copy leaves](items.md#when-a-copy-leaves).
 
 Audits and missing marks are kept in the database, so a database backup has
 them. The [portable archive](import-and-export.md) does not: a restored copy is

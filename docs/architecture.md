@@ -821,7 +821,7 @@ unscoped connection reads nothing.**
   steps (migrations, `author_index.rebuild_all`) cover every household on
   purpose.
 - **The views.** `items_live` and `copies_live` add the household to their
-  existing trash predicate. Every other tenant table but two has a view that
+  existing predicates (untrashed, and for a copy, still here). Every other tenant table but two has a view that
   filters on household only, never on `deleted_at`: `locations_live`,
   `tags_live`, `borrowers_live`, `series_meta_live`, `share_links_live`,
   `release_watches_live`, `audit_sessions_live`, `fill_sessions_live`,
@@ -1671,7 +1671,8 @@ archive.
 start, `started_at`/`finished_at`, `notes`. An `audit_entries` row is one scan
 recorded into it (`ON DELETE CASCADE` from the session) — `item_id`, `copy_id`
 and the scan's `location_id`, each `ON DELETE SET NULL`, plus `raw_code`,
-`result` (`confirmed` / `relocated` / `elsewhere` / `not_owned` / `in_trash`)
+`result` (`confirmed` / `relocated` / `elsewhere` / `not_owned` / `in_trash` /
+`copy_left`)
 and `copy_specific`, set exactly when the scan named one copy. **A NULL foreign
 key never carries domain meaning**: what kind of audit a session is reads from
 `scope`, and whether an entry named a copy reads from `copy_specific`, so a
@@ -2101,11 +2102,14 @@ implementation detail:
 ```sql
 CREATE TEMP VIEW IF NOT EXISTS copies_live AS
 SELECT c.* FROM item_copies c JOIN items i ON i.id = c.item_id
-WHERE c.deleted_at IS NULL AND i.deleted_at IS NULL;
+WHERE c.deleted_at IS NULL AND i.deleted_at IS NULL AND c.left_on IS NULL;
 ```
 
-A copy is live only if **it** is untrashed **and its item** is untrashed. Two
-things follow. Trashing an item needs no write to its copies at all, so a
+(The household and item visibility predicates are left out here; see
+*Households*.) A copy is live only if **it** is untrashed, **its item** is
+untrashed **and it is still here**: `left_on` is the day a copy left the
+household (*A copy that left keeps its row*, below). Two
+things follow from the join. Trashing an item needs no write to its copies at all, so a
 restore can still tell the copies the user removed individually from the ones
 that merely belonged to a trashed item — the alternative, cascading `deleted_at`
 onto the copies, cannot, and would need a second column to remember why each row
@@ -2161,7 +2165,7 @@ Lookup modes, and the portable archive all read the copies relation rather than
 the seam, because a merged item legitimately has copies in two rooms and the
 seam names only one. (They read it through `copies_live`, not the physical
 table — see the read invariant below — except the archive export, which carries
-Trash and so reads the physical table.)
+trashed and departed copies and so reads the physical table.)
 Where an item has no copy rows at all — the conservative backfill leaves
 wishlist rows without one — those readers fall back to the seam, which is then
 the only answer there is. Browse's Location filter, its counts and its list
@@ -2186,6 +2190,23 @@ and `trash_copy` sit above the row-level pair and hold the rules no caller
 should reproduce: numbering a new copy above the item's highest, deciding
 `is_primary` from what the item already has, and promoting the lowest-numbered
 survivor when the primary is removed. See `docs/item-copies.md`.
+
+**A copy that left keeps its row.** `item_copies.left_on`, `left_reason` and
+`left_note` (migrations 136–138, MIGRATIONS-only like `missing_since`) record
+that a copy was donated, sold, given as a gift, replaced or lost. It is not
+Trash: Trash holds records made by mistake and can purge them, while this
+history is meant to stay. `copies_live` hides the row, so its readers stop
+counting the copy with no per-site predicate. `depart_copy`, `edit_departure`
+and `return_copy` (`services/item_copies.py`) are the only writers.
+`services/copy_departures.py` holds what a person may record: an item's last
+live copy cannot leave while the item is on loan, nor, when the item is owned,
+without an answer about ownership. The reasons and the parsers are apart, in
+`services/copy_departure_values.py`, because the archive reader judges an
+imported departure by them and must not reach a database.
+`copy_departures.block_context` drops the note for a viewer, so no template can
+show it. The archive carries the three columns without a `FORMAT_VERSION` bump,
+so an older Shelf ignores them and imports a departed copy as a live one. See
+`docs/item-copies.md`.
 
 **A copy also carries its place on the shelf.** `item_copies.position_order`
 (migration 31) is the copy's rank within its location, and
@@ -2933,10 +2954,10 @@ than being shown as a genuine miss.
 **A scan that resolves to a copy acts on that copy; one that resolves to an
 item acts on the item or reports.** `app/services/barcode_resolve.resolve` is
 the one resolver for every existing-item mode: an exact copy-barcode match
-first (physical tables, so a trashed copy or a copy of a trashed item is still
-found and reported), then the ISBN and UPC reads. Its result is the item row
-plus `copy_id`, `copy_number`, `copy_location_id`, `copy_location_name` and
-`copy_in_trash`, all empty unless a copy barcode matched. Inventory and Move
+first (physical tables, so a trashed copy, a departed copy or a copy of a
+trashed item is still found and reported), then the ISBN and UPC reads. Its result is the item row
+plus `copy_id`, `copy_number`, `copy_location_id`, `copy_location_name`,
+`copy_in_trash`, `copy_left_on` and `copy_left_reason`, all empty unless a copy barcode matched. Inventory and Move
 relocate that copy alone (and clear its `missing_since` mark), Lookup names it, Add and Wishlist report the
 existing item before any provider lookup, and Lend, Return and Quick Rate act
 on the item. The ISBN read orders its rows live before trashed, then a row that
@@ -2946,9 +2967,14 @@ is an order and not a filter, so an ebook alone still resolves. Shelf Fill passe
 live before trashed. It may answer "no match", and Add then files the physical
 edition. The other modes get an order and not a filter because they have no Add
 path: a lone digital record must still resolve, or the scan would report a miss.
-No scan status was added for copies: the existing cards carry the
+The existing cards carry the
 copy in their `data-scan-detail` text, and a trashed copy of a live item uses
 the `in_trash` card with a Trash link in place of the item-restore form.
+A departed copy has a status of its own, `copy_left`, because it is not in
+Trash. Every mode and Shelf Fill answer its label through
+`scan_copy_left.report`, after the Trash check and before their own action, so
+the mode does nothing. An Inventory scan inside an open audit is recorded first,
+and the report lists it under Unexpected.
 
 The scan-result card is the single source of a scan's outcome, and the
 **client** is the sole owner of the toast that reports it:
@@ -4351,7 +4377,9 @@ one of two equal matches and re-importing resurrects the deleted one.
 / `restore_item` and `item_copies.trash_copy` / `restore_copy` — and both
 funnels refuse it as a caller-supplied field name, so it cannot be reached
 through `update_item_fields` either. A source pin in `tests/test_item_write.py`
-holds the four-function claim by enclosing function, not by file. Four routes
+holds the four-function claim by enclosing function, not by file. `left_on` has
+the same rule and its own pin, with three writers: `depart_copy`,
+`edit_departure` and `return_copy`. Four routes
 put rows into Trash — the item delete (`routers/items.delete_item`, also what
 Browse's bulk delete loops over), Remove copy (`routers/item_copies`), the
 Audiobookshelf excluded- and remapped-library cleanup (`routers/sync`, which
@@ -4374,7 +4402,7 @@ re-links it for free.
 
 **`DELETE FROM items` lives in exactly three functions** — `merge_items`
 (`routers/items.py`, the husk, after `item_merge.reparent_children` has moved
-every child including trashed copies), `_retire_kids_book` (`database.py`, a
+every child including trashed and departed copies), `_retire_kids_book` (`database.py`, a
 twin folded into its book), and `trash.purge_item` (Trash's Delete permanently,
 which accepts only a trashed row and nulls `scan_log.item_id` first, the one
 child without an `ON DELETE` clause). A purge is the one place the child
@@ -4411,7 +4439,7 @@ does a stale allowlist entry.
 context. `copy_locator.context` reads the live pair, real parent IDs
 (`locations.ancestors`, at most 32 nodes) and at most three direct copies on either side in one explicit
 read transaction. It never substitutes the primary copy/item location or uses
-a caller-supplied location hint. Missing/trashed/mismatched pairs get the same
+a caller-supplied location hint. Missing/trashed/departed/mismatched pairs get the same
 404; missing/cyclic/deep hierarchy and null/tied/missing positions stay explicit.
 The SQL window matches Arrange's display order and bounds returned rows, not
 database work. Nothing writes, repairs order, clears a mark or calls a provider;
@@ -4420,7 +4448,8 @@ native navigation and work without JavaScript.
 
 The mirror of the write funnel: **every read of `items` in `app/` goes through
 the `items_live` view, and every read of `item_copies` goes through
-`copies_live`** — never the physical table. Both views are also scoped to the
+`copies_live`** — never the physical table. A copy read there is not trashed
+**and still here**. Both views are also scoped to the
 connection's household, and the same lint now covers every tenant table (see
 *Households*). `make check-deleted`
 (`scripts/check_items_live.py`, in `checks-fast`) enforces both, and
@@ -4494,8 +4523,8 @@ path — never by basename — with its reason at the entry. On the **items** si
 
 On the **copies** side (`COPIES_ALLOWLIST` in the same script) **most entries are one class: a
 read that exists to predict a UNIQUE violation reads the physical table,
-because the constraint does.** A trashed row still occupies its unique slot, so
-a guard asking "will this insert collide?" must see trashed rows or it predicts
+because the constraint does.** A trashed or departed row still occupies its unique slot, so
+a guard asking "will this insert collide?" must see such rows or it predicts
 *no collision* and hands the collision to SQLite. `item_copies` carries three
 such rules, and each has its mirroring reads:
 
@@ -4513,21 +4542,24 @@ classes** — `add_copy` reads the highest `copy_number` (predicts the constrain
 and whether the item has any copy at all (an ordinary read) and is therefore
 split in two, the `MAX` on `item_copies` and the `COUNT(*)` on `copies_live`.
 
-**The other eight are a different class, and say so at their entries**, because
+**The rest are a different class, and say so at their entries**, because
 a reader who generalises the rule above would "fix" them by repointing them at
 the view. All read the physical table to find a row the view deliberately
 hides, and none predicts a constraint: `restore_copy` and `purge_copy`
 (`services/item_copies.py`), which have to start from the trashed copy they act
-on; the four Trash service reads above that join copies; the archive export's
-`_copies_by_item` (`services/archive_export.py`), which carries trashed copies into the
+on; `return_copy`, `departed_for_item` and `departed_copy` (same file), which
+find the copies that left; the four Trash service reads above that join copies; the archive export's
+`_copies_by_item` (`services/archive_export.py`), which carries trashed and departed copies into the
 archive; and `_reparent_copies`' row-selection read
-(`services/item_merge.py`), which moves a merged item's trashed copies onto the
+(`services/item_merge.py`), which moves a merged item's trashed and departed copies onto the
 keeper — through the view they would stay parented to the husk and be destroyed
-by its `ON DELETE CASCADE`, losing a restorable row for good.
+by its `ON DELETE CASCADE`, losing a restorable row, or the only record of a
+departure, for good.
 
 The partial unique index `idx_item_copies_one_primary` needs no exemption,
 because `trash_copy` demotes a copy in the same statement that stamps it
-(`tests/test_trash_funnel.py::TestTheGeminiN1Contract` pins it). That is what
+(`tests/test_trash_funnel.py::TestTheGeminiN1Contract` pins it), and so does
+`depart_copy`. That is what
 lets `add_copy` decide primary from a `copies_live` census unchanged: without
 the demote, trashing an item's only primary copy and adding another would
 collide with the trashed row still holding the slot. The three primary-lookup

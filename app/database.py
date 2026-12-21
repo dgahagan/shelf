@@ -1129,6 +1129,17 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
         SELECT 'feature.digitization', '0'
         WHERE EXISTS (SELECT 1 FROM settings
                       WHERE key = 'feature.valuation' AND value = '0')"""),
+    # When a physical copy left the household, why (donated, sold, gifted,
+    # replaced or lost), and a note about it. Migration-only, like 47: the
+    # columns are in neither CREATE of item_copies, because a fresh install
+    # runs these ALTERs too. NULL left_on means the copy is still here, so no
+    # existing row needs a value.
+    (136, "Add departure date to item copies",
+     "ALTER TABLE item_copies ADD COLUMN left_on TEXT"),
+    (137, "Add departure reason to item copies",
+     "ALTER TABLE item_copies ADD COLUMN left_reason TEXT"),
+    (138, "Add departure note to item copies",
+     "ALTER TABLE item_copies ADD COLUMN left_note TEXT"),
 )
 
 MIGRATION_TABLES = """
@@ -2685,8 +2696,9 @@ def get_db():
     # "no such table: items_live". That is loud, which is the point.
     conn.execute(f"CREATE TEMP VIEW IF NOT EXISTS items_live AS {_items_live_sql(conn)}")
     # The same seam for physical copies. A copy is live only if it is not
-    # trashed AND its item is not trashed, which is why this one joins the
-    # items relation where items_live does not have to. That join is the
+    # trashed, its item is not trashed, AND it has not left the household. The
+    # item's state is why this one joins the items relation where items_live
+    # does not have to. That join is the
     # design decision: trashing an item then needs no write to its copies at
     # all, and the readers that never look at the item — Shelf Fill's
     # per-location totals, apply_copy_order, _append_copy_position — stop
@@ -2696,7 +2708,14 @@ def get_db():
     # Same TEMP reasoning as above: a persistent view would ride into every
     # VACUUM INTO backup and make it unrestorable. `c.*` rather than a column
     # list, so a later ALTER TABLE item_copies needs no change here. Resolved
-    # at use, not at creation, so this is safe before SCHEMA has run.
+    # at use, not at creation, so this is safe before SCHEMA has run, and on an
+    # upgrade's boot connection before migration 136 has added `left_on`: no
+    # migration reads this view, and `_retire_kids_book` runs after them all.
+    #
+    # A copy that left (`left_on` set) is history, not Trash: it has no
+    # `deleted_at`, so Trash never lists or purges it, and it is hidden here so
+    # that every reader of live copies stops counting it at once. The item
+    # page reads departed copies through `item_copies.departed_for_item`.
     #
     # It takes the item visibility predicate on its items join (row 14d), so a
     # private item's copies are hidden wherever the item is. Same open default
@@ -2705,6 +2724,7 @@ def get_db():
         "CREATE TEMP VIEW IF NOT EXISTS copies_live AS "
         "SELECT c.* FROM item_copies c JOIN items i ON i.id = c.item_id "
         "WHERE c.deleted_at IS NULL AND i.deleted_at IS NULL "
+        "AND c.left_on IS NULL "
         f"AND i.household_id = {household.SCOPE_SQL} "
         f"AND {household.visible_sql('i')}"
     )

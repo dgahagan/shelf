@@ -241,7 +241,9 @@ its home.
   it clears the wishlist box. Untick both for a book you read but don't own
   (a library copy, a borrowed one): it stays in your catalogue with its
   status and dates, and it is left out of the Owned and Wishlist
-  filters, Store Mode and the valuation.
+  filters, Store Mode and the valuation. For a book you gave away, sold or
+  lost, record that its copy left instead: Shelf keeps when and why, and can
+  untick *I own this item* for you. See [When a copy leaves](#when-a-copy-leaves).
 - **Copies** — the physical objects you own, as opposed to the catalogue entry
   describing them. An item with more than one copy shows a **Copies** list
   instead of the single Location line: one row per copy with its location, its
@@ -271,7 +273,12 @@ its home.
   and **Print labels for this item** prints them — see
   [Copy labels](labels.md).
 
-  **Remove copy** is in the same panel, behind a confirmation. It moves the
+  **This copy has left…** in the same panel is for a copy you gave away, sold,
+  replaced or lost for good. Shelf keeps its history and lists it under
+  **No longer here**. See [When a copy leaves](#when-a-copy-leaves).
+
+  **Remove copy** is for a copy that was recorded by mistake. It is in the same
+  panel, behind a confirmation. It moves the
   copy to [Trash](#trash), where it waits with its condition, acquisition
   details and provenance intact until someone restores it. Removing the copy
   marked primary hands that status to the lowest-numbered copy left, and the
@@ -284,8 +291,9 @@ its home.
   copy's label in Inventory, Move or Shelf Fill — see
   [The missing mark](audits.md#the-missing-mark).
 
-  Adding, editing and removing copies, and **Found**, need a member or owner
-  account. Viewers see the list and the mark, and nothing else.
+  Adding, editing and removing copies, recording that one left, and **Found**
+  need a member or owner account. Viewers see the copies, the mark and the
+  **No longer here** list without its notes, and nothing else.
 - **Tags** — add or remove chips inline, here or in the **Tags** section of
   the edit page, where they save as you add or remove them (the edit form's
   **Save** does not touch them). The suggestion list follows the item's type:
@@ -584,6 +592,77 @@ Merging two records that were filed in **different** places keeps both physical
 copies, in both places — the kept record then shows a Copies list naming each
 room, and each room's inventory audit expects it. That is the point of merging
 duplicate records rather than deleting one: you had two books, and you still do.
+A copy that [has left](#when-a-copy-leaves) moves to the kept record too, with
+its date, reason and note.
+
+## When a copy leaves
+
+When you give a book away, sell it, replace it or lose it for good, record that
+the copy left. Shelf stops counting that copy but remembers what happened to it.
+
+| What happened | Use | What Shelf does |
+|---|---|---|
+| The copy is gone for good | **This copy has left…** in the copy's **Edit** panel | Keeps the copy's details, with the date and reason, under **No longer here** |
+| You cannot find it, but it may turn up | **Mark missing** in an [audit report](audits.md#the-missing-mark) | Still counts the copy, and shows *missing since* the date beside it |
+| The copy was recorded by mistake | **Remove copy** in the copy's **Edit** panel | Moves the copy to [Trash](#trash), where an owner can delete it for good |
+
+### Record that a copy left
+
+Members and owners can do this.
+
+1. On the item page, press **Edit** beside the copy, then **This copy has
+   left…**. Changes you typed in the Edit panel and did not save are lost.
+2. Choose **Why it left**: Donated, Sold, Given as a gift, Replaced or Lost.
+3. Check **Date it left**. It starts as today and cannot be in the future.
+4. Add a note if you want one, up to 500 characters, such as who has the book
+   now. Only members and owners see it.
+5. Press **Record**.
+
+The copy moves to the **No longer here** list with its number, the reason and
+the date. It no longer shows in Browse under its location, in audits, on
+Arrange pages or on label sheets, and it stops being marked missing. If it was
+the primary copy, the lowest-numbered remaining copy takes over, and the item's
+location follows it. The reading history does not change.
+
+### When the last copy leaves
+
+If you own the item and this is its last copy, the form also asks **Do you
+still own this item?** You must choose one:
+
+- **We no longer own this** unticks **I own this item**. The item is not put on
+  your wishlist. It stays in your catalogue with its reading history.
+- **We still have it another way, such as a digital copy** leaves the item
+  owned, with no physical copy.
+
+Either way the item has no location afterwards.
+
+### If the item is on loan
+
+A loan is of the item, not of one copy, so Shelf cannot tell which copy is out.
+If the last copy is leaving, check the item in first. If another copy stays,
+you can record the departure, and the loan does not change.
+
+### An item with no copy recorded
+
+You can own an item that has no copy recorded, often because it never had a
+location. **This item has left…** under **+ Add copy** opens the same form and
+asks whether you still own it. The button is not shown for an ebook, for an
+item linked to Audiobookshelf, or once a copy of the item has left.
+
+### Correct it or undo it
+
+Each copy under **No longer here** has two buttons for members and owners:
+
+- **Edit** changes the reason, the date and the note.
+- **Put back** returns the copy with its details, copy barcode and location.
+  Its position on the shelf is not kept, and the date, reason and note of the
+  departure are cleared. If the item was not marked as owned, it is again, and
+  it comes off your wishlist.
+
+If you buy the same title again, use **+ Add copy** for the new one, and leave
+the old copy under **No longer here**. To move a copy that left to Trash, put it
+back first, then use **Remove copy**. Deleting the whole item for good also
+deletes the record of the copies that left it.
 
 ## Deleting
 
@@ -591,7 +670,9 @@ duplicate records rather than deleting one: you had two books, and you still do.
 the item to **Trash**. Nothing attached to it is removed: its copies, tags,
 related-media links, loans, reading history and scan history stay with it and
 come back with it. While it is in Trash it is gone from Browse, Home, Stats,
-Store Mode, the valuation report and every count.
+Store Mode, the valuation report and every count. For a book you gave away or
+sold, [record that the copy left](#when-a-copy-leaves) instead: the item and its
+history stay in your catalogue.
 
 ### Trash
 

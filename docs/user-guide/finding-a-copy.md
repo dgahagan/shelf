@@ -17,4 +17,4 @@ hierarchy open Browse.
 
 Use **Back to item**, **Browse this location**, **Arrange**, or browser Back.
 All links work without JavaScript. A bookmarked copy link follows that exact
-copy if it moves; a missing, trashed or mismatched pair is not substituted.
+copy if it moves; a missing, trashed, departed or mismatched pair is not substituted.

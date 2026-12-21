@@ -21,7 +21,9 @@ the sheet of each location. See
 Generated codes read **`SHF-000001`**, **`SHF-000002`**, and so on: a prefix,
 a hyphen and a six-digit number. The next code is always one past the highest
 number any copy has ever held under the prefix — including copies that are in
-Trash — so a code is never handed out twice.
+Trash and copies that [have left](items.md#when-a-copy-leaves) — so a code is
+never handed out twice. A copy that left keeps its code, and has it again if you
+put the copy back.
 
 The prefix is a setting: Settings → Library → **Copy labels** (server admins). It is
 one to eight letters or digits, stored in capitals. Changing it does not
@@ -97,4 +99,6 @@ worth reporting.
 
 See [Scanning → Scanning a copy label](scanning.md#scanning-a-copy-label). In
 short: Inventory, Move and Lookup act on the copy itself; Lend, Return and
-Quick Rate act on its item; Add reports the item you already own.
+Quick Rate act on its item; Add reports the item you already own. The label of a
+copy that has left says when and why it left, in every mode, and changes
+nothing.

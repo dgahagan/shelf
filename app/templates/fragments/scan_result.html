@@ -233,6 +233,7 @@
         {% if status == 'added' or status == 'wishlisted' or status == 'promoted' or status == 'restored' or status == 'copy_added' %}+
         {% elif status == 'duplicate' %}=
         {% elif status == 'in_trash' %}&#8634;
+        {% elif status == 'copy_left' %}&#8856;
         {% elif status in ('checked_out', 'returned', 'moved', 'confirmed', 'relocated', 'found', 'marked_read', 'elsewhere') %}&check;
         {% else %}!{% endif %}
     </div>
@@ -240,7 +241,7 @@
 
     <div class="flex-1 min-w-0">
         {# Statuses with a title link #}
-        {% if status in ('added', 'wishlisted', 'duplicate', 'copy_added', 'checked_out', 'returned', 'moved', 'confirmed', 'relocated', 'found', 'marked_read', 'already_checked_out', 'not_checked_out', 'elsewhere', 'promoted', 'restored', 'in_trash') %}
+        {% if status in ('added', 'wishlisted', 'duplicate', 'copy_added', 'checked_out', 'returned', 'moved', 'confirmed', 'relocated', 'found', 'marked_read', 'already_checked_out', 'not_checked_out', 'elsewhere', 'promoted', 'restored', 'in_trash', 'copy_left') %}
         <p class="font-medium truncate" data-scan-title>
             {# An item in Trash has no page to link to — /item/<id> bounces to Browse. #}
             {% if item_id and status != 'in_trash' %}<a href="{{ base_path }}/item/{{ item_id }}" class="hover:text-shelf-accent2">{{ title }}</a>
@@ -252,6 +253,9 @@
         {# Status-specific detail line #}
         {% if status == 'restored' %}
         <span data-scan-detail>{{ _('Restored from Trash') }}</span>
+        {% elif status == 'copy_left' %}
+        {# `message` is the whole sentence, built by the caller for the reader's language. #}
+        <p class="text-xs text-shelf-muted" data-scan-detail>{{ message }}</p>
         {% elif status == 'in_trash' and copy_in_trash %}
         {# Only the copy is trashed; its item is live, so the item-restore
            route would answer "already live". Send the user to Trash, where
@@ -398,7 +402,7 @@
     <span data-scan-badge class="text-xs px-2 py-1 rounded-full shrink-0
         {% if status in ('added', 'returned', 'confirmed', 'marked_read', 'promoted', 'restored', 'copy_added') %}bg-shelf-success/20 text-shelf-success
         {% elif status == 'wishlisted' %}bg-purple-500/20 text-purple-400
-        {% elif status in ('duplicate', 'already_checked_out', 'not_checked_out', 'in_trash') %}bg-shelf-warning/20 text-shelf-warning
+        {% elif status in ('duplicate', 'already_checked_out', 'not_checked_out', 'in_trash', 'copy_left') %}bg-shelf-warning/20 text-shelf-warning
         {% elif status == 'checked_out' %}bg-orange-500/20 text-orange-400
         {% elif status in ('moved', 'found', 'relocated', 'elsewhere') %}bg-blue-500/20 text-blue-400
         {% else %}bg-shelf-error/20 text-shelf-error{% endif %}">
@@ -417,6 +421,7 @@
         {% elif status == 'already_checked_out' %}{{ _('already lent') }}
         {% elif status == 'not_checked_out' %}{{ _('not lent') }}
         {% elif status == 'in_trash' %}{{ _('in Trash') }}
+        {% elif status == 'copy_left' %}{{ _('no longer here') }}
         {% elif status == 'added' %}{{ _('added') }}
         {% elif status == 'duplicate' %}{{ _('duplicate') }}
         {% elif status == 'copy_added' %}{{ _('copy added') }}

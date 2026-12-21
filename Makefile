@@ -95,10 +95,11 @@ test-e2e:
 
 # The same suite across workers: each worker boots its own session server and
 # database, and --dist loadfile keeps a file's tests on one worker, so a file
-# still sees its own earlier tests' rows and no other file's. ~3.5 min against
-# ~17 serial at 8 workers on a 16-core host. A file that reads or wipes the
+# sees its own earlier tests' rows and those of the files that worker ran
+# before it. ~7 min against ~50 serial at 8 workers on a 16-core host. A file that reads or wipes the
 # WHOLE library must bring its own server (tests/e2e/test_archive.py shows how).
-# Serial `test-e2e` stays the reference until this has run green beside it.
+# This is the local form at boundaries, for the final run and at release. CI
+# runs serial `test-e2e`, which catches order faults this one can miss (G253).
 E2E_WORKERS ?= 8
 test-e2e-par:
 	python -m pytest tests/e2e/ $(PYTEST_FLAGS) -m "e2e and not live" -n $(E2E_WORKERS) --dist loadfile

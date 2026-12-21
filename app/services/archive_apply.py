@@ -71,11 +71,13 @@ def _import_copies(db, real_id: int, copies: list[dict] | None, get_location_id,
     the column is UNIQUE collection-wide, and losing a barcode is a far
     smaller loss than losing the copy.
 
-    A copy the archive has in Trash is written live, then moved to Trash by
-    `item_copies.trash_copy` with its own deletion date, in `copy_number`
-    order, once every copy is in place. Only that funnel stamps a copy, and
-    its `_settle_after_removal` owns the seam (G96, G107). The item must still
-    be live when that runs, so the caller trashes a deleted item afterwards.
+    A copy the archive has in Trash, or that had left, is written live, then
+    replayed in `copy_number` order once every copy is in place, by
+    `item_copies.trash_copy` with its own deletion date or by `depart_copy`.
+    Only those funnels stamp a copy, and their `_settle_after_removal` owns
+    the seam (G96, G107). A departure is a past fact, so the form's questions
+    about loans and ownership are not asked. The item must still be live when
+    that runs, so the caller trashes a deleted item afterwards.
     An array with no live copy carries no primary, so the placeholder goes
     first, exactly as it does for `[]`.
     """
@@ -96,7 +98,7 @@ def _import_copies(db, real_id: int, copies: list[dict] | None, get_location_id,
     # load-bearing: the placeholder row still holds copy_number 1, so an
     # archive whose primary is copy 2 would collide when copy 1 inserted ahead
     # of the reconciliation. Reconciling first frees the number. B2.
-    to_trash: list[tuple[int, int, str]] = []
+    to_replay: list[tuple[int, int, dict]] = []
     for copy in sorted(copies, key=lambda c: (not c["is_primary"], c["copy_number"])):
         fields = {
             "copy_number": copy["copy_number"],
@@ -136,10 +138,16 @@ def _import_copies(db, real_id: int, copies: list[dict] | None, get_location_id,
             item_copies.update_copy(db, existing_primary["id"], fields)
         else:
             copy_id = item_copies.insert_copy(db, {"item_id": real_id, **fields})
-            if copy.get("deleted_at") is not None:
-                to_trash.append((copy["copy_number"], copy_id, copy["deleted_at"]))
+            if copy.get("deleted_at") is not None or copy.get("left_on") is not None:
+                to_replay.append((copy["copy_number"], copy_id, copy))
 
-    for _number, copy_id, stamp in sorted(to_trash):
+    for _number, copy_id, copy in sorted(to_replay):  # the numbers are unique
+        if copy.get("left_on") is not None:
+            item_copies.depart_copy(
+                db, copy_id, on=copy["left_on"], reason=copy["left_reason"],
+                note=copy["left_note"])
+            continue
+        stamp = copy["deleted_at"]
         item_copies.trash_copy(
             db, copy_id, at=None if stamp == archive_reader.DELETED_NOW else stamp,
         )

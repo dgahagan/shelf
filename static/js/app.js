@@ -31,7 +31,7 @@ var SCAN_OK_STATUSES = [
 ];
 var SCAN_WARN_STATUSES = [
     'duplicate', 'already_checked_out', 'not_checked_out', 'legacy_ambiguous',
-    'legacy_incomplete', 'in_trash'
+    'legacy_incomplete', 'in_trash', 'copy_left'
 ];
 // Neither success nor failure: the scan worked and the answer is a report.
 // 'elsewhere' is Inventory mode declining to guess which of several copies
@@ -259,6 +259,30 @@ document.body.addEventListener('showToast', function(e) {
     var d = e.detail || {};
     showToast(d.message || t('Done'), d.type || 'success');
 });
+
+// A reply that changed more of the page than its own fragment (a copy's
+// departure that also changed whether the item is owned) sends this event in
+// place of showToast. A toast shown now would die with the reload, so it is
+// saved and shown by the next load (G267). Blocked storage costs only the
+// toast. Browse keeps its own key, whose value also carries a selection.
+(function() {
+    var KEY = 'shelf-page-flash';
+    document.body.addEventListener('shelfReloadWithToast', function(e) {
+        var d = e.detail || {};
+        try {
+            sessionStorage.setItem(KEY, JSON.stringify({message: d.message, type: d.type}));
+        } catch (err) {}
+        location.reload();
+    });
+    try {
+        var flash = sessionStorage.getItem(KEY);
+        if (flash) {
+            sessionStorage.removeItem(KEY);
+            flash = JSON.parse(flash);
+            showToast(flash.message, flash.type);
+        }
+    } catch (err) {}
+})();
 
 // Listen for the shelfRefused event the rate limiter (429) and the body limit
 // (413) attach to an htmx refusal. Those stages sit outside auth and cannot

@@ -57,8 +57,8 @@ everything else. **The export includes the items in Trash**, marked only by
 that column — so if you feed the file to a spreadsheet or another tracker,
 filter on `deleted = 0` first. A viewer's export leaves them out (every
 `deleted` cell is `0`), because a viewer cannot see Trash anywhere else
-either. A CSV carries no copies, so a copy you removed on its own is not in
-the file at all.
+either. A CSV carries no copies, so a copy you removed on its own, or one that
+[has left](items.md#when-a-copy-leaves), is not in the file at all.
 
 **The export does not record which items are
 [private](users-and-roles.md#private-items).** An owner's or member's export
@@ -449,7 +449,7 @@ imported**. Ratings are — see [Ratings](#ratings).
 ## Portable archive
 
 **Portable archive → Export** produces a zip of your items, tags, locations,
-series, your reads and [journal entries](journal.md), checkouts, **your physical copies**, **which items are
+series, your reads and [journal entries](journal.md), checkouts, **your physical copies**, including those that have left, **which items are
 on your wishlist**, **which items are private** and **the cover images**. No users, passwords, API
 credentials, [API tokens](../homelab-integration.md), settings or certificates — so it's safe to hand to someone else
 or keep in a shared drive.
@@ -569,7 +569,7 @@ Imported into a new install, they arrive in Trash with those same dates, so
 nothing gets extra time before Trash empties it. A copy the archive says was
 removed is never made an item's main copy.
 
-Three things to know about how copies come back:
+Five things to know about how copies come back:
 
 - **An archive taken before 0.38.0 imports as one copy per item**, from the
   item's own location, exactly as it did then. Nothing is lost that was not
@@ -582,6 +582,14 @@ Three things to know about how copies come back:
   import's errors list names both items so you can sort it out. Copy barcodes
   are unique across the whole server, not only your library: when another
   library holds the barcode, the error says so without naming its item.
+- **A copy that [has left](items.md#when-a-copy-leaves) arrives as one that has
+  left**, with its date, reason and note, on an item the import creates. The
+  note may name a person, so think of it before you give the archive to someone
+  else. A Shelf from before departures imports the copy as one you still have.
+- **A departure the import cannot read refuses its whole item**, which the
+  import's errors name. Only a damaged or hand-edited file has one, such as an unknown
+  reason, a date that does not exist, a note over 500 characters, or a copy that
+  is both in Trash and gone.
 
 And two about tags:
 

@@ -7,14 +7,19 @@
   shares a 60-per-minute-per-IP rate limit, so a field-at-a-time panel would
   spend the user's budget on typing.
 
-  G54: Save, Cancel and Remove each carry their OWN hx-target and hx-swap.
+  "This copy has left…" is for a copy that was real and is gone, and Remove for
+  a record made by mistake. It opens fragments/item_copy_departure.html in place
+  of this panel, so it is a GET and saves nothing typed here.
+
+  G54: Save, Cancel, Remove and "This copy has left…" each carry their OWN hx-target and hx-swap.
   This panel is swapped-in content, so nothing outside the fragment is an
-  ancestor of it and no target is inherited. All three land back on
-  #item-copies, because all three routes answer with the collapsed block.
+  ancestor of it and no target is inherited. All of them land on #item-copies:
+  the departure form replaces it, and the other three routes answer with the
+  collapsed block.
 
   Save and Remove wait behind a Link or Unlink in flight (hx-sync), as Add copy
-  does in fragments/item_copies.html. Cancel and Assign code inherit the form's
-  hx-sync, so neither can replace this panel while a Save is still queued.
+  does in fragments/item_copies.html. The other controls inherit the form's
+  hx-sync, so none can replace this panel while a Save is still queued.
 
   HTMX only, no Alpine — no x-data here, so G4 and G5 do not apply, and the
   global HTMX hook in base.html supplies the CSRF token.
@@ -111,11 +116,15 @@
                     hx-get="{{ base_path }}/api/items/{{ item_id }}/copies"
                     hx-target="#item-copies" hx-swap="outerHTML"
                     class="px-3 py-1 bg-shelf-card border border-shelf-border text-shelf-text rounded-lg text-xs hover:bg-shelf-hover transition-colors">{{ _('Cancel') }}</button>
+            <button type="button" data-testid="copy-left-{{ copy.id }}"
+                    hx-get="{{ base_path }}/api/items/{{ item_id }}/copies/{{ copy.id }}/departure"
+                    hx-target="#item-copies" hx-swap="outerHTML"
+                    class="px-3 py-1 bg-shelf-card border border-shelf-border text-shelf-text rounded-lg text-xs hover:bg-shelf-hover transition-colors ml-auto">{{ _('This copy has left…') }}</button>
             <button type="button" data-testid="remove-copy"
                     hx-delete="{{ base_path }}/api/items/{{ item_id }}/copies/{{ copy.id }}"
                     hx-sync="#related-media-actions:queue all" hx-target="#item-copies" hx-swap="outerHTML"
                     hx-confirm="Move copy #{{ copy.copy_number }} to Trash? Restore it from Trash to get it back."
-                    class="px-3 py-1 bg-shelf-error/20 text-shelf-error rounded-lg text-xs hover:bg-shelf-error/30 transition-colors ml-auto">{{ _('Remove copy') }}</button>
+                    class="px-3 py-1 bg-shelf-error/20 text-shelf-error rounded-lg text-xs hover:bg-shelf-error/30 transition-colors">{{ _('Remove copy') }}</button>
         </div>
     </form>
 </div>

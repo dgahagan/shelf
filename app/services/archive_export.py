@@ -45,14 +45,16 @@ def _copies_by_item(db) -> dict[int, list[dict]]:
     item's trashed copies are exported too (allowlisted in
     scripts/check_items_live.py — the portable archive carries Trash). A
     trashed copy is already demoted (`is_primary = 0`, stamped in the same
-    statement that trashes it), so it is exported exactly as stored.
+    statement that trashes it), so it is exported exactly as stored. A copy
+    that has left is exported the same way, with its date, reason and note.
 
     Each copy dict carries `deleted_at` **beside** the fields built from
-    `_COPY_FIELDS`, not inside that tuple: `_COPY_FIELDS` feeds
-    `item_copies.insert_copy`/`update_copy`, and both funnels refuse a
-    `deleted_at` key by name whatever its value, so adding it to the tuple
-    would fail every archive import (same reason `wishlisted` sits outside
-    `_ITEM_COLUMNS` in `_build_items`, below).
+    `_COPY_FIELDS`, not inside that tuple, because the reader does not copy
+    the value as given: `archive_reader._valid_deleted_at` turns a date it
+    cannot trust into "now". The tuple does not feed the copy funnels, which
+    refuse `deleted_at` and the three `left_*` names alike:
+    `archive_apply._import_copies` names the columns it writes, and replays
+    Trash and departures through `trash_copy` and `depart_copy`.
     """
     rows = db.execute(
         "SELECT c.item_id AS item_id, "
@@ -67,6 +69,9 @@ def _copies_by_item(db) -> dict[int, list[dict]]:
         "c.provenance AS provenance, "
         "c.notes AS notes, "
         "c.copy_barcode AS copy_barcode, "
+        "c.left_on AS left_on, "
+        "c.left_reason AS left_reason, "
+        "c.left_note AS left_note, "
         "c.deleted_at AS deleted_at "
         "FROM item_copies c JOIN items i ON i.id = c.item_id "
         "AND i.household_id = (SELECT household_id FROM temp._scope) "
