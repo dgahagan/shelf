@@ -151,6 +151,55 @@ function t(message) {
     return _i18nCatalog[message] || message;
 }
 
+// --- Number pad on the barcode fields ---
+// A typed ISBN or copy barcode is digits (plus an ISBN-10's X, which a number
+// pad lacks, and a SHF- copy code), so the fields open the number pad and a
+// button beside them switches to the full keyboard. The choice is per device:
+// 'text' in localStorage means full keyboard, absent means number pad.
+(function() {
+    var KEY = 'shelf_keypad';
+
+    function savedFull() {
+        try { return localStorage.getItem(KEY) === 'text'; } catch (e) { return false; }
+    }
+
+    function save(full) {
+        try {
+            if (full) localStorage.setItem(KEY, 'text');
+            else localStorage.removeItem(KEY);
+        } catch (e) { /* storage blocked: the choice lasts for this page only */ }
+    }
+
+    function apply(full) {
+        var fields = document.querySelectorAll('[data-keypad-field]');
+        for (var i = 0; i < fields.length; i++) {
+            fields[i].setAttribute('inputmode', full ? 'text' : 'numeric');
+        }
+        var toggles = document.querySelectorAll('[data-keypad-toggle]');
+        for (var j = 0; j < toggles.length; j++) {
+            toggles[j].setAttribute('aria-pressed', full ? 'true' : 'false');
+            toggles[j].textContent = full ? t('Number pad') : t('Full keyboard');
+        }
+    }
+
+    function init() { apply(savedFull()); }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
+
+    document.addEventListener('click', function(e) {
+        var btn = e.target.closest ? e.target.closest('[data-keypad-toggle]') : null;
+        if (!btn) return;
+        var field = document.getElementById(btn.getAttribute('aria-controls'));
+        // Read the mode from the field, not storage, so the button still works
+        // when storage is blocked.
+        var full = field ? field.getAttribute('inputmode') !== 'text' : !savedFull();
+        save(full);
+        apply(full);
+        // A phone opens the keyboard that matches the new inputmode on refocus.
+        if (field) { field.blur(); field.focus(); }
+    });
+})();
+
 // --- Toast notifications ---
 // The top layer is ordered by entry, so hide-then-show lifts the container
 // above a dialog opened since the last toast. Every toast does it, with no

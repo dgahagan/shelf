@@ -15,26 +15,34 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit"
 
-#: static/js/app.js:118 static/js/app.js:176 static/js/app.js:211
+#: static/js/app.js:118 static/js/app.js:225 static/js/app.js:260
 #: static/js/browse.js:37
 msgid "Done"
 msgstr "Erledigt"
 
-#: static/js/app.js:236 static/js/browse.js:814
+#: static/js/app.js:181
+msgid "Number pad"
+msgstr "Zahlenblock"
+
+#: static/js/app.js:181
+msgid "Full keyboard"
+msgstr "Vollständige Tastatur"
+
+#: static/js/app.js:285 static/js/browse.js:814
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr "Zu viele Anfragen – in {n} s erneut versuchen"
 
-#: static/js/app.js:239
+#: static/js/app.js:288
 #, python-brace-format
 msgid "That is larger than the {size} MB limit"
 msgstr "Das überschreitet das Limit von {size} MB"
 
-#: static/js/app.js:277
+#: static/js/app.js:326
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr "Keine Antwort von Shelf. Falls du etwas geändert hast, lade die Seite neu, um zu prüfen, ob es gespeichert wurde."
 
-#: static/js/app.js:316 static/js/app.js:324 static/js/app.js:628
+#: static/js/app.js:365 static/js/app.js:373 static/js/app.js:681
 #: static/js/scan.js:551 static/js/shelf-fill.js:390
 msgid "Scan failed"
 msgstr "Scannen fehlgeschlagen"

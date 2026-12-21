@@ -106,11 +106,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.144.0](https://github.com/dgahagan/shelf/releases/tag/v0.144.0) | **Surprise me on Browse.** One button opens an item picked at random from everything your current search and filters match, not only what is loaded on screen. Back returns to the same list. |
 | [0.143.0](https://github.com/dgahagan/shelf/releases/tag/v0.143.0) | **Help me choose.** Answer three questions about what you own and want to do, and Shelf suggests which features to turn on, why, and what each needs. You can change any of them before you save, and it ends with one first thing to do. Also more of Shelf in Dutch. |
 | [0.142.0](https://github.com/dgahagan/shelf/releases/tag/v0.142.0) | **Record which discs and tapes you have digitized.** Mark an owned DVD, CD, record or cassette as digitized, checked or skipped, with a note, one at a time or many at once. Browse then lists what is left, by location. Shelf does not connect to your media server. |
 | [0.141.0](https://github.com/dgahagan/shelf/releases/tag/v0.141.0) | **Record which disc a film is on.** A DVD / Blu-ray item can say DVD, Blu-ray, 4K UHD, or a set of them for a combo pack. A scan fills it in when the barcode's title names it, bulk edit can set it, and Browse can filter by it. |
 | [0.140.0](https://github.com/dgahagan/shelf/releases/tag/v0.140.0) | **Import the books you finished in Audiobookshelf.** Save your own Audiobookshelf key on the Account page, look through what Shelf found, and choose which finished books go into your reading history. Nothing runs by itself, and Shelf changes nothing in Audiobookshelf. |
-| [0.139.1](https://github.com/dgahagan/shelf/releases/tag/v0.139.1) | **Six fixes for filing, sign-in, Browse and Scan.** One Shelf Fill decision files one item. A first copy with no location no longer leaves the item at its old shelf. An expired session sends you to the sign-in page, and a barcode no database knows keeps the type you picked. |
 ---
 
 ## Suggesting something

@@ -25,6 +25,12 @@ previous one is still being looked up is ignored.
 **Scan** button beside the field. On a phone, the button is the way to send a
 typed code. On a narrow screen it wraps below the field.
 
+On a phone, the barcode field on Scan and [Shelf Fill](shelf-fill.md) opens the
+number pad. The **Full keyboard** button beside it switches to letters, for an
+ISBN-10 ending in X or a copy label, and **Number pad** switches back. The
+choice is remembered on that device for both pages. A hardware barcode scanner
+is unaffected.
+
 ## Sounds
 
 A scan plays a short sound when Shelf has answered, so you can scan along a

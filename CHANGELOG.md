@@ -6,6 +6,32 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.145.0] - 2026-12-21
+
+Typing a barcode on a phone opened the full keyboard, so every digit of an
+ISBN took a hunt along the top row. Now the barcode field on Scan and Shelf
+Fill opens the number pad, with a button to switch to letters when a code needs
+them. The idea comes from
+[@fathermahoney](https://github.com/fathermahoney)'s fork.
+
+### Added
+
+- **The number pad for typed barcodes.** On a phone, the barcode field on Scan
+  and Shelf Fill opens the number pad. **Full keyboard**, beside the field,
+  switches to letters for an ISBN-10 ending in X or a copy label, and
+  **Number pad** switches back. Shelf remembers the choice on that device for
+  both pages. See
+  [Input methods](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/scanning.md#input-methods).
+  Idea from [@fathermahoney](https://github.com/fathermahoney)
+  (Tanglesprings/library-of-tanglesprings).
+
+### Notes
+
+- **A barcode scanner works as before.** The setting only chooses the
+  on-screen keyboard.
+- **The button appears only on narrow screens.** A computer, or a phone held
+  sideways, has no button to show.
+
 ## [0.144.0] - 2026-12-20
 
 Browse shows a long list 60 items at a time, so a book on page six was only
@@ -9412,6 +9438,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.145.0]: https://github.com/dgahagan/shelf/releases/tag/v0.145.0
 [0.144.0]: https://github.com/dgahagan/shelf/releases/tag/v0.144.0
 [0.143.0]: https://github.com/dgahagan/shelf/releases/tag/v0.143.0
 [0.142.0]: https://github.com/dgahagan/shelf/releases/tag/v0.142.0
