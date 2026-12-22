@@ -6,8 +6,9 @@ added `language` and `series_position`, 19 before `disc_format`, 20 before the
 two digitization columns).
 This file covers the read side: the "One rule for both importers" table from
 the design plan, applied by `normalize_generic`'s new `deleted` key
-(`app/services/reading_imports.py`) and `import_csv`'s `incoming_deleted`
-branch (`app/routers/items_csv.py`).
+(`app/services/reading_imports.py`) and `import_row`'s `incoming_deleted`
+branch (`app/services/csv_import.py`). Rows marked deleted are processed after
+all the others (`rows_deleted_last`).
 
 | incoming row | local twin | result                                    |
 |---|---|---|
@@ -15,16 +16,18 @@ branch (`app/routers/items_csv.py`).
 | deleted      | none       | created as deleted (`trashed`, not import)|
 | live         | trashed    | restored (unchanged behavior)             |
 | deleted      | trashed    | left alone (`skipped`)                    |
-| either       | live       | local state wins — never trashed          |
+| live         | live       | skipped, or updated in Update mode        |
+| deleted      | live       | left alone (`skipped`), never trashed     |
 """
 
+import csv
 import io
 
 import pytest
 
 from app.services import isbn as isbn_svc
 from app.services import item_write
-from tests.conftest import _insert_item
+from tests.conftest import _insert_item, _insert_location
 from tests.test_reading_imports import GOODREADS_HEADER, _gr_row
 
 ISBN_A, _ = isbn_svc.canonical_isbn_pair("9780441013593")
@@ -86,11 +89,8 @@ class TestRuleTable:
         assert result["trashed"] == 0
         row = db.execute("SELECT deleted_at FROM items WHERE id = ?", (item_id,)).fetchone()
         assert row["deleted_at"] is None
-        # The safety property: never trashed, regardless of mode.
-        if mode == "skip":
-            assert result["skipped"] == 1
-        else:
-            assert result["imported"] == 1
+        # A deleted row does not edit a live item either.
+        assert (result["skipped"], result["imported"]) == (1, 0)
 
     def test_live_incoming_with_trashed_hit_still_restores(self, admin_client, db, mode):
         item_id = _insert_item(db, title="Come Back", isbn=ISBN_A, media_type="book")
@@ -253,3 +253,89 @@ class TestGoodreadsUnaffected:
         assert result["imported"] == 1
         row = db.execute("SELECT deleted_at FROM items WHERE isbn = ?", (ISBN_A,)).fetchone()
         assert row["deleted_at"] is None
+
+
+class TestLiveRowsFirst:
+    """Rows marked deleted are read after all the others."""
+
+    def test_a_deleted_row_does_not_move_a_live_item(self, admin_client, db):
+        _insert_location(db, "Shelf A")
+        shelf_b = _insert_location(db, "Shelf B")
+        live = _insert_item(db, title="Dune", media_type="dvd", location_id=shelf_b)
+        db.execute("COMMIT")
+
+        result = _import(admin_client, (
+            "title,media_type,location,deleted\n"
+            "Dune,dvd,Shelf A,1\n"
+            "Dune,dvd,Shelf B,0\n"
+        ), mode="update")
+
+        assert (result["imported"], result["skipped"], result["errors"]) == (1, 1, [])
+        row = db.execute("SELECT location_id FROM items WHERE id = ?", (live,)).fetchone()
+        assert row["location_id"] == shelf_b
+
+    def test_a_deleted_row_writes_nothing_on_a_live_hit(self, admin_client, db):
+        item_id = _insert_item(db, title="Still Here", isbn=ISBN_A, publisher="Kept Pub")
+        db.execute("COMMIT")
+
+        result = _import(admin_client, (
+            "title,isbn,publisher,tags,location,deleted\n"
+            f"Still Here,{ISBN_A},Old Pub,Old Tag,Old Shelf,1\n"
+        ), mode="update")
+
+        assert (result["skipped"], result["locations_created"]) == (1, [])
+        row = db.execute("SELECT publisher FROM items WHERE id = ?", (item_id,)).fetchone()
+        assert row["publisher"] == "Kept Pub"
+        assert db.execute("SELECT COUNT(*) FROM item_tags").fetchone()[0] == 0
+
+    @pytest.mark.parametrize("header,value", [
+        (" Deleted ", " YES "),
+        # A cell the export's formula escape would have prefixed.
+        ("DELETED", "'\t1"),
+    ])
+    def test_an_oddly_written_flag_is_held_back_too(self, admin_client, db, header, value):
+        result = _import(admin_client, (
+            f"title,publisher,{header}\n"
+            f"Dune,Old Pub,{value}\n"
+            "Dune,Live Pub,0\n"
+        ))
+
+        assert (result["imported"], result["skipped"], result["trashed"]) == (1, 1, 0)
+        rows = db.execute("SELECT publisher, deleted_at FROM items").fetchall()
+        assert [(r["publisher"], r["deleted_at"]) for r in rows] == [("Live Pub", None)]
+
+    def test_an_error_keeps_its_own_row_number(self, admin_client):
+        result = _import(admin_client, (
+            "title,deleted\n"
+            "Thrown Away,1\n"
+            ",0\n"
+            ",1\n"
+        ))
+
+        # The live row is read first; each still says where it is in the file.
+        assert result["errors"] == ["Row 3: missing title", "Row 4: missing title"]
+        assert result["trashed"] == 1
+
+    def test_a_goodreads_file_keeps_its_order(self, admin_client, db):
+        rows = [
+            _gr_row(title=title, isbn13=isbn, owned_copies="1") + f",{flag}"
+            for title, isbn, flag in (("First", ISBN_A, "1"), ("Second", ISBN_B, "0"))
+        ]
+        result = _import(admin_client, "\n".join([GOODREADS_HEADER + ",deleted", *rows]))
+
+        assert (result["imported"], result["errors"]) == (2, [])
+        titles = db.execute("SELECT title FROM items ORDER BY id").fetchall()
+        assert [r["title"] for r in titles] == ["First", "Second"]
+
+    def test_a_file_that_breaks_after_a_held_back_row_imports_nothing(
+        self, admin_client, db
+    ):
+        result = _import(admin_client, (
+            "title,deleted\n"
+            "Read Before,0\n"
+            "Held Back,1\n"
+            '"never closed,0\n' + "x" * (csv.field_size_limit() + 1)
+        ))
+
+        assert "could not be read as CSV" in result["error"]
+        assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 0

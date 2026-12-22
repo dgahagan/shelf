@@ -259,6 +259,52 @@ def test_disc_format_shows_its_label_for_a_film_only(admin_client, db):
     assert 'data-field="disc_format">4K UHD + Blu-ray' in html
 
 
+def _cards(html):
+    return html.split("data-dup-member=")[1:]
+
+
+def test_a_barcode_is_shown_once_with_its_mark(admin_client, db):
+    _book(db, "Twin", upc="9780441013593")
+    _book(db, "Twin", isbn="9780441013593")
+    db.commit()
+    first, second = _cards(admin_client.get("/duplicates").text)
+    assert first.count('data-field="upc"') == 1 and first.count("9780441013593") == 1
+    assert 'data-field="upc">9780441013593 <span data-fill-marker' in first
+    assert second.count('data-field="isbn"') == 1 and 'data-field="upc"' not in second
+
+
+def test_the_plan_attribute_holds_ids_and_field_names_only(admin_client, db):
+    import json
+    a = _book(db, "Twin", notes="Mine")
+    b = _book(db, "Twin", notes="It's <b>theirs</b>", publisher="Ace")
+    db.commit()
+    first, _ = _cards(admin_client.get("/duplicates").text)
+    assert first.startswith(f'"{a}"')
+    plan = first.split("data-merge-plan='")[1].split("'")[0]
+    assert json.loads(plan) == {str(b): {"copy": ["publisher"], "add": ["notes"]}}
+
+
+def test_notes_language_and_value_read_as_text(admin_client, db):
+    _book(db, "Twin", notes="n" * 200, language="de", manual_value=0)
+    _book(db, "Twin")
+    db.commit()
+    first, second = _cards(admin_client.get("/duplicates").text)
+    assert 'data-field="notes">' + "n" * 159 + "…" in first and "n" * 161 not in first
+    assert 'data-field="language">German' in first
+    assert 'data-field="manual_value">$0.00' in first
+    assert "— will be added to the notes" in first
+    assert "— will be added to the notes" not in second
+
+
+@pytest.mark.parametrize("over", [0, 1])
+def test_a_group_with_no_plan_says_so(admin_client, db, over):
+    for _ in range(duplicates.MAX_PLANNED + over):
+        _book(db, "Twin")
+    db.commit()
+    html = admin_client.get("/duplicates").text
+    assert html.count("data-dup-unplanned") == over
+
+
 def test_digitization_shows_as_one_value_and_both_endings_are_visible(admin_client, db):
     from tests.test_features_gate import off
     lead = "x" * 300

@@ -17,7 +17,12 @@ The existing item-level location remains the compatibility field while the UI
 is migrated incrementally. When an item write supplies a non-null
 `location_id`, Shelf creates or updates one `is_primary = 1` copy. Clearing the
 item location clears that primary copy's location but does not delete the
-copy. Secondary copies are never moved by the legacy item field.
+copy. Secondary copies are never moved by the legacy item field. Saving the edit
+form with a location that was blank and still is writes nothing, so it cannot
+clear a primary copy's own location.
+
+A duplicate merge follows the same mirror rule: once the copies have moved, the
+kept item's location is set to its primary copy's.
 
 The upgrade backfill is deliberately conservative: only an item that is both
 owned and already has an explicit legacy location receives a primary copy.
@@ -25,8 +30,9 @@ owned and already has an explicit legacy location receives a primary copy.
 
 The partial unique index on `item_copies(item_id)` permits at most one primary
 copy, `(item_id, copy_number)` is unique, and `copy_barcode` is unique across
-the whole server, across every library. Deleting an item permanently (a purge from Trash, or a merge's
-husk) cascades to its copies, those that have left included; moving it to Trash
+the whole server, across every library. Deleting an item permanently (a purge from Trash) cascades
+to its copies, those that have left included; a merge moves the merged-away
+item's copies to the kept item before it deletes the row. Moving an item to Trash
 hides them through the view and writes nothing to them. Deleting a location
 sets copy locations to `NULL`.
 

@@ -840,7 +840,7 @@ msgstr ""
 #: app/main.py:1399 app/routers/cover_review.py:277
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/digitization.py:62
-#: app/routers/items.py:915 app/routers/items.py:1280 app/routers/items.py:1402
+#: app/routers/items.py:915 app/routers/items.py:1265 app/routers/items.py:1392
 #: app/routers/items_covers.py:292 app/routers/items_covers.py:340
 #: app/routers/items_covers.py:374 app/routers/items_covers.py:406
 #: app/routers/items_covers.py:455 app/routers/items_rating.py:57
@@ -1256,7 +1256,7 @@ msgstr ""
 #: app/routers/borrow_requests.py:83 app/routers/checkouts.py:202
 #: app/routers/copy_departures.py:42 app/routers/cover_review_actions.py:54
 #: app/routers/hardcover.py:276 app/routers/item_copies.py:181
-#: app/routers/item_copies.py:238 app/routers/items.py:1458
+#: app/routers/item_copies.py:238 app/routers/items.py:1448
 #: app/routers/items_catalog.py:634 app/routers/items_scan_modes.py:105
 #: app/routers/related_media.py:43 app/routers/related_media.py:79
 #: app/routers/related_media.py:102 app/routers/related_media.py:119
@@ -1601,29 +1601,29 @@ msgstr ""
 msgid "Cannot merge an item into itself"
 msgstr ""
 
-#: app/routers/items.py:1119
+#: app/routers/items.py:1121
 msgid "Primary item not found"
 msgstr ""
 
-#: app/routers/items.py:1135
+#: app/routers/items.py:1137
 #, python-format
 msgid "Cannot merge items that are both on loan: %(titles)s. Check one in first."
 msgstr ""
 
-#: app/routers/items.py:1167
+#: app/routers/items.py:1158
 #, python-format
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr ""
 
-#: app/routers/items.py:1472
+#: app/routers/items.py:1462
 msgid "No synopsis found"
 msgstr "Geen synopsis gevonden"
 
-#: app/routers/items.py:1528
+#: app/routers/items.py:1518
 msgid "Synopsis backfill failed — check server logs"
 msgstr ""
 
-#: app/routers/items.py:1591
+#: app/routers/items.py:1581
 msgid "Both Client ID and Client Secret are required"
 msgstr ""
 
@@ -5536,69 +5536,83 @@ msgstr ""
 msgid "added %(date)s"
 msgstr ""
 
-#: app/templates/duplicates.html:44 app/templates/item_detail.html:108
+#: app/templates/duplicates.html:45
+msgid "Cover — will be copied"
+msgstr ""
+
+#: app/templates/duplicates.html:46 app/templates/item_detail.html:108
 msgid "ISBN:"
 msgstr ""
 
-#: app/templates/duplicates.html:44 app/templates/duplicates.html:53
+#: app/templates/duplicates.html:46 app/templates/duplicates.html:48
+#: app/templates/duplicates.html:55
 msgid "— will be copied"
 msgstr ""
 
-#: app/templates/duplicates.html:45
+#: app/templates/duplicates.html:47
 msgid "ISBN-10:"
 msgstr ""
 
-#: app/templates/duplicates.html:46
+#: app/templates/duplicates.html:48
 msgid "UPC:"
 msgstr ""
 
-#: app/templates/duplicates.html:47
+#: app/templates/duplicates.html:49
 msgid "Copies:"
 msgstr ""
 
-#: app/templates/duplicates.html:48
+#: app/templates/duplicates.html:50
 msgid "Tags:"
 msgstr ""
 
-#: app/templates/duplicates.html:49
+#: app/templates/duplicates.html:51
 msgid "On loan"
 msgstr ""
 
-#: app/templates/duplicates.html:61
+#: app/templates/duplicates.html:55
+msgid "— will be added to the notes"
+msgstr ""
+
+#: app/templates/duplicates.html:63
 msgid "Merge"
 msgstr ""
 
-#: app/templates/duplicates.html:64
+#: app/templates/duplicates.html:66
 msgid "Not duplicates"
 msgstr ""
 
-#: app/templates/duplicates.html:66
+#: app/templates/duplicates.html:68
 #, python-format
 msgid "Groups larger than %(n)s records can be merged but not dismissed."
 msgstr ""
 
-#: app/templates/duplicates.html:68
+#: app/templates/duplicates.html:70
 msgid "Link instead"
 msgstr ""
 
-#: app/templates/duplicates.html:68
+#: app/templates/duplicates.html:70
 msgid "— add the others under Related Media"
 msgstr ""
 
-#: app/templates/duplicates.html:74
+#: app/templates/duplicates.html:73
+#, python-format
+msgid "Groups larger than %(n)s records do not show which values will be copied."
+msgstr ""
+
+#: app/templates/duplicates.html:79
 #, python-format
 msgid "%(n)s more groups not shown — merge or dismiss these first."
 msgstr ""
 
-#: app/templates/duplicates.html:80
+#: app/templates/duplicates.html:85
 msgid "Dismissed"
 msgstr ""
 
-#: app/templates/duplicates.html:86
+#: app/templates/duplicates.html:91
 msgid "and"
 msgstr ""
 
-#: app/templates/duplicates.html:89
+#: app/templates/duplicates.html:94
 #: app/templates/fragments/scan_result.html:278
 #: app/templates/fragments/settings/data.html:355
 #: app/templates/fragments/trash_list.html:115
@@ -5606,7 +5620,7 @@ msgstr ""
 msgid "Restore"
 msgstr ""
 
-#: app/templates/duplicates.html:95
+#: app/templates/duplicates.html:100
 msgid "No pairs dismissed."
 msgstr ""
 

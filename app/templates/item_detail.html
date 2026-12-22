@@ -199,7 +199,7 @@
 
                 {% if item.notes %}
                 <div class="text-sm bg-shelf-bg rounded-lg p-3 mb-6">
-                    <span class="text-shelf-muted">{{ _('Notes:') }}</span> {{ item.notes }}
+                    <span class="text-shelf-muted">{{ _('Notes:') }}</span> <span class="whitespace-pre-line wrap-anywhere" data-testid="item-notes">{{ item.notes }}</span>
                 </div>
                 {% endif %}
 

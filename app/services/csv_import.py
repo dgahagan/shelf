@@ -11,7 +11,7 @@ patch; the code here calls the write funnels through their modules for the
 same reason (G37).
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
 from collections.abc import Set as AbstractSet
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -31,6 +31,27 @@ _CSV_MAX_TEXT = 1000
 LT_ACQUISITION_COLUMNS = (
     "acquired", "date_acquired", "from_where", "purchase_price", "condition",
 )
+
+
+def rows_deleted_last(rows: Iterable[dict], *,
+                      generic: bool) -> Iterator[tuple[int, dict]]:
+    """Yield `(row_number, row)`, the rows marked deleted after all the others.
+
+    A deleted row is an item as it was when it was thrown away. Read first, it
+    could claim the title or the in-file key its live twin needs. Numbers stay
+    the file's own, from 2. Only the generic format has a `deleted` column;
+    every other format keeps its order. Deleted rows are the only ones held in
+    memory, and a `csv.Error` from `rows` passes through to the caller.
+    """
+    held = []
+    for number, row in enumerate(rows, start=2):
+        # Unescaped and parsed as `import_row` will, so the two cannot disagree.
+        if generic and reading_imports._parse_flag(
+                csv_cells.unescape(row.get("deleted"))):
+            held.append((number, row))
+        else:
+            yield number, row
+    yield from held
 
 
 def resolve_state(norm: dict, to_read_wishlist: bool,
@@ -513,17 +534,23 @@ def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
         out.result = "skipped"
         return out
 
+    # Whether the file itself marks this row deleted (the CSV's
+    # own `deleted` column, generic-only — None on a
+    # reading-tracker row, which has no Trash concept).
+    incoming_deleted = bool(norm.get("deleted"))
+    if existing and incoming_deleted:
+        # In either mode, before any write. A live hit's details are newer
+        # than the thrown-away row's; a trashed hit already agrees with the
+        # file, and restoring it would undo the state the column carries.
+        out.result = "skipped"
+        return out
+
     if title_hit:
         # The one field skip mode writes, so the next import matches
         # on the ASIN instead of the title. The row's savepoint takes
         # the stamp back if anything later in the row raises.
         item_write.update_item_fields(db, existing["id"], {"asin": asin})
         out.matched_id = existing["id"]
-
-    # Whether the file itself marks this row deleted (the CSV's
-    # own `deleted` column, generic-only — None on a
-    # reading-tracker row, which has no Trash concept).
-    incoming_deleted = bool(norm.get("deleted"))
 
     if existing:
         # Update mode never touches copies: an existing item may
@@ -536,22 +563,10 @@ def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
         # savepoint (G85), so it is never counted as an error and a
         # restore at once.
         if existing["deleted_at"] is not None:
-            if incoming_deleted:
-                # The file and the database already agree this
-                # row is gone — leave it alone. Restoring it
-                # would fight the very state the column exists
-                # to carry, so this is neither a restore nor an
-                # update; it is counted with the rows that
-                # caused no write at all.
-                out.result = "skipped"
-                return out
             item_write.restore_item(db, existing["id"])
             out.result = "restored"
-        # A live hit is never trashed by an import, regardless of
-        # what the incoming row's `deleted` column says (the
-        # safety property) — `incoming_deleted` plays no further
-        # part below; the skip/update path runs exactly as it
-        # does for a row that has no opinion on Trash at all.
+        # Only a live row gets here, so an import never trashes a
+        # live hit (the safety property).
         if mode == "skip":
             # Restored or not, a skip-mode hit leaves the row's
             # own fields untouched — restore_item only clears

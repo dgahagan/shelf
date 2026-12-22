@@ -1130,6 +1130,26 @@ def update_item_fields(db, item_id: int, fields: Mapping[str, Any]) -> None:
     _apply_membership(db, existing, wishlisted, fields)
 
 
+def set_location_without_copy(db, item_id: int, location_id: int) -> bool:
+    """Set `items.location_id` on an item with no live copy, creating none.
+
+    For a duplicate merge only (`item_merge.merge_into`): two unowned records
+    with one shelf between them, where the shelf is a note on a wished-for
+    item and not evidence of an object. `update_item_fields` would create a
+    primary copy for it. Every other location write belongs there, so that the
+    item and its primary copy cannot disagree; the guard in the `WHERE` keeps
+    that true here, by matching nothing on an item that has a copy.
+
+    Returns whether the row was written.
+    """
+    _, affected = _execute_update(
+        db, {"location_id": location_id},
+        "id = ? AND NOT EXISTS (SELECT 1 FROM copies_live c WHERE c.item_id = items.id)",
+        [item_id], "set_location_without_copy",
+    )
+    return affected > 0
+
+
 def fill_personal_if_unset(db, item_id: int, name: str, value: Any) -> bool:
     """Set the scope user's personal `name` on `item_id` only if it is NULL.
 

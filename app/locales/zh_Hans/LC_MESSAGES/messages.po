@@ -842,7 +842,7 @@ msgstr ""
 #: app/main.py:1399 app/routers/cover_review.py:277
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/digitization.py:62
-#: app/routers/items.py:915 app/routers/items.py:1280 app/routers/items.py:1402
+#: app/routers/items.py:915 app/routers/items.py:1265 app/routers/items.py:1392
 #: app/routers/items_covers.py:292 app/routers/items_covers.py:340
 #: app/routers/items_covers.py:374 app/routers/items_covers.py:406
 #: app/routers/items_covers.py:455 app/routers/items_rating.py:57
@@ -1258,7 +1258,7 @@ msgstr "用户已删除"
 #: app/routers/borrow_requests.py:83 app/routers/checkouts.py:202
 #: app/routers/copy_departures.py:42 app/routers/cover_review_actions.py:54
 #: app/routers/hardcover.py:276 app/routers/item_copies.py:181
-#: app/routers/item_copies.py:238 app/routers/items.py:1458
+#: app/routers/item_copies.py:238 app/routers/items.py:1448
 #: app/routers/items_catalog.py:634 app/routers/items_scan_modes.py:105
 #: app/routers/related_media.py:43 app/routers/related_media.py:79
 #: app/routers/related_media.py:102 app/routers/related_media.py:119
@@ -1599,29 +1599,29 @@ msgstr "请指定 keep_id 和 merge_ids"
 msgid "Cannot merge an item into itself"
 msgstr "不能将条目合并到其自身"
 
-#: app/routers/items.py:1119
+#: app/routers/items.py:1121
 msgid "Primary item not found"
 msgstr "未找到主条目"
 
-#: app/routers/items.py:1135
+#: app/routers/items.py:1137
 #, python-format
 msgid "Cannot merge items that are both on loan: %(titles)s. Check one in first."
 msgstr "无法合并都在借出中的条目：%(titles)s。请先归还其中一个。"
 
-#: app/routers/items.py:1167
+#: app/routers/items.py:1158
 #, python-format
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "无法合并“%(title)s”（#%(id)s）：%(reason)s"
 
-#: app/routers/items.py:1472
+#: app/routers/items.py:1462
 msgid "No synopsis found"
 msgstr "未找到简介"
 
-#: app/routers/items.py:1528
+#: app/routers/items.py:1518
 msgid "Synopsis backfill failed — check server logs"
 msgstr "简介补全失败——请查看服务器日志"
 
-#: app/routers/items.py:1591
+#: app/routers/items.py:1581
 msgid "Both Client ID and Client Secret are required"
 msgstr "Client ID 和 Client Secret 均为必填项"
 
@@ -5529,69 +5529,83 @@ msgstr "保留此记录"
 msgid "added %(date)s"
 msgstr "添加于 %(date)s"
 
-#: app/templates/duplicates.html:44 app/templates/item_detail.html:108
+#: app/templates/duplicates.html:45
+msgid "Cover — will be copied"
+msgstr ""
+
+#: app/templates/duplicates.html:46 app/templates/item_detail.html:108
 msgid "ISBN:"
 msgstr "ISBN："
 
-#: app/templates/duplicates.html:44 app/templates/duplicates.html:53
+#: app/templates/duplicates.html:46 app/templates/duplicates.html:48
+#: app/templates/duplicates.html:55
 msgid "— will be copied"
 msgstr "——将被复制"
 
-#: app/templates/duplicates.html:45
+#: app/templates/duplicates.html:47
 msgid "ISBN-10:"
 msgstr "ISBN-10："
 
-#: app/templates/duplicates.html:46
+#: app/templates/duplicates.html:48
 msgid "UPC:"
 msgstr "UPC："
 
-#: app/templates/duplicates.html:47
+#: app/templates/duplicates.html:49
 msgid "Copies:"
 msgstr "册数："
 
-#: app/templates/duplicates.html:48
+#: app/templates/duplicates.html:50
 msgid "Tags:"
 msgstr "标签："
 
-#: app/templates/duplicates.html:49
+#: app/templates/duplicates.html:51
 msgid "On loan"
 msgstr "借出中"
 
-#: app/templates/duplicates.html:61
+#: app/templates/duplicates.html:55
+msgid "— will be added to the notes"
+msgstr ""
+
+#: app/templates/duplicates.html:63
 msgid "Merge"
 msgstr "合并"
 
-#: app/templates/duplicates.html:64
+#: app/templates/duplicates.html:66
 msgid "Not duplicates"
 msgstr "不是重复项"
 
-#: app/templates/duplicates.html:66
+#: app/templates/duplicates.html:68
 #, python-format
 msgid "Groups larger than %(n)s records can be merged but not dismissed."
 msgstr "超过 %(n)s 条记录的分组只能合并，不能忽略。"
 
-#: app/templates/duplicates.html:68
+#: app/templates/duplicates.html:70
 msgid "Link instead"
 msgstr "改为关联"
 
-#: app/templates/duplicates.html:68
+#: app/templates/duplicates.html:70
 msgid "— add the others under Related Media"
 msgstr "——其余的请在「关联媒体」中添加"
 
-#: app/templates/duplicates.html:74
+#: app/templates/duplicates.html:73
+#, python-format
+msgid "Groups larger than %(n)s records do not show which values will be copied."
+msgstr ""
+
+#: app/templates/duplicates.html:79
 #, python-format
 msgid "%(n)s more groups not shown — merge or dismiss these first."
 msgstr "还有 %(n)s 组未显示——请先合并或忽略这些。"
 
-#: app/templates/duplicates.html:80
+#: app/templates/duplicates.html:85
 msgid "Dismissed"
 msgstr "已忽略"
 
-#: app/templates/duplicates.html:86
+#: app/templates/duplicates.html:91
 msgid "and"
 msgstr "和"
 
-#: app/templates/duplicates.html:89
+#: app/templates/duplicates.html:94
 #: app/templates/fragments/scan_result.html:278
 #: app/templates/fragments/settings/data.html:355
 #: app/templates/fragments/trash_list.html:115
@@ -5599,7 +5613,7 @@ msgstr "和"
 msgid "Restore"
 msgstr "恢复"
 
-#: app/templates/duplicates.html:95
+#: app/templates/duplicates.html:100
 msgid "No pairs dismissed."
 msgstr "没有已忽略的配对。"
 

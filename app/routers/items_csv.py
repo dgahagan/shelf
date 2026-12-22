@@ -195,7 +195,9 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
             if not db.in_transaction:
                 db.execute("BEGIN IMMEDIATE")
             locs = csv_import.RowLocations(db)
-            for i, row in enumerate(reader, start=2):
+            rows = csv_import.rows_deleted_last(
+                reader, generic=fmt == reading_imports.GENERIC)
+            for i, row in rows:
                 try:
                     # DictReader files overflow fields under the key None.
                     nonblank.update(
@@ -268,10 +270,11 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
         # the five, and a row in `errors` wrote nothing — its savepoint
         # rolled it back. Imported (created live, or
         # a live hit updated), skipped (a live hit in skip mode, an in-file
-        # duplicate, or an already-trashed row the file also marks deleted),
-        # restored (a trashed hit the file's row says is live again), and
-        # trashed (no hit, and the file's own row says it is deleted — see
-        # `incoming_deleted` in csv_import.import_row).
+        # duplicate, or a row the file marks deleted that matches any item,
+        # live or trashed, in either mode), restored (a trashed hit a live row
+        # brought back), and trashed (no hit, and the file's own row says it
+        # is deleted — see `incoming_deleted` in csv_import.import_row).
+        # Rows marked deleted are processed after all the others.
         "imported": counts["imported"],
         "skipped": counts["skipped"],
         # Disjoint from `imported`/`skipped`: a restored row is counted here

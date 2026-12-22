@@ -14,8 +14,9 @@ covers every library on the server.
 
 **All three exports carry [Trash](items.md#trash).** The database backup,
 the CSV export and the portable archive each include the items you have
-deleted, marked as deleted. Importing a CSV or an archive puts them back in
-Trash, and **an import never moves a live item to Trash** — see
+deleted, marked as deleted. Importing an archive puts them back in Trash, and
+so does a CSV, except where a deleted row matches an item you have.
+**An import never moves a live item to Trash** — see
 [What an import does with Trash](#what-an-import-does-with-trash).
 
 ## CSV export
@@ -190,6 +191,12 @@ not owned, and every other new row arrives owned.
   **never** overwritten on an existing item — the valuation report owns it —
   so it is restored only on items the import creates.
 
+Those are the only two. Any other value is refused outright: the whole file is
+rejected with an error, before it is read, and nothing is written.
+
+In either mode, a row marked deleted that matches an item changes nothing — see
+**The `deleted` column** below.
+
 **A row that matches an item in Trash restores it** — it comes back as it
 was, is counted as restored in the summary, and then Skip or Update applies to
 it like any other match. Re-importing a file never adds a second copy of
@@ -197,14 +204,17 @@ something you deleted. The one exception is a row whose own `deleted` cell is
 `1`: that item is left in Trash — see
 [What an import does with Trash](#what-an-import-does-with-trash).
 
-**The `deleted` column.** A row with `deleted` set to `1` that matches
-nothing is added straight to Trash, and counted as "To Trash" in the summary.
-A blank cell, `0`, or a file with no `deleted` column at all means the row is
-live — so every CSV written before Shelf had this column imports exactly as
-it did, with every row live.
+**The `deleted` column.** A row with `deleted` set to `1` (`true` and `yes`
+work too) that matches nothing is added straight to Trash, and counted as
+"To Trash" in the summary. One that matches any item, live or in Trash, is
+skipped in both modes. A blank cell, `0`, any value Shelf does not know, or a
+file with no `deleted` column at all means the row is live — so every CSV
+written before Shelf had this column imports exactly as it did, with every row
+live.
 
-Those are the only two. Any other value is refused outright: the whole file is
-rejected with an error, before it is read, and nothing is written.
+**Deleted rows are read last**, after every live row, wherever they stand in
+the file. Row numbers are still the file's own, so the error list may give them
+out of order.
 
 Options:
 
@@ -668,7 +678,8 @@ read or loan that cannot be written is skipped the same way, on its own. The val
 
 ## What an import does with Trash
 
-The CSV import and the archive import follow one rule:
+The CSV import and the archive import follow the same rules but for the last
+row:
 
 | The file says the item is… | Your library has… | Result |
 |---|---|---|
@@ -676,11 +687,19 @@ The CSV import and the archive import follow one rule:
 | deleted | no match | added **to Trash** |
 | live | a match in Trash | **restored** from Trash |
 | deleted | a match in Trash | left in Trash, unchanged |
-| either | a live match | Skip or Update as usual — **never moved to Trash** |
+| live | a live match | Skip or Update as usual |
+| deleted | a live match | CSV: skipped in both modes. Archive: Skip or Update as usual. Either way **never moved to Trash** |
 
 The last row matters most. Importing last month's file in Update mode will
 not delete everything you have restored since: an import can bring an item
 out of Trash, but it never puts a live one in.
+
+**In a CSV, an item in Trash can be lost to its live twin.** The import reads
+the live rows first, so by the time it reaches a deleted row, the live one is
+in your library. If the two share a title, author and media type and neither
+has an ISBN, the deleted row is skipped, and that item does not come back in
+Trash, even when you import into an empty library. The archive matches each item
+only against what your library held before the import, so there both come back.
 
 ## Database backup & restore
 

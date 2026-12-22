@@ -554,13 +554,42 @@ work, which [Related Media](../related-media.md) links. Magazines and music are
 left out; their identity lives on the issue or release.
 
 In each group, pick the record to **keep** (the oldest is picked for you) and
-press **Merge**. The fields the kept record lacks — subtitle, authors,
-publisher, year, pages, description, series, narrator, ISBN, disc format — are
-copied from the others, first by age; the page marks each value that *will be copied*
-before you press. A [digitization](#digitization) state and its note are copied
-together, and only when the kept record has neither. Everything else comes across too: **every physical copy**,
-tags, loans, lists, reading history and audit history. Each member's reading
-status, dates and rating are merged on their own, one field at a time: where
+press **Merge**. What the kept record already says stands, and the others fill
+its gaps, oldest first:
+
+- **Details it lacks are copied** — subtitle, authors, publisher, year, pages,
+  description, language, original title, narrator, running time, players and
+  age, platform, disc format, ISBN, barcode, ASIN, BoardGameGeek ID, and the
+  value you typed.
+- **The cover is copied** when the kept record has none.
+- **Different notes are joined.** The kept record's notes come first and the
+  other's follow after a blank line. Notes the kept record already has are not
+  added again.
+- **A series is copied with its number.** When both records name the same
+  series and the kept one has no number, only the number is filled in.
+- **A [digitization](#digitization) state and its note are copied together**,
+  and only when the kept record has neither. The links to Audiobookshelf and
+  to Hardcover each follow the same rule.
+- **The kept record is owned if any of them was.** It then leaves your
+  wishlist.
+- **Its location is its primary copy's.** The kept record's own primary copy
+  stays primary; if it has none, the merged-away record's takes over.
+
+The page marks what a merge will take before you press: *will be copied* beside
+a value or cover, and *will be added to the notes* beside notes that will be
+joined. Ownership, location and privacy carry no mark. A group of more than 50 records
+shows no marks, and says so; it merges by the same rules.
+
+An ISBN or barcode that another item in your catalogue also holds is left out,
+even if the page marked it, and the rest of the merge goes ahead.
+
+**Every physical copy** comes across too, with tags, loans, lists, reading
+history and audit history. What stays behind is the merged-away record's title,
+the date it was added, its fetched value estimate and price history, any link
+to RomM or Komga, and any detail the kept record has its own answer for.
+
+Each member's reading status, dates and rating are merged on their own, one
+field at a time: where
 the kept record has a value for someone, theirs is kept; where that field is
 empty, the merged-away record's value fills it. So a kept record that has
 only your rating still takes your status and dates from the other. Only
@@ -592,8 +621,9 @@ Media can tie the others to it instead of merging them.
 A group of more than 200 records can be merged but not dismissed. The page
 says so in place of the **Not duplicates** button.
 
-A merge that would copy an invalid ISBN is refused and both records are left in
-place. The message names the record it stopped on, by title and id, so a merge
+A merge that would copy an invalid ISBN is refused, and so is one that would
+copy an ISBN or barcode held by an item in [Trash](#trash). Every record is left
+in place. The message names the record it stopped on, by title and id, so a merge
 of several records tells you which one to fix.
 
 Merging two records that were filed in **different** places keeps both physical
@@ -717,8 +747,9 @@ and offer **Restore** — see [Scanning](scanning.md).
 Trash is carried by every export. The database backup (Settings → Data)
 carries everything; the CSV export marks items in Trash with its `deleted`
 column; and the portable archive carries items and copies in Trash with the
-dates they were deleted. Importing a CSV or an archive puts them back in
-Trash, and never moves a live item there — see
+dates they were deleted. Importing an archive puts them back in Trash, and so
+does a CSV, except where a deleted row matches an item you have. Neither
+moves a live item there — see
 [Import & export](import-and-export.md#what-an-import-does-with-trash).
 
 ## Video games

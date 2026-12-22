@@ -26,7 +26,7 @@ from app.auth import require_role
 from app.config import MEDIA_TYPES
 from app.database import get_db
 from app.features import require_feature
-from app.services import duplicates, item_merge
+from app.services import duplicates
 
 page_router = APIRouter()
 router = APIRouter(prefix="/api/duplicates")
@@ -51,8 +51,8 @@ async def duplicates_page(
             "hidden": hidden,
             "dismissed": dismissed,
             "media_types": MEDIA_TYPES,
-            "fillable": sorted(item_merge.MERGE_FILLABLE),
             "max_ids": duplicates.MAX_IDS,
+            "max_planned": duplicates.MAX_PLANNED,
         })
 
 

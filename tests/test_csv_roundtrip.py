@@ -1337,3 +1337,45 @@ class TestDigitization:
         html = admin_client.get("/settings").text
         assert f"{column})" in html or f"{column}," in html
         assert f"""<span x-show="d.reason === '{reason}'"> {words}</span>""" in html
+
+
+class TestLiveAndTrashedTwinRoundTrip:
+    """A live item and a trashed one with the same title and no ISBN come back
+    as the same live item, whichever of the two the file lists first."""
+
+    @pytest.mark.parametrize("library", ["empty", "full"])
+    @pytest.mark.parametrize("mode", ["skip", "update"])
+    @pytest.mark.parametrize("trashed_first", [True, False])
+    def test_the_live_twin_survives(self, admin_client, db, trashed_first, mode, library):
+        from app.services import item_write
+
+        def add(upc, publisher):
+            return _insert_item(db, title="Dune", isbn=None, media_type="dvd",
+                                upc=upc, publisher=publisher)
+
+        if trashed_first:
+            trashed = add("0000000000017", "Old Pub")
+            live = add("0000000000024", "Live Pub")
+        else:
+            live = add("0000000000024", "Live Pub")
+            trashed = add("0000000000017", "Old Pub")
+        item_write.trash_item(db, trashed)
+        db.execute("COMMIT")
+
+        exported = _export(admin_client)
+        order = [r["publisher"] for r in csv.DictReader(io.StringIO(exported))]
+        assert (order[0] == "Old Pub") is trashed_first  # both file orders are run
+        if library == "empty":
+            db.execute("DELETE FROM items")
+            db.execute("COMMIT")
+
+        result = _import(admin_client, exported, mode=mode)
+
+        assert result["errors"] == []
+        rows = db.execute(
+            "SELECT id, publisher FROM items WHERE deleted_at IS NULL"
+        ).fetchall()
+        assert [r["publisher"] for r in rows] == ["Live Pub"]
+        if library == "full":
+            assert rows[0]["id"] == live
+            assert _count(db) == 2

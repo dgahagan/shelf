@@ -663,12 +663,12 @@ msgstr "无法切换语言"
 msgid "Could not save the start page"
 msgstr ""
 
-#: static/js/duplicates.js:53
+#: static/js/duplicates.js:52
 #, python-brace-format
 msgid "That did not go through ({why}) — reload and try again"
 msgstr "操作未成功（{why}）——请刷新后重试"
 
-#: static/js/duplicates.js:152
+#: static/js/duplicates.js:151
 #, python-brace-format
 msgid "Merge {count} records into \"{title}\"? The merged-away records cannot be restored."
 msgstr "要将 {count} 条记录合并到“{title}”吗？被合并掉的记录将无法恢复。"

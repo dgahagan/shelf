@@ -778,6 +778,12 @@ COPIES_ALLOWLIST: dict[str, dict[str, int]] = {
         # [visibility: sees-all, gated]
         "SELECT id FROM item_copies WHERE item_id = ? "
         "ORDER BY copy_number, id": 1,
+        # _seed_first_copy — does this item have a copy row of any kind? A
+        # trashed or departed copy also means its shelf was recorded, so a
+        # merge must not invent a first copy beside one the view hides.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
+        "SELECT 1 FROM item_copies WHERE item_id = ? LIMIT 1": 1,
     },
     "app/routers/item_copies.py": {
         # _barcode_conflict — copy_barcode is UNIQUE collection-wide, so the

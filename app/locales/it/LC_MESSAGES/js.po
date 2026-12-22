@@ -657,12 +657,12 @@ msgstr "Impossibile cambiare la lingua"
 msgid "Could not save the start page"
 msgstr ""
 
-#: static/js/duplicates.js:53
+#: static/js/duplicates.js:52
 #, python-brace-format
 msgid "That did not go through ({why}) — reload and try again"
 msgstr "Non è andata a buon fine ({why}): ricarica e riprova"
 
-#: static/js/duplicates.js:152
+#: static/js/duplicates.js:151
 #, python-brace-format
 msgid "Merge {count} records into \"{title}\"? The merged-away records cannot be restored."
 msgstr "Unire {count} schede in \"{title}\"? Le schede unite non si potranno ripristinare."

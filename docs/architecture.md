@@ -696,7 +696,11 @@ And it owns the **duplicate finder**, two routers in
 `app/routers/duplicates.py`: the page (`GET /duplicates`) and
 `POST`/`DELETE /api/duplicates/dismiss`, every route **admin** then feature —
 admin because the merge it fronts, the existing `POST /api/items/merge`, is
-admin. The grouping is `app/services/duplicates.py`. A merge of several records
+admin. The grouping is `app/services/duplicates.py`. The marks for what a merge
+will copy come from `item_merge.preview`, which applies the merge's own rules
+to each choice of kept record; a group over `MAX_PLANNED` (50) records gets
+none. The preview sees only the group, so it still marks an ISBN or barcode
+that a live item outside it holds, which the merge leaves out. A merge of several records
 is one transaction: a refusal on any target rolls back the targets already
 merged, so an `ok: false` answer means nothing was written.
 
@@ -2147,6 +2151,16 @@ purpose: that one rewinds the archive's run state and raises the archive's
 error type, and sharing it would put the archive import at risk for no
 change in behaviour.
 
+**CSV rows marked `deleted` run last, and never edit an item.**
+`csv_import.rows_deleted_last` holds them back until every other row has run,
+because a deleted row read first could claim the title or in-file key its live
+twin needs. Row numbers stay the file's own. Only the generic format has the
+column. `import_row` skips a deleted row that matches any item, live or
+trashed, in both modes and before any write. The title match reads items this
+run created, so a trashed twin with no ISBN is skipped once its live twin has
+been imported. The archive does not reorder and matches only against items
+that were there before the import.
+
 **The archive carries `reads`**, the exporting user's reads of every exported
 item, Trash included, as `{item_id, started_at, ended_at, outcome,
 created_at}`, with no format-version bump: an older reader ignores the key and
@@ -2352,7 +2366,11 @@ deleting an item cascades to its copies (trashing one writes nothing to them). *
 (creating it if needed), a null never invents a copy, and secondary copies are
 never moved by the legacy field. In the other direction, `add_copy` sets the
 item's location to its first copy's, and clears it when that copy has none — see `app/services/item_copies.py` and
-`docs/item-copies.md`. The upgrade backfill creates a primary
+`docs/item-copies.md`. One write skips the seam on purpose:
+`item_write.set_location_without_copy`, for a merge whose kept item has no live
+copy and no location. It takes the merged-away item's location as a field and
+creates no copy. The edit form drops a blank location over a blank stored one,
+since writing it would clear a primary copy's own shelf. The upgrade backfill creates a primary
 copy only for an item that is *both* owned and already located; `owned` alone
 is not treated as evidence that a row is physical.
 
@@ -3071,8 +3089,10 @@ first. `covers.publication_lock` serialises the final file swap across threads
 and processes, so a writer that passes `store_cover` its `commit` (the music
 artwork choice) can put the old file back when the commit fails without
 undoing a newer upload. A caller holds the database write lock before it takes
-this one, never the reverse. Every `cover_path` write goes through `covers.set_item_cover`, except
-the remove route; its required `touch` says whether the write stamps
+this one, never the reverse. A merge passes its `commit` too
+(`item_merge.copy_cover`). Every `cover_path` write goes through `covers.set_item_cover`, except
+the remove route and four that use `update_item_fields`: a merge, the music
+artwork choice, and the Komga and RomM syncs. Its required `touch` says whether the write stamps
 `updated_at` — a user's cover verb does, a sync or add flow does not — and
 Cover Review's queue order depends on that. (`tests/test_cover_single_writer.py`
 and `tests/test_item_write.py` pin both funnels.) Misses are retried by a background **cover queue**
@@ -4190,11 +4210,30 @@ functions the routers call, split out under `items.py`'s 1600-line cap rather
 than to add a surface. `items_scan_modes.py` carries what a scan *does* to an
 item that already exists (lend, return, move, lookup, quick-rate; Inventory
 has its own module, `scan_inventory.py`, since 0.70.0) as plain handlers taking everything but the database and the scan log as arguments;
-`services/item_merge.py` is the same shape for merge. Split on 2026-09-07, when
+`services/item_merge.py` holds the merge: `merge_into` merges one pair and
+`copy_cover` runs once after the last, while the route in `items.py` keeps the
+request, the transaction and the wording of a refusal. Split on 2026-09-07, when
 two independent changes together pushed the module past the cap.
 `items_film_scan.py` is a third of this shape: the film tail of the UPC scan,
 moved out of `items_common.py` at that module's own size cap. It declares no
 router; `/api/dvds/add` and `/api/shelf-fill/film-pick` call its `pick_film`.
+
+- **Every `items` column has a declared merge rule, and the kept item mirrors
+  its primary copy.** `item_merge.MERGE_RULES` names each column's rule: fill
+  when empty, join (notes), fill as a group (`Group`: digitization, series,
+  Audiobookshelf, Hardcover, cover), a rule of its own (`visibility`, `owned`,
+  `location_id`), per-reader, or kept. `tests/test_item_merge.py` fails on a
+  column with none. `MERGE_FILLABLE` and `MERGE_GROUPS` are derived from it.
+  `_settle_location` sets `items.location_id` to the primary copy's after the
+  copies move; before they move, `_seed_first_copy` gives an owned, located
+  item that never had a copy row its first copy, so its shelf is not lost.
+- **An identifier is copied only if its slot is free.** An ISBN or UPC a third
+  live item holds is left out. One a trashed row holds, or an ISBN that is not
+  valid, refuses the merge before that pair writes anything, and the route
+  rolls back the pairs before it.
+- **The cover file is copied, not shared,** to the kept item's own
+  `<id>.jpg`. `copy_cover` runs last because it commits. A cover that cannot be
+  read or stored never fails the merge.
 
 `reparent_children` moves every child record of the merged-away row onto the
 kept one before the `DELETE`, because each child table is `ON DELETE CASCADE`.
@@ -4337,7 +4376,7 @@ counts once.
   `BEGIN IMMEDIATE`.
 - **A merge and the archive treat the two as a pair**, so one release's note
   never lands beside another's state. A merge copies them only when the kept row
-  has neither (`item_merge.MERGE_PAIR`). An archive record that may write them
+  has neither (the `digitization` group in `item_merge.MERGE_RULES`). An archive record that may write them
   writes both, a missing half as NULL; one with neither changes nothing.
 - **An archive record writes them only where the release is clear.**
   `digitization.withheld` shares `disc_format.release_match` with the disc
@@ -4616,14 +4655,16 @@ archive's `FORMAT_VERSION` became 2 — an older reader refuses the archive
 rather than importing its Trash as live rows; a version 1 archive imports every
 row live. `FORMAT_VERSION` is now 3, for the same reason (see
 **The portable archive is versioned** under *Data*). **No import ever
-trashes a row that was live before it ran** — a record that matches a live
-item is skipped or updated whatever its file says. None of them touches
+trashes a row that was live before it ran.** An archive record that matches a
+live item is skipped or updated by the import's mode, whatever its file says. A
+CSV row marked `deleted` that matches one is skipped in both modes; any other
+CSV row that matches one is skipped or updated by mode. None of them touches
 `scan_log`: the link survives, recent scans join `items_live`, and a restore
 re-links it for free.
 
-**`DELETE FROM items` lives in exactly three functions** — `merge_items`
-(`routers/items.py`, the husk, after `item_merge.reparent_children` has moved
-every child including trashed and departed copies), `_retire_kids_book` (`database.py`, a
+**`DELETE FROM items` lives in exactly three functions** —
+`item_merge.merge_into` (the husk, after `reparent_children` has moved every
+child, including trashed and departed copies), `_retire_kids_book` (`database.py`, a
 twin folded into its book), and `trash.purge_item` (Trash's Delete permanently,
 which accepts only a trashed row and nulls `scan_log.item_id` first, the one
 child without an `ON DELETE` clause). A purge is the one place the child
@@ -4771,7 +4812,9 @@ hides, and none predicts a constraint: `restore_copy` and `purge_copy`
 on; `return_copy`, `departed_for_item` and `departed_copy` (same file), which
 find the copies that left; the four Trash service reads above that join copies; the archive export's
 `_copies_by_item` (`services/archive_export.py`), which carries trashed and departed copies into the
-archive; and `_reparent_copies`' row-selection read
+archive; `_seed_first_copy` (`services/item_merge.py`), which asks whether an
+item has a copy row of any kind, since a trashed or departed copy also means
+its shelf was recorded and a merge must not invent another; and `_reparent_copies`' row-selection read
 (`services/item_merge.py`), which moves a merged item's trashed and departed copies onto the
 keeper — through the view they would stay parented to the husk and be destroyed
 by its `ON DELETE CASCADE`, losing a restorable row, or the only record of a

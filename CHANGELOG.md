@@ -6,6 +6,44 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.148.1] - 2026-12-22
+
+Merging two records of one book could lose what you had written down about it,
+and a CSV export that included Trash could come back with the wrong copy of an
+item. A merge cannot be undone, so this release makes sure it keeps everything
+the records know.
+
+### Fixed
+
+- **A merge keeps the shelf.** When the record you kept had no location and the
+  other one did, the location was lost: the item showed none, and the next save
+  cleared the copy's shelf too. The kept record now takes the location of its
+  primary copy.
+- **A merge with a copy you own makes the kept record owned**, and takes it off
+  your wishlist. Before, a wishlist entry merged with the book you then bought
+  stayed a wish.
+- **A merge no longer drops details without a word.** Notes, the value you
+  typed, barcode, language, original title, platform, running time, player
+  counts, the series number and the Audiobookshelf and Hardcover links are now
+  copied when the kept record has none, and so is the cover. When both records
+  have different notes, both are kept, one after the other. See
+  [Duplicates and merging](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/items.md#duplicates-and-merging).
+- **The Duplicates page marks exactly what a merge will take**, for whichever
+  record you choose to keep. In a group of more than 50 records it says that it
+  does not.
+- **Editing an item with no location leaves its copy's shelf alone.** If an
+  earlier merge left an item without its location, open **Edit**, pick the
+  location and save. That puts both right.
+- **Importing a CSV no longer lets an item in Trash replace its live twin.**
+  When two items shared a title and author and had no ISBN, the one listed
+  first won, even if it was the deleted one. Rows marked deleted are now read
+  last, and never change an item you have, in either mode. See
+  [What an import does with Trash](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/import-and-export.md#what-an-import-does-with-trash).
+- **An item's notes show their line breaks**, and a very long word no longer
+  makes the page scroll sideways.
+
+Upgrading changes no data.
+
 ## [0.148.0] - 2026-12-22
 
 A scan could vanish without a word. With a USB or Bluetooth scanner, a code
@@ -9613,6 +9651,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.148.1]: https://github.com/dgahagan/shelf/releases/tag/v0.148.1
 [0.148.0]: https://github.com/dgahagan/shelf/releases/tag/v0.148.0
 [0.147.0]: https://github.com/dgahagan/shelf/releases/tag/v0.147.0
 [0.146.1]: https://github.com/dgahagan/shelf/releases/tag/v0.146.1

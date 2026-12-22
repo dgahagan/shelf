@@ -21,7 +21,7 @@
                  class="bg-shelf-card rounded-xl border border-shelf-border p-4 space-y-3">
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {% for m in group.members %}
-                <div data-dup-member="{{ m.id }}" data-title="{{ m.title }}"
+                <div data-dup-member="{{ m.id }}" data-title="{{ m.title }}" data-merge-plan='{{ m.merge_plan|tojson }}'
                      class="min-w-0 rounded-lg border border-shelf-border p-3 space-y-2">
                     <label class="flex items-center gap-2 text-sm font-medium cursor-pointer">
                         <input type="radio" name="keep-{{ group_index }}" value="{{ m.id }}" data-dup-keep {% if loop.first %}checked{% endif %}>
@@ -41,16 +41,18 @@
                         </div>
                     </div>
                     <dl class="text-xs space-y-0.5">
+                        {# The picture above is the value; this row is only its mark. #}
+                        {% if 'cover' in m.filled %}<div><dd class="inline" data-field="cover"><span data-fill-marker class="hidden font-medium text-shelf-accent2">{{ _('Cover — will be copied') }}</span></dd></div>{% endif %}
                         {% if m.isbn %}<div><dt class="inline text-shelf-muted">{{ _('ISBN:') }}</dt> <dd class="inline font-mono" data-field="isbn">{{ m.isbn }} <span data-fill-marker class="hidden font-sans font-medium text-shelf-accent2">{{ _('— will be copied') }}</span></dd></div>{% endif %}
                         {% if m.isbn10 %}<div><dt class="inline text-shelf-muted">{{ _('ISBN-10:') }}</dt> <dd class="inline font-mono">{{ m.isbn10 }}</dd></div>{% endif %}
-                        {% if m.upc %}<div><dt class="inline text-shelf-muted">{{ _('UPC:') }}</dt> <dd class="inline font-mono">{{ m.upc }}</dd></div>{% endif %}
+                        {% if m.upc %}<div><dt class="inline text-shelf-muted">{{ _('UPC:') }}</dt> <dd class="inline font-mono" data-field="upc">{{ m.upc }} <span data-fill-marker class="hidden font-sans font-medium text-shelf-accent2">{{ _('— will be copied') }}</span></dd></div>{% endif %}
                         <div><dt class="inline text-shelf-muted">{{ _('Copies:') }}</dt> <dd class="inline" data-dup-copies>{{ m.copy_count }}{% if m.rooms %} ({{ m.rooms|join(', ') }}){% endif %}</dd></div>
                         <div><dt class="inline text-shelf-muted">{{ _('Tags:') }}</dt> <dd class="inline">{{ m.tag_count }}</dd></div>
                         {% if m.on_loan %}<div><dd class="inline font-medium" data-dup-on-loan>{{ _('On loan') }}</dd></div>{% endif %}
-                        {% for name, value in m.values if name != 'isbn' %}
+                        {% for name, value in m.values if name not in ('isbn', 'upc', 'cover') %}
                         {# Synced descriptions carry HTML; show them as the item page does (test-drive Obs 1). #}
-                        {% set shown = value|string|strip_html if name == 'description' else value|string %}
-                        <div><dt class="inline text-shelf-muted">{{ name|replace('_', ' ')|capitalize }}:</dt> <dd class="inline break-words{% if name == 'digitization' %} wrap-anywhere whitespace-pre-line{% endif %}" data-field="{{ name }}">{{ shown if name == 'digitization' else shown|truncate(160, true, '…') }} <span data-fill-marker class="hidden font-medium text-shelf-accent2">{{ _('— will be copied') }}</span></dd></div>
+                        {% set shown = value|string|strip_html if name == 'description' else value|money if name == 'manual_value' else value|string %}
+                        <div><dt class="inline text-shelf-muted">{{ name|replace('_', ' ')|capitalize }}:</dt> <dd class="inline break-words{% if name in ('digitization', 'notes') %} wrap-anywhere whitespace-pre-line{% endif %}" data-field="{{ name }}">{{ shown if name == 'digitization' else shown|truncate(160, true, '…') }} <span data-fill-marker class="hidden font-medium text-shelf-accent2">{{ _('— will be copied') }}</span>{% if name == 'notes' %}<span data-add-marker class="hidden font-medium text-shelf-accent2">{{ _('— will be added to the notes') }}</span>{% endif %}</dd></div>
                         {% endfor %}
                     </dl>
                 </div>
@@ -67,6 +69,9 @@
                 {% endif %}
                 <span class="text-sm text-shelf-muted"><a href="{{ base_path }}/item/{{ group.member_ids[0] }}" data-dup-link class="text-shelf-accent2 hover:underline">{{ _('Link instead') }}</a> {{ _('— add the others under Related Media') }}</span>
             </div>
+            {% if group.members|length > max_planned %}
+            <p data-dup-unplanned class="text-sm text-shelf-muted">{{ _('Groups larger than %(n)s records do not show which values will be copied.', n=max_planned) }}</p>
+            {% endif %}
             <p role="alert" data-dup-error class="text-sm text-red-400"></p>
         </article>
         {% endfor %}

@@ -620,17 +620,17 @@ class TestSingleWritePath:
 
         After soft-delete-trash T4 every user-facing delete moves a row to
         Trash. Three functions still remove an `items` row for real:
-        `merge_items` (the husk, after its children are reparented),
+        `item_merge.merge_into` (the husk, after its children are reparented),
         `_retire_kids_book` (a twin folded into its book), and
         `trash.purge_item` (Trash's Delete permanently). A fourth is a new way
         to lose data and should be a decision, not a drive-by — so the claim
         is about functions, not files. Scanned through the normalised buffer
-        (G53: the explanatory comment at `items.py` that spells the statement
-        is not a delete; a docstring would be).
+        (G53: a comment that spells the statement is not a delete; a docstring
+        would be).
         """
         pattern = re.compile(r"DELETE\s+FROM\s+items\b", re.I)
         expected = {
-            ("app/routers/items.py", "merge_items"),
+            ("app/services/item_merge.py", "merge_into"),
             ("app/database.py", "_retire_kids_book"),
             ("app/services/trash.py", "purge_item"),
         }
@@ -641,7 +641,7 @@ class TestSingleWritePath:
             for m in pattern.finditer(buf):
                 found.add((rel, _enclosing_function(path, line_for(m.start()))))
         assert found == expected, (
-            "`DELETE FROM items` may live only in merge_items, "
+            "`DELETE FROM items` may live only in item_merge.merge_into, "
             "_retire_kids_book and trash.purge_item — found: "
             + ", ".join(f"{rel}::{fn}" for rel, fn in sorted(found, key=str))
         )

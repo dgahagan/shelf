@@ -1107,15 +1107,17 @@ async def merge_items(request: Request, _=Depends(require_role("admin"))):
         return {"ok": False, "message": i18n.gettext("Specify keep_id and merge_ids")}
 
     # Drop the kept row and repeats before anything is written. Both end in
-    # `DELETE FROM items WHERE id = keep_id` further down, destroying the row
-    # the caller asked to keep (#86).
+    # `DELETE FROM items WHERE id = keep_id` in `merge_into`, destroying the
+    # row the caller asked to keep (#86).
     targets = list(dict.fromkeys(mid for mid in merge_ids if mid != keep_id))
     if not targets:
         return {"ok": False, "message": i18n.gettext("Cannot merge an item into itself")}
 
     with get_db() as db:
-        primary = db.execute("SELECT * FROM items_live WHERE id = ?", (keep_id,)).fetchone()
-        if not primary:
+        # Everything below is decided from rows another request can change, so
+        # the lock comes before the first read (G18). Nothing logs in here (G3).
+        db.execute("BEGIN IMMEDIATE")
+        if not db.execute("SELECT 1 FROM items_live WHERE id = ?", (keep_id,)).fetchone():
             return {"ok": False, "message": i18n.gettext("Primary item not found")}
 
         # Refuse before writing anything: the merge is one transaction, and a
@@ -1136,51 +1138,34 @@ async def merge_items(request: Request, _=Depends(require_role("admin"))):
                            % {"titles": ", ".join(f'"{t}"' for t in titles)},
             }
 
-        merged = 0
+        merged_covers = []  # one entry for each row that was merged
         for mid in targets:
-            other = db.execute("SELECT * FROM items_live WHERE id = ?", (mid,)).fetchone()
-            if not other:
-                continue
-            fill = item_merge.merge_fill(primary, other)
-            if fill:
-                # Validate *before* the DELETE: a merge must not delete a row
-                # whose values it failed to copy (#54). The write itself
-                # comes after the delete, because a filled isbn is still on
-                # the other row until then and UNIQUE(isbn, media_type)
-                # would refuse the copy.
-                try:
-                    fill = validate_item_fields(db, fill)
-                    # Collision preflight here, not at the write below: that
-                    # runs after the DELETE, so a refusal there would arrive
-                    # with the husk gone and roll the merge back. The husk is
-                    # live, so only a third, trashed row can collide.
-                    item_write.refuse_trash_collision(db, "id = ?", [keep_id], fill)
-                except ItemValueError as e:
-                    # Undo the targets already merged: a plain return commits,
-                    # and the client is told nothing was (duplicate-audit B1).
-                    db.rollback()
-                    # Name the row: the loop stops on the first bad one, and a
-                    # multi-row merge otherwise reports a value with no way to
-                    # tell which item carried it.
-                    return {
-                        "ok": False,
-                        "message": i18n.gettext("Cannot merge \"%(title)s\" (#%(id)s): %(reason)s") % {"title": other["title"], "id": mid, "reason": e},
-                        "item_id": mid,
-                    }
-
-            # Every child table of `items` is ON DELETE CASCADE, so this has to
-            # happen before the DELETE or the cascade takes the merged row's
-            # loans, tags, links and physical copies with it (#86).
-            item_merge.reparent_children(db, keep_id, mid)
-            db.execute("DELETE FROM items WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)", (mid,))
-            merged += 1
-            if fill:
-                update_item_fields(db, keep_id, fill)
-                primary = db.execute("SELECT * FROM items_live WHERE id = ?", (keep_id,)).fetchone()
+            try:
+                cover = item_merge.merge_into(db, keep_id, mid)
+                if cover is not None:
+                    merged_covers.append(cover)
+            except ItemValueError as e:
+                # Undo the targets already merged: a plain return commits,
+                # and the client is told nothing was (duplicate-audit B1).
+                db.rollback()
+                # Name the row: the loop stops on the first bad one, and a
+                # multi-row merge otherwise reports a value with no way to
+                # tell which item carried it. Read after the rollback, which
+                # brings the row back whatever the merge had done to it.
+                other = db.execute("SELECT title FROM items_live WHERE id = ?", (mid,)).fetchone()
+                return {
+                    "ok": False,
+                    "message": i18n.gettext("Cannot merge \"%(title)s\" (#%(id)s): %(reason)s")
+                               % {"title": other["title"] if other else "", "id": mid, "reason": e},
+                    "item_id": mid,
+                }
+        # Last, and only once nothing can be refused: it writes a file, which
+        # a rollback would not undo, and it commits.
+        item_merge.copy_cover(db, keep_id, merged_covers)
 
     # The count is what was actually merged, not what was asked for: an id that
     # named no row used to be reported as a success.
-    return {"ok": True, "merged": merged}
+    return {"ok": True, "merged": len(merged_covers)}
 
 
 @router.post("/items/{item_id}")
@@ -1272,7 +1257,7 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
         db.execute("BEGIN IMMEDIATE")
         row = db.execute(
             "SELECT isbn, upc, media_type, series_name, reading_status, date_started, "
-            "date_finished FROM items_live WHERE id = ?",
+            "date_finished, location_id FROM items_live WHERE id = ?",
             (item_id,),
         ).fetchone()
         # Missing or in Trash — a stale edit form must not write to either.
@@ -1301,6 +1286,11 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
         if (fields.get("upc") is not None and fields["upc"] == row["upc"]
                 and not upc_svc.canonical_retail_barcode(fields["upc"])[0]):
             del fields["upc"]
+        # A blank location over a blank one is no change. Writing it would clear
+        # the primary copy's shelf, which can be set while the item's is not.
+        # An absent key never reaches `fields`, so it stays a different answer.
+        if "location_id" in fields and fields["location_id"] is None and row["location_id"] is None:
+            del fields["location_id"]
 
         if not fields:
             return RedirectResponse(url=redirect_url, status_code=303)

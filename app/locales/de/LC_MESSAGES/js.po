@@ -660,12 +660,12 @@ msgstr "Die Sprache konnte nicht geändert werden"
 msgid "Could not save the start page"
 msgstr ""
 
-#: static/js/duplicates.js:53
+#: static/js/duplicates.js:52
 #, python-brace-format
 msgid "That did not go through ({why}) — reload and try again"
 msgstr "Das hat nicht geklappt ({why}) – lade die Seite neu und versuche es noch einmal"
 
-#: static/js/duplicates.js:152
+#: static/js/duplicates.js:151
 #, python-brace-format
 msgid "Merge {count} records into \"{title}\"? The merged-away records cannot be restored."
 msgstr "{count} Datensätze in „{title}“ zusammenführen? Die zusammengeführten Datensätze lassen sich nicht wiederherstellen."

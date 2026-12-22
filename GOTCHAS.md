@@ -4429,6 +4429,12 @@ python -m pytest tests/test_scan_modes.py tests/test_audits_service.py -q
   `/api/inventory/missing`), widened to one row per copy; the copy-less row has
   `copy_id` NULL.
 
+  **A write that moves or deletes copies must decide it too.** A duplicate
+  merge gives an owned, located item with no copy row its first copy before the
+  copies move (`item_merge._seed_first_copy`, `9e666b1f`, 2026-12-22);
+  otherwise that shelf goes with the deleted row, or an arriving copy's
+  overwrites it.
+
 - **Status:** documented. **Retire when `items.location_id` is retired** — the
   entry exists only because the seam does. Lint candidate, weakly: a query
   selecting `FROM item_copies` with no zero-row branch is mechanically
@@ -8332,6 +8338,9 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Evidence:** `d9196fc4` read the year from a full date, and an unedited
   export then replaced one audiobook's date with its twin's year (diff-review
   codex B1, 2026-12-13; fixed in `a70c1a31`).
+  A trashed twin did the same to a live one until rows marked deleted were made
+  to run last and never edit a match (`csv_import.rows_deleted_last`,
+  `e3e1007f`, 2026-12-22). Two live twins can still land on each other.
 - **Verify:** `python -m pytest tests/test_csv_roundtrip.py -k twins -q`
 - **Status:** documented.
 
@@ -8539,6 +8548,20 @@ python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_
   `static/js/scan-queue.js` and `static/js/shelf-fill.js`.
 - **Verify:** `python -m pytest tests/e2e/test_scan_queue.py -q -m e2e -k key`
 - **Status:** pinned by the key tests in `tests/e2e/test_scan_queue.py`.
+
+## G278 — When you drop `isbn` from values `validate_item_fields` has returned
+
+- **Rule:** drop `isbn10` with it. Compare the ISBN with other rows only after
+  validation, when it is in the 13-digit form that would be written.
+- **Why:** validation fills in both columns whenever either is present, and the
+  write funnel validates again. A leftover `isbn10` brings the ISBN back, and
+  the write fails on the unique key as a 500. Checking before validation misses
+  a value stored in its 10-digit or hyphenated form.
+- **Evidence:** the duplicate merge's third-holder rule
+  (`item_merge._drop_taken_identifiers`, `ed2b308d`, 2026-12-22), found by
+  plan review and confirmed by a probe.
+- **Verify:** `python -m pytest tests/test_item_merge.py -q`
+- **Status:** pinned for the merge; documented for any other caller.
 
 ## Graveyard
 
