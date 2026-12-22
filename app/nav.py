@@ -59,6 +59,8 @@ NAV_TABS = [
      "requires": "vision", "group": "tools"},
     {"key": "shelf-fill", "label": N_("Shelf Fill"), "path": "/shelf-fill",
      "roles": ("admin", "editor"), "group": "tools"},
+    {"key": "trip", "label": N_("Trip list"), "path": "/trip",
+     "roles": ("admin", "editor"), "group": "tools"},
     {"key": "store", "label": N_("Store"), "path": "/store"},
     {"key": "gifts", "label": N_("Gift ideas"), "path": "/gifts", "roles": ("viewer",),
      "flag": "can_see_wishlist"},

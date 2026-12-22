@@ -229,10 +229,10 @@ Server admins only. A switch applies to every library on the server.
 Turn optional parts of Shelf on or off: Lending, Series, Statistics, Reading
 journal, Store Mode, Gift ideas, Sharing, Valuation, Price alerts, Buy links, Music, Periodicals, Shelf Fill, Photo
 Intake, Hardcover, Release radar, Audiobookshelf sync, Komga, RomM,
-Digitization, Collector tools and API tokens. An
+Trip list, Digitization, Collector tools and API tokens. An
 upgrade leaves every existing feature as it was. A feature new in a release
 starts on, except where an upgrade would switch on something the install's
-profile left out: Price alerts, Buy links, Digitization and Collector tools
+profile left out: Price alerts, Buy links, Trip list, Digitization and Collector tools
 start off on an upgrade where Valuation is off, and Release radar starts off on an upgrade where
 Hardcover is off. Reading journal starts off on an upgrade where Statistics is
 off. API tokens start off on every upgrade: turn them on to use
@@ -256,7 +256,7 @@ everyone else `/gifts` is *not found*, whether the feature is on or off. See
 |---|---|
 | **Minimal** | None — only the core above |
 | **Standard** | Lending, Series, Statistics, Reading journal, Store Mode, Gift ideas, Music, Periodicals, Shelf Fill |
-| **Everything** | Standard, plus Sharing, Valuation, Price alerts, Buy links, Photo Intake, Hardcover, Release radar, Audiobookshelf sync, Komga, RomM, Digitization, Collector tools and API tokens |
+| **Everything** | Standard, plus Sharing, Valuation, Price alerts, Buy links, Photo Intake, Hardcover, Release radar, Audiobookshelf sync, Komga, RomM, Trip list, Digitization, Collector tools and API tokens |
 
 The **Profiles** row at the top of Features applies one in a single step and
 shows which one the install matches. After you turn one feature on or off by
@@ -320,6 +320,9 @@ the feature is back on.
 tape, the action in Browse's bulk bar and the Browse filter. With the feature
 off, a bookmark or saved search that uses the filter still works. See
 [Items → Digitization](user-guide/items.md#digitization).
+
+**Trip list** covers the [Trip list](user-guide/trip-list.md) page. Turning it off
+keeps the packing list for when it is back on.
 
 **Collector tools** covers copy labels, the **Audits** pages and the
 **Duplicates** page (owners only). Location labels are not part of it. The audit

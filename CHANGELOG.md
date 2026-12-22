@@ -6,6 +6,16 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Plan which books to take on a trip.** **Trip list** (under Tools) suggests
+  books you own, have at home and have not read: first the next volume of each
+  series you have started, then what you marked Want to Read, then the rest.
+  Tick the ones you want and they become one packing list for the library, with
+  each book's location and a box for "packed". It is part of the Everything
+  profile and starts off on an upgrade where Valuation is off.
+  ([#317](https://github.com/dgahagan/shelf/issues/317))
+
 ## [0.147.0] - 2026-12-22
 
 A child who reads could not have a reading history in Shelf without being

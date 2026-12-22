@@ -39,10 +39,10 @@ VIEWER = {"id": 3, "username": "viewer", "role": "viewer"}
 
 # --- Registry shape ---------------------------------------------------------
 
-def test_registry_covers_the_nineteen_tabs():
+def test_registry_covers_the_twenty_tabs():
     assert [t["key"] for t in NAV_TABS] == [
         "browse", "scan", "series", "music", "periodicals", "stats", "journal", "intake",
-        "shelf-fill", "store", "gifts", "discover", "trash", "labels", "audits",
+        "shelf-fill", "trip", "store", "gifts", "discover", "trash", "labels", "audits",
         "borrow_requests", "duplicates", "settings", "logs",
     ]
     for tab in NAV_TABS:
@@ -485,7 +485,7 @@ def test_hamburger_closes_a_group_before_a_plain_tab(admin_client, db):
     _apply_profile("everything")
     seq = _hamburger_sequence(admin_client.get("/browse").text)
     assert seq == ["browse", "scan", "|", "#explore", "series", "music", "periodicals",
-                   "stats", "journal", "|", "#tools", "intake", "shelf-fill", "|", "store", "discover"]
+                   "stats", "journal", "|", "#tools", "intake", "shelf-fill", "trip", "|", "store", "discover"]
 
 
 def test_hamburger_divider_after_a_group_before_a_singleton_tab(admin_client, db):
@@ -973,6 +973,7 @@ def test_viewer_has_no_tools_entry_at_all(db):
 
 
 def test_without_vision_tools_is_shelf_fill_as_a_plain_tab(db):
+    _set_feature("trip", False)
     row = _row_shape(ADMIN)
     assert ("tab", "shelf-fill") in row
     assert not [e for e in row if e == ("group", "tools")]
@@ -980,6 +981,7 @@ def test_without_vision_tools_is_shelf_fill_as_a_plain_tab(db):
 
 def test_disabled_shelf_fill_leaves_intake_as_a_plain_tab(db):
     _set(db, "vision_provider", "ollama")
+    _set_feature("trip", False)
     assert ("group", "tools") in _row_shape(ADMIN)
     _set_feature("shelf_fill", False)
     row = _row_shape(ADMIN)

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Trip list') }} — Shelf{% endblock %}
+{% macro section(key, heading) %}
+{% set part = sections[key] %}
+{% if part.rows %}
+<fieldset class="mb-6" data-testid="trip-section-{{ key }}">
+    <legend class="text-lg font-bold mb-2">{{ heading }}</legend>
+    {% if part.total > part.rows | length %}
+    <p class="text-xs text-shelf-muted mb-2">{{ _('Showing %(shown)s of %(total)s. Search to find the others.', shown=part.rows | length, total=part.total) }}</p>
+    {% endif %}
+    <ul class="space-y-2">
+        {% for row in part.rows %}
+        <li>
+            <label class="flex items-center gap-3 bg-shelf-card border border-shelf-border rounded-lg px-4 py-3 cursor-pointer hover:bg-shelf-hover">
+                <input type="checkbox" name="item_ids" value="{{ row.id }}" class="w-5 h-5 shrink-0" data-testid="trip-pick-{{ row.id }}">
+                <span class="min-w-0">
+                    <span class="block text-sm font-medium wrap-anywhere">{{ row.title }}</span>
+                    <span class="block text-xs text-shelf-muted wrap-anywhere">{{ row.authors or '' }}{% if row.series_name %}{% if row.authors %} · {% endif %}{{ row.series_name }}{% if row.series_position is not none %} #{{ '%g' % row.series_position }}{% endif %}{% endif %}</span>
+                </span>
+            </label>
+        </li>
+        {% endfor %}
+    </ul>
+</fieldset>
+{% endif %}
+{% endmacro %}
+{% block content %}
+<div class="max-w-3xl mx-auto" data-testid="trip-page">
+    <h1 class="text-2xl font-bold mb-6">{{ _('Trip list') }}</h1>
+    {#- `#trip` stays mounted: every action replaces what is inside it. -#}
+    <div id="trip">
+        {% if sections is none %}
+        {% include "fragments/trip_list.html" %}
+        {% else %}
+        <p class="text-sm text-shelf-muted mb-4">{{ _('Books you own, have not read and have at home. Tick the ones to take.') }}</p>
+        <form method="get" action="{{ base_path }}/trip" class="flex gap-2 mb-6">
+            <input type="hidden" name="plan" value="1">
+            <input type="search" name="q" value="{{ q }}" aria-label="{{ _('Search title, creator or series…') }}" placeholder="{{ _('Search title, creator or series…') }}" data-testid="trip-search"
+                   class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
+            <button type="submit" class="px-4 py-2 border border-shelf-border rounded-lg text-sm hover:bg-shelf-hover transition-colors">{{ _('Search') }}</button>
+        </form>
+        <form hx-post="{{ base_path }}/api/trip/add" hx-target="#trip" hx-swap="innerHTML show:window:top" hx-push-url="{{ base_path }}/trip">
+            {{ section('next', _('Next in series you have started')) }}
+            {{ section('want', _('Want to Read')) }}
+            {{ section('other', _('Other unread books, newest first')) }}
+            {% if sections.next.total or sections.want.total or sections.other.total %}
+            <div class="sticky bottom-0 py-3 bg-shelf-bg flex flex-wrap items-center gap-3">
+                <button type="submit" data-testid="trip-add" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">{{ _('Add to packing list') }}</button>
+                <a href="{{ base_path }}/trip" class="text-sm text-shelf-muted hover:underline">{{ _('Cancel') }}</a>
+            </div>
+            {% else %}
+            <p class="text-sm text-shelf-muted" data-testid="trip-nothing">{{ _('No unread book fits.') }} <a href="{{ base_path }}/trip" class="text-shelf-accent2 hover:underline">{{ _('Back to the list') }}</a></p>
+            {% endif %}
+        </form>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

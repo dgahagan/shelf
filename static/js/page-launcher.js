@@ -16,7 +16,7 @@
         series: shelfUrl('/series'), music: shelfUrl('/music'),
         periodicals: shelfUrl('/periodicals'), stats: shelfUrl('/stats'), journal: shelfUrl('/journal'),
         intake: shelfUrl('/intake'), 'shelf-fill': shelfUrl('/shelf-fill'),
-        store: shelfUrl('/store'), gifts: shelfUrl('/gifts'),
+        trip: shelfUrl('/trip'), store: shelfUrl('/store'), gifts: shelfUrl('/gifts'),
         discover: shelfUrl('/discover'),
         trash: shelfUrl('/trash'), labels: shelfUrl('/labels'),
         audits: shelfUrl('/audits'), 'borrow_requests': shelfUrl('/borrow-requests'),

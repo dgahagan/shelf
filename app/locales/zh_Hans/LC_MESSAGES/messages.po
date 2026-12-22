@@ -772,6 +772,15 @@ msgstr ""
 msgid "Record which discs and tapes you have copied to a server, and list what is left."
 msgstr ""
 
+#: app/features.py:416 app/nav.py:62 app/templates/trip.html:2
+#: app/templates/trip.html:29
+msgid "Trip list"
+msgstr ""
+
+#: app/features.py:417
+msgid "Suggests unread books for a trip and keeps one packing list for the library."
+msgstr ""
+
 #: app/features.py:415
 msgid "Collector tools"
 msgstr "收藏工具"
@@ -2716,6 +2725,20 @@ msgstr "无法读取所选内容——请重新加载回收站后再试。"
 msgid "That item no longer exists"
 msgstr "该条目已不存在"
 
+#: app/routers/trip.py:60
+#, python-format
+msgid "%(num)s book added"
+msgid_plural "%(num)s books added"
+msgstr[0] ""
+
+#: app/routers/trip.py:62
+msgid "No book was added"
+msgstr ""
+
+#: app/routers/trip.py:85
+msgid "That book is no longer on the list"
+msgstr ""
+
 #: app/routers/up_next.py:98 app/templates/fragments/up_next_control.html:37
 msgid "Removed from Up Next"
 msgstr ""
@@ -4312,6 +4335,10 @@ msgstr ""
 
 #: app/services/setup_guide.py:48
 msgid "Keep track of which discs and tapes I have copied to a server"
+msgstr ""
+
+#: app/services/setup_guide.py:49
+msgid "Choose books for a trip and pack them"
 msgstr ""
 
 #: app/services/setup_guide.py:49
@@ -7894,6 +7921,15 @@ msgstr "已删除的条目和实体册会保留在这里，直到你恢复它们
 msgid "Deleted items and copies wait here until you restore them. Nothing is ever marked expired — the retention setting is 0."
 msgstr "已删除的条目和实体册会保留在这里，直到你恢复它们。不会有任何内容被标记为过期——保留期设置为 0。"
 
+#: app/templates/trip.html:9
+#, python-format
+msgid "Showing %(shown)s of %(total)s. Search to find the others."
+msgstr ""
+
+#: app/templates/trip.html:35
+msgid "Books you own, have not read and have at home. Tick the ones to take."
+msgstr ""
+
 #: app/templates/upcoming.html:8
 msgid "Announced volumes in the series you watch, checked once a day."
 msgstr "你关注的系列中已公布的新卷，每天检查一次。"
@@ -9568,6 +9604,26 @@ msgstr "关联另一个目录条目"
 msgid "Search title, creator or series…"
 msgstr "搜索标题、创作者或系列…"
 
+#: app/templates/trip.html:43
+msgid "Next in series you have started"
+msgstr ""
+
+#: app/templates/trip.html:45
+msgid "Other unread books, newest first"
+msgstr ""
+
+#: app/templates/trip.html:48
+msgid "Add to packing list"
+msgstr ""
+
+#: app/templates/trip.html:52
+msgid "No unread book fits."
+msgstr ""
+
+#: app/templates/trip.html:52
+msgid "Back to the list"
+msgstr ""
+
 #: app/templates/fragments/related_media_search.html:2
 #, python-format
 msgid "No unlinked catalogue items matched “%(query)s”."
@@ -10481,6 +10537,41 @@ msgstr[0] "回收站中有 %(num)s 个条目已超过保留期限。"
 #: app/templates/fragments/trash_nag.html:13
 msgid "Review expired items"
 msgstr "查看已过期条目"
+
+#: app/templates/fragments/trip_list.html:7
+msgid "Add more books"
+msgstr ""
+
+#: app/templates/fragments/trip_list.html:8
+msgid "Clear the packing list for everyone in this library?"
+msgstr ""
+
+#: app/templates/fragments/trip_list.html:9
+msgid "Clear list"
+msgstr ""
+
+#: app/templates/fragments/trip_list.html:17
+#, python-format
+msgid "Packed: %(title)s"
+msgstr ""
+
+#: app/templates/fragments/trip_list.html:25
+#, python-format
+msgid "Remove %(title)s"
+msgstr ""
+
+#: app/templates/fragments/trip_list.html:32
+msgid "Nothing to pack yet. Shelf can suggest books you own and have not read."
+msgstr ""
+
+#: app/templates/fragments/trip_list.html:33
+msgid "Plan a trip"
+msgstr ""
+
+#: app/templates/fragments/trip_progress.html:1
+#, python-format
+msgid "%(packed)s of %(total)s packed"
+msgstr ""
 
 #: app/templates/fragments/up_next_control.html:19
 msgid "Added to Up Next"

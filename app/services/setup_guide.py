@@ -46,6 +46,7 @@ TASKS: dict[str, tuple[str, tuple[str, ...]]] = {
     "volumes": (N_("Hear about new volumes in my series"), ("series", "hardcover", "release_radar")),
     # Shelf records the copying; it does not do it.
     "digitize": (N_("Keep track of which discs and tapes I have copied to a server"), ("digitization",)),
+    "trip": (N_("Choose books for a trip and pack them"), ("trip",)),
     "collector": (N_("Print labels, check shelves, find duplicates"), ("collector",)),
     "hardcover": (N_("Connect Hardcover"), ("hardcover",)),
     "abs": (N_("Connect Audiobookshelf"), ("abs_sync",)),

@@ -710,6 +710,14 @@ feature is off and the filter unused. Migration 135 starts it off where
 Valuation is off, like migration 44. The rules for the two values are
 under *Frontend*, after disc formats.
 
+**Trip list** (`trip`, Everything profile) owns one module,
+`app/routers/trip.py`, whose five routes are editor then feature. The state is
+`items.trip` (migration 144): NULL, `listed` or `packed`, a library fact like a
+location, written only by `app/services/trip.py` through the item funnel. The
+suggestions read the scope user's own `reading_status` through `items_live`,
+and nothing about why a book was suggested is stored. The column is not exported
+to the archive. Migration 145 starts the feature off where Valuation is off.
+
 **Release radar** (`release_radar`, profile Everything) is the watched-series
 feature and depends on **Hardcover**: every one of its routes declares
 `require_feature("release_radar")` **and** `require_feature("hardcover")`, so

@@ -403,6 +403,15 @@ FEATURES: dict[str, Feature] = {
         needs_text=N_("Needs your own RomM server and its API token."),
         setup_field=("integrations", "romm-url"),
     ),
+    # Starts off where Valuation is off (migration 145, G135).
+    "trip": Feature(
+        label=N_("Trip list"),
+        description=N_("Suggests unread books for a trip and keeps one packing list for the library."),
+        profile="everything",
+        nav_tabs=("trip",),
+        entry_path="/trip",
+        modules=("app.routers.trip",),
+    ),
     # Starts off where Valuation is off (migration 135, G135).
     "digitization": Feature(
         label=N_("Digitization"),

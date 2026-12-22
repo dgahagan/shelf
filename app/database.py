@@ -1162,6 +1162,16 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
     (141, "Index reader guardians by guardian",
      "CREATE INDEX IF NOT EXISTS idx_reader_guardians_guardian "
      "ON reader_guardians(guardian_id)"),
+    # The packing list (app/services/trip.py). Migration-only, like 132. NULL
+    # means not on the list, so no existing row needs a value.
+    (144, "Add items trip list state",
+     "ALTER TABLE items ADD COLUMN trip TEXT CHECK (trip IN ('listed', 'packed'))"),
+    # Off where Valuation is off, same shape and reason as 135 (G135).
+    (145, "Start the trip list off where Valuation is off",
+     """INSERT OR IGNORE INTO settings (key, value)
+        SELECT 'feature.trip', '0'
+        WHERE EXISTS (SELECT 1 FROM settings
+                      WHERE key = 'feature.valuation' AND value = '0')"""),
 )
 
 MIGRATION_TABLES = """

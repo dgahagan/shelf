@@ -25,7 +25,7 @@ form lists what each choice turns on:
   journal, Store Mode, Gift ideas, Music, Periodicals and Shelf Fill.
 - **Everything** — all of Standard, plus Sharing, Valuation, Price alerts,
   Buy links, Photo Intake, Release radar,
-  [Digitization](items.md#digitization), Collector tools, API tokens, and the
+  [Trip list](trip-list.md), [Digitization](items.md#digitization), Collector tools, API tokens, and the
   Hardcover, Audiobookshelf, Komga and RomM integrations.
 
 Not sure? Keep **Standard**. This is only a starting point, and Shelf can help
