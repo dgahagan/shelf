@@ -1452,6 +1452,22 @@ msgstr ""
 msgid "Status and rating synced, but Hardcover did not take the finish date. Push again to retry."
 msgstr ""
 
+#: app/routers/hardcover.py:363
+msgid "Save a Hardcover token under Integrations first."
+msgstr ""
+
+#: app/routers/hardcover.py:364
+msgid "Hardcover refused the token. Check it under Integrations."
+msgstr ""
+
+#: app/routers/hardcover.py:365
+msgid "Hardcover asked Shelf to slow down. Try again later; what was found is saved."
+msgstr ""
+
+#: app/routers/hardcover.py:367
+msgid "Series lookup failed — check server logs"
+msgstr ""
+
 #: app/routers/hardcover.py:363 app/routers/hardcover.py:513
 msgid "Could not read your Hardcover library"
 msgstr ""
@@ -10711,6 +10727,15 @@ msgstr ""
 
 #: app/templates/fragments/settings/data.html:98
 msgid "Looks up descriptions for books, ebooks, and audiobooks that don't have one (Google Books + Open Library)."
+msgstr ""
+
+#: app/templates/fragments/settings/data.html:146
+#: app/templates/fragments/settings/data.html:151
+msgid "Fetch Missing Series"
+msgstr ""
+
+#: app/templates/fragments/settings/data.html:149
+msgid "Looks up series name and number on Hardcover for books with an ISBN and no series. A series you entered is never changed."
 msgstr ""
 
 #: app/templates/fragments/settings/data.html:146

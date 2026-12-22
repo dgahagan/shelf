@@ -346,6 +346,16 @@ msgstr ""
 msgid "Enter API key to valuate"
 msgstr ""
 
+#: static/js/components-settings.js:616
+#, python-brace-format
+msgid "Series added to {found} of {total} books."
+msgstr "Reihe bei {found} von {total} Büchern ergänzt."
+
+#: static/js/components-settings.js:618
+#, python-brace-format
+msgid "{count} could not be checked."
+msgstr "{count} konnten nicht geprüft werden."
+
 #: static/js/components-settings.js:602 static/js/components-settings.js:703
 msgid "Import failed"
 msgstr ""

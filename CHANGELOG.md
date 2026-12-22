@@ -6,6 +6,13 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Fetch the series of books you already have.** Shelf asked Hardcover for a
+  series only at the moment of a scan, so books added before you saved a token
+  never got one. **Fetch Missing Series** (Settings → Data → Maintenance) looks
+  up name and number by ISBN. It never changes a series you entered.
+
 ## [0.147.0] - 2026-12-22
 
 A child who reads could not have a reading history in Shelf without being

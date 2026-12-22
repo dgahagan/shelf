@@ -138,6 +138,33 @@
                     </div>
                 </div>
             </div>
+
+            {% if feature_on('hardcover') %}
+            <div x-data="seriesBackfillPanel" data-testid="series-backfill">
+                <button type="button" @click="start()" :disabled="running"
+                        class="px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors disabled:opacity-50">
+                    <span x-show="!running">{{ _('Fetch Missing Series') }}</span>
+                    <span x-show="running">{{ _('Fetching...') }}</span>
+                </button>
+                <p class="text-xs text-shelf-muted mt-1">{{ _('Looks up series name and number on Hardcover for books with an ISBN and no series. A series you entered is never changed.') }}</p>
+                <div x-show="running && total > 0" class="mt-3 text-xs text-shelf-muted">
+                    <progress class="block w-full" :value="current" :max="total" aria-label="{{ _('Fetch Missing Series') }}"></progress>
+                    <p class="mt-1 truncate"><span x-text="progress"></span> · <span x-text="lastTitle"></span></p>
+                </div>
+                <p x-show="message" role="status" class="mt-2 text-sm" :class="failed ? 'text-shelf-error' : 'text-shelf-muted'" x-text="message"></p>
+                <div x-show="log.length > 0" class="mt-2">
+                    <button type="button" @click="showLog = !showLog" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors" x-text="logToggle"></button>
+                    <div x-show="showLog" x-transition class="mt-2 max-h-48 overflow-y-auto bg-shelf-bg rounded-lg p-2 text-xs font-mono space-y-0.5">
+                        <template x-for="entry in log" :key="entry.i">
+                            <div class="flex gap-2">
+                                <span :class="entry.found ? 'text-shelf-success' : 'text-shelf-muted'" x-text="entry.s" class="w-20 shrink-0"></span>
+                                <span class="truncate text-shelf-text" x-text="entry.t"></span>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
         </div>
     </div>
 

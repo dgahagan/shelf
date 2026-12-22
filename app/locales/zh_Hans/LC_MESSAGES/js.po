@@ -349,6 +349,16 @@ msgstr "估算藏品价值"
 msgid "Enter API key to valuate"
 msgstr "输入 API 密钥以估值"
 
+#: static/js/components-settings.js:616
+#, python-brace-format
+msgid "Series added to {found} of {total} books."
+msgstr ""
+
+#: static/js/components-settings.js:618
+#, python-brace-format
+msgid "{count} could not be checked."
+msgstr ""
+
 #: static/js/components-settings.js:602 static/js/components-settings.js:703
 msgid "Import failed"
 msgstr "导入失败"

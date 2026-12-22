@@ -319,6 +319,86 @@ def _store_pushed_ids(item_id: int, result: dict, user_id: int, hc_id: int) -> N
         item_write.update_item_fields(db, item_id, updates)
 
 
+def _fill_series(item_id: int, found: dict) -> bool:
+    """Store a looked-up series on an item that still has none.
+
+    The lookup is a network call, so the row is read again under the write
+    lock (G18): a series typed in meanwhile stays, and so does a number typed
+    in before. Returns whether anything was stored.
+    """
+    with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute(
+            "SELECT series_name, series_position FROM items_live WHERE id = ?", (item_id,)
+        ).fetchone()
+        if not row or (row["series_name"] or "").strip():
+            return False
+        updates = {"series_name": found["series_name"]}
+        if row["series_position"] is None:
+            updates["series_position"] = found.get("series_position")
+        update_item_fields(db, item_id, updates)
+    return True
+
+
+@router.get("/series-backfill/stream")
+async def backfill_series_stream(request: Request, _=Depends(require_role("admin")),
+                                 __=Depends(require_feature("hardcover"))):
+    """SSE endpoint: look up series name and number for books that have none.
+
+    A scan asks Hardcover for the series only at that moment, so books added
+    before the token was saved, or by CSV import, never get one. By ISBN only:
+    a title search could put a book in the wrong series.
+    """
+    placeholders = ",".join("?" * len(BOOK_MEDIA_TYPES))
+    with get_db() as db:
+        token = get_setting(db, "hardcover_token")
+        items = db.execute(
+            f"SELECT id, isbn, title FROM items_live "
+            f"WHERE TRIM(COALESCE(series_name, '')) = '' AND COALESCE(isbn, '') != '' "
+            f"AND media_type IN ({placeholders}) ORDER BY id",
+            tuple(BOOK_MEDIA_TYPES),
+        ).fetchall()
+    # Read here: the stream runs after the request's language is gone.
+    stopped = {
+        "no_credential": i18n.gettext("Save a Hardcover token under Integrations first."),
+        "rejected": i18n.gettext("Hardcover refused the token. Check it under Integrations."),
+        "rate_limited": i18n.gettext("Hardcover asked Shelf to slow down. Try again later; what was found is saved."),
+    }
+    failed_message = i18n.gettext("Series lookup failed — check server logs")
+
+    async def event_stream():
+        def frame(**msg):
+            return f"data: {json.dumps(msg)}\n\n"
+
+        if not token:
+            yield frame(type="error", message=stopped["no_credential"])
+            return
+        success = failed = 0
+        try:
+            async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
+                for i, item in enumerate(items, 1):
+                    result = await hardcover.lookup_by_isbn(item["isbn"], client, token=token)
+                    if result.outcome in stopped:
+                        yield frame(type="error", message=stopped[result.outcome])
+                        return
+                    status = "no series"
+                    if result.outcome == "transport_failed":
+                        failed += 1
+                        status = "error"
+                    elif result.found and result.payload.get("series_name") \
+                            and _fill_series(item["id"], result.payload):
+                        success += 1
+                        status = "found"
+                    yield frame(type="progress", current=i, total=len(items),
+                                title=item["title"] or item["isbn"], status=status)
+            yield frame(type="done", success=success, failed=failed, total=len(items))
+        except Exception:
+            logger.exception("Series backfill failed")
+            yield frame(type="error", message=failed_message)
+
+    return StreamingResponse(event_stream(), media_type="text/event-stream")
+
+
 @router.get("/export/stream")
 async def export_hardcover_stream(request: Request, user=Depends(require_role("editor")),
                                   __=Depends(require_feature("hardcover")),

@@ -58,6 +58,15 @@ When [buy links](wishlist-and-store-mode.md#buy-links) are set up, each
 missing volume also carries Bookshop.org and Amazon search links that use
 your own affiliate tags.
 
+### Books you added before connecting Hardcover
+
+A scan asks Hardcover for the series once, at that moment. Books you added
+earlier, or imported, keep an empty series. The library's owner can fill them
+in: Settings → **Data** → **Maintenance** → **Fetch Missing Series**. It looks
+up each book that has an ISBN and no series. A series or number you entered
+stays as it is, and a book Hardcover doesn't know, or lists in no series, is
+left alone.
+
 ## A series' own page
 
 Each series has its own page. To open it, click the series name on an item

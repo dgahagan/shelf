@@ -590,6 +590,42 @@ document.addEventListener('alpine:init', function () {
         };
     });
 
+    // settings.html — Maintenance card: series lookup
+    Alpine.data('seriesBackfillPanel', function () {
+        return {
+            running: false, current: 0, total: 0, lastTitle: '', log: [], showLog: false,
+            message: '', failed: false,
+            get progress() { return this.current + ' / ' + this.total; },
+            get logToggle() {
+                return this.showLog ? t('Hide details') : t('Show details ({count} items)').replace('{count}', this.log.length);
+            },
+            start() {
+                this.running = true; this.current = 0; this.total = 0; this.lastTitle = '';
+                this.log = []; this.showLog = false; this.message = ''; this.failed = false;
+                var self = this;
+                var es = new EventSource(shelfUrl('/api/hardcover/series-backfill/stream'));
+                var stop = function (message, failed) {
+                    self.message = message; self.failed = failed; self.running = false; es.close();
+                };
+                es.onmessage = function (e) {
+                    var d = JSON.parse(e.data);
+                    if (d.type === 'progress') {
+                        self.current = d.current; self.total = d.total; self.lastTitle = d.title;
+                        self.log.push({i: d.current, t: d.title, s: d.status, found: d.status === 'found'});
+                    } else if (d.type === 'done') {
+                        var text = t('Series added to {found} of {total} books.')
+                            .replace('{found}', d.success).replace('{total}', d.total);
+                        if (d.failed) text += ' ' + t('{count} could not be checked.').replace('{count}', d.failed);
+                        stop(text, false);
+                    } else if (d.type === 'error') {
+                        stop(d.message, true);
+                    }
+                };
+                es.onerror = function () { stop(t('Connection lost'), true); };
+            }
+        };
+    });
+
     // settings.html — CSV import card
     Alpine.data('csvImportPanel', function () {
         return {

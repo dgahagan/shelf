@@ -209,7 +209,7 @@ checkbox, never the value. See [Integrations](user-guide/integrations.md).
 
 | Card | Who | Options |
 |---|---|---|
-| **Maintenance** | library | Retry missing covers (book-shaped rows only), **Review covers needing attention** (the manual queue, every media type), backfill synopses, re-run value lookups — the sweeps each with a live progress stream |
+| **Maintenance** | library | Retry missing covers (book-shaped rows only), **Review covers needing attention** (the manual queue, every media type), backfill synopses, fetch missing series from Hardcover (books with an ISBN and no series; needs the Hardcover feature and token), re-run value lookups — the sweeps each with a live progress stream |
 | **Import / Export** | library | CSV export; CSV / Goodreads / StoryGraph / LibraryThing / Libib / Audible (audible-cli or Libation) import with "fetch covers" and "to-read → wishlist" options |
 | **Sharing** | library | Create and revoke public read-only wishlist / collection links for this library. Not the account menu's **Sharing** page, which manages members and invites |
 | **Backup & Restore** | server | Download a database backup (optionally passphrase-encrypted), restore from one |

@@ -49,6 +49,7 @@ PUBLIC = {
 #: T7 proves the archive; test_household_items proves the CSV export's read).
 NOT_WALKED = {
     "/api/synopses/backfill/stream", "/api/covers/bulk-retry/stream",
+    "/api/hardcover/series-backfill/stream",
     "/api/sync/audiobookshelf/stream", "/api/valuate/stream",
     "/api/hardcover/export/stream", "/api/hardcover/import/stream",
     # An external TMDb id, not a household row: nothing tenant-scoped to leak.
