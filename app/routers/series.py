@@ -17,7 +17,7 @@ from app.config import BOOK_MEDIA_TYPES
 from app.database import gc_orphaned_series_meta, get_db, get_setting
 from app.routers import items_common
 from app.services import lists
-from app.services import buy_links, hardcover, series_completeness, series_names
+from app.services import buy_links, hardcover, series_completeness, series_names, up_next
 from app.services.series_list import find_gaps, series_list  # noqa: F401  find_gaps re-exported: pages.py:28, tests/test_series.py:8
 
 logger = logging.getLogger(__name__)
@@ -144,6 +144,8 @@ async def series_detail_page(request: Request, name: str, _=Depends(require_role
         if not entries:
             raise HTTPException(status_code=404, detail="Series not found")
         entry = entries[0]
+        following = entry["next_volume"]
+        up_next_control = up_next.control(db, following["item"]) if following else None
         # The check route's `local` read, on the same name fragment, so a
         # legacy padded name opens its page with its items.
         # Book rows only, as in the check route (#271).
@@ -170,6 +172,7 @@ async def series_detail_page(request: Request, name: str, _=Depends(require_role
         {
             "series": entry,
             "stored": stored,
+            "up_next": up_next_control,
             "has_hardcover": has_hardcover,
             "radar_on": feature_enabled("release_radar") and feature_enabled("hardcover"),
             "series_names": all_series_names,

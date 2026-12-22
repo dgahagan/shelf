@@ -27,6 +27,8 @@ shortcut goes too.
   `2.5` or `3.10` fill no whole position.
 - **Complete** — mark a series finished so it stops nagging about gaps; the
   badge shows on the card.
+- **Next for you** — the volume to read next, once you have started the series.
+  See [Your next volume](#your-next-volume).
 - **Synopsis** — write one inline, or **Fetch from Hardcover**. The fetch
   is offered for a book series only.
 - **Unassigned** — a block at the bottom for items with no series at all
@@ -35,6 +37,25 @@ shortcut goes too.
   series whose name contains what you typed, in any case. **Complete** and
   **Incomplete** then narrow the results further. The **Unassigned** block
   is hidden while a search is active. **Clear** shows every series again.
+
+## Your next volume
+
+Once you have finished, paused or are reading a volume, the card and the series'
+own page say where you are:
+
+- **Next for you: #3** — the first unread volume after the last one you
+  finished. A volume you skipped earlier on is not suggested, and one you marked
+  Did not finish is passed over.
+- **You are on: #2** — a volume you are reading or have paused.
+- **#3 is missing** — the next number is not in your library, so the volume
+  shown comes after a hole.
+
+On the series' own page you can put the next volume in
+[your Up Next list](home.md#your-up-next-list) with one press.
+
+This follows your own reading status, so each member sees their own next volume.
+Volumes without a number are left out. When you have read everything up to the
+last volume in your library, nothing is shown.
 
 ## With Hardcover connected
 

@@ -3,7 +3,8 @@
    `series_host`: 'list' (default) or 'page'. Expects `s`, `user`,
    `has_hardcover`, `radar_on` from the host; derives `can_edit` and `radar`
    itself because the page host does not set them. The page host also passes
-   `stored`: the labelled Hardcover list, or None when none is stored.
+   `stored`: the labelled Hardcover list, or None when none is stored, and
+   `up_next`: `up_next.control` for `s.next_volume`, or None without one.
    `s.book_family` gates the Hardcover check and the watch toggle (#263), and
    Fetch synopsis (#270). A watched non-book series keeps its toggle so the
    watch can be stopped. #}
@@ -55,6 +56,18 @@
                         {%- if s.gaps|length > 8 %} {{ _('+%(n)s more', n=s.gaps|length - 8) }}{% endif %}</span>
                     {% endif %}
                 </p>
+                {# The viewer's own next volume (series_list.next_volume). The page
+                   host adds the Up Next button below; its id is one per page,
+                   so the list shows the link alone. #}
+                {% if s.next_volume %}
+                {% set volume = s.next_volume['item'] %}
+                <p class="text-sm mt-1.5 wrap-anywhere" data-testid="series-next-volume">
+                    <span class="text-shelf-muted">{{ _('You are on:') if s.next_volume.current else _('Next for you:') }}</span>
+                    <a href="{{ base_path }}/item/{{ volume.id }}?from=series" class="text-shelf-accent2 hover:underline">#{{ volume|series_number }} {{ volume.title }}</a>
+                    {%- if not volume.owned %} <span class="text-xs text-shelf-muted">({{ _('Wishlist') if volume.wishlisted else _('not owned') }})</span>{% endif %}
+                    {%- if s.next_volume.missing %} <span class="text-xs text-shelf-warning" data-testid="series-next-missing">{{ _('#%(n)s is missing', n=s.next_volume.missing) }}</span>{% endif %}
+                </p>
+                {% endif %}
                 {% if radar and s.watch_state == 'not_found' %}
                 <p class="text-xs text-shelf-warning mt-0.5" data-testid="watch-not-found">{{ _('Not found on Hardcover') }}</p>
                 {% endif %}
@@ -110,6 +123,11 @@
                 {% endif %}
             </div>
         </div>
+
+        {% if on_page and s.next_volume %}
+        {% set item = s.next_volume['item'] %}
+        <div class="mt-3 -mb-6">{% include "fragments/up_next_root.html" %}</div>
+        {% endif %}
 
         {% if can_edit %}
         <!-- Rename / merge -->

@@ -9952,6 +9952,23 @@ msgstr "fehlen vielleicht"
 msgid "+%(n)s more"
 msgstr "+%(n)s weitere"
 
+#: app/templates/fragments/series_card.html:65
+msgid "You are on:"
+msgstr "Du bist bei:"
+
+#: app/templates/fragments/series_card.html:65
+msgid "Next for you:"
+msgstr "Als Nächstes für dich:"
+
+#: app/templates/fragments/series_card.html:67
+msgid "not owned"
+msgstr "nicht im Bestand"
+
+#: app/templates/fragments/series_card.html:68
+#, python-format
+msgid "#%(n)s is missing"
+msgstr "#%(n)s fehlt"
+
 #: app/templates/fragments/series_card.html:59
 msgid "Not found on Hardcover"
 msgstr "Bei Hardcover nicht gefunden"

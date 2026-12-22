@@ -6,6 +6,16 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Your next volume in each series.** Once you have started a series, its card
+  and its page say which volume is next for you, or which one you are on. When
+  the next number is not in your library, Shelf says so. The series page also
+  has the **Add to Up Next** button. It follows your own reading status, so each
+  member sees their own next volume. See
+  [Your next volume](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/series.md#your-next-volume).
+  ([#316](https://github.com/dgahagan/shelf/issues/316))
+
 ## [0.147.0] - 2026-12-22
 
 A child who reads could not have a reading history in Shelf without being

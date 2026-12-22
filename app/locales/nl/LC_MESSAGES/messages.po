@@ -9950,6 +9950,23 @@ msgstr ""
 msgid "+%(n)s more"
 msgstr ""
 
+#: app/templates/fragments/series_card.html:65
+msgid "You are on:"
+msgstr ""
+
+#: app/templates/fragments/series_card.html:65
+msgid "Next for you:"
+msgstr ""
+
+#: app/templates/fragments/series_card.html:67
+msgid "not owned"
+msgstr ""
+
+#: app/templates/fragments/series_card.html:68
+#, python-format
+msgid "#%(n)s is missing"
+msgstr ""
+
 #: app/templates/fragments/series_card.html:59
 msgid "Not found on Hardcover"
 msgstr ""
