@@ -45,8 +45,9 @@ msgstr ""
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr ""
 
-#: static/js/app.js:389 static/js/app.js:397 static/js/app.js:705
-#: static/js/scan.js:555 static/js/shelf-fill.js:390
+#: static/js/app.js:389 static/js/app.js:397 static/js/app.js:709
+#: static/js/scan-queue.js:124 static/js/scan.js:555
+#: static/js/shelf-fill.js:402
 msgid "Scan failed"
 msgstr "扫码失败"
 
@@ -846,6 +847,24 @@ msgstr "正在开始 RomM 同步…"
 msgid "Created: {created}, updated: {updated}, skipped: {skipped}"
 msgstr "新建：{created}，已更新：{updated}，已跳过：{skipped}"
 
+#: static/js/scan-queue.js:187
+msgid "1 scan waiting"
+msgstr ""
+
+#: static/js/scan-queue.js:187
+#, python-brace-format
+msgid "{count} scans waiting"
+msgstr ""
+
+#: static/js/scan-queue.js:188
+msgid "1 scan not sent"
+msgstr ""
+
+#: static/js/scan-queue.js:188
+#, python-brace-format
+msgid "{count} scans not sent"
+msgstr ""
+
 #: static/js/scan.js:42 static/js/scan.js:177
 msgid "Want to"
 msgstr "想要"
@@ -1046,11 +1065,11 @@ msgstr "扫码将条目标记为已读或已完成。"
 msgid "Could not load recent scans"
 msgstr "无法加载最近的扫码记录"
 
-#: static/js/scan.js:313 static/js/scan.js:459
+#: static/js/scan.js:316 static/js/scan.js:459
 msgid "Select a borrower first"
 msgstr "请先选择借阅人"
 
-#: static/js/scan.js:318 static/js/scan.js:463
+#: static/js/scan.js:319 static/js/scan.js:463
 msgid "Select a location first"
 msgstr "请先选择位置"
 
@@ -1078,117 +1097,117 @@ msgstr "请在下方输入五位数字"
 msgid "done"
 msgstr "已完成"
 
-#: static/js/scan.js:555 static/js/shelf-fill.js:390
+#: static/js/scan.js:555 static/js/shelf-fill.js:402
 msgid "error"
 msgstr "错误"
 
-#: static/js/shelf-fill.js:136
+#: static/js/shelf-fill.js:140
 msgid "shelved"
 msgstr "已上架"
 
-#: static/js/shelf-fill.js:233 static/js/shelf-fill.js:251
+#: static/js/shelf-fill.js:238 static/js/shelf-fill.js:263
 msgid "Choose a shelf location first"
 msgstr "请先选择上架位置"
 
-#: static/js/shelf-fill.js:270
+#: static/js/shelf-fill.js:282
 msgid "Camera access failed. Check browser permissions and HTTPS."
 msgstr "摄像头访问失败。请检查浏览器权限和 HTTPS。"
 
-#: static/js/store.js:296
+#: static/js/store.js:336
 msgid "These scans were made in another library. Switch to it to sync them."
 msgstr "这些扫码记录是在另一个书库中产生的。切换到该书库即可同步。"
 
-#: static/js/store.js:305
+#: static/js/store.js:345
 msgid "Store Mode is turned off on this Shelf. Your queued scans are kept."
 msgstr "此 Shelf 已关闭书店模式。排队中的扫码记录会保留。"
 
-#: static/js/store.js:306
+#: static/js/store.js:346
 msgid "Sign in to Shelf to sync your queued scans."
 msgstr "登录 Shelf 以同步排队中的扫码记录。"
 
-#: static/js/store.js:354
+#: static/js/store.js:394
 msgid "1 barcode didn't scan cleanly — saved to your wishlist to fix later."
 msgstr "1 个条码未能清晰识别 — 已存入心愿单，稍后再修正。"
 
-#: static/js/store.js:355
+#: static/js/store.js:395
 #, python-brace-format
 msgid "{count} barcodes didn't scan cleanly — saved to your wishlist to fix later."
 msgstr "{count} 个条码未能正确识别——已存入心愿单，稍后修正。"
 
-#: static/js/store.js:359
+#: static/js/store.js:399
 msgid "1 restored from Trash."
 msgstr "1 个已从回收站恢复。"
 
-#: static/js/store.js:360
+#: static/js/store.js:400
 #, python-brace-format
 msgid "{count} restored from Trash."
 msgstr "已从回收站恢复 {count} 个。"
 
-#: static/js/store.js:390
+#: static/js/store.js:433
 msgid "Already queued for your wishlist."
 msgstr "已在心愿单队列中。"
 
-#: static/js/store.js:394
+#: static/js/store.js:437
 msgid "Added to sync queue — syncing now…"
 msgstr "已加入同步队列 — 正在同步…"
 
-#: static/js/store.js:395
+#: static/js/store.js:438
 msgid "Queued — will be added to your wishlist when back online."
 msgstr "已排队 — 恢复联网后将加入心愿单。"
 
-#: static/js/store.js:425
+#: static/js/store.js:468
 msgid "OWNED"
 msgstr "已拥有"
 
-#: static/js/store.js:431
+#: static/js/store.js:474
 msgid "ON WISHLIST"
 msgstr "已在心愿单"
 
-#: static/js/store.js:437
+#: static/js/store.js:480
 msgid "NOT IN LIBRARY"
 msgstr "书库中没有"
 
-#: static/js/store.js:438
+#: static/js/store.js:481
 #, python-brace-format
 msgid "ISBN {code}"
 msgstr "ISBN {code}"
 
-#: static/js/store.js:441
+#: static/js/store.js:484
 #, python-brace-format
 msgid "Also in {libraries}"
 msgstr "{libraries} 中也有"
 
-#: static/js/store.js:461 static/js/store.js:483
+#: static/js/store.js:504 static/js/store.js:526
 msgid "Scan with Camera"
 msgstr "用摄像头扫码"
 
-#: static/js/store.js:479
+#: static/js/store.js:522
 msgid "Stop Camera"
 msgstr "关闭摄像头"
 
-#: static/js/store.js:489
+#: static/js/store.js:532
 msgid "Camera unavailable — use manual entry."
 msgstr "摄像头不可用 — 请手动输入。"
 
-#: static/js/store.js:529
+#: static/js/store.js:572
 #, python-brace-format
 msgid "{count} titles cached"
 msgstr "已缓存 {count} 个书名"
 
-#: static/js/store.js:529
+#: static/js/store.js:572
 msgid "No library data cached yet"
 msgstr "尚未缓存书库数据"
 
-#: static/js/store.js:531
+#: static/js/store.js:574
 #, python-brace-format
 msgid "synced {when}"
 msgstr "同步于 {when}"
 
-#: static/js/store.js:533
+#: static/js/store.js:576
 msgid "online"
 msgstr "在线"
 
-#: static/js/store.js:533
+#: static/js/store.js:576
 msgid "offline"
 msgstr "离线"
 

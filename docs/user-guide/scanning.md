@@ -18,8 +18,8 @@ the camera shows the result over the viewfinder.
 **USB or Bluetooth barcode scanner.** Any scanner that types the barcode and
 sends Enter (the default for nearly all of them) works: click into the
 barcode field once and scan away. No camera involved, no configuration.
-Let each result appear before scanning the next item: a scan made while the
-previous one is still being looked up is ignored.
+You do not have to wait for a result before the next scan: see
+[Scanning faster than Shelf answers](#scanning-faster-than-shelf-answers).
 
 **Keyboard.** Type an ISBN-10, ISBN-13 or UPC. Send it with Enter or with the
 **Scan** button beside the field. On a phone, the button is the way to send a
@@ -31,6 +31,45 @@ ISBN-10 ending in X or a copy label, and **Number pad** switches back. The
 choice is remembered on that device for both pages. A hardware barcode scanner
 is unaffected.
 
+## Scanning faster than Shelf answers
+
+With a hardware scanner or typed codes, you can scan the next item while Shelf
+is still looking up the last one. Shelf sends the scans one at a time, in the
+order you made them. A line under the barcode field says how many are waiting,
+such as *2 scans waiting*.
+
+Each scan keeps the settings it was made with: the mode, location, media type,
+borrower, tags and the rest. If you change one while scans are waiting, only
+later scans use the change. Scanning the same barcode twice counts as two scans.
+
+The camera works differently: it reads one barcode, shows the result, and waits
+for you to go on. [Shelf Fill](shelf-fill.md) works the same way as this page.
+
+### Scans that were not sent
+
+Sometimes a scan gets no result card: the connection drops, Shelf reports an
+error, or your sign-in has expired. Its code then goes into a list under the
+barcode field, headed by a count such as *1 scan not sent*. Scans behind it
+still go out. A scan that did get a card is never listed, even if the card says
+**Not found** or shows an error.
+
+- **Send again** sends every code in the list, in order, after any scans still
+  waiting. Each one uses the settings it was scanned with, not the ones on the
+  page now.
+- **Discard** empties the list. Nothing is sent.
+
+If the connection dropped, Shelf may have acted on the scan even though you saw
+no answer. Send again is then the same as scanning the item a second time. In
+**Add** mode, for example, an item that was added the first time shows as a
+duplicate and is not added twice.
+
+The list survives a reload, and signing in again, in the same browser tab. Scans
+that were still waiting join it. Shelf never sends the list by itself after a
+reload; you choose **Send again** or **Discard**. Scan and Shelf Fill each keep
+their own list, and you see it only in the library, and as the person, it was
+made for. It is gone when you close the tab. If the browser blocks or runs out
+of storage, a reload can lose it too.
+
 ## Sounds
 
 A scan plays a short sound when Shelf has answered, so you can scan along a
@@ -40,7 +79,8 @@ shelf without looking at the screen:
 - **Two notes:** look at the screen. It may be a duplicate, a choice for you
   to make, an item that is in Trash, or a copy that has left.
 - **Three falling notes:** it failed. Shelf found nothing for the code, refused
-  it, or did not answer.
+  it, or did not answer. A code that got no answer is listed under the barcode
+  field (see [Scans that were not sent](#scans-that-were-not-sent)).
 
 They play for the camera, a hardware scanner and typed codes alike. The
 **Sounds** box beside the camera button turns them off on this device. It

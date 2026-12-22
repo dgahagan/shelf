@@ -93,7 +93,7 @@
     </div>
 
     <!-- Scan Form -->
-    <form hx-post="{{ base_path }}/api/scan" hx-target="#scan-results" hx-swap="afterbegin" data-after-request="clear-scan-input">
+    <form hx-post="{{ base_path }}/api/scan" hx-target="#scan-results" hx-swap="afterbegin" data-after-request="clear-scan-input" data-scan-queue data-scan-owner="{{ user.household_id }}:{{ user.id }}:{{ reading_as.id if (reading_as is defined and reading_as) else '' }}">
         {# The id is what the manual panel's form pulls in with hx-include:
            the panel lives in its own x-data scope, and a cross-scope Alpine
            read under the CSP build fails silently. #}
@@ -106,8 +106,11 @@
            form implicitly only while it has a single text field or has a
            submit button. The Default tags field is a second text field, so
            without this Enter would do nothing (tag-suggest.js stops Enter in
-           the tags field itself from submitting a blank scan). #}
-        <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">{{ _('Scan') }}</button>
+           the tags field itself from submitting a blank scan).
+           Both submit buttons stay enabled while a scan is out, so the next
+           scan's Enter works. That is safe: scan-queue.js empties the field at
+           each submit, and an empty field sends nothing (G188). #}
+        <button type="submit" data-busy-keep-enabled class="sr-only" tabindex="-1" aria-hidden="true">{{ _('Scan') }}</button>
         <div class="bg-shelf-card rounded-xl border border-shelf-border p-6 mb-6">
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
 
@@ -182,7 +185,7 @@
                         <input type="text" id="isbn-input" name="isbn" inputmode="numeric" data-keypad-field autofocus autocomplete="off" enterkeyhint="go"
                                :placeholder="barcodePlaceholder"
                                class="flex-1 min-w-36 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2.5 text-shelf-text text-lg font-mono focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden placeholder-shelf-muted/50">
-                        <button type="submit" data-testid="scan-submit"
+                        <button type="submit" data-busy-keep-enabled data-testid="scan-submit"
                                 class="px-4 py-2.5 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">
                             {{ _('Scan') }}
                         </button>
@@ -191,6 +194,10 @@
                     </div>
                 </div>
             </div>
+
+            {# Below the grid, not in the barcode's cell, which is a third of the
+               card wide. #}
+            {% include "fragments/scan_queue.html" %}
 
             <!-- Default tags (add/wishlist only) -->
             {# Sticky per device; tag-suggest.js restores it and fills the
@@ -301,6 +308,7 @@
 
 <script src="{{ base_path }}/static/live/js/scanner-engine.js"></script>
 <script src="{{ base_path }}/static/js/scan-sound.js"></script>
+<script src="{{ base_path }}/static/js/scan-queue.js"></script>
 <script src="{{ base_path }}/static/js/scan.js"></script>
 <script src="{{ base_path }}/static/js/tag-suggest.js"></script>
 {% endblock %}

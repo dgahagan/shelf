@@ -2823,8 +2823,8 @@ def test_the_shelf_fill_submit_button_sends_one_scan_and_resets_the_field(
 def test_shelf_fill_clears_and_focuses_the_field_after_an_enter_scan(
     browser, live_server, setup_admin, context_kwargs, label
 ):
-    """The field state after an Enter-submitted scan matches the button's: the
-    clear-scan-input handler finds the field by name, not by Scan's id."""
+    """The field state after an Enter-submitted scan matches the button's:
+    scan-queue.js finds the field by name, not by Scan's id."""
     data_dir = live_server["data_dir"]
     loc_id = _insert_location(data_dir, f"Enter Shelf {label}")
     isbn = {"desktop": "9780000194077", "mobile": "9780000194084"}[label]

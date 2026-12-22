@@ -43,8 +43,9 @@ msgstr "Dat is groter dan de {size} MB limiet"
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr "Geen antwoord van Shelf. Als je een aanpassing hebt gemaakt, ververs dan om te controleren of het opgeslagen is."
 
-#: static/js/app.js:389 static/js/app.js:397 static/js/app.js:705
-#: static/js/scan.js:555 static/js/shelf-fill.js:390
+#: static/js/app.js:389 static/js/app.js:397 static/js/app.js:709
+#: static/js/scan-queue.js:124 static/js/scan.js:555
+#: static/js/shelf-fill.js:402
 msgid "Scan failed"
 msgstr "Scan gefaald"
 
@@ -844,6 +845,24 @@ msgstr ""
 msgid "Created: {created}, updated: {updated}, skipped: {skipped}"
 msgstr ""
 
+#: static/js/scan-queue.js:187
+msgid "1 scan waiting"
+msgstr ""
+
+#: static/js/scan-queue.js:187
+#, python-brace-format
+msgid "{count} scans waiting"
+msgstr ""
+
+#: static/js/scan-queue.js:188
+msgid "1 scan not sent"
+msgstr ""
+
+#: static/js/scan-queue.js:188
+#, python-brace-format
+msgid "{count} scans not sent"
+msgstr ""
+
 #: static/js/scan.js:42 static/js/scan.js:177
 msgid "Want to"
 msgstr ""
@@ -1044,11 +1063,11 @@ msgstr ""
 msgid "Could not load recent scans"
 msgstr ""
 
-#: static/js/scan.js:313 static/js/scan.js:459
+#: static/js/scan.js:316 static/js/scan.js:459
 msgid "Select a borrower first"
 msgstr ""
 
-#: static/js/scan.js:318 static/js/scan.js:463
+#: static/js/scan.js:319 static/js/scan.js:463
 msgid "Select a location first"
 msgstr ""
 
@@ -1076,117 +1095,117 @@ msgstr ""
 msgid "done"
 msgstr ""
 
-#: static/js/scan.js:555 static/js/shelf-fill.js:390
+#: static/js/scan.js:555 static/js/shelf-fill.js:402
 msgid "error"
 msgstr ""
 
-#: static/js/shelf-fill.js:136
+#: static/js/shelf-fill.js:140
 msgid "shelved"
 msgstr ""
 
-#: static/js/shelf-fill.js:233 static/js/shelf-fill.js:251
+#: static/js/shelf-fill.js:238 static/js/shelf-fill.js:263
 msgid "Choose a shelf location first"
 msgstr ""
 
-#: static/js/shelf-fill.js:270
+#: static/js/shelf-fill.js:282
 msgid "Camera access failed. Check browser permissions and HTTPS."
 msgstr ""
 
-#: static/js/store.js:296
+#: static/js/store.js:336
 msgid "These scans were made in another library. Switch to it to sync them."
 msgstr ""
 
-#: static/js/store.js:305
+#: static/js/store.js:345
 msgid "Store Mode is turned off on this Shelf. Your queued scans are kept."
 msgstr ""
 
-#: static/js/store.js:306
+#: static/js/store.js:346
 msgid "Sign in to Shelf to sync your queued scans."
 msgstr ""
 
-#: static/js/store.js:354
+#: static/js/store.js:394
 msgid "1 barcode didn't scan cleanly — saved to your wishlist to fix later."
 msgstr ""
 
-#: static/js/store.js:355
+#: static/js/store.js:395
 #, python-brace-format
 msgid "{count} barcodes didn't scan cleanly — saved to your wishlist to fix later."
 msgstr ""
 
-#: static/js/store.js:359
+#: static/js/store.js:399
 msgid "1 restored from Trash."
 msgstr ""
 
-#: static/js/store.js:360
+#: static/js/store.js:400
 #, python-brace-format
 msgid "{count} restored from Trash."
 msgstr ""
 
-#: static/js/store.js:390
+#: static/js/store.js:433
 msgid "Already queued for your wishlist."
 msgstr ""
 
-#: static/js/store.js:394
+#: static/js/store.js:437
 msgid "Added to sync queue — syncing now…"
 msgstr ""
 
-#: static/js/store.js:395
+#: static/js/store.js:438
 msgid "Queued — will be added to your wishlist when back online."
 msgstr ""
 
-#: static/js/store.js:425
+#: static/js/store.js:468
 msgid "OWNED"
 msgstr ""
 
-#: static/js/store.js:431
+#: static/js/store.js:474
 msgid "ON WISHLIST"
 msgstr ""
 
-#: static/js/store.js:437
+#: static/js/store.js:480
 msgid "NOT IN LIBRARY"
 msgstr ""
 
-#: static/js/store.js:438
+#: static/js/store.js:481
 #, python-brace-format
 msgid "ISBN {code}"
 msgstr ""
 
-#: static/js/store.js:441
+#: static/js/store.js:484
 #, python-brace-format
 msgid "Also in {libraries}"
 msgstr ""
 
-#: static/js/store.js:461 static/js/store.js:483
+#: static/js/store.js:504 static/js/store.js:526
 msgid "Scan with Camera"
 msgstr ""
 
-#: static/js/store.js:479
+#: static/js/store.js:522
 msgid "Stop Camera"
 msgstr ""
 
-#: static/js/store.js:489
+#: static/js/store.js:532
 msgid "Camera unavailable — use manual entry."
 msgstr ""
 
-#: static/js/store.js:529
+#: static/js/store.js:572
 #, python-brace-format
 msgid "{count} titles cached"
 msgstr ""
 
-#: static/js/store.js:529
+#: static/js/store.js:572
 msgid "No library data cached yet"
 msgstr ""
 
-#: static/js/store.js:531
+#: static/js/store.js:574
 #, python-brace-format
 msgid "synced {when}"
 msgstr ""
 
-#: static/js/store.js:533
+#: static/js/store.js:576
 msgid "online"
 msgstr ""
 
-#: static/js/store.js:533
+#: static/js/store.js:576
 msgid "offline"
 msgstr ""
 

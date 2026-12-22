@@ -417,8 +417,8 @@ document.body.addEventListener('showToast', function(e) {
 // The control that issued an htmx request is marked aria-busy (and disabled,
 // if it is a button) until htmx:afterRequest, which fires on 2xx, error,
 // abort and timeout alike — never release on afterSwap/afterSettle (G6).
-// - A cancelled beforeRequest (scan.js, shelf-fill.js) gets no afterRequest,
-//   so a defaultPrevented request is never marked.
+// - A cancelled beforeRequest gets no afterRequest, so a defaultPrevented
+//   request is never marked.
 // - Ownership is keyed on detail.xhr: htmx rewrites detail.elt per dispatch
 //   and re-fires afterRequest elsewhere when the issuer was swapped out.
 // - Text inputs are marked, never disabled; a control already disabled is
@@ -431,9 +431,11 @@ document.body.addEventListener('showToast', function(e) {
 //   decides where focus goes, so this leaves it alone, with one exception: a
 //   204 without HX-Redirect swaps nothing and navigates nowhere (Surprise me
 //   with no match), so the button gets its focus back as after a failure.
-// - Scan and Shelf Fill are the exception: their own handler
-//   (clear-scan-input, below) puts focus in the barcode field after every
-//   outcome, because a barcode scanner types into whatever has focus.
+// - Scan and Shelf Fill are the exception: their submit buttons carry
+//   data-busy-keep-enabled, so the next scan can be made while one is out.
+//   scan-queue.js puts focus in the barcode field at each submit, because a
+//   barcode scanner types into whatever has focus. Nothing moves it after the
+//   reply.
 (function() {
     var owned = new WeakMap();
 
@@ -682,8 +684,10 @@ document.body.addEventListener('htmx:afterRequest', function (evt) {
     if (!action) return;
     var ok = evt.detail.successful;
     if (action === 'clear-scan-input') {
-        var input = el.querySelector('input[name="isbn"]');
-        if (input) { input.value = ''; input.focus(); }
+        // Despite the name, the field is not touched here. scan-queue.js owns it:
+        // it empties and focuses the field at submit, and by now the next code
+        // may be half typed. The name stays because isScanRequest selects by it.
+        //
         // This handler is the SOLE owner of the typed-scan toast: /api/scan
         // sets no HX-Trigger on any branch, so nothing else toasts here.
         // Typed/Enter entry has no camera overlay and the result card lands in

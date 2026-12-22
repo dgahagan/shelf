@@ -7567,9 +7567,11 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   (`4e123613`, 2026-12-12), pinned by
   `tests/e2e/test_up_next.py::test_second_press_after_a_lost_move_reply_moves_once`.
 - **Verify:** `grep -rln "data-busy-keep-enabled" static/js/app.js app/templates`
-  (expect the listener in `app.js` and six fragments: `rating_control`,
+  (expect the listener in `app.js`; seven fragments: `rating_control`,
   `gift_row`, `reading_goal`, `reading_status`, `up_next_control`,
-  `up_next_list`; each must be idempotent or check a precondition).
+  `up_next_list`, `digitization_control`; and the barcode forms in `scan.html`
+  and `shelf_fill.html`. Each must be idempotent or check a precondition; the
+  barcode forms are safe because `scan-queue.js` empties the field at submit).
 - **Status:** documented. Other self-swapping keyboard controls were not audited.
 
 ## G189 — When an E2E test acts on a button right after an htmx swap inserted it
@@ -8411,10 +8413,10 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   delegated `data-after-request` actions included. Read failure from
   `xhr.status`, never from `detail.successful`.
 - **Why:** disabling a button drops its focus to `<body>` at once, so a later
-  read always says "not focused". On Scan and Shelf Fill a second listener,
-  `clear-scan-input`, runs after the busy release and puts focus in the barcode
-  field after every outcome. That is deliberate: a barcode scanner types into
-  whatever has focus. htmx leaves `detail.successful` unset when a listener
+  read always says "not focused". On Scan and Shelf Fill `scan-queue.js` puts
+  focus in the barcode field when a scan is submitted, and nothing moves it when
+  the reply lands (until 2026-12-22 `clear-scan-input` did). That is deliberate:
+  a barcode scanner types into whatever has focus. htmx leaves `detail.successful` unset when a listener
   cancels the swap. And a control removed during its request gets
   `htmx:afterRequest` itself; `<body>` never hears it.
 - **To act after the busy release (2026-12-14):** listen for the kebab-case
@@ -8506,6 +8508,37 @@ python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_
   (Browse's `bulkDelete`).
 - **Verify:** `python -m pytest tests/e2e/test_journal.py -q -m e2e -k late`
 - **Status:** documented; pinned for Home's Update dialog.
+
+## G276 — When code sends the next htmx request as soon as the last one ends
+
+- **Rule:** advance on the XHR's `loadend` (attach it in `htmx:beforeSend`),
+  never on `htmx:afterRequest`. To send a form's own htmx request with values
+  captured earlier, replace `detail.parameters` in an `htmx:configRequest`
+  listener **on the form**, so it runs before the listeners on `document`.
+- **Why:** at `htmx:afterRequest` htmx still holds the element's request. A
+  submit triggered there goes into htmx's own queue, which keeps only the last
+  one by default, so a scan is lost with no error. `loadend` fires after a
+  reply, a lost connection and an abort alike.
+- **Evidence:** `static/js/scan-queue.js` (`b02970dc`, 2026-12-22, plan
+  `lost-scans`); htmx 2.0.4.
+- **Verify:** `python -m pytest tests/e2e/test_scan_queue.py -q -m e2e -n 4`
+- **Status:** pinned for Scan and Shelf Fill by `tests/e2e/test_scan_queue.py`.
+
+## G277 — When queued requests are retried beside an idempotency-key map
+
+- **Rule:** keep the request key **on the queued scan**, chosen when the scan is
+  made, not only in a map keyed by path, code and shelf. A scan that matches one
+  already lost (a rescan) shares the lost one's key. Any other scan gets a new
+  key, even for the same barcode. **Send again** always uses the scan's own key.
+- **Why:** the map cannot tell a second copy from a retry. If the first of two
+  quick scans fails after the server filed it, the second takes its pending key
+  and is answered as a repeat, which clears the map. Send again then makes a new
+  key, and the first copy is filed twice. The opposite fix, a new key for every
+  scan, breaks the rescan that `shelf-fill.md` promises is recognised.
+- **Evidence:** diff review of `lost-scans`, F1, 2026-12-22;
+  `static/js/scan-queue.js` and `static/js/shelf-fill.js`.
+- **Verify:** `python -m pytest tests/e2e/test_scan_queue.py -q -m e2e -k key`
+- **Status:** pinned by the key tests in `tests/e2e/test_scan_queue.py`.
 
 ## Graveyard
 

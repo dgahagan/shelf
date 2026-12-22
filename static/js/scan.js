@@ -307,16 +307,16 @@ function scanPage() {
             });
             var form = document.querySelector('form[hx-post="' + shelfUrl('/api/scan') + '"]');
             if (form) {
-                form.addEventListener('htmx:beforeRequest', function(e) {
-                    if (self.mode === 'lend' && !self.borrowerId) {
+                // scan-queue.js asks before it takes a scan. Read the values it
+                // will send, not component state, so the two cannot disagree (G2).
+                form.addEventListener('shelf:scan-submit', function(e) {
+                    var values = e.detail.values;
+                    if (values.mode === 'lend' && !values.borrower_id) {
                         e.preventDefault();
                         showToast(t('Select a borrower first'), 'error');
-                        return false;
-                    }
-                    if ((self.mode === 'move' || self.mode === 'inventory') && !self.location) {
+                    } else if ((values.mode === 'move' || values.mode === 'inventory') && !values.location_id) {
                         e.preventDefault();
                         showToast(t('Select a location first'), 'error');
-                        return false;
                     }
                 });
             }

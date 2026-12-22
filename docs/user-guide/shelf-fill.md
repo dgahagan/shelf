@@ -19,6 +19,8 @@ Study / Bookcase 1 / Shelf 1     Study / Bookcase 2 / Shelf 2
 
 In a session, a scan you put aside and decide later is the exception: it goes back into its place in that order, not to the end (see [Where a decided scan goes on the shelf](#where-a-decided-scan-goes-on-the-shelf)).
 
+A scan that failed and that you [send again](scanning.md#scans-that-were-not-sent) is filed when it is sent again, so it takes the next position at that moment, after anything you scanned in between. Put it in its place on the shelf's **Arrange** page.
+
 A scan plays a [sound](scanning.md#sounds) for its result. An item filed without its position plays the two notes, so you look at the card. That includes one filed through **Save anyway** or a board-game pick: both file the item onto the shelf with no position.
 
 The card for each scanned item shows its position, and the panel under the location picker says how many items are already on the shelf and which position the next scan will take. Both update as you go.
@@ -35,7 +37,7 @@ Nothing is locked in: any shelf can be reordered later on its **Arrange** page, 
 - Filing an item and giving it its position are two separate steps. Rarely, the second one fails: for example, the shelf was deleted in another tab while you scanned. The card then says **Filed, but Shelf Fill could not finish shelving it in order**, with a **placement incomplete** badge and the reason. The item is filed, but it has no position in the shelf's order. Choose a shelf and scan the item again to finish placing it.
 - A scan that cannot be resolved without you stops here rather than guessing, and stays on this page. A [legacy price-point book barcode](scanning.md#legacy-price-point-book-barcodes) read without its five-digit supplement asks for those digits; once you answer, the book is filed onto the shelf and takes its position like any other scan. A disc whose title could be more than one film, TV series or season lists the candidates the same way the Scan tab does (see [Scanning](scanning.md)); the one you pick is filed onto the shelf and takes its position. Shelf Fill has no add-by-hand panel, so where the Scan tab offers one these cards offer the printed ISBN instead.
 - Hierarchical locations are stored directly on the first-class physical-copy record; the catalogue item's location remains the compatibility projection for its primary copy.
-- A typed code is sent with Enter or the **Scan** button beside the barcode field. On a phone, use the button. The field clears after each scan, ready for the next.
+- A typed code is sent with Enter or the **Scan** button beside the barcode field. On a phone, use the button. The field clears as soon as you send a code, so you can scan the next item without waiting for the result. Scans go out one at a time, in order, each onto the shelf that was chosen when you scanned it. A code that got no answer is listed under the field, with **Send again** and **Discard** (see [Scans that were not sent](scanning.md#scans-that-were-not-sent)).
 - The selected location, media type and game platform stay on the device between scans. Opening a [session](#sessions) replaces them, and the default tags, with the session's own.
 - **Default tags** on the Shelf Fill card tag every item a scan *adds* — an unknown barcode Shelf catalogues, or one it brings back from Trash. An item that was already in your library, or a wishlisted one that becomes owned, is moved but not tagged. It works as the Scan tab's field does (see [Default tags](scanning.md#default-tags)): `;` between several, new names created on first use, suggestions for the selected media type. It is kept on the device separately from the Scan tab's, so each can hold its own list.
 
@@ -57,7 +59,7 @@ While no session is open on the page, the **Sessions** list under the start form
 
 Every scan that files an item while the session is open is recorded, together with the shelf it went to and who scanned it. That includes an item picked from a film, music or board-game list, one filed through **Save anyway**, and one filed without its position. A barcode new to your catalogue, or a wishlisted item that becomes owned, counts as **added**; an item already in your library counts as **moved**.
 
-If a scan gets no answer (the connection drops, or the card says **Scan failed**) and you scan the same code again for the same shelf, Shelf recognises it and does not file it twice.
+If a scan gets no answer (the connection drops, or the card says **Scan failed**) and you choose **Send again**, or scan the same code again for the same shelf, Shelf recognises it and does not file it twice. After you reload the page, Shelf no longer recognises it: sending it again counts as a new scan, and is recorded in the session that is open then, if there is one.
 
 With a session open, **Filed this session** comes from the server, so everyone in the session sees the same thing:
 

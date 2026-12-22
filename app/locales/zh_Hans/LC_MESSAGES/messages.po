@@ -99,7 +99,7 @@ msgid "Added"
 msgstr "添加日期"
 
 #: app/browse_columns.py:75 app/templates/item_edit.html:403
-#: app/templates/scan.html:151
+#: app/templates/scan.html:154
 msgid "Platform"
 msgstr "平台"
 
@@ -870,9 +870,9 @@ msgstr "工具"
 msgid "Browse"
 msgstr "浏览"
 
-#: app/nav.py:50 app/templates/scan.html:2 app/templates/scan.html:110
-#: app/templates/scan.html:187 app/templates/shelf_fill.html:99
-#: app/templates/shelf_fill.html:107
+#: app/nav.py:50 app/templates/scan.html:2 app/templates/scan.html:113
+#: app/templates/scan.html:190 app/templates/shelf_fill.html:102
+#: app/templates/shelf_fill.html:110
 msgid "Scan"
 msgstr "扫码"
 
@@ -5629,7 +5629,7 @@ msgstr "浏览藏品"
 msgid "Scan item"
 msgstr "扫码添加"
 
-#: app/templates/home.html:35 app/templates/scan.html:272
+#: app/templates/home.html:35 app/templates/scan.html:279
 msgid "Add by hand"
 msgstr "手动添加"
 
@@ -5948,7 +5948,7 @@ msgstr "按封面识别"
 msgid "Media type"
 msgstr "媒体类型"
 
-#: app/templates/intake.html:212 app/templates/scan.html:201
+#: app/templates/intake.html:212 app/templates/scan.html:208
 #: app/templates/shelf_fill.html:59
 msgid "Default tags"
 msgstr "默认标签"
@@ -6228,7 +6228,7 @@ msgid "Lend this item"
 msgstr "借出此条目"
 
 #: app/templates/fragments/settings/library.html:202
-#: app/templates/item_detail.html:304 app/templates/scan.html:169
+#: app/templates/item_detail.html:304 app/templates/scan.html:172
 msgid "Shelf account"
 msgstr "Shelf 账号"
 
@@ -6427,13 +6427,13 @@ msgid "Original title"
 msgstr "原名"
 
 #: app/templates/fragments/manual_add_form.html:41
-#: app/templates/item_edit.html:129 app/templates/scan.html:116
+#: app/templates/item_edit.html:129 app/templates/scan.html:119
 msgid "Media Type"
 msgstr "媒体类型"
 
 #: app/templates/item_edit.html:163 app/templates/item_edit.html:213
 #: app/templates/item_edit.html:344 app/templates/item_edit.html:406
-#: app/templates/scan.html:137 app/templates/scan.html:222
+#: app/templates/scan.html:140 app/templates/scan.html:229
 msgid "None"
 msgstr "无"
 
@@ -7314,92 +7314,92 @@ msgstr "继续扫码"
 msgid "Point your camera at a barcode"
 msgstr "将摄像头对准条码"
 
-#: app/templates/scan.html:123
+#: app/templates/scan.html:126
 msgid "Auto &mdash; detect from the barcode"
 msgstr "自动 &mdash; 根据条码识别"
 
-#: app/templates/scan.html:155
+#: app/templates/scan.html:158
 msgid "Any / Unknown"
 msgstr "任意 / 未知"
 
-#: app/templates/scan.html:164
+#: app/templates/scan.html:167
 msgid "Borrower"
 msgstr "借阅人"
 
-#: app/templates/scan.html:167
+#: app/templates/scan.html:170
 msgid "Select borrower..."
 msgstr "选择借阅人…"
 
-#: app/templates/scan.html:173
+#: app/templates/scan.html:176
 #, python-format
 msgid "No borrowers yet. Add them in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 underline\">Settings</a>."
 msgstr "还没有借阅人。请在<a href=\"%(settings_url)s\" class=\"text-shelf-accent2 underline\">设置</a>中添加。"
 
-#: app/templates/scan.html:190 app/templates/shelf_fill.html:110
+#: app/templates/scan.html:193 app/templates/shelf_fill.html:113
 msgid "Full keyboard"
 msgstr "完整键盘"
 
-#: app/templates/scan.html:205 app/templates/shelf_fill.html:62
+#: app/templates/scan.html:212 app/templates/shelf_fill.html:62
 msgid "e.g. Cookbook; Signed"
 msgstr "例如：食谱；签名本"
 
-#: app/templates/scan.html:208
+#: app/templates/scan.html:215
 msgid "Added to every new item. Separate several with <code>;</code>."
 msgstr "会添加到每个新条目。多个标签之间用 <code>;</code> 分隔。"
 
-#: app/templates/scan.html:217
+#: app/templates/scan.html:224
 msgid "Default status"
 msgstr "默认状态"
 
-#: app/templates/scan.html:227
+#: app/templates/scan.html:234
 msgid "Set on every new item. No dates are recorded."
 msgstr "会设置到每个新条目上。不记录日期。"
 
-#: app/templates/scan.html:231
+#: app/templates/scan.html:238
 msgid "Select a borrower before scanning."
 msgstr "扫码前请先选择借阅人。"
 
-#: app/templates/scan.html:232
+#: app/templates/scan.html:239
 msgid "Select a target location before scanning."
 msgstr "扫码前请先选择目标位置。"
 
-#: app/templates/scan.html:233
+#: app/templates/scan.html:240
 msgid "Select the location you are auditing before scanning."
 msgstr "扫码前请先选择要盘点的位置。"
 
-#: app/templates/scan.html:240
+#: app/templates/scan.html:247
 msgid "Search by Title"
 msgstr "按标题搜索"
 
-#: app/templates/scan.html:241
+#: app/templates/scan.html:248
 msgid "For cartridges or games without a barcode — search IGDB by name and platform."
 msgstr "适用于卡带或无条码的游戏 — 按名称和平台搜索 IGDB。"
 
-#: app/templates/scan.html:242
+#: app/templates/scan.html:249
 msgid "Search TMDb for movies and TV series by title."
 msgstr "按名称在 TMDb 搜索电影和电视剧。"
 
-#: app/templates/scan.html:243
+#: app/templates/scan.html:250
 msgid "Search BoardGameGeek for board games by title."
 msgstr "按标题在 BoardGameGeek 上搜索桌游。"
 
-#: app/templates/scan.html:246
+#: app/templates/scan.html:253
 msgid "Search Open Library for books by title, author, or keyword."
 msgstr "在 Open Library 中按书名、作者或关键词搜索图书。"
 
-#: app/templates/scan.html:247
+#: app/templates/scan.html:254
 msgid "Title search has no barcode to detect from, so it searches books. Pick a media type above to search TMDb or IGDB instead."
 msgstr "按标题搜索时没有条码可供识别，因此默认搜索图书。如需搜索 TMDb 或 IGDB，请在上方选择媒体类型。"
 
-#: app/templates/scan.html:272
+#: app/templates/scan.html:279
 msgid "Hide manual entry"
 msgstr "隐藏手动输入"
 
-#: app/templates/scan.html:279
+#: app/templates/scan.html:286
 msgid "Add by Hand"
 msgstr "手动添加"
 
-#: app/templates/scan.html:280
+#: app/templates/scan.html:287
 msgid "No lookup involved — a title is all you need. Everything else is optional and editable afterwards."
 msgstr "无需查询 — 只填标题即可。其他内容均为可选，之后也能编辑。"
 
@@ -7640,12 +7640,12 @@ msgstr "先选定一层实体书架，再按书在架上的排列顺序逐本扫
 msgid "That session no longer exists."
 msgstr ""
 
-#: app/templates/shelf_fill.html:22 app/templates/shelf_fill.html:132
+#: app/templates/shelf_fill.html:22 app/templates/shelf_fill.html:136
 msgid "Shelf location"
 msgstr "上架位置"
 
 #: app/templates/fragments/labels_scope.html:15
-#: app/templates/shelf_fill.html:29 app/templates/shelf_fill.html:135
+#: app/templates/shelf_fill.html:29 app/templates/shelf_fill.html:139
 msgid "Choose a location…"
 msgstr "选择位置…"
 
@@ -7673,37 +7673,37 @@ msgstr "扫码前请先选择实体位置。"
 msgid "Filing item…"
 msgstr "正在上架条目…"
 
-#: app/templates/shelf_fill.html:101
+#: app/templates/shelf_fill.html:104
 msgid "ISBN / UPC / copy barcode"
 msgstr "ISBN / UPC / 册条码"
 
-#: app/templates/shelf_fill.html:103
+#: app/templates/shelf_fill.html:106
 msgid "Scan or type a barcode…"
 msgstr "扫码或输入条码…"
 
-#: app/templates/shelf_fill.html:115
+#: app/templates/shelf_fill.html:119
 msgid "Filed this session"
 msgstr "本次已上架"
 
-#: app/templates/shelf_fill.html:123
+#: app/templates/shelf_fill.html:127
 msgid "Start a session"
 msgstr ""
 
-#: app/templates/shelf_fill.html:124
+#: app/templates/shelf_fill.html:128
 msgid "A session keeps what you file, and the scans you put aside to decide, so you can stop and come back to it."
 msgstr ""
 
 #: app/templates/fragments/fill_session_bar.html:27
 #: app/templates/fragments/fill_session_list.html:24
-#: app/templates/shelf_fill.html:127
+#: app/templates/shelf_fill.html:131
 msgid "Session name"
 msgstr ""
 
-#: app/templates/shelf_fill.html:142
+#: app/templates/shelf_fill.html:146
 msgid "Start session"
 msgstr ""
 
-#: app/templates/shelf_fill.html:146
+#: app/templates/shelf_fill.html:150
 msgid "Sessions"
 msgstr ""
 
@@ -7877,11 +7877,15 @@ msgstr "待同步 ("
 msgid "Sync now"
 msgstr "立即同步"
 
-#: app/templates/store.html:83
+#: app/templates/store.html:71
+msgid "This browser could not save these scans. Keep this page open until they sync."
+msgstr ""
+
+#: app/templates/store.html:84
 msgid "Install Shelf on this device"
 msgstr "在此设备上安装 Shelf"
 
-#: app/templates/store.html:87
+#: app/templates/store.html:88
 msgid "Scans of books not in your library are added to your wishlist automatically when you're back online."
 msgstr "扫到书库中没有的图书，会在恢复联网后自动加入心愿单。"
 
@@ -9652,6 +9656,18 @@ msgstr ""
 
 #: app/templates/fragments/saved_searches.html:87
 msgid "Save the current filters as"
+msgstr ""
+
+#: app/templates/fragments/scan_queue.html:10
+msgid "Send again uses the settings each was scanned with."
+msgstr ""
+
+#: app/templates/fragments/scan_queue.html:13
+msgid "Send again"
+msgstr ""
+
+#: app/templates/fragments/scan_queue.html:15
+msgid "Discard"
 msgstr ""
 
 #: app/templates/fragments/scan_result.html:6

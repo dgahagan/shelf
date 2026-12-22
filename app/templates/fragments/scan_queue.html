@@ -1,0 +1,17 @@
+{# The scans that are waiting to be sent, and those that were not sent. Included
+   inside the barcode form on Scan and Shelf Fill; static/js/scan-queue.js fills
+   it and finds each part by its data- attribute. Nothing here has a name, so it
+   adds no field to the form (G116).
+   The status line is always in the page, empty when there is nothing to say: a
+   screen reader often misses a live region that starts hidden. #}
+<p role="status" data-scan-queue-status data-testid="scan-queue-status" class="text-sm text-shelf-text not-empty:mt-4"></p>
+<div data-scan-queue-failed data-testid="scan-queue-failed" hidden class="mt-2 rounded-lg border border-shelf-warning/40 bg-shelf-warning/10 px-4 py-3">
+    <ul data-scan-queue-codes data-testid="scan-queue-codes" class="font-mono text-sm text-shelf-text space-y-1 wrap-anywhere"></ul>
+    <p class="text-xs text-shelf-muted mt-2">{{ _('Send again uses the settings each was scanned with.') }}</p>
+    <div class="flex flex-wrap gap-2 mt-3">
+        <button type="button" data-scan-queue-resend data-testid="scan-queue-resend"
+                class="px-4 py-2.5 bg-shelf-accent text-white rounded-lg text-sm font-medium hover:bg-shelf-accent2 transition-colors">{{ _('Send again') }}</button>
+        <button type="button" data-scan-queue-discard data-testid="scan-queue-discard"
+                class="px-4 py-2.5 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">{{ _('Discard') }}</button>
+    </div>
+</div>

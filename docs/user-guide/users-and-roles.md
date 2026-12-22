@@ -426,7 +426,8 @@ Login attempts are rate-limited per IP.
 
 **Sign out**, in the account menu, ends the session on this device only. It
 also removes the [Store Mode](wishlist-and-store-mode.md#signing-out) offline
-list from the device. Scans you have not sent yet stay. After you sign out,
+list from the device. Scans you have not sent yet stay, unless Store Mode says
+the browser could not save them. After you sign out,
 the browser's Back button does not show your library's pages.
 
 To end every session, change your password. Your other devices are signed out,

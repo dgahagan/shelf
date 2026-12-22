@@ -1909,7 +1909,10 @@ module that names either table.
   `X-Shelf-Fill-Session` from the page and an `X-Shelf-Fill-Key` per
   submission, made with `crypto.getRandomValues`. A submission that got no
   answer, or a failed one, repeats its key for the same path, code and shelf;
-  an answered one clears it. A missing or malformed key gets a server-made one, which means no
+  an answered one clears it. A typed scan's key is chosen when the scan is made
+  and stays with it in the scan queue (in memory, not in `sessionStorage`), so two
+  quick scans of one barcode have two keys and **Send again** repeats the scan's
+  own. A missing or malformed key gets a server-made one, which means no
   dedup for that request. Without the session header every Shelf Fill path is
   the one it was before sessions.
 - **A filing and its decision commit together.** The scan, the pressing pick
@@ -3775,9 +3778,12 @@ not disable, and ignores a request a form listener cancelled, which gets no
 `afterRequest`. What it disabled is keyed on the request's `xhr`, not the
 element, because htmx rewrites `detail.elt` between events. It works
 alongside `hx-disabled-elt` rather than deferring to it. A control carrying
-`data-busy-keep-enabled` is marked busy but never disabled: the rating
-control's star buttons use it, because a disabled button drops focus and
-htmx then has nothing to restore it to after the `outerHTML` swap. So a new htmx
+`data-busy-keep-enabled` is marked busy but never disabled. Repeatable
+controls such as the rating control's star buttons use it, because a disabled
+button drops focus and htmx then has nothing to restore it to after the
+`outerHTML` swap. The submit buttons of the Scan and Shelf Fill barcode forms use
+it for another reason: a disabled one would swallow the Enter of the next scan
+(the scan queue, below). So a new htmx
 button needs no attribute to be guarded, and an Alpine control can opt into
 the same look with `:aria-busy`. The 2px bar at the top of the viewport
 remains for requests no control started (lazy loaders, polling,
@@ -3792,10 +3798,27 @@ timeout or an abort, and a 4xx or 5xx also counts); focus is on the page body
 now, so a user who moved it elsewhere keeps it there; and the button is still
 on the page and not disabled. Focus returns without scrolling, and it shows a
 ring only for a keyboard user, because the browser decides that. A success is
-left alone: the swap or the handler decides where focus goes. **Scan and Shelf
-Fill are the exception.** Their `clear-scan-input` handler puts focus in the
-barcode field after every outcome, success or failure, because a barcode
-scanner types into whatever has focus.
+left alone: the swap or the handler decides where focus goes. **The Scan and
+Shelf Fill barcode forms are the exception.** Their buttons are never disabled,
+and the scan queue puts focus in the barcode field when a scan is submitted,
+because a barcode scanner types into whatever has focus. Nothing moves focus when
+the reply lands: the next code may be half typed, or the user may be in another
+field.
+
+**A client-side queue owns sending on Scan and Shelf Fill.**
+`static/js/scan-queue.js` serves each `form[data-scan-queue]`. It stops the
+user's submit before htmx sees it, copies the form's values, empties the field,
+and sends the copies one at a time, in order, because each Shelf Fill scan takes
+the next position on the shelf. The request is still the form's own htmx request,
+with the copied values put in place at `htmx:configRequest`, so the swap, the
+toast, the sound and the Shelf Fill request key work as for any other. The queue
+advances on the XHR's `loadend`, not on `htmx:afterRequest`: htmx still holds the
+form's request at that event, so a submit made there would wait in htmx's own
+queue. A scan is answered when a 2xx reply holds a scan card; any other is listed
+as not sent until the user sends it again or discards it. Unanswered scans are
+mirrored to `sessionStorage`, keyed by library, user, reader and form URL. After
+a load they are listed and never sent on their own. The camera path does not use
+the queue.
 
 **`GET /api/tags` is the one source for every tag datalist** on the add
 surfaces (Scan, Shelf Fill, Photo Intake). `static/js/tag-suggest.js` — a
@@ -4078,7 +4101,10 @@ list (the other libraries' owned codes, above) is stored apart, under
 `shelf-store-elsewhere:<household>:<user>`, and swept on load the same way.
 It is written after the own dataset and, if that write fails for storage,
 removed alone: an offline reload then shows no "Also in" note rather than
-a stale one, and the own dataset is kept. The note names those libraries
+a stale one, and the own dataset is kept. It is also removed to make room when
+the own dataset or the scan queue cannot be stored. If the queue still cannot be,
+it lives in memory, the page says so, and each later queue write tries storage
+again. The note names those libraries
 on a `NOT IN LIBRARY` verdict only; the scan is still queued. A queue entry is
 `{isbn, at, household_id}`, deduplicated on `(household_id, isbn)`; an entry
 queued before libraries existed is stamped with the current library on first

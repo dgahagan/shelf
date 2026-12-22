@@ -106,11 +106,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.147.0](https://github.com/dgahagan/shelf/releases/tag/v0.147.0) | **Readers with no sign-in.** Add a child as a reader with only a name, and record their reads, journal and goals by reading as them from the account menu. Only their guardians see their reading, and a reader can later get a sign-in of their own with their history. |
 | [0.146.0](https://github.com/dgahagan/shelf/releases/tag/v0.146.0) | **Record that a copy left.** Say that a copy was donated, sold, given as a gift, replaced or lost, and when. It moves to a **No longer here** list and stops being counted, scanning its old label says what happened to it, and you can correct it or put it back. |
 | [0.145.0](https://github.com/dgahagan/shelf/releases/tag/v0.145.0) | **Number pad for typed barcodes.** On a phone, the barcode field on Scan and Shelf Fill opens the number pad, with a button to switch to letters for an ISBN-10 ending in X or a copy label. Shelf remembers the choice on that device. |
 | [0.144.0](https://github.com/dgahagan/shelf/releases/tag/v0.144.0) | **Surprise me on Browse.** One button opens an item picked at random from everything your current search and filters match, not only what is loaded on screen. Back returns to the same list. |
 | [0.143.0](https://github.com/dgahagan/shelf/releases/tag/v0.143.0) | **Help me choose.** Answer three questions about what you own and want to do, and Shelf suggests which features to turn on, why, and what each needs. You can change any of them before you save, and it ends with one first thing to do. Also more of Shelf in Dutch. |
-| [0.142.0](https://github.com/dgahagan/shelf/releases/tag/v0.142.0) | **Record which discs and tapes you have digitized.** Mark an owned DVD, CD, record or cassette as digitized, checked or skipped, with a note, one at a time or many at once. Browse then lists what is left, by location. Shelf does not connect to your media server. |
 ---
 
 ## Suggesting something

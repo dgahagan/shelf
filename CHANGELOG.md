@@ -6,6 +6,50 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.148.0] - 2026-12-22
+
+A scan could vanish without a word. With a USB or Bluetooth scanner, a code
+sent while Shelf was still looking up the last one was ignored, or cut short. A
+scan that failed because the connection dropped was simply gone. And Store Mode
+lost a scan when the browser had no room to save it. Now you can scan at your
+own pace, and a scan that gets no answer stays on the screen until you deal
+with it.
+
+### Added
+
+- **Scans that were not sent are listed, with Send again and Discard.** When the
+  connection drops, Shelf reports an error or your sign-in has expired, the code
+  goes into a list under the barcode field on Scan and Shelf Fill. **Send again**
+  sends each one with the settings it was scanned with. The list survives a
+  reload, and signing in again, in the same browser tab. Shelf never sends it on
+  its own after a reload. See
+  [Scans that were not sent](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/scanning.md#scans-that-were-not-sent).
+- **Store Mode says when it could not save a scan.** If the browser is out of
+  storage or allows none, the scan is kept while the page stays open, and a line
+  asks you to leave it open until the scans have synced.
+
+### Changed
+
+- **You no longer have to wait for one scan before the next.** On Scan and Shelf
+  Fill, typed and hardware-scanner codes wait in line and go out one at a time,
+  in order, and a line says how many are waiting. Each keeps the mode, location,
+  borrower and tags that were set when you scanned it. The camera still reads
+  one barcode at a time.
+- **The barcode field empties as soon as you send a code**, not when the result
+  arrives, and the result no longer moves the cursor. If you have clicked into
+  another field, you stay there.
+- **Store Mode gives up the "Also in" note to save a scan.** When storage is
+  full, the other libraries' codes are dropped to make room for a queued scan.
+
+### Fixed
+
+- **A second scan made during the first is no longer lost or cut short.**
+- **Store Mode works in a browser that blocks storage.** It loads your library
+  while you are online and looks scans up. Before, the first unknown code
+  stopped the scan halfway.
+
+Upgrading changes no data.
+
 ## [0.147.0] - 2026-12-22
 
 A child who reads could not have a reading history in Shelf without being
@@ -9569,6 +9613,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.148.0]: https://github.com/dgahagan/shelf/releases/tag/v0.148.0
 [0.147.0]: https://github.com/dgahagan/shelf/releases/tag/v0.147.0
 [0.146.1]: https://github.com/dgahagan/shelf/releases/tag/v0.146.1
 [0.146.0]: https://github.com/dgahagan/shelf/releases/tag/v0.146.0

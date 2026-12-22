@@ -99,7 +99,7 @@ msgid "Added"
 msgstr "Ajouté le"
 
 #: app/browse_columns.py:75 app/templates/item_edit.html:403
-#: app/templates/scan.html:151
+#: app/templates/scan.html:154
 msgid "Platform"
 msgstr "Plateforme"
 
@@ -870,9 +870,9 @@ msgstr ""
 msgid "Browse"
 msgstr "Parcourir"
 
-#: app/nav.py:50 app/templates/scan.html:2 app/templates/scan.html:110
-#: app/templates/scan.html:187 app/templates/shelf_fill.html:99
-#: app/templates/shelf_fill.html:107
+#: app/nav.py:50 app/templates/scan.html:2 app/templates/scan.html:113
+#: app/templates/scan.html:190 app/templates/shelf_fill.html:102
+#: app/templates/shelf_fill.html:110
 msgid "Scan"
 msgstr "Scanner"
 
@@ -5701,7 +5701,7 @@ msgstr "Parcourir la collection"
 msgid "Scan item"
 msgstr "Scanner un élément"
 
-#: app/templates/home.html:35 app/templates/scan.html:272
+#: app/templates/home.html:35 app/templates/scan.html:279
 msgid "Add by hand"
 msgstr "Ajouter à la main"
 
@@ -6021,7 +6021,7 @@ msgstr "reconnu"
 msgid "Media type"
 msgstr "Type de média"
 
-#: app/templates/intake.html:212 app/templates/scan.html:201
+#: app/templates/intake.html:212 app/templates/scan.html:208
 #: app/templates/shelf_fill.html:59
 msgid "Default tags"
 msgstr "Tags par défaut"
@@ -6307,7 +6307,7 @@ msgid "Lend this item"
 msgstr "Prêter cet élément"
 
 #: app/templates/fragments/settings/library.html:202
-#: app/templates/item_detail.html:304 app/templates/scan.html:169
+#: app/templates/item_detail.html:304 app/templates/scan.html:172
 msgid "Shelf account"
 msgstr ""
 
@@ -6511,13 +6511,13 @@ msgid "Original title"
 msgstr ""
 
 #: app/templates/fragments/manual_add_form.html:41
-#: app/templates/item_edit.html:129 app/templates/scan.html:116
+#: app/templates/item_edit.html:129 app/templates/scan.html:119
 msgid "Media Type"
 msgstr "Type de média"
 
 #: app/templates/item_edit.html:163 app/templates/item_edit.html:213
 #: app/templates/item_edit.html:344 app/templates/item_edit.html:406
-#: app/templates/scan.html:137 app/templates/scan.html:222
+#: app/templates/scan.html:140 app/templates/scan.html:229
 msgid "None"
 msgstr "Aucun"
 
@@ -7404,92 +7404,92 @@ msgstr "Scanner le suivant"
 msgid "Point your camera at a barcode"
 msgstr "Pointez la caméra vers un code-barres"
 
-#: app/templates/scan.html:123
+#: app/templates/scan.html:126
 msgid "Auto &mdash; detect from the barcode"
 msgstr "Auto &mdash; détecter d’après le code-barres"
 
-#: app/templates/scan.html:155
+#: app/templates/scan.html:158
 msgid "Any / Unknown"
 msgstr "Toutes / inconnue"
 
-#: app/templates/scan.html:164
+#: app/templates/scan.html:167
 msgid "Borrower"
 msgstr "Emprunteur"
 
-#: app/templates/scan.html:167
+#: app/templates/scan.html:170
 msgid "Select borrower..."
 msgstr "Choisir l’emprunteur…"
 
-#: app/templates/scan.html:173
+#: app/templates/scan.html:176
 #, python-format
 msgid "No borrowers yet. Add them in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 underline\">Settings</a>."
 msgstr ""
 
-#: app/templates/scan.html:190 app/templates/shelf_fill.html:110
+#: app/templates/scan.html:193 app/templates/shelf_fill.html:113
 msgid "Full keyboard"
 msgstr "Clavier complet"
 
-#: app/templates/scan.html:205 app/templates/shelf_fill.html:62
+#: app/templates/scan.html:212 app/templates/shelf_fill.html:62
 msgid "e.g. Cookbook; Signed"
 msgstr "p. ex. Cuisine ; Dédicacé"
 
-#: app/templates/scan.html:208
+#: app/templates/scan.html:215
 msgid "Added to every new item. Separate several with <code>;</code>."
 msgstr "Ajoutés à chaque nouvel élément. Séparez-les par <code>;</code>."
 
-#: app/templates/scan.html:217
+#: app/templates/scan.html:224
 msgid "Default status"
 msgstr "Statut par défaut"
 
-#: app/templates/scan.html:227
+#: app/templates/scan.html:234
 msgid "Set on every new item. No dates are recorded."
 msgstr "Appliqué à chaque nouvel élément. Aucune date n’est enregistrée."
 
-#: app/templates/scan.html:231
+#: app/templates/scan.html:238
 msgid "Select a borrower before scanning."
 msgstr "Choisissez un emprunteur avant de scanner."
 
-#: app/templates/scan.html:232
+#: app/templates/scan.html:239
 msgid "Select a target location before scanning."
 msgstr "Choisissez un emplacement de destination avant de scanner."
 
-#: app/templates/scan.html:233
+#: app/templates/scan.html:240
 msgid "Select the location you are auditing before scanning."
 msgstr "Choisissez l’emplacement que vous inventoriez avant de scanner."
 
-#: app/templates/scan.html:240
+#: app/templates/scan.html:247
 msgid "Search by Title"
 msgstr "Rechercher par titre"
 
-#: app/templates/scan.html:241
+#: app/templates/scan.html:248
 msgid "For cartridges or games without a barcode — search IGDB by name and platform."
 msgstr "Pour les cartouches ou les jeux sans code-barres : recherche IGDB par nom et plateforme."
 
-#: app/templates/scan.html:242
+#: app/templates/scan.html:249
 msgid "Search TMDb for movies and TV series by title."
 msgstr ""
 
-#: app/templates/scan.html:243
+#: app/templates/scan.html:250
 msgid "Search BoardGameGeek for board games by title."
 msgstr ""
 
-#: app/templates/scan.html:246
+#: app/templates/scan.html:253
 msgid "Search Open Library for books by title, author, or keyword."
 msgstr "Rechercher des livres sur Open Library par titre, auteur ou mot-clé."
 
-#: app/templates/scan.html:247
+#: app/templates/scan.html:254
 msgid "Title search has no barcode to detect from, so it searches books. Pick a media type above to search TMDb or IGDB instead."
 msgstr "La recherche par titre n’a pas de code-barres pour détecter le type, elle cherche donc des livres. Choisissez un type de média ci-dessus pour chercher sur TMDb ou IGDB."
 
-#: app/templates/scan.html:272
+#: app/templates/scan.html:279
 msgid "Hide manual entry"
 msgstr "Masquer la saisie manuelle"
 
-#: app/templates/scan.html:279
+#: app/templates/scan.html:286
 msgid "Add by Hand"
 msgstr "Ajouter à la main"
 
-#: app/templates/scan.html:280
+#: app/templates/scan.html:287
 msgid "No lookup involved — a title is all you need. Everything else is optional and editable afterwards."
 msgstr "Aucune recherche : un titre suffit. Tout le reste est facultatif et modifiable ensuite."
 
@@ -7735,12 +7735,12 @@ msgstr ""
 msgid "That session no longer exists."
 msgstr ""
 
-#: app/templates/shelf_fill.html:22 app/templates/shelf_fill.html:132
+#: app/templates/shelf_fill.html:22 app/templates/shelf_fill.html:136
 msgid "Shelf location"
 msgstr "Emplacement de l’étagère"
 
 #: app/templates/fragments/labels_scope.html:15
-#: app/templates/shelf_fill.html:29 app/templates/shelf_fill.html:135
+#: app/templates/shelf_fill.html:29 app/templates/shelf_fill.html:139
 msgid "Choose a location…"
 msgstr "Choisir un emplacement…"
 
@@ -7768,37 +7768,37 @@ msgstr "Choisissez un emplacement physique avant de scanner."
 msgid "Filing item…"
 msgstr "Rangement de l’élément…"
 
-#: app/templates/shelf_fill.html:101
+#: app/templates/shelf_fill.html:104
 msgid "ISBN / UPC / copy barcode"
 msgstr "ISBN / UPC / code-barres d’exemplaire"
 
-#: app/templates/shelf_fill.html:103
+#: app/templates/shelf_fill.html:106
 msgid "Scan or type a barcode…"
 msgstr "Scannez ou saisissez un code-barres…"
 
-#: app/templates/shelf_fill.html:115
+#: app/templates/shelf_fill.html:119
 msgid "Filed this session"
 msgstr "Rangés pendant cette session"
 
-#: app/templates/shelf_fill.html:123
+#: app/templates/shelf_fill.html:127
 msgid "Start a session"
 msgstr ""
 
-#: app/templates/shelf_fill.html:124
+#: app/templates/shelf_fill.html:128
 msgid "A session keeps what you file, and the scans you put aside to decide, so you can stop and come back to it."
 msgstr ""
 
 #: app/templates/fragments/fill_session_bar.html:27
 #: app/templates/fragments/fill_session_list.html:24
-#: app/templates/shelf_fill.html:127
+#: app/templates/shelf_fill.html:131
 msgid "Session name"
 msgstr ""
 
-#: app/templates/shelf_fill.html:142
+#: app/templates/shelf_fill.html:146
 msgid "Start session"
 msgstr ""
 
-#: app/templates/shelf_fill.html:146
+#: app/templates/shelf_fill.html:150
 msgid "Sessions"
 msgstr ""
 
@@ -7973,11 +7973,15 @@ msgstr "En attente de synchronisation ("
 msgid "Sync now"
 msgstr "Synchroniser"
 
-#: app/templates/store.html:83
+#: app/templates/store.html:71
+msgid "This browser could not save these scans. Keep this page open until they sync."
+msgstr ""
+
+#: app/templates/store.html:84
 msgid "Install Shelf on this device"
 msgstr "Installer Shelf sur cet appareil"
 
-#: app/templates/store.html:87
+#: app/templates/store.html:88
 msgid "Scans of books not in your library are added to your wishlist automatically when you're back online."
 msgstr "Les livres scannés qui ne sont pas dans votre bibliothèque sont ajoutés automatiquement à votre liste de souhaits dès que vous êtes de nouveau en ligne."
 
@@ -9762,6 +9766,18 @@ msgstr ""
 
 #: app/templates/fragments/saved_searches.html:87
 msgid "Save the current filters as"
+msgstr ""
+
+#: app/templates/fragments/scan_queue.html:10
+msgid "Send again uses the settings each was scanned with."
+msgstr ""
+
+#: app/templates/fragments/scan_queue.html:13
+msgid "Send again"
+msgstr ""
+
+#: app/templates/fragments/scan_queue.html:15
+msgid "Discard"
 msgstr ""
 
 #: app/templates/fragments/scan_result.html:6
