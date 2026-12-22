@@ -4,7 +4,7 @@
          data-cover-shape="{{ cover_shape(item.media_type) }}"
          :class="selectedIds.includes({{ item.id }}) ? 'ring-2 ring-shelf-accent' : ''">
         {% if item.wishlisted %}
-        <div class="absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-warning/90 text-black shadow-sm">{{ _('Wishlist') }}</div>
+        <div class="absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded-sm text-[10px] font-medium dark bg-shelf-warning/90 text-black shadow-sm">{{ _('Wishlist') }}</div>
         {% elif item.lent_to and feature_on('lending') %}
         <div x-data="{ show: false }" @click.stop.prevent="show = !show" @mouseleave="show = false"
              data-testid="loan-badge"

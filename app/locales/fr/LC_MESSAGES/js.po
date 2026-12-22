@@ -662,6 +662,10 @@ msgstr "Impossible d’enregistrer les réglages des fonctionnalités"
 msgid "Could not change the language"
 msgstr "Impossible de changer la langue"
 
+#: static/js/components.js:116
+msgid "Could not change the theme"
+msgstr ""
+
 #: static/js/components.js:134
 msgid "Could not save the start page"
 msgstr ""

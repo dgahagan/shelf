@@ -335,7 +335,7 @@ owner counts, and creates new ones. The **API tokens** card lists every user's
 tokens and the library each one reads, and a server admin can revoke any of
 them — the way to stop a leaked token without its owner.
 
-Every user changes their **own** display name, password, language and app start
+Every user changes their **own** display name, password, language, theme and app start
 page on the [Account page](#the-account-page), from the account menu in the nav. The
 menu's trigger shows your name and the library you are looking at, and the panel opens with your name and your role in that library,
 so it is always clear which account and which library you are in. Its entries
@@ -362,6 +362,10 @@ belongs to a library.
 
 - **Profile** — display name and language. Your role in the library you are
   looking at is shown, but an owner changes it on the Sharing page.
+  **Theme** is **Automatic**, **Light** or **Dark**. Automatic is the default
+  and follows your device's own setting; a pick of Light or Dark is saved with
+  your account and goes with you to every device. Pages you see before you sign
+  in, and [share links](sharing.md), always follow the device.
   **Installed app opens on** sets the page Shelf opens on when you launch it as
   an [installed app](wishlist-and-store-mode.md#installing-it-as-an-app):
   **Store** (the default), **Home**, **Browse** or **Scan**. Scan needs an
@@ -451,7 +455,7 @@ load" without touching `docker compose logs`.
 
 ## What's per-user today
 
-Your login, display name, password, language, app start page and API tokens,
+Your login, display name, password, language, theme, app start page and API tokens,
 your Hardcover account, Audiobookshelf key and notification URL, and which
 libraries you belong to.
 

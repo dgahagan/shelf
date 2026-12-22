@@ -182,7 +182,7 @@
                                class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-1.5 text-sm text-shelf-text focus:ring-1 focus:ring-shelf-accent outline-hidden">
                         <span x-show="book.source === 'recognized'" x-cloak data-testid="intake-recognized"
                               title="{{ _('Identified from the cover, not read — double-check') }}"
-                              class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-warning/90 text-black shrink-0">{{ _('recognized') }}</span>
+                              class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium dark bg-shelf-warning/90 text-black shrink-0">{{ _('recognized') }}</span>
                     </div>
                     <input type="text" :value="book.authors" @input="setBookAuthors(i, $event.target.value)" :placeholder="creatorLabelFor(book.media_type)"
                            data-testid="intake-authors"

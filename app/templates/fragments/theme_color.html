@@ -1,0 +1,9 @@
+{# The browser chrome follows the page: one colour when the user picked a theme,
+   one per device setting on Automatic (static/css/input.css, --color-shelf-bg). #}
+{% set theme = (user or {}).theme or 'auto' %}
+{% if theme == 'auto' %}
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8fafc">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1117">
+{% else %}
+<meta name="theme-color" content="{{ '#f8fafc' if theme == 'light' else '#0f1117' }}">
+{% endif %}

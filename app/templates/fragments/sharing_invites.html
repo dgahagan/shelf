@@ -68,7 +68,7 @@
         <button type="button" data-testid="sharing-revoke"
                 hx-post="{{ base_path }}/api/library/invites/{{ i.id }}/revoke"
                 hx-target="#sharing-invites" hx-swap="innerHTML"
-                class="px-3 py-1.5 border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-white hover:bg-shelf-hover transition-colors">{{ _('Revoke') }}</button>
+                class="px-3 py-1.5 border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover transition-colors">{{ _('Revoke') }}</button>
     </li>
     {% endfor %}
 </ul>

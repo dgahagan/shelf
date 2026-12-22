@@ -32,7 +32,7 @@
                 {% endif %}
                 <form method="POST" action="{{ base_path }}/api/libraries/{{ lib.id }}/leave">
                     <button type="submit" data-testid="library-leave"
-                            class="px-3 py-1.5 border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-white hover:bg-shelf-hover transition-colors">{{ _('Leave') }}</button>
+                            class="px-3 py-1.5 border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover transition-colors">{{ _('Leave') }}</button>
                 </form>
             </div>
         </li>

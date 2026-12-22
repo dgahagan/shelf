@@ -13,12 +13,74 @@
   --color-shelf-success: #22c55e;
   --color-shelf-warning: #eab308;
   --color-shelf-error: #ef4444;
+  --color-shelf-strong: #ffffff;
+}
+
+/* Light theme. <html> carries the user's choice: `light`, `dark`, or `auto`,
+   which follows the device. The values below are written twice because a media
+   query cannot be joined to a selector; tests/test_theme.py keeps the two equal
+   and every text colour at WCAG AA on every surface. `text-shelf-strong` is the
+   emphasis colour for neutral surfaces; `text-white` is for coloured ones. */
+:root.light {
+  --color-shelf-bg: #f8fafc;
+  --color-shelf-card: #ffffff;
+  --color-shelf-hover: #eef2f7;
+  --color-shelf-accent: #4f46e5;
+  --color-shelf-accent2: #4338ca;
+  --color-shelf-text: #1e293b;
+  --color-shelf-muted: #475569;
+  --color-shelf-border: #cbd5e1;
+  --color-shelf-success: #166534;
+  --color-shelf-warning: #854d0e;
+  --color-shelf-error: #b91c1c;
+  --color-shelf-strong: #0f172a;
+  --color-blue-400: #1d4ed8;
+  --color-purple-400: #7e22ce;
+  --color-orange-400: #9a3412;
+  --shelf-placeholder: #64748b;
+}
+@media (prefers-color-scheme: light) {
+  :root.auto {
+    --color-shelf-bg: #f8fafc;
+    --color-shelf-card: #ffffff;
+    --color-shelf-hover: #eef2f7;
+    --color-shelf-accent: #4f46e5;
+    --color-shelf-accent2: #4338ca;
+    --color-shelf-text: #1e293b;
+    --color-shelf-muted: #475569;
+    --color-shelf-border: #cbd5e1;
+    --color-shelf-success: #166534;
+    --color-shelf-warning: #854d0e;
+    --color-shelf-error: #b91c1c;
+    --color-shelf-strong: #0f172a;
+    --color-blue-400: #1d4ed8;
+    --color-purple-400: #7e22ce;
+    --color-orange-400: #9a3412;
+    --shelf-placeholder: #64748b;
+  }
+}
+/* `dark` on any element inside a page gives that part the dark palette back:
+   text over a black camera overlay, and the yellow Wishlist marker. */
+.dark {
+  --color-shelf-bg: #0f1117;
+  --color-shelf-card: #1a1d27;
+  --color-shelf-hover: #242836;
+  --color-shelf-accent: #6366f1;
+  --color-shelf-accent2: #818cf8;
+  --color-shelf-text: #e2e8f0;
+  --color-shelf-muted: #94a3b8;
+  --color-shelf-border: #2d3148;
+  --color-shelf-success: #22c55e;
+  --color-shelf-warning: #eab308;
+  --color-shelf-error: #ef4444;
+  --color-shelf-strong: #ffffff;
+  --color-blue-400: #60a5fa;
 }
 
 /* Keep Tailwind 3's preflight defaults that v4 dropped. */
 @layer base {
   button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
-  ::placeholder { color: #9ca3af; }
+  ::placeholder { color: var(--shelf-placeholder, #9ca3af); }
 }
 
 /* Tailwind 4's space-y-* puts each gap after a child (margin-block-end) where
@@ -34,7 +96,7 @@
 }
 
 /* App-wide styles previously inlined in base.html */
-body { background-color: #0f1117; color: #e2e8f0; }
+body { background-color: var(--color-shelf-bg); color: var(--color-shelf-text); }
 .cover-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 1.25rem; }
 /* Browse-only density: 100% is the native grid, and a wide choice still fits
    a phone. Keep artwork ratios, captions, controls and print styles native. */
@@ -58,8 +120,8 @@ body { background-color: #0f1117; color: #e2e8f0; }
 @keyframes slideIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
 /* Scrollbar */
 ::-webkit-scrollbar { width: 8px; }
-::-webkit-scrollbar-track { background: #0f1117; }
-::-webkit-scrollbar-thumb { background: #2d3148; border-radius: 4px; }
+::-webkit-scrollbar-track { background: var(--color-shelf-bg); }
+::-webkit-scrollbar-thumb { background: var(--color-shelf-border); border-radius: 4px; }
 /* Hide Alpine-controlled elements until Alpine initializes */
 [x-cloak] { display: none !important; }
 /* Busy state: static/js/app.js sets aria-busy on the htmx control that issued a
@@ -71,8 +133,8 @@ button[aria-busy="true"]::after {
     height: 0.9em;
     margin-left: 0.4em;
     vertical-align: -0.125em;
-    border: 2px solid #2d3148;
-    border-top-color: #6366f1;
+    border: 2px solid var(--color-shelf-border);
+    border-top-color: var(--color-shelf-accent);
     border-radius: 9999px;
     animation: busy-spin 0.7s linear infinite;
 }

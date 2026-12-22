@@ -3759,7 +3759,11 @@ Jinja2 templates; HTMX for partial updates (Browse pagination, filter
 counts via out-of-band swaps, scan results); Alpine.js **CSP build** for
 client state (scan modes, selection bars, settings cards) — expressions
 must be simple, which is why the lint exists. Tailwind compiled locally to
-`static/css/app.css` and committed. Camera scanning uses a shared engine
+`static/css/app.css` and committed. The light and dark themes are two sets of
+`--color-shelf-*` values in `static/css/input.css`, chosen by the class on
+`<html>`: `users.theme` (`light` or `dark`), or `auto` when it is NULL, which
+follows `prefers-color-scheme` with no script. Neutral surfaces take
+`text-shelf-strong` for emphasis, never `text-white`. Camera scanning uses a shared engine
 (`static/js/scanner-engine.js`) choosing ZXing on iOS Safari and on
 desktops (a fine, hovering primary pointer: a webcam, which html5-qrcode's
 default resolution and small qrbox read poorly) and html5-qrcode on other

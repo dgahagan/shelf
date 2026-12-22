@@ -6,6 +6,15 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A light theme.** Shelf now follows your device's light or dark setting. To
+  keep one theme everywhere, pick **Light** or **Dark** under Account →
+  **Theme**; the choice is saved with your account. The light text colours meet
+  WCAG AA contrast (4.5:1). If your device is set to light and you want Shelf to
+  stay as it was, pick **Dark**.
+  ([#319](https://github.com/dgahagan/shelf/issues/319))
+
 ## [0.147.0] - 2026-12-22
 
 A child who reads could not have a reading history in Shelf without being

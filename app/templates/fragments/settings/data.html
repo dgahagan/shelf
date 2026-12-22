@@ -271,7 +271,7 @@
         <div class="space-y-2 mb-4">
             {% for sl in share_links %}
             <div class="flex items-center gap-2 bg-shelf-bg rounded-lg px-4 py-2 flex-wrap" data-testid="share-link-row">
-                <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium {% if sl.scope == 'wishlist' %}bg-shelf-warning/90 text-black{% else %}bg-shelf-accent/80 text-white{% endif %} uppercase">{{ sl.scope }}</span>
+                <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium {% if sl.scope == 'wishlist' %}dark bg-shelf-warning/90 text-black{% else %}bg-shelf-accent/80 text-white{% endif %} uppercase">{{ sl.scope }}</span>
                 <span class="text-sm">{{ sl.label or _('Untitled link') }}</span>
                 {% if sl.creator_name %}
                 <span class="text-xs text-shelf-muted wrap-anywhere" data-testid="share-link-creator">{{ _('by %(name)s', name=sl.creator_name) }}</span>

@@ -3,11 +3,11 @@
 {% block head %}
 <style>
     .log-row { font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace; }
-    .level-DEBUG { color: #94a3b8; }
-    .level-INFO { color: #6366f1; }
-    .level-WARNING { color: #eab308; }
-    .level-ERROR { color: #ef4444; }
-    .level-CRITICAL { color: #ef4444; font-weight: bold; }
+    .level-DEBUG { color: var(--color-shelf-muted); }
+    .level-INFO { color: var(--color-shelf-accent); }
+    .level-WARNING { color: var(--color-shelf-warning); }
+    .level-ERROR { color: var(--color-shelf-error); }
+    .level-CRITICAL { color: var(--color-shelf-error); font-weight: bold; }
 </style>
 {% endblock %}
 {% block content %}
@@ -59,7 +59,7 @@
                     {{ _('Filter') }}
                 </button>
                 {% if filter_level or filter_module or filter_q %}
-                <a href="{{ base_path }}/logs" class="px-4 py-1.5 bg-shelf-hover text-shelf-muted rounded-lg text-sm hover:text-white transition-colors">
+                <a href="{{ base_path }}/logs" class="px-4 py-1.5 bg-shelf-hover text-shelf-muted rounded-lg text-sm hover:text-shelf-strong transition-colors">
                     {{ _('Clear') }}
                 </a>
                 {% endif %}
@@ -104,13 +104,13 @@
             <div class="flex gap-2">
                 {% if has_prev %}
                 <a href="{{ base_path }}/logs?page={{ page - 1 }}{% if filter_level %}&level={{ filter_level }}{% endif %}{% if filter_module %}&module={{ filter_module }}{% endif %}{% if filter_q %}&q={{ filter_q }}{% endif %}"
-                   class="px-3 py-1 bg-shelf-hover text-shelf-muted rounded-sm text-xs hover:text-white transition-colors">
+                   class="px-3 py-1 bg-shelf-hover text-shelf-muted rounded-sm text-xs hover:text-shelf-strong transition-colors">
                     {{ _('Previous') }}
                 </a>
                 {% endif %}
                 {% if has_next %}
                 <a href="{{ base_path }}/logs?page={{ page + 1 }}{% if filter_level %}&level={{ filter_level }}{% endif %}{% if filter_module %}&module={{ filter_module }}{% endif %}{% if filter_q %}&q={{ filter_q }}{% endif %}"
-                   class="px-3 py-1 bg-shelf-hover text-shelf-muted rounded-sm text-xs hover:text-white transition-colors">
+                   class="px-3 py-1 bg-shelf-hover text-shelf-muted rounded-sm text-xs hover:text-shelf-strong transition-colors">
                     {{ _('Next') }}
                 </a>
                 {% endif %}

@@ -1235,6 +1235,10 @@ msgstr ""
 msgid "Unknown language"
 msgstr ""
 
+#: app/routers/auth_routes.py:519
+msgid "Unknown theme"
+msgstr ""
+
 #: app/routers/auth_routes.py:515
 msgid "Cannot delete your own account"
 msgstr ""
@@ -4521,6 +4525,22 @@ msgstr ""
 
 #: app/templates/account.html:36
 msgid "Automatic (browser language)"
+msgstr ""
+
+#: app/templates/account.html:44
+msgid "Theme"
+msgstr ""
+
+#: app/templates/account.html:48
+msgid "Automatic (device setting)"
+msgstr ""
+
+#: app/templates/account.html:49
+msgid "Light"
+msgstr ""
+
+#: app/templates/account.html:50
+msgid "Dark"
 msgstr ""
 
 #: app/templates/account.html:44

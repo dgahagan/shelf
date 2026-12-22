@@ -40,6 +40,7 @@ _BOTH = pytest.mark.parametrize("context_kwargs", [
     pytest.param(_PHONE, id="phone"),
 ])
 
+# The dark theme's colours; `sign_in` asks for it, as Chromium reports light.
 _ERROR = [239, 68, 68]
 _SUCCESS = [34, 197, 94]
 _DIMMED = [96, 27, 27]  # an error toast behind a dialog's backdrop
@@ -95,7 +96,7 @@ def sign_in(browser):
     contexts = []
 
     def _sign_in(server, credentials, context_kwargs, init_script=None):
-        ctx = browser.new_context(**context_kwargs)
+        ctx = browser.new_context(color_scheme="dark", **context_kwargs)
         contexts.append(ctx)
         if init_script:
             ctx.add_init_script(init_script)

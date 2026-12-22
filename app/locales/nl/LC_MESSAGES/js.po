@@ -656,6 +656,10 @@ msgstr ""
 msgid "Could not change the language"
 msgstr ""
 
+#: static/js/components.js:116
+msgid "Could not change the theme"
+msgstr ""
+
 #: static/js/components.js:134
 msgid "Could not save the start page"
 msgstr ""

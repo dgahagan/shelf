@@ -1162,6 +1162,9 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
     (141, "Index reader guardians by guardian",
      "CREATE INDEX IF NOT EXISTS idx_reader_guardians_guardian "
      "ON reader_guardians(guardian_id)"),
+    # The theme this user picked, "light" or "dark"; NULL follows the device
+    # (static/css/input.css).
+    (142, "Add users theme", "ALTER TABLE users ADD COLUMN theme TEXT"),
 )
 
 MIGRATION_TABLES = """
@@ -1415,7 +1418,8 @@ CREATE TABLE IF NOT EXISTS users (
     created_at     TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at     TEXT NOT NULL DEFAULT (datetime('now')),
     is_server_admin INTEGER NOT NULL DEFAULT 0,
-    managed        INTEGER NOT NULL DEFAULT 0
+    managed        INTEGER NOT NULL DEFAULT 0,
+    theme          TEXT
 );
 
 CREATE TABLE IF NOT EXISTS game_platforms (

@@ -508,6 +508,23 @@ async def change_language(
     return {"ok": True}
 
 
+@router.post("/api/account/theme")
+async def change_theme(
+    request: Request,
+    theme: str = Form(""),
+    _=Depends(require_role("viewer")),
+):
+    """Any authenticated user picks light or dark; "" follows the device."""
+    if theme not in ("", "light", "dark"):
+        return {"ok": False, "message": i18n.gettext("Unknown theme")}
+    with get_db() as db:
+        db.execute(
+            "UPDATE users SET theme = ?, updated_at = datetime('now') WHERE id = ?",
+            (theme or None, request.state.user["id"]),
+        )
+    return {"ok": True}
+
+
 @router.delete("/api/users/{user_id}")
 async def delete_user(request: Request, user_id: RowId, _=Depends(require_server_admin())):
     current_user = request.state.user

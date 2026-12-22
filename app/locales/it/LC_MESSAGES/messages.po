@@ -1235,6 +1235,10 @@ msgstr "Nome visualizzato aggiornato"
 msgid "Unknown language"
 msgstr "Lingua sconosciuta"
 
+#: app/routers/auth_routes.py:519
+msgid "Unknown theme"
+msgstr ""
+
 #: app/routers/auth_routes.py:515
 msgid "Cannot delete your own account"
 msgstr "Non puoi eliminare il tuo account"
@@ -4515,6 +4519,22 @@ msgstr "Ruolo"
 #: app/templates/account.html:36
 msgid "Automatic (browser language)"
 msgstr "Automatica (lingua del browser)"
+
+#: app/templates/account.html:44
+msgid "Theme"
+msgstr ""
+
+#: app/templates/account.html:48
+msgid "Automatic (device setting)"
+msgstr ""
+
+#: app/templates/account.html:49
+msgid "Light"
+msgstr ""
+
+#: app/templates/account.html:50
+msgid "Dark"
+msgstr ""
 
 #: app/templates/account.html:44
 msgid "Installed app opens on"

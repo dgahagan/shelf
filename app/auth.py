@@ -426,7 +426,7 @@ def get_current_user(request: Request) -> dict | None:
     user_id = int(payload["sub"])
     with get_db() as db:
         row = db.execute(
-            "SELECT username, display_name, token_version, language, is_server_admin, managed "
+            "SELECT username, display_name, token_version, language, theme, is_server_admin, managed "
             "FROM users WHERE id = ?",
             (user_id,),
         ).fetchone()
@@ -456,6 +456,7 @@ def _session_user(db, request: Request, user_id: int, row) -> dict:
         "display_name": row["display_name"] or row["username"],
         "token_version": row["token_version"],
         "language": row["language"],
+        "theme": row["theme"],
         "is_server_admin": bool(row["is_server_admin"]),
         **library,
     }
@@ -535,7 +536,7 @@ def identify(request: Request) -> Identity:
 
     with get_db() as db:
         row = db.execute(
-            "SELECT id, username, display_name, token_version, language, is_server_admin, managed "
+            "SELECT id, username, display_name, token_version, language, theme, is_server_admin, managed "
             "FROM users WHERE username = ? COLLATE NOCASE",
             (read.value,),
         ).fetchone()

@@ -1238,6 +1238,10 @@ msgstr "Anzeigename gespeichert"
 msgid "Unknown language"
 msgstr "Unbekannte Sprache"
 
+#: app/routers/auth_routes.py:519
+msgid "Unknown theme"
+msgstr "Unbekanntes Design"
+
 #: app/routers/auth_routes.py:515
 msgid "Cannot delete your own account"
 msgstr ""
@@ -4518,6 +4522,22 @@ msgstr "Rolle"
 #: app/templates/account.html:36
 msgid "Automatic (browser language)"
 msgstr "Automatisch (Browsersprache)"
+
+#: app/templates/account.html:44
+msgid "Theme"
+msgstr "Design"
+
+#: app/templates/account.html:48
+msgid "Automatic (device setting)"
+msgstr "Automatisch (Geräteeinstellung)"
+
+#: app/templates/account.html:49
+msgid "Light"
+msgstr "Hell"
+
+#: app/templates/account.html:50
+msgid "Dark"
+msgstr "Dunkel"
 
 #: app/templates/account.html:44
 msgid "Installed app opens on"

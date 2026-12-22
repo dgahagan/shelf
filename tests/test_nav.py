@@ -399,7 +399,7 @@ def test_active_tab_is_highlighted(admin_client, db):
     html = admin_client.get("/stats").text
     import re
     anchor = re.search(r'<a[^>]*data-nav-tab="stats"[^>]*>', html).group(0)
-    assert "bg-shelf-hover text-white" in anchor
+    assert "bg-shelf-hover text-shelf-strong" in anchor
     other = re.search(r'<a[^>]*data-nav-tab="store"[^>]*>', html).group(0)
     assert "text-shelf-muted" in other
 
@@ -449,10 +449,10 @@ def test_group_button_is_active_on_a_member_page(admin_client, db):
     import re
     pattern = r'<button[^>]*data-nav-group-button="explore"[^>]*>'
     on_member = re.search(pattern, admin_client.get("/series").text).group(0)
-    assert "bg-shelf-hover text-white" in on_member
+    assert "bg-shelf-hover text-shelf-strong" in on_member
     elsewhere = re.search(pattern, admin_client.get("/browse").text).group(0)
     assert "text-shelf-muted" in elsewhere
-    assert "bg-shelf-hover text-white" not in elsewhere
+    assert "bg-shelf-hover text-shelf-strong" not in elsewhere
 
 
 def test_hamburger_heads_each_group_with_its_members(admin_client, db):

@@ -74,6 +74,7 @@ document.addEventListener('alpine:init', function () {
             displayName: '',
             language: '',
             savedLanguage: '',
+            theme: '', savedTheme: '',
             startPage: '', savedStartPage: '', startSaving: false,
             nameResult: false, nameSaving: false,
             current: '', newPw: '', confirm: '',
@@ -81,6 +82,7 @@ document.addEventListener('alpine:init', function () {
             init() {
                 this.displayName = this.$el.dataset.displayName || '';
                 this.language = this.savedLanguage = this.$el.dataset.language || '';
+                this.theme = this.savedTheme = this.$el.dataset.theme || '';
                 this.startPage = this.savedStartPage = this.$el.dataset.startPage || '';
             },
             get mismatch() { return this.confirm && this.newPw !== this.confirm },
@@ -103,6 +105,15 @@ document.addEventListener('alpine:init', function () {
                 if (result.ok) { location.reload(); return; }
                 this.language = this.savedLanguage;
                 showToast(result.message || t('Could not change the language'), 'error');
+            },
+            async saveTheme() {
+                const form = new FormData();
+                form.append('theme', this.theme);
+                const r = await fetch(shelfUrl('/api/account/theme'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: form });
+                const result = await r.json().catch(() => ({ ok: false }));
+                if (result.ok) { location.reload(); return; }
+                this.theme = this.savedTheme;
+                showToast(result.message || t('Could not change the theme'), 'error');
             },
             // One request at a time; the running save loops until the select
             // and the saved value agree, so the last pick wins (G39). A lost

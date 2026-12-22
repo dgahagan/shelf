@@ -658,6 +658,10 @@ msgstr "无法保存功能设置"
 msgid "Could not change the language"
 msgstr "无法切换语言"
 
+#: static/js/components.js:116
+msgid "Could not change the theme"
+msgstr ""
+
 #: static/js/components.js:134
 msgid "Could not save the start page"
 msgstr ""
