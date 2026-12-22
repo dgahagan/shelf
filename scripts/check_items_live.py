@@ -152,6 +152,12 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # [class 3: seam definition, boot or migration step over every household]
         # [visibility: predicate]
         "SELECT r.* FROM user_reads r JOIN items i ON i.id = r.item_id": 1,
+        # The finished_by_live view CREATE in get_db(): who finished an item,
+        # of the people who share it. Hides a trashed item, and shows nothing
+        # at all to a connection that may not see private items.
+        # [class 3: seam definition, boot or migration step over every household]
+        # [visibility: predicate]
+        "SELECT DISTINCT f.item_id, f.user_id FROM user_reads f JOIN items i ON i.id = f.item_id": 1,
         # The user_up_next_live view CREATE in get_db() (Up Next): the same
         # four predicates as user_reads_live, spelled on the physical join.
         # [class 3: seam definition, boot or migration step over every household]
@@ -945,6 +951,10 @@ TENANT_READ_ALLOWLIST: dict[str, dict[str, dict[str, int]]] = {
             # get_db — the user_reads_live view definition itself.
             # [class 3: seam definition, boot or migration step over every household]
             "SELECT r.* FROM user_reads r JOIN items i": 1,
+            # get_db — the finished_by_live view definition itself: who has
+            # finished an item, of the people who chose to share it.
+            # [class 3: seam definition, boot or migration step over every household]
+            "SELECT DISTINCT f.item_id, f.user_id FROM user_reads f JOIN items i": 1,
             # Migration 119 (_retire_reading_log_step): the backfill's "no
             # copied read yet" check and the latest copied read the summary's
             # dates go to, for every user and item; trashed items included.

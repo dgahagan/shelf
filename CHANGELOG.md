@@ -6,6 +6,15 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Share what you have finished, if you want to.** A new switch on your Account
+  page, off by default and separate for each library, lets that library's owners
+  and members see "Finished by Alex, Sam" on an item. Only the names of people
+  who turned it on appear. Ratings, dates, journals and unfinished items stay
+  private, and viewers, share links and API tokens never see it.
+  ([#318](https://github.com/dgahagan/shelf/issues/318))
+
 ## [0.147.0] - 2026-12-22
 
 A child who reads could not have a reading history in Shelf without being

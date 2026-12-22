@@ -276,6 +276,40 @@ def can_see_wishlist(db, household_id: int, user_id: int) -> bool:
     ).fetchone() is not None
 
 
+def set_share_finished(db, household_id: int, user_id: int, on: bool) -> None:
+    """Let one library's owners and members see what `user_id` has finished,
+    or stop. The person's own choice: the only caller passes the signed-in
+    user, and no route sets it for someone else."""
+    changed = db.execute(
+        "UPDATE household_members SET share_finished = ? "
+        "WHERE household_id = ? AND user_id = ?",
+        (int(bool(on)), household_id, user_id),
+    )
+    if not changed.rowcount:
+        raise NotAMember(f"user {user_id} is not in library {household_id}")
+
+
+def share_finished_in(db, user_id: int) -> set[int]:
+    """The libraries where the user shares what they have finished."""
+    return {r[0] for r in db.execute(
+        "SELECT household_id FROM household_members WHERE user_id = ? AND share_finished = 1",
+        (user_id,),
+    )}
+
+
+def finished_by(db, item_id: int) -> list[str]:
+    """Names of the people who finished an item and chose to share that.
+
+    `finished_by_live` holds the whole rule. Nothing here may say who is
+    missing: a name left out can mean "not finished" or "not shared"."""
+    return [r[0] for r in db.execute(
+        "SELECT COALESCE(NULLIF(u.display_name, ''), u.username) AS name "
+        "FROM finished_by_live f JOIN users u ON u.id = f.user_id "
+        "WHERE f.item_id = ? ORDER BY name COLLATE NOCASE",
+        (item_id,),
+    )]
+
+
 def remove_member(db, household_id: int, user_id: int) -> None:
     """Remove (or, for oneself, leave) a library. The last owner cannot go.
 

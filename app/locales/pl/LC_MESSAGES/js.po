@@ -651,6 +651,10 @@ msgstr ""
 msgid "Could not save feature settings"
 msgstr ""
 
+#: static/js/components.js:90
+msgid "Could not save. Try again."
+msgstr ""
+
 #: static/js/components.js:105
 msgid "Could not change the language"
 msgstr ""

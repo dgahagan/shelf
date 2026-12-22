@@ -24,6 +24,7 @@ from app.services import cross_library
 from app.services import editions
 from app.services import finishes
 from app.services import lists
+from app.services import membership
 from app.services import reading
 from app.services import reading_goals
 from app.services import saved_searches
@@ -430,6 +431,7 @@ async def item_detail(
                        if features.feature_enabled("journal") else {"journal": None})
 
         up_next_control = up_next.control(db, item)
+        finished_by = membership.finished_by(db, item_id)
 
         item_authors = author_index.authors_for(db, item_id)
 
@@ -501,6 +503,7 @@ async def item_detail(
             "reading_history": reading_history,
             **journal_ctx,
             "up_next": up_next_control,
+            "finished_by": finished_by,
             "series_progress": series_progress,
             "item_authors": item_authors,
             "price_line": price_line,

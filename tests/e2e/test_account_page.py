@@ -502,3 +502,28 @@ def test_remove_while_a_blank_hardcover_test_is_pending_shows_no_success(
         expect(section.get_by_text("removed-reader")).to_have_count(0)
     finally:
         _drop_personal_token(live_server, setup_admin["username"])
+
+
+def test_sharing_finished_items_saves_and_a_failed_save_puts_the_box_back(live_server, authed_page):
+    page = authed_page
+    page.goto(f"{live_server['url']}/account")
+    page.wait_for_load_state("networkidle")
+    box = page.get_by_test_id("share-finished-1")
+    expect(box).not_to_be_checked()
+
+    with page.expect_response("**/api/account/share-finished/1"):
+        box.check()
+    page.reload()
+    page.wait_for_load_state("networkidle")
+    expect(box).to_be_checked()
+
+    # The server still shares, so the box must not say "off".
+    page.route("**/api/account/share-finished/1", lambda route: route.fulfill(
+        status=200, content_type="application/json", body='{"ok": false, "message": "no"}'))
+    box.click()
+    expect(box).to_be_enabled()
+    expect(box).to_be_checked()
+    page.unroute("**/api/account/share-finished/1")
+    with page.expect_response("**/api/account/share-finished/1"):
+        box.uncheck()
+    assert_page_clean(page)

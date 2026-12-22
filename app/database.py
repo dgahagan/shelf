@@ -1162,6 +1162,13 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
     (141, "Index reader guardians by guardian",
      "CREATE INDEX IF NOT EXISTS idx_reader_guardians_guardian "
      "ON reader_guardians(guardian_id)"),
+    # The person's own choice to let this library's owners and members see
+    # which items they have finished. Per membership, so it covers one library
+    # and goes when they leave it. Read only by finished_by_live. In the
+    # MIGRATION_TABLES CREATE it sits after can_see_wishlist (G1, G193).
+    (143, "Add household_members finished sharing",
+     "ALTER TABLE household_members ADD COLUMN share_finished "
+     "INTEGER NOT NULL DEFAULT 0"),
 )
 
 MIGRATION_TABLES = """
@@ -1179,6 +1186,7 @@ CREATE TABLE IF NOT EXISTS household_members (
     role         TEXT NOT NULL CHECK (role IN ('owner', 'member', 'viewer')),
     created_at   TEXT NOT NULL DEFAULT (datetime('now')),
     can_see_wishlist INTEGER NOT NULL DEFAULT 0,
+    share_finished INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (household_id, user_id)
 );
 
@@ -2838,6 +2846,27 @@ def get_db():
         "WHERE m.household_id = c.household_id "
         f"AND m.user_id = {household.ACTOR_SQL} "
         "AND m.role = 'viewer' AND m.can_see_wishlist = 1)"
+    )
+    # Who has finished an item: the one view that shows another person's
+    # reads, and only the pair (item, person). A row needs both sides: the
+    # reader is in this library and turned `share_finished` on there, and the
+    # signed-in person (`ACTOR_SQL`, also while they read as a managed
+    # reader) is an owner or member of it. `sees_private = 1` alone is
+    # not enough, because it is also 1 with no user (G187); together with the
+    # role test it keeps share pages and API tokens (`public_scope()`) out.
+    conn.execute(
+        "CREATE TEMP VIEW IF NOT EXISTS finished_by_live AS "
+        "SELECT DISTINCT f.item_id, f.user_id FROM user_reads f "
+        "JOIN items i ON i.id = f.item_id "
+        "JOIN household_members s ON s.household_id = i.household_id "
+        "AND s.user_id = f.user_id AND s.share_finished = 1 "
+        "WHERE f.outcome = 'finished' AND i.deleted_at IS NULL "
+        f"AND i.household_id = {household.SCOPE_SQL} "
+        f"AND {household.SEES_PRIVATE_SQL} = 1 "
+        "AND EXISTS (SELECT 1 FROM household_members m "
+        "WHERE m.household_id = i.household_id "
+        f"AND m.user_id = {household.ACTOR_SQL} "
+        "AND m.role IN ('owner', 'member'))"
     )
     # Saved searches: the actor's own (the signed-in person, even while they
     # read as a managed reader), in the scope household. With no user in

@@ -1015,6 +1015,18 @@ msgstr ""
 msgid "Start page saved"
 msgstr ""
 
+#: app/routers/account.py:219
+msgid "You are not in that library"
+msgstr "Du gehörst nicht zu dieser Bibliothek"
+
+#: app/routers/account.py:220
+msgid "Saved. Owners and members can see what you have finished."
+msgstr "Gespeichert. Verwaltung und Mitglieder sehen, was du beendet hast."
+
+#: app/routers/account.py:221
+msgid "Saved. Nobody else can see what you have finished."
+msgstr "Gespeichert. Niemand sonst sieht, was du beendet hast."
+
 #: app/routers/account.py:214 app/routers/hardcover.py:55
 msgid "No token provided"
 msgstr ""
@@ -4591,6 +4603,14 @@ msgstr "Neues Passwort bestätigen"
 msgid "Change Password"
 msgstr "Passwort ändern"
 
+#: app/templates/account.html:105
+msgid "Share what you have finished"
+msgstr "Zeigen, was du beendet hast"
+
+#: app/templates/account.html:106
+msgid "Show your name on items you have finished, to that library's owners and members. Your ratings, dates, journal and unfinished items stay private."
+msgstr "Zeigt der Verwaltung und den Mitgliedern dieser Bibliothek deinen Namen bei Einträgen, die du beendet hast. Deine Bewertungen, Daten, dein Tagebuch und nicht beendete Einträge bleiben privat."
+
 #: app/templates/account.html:109
 msgid "Read-only tokens for dashboards and scripts. A token reads <code>/api/v1</code> only, and never more than a viewer can see."
 msgstr "Nur-Lese-Tokens für Dashboards und Skripte. Ein Token liest nur <code>/api/v1</code> und nie mehr, als ein Betrachter sehen darf."
@@ -6214,6 +6234,11 @@ msgstr "Wird abgeglichen …"
 #: app/templates/item_detail.html:235
 msgid "Added to your Hardcover library"
 msgstr "Zu deiner Hardcover-Bibliothek hinzugefügt"
+
+#: app/templates/item_detail.html:274
+#, python-format
+msgid "Finished by %(names)s"
+msgstr "Beendet von %(names)s"
 
 #: app/templates/fragments/also_available_as.html:42
 #: app/templates/item_detail.html:280

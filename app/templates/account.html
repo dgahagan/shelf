@@ -101,6 +101,20 @@
     </section>
     </div>
 
+    <section class="bg-shelf-card border border-shelf-border rounded-xl p-6 mb-6" data-testid="account-section-share-finished" x-data="shareFinished">
+        <h2 class="text-lg font-bold">{{ _('Share what you have finished') }}</h2>
+        <p class="text-sm text-shelf-muted mt-1">{{ _("Show your name on items you have finished, to that library's owners and members. Your ratings, dates, journal and unfinished items stay private.") }}</p>
+        <div class="mt-4 space-y-2">
+            {% for h in user.households %}
+            <label class="flex items-center gap-2 text-sm">
+                <input type="checkbox" value="{{ h.id }}" @change="save($event)" :disabled="saving" data-testid="share-finished-{{ h.id }}"
+                       {% if h.id in share_finished %}checked{% endif %} class="accent-shelf-accent">
+                <span class="wrap-anywhere">{{ h.name }}</span>
+            </label>
+            {% endfor %}
+        </div>
+    </section>
+
     {% if feature_on('api') %}
     <section class="bg-shelf-card border border-shelf-border rounded-xl p-6 mb-6" data-testid="account-section-tokens">
         <h2 class="text-lg font-bold">{{ _('API tokens') }}</h2>

@@ -654,6 +654,10 @@ msgstr "无法刷新功能设置"
 msgid "Could not save feature settings"
 msgstr "无法保存功能设置"
 
+#: static/js/components.js:90
+msgid "Could not save. Try again."
+msgstr ""
+
 #: static/js/components.js:105
 msgid "Could not change the language"
 msgstr "无法切换语言"

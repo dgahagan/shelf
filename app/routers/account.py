@@ -35,6 +35,11 @@ The start page (`POST /api/account/start-page`): the page the installed app
 opens on. The stored value is a name from `start_page`, refused unless it is
 open to the caller now, and the live user is re-read before the write.
 
+Sharing what you have finished (`POST /api/account/share-finished/{library_id}`): the
+caller's own switch, one per library, off until they turn it on. It writes the
+caller's membership only, so nobody can turn it on for someone else. What it
+shows is decided by `finished_by_live` in `database.get_db`.
+
 A session is required (`AuthMiddleware`), and so is a library: a session with
 none gets the no-library page, as on every other path. The page renders no
 library data.
@@ -47,8 +52,10 @@ from app import i18n, live_user, start_page
 from app.auth import may_set_notify_url, require_role
 from app.database import get_db, get_setting
 from app.features import require_feature
+from app.row_ids import RowId
 from app.services import audiobookshelf
 from app.services import hardcover as hc_svc
+from app.services import membership
 from app.services import notify
 from app.services import user_settings
 
@@ -131,6 +138,7 @@ async def account_page(request: Request, user=Depends(require_role("viewer"))):
         hc = _hardcover_state(db, user["id"])
         notify_state = _notify_state(db, user["id"])
         hc_may_stand_in = user["id"] == user_settings._stand_in_admin(db)
+        share_finished = membership.share_finished_in(db, user["id"])
         stored_start = user_settings.get(db, user["id"], start_page.SETTING_KEY)
     abs_state, _url, _key = abs_key(user["id"])
     return request.app.state.templates.TemplateResponse(request, "account.html", {
@@ -148,6 +156,7 @@ async def account_page(request: Request, user=Depends(require_role("viewer"))):
         "has_personal_hardcover": hc["effective"],
         "hc_on_account": True,
         "abs_state": abs_state,
+        "share_finished": share_finished,
         "may_set_notify_url": may_set_notify_url(user),
         "notify_saved": notify_state["saved"],
         "notify_format": notify_state["format"],
@@ -196,6 +205,20 @@ async def save_start_page(start_page_name: str = Form("", alias="start_page"),
         live_user.require_live_user(db, user["id"])
         user_settings.put(db, user["id"], start_page.SETTING_KEY, start_page_name)
     return {"ok": True, "message": i18n.gettext("Start page saved")}
+
+
+@page_router.post("/api/account/share-finished/{library_id}")
+async def save_share_finished(library_id: RowId, on: str = Form(""),
+                              user=Depends(require_role("viewer"))):
+    """Turn the caller's own finished-items sharing on (`on=1`) or off, for
+    one of their libraries."""
+    with get_db() as db:
+        try:
+            membership.set_share_finished(db, library_id, user["id"], on == "1")
+        except membership.NotAMember:
+            return {"ok": False, "message": i18n.gettext("You are not in that library")}
+    return {"ok": True, "message": i18n.gettext("Saved. Owners and members can see what you have finished.")
+            if on == "1" else i18n.gettext("Saved. Nobody else can see what you have finished.")}
 
 
 @page_router.post("/api/account/hardcover-test")

@@ -999,7 +999,7 @@ unscoped connection reads nothing.**
   `authors_live` (global rows, visible where one of this household's items
   uses them). `items_live`, `copies_live`, `checkouts_live` and `authors_live`
   also take the item visibility predicate (see *Item visibility* below).
-  The two exceptions have a predicate of their own. `wishlist_claims_live` adds to the
+  Three exceptions have a predicate of their own. `wishlist_claims_live` adds to the
   household filter that the actor (`ACTOR_SQL`: the signed-in person, even
   while they read as a reader) is a viewer of that household with
   `can_see_wishlist = 1`. Owners and members read it empty. It is built in
@@ -1008,7 +1008,11 @@ unscoped connection reads nothing.**
   win. See *The claim-secrecy invariant* below. `saved_searches_live` adds that
   the row's `user_id` is the actor, and is built there for the same
   reason: the stock view would show every member's searches to the whole
-  library.
+  library. `finished_by_live` is the one view that shows another person's
+  reads, and only as pairs of item and person: the reader has
+  `share_finished = 1` in this library, the actor is an owner or member
+  of it, and `sees_private = 1`, which keeps `public_scope()` (share pages, API
+  tokens) out. Its one reader is `membership.finished_by`.
   Three views are personal as well as scoped, and inherit their household
   through the item: `user_reads_live` holds the scope user's own reads of
   untrashed items this connection may see, `reading_entries_live` joins
@@ -1721,7 +1725,8 @@ their library, and `created_at`; indexed on `guardian_id`; read only through
 `reader_guardians_live`; not in the portable archive), `households` +
 `household_members` + `household_invites` (libraries, who is in each in which
 role — plus `household_members.can_see_wishlist`, the gift-ideas flag, read
-as true only with `role = 'viewer'` — and single-use invite links stored as a SHA-256 hash with `role`,
+as true only with `role = 'viewer'`, and `household_members.share_finished`,
+the person's own choice to show what they have finished — and single-use invite links stored as a SHA-256 hash with `role`,
 `label`, `expires_at`, `used_at`, and `created_by`/`used_by`
 `ON DELETE SET NULL`), `settings` (k/v, secrets encrypted),
 `share_links` (a public link's token, scope and library, plus an optional

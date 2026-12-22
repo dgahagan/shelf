@@ -31,6 +31,7 @@
         navGroup: 'components.js',
         accountMenu: 'components.js',
         accountModal: 'components.js',
+        shareFinished: 'components.js',
         hardcoverAccount: 'components.js',
         absAccount: 'components.js',
         notifyAccount: 'components.js',

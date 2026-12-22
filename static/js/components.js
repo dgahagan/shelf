@@ -69,6 +69,30 @@ document.addEventListener('alpine:init', function () {
     });
 
     // account.html — the page's profile and password sections
+    // One box per library. A failed save puts the box back, so it never shows
+    // "off" while the server still shares.
+    Alpine.data('shareFinished', function () {
+        return {
+            saving: false,
+            async save(event) {
+                const box = event.target;
+                this.saving = true;
+                const form = new FormData();
+                form.append('on', box.checked ? '1' : '');
+                let result;
+                try {
+                    const r = await fetch(shelfUrl('/api/account/share-finished/' + box.value), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: form });
+                    result = await r.json();
+                } catch (e) {
+                    result = { ok: false };
+                }
+                if (!result.ok) box.checked = !box.checked;
+                showToast(result.message || t('Could not save. Try again.'), result.ok ? 'success' : 'error');
+                this.saving = false;
+            },
+        };
+    });
+
     Alpine.data('accountModal', function () {
         return {
             displayName: '',

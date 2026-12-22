@@ -312,6 +312,27 @@ guardians see it, by reading as the reader. While they do, everything that is
 not reading stays theirs. See
 [Users & roles → Reading as](users-and-roles.md#reading-as).
 
+### Share what you have finished
+
+You can choose to let a library see which of its items you have finished. On your
+[Account page](users-and-roles.md#the-account-page), tick the library under
+**Share what you have finished**. The item page then says "Finished by" with
+your name, next to anyone else who chose to share.
+
+- It is off until you turn it on, for each library on its own. Nobody can turn
+  it on for you, server admins included.
+- Only that library's owners and members see the names. Viewers, share links
+  and API tokens do not.
+- Only the fact that you finished the item is shared. Your rating, dates,
+  journal and Up Next list stay private, and so does an item you are still
+  reading or gave up on.
+- Untick it and your name is gone from every item at once.
+- A [reader](#readers) without a sign-in has no such switch, so a child's name
+  never appears.
+
+A missing name says nothing: that person may not have finished the item, or may
+not share it.
+
 **Tags, the wishlist** and the rest of the catalog belong to the library:
 every member sees the same ones. A
 [private item](users-and-roles.md#private-items) is the one exception: owners
