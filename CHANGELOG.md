@@ -6,6 +6,12 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **More of Shelf in German.** The German interface is now translated in full,
+  including Settings, Shelf Fill, borrow requests, the reading journal and the
+  portable archive.
+
 ## [0.147.0] - 2026-12-22
 
 A child who reads could not have a reading history in Shelf without being
