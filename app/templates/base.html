@@ -7,6 +7,11 @@
     <link rel="manifest" href="{{ base_path }}/static/manifest.webmanifest">
     <meta name="theme-color" content="#0f1117">
     <meta name="shelf-base" content="{{ base_path }}">
+    {# The person this page was drawn for (managed readers, T10): the reader's
+       id while reading as, else empty. csrf.js sends it on every write
+       (`self` when empty) and app.js reloads a tab whose tag no longer
+       matches the shelf_reading_as cookie. Signed-in pages only. #}
+    {% if user %}<meta name="shelf-reading-as" content="{{ reading_as.id if (reading_as is defined and reading_as) else '' }}">{% endif %}
     <link rel="apple-touch-icon" href="{{ base_path }}/static/icons/icon-192.png">
     <link rel="stylesheet" href="{{ base_path }}/static/live/css/app.css">
     <script src="{{ base_path }}/static/vendor/htmx-2.0.4.min.js"></script>
@@ -133,6 +138,9 @@
        app/main.py. Guarded so a hand-built environment without the key still
        renders (G92). #}
     {% if trash_nag %}{% include "fragments/trash_nag.html" %}{% endif %}
+    {# Reading as a managed reader (T10). Guarded for a hand-built
+       environment without the key (G92). #}
+    {% if reading_as is defined and reading_as %}{% include "fragments/reading_as_banner.html" %}{% endif %}
 
     <!-- Content -->
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">

@@ -47,6 +47,23 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.147.0
+
+**A child can have a reading history without a login.** An owner or member
+adds a **reader** from account menu → **Readers**, and records for it by
+reading as it. See [Users & roles → Readers](user-guide/users-and-roles.md#readers).
+
+**Three migrations run.** Migration 139 adds a column to the accounts that
+marks a reader, and every existing account reads as an ordinary one.
+Migration 140 adds an empty table, `reader_guardians`, and migration 141 an
+index on it. No account, membership or read changes, and there is nothing to
+do. Take a backup first, as before any upgrade that migrates the database.
+
+**A database backup carries every reader and its guardians.** A portable
+archive carries neither. A reader's reading history travels in an archive
+exported while reading as it. See
+[Portable archive](#3-portable-archive).
+
 ### After upgrading to 0.146.0
 
 **You can record that a physical copy left.** On the item page, say that a copy
@@ -1048,7 +1065,7 @@ Everything is in the `data/` directory:
 
 | Path | Contains | Needed to restore? |
 |---|---|---|
-| `shelf.db` (+ `-wal`, `-shm`) | Every library's catalog, users and their library memberships, settings, loans, gift claims, every person's reading status, reads, journal entries, reading goals, Up Next lists and saved searches, encrypted credentials (each person's own Hardcover token, Audiobookshelf key and notification URL included) | Yes |
+| `shelf.db` (+ `-wal`, `-shm`) | Every library's catalog, users and their library memberships, readers and their guardians, settings, loans, gift claims, every person's reading status, reads, journal entries, reading goals, Up Next lists and saved searches, encrypted credentials (each person's own Hardcover token, Audiobookshelf key and notification URL included) | Yes |
 | `covers/` | Cover images | Optional — covers re-fetch, but "Retry missing covers" on a big library takes a while |
 | `certs/` | Self-signed TLS cert | Optional — regenerated if missing (re-trust on devices) |
 | `encryption.key` | Decrypts stored API credentials | Only if you want to keep them; otherwise re-enter keys in Settings |
@@ -1101,7 +1118,7 @@ Settings → Data → **Portable archive** exports the library you are looking a
 as a zip with items, tags,
 locations, series, your reads and journal entries, checkouts, physical copies (those that have left included) **and cover
 images** — and no
-credentials, users, library members, invites, external sign-in links or
+credentials, users, library members, readers, invites, external sign-in links or
 instance-specific data. That includes the
 Settings → **Features** switches: an archive carries no settings, so
 importing one never turns a feature on or off, and it imports loans and other
@@ -1146,6 +1163,17 @@ text over the length limit, or one with neither progress nor text — is
 reported as one error; its read and the other entries still import. A Shelf
 from before the journal ignores the entries and imports the reads without
 them.
+**Readers follow the same rule.** The archive never carries a
+[reader](user-guide/users-and-roles.md#readers), its guardians or the
+`reader_guardians` table: like every account, a reader is server data. Its
+history travels in an archive exported while reading as it, which carries
+the reader's reading state and none of the exporter's. An import made while
+reading as a reader gives the archive's reading state to that reader, and
+the preview names them. A preview made for one person is refused if it is
+imported as another, with nothing written: preview it again. To move a
+reader to a new server, create it there and import its archive while
+reading as it, or move a database backup, which carries readers and their
+guardians.
 **It does not carry Hardcover links.**
 A link to a book in your Hardcover library belongs to one Hardcover account,
 and an archive cannot say which account. An import never adds one and never

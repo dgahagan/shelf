@@ -335,7 +335,9 @@ pause.
 ## Account settings
 
 Every user (any role) has an **Account page** — account menu → **Account** —
-not part of Settings. On it they change their own display name, language,
+not part of Settings. A [reader](user-guide/users-and-roles.md#readers) has
+no sign-in and so no Account page; a guardian reading as one still sees
+their own. On it they change their own display name, language,
 password and the page the installed app opens on, and manage their own API
 tokens. Three settings there are personal
 credentials, stored encrypted and shown write-only, like the keys in

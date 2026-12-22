@@ -181,14 +181,15 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
     # the unreadable one are not kept.
     try:
         with get_db() as db:
-            # Personal fields (rating, reading status) land on the importing user. A
+            # Personal fields (rating, reading status) land on the scope user: the
+            # importing user, or the reader they are reading as (never the actor). A
             # user deleted since auth answers as an expired session here, once,
             # before any row: inside the loop the per-row `except Exception`
             # would record it as a row error and commit the rows before it.
             # This also takes the write lock for the whole import.
-            actor = household.scope_user(db)
-            if actor is not None:
-                live_user.require_live_user(db, actor)
+            scope_person = household.scope_user(db)
+            if scope_person is not None:
+                live_user.require_live_user(db, scope_person)
             # Each row's savepoint needs an open transaction (G16).
             # require_live_user has usually begun one; a second BEGIN raises.
             if not db.in_transaction:

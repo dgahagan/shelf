@@ -811,6 +811,14 @@ def test_every_top_level_page_is_reachable_from_the_nav():
             "hideable and role-filtered by a different rule (Households 2a, "
             "D13). Pinned by test_sharing.py::test_the_account_menu_links_sharing_to_owners_only"
         ),
+        "/library/readers": (
+            "reached from the Readers link in the account menu, shown to the "
+            "active library's owners and members (fragments/account_menu.html, "
+            "data-testid account-menu-readers), not a NAV_TABS entry: it is a "
+            "library-management page like Sharing, and the owner also has the "
+            "same card on Sharing (managed readers, T9). Pinned by "
+            "test_readers_routes.py::test_the_account_menu_links_readers_to_owners_and_members"
+        ),
         "/labels/sheet": (
             "reached from the Print sheet form and the Assign result on /labels, "
             "and from the item page's Print-labels link — a print view of a "

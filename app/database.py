@@ -1140,6 +1140,28 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
      "ALTER TABLE item_copies ADD COLUMN left_reason TEXT"),
     (138, "Add departure note to item copies",
      "ALTER TABLE item_copies ADD COLUMN left_note TEXT"),
+    # Managed readers: a users row that can never sign in (a child's reading
+    # history kept by a guardian). 0 is an ordinary account, so every existing
+    # row keeps the default. The MIGRATION_TABLES copy of users carries the
+    # column too (G1, G109).
+    (139, "Add users managed flag",
+     "ALTER TABLE users ADD COLUMN managed INTEGER NOT NULL DEFAULT 0"),
+    # Who may act for a managed reader. One row per (reader, guardian), in the
+    # reader's library; it leaves with either person or the library by
+    # cascade. Identical to its MIGRATION_TABLES copy (G1).
+    (140, "Add reader guardians",
+     """CREATE TABLE IF NOT EXISTS reader_guardians (
+    reader_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    guardian_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    household_id INTEGER NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (reader_id, guardian_id)
+)"""),
+    # A guardian's readers, looked up by guardian. Leads with guardian_id,
+    # never household_id (G180).
+    (141, "Index reader guardians by guardian",
+     "CREATE INDEX IF NOT EXISTS idx_reader_guardians_guardian "
+     "ON reader_guardians(guardian_id)"),
 )
 
 MIGRATION_TABLES = """
@@ -1392,7 +1414,8 @@ CREATE TABLE IF NOT EXISTS users (
     language       TEXT,
     created_at     TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at     TEXT NOT NULL DEFAULT (datetime('now')),
-    is_server_admin INTEGER NOT NULL DEFAULT 0
+    is_server_admin INTEGER NOT NULL DEFAULT 0,
+    managed        INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS game_platforms (
@@ -1762,6 +1785,17 @@ CREATE TABLE IF NOT EXISTS fill_entries (
     resolved_at   TEXT,
     UNIQUE (session_id, request_key)
 );
+-- Managed readers' guardians (migrations 140 and 141). One row per
+-- (reader, guardian) in the reader's library; household_id carries a foreign
+-- key, so the row leaves with its library by cascade.
+CREATE TABLE IF NOT EXISTS reader_guardians (
+    reader_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    guardian_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    household_id INTEGER NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (reader_id, guardian_id)
+);
+CREATE INDEX IF NOT EXISTS idx_reader_guardians_guardian ON reader_guardians(guardian_id);
 """
 
 # The tables MIGRATION_TABLES creates, matched by exact name in
@@ -2579,7 +2613,7 @@ _DIRECT_TENANT_TABLES = (
     "locations", "tags", "borrowers", "series_meta", "share_links",
     "release_watches", "audit_sessions", "valuation_history", "scan_log",
     "periodical_publications", "borrow_requests", "fill_sessions",
-    "fill_entries",
+    "fill_entries", "reader_guardians",
 )
 
 
@@ -2786,7 +2820,8 @@ def get_db():
     # Gift claims (gift wishlists). The invariant: owners and members never
     # read a claim, and with no user in scope the view is empty. A claim is
     # visible only to a person who is, in this library, a viewer whose
-    # can_see_wishlist flag is set. The role test is here, not only in
+    # can_see_wishlist flag is set. The person is the actor: a guardian
+    # reading as a managed reader reads their own claims, never the reader's. The role test is here, not only in
     # membership.set_role, so a stray flag on an owner or member row opens
     # nothing. sees_private is deliberately not consulted: its open default
     # (1 with no user) must not open this view (G187). Under public_scope()
@@ -2801,18 +2836,19 @@ def get_db():
         f"WHERE c.household_id = {household.SCOPE_SQL} "
         "AND EXISTS (SELECT 1 FROM household_members m "
         "WHERE m.household_id = c.household_id "
-        f"AND m.user_id = {household.SCOPE_USER_SQL} "
+        f"AND m.user_id = {household.ACTOR_SQL} "
         "AND m.role = 'viewer' AND m.can_see_wishlist = 1)"
     )
-    # Saved searches: the scope user's own, in the scope household. With no
-    # user in scope it is empty (G187). Not in _DIRECT_TENANT_TABLES, for the
+    # Saved searches: the actor's own (the signed-in person, even while they
+    # read as a managed reader), in the scope household. With no user in
+    # scope it is empty (G187). Not in _DIRECT_TENANT_TABLES, for the
     # same reason as wishlist_claims: the stock view, made first, would win
     # and show every member's searches to the whole library.
     conn.execute(
         "CREATE TEMP VIEW IF NOT EXISTS saved_searches_live AS "
         "SELECT s.* FROM saved_searches s "
         f"WHERE s.household_id = {household.SCOPE_SQL} "
-        f"AND s.user_id = {household.SCOPE_USER_SQL}"
+        f"AND s.user_id = {household.ACTOR_SQL}"
     )
     # Global rows, visible where at least one of this household's items uses
     # them. Authors stay global: an author is not a household's. Only a

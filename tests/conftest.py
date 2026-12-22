@@ -364,6 +364,40 @@ def _create_user(username, password, display_name, role):
         return dict(row)
 
 
+READER_PASSWORD = "reader-password-123"
+
+
+def _create_reader(display_name, household_id=1, guardians=(), *, password=READER_PASSWORD):
+    """A managed reader (`users.managed = 1`) on its own committed connection.
+
+    A raw insert with the internal `~reader-` username and a **valid** bcrypt
+    hash of `password` (so a sign-in test can prove the refusal comes before
+    the hash is checked), a `viewer` membership of `household_id`, and one
+    `reader_guardians` row per id in `guardians`, in that library. The
+    household and the guardians must already exist. Returns the reader's id.
+    """
+    import secrets
+
+    from app.auth import hash_password
+    from app.database import get_db
+    username = "~reader-" + secrets.token_hex(8)
+    with get_db() as conn:
+        cur = conn.execute(
+            "INSERT INTO users (username, password, display_name, role, managed) "
+            "VALUES (?, ?, ?, 'viewer', 1)",
+            (username, hash_password(password), display_name),
+        )
+        reader_id = cur.lastrowid
+        _add_member(conn, reader_id, household_id=household_id, role="viewer")
+        for guardian_id in guardians:
+            conn.execute(
+                "INSERT INTO reader_guardians (reader_id, guardian_id, household_id) "
+                "VALUES (?, ?, ?)",
+                (reader_id, guardian_id, household_id),
+            )
+    return reader_id
+
+
 @pytest.fixture
 def admin_user():
     """Create an admin user (committed) and return their info dict."""
@@ -867,6 +901,7 @@ H1_MARKERS = (
     "MARKH1KOMGA", "MARKH1ROMM", "MARKH1MBID", "MARKH1INVITE", "MARKH1REQ",
     "MARKH1ENTRY", "MARKH1SEARCH", "MARKH1FILL", "MARKH1FILLSHELF", "MARKH1FILLCODE",
     "MARKH1BC",  # a copy barcode; seeded since 09188b4a, never in the census
+    "MARKH1READER",  # a managed reader's name (managed readers, T9)
 )
 
 
@@ -1015,6 +1050,12 @@ def two_households(client):
                 "result, scanned_by) VALUES (?, ?, ?, ?, 'deferred', ?) RETURNING id",
                 (hid, ids[hid]["fill_session"], f"census-key-{tag}-aaaa", f"MARK{tag}FILLCODE",
                  user["id"])).fetchone()[0]
+    # A managed reader per library, guarded by that library's admin: the
+    # reader routes' {reader_id} (managed readers, T9). Named with a marker,
+    # so a Readers card that showed another library's reader would leak it.
+    for hid, user, tag in ((1, admin, "H1"), (2, second, "H2")):
+        ids[hid]["reader"] = _create_reader(f"MARK{tag}READER", household_id=hid,
+                                            guardians=(user["id"],))
     # A pending borrow request per library, each from a viewer of that library
     # alone. Not either admin, and not a member of both: /borrowing shows a
     # requester their own rows from every library, which the walk would read

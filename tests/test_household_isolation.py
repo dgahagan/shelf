@@ -65,6 +65,7 @@ PARAM_KIND = {
     "user_id": "member", "invite_id": "invite", "request_id": "borrow_request",
     "read_id": "read", "entry_id": "entry", "search_id": "search",
     "session_id": "fill_session", "fill_entry_id": "fill_entry",
+    "reader_id": "reader",
 }
 MISSING = {"series": "NoSuchSeriesAnywhere"}
 
@@ -78,6 +79,9 @@ FORM = {
     "url": "http://example.invalid/x.jpg", "tag": "Census", "tags": "Census",
     "due_date": "", "reading_status": "read", "complete": "1", "code": "",
     "role": "member", "queued": "1", "to": "top",
+    # The reader routes' promotion fields (managed readers, T9): valid, so a
+    # foreign reader is refused for the reader alone.
+    "username": "census-promoted", "password": "census-password-1",
 }
 
 
@@ -129,6 +133,13 @@ def _h1_snapshot():
         for table in ("household_members", "household_invites"):
             out[table] = [tuple(r) for r in db.execute(
                 f"SELECT * FROM {table} WHERE household_id = 1 ORDER BY rowid")]
+        # The reader routes (managed readers, T9) write these: the guardian
+        # rows, and the library's managed users (rename, promote, delete).
+        out["reader_guardians"] = [tuple(r) for r in db.execute(
+            "SELECT * FROM reader_guardians WHERE household_id = 1 ORDER BY rowid")]
+        out["readers"] = [tuple(r) for r in db.execute(
+            "SELECT u.* FROM users u JOIN household_members m ON m.user_id = u.id "
+            "WHERE m.household_id = 1 AND u.managed = 1 ORDER BY u.id")]
         out["upcoming"] = [tuple(r) for r in db.execute(
             "SELECT u.* FROM upcoming_releases u JOIN release_watches w ON w.id = u.watch_id "
             "WHERE w.household_id = 1 ORDER BY u.id")]
@@ -151,7 +162,9 @@ def _form(h2):
     """FORM plus the body ids a handler needs, all household 2's own, so the
     only foreign thing in a census request is the path id."""
     return {**FORM, "borrower_id": str(h2["borrower"]), "watch": "1", "release_id": "census",
-            "other_item_id": str(h2["other_item"]), "copy_id": str(h2["copy"])}
+            "other_item_id": str(h2["other_item"]), "copy_id": str(h2["copy"]),
+            # Add-guardian's person: household 2's own admin (managed readers, T9).
+            "user_id": str(h2["member"])}
 
 
 #: Routes that compare the library the page was drawn for before they look a

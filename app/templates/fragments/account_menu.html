@@ -13,7 +13,7 @@
     </button>
 
     <div x-show="open" x-cloak data-testid="account-menu-panel" role="menu"
-         class="absolute right-0 top-full mt-2 w-64 bg-shelf-card border border-shelf-border rounded-xl shadow-2xl z-50 overflow-hidden">
+         class="absolute right-0 top-full mt-2 w-64 bg-shelf-card border border-shelf-border rounded-xl shadow-2xl z-50 max-h-[calc(100dvh-4.5rem)] overflow-y-auto">
         <div class="px-4 py-3 border-b border-shelf-border">
             <p class="text-sm font-medium text-shelf-text truncate">{{ user.display_name or user.username }}</p>
             <p class="text-xs text-shelf-muted truncate">{{ user.username }}</p>
@@ -39,6 +39,41 @@
         </div>
         {% endif %}
 
+        {# Reading as (managed readers, design §3; T10): one plain form per
+           reader the signed-in person guards in the active library, posting
+           to /reading-as, plus "Back to me" (an empty reader_id) while one is
+           active. Absent for a person who guards no one. The list scrolls
+           (a guardian may have many) and each name wraps (codex-R9, G195).
+           Guarded for a hand-built environment (G92). #}
+        {% set active_reader = reading_as if (reading_as is defined and reading_as) else none %}
+        {% if (readers_nav is defined and readers_nav) or active_reader %}
+        <div class="py-1 border-b border-shelf-border" data-testid="reading-as-switcher">
+            <p class="px-4 pt-2 pb-1 text-[10px] uppercase tracking-wider text-shelf-muted">{{ _('Reading as') }}</p>
+            <div class="max-h-48 overflow-y-auto">
+            {% if readers_nav is defined %}{% for reader in readers_nav %}
+            <form method="POST" action="{{ base_path }}/reading-as">
+                <input type="hidden" name="reader_id" value="{{ reader.id }}">
+                <button type="submit" role="menuitem" data-testid="reading-as-option" data-reader-id="{{ reader.id }}"
+                        {% if active_reader and active_reader.id == reader.id %}aria-current="true"{% endif %}
+                        class="w-full flex items-center justify-between gap-3 px-4 py-2 text-left text-sm {% if active_reader and active_reader.id == reader.id %}text-white bg-shelf-hover{% else %}text-shelf-muted hover:text-white hover:bg-shelf-hover{% endif %} transition-colors">
+                    <span class="min-w-0 wrap-anywhere">{{ reader.name }}</span>
+                    {% if active_reader and active_reader.id == reader.id %}<span class="shrink-0 text-xs">{{ _('Active') }}</span>{% endif %}
+                </button>
+            </form>
+            {% endfor %}{% endif %}
+            </div>
+            {% if active_reader %}
+            <form method="POST" action="{{ base_path }}/reading-as">
+                <input type="hidden" name="reader_id" value="">
+                <button type="submit" role="menuitem" data-testid="reading-as-menu-back"
+                        class="w-full flex items-center gap-3 px-4 py-2 text-left text-sm text-shelf-muted hover:text-white hover:bg-shelf-hover transition-colors">
+                    {{ _('Back to me') }}
+                </button>
+            </form>
+            {% endif %}
+        </div>
+        {% endif %}
+
         <div class="py-1">
             <a href="{{ base_path }}/account" data-testid="account-menu-profile" role="menuitem"
                class="flex items-center gap-3 px-4 py-2.5 text-sm {% if request.url.path == '/account' %}bg-shelf-hover text-white{% else %}text-shelf-muted hover:text-white hover:bg-shelf-hover{% endif %} transition-colors">
@@ -61,6 +96,15 @@
                class="flex items-center gap-3 px-4 py-2.5 text-sm {% if request.url.path == '/borrowing' %}bg-shelf-hover text-white{% else %}text-shelf-muted hover:text-white hover:bg-shelf-hover{% endif %} transition-colors">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
                 <span>{{ _('Borrowing') }}</span>
+            </a>
+            {% endif %}
+            {# Owners and members manage readers (managed readers, T9); the
+               Sharing page above stays the owner's. #}
+            {% if household and household.role in ('owner', 'member') %}
+            <a href="{{ base_path }}/library/readers" data-testid="account-menu-readers" role="menuitem"
+               class="flex items-center gap-3 px-4 py-2.5 text-sm {% if request.url.path == '/library/readers' %}bg-shelf-hover text-white{% else %}text-shelf-muted hover:text-white hover:bg-shelf-hover{% endif %} transition-colors">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                <span>{{ _('Readers') }}</span>
             </a>
             {% endif %}
             {% if household and household.role == 'owner' %}

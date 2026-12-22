@@ -123,7 +123,7 @@ def _build_items(db) -> tuple[list[dict], dict[int, int], list[tuple[str, Path]]
         f"SELECT i.*, {personal}, locations.name AS location_name, "
         f"{lists.WISHLISTED_SQL} AS wishlisted "
         "FROM items i LEFT JOIN user_item_state s ON s.item_id = i.id "
-        "AND s.user_id = (SELECT user_id FROM temp._scope) "
+        f"AND s.user_id = {household.SCOPE_USER_SQL} "
         "LEFT JOIN locations_live locations ON locations.id = i.location_id "
         "WHERE i.household_id = (SELECT household_id FROM temp._scope) "
         "ORDER BY i.id"
@@ -250,7 +250,7 @@ def _fetch_reads(db, id_map: dict[int, int]) -> list[dict]:
         # archive carries one person's history (Households 2b, D10).
         "FROM user_reads r JOIN items i ON i.id = r.item_id "
         "WHERE i.household_id = (SELECT household_id FROM temp._scope) "
-        "AND r.user_id = (SELECT user_id FROM temp._scope) ORDER BY r.id"
+        f"AND r.user_id = {household.SCOPE_USER_SQL} ORDER BY r.id"
     ).fetchall()
     # Each read's journal entries, oldest first, from one query keyed on
     # these reads (plan R7): the exporting user's alone, Trash included.

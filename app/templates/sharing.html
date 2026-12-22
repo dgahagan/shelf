@@ -15,6 +15,14 @@
         {% include "fragments/sharing_members.html" %}
     </section>
 
+    {# Re-fetched when a Members change sends `readers-changed` (managed
+       readers, triage gemini-R7). #}
+    <section id="sharing-readers" data-testid="sharing-readers-card"
+             hx-get="{{ base_path }}/api/library/readers" hx-trigger="readers-changed from:body"
+             hx-target="#sharing-readers" hx-swap="innerHTML">
+        {% include "fragments/sharing_readers.html" %}
+    </section>
+
     <section id="sharing-invites" data-testid="sharing-invites-card">
         {% include "fragments/sharing_invites.html" %}
     </section>

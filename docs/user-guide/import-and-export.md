@@ -281,7 +281,9 @@ summary names the format it detected.
 
 The statuses, dates and ratings an import brings in are **yours** — the
 person who runs it. Each member's reading state is their own, so another
-member's status or rating on the same book is left alone.
+member's status or rating on the same book is left alone. An import run while
+you [read as a reader](users-and-roles.md#reading-as) gives them to that
+reader instead.
 
 **An imported status goes into the item's history too.** A read status
 becomes a finished read, with the file's start and finish dates, or with no
@@ -457,7 +459,14 @@ or keep in a shared drive.
 **The reading state in an archive is one person's: yours.** Reading status,
 start and finish dates, rating, reads and journal entries are each member's own, and
 the archive carries only those of the person who exports it. Importing it
-gives that state to the person who imports it. On an item you already have,
+gives that state to the person who imports it. While you
+[read as a reader](users-and-roles.md#reading-as), that person is the reader:
+an export carries the reader's reading and none of yours, and an import gives
+the archive's to the reader. The import preview then says *You are reading as
+someone else: the reads in this archive will be added to the reading history
+of* the reader, and a preview made for one person cannot be imported as
+another: Shelf says *This plan was previewed for a different person. Preview
+it again.* An archive never carries a reader itself. On an item you already have,
 the archive's status, dates and rating **replace** yours wherever the archive
 has a value, as every other field does; where it has none, yours stays. That
 differs from the reading-tracker imports above, which only fill in a missing

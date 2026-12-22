@@ -76,7 +76,7 @@ def gone(db) -> list[dict]:
         "SELECT c.item_id, i.id AS live_item_id, i.title "
         "FROM wishlist_claims_live c "
         "LEFT JOIN items_live i ON i.id = c.item_id "
-        f"WHERE c.claimed_by = {household.SCOPE_USER_SQL} "
+        f"WHERE c.claimed_by = {household.ACTOR_SQL} "
         f"AND NOT (i.id IS NOT NULL AND {WISHLISTED_SQL}) "
         "ORDER BY c.created_at, c.id"
     ).fetchall()

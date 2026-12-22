@@ -1,0 +1,161 @@
+{# The Readers card (managed readers, T9): the contents of
+   <section id="sharing-readers">, on the owner's Sharing page and on
+   /library/readers. Expects `readers` (guardians.readers: names and guardians,
+   never history), `candidates` (owners and members), `me`, `is_owner`,
+   `drawn_for` (the library the create form was drawn for, G226), the limits,
+   and `readers_error` / `readers_error_for` / `readers_typed` for an inline
+   refusal (G145), or `readers_stale` when the active library changed under an
+   open tab: that answer offers no form, only a link to reload.
+
+   Every control replaces these contents and names its own target (G54), and
+   syncs on the section, which stays in the page (G261). Forms whose fields the
+   server judges carry `novalidate` (G270); each has a submit button (G116).
+   Names wrap anywhere (G195). The router sends codes; the copy is here (G58). #}
+{%- set error = readers_error|default(none) -%}
+{%- set error_for = readers_error_for|default(none) -%}
+{%- set typed = readers_typed|default(none) -%}
+{%- macro notice() %}
+<p role="alert" data-testid="readers-error" class="mt-2 text-sm text-shelf-error wrap-anywhere">
+    {%- if error == 'bad_name' %}{{ _("A reader's name must be 1 to %(max)s characters.", max=name_max) }}
+    {%- elif error == 'not_allowed_create' %}{{ _('Only an owner or member of this library can add a reader.') }}
+    {%- elif error == 'not_guardian' %}{{ _('Only a guardian of this reader can do that.') }}
+    {%- elif error == 'not_guardian_or_owner' %}{{ _('Only a guardian of this reader, or an owner, can add a guardian.') }}
+    {%- elif error == 'not_eligible' %}{{ _('Only an owner or member of this library can be a guardian.') }}
+    {%- elif error == 'last_guardian' %}{{ _('A reader needs at least one guardian. Add another guardian first.') }}
+    {%- elif error == 'bad_username' %}{{ _('A username must be %(min)s to %(max)s characters.', min=username_min, max=username_max) }}
+    {%- elif error == 'username_taken' %}{{ _('That username is taken. Choose another.') }}
+    {%- elif error == 'short_password' %}{{ _('A password must be at least %(min)s characters.', min=password_min) }}
+    {%- elif error == 'not_allowed_delete' %}{{ _('Only a guardian can delete a reader, or an owner when it has no guardian.') }}
+    {%- endif -%}
+</p>
+{%- endmacro %}
+<h2 class="text-lg font-semibold mb-2">{{ _('Readers') }}</h2>
+{% if readers_stale|default(false) %}
+<p role="alert" data-testid="readers-stale" class="text-sm text-shelf-error">{{ _('The active library has changed. Reload the page to manage its readers.') }}</p>
+<a href="{{ base_path }}/library/readers" autofocus data-testid="readers-reload"
+   class="inline-block mt-2 text-sm text-shelf-accent hover:underline">{{ _('Reload readers') }}</a>
+{% else %}
+<p class="text-xs text-shelf-muted mb-3">{{ _('A reader is someone, such as a child, whose reading you record for them. A reader has no sign-in: a guardian reads as them from the account menu. Only a guardian can see what a reader has read.') }}</p>
+
+<form hx-post="{{ base_path }}/api/library/readers" hx-target="#sharing-readers" hx-swap="innerHTML"
+      hx-sync="#sharing-readers:replace" novalidate
+      class="flex flex-wrap items-center gap-2 mb-1" data-testid="readers-create-form">
+    <input type="hidden" name="household_id" value="{{ drawn_for }}">
+    <label for="readers-create-name" class="sr-only">{{ _("Reader's name") }}</label>
+    <input id="readers-create-name" type="text" name="name" autocomplete="off"
+           placeholder="{{ _("Reader's name") }}"
+           value="{% if error and error_for is none %}{{ typed or '' }}{% endif %}"
+           class="flex-1 min-w-48 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm" data-testid="readers-create-name">
+    <button type="submit" data-testid="readers-create"
+            class="px-3 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">{{ _('Add reader') }}</button>
+</form>
+{% if error and error_for is none %}{{ notice() }}{% endif %}
+
+{% if readers %}
+<ul class="mt-3 bg-shelf-card border border-shelf-border rounded-xl divide-y divide-shelf-border" data-testid="readers-list">
+    {% for r in readers %}
+    {% set gids = r.guardians | map(attribute='id') | list %}
+    {% set mine = me in gids %}
+    {% set others = candidates | rejectattr('id', 'in', gids) | list %}
+    <li class="px-4 py-3 space-y-2" data-testid="reader" data-reader-id="{{ r.id }}">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="min-w-0">
+                <p class="font-medium wrap-anywhere" data-testid="reader-name">{{ r.name }}</p>
+                {% if r.orphan %}
+                <p class="text-xs text-shelf-error" data-testid="reader-orphan">{{ _('No guardian') }}</p>
+                {% else %}
+                <p class="text-xs text-shelf-muted">{{ _('Guardians') }}</p>
+                <ul class="text-sm" data-testid="reader-guardians">
+                    {% for g in r.guardians %}
+                    <li class="flex flex-wrap items-center gap-2" data-testid="reader-guardian" data-user-id="{{ g.id }}">
+                        <span class="wrap-anywhere">{{ g.name }}{% if g.id == me %} <span class="text-xs text-shelf-muted">({{ _('you') }})</span>{% endif %}</span>
+                        {% if mine and r.guardians|length > 1 %}
+                        <button type="button" data-testid="reader-remove-guardian"
+                                hx-post="{{ base_path }}/api/library/readers/{{ r.id }}/guardians/{{ g.id }}/remove"
+                                hx-confirm="{{ _('Stop %(guardian)s being a guardian of %(reader)s?', guardian=g.name, reader=r.name) }}"
+                                hx-target="#sharing-readers" hx-swap="innerHTML" hx-sync="#sharing-readers:replace"
+                                class="px-2 py-0.5 border border-shelf-border rounded-sm text-xs text-shelf-muted hover:text-white hover:bg-shelf-hover transition-colors">{{ _('Remove') }}</button>
+                        {% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                {% if r.orphan and is_owner %}
+                <button type="button" data-testid="reader-adopt"
+                        hx-post="{{ base_path }}/api/library/readers/{{ r.id }}/guardians"
+                        hx-vals='{"user_id": "{{ me }}"}'
+                        hx-target="#sharing-readers" hx-swap="innerHTML" hx-sync="#sharing-readers:replace"
+                        class="px-3 py-1.5 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">{{ _('Adopt') }}</button>
+                {% endif %}
+                {% if mine or (r.orphan and is_owner) %}
+                <button type="button" data-testid="reader-delete"
+                        hx-post="{{ base_path }}/api/library/readers/{{ r.id }}/delete"
+                        hx-confirm="{{ _('Delete %(name)s and everything recorded for them? This cannot be undone.', name=r.name) }}"
+                        hx-target="#sharing-readers" hx-swap="innerHTML" hx-sync="#sharing-readers:replace"
+                        class="px-3 py-1.5 border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-white hover:bg-shelf-hover transition-colors">{{ _('Delete') }}</button>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if mine %}
+        <form hx-post="{{ base_path }}/api/library/readers/{{ r.id }}/name" hx-target="#sharing-readers" hx-swap="innerHTML"
+              hx-sync="#sharing-readers:replace" novalidate
+              class="flex flex-wrap items-center gap-2" data-testid="reader-rename-form">
+            <label for="reader-name-{{ r.id }}" class="sr-only">{{ _("Reader's name") }}</label>
+            <input id="reader-name-{{ r.id }}" type="text" name="name" autocomplete="off"
+                   value="{% if error == 'bad_name' and error_for == r.id %}{{ typed or '' }}{% else %}{{ r.name }}{% endif %}"
+                   class="flex-1 min-w-40 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-1.5 text-sm" data-testid="reader-rename-input">
+            <button type="submit" data-testid="reader-rename"
+                    class="px-3 py-1.5 border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-white hover:bg-shelf-hover transition-colors">{{ _('Rename') }}</button>
+        </form>
+        {% endif %}
+
+        {% if (mine or is_owner) and not r.orphan and others %}
+        <form hx-post="{{ base_path }}/api/library/readers/{{ r.id }}/guardians" hx-target="#sharing-readers" hx-swap="innerHTML"
+              hx-sync="#sharing-readers:replace"
+              class="flex flex-wrap items-center gap-2" data-testid="reader-add-guardian-form">
+            <label for="reader-guardian-{{ r.id }}" class="sr-only">{{ _('New guardian') }}</label>
+            <select id="reader-guardian-{{ r.id }}" name="user_id" data-testid="reader-add-guardian-select"
+                    class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1.5 text-sm max-w-full">
+                {% for c in others %}
+                <option value="{{ c.id }}">{{ c.name }}{% if c.id == me %} ({{ _('you') }}){% endif %}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" data-testid="reader-add-guardian"
+                    class="px-3 py-1.5 border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-white hover:bg-shelf-hover transition-colors">{{ _('Add guardian') }}</button>
+        </form>
+        {% endif %}
+
+        {% if mine %}
+        <details class="text-sm" data-testid="reader-promote-details"{% if error in ('bad_username', 'username_taken', 'short_password') and error_for == r.id %} open{% endif %}>
+            <summary class="cursor-pointer text-shelf-muted hover:text-white wrap-anywhere">{{ _('Give %(name)s their own sign-in', name=r.name) }}</summary>
+            <p class="mt-2 text-xs text-shelf-muted">{{ _('Promoting a reader makes them a full account with a viewer role. Everything recorded for them stays. Guardians stop being guardians.') }}</p>
+            <form hx-post="{{ base_path }}/api/library/readers/{{ r.id }}/promote" hx-target="#sharing-readers" hx-swap="innerHTML"
+                  hx-sync="#sharing-readers:replace" novalidate
+                  hx-confirm="{{ _('Give %(name)s their own sign-in? Guardians will no longer read as them.', name=r.name) }}"
+                  class="mt-2 flex flex-wrap items-center gap-2" data-testid="reader-promote-form">
+                <label for="reader-username-{{ r.id }}" class="sr-only">{{ _('Username') }}</label>
+                <input id="reader-username-{{ r.id }}" type="text" name="username" autocomplete="off"
+                       placeholder="{{ _('Username') }}"
+                       value="{% if error_for == r.id and error in ('bad_username', 'username_taken', 'short_password') %}{{ typed or '' }}{% endif %}"
+                       class="flex-1 min-w-36 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-1.5 text-sm" data-testid="reader-promote-username">
+                <label for="reader-password-{{ r.id }}" class="sr-only">{{ _('Password') }}</label>
+                <input id="reader-password-{{ r.id }}" type="password" name="password" autocomplete="new-password"
+                       placeholder="{{ _('Password') }}"
+                       class="flex-1 min-w-36 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-1.5 text-sm" data-testid="reader-promote-password">
+                <button type="submit" data-testid="reader-promote"
+                        class="px-3 py-1.5 border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-white hover:bg-shelf-hover transition-colors">{{ _('Promote') }}</button>
+            </form>
+        </details>
+        {% endif %}
+
+        {% if error and error_for == r.id %}{{ notice() }}{% endif %}
+    </li>
+    {% endfor %}
+</ul>
+{% else %}
+<p class="mt-3 text-sm text-shelf-muted" data-testid="readers-empty">{{ _('No readers yet.') }}</p>
+{% endif %}
+{% endif %}

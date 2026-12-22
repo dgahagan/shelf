@@ -13,10 +13,15 @@ from app.database import get_db
 def cmd_reset_password(args: argparse.Namespace) -> int:
     with get_db() as db:
         row = db.execute(
-            "SELECT id FROM users WHERE username = ?", (args.username,)
+            "SELECT id, managed FROM users WHERE username = ?", (args.username,)
         ).fetchone()
         if not row:
             print(f"error: no user with username '{args.username}'", file=sys.stderr)
+            return 1
+        if row["managed"]:
+            # A reader gets a password only by promotion (managed readers, design §1).
+            print(f"error: '{args.username}' is a managed reader with no sign-in; "
+                  "promote it from the library's Readers list", file=sys.stderr)
             return 1
 
         pw1 = getpass.getpass(f"New password for '{args.username}': ")

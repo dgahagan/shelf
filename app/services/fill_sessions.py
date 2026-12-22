@@ -100,8 +100,9 @@ def _shelf_name(db, location_id: int | None) -> str | None:
 
 
 def _writer(db) -> int | None:
-    """The scope user, re-checked under the lock before a write names them (G209)."""
-    user_id = household.scope_user(db)
+    """The actor (the signed-in person, never a reader they read as),
+    re-checked under the lock before a write names them (G209)."""
+    user_id = household.actor(db)
     if user_id is not None:
         require_live_user(db, user_id)
     return user_id

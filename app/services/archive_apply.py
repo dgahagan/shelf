@@ -728,17 +728,18 @@ def apply_plan(db, reader: archive_reader.ArchiveReader, plan: dict, selection: 
     vh_can_write = bool(library.get("valuation_history")) and sel["valuation_history"]
     if (item_work or vh_can_write) and not db.in_transaction:
         db.execute("BEGIN IMMEDIATE")
-    # Item work lands personal fields and reading history on the importing
-    # user (`user_reads.user_id`, `items_personal`). A user deleted since
+    # Item work lands personal fields and reading history on the scope user,
+    # the importer or the reader they read as (`user_reads.user_id`,
+    # `items_personal`). A user deleted since
     # auth answers as an expired session here, once, under the lock and
     # before any write: inside the record loop the per-record `except
     # Exception` would report it as a record error and commit the rest
     # (codex-B1, as `items_csv.import_csv`). Here, not in the plan, so a
     # preview stays read-only; `merge_archive` reaches it through this call.
     if item_work:
-        actor = household.scope_user(db)
-        if actor is not None:
-            live_user.require_live_user(db, actor)
+        scope_person = household.scope_user(db)
+        if scope_person is not None:
+            live_user.require_live_user(db, scope_person)
     run.known_platforms = set(get_game_platforms(db))
     run.archived_platforms = {p["slug"]: p for p in library.get("game_platforms") or []}
 

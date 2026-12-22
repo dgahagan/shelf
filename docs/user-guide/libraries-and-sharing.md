@@ -21,7 +21,7 @@ and a viewer of another.
 | Role | Can |
 |---|---|
 | **Owner** | Everything a member can do, plus manage the library's members, invites and name, and the library's own cards in Settings. See [Users & roles](users-and-roles.md) for the full list |
-| **Member** | Add and edit items, scan, lend, approve or decline borrow requests, delete to Trash and restore, and mark items private |
+| **Member** | Add and edit items, scan, lend, approve or decline borrow requests, delete to Trash and restore, mark items private, and add [readers](#readers) |
 | **Viewer** | Look, but not change the catalog: Browse, search, Series, Stats, Store Mode's verdicts, export CSV, set their own status (read, watched, played) and rating on an item, set their own [reading goal](stats-and-valuation.md#reading-goal), keep their own [Up Next list](home.md#your-up-next-list) and [saved searches](browse-and-search.md#saved-searches), and [ask to borrow](lending.md#borrow-requests) an item. An owner can also let a viewer see [gift ideas](#gift-ideas). A viewer does not see items marked private |
 
 A viewer's request to borrow goes to the library's owners and members, who
@@ -62,7 +62,11 @@ owners invite people from its **Sharing** page.
 
 A server admin can also **Delete** a library that has no members and no
 items. Items in the library's Trash count, so empty its Trash first. The
-button shows only on a row with no members. Shelf asks you to confirm, and
+button shows only on a row with no members. A [reader](#readers) counts as a
+member here, though the card's member count and the Members list leave it
+out: while the library holds a reader, Shelf refuses with *… has members*.
+Delete the reader first, from the library's Readers card or from Settings →
+**Users**. Shelf asks you to confirm, and
 deleting cannot be undone: the library's locations, tags, borrowers, share
 links and other records go with it, and so do its unused invites. The first
 library can never be deleted. Shelf keeps it as the default home for new data.
@@ -79,8 +83,8 @@ its **Sharing** page.
 ## Inviting people
 
 An owner opens the account menu (your name, top right) → **Sharing**. The page
-has three parts: the library's name, its **Members**, and its **Invite
-links**.
+has four parts: the library's name, its **Members**, its
+[**Readers**](#readers), and its **Invite links**.
 
 To invite someone:
 
@@ -128,8 +132,9 @@ first gets the role. Shelf keeps the link out of its logs.
 
 ## Members
 
-The **Members** list on the Sharing page shows everyone in the library with
-their role. An owner can:
+The **Members** list on the Sharing page shows everyone who signs in to the
+library, with their role. [Readers](#readers) are not members and are listed
+on their own card. An owner can:
 
 - **Change a role** with the role picker on the person's row. If you make
   yourself a member or a viewer, the Sharing page closes for you, because it
@@ -157,6 +162,31 @@ their claims. See [Wishlist & Store Mode → Gift ideas](wishlist-and-store-mode
 - The box shows only while the **Gift ideas** feature is on (Settings →
   **Features**). It is on by default.
 
+### Readers
+
+A **reader** has a reading history in this library but no sign-in, such as a
+child you read to. Its **guardians**, owners or members of the library,
+record its reading by *reading as* it, and they are the only people who see
+that reading. See [Users & roles → Readers](users-and-roles.md#readers) for
+the whole of it.
+
+The **Readers** card lists each reader of the library with the names of its
+guardians. It is on the Sharing page for owners, and on its own page,
+account menu → **Readers**, for owners and members, so a member can look
+after a reader without the Sharing page. A viewer sees neither.
+
+- **Add reader** — any owner or member, with a nickname of 1 to 40
+  characters. You become its first guardian.
+- **Rename**, **add a guardian**, **remove a guardian**, **Promote** to an
+  account, and **Delete** — a reader's guardians. An owner can also add a
+  guardian, themselves included.
+- A reader whose last guardian left the library shows **No guardian**, with
+  **Adopt** and **Delete** for an owner.
+
+An owner who is not a guardian sees the reader's name and guardians, and none
+of its reading. Removing a member from the library also ends their
+guardianship of its readers.
+
 ## Switching between libraries
 
 The account menu shows the library you are looking at, under your name. When
@@ -166,7 +196,9 @@ library**. Pick one and Shelf opens it.
 Everything you do applies to the library you are looking at: scans add items
 to it, Browse lists its items, Stats counts it. Shelf remembers the choice in
 this browser. A different browser or device opens the oldest library you
-belong to until you switch there too.
+belong to until you switch there too. Switching library also ends
+[reading as](users-and-roles.md#reading-as) a reader: a reader belongs to one
+library.
 
 Five things look into your other libraries without switching. Three only
 read. **Borrowing** also lets you cancel a request of your own, and importing
@@ -228,7 +260,9 @@ Account menu → **Libraries** lists every library you belong to, with your role
 in each. From here you can **Switch** to one, or **Leave** one.
 
 Leaving removes you from that library. You can join it again only with a new
-invite. The last owner of a library cannot leave it.
+invite. The last owner of a library cannot leave it. Leaving also ends your
+guardianship of the library's [readers](#readers); a joined-again member is
+not their guardian until someone adds them.
 
 ## No library
 
@@ -272,6 +306,11 @@ Up Next list or your saved searches. You have one Up Next list and one set of
 saved searches in each library you belong to. Your Hardcover account, your
 Audiobookshelf key and your notification URL are yours too, set on your
 [Account page](users-and-roles.md#the-account-page).
+
+A [reader](#readers) has the same reading state as its own, and only its
+guardians see it, by reading as the reader. While they do, everything that is
+not reading stays theirs. See
+[Users & roles → Reading as](users-and-roles.md#reading-as).
 
 **Tags, the wishlist** and the rest of the catalog belong to the library:
 every member sees the same ones. A

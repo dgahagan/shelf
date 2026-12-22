@@ -20,7 +20,8 @@ def test_item_edit_is_sectioned_without_changing_the_save_contract():
 
     # This is still the existing item edit form: sectioning must not create
     # another persistence path or make navigation itself save anything.
-    assert 'action="{{ base_path }}/api/items/{{ item.id }}"' in template
+    assert ('action="{{ base_path }}/api/items/{{ item.id }}?reading_as='
+            "{{ reading_as.id if (reading_as is defined and reading_as) else 'self' }}\"") in template
     assert 'method="post"' in template
     assert 'enctype="multipart/form-data"' in template
     assert 'data-testid="save-btn"' in template

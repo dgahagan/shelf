@@ -646,7 +646,7 @@ function browsePage() {
             try {
                 var resp = await fetch(shelfUrl('/api/items/bulk-update'), {
                     method: 'POST',
-                    headers: {'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken()},
+                    headers: window.withReadingAs({'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken()}),
                     body: JSON.stringify({item_ids: this.selectedIds, updates: updates})
                 });
                 var data = await resp.json();

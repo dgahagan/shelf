@@ -2,7 +2,7 @@
 
 A row in `user_identities` says "the account `subject` at provider `issuer`
 is this Shelf user". OIDC sign-in (#89) is what will call this module; no
-route calls it yet. Four rules hold here, and a caller may not bend them:
+route calls it yet. Five rules hold here, and a caller may not bend them:
 
 - **The match is `(issuer, subject)` exactly, and nothing else.** No case
   folding, no trailing-slash normalisation, and never a match by email,
@@ -12,6 +12,8 @@ route calls it yet. Four rules hold here, and a caller may not bend them:
 - **No claims or tokens are stored.** The table holds the pair and two
   timestamps; an email, a name, an id token or a refresh token has no column.
 - **`find_user` is the only lookup the sign-in path may use.**
+- **A managed reader is never found.** It has no sign-in of its own, so
+  `find_user` answers a link to one exactly as no link at all.
 
 Every function takes the caller's connection, inside its `with get_db()`
 block, as `item_write.insert_item` does. None opens a connection, none
@@ -88,13 +90,15 @@ def find_user(db, issuer, subject) -> int | None:
     """The Shelf user linked to `(issuer, subject)`, or None.
 
     An exact, case-sensitive match on both columns. It validates nothing: a
-    value `link` would refuse simply matches no row, and a non-string
-    argument returns None.
+    value `link` would refuse simply matches no row, a non-string argument
+    returns None, and a link to a managed reader returns None.
     """
     if not isinstance(issuer, str) or not isinstance(subject, str):
         return None
     row = db.execute(
-        "SELECT user_id FROM user_identities WHERE issuer = ? AND subject = ?",
+        "SELECT i.user_id FROM user_identities i "
+        "JOIN users u ON u.id = i.user_id AND u.managed = 0 "
+        "WHERE i.issuer = ? AND i.subject = ?",
         (issuer, subject),
     ).fetchone()
     return row["user_id"] if row else None

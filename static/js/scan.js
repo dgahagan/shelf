@@ -485,7 +485,11 @@ function scanPage() {
             if (this.mode === 'lend') formData.set('borrower_id', this.borrowerId);
             var outcome = null;
             try {
-                var resp = await fetch(shelfUrl('/api/scan'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: formData });
+                var resp = await fetch(shelfUrl('/api/scan'), { method: 'POST', headers: window.withReadingAs({ 'X-CSRF-Token': window.csrfToken() }), body: formData });
+                // 409: this page was drawn for someone else (managed readers,
+                // diff triage claude-m1). Nothing was written; redraw the page
+                // for the person this browser now reads as.
+                if (resp.status === 409) { window.location.reload(); return; }
                 if (!resp.ok) throw new Error('HTTP ' + resp.status);
                 var html = await resp.text();
 

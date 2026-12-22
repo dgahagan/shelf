@@ -130,9 +130,10 @@ def abs_key_for(db, user_id: int) -> tuple[str, str, str]:
 
 
 def hardcover_sync_users(db) -> list[tuple[int, str]]:
-    """Every user with an effective Hardcover token, in id order."""
+    """Every user with an effective Hardcover token, in id order. A managed
+    reader holds no connection, so the loop skips it."""
     out = []
-    for (uid,) in db.execute("SELECT id FROM users ORDER BY id").fetchall():
+    for (uid,) in db.execute("SELECT id FROM users WHERE managed = 0 ORDER BY id").fetchall():
         token = effective_hardcover_token(db, uid)
         if token:
             out.append((uid, token))

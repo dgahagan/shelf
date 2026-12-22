@@ -19,7 +19,7 @@ from app import household
 from app.database import get_db
 from app.services import invites
 from app.services.api_tokens import hash_token
-from tests.conftest import _add_member, _create_user, signed_in
+from tests.conftest import _add_member, _create_reader, _create_user, signed_in
 
 LIB2 = "Second Shelf"
 HX = {"HX-Request": "true"}
@@ -133,6 +133,31 @@ def test_remove_deletes_exactly_one_membership(client, owner):
     assert resp.status_code == 200
     assert sorted(set(before) - set(_roles())) == [(1, user["id"], "member")]
     assert set(_roles()) < set(before)
+
+
+def test_a_role_change_or_removal_tells_the_readers_section_to_refetch(client, owner):
+    """Managed readers (triage gemini-R7): who may guard a reader follows the
+    roles, and a removed guardian leaves their readers. Success only: a
+    refusal sends no event."""
+    user = _add("memb", "member")
+    resp = client.post(f"/api/library/members/{user['id']}/role", data={"role": "viewer"}, headers=HX)
+    assert resp.status_code == 200 and "readers-changed" in resp.headers["HX-Trigger"]
+    resp = client.post(f"/api/library/members/{user['id']}/remove", headers=HX)
+    assert resp.status_code == 200 and "readers-changed" in resp.headers["HX-Trigger"]
+    resp = client.post(f"/api/library/members/{owner['id']}/role", data={"role": "member"}, headers=HX)
+    assert 'data-testid="sharing-error"' in resp.text and "HX-Trigger" not in resp.headers
+
+
+def test_the_owner_sees_the_readers_card_and_it_refetches_on_readers_changed(client, owner):
+    _create_reader("Mia", guardians=(owner["id"],))
+    html = client.get("/library/sharing").text
+    section = re.search(r'<section id="sharing-readers"[^>]*>', html, re.S).group(0)
+    assert 'hx-get="/api/library/readers"' in section
+    assert 'hx-trigger="readers-changed from:body"' in section
+    assert 'data-testid="reader-name">Mia<' in html
+    # A reader is never a member (design §5).
+    members = html.split('data-testid="sharing-member-list"', 1)[1].split("</ul>", 1)[0]
+    assert "Mia" not in members
 
 
 def test_a_bad_role_is_refused_inline_and_changes_nothing(client, owner):

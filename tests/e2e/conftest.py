@@ -1612,11 +1612,13 @@ def scoped_connect(db_path, household_id: int = 1, user_id: int | None = None):
     A seed helper sees every item, private ones included (`sees_private = 1`,
     row 14d), as a background task does.
     """
+    from app import household
+
     conn = sqlite3.connect(str(db_path))
-    conn.execute(
-        "CREATE TEMP TABLE IF NOT EXISTS _scope("
-        "household_id INTEGER, user_id INTEGER, sees_private INTEGER NOT NULL)"
-    )
+    # The app's own DDL, so a column added to the scope (managed readers'
+    # `actor_id`) reaches this table too. The INSERT names three columns:
+    # `actor_id` stays NULL and `household.ACTOR_SQL` falls back to `user_id`.
+    conn.execute(household._SCOPE_DDL)
     conn.execute(
         "INSERT INTO temp._scope (household_id, user_id, sees_private) VALUES (?, ?, 1)",
         (household_id, user_id),

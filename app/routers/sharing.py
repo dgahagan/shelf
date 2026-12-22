@@ -31,6 +31,7 @@ from app.i18n import N_
 from app.routers.auth_routes import _log_name
 from app.routers.items_common import _toast_header
 from app.routers.libraries import ROLE_LABELS
+from app.routers.readers import READERS_CHANGED, card_context
 from app.row_ids import RowId
 from app.services import invites, membership
 
@@ -91,13 +92,24 @@ def _missing(message: str):
     return Response(status_code=404, headers={"HX-Trigger": _toast_header(message, "error")})
 
 
+def _readers_changed(resp):
+    """A role change or a removal can change who may guard a reader, and a
+    removed guardian leaves their readers: the Readers section re-fetches on
+    this event (managed readers, triage gemini-R7)."""
+    resp.headers["HX-Trigger"] = READERS_CHANGED
+    return resp
+
+
 @page_router.get("/library/sharing")
 async def sharing_page(request: Request, user=Depends(require_role("admin"))):
     with get_db() as db:
         rows = membership.members(db, user["household_id"])
         pending = invites.outstanding(db, user["household_id"])
         name = membership._household_name(db, user["household_id"])
+        # The Readers card (managed readers, T9): names and guardians only.
+        readers_ctx = card_context(db, user)
     return _render(request, "sharing.html", {
+        **readers_ctx,
         "members": rows, "me": user["id"], "invites": pending, "library_name": name,
         "error": None, "error_name": None, "created": None, "saved": False,
         "role_labels": ROLE_LABELS, "role_blurbs": ROLE_BLURBS, "roles": membership.ROLES,
@@ -131,7 +143,7 @@ async def change_role(user_id: RowId, request: Request, role: str = Form(""),
     if user_id == user["id"] and role != "owner":
         # The caller just gave up this page: leave it.
         return Response(status_code=200, headers={"HX-Redirect": "/"})
-    return _members_fragment(request, user)
+    return _readers_changed(_members_fragment(request, user))
 
 
 @router.post("/members/{user_id}/wishlist")
@@ -182,7 +194,7 @@ async def remove_member(user_id: RowId, request: Request, user=Depends(require_r
         resp = Response(status_code=200, headers={"HX-Redirect": "/libraries"})
         clear_library_cookie(request, resp)
         return resp
-    return _members_fragment(request, user)
+    return _readers_changed(_members_fragment(request, user))
 
 
 @router.post("/invites")

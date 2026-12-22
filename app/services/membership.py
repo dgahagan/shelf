@@ -10,7 +10,10 @@ transaction** (decision D19): the caller's first statement in its
 The guards:
 
 - a library's last **owner** cannot be demoted, removed, or deleted;
-- the server's last **server admin** cannot lose the flag or be deleted.
+- the server's last **server admin** cannot lose the flag or be deleted;
+- a **managed reader** is never a member to `set_role`, `set_wishlist_access`
+  or `remove_member` (they raise `NotAMember`), never a server admin, and is
+  added to one library only (`ManagedUser`).
 
 `users.role` is a legacy mirror kept for one release (design §1): every
 membership write ends with `sync_legacy_role`, which writes the gate word of
@@ -62,6 +65,11 @@ class LastServerAdmin(MembershipError):
 
 class NotAMember(MembershipError):
     """The user is not in that library."""
+
+
+class ManagedUser(MembershipError):
+    """The user is a managed reader (`users.managed = 1`): no sign-in, no
+    server-admin flag, and one library only (managed readers, design §1)."""
 
 
 class AlreadyMember(MembershipError):
@@ -118,7 +126,8 @@ def role_of(db, household_id: int, user_id: int) -> str | None:
 
 def is_current_member_library(db, posted: str) -> bool:
     """Does `posted`, the library id a form was drawn for, name this
-    connection's library, and is the scope user still a member of it?
+    connection's library, and is the actor (the signed-in person, even while
+    they read as a managed reader) still a member of it?
 
     For a write keyed by library and reader, which has no scoped row to miss
     (G226). The request resolved the membership before it waited for the write
@@ -130,8 +139,23 @@ def is_current_member_library(db, posted: str) -> bool:
     household_id = household.scope_id(db)
     return (
         posted == str(household_id)
-        and role_of(db, household_id, household.scope_user(db)) is not None
+        and role_of(db, household_id, household.actor(db)) is not None
     )
+
+
+def _is_managed(db, user_id: int) -> bool:
+    """Is the user a managed reader? Read on `db`, so a caller holding
+    `BEGIN IMMEDIATE` reads it under its own lock (G18)."""
+    row = db.execute("SELECT managed FROM users WHERE id = ?", (user_id,)).fetchone()
+    return bool(row and row[0])
+
+
+def _member_role(db, household_id: int, user_id: int) -> str | None:
+    """`role_of` for the member-management writes: a managed reader is never
+    listed as a member (design §5), so these answer as for an unknown id."""
+    if _is_managed(db, user_id):
+        return None
+    return role_of(db, household_id, user_id)
 
 
 def _owner_count(db, household_id: int) -> int:
@@ -152,11 +176,12 @@ def _guard_last_owner(db, household_id: int, user_id: int) -> None:
 
 
 def members(db, household_id: int) -> list[dict]:
-    """The library's members, owners first, then by name."""
+    """The library's members, owners first, then by name. A managed reader is
+    not a member and is left out (design §5)."""
     rows = db.execute(
         "SELECT u.id, u.username, u.display_name, m.role, m.created_at, m.can_see_wishlist "
         "FROM household_members m JOIN users u ON u.id = m.user_id "
-        "WHERE m.household_id = ? "
+        "WHERE m.household_id = ? AND u.managed = 0 "
         "ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'member' THEN 1 ELSE 2 END, "
         "u.username COLLATE NOCASE",
         (household_id,),
@@ -188,6 +213,11 @@ def add_member(db, household_id: int, user_id: int, role: str) -> None:
         raise ValueError(f"unknown library role: {role!r}")
     if role_of(db, household_id, user_id) is not None:
         raise AlreadyMember(f"user {user_id} is already in library {household_id}")
+    # A managed reader belongs to one library only.
+    if _is_managed(db, user_id) and db.execute(
+        "SELECT 1 FROM household_members WHERE user_id = ? LIMIT 1", (user_id,)
+    ).fetchone() is not None:
+        raise ManagedUser(f"user {user_id} is a managed reader already in a library")
     db.execute(
         "INSERT INTO household_members (household_id, user_id, role) VALUES (?, ?, ?)",
         (household_id, user_id, role),
@@ -199,7 +229,7 @@ def set_role(db, household_id: int, user_id: int, role: str) -> None:
     _need_transaction(db)
     if role not in ROLES:
         raise ValueError(f"unknown library role: {role!r}")
-    current = role_of(db, household_id, user_id)
+    current = _member_role(db, household_id, user_id)
     if current is None:
         raise NotAMember(f"user {user_id} is not in library {household_id}")
     if current == role:
@@ -225,7 +255,7 @@ def set_wishlist_access(db, household_id: int, user_id: int, on: bool) -> None:
     they stay, hidden from everyone until the flag returns (design § Granting).
     """
     _need_transaction(db)
-    current = role_of(db, household_id, user_id)
+    current = _member_role(db, household_id, user_id)
     if current is None:
         raise NotAMember(f"user {user_id} is not in library {household_id}")
     if current != "viewer":
@@ -247,14 +277,25 @@ def can_see_wishlist(db, household_id: int, user_id: int) -> bool:
 
 
 def remove_member(db, household_id: int, user_id: int) -> None:
-    """Remove (or, for oneself, leave) a library. The last owner cannot go."""
+    """Remove (or, for oneself, leave) a library. The last owner cannot go.
+
+    The person's guardian rows for that library go with the membership
+    (managed readers, design §2): a reader whose last guardian leaves is
+    left with none, for an owner to adopt or delete. `household_id` is the
+    parameter, not the scope: leaving runs for a library other than the
+    active one (`libraries.leave_library`).
+    """
     _need_transaction(db)
-    if role_of(db, household_id, user_id) is None:
+    if _member_role(db, household_id, user_id) is None:
         raise NotAMember(f"user {user_id} is not in library {household_id}")
     _guard_last_owner(db, household_id, user_id)
     db.execute(
         "DELETE FROM household_members WHERE household_id = ? AND user_id = ?",
         (household_id, user_id),
+    )
+    db.execute(
+        "DELETE FROM reader_guardians WHERE guardian_id = ? AND household_id = ?",
+        (user_id, household_id),
     )
     sync_legacy_role(db, user_id)
 
@@ -359,9 +400,13 @@ def set_server_admin(db, user_id: int, flag: bool) -> bool:
     so the caller can skip ending the account's sessions for a no-op.
     """
     _need_transaction(db)
-    row = db.execute("SELECT is_server_admin FROM users WHERE id = ?", (user_id,)).fetchone()
+    row = db.execute(
+        "SELECT is_server_admin, managed FROM users WHERE id = ?", (user_id,)
+    ).fetchone()
     if row is None:
         raise NotAMember(f"no user {user_id}")
+    if row[1]:
+        raise ManagedUser(f"user {user_id} is a managed reader")
     if bool(row[0]) == bool(flag):
         return False
     if not flag and _server_admin_count(db) <= 1:

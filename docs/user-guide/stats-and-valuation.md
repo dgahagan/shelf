@@ -4,7 +4,9 @@
 
 The **Stats** page (under **Explore** in the nav) renders server-side SVG charts (no JavaScript, print-
 friendly). Its **Wrap-up** link opens a summary of a month or a year, with an
-image you can share (see [Wrap-ups](#wrap-ups)). The page shows:
+image you can share (see [Wrap-ups](#wrap-ups)). While you
+[read as a reader](users-and-roles.md#reading-as), every "your" below is the
+reader's: Stats and the wrap-up count their reading, not yours. The page shows:
 
 - **Finished in <year>** — how many times you finished something this year,
   split into read · watched · played; a part with nothing in it is left out
@@ -70,7 +72,9 @@ show the same number for this year. Re-reads count. Films, games, albums and
 magazines do not.
 
 **The goal is yours alone.** Each member sets their own, viewers included, and
-no other member sees it.
+no other member sees it. A [reader](users-and-roles.md#readers) has a goal of
+their own too, which their guardians set and see while
+[reading as](users-and-roles.md#reading-as) them.
 
 **Each library has its own goal**, because Stats counts only the library you
 are looking at.
@@ -166,7 +170,9 @@ A month in which you only stopped a read, or only wrote in your journal, still
 has that to say.
 
 **Only you see it.** Other members see a closer look at their own reading, never
-at yours, and a [share link](sharing.md) does not show it.
+at yours, and a [share link](sharing.md) does not show it. A
+[reader](users-and-roles.md#readers)'s wrap-up is seen only by their
+guardians, while [reading as](users-and-roles.md#reading-as) them.
 
 **It is never in the image.** Your goal, ratings, stopped reads and quotes stay
 on the page, so you can share the image without sharing them.

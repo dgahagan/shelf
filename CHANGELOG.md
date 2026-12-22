@@ -6,6 +6,61 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.147.0] - 2026-12-22
+
+A child who reads could not have a reading history in Shelf without being
+given a login of their own, and with it a password to keep and a way into the
+library. Now an adult can add a **reader**, a child with a name and no
+sign-in, and record their reading for them.
+
+### Added
+
+- **Readers: a reading history with no login.** An owner or member adds a
+  reader from account menu → **Readers** (also on the Sharing page), with a
+  nickname of 1 to 40 characters. The adult who adds it becomes its
+  **guardian**; more guardians can be added, and a reader always keeps at
+  least one. A reader cannot sign in by any route: the sign-in page, a
+  password reset, an API token or a trusted proxy header. See
+  [Users & roles → Readers](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/users-and-roles.md#readers).
+- **Reading as.** A guardian picks a reader under **Reading as** in the
+  account menu, and from then on every read, rating, journal entry, Up Next
+  change and reading goal is the reader's. Home, Stats, the wrap-up, the
+  Journal and Up Next show the reader's. A banner on every page names who you
+  are reading as, with **Back to me**. Everything else stays yours: your role,
+  loans, share links, gift claims, saved searches and the whole Account page.
+- **Only a guardian sees a reader's reading.** An owner who is not a guardian
+  sees the reader's name and guardians and nothing more. They can make
+  themselves a guardian, in the open: their name joins the list the other
+  guardians see.
+- **Give a reader their own sign-in.** When a child is ready, a guardian
+  promotes the reader to an ordinary account with a username (2 to 64
+  characters) and a password. Every read and journal entry comes with it. It
+  starts as a viewer.
+- **A reader whose last guardian leaves is kept**, with its history, and an
+  owner can adopt it or delete it. Shelf never deletes a reader on its own.
+
+### Changed
+
+- **Hardcover stays yours while you read as a reader.** Nothing is sent to your
+  Hardcover account, and the Hardcover push, import and export are hidden and
+  refused. Importing a portable archive is refused too; switch back to
+  yourself to do it.
+- **A portable archive exported while reading as a reader holds the reader's
+  history**, and none of yours. A preview made for one person cannot be
+  imported as another.
+- **A page left open for someone else saves nothing.** If you switch who you
+  read as in one tab, a page still drawn for the other person in another tab
+  writes nothing when you save from it. Most pages reload to show the right
+  person; a few say why.
+- **Settings → Users lists readers** as *Reader (no sign-in)*. Deleting one
+  there deletes its reading history.
+
+Upgrading runs three migrations that add one column and one empty table; no
+existing account changes. See
+[Upgrading](https://github.com/dgahagan/shelf/blob/main/docs/upgrading-and-backups.md#after-upgrading-to-01470).
+Reading together, where one session records a read for several people at once,
+is planned and is not in this release.
+
 ## [0.146.1] - 2026-12-21
 
 Nothing you can see changes. This release halves the time the automated checks
@@ -9514,6 +9569,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.147.0]: https://github.com/dgahagan/shelf/releases/tag/v0.147.0
 [0.146.1]: https://github.com/dgahagan/shelf/releases/tag/v0.146.1
 [0.146.0]: https://github.com/dgahagan/shelf/releases/tag/v0.146.0
 [0.145.1]: https://github.com/dgahagan/shelf/releases/tag/v0.145.1

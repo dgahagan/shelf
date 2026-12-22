@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="{{ current_locale()|replace('_', '-') }}" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ _('Nothing was saved') }} - Shelf</title>
+    <link rel="stylesheet" href="{{ base_path }}/static/live/css/app.css">
+</head>
+<body class="min-h-screen flex items-center justify-center px-4">
+    {# Standalone, like no_library.html: a plain form or link drawn for
+       another person than the one this browser now reads as (managed
+       readers, diff triage claude-m2 / codex-B1). It never says "reload":
+       a reload of the refused POST would send it again. #}
+    <div class="w-full max-w-sm text-center" data-testid="reading-as-stale">
+        <h1 class="text-3xl font-bold text-shelf-accent2 tracking-tight mb-6">Shelf</h1>
+        <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 space-y-4">
+            <p class="text-shelf-text">{{ _('This page was open for someone else, so nothing was done. Open it again from Shelf and try again.') }}</p>
+            <a href="{{ base_path }}/" data-testid="reading-as-stale-home"
+                class="block w-full bg-shelf-accent hover:bg-shelf-accent2 text-white font-medium rounded-lg px-4 py-2 transition-colors">
+                {{ _('Go to Shelf') }}
+            </a>
+        </div>
+    </div>
+</body>
+</html>

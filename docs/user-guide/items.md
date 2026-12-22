@@ -183,6 +183,11 @@ its home.
   too: their status, their reads, their rating, their
   [journal](journal.md) and their [Up Next list](home.md#your-up-next-list)
   are the only things on this page they can change.
+  To record for a [reader](users-and-roles.md#readers) — a child with no
+  login of their own — a guardian [reads as](users-and-roles.md#reading-as)
+  them from the account menu. While the banner at the top names the reader,
+  the status, reads, rating, journal and Up Next list on this page are the
+  reader's, and your own are untouched.
   Music and magazines don't carry one; the section appears on them only while
   a status or a rating is still set, so it can be cleared.
 - **Your rating** — five stars under the status, in half-stars, on every item
@@ -488,7 +493,10 @@ A status set at scan time, from the Scan page's
 [default reading status](scanning.md#default-reading-status), syncs like any
 other. A sync that moves an item you are reading back to Want to read keeps a
 read that has [journal entries](journal.md), closed as did not finish. The
-journal itself is not synced.
+journal itself is not synced. While you
+[read as a reader](users-and-roles.md#reading-as), nothing is sent to your
+Hardcover account: the reader's status is theirs, and your account is yours.
+**Push to Hardcover** is not offered then.
 
 **Reads and their dates.** When Hardcover holds reads for a book, the sync
 and **Import library** bring them into the book's history with their dates,

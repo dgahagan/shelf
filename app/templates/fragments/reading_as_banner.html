@@ -1,0 +1,19 @@
+{# Managed readers (design §3; impl plan T10): while the signed-in person
+   reads as a reader they guard, every page in the normal layout says so and
+   offers one click back. A plain form, not htmx: POST /reading-as answers a
+   303 to Home, and a full page is what redraws the menu and this banner. The
+   empty `reader_id` is "Back to me". base.html includes this only when
+   `reading_as` is set (G92 guard there). #}
+<div id="reading-as-banner" data-testid="reading-as-banner" role="status"
+     class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+    <div class="flex flex-wrap items-center gap-3 rounded-lg border border-shelf-accent/40 bg-shelf-accent/10 px-4 py-3 text-sm text-shelf-text">
+        <span class="flex-1 min-w-0 wrap-anywhere" data-testid="reading-as-name">{{ _('Reading as %(name)s', name=reading_as.name) }}</span>
+        <form method="POST" action="{{ base_path }}/reading-as">
+            <input type="hidden" name="reader_id" value="">
+            <button type="submit" data-testid="reading-as-back"
+                    class="px-3 py-1 rounded-lg border border-shelf-accent/40 text-xs hover:bg-shelf-accent/20 transition-colors">
+                {{ _('Back to me') }}
+            </button>
+        </form>
+    </div>
+</div>

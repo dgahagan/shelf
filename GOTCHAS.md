@@ -5998,7 +5998,7 @@ grep -n 'type="submit" class="sr-only"' app/templates/scan.html app/templates/sh
   re-mints at the row's version.
 - **Verify:** the row is the identity and the membership is the role:
   ```bash
-  grep -n '"SELECT username, display_name, token_version, language, is_server_admin "' app/auth.py
+  grep -n '"SELECT username, display_name, token_version, language, is_server_admin, managed "' app/auth.py
   grep -n "def resolve_memberships" app/auth.py
   ```
 - **Status:** documented.
@@ -9251,3 +9251,41 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
 - **Evidence:** Surprise me, `17cf987d`, 2026-12-20 (plan review codex-R2).
 - **Verify:** `grep -n "browse-random') this.updateUrl" static/js/browse.js`
 - **Status:** pinned by `test_click_inside_the_search_debounce_keeps_the_typed_query` in `tests/e2e/test_browse_random.py`.
+
+## G274 — When code reads or writes "the current user" while someone may be reading as a reader
+
+- **Rule:** decide which person it means. Reading state, reads, the journal,
+  Up Next, the goal and imports follow the scope user (`SCOPE_USER_SQL`,
+  `household.scope_user`). Audit columns, a person's own lists (saved
+  searches, gift claims), role checks and membership re-checks follow the
+  actor (`ACTOR_SQL`, `household.actor`). A route that uses the signed-in
+  user's external account (a Hardcover token) with scope-user state takes
+  `Depends(require_self)`. A new raw `fetch()` that writes personal state
+  wraps its headers in `window.withReadingAs(...)`, and a new plain form that
+  does carries `?reading_as=` on its action.
+- **Why:** while reading as, `request.state.user` is the guardian and the scope
+  user is the reader. Nothing fails when the wrong one is used: the same item
+  exists for both, so the write lands on the other person silently. A
+  missing marker only loses the stale-page refusal; it is not caught.
+- **Evidence:** managed readers, 2026-12-22 (`792a5ba0`, `5e49a738`,
+  `e6cee986`, `f0218b02`). Recon found audit columns and `_sees_private`
+  reading the scope user before T6 moved them; the T8 walk found three
+  Hardcover routes mixing the two ids.
+- **Verify:** `python -m pytest tests/test_acting_scope.py tests/test_reading_as_follows.py tests/test_reading_as_ui.py -q`
+- **Status:** pinned for every site the T8 walk classified. A new site needs
+  its own row in `tests/test_reading_as_follows.py`. To tell the actor from
+  the scope user in a test, delete the reader mid-session: a route that
+  re-checks the wrong id then answers `UserGone`.
+
+## G275 — When you change the SQL text of a read `check_items_live.py` allowlists
+
+- **Rule:** re-key its allowlist entry to the new text in the same commit,
+  including when you only swap a hand-written subquery for a constant such as
+  `household.SCOPE_USER_SQL` (key on the f-string's rendered text).
+- **Why:** the allowlist matches each read by its literal SQL. A purely
+  mechanical rewrite makes `make check-deleted` fail on a read that is still
+  correct.
+- **Evidence:** `services/archive_export.py:126`, `:253`, managed readers T8
+  (`e6cee986`), 2026-12-22.
+- **Verify:** `make check-deleted`
+- **Status:** documented; the lint itself reports the mismatch.

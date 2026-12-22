@@ -339,7 +339,7 @@ document.addEventListener('alpine:init', function () {
                 var self = this;
                 fetch(shelfUrl('/api/hardcover/add-to-shelf'), {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() },
+                    headers: window.withReadingAs({ 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() }),
                     body: JSON.stringify({ title: b.title, authors: b.authors, cover_url: b.cover_url, hardcover_book_id: b.hardcover_book_id, series_name: b.series_name, series_position: b.series_position })
                 })
                     .then(r => r.json())
@@ -386,7 +386,7 @@ document.addEventListener('alpine:init', function () {
                 self.busy = true;
                 fetch(shelfUrl('/api/hardcover/add-to-shelf'), {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() },
+                    headers: window.withReadingAs({ 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() }),
                     body: JSON.stringify({ title: d.title, authors: d.authors || null, cover_url: d.coverUrl || null, hardcover_book_id: Number(d.hardcoverBookId), series_name: d.seriesName, series_position: pos })
                 })
                     .then(r => r.json())
@@ -489,7 +489,7 @@ document.addEventListener('alpine:init', function () {
                 var d = JSON.parse(ev.currentTarget.dataset.book);
                 fetch(shelfUrl('/api/hardcover/add-to-shelf'), {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() },
+                    headers: window.withReadingAs({ 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() }),
                     body: JSON.stringify(d)
                 })
                     .then(r => r.json())

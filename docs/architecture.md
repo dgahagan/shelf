@@ -160,7 +160,8 @@ nothing.
    session and does not carry either, so a token whose version or username no
    longer matches the row is no session, a role change applies on the next
    request with no sign-out, and a refreshed token is minted from the row.
-   Library routes are gated with `require_role` (`admin` / `editor` /
+   **A `managed` row never signs in, at any resolve site** (see
+   [*Managed readers and Reading as*](#managed-readers-and-reading-as) below). Library routes are gated with `require_role` (`admin` / `editor` /
    `viewer`, the active library's owner / member / viewer), instance routes
    with `require_server_admin`, and the Settings page with
    `require_settings_access` (either). Session length is
@@ -198,8 +199,11 @@ nothing.
    the Cache API, which ignores the header.
    Auth also opens the request's **household scope** (see *Households*
    below): its first statement clears the `current_household`,
-   `current_user` and `current_public` contextvars, and once the user resolves
-   it sets the active library and the signed-in user. A signed-in user
+   `current_user`, `current_actor` and `current_public` contextvars, and once
+   the user resolves it sets the active library and the scope user: the
+   signed-in user, or a managed reader they guard when the
+   `shelf_reading_as` cookie names one (see
+   [*Managed readers and Reading as*](#managed-readers-and-reading-as)). A signed-in user
    with no membership gets `403` everywhere but the auth paths (`/logout`
    stays reachable) and `/join/`: a page navigation gets the standalone
    `no_library.html` page, in the user's saved language; an `/api/` or htmx
@@ -237,8 +241,10 @@ browser-facing scheme, such as OIDC redirect URIs (#89), must use the same rule.
 Routes live in `app/routers/`, one module per feature. Pages render full
 templates; HTMX endpoints render fragments from `app/templates/fragments/`.
 `TemplateResponse` is wrapped to inject `user`, `nav_tabs`, `trash_nag`,
-`borrow_nav`, `household` (the active library, with a translatable `role_label`) and
-`households` (every membership) into every context. The last two are built
+`borrow_nav`, `household` (the active library, with a translatable `role_label`),
+`households` (every membership), `reading_as` and `readers_nav` into every
+context (the last two under *Managed readers and Reading as*, below).
+`household` and `households` are built
 from the user dict Auth already resolved, with no second query and no Jinja
 global, and are `None` and `[]` with no library. `trash_nag` is the owner's
 Trash banner state, per library: the wrapper checks the role **before** any
@@ -372,6 +378,157 @@ identity and grants nothing.
   address uvicorn trusts (`127.0.0.1` by default) carrying
   `X-Forwarded-For: <the proxy's address>` is then captured as coming from
   the proxy, and its header is believed.
+
+### Managed readers and Reading as
+
+A **managed reader** is a `users` row with `managed = 1`: a person with a
+reading history and no sign-in (a child), who belongs to exactly one library
+as a `viewer`. Its `username` is an internal `~reader-<hex>` value no screen
+shows (the nickname is `display_name`), and its `password` is a valid bcrypt
+hash of random bytes that were thrown away, so `bcrypt.checkpw` on it never
+raises. The adults who may act for it are explicit `reader_guardians` rows,
+never inferred from membership (see *Households* and *Data*). Every rule about
+readers and guardians — who may create, rename, promote or delete a reader,
+who may add or remove a guardian — lives in `app/services/guardians.py`.
+
+**The invariant: a `managed` row never signs in, at any resolve site.** Each
+refusal comes before any credential is checked:
+
+| path | resolve site | refusal |
+|---|---|---|
+| password login | `auth_routes.login` | treated as an unknown username: the same dummy bcrypt check, the same log line and the same 401 text, so a probe cannot tell a reader exists |
+| session cookie | `auth.get_current_user` | `None`, as for a stale `token_version` |
+| proxy header | `auth.identify` | `refused("unknown_user")`, the existing reason, before the server-admin test; `/join/` resolves through `identify` and is covered by it |
+| API bearer token | `api_tokens.resolve` | `AND u.managed = 0` on the join, so no token of a reader ever resolves |
+
+`identities.find_user`, the lookup OIDC sign-in (#89) will use, returns no
+match for a managed row. No credential writer gives one a password: the
+server admin's reset (`POST /api/users/{id}/password`) and the CLI's
+`reset-password` both refuse it, as does `set_server_admin`. The membership
+writers (`set_role`, `remove_member`, `set_wishlist_access`) answer a managed
+id as an unknown member, and `add_member` refuses a reader that already has a
+membership. `membership.members()` (the Members list) and the Libraries
+card's member count leave managed rows out, and `hardcover_sync_users` skips
+them. `membership.delete_household`'s `HasMembers` still counts them, so a
+library holding a reader refuses deletion though its Members list is empty.
+**Promotion** (`guardians.promote`) is the one way out: in one transaction it
+sets a username and password, clears `managed`, bumps `token_version` and
+deletes the reader's guardian rows. The id is unchanged, so every read, goal
+and journal entry stays.
+
+**The invariant: the scope user is the signed-in user, or a reader they
+guard, and only `AuthMiddleware` sets it.** A guardian picks a reader from
+the account menu, which posts to `POST /reading-as` (`app/routers/readers.py`,
+`require_role("viewer")` plus `guardians.is_guardian`; anything else, an
+unknown id and another library's reader alike, is `404`). That sets the
+`shelf_reading_as` cookie, whose value is the reader's id: a session cookie,
+`SameSite=Strict`, `Secure` following the scheme, path `BASE_PATH or "/"`,
+and deliberately **not** `HttpOnly`, because the page script compares it
+(below). It grants nothing. On every request, right after Auth sets
+`household.current_user` to the signed-in user, it reads the cookie with
+`auth.read_cookie` and, when present, asks `guardians.acting_reader` on one
+scoped connection: the value must be a positive integer that fits SQLite, the
+row must be managed, and a `reader_guardians_live` row must join it to the
+signed-in user in the active library. A match sets `current_user` to the
+reader, `current_actor` to the guardian and `request.state.reading_as` to
+`{"id", "name"}`. No match leaves the scope alone, and the response deletes
+the cookie, unless the route already set or deleted it. So a forged value, a
+removed guardian row, a promoted or deleted reader, or a reader of a library
+switched away from is ignored and cleared on the next request. Login, logout
+and a library switch clear the cookie too.
+
+- **What is never touched:** `request.state.user`, the gate role and
+  `auth_via` stay the signed-in person's. The reader's viewer role never
+  narrows what the adult can do, and the adult's role never widens the
+  reader.
+- **Where it is never honoured:** the bearer branch (`/api/v1` runs as the
+  token's owner) and the `_SKIP_AUTH_PREFIXES` paths, so a share page never
+  has an acting reader. Background loops scope with explicit `user_scope(uid)`,
+  which clears the actor for its block.
+- **`_scope.actor_id` carries the signed-in person.** It is NULL unless a
+  reader is in play; `household.ACTOR_SQL`, `(SELECT COALESCE(actor_id,
+  user_id) FROM temp._scope)`, and `household.actor(conn)` fall back to the
+  scope user, so with no reader every statement reads as before. What is the
+  person's own rather than the reader's reads the actor: the audit columns
+  (`borrow_requests.decided_by`, Shelf Fill's `started_by` and
+  `scanned_by`), saved searches (`saved_searches_live`), gift claims
+  (`wishlist_claims_live`), the role that decides `sees_private` (so an owner
+  reading as a child keeps every private item; see *Item visibility*), and
+  `membership.is_current_member_library`'s re-check of a library-keyed form.
+  Reading state stays on the scope user: the personal columns of
+  `items_live`, `user_reads_live`, `reading_entries_live`,
+  `user_up_next_live`, the reading goal and every reading write. Account-level
+  settings are keyed on `user["id"]`, not the scope, and stay the adult's.
+- **A write drawn for another person is refused.** The browser sends the
+  person a page was drawn for, from the `shelf-reading-as` meta tag in
+  `base.html` (the reader's id, or empty), on every write: as the
+  `X-Shelf-Reading-As` header from htmx's `htmx:configRequest` hook in
+  `static/js/csrf.js` and from the raw fetches that write personal state, and
+  as a `reading_as=` query word on a plain form's action (the middleware reads
+  no body). On an unsafe method, Auth compares a supplied marker with the
+  person it resolved, and a mismatch is refused before dispatch: `409`, with
+  `HX-Refresh: true` for htmx and a short text body. No marker behaves as
+  before. `POST /reading-as` and `/logout` are exempt. `static/js/app.js`
+  also compares the meta tag with the cookie on `pageshow` and
+  `visibilitychange` and reloads once when they differ, so a tab left open
+  for the other person redraws before it is used.
+- **The page says who.** The template wrapper adds `reading_as` and a lazy
+  `readers_nav` (built like `borrow_nav`: one query, only when a template
+  reads it) listing `guardians.guarded_by` for the signed-in person in the
+  active library. The account menu's **Reading as** group renders from it,
+  and `fragments/reading_as_banner.html`, included in `base.html`, names the
+  reader on every page drawn in the normal layout with a **Back to me** form.
+  Store Mode has its own layout and no banner.
+- **Per-login integrations are refused while reading as.** The Hardcover
+  token is the signed-in user's and the item state is the reader's, so
+  `auth.require_self` refuses `POST /api/hardcover/push/{item_id}` in its
+  own refusal shape (`403 {ok: false, message}`) and the two Hardcover
+  streams (export, import) with `200 text/event-stream` and one error frame,
+  since an `EventSource` hides a 4xx; the controls are hidden (the item
+  page's push, and `hc_streams` on the Account page and the Settings
+  Integrations card). A reading-state change made while reading as pushes
+  nothing to Hardcover. `require_self` also refuses the one-shot
+  `POST /api/import/archive`, which has no preview to name the person it
+  would land on; the plan/apply pair below does.
+- **The portable archive follows the scope.** An export carries the scope
+  user's reading state and an import lands on it, the archive's existing
+  "one person's history" contract. The plan response carries `reading_as`,
+  the reader's name or `null`, which the Data card's preview shows. The saved
+  plan records the scope user it was drawn for (`drawn_for`), and `/apply`
+  refuses, writing nothing and leaving the upload staged, when the applying
+  connection's scope user differs or the staged plan records none. The
+  staged upload's owner stays the signed-in user, so staging eviction stays
+  per person.
+- **The reader management routes** live under `/api/library/readers`
+  (`require_role("editor")` plus the guardian rule, re-checked under
+  `BEGIN IMMEDIATE`). Their card renders on the Sharing page (owners) and on
+  `GET /library/readers` (owners and members). A successful write that changes
+  what the menu, banner or Members show answers `HX-Refresh: true`, and clears
+  `shelf_reading_as` when it acted on the active reader (promote, delete,
+  removing yourself).
+- **At request grain.** Removing a guardian row ends that person's access
+  on their next request; a request already admitted completes.
+
+**What follows the reader.** Every use of the scope user and the actor,
+and every route that reads `user["id"]` or `request.state.user`, is in one of
+three classes. `tests/test_reading_as_follows.py` pins each row over HTTP
+with the cookie set.
+
+| class | what | how |
+|---|---|---|
+| follows the reader | reading status, dates and rating (item page, Browse, the quick-rate scan mode), reads (add, edit, delete), journal entries (including Home's **Update**), Up Next, the reading goal (`reading_goal.<library>.<year>` is the reader's row) | the personal columns of `items_live`, `user_reads_live`, `reading_entries_live` and `user_up_next_live`, keyed on `SCOPE_USER_SQL`; the goal through `reading_goals`, which reads and writes `household.scope_user()`'s setting |
+| follows the reader | Home, Stats, the wrap-up, the Journal page and the Up Next page show the reader's reading and none of the guardian's | the same views |
+| follows the reader | a CSV import's reading fields; a portable-archive export (the reader's reads and journal, none of the guardian's) and a plan/apply import (onto the reader, refused for a different person) | `items_csv`, `archive_export` and `archive_apply` read the scope user (`SCOPE_USER_SQL`, `household.scope_user()`) |
+| stays the guardian's | loans (`checkouts.lent_by`), share links and invites (`created_by`), borrow requests (`requester_id`, `decided_by`), Shelf Fill (`started_by`, `scanned_by`), gift claims, saved searches | `user["id"]` from `request.state.user`, or `ACTOR_SQL` / `household.actor()` |
+| stays the guardian's | the Account page and every `/api/account/*` write (profile, password, language, tokens, Hardcover token, Audiobookshelf key, notification URL), the app start page | `user["id"]`, never the scope |
+| stays the guardian's | the Audiobookshelf finished-listens import on the Account page, and the cross-library reads (search elsewhere, Store Mode's other-library codes) | they open their own connections under `user_scope(user["id"])`, which clears the actor |
+| stays the guardian's | the role every gate checks, and the role that decides `sees_private` | `request.state.user`; the actor's membership |
+| refused while reading as | `POST /api/hardcover/push/{item_id}`, `GET /api/hardcover/export/stream`, `GET /api/hardcover/import/stream`, `POST /api/import/archive` | `auth.require_self` |
+| refused while reading as | a write whose `X-Shelf-Reading-As` marker names someone else | `AuthMiddleware`, `409` |
+
+**History stays private.** An owner who is not a guardian cannot set the
+cookie (`POST /reading-as` answers `404`), and the Readers card lists names
+and guardians only, so no route shows them a reader's reads.
 
 ### The `/api/v1` surface
 
@@ -747,14 +904,15 @@ function asserts both, and raises `RuntimeError` on a connection scoped to
 another library, so a caller that forgot the scope fails instead of sweeping
 nothing. The refusals, checked in this order and each raised before any
 write: `NoSuchLibrary` (the route answers `404`), `FirstLibrary` (id 1),
-`HasMembers` (any `household_members` row, any role) and `HasItems` (any
+`HasMembers` (any `household_members` row, any role, a managed reader's
+included, though the Members list and the Libraries card leave readers out) and `HasItems` (any
 `items` row, trashed included — a read of the physical table, allowlisted,
 because Trash is restorable and `items_live` hides it). The last three answer
 `200 {ok: false, message}`. Then the sweep:
 
 - **What is swept is read from the live schema** (`membership.tenant_tables`):
   every table with a `household_id` column and no foreign key from it, less
-  `_NOT_SWEPT`. Thirteen tables today. A tenant table added later is swept with
+  `_NOT_SWEPT`. Fifteen tables today. A tenant table added later is swept with
   no edit to the function, for the same reason `insert_item` validates against
   the live `items` table. Each `DELETE` carries the scope predicate. The table
   name is computed, so `make check-deleted` cannot see these statements; the
@@ -769,8 +927,10 @@ because Trash is restorable and `items_live` hides it). The last three answer
   `locations.parent_id … ON DELETE RESTRICT` is checked once, at commit,
   against the whole sweep. Keys stay on. Should that check fail, the
   transaction rolls back and nothing is written.
-- **Then the `households` row.** `household_members`, `household_invites`
-  and `api_tokens` go with it by `ON DELETE CASCADE`.
+- **Then the `households` row.** `household_members`, `household_invites`,
+  `api_tokens` and `reader_guardians` go with it by `ON DELETE CASCADE`
+  (`reader_guardians.household_id` has a foreign key, so `tenant_tables`
+  does not sweep it).
 
 **The invariant: library 1 is never deleted.** Every tenant column's
 `DEFAULT 1` names it, and so does Audiobookshelf's default target, the
@@ -793,11 +953,16 @@ hot loop, which is more risk than the race.
 unscoped connection reads nothing.**
 
 - **The scope is per connection.** `get_db()` creates a TEMP table `_scope`
-  on every connection and copies the `current_household` and `current_user`
-  contextvars into its one row, `(household_id, user_id, sees_private)`
-  (`app/household.py`), once, when the connection opens. The third value is
-  derived, not copied (see *Item visibility* below). The user rides only
-  with a household; `set_scope` leaves it NULL and writes `sees_private = 1`. Every scoped view
+  on every connection and copies the `current_household`, `current_user` and
+  `current_actor` contextvars into its one row, `(household_id, user_id,
+  sees_private, actor_id)` (`app/household.py`), once, when the connection
+  opens. The third value is derived, not copied (see *Item visibility*
+  below). `user_id` is the **scope user**, whose reading state the connection
+  reads and writes: the signed-in user, or a managed reader they guard, set
+  only in `AuthMiddleware`. `actor_id` is the signed-in person while they read
+  as a reader and NULL otherwise; `ACTOR_SQL` and `actor(conn)` fall back to
+  `user_id` (see [*Managed readers and Reading as*](#managed-readers-and-reading-as)). The user rides only
+  with a household; `set_scope` leaves the user and the actor NULL and writes `sees_private = 1`. Every scoped view
   filters on `household_id = (SELECT household_id FROM temp._scope)`, so a
   connection opened with no household sees an empty library. That is why
   `household_scope(hid)` must *enclose* the `get_db()` it means to scope: a
@@ -807,7 +972,9 @@ unscoped connection reads nothing.**
 - **Where the scope comes from.** A cookie request: Auth sets the active
   library (`household_id` rides in the user dict, resolved from the user's
   memberships on every request; the `shelf_library` cookie only picks among
-  them). A bearer request: the library the token was made in. A share link: the token
+  them), and the scope user: the signed-in user, or the reader the
+  `shelf_reading_as` cookie names when a guardian row in that library
+  confirms it, with the signed-in user as the actor. A bearer request: the library the token was made in. A share link: the token
   is resolved on a connection of its own, then the page's reads run inside
   the link's household and `public_scope()`, with no user. A bearer request
   carries the token's owner as its user, and `current_public`. A background pass: it reads every household id,
@@ -825,7 +992,7 @@ unscoped connection reads nothing.**
   filters on household only, never on `deleted_at`: `locations_live`,
   `tags_live`, `borrowers_live`, `series_meta_live`, `share_links_live`,
   `release_watches_live`, `audit_sessions_live`, `fill_sessions_live`,
-  `fill_entries_live`, `valuation_history_live`,
+  `fill_entries_live`, `valuation_history_live`, `reader_guardians_live`,
   `scan_log_live`, `periodical_publications_live`, `borrow_requests_live`,
   `checkouts_live` (a
   loan belongs to its item's household, trashed item or not), and
@@ -833,12 +1000,13 @@ unscoped connection reads nothing.**
   uses them). `items_live`, `copies_live`, `checkouts_live` and `authors_live`
   also take the item visibility predicate (see *Item visibility* below).
   The two exceptions have a predicate of their own. `wishlist_claims_live` adds to the
-  household filter that the user in scope is a viewer of that household with
+  household filter that the actor (`ACTOR_SQL`: the signed-in person, even
+  while they read as a reader) is a viewer of that household with
   `can_see_wishlist = 1`. Owners and members read it empty. It is built in
   `get_db()` beside `copies_live`, not from `_DIRECT_TENANT_TABLES`: each stock
   view is `CREATE TEMP VIEW IF NOT EXISTS`, so a stock view made first would
   win. See *The claim-secrecy invariant* below. `saved_searches_live` adds that
-  the row's `user_id` is the user in scope, and is built there for the same
+  the row's `user_id` is the actor, and is built there for the same
   reason: the stock view would show every member's searches to the whole
   library.
   Three views are personal as well as scoped, and inherit their household
@@ -848,7 +1016,9 @@ unscoped connection reads nothing.**
   `user_up_next_live` holds the scope user's Up Next queue under the same
   predicates as `user_reads_live` (see *Personal state* below). A fourth
   personal view, `saved_searches_live`, names its household itself, because a
-  saved search has no item. With no user in scope all four are empty.
+  saved search has no item; it is the actor's, not the scope user's, so a
+  guardian reading as a reader keeps their own searches. With no user in
+  scope all four are empty.
 - **Writes.** `insert_item` stamps the connection's household (no caller
   can pass one), and an `INSERT` into any other direct table names
   `household_id`. Every `UPDATE` and `DELETE` on a direct table carries the
@@ -873,6 +1043,10 @@ unscoped connection reads nothing.**
   `household_members` and `household_invites` are direct tables for the write
   rules but have no view: a membership or an invite is read by its own key
   (a user's memberships, a token's hash), not by the connection's scope.
+  `reader_guardians` is an ordinary direct table with the stock view
+  `reader_guardians_live` (it is in `_DIRECT_TENANT_TABLES`), and
+  `app/services/guardians.py` reads it only through that view, so a reader
+  of another library answers as an id that does not exist.
   `tests/test_household_isolation.py` walks every registered route as a
   second household and fails on a route it cannot classify.
 - **The sanctioned exceptions: cross-library reads.** A request reads
@@ -966,7 +1140,8 @@ has `can_see_wishlist = 1`. Owners and members never read it, on any page,
 export, share link, API or log.
 
 - **Enforced in the view, not the routes.** `wishlist_claims_live` (above)
-  keeps a claim only when the scope's user is a flagged viewer of the claim's
+  keeps a claim only when the actor — the scope's user, or the signed-in
+  guardian while they read as a reader — is a flagged viewer of the claim's
   household. So a read that slipped past every route gate would still show an
   owner or member no claim.
 - **It fails closed.** With no user in scope — a share page, a background
@@ -1323,8 +1498,9 @@ any of them. The archive has one exception: it never carries
   `progress_unit` (`page`, `minute` or `percent`), `kind` (`note` or
   `quote`), an optional `body` and `quote_ref`, and `created_at`. It has no
   user, item or household column: the read names all three. **The privacy
-  invariant:** an entry is reachable only through a read in the user's own
-  view. Every read goes through `reading_entries_live`, which joins
+  invariant:** an entry is reachable only through a read in the scope
+  user's own view (a guardian reaches a managed reader's only while reading
+  as it). Every read goes through `reading_entries_live`, which joins
   `user_reads_live`, so another member, a share page, an API token and a
   background connection with no user read nothing. API v1 has no journal
   route. The two allowlisted physical reads are keyed on read ids a caller
@@ -1371,6 +1547,12 @@ order:
 | a user whose membership in the scoped household is `owner` or `member` | 1 |
 | a user who is a viewer there, or not a member | 0 |
 | a user in scope and no `household_members` table to ask | 0 |
+
+Whether a user is in scope asks the scope user; the role lookup asks the
+actor when one is set (`_scope.actor_id`, see
+[*Managed readers and Reading as*](#managed-readers-and-reading-as)). So an
+owner reading as a reader, who is a viewer, keeps every private item, and a
+viewer guardian reading as one gains none.
 
 - **Read at open, never cached.** The role lookup is one primary-key read
   per connection, so a role change applies on the next connection and no
@@ -1529,8 +1711,14 @@ the reader's stored user-book ids belong to, and
 `reading_goal.<household id>.<year>`, the yearly reading goal, written only
 through `app/services/reading_goals.py` and keyed by library because its count
 is — see *Households → Personal state*; `app/services/user_settings.py`), `users` (with
-`is_server_admin`, the instance flag, and `role`, a legacy mirror; see
-*Households*), `households` +
+`is_server_admin`, the instance flag, `managed`, set on a managed reader that
+can never sign in, and `role`, a legacy mirror; see *Households* and
+*Request path → Managed readers and Reading as*), `reader_guardians` (who may
+read as a managed reader: a direct tenant table keyed
+`(reader_id, guardian_id)`, both `users(id)` `ON DELETE CASCADE`, with
+`household_id` `ON DELETE CASCADE` to `households`, so the rows leave with
+their library, and `created_at`; indexed on `guardian_id`; read only through
+`reader_guardians_live`; not in the portable archive), `households` +
 `household_members` + `household_invites` (libraries, who is in each in which
 role — plus `household_members.can_see_wishlist`, the gift-ideas flag, read
 as true only with `role = 'viewer'` — and single-use invite links stored as a SHA-256 hash with `role`,
@@ -1598,7 +1786,8 @@ the update funnels when they write `visibility = 'private'`,
 kept record that is already private. Its predicate is the negation of
 `ACTIONABLE_CONDITION`'s `EXISTS`, so a request is never left pending where no
 one can act on it, and restoring or revealing the item reopens nothing.
-`decided_by` is the scope user, NULL when there is none (a sync), and `reply`
+`decided_by` is the actor (the signed-in person, never a reader they read
+as), NULL when there is none (a sync), and `reply`
 stays NULL. The Borrowing page keeps such a declined row with no title
 (`LEFT JOIN items_live` under `public_scope()`).
 
@@ -1634,10 +1823,15 @@ library it was made in:** `household_id` (`ON DELETE CASCADE` to
 the upgrade gave each existing token its user's lowest membership.
 `resolve` inner-joins `household_members` on the token's library and user, so
 a token whose user has left that library, or whose library is `NULL`, resolves
-to nothing; it never follows the browser's active library. Revoking is a hard
+to nothing; it never follows the browser's active library. `resolve` also
+joins `users` with `managed = 0`, so a token row naming a managed reader never
+resolves. Revoking is a hard
 delete. The table is not in the portable archive. Neither are
-`household_members`, `household_invites` nor `user_identities`: like users
-and API tokens they are instance data, and a database backup carries them.
+`household_members`, `household_invites`, `user_identities` nor
+`reader_guardians`: like users (managed readers included) and API tokens they
+are instance data, and a database backup carries them. A managed reader's
+history leaves in an archive exported while reading as it, which carries the
+scope user's reading state like any export.
 Nor are `borrow_requests` and `borrowers.user_id`: user ids are not portable
 between servers, and a request is transient workflow state. Nor is
 `wishlist_claims`, by decision: the archive is the owner's, and the owner
@@ -1659,7 +1853,7 @@ provider account to one Shelf user. `UNIQUE (user_id, issuer)` gives a user
 one link per provider. `user_id` is `ON DELETE CASCADE` to `users`, so
 deleting a user deletes their links. `app/services/identities.py` owns the
 table. `find_user` is the only lookup the sign-in path may use, and it never
-matches by email or username. `link` never creates a user: a provider account
+matches by email or username, nor a managed reader's link. `link` never creates a user: a provider account
 with no link signs in to nothing. No route calls the service yet. OIDC sign-in
 (#89) is what will call it. The table is server-wide, like `users`, so it is
 outside the households lint (`make check-deleted`). It is not in the portable
@@ -3824,7 +4018,8 @@ is the only reader and writer of the table (`tests/test_item_write.py` pins the
 writer) and holds the limits: 60 characters for a name, 50 searches per user and
 library, 2,000 characters for a query. The routes
 (`app/routers/saved_searches.py`, viewer) take `BEGIN IMMEDIATE`, re-check the
-user, then compare the library the panel was drawn for with the active one. The
+user (the actor, so a guardian reading as a managed reader saves their own),
+then compare the library the panel was drawn for with the active one. The
 reader's membership is read again under the same lock, and a reader who was
 removed gets the same answer as a mismatch. A mismatch writes nothing and answers with a reload link and no form. A search
 that is missing, deleted, another user's or another library's gets one answer.

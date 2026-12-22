@@ -141,7 +141,10 @@ async def account_page(request: Request, user=Depends(require_role("viewer"))):
         "hc_may_stand_in": hc_may_stand_in,
         # Import and export (diff review M1): the streams' own gate, editor
         # in the active library; the buttons follow the effective token.
-        "hc_streams": user.get("role") in ("admin", "editor"),
+        # Hidden while reading as, which the streams refuse (T8): they would
+        # cross the reader's state with this person's Hardcover account.
+        "hc_streams": (user.get("role") in ("admin", "editor")
+                       and getattr(request.state, "reading_as", None) is None),
         "has_personal_hardcover": hc["effective"],
         "hc_on_account": True,
         "abs_state": abs_state,

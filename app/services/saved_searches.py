@@ -108,7 +108,7 @@ def save(db, name: str, values: Mapping[str, str]) -> Result:
     The caller has refused a conflicting type selection
     (`browse_filters.type_selection_error`).
     """
-    live_user.require_live_user(db, household.scope_user(db))
+    live_user.require_live_user(db, household.actor(db))
     name = clean_name(name)
     refusal = _name_refusal(name)
     if refusal:
@@ -125,7 +125,7 @@ def save(db, name: str, values: Mapping[str, str]) -> Result:
         return Result(FULL)
     search_id = db.execute(
         "INSERT INTO saved_searches (household_id, user_id, name, query) "
-        f"VALUES ({household.SCOPE_SQL}, {household.SCOPE_USER_SQL}, ?, ?) RETURNING id",
+        f"VALUES ({household.SCOPE_SQL}, {household.ACTOR_SQL}, ?, ?) RETURNING id",
         (name, query),
     ).fetchone()[0]
     return Result(SAVED, search_id)
@@ -149,7 +149,7 @@ def rename(db, search_id: int, name: str) -> Result:
         return Result(NAME_TAKEN, search_id)
     db.execute(
         "UPDATE saved_searches SET name = ? WHERE id = ? "
-        f"AND household_id = {household.SCOPE_SQL} AND user_id = {household.SCOPE_USER_SQL}",
+        f"AND household_id = {household.SCOPE_SQL} AND user_id = {household.ACTOR_SQL}",
         (name, search_id),
     )
     return Result(SAVED, search_id)
@@ -160,7 +160,7 @@ def delete(db, search_id: int) -> Result:
         return Result(GONE)
     db.execute(
         "DELETE FROM saved_searches WHERE id = ? "
-        f"AND household_id = {household.SCOPE_SQL} AND user_id = {household.SCOPE_USER_SQL}",
+        f"AND household_id = {household.SCOPE_SQL} AND user_id = {household.ACTOR_SQL}",
         (search_id,),
     )
     return Result(DELETED)

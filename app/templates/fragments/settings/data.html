@@ -378,7 +378,11 @@
         <p class="text-sm text-shelf-muted mb-4">{{ _('For moving between instances or apps; no credentials included.') }}</p>
         <div class="space-y-4">
             <div>
-                <a href="{{ base_path }}/api/export/archive" class="px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors inline-block">
+                {# `reading_as=` binds the download to the person this page
+                   was drawn for (diff triage codex-B1): after a switch in
+                   another window it is refused rather than carrying away the
+                   other person's history. Same expression as item_edit.html. #}
+                <a href="{{ base_path }}/api/export/archive?reading_as={{ reading_as.id if (reading_as is defined and reading_as) else 'self' }}" data-testid="export-archive" class="px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors inline-block">
                     {{ _('Export Archive') }}
                 </a>
             </div>
@@ -414,6 +418,8 @@
                             <span x-text="verdictSentence()"></span>.
                         </p>
                         <p class="text-xs text-shelf-muted mt-1 wrap-anywhere" x-show="sourceLibrary" data-testid="archive-source-library">{{ _('Exported from') }} <span class="font-semibold" x-text="sourceLibrary"></span></p>
+                        {# Reading as a managed reader (T10): the reading log lands on them. #}
+                        <p class="text-xs text-shelf-accent2 mt-1 wrap-anywhere" x-show="readingAs" data-testid="archive-reading-as">{{ _('You are reading as someone else: the reads in this archive will be added to the reading history of') }} <span class="font-semibold" x-text="readingAs"></span></p>
                         <p class="text-xs text-shelf-muted mt-1" x-show="basisNote()">
                             {{ _('Duplicate matching:') }} <span x-text="basisNote()"></span>{{ _('. Title/author matches are a heuristic.') }}
                         </p>

@@ -400,8 +400,10 @@ async def item_detail(
             abs_url = get_playback_url(abs_url_val, item["abs_id"], get_setting(db, "abs_public_url"))
 
         # The push button needs the caller's own effective token (D14), not
-        # the instance one: push runs on the caller's Hardcover account.
-        has_personal_hardcover = bool(user_settings.effective_hardcover_token(db, user["id"]))
+        # the instance one: push runs on the caller's Hardcover account. None
+        # while reading as, which the push refuses (T8).
+        has_personal_hardcover = (getattr(request.state, "reading_as", None) is None
+                                  and bool(user_settings.effective_hardcover_token(db, user["id"])))
 
         game_platforms = get_game_platforms(db)
 

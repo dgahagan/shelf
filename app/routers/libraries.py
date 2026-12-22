@@ -40,6 +40,7 @@ from app import household, i18n
 from app.auth import (
     _active_library_hint,
     clear_library_cookie,
+    clear_reading_as_cookie,
     require_role,
     require_server_admin,
     set_library_cookie,
@@ -79,7 +80,8 @@ async def list_libraries(request: Request, _=Depends(require_server_admin())):
     with get_db() as db:
         rows = db.execute(
             "SELECT h.id, h.name, "
-            "(SELECT COUNT(*) FROM household_members m WHERE m.household_id = h.id) AS members, "
+            "(SELECT COUNT(*) FROM household_members m JOIN users u ON u.id = m.user_id "
+            " WHERE m.household_id = h.id AND u.managed = 0) AS members, "
             "(SELECT COUNT(*) FROM household_members m WHERE m.household_id = h.id "
             " AND m.role = 'owner') AS owners "
             "FROM households h ORDER BY h.id"
@@ -204,6 +206,8 @@ async def switch_library(library_id: RowId, request: Request, user=Depends(requi
         raise HTTPException(status_code=404, detail="Library not found")
     response = RedirectResponse(url="/", status_code=303)
     set_library_cookie(request, response, library_id)
+    # A reader belongs to one library: a switch reads as yourself again.
+    clear_reading_as_cookie(request, response)
     return response
 
 

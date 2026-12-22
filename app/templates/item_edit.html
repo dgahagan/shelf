@@ -99,7 +99,11 @@
         <a href="#edit-tags" class="px-3 py-2 bg-shelf-card border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-text hover:border-shelf-accent/50 transition-colors">{{ _('Tags') }}</a>
     </nav>
 
-    <form id="item-edit-form" action="{{ base_path }}/api/items/{{ item.id }}" method="post" enctype="multipart/form-data" class="space-y-4">
+    {# `reading_as=` names the person this form was drawn for (managed
+       readers, triage codex-R3): a save after a switch in another tab is
+       refused (409) rather than written to the wrong person. The query
+       string, because the middleware never reads a body (G9). #}
+    <form id="item-edit-form" action="{{ base_path }}/api/items/{{ item.id }}?reading_as={{ reading_as.id if (reading_as is defined and reading_as) else 'self' }}" method="post" enctype="multipart/form-data" class="space-y-4">
         <input type="hidden" name="from" value="{{ back.key }}">
 
         {% macro field(name, label, value, type="text", placeholder="", step="", inputmode="") %}

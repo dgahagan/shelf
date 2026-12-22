@@ -110,14 +110,23 @@ a quote or the number of entries.
 Your journal is yours alone. Nobody else in the library sees it — not
 another member, not an owner, not a [share link](sharing.md), and not the
 [API](../API.md), even with your own token. Your wrap-up shows it to you only,
-and never puts it in the image you can share. Viewers keep a journal too. A
+and never puts it in the image you can share. Viewers keep a journal too.
+
+A [reader](users-and-roles.md#readers), a child with no login of their own,
+keeps a journal as well. Its guardians write and read it by
+[reading as](users-and-roles.md#reading-as) the reader: the item page, the
+Journal page, Home's **Update** and the wrap-up then show the reader's
+entries, not yours. Nobody else sees a reader's journal, an owner who is not
+its guardian included. A
 server admin can reach entries only in a
 [database backup](../upgrading-and-backups.md#2-database-backup-from-settings),
 as with every personal row.
 
 The [portable archive](import-and-export.md#portable-archive) carries the
 journal of the person who exports it, inside their reads, and gives it to
-the person who imports it. A Shelf from before the journal ignores it.
+the person who imports it. An export or import made while reading as a
+reader carries or receives the reader's journal. A Shelf from before the
+journal ignores it.
 
 ## Turning it off
 

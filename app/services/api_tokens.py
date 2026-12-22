@@ -141,7 +141,7 @@ def resolve(raw: str) -> dict | None:
             "SELECT t.id AS token_id, t.user_id, t.household_id, u.username, "
             "u.display_name, u.token_version, "
             "(t.last_used_at IS NULL OR t.last_used_at < datetime('now', ?)) AS touch_due "
-            "FROM api_tokens t JOIN users u ON u.id = t.user_id "
+            "FROM api_tokens t JOIN users u ON u.id = t.user_id AND u.managed = 0 "
             "JOIN household_members m "
             "ON m.household_id = t.household_id AND m.user_id = t.user_id "
             "WHERE t.token_hash = ?",

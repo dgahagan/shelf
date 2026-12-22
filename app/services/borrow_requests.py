@@ -416,10 +416,11 @@ def decline_pending_for_items(db, item_ids) -> list[Result]:
     """
     ids = list(dict.fromkeys(int(i) for i in item_ids))
     if ids:
-        # `decided_by` names the scope user: one deleted since auth answers
-        # as an expired session (`UserGone`), and the caller's hiding write
-        # rolls back with it. A connection with no scope user writes NULL.
-        actor = household.scope_user(db)
+        # `decided_by` names the actor (the signed-in person, never a reader
+        # they read as): one deleted since auth answers as an expired session
+        # (`UserGone`), and the caller's hiding write rolls back with it. A
+        # connection with no user writes NULL.
+        actor = household.actor(db)
         if actor is not None:
             live_user.require_live_user(db, actor)
     rows = []
@@ -428,7 +429,7 @@ def decline_pending_for_items(db, item_ids) -> list[Result]:
         marks = ",".join("?" for _ in chunk)
         rows += db.execute(
             "UPDATE borrow_requests SET status = 'declined', "
-            f"decided_by = {household.SCOPE_USER_SQL}, decided_at = datetime('now') "
+            f"decided_by = {household.ACTOR_SQL}, decided_at = datetime('now') "
             f"WHERE item_id IN ({marks}) AND status = 'pending' "
             "AND household_id = (SELECT household_id FROM temp._scope) "
             "AND NOT EXISTS (SELECT 1 FROM items_live i "

@@ -9,7 +9,7 @@ from app.row_ids import RowId
 from app.auth import (
     TOKEN_VERSION_HIGH_WATER,
     hash_password, verify_password, create_token,
-    set_auth_cookie, clear_auth_cookie, get_user_count, from_proxy_peer,
+    set_auth_cookie, clear_auth_cookie, clear_reading_as_cookie, get_user_count, from_proxy_peer,
     require_role, require_server_admin)
 from app import features, i18n, sign_in_return
 from app.services import membership
@@ -118,12 +118,15 @@ async def login(request: Request, username: str = Form(...), password: str = For
         return proxy_handled_page(request, 403)
     with get_db() as db:
         user = db.execute(
-            "SELECT id, username, password, role, display_name, token_version FROM users WHERE username = ?",
+            "SELECT id, username, password, role, display_name, token_version, managed "
+            "FROM users WHERE username = ?",
             (username,),
         ).fetchone()
 
-    if not user:
+    if not user or user["managed"]:
         # One bcrypt verification on both known and unknown username paths.
+        # A managed reader has no sign-in: it answers as an unknown name,
+        # before its own hash is ever checked.
         await run_in_threadpool(verify_password, "dummy", _DUMMY_PASSWORD_HASH)
         logger.warning("Failed login attempt for username=%s from %s", _log_name(username), get_client_ip(request))
         return _login_form(
@@ -136,6 +139,9 @@ async def login(request: Request, username: str = Form(...), password: str = For
     token = create_token(user["id"], user["username"], user["role"], user["display_name"], user["token_version"])
     response = RedirectResponse(url=_landing(next_word), status_code=303)
     set_auth_cookie(request, response, token)
+    # A new sign-in starts as yourself: a reading-as cookie left by the last
+    # person on this browser never carries over (managed readers, triage R3).
+    clear_reading_as_cookie(request, response)
     logger.info("User %s logged in from %s", _log_name(username), get_client_ip(request))
     return response
 
@@ -154,6 +160,7 @@ async def logout(request: Request):
         # (static/js/signed-out.js). An ordinary visit to /login must not.
         response = RedirectResponse(url="/login?signed_out=1", status_code=303)
     clear_auth_cookie(response)
+    clear_reading_as_cookie(request, response)
     return response
 
 
@@ -272,7 +279,7 @@ async def list_users(request: Request, _=Depends(require_server_admin())):
     """Every account with its server-admin flag and its memberships."""
     with get_db() as db:
         users = [dict(u) for u in db.execute(
-            "SELECT id, username, display_name, role, is_server_admin, created_at "
+            "SELECT id, username, display_name, role, is_server_admin, managed, created_at "
             "FROM users ORDER BY created_at"
         ).fetchall()]
         by_user: dict[int, list[dict]] = {}
@@ -285,6 +292,7 @@ async def list_users(request: Request, _=Depends(require_server_admin())):
                 {"household_id": m["household_id"], "name": m["name"], "role": m["role"]})
     for u in users:
         u["is_server_admin"] = bool(u["is_server_admin"])
+        u["managed"] = bool(u["managed"])
         u["memberships"] = by_user.get(u["id"], [])
     return users
 
@@ -354,7 +362,8 @@ async def set_user_server_admin(
         db.execute("BEGIN IMMEDIATE")  # G18: the guard reads, then writes
         try:
             changed = membership.set_server_admin(db, user_id, flag)
-        except membership.NotAMember:
+        except (membership.NotAMember, membership.ManagedUser):
+            # A managed reader can never hold the flag: answered as an unknown id.
             return {"ok": False, "message": i18n.gettext("User not found")}
         except membership.LastServerAdmin:
             return {"ok": False, "message": i18n.gettext("Cannot demote the last admin")}
@@ -397,9 +406,14 @@ async def reset_user_password(
 
     hashed = await run_in_threadpool(hash_password, password)
     with get_db() as db:
-        target = db.execute("SELECT id FROM users WHERE id = ?", (user_id,)).fetchone()
+        db.execute("BEGIN IMMEDIATE")  # G18: the guard reads, then writes
+        target = db.execute("SELECT id, managed FROM users WHERE id = ?", (user_id,)).fetchone()
         if not target:
             return {"ok": False, "message": i18n.gettext("User not found")}
+        if target["managed"]:
+            # A reader gets a password only by promotion (managed readers, design §1).
+            return {"ok": False, "message": i18n.gettext(
+                "A reader has no sign-in. Promote it from the library's Readers list.")}
         db.execute(
             "UPDATE users SET password = ?, token_version = token_version + 1, updated_at = datetime('now') WHERE id = ?",
             (hashed, user_id),
@@ -505,6 +519,8 @@ async def delete_user(request: Request, user_id: RowId, _=Depends(require_server
         try:
             # A restore must outrank this user's sessions too, after the row is
             # gone: the service writes the high-water mark in this transaction.
+            row = db.execute("SELECT managed FROM users WHERE id = ?", (user_id,)).fetchone()
+            was_managed = bool(row and row[0])
             membership.delete_user(db, user_id, high_water_key=TOKEN_VERSION_HIGH_WATER)
         except membership.NotAMember:
             return {"ok": False, "message": i18n.gettext("User not found")}
@@ -515,4 +531,12 @@ async def delete_user(request: Request, user_id: RowId, _=Depends(require_server
                 "Cannot delete the last owner of the library “%(name)s”") % {"name": e.household_name}}
 
     logger.info("User id=%d deleted by admin '%s'", user_id, current_user["username"])
-    return {"ok": True, "message": i18n.gettext("User deleted")}
+    if not was_managed:
+        return {"ok": True, "message": i18n.gettext("User deleted")}
+    # A managed reader may be the one this page is drawn as: the banner and the
+    # switcher row name a user that is gone, so the UI reloads and the cookie goes.
+    resp = JSONResponse({"ok": True, "reload": True, "message": i18n.gettext("User deleted")})
+    reading_as = getattr(request.state, "reading_as", None)
+    if reading_as and reading_as["id"] == user_id:
+        clear_reading_as_cookie(request, resp)
+    return resp

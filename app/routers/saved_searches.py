@@ -80,7 +80,7 @@ async def save_search(request: Request, household_id: str = Form(""), name: str 
     with get_db() as db:
         # The lock first, then the reader re-checked under it (G18, G209).
         db.execute("BEGIN IMMEDIATE")
-        live_user.require_live_user(db, household.scope_user(db))
+        live_user.require_live_user(db, household.actor(db))
         if not membership.is_current_member_library(db, household_id):
             ctx["saved_changed"] = True
         else:
@@ -103,7 +103,7 @@ async def rename_search(request: Request, search_id: RowId, household_id: str = 
     toast = None
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
-        live_user.require_live_user(db, household.scope_user(db))
+        live_user.require_live_user(db, household.actor(db))
         if not membership.is_current_member_library(db, household_id):
             ctx["saved_changed"] = True
         else:
@@ -121,7 +121,7 @@ async def delete_search(request: Request, search_id: RowId, household_id: str = 
     toast = None
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
-        live_user.require_live_user(db, household.scope_user(db))
+        live_user.require_live_user(db, household.actor(db))
         if not membership.is_current_member_library(db, household_id):
             ctx["saved_changed"] = True
         else:

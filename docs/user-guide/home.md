@@ -46,4 +46,4 @@ Items also leave the list on their own. When you start, finish or stop one, it i
 
 An item that goes to Trash is hidden from the list. It comes back to its place when it is restored.
 
-The list is yours alone. No other member sees it, owners included, and you do not see theirs. If you belong to more than one library, you have one list in each, and Shelf shows the one for the library you are looking at.
+The list is yours alone. No other member sees it, owners included, and you do not see theirs. The one exception is a [reader](users-and-roles.md#readers), a child with no login: their guardians see and arrange the reader's list while [reading as](users-and-roles.md#reading-as) them, and Home then shows the reader's list, not yours. If you belong to more than one library, you have one list in each, and Shelf shows the one for the library you are looking at.

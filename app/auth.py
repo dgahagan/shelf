@@ -1,3 +1,4 @@
+import json
 import logging
 import secrets
 import sqlite3
@@ -8,14 +9,14 @@ from datetime import datetime, timezone, timedelta
 import bcrypt
 import jwt
 from fastapi import Request, Response
-from fastapi.responses import RedirectResponse, HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from starlette.requests import cookie_parser
 
 import app.config as app_config
 from app import proxy_trust
 from app.config import SECRET_KEY, JWT_ALGORITHM, JWT_EXPIRY_SECONDS
 from app.database import get_db
-from app.household import LIBRARY_COOKIE, MEMBER_TO_GATE
+from app.household import LIBRARY_COOKIE, MEMBER_TO_GATE, READING_AS_COOKIE
 
 logger = logging.getLogger(__name__)
 
@@ -324,6 +325,48 @@ def clear_library_cookie(request: Request, response: Response) -> None:
         )
 
 
+def set_reading_as_cookie(request: Request, response: Response, reader_id: int) -> None:
+    """Record which managed reader this browser reads as (managed readers, §3).
+
+    A session cookie (no `max_age`): closing the browser ends reading as.
+    SameSite=Strict, Secure following the browser-facing scheme, scoped to
+    the base path like the session pair. **Not** HttpOnly: the page script
+    compares it with the reader a tab was drawn for (impl plan finding 4).
+    It grants nothing; every request re-checks it against the guardian rows.
+    """
+    response.set_cookie(
+        key=READING_AS_COOKIE,
+        value=str(int(reader_id)),
+        httponly=False,
+        secure=request.url.scheme == "https",
+        samesite="strict",
+        path=app_config.BASE_PATH or "/",
+    )
+
+
+def clear_reading_as_cookie(request: Request, response: Response) -> None:
+    """Delete the reading-as cookie at the path `set_reading_as_cookie` set it
+    and, under SHELF_BASE_PATH, at `/` too, as `clear_auth_cookie` does.
+
+    Only when the request carries one: every path a Shelf cookie can hold is
+    sent with every Shelf request, so a request without it has nothing to
+    delete, and sign-in and sign-out keep their exact cookie set.
+    """
+    if read_cookie(request, READING_AS_COOKIE) is None:
+        return
+    paths = [app_config.BASE_PATH or "/"]
+    if app_config.BASE_PATH:
+        paths.append("/")
+    for path in paths:
+        response.delete_cookie(
+            key=READING_AS_COOKIE,
+            path=path,
+            httponly=False,
+            secure=request.url.scheme == "https",
+            samesite="strict",
+        )
+
+
 def _active_library_hint(request: Request) -> int | None:
     """The `shelf_library` cookie as an id, or None. It grants nothing."""
     raw = read_cookie(request, LIBRARY_COOKIE)
@@ -383,11 +426,14 @@ def get_current_user(request: Request) -> dict | None:
     user_id = int(payload["sub"])
     with get_db() as db:
         row = db.execute(
-            "SELECT username, display_name, token_version, language, is_server_admin "
+            "SELECT username, display_name, token_version, language, is_server_admin, managed "
             "FROM users WHERE id = ?",
             (user_id,),
         ).fetchone()
         if not row or row["token_version"] != payload.get("tv", 1):
+            return None
+        if row["managed"]:
+            # A managed reader has no session of its own.
             return None
         if row["username"].casefold() != str(payload.get("username", "")).casefold():
             return None
@@ -489,11 +535,12 @@ def identify(request: Request) -> Identity:
 
     with get_db() as db:
         row = db.execute(
-            "SELECT id, username, display_name, token_version, language, is_server_admin "
+            "SELECT id, username, display_name, token_version, language, is_server_admin, managed "
             "FROM users WHERE username = ? COLLATE NOCASE",
             (read.value,),
         ).fetchone()
-        if row is None:
+        if row is None or row["managed"]:
+            # A managed reader answers exactly as an unknown name.
             return refused("unknown_user")
         if row["is_server_admin"] and not conf.admins:
             return refused("admin_not_allowed")
@@ -563,6 +610,73 @@ def require_server_admin():
 
     _dependency.gate = "server_admin"
     return _dependency
+
+
+async def require_self(request: Request) -> None:
+    """FastAPI dependency: refuse while the browser reads as a managed reader.
+
+    For a route that mixes the signed-in person's own account with the scope
+    user's state, so it would cross people while reading as (managed readers,
+    impl plan T8): the per-login Hardcover push and streams, the one-shot
+    archive import. A stream gets 200 and one SSE error frame, since an
+    EventSource hides a 4xx (G125); anything else gets the push's
+    `{"ok": False, "message": …}` shape.
+    """
+    if getattr(request.state, "reading_as", None) is None:
+        return
+    from app import i18n
+    message = i18n.gettext("Switch back to yourself to do this.")
+    if "text/event-stream" in request.headers.get("accept", ""):
+        frame = f"data: {json.dumps({'type': 'error', 'message': message})}\n\n"
+        raise _ResponseException(Response(frame, status_code=200, media_type="text/event-stream"))
+    raise _ResponseException(JSONResponse({"ok": False, "message": message}, status_code=403))
+
+
+# The person a page was drawn for (managed readers, triage codex-R3): `self`,
+# or the managed reader's id while reading as one. A write sends it as the
+# header (raw fetch, htmx) or the query word (a plain form, the archive link).
+READING_AS_HEADER = "X-Shelf-Reading-As"
+READING_AS_QUERY = "reading_as"
+
+
+def reading_as_marker_matches(request: Request, reading_as: dict | None) -> bool:
+    """False when a supplied reading-as word names someone other than the
+    person this request resolved to: `self` with no reader, the reader's id
+    with one. Absent words match. The header and the query word are each
+    checked when present."""
+    from app.services.guardians import parse_id
+    words = [w for w in (request.headers.get(READING_AS_HEADER),
+                         request.query_params.get(READING_AS_QUERY)) if w is not None]
+    for word in words:
+        if reading_as is None:
+            if word != "self":
+                return False
+        elif parse_id(word) != reading_as["id"]:
+            return False
+    return True
+
+
+def reading_as_stale_page(request: Request) -> Response:
+    """409 notice page for a navigation drawn for someone else: a plain form
+    or a link that carried a `reading_as=` word the request no longer
+    resolves to (diff triage claude-m2, codex-B1). It does not say "reload":
+    a reload of a refused POST sends it again. Nothing was written."""
+    return request.app.state.templates.TemplateResponse(
+        request, "reading_as_stale.html", {}, status_code=409)
+
+
+async def require_reading_as_match(request: Request) -> None:
+    """FastAPI dependency: refuse a safe-method route whose `reading_as=`
+    word names someone other than the person this request resolved to.
+
+    For a GET whose answer outlives the page, the archive download (diff
+    triage codex-B1): a window still drawn for one person must not carry
+    away another's history. No word behaves as before. The middleware's
+    own check stays on unsafe methods only.
+    """
+    if reading_as_marker_matches(request, getattr(request.state, "reading_as", None)):
+        return
+    raise _ResponseException(reading_as_stale_page(request))
 
 
 def may_set_notify_url(user: dict | None) -> bool:

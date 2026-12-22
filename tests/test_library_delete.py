@@ -28,7 +28,7 @@ TODAY = [
 ]
 
 # Tables whose rows go with the `households` row by ON DELETE CASCADE.
-CASCADED = ["household_members", "household_invites", "api_tokens"]
+CASCADED = ["household_members", "household_invites", "api_tokens", "reader_guardians"]
 
 
 def _snapshot() -> dict[str, list[tuple]]:
@@ -138,6 +138,16 @@ def _seed_every_table(hid: int, item_id: int, user_id: int) -> None:
             "INSERT INTO api_tokens (user_id, name, token_hash, prefix, household_id) "
             "VALUES (?, 'sync', ?, 'shf_', ?)", (user_id, f"api-{hid}", hid),
         )
+        # A reader of its own per library, a raw users row with no membership
+        # here, so the doomed library still holds no member (codex-R11).
+        reader = db.execute(
+            "INSERT INTO users (username, password, display_name, managed) "
+            "VALUES (?, 'x', ?, 1) RETURNING id", (f"~reader-{hid}", f"Kid {hid}"),
+        ).fetchone()[0]
+        db.execute(
+            "INSERT INTO reader_guardians (reader_id, guardian_id, household_id) "
+            "VALUES (?, ?, ?)", (reader, user_id, hid),
+        )
 
 
 @pytest.fixture
@@ -158,7 +168,7 @@ def seeded(user):
 
 
 def _assert_seeded(lib: int) -> None:
-    for table in TODAY + ["household_invites", "api_tokens"]:
+    for table in TODAY + ["household_invites", "api_tokens", "reader_guardians"]:
         assert _count(table, "household_id", lib) >= 1, table
     assert _count("locations", "household_id", lib) == 2
 

@@ -10,7 +10,7 @@ from starlette.responses import StreamingResponse
 
 from app.row_ids import RowId
 from app import i18n
-from app.auth import require_role, require_server_admin
+from app.auth import require_role, require_self, require_server_admin
 from app.features import require_feature
 from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT
 from app.database import get_db, get_setting
@@ -247,7 +247,8 @@ async def set_hardcover_schedule(interval: str = Form("off"), _=Depends(require_
 
 @router.post("/push/{item_id}")
 async def push_to_hardcover(item_id: RowId, user=Depends(require_role("editor")),
-                            __=Depends(require_feature("hardcover"))):
+                            __=Depends(require_feature("hardcover")),
+                            ___=Depends(require_self)):
     """Push a single item to Hardcover, on the caller's own account. Returns JSON result."""
     with get_db() as db:
         token = user_settings.effective_hardcover_token(db, user["id"])
@@ -320,7 +321,8 @@ def _store_pushed_ids(item_id: int, result: dict, user_id: int, hc_id: int) -> N
 
 @router.get("/export/stream")
 async def export_hardcover_stream(request: Request, user=Depends(require_role("editor")),
-                                  __=Depends(require_feature("hardcover"))):
+                                  __=Depends(require_feature("hardcover")),
+                                  ___=Depends(require_self)):
     """SSE endpoint for bulk exporting items to the caller's Hardcover account."""
     with get_db() as db:
         token = user_settings.effective_hardcover_token(db, user["id"])
@@ -450,7 +452,8 @@ async def export_hardcover_stream(request: Request, user=Depends(require_role("e
 
 @router.get("/import/stream")
 async def import_hardcover_stream(request: Request, user=Depends(require_role("editor")),
-                                  __=Depends(require_feature("hardcover"))):
+                                  __=Depends(require_feature("hardcover")),
+                                  ___=Depends(require_self)):
     """SSE endpoint for importing books from the caller's Hardcover account."""
     with get_db() as db:
         token = user_settings.effective_hardcover_token(db, user["id"])

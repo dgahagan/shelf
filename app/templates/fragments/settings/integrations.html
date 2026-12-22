@@ -7,8 +7,10 @@
    Hardcover's import and export open editor-gated streams, so the library's
    owner gets them without the server-admin flag; its token, schedule and
    release radar are instance. Valuation's key is instance; its run controls
-   open an owner-gated stream. Every other card is instance. #}
-{% set hc_streams = user.role in ('admin', 'editor') %}
+   open an owner-gated stream. Every other card is instance. The streams
+   refuse while reading as (they would cross the reader's state with this
+   person's Hardcover account), so their controls hide then too. #}
+{% set hc_streams = user.role in ('admin', 'editor') and not reading_as %}
 {% set valuation_run = user.role == 'admin' %}
     <!-- Integrations Tab -->
     <div x-show="tab === 'integrations'" class="space-y-8">

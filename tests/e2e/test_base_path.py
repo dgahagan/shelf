@@ -213,7 +213,8 @@ def test_item_detail_edit_and_save(server, browser):
     pg.click(f'a[href="{PREFIX}/item/{item}/edit"]')
     pg.wait_for_url(f"{server['url']}/item/{item}/edit")
     pg.fill("input[name=title]", "Edited Under A Prefix")
-    pg.locator("form[action$='/api/items/%d'] button[type=submit]" % item).first.click()
+    # The action carries the page's reading-as word (managed readers, T10).
+    pg.locator(f"form[action='{PREFIX}/api/items/{item}?reading_as=self'] button[type=submit]").first.click()
     pg.wait_for_url(lambda u: u.rstrip("/").endswith(f"/item/{item}"), timeout=10_000)
     expect(pg.locator("h1")).to_contain_text("Edited Under A Prefix")
     assert_page_clean(pg)

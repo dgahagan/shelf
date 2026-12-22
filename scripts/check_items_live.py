@@ -567,7 +567,7 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # frozen columns (Households 2b, D10).
         # [visibility: sees-all, gated]
         "FROM items i LEFT JOIN user_item_state s ON s.item_id = i.id "
-        "AND s.user_id = (SELECT user_id FROM temp._scope) "
+        "AND s.user_id = {household.SCOPE_USER_SQL} "
         "LEFT JOIN locations_live locations ON locations.id = i.location_id "
         "WHERE i.household_id = (SELECT household_id FROM temp._scope) ORDER BY i.id": 1,
         # _copies_by_item's join to its items, and _fetch_reads' —
@@ -582,7 +582,7 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # [visibility: sees-all, gated]
         "FROM user_reads r JOIN items i ON i.id = r.item_id "
         "WHERE i.household_id = (SELECT household_id FROM temp._scope) "
-        "AND r.user_id = (SELECT user_id FROM temp._scope)": 1,
+        "AND r.user_id = {household.SCOPE_USER_SQL}": 1,
     },
     "app/services/archive_history.py": {
         # apply_plan's checkout guard: the loan's item is this household's.
@@ -886,6 +886,7 @@ TENANT_VIEWS: dict[str, str] = {
     "saved_searches": "saved_searches_live",
     "fill_sessions": "fill_sessions_live",
     "fill_entries": "fill_entries_live",
+    "reader_guardians": "reader_guardians_live",
 }
 
 #: Tables that carry `household_id`: rules 2 and 3 apply to them.
@@ -909,6 +910,7 @@ DIRECT_TABLES: frozenset[str] = frozenset(
         "saved_searches",
         "fill_sessions",
         "fill_entries",
+        "reader_guardians",
     }
 )
 
@@ -1026,7 +1028,7 @@ TENANT_READ_ALLOWLIST: dict[str, dict[str, dict[str, int]]] = {
             # [visibility: sees-all, gated]
             "FROM user_reads r JOIN items i ON i.id = r.item_id "
             "WHERE i.household_id = (SELECT household_id FROM temp._scope) "
-            "AND r.user_id = (SELECT user_id FROM temp._scope)": 1,
+            "AND r.user_id = {household.SCOPE_USER_SQL}": 1,
         },
     },
     "reading_entries": {

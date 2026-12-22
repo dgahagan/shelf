@@ -596,7 +596,7 @@ document.addEventListener('alpine:init', function () {
             importResult: false, importing: false,
             doImport(e) {
                 this.importing = true; this.importResult = false;
-                fetch(shelfUrl('/api/import/csv'), { method: 'POST', body: new FormData(e.target), headers: { 'X-CSRF-Token': window.csrfToken() } })
+                fetch(shelfUrl('/api/import/csv'), { method: 'POST', body: new FormData(e.target), headers: window.withReadingAs({ 'X-CSRF-Token': window.csrfToken() }) })
                     .then(r => r.json())
                     .then(d => { this.importResult = d; this.importing = false; })
                     .catch(() => { this.importResult = { error: t('Import failed') }; this.importing = false; });
@@ -620,6 +620,7 @@ document.addEventListener('alpine:init', function () {
             planMode: 'skip',
             uploadId: '',
             sourceLibrary: '',
+            readingAs: '',              // the reader's name while reading as (T10)
             errorMessage: '',
             importResult: false,
             deselectedLines: [],
@@ -647,10 +648,11 @@ document.addEventListener('alpine:init', function () {
                 this.errorMessage = '';
                 this.importResult = false;
                 this.sourceLibrary = '';
+                this.readingAs = '';
                 fetch(shelfUrl('/api/import/archive/plan'), {
                     method: 'POST',
                     body: new FormData(e.target),
-                    headers: { 'X-CSRF-Token': window.csrfToken() }
+                    headers: window.withReadingAs({ 'X-CSRF-Token': window.csrfToken() })
                 })
                     .then(function (r) { return r.json(); })
                     .then(function (d) {
@@ -660,6 +662,7 @@ document.addEventListener('alpine:init', function () {
                         self.planMode = d.plan.mode;
                         self.uploadId = d.upload_id;
                         self.sourceLibrary = d.source_library || '';
+                        self.readingAs = d.reading_as || '';
                         self.resetSelection();
                         self.step = 2;
                     })
@@ -686,7 +689,7 @@ document.addEventListener('alpine:init', function () {
                 fetch(shelfUrl('/api/import/archive/apply'), {
                     method: 'POST',
                     body: body,
-                    headers: { 'X-CSRF-Token': window.csrfToken() }
+                    headers: window.withReadingAs({ 'X-CSRF-Token': window.csrfToken() })
                 })
                     .then(function (r) { return r.json(); })
                     .then(function (d) {
@@ -710,6 +713,7 @@ document.addEventListener('alpine:init', function () {
                 this.plan = false;
                 this.uploadId = '';
                 this.sourceLibrary = '';
+                this.readingAs = '';
                 this.importResult = false;
                 this.deselectedLines = [];
                 this.errorMessage = '';
@@ -956,6 +960,7 @@ document.addEventListener('alpine:init', function () {
             async deleteUser(id, name) {
                 if (!confirm(t('Delete user {name}?').replace('{name}', function () { return name; }))) return;
                 const d = await postJSON(shelfUrl('/api/users/' + id), { method: 'DELETE', headers: { 'X-CSRF-Token': window.csrfToken() } });
+                if (d.reload) { window.location.reload(); return; }
                 if (!d.ok) alert(d.message);
                 else await this.loadUsers();
             }

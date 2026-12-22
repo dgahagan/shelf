@@ -83,7 +83,7 @@ from app.services import borrow_notify
 from app.services import rating
 from app.services.browse_counts import source_label
 from app.database import init_db, get_db
-from app.routers import pages, items, items_browse, items_common, item_copies, copy_departures, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_reads, journal, reading_goals, up_next, saved_searches, items_board_games, items_music_scan, scan_copy, locations, location_order, location_page, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, fill_sessions, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing, account, account_abs, gifts, digitization, setup_guide
+from app.routers import pages, items, items_browse, items_common, item_copies, copy_departures, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_reads, journal, reading_goals, up_next, saved_searches, items_board_games, items_music_scan, scan_copy, locations, location_order, location_page, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, fill_sessions, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing, account, account_abs, gifts, digitization, setup_guide, readers
 from app.routers import auth_routes
 # Aliased: `api_tokens` inside the middlewares is the service module.
 from app.routers import api_tokens as api_token_routes
@@ -342,8 +342,10 @@ def _proxy_refused_response(request: Request, path: str, refusal: str, name: str
 class AuthMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next) -> Response:
         from app.auth import (
-            get_current_user, get_user_count, identify, read_cookie,
-            set_auth_cookie, set_csrf_cookie, should_refresh_token,
+            READING_AS_HEADER, clear_reading_as_cookie, get_current_user,
+            get_user_count, identify, read_cookie, reading_as_marker_matches,
+            reading_as_stale_page, set_auth_cookie, set_csrf_cookie,
+            should_refresh_token,
         )
 
         path = request.url.path
@@ -353,10 +355,12 @@ class AuthMiddleware(BaseHTTPMiddleware):
         # a reused task, the previous request) reaches a route; set below once
         # the user resolves. Every get_db() the route opens copies them
         # (app/household.py). `current_public` (row 14d) is cleared here too;
-        # `_bearer_dispatch` sets it for a token request.
+        # `_bearer_dispatch` sets it for a token request. So is `current_actor`
+        # (managed readers): only the reading-as cookie's resolution sets it.
         household.current_household.set(None)
         household.current_user.set(None)
         household.current_public.set(False)
+        household.current_actor.set(None)
 
         # The UI locale (app/i18n.py), set before call_next so the route and its
         # templates run in this context and read it. The browser's choice first,
@@ -406,6 +410,10 @@ class AuthMiddleware(BaseHTTPMiddleware):
         request.state.auth_via = auth_via
         request.state.proxy_peer = bool(identity and identity.proxy_peer)
         request.state.identity = identity
+        # The managed reader this request reads as (managed readers, T7):
+        # `{"id", "name"}` once the cookie resolves below, None otherwise.
+        request.state.reading_as = None
+        stale_reading_as = False
         # The saved language first, so the no-library page below speaks it
         # too (triage gemini-R10).
         if i18n_on and user and user.get("language"):
@@ -418,6 +426,25 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 return _no_library_response(request, path)
             household.current_household.set(user.get("household_id"))
             household.current_user.set(user["id"])
+            # Reading as (managed readers, design §3). The cookie is a hint:
+            # it counts only when a guardian row joins the signed-in person
+            # to that managed reader in the active library, re-read on every
+            # request. The connection opens under the household and the
+            # guardian just set (G174). A match reads as the reader with the
+            # guardian as the actor; request.state.user, the gate role and
+            # auth_via stay the signed-in person's. Anything else is stale,
+            # ignored here and deleted after the route has run.
+            raw_reading_as = read_cookie(request, household.READING_AS_COOKIE)
+            if raw_reading_as is not None:
+                from app.services import guardians
+                with get_db() as db:
+                    reader = guardians.acting_reader(db, user["id"], raw_reading_as)
+                if reader:
+                    household.current_user.set(reader["id"])
+                    household.current_actor.set(user["id"])
+                    request.state.reading_as = reader
+                else:
+                    stale_reading_as = True
 
         # Setup wizard: if no users exist, redirect everything to /setup
         if path not in _SKIP_AUTH_PATHS:
@@ -454,7 +481,38 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 if path != "/login":
                     return RedirectResponse(url="/login", status_code=303)
 
+        # A write drawn for another person (managed readers, triage codex-R3).
+        # The page sends the person it was drawn for, `self` or the reader's
+        # id, as a header or a `reading_as=` query word; a write whose word
+        # is not the person this request resolved to is refused before the
+        # route runs, so a tab left open across a switch writes nothing.
+        # No word behaves as before. The query string only, never the body (G9).
+        if (user and request.method in _CSRF_METHODS
+                and path not in _READING_AS_EXEMPT
+                and not reading_as_marker_matches(request, request.state.reading_as)):
+            # Answered in the caller's shape (diff triage claude-m1, claude-m2):
+            # htmx gets text and redraws the page; a raw fetch() sends the
+            # header and reads JSON; a plain form (the query word alone) is
+            # a navigation, so it gets a notice page that does not say
+            # "reload", since a reload would send the POST again.
+            msg = i18n.gettext("This page was open for someone else. Reload it and try again.")
+            if request.headers.get("HX-Request"):
+                response = PlainTextResponse(msg, status_code=409, headers={"HX-Refresh": "true"})
+            elif request.headers.get(READING_AS_HEADER) is not None:
+                response = JSONResponse({"ok": False, "error": msg, "message": msg}, status_code=409)
+            else:
+                response = reading_as_stale_page(request)
+            if stale_reading_as:
+                clear_reading_as_cookie(request, response)
+            return response
+
         response = await call_next(request)
+
+        # A reading-as cookie that resolved to no reader is deleted, unless
+        # the route already set or deleted it (POST /reading-as, logout, a
+        # library switch): the last Set-Cookie wins in the browser (G242).
+        if stale_reading_as and not _sets_cookie(response, household.READING_AS_COOKIE):
+            clear_reading_as_cookie(request, response)
 
         # Sliding expiry: refresh token if past half-life, preserving CSRF token.
         # Never under a header identity: the cookie there may belong to
@@ -487,6 +545,12 @@ class AuthMiddleware(BaseHTTPMiddleware):
             response.headers["Cache-Control"] = "no-store"
 
         return response
+
+
+# Writes that may carry any reading-as word: the switch itself, and signing out.
+# The word's check and its names live in app.auth, shared with the archive
+# download's `require_reading_as_match`.
+_READING_AS_EXEMPT = frozenset({"/reading-as", "/logout"})
 
 
 def _sets_cookie(response: Response, name: str) -> bool:
@@ -1515,6 +1579,47 @@ class _BorrowNav:
         return self._rows
 
 
+class _ReadersNav:
+    """The managed readers the signed-in person guards in the active library,
+    for the account menu's "Reading as" switcher (managed readers, T7).
+
+    Lazy like `_BorrowNav`: no query until a template iterates it, tests its
+    truth or takes its length, then one connection for the render. Opened
+    under the signed-in person's own household and user scope, never the
+    reader's, and lists `guardians.guarded_by` for them: `{"id", "name"}`
+    each. A failed read logs one warning and lists no one. No module-level
+    cache (G13) and no Jinja global (G92).
+    """
+
+    def __init__(self, user):
+        self._user = user
+        self._rows = None
+
+    def _load(self) -> list:
+        if self._rows is None:
+            self._rows = []
+            user = self._user
+            if user and user.get("household_id"):
+                from app.services import guardians
+                try:
+                    with household.household_scope(user["household_id"]), \
+                            household.user_scope(user["id"]), get_db() as db:
+                        self._rows = guardians.guarded_by(db, user["id"])
+                except Exception:
+                    logger.warning("Could not read the readers list", exc_info=True)
+                    self._rows = []
+        return self._rows
+
+    def __iter__(self):
+        return iter(self._load())
+
+    def __len__(self) -> int:
+        return len(self._load())
+
+    def __bool__(self) -> bool:
+        return bool(self._load())
+
+
 def _household_context(user):
     """`household` and `households` for every render (Households 2a, design §2).
 
@@ -1544,6 +1649,8 @@ def _template_response_with_user(request_or_self, *args, **kwargs):
     user = getattr(request.state, "user", None)
     trash_nag = _trash_nag(user)
     borrow_nav = _BorrowNav(user)
+    reading_as = getattr(request.state, "reading_as", None)
+    readers_nav = _ReadersNav(user)
     active, memberships = _household_context(user)
     context = kwargs.get('context', None)
     if context is None:
@@ -1554,6 +1661,8 @@ def _template_response_with_user(request_or_self, *args, **kwargs):
                 a.setdefault("nav_tabs", visible_tabs(user))
                 a.setdefault("trash_nag", trash_nag)
                 a.setdefault("borrow_nav", borrow_nav)
+                a.setdefault("reading_as", reading_as)
+                a.setdefault("readers_nav", readers_nav)
                 a.setdefault("household", active)
                 a.setdefault("households", memberships)
                 break
@@ -1562,6 +1671,8 @@ def _template_response_with_user(request_or_self, *args, **kwargs):
         context.setdefault("nav_tabs", visible_tabs(user))
         context.setdefault("trash_nag", trash_nag)
         context.setdefault("borrow_nav", borrow_nav)
+        context.setdefault("reading_as", reading_as)
+        context.setdefault("readers_nav", readers_nav)
         context.setdefault("household", active)
         context.setdefault("households", memberships)
 
@@ -1660,6 +1771,7 @@ app.include_router(account_abs.router)
 app.include_router(join.router)
 app.include_router(sharing.router)
 app.include_router(sharing.page_router)
+app.include_router(readers.router)
 # Before items.router: tags.router owns the static POST /api/items/bulk-tags,
 # which items.py's POST /items/{item_id} would otherwise match first.
 app.include_router(tags.router)

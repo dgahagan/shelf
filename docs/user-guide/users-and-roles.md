@@ -2,7 +2,9 @@
 
 Shelf is multi-user from the first install. Each person has their own login.
 What they can do depends on two things: their **role in each library** they
-belong to, and whether their account is a **server admin**.
+belong to, and whether their account is a **server admin**. A child can have
+a reading history without a login of their own, as a [reader](#readers) that
+an adult records for.
 
 A server can hold one library or several. Creating libraries, inviting
 people, switching and leaving are on their own page:
@@ -15,8 +17,8 @@ are looking at. Someone can own one library and only view another.
 
 | Role | Can |
 |---|---|
-| **Owner** | Everything a member can, plus: the library's members, invites and name (account menu → **Sharing**); locations, borrowers and tags (rename, scope, delete) in Settings; the owner-only Browse bulk actions (Move, Change type, Set status, wishlist, Set series, Set language); **find and merge duplicate records**; CSV import and the portable archive; public share links; the maintenance sweeps (retry covers, backfill synopses, re-run values); **delete permanently and empty expired Trash**; delete an audit |
-| **Member** | Add / edit items, delete them to Trash and restore them from Trash, all scan modes, covers, lend and return, approve or decline [borrow requests](lending.md#borrow-requests), apply tags (one item or a Browse selection), [mark items private](#private-items) (one item or a Browse selection), record which discs and tapes are [digitized](items.md#digitization) (one item or a Browse selection) |
+| **Owner** | Everything a member can, plus: the library's members, invites and name (account menu → **Sharing**); locations, borrowers and tags (rename, scope, delete) in Settings; the owner-only Browse bulk actions (Move, Change type, Set status, wishlist, Set series, Set language); **find and merge duplicate records**; CSV import and the portable archive; public share links; the maintenance sweeps (retry covers, backfill synopses, re-run values); **delete permanently and empty expired Trash**; delete an audit; add a guardian to any [reader](#readers), and adopt or delete a reader that has none |
+| **Member** | Add / edit items, delete them to Trash and restore them from Trash, all scan modes, covers, lend and return, approve or decline [borrow requests](lending.md#borrow-requests), apply tags (one item or a Browse selection), [mark items private](#private-items) (one item or a Browse selection), record which discs and tapes are [digitized](items.md#digitization) (one item or a Browse selection), add [readers](#readers) and record for the ones they guard |
 | **Viewer** | Browse, search, Series, Stats, Store Mode, set their own status (read, watched, played), reads, rating and [journal](journal.md) on an item, set their own [reading goal](stats-and-valuation.md#reading-goal), keep their own [Up Next list](home.md#your-up-next-list) and [saved searches](browse-and-search.md#saved-searches), [ask to borrow](lending.md#borrow-requests) an item, export CSV (without the items in Trash). A viewer never sees an item marked [private](#private-items) |
 
 Before libraries existed, Shelf had one global role per account. An upgrade
@@ -117,6 +119,147 @@ What marking an item private does **not** hide:
   badge. Home, Series, Stats, Duplicates and Trash show a private item to
   owners and members with no badge.
 
+## Readers
+
+A **reader** is someone in a library who has a reading history but no
+sign-in: a child who is read to, or who reads alone but has no account. A
+reader has only a nickname, 1 to 40 characters. The adults who look after a
+reader are its **guardians**. They record the reader's reading for them, and
+they are the only people who see it.
+
+**Where readers live.** Account menu → **Readers** opens the library's
+Readers page, for owners and members. An owner also finds the same
+**Readers** card on the [Sharing page](libraries-and-sharing.md#readers),
+under Members. The card lists each reader of the library you are looking at
+with the names of its guardians. A viewer has no Readers page.
+
+**Creating a reader.** Any owner or member can add a reader: type its name
+and click **Add reader**. You become its first guardian. A reader belongs to
+the one library it was made in, as a viewer there, and to no other.
+
+**Guardians.**
+
+- A guardian can rename the reader, add and remove guardians, promote the
+  reader to an account, and delete it.
+- **Add a guardian** from the reader's row, picking from the library's
+  owners and members who are not already its guardians. A viewer cannot be a
+  guardian. An existing guardian can add one, and so can an owner of the
+  library.
+- **Remove a guardian** from the same row. Any guardian can remove another,
+  or themselves. **Remove** shows only while the reader has more than one
+  guardian: a reader always keeps at least one.
+- Creating, renaming, promoting, deleting or adopting a reader, and removing
+  yourself as a guardian, reload the page, so the account menu and the
+  banner show the change. Adding or removing someone else updates the card
+  where it is. A mistake you can fix, such as an empty name or a taken
+  username, shows on the card under what you typed.
+- **An owner who is not a guardian sees the reader's name and its
+  guardians, and nothing of its reading.** An owner can make themselves a
+  guardian, and then sees everything a guardian sees. It happens in the
+  open: their name joins the reader's list of guardians, where the other
+  guardians see it.
+- **A guardian who leaves the library**, is removed from it, or whose account
+  is deleted, stops being a guardian at once. A reader whose last guardian
+  goes this way is kept, with all its history, and its row says **No
+  guardian**. An owner can then **Adopt** it, which makes the owner its
+  guardian, or **Delete** it. Shelf never deletes a reader on its own.
+- A guardian whose role is lowered to viewer is still a guardian and can
+  still read as the reader, but cannot manage it until an owner raises the
+  role again.
+
+### Reading as
+
+A guardian records for a reader by **reading as** them. Open the account
+menu: under **Reading as** it lists the readers you guard in the library you
+are looking at. Pick one, and Shelf opens Home as that reader. From then on, Shelf shows and records that reader's
+reading in place of yours: mark a book read, rate it, add a read or a journal
+entry, change the Up Next list or the reading goal, and it is the reader's.
+Home, Stats, the wrap-up, the Journal page and Up Next show the reader's.
+
+While you read as someone, a banner at the top of every page in Shelf's
+normal layout says *Reading as* and their name, with **Back to me**. Click
+it, or **Back to me** in the account menu, to be yourself again. Store Mode,
+which has a layout of its own, shows no banner.
+The account menu shows the **Reading as** group only to someone who guards a
+reader in the library they are looking at.
+
+**Everything else stays yours.** Your role decides what you can do, not the
+reader's: an owner reading as a child can still do everything an owner can,
+and still sees the library's [private items](#private-items). Loans you make,
+share links and invites you create, borrow requests you ask for or decide,
+Shelf Fill sessions, your saved searches and your gift claims are all yours.
+So is the whole [Account page](#the-account-page): your profile, password,
+tokens, Hardcover account, Audiobookshelf key, notification URL and app start
+page. **Check for finished books** on the Account page imports into your own
+history even while the banner names a reader.
+
+- **Hardcover is yours, so it is left out.** While you read as a reader,
+  nothing is sent to your Hardcover account: a status change syncs nothing,
+  and **Push to Hardcover** on the item page and the **Import Library from
+  Hardcover** and **Export to Hardcover** panels (Account page and Settings)
+  are hidden. Shelf refuses them if you try anyway, saying *Switch back to
+  yourself to do this.*
+- **The portable archive follows the reader.** An owner who exports a
+  [portable archive](import-and-export.md#portable-archive) while reading as a
+  reader gets the reader's reads and journal entries in it, and none of
+  their own. An import made while reading as a reader gives the archive's
+  reads to that reader, and its preview names them. A preview made for one
+  person cannot be imported as another: Shelf says *This plan was previewed
+  for a different person. Preview it again.*
+
+**How long it lasts.** Reading as lasts until you click **Back to me**, sign
+out, sign in again or switch library, and usually until you close the
+browser. It applies to every tab of that browser. A tab you left open for
+yourself reloads when you come back to it, so it shows the right person. If
+you save from a page drawn for the other person anyway, Shelf writes nothing.
+Most pages, and the Scan page, simply reload to show the right person; a few,
+such as a bulk change on Browse, say *This page was open for someone else.
+Reload it and try again.* Saving the full item edit form, or downloading a
+portable archive from a Settings page drawn for the other person, opens a page
+saying nothing was done, with a link back into Shelf. The same happens to a
+page left open for a reader when you stop being their guardian.
+
+### Promoting a reader
+
+When a reader is ready for an account of their own, a guardian promotes it:
+open **Give *name* their own sign-in** on the reader's row, choose a username
+(2 to 64 characters) and a password (at least 8), and click **Promote**. The reader becomes an ordinary account, with every read,
+journal entry, rating, goal and Up Next list it had. It stays a viewer in its
+library, and an owner can change that role as for anyone. It has no guardians
+any more, and nobody can read as it: the person signs in for themselves.
+Give them the username and password you chose. They can change the password
+on their [Account page](#the-account-page).
+
+### Deleting a reader
+
+A guardian can delete a reader, and so can an owner when the reader has no
+guardian. Deleting a reader deletes its whole reading history: its status
+and dates, ratings, reads, journal entries, reading goals and Up Next list.
+It cannot be undone. A server admin can also delete a reader from Settings →
+**Users**.
+
+A library that holds a reader cannot be deleted, even though its Members
+list names no one: delete the reader first. See
+[Libraries & members → Creating a library](libraries-and-sharing.md#creating-a-library).
+
+### What a reader cannot do
+
+A reader has no credentials, so:
+
+- it cannot sign in, with a password, through your proxy, or with an API
+  token. Shelf answers any attempt as it answers an unknown username;
+- it cannot hold an API token, and has no Hardcover account,
+  Audiobookshelf key or notification URL;
+- a server admin cannot reset its password or make it a server admin;
+  promoting it is the only way to give it a sign-in;
+- it cannot move to another library. Delete it and create it again there,
+  or promote it and invite the new account;
+- it is never listed among a library's members, and an owner cannot change
+  its role or remove it as a member;
+- it does not travel in a portable archive. Only its history does, in an
+  export made while reading as it. See
+  [Upgrading & backups → Portable archive](../upgrading-and-backups.md#3-portable-archive).
+
 ## Server admins
 
 **Server admin** is a flag on an account, not a library role. It covers the
@@ -145,7 +288,10 @@ the first library. There must always be at least one server admin.
 ## Managing users
 
 Settings → **Users** (server admin) lists every account, with the libraries
-each one belongs to and the role in each. From here a server admin can:
+each one belongs to and the role in each. A [reader](#readers) is listed too,
+with **Reader (no sign-in)** in place of a username. Its row has no
+**Server admin** box and no **Reset PW**, only **Delete**, which deletes the
+reader and its reading history. From here a server admin can:
 
 - **Add User** — username, optional display name, initial password, and the
   library and role (Owner, Member or Viewer) the new account starts in. The
@@ -195,12 +341,15 @@ menu's trigger shows your name and the library you are looking at, and the panel
 so it is always clear which account and which library you are in. Its entries
 are **Account** (the Account page), **Libraries**,
 [**Borrowing**](lending.md#the-borrowing-page) (your own borrow requests and
-loans, while Lending is on), **Sharing** (owners only), **Keyboard
+loans, while Lending is on), [**Readers**](#readers) (owners and members),
+**Sharing** (owners only), **Keyboard
 Shortcuts**, a **Library** group (Trash, Labels, Audits and Borrow requests
 for members and owners, Duplicates for owners), **Administration**
 (**Settings** for owners and server admins, **Logs** for server admins) and
 **Sign out**. When you belong to more than one library, the menu also lists
-the others under **Switch library**.
+the others under **Switch library**. When you guard a reader in the library
+you are looking at, it lists them under **Reading as** (see
+[Reading as](#reading-as)).
 
 **Settings** shows each person only the cards they can use. An owner who is
 not a server admin sees the library's own cards; a server admin sees the
@@ -320,6 +469,15 @@ whatever your role. Nobody else in
 the library sees them, and neither does a share link or an API token, your own
 included. A server admin can reach them only in a database backup, as with
 every personal row.
+
+A [reader](#readers) has all of the reading state above as its own: status,
+dates, rating, history, goal, journal and Up Next list. Its guardians see and
+change it by [reading as](#reading-as) the reader, and nobody else sees it,
+an owner who is not a guardian included. Everything outside reading stays the
+guardian's own while they read as a reader: their login and Account page,
+their Hardcover account, Audiobookshelf key and notification URL, their saved
+searches and gift claims, and the loans, invites, share links and Shelf Fill
+sessions they make.
 
 Everything else in a library is shared by its members: the items, their
 copies, tags, the wishlist, locations, loans and series. The one exception is

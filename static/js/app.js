@@ -715,3 +715,50 @@ document.body.addEventListener('htmx:afterRequest', function (evt) {
         window.location = shelfUrl('/browse');
     }
 });
+
+// --- Stale tab while reading as (managed readers, impl plan finding 4) ---
+//
+// One shelf_reading_as cookie serves every tab. A tab drawn for yourself and
+// left open while another tab switched to a reader (or back) would otherwise
+// show, and write for, the wrong person. base.html stamps the person the page
+// was drawn for into <meta name="shelf-reading-as"> (the reader's id, or empty
+// for yourself); when the tab is shown again and the cookie says otherwise,
+// reload it so the server redraws it for whoever the cookie now names.
+//
+// Once per (tag, cookie) pair (triage R5): the pair is kept in this tab's
+// sessionStorage, so a mismatch the reload cannot cure (a cookie the server
+// could not clear, say) never loops; it is forgotten once tag and cookie
+// agree again. The cookie is read as csrf.js reads csrf_token: the first
+// match, which under SHELF_BASE_PATH is the sub-path's own (G163). A page
+// with no tag (signed out) is left alone.
+(function () {
+    var KEY = 'shelf-reading-as-reloaded';
+    function cookieReadingAs() {
+        var match = document.cookie.split('; ').find(function (r) { return r.startsWith('shelf_reading_as='); });
+        return match ? decodeURIComponent(match.split('=')[1]) : '';
+    }
+    function checkReadingAs() {
+        var meta = document.querySelector('meta[name="shelf-reading-as"]');
+        if (!meta) return;
+        var tag = meta.getAttribute('content') || '';
+        var cookie = cookieReadingAs();
+        try {
+            if (tag === cookie) {
+                sessionStorage.removeItem(KEY);
+                return;
+            }
+            var pair = tag + '|' + cookie;
+            if (sessionStorage.getItem(KEY) === pair) return;
+            sessionStorage.setItem(KEY, pair);
+        } catch (e) {
+            // No storage, no once-only guard: leave the tab; the server's
+            // reading-as check still refuses a write drawn for the other person.
+            return;
+        }
+        location.reload();
+    }
+    window.addEventListener('pageshow', checkReadingAs);
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') checkReadingAs();
+    });
+})();

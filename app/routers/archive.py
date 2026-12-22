@@ -8,8 +8,8 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, Request
 
-from app import i18n
-from app.auth import require_role
+from app import household, i18n
+from app.auth import require_reading_as_match, require_role, require_self
 from app.database import get_db
 from app.file_response import SelfRemovingFileResponse
 from app.services import archive_tmp
@@ -36,6 +36,13 @@ router = APIRouter(prefix="/api")
 _TRUTHY_STRINGS = {"true", "on", "1", "yes"}
 
 _PREVIEW_EXPIRED = "Preview expired — upload the archive again."
+
+# The staged plan's record of the person it was drawn for: the plan
+# connection's scope user, the reader while reading as (managed readers, T8).
+# The staging pair names the signed-in user, who is the same person either
+# way, so only this catches a plan previewed for one person and applied as
+# another.
+_DRAWN_FOR = "drawn_for"
 
 
 def _truthy(value, default: bool) -> bool:
@@ -69,8 +76,14 @@ def _refusal(message: str) -> dict:
 
 
 @router.get("/export/archive")
-async def export_archive(_=Depends(require_role("admin"))):
+async def export_archive(_=Depends(require_role("admin")),
+                         _marker=Depends(require_reading_as_match)):
     """Download a portable library archive (zip) of the collection.
+
+    The Settings link carries `reading_as=`, the person its page was drawn
+    for; a word that is no longer this request's person is refused with the
+    notice page and builds no file (diff triage codex-B1). No word, as
+    before: the request's own scope.
 
     The zip is this request's own file, unlinked when the response ends,
     whether it was sent, refused or abandoned. Only process death leaves it,
@@ -88,13 +101,17 @@ async def export_archive(_=Depends(require_role("admin"))):
 
 
 @router.post("/import/archive")
-async def import_archive(request: Request, user=Depends(require_role("admin"))):
+async def import_archive(request: Request, user=Depends(require_role("admin")),
+                         _=Depends(require_self)):
     """Import a portable library archive (zip), merging it into this
     instance in one request (no staging) — plan-everything then
     apply-everything under the hood. Merge logic lives in
     app.services.archive.merge_archive; this stays a thin upload/dispatch
     layer. `replace_covers` is the one behavior-change knob added in 0.7.0:
-    off by default, same as the /plan+/apply flow."""
+    off by default, same as the /plan+/apply flow.
+
+    Refused while reading as (T8): it has no preview, so nothing would name
+    the reader the import lands on. The plan/apply pair does."""
     archive_tmp.sweep_stray()
     form = await request.form()
     mode = form.get("mode", "skip")
@@ -169,6 +186,7 @@ async def plan_archive_import(request: Request, user=Depends(require_role("admin
                     db, reader, mode=mode,
                     may_create_platforms=bool(user.get("is_server_admin")),
                 )
+                drawn_for = household.scope_user(db)
     except ArchiveError as e:
         return _refusal(e.args[0])
     finally:
@@ -176,11 +194,14 @@ async def plan_archive_import(request: Request, user=Depends(require_role("admin
 
     # Only a validated upload reaches here — stage the raw bytes (not the
     # tmp file, which is already gone) and persist the plan alongside them.
-    # Bound to the request's active library and user — the same pair
-    # get_db() scoped the plan to, so /apply resolves rows in this library.
+    # The staging pair is the request's active library and the signed-in
+    # user, so eviction stays per person; the person the plan was drawn for
+    # (the reader, while reading as) is recorded on the plan for /apply.
     upload_id = import_staging.stage(content, user["household_id"], user["id"])
-    import_staging.save_plan(upload_id, plan)
-    return {"upload_id": upload_id, "plan": plan, "source_library": source_library}
+    import_staging.save_plan(upload_id, {**plan, _DRAWN_FOR: drawn_for})
+    reading_as = getattr(request.state, "reading_as", None)
+    return {"upload_id": upload_id, "plan": plan, "source_library": source_library,
+            "reading_as": reading_as["name"] if reading_as else None}
 
 
 @router.post("/import/archive/apply")
@@ -201,9 +222,10 @@ async def apply_archive_import(request: Request, user=Depends(require_role("admi
     import_staging.sweep_expired()
     archive_tmp.sweep_stray()
 
-    # The pair is the request's active library and user, the same values
-    # get_db() scopes the plan and the apply to (G174, G194). Another pair's
-    # upload reads as expired, before the try whose finally consumes it.
+    # The pair is the request's active library and the signed-in user, who
+    # staged it (G174, G194); while reading as, the scope user differs, and
+    # the plan's own record of it is compared below. Another pair's upload
+    # reads as expired, before the try whose finally consumes it.
     zip_path = import_staging.staged_path(upload_id, user["household_id"], user["id"])
     plan = import_staging.load_plan(upload_id, user["household_id"], user["id"])
     if zip_path is None or plan is None:
@@ -214,6 +236,16 @@ async def apply_archive_import(request: Request, user=Depends(require_role("admi
         # not an invalid or expired preview, so the same upload_id can be
         # retried once the form's mode matches what was actually reviewed.
         return _refusal(i18n.gettext("This plan was reviewed under a different mode — preview it again."))
+
+    # Drawn for one person, applied as another (a switch of reader, or back
+    # to yourself, or a promotion, since the preview): refused and left
+    # staged, as the mode check is. A plan with no record is refused too.
+    with get_db() as db:
+        applying_for = household.scope_user(db)
+    drawn_for = plan.pop(_DRAWN_FOR, None)
+    if drawn_for is None or drawn_for != applying_for:
+        return _refusal(i18n.gettext(
+            "This plan was previewed for a different person. Preview it again."))
 
     selection = normalize_selection({
         key: _truthy(form.get(key), default)

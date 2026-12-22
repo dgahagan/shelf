@@ -44,5 +44,5 @@ def test_native_upload_preview_replacement_clear_and_teardown(live_server, authe
     assert revoked == [first, second]
     # None of those client-side resource changes saved a cover or metadata.
     with page.expect_response(lambda response: f"/api/items/{item}" in response.url):
-        page.locator('form[action$="/api/items/%d"] button[type="submit"]' % item).click()
+        page.locator('form[action$="/api/items/%d?reading_as=self"] button[type="submit"]' % item).click()
     page.wait_for_url(f"{live_server['url']}/item/{item}")
