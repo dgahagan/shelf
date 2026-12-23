@@ -167,13 +167,23 @@ the one library it was made in, as a viewer there, and to no other.
   still read as the reader, but cannot manage it until an owner raises the
   role again.
 
+### Recording a finish for a reader
+
+When you read a book to a child, you do not need to switch to them. On the
+book's page, open **Record a finish**, tick yourself and the reader, and press
+**Record**. Each of you gets the read in your own history. See
+[Items → Status](items.md#whats-on-the-page). For anything else, such as a
+rating or a journal entry, read as the reader.
+
 ### Reading as
 
-A guardian records for a reader by **reading as** them. Open the account
+A guardian records everything else for a reader by **reading as** them. Open the account
 menu: under **Reading as** it lists the readers you guard in the library you
 are looking at. Pick one, and Shelf opens Home as that reader. From then on, Shelf shows and records that reader's
 reading in place of yours: mark a book read, rate it, add a read or a journal
 entry, change the Up Next list or the reading goal, and it is the reader's.
+**Record a finish** is the exception: it offers the same people as before, and
+records for whoever is ticked.
 Home, Stats, the wrap-up, the Journal page and Up Next show the reader's.
 
 While you read as someone, a banner at the top of every page in Shelf's
@@ -224,7 +234,8 @@ page left open for a reader when you stop being their guardian.
 When a reader is ready for an account of their own, a guardian promotes it:
 open **Give *name* their own sign-in** on the reader's row, choose a username
 (2 to 64 characters) and a password (at least 8), and click **Promote**. The reader becomes an ordinary account, with every read,
-journal entry, rating, goal and Up Next list it had. It stays a viewer in its
+journal entry, rating, goal and Up Next list it had. Books read together keep
+counting toward its goal and Stats, unless that was turned off. It stays a viewer in its
 library, and an owner can change that role as for anyone. It has no guardians
 any more, and nobody can read as it: the person signs in for themselves.
 Give them the username and password you chose. They can change the password

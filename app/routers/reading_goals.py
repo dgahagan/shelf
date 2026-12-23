@@ -1,6 +1,7 @@
-"""Set, change and clear the yearly reading goal from the Stats card.
+"""Set, change and clear the yearly reading goal from the Stats card, and
+choose whether books read together count.
 
-The one route answers `fragments/reading_goal.html`, rooted at
+Both routes answer `fragments/reading_goal.html`, rooted at
 `#reading-goal`. It is open to a viewer: the goal is the reader's own, as a
 rating is.
 
@@ -15,6 +16,7 @@ under the lock: it must be this library, and the reader still a member of it.
 The card that says the year changed offers a form, and that form must not be
 for a library the reader did not choose here, or was removed from.
 """
+import json
 from datetime import date
 
 from fastapi import APIRouter, Depends, Form, Request
@@ -24,7 +26,7 @@ from app.auth import require_role
 from app.database import get_db
 from app.features import require_feature
 from app.routers import items_common
-from app.services import membership, reading_goals
+from app.services import membership, reading_goals, shared_reads
 
 router = APIRouter()
 
@@ -71,4 +73,34 @@ async def save_reading_goal(request: Request,
     resp = request.app.state.templates.TemplateResponse(request, "fragments/reading_goal.html", ctx)
     if toast:
         resp.headers["HX-Trigger"] = items_common._toast_header(toast)
+    return resp
+
+
+@router.post("/api/stats/count-shared-reads")
+async def save_count_shared_reads(request: Request,
+                                  household_id: str = Form(""), count: str = Form(""),
+                                  _=Depends(require_role("viewer")),
+                                  __=Depends(require_feature("stats"))):
+    """Store whether shared reads count for the reader. An unticked box posts
+    nothing, which means no.
+
+    The choice is one per person, but the card it sits on is per library, so a
+    card drawn for another library writes nothing (G226).
+    """
+    ctx: dict = {"reading_goal": None}
+    saved = False
+    with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        live_user.require_live_user(db, household.scope_user(db))
+        if membership.is_current_member_library(db, household_id):
+            shared_reads.set_counts(db, bool(count))
+            saved = True
+            ctx["reading_goal"] = reading_goals.card(db, _today().year)
+    # Rendered after the block, as above (G3).
+    resp = request.app.state.templates.TemplateResponse(request, "fragments/reading_goal.html", ctx)
+    if saved:
+        # A reload: the year's bar and the "Finished in" tile change with the
+        # goal (G228). On `body`, so the card's swap cannot swallow the event.
+        resp.headers["HX-Trigger"] = json.dumps({"shelfReloadWithToast": {
+            "target": "body", "message": i18n.gettext("Setting saved"), "type": "success"}})
     return resp

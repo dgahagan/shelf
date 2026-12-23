@@ -6,6 +6,40 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.149.0] - 2026-12-23
+
+A bedtime story is one book finished by two people. Until now, recording it for
+a child meant switching to **Reading as**, adding the read, switching back and
+adding it again for yourself, and your own part then filled your yearly goal.
+Now you record it once for everyone who heard it.
+
+### Added
+
+- **Record a finish for several people at once.** If you look after a
+  [reader](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/users-and-roles.md#readers),
+  a book's page has **Record a finish**. Tick yourself and your readers, choose
+  **Read together** or **Each on their own**, check the date and press
+  **Record**. Each person gets the read in their own history, and a read they
+  had open is finished with its start date and journal kept. Record the same
+  book again tomorrow and it is a second read. See
+  [Items](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/items.md#whats-on-the-page).
+- **Books read together are marked Together** in the history, and do not count
+  toward your own goal, Stats or wrap-ups unless you want them to. For a reader
+  they do count. A **Count books read together** box on the reading goal card
+  changes either, and a reader who gets an account of their own keeps their
+  numbers. See
+  [Books read together](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/stats-and-valuation.md#books-read-together).
+- **The archive keeps the Together mark.** An older archive imports as before.
+
+### Changed
+
+- **A book read together sends no finish date to Hardcover.** Its status and
+  rating still go. If Hardcover has another status for the book, the next sync
+  may put that one back; the finished read stays in Shelf.
+
+Upgrading runs three small database migrations (142 to 144). Every read you
+already have is an ordinary one, so no count changes.
+
 ## [0.148.2] - 2026-12-22
 
 If you use Audiobookshelf, a sync could undo your own work. A description,
@@ -9681,6 +9715,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.149.0]: https://github.com/dgahagan/shelf/releases/tag/v0.149.0
 [0.148.2]: https://github.com/dgahagan/shelf/releases/tag/v0.148.2
 [0.148.1]: https://github.com/dgahagan/shelf/releases/tag/v0.148.1
 [0.148.0]: https://github.com/dgahagan/shelf/releases/tag/v0.148.0

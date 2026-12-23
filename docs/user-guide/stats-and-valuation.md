@@ -33,7 +33,8 @@ reader's: Stats and the wrap-up count their reading, not yours. The page shows:
 
 ### What counts as finished
 
-**Every finished read counts, on the day it ended.** The reads are the ones in
+**A finished read counts on the day it ended.** The one exception is
+[a book read together](#books-read-together). The reads are the ones in
 the history on the [item page](items.md#whats-on-the-page). Imports from
 Goodreads / StoryGraph / Hardcover / Audiobookshelf bring their dates with them, so the charts
 fill in retroactively.
@@ -56,6 +57,29 @@ marked a book Read by mistake, changing its status afterwards does not remove
 the finished read. Open the history on the item page and press **Delete** on
 that read.
 
+### Books read together
+
+A read marked **Together** was recorded for several people with
+[**Record a finish**](items.md#whats-on-the-page), such as a bedtime story.
+Whether it counts depends on whose Stats these are:
+
+- **For you, it does not count** at first, so reading to a child does not fill
+  your own goal.
+- **For a [reader](users-and-roles.md#readers), it counts** at first. It still
+  does after the reader gets an account of their own.
+
+To change this, tick or untick **Count books read together** on the **Reading
+goal** card. The box appears once you have a read marked **Together** in the
+library you are looking at. The page reloads with the new numbers, past reads
+included.
+
+The choice applies everywhere finishes are counted: the goal, every number and
+chart of finishes on Stats, Home and the wrap-ups. The read itself stays in the
+item's history either way.
+
+It is one choice per person, for all your libraries. To set it for a reader,
+[read as](users-and-roles.md#reading-as) them first.
+
 ### Reading goal
 
 Set how many books you want to finish this year. Type a whole number from 1 to
@@ -68,7 +92,8 @@ your progress, such as *14 of 30 books in 2026*, with a bar.
   count keeps rising past the goal.
 
 The goal counts the same books as **Books read per year**, so the two always
-show the same number for this year. Re-reads count. Films, games, albums and
+show the same number for this year. Re-reads count. [Books read
+together](#books-read-together) count in both or in neither. Films, games, albums and
 magazines do not.
 
 **The goal is yours alone.** Each member sets their own, viewers included, and

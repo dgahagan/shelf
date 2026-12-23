@@ -844,13 +844,15 @@ msgstr ""
 #: app/routers/items_covers.py:292 app/routers/items_covers.py:340
 #: app/routers/items_covers.py:374 app/routers/items_covers.py:406
 #: app/routers/items_covers.py:455 app/routers/items_rating.py:57
-#: app/routers/items_rating.py:70 app/routers/items_reads.py:125
-#: app/routers/items_reads.py:151 app/routers/items_reads.py:166
-#: app/routers/items_reads.py:171 app/routers/items_reads.py:193
-#: app/routers/items_reads.py:202 app/routers/journal.py:146
-#: app/routers/journal.py:171 app/routers/journal.py:210
-#: app/routers/journal.py:234 app/routers/share.py:50
-#: app/routers/up_next.py:124 app/routers/up_next.py:145
+#: app/routers/items_rating.py:70 app/routers/items_reads.py:93
+#: app/routers/items_reads.py:139 app/routers/items_reads.py:165
+#: app/routers/items_reads.py:180 app/routers/items_reads.py:185
+#: app/routers/items_reads.py:207 app/routers/items_reads.py:216
+#: app/routers/items_reads.py:280 app/routers/items_reads.py:290
+#: app/routers/journal.py:146 app/routers/journal.py:171
+#: app/routers/journal.py:210 app/routers/journal.py:234
+#: app/routers/share.py:50 app/routers/up_next.py:124
+#: app/routers/up_next.py:145
 msgid "Not found"
 msgstr ""
 
@@ -1256,7 +1258,7 @@ msgstr ""
 #: app/routers/borrow_requests.py:83 app/routers/checkouts.py:202
 #: app/routers/copy_departures.py:42 app/routers/cover_review_actions.py:54
 #: app/routers/hardcover.py:276 app/routers/item_copies.py:181
-#: app/routers/item_copies.py:238 app/routers/items.py:1448
+#: app/routers/item_copies.py:238 app/routers/items.py:1449
 #: app/routers/items_catalog.py:634 app/routers/items_scan_modes.py:105
 #: app/routers/related_media.py:43 app/routers/related_media.py:79
 #: app/routers/related_media.py:102 app/routers/related_media.py:119
@@ -1615,15 +1617,15 @@ msgstr ""
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr ""
 
-#: app/routers/items.py:1462
+#: app/routers/items.py:1463
 msgid "No synopsis found"
 msgstr "Geen synopsis gevonden"
 
-#: app/routers/items.py:1518
+#: app/routers/items.py:1519
 msgid "Synopsis backfill failed — check server logs"
 msgstr ""
 
-#: app/routers/items.py:1581
+#: app/routers/items.py:1582
 msgid "Both Client ID and Client Secret are required"
 msgstr ""
 
@@ -1793,33 +1795,76 @@ msgstr ""
 msgid "Rated %(stars)s"
 msgstr ""
 
-#: app/routers/items_reads.py:64 app/services/journal.py:192
+#: app/routers/items_reads.py:66 app/services/journal.py:192
 #: app/services/journal.py:200
 msgid "Enter dates as YYYY-MM-DD"
 msgstr ""
 
-#: app/routers/items_reads.py:68 app/templates/item_edit.html:32
+#: app/routers/items_reads.py:70 app/templates/item_edit.html:32
 msgid "The start date is after the end date"
 msgstr ""
 
-#: app/routers/items_reads.py:130
+#: app/routers/items_reads.py:144
 msgid "A past read needs an end date"
 msgstr ""
 
-#: app/routers/items_reads.py:139
+#: app/routers/items_reads.py:153
 msgid "Read added"
 msgstr ""
 
-#: app/routers/items_reads.py:162
+#: app/routers/items_reads.py:176
 msgid "A read in progress has no end date"
 msgstr ""
 
-#: app/routers/items_reads.py:175
+#: app/routers/items_reads.py:189
 msgid "Read updated"
 msgstr ""
 
-#: app/routers/items_reads.py:204
+#: app/routers/items_reads.py:218
 msgid "Read deleted"
+msgstr ""
+
+#: app/routers/items_reads.py:225
+msgid "Something was missing from the form. Try again."
+msgstr ""
+
+#: app/routers/items_reads.py:227
+msgid "Tick at least one person"
+msgstr ""
+
+#: app/routers/items_reads.py:229
+msgid "Enter the date it was finished"
+msgstr ""
+
+#: app/routers/items_reads.py:234
+msgid "The date cannot be in the future"
+msgstr ""
+
+#: app/routers/items_reads.py:295
+#, python-format
+msgid "Already recorded for %(names)s. The people you can record for have changed. Leave %(names)s ticked and send it again to fill in the rest. Nobody is recorded twice."
+msgstr ""
+
+#: app/routers/items_reads.py:299
+#, python-format
+msgid "Recorded for %(names)s. You can no longer record for anyone else."
+msgstr ""
+
+#: app/routers/items_reads.py:302
+msgid "The people you can record for have changed. Check who is ticked and send it again."
+msgstr ""
+
+#: app/routers/items_reads.py:305
+msgid "Nothing was recorded. You can no longer record for anyone else."
+msgstr ""
+
+#: app/routers/items_reads.py:317
+#, python-format
+msgid "Finish recorded for %(names)s"
+msgstr ""
+
+#: app/routers/items_reads.py:319
+msgid "Already recorded"
 msgstr ""
 
 #: app/routers/items_scan_modes.py:49 app/routers/items_scan_modes.py:203
@@ -2116,67 +2161,67 @@ msgstr ""
 msgid "Author no longer exists"
 msgstr ""
 
-#: app/routers/pages.py:566
+#: app/routers/pages.py:568
 msgctxt "month abbreviation"
 msgid "Jan"
 msgstr ""
 
-#: app/routers/pages.py:567
+#: app/routers/pages.py:569
 msgctxt "month abbreviation"
 msgid "Feb"
 msgstr ""
 
-#: app/routers/pages.py:568
+#: app/routers/pages.py:570
 msgctxt "month abbreviation"
 msgid "Mar"
 msgstr ""
 
-#: app/routers/pages.py:569
+#: app/routers/pages.py:571
 msgctxt "month abbreviation"
 msgid "Apr"
 msgstr ""
 
-#: app/routers/pages.py:570
+#: app/routers/pages.py:572
 msgctxt "month abbreviation"
 msgid "May"
 msgstr ""
 
-#: app/routers/pages.py:571
+#: app/routers/pages.py:573
 msgctxt "month abbreviation"
 msgid "Jun"
 msgstr ""
 
-#: app/routers/pages.py:572
+#: app/routers/pages.py:574
 msgctxt "month abbreviation"
 msgid "Jul"
 msgstr ""
 
-#: app/routers/pages.py:573
+#: app/routers/pages.py:575
 msgctxt "month abbreviation"
 msgid "Aug"
 msgstr ""
 
-#: app/routers/pages.py:574
+#: app/routers/pages.py:576
 msgctxt "month abbreviation"
 msgid "Sep"
 msgstr ""
 
-#: app/routers/pages.py:575
+#: app/routers/pages.py:577
 msgctxt "month abbreviation"
 msgid "Oct"
 msgstr ""
 
-#: app/routers/pages.py:576
+#: app/routers/pages.py:578
 msgctxt "month abbreviation"
 msgid "Nov"
 msgstr ""
 
-#: app/routers/pages.py:577
+#: app/routers/pages.py:579
 msgctxt "month abbreviation"
 msgid "Dec"
 msgstr ""
 
-#: app/routers/pages.py:712
+#: app/routers/pages.py:714
 msgid "No books finished in the last 12 months"
 msgstr ""
 
@@ -2200,21 +2245,25 @@ msgstr ""
 msgid "That person is not a guardian of this reader."
 msgstr ""
 
-#: app/routers/reading_goals.py:55
+#: app/routers/reading_goals.py:57
 #, python-format
 msgid "The year has changed, so nothing was saved. Set your goal for %(year)s."
 msgstr ""
 
-#: app/routers/reading_goals.py:59
+#: app/routers/reading_goals.py:61
 msgid "Goal cleared"
 msgstr ""
 
-#: app/routers/reading_goals.py:61
+#: app/routers/reading_goals.py:63
 msgid "Enter a whole number from 1 to 9999"
 msgstr ""
 
-#: app/routers/reading_goals.py:65
+#: app/routers/reading_goals.py:67
 msgid "Goal saved"
+msgstr ""
+
+#: app/routers/reading_goals.py:105
+msgid "Setting saved"
 msgstr ""
 
 #: app/routers/related_media.py:98
@@ -4533,8 +4582,8 @@ msgstr ""
 #: app/templates/fragments/journal_timeline.html:109
 #: app/templates/fragments/journal_timeline.html:144
 #: app/templates/fragments/music_match.html:38
-#: app/templates/fragments/reading_goal.html:57
-#: app/templates/fragments/reading_status.html:126
+#: app/templates/fragments/reading_goal.html:61
+#: app/templates/fragments/reading_status.html:127
 #: app/templates/fragments/saved_searches.html:94
 #: app/templates/fragments/series_card.html:178
 #: app/templates/fragments/settings/buy_links.html:51
@@ -5139,7 +5188,7 @@ msgid "Type or pick a series..."
 msgstr ""
 
 #: app/templates/browse.html:81 app/templates/browse.html:96
-#: app/templates/browse.html:110 app/templates/fragments/reading_goal.html:65
+#: app/templates/browse.html:110 app/templates/fragments/reading_goal.html:69
 #: app/templates/fragments/trash_list.html:70 app/templates/logs.html:63
 #: app/templates/music.html:36 app/templates/series.html:26
 msgid "Clear"
@@ -5712,7 +5761,7 @@ msgstr ""
 msgid "Open the deeper collection dashboard and charts."
 msgstr ""
 
-#: app/templates/fragments/reading_goal.html:30
+#: app/templates/fragments/reading_goal.html:34
 #: app/templates/fragments/wrapup_closer_look.html:21
 #: app/templates/home.html:133
 #, python-format
@@ -5721,14 +5770,14 @@ msgid_plural "%(count)s of %(num)s books in %(year)s"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/templates/fragments/reading_goal.html:20
-#: app/templates/fragments/reading_goal.html:35
+#: app/templates/fragments/reading_goal.html:24
+#: app/templates/fragments/reading_goal.html:39
 #: app/templates/fragments/wrapup_closer_look.html:20
 #: app/templates/home.html:137
 msgid "Reading goal"
 msgstr ""
 
-#: app/templates/fragments/reading_goal.html:33
+#: app/templates/fragments/reading_goal.html:37
 #: app/templates/fragments/wrapup_closer_look.html:21
 #: app/templates/home.html:139
 msgid "Goal reached"
@@ -8742,6 +8791,40 @@ msgstr ""
 msgid "Go on without a session"
 msgstr ""
 
+#: app/templates/fragments/finish_panel.html:16
+msgid "Record a finish"
+msgstr ""
+
+#: app/templates/fragments/finish_panel.html:21
+msgid "Who finished it?"
+msgstr ""
+
+#: app/templates/fragments/finish_panel.html:26
+#, python-format
+msgid "%(name)s (you)"
+msgstr ""
+
+#: app/templates/fragments/finish_panel.html:33
+msgid "How was it read?"
+msgstr ""
+
+#: app/templates/fragments/finish_panel.html:37
+msgid "Read together"
+msgstr ""
+
+#: app/templates/fragments/finish_panel.html:41
+msgid "Each on their own"
+msgstr ""
+
+#: app/templates/fragments/finish_panel.html:48
+msgid "Finished on"
+msgstr ""
+
+#: app/templates/fragments/finish_panel.html:51
+#: app/templates/fragments/item_copy_departure.html:67
+msgid "Record"
+msgstr ""
+
 #: app/templates/fragments/game_search_results.html:40
 msgid "No games found. Try a different title or remove the platform filter."
 msgstr ""
@@ -8995,10 +9078,6 @@ msgstr ""
 
 #: app/templates/fragments/item_copy_departure.html:62
 msgid "We still have it another way, such as a digital copy"
-msgstr ""
-
-#: app/templates/fragments/item_copy_departure.html:67
-msgid "Record"
 msgstr ""
 
 #: app/templates/fragments/item_copy_edit.html:40
@@ -9443,25 +9522,29 @@ msgstr ""
 msgid "Reading as %(name)s"
 msgstr ""
 
-#: app/templates/fragments/reading_goal.html:22
+#: app/templates/fragments/reading_goal.html:26
 msgid "The active library has changed. Reload Stats to manage its reading goal."
 msgstr ""
 
-#: app/templates/fragments/reading_goal.html:23
+#: app/templates/fragments/reading_goal.html:27
 msgid "Reload Stats"
 msgstr ""
 
-#: app/templates/fragments/reading_goal.html:41
+#: app/templates/fragments/reading_goal.html:45
 #, python-format
 msgid "Set how many books you want to finish in %(year)s."
 msgstr ""
 
-#: app/templates/fragments/reading_goal.html:49
+#: app/templates/fragments/reading_goal.html:53
 msgid "Books to finish"
 msgstr ""
 
-#: app/templates/fragments/reading_goal.html:57
+#: app/templates/fragments/reading_goal.html:61
 msgid "Set goal"
+msgstr ""
+
+#: app/templates/fragments/reading_goal.html:84
+msgid "Count books read together"
 msgstr ""
 
 #: app/templates/fragments/reading_status.html:23
@@ -9469,17 +9552,17 @@ msgid "Clear status"
 msgstr ""
 
 #: app/templates/fragments/reading_status.html:78
-#: app/templates/fragments/reading_status.html:139
+#: app/templates/fragments/reading_status.html:140
 msgid "Add a past read"
 msgstr ""
 
 #: app/templates/fragments/reading_status.html:81
-#: app/templates/fragments/reading_status.html:114
+#: app/templates/fragments/reading_status.html:115
 msgid "Started"
 msgstr ""
 
 #: app/templates/fragments/reading_status.html:85
-#: app/templates/fragments/reading_status.html:121
+#: app/templates/fragments/reading_status.html:122
 msgid "Ended"
 msgstr ""
 
@@ -9494,7 +9577,11 @@ msgstr[1] ""
 msgid "History"
 msgstr ""
 
-#: app/templates/fragments/reading_status.html:130
+#: app/templates/fragments/reading_status.html:108
+msgid "Together"
+msgstr ""
+
+#: app/templates/fragments/reading_status.html:131
 msgid "This read's journal entries changed since you asked, so nothing was deleted. Check the count and delete again."
 msgstr ""
 

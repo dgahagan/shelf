@@ -1013,6 +1013,13 @@ TENANT_READ_ALLOWLIST: dict[str, dict[str, dict[str, int]]] = {
             # belongs to. Answers only "held or not".
             # [class 2: predicts a per-user UNIQUE; names no other household's row]
             "SELECT 1 FROM user_reads WHERE user_id = ? AND abs_finish_id = ?": 1,
+            # session_held — predicts idx_user_reads_session (one read per
+            # submission per user) before record_finish stores a key. Physical
+            # because the index is: a trashed item's read still holds it, and
+            # the index spans every household the reader belongs to. Answers
+            # only "held or not".
+            # [class 2: predicts a per-user UNIQUE; names no other household's row]
+            "SELECT 1 FROM user_reads WHERE user_id = ? AND session_key = ?": 1,
             # _unlinked_reads — the reads of one item a remote read may adopt
             # in merge_remote_reads. Keyed on an explicit user and item, like
             # _latest_read: the pull names the reader, who may not be the
@@ -1023,7 +1030,7 @@ TENANT_READ_ALLOWLIST: dict[str, dict[str, dict[str, int]]] = {
             # summary_read_link — the link id of the read _summary_read has
             # just found on the physical table, for the same explicit user.
             # [class 1: this household's row the view hides]
-            "SELECT hardcover_read_id FROM user_reads WHERE id = ? AND user_id = ?": 1,
+            "SELECT hardcover_read_id, shared FROM user_reads WHERE id = ? AND user_id = ?": 1,
         },
         "app/services/archive_export.py": {
             # _fetch_reads — the portable archive carries Trash, so a trashed

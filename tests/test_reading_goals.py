@@ -18,7 +18,8 @@ from app.features import set_feature_enabled
 from app.routers import pages
 from app.routers import reading_goals as route
 from app.services import reading_goals
-from tests.conftest import _add_member, _insert_item, has_bare_attribute, signed_in
+from tests.conftest import (_add_member, _create_reader, _insert_item, has_bare_attribute,
+                            signed_in)
 
 YEAR = 2026
 BAD_INPUTS = ["", "0", "-5", "2.5", "10000", "abc", "٣", "9" * 5000, '"><script>x</script>']
@@ -326,7 +327,8 @@ def test_the_card_renders_after_the_write_lock_is_released(admin_client, monkeyp
     monkeypatch.setattr(templates, "TemplateResponse", probe)
     _post(admin_client, goal="30")
     _post(admin_client, goal="abc")
-    assert free == [True, True]
+    _post_shared(admin_client, count="1")
+    assert free == [True, True, True]
 
 
 @pytest.mark.parametrize("fields", [{"clear": "1"}, {"goal": "45"}], ids=["clear", "save"])
@@ -391,3 +393,131 @@ def test_the_goals_count_equals_the_years_bar(admin_client, admin_user, db):
     assert f"3 of 30 books in {YEAR}" in _section(html)
     chart = html.split('data-testid="chart-read"', 1)[1].split("</svg>", 1)[0]
     assert f"<title>{YEAR}: 3</title>" in chart
+
+
+# --- Count books read together ------------------------------------------------------------------
+
+def _post_shared(client, **fields):
+    data = {"household_id": "1"}
+    data.update(fields)
+    return client.post("/api/stats/count-shared-reads", data=data)
+
+
+def _choices():
+    """Every stored choice as `{user_id: value}`."""
+    with get_db() as db:
+        return {r[0]: r[1] for r in db.execute(
+            "SELECT user_id, value FROM user_settings WHERE key = 'count_shared_reads'")}
+
+
+def _read(db, user_id, shared):
+    """One book the user finished this year, alone or together."""
+    item = _insert_item(db, title="Goodnight", isbn=None, state_user=user_id)
+    db.execute("INSERT INTO user_reads (user_id, item_id, ended_at, outcome, shared) "
+               "VALUES (?, ?, ?, 'finished', ?)", (user_id, item, f"{YEAR}-02-01", shared))
+    db.commit()
+
+
+def _box(html):
+    return _tag(html, 'data-testid="reading-goal-shared"')
+
+
+def _counts_shown(client):
+    """The goal's card, the year's bar and Home, each as it reads now."""
+    stats = client.get("/stats").text
+    home = client.get("/").text
+    return (
+        re.search(r"(\d+) of 30 books", _section(stats)).group(1),
+        re.search(rf"<title>{YEAR}: (\d+)</title>",
+                  stats.split('data-testid="chart-read"', 1)[1].split("</svg>", 1)[0]).group(1),
+        re.search(r"(\d+) of 30 books",
+                  home.split('data-testid="home-reading-goal-progress">', 1)[1]).group(1),
+    )
+
+
+def test_the_box_is_absent_without_a_shared_read(admin_client, admin_user, db):
+    _read(db, admin_user["id"], shared=0)
+    page = _section(admin_client.get("/stats").text)
+    assert "count-shared-reads" not in page and "Count books read together" not in page
+
+
+def test_the_box_starts_unticked_for_an_adult(admin_client, admin_user, db):
+    _read(db, admin_user["id"], shared=1)
+    page = _section(admin_client.get("/stats").text)
+    assert "Count books read together" in page
+    assert not has_bare_attribute(_box(page), "checked")
+
+
+def test_the_box_starts_ticked_for_a_managed_reader(client, admin_user, db):
+    reader = _create_reader("Mia", guardians=(admin_user["id"],))
+    _read(db, reader, shared=1)
+    signed_in(client, admin_user)
+    client.cookies.set("shelf_reading_as", str(reader))
+    assert has_bare_attribute(_box(_section(client.get("/stats").text)), "checked")
+
+
+def test_the_box_form_replaces_the_card_and_the_newest_choice_wins(admin_client, admin_user, db):
+    """G54 and G261."""
+    _read(db, admin_user["id"], shared=1)
+    for html in (admin_client.get("/stats").text, _post(admin_client, goal="30").text):
+        tag = _tag(html, 'data-testid="reading-goal-shared-form"')
+        assert 'hx-post="/api/stats/count-shared-reads"' in tag
+        assert 'hx-target="#reading-goal"' in tag and 'hx-swap="outerHTML"' in tag
+        assert 'hx-trigger="change"' in tag
+        assert 'hx-sync="#reading-goal:replace"' in tag
+        assert _hidden(html, "reading-goal-shared-form") == {"household_id": "1"}
+
+
+def test_the_switch_moves_the_goal_the_years_bar_and_home_together(viewer_client, viewer_user, db):
+    _read(db, viewer_user["id"], shared=0)
+    _read(db, viewer_user["id"], shared=1)
+    _post(viewer_client, goal="30")
+    assert _counts_shown(viewer_client) == ("1", "1", "1")
+
+    for _ in range(2):  # turning it on twice stores the same value
+        resp = _post_shared(viewer_client, count="1")
+        assert resp.status_code == 200
+        assert _choices() == {viewer_user["id"]: "1"}
+        assert has_bare_attribute(_box(resp.text), "checked")
+        assert f"2 of 30 books in {YEAR}" in _section(resp.text)
+    assert _counts_shown(viewer_client) == ("2", "2", "2")
+
+    resp = _post_shared(viewer_client)  # an unticked box posts nothing
+    assert _choices() == {viewer_user["id"]: "0"}
+    assert not has_bare_attribute(_box(resp.text), "checked")
+    assert _counts_shown(viewer_client) == ("1", "1", "1")
+
+
+def test_saving_the_choice_reloads_the_page(admin_client, admin_user, db):
+    """The toast travels with the reload: a `showToast` would die with it (G267)."""
+    _read(db, admin_user["id"], shared=1)
+    resp = _post_shared(admin_client, count="1")
+    assert json.loads(resp.headers["HX-Trigger"]) == {"shelfReloadWithToast": {
+        "target": "body", "message": "Setting saved", "type": "success"}}
+
+
+@pytest.mark.parametrize("fields", [{"household_id": "2"}, {"household_id": ""}],
+                         ids=["another library", "no library"])
+def test_a_choice_from_another_library_writes_nothing(admin_client, admin_user, db, fields):
+    """G226: the card was drawn for a library that is not the active one."""
+    _second_library(admin_user)
+    _read(db, admin_user["id"], shared=1)
+    resp = _post_shared(admin_client, count="1", **fields)
+    assert resp.status_code == 200
+    assert _choices() == {}
+    assert "HX-Trigger" not in resp.headers
+    assert LIBRARY_CHANGED in resp.text and "<form" not in resp.text
+
+
+def test_a_deleted_reader_stores_no_choice(client, admin_user, viewer_user, ghost_user):
+    signed_in(client, viewer_user)
+    ghost_user(viewer_user)
+    assert _post_shared(client, count="1").status_code == 401
+    assert _choices() == {}
+
+
+def test_statistics_off_refuses_the_choice(admin_client):
+    with get_db() as db:
+        set_feature_enabled(db, "stats", False)
+    assert _post_shared(admin_client, count="1").status_code == 403
+    assert _choices() == {}

@@ -175,8 +175,9 @@ def user_scope(user_id: int | None) -> Iterator[int | None]:
 @contextmanager
 def acting_scope(reader_id: int, actor_id: int) -> Iterator[int]:
     """Read as `reader_id` while `actor_id` acts, for every connection opened
-    inside the block. The tests' entry; AuthMiddleware sets the two
-    contextvars itself, as it does the others."""
+    inside the block. For `finish_together`, which writes for a reader nobody
+    is reading as, and for the tests; AuthMiddleware sets the two contextvars
+    itself, as it does the others."""
     token = current_user.set(reader_id)
     actor_token = current_actor.set(actor_id)
     try:

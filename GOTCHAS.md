@@ -8585,6 +8585,20 @@ python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_
   `tests/test_abs_sync_keeps_values.py` fails when the query uses `isbn` again.
 - **Status:** documented and pinned by that test.
 
+## G280 — When SQL falls back from a `user_settings` value to an integer column
+
+- **Rule:** wrap the whole `COALESCE` in `CAST(… AS INTEGER)` before you
+  compare it with a number.
+- **Why:** `user_settings.value` is text, and a column such as `users.managed`
+  is an integer. A bare column gives the comparison its affinity, but an
+  expression has none, so a stored `'1'` is never equal to `1`. Nothing errors:
+  the default works, and a choice the person made is ignored.
+- **Evidence:** `21f25e26` (2026-12-22, plan `shared-reading-sessions` T4).
+  `_counts_for` in `app/services/shared_reads.py` is the shape to copy.
+  Without the cast, 7 tests in four files fail.
+- **Verify:** `python -m pytest tests/test_shared_reads.py -q`
+- **Status:** pinned for `count_shared_reads`; documented for the next setting.
+
 ## Graveyard
 
 Retired entries land here with a one-line reason (refactored away, lint
@@ -9354,6 +9368,9 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   its own row in `tests/test_reading_as_follows.py`. To tell the actor from
   the scope user in a test, delete the reader mid-session: a route that
   re-checks the wrong id then answers `UserGone`.
+- **The one writer that names its reader:** `finish_together` opens
+  `acting_scope(reader, actor)` for each person ticked, so who it offers follows
+  the actor even while reading as somebody.
 
 ## G275 — When you change the SQL text of a read `check_items_live.py` allowlists
 

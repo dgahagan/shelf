@@ -175,7 +175,7 @@ key material.
 ### Multi-User
 - **Translated interface** — English, French, German, Italian and Simplified Chinese, following the browser or each user's choice. [Help translate on Weblate](https://hosted.weblate.org/engage/shelf-library/)
 - **Several libraries** — one server can hold several separate libraries, each private to its members; switch between yours from the account menu
-- **Readers** — a child can have a reading history with no login: an owner or member adds them as a reader, and the reader's guardians record their reading by *reading as* them from the account menu, with a banner naming the reader and one click back
+- **Readers** — a child can have a reading history with no login: an owner or member adds them as a reader, and the reader's guardians record their reading by *reading as* them from the account menu, with a banner naming the reader and one click back. A story read together is recorded once for everyone who heard it
 - **Search across your libraries** — in more than one library? Browse can search them all at once, and a scan says when another of your libraries already owns that barcode. Only the title, author and type cross over, and an item marked private never does
 - **Invite links** — single-use, expiring links let someone create an account or join a library with the role you chose; no email server needed
 - **Private items** — owners and members can mark an item *Owners and members only*, one at a time or in bulk from Browse; the library's viewers, share links and API tokens then never see it

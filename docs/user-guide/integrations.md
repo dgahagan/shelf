@@ -66,7 +66,9 @@ finish date, the push also puts that date, and your start date, onto the
 matching read on Hardcover: the read Shelf already linked, or else
 Hardcover's latest read for the book, or else a new one. Only a full-day
 date is sent; a month- or year-precise date that came from Hardcover is not
-sent back. **Export to Hardcover** sends status and rating for every book,
+sent back. No finish date is sent for a
+[book read together](items.md#reading-status-vs-hardcover) either, only its
+status and rating. **Export to Hardcover** sends status and rating for every book,
 but no finish dates: up to two more requests per finished book would run a
 large library past Hardcover's daily limit.
 
@@ -85,7 +87,8 @@ that, and it counts in that month or year in Stats. See
 
 **Not synced:** a deleted book or read, on either side; your
 [journal](journal.md); a read you add, edit or delete in a book's history
-(the next push sends only the book's current finish date); changes made with
+(the next push sends only the book's current finish date); a finish recorded
+with **Record a finish**, at the time you record it; changes made with
 Browse's bulk edit; and finish dates on **Export to Hardcover**.
 
 The metadata token also acts as **one** person's own account: the lowest-id

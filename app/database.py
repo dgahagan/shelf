@@ -1162,6 +1162,19 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
     (141, "Index reader guardians by guardian",
      "CREATE INDEX IF NOT EXISTS idx_reader_guardians_guardian "
      "ON reader_guardians(guardian_id)"),
+    # A finish recorded for several people at once. session_key names the
+    # submission that made the read; NULL means it was not made by that form.
+    # shared is 1 when the book was read together, and 0, an ordinary read, on
+    # every existing row. The MIGRATION_TABLES copy of user_reads carries both
+    # columns too (G1, G109).
+    (142, "Add session key to reads",
+     "ALTER TABLE user_reads ADD COLUMN session_key TEXT"),
+    (143, "Add shared mark to reads",
+     "ALTER TABLE user_reads ADD COLUMN shared INTEGER NOT NULL DEFAULT 0"),
+    # One submission makes at most one read per person.
+    (144, "Allow one read per user and session key",
+     "CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_session "
+     "ON user_reads(user_id, session_key) WHERE session_key IS NOT NULL"),
 )
 
 MIGRATION_TABLES = """
@@ -1218,6 +1231,8 @@ CREATE INDEX IF NOT EXISTS idx_user_item_state_item ON user_item_state(item_id);
 -- Reading life. Also created by migrations 115-118 for upgrades. One row
 -- per read; a NULL outcome is an open read, and idx_user_reads_open allows
 -- one per user and item. Read through user_reads_live (get_db()).
+-- A NULL session_key means the read was not made by the "record a finish"
+-- form; shared is 1 when the book was read together, else 0.
 CREATE TABLE IF NOT EXISTS user_reads (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -1227,13 +1242,16 @@ CREATE TABLE IF NOT EXISTS user_reads (
     outcome     TEXT CHECK (outcome IN ('finished','dnf')),
     created_at  TEXT NOT NULL DEFAULT (datetime('now')),
     hardcover_read_id INTEGER,
-    abs_finish_id TEXT
+    abs_finish_id TEXT,
+    session_key TEXT,
+    shared INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_user_reads_user_item ON user_reads(user_id, item_id);
 CREATE INDEX IF NOT EXISTS idx_user_reads_item ON user_reads(item_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_open ON user_reads(user_id, item_id) WHERE outcome IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_hardcover ON user_reads(user_id, hardcover_read_id) WHERE hardcover_read_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_abs_finish ON user_reads(user_id, abs_finish_id) WHERE abs_finish_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_session ON user_reads(user_id, session_key) WHERE session_key IS NOT NULL;
 
 -- Reading journal. Also created by migrations 120-121 for upgrades. One row
 -- per dated update on a read; read through reading_entries_live (get_db()).

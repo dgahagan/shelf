@@ -244,7 +244,7 @@ def _fetch_series(db) -> list[dict]:
 def _fetch_reads(db, id_map: dict[int, int]) -> list[dict]:
     rows = db.execute(
         "SELECT r.id AS id, r.item_id AS item_id, r.started_at AS started_at, r.ended_at AS ended_at, "
-        "r.outcome AS outcome, r.created_at AS created_at "
+        "r.outcome AS outcome, r.created_at AS created_at, r.shared AS shared "
         # The physical tables, scoped: a trashed item's reads ride with it,
         # as the archive carries Trash. Only the exporting user's reads: the
         # archive carries one person's history (Households 2b, D10).
@@ -266,6 +266,8 @@ def _fetch_reads(db, id_map: dict[int, int]) -> list[dict]:
             "ended_at": r["ended_at"],
             "outcome": r["outcome"],
             "created_at": r["created_at"],
+            # Present only on a shared read. `session_key` is not exported.
+            **({"shared": 1} if r["shared"] == 1 else {}),
             "entries": entries.get(r["id"], []),
         })
     return out

@@ -24,7 +24,7 @@ from app.services import cross_library
 from app.services import editions
 from app.services import finishes
 from app.services import lists
-from app.services import reading
+from app.services import finish_together, reading
 from app.services import reading_goals
 from app.services import saved_searches
 from app.services import isbn as isbn_svc
@@ -425,6 +425,7 @@ async def item_detail(
         all_tags = get_all_tags(db, media_type=item["media_type"])
 
         reading_history = reading.history(db, item_id)
+        finish_panel = finish_together.panel(db, item)
         # The journal timeline, only while its feature is on (part 3b).
         journal_ctx = (journal_routes.context(db, item)
                        if features.feature_enabled("journal") else {"journal": None})
@@ -499,6 +500,7 @@ async def item_detail(
             **edition_block,
             "abs_url": abs_url,
             "reading_history": reading_history,
+            "finish_panel": finish_panel,
             **journal_ctx,
             "up_next": up_next_control,
             "series_progress": series_progress,

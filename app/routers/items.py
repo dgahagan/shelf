@@ -18,7 +18,7 @@ from app.auth import require_role, require_server_admin
 logger = logging.getLogger(__name__)
 from app.config import MEDIA_TYPES, BOOK_MEDIA_TYPES, HTTP_TIMEOUT, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, MAX_PAGE, BULK_VISIBILITY_MAX, canonical_media_type, status_labels
 from app.database import get_db, get_setting, gc_orphaned_series_meta
-from app.services import reading
+from app.services import finish_together, reading
 from app.routers.series import MAX_SERIES_NAME
 from app.routers import items_browse, items_common
 from app.routers import items_scan_modes, scan_copy_left, scan_inventory
@@ -1413,6 +1413,7 @@ async def set_reading_status(request: Request, item_id: row_ids.RowId, status: s
         # The fragment is rendered from here as well as from
         # pages.item_detail; both must pass the history (reading.history).
         reading_history = reading.history(db, item_id)
+        finish_panel = finish_together.panel(db, item)
 
     # Fire-and-forget: push to Hardcover if linked; a retyped disc or game keeps its IDs
     if item["hardcover_user_book_id"] and item["media_type"] in BOOK_MEDIA_TYPES:
@@ -1421,7 +1422,7 @@ async def set_reading_status(request: Request, item_id: row_ids.RowId, status: s
     label = status_labels(item["media_type"]).label(status) or "Cleared"
     resp = templates.TemplateResponse(
         request, "fragments/reading_status.html",
-        {"item": item, "reading_history": reading_history},
+        {"item": item, "reading_history": reading_history, "finish_panel": finish_panel},
     )
     resp.headers["HX-Trigger"] = items_common._toast_header(f"Status: {label}", events=("reads-changed",))
     return resp

@@ -1402,8 +1402,9 @@ class FinishOutcome(NamedTuple):
 
     `state` is one of `FINISH_OK` (Hardcover holds the date, or already
     did), `FINISH_NOTHING` (no full-day finish to send: not `read`, a month-
-    or year-precise date, the item gone) or `FINISH_REFUSED` (the read-back
-    or the read write failed; `reason` says which, for logs, not for users).
+    or year-precise date, the item gone, a shared read) or `FINISH_REFUSED`
+    (the read-back or the read write failed; `reason` says which, for logs,
+    not for users).
     """
 
     state: str
@@ -1423,7 +1424,9 @@ async def _push_finish(token: str, uid: int, hc_id: int, item_id: int,
     update succeed; this function never takes that lock itself (an
     `asyncio.Lock` is not re-entrant, so it would deadlock the caller).
     Reads the item's current summary on a short connection and does nothing
-    unless it is `read` with a full-day finish (R8). Then:
+    unless it is `read` with a full-day finish (R8). It also does nothing,
+    with no request, when the summary's read is shared: a finish recorded for
+    several people is not sent to Hardcover. Then:
 
     1. the summary's read already linked to a Hardcover read → update that
        read's dates; nothing else;
@@ -1454,6 +1457,8 @@ async def _push_finish(token: str, uid: int, hc_id: int, item_id: int,
             ).fetchone()
             link = reading.summary_read_link(db, uid, item_id) if item else None
         if not item or item["reading_status"] != "read" or not is_full_day(item["date_finished"]):
+            return FinishOutcome(FINISH_NOTHING)
+        if link and link["shared"]:
             return FinishOutcome(FINISH_NOTHING)
         finished = item["date_finished"]
         started = item["date_started"] if is_full_day(item["date_started"]) else None

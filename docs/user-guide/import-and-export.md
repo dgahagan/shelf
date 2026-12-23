@@ -503,7 +503,10 @@ the archive changes on it is recorded like any other status change. An
 archive from a Shelf without re-reads carries a reading log instead, and
 each entry in it imports as a finished read. A Shelf from before re-reads
 ignores the reads in a newer archive: its items and statuses import, with
-no read history. In the preview, **reads** is a part you can uncheck, and
+no read history. A read marked **Together** keeps its mark. An archive from an
+older Shelf has no such marks, and an older Shelf ignores them. Your choice to
+[count books read together](stats-and-valuation.md#books-read-together) is not
+in the archive. In the preview, **reads** is a part you can uncheck, and
 the import's report counts the reads it left out.
 
 **Your journal entries travel inside your reads.** Each read in the archive

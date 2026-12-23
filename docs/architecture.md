@@ -414,10 +414,16 @@ library holding a reader refuses deletion though its Members list is empty.
 **Promotion** (`guardians.promote`) is the one way out: in one transaction it
 sets a username and password, clears `managed`, bumps `token_version` and
 deletes the reader's guardian rows. The id is unchanged, so every read, goal
-and journal entry stays.
+and journal entry stays. It also stores `count_shared_reads = 1` when the
+reader has no choice stored, because the default depends on `managed` and the
+reader's counts must not change (see *Personal state*).
 
 **The invariant: the scope user is the signed-in user, or a reader they
-guard, and only `AuthMiddleware` sets it.** A guardian picks a reader from
+guard, and only `AuthMiddleware` sets it for a request.** One service opens
+connections in a reader's scope itself: `finish_together`, through
+`household.acting_scope`, after `guardians.guarded_by` has named the reader,
+and it checks the guardian row again under the lock (see *Personal state*). A
+guardian picks a reader from
 the account menu, which posts to `POST /reading-as` (`app/routers/readers.py`,
 `require_role("viewer")` plus `guardians.is_guardian`; anything else, an
 unknown id and another library's reader alike, is `404`). That sets the
@@ -517,9 +523,11 @@ with the cookie set.
 | class | what | how |
 |---|---|---|
 | follows the reader | reading status, dates and rating (item page, Browse, the quick-rate scan mode), reads (add, edit, delete), journal entries (including Home's **Update**), Up Next, the reading goal (`reading_goal.<library>.<year>` is the reader's row) | the personal columns of `items_live`, `user_reads_live`, `reading_entries_live` and `user_up_next_live`, keyed on `SCOPE_USER_SQL`; the goal through `reading_goals`, which reads and writes `household.scope_user()`'s setting |
+| follows the reader | whether shared reads count (`count_shared_reads`) | `shared_reads`, which reads the read's own user and writes `household.scope_user()`'s setting |
 | follows the reader | Home, Stats, the wrap-up, the Journal page and the Up Next page show the reader's reading and none of the guardian's | the same views |
 | follows the reader | a CSV import's reading fields; a portable-archive export (the reader's reads and journal, none of the guardian's) and a plan/apply import (onto the reader, refused for a different person) | `items_csv`, `archive_export` and `archive_apply` read the scope user (`SCOPE_USER_SQL`, `household.scope_user()`) |
 | stays the guardian's | loans (`checkouts.lent_by`), share links and invites (`created_by`), borrow requests (`requester_id`, `decided_by`), Shelf Fill (`started_by`, `scanned_by`), gift claims, saved searches | `user["id"]` from `request.state.user`, or `ACTOR_SQL` / `household.actor()` |
+| stays the guardian's | who **Record a finish** offers and may record for; the reads go to the people ticked, and the history drawn afterwards is the reader's | `household.actor()` in `finish_together` |
 | stays the guardian's | the Account page and every `/api/account/*` write (profile, password, language, tokens, Hardcover token, Audiobookshelf key, notification URL), the app start page | `user["id"]`, never the scope |
 | stays the guardian's | the Audiobookshelf finished-listens import on the Account page, and the cross-library reads (search elsewhere, Store Mode's other-library codes) | they open their own connections under `user_scope(user["id"])`, which clears the actor |
 | stays the guardian's | the role every gate checks, and the role that decides `sees_private` | `request.state.user`; the actor's membership |
@@ -1298,7 +1306,10 @@ any of them. The archive has one exception: it never carries
   when there is none or another read of the reader holds it; the id is then
   linked to the summary's read (`reading.link_hardcover_read`) under
   `BEGIN IMMEDIATE` while `ids_still_bound` holds. At most four requests.
-  A month- or year-precise date is never sent (`hardcover.is_full_day`).
+  A month- or year-precise date is never sent (`hardcover.is_full_day`), and
+  neither is a shared finish: when the summary's read has `shared = 1`,
+  `_push_finish` answers `FINISH_NOTHING` with no request, so status and rating
+  go out and the date does not.
   The single **Push to Hardcover** holds the entry's lock from its item
   read through the create or update and `_push_finish` (which takes no lock
   of its own: an `asyncio.Lock` is not re-entrant), so a star change made
@@ -1359,8 +1370,8 @@ any of them. The archive has one exception: it never carries
   reads by prefix (`names_month`, `names_year`), so it counts in its month
   or year and asserts no day; the read editor keeps such a stored value
   unchanged on save and otherwise demands a full day. The second writer path
-  beside the hook is `reading.record_finish`, for an Audiobookshelf finish (next
-  bullet). When a `reading` / `paused` summary is left
+  beside the hook is `reading.record_finish`, for an Audiobookshelf finish and
+  for one recorded for several people (the next two bullets). When a `reading` / `paused` summary is left
   carrying a `date_finished`, `reconcile` returns a correction and the
   funnel clears that date with one `UPDATE`. A rating-only write takes no snapshot.
   `fill_personal_if_unset` refuses a `READ_COLUMNS` name, so it cannot
@@ -1371,7 +1382,8 @@ any of them. The archive has one exception: it never carries
   `reading.stamp_end` in the same transaction. The item page's history
   (`reading.history`, through `user_reads_live`, the scope user's reads of
   an untrashed item) is rendered by `pages.item_detail`, the toggle and the
-  read routes; a renderer that does not pass it shows no history.
+  read routes, with `finish_together.panel`; a renderer that does not pass both
+  shows no history or no panel.
   Its add, edit and delete controls are `routers/items_reads.py`
   (`POST /api/items/{id}/reads`, `…/reads/{read_id}`,
   `…/reads/{read_id}/delete`, viewer and up): each writes the read through
@@ -1427,9 +1439,34 @@ any of them. The archive has one exception: it never carries
   unlike `hardcover_read_id`. It holds Audiobookshelf's own progress id and is
   only compared with the finishes a reply names, never sent anywhere, so one
   from another account matches nothing.
+- **One finish can be recorded for several people.**
+  `POST /api/items/{id}/finish` (`routers/items_reads.py`, viewer and up) takes
+  the ticked user ids, one date, together or on their own, and a key.
+  `app/services/finish_together.py` decides who may be named: the actor and the
+  readers they guard, for a book-family item. It checks everyone before the
+  first write, and one id that is not theirs refuses the whole submission.
+  **Each person is one transaction on their own connection**, readers first and
+  the actor last. The funnel and every `*_live` view work for the connection's
+  scope user, and a scope is fixed when the connection opens, so one
+  transaction cannot write for two people. A reader's connection opens under
+  `acting_scope(reader, actor)`, so a private item the actor may see is recorded
+  for the reader too. Under each `BEGIN IMMEDIATE` it checks again that the actor
+  exists, still guards the reader and can see the item, and that the key is not
+  held.
+  **The key repairs a run that stopped halfway.** The server mints one each time
+  it draws the form and stores it in `user_reads.session_key`, unique per user.
+  A refusal the person can correct keeps the key, so sending the form again
+  skips whoever has it and fills in the rest. A success draws a new key, so
+  recording the book again is a second read.
+  The finish closes the person's open read if that had started by the day given
+  (`reading.open_read_by`), else it adds a closed read. The summary follows by
+  `reading.summary_after_finish`, as for an Audiobookshelf finish. `shared` is 1
+  when together was chosen and at least two people were named. The route pushes
+  nothing to Hardcover.
 - **Finished means a finished read, spelled once.** `app/services/finishes.py`
   holds the one predicate, over `user_reads_live` joined to `items_live`:
-  `outcome = 'finished'` with an `ended_at`. Stats, the wrap-up
+  `outcome = 'finished'` with an `ended_at`, and, for a shared read, a reader
+  who counts shared reads. Stats, the wrap-up
   (`app/services/wrapups.py`) and the reading goal all count through it, so
   they cannot disagree. `tests/test_finishes.py` fails when another file in
   `app/` spells `outcome = 'finished'` or `reading_status = 'read'`; only
@@ -1447,6 +1484,20 @@ any of them. The archive has one exception: it never carries
   period, and its top author needs two different items. A finished read stays
   counted when the status later moves to `want_to_read`, `dnf` or none; only
   deleting the read removes it.
+- **A shared read counts only for a reader who counts shared reads.** The choice
+  is the `user_settings` row `count_shared_reads`, `1` or `0`, one per person and
+  not per library. With no row, a managed reader counts them and anyone else does
+  not. `app/services/shared_reads.py` spells the rule once, and
+  `finishes._FINISHED` holds it, so every count changes together;
+  `finishes.again` applies it to the earlier read as well. The rule casts the
+  value to an integer, because the setting is text and `users.managed` is not,
+  and without the cast a stored `'1'` never equals 1. The item page's history
+  ignores the rule and lists every read.
+  `POST /api/stats/count-shared-reads` (viewer, then the `stats` feature) writes
+  the choice for the scope user, and refuses a card drawn for another library.
+  It answers with a page reload, because the goal, the year's bar and the
+  **Finished in** tile all change. The box shows only when the reader has a shared
+  read in the active library.
 - **The yearly reading goal is a `user_settings` row**, key
   `reading_goal.<household id>.<year>`, value the number.
   `app/services/reading_goals.py` is the only code that builds the key or
@@ -1688,8 +1739,10 @@ deliberately not archived; a failed lookup never overwrites it, and a check
 whose series was removed during the Hardcover call stores nothing), `user_reads` (one row per
 read: `user_id`, `item_id`, `started_at`, `ended_at`, `outcome` NULL while open
 or `finished`/`dnf`, `created_at`, and `hardcover_read_id`, the Hardcover read
-it is linked to, and `abs_finish_id`, the Audiobookshelf finish it was imported
-from, each unique per user where set; both keys `ON DELETE CASCADE`, at
+it is linked to, `abs_finish_id`, the Audiobookshelf finish it was imported
+from, and `session_key`, the **Record a finish** submission that made or closed
+it, each unique per user where set (`idx_user_reads_session` for the last); and
+`shared`, 1 when the book was read together, else 0; both foreign keys `ON DELETE CASCADE`, at
 most one open read per user and item; it replaced `reading_log` in migration 119 — see
 *Households → Personal state*), `reading_entries` (the reading journal: one
 row per dated update on a read, `read_id` `ON DELETE CASCADE`, no user or
@@ -1711,7 +1764,8 @@ sensitive `settings` rows, plus `abs_token_url`, the server address `abs_token`
 was saved for, stored plain, `notify_format`, `hc_last_sync`,
 `loan_reminder_last_sent`, `start_page` (the name of the page the installed app
 opens on), `hardcover_account_id`, the Hardcover account
-the reader's stored user-book ids belong to, and
+the reader's stored user-book ids belong to, `count_shared_reads` (whether
+shared reads count, written only through `app/services/shared_reads.py`), and
 `reading_goal.<household id>.<year>`, the yearly reading goal, written only
 through `app/services/reading_goals.py` and keyed by library because its count
 is — see *Households → Personal state*; `app/services/user_settings.py`), `users` (with
@@ -2164,7 +2218,9 @@ that were there before the import.
 **The archive carries `reads`**, the exporting user's reads of every exported
 item, Trash included, as `{item_id, started_at, ended_at, outcome,
 created_at}`, with no format-version bump: an older reader ignores the key and
-imports no history. The two provider links, `hardcover_read_id` and
+imports no history. A shared read also carries `shared: 1`; without the key a
+read is not shared, and the import honours it only on a `finished` read.
+`session_key` does not travel: it guards one submission on one server. The two provider links, `hardcover_read_id` and
 `abs_finish_id`, do not travel: each names a row in one person's account. After
 a restore, the one-day rule recognises an imported Audiobookshelf finish. On import a non-empty `reads` wins; otherwise a non-empty
 legacy `reading_log` is read as `finished` reads

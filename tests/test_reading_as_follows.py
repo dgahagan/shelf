@@ -128,6 +128,20 @@ def test_reads_are_added_edited_and_deleted_on_the_reader(client, world):
     assert _reads(reader, item) == []
 
 
+def test_a_finish_for_several_people_follows_the_guardian_and_shows_the_readers_history(
+        client, world):
+    reader, owner, item = world["reader"], world["owner"]["id"], world["blank"]
+    _reading_as(client, reader)
+    resp = client.post(f"/api/items/{item}/finish", data={
+        "who": [str(owner), str(reader)], "ended": "2026-03-10", "how": "own", "key": "k" * 22})
+    assert resp.status_code == 200, resp.text
+    [(read_id, *read)], [(_, *mine)] = _reads(reader, item), _reads(owner, item)
+    assert read == mine == [None, "2026-03-10", "finished"]
+    # The people offered are the guardian's own; the reads listed are Mia's.
+    assert "Olive (you)" in resp.text
+    assert re.findall(r'data-read-id="(\d+)"', resp.text) == [str(read_id)]
+
+
 def test_a_journal_entry_lands_on_the_readers_read(client, world):
     _reading_as(client, world["reader"])
     resp = client.post("/api/journal/entries", data={
@@ -154,6 +168,14 @@ def test_the_reading_goal_is_the_readers(client, world):
     key = f"reading_goal.1.{THIS_YEAR}"
     assert _physical("SELECT user_id, value FROM user_settings WHERE key = ?", (key,)) == [
         (world["reader"], "12")]
+
+
+def test_the_shared_reads_choice_is_the_readers(client, world):
+    _reading_as(client, world["reader"])
+    resp = client.post("/api/stats/count-shared-reads", data={"household_id": "1"})
+    assert resp.status_code == 200, resp.text
+    assert _physical("SELECT user_id, value FROM user_settings WHERE key = 'count_shared_reads'") == [
+        (world["reader"], "0")]
 
 
 def test_the_quick_rate_scan_mode_lands_on_the_reader(client, world):

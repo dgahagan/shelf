@@ -4455,6 +4455,57 @@ class TestArchiveCarriesReads:
             ("2022-01-01", "2022-02-02", "finished", "2022-02-02 12:00:00")]
 
 
+class TestArchiveCarriesTheSharedMark:
+    def test_a_shared_read_round_trips_and_only_it_carries_the_key(self, reader, db):
+        item = _insert_item(db, title="Together", isbn="9780000000125")
+        for ended, shared, key in (("2024-01-01", 1, "k" * 22), ("2024-02-02", 0, "m" * 22)):
+            db.execute(
+                "INSERT INTO user_reads (user_id, item_id, ended_at, outcome, shared, session_key) "
+                "VALUES (?, ?, ?, 'finished', ?, ?)", (reader["id"], item, ended, shared, key))
+        db.execute("COMMIT")
+
+        path = build_archive(db)
+        with zipfile.ZipFile(path) as zf:
+            reads = json.loads(zf.read("library.json"))["reads"]
+        assert [r.get("shared", "absent") for r in reads] == [1, "absent"]
+        assert not any("session_key" in r for r in reads)
+
+        _wipe_library(db)
+        with read_archive(path) as ar:
+            report = merge_archive(db, ar, mode="skip")
+        db.execute("COMMIT")
+        path.unlink()
+
+        assert report["errors"] == []
+        assert [tuple(r) for r in db.execute(
+            "SELECT ended_at, shared, session_key FROM user_reads WHERE item_id = ? ORDER BY id",
+            (_only_item(db, "Together"),))] == [("2024-01-01", 1, None), ("2024-02-02", 0, None)]
+
+    @pytest.mark.parametrize("outcome, mark, expected", [
+        ("finished", {"shared": 1}, 1),
+        ("finished", {"shared": True}, 1),
+        ("finished", {}, 0),
+        ("finished", {"shared": "1"}, 0),
+        ("finished", {"shared": 2}, 0),
+        ("finished", {"shared": [1]}, 0),
+        ("dnf", {"shared": 1}, 0),
+        (None, {"shared": 1}, 0),
+    ])
+    def test_only_a_finished_read_marked_1_or_true_imports_as_shared(
+            self, reader, db, tmp_path, outcome, mark, expected):
+        # An open read is kept only under a `reading` summary.
+        summary = {"reading_status": "reading"} if outcome is None else {}
+        report = _apply(db, tmp_path, {
+            "items": [{"id": 1, "title": "Marked", "isbn": "9780000000125", "media_type": "book",
+                       **summary}],
+            "reads": [{"item_id": 1, "outcome": outcome, **mark}],
+        })
+        assert report["errors"] == []
+        assert [tuple(r) for r in db.execute(
+            "SELECT outcome, shared FROM user_reads WHERE item_id = ?",
+            (_only_item(db, "Marked"),))] == [(outcome, expected)]
+
+
 _COPY_ROWS = (
     "SELECT c.copy_number, c.is_primary, c.position_order, c.condition, c.copy_barcode, "
     "c.left_on, c.left_reason, c.left_note, c.deleted_at, c.missing_since, "

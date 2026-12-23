@@ -161,10 +161,51 @@ its home.
   An item set to Want to read, or with no status, keeps its status: its
   reads stay as history and are not turned back into a status.
 
+  **Record a finish**, below the history, records one finish for several
+  people at once, such as a bedtime story you read to a child. It is on books,
+  audiobooks, ebooks, comics and manga, and only for someone who looks after a
+  [reader](users-and-roles.md#readers) in this library.
+
+  1. Open **Record a finish** and tick who finished it: you, and any reader you
+     look after. You start ticked, and so does the reader if there is only one
+     or you are reading as them.
+  2. Choose **Read together** or **Each on their own**. Books read together do
+     not count toward your own reading goal unless you want them to, but they
+     do count for a reader. See
+     [Books read together](stats-and-valuation.md#books-read-together).
+  3. Check **Finished on**. It starts as today and cannot be in the future.
+  4. Press **Record**.
+
+  A message names who was recorded. The history opens to show the new read if
+  the person whose page you are on, you or the reader you read as, was one of
+  them.
+
+  Each person gets a finished read in their own history. If they were in the
+  middle of the book, that read is finished, and keeps its start date and
+  journal entries. If they started it after the day you gave, that read stays
+  open and the finish is added as an earlier one. The book becomes **Read**
+  for each person whose latest read this is.
+
+  - **Together** marks the read in each person's history when you chose
+    **Read together** and ticked at least two people. With one person ticked,
+    it is an ordinary read.
+  - **To record the same book again**, even on the same day, open the panel and
+    record it again. Each time adds another read.
+  - **If you forgot someone**, record it again with only them ticked. Theirs is
+    an ordinary read, without the **Together** mark, so if it is yours it
+    counts toward your goal.
+  - **To correct a date or delete a read**, use the history. It changes that
+    one person's read only. For a reader's, [read as](users-and-roles.md#reading-as)
+    them first.
+  - **To change Together to on their own**, delete the reads and record them
+    again.
+
   **A finished read counts until you delete it.** Setting Want to read or Did
   not finish afterwards, or clearing the status, leaves the finished read in
   the history and in the [Stats](stats-and-valuation.md#what-counts-as-finished)
-  counts. If you marked the item finished by mistake, delete that read.
+  counts. If you marked the item finished by mistake, delete that read. A read
+  marked **Together** counts only if you
+  [count books read together](stats-and-valuation.md#books-read-together).
 
   **Setting Want to read, or clearing the status, ends a read in progress.**
   A read in progress with no journal entries is deleted. One that has
@@ -185,7 +226,8 @@ its home.
   are the only things on this page they can change.
   To record for a [reader](users-and-roles.md#readers) — a child with no
   login of their own — a guardian [reads as](users-and-roles.md#reading-as)
-  them from the account menu. While the banner at the top names the reader,
+  them from the account menu. To record only that they finished a book,
+  **Record a finish** does it without switching. While the banner at the top names the reader,
   the status, reads, rating, journal and Up Next list on this page are the
   reader's, and your own are untouched.
   Music and magazines don't carry one; the section appears on them only while
@@ -523,6 +565,12 @@ Hardcover read, so where the two disagree, Shelf's value wins at the next
 push. A read you add, edit or delete in the history is not pushed by
 itself. See [Integrations](integrations.md#hardcover) for what each push
 sends and when.
+
+**A book read together sends no finish date.** Recording it with **Record a
+finish** sends nothing to Hardcover, whichever choice you make. A later push
+sends the book's status and rating, but no finish date while your latest read
+is marked **Together**. If Hardcover has another status for the book, the next
+sync may put that one back. The finished read stays in the history.
 
 **Books you finish in Audiobookshelf come in another way.** You import them
 yourself from your Account page, and the import sends nothing to Hardcover. If

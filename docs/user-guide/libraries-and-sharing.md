@@ -166,8 +166,8 @@ their claims. See [Wishlist & Store Mode → Gift ideas](wishlist-and-store-mode
 
 A **reader** has a reading history in this library but no sign-in, such as a
 child you read to. Its **guardians**, owners or members of the library,
-record its reading by *reading as* it, and they are the only people who see
-that reading. See [Users & roles → Readers](users-and-roles.md#readers) for
+record its reading by *reading as* it, or with **Record a finish** on a
+book's page, and they are the only people who see that reading. See [Users & roles → Readers](users-and-roles.md#readers) for
 the whole of it.
 
 The **Readers** card lists each reader of the library with the names of its

@@ -47,6 +47,21 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.149.0
+
+**You can record one finish for several people.** If you look after a reader, a
+book's page has **Record a finish**: tick yourself and the reader, and each of
+you gets the read. Books read together do not count toward your own reading
+goal unless you choose that on Stats. See
+[Items → Status](user-guide/items.md#whats-on-the-page) and
+[Stats → Books read together](user-guide/stats-and-valuation.md#books-read-together).
+
+**Three migrations run.** Migrations 142 and 143 add two columns to the reads:
+one links a read to the form that recorded it, the other marks a read shared by
+several people. Migration 144 adds an index on the first. Every read you already
+have is an ordinary one, so no count changes, and there is nothing to do. Take a
+backup first, as before any upgrade that migrates the database.
+
 ### After upgrading to 0.147.0
 
 **A child can have a reading history without a login.** An owner or member
