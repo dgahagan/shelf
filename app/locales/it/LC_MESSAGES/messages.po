@@ -2932,7 +2932,7 @@ msgstr ""
 msgid "library.json inside the archive has the wrong shape (the name of entry %(n)s of %(key)s is not text)."
 msgstr ""
 
-#: app/services/audiobookshelf.py:277
+#: app/services/audiobookshelf.py:286
 msgid "Shelf could not read any Audiobookshelf library, so nothing was synced. Try again, or check the Audiobookshelf server."
 msgstr ""
 

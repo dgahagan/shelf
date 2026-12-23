@@ -3699,6 +3699,17 @@ the comparison; for the other three a blank means "off". A refused save writes
 nothing and redirects back with a message asking for the key again. A RomM cover is fetched with the token, so its URL must have
 the configured server's origin: scheme, host and port.
 
+**A refresh never erases.** The three syncs share one rule for an item they
+already know: a value the server sends is written, a value it does not send
+leaves the column alone, and a cover is downloaded only when the item has none.
+For Audiobookshelf an empty string counts as not sent. The servers give no
+usable sign that a cover changed, and a wrong guess would destroy a chosen one.
+The one deliberate erasure is an ASIN that an old Audiobookshelf sync stored in
+`isbn`. Because a kept ISBN can meet a format change, the Audiobookshelf sync
+checks the ISBN the row *will hold* against its `UNIQUE(household_id, isbn,
+media_type)` twins, not only the ISBN it received, and skips the item on a
+match.
+
 **Provider identity lives in a side table whose primary key is the provider's
 own id** — `romm_records(romm_id, item_id, platform_id)` and
 `komga_records(komga_id, item_id, library_id, series_id, kind)`. That is what
@@ -4573,9 +4584,10 @@ in both cases. A value typed into a form, a CSV row, or the store queue is
 refused with its message. An ISBN that arrives from a provider — an
 Audiobookshelf record, a Hardcover edition, an Open Library title-search hit,
 a row in a portable archive — is pre-cleaned at the call site with
-`canonical_isbn_pair()` and stored as `NULL` when it fails, with a warning in
-the log (and, for an archive, a line in the import's error report), because a
-sync or a restore that refuses a whole row over a bad ISBN loses data. The
+`canonical_isbn_pair()` and dropped when it fails, with a warning in the log
+(and, for an archive, a line in the import's error report), because a sync or a
+restore that refuses a whole row over a bad ISBN loses data. A new row is stored
+without one; an Audiobookshelf refresh keeps the ISBN the row has. The
 visible consequence: Audiobookshelf ASINs are no longer stored in `isbn`, and
 a row that carried one from an earlier sync is cleared on the next.
 

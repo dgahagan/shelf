@@ -190,12 +190,24 @@ using the Audiobookshelf URL above it. Leave it blank and the links behave
 exactly as before.
 
 **Repeat syncs are cheap and safe to run.** An item whose metadata has not
-changed since the last sync is left alone — not rewritten, and its cover is
-not downloaded again — and the summary on the card counts it under
-**Unchanged**, beside Added, Updated and Skipped. An audiobook or eBook whose
-ISBN you had already catalogued by hand in the same format is adopted and
-linked rather than added a second time; a duplicate of the same ISBN inside
-ABS is skipped with a reason.
+changed since the last sync is left alone, and the summary on the card counts
+it under **Unchanged**, beside Added, Updated and Skipped. An audiobook or
+eBook whose ISBN you had already catalogued by hand in the same format is
+adopted and linked rather than added a second time; a duplicate of the same
+ISBN inside ABS is skipped with a reason. So is an item that changed format in
+ABS, from audiobook to eBook for example, when another item already has its
+ISBN in the new format.
+
+**A sync keeps the details ABS does not have.** A value ABS sends always wins:
+correct a title or a narrator in ABS and the next sync brings it to Shelf, over
+whatever Shelf had. A field ABS leaves empty is left as it is in Shelf, so a
+description, publisher, year or ISBN you typed yourself stays. It also means
+that clearing a field in ABS does not clear it in Shelf; clear it in both.
+
+**A sync downloads a cover only for an item that has none.** A cover you chose
+is never replaced, and a cover you change in ABS does not arrive on its own. To
+take the one from ABS, open the item in Shelf, press **Find cover** and then
+**Remove cover**, and sync.
 
 **If an Audiobookshelf library cannot be read, the others still sync.** The
 server log names the library that failed and gives the reason (**Logs**, in the
@@ -216,10 +228,10 @@ Browse. The ASIN is never stored as an ISBN — an ASIN isn't one, and storing
 it there broke the edit form and the duplicate checks — so an ABS item that
 has only an ASIN syncs **without** an ISBN. A row that got an ASIN in its
 ISBN field from an earlier sync is cleared on the next sync and counted
-under **Updated**. An ASIN that is not ten letters or digits is left out,
-and an item whose ISBN in ABS fails its check digit is left without it; each
-gets a line in the server log naming the item. An ASIN you set yourself, or
-one an Audible import stamped, stays when ABS sends none.
+under **Updated**. An ASIN that is not ten letters or digits, or an ISBN that
+fails its check digit, counts as no value, and gets a line in the server log
+naming the item. An ASIN you set yourself, or one an Audible import stamped,
+stays when ABS sends none.
 
 **Series are stored as a name and a position.** ABS reports an item's series
 as one string, "Discworld #3", and several series comma-joined. The sync keeps

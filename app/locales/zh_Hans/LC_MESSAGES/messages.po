@@ -2929,7 +2929,7 @@ msgstr "归档中的 library.json 结构不正确（%(key)s 的第 %(n)s 项不�
 msgid "library.json inside the archive has the wrong shape (the name of entry %(n)s of %(key)s is not text)."
 msgstr "归档中的 library.json 结构不正确（%(key)s 的第 %(n)s 项的名称不是文本）。"
 
-#: app/services/audiobookshelf.py:277
+#: app/services/audiobookshelf.py:286
 msgid "Shelf could not read any Audiobookshelf library, so nothing was synced. Try again, or check the Audiobookshelf server."
 msgstr ""
 

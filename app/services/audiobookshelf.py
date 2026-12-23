@@ -150,9 +150,18 @@ def library_targets(lib_ids, mapping, household_ids) -> dict[str, int | None]:
     return targets
 
 
+def _text_or_none(value) -> str | None:
+    """A provider's text exactly as sent, or None when it holds no value.
+
+    ABS sends both null and "" for an empty field. Padding is kept: trimming it
+    would report stable rows as updated.
+    """
+    return value if isinstance(value, str) and value.strip() else None
+
+
 def _normalise_publish_year(value):
     """Match SQLite's usual INTEGER coercion so an unchanged year stays unchanged."""
-    if value in (None, ""):
+    if value is None or (isinstance(value, str) and not value.strip()):
         return None
     try:
         return int(value)
@@ -347,8 +356,9 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
                                 )
                             continue
 
-                        authors = metadata.get("authorName") or metadata.get("author")
-                        narrator = metadata.get("narratorName")
+                        authors = (_text_or_none(metadata.get("authorName"))
+                                   or _text_or_none(metadata.get("author")))
+                        narrator = _text_or_none(metadata.get("narratorName"))
                         # A provider value. Pre-cleaned per #54: the raw value
                         # survives only in the warning below. The ASIN is a different
                         # identifier and never stands in for the ISBN (G72).
@@ -356,7 +366,7 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
                         isbn_pair = isbn_svc.canonical_isbn_pair(raw_isbn) if raw_isbn else None
                         if raw_isbn and isbn_pair is None:
                             logger.warning(
-                                "%s: %r is not a valid ISBN — stored without one",
+                                "%s: %r is not a valid ISBN — ignored",
                                 f"Audiobookshelf item {abs_id} ({title})", raw_isbn,
                             )
                         isbn = isbn_pair[0] if isbn_pair else None
@@ -364,16 +374,17 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
                         asin = isbn_svc.clean_asin(raw_asin)
                         if raw_asin and asin is None:
                             logger.warning(
-                                "%s: %r is not a valid ASIN — stored without one",
+                                "%s: %r is not a valid ASIN — ignored",
                                 f"Audiobookshelf item {abs_id} ({title})", raw_asin,
                             )
                         series_name, series_position = _split_series(metadata.get("seriesName"))
-                        publisher = metadata.get("publisher")
+                        publisher = _text_or_none(metadata.get("publisher"))
                         pub_year = _normalise_publish_year(metadata.get("publishedYear"))
-                        description = metadata.get("description")
+                        description = _text_or_none(metadata.get("description"))
 
                         duration_secs = media.get("duration")
-                        duration_mins = int(duration_secs / 60) if duration_secs else None
+                        # Under a minute rounds to 0, which is no value either.
+                        duration_mins = (int(duration_secs / 60) or None) if duration_secs else None
 
                         with get_db() as db:
                             # Physical, and LIVE FIRST (claude-R4 / codex-R1). A
@@ -401,19 +412,34 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
                                     await on_progress(current, total, title, "in_trash")
                                 continue
 
+                            # An ASIN an old sync stored in `isbn` is cleared even when
+                            # ABS sends no ISBN: it was never a person's value, and the
+                            # edit form refuses it (G72). Any other ISBN is kept.
+                            clear_isbn = (
+                                existing is not None
+                                and isbn is None
+                                and isbn_svc.canonical_isbn_pair(existing["isbn"]) is None
+                                and isbn_svc.clean_asin(existing["isbn"]) is not None
+                            )
+                            # The ISBN the row will hold after this sync. A kept one
+                            # can still collide, when ABS changes the item's format.
+                            held_isbn = isbn
+                            if existing is not None and isbn is None and not clear_isbn:
+                                held_isbn = existing["isbn"]
+
                             # Shelf permits the same ISBN across formats, but not twice
                             # within one media type. ABS IDs alone are therefore not
                             # enough to decide whether an insert is safe: a manually
                             # catalogued audiobook may already occupy the ISBN slot,
                             # or ABS itself may expose duplicate records for it.
                             isbn_match = None
-                            if isbn:
+                            if held_isbn is not None:
                                 if existing:
                                     isbn_match = db.execute(
                                         """SELECT id, abs_id FROM items_live
                                            WHERE isbn = ? AND media_type = ? AND id != ?
                                            ORDER BY id LIMIT 1""",
-                                        (isbn, media_type, existing["id"]),
+                                        (held_isbn, media_type, existing["id"]),
                                     ).fetchone()
                                 else:
                                     isbn_match = db.execute(
@@ -428,13 +454,13 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
                                     logger.warning(
                                         "Skipping ABS item %s (%s): ISBN %s already belongs "
                                         "to Shelf item %s for media type %s",
-                                        abs_id, title, isbn, isbn_match["id"], media_type,
+                                        abs_id, title, held_isbn, isbn_match["id"], media_type,
                                     )
                                     stats["skipped"] += 1
                                     if on_progress:
                                         await on_progress(
                                             current, total,
-                                            f"ISBN conflict with Shelf item {isbn_match['id']} — {title} ({isbn})",
+                                            f"ISBN conflict with Shelf item {isbn_match['id']} — {title} ({held_isbn})",
                                             "skipped",
                                         )
                                     continue
@@ -456,30 +482,30 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
                             # ItemValueError before touching SQLite, so nothing is
                             # written for this item and the loop moves on.
                             if existing:
+                                # A value ABS sends wins; one it lacks is not written, so
+                                # what a person or an import stored survives. That covers
+                                # an invalid ISBN or ASIN, and a series name without "#<n>".
                                 desired = {
                                     "title": title,
-                                    "authors": authors,
-                                    "narrator": narrator,
-                                    "isbn": isbn,
-                                    "series_name": series_name,
-                                    "publisher": publisher,
-                                    "publish_year": pub_year,
-                                    "description": description,
-                                    "duration_mins": duration_mins,
                                     "media_type": media_type,
                                     "abs_id": abs_id,
                                     "abs_library_id": lib_id,
                                 }
-                                if series_position is not None:
-                                    # Only ever set, like the ASIN below: a position
-                                    # typed by hand survives a sync whose series name
-                                    # carries no "#<n>".
-                                    desired["series_position"] = series_position
-                                if asin is not None:
-                                    # Only ever set: an ASIN stamped by hand or by an
-                                    # import survives a sync where ABS sends none or
-                                    # an invalid one.
-                                    desired["asin"] = asin
+                                optional = {
+                                    "authors": authors,
+                                    "narrator": narrator,
+                                    "isbn": isbn,
+                                    "series_name": series_name,
+                                    "series_position": series_position,
+                                    "publisher": publisher,
+                                    "publish_year": pub_year,
+                                    "description": description,
+                                    "duration_mins": duration_mins,
+                                    "asin": asin,
+                                }
+                                desired.update({k: v for k, v in optional.items() if v is not None})
+                                if clear_isbn:
+                                    desired["isbn"] = None
                                 changed = any(existing[key] != value for key, value in desired.items())
 
                                 try:
@@ -505,7 +531,7 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
                                     continue
 
                                 item_id = existing["id"]
-                                fetch_cover = changed or not existing["cover_path"]
+                                fetch_cover = not existing["cover_path"]
                                 if on_progress:
                                     await on_progress(current, total, title, status)
                             else:
@@ -549,9 +575,9 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
                                 if on_progress:
                                     await on_progress(current, total, title, "added")
 
-                        # Download covers for new/changed items, or fill a missing
-                        # cover on an otherwise unchanged item. Stable items with a
-                        # cover no longer re-download the same image on every sync.
+                        # A cover is downloaded only for an item without one. ABS
+                        # gives no cover version, so downloading for a changed item
+                        # could destroy a cover the user chose.
                         if not fetch_cover:
                             continue
                         try:

@@ -3628,6 +3628,10 @@ EOF
   it belongs in the changelog and the integrations page, because a user
   who exported an archive before it and restores it after will see the
   ASIN rows reported as "imported without its ISBN".
+- **The scrub is now a named exception.** A sync now leaves out a
+  field ABS has no value for, so an ISBN is no longer cleared as a side effect
+  of always writing it. `clear_isbn` in `audiobookshelf.sync` clears only a
+  value that is not a valid ISBN and has an ASIN's shape. A typed ISBN stays.
 - **Two-stage flows must pre-clean in both stages.** Archive import plans a
   verdict per row and applies it later; pre-cleaning only `apply_plan` made
   the plan dedupe on the raw ISBN (no match → `create`) and the apply on the
@@ -6879,7 +6883,7 @@ grep -rn "import gettext as _" app/routers/            # expect no hits
 - **Verify:**
 
 ```bash
-grep -n -A16 'desired = {' app/services/audiobookshelf.py   # every key here, and any desired["…"] = below it…
+grep -n -A22 'desired = {' app/services/audiobookshelf.py   # every key in `desired` and `optional`…
 grep -n 'FROM items\(_live\)\? WHERE' app/services/audiobookshelf.py   # …is in both SELECTs above these
 ```
 
@@ -8562,6 +8566,24 @@ python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_
   plan review and confirmed by a probe.
 - **Verify:** `python -m pytest tests/test_item_merge.py -q`
 - **Status:** pinned for the merge; documented for any other caller.
+
+## G279 — When a sync stops clearing a column that is half of a unique key
+
+- **Rule:** check for the collision with the value the row **will hold** after
+  the write, not only the value the provider sent. If the sync still writes the
+  key's other column, a kept value can now meet a twin.
+- **Why:** `items` has `UNIQUE(household_id, isbn, media_type)`, and the
+  Audiobookshelf sync always writes `media_type`. While it also cleared an ISBN
+  that ABS did not send, a format change could not collide. Once the ISBN was
+  kept, an audiobook that ABS turned into an eBook could land on another live
+  item's slot. That raises `sqlite3.IntegrityError`, which the item arm does
+  not catch, so **the whole sync aborts, on every run**.
+- **Evidence:** `b0260f8b` (2026-12-22, plan `abs-sync-keeps-hand-edits` T1),
+  found by the plan's recon and not named in its design. `held_isbn` in
+  `audiobookshelf.sync` is the value to check.
+- **Verify:** `test_a_format_change_onto_a_live_twin_is_skipped` in
+  `tests/test_abs_sync_keeps_values.py` fails when the query uses `isbn` again.
+- **Status:** documented and pinned by that test.
 
 ## Graveyard
 

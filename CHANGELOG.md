@@ -6,6 +6,36 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.148.2] - 2026-12-22
+
+If you use Audiobookshelf, a sync could undo your own work. A description,
+year, publisher or ISBN you typed for an audiobook was wiped by the next sync
+whenever Audiobookshelf had nothing for that field, and the cover you had
+chosen was replaced with its own. Scheduled syncs did this with nobody
+watching. Now a sync only writes what Audiobookshelf actually has.
+
+### Fixed
+
+- **An Audiobookshelf sync keeps the details it has no value for.** A field
+  that is empty in Audiobookshelf is left as it is in Shelf. A value it does
+  have still wins, so a correction made there arrives as before. Values that
+  earlier syncs wiped are not brought back. See
+  [Audiobookshelf](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/integrations.md#audiobookshelf).
+- **An Audiobookshelf sync no longer replaces a cover you chose.** It downloads
+  a cover only for an item that has none.
+
+### Changed
+
+- **Clearing a field in Audiobookshelf no longer clears it in Shelf**, because
+  a sync cannot tell "cleared" from "never filled in". Clear it in both.
+- **A cover you change in Audiobookshelf no longer arrives by itself.** To take
+  it, open the item, press **Find cover** and then **Remove cover**, and sync.
+- **An item that changes format in Audiobookshelf** onto the ISBN of another
+  item you have in that format is skipped, with the reason in the sync's
+  details.
+
+Upgrading changes no data.
+
 ## [0.148.1] - 2026-12-22
 
 Merging two records of one book could lose what you had written down about it,
@@ -9651,6 +9681,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.148.2]: https://github.com/dgahagan/shelf/releases/tag/v0.148.2
 [0.148.1]: https://github.com/dgahagan/shelf/releases/tag/v0.148.1
 [0.148.0]: https://github.com/dgahagan/shelf/releases/tag/v0.148.0
 [0.147.0]: https://github.com/dgahagan/shelf/releases/tag/v0.147.0

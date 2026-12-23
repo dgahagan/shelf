@@ -106,11 +106,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.148.1](https://github.com/dgahagan/shelf/releases/tag/v0.148.1) | **Merging and importing keep your data.** Merging two records of one book now keeps the shelf, your notes, the value, the cover and the fact that you own it, and the Duplicates page marks exactly what will be copied. Importing a CSV no longer lets an item in Trash replace the one you have. |
 | [0.148.0](https://github.com/dgahagan/shelf/releases/tag/v0.148.0) | **Scan at your own pace.** With a hardware scanner or typed codes, you no longer wait for each result: scans line up and go out in order. A scan that got no answer stays listed with **Send again**, also after a reload, and Store Mode tells you when the browser could not save one. |
 | [0.147.0](https://github.com/dgahagan/shelf/releases/tag/v0.147.0) | **Readers with no sign-in.** Add a child as a reader with only a name, and record their reads, journal and goals by reading as them from the account menu. Only their guardians see their reading, and a reader can later get a sign-in of their own with their history. |
 | [0.146.0](https://github.com/dgahagan/shelf/releases/tag/v0.146.0) | **Record that a copy left.** Say that a copy was donated, sold, given as a gift, replaced or lost, and when. It moves to a **No longer here** list and stops being counted, scanning its old label says what happened to it, and you can correct it or put it back. |
 | [0.145.0](https://github.com/dgahagan/shelf/releases/tag/v0.145.0) | **Number pad for typed barcodes.** On a phone, the barcode field on Scan and Shelf Fill opens the number pad, with a button to switch to letters for an ISBN-10 ending in X or a copy label. Shelf remembers the choice on that device. |
-| [0.144.0](https://github.com/dgahagan/shelf/releases/tag/v0.144.0) | **Surprise me on Browse.** One button opens an item picked at random from everything your current search and filters match, not only what is loaded on screen. Back returns to the same list. |
 ---
 
 ## Suggesting something
