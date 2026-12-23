@@ -1705,9 +1705,49 @@ version tracking. Two callers share the function, so they cannot disagree:
   `mode=ro` cannot recover the rollback journal a crash leaves, so it would
   stop a healthy database; `get_db()` sets WAL, which is a write. An ordinary
   connection does let SQLite finish its own recovery after a crash.
-- **Restore.** `restore_backup` in `app/routers/settings.py` calls it on the
-  uploaded temp file, before the copy over the live database. The `init_db()`
-  after the copy would refuse the file too, but the live data would be gone.
+- **Restore.** `app/services/db_restore.py` calls it on the uploaded temp
+  file, among the schema checks and before the migrations, which do not check.
+
+**A restore does everything that can fail before it changes the library.**
+`restore_backup` in `app/routers/settings.py` reads the upload and decrypts
+it; `db_restore.restore` does the rest, in this order:
+
+1. Write the upload to a private temp file.
+2. Check its schema: no triggers, views, virtual tables or attached
+   databases, the required tables and columns, and not a newer release's.
+3. Run `PRAGMA integrity_check`. Not `quick_check`, which does not compare an
+   index with its table.
+4. Migrate it with `prepare_database(path)`, the code `init_db()` runs at a
+   start, with no household and no user in scope, as at a start.
+5. Lift every `token_version` in it above the live maximum. If the live
+   database is too damaged to read, the current Unix time stands in.
+6. Save the live database as `shelf_before_restore_<YYYYMMDD_HHMMSS>.db` in
+   `DATA_DIR`, mode 0600. It is written under a temp name and renamed when
+   complete.
+7. Copy the temp file over the live database.
+8. Clear the nav, feature, currency and Trash-count caches, delete old saved
+   copies, and log what the migrations did. Earlier, those rows would go into the replaced database.
+
+**The invariant: nothing writes the library in the live database before the
+backup has passed every check and the old one is saved.** Only log rows are
+written earlier. A failure up to and including step 7 raises `RestoreRefused`,
+whose text is the message on the card.
+
+- **Both copies use SQLite's `backup()`.** A file copy over `shelf.db` would
+  leave the old `-wal` beside it, to be replayed over the new file. `backup()`
+  is one transaction on the destination, so a failure keeps the old content.
+  Step 6 does not use `VACUUM INTO`, which stops on a damaged database, and a
+  damaged library is one reason to restore.
+- **Each copy has a deadline.** `backup()` retries a locked database for ever,
+  and the restore runs on the event loop, so a lock held across an `await`
+  would hang the server. A `progress` callback raises after
+  `COPY_BUSY_SECONDS` (10) of waiting. The connections use `timeout=0`,
+  because SQLite otherwise waits that timeout out before each callback.
+- **Three saved copies stay** (`KEEP_SAVED`): the one just made, whatever its
+  name says, because local time goes back an hour once a year, and the newest
+  two others. Only a regular file whose whole name fits the pattern is ever
+  deleted, and only after a restore succeeded. If step 7 fails, the copy from
+  step 6 stays and the log names it.
 
 `app/main.py` attaches `SQLiteHandler`, which writes the `app` logger's records
 to `log_entries`, **below** its app imports. `app.config` can log a warning
@@ -2138,11 +2178,15 @@ private temp file (`backup_tmp.new_tmp`: `mkstemp` in `DATA_DIR`, mode 0600),
 so two at once cannot collide. `SelfRemovingFileResponse`
 (`app/file_response.py`, shared with the archive export) deletes it when the
 reply ends, however it ends, and both replies carry `Cache-Control: no-store`.
-An encrypted backup deletes the plain copy as soon as it is read. Only a killed
+An encrypted backup deletes the plain copy as soon as it is read. A restore
+writes its upload, and the saved copy in progress, to the same kind of file, and
+`backup_tmp.discard` deletes each with the `-wal`, `-shm` and `-journal` files
+SQLite may leave beside it. Only a killed
 process leaves a file, so `backup_tmp.sweep_stray` runs at startup and before
-each backup, under the archive sweep's rules and its 6-hour age. It also takes
-the two fixed names older releases left, `shelf_backup.db` and
-`shelf_backup.db.enc`. The temp prefix is `shelf_dbcopy_`, never
+each backup and restore, under the archive sweep's rules and its 6-hour age. It
+takes the side files too, but only beside a temp name: the live `shelf.db-wal`
+holds data. It also takes the three fixed names older releases left,
+`shelf_backup.db`, `shelf_backup.db.enc` and `shelf_restore_tmp.db`. The temp prefix is `shelf_dbcopy_`, never
 `shelf_backup_`: that is the name of the file the user downloads, and a sweep
 on it would delete a real backup someone copied into the data directory.
 
@@ -2341,7 +2385,7 @@ are load-bearing rather than stylistic:
 
 - **`TEMP`, because a persistent view would make every backup unrestorable.**
   Backups are taken with `VACUUM INTO`, which copies the whole persistent
-  schema, and the restore validator in `app/routers/settings.py` refuses any
+  schema, and the restore validator in `app/services/db_restore.py` refuses any
   uploaded database containing a view — a view can embed arbitrary SQL. A
   persistent `items_live` would therefore be copied into every backup and
   rejected by Shelf's own restore. A TEMP view appears in `sqlite_temp_master`
@@ -2359,8 +2403,9 @@ The trade the TEMP choice makes is that a connection bypassing `get_db()` has
 no view and fails with `no such table: items_live`. That is loud rather than
 silent, and no other `sqlite3.connect` call in the app queries item rows:
 `init_db()`'s version check reads only `sqlite_master` and `schema_version`,
-and a restore validates the uploaded temp file's schema, then copies that file
-over the live database whole.
+and a restore's own connections read the uploaded file's schema, run its
+integrity check, read the live session versions and copy whole databases. The
+restore migrates the uploaded file through `get_db(path)`, which has the views.
 
 **A second TEMP view, `copies_live`, does the same for `item_copies`** — and it
 **joins the items relation**, which is the design decision rather than an

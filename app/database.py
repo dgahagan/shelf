@@ -3,6 +3,7 @@ import re
 import sqlite3
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Callable, Sequence
 
 from app import household
@@ -2237,9 +2238,8 @@ def _run_migrations(db: sqlite3.Connection) -> list[str]:
             # run rolled back cleanly.
             db.execute("BEGIN IMMEDIATE")
             # Re-read under the write lock. `applied` was sampled before the
-            # loop, so it is stale if another runner (a concurrent boot, or a
-            # restore migrating the live database) committed this version
-            # while we waited for the lock.
+            # loop, so it is stale if another runner (a concurrent boot)
+            # committed this version while we waited for the lock.
             if db.execute(
                 "SELECT 1 FROM schema_version WHERE version = ?", (version,)
             ).fetchone():
@@ -2546,17 +2546,14 @@ def refuse_newer_schema(conn: sqlite3.Connection) -> None:
         raise NewerDatabaseError(found, supported)
 
 
-def init_db():
-    # First, because everything below writes. An ordinary connection on purpose:
-    # `mode=ro` cannot recover the rollback journal a crash leaves, so it would
-    # stop a healthy database, and get_db() sets WAL, which is a write.
-    # A missing file is a fresh install, and connecting would create it.
-    if DATABASE_PATH.exists():
-        with closing(sqlite3.connect(str(DATABASE_PATH))) as conn:
-            refuse_newer_schema(conn)
-    DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    COVERS_DIR.mkdir(parents=True, exist_ok=True)
-    with get_db() as db:
+def prepare_database(path: Path | None = None) -> list[str]:
+    """Bring the database at `path` (default: the live one) to this release's schema.
+
+    Returns the log lines and logs nothing (G3): SQLiteHandler writes to the
+    live database, which a restore is about to replace. Does not refuse a
+    newer database; the caller runs `refuse_newer_schema` first.
+    """
+    with get_db(path) as db:
         db.executescript(SCHEMA)
         migration_logs = _run_migrations(db)
     # Planner statistics (Households 1b, G180). The keys now
@@ -2567,11 +2564,25 @@ def init_db():
     # narrows nothing. Measured at 76 ms for 100,000 items and their copies.
     # Only when a migration ran or no statistics exist yet: a second boot of
     # an unchanged database writes nothing (diff review codex M1).
-    with get_db() as db:
+    with get_db(path) as db:
         if migration_logs or not db.execute(
             "SELECT 1 FROM sqlite_master WHERE name = 'sqlite_stat1'"
         ).fetchone():
             db.execute("ANALYZE")
+    return migration_logs
+
+
+def init_db():
+    # First, because everything below writes. An ordinary connection on purpose:
+    # `mode=ro` cannot recover the rollback journal a crash leaves, so it would
+    # stop a healthy database, and get_db() sets WAL, which is a write.
+    # A missing file is a fresh install, and connecting would create it.
+    if DATABASE_PATH.exists():
+        with closing(sqlite3.connect(str(DATABASE_PATH))) as conn:
+            refuse_newer_schema(conn)
+    DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    COVERS_DIR.mkdir(parents=True, exist_ok=True)
+    migration_logs = prepare_database()
     # Only now, with the migration transaction committed and its connection
     # closed, is it safe for SQLiteHandler to open its own connection and
     # write these records to log_entries.
@@ -2724,8 +2735,10 @@ def _rebuild_items_live(conn: sqlite3.Connection) -> None:
 
 
 @contextmanager
-def get_db():
-    conn = sqlite3.connect(str(DATABASE_PATH), factory=_Connection)
+def get_db(path: Path | None = None):
+    """Open the database at `path`, or the live one, and commit on success."""
+    # Resolved here, not as a default argument: tests patch DATABASE_PATH.
+    conn = sqlite3.connect(str(DATABASE_PATH if path is None else path), factory=_Connection)
     conn.row_factory = sqlite3.Row
     # The Browse language filter calls it, so the menu and the filter cannot
     # disagree. Never use it in a view, index or schema object: a backup
@@ -2740,7 +2753,7 @@ def get_db():
     #
     # TEMP, not persistent: backups are taken with VACUUM INTO, which copies
     # the whole persistent schema, and the restore validator in
-    # app/routers/settings.py refuses any uploaded database that contains a
+    # app/services/db_restore.py refuses any uploaded database that contains a
     # view — so a persistent items_live would make every backup taken after it
     # shipped unrestorable through Shelf's own UI.
     #

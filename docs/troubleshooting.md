@@ -422,6 +422,42 @@ Passwords are bcrypt hashes. Generate one —
 — and `UPDATE` your user's hash column with it. Restart. (Take a copy of
 `shelf.db` first.)
 
+If you were locked out by restoring a backup, put the previous library back
+instead: see
+[If you cannot sign in after a restore](upgrading-and-backups.md#if-you-cannot-sign-in-after-a-restore).
+
+## A backup is refused when you restore it
+
+Your library is unchanged after every message here.
+
+- **"This backup is damaged, so it was not restored. Your library is
+  unchanged. Try another backup."** — part of the file is corrupt. Copy it
+  again from where you keep it, in case that copy went wrong, or use an older
+  backup.
+- **"Invalid database file — must be a valid Shelf SQLite database"** — the
+  file is not a database, or it is too damaged to open. Check that you picked
+  the right file. A portable archive (`.zip`) goes in the **Portable archive**
+  card instead.
+- **"This backup could not be updated to this version of Shelf, so it was not
+  restored. Your library is unchanged. The log has the details."** — open
+  **Logs** and find "Restore refused, the backup could not be migrated". Try
+  another backup, and please report it with those lines: see
+  [Still stuck](#still-stuck).
+- **"Shelf could not store the uploaded backup, so nothing was restored. Your
+  library is unchanged. Check that the disk has free space."** — the disk is
+  too full to take the file. See the next message for how much space to free.
+- **"Shelf could not save a copy of your current library, so nothing was
+  restored. Check that the disk has free space."** — Shelf saves your current
+  library before it replaces it. Free some space where the data folder is, at
+  least three times the size of `shelf.db`, and try again. If there is enough
+  space, **Logs** has the cause.
+- **"The restore did not finish. Your library is unchanged. The log has the
+  details."** — something else was using the database, or the disk filled up.
+  Wait for any import or sync to end, then try again.
+- **"This backup was made by a newer version of Shelf …"** — update Shelf,
+  then restore it. See
+  [Database backup from Settings](upgrading-and-backups.md#2-database-backup-from-settings).
+
 ## "You are not in any library yet"
 
 Your account belongs to no library: you left your last one, or an owner

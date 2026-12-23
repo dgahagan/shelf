@@ -543,9 +543,10 @@ PY
   `BEGIN IMMEDIATE` race then tolerated the winner's duplicate column and
   died on `UNIQUE constraint failed: schema_version.version`, crashing one
   startup while the database itself stayed consistent. Reachable on a single
-  container, not just multi-replica: the backup-restore endpoint
-  (`app/routers/settings.py`) runs `init_db()` against the live database
-  while a boot may be in progress.
+  container then, not just multi-replica: the backup-restore endpoint ran
+  `init_db()` against the live database while a boot could be in progress.
+  Since 2026-12-23 a restore migrates its own temp file instead
+  (`app/services/db_restore.py`), so only overlapping boots are left.
 - **Evidence:** `b9d3ccf` (2026-08-20, found by the Codex plan review of
   issue #24 and reproduced in
   `tests/test_items.py::TestManualValueMigration::test_overlapping_runners_do_not_double_apply`).
@@ -7407,7 +7408,7 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   changing a scoped view's shape, run `EXPLAIN QUERY PLAN` on every
   `LEFT JOIN items_live` site and look for `MATERIALIZE`.
 - **Verify:** that test and `test_init_db_gathers_planner_statistics` pass.
-  Deleting the `ANALYZE` in `init_db()` makes the second one red. The first
+  Deleting the `ANALYZE` in `prepare_database()` makes the second one red. The first
   runs its own `ANALYZE`, so it pins the planner, not the boot step.
 - **Status:** documented. With two equal households Browse still sorts
   (1.56 ms at 20k); a `(household_id, title)` index is item 14's call.
@@ -8598,6 +8599,21 @@ python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_
   Without the cast, 7 tests in four files fail.
 - **Verify:** `python -m pytest tests/test_shared_reads.py -q`
 - **Status:** pinned for `count_shared_reads`; documented for the next setting.
+
+## G281 — When copying a database with sqlite3's `backup()`
+
+- **Rule:** pass a `progress` callback that raises after a deadline while the
+  status is `SQLITE_BUSY` or `SQLITE_LOCKED`, and open both connections with
+  `timeout=0`. Use `_copy_database` in `app/services/db_restore.py`.
+- **Why:** `backup()` retries a locked database for ever. On the event loop,
+  a lock held across an `await` then hangs the whole server. With the default
+  timeout, SQLite waits 5 seconds before each callback, so a short deadline
+  overshoots. Never raise on `SQLITE_DONE`: the copy is already committed.
+- **Evidence:** `46b82340` (2026-12-23, plan `restore-checks-backup-first` T3,
+  gemini R1). A 0.3 s deadline aborted at 5.51 s with the default timeout and
+  at 0.5 s with `timeout=0`.
+- **Verify:** `python -m pytest tests/test_db_restore.py -q`
+- **Status:** pinned for the restore; documented for the next copy.
 
 ## Graveyard
 

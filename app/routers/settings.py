@@ -1,5 +1,4 @@
 import json
-import sqlite3
 from datetime import datetime
 from pathlib import Path
 
@@ -8,14 +7,13 @@ from fastapi.responses import RedirectResponse
 
 from app import i18n
 from app.auth import require_server_admin
-from app.config import DATABASE_PATH, DATA_DIR
 from app.crypto import SENSITIVE_KEYS, encrypt_value, get_encryption_key
 from app.currency import CURRENCIES, invalidate_cache as invalidate_currency_cache
 from app import features
-from app.database import NewerDatabaseError, get_db, get_setting, refuse_newer_schema, set_setting
+from app.database import get_db, get_setting, set_setting
 from app.file_response import SelfRemovingFileResponse
 from app.nav import HIDEABLE_KEYS, invalidate_cache as invalidate_nav_cache
-from app.services import audiobookshelf, audnexus, backup_tmp, stored_credential, vision
+from app.services import audiobookshelf, audnexus, backup_tmp, db_restore, stored_credential, vision
 from app.services.national import SEARCH_LANGS
 
 router = APIRouter(prefix="/api/settings", dependencies=[Depends(require_server_admin())])
@@ -621,157 +619,11 @@ async def restore_backup(request: Request):
         except ValueError as e:
             return {"ok": False, "message": str(e)}
 
-    tmp_path = DATA_DIR / "shelf_restore_tmp.db"
-    tmp_path.write_bytes(content)
-
-    # Validate: must be a valid Shelf SQLite database with the expected schema
-    _REQUIRED_TABLES = {"items", "users", "settings"}
-    _REQUIRED_COLUMNS = {
-        "items": {"id", "title", "media_type"},
-        "users": {"id", "username", "password", "role"},
-        "settings": {"key", "value"},
-    }
-
-    conn = None
     try:
-        conn = sqlite3.connect(str(tmp_path))
+        saved = db_restore.restore(content)
+    except db_restore.RestoreRefused as e:
+        return {"ok": False, "message": str(e)}
 
-        # Reject databases with triggers (could execute arbitrary SQL on queries)
-        triggers = conn.execute(
-            "SELECT name FROM sqlite_master WHERE type = 'trigger'"
-        ).fetchall()
-        if triggers:
-            conn.close()
-            tmp_path.unlink(missing_ok=True)
-            return {"ok": False, "message": i18n.gettext("Database contains triggers — not allowed")}
-
-        # Reject databases with views (could embed malicious SQL)
-        views = conn.execute(
-            "SELECT name FROM sqlite_master WHERE type = 'view'"
-        ).fetchall()
-        if views:
-            conn.close()
-            tmp_path.unlink(missing_ok=True)
-            return {"ok": False, "message": i18n.gettext("Database contains views — not allowed")}
-
-        # Reject virtual tables (their module code runs on access)
-        vtables = conn.execute(
-            "SELECT name FROM sqlite_master WHERE type = 'table' "
-            "AND sql LIKE 'CREATE VIRTUAL TABLE%'"
-        ).fetchall()
-        if vtables:
-            conn.close()
-            tmp_path.unlink(missing_ok=True)
-            return {"ok": False, "message": i18n.gettext("Database contains virtual tables — not allowed")}
-
-        # Reject databases with attached databases
-        dbs = conn.execute("PRAGMA database_list").fetchall()
-        if len(dbs) > 1:
-            conn.close()
-            tmp_path.unlink(missing_ok=True)
-            return {"ok": False, "message": i18n.gettext("Database has attached databases — not allowed")}
-
-        # Verify all required tables exist
-        existing_tables = {
-            row[0]
-            for row in conn.execute(
-                "SELECT name FROM sqlite_master WHERE type = 'table'"
-            ).fetchall()
-        }
-        missing_tables = _REQUIRED_TABLES - existing_tables
-        if missing_tables:
-            conn.close()
-            tmp_path.unlink(missing_ok=True)
-            return {
-                "ok": False,
-                "message": i18n.gettext("Not a valid Shelf database (missing tables: %(tables)s)") % {"tables": ", ".join(sorted(missing_tables))},
-            }
-
-        # Verify required columns on each critical table
-        for table, required_cols in _REQUIRED_COLUMNS.items():
-            existing_cols = {
-                row[1]
-                for row in conn.execute(f"PRAGMA table_info({table})").fetchall()
-            }
-            missing_cols = required_cols - existing_cols
-            if missing_cols:
-                conn.close()
-                tmp_path.unlink(missing_ok=True)
-                return {
-                    "ok": False,
-                    "message": i18n.gettext("Incompatible schema: '%(table)s' table is missing columns: %(columns)s") % {"table": table, "columns": ", ".join(sorted(missing_cols))},
-                }
-
-        # Refused here because the init_db() after the copy refuses it too, and
-        # by then the live database would be gone.
-        refuse_newer_schema(conn)
-
-        conn.close()
-    except NewerDatabaseError as e:
-        conn.close()
-        tmp_path.unlink(missing_ok=True)
-        return {
-            "ok": False,
-            "message": i18n.gettext("This backup was made by a newer version of Shelf (database version %(found)s; this version supports up to %(supported)s). Update Shelf, then restore it.") % {"found": e.found, "supported": e.supported},
-        }
-    except Exception:
-        # Close before the delete: SQLite leaves the -wal and -shm files of a
-        # database that was deleted while open.
-        if conn is not None:
-            conn.close()
-        tmp_path.unlink(missing_ok=True)
-        return {"ok": False, "message": i18n.gettext("Invalid database file — must be a valid Shelf SQLite database")}
-
-    # Replace the current database through SQLite, not the filesystem.
-    #
-    # A plain file copy overwrites shelf.db but leaves the live shelf.db-wal
-    # and -shm sidecars in place, and any connection open at that moment
-    # keeps them alive. SQLite then replays that stale WAL over the new file:
-    # either the pre-restore data comes straight back — this endpoint
-    # reporting success while nothing changed — or the mismatch surfaces as
-    # "database disk image is malformed". backup() copies page by page
-    # through SQLite, which holds the right locks and leaves the WAL
-    # consistent with the file it belongs to.
-    # Read before the copy: afterwards the live table no longer exists. Deleted
-    # users' versions survive only in the high-water setting.
-    from app.auth import TOKEN_VERSION_HIGH_WATER
-    with get_db() as db:
-        live_max = db.execute(
-            "SELECT MAX(COALESCE((SELECT MAX(token_version) FROM users), 0), "
-            "COALESCE((SELECT CAST(value AS INTEGER) FROM settings WHERE key = ?), 0))",
-            (TOKEN_VERSION_HIGH_WATER,),
-        ).fetchone()[0]
-
-    src = sqlite3.connect(str(tmp_path))
-    try:
-        dest = sqlite3.connect(str(DATABASE_PATH))
-        try:
-            src.backup(dest)
-        finally:
-            dest.close()
-    finally:
-        src.close()
-        tmp_path.unlink(missing_ok=True)
-
-    # Invalidate every existing session. The restored rows carry their own, older
-    # versions, so a flat bump could land on a version a live cookie still holds;
-    # lifting every row above the pre-restore maximum refuses all of them. A
-    # password change that commits between the live_max read and the copy can
-    # still collide; the route is admin-only and that window is accepted.
-    # Encrypted settings in the restored DB stay readable because the
-    # encryption key lives outside the DB (env var or DATA_DIR/encryption.key)
-    # and is unaffected by the restore. A backup from a *different* install
-    # was encrypted with that install's key — startup migration logs a warning
-    # and those credentials must be re-entered. Backups still encrypted under
-    # the legacy JWT-derived key are re-encrypted on the required restart.
-    from app.database import init_db
-    init_db()  # bring an older restored DB up to the current schema first
-    with get_db() as db:
-        db.execute(
-            "UPDATE users SET token_version = MAX(token_version, ?) + 1, updated_at = datetime('now')",
-            (live_max,),
-        )
-    invalidate_nav_cache()  # the restored DB carries its own settings
-    features.invalidate_cache()  # ...including its own feature.* rows
-
-    return {"ok": True, "message": i18n.gettext("Database restored. All sessions invalidated. Restart the container to apply.")}
+    done = i18n.gettext("Database restored. All sessions invalidated. Restart the container to apply.")
+    kept = i18n.gettext("Your previous library was saved as %(name)s in the data folder.") % {"name": saved}
+    return {"ok": True, "message": f"{done} {kept}"}

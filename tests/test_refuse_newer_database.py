@@ -251,8 +251,10 @@ def _live_has_kept_item():
     return _live(f"SELECT COUNT(*) FROM items WHERE title = '{KEPT}'") == [(1,)]
 
 
-def _restore_leftovers():
-    return sorted(p.name for p in config.DATA_DIR.glob("shelf_restore_tmp.db*"))
+def _folder():
+    """Every name in the data folder but the live database's own side files."""
+    live = {config.DATABASE_PATH.name + side for side in ("-wal", "-shm", "-journal")}
+    return sorted(p.name for p in config.DATA_DIR.iterdir() if p.name not in live)
 
 
 @pytest.mark.parametrize(
@@ -271,6 +273,7 @@ def test_restore_refuses_a_newer_backup_and_changes_nothing(
         content = encrypt_backup(content, PASSPHRASE)
     versions = _live("SELECT id, token_version FROM users ORDER BY id")
     assert versions
+    before = _folder()
 
     data = _restore(admin_client, content)
 
@@ -287,12 +290,12 @@ def test_restore_refuses_a_newer_backup_and_changes_nothing(
     }
     # A refused session would redirect to the login page, which also answers 200.
     assert admin_client.get("/browse", follow_redirects=False).status_code == 200
-    assert _restore_leftovers() == []
+    assert _folder() == before
 
 
 @pytest.mark.parametrize("journal_mode", ["DELETE", "WAL"], ids=["plain", "wal"])
 def test_restore_refuses_a_malformed_version_table(admin_client, tmp_path, journal_mode):
-    """The WAL case also pins that the upload is closed before it is deleted."""
+    """The WAL case also pins that no side file of the upload is left."""
     backup = tmp_path / "backup.db"
     _download_backup(admin_client, backup)
     with closing(sqlite3.connect(backup)) as conn:
@@ -301,6 +304,7 @@ def test_restore_refuses_a_malformed_version_table(admin_client, tmp_path, journ
         conn.execute("DROP TABLE schema_version")
         conn.execute("CREATE TABLE schema_version (description TEXT)")
         conn.commit()
+    before = _folder()
 
     data = _restore(admin_client, backup.read_bytes())
 
@@ -309,7 +313,7 @@ def test_restore_refuses_a_malformed_version_table(admin_client, tmp_path, journ
         "ok": False,
         "message": "Invalid database file — must be a valid Shelf SQLite database",
     }
-    assert _restore_leftovers() == []
+    assert _folder() == before
 
 
 def test_restore_accepts_the_same_backup_unmodified(admin_client, tmp_path):

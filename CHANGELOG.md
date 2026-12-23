@@ -6,6 +6,37 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.149.1] - 2026-12-23
+
+Restoring a backup used to replace your library first and find the problems
+afterwards. A damaged file was accepted, and there was no way back. Now Shelf
+checks the backup before it touches anything, and keeps the library it replaced.
+
+### Added
+
+- **You can undo a restore.** Shelf saves the library it replaces in the data
+  folder, as `shelf_before_restore_<date>_<time>.db`, and keeps the newest
+  three. To go back, upload that file on the same **Backup & Restore** card.
+  The docs also say how to put it back by hand if you
+  [cannot sign in after a restore](https://github.com/dgahagan/shelf/blob/main/docs/upgrading-and-backups.md#if-you-cannot-sign-in-after-a-restore).
+
+### Fixed
+
+- **A damaged backup no longer replaces your library.** Neither does one that
+  cannot be updated to the version you run. Shelf refuses it, says why, and
+  leaves your library as it is.
+  [Troubleshooting](https://github.com/dgahagan/shelf/blob/main/docs/troubleshooting.md#a-backup-is-refused-when-you-restore-it)
+  says what to do about each message.
+- **A restore can no longer hang Shelf** when something else keeps the database
+  locked. It gives up after 10 seconds and changes nothing.
+- **A disk that is too full for a restore gets a clear message**, not just
+  "Restore failed".
+- **The restored currency shows at once**, not only after a restart.
+
+Each saved library is as large as `shelf.db` and holds the same private data.
+A restore needs free space of about three times the size of `shelf.db`. There
+is nothing to do when you upgrade.
+
 ## [0.149.0] - 2026-12-23
 
 A bedtime story is one book finished by two people. Until now, recording it for
@@ -9715,6 +9746,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.149.1]: https://github.com/dgahagan/shelf/releases/tag/v0.149.1
 [0.149.0]: https://github.com/dgahagan/shelf/releases/tag/v0.149.0
 [0.148.2]: https://github.com/dgahagan/shelf/releases/tag/v0.148.2
 [0.148.1]: https://github.com/dgahagan/shelf/releases/tag/v0.148.1

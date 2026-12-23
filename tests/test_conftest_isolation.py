@@ -23,8 +23,6 @@ BINDING_MODULES = (
     ("app.services.covers", "COVERS_DIR"),
     ("app.database", "DATABASE_PATH"),
     ("app.database", "COVERS_DIR"),
-    ("app.routers.settings", "DATABASE_PATH"),
-    ("app.routers.settings", "DATA_DIR"),
     ("app.main", "COVERS_DIR"),
     ("app.services.isbndb", "DATA_DIR"),
 )

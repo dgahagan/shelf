@@ -3,7 +3,7 @@
 [![Release](https://img.shields.io/github/v/release/dgahagan/shelf)](https://github.com/dgahagan/shelf/releases)
 [![Docker Pulls](https://img.shields.io/docker/pulls/dangahagan/shelf)](https://hub.docker.com/r/dangahagan/shelf)
 [![CI](https://github.com/dgahagan/shelf/actions/workflows/test.yml/badge.svg)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
-[![Unit tests](https://img.shields.io/badge/unit%20tests-16774%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
+[![Unit tests](https://img.shields.io/badge/unit%20tests-16812%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
 [![E2E tests](https://img.shields.io/badge/e2e%20tests-1299%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
 [![License: AGPL-3.0](https://img.shields.io/github/license/dgahagan/shelf)](LICENSE)
 [![Translation status](https://hosted.weblate.org/widget/shelf-library/svg-badge.svg)](https://hosted.weblate.org/engage/shelf-library/)
@@ -115,6 +115,8 @@ data/
   encryption.key  — key for credentials stored in the DB (unless
                     SHELF_ENCRYPTION_KEY is set)
   signing.key     — signs login sessions (unless SECRET_KEY is set)
+  shelf_before_restore_*.db
+                  — libraries a restore replaced, newest three
 ```
 
 Keep both key files out of shared copies. The database holds no key material,
@@ -304,7 +306,7 @@ To let family claim presents without you seeing who claimed what, use
 - **Sign-in by your proxy** — optional: let Authelia or Authentik sign people in with a header, for accounts that already exist ([setup](docs/https-and-reverse-proxy.md#sign-in-by-your-proxy-authelia-authentik))
 - **Web log viewer** — monitor auth events, sync activity, and errors from the browser
 - **HTTPS** — self-signed TLS certificates generated on first run
-- **Backup/restore** — database backup and restore from the settings page, with optional passphrase-encrypted (AES) backup downloads that are safe to store off-site
+- **Backup/restore** — database backup and restore from the settings page, with optional passphrase-encrypted (AES) backup downloads that are safe to store off-site. A backup is checked before it replaces anything, and the library it replaces is kept so you can [undo the restore](docs/upgrading-and-backups.md#undo-a-restore)
 - **Hardened by default** — strict Content-Security-Policy (no `unsafe-inline`/`unsafe-eval`, no CDNs), CSRF protection on all mutating requests, write-only API credentials in Settings, encrypted credential storage
 
 ## Tech Stack

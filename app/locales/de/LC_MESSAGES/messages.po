@@ -1042,10 +1042,10 @@ msgstr ""
 #: app/routers/komga.py:51 app/routers/komga.py:53 app/routers/komga.py:72
 #: app/routers/komga.py:74 app/routers/komga.py:98 app/routers/romm.py:51
 #: app/routers/romm.py:53 app/routers/romm.py:72 app/routers/romm.py:74
-#: app/routers/romm.py:98 app/routers/settings.py:145
-#: app/routers/settings.py:147 app/routers/settings.py:151
-#: app/routers/settings.py:519 app/routers/settings.py:521
-#: app/routers/settings.py:529
+#: app/routers/romm.py:98 app/routers/settings.py:143
+#: app/routers/settings.py:145 app/routers/settings.py:149
+#: app/routers/settings.py:517 app/routers/settings.py:519
+#: app/routers/settings.py:527
 msgid "Invalid request"
 msgstr "Ungültige Anfrage"
 
@@ -1054,7 +1054,7 @@ msgid "No key provided"
 msgstr ""
 
 #: app/routers/account.py:301 app/routers/account.py:349
-#: app/routers/settings.py:241
+#: app/routers/settings.py:239
 msgid "Unknown notification format"
 msgstr "Unbekanntes Benachrichtigungsformat"
 
@@ -1066,15 +1066,15 @@ msgstr ""
 msgid "Notification settings saved"
 msgstr ""
 
-#: app/routers/account.py:347 app/routers/settings.py:538
+#: app/routers/account.py:347 app/routers/settings.py:536
 msgid "No URL provided"
 msgstr "Keine URL angegeben"
 
-#: app/routers/account.py:355 app/routers/settings.py:543
+#: app/routers/account.py:355 app/routers/settings.py:541
 msgid "Test notification sent"
 msgstr "Testbenachrichtigung gesendet"
 
-#: app/routers/account.py:356 app/routers/settings.py:543
+#: app/routers/account.py:356 app/routers/settings.py:541
 msgid "Send failed — check the URL and server logs"
 msgstr "Senden fehlgeschlagen – prüfe die URL und die Server-Protokolle"
 
@@ -1123,7 +1123,7 @@ msgid "Invalid import mode"
 msgstr ""
 
 #: app/routers/archive.py:124 app/routers/archive.py:164
-#: app/routers/items_csv.py:123 app/routers/settings.py:608
+#: app/routers/items_csv.py:123 app/routers/settings.py:606
 msgid "No file uploaded"
 msgstr ""
 
@@ -2426,106 +2426,76 @@ msgstr "Hardcover hat keine Zusammenfassung für diese Reihe – füge unten ein
 msgid "This series no longer exists."
 msgstr ""
 
-#: app/routers/settings.py:157
+#: app/routers/settings.py:155
 msgid "No API key configured"
 msgstr "Kein API-Schlüssel eingerichtet"
 
-#: app/routers/settings.py:182
+#: app/routers/settings.py:180
 msgid "Unknown vision provider"
 msgstr "Unbekannter Bilderkennungsdienst"
 
-#: app/routers/settings.py:185
+#: app/routers/settings.py:183
 msgid "Ollama image size must be a whole number of pixels"
 msgstr "Die Ollama-Bildgröße muss eine ganze Pixelzahl sein"
 
-#: app/routers/settings.py:188
+#: app/routers/settings.py:186
 msgid "OpenAI image size must be a whole number of pixels"
 msgstr "Die OpenAI-Bildgröße muss eine ganze Pixelzahl sein"
 
-#: app/routers/settings.py:238
+#: app/routers/settings.py:236
 msgid "Overdue days must be a whole number"
 msgstr "Die Tage bis zur Überfälligkeit müssen eine ganze Zahl sein"
 
-#: app/routers/settings.py:275
+#: app/routers/settings.py:273
 msgid "Retention days must be a whole number"
 msgstr "Die Aufbewahrungsdauer in Tagen muss eine ganze Zahl sein"
 
-#: app/routers/settings.py:307
+#: app/routers/settings.py:305
 #, python-format
 msgid "Drop threshold must be a whole number from 1 to %(max)s"
 msgstr "Die Schwelle für Preissenkungen muss eine ganze Zahl von 1 bis %(max)s sein"
 
-#: app/routers/settings.py:309
+#: app/routers/settings.py:307
 #, python-format
 msgid "Books per night must be a whole number from 1 to %(max)s"
 msgstr "Bücher pro Nacht müssen eine ganze Zahl von 1 bis %(max)s sein"
 
-#: app/routers/settings.py:340
+#: app/routers/settings.py:338
 msgid "Bookshop.org affiliate id is digits only, up to 12"
 msgstr ""
 
-#: app/routers/settings.py:342
+#: app/routers/settings.py:340
 msgid "Amazon tag may use letters, digits and hyphens, up to 40 characters"
 msgstr ""
 
-#: app/routers/settings.py:344
+#: app/routers/settings.py:342
 msgid "Unknown Bookshop.org site"
 msgstr ""
 
-#: app/routers/settings.py:346
+#: app/routers/settings.py:344
 msgid "Unknown Amazon marketplace"
 msgstr ""
 
-#: app/routers/settings.py:374
+#: app/routers/settings.py:372
 #, python-format
 msgid "Series per day must be a whole number from 1 to %(max)s"
 msgstr "Reihen pro Tag müssen eine ganze Zahl von 1 bis %(max)s sein"
 
-#: app/routers/settings.py:612
+#: app/routers/settings.py:610
 msgid "File too large (max 500 MB)"
 msgstr ""
 
-#: app/routers/settings.py:618
+#: app/routers/settings.py:616
 msgid "This backup is encrypted — enter its passphrase"
 msgstr ""
 
-#: app/routers/settings.py:646
-msgid "Database contains triggers — not allowed"
-msgstr ""
-
-#: app/routers/settings.py:655
-msgid "Database contains views — not allowed"
-msgstr ""
-
-#: app/routers/settings.py:665
-msgid "Database contains virtual tables — not allowed"
-msgstr ""
-
-#: app/routers/settings.py:672
-msgid "Database has attached databases — not allowed"
-msgstr ""
-
-#: app/routers/settings.py:687
-#, python-format
-msgid "Not a valid Shelf database (missing tables: %(tables)s)"
-msgstr ""
-
-#: app/routers/settings.py:702
-#, python-format
-msgid "Incompatible schema: '%(table)s' table is missing columns: %(columns)s"
-msgstr ""
-
-#: app/routers/settings.py:715
-#, python-format
-msgid "This backup was made by a newer version of Shelf (database version %(found)s; this version supports up to %(supported)s). Update Shelf, then restore it."
-msgstr ""
-
-#: app/routers/settings.py:723
-msgid "Invalid database file — must be a valid Shelf SQLite database"
-msgstr ""
-
-#: app/routers/settings.py:777
+#: app/routers/settings.py:627
 msgid "Database restored. All sessions invalidated. Restart the container to apply."
+msgstr ""
+
+#: app/routers/settings.py:628
+#, python-format
+msgid "Your previous library was saved as %(name)s in the data folder."
 msgstr ""
 
 #: app/routers/setup_guide.py:29
@@ -3713,6 +3683,61 @@ msgstr ""
 
 #: app/services/copy_departures.py:176
 msgid "This item has no physical copy to record."
+msgstr ""
+
+#: app/services/db_restore.py:97
+msgid "Shelf could not store the uploaded backup, so nothing was restored. Your library is unchanged. Check that the disk has free space."
+msgstr ""
+
+#: app/services/db_restore.py:113
+#, python-format
+msgid "This backup was made by a newer version of Shelf (database version %(found)s; this version supports up to %(supported)s). Update Shelf, then restore it."
+msgstr ""
+
+#: app/services/db_restore.py:118
+msgid "Invalid database file — must be a valid Shelf SQLite database"
+msgstr ""
+
+#: app/services/db_restore.py:126
+msgid "Database contains triggers — not allowed"
+msgstr ""
+
+#: app/services/db_restore.py:129
+msgid "Database contains views — not allowed"
+msgstr ""
+
+#: app/services/db_restore.py:135
+msgid "Database contains virtual tables — not allowed"
+msgstr ""
+
+#: app/services/db_restore.py:137
+msgid "Database has attached databases — not allowed"
+msgstr ""
+
+#: app/services/db_restore.py:148
+#, python-format
+msgid "Not a valid Shelf database (missing tables: %(tables)s)"
+msgstr ""
+
+#: app/services/db_restore.py:156
+#, python-format
+msgid "Incompatible schema: '%(table)s' table is missing columns: %(columns)s"
+msgstr ""
+
+#: app/services/db_restore.py:172
+msgid "This backup is damaged, so it was not restored. Your library is unchanged. Try another backup."
+msgstr ""
+
+#: app/services/db_restore.py:225
+msgid "This backup could not be updated to this version of Shelf, so it was not restored. Your library is unchanged. The log has the details."
+msgstr ""
+
+#: app/services/db_restore.py:244
+msgid "Shelf could not save a copy of your current library, so nothing was restored. Check that the disk has free space."
+msgstr ""
+
+#: app/services/db_restore.py:294
+msgid "The restore did not finish. Your library is unchanged. The log has the details."
 msgstr ""
 
 #: app/services/digitization.py:26

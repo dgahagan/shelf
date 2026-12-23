@@ -84,12 +84,14 @@ data/
   encryption.key  — key for API credentials stored in the DB
                     (unless SHELF_ENCRYPTION_KEY is set)
   signing.key     — signs login sessions (unless SECRET_KEY is set)
+  shelf_before_restore_*.db
+                  — libraries a restore replaced, newest three
 ```
 
 Keep both key files out of anything you share. The database itself holds no
 key material.
 
-**Backups:** Copy the `data/` directory, or use the built-in backup/restore feature in Settings — with an optional passphrase, backup downloads are AES-encrypted and safe to store off-site.
+**Backups:** Copy the `data/` directory, or use the built-in backup/restore feature in Settings — with an optional passphrase, backup downloads are AES-encrypted and safe to store off-site. Shelf checks a backup before it replaces anything, and keeps the library it replaces so you can [undo the restore](https://github.com/dgahagan/shelf/blob/main/docs/upgrading-and-backups.md#undo-a-restore).
 
 ## Screenshots
 

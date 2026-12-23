@@ -1085,6 +1085,7 @@ Everything is in the `data/` directory:
 | `certs/` | Self-signed TLS cert | Optional — regenerated if missing (re-trust on devices) |
 | `encryption.key` | Decrypts stored API credentials | Only if you want to keep them; otherwise re-enter keys in Settings |
 | `signing.key` | Signs login sessions | Optional — without it every user signs in again; nothing else is lost |
+| `shelf_before_restore_<date>_<time>.db` | A library that a restore replaced. Up to three of them, see [Undo a restore](#undo-a-restore) | No |
 
 ## Three kinds of backup
 
@@ -1103,15 +1104,23 @@ to hand to anyone else, because the database holds no key material.
 
 Settings → Data → **Backup & Restore** downloads `shelf.db`. Tick the
 passphrase option and the download is AES-encrypted — safe to store off-site.
-Restore from the same card, then **restart the container** — the restored
-file is picked up on the next start. Note this contains password hashes and encrypted
+Restore from the same card, then **restart the container** to finish.
+Everyone signs in again, with the accounts and passwords in the backup.
+
+Note the backup contains password hashes and encrypted
 credentials, but **no covers**. It holds every library's gift claims too,
 which Shelf shows to no owner or member, and every person's journal
 entries, which Shelf shows to no one else; keep the file private. It also carries which features are turned on
 or off in Settings → **Features**, because those switches are settings: a
 restore brings them back as they were when the backup was taken.
 
-Shelf refuses a backup whose database is newer than it supports. The card
+Before it replaces anything, Shelf checks the backup for damage, updates it to
+the version you are running, and saves a copy of your current library. If any
+of that fails, the restore stops, the card says why, and your library stays as
+it is. [Troubleshooting](troubleshooting.md#a-backup-is-refused-when-you-restore-it)
+says what to do about each message.
+
+Shelf also refuses a backup whose database is newer than it supports. The card
 says:
 
 ```
@@ -1126,6 +1135,70 @@ brings back the number each location had in that backup. Locations made since
 then are gone, and a new location can get one of their numbers. A printed label
 for a lost location can then open another place. See
 [Locations → What a label does when things change](user-guide/locations.md#what-a-label-does-when-things-change).
+
+#### Undo a restore
+
+The library a restore replaced is saved in the data folder, beside `shelf.db`,
+as `shelf_before_restore_<date>_<time>.db`. The card shows the exact name. The
+time is the container's, which is usually UTC.
+
+To go back, copy that file to your computer, upload it on the same **Backup &
+Restore** card, and restart the container. Your user on the server may need
+`sudo` to read the file. If the replaced library was damaged, its copy is
+damaged too, and the card refuses it.
+
+Shelf keeps the newest three copies and deletes older ones after each
+successful restore. An undo is a restore too, so it also saves a copy. To keep
+one for longer, copy it somewhere else.
+
+Each copy is as large as `shelf.db` and holds the same private data, password
+hashes included. Delete the copies when you no longer need them.
+
+#### If you cannot sign in after a restore
+
+The restored library may have accounts or passwords you do not know. Put the
+saved copy back by hand, on the server. These steps are for Docker Compose,
+run in the folder with your `docker-compose.yml`. If you use `docker run`, the
+commands are `docker stop shelf` and `docker start shelf`, and the data folder
+is the one you gave to `-v`.
+
+1. Stop Shelf and go to the data folder:
+
+   ```bash
+   docker compose stop shelf
+   cd data
+   ls shelf_before_restore_*
+   ```
+
+2. Move the current database out of the way. The `*` matters: it also takes
+   `shelf.db-wal` and `shelf.db-shm`, if they are there. Left behind, they can
+   damage the database you put back.
+
+   ```bash
+   mkdir replaced && mv shelf.db* replaced/
+   ```
+
+3. Copy the saved file into place, with the name you saw in step 1:
+
+   ```bash
+   cp shelf_before_restore_20261223_081500.db shelf.db
+   ```
+
+4. Start Shelf:
+
+   ```bash
+   cd ..
+   docker compose start shelf
+   ```
+
+If a command says "Permission denied", put `sudo` in front of it. For step 2
+that means both parts: `sudo mkdir replaced && sudo mv shelf.db* replaced/`.
+You do not need to change the file's owner: Shelf corrects it at the start.
+
+Sign in with the password you had before the restore. Keep the `replaced`
+folder until everything looks right, then delete it. If it does not work, stop
+Shelf, move `shelf.db*` into a second new folder, then move the files in
+`replaced` back and start Shelf.
 
 ### 3. Portable archive
 

@@ -99,6 +99,8 @@ data/
   encryption.key  — key for API credentials stored in the DB
                     (unless SHELF_ENCRYPTION_KEY is set)
   signing.key     — signs login sessions (unless SECRET_KEY is set)
+  shelf_before_restore_*.db
+                  — libraries a restore replaced, newest three
 ```
 
 Back it up by copying the directory, or use Settings → Data → Backup &

@@ -1042,10 +1042,10 @@ msgstr ""
 #: app/routers/komga.py:51 app/routers/komga.py:53 app/routers/komga.py:72
 #: app/routers/komga.py:74 app/routers/komga.py:98 app/routers/romm.py:51
 #: app/routers/romm.py:53 app/routers/romm.py:72 app/routers/romm.py:74
-#: app/routers/romm.py:98 app/routers/settings.py:145
-#: app/routers/settings.py:147 app/routers/settings.py:151
-#: app/routers/settings.py:519 app/routers/settings.py:521
-#: app/routers/settings.py:529
+#: app/routers/romm.py:98 app/routers/settings.py:143
+#: app/routers/settings.py:145 app/routers/settings.py:149
+#: app/routers/settings.py:517 app/routers/settings.py:519
+#: app/routers/settings.py:527
 msgid "Invalid request"
 msgstr "无效的请求"
 
@@ -1054,7 +1054,7 @@ msgid "No key provided"
 msgstr ""
 
 #: app/routers/account.py:301 app/routers/account.py:349
-#: app/routers/settings.py:241
+#: app/routers/settings.py:239
 msgid "Unknown notification format"
 msgstr "未知的通知格式"
 
@@ -1066,15 +1066,15 @@ msgstr "已移除通知 URL"
 msgid "Notification settings saved"
 msgstr "通知设置已保存"
 
-#: app/routers/account.py:347 app/routers/settings.py:538
+#: app/routers/account.py:347 app/routers/settings.py:536
 msgid "No URL provided"
 msgstr "未提供 URL"
 
-#: app/routers/account.py:355 app/routers/settings.py:543
+#: app/routers/account.py:355 app/routers/settings.py:541
 msgid "Test notification sent"
 msgstr "测试通知已发送"
 
-#: app/routers/account.py:356 app/routers/settings.py:543
+#: app/routers/account.py:356 app/routers/settings.py:541
 msgid "Send failed — check the URL and server logs"
 msgstr "发送失败——请检查 URL 和服务器日志"
 
@@ -1123,7 +1123,7 @@ msgid "Invalid import mode"
 msgstr "无效的导入模式"
 
 #: app/routers/archive.py:124 app/routers/archive.py:164
-#: app/routers/items_csv.py:123 app/routers/settings.py:608
+#: app/routers/items_csv.py:123 app/routers/settings.py:606
 msgid "No file uploaded"
 msgstr "未上传文件"
 
@@ -2420,107 +2420,77 @@ msgstr "Hardcover 上没有该系列的简介——请在下方添加"
 msgid "This series no longer exists."
 msgstr "该系列已不存在。"
 
-#: app/routers/settings.py:157
+#: app/routers/settings.py:155
 msgid "No API key configured"
 msgstr "未配置 API 密钥"
 
-#: app/routers/settings.py:182
+#: app/routers/settings.py:180
 msgid "Unknown vision provider"
 msgstr "未知的视觉识别服务"
 
-#: app/routers/settings.py:185
+#: app/routers/settings.py:183
 msgid "Ollama image size must be a whole number of pixels"
 msgstr "Ollama 图片尺寸必须为整数像素"
 
-#: app/routers/settings.py:188
+#: app/routers/settings.py:186
 msgid "OpenAI image size must be a whole number of pixels"
 msgstr "OpenAI 图片尺寸必须为整数像素"
 
-#: app/routers/settings.py:238
+#: app/routers/settings.py:236
 msgid "Overdue days must be a whole number"
 msgstr "逾期天数必须为整数"
 
-#: app/routers/settings.py:275
+#: app/routers/settings.py:273
 msgid "Retention days must be a whole number"
 msgstr "保留天数必须为整数"
 
-#: app/routers/settings.py:307
+#: app/routers/settings.py:305
 #, python-format
 msgid "Drop threshold must be a whole number from 1 to %(max)s"
 msgstr "降价阈值必须是 1 到 %(max)s 之间的整数"
 
-#: app/routers/settings.py:309
+#: app/routers/settings.py:307
 #, python-format
 msgid "Books per night must be a whole number from 1 to %(max)s"
 msgstr "每晚检查的图书数必须是 1 到 %(max)s 之间的整数"
 
-#: app/routers/settings.py:340
+#: app/routers/settings.py:338
 msgid "Bookshop.org affiliate id is digits only, up to 12"
 msgstr "Bookshop.org 联盟 ID 只能是数字，最多 12 位"
 
-#: app/routers/settings.py:342
+#: app/routers/settings.py:340
 msgid "Amazon tag may use letters, digits and hyphens, up to 40 characters"
 msgstr "Amazon 联盟标签只能包含字母、数字和连字符，最多 40 个字符"
 
-#: app/routers/settings.py:344
+#: app/routers/settings.py:342
 msgid "Unknown Bookshop.org site"
 msgstr "未知的 Bookshop.org 站点"
 
-#: app/routers/settings.py:346
+#: app/routers/settings.py:344
 msgid "Unknown Amazon marketplace"
 msgstr "未知的 Amazon 站点"
 
-#: app/routers/settings.py:374
+#: app/routers/settings.py:372
 #, python-format
 msgid "Series per day must be a whole number from 1 to %(max)s"
 msgstr "每天检查的系列数必须是 1 到 %(max)s 之间的整数"
 
-#: app/routers/settings.py:612
+#: app/routers/settings.py:610
 msgid "File too large (max 500 MB)"
 msgstr "文件过大（最大 500 MB）"
 
-#: app/routers/settings.py:618
+#: app/routers/settings.py:616
 msgid "This backup is encrypted — enter its passphrase"
 msgstr "此备份已加密——请输入密码"
 
-#: app/routers/settings.py:646
-msgid "Database contains triggers — not allowed"
-msgstr "数据库包含触发器——不允许"
-
-#: app/routers/settings.py:655
-msgid "Database contains views — not allowed"
-msgstr "数据库包含视图——不允许"
-
-#: app/routers/settings.py:665
-msgid "Database contains virtual tables — not allowed"
-msgstr "数据库包含虚拟表——不允许"
-
-#: app/routers/settings.py:672
-msgid "Database has attached databases — not allowed"
-msgstr "数据库附加了其他数据库——不允许"
-
-#: app/routers/settings.py:687
-#, python-format
-msgid "Not a valid Shelf database (missing tables: %(tables)s)"
-msgstr "不是有效的 Shelf 数据库（缺少数据表：%(tables)s）"
-
-#: app/routers/settings.py:702
-#, python-format
-msgid "Incompatible schema: '%(table)s' table is missing columns: %(columns)s"
-msgstr "数据库结构不兼容：“%(table)s”表缺少以下列：%(columns)s"
-
-#: app/routers/settings.py:715
-#, python-format
-msgid "This backup was made by a newer version of Shelf (database version %(found)s; this version supports up to %(supported)s). Update Shelf, then restore it."
-msgstr ""
-
-#: app/routers/settings.py:723
-msgid "Invalid database file — must be a valid Shelf SQLite database"
-msgstr "无效的数据库文件——必须是有效的 Shelf SQLite 数据库"
-
-#: app/routers/settings.py:777
+#: app/routers/settings.py:627
 msgid "Database restored. All sessions invalidated. Restart the container to apply."
 msgstr "数据库已恢复。所有会话均已失效。请重启容器以生效。"
+
+#: app/routers/settings.py:628
+#, python-format
+msgid "Your previous library was saved as %(name)s in the data folder."
+msgstr "你之前的书库已保存为数据文件夹中的 %(name)s。"
 
 #: app/routers/setup_guide.py:29
 msgid "Only what I picked"
@@ -3707,6 +3677,61 @@ msgstr ""
 #: app/services/copy_departures.py:176
 msgid "This item has no physical copy to record."
 msgstr ""
+
+#: app/services/db_restore.py:97
+msgid "Shelf could not store the uploaded backup, so nothing was restored. Your library is unchanged. Check that the disk has free space."
+msgstr "Shelf 无法保存上传的备份，因此未恢复任何内容。你的书库没有变化。请检查磁盘是否有可用空间。"
+
+#: app/services/db_restore.py:113
+#, python-format
+msgid "This backup was made by a newer version of Shelf (database version %(found)s; this version supports up to %(supported)s). Update Shelf, then restore it."
+msgstr ""
+
+#: app/services/db_restore.py:118
+msgid "Invalid database file — must be a valid Shelf SQLite database"
+msgstr "无效的数据库文件——必须是有效的 Shelf SQLite 数据库"
+
+#: app/services/db_restore.py:126
+msgid "Database contains triggers — not allowed"
+msgstr "数据库包含触发器——不允许"
+
+#: app/services/db_restore.py:129
+msgid "Database contains views — not allowed"
+msgstr "数据库包含视图——不允许"
+
+#: app/services/db_restore.py:135
+msgid "Database contains virtual tables — not allowed"
+msgstr "数据库包含虚拟表——不允许"
+
+#: app/services/db_restore.py:137
+msgid "Database has attached databases — not allowed"
+msgstr "数据库附加了其他数据库——不允许"
+
+#: app/services/db_restore.py:148
+#, python-format
+msgid "Not a valid Shelf database (missing tables: %(tables)s)"
+msgstr "不是有效的 Shelf 数据库（缺少数据表：%(tables)s）"
+
+#: app/services/db_restore.py:156
+#, python-format
+msgid "Incompatible schema: '%(table)s' table is missing columns: %(columns)s"
+msgstr "数据库结构不兼容：“%(table)s”表缺少以下列：%(columns)s"
+
+#: app/services/db_restore.py:172
+msgid "This backup is damaged, so it was not restored. Your library is unchanged. Try another backup."
+msgstr "此备份已损坏，因此未恢复。你的书库没有变化。请尝试其他备份。"
+
+#: app/services/db_restore.py:225
+msgid "This backup could not be updated to this version of Shelf, so it was not restored. Your library is unchanged. The log has the details."
+msgstr "无法将此备份更新到当前版本的 Shelf，因此未恢复。你的书库没有变化。详情请查看日志。"
+
+#: app/services/db_restore.py:244
+msgid "Shelf could not save a copy of your current library, so nothing was restored. Check that the disk has free space."
+msgstr "Shelf 无法保存当前书库的副本，因此未恢复任何内容。请检查磁盘是否有可用空间。"
+
+#: app/services/db_restore.py:294
+msgid "The restore did not finish. Your library is unchanged. The log has the details."
+msgstr "恢复未完成。你的书库没有变化。详情请查看日志。"
 
 #: app/services/digitization.py:26
 msgid "Digitized"

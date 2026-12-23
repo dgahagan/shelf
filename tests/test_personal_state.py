@@ -45,11 +45,12 @@ def _bearer(user):
 @pytest.fixture
 def pair(client):
     """Two members of household 1: A (editor) and B (viewer), each signed in
-    on demand through the one `client`."""
+    on demand through the one `client`. The item's `created_at` is fixed: the
+    default is UTC now, and the wrap-up picks its month from the local date."""
     a = _create_user("alice", "password123", "Alice", "editor")
     b = _create_user("bob", "password123", "Bob", "viewer")
     with get_db() as db:
-        item_id = _insert_item(db, title=TITLE, isbn=ISBN)
+        item_id = _insert_item(db, title=TITLE, isbn=ISBN, created_at="2026-06-15 12:00:00")
     return a, b, item_id
 
 
@@ -96,9 +97,9 @@ class TestTwoMembersOfOneLibrary:
         assert block.search(signed_in(client, b).get("/stats").text).group(1) == "0"
 
     def test_wrapup(self, client, marked):
-        """A's month shows the book under "Finished in"; B has finished
-        nothing, so B's falls back to "Added in" (the item was added this
-        month, so its tile shows either way)."""
+        """A's opens on this month, with the book under "Finished in"; B has
+        finished nothing, so B's opens on the month the item was added, under
+        "Added in"."""
         a, b, _ = marked
         heading = re.compile(r'<h2 class="text-lg font-semibold mb-3">(Finished|Added) in ')
         assert heading.search(signed_in(client, a).get("/stats/wrapup").text).group(1) == "Finished"
