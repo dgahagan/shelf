@@ -169,13 +169,18 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
     # Rows an Audible-format import created — keyed on the format, not the
     # ASIN, so a row whose ASIN failed validation is still linked.
     audible_created: list[int] = []
-    # Keyed ('isbn', isbn, media), ('upc', upc, media) or ('title', title,
-    # authors, media) — the tag keeps the key spaces from colliding.
+    # Keyed ('asin', asin, media), ('isbn', isbn, media), ('upc', upc, media)
+    # or ('title', title, authors, media, refused ISBN text or None) — the tag
+    # keeps the key spaces from colliding.
     seen_in_file: set[tuple] = set()
+    # Items that title-matched rows of this file matched or created.
+    taken: set[int] = set()
     # For the `dropped` report: every column that held data in some row, and
     # the (column, reason) pairs rows reported themselves.
     nonblank: set[str] = set()
     row_drops: set[tuple[str, str]] = set()
+    # (row number, title, text) of each refused ISBN that was lost.
+    refused_isbns: list[tuple[int, str, str]] = []
 
     # The `except` sits outside the `with` so get_db() rolls back: rows before
     # the unreadable one are not kept.
@@ -211,7 +216,7 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
                         outcome = csv_import.import_row(
                             db, row, normalize=normalize, mode=mode,
                             to_read_wishlist=to_read_wishlist, source=source,
-                            locs=locs, seen_in_file=seen_in_file,
+                            locs=locs, seen_in_file=seen_in_file, taken=taken,
                             generic=fmt == reading_imports.GENERIC,
                             librarything=fmt == reading_imports.LIBRARYTHING,
                             audible=fmt in _FORMAT_SOURCE,
@@ -223,9 +228,12 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
                     continue
                 # Released: only now does the row's work reach the run.
                 counts[outcome.result] += 1
-                if outcome.file_key is not None:
-                    seen_in_file.add(outcome.file_key)
+                seen_in_file.add(outcome.file_key)
+                if outcome.taken_id is not None:
+                    taken.add(outcome.taken_id)
                 row_drops.update(outcome.drops)
+                if outcome.refused_isbn is not None:
+                    refused_isbns.append((i, *outcome.refused_isbn))
                 if outcome.matched_id is not None:
                     matched_ids.append(outcome.matched_id)
                 if outcome.audible_created is not None:
@@ -303,6 +311,14 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
         # imported), `digitization_note_too_long` (that cell was over the
         # note's limit; the row still imported).
         "dropped": [{"column": c, "reason": r} for c, r in dropped],
+        # Rows that were written without the ISBN in their cell, because it is
+        # not a valid one and the item does not already hold that text. In row
+        # order, though rows marked deleted run last. Capped like `errors`,
+        # with the true total beside it; a skipped row is never listed.
+        "isbn_dropped": [
+            {"row": n, "title": title, "isbn": text[:100]}
+            for n, title, text in sorted(refused_isbns)[:20]],
+        "isbn_dropped_count": len(refused_isbns),
         # Locations a `location` cell named that did not exist, each once.
         "locations_created": locs.created,
     }

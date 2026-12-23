@@ -2646,6 +2646,102 @@ class TestPlanAndApplyAgreeOnABadIsbn:
         assert any("B00EXAMPLE" in e for e in report["errors"])
 
 
+class TestARefusedIsbnMatchesItsOwnItem:
+    """An item can hold ISBN text the validator refuses. Its archive record
+    matches it by title and that text; a match by the text alone, or by the
+    title beside different text, is no match."""
+
+    BAD, OTHER_BAD = "9780441013590", "9780441013591"
+
+    def _record(self, **fields):
+        return {"title": "Dune", "authors": "Frank Herbert", "media_type": "book", **fields}
+
+    def _seed(self, db, **fields):
+        item = _insert_item(db, **{**self._record(isbn=None), **fields})
+        db.execute("COMMIT")
+        return item
+
+    def _run(self, db, tmp_path, *records, mode="update"):
+        library = {"items": [{"id": n, **r} for n, r in enumerate(records, 1)]}
+        plan, report = _plan_and_apply(db, _zip_for(tmp_path, library), mode=mode)
+        assert report["drifted"] == 0, report
+        return [(r["verdict"], r["basis"]) for r in plan["items"]], report
+
+    @staticmethod
+    def _column(db, column):
+        return [r[0] for r in db.execute(f"SELECT {column} FROM items ORDER BY id")]
+
+    @pytest.mark.parametrize("stored", [BAD, f" {BAD} "], ids=["plain", "padded"])
+    @pytest.mark.parametrize("mode", ["skip", "update"])
+    def test_the_librarys_own_archive_creates_and_loses_nothing(self, db, mode, stored):
+        self._seed(db, isbn=stored, isbn10="0441013590")
+        plan, report = _plan_and_apply(db, build_archive(db), mode=mode)
+        assert [(r["verdict"], r["basis"]) for r in plan["items"]] == [(mode, "title_authors")]
+        assert plan["summary"]["create"] == 0
+        assert (report["imported"], report["drifted"], report["errors"]) == (0, 0, [])
+        assert report["updated" if mode == "update" else "skipped"] == 1
+        assert [tuple(r) for r in db.execute("SELECT isbn, isbn10 FROM items")] == [
+            (stored, "0441013590")]
+
+    def test_an_empty_library_gets_the_book_and_a_report(self, db):
+        self._seed(db, isbn=self.BAD)
+        path = build_archive(db)
+        _wipe_library(db)
+        plan, report = _plan_and_apply(db, path)
+        assert plan["summary"]["create"] == report["imported"] == 1
+        assert self._column(db, "isbn") == [None]
+        assert len(report["errors"]) == 1 and self.BAD in report["errors"][0]
+
+    @pytest.mark.parametrize("refused_first", [True, False])
+    def test_twins_each_match_themselves(self, db, tmp_path, refused_first):
+        texts = [self.BAD, None] if refused_first else [None, self.BAD]
+        for text in texts:
+            self._seed(db, isbn=text, publisher="Old")
+        # The refused record comes first, so a wrong match cannot be put right
+        # by the record after it.
+        verdicts, report = self._run(
+            db, tmp_path,
+            self._record(isbn=self.BAD, publisher="Refused"),
+            self._record(isbn=None, publisher="None"))
+        assert verdicts == [("update", "title_authors")] * 2
+        assert report["updated"] == 2 and report["errors"] == [], report
+        assert self._column(db, "isbn") == texts
+        assert self._column(db, "publisher") == ["Refused" if t else "None" for t in texts]
+
+    def test_other_refused_text_on_the_same_title_is_another_book(self, db, tmp_path):
+        self._seed(db, isbn=self.BAD)
+        verdicts, report = self._run(db, tmp_path, self._record(isbn=self.OTHER_BAD))
+        assert verdicts == [("create", None)] and report["imported"] == 1
+
+    @pytest.mark.parametrize("field", [{"title": "Dune Messiah"}, {"authors": "Someone Else"},
+                                       {"media_type": "audiobook"}],
+                             ids=["title", "authors", "media-type"])
+    def test_the_text_alone_is_no_match(self, db, tmp_path, field):
+        self._seed(db, isbn=self.BAD)
+        verdicts, _report = self._run(db, tmp_path, self._record(isbn=self.BAD, **field))
+        assert verdicts == [("create", None)]
+
+    def test_a_barcode_match_that_holds_the_text_loses_nothing(self, db, tmp_path):
+        self._seed(db, isbn=self.BAD, title="Renamed", upc="0012569803121")
+        verdicts, report = self._run(
+            db, tmp_path, self._record(isbn=self.BAD, upc="0012569803121"))
+        assert verdicts == [("update", "upc")]
+        assert report["errors"] == [] and self._column(db, "isbn") == [self.BAD]
+
+    def test_a_barcode_match_that_holds_other_text_is_reported(self, db, tmp_path):
+        self._seed(db, isbn=self.OTHER_BAD, upc="0012569803121")
+        _verdicts, report = self._run(
+            db, tmp_path, self._record(isbn=self.BAD, upc="0012569803121"))
+        assert len(report["errors"]) == 1 and self.BAD in report["errors"][0]
+        assert self._column(db, "isbn") == [self.OTHER_BAD]
+
+    def test_two_records_with_two_refused_texts_make_two_books(self, db, tmp_path):
+        _verdicts, report = self._run(
+            db, tmp_path, self._record(isbn=self.BAD), self._record(isbn=self.OTHER_BAD))
+        assert report["imported"] == 2 and len(report["errors"]) == 2
+        assert self._column(db, "isbn") == [None, None]
+
+
 class TestArchiveAsin:
     """The ASIN is an edition identifier: exported, pre-cleaned in both
     stages (G72), absent in archives that predate it (G87)."""
@@ -3002,6 +3098,33 @@ class TestArchiveCopiesImport:
             "WHERE i.title = 'Wanted'"
         ).fetchone()
         assert seam["location"] == "Wishlist Shelf"
+
+    @pytest.mark.parametrize("owned,copies,expected", [
+        (0, None, []),
+        (0, [], []),
+        (1, None, [(1, 1, None, None)]),
+        (1, [], []),
+        (0, [{"copy_number": 3, "location": "Shelf A", "is_primary": 1,
+              "position_order": 2, "copy_barcode": "ASSET-009"}],
+         [(3, 1, 2, "ASSET-009")]),
+    ], ids=["unowned-no-key", "unowned-empty", "owned-no-key", "owned-empty", "unowned-array"])
+    def test_a_located_item_gets_the_copies_its_archive_implies(
+        self, db, tmp_path, owned, copies, expected
+    ):
+        """No `copies` key means one copy for an owned item and none for an
+        unowned one. A stated array is taken as it is, whoever owns the item."""
+        item = {"id": 1, "title": "Located", "media_type": "book", "owned": owned,
+                "source": "manual", "location": "Shelf A"}
+        if copies is not None:
+            item["copies"] = copies
+        report = self._import(db, self._archive(tmp_path, [item]))
+
+        assert (report["imported"], report["errors"]) == (1, [])
+        rows = self._copies(db, "Located")
+        assert [(r["copy_number"], r["is_primary"], r["position_order"], r["copy_barcode"])
+                for r in rows] == expected
+        assert all(r["location"] == "Shelf A" for r in rows)
+        assert _seam_of(db, "Located") == (owned, "Shelf A")
 
     def test_a_located_zero_copy_item_survives_its_own_round_trip(self, db, tmp_path):
         """The export half of B3: what `_build_items` writes for a located

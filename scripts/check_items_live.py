@@ -514,12 +514,13 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1": 1,
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, gated]
-        # `matches` counts the title's twins, the trashed ones too: an export
-        # carries both, so either row can land on the other's item.
-        "SELECT id, deleted_at, COUNT(*) OVER () AS matches FROM items WHERE TRIM(title) = TRIM(?) COLLATE NOCASE AND "
+        # match_title. It counts the title's twins, the trashed ones too: an
+        # export carries both, so either row can land on the other's item. An
+        # item holding the row's refused ISBN text (`exact`) counts as well.
+        "SELECT id, deleted_at, COALESCE(TRIM(isbn) = ?, 0) AS exact FROM items WHERE TRIM(title) = TRIM(?) COLLATE NOCASE AND "
         "TRIM(COALESCE(authors, '')) = TRIM(?) COLLATE NOCASE AND media_type = ? AND "
-        "(isbn IS NULL OR isbn = '') AND household_id = (SELECT household_id FROM temp._scope) "
-        "ORDER BY deleted_at IS NOT NULL, id LIMIT 1": 1,
+        "(isbn IS NULL OR isbn = '' OR TRIM(isbn) = ?) AND household_id = (SELECT household_id FROM temp._scope) "
+        "ORDER BY deleted_at IS NOT NULL, exact DESC, id": 1,
         # CSV dedup on UPC — predicts this household's
         # UNIQUE(household_id, upc, media_type) (idx_items_upc_type), which a trashed row still holds (G107).
         # [class 2: predicts this household's UNIQUE; names no other household's row]
@@ -629,11 +630,12 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         "ORDER BY id LIMIT 1": 1,
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, gated]
-        "SELECT id, cover_path FROM items WHERE (isbn IS NULL OR isbn = '') "
+        "SELECT id, cover_path FROM items "
+        "WHERE (isbn IS NULL OR isbn = '' OR TRIM(isbn) = ?) "
         "AND media_type = ? AND title = ? COLLATE NOCASE "
         "AND COALESCE(authors, '') = ? COLLATE NOCASE "
         "AND deleted_at IS NOT NULL AND id <= ? AND household_id = (SELECT household_id FROM temp._scope) "
-        "ORDER BY id LIMIT 1": 1,
+        "ORDER BY COALESCE(TRIM(isbn) = ?, 0) DESC, id LIMIT 1": 1,
         # withhold_doubtful — how many items a record's title and authors
         # match. Physical so another release counts from Trash too: with one
         # there, a title match does not say which release the record is, and
@@ -641,7 +643,8 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # UNIQUE-prediction read.
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, gated]
-        "SELECT COUNT(*) FROM items WHERE (isbn IS NULL OR isbn = '') AND media_type = ? "
+        "SELECT COUNT(*) FROM items "
+        "WHERE (isbn IS NULL OR isbn = '' OR TRIM(isbn) = ?) AND media_type = ? "
         "AND title = ? COLLATE NOCASE AND COALESCE(authors, '') = ? COLLATE NOCASE "
         "AND id <= ? AND household_id = (SELECT household_id FROM temp._scope)": 1,
     },

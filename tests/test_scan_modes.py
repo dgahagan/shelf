@@ -1300,6 +1300,75 @@ def stub_book_lookup_alias(monkeypatch):
     monkeypatch.setattr(items_common, "_lookup_metadata", _lookup)
 
 
+class TestAnUnownedItemsShelf:
+    """A scan records the shelf of an item nobody owns without inventing a
+    copy; an Add-mode scan is the purchase, and gives it one there."""
+
+    ISBN = "9780441013593"
+
+    def _scan(self, client, mode, location_id="", **extra):
+        with patch("app.routers.items_common._lookup_metadata",
+                   new=AsyncMock(side_effect=AssertionError("no lookup for a known ISBN"))):
+            return client.post("/api/scan", data={
+                "isbn": self.ISBN, "media_type": "book", "mode": mode,
+                "location_id": str(location_id), **extra})
+
+    def _state(self, item_id):
+        with get_db() as check_db:
+            row = check_db.execute(
+                "SELECT owned, location_id FROM items WHERE id = ?", (item_id,)).fetchone()
+            copies = [tuple(r) for r in check_db.execute(
+                "SELECT copy_number, location_id, is_primary FROM item_copies "
+                "WHERE item_id = ?", (item_id,))]
+        return row["owned"], row["location_id"], copies
+
+    @pytest.mark.parametrize("mode,status", [("move", "moved"), ("inventory", "relocated")])
+    def test_move_and_inventory_create_no_copy(self, admin_client, db, mode, status):
+        a, b = _insert_location(db, "Shelf A"), _insert_location(db, "Shelf B")
+        item_id = _insert_item(db, title="Wished", isbn=self.ISBN, owned=0, wishlisted=True,
+                               location_id=a)
+        db.commit()
+        resp = self._scan(admin_client, mode, b)
+        assert resp.status_code == 200
+        assert f'data-scan-status="{status}"' in resp.text
+        assert "Shelf A" in resp.text and "Shelf B" in resp.text
+        assert self._state(item_id) == (0, b, [])
+
+    def test_an_add_mode_scan_creates_the_copy_at_its_shelf(self, admin_client, db):
+        shelf = _insert_location(db, "Shelf A")
+        item_id = _insert_item(db, title="Wished", isbn=self.ISBN, owned=0, wishlisted=True,
+                               location_id=shelf)
+        db.commit()
+        resp = self._scan(admin_client, "add")
+        assert 'data-scan-status="promoted"' in resp.text
+        assert self._state(item_id) == (1, shelf, [(1, shelf, 1)])
+
+    @pytest.mark.parametrize("mode,owned", [("wishlist", 0), ("add", 1)])
+    def test_a_manual_add_with_a_location(self, admin_client, db, mode, owned):
+        shelf = _insert_location(db, "Shelf A")
+        db.commit()
+        resp = admin_client.post("/api/items/manual", data={
+            "title": "By Hand", "media_type": "book", "mode": mode, "location_id": str(shelf)})
+        assert resp.status_code == 200
+        with get_db() as check_db:
+            item_id = check_db.execute(
+                "SELECT id FROM items WHERE title = 'By Hand'").fetchone()["id"]
+        assert self._state(item_id) == (owned, shelf, [(1, shelf, 1)] if owned else [])
+
+    def test_adding_a_trashed_wish_again_creates_the_copy(self, admin_client, db, monkeypatch):
+        from app.services import item_write
+
+        monkeypatch.setenv("SHELF_DISABLE_COVER_ENRICH", "1")
+        shelf = _insert_location(db, "Shelf A")
+        item_id = _insert_item(db, title="Wished", isbn=self.ISBN, owned=0, location_id=shelf)
+        item_write.trash_item(db, item_id)
+        db.commit()
+        resp = admin_client.post("/api/items/manual", data={
+            "title": "Again", "isbn": self.ISBN, "media_type": "book", "mode": "add"})
+        assert 'data-scan-status="restored"' in resp.text
+        assert self._state(item_id) == (1, shelf, [(1, shelf, 1)])
+
+
 class TestScanInTrash:
     """soft-delete-trash T5: an existing-item mode that finds the barcode on
     an item in Trash reports `in_trash` and offers Restore — and the mode's

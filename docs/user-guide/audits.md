@@ -54,8 +54,8 @@ same way: nothing is moved, and the card says to start a new one.
 ## Location and whole-library audits
 
 A **location audit** expects every copy filed at that location, plus any item
-that has no copy record but whose location is that one (an older wishlist
-record, for example). It counts copies, not records — see
+that has no copy record but whose location is that one (an item you gave a
+location but do not own, for example). It counts copies, not records — see
 [Auditing a shelf with more than one copy](scanning.md#auditing-a-shelf-with-more-than-one-copy).
 
 A **whole-library audit** expects every copy that has a location, anywhere.

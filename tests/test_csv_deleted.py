@@ -131,6 +131,47 @@ class TestRuleTable:
         assert tag_row["name"] == "Signed"
 
 
+@pytest.mark.parametrize("mode", ["skip", "update"])
+class TestMissingNestedLocation:
+    """A deleted row that matches an item never uses its shelf, so a shelf that
+    does not exist is no error. One that matches nothing would be created there."""
+
+    CSV = (
+        "title,isbn,location,deleted\n"
+        f"Thrown Away,{ISBN_A},Missing Room / Shelf,1\n"
+    )
+
+    @pytest.mark.parametrize("trashed", [False, True], ids=["live", "trashed"])
+    def test_a_match_is_skipped(self, admin_client, db, mode, trashed):
+        item_id = _insert_item(db, title="Thrown Away", isbn=ISBN_A)
+        if trashed:
+            item_write.trash_item(db, item_id)
+        db.execute("COMMIT")
+
+        result = _import(admin_client, self.CSV, mode=mode)
+
+        assert (result["skipped"], result["errors"]) == (1, [])
+        rows = db.execute("SELECT id, deleted_at FROM items").fetchall()
+        assert [(r["id"], r["deleted_at"] is not None) for r in rows] == [(item_id, trashed)]
+        assert db.execute("SELECT COUNT(*) FROM locations").fetchone()[0] == 0
+
+    def test_a_repeat_in_the_file_is_skipped(self, admin_client, db, mode):
+        result = _import(admin_client, (
+            f"title,isbn,location\nTwice,{ISBN_A},\nTwice,{ISBN_A},Missing Room / Shelf\n"
+        ), mode=mode)
+
+        assert (result["imported"], result["skipped"], result["errors"]) == (1, 1, [])
+        assert db.execute("SELECT COUNT(*) FROM locations").fetchone()[0] == 0
+
+    def test_no_match_is_still_an_error(self, admin_client, db, mode):
+        result = _import(admin_client, self.CSV, mode=mode)
+
+        assert result["errors"] == ['Row 2: location "Missing Room / Shelf" not found']
+        assert result["trashed"] == 0
+        assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 0
+        assert db.execute("SELECT COUNT(*) FROM locations").fetchone()[0] == 0
+
+
 class TestNoHitDeletedQueuesNoCover:
     def test_covers_queued_excludes_a_row_created_straight_into_trash(
         self, admin_client, db, monkeypatch

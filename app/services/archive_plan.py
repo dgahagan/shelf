@@ -167,6 +167,9 @@ def _normalized_item(item: dict, title: str, isbn_pair, asin_val, media: str) ->
     item_norm = dict(item)
     item_norm["title"] = title
     item_norm["isbn"] = isbn_val
+    # Not a column, so no write takes it: `withhold_doubtful` and the import
+    # report read it.
+    item_norm["refused_isbn"] = archive_match.refused_isbn(item, isbn_val)
     # Always the cleaned pair's second element (None on a dropped or 979
     # ISBN) — never the archive's raw isbn10 verbatim, which could otherwise
     # disagree with the cleaned isbn and trip the funnel's own check digit

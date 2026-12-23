@@ -477,6 +477,33 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
                                     (isbn_match["id"],),
                                 ).fetchone()
 
+                            elif existing:
+                                # A barcode is unique per format too, and ABS can
+                                # change the format. So compare under the new one.
+                                barcode_match = db.execute(
+                                    """SELECT other.id, other.upc FROM items_live mine
+                                       JOIN items_live other ON other.upc = mine.upc
+                                       WHERE mine.id = ? AND other.id != mine.id
+                                         AND other.media_type = ?
+                                       ORDER BY other.id LIMIT 1""",
+                                    (existing["id"], media_type),
+                                ).fetchone()
+                                if barcode_match:
+                                    logger.warning(
+                                        "Skipping ABS item %s (%s): barcode %s already belongs "
+                                        "to Shelf item %s for media type %s",
+                                        abs_id, title, barcode_match["upc"],
+                                        barcode_match["id"], media_type,
+                                    )
+                                    stats["skipped"] += 1
+                                    if on_progress:
+                                        await on_progress(
+                                            current, total,
+                                            f"Barcode conflict with Shelf item {barcode_match['id']} — {title} ({barcode_match['upc']})",
+                                            "skipped",
+                                        )
+                                    continue
+
                             # A bad value here is one ABS record, not the whole sync
                             # (#54) — insert_item()/update_item_fields() raise
                             # ItemValueError before touching SQLite, so nothing is

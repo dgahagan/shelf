@@ -28,6 +28,7 @@ from app.services.item_write import (
     UnknownLocationError,
     UnknownMediaType,
     UnknownPlatform,
+    mark_owned_without_copy,
     insert_item,
     item_columns,
     promote_wishlisted,
@@ -1240,6 +1241,18 @@ class TestPromoteWishlisted:
         assert self._state(db, item_id) == (1, False)
         after = db.execute("SELECT updated_at FROM items WHERE id = ?", (item_id,)).fetchone()[0]
         assert after == before
+
+
+class TestMarkOwnedWithoutCopy:
+    def test_it_ends_the_wish_and_leaves_the_shelf_a_note(self, db):
+        shelf = _insert_location(db)
+        item_id = _insert_item(db, title="Wished", owned=0, wishlisted=True, location_id=shelf)
+
+        mark_owned_without_copy(db, item_id)
+
+        assert tuple(_row(db, item_id, "owned", "location_id")) == (1, shelf)
+        assert not _is_member(db, item_id)
+        assert db.execute("SELECT COUNT(*) FROM item_copies").fetchone()[0] == 0
 
 
 class TestBlankCoverPathIsNoCover:

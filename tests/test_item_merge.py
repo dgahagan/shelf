@@ -179,6 +179,21 @@ class TestShelf:
             assert _item(db, keep)["location_id"] == b
             assert [c[0] for c in _copies(db, keep).values()] == [b]
 
+    def test_a_wished_for_shelf_does_not_become_a_copy(self, admin_client):
+        """The owned record has no shelf and no copy, so nothing says an object
+        stands on the shelf the wish named."""
+        with get_db() as db:
+            shelf = _insert_location(db, "Shelf A")
+            keep = item_write.insert_item(
+                db, title="Wish", owned=0, wishlisted=True, location_id=shelf)
+            other = item_write.insert_item(db, title="Have")
+        _merge(admin_client, keep, other)
+        with get_db() as db:
+            assert _item(db, keep)["owned"] == 1
+            assert _item(db, keep)["location_id"] == shelf
+            assert not lists.is_member(db, lists.WISHLIST, keep)
+            assert db.execute("SELECT COUNT(*) FROM item_copies").fetchone()[0] == 0
+
     def test_two_unowned_records_share_the_location_without_a_copy(self, admin_client):
         with get_db() as db:
             shelf = _insert_location(db, "Shelf A")

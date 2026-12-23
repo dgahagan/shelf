@@ -567,8 +567,9 @@ def merge_into(db, keep_id: int, other_id: int) -> dict | None:
     _seed_first_copy(db, other)
     if other["owned"] and not keep["owned"]:
         # Before the lists move: `lists.reparent` drops the wishlist entry the
-        # kept row inherits only when that row already reads as owned.
-        item_write.update_item_fields(db, keep_id, {"owned": 1})
+        # kept row inherits only when that row already reads as owned. Without
+        # a copy, for the reason above.
+        item_write.mark_owned_without_copy(db, keep_id)
 
     # Every child table of `items` is ON DELETE CASCADE, so this has to happen
     # before the DELETE or the cascade takes the merged row's loans, tags,

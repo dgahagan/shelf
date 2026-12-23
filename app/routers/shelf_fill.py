@@ -125,7 +125,8 @@ def _place_item(
     if not item["owned"]:
         fields["owned"] = 1
     # The normal write funnel mirrors a non-null item location into the
-    # primary item_copies row, creating that primary copy when necessary.
+    # primary item_copies row, creating that primary copy when necessary. It
+    # creates one for an owned item only, which `fields` makes this item.
     # It must run before the position write: its sync re-enters the copy
     # funnel (G96), and a move clears the position it finds.
     update_item_fields(db, item_id, fields)

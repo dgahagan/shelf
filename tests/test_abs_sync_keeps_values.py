@@ -15,6 +15,7 @@ ABS = "http://abs.example:13378"
 ISBN = "9780000009982"
 OTHER_ISBN = "9780000000026"
 ASIN = "B00EXAMPLE"
+UPC = "0012345678905"
 OLD_STAMP = "2000-01-01 00:00:00"
 
 # column -> (ABS metadata key, typed value, value ABS sends, that value stored)
@@ -219,6 +220,57 @@ def test_a_format_change_onto_a_trashed_twin_counts_in_trash(db):
 
     assert stats == _stats(added=1, in_trash=1)
     assert (_row(db, item_id), _row(db, twin_id)) == before
+
+
+@pytest.mark.parametrize("upc", [UPC, ""])
+def test_a_format_change_onto_a_live_twins_barcode_is_skipped(db, caplog, upc):
+    item_id = _seed(db, upc=upc)
+    twin_id = _seed(db, abs_id=None, title="Twin", upc=upc, media_type="ebook")
+    before = _row(db, item_id), _row(db, twin_id)
+    progress = []
+
+    async def on_progress(current, total, title, status):
+        progress.append((title, status))
+
+    with caplog.at_level("WARNING"):
+        stats = _run(_record("li_1", ebook=True), _record("li_2", "Next"),
+                     on_progress=on_progress)
+
+    assert stats == _stats(skipped=1, added=1)
+    assert (_row(db, item_id), _row(db, twin_id)) == before
+    assert progress[0] == (f"Barcode conflict with Shelf item {twin_id} — Book ({upc})", "skipped")
+    assert f"barcode {upc} already belongs to Shelf item {twin_id}" in caplog.text
+
+
+def test_a_format_change_with_a_free_barcode_updates_the_item(db):
+    item_id = _seed(db, upc=UPC)
+    _seed(db, abs_id=None, title="Print", upc=UPC, media_type="book")
+
+    assert _run(_record(ebook=True)) == _stats(updated=1)
+
+    row = _row(db, item_id)
+    assert (row["upc"], row["media_type"]) == (UPC, "ebook")
+
+
+def test_a_format_change_onto_a_trashed_twins_barcode_counts_in_trash(db):
+    item_id = _seed(db, upc=UPC)
+    twin_id = _seed(db, abs_id=None, title="Twin", upc=UPC, media_type="ebook")
+    trash_item(db, twin_id)
+    db.commit()
+    before = _row(db, item_id), _row(db, twin_id)
+
+    stats = _run(_record("li_1", ebook=True), _record("li_2", "Next"))
+
+    assert stats == _stats(added=1, in_trash=1)
+    assert (_row(db, item_id), _row(db, twin_id)) == before
+
+
+def test_an_item_with_no_barcode_is_not_blocked_by_another_with_none(db):
+    item_id = _seed(db)
+    _seed(db, abs_id=None, title="Other", media_type="ebook")
+
+    assert _run(_record(ebook=True)) == _stats(updated=1)
+    assert _row(db, item_id)["media_type"] == "ebook"
 
 
 def test_a_cleared_asin_does_not_block_a_format_change(db):

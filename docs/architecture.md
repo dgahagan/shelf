@@ -2193,8 +2193,16 @@ on it would delete a real backup someone copied into the data directory.
 **Each archive record imports whole or not at all.** The plan matches a record
 to a live item exactly on ISBN, then on UPC (the key the insert funnel's
 collision rule uses, so a UPC twin is a `skip` or `update`, not a failed
-insert), then — only for a record with no ISBN (G81) — on title + authors
-(`archive_match._dedupe_lookup`). A record is
+insert), then — only for a record with no valid ISBN (G81) — on title + authors
+(`archive_match._dedupe_lookup`). That last arm takes an item with no ISBN. For
+a record whose ISBN text the validator refused (`archive_match.refused_isbn`) it
+also takes an item that still holds the same text, and takes that one first. The
+lookup for a trashed twin does the same, and `withhold_doubtful` counts
+same-title items with the same condition. A live match wins over a trashed one,
+with one exception: a record its source had in Trash that matches a live item by
+title only is a `skip` when a trashed twin exists too (`archive_match._classify`).
+Without it, updating from the library's own archive would write the item in Trash
+over the live item with the same title. A record is
 preflighted first (`archive_plan._record_preflight`, and the platform decision in
 `archive_apply._apply_record`), so the preview names every refusal it can
 predict before anything is written (`GOTCHAS.md` G190). It is then written
@@ -2254,8 +2262,11 @@ change in behaviour.
 because a deleted row read first could claim the title or in-file key its live
 twin needs. Row numbers stay the file's own. Only the generic format has the
 column. `import_row` skips a deleted row that matches any item, live or
-trashed, in both modes and before any write. The title match reads items this
-run created, so a trashed twin with no ISBN is skipped once its live twin has
+trashed, in both modes and before any write. The skip also comes before the
+row's location is checked, so a match is skipped even when its `Room / Shelf`
+does not exist. A deleted row that matches nothing is created, so its location
+is still checked. The title match reads items this
+run created, so a trashed twin with no valid ISBN is skipped once its live twin has
 been imported. The archive does not reorder and matches only against items
 that were there before the import.
 
@@ -2463,15 +2474,22 @@ object rather than to the edition: `condition`, `acquired_date`,
 (`ON DELETE SET NULL`). `(item_id, copy_number)` is unique and a partial
 unique index allows at most one `is_primary = 1` row per item; permanently
 deleting an item cascades to its copies (trashing one writes nothing to them). **`items.location_id` is the compatibility seam**:
-`item_write.py` mirrors a written `location_id` into that item's primary copy
-(creating it if needed), a null never invents a copy, and secondary copies are
+`item_write.py` mirrors a written `location_id` into that item's primary copy.
+With no primary copy, it creates one for an owned item only; an unowned item
+keeps the location in the seam alone. An update that turns an unowned, located
+item with no live copy owned creates that copy (`_copy_what_became_owned`). A
+null never invents a copy, and secondary copies are
 never moved by the legacy field. In the other direction, `add_copy` sets the
 item's location to its first copy's, and clears it when that copy has none — see `app/services/item_copies.py` and
-`docs/item-copies.md`. One write skips the seam on purpose:
-`item_write.set_location_without_copy`, for a merge whose kept item has no live
-copy and no location. It takes the merged-away item's location as a field and
-creates no copy. The edit form drops a blank location over a blank stored one,
-since writing it would clear a primary copy's own shelf. The upgrade backfill creates a primary
+`docs/item-copies.md`. Two writes skip the seam on purpose, both for a merge.
+`item_write.set_location_without_copy` is for a kept item with no live
+copy and no location: it takes the merged-away item's location as a field and
+creates no copy. `item_write.mark_owned_without_copy` marks the kept item owned
+because the merged-away one was, and does not turn the kept item's wished-for
+shelf into a copy. The edit form drops a blank location over a blank stored one,
+since writing it would clear a primary copy's own shelf. It also drops an
+unchanged location on an item with no live copy, since writing it would create
+one. The upgrade backfill creates a primary
 copy only for an item that is *both* owned and already located; `owned` alone
 is not treated as evidence that a row is physical.
 
@@ -2482,8 +2500,8 @@ the seam, because a merged item legitimately has copies in two rooms and the
 seam names only one. (They read it through `copies_live`, not the physical
 table — see the read invariant below — except the archive export, which carries
 trashed and departed copies and so reads the physical table.)
-Where an item has no copy rows at all — the conservative backfill leaves
-wishlist rows without one — those readers fall back to the seam, which is then
+Where an item has no copy rows at all — an unowned item with a location has
+none — those readers fall back to the seam, which is then
 the only answer there is. Browse's Location filter, its counts and its list
 view's Location column read every live copy as well as the seam, so an item is
 found under each place it sits (still one row per item). Scan's Move mode, the
@@ -3809,7 +3827,10 @@ The one deliberate erasure is an ASIN that an old Audiobookshelf sync stored in
 `isbn`. Because a kept ISBN can meet a format change, the Audiobookshelf sync
 checks the ISBN the row *will hold* against its `UNIQUE(household_id, isbn,
 media_type)` twins, not only the ISBN it received, and skips the item on a
-match.
+match. The same format change can meet `UNIQUE(household_id, upc, media_type)`,
+so for a linked item it also looks for another live item with that item's stored
+`upc` under the new format, and skips on a match. A holder in Trash is refused
+by the update funnel instead (see *Writing items*).
 
 **Provider identity lives in a side table whose primary key is the provider's
 own id** — `romm_records(romm_id, item_id, platform_id)` and
@@ -4338,7 +4359,9 @@ router; `/api/dvds/add` and `/api/shelf-fill/film-pick` call its `pick_film`.
   column with none. `MERGE_FILLABLE` and `MERGE_GROUPS` are derived from it.
   `_settle_location` sets `items.location_id` to the primary copy's after the
   copies move; before they move, `_seed_first_copy` gives an owned, located
-  item that never had a copy row its first copy, so its shelf is not lost.
+  item that never had a copy row its first copy, so its shelf is not lost. It
+  reads the `owned` each record had before the pair was merged, so an unowned
+  record's shelf does not become a copy.
 - **An identifier is copied only if its slot is free.** An ISBN or UPC a third
   live item holds is left out. One a trashed row holds, or an ISBN that is not
   valid, refuses the merge before that pair writes anything, and the route
@@ -4513,7 +4536,9 @@ Callers pass their own connection so the insert and any follow-up writes share
 one transaction. It is also where the physical-copy projection happens: a write
 that carries `location_id` calls `item_copies.sync_primary_location()` on the
 same connection, so every add and edit surface keeps an item's primary copy in
-step without any of them knowing copies exist.
+step without any of them knowing copies exist. That call creates a first copy
+only for an owned item, and an update that turns a located item owned creates it
+then (see *`items.location_id` is the compatibility seam* above).
 
 Field names were the first invariant; **values are the second.** The same
 module holds the one value stage, `validate_item_fields()`, and every write
@@ -4682,11 +4707,19 @@ ISBN fails the check is still found by a scan.
 
 **A user's value is refused; a provider's is dropped.** The funnel is strict
 in both cases. A value typed into a form, a CSV row, or the store queue is
-refused with its message. An ISBN that arrives from a provider — an
-Audiobookshelf record, a Hardcover edition, an Open Library title-search hit,
+refused with its message. The one exception is a CSV row's ISBN: `import_row`
+checks it with `canonical_isbn_pair()` first, and a refused one is dropped while
+the row imports. The row then matches by barcode if its normalizer gave one, and
+otherwise by title and author, against items with no ISBN or with the same text
+(`csv_import.match_title`). The response lists each row that lost its ISBN in
+`isbn_dropped` (the first 20, with the true count in `isbn_dropped_count`). A
+skipped row, or one whose item already holds the text, is not listed. An ISBN
+that arrives from a provider — an Audiobookshelf record, a Hardcover edition,
+an Open Library title-search hit,
 a row in a portable archive — is pre-cleaned at the call site with
 `canonical_isbn_pair()` and dropped when it fails, with a warning in the log
-(and, for an archive, a line in the import's error report), because a sync or a
+(and, for an archive, a line in the import's error report, unless the matched
+item already holds the same text), because a sync or a
 restore that refuses a whole row over a bad ISBN loses data. A new row is stored
 without one; an Audiobookshelf refresh keeps the ISBN the row has. The
 visible consequence: Audiobookshelf ASINs are no longer stored in `isbn`, and
@@ -4861,9 +4894,10 @@ path — never by basename — with its reason at the entry. On the **items** si
 - the four historical backfills inside the append-only `MIGRATIONS` tuple, which
   ran against the table at a past schema version;
 - `_find_item_by_barcode`'s two lookups (`routers/items_scan_modes.py`) and the CSV dedup
-  reads (`services/csv_import.py` — ISBN, UPC for an ISBN-less row, then
-  title/author) — the existing-item scan and import paths must
-  still *see* a soft-deleted row, so that a restore can match on it rather
+  reads (`services/csv_import.py` — ISBN, UPC for a row with no valid ISBN, then
+  title/author, which also takes an item holding the row's refused ISBN text) —
+  the existing-item scan and import paths must still *see* a soft-deleted row,
+  so that a restore can match on it rather
   than creating a duplicate. CSV import now restores through it, ordering live
   rows first;
 - the `series_meta` garbage collector in `database.py` — a soft-deleted item

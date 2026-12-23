@@ -4405,12 +4405,12 @@ python -m pytest "tests/test_archive.py::TestArchiveCopiesImport::test_a_rejecte
   only copy is trashed is a zero-copy item** — it falls back to the seam,
   which is the same answer `delete_copy` already produces for a hard-deleted
   last copy.
-- **Why:** the copy backfill is deliberately conservative — migration 26 and
-  `backfill_legacy_locations` create a primary copy only for rows that are
-  `owned = 1` **and** already located, because `owned` alone is not evidence
-  that a row is physical. So an upgraded database's **wishlist item with a
-  location has no copy row**, and the shelf audit has never filtered on
-  `owned`. A plain inner join drops those rows from every audit silently. The
+- **Why:** a location makes a first copy only for an **owned** item.
+  `sync_primary_location` has had that rule since `dbd8e69f` (2026-12-23), and
+  migration 26 and `backfill_legacy_locations` had it before. So **an unowned
+  item with a location has no copy row** unless a person added one or it was
+  owned before. That holds for one added today as well as one from an upgrade,
+  and the shelf audit has never filtered on `owned`. A plain inner join drops those rows from every audit silently. The
   same absence appears in tests, where `_insert_item` writes `items` directly
   and never reaches `sync_primary_location` — which makes it look like a test
   artefact and invites the wrong fix.
@@ -4780,12 +4780,13 @@ grep -n 'tests\? collected' Makefile scripts/stamp_test_badges.py
 
 - **Rule:** `item_write.update_item_fields(db, item_id, {"location_id": …})`
   re-enters `item_copies.sync_primary_location`, which **creates** a primary
-  copy when it finds none. So any code that removes or demotes copies and then
-  writes the `items.location_id` seam must leave the item with its intended
-  primary **before** the seam write — or the seam write puts back the row that
-  was just removed. Order the promotion first, then the seam. The same applies
-  to any future path that clears copies and re-points the seam in one
-  transaction.
+  copy of an **owned** item when it finds none (an unowned item gets none, so a
+  test of this order needs an owned one). So any code that removes or demotes
+  copies and then writes the `items.location_id` seam must leave the item with
+  its intended primary **before** the seam write — or the seam write puts back
+  the row that was just removed. Order the promotion first, then the seam. The
+  same applies to any future path that clears copies and re-points the seam in
+  one transaction.
 - **Why:** the two funnels call each other by design — the seam mirrors the
   primary, and `update_item_fields` exists partly to keep that true — so the
   re-entry is invisible at the call site. It reads as one ordinary funnel call.
@@ -6153,8 +6154,8 @@ grep -cE '(http|\{scheme\})://testserver/' tests/test_auth_cookie_secure.py test
   `one_share_link` fixture in `tests/e2e/test_features.py` is the shape.
   **Cleaning up through raw `sqlite3.connect` runs with foreign keys OFF**, so
   deleting an `items` row does not cascade and does not refuse: an item that
-  gained a primary copy (any write carrying `location_id` — a CSV `location`
-  cell, the edit form, a bulk Move) leaves an orphan `item_copies` row
+  gained a primary copy (a write that gives an owned item a `location_id` — a
+  CSV `location` cell, the edit form, a bulk Move) leaves an orphan `item_copies` row
   pointing at a deleted item and at the location you delete next. Delete
   `item_copies` for the item first (`tests/e2e/test_csv.py`
   `test_import_card_lists_created_locations`, `4a4925f`, 2026-10-09).
@@ -8330,12 +8331,15 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Status:** documented. Lint candidate: `get_by_text(` in an e2e file that
   also selects an option with the same literal.
 
-## G232 — When a CSV Update starts to write a field it used to skip
+## G232 — When a CSV Update starts to write a field it used to skip, or a row starts to match by title
 
 - **Rule:** round-trip two items that share the import's fallback key (title and
   author, no ISBN) through a real export and an Update import, and compare both
   stored values by id. Do it for two live items whose titles differ only in
   case, and for a trashed one beside a live one.
+  **Then import the same file into an empty library, twice.** Each row must get
+  its own item, and the second import must add none. Do both for the archive as
+  well as the CSV.
 - **Why:** the export sorts by title, the match takes the lowest live id, and
   the second row is skipped as a repeat. So a row can land on its twin, and a
   field that was ignored before now overwrites the twin's value in a file
@@ -8346,7 +8350,12 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   A trashed twin did the same to a live one until rows marked deleted were made
   to run last and never edit a match (`csv_import.rows_deleted_last`,
   `e3e1007f`, 2026-12-22). Two live twins can still land on each other.
-- **Verify:** `python -m pytest tests/test_csv_roundtrip.py -k twins -q`
+  When a row with a refused ISBN began to match by title, an empty library
+  merged it with its twin: the first row's new item answered to the second
+  (diff-review codex B1, 2026-12-23; `7ef2a36f` closes an item to later rows).
+  The archive let a deleted record edit a live twin while its own item was in
+  Trash (codex B3; `07da8e8f`).
+- **Verify:** `python -m pytest tests/test_csv_roundtrip.py -k 'twins or SameTitle' -q`
 - **Status:** documented.
 
 ## G233 — When you boot a copy of real data
@@ -8582,9 +8591,13 @@ python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_
 - **Evidence:** `b0260f8b` (2026-12-22, plan `abs-sync-keeps-hand-edits` T1),
   found by the plan's recon and not named in its design. `held_isbn` in
   `audiobookshelf.sync` is the value to check.
-- **Verify:** `test_a_format_change_onto_a_live_twin_is_skipped` in
-  `tests/test_abs_sync_keeps_values.py` fails when the query uses `isbn` again.
-- **Status:** documented and pinned by that test.
+  **Check every unique key the written column is in.** `media_type` is also in
+  the one on `upc`, which this sync never writes, so a hand-entered barcode hit
+  the same abort until `276a9025` (2026-12-23).
+- **Verify:** `python -m pytest tests/test_abs_sync_keeps_values.py -q`.
+  `test_a_format_change_onto_a_live_twin_is_skipped` there fails when the query
+  uses `isbn` again.
+- **Status:** documented and pinned by that file, for both keys.
 
 ## G280 — When SQL falls back from a `user_settings` value to an integer column
 
@@ -8614,6 +8627,23 @@ python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_
   at 0.5 s with `timeout=0`.
 - **Verify:** `python -m pytest tests/test_db_restore.py -q`
 - **Status:** pinned for the restore; documented for the next copy.
+
+## G282 — When a CSV test needs a field that only another format's normalizer emits
+
+- **Rule:** wrap the format's entry in `reading_imports.NORMALIZERS` with
+  `monkeypatch.setitem` and add the field to what it returns. A column in the
+  test's file is not enough. First check which normalizers emit the field.
+- **Why:** `import_row` reads the normalizer's output, not the file. A generic
+  row with a `upc` column has no `norm["upc"]`, because only `normalize_libib`
+  emits one. The row goes to the title match instead, and nothing errors. A test
+  that expects "matched" then passes without touching the barcode arm.
+- **Evidence:** `20cc5ed0` (2026-12-23). No normalizer emits a barcode beside a
+  refused ISBN, so `test_a_barcode_decides_before_the_title` in
+  `tests/test_csv_roundtrip.py` patches one in.
+- **Verify:** `python -m pytest tests/test_csv_roundtrip.py -k barcode_decides -q`,
+  and `grep -n '"upc":' app/services/reading_imports.py` shows a real value in
+  `normalize_libib` only.
+- **Status:** documented. Related: G31, on a fallback key that hides a new one.
 
 ## Graveyard
 

@@ -56,10 +56,10 @@ def _import_copies(db, real_id: int, copies: list[dict] | None, get_location_id,
                    errors: list[str], archive_id, title: str) -> None:
     """Write a validated `copies` array onto a freshly created item.
 
-    `insert_item` has already created a primary copy from the item's own
-    `location` (via `sync_primary_location`), so the array's primary
-    *reconciles* that row rather than inserting a second one — the partial
-    unique index `idx_item_copies_one_primary` would raise.
+    For an owned, located item `insert_item` has already created a primary
+    copy (via `sync_primary_location`), so the array's primary *reconciles*
+    that row rather than inserting a second one — the partial unique index
+    `idx_item_copies_one_primary` would raise. Any other item has none yet.
 
     `None` (no `copies` key) leaves that placeholder alone, which is the
     pre-0.38.0 behaviour. An explicit `[]` deletes it: the archive said this
@@ -947,10 +947,12 @@ def _apply_record(run: ImportRun, pos: int, item: dict) -> _Landed | None:
         return _apply_restore(run, twin, item_norm, item_tag_names,
                               cover_arcname, has_cover_entry)
 
-    if raw_isbn and isbn_val is None:
+    # Nothing is lost when the matched item already holds the same text.
+    refused = item_norm["refused_isbn"]
+    if refused and (not existing or (existing["isbn"] or "").strip() != refused):
         run.errors.append(
             f"Archive item {archive_id} ({title!r}): imported without "
-            f"its ISBN — {raw_isbn!r} is not a valid ISBN"
+            f"its ISBN — {refused!r} is not a valid ISBN"
         )
     if raw_asin and asin_val is None:
         run.errors.append(
@@ -1159,9 +1161,9 @@ def _apply_create(run: ImportRun, item: dict, archive_id, title: str,
             )
     # An archive with no `copies` key at all — every archive taken
     # before 0.38.0 — leaves this a no-op and imports exactly as
-    # it did then: one primary copy from `location`, created by
-    # insert_item. The branch is reached by absence, never by an
-    # empty list.
+    # insert_item left it: an owned item has one primary copy at
+    # `location`, an unowned one has none. The branch is reached
+    # by absence, never by an empty list.
     # Skipped on a restored row. Its copies came back with it —
     # trashing an item writes nothing to them — so `_import_copies`
     # would either collide reconciling into a primary the row

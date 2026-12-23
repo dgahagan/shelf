@@ -627,7 +627,7 @@ msgid "An offline page for checking what you own while out shopping."
 msgstr "外出购物时离线查询自己已有哪些藏品的页面。"
 
 #: app/features.py:225 app/templates/fragments/account_menu.html:114
-#: app/templates/fragments/settings/data.html:266 app/templates/sharing.html:2
+#: app/templates/fragments/settings/data.html:277 app/templates/sharing.html:2
 #: app/templates/sharing.html:6
 msgid "Sharing"
 msgstr "分享"
@@ -842,7 +842,7 @@ msgstr ""
 #: app/main.py:1399 app/routers/cover_review.py:277
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/digitization.py:62
-#: app/routers/items.py:915 app/routers/items.py:1265 app/routers/items.py:1392
+#: app/routers/items.py:915 app/routers/items.py:1269 app/routers/items.py:1400
 #: app/routers/items_covers.py:292 app/routers/items_covers.py:340
 #: app/routers/items_covers.py:374 app/routers/items_covers.py:406
 #: app/routers/items_covers.py:455 app/routers/items_rating.py:57
@@ -1260,12 +1260,12 @@ msgstr "用户已删除"
 #: app/routers/borrow_requests.py:83 app/routers/checkouts.py:202
 #: app/routers/copy_departures.py:42 app/routers/cover_review_actions.py:54
 #: app/routers/hardcover.py:276 app/routers/item_copies.py:181
-#: app/routers/item_copies.py:238 app/routers/items.py:1449
+#: app/routers/item_copies.py:238 app/routers/items.py:1457
 #: app/routers/items_catalog.py:634 app/routers/items_scan_modes.py:105
 #: app/routers/related_media.py:43 app/routers/related_media.py:79
 #: app/routers/related_media.py:102 app/routers/related_media.py:119
 #: app/routers/scan_copy.py:57 app/routers/tags.py:121 app/routers/tags.py:137
-#: app/services/item_copies.py:337 app/services/item_copies.py:427
+#: app/services/item_copies.py:341 app/services/item_copies.py:433
 #: app/services/periodical_records.py:97
 msgid "Item not found"
 msgstr "未找到条目"
@@ -1342,12 +1342,12 @@ msgid "Digitization saved"
 msgstr ""
 
 #: app/routers/digitization.py:116 app/routers/digitization.py:119
-#: app/routers/items.py:1005 app/routers/items.py:1076
-#: app/routers/items.py:1104 app/routers/tags.py:72 app/routers/tags.py:77
+#: app/routers/items.py:1005 app/routers/items.py:1080
+#: app/routers/items.py:1108 app/routers/tags.py:72 app/routers/tags.py:77
 msgid "Invalid item IDs"
 msgstr "无效的条目 ID"
 
-#: app/routers/digitization.py:121 app/routers/items.py:1078
+#: app/routers/digitization.py:121 app/routers/items.py:1082
 #: app/routers/tags.py:79
 msgid "No items selected"
 msgstr "未选择条目"
@@ -1593,37 +1593,37 @@ msgstr "没有可更新的有效字段"
 msgid "Series name cannot be empty"
 msgstr "系列名称不能为空"
 
-#: app/routers/items.py:1107
+#: app/routers/items.py:1111
 msgid "Specify keep_id and merge_ids"
 msgstr "请指定 keep_id 和 merge_ids"
 
-#: app/routers/items.py:1114
+#: app/routers/items.py:1118
 msgid "Cannot merge an item into itself"
 msgstr "不能将条目合并到其自身"
 
-#: app/routers/items.py:1121
+#: app/routers/items.py:1125
 msgid "Primary item not found"
 msgstr "未找到主条目"
 
-#: app/routers/items.py:1137
+#: app/routers/items.py:1141
 #, python-format
 msgid "Cannot merge items that are both on loan: %(titles)s. Check one in first."
 msgstr "无法合并都在借出中的条目：%(titles)s。请先归还其中一个。"
 
-#: app/routers/items.py:1158
+#: app/routers/items.py:1162
 #, python-format
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "无法合并“%(title)s”（#%(id)s）：%(reason)s"
 
-#: app/routers/items.py:1463
+#: app/routers/items.py:1471
 msgid "No synopsis found"
 msgstr "未找到简介"
 
-#: app/routers/items.py:1519
+#: app/routers/items.py:1527
 msgid "Synopsis backfill failed — check server logs"
 msgstr "简介补全失败——请查看服务器日志"
 
-#: app/routers/items.py:1582
+#: app/routers/items.py:1590
 msgid "Both Client ID and Client Secret are required"
 msgstr "Client ID 和 Client Secret 均为必填项"
 
@@ -2063,7 +2063,7 @@ msgid "Invalid copy order"
 msgstr "无效的册排序"
 
 #: app/routers/location_order.py:84 app/routers/location_order.py:107
-#: app/routers/location_page.py:23 app/services/item_copies.py:322
+#: app/routers/location_page.py:23 app/services/item_copies.py:326
 #: app/services/locations.py:77
 msgid "Location not found"
 msgstr "未找到位置"
@@ -2606,31 +2606,31 @@ msgstr "该书架位置已不存在"
 msgid "Item no longer exists"
 msgstr "该条目已不存在"
 
-#: app/routers/shelf_fill.py:324
+#: app/routers/shelf_fill.py:325
 msgid "This session is finished, so nothing was filed."
 msgstr ""
 
-#: app/routers/shelf_fill.py:325
+#: app/routers/shelf_fill.py:326
 msgid "This session no longer exists, so nothing was filed."
 msgstr ""
 
-#: app/routers/shelf_fill.py:492
+#: app/routers/shelf_fill.py:493
 msgid "Placed at the end of the shelf"
 msgstr ""
 
-#: app/routers/shelf_fill.py:630
+#: app/routers/shelf_fill.py:631
 msgid "Enter or scan a barcode"
 msgstr "请输入条码或扫码"
 
-#: app/routers/shelf_fill.py:869
+#: app/routers/shelf_fill.py:870
 msgid "The session was deleted, so this scan is not in it."
 msgstr ""
 
-#: app/routers/shelf_fill.py:882
+#: app/routers/shelf_fill.py:883
 msgid "Shelf could not save its place on the shelf."
 msgstr "Shelf 未能保存它在这一层书架上的位置。"
 
-#: app/routers/shelf_fill.py:972
+#: app/routers/shelf_fill.py:973
 msgid "Scan the disc's barcode again"
 msgstr "请重新扫描光盘的条码"
 
@@ -2767,7 +2767,7 @@ msgstr "未找到价格"
 msgid "Valuation failed — check server logs"
 msgstr "估值失败——请查看服务器日志"
 
-#: app/services/archive_plan.py:84 app/services/item_write.py:386
+#: app/services/archive_plan.py:84 app/services/item_write.py:389
 #, python-format
 msgid "Invalid visibility: %(value)r"
 msgstr "无效的可见范围：%(value)r"
@@ -3757,45 +3757,45 @@ msgstr "Discogs 发行版 ID 必须是正整数"
 msgid "Discogs selection requires an existing music release"
 msgstr "选择 Discogs 版本需要一个已存在的音乐发行版"
 
-#: app/services/item_write.py:295
+#: app/services/item_write.py:298
 #, python-format
 msgid "Invalid ISBN: %(value)s"
 msgstr "无效的 ISBN：%(value)s"
 
-#: app/services/item_write.py:312
+#: app/services/item_write.py:315
 #, python-format
 msgid "Unknown media type: %(value)r"
 msgstr "未知的媒体类型：%(value)r"
 
-#: app/services/item_write.py:334
+#: app/services/item_write.py:337
 #, python-format
 msgid "Unknown game platform: %(value)r"
 msgstr "未知的游戏平台：%(value)r"
 
-#: app/services/item_write.py:408
+#: app/services/item_write.py:411
 msgid "Owned must be 0 or 1"
 msgstr "“已拥有”必须为 0 或 1"
 
-#: app/services/item_write.py:426
+#: app/services/item_write.py:429
 msgid "Wishlisted must be true or false"
 msgstr "“心愿单”必须为 true 或 false"
 
-#: app/services/item_write.py:560 app/services/item_write.py:565
-#: app/services/item_write.py:574
+#: app/services/item_write.py:563 app/services/item_write.py:568
+#: app/services/item_write.py:577
 msgid "An owned item cannot be on the wishlist"
 msgstr "已拥有的条目不能在心愿单中"
 
-#: app/services/item_write.py:864
+#: app/services/item_write.py:902
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this %(field)s. Restore it from Trash, or delete it permanently, before adding this item."
 msgstr "“%(title)s”在回收站中，已占用此 %(field)s。请先从回收站恢复它或将其永久删除，再添加此条目。"
 
-#: app/services/item_write.py:1038
+#: app/services/item_write.py:1076
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this ISBN. Restore it from Trash, or delete it permanently, before using this ISBN here."
 msgstr "“%(title)s”在回收站中，已占用此 ISBN。请先从回收站恢复它或将其永久删除，再在此使用该 ISBN。"
 
-#: app/services/item_write.py:1055
+#: app/services/item_write.py:1093
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this UPC. Restore it from Trash, or delete it permanently, before using this UPC here."
 msgstr "“%(title)s”在回收站中，已占用此 UPC。请先从回收站恢复它或将其永久删除，再在此使用该 UPC。"
@@ -4697,7 +4697,7 @@ msgid "last used"
 msgstr "最近使用"
 
 #: app/templates/account.html:148
-#: app/templates/fragments/settings/data.html:296
+#: app/templates/fragments/settings/data.html:307
 #: app/templates/fragments/settings/users.html:115
 #: app/templates/fragments/sharing_invites.html:71
 msgid "Revoke"
@@ -5249,7 +5249,7 @@ msgstr ""
 msgid "Delete Selected"
 msgstr "删除所选"
 
-#: app/templates/browse.html:173 app/templates/fragments/settings/data.html:309
+#: app/templates/browse.html:173 app/templates/fragments/settings/data.html:320
 #: app/templates/fragments/settings/library.html:12
 msgid "Collection"
 msgstr "藏品"
@@ -5352,7 +5352,7 @@ msgstr "已拥有"
 #: app/templates/fragments/item_card.html:7
 #: app/templates/fragments/item_row.html:57
 #: app/templates/fragments/series_card.html:205
-#: app/templates/fragments/settings/data.html:308 app/templates/home.html:8
+#: app/templates/fragments/settings/data.html:319 app/templates/home.html:8
 #: app/templates/home.html:65 app/templates/item_detail.html:66
 #: app/templates/series.html:83 app/templates/stats.html:20
 msgid "Wishlist"
@@ -5681,7 +5681,7 @@ msgstr "和"
 
 #: app/templates/duplicates.html:94
 #: app/templates/fragments/scan_result.html:278
-#: app/templates/fragments/settings/data.html:355
+#: app/templates/fragments/settings/data.html:366
 #: app/templates/fragments/trash_list.html:115
 #: app/templates/fragments/trash_list.html:163
 msgid "Restore"
@@ -5809,7 +5809,7 @@ msgstr "查看全部"
 msgid "Update progress: %(title)s"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:441 app/templates/home.html:167
+#: app/templates/fragments/settings/data.html:452 app/templates/home.html:167
 msgid "Update"
 msgstr "更新"
 
@@ -8892,7 +8892,7 @@ msgstr "已推送："
 
 #: app/templates/fragments/hardcover_export.html:39
 #: app/templates/fragments/hardcover_import.html:72
-#: app/templates/fragments/settings/data.html:492
+#: app/templates/fragments/settings/data.html:503
 #: app/templates/fragments/settings/integrations.html:144
 msgid ", Updated:"
 msgstr "，已更新："
@@ -8904,7 +8904,7 @@ msgstr "，未找到："
 #: app/templates/fragments/hardcover_export.html:41
 #: app/templates/fragments/hardcover_import.html:77
 #: app/templates/fragments/settings/data.html:219
-#: app/templates/fragments/settings/data.html:506
+#: app/templates/fragments/settings/data.html:517
 #: app/templates/fragments/settings/integrations.html:149
 msgid "· Errors:"
 msgstr "· 错误："
@@ -8923,7 +8923,7 @@ msgstr "用 Hardcover 数据覆盖已有条目"
 
 #: app/templates/fragments/hardcover_import.html:45
 #: app/templates/fragments/settings/data.html:169
-#: app/templates/fragments/settings/data.html:475
+#: app/templates/fragments/settings/data.html:486
 msgid "Importing..."
 msgstr "正在导入…"
 
@@ -8934,7 +8934,7 @@ msgstr "已添加："
 
 #: app/templates/fragments/hardcover_import.html:72
 #: app/templates/fragments/settings/data.html:205
-#: app/templates/fragments/settings/data.html:492
+#: app/templates/fragments/settings/data.html:503
 #: app/templates/fragments/settings/integrations.html:144
 msgid ", Skipped:"
 msgstr "，已跳过："
@@ -10269,7 +10269,7 @@ msgstr "邀请已创建。请立即复制链接：它不会再次显示。"
 msgid "Invite link"
 msgstr "邀请链接"
 
-#: app/templates/fragments/settings/data.html:290
+#: app/templates/fragments/settings/data.html:301
 #: app/templates/fragments/settings/libraries.html:35
 #: app/templates/fragments/sharing_invites.html:26
 msgid "Copy link"
@@ -10589,7 +10589,7 @@ msgstr "恢复所选"
 msgid "Select %(title)s"
 msgstr "选择 %(title)s"
 
-#: app/templates/fragments/settings/data.html:280
+#: app/templates/fragments/settings/data.html:291
 #: app/templates/fragments/trash_list.html:105
 #: app/templates/fragments/trash_list.html:153
 msgid "Expired"
@@ -10831,12 +10831,12 @@ msgid "<strong class=\"text-shelf-text\">Goodreads</strong>, <strong class=\"tex
 msgstr "可自动识别 <strong class=\"text-shelf-text\">Goodreads</strong>、<strong class=\"text-shelf-text\">StoryGraph</strong>、<strong class=\"text-shelf-text\">LibraryThing</strong> 和 <strong class=\"text-shelf-text\">Libib</strong> 的书库导出文件，以及 <strong class=\"text-shelf-text\">Audible（audible-cli 或 Libation）</strong> 的导出文件——阅读状态、日期以及已拥有/心愿单标记都会自动对应。"
 
 #: app/templates/fragments/settings/data.html:163
-#: app/templates/fragments/settings/data.html:398
+#: app/templates/fragments/settings/data.html:409
 msgid "Skip duplicates"
 msgstr "跳过重复项"
 
 #: app/templates/fragments/settings/data.html:164
-#: app/templates/fragments/settings/data.html:399
+#: app/templates/fragments/settings/data.html:410
 msgid "Update duplicates"
 msgstr "更新重复项"
 
@@ -10871,7 +10871,7 @@ msgid "— built from the documented export format — if a row imports wrongly,
 msgstr "——依据公开文档中的导出格式实现——如果某行导入有误，请附上文件的表头行<a href=\"https://github.com/dgahagan/shelf/issues/new/choose\" target=\"_blank\" rel=\"noopener\" class=\"text-shelf-accent2 hover:underline\">提交 issue</a>。·"
 
 #: app/templates/fragments/settings/data.html:205
-#: app/templates/fragments/settings/data.html:492
+#: app/templates/fragments/settings/data.html:503
 msgid "Imported:"
 msgstr "已导入："
 
@@ -10899,218 +10899,226 @@ msgstr "· 正在获取"
 msgid "covers in background"
 msgstr "个封面（后台进行）"
 
-#: app/templates/fragments/settings/data.html:232
+#: app/templates/fragments/settings/data.html:233
 msgid "Created locations:"
 msgstr "已创建位置："
 
-#: app/templates/fragments/settings/data.html:249
+#: app/templates/fragments/settings/data.html:250
+msgid "Imported without an ISBN, because the one in the file is not valid:"
+msgstr "已导入但不含 ISBN，因为文件中的 ISBN 无效："
+
+#: app/templates/fragments/settings/data.html:253
+msgid "Row"
+msgstr "行"
+
+#: app/templates/fragments/settings/data.html:260
 msgid "Not imported:"
 msgstr "未导入："
 
-#: app/templates/fragments/settings/data.html:252
+#: app/templates/fragments/settings/data.html:263
 msgid "(items already in Shelf)"
 msgstr "（Shelf 中已有的条目）"
 
-#: app/templates/fragments/settings/data.html:252
+#: app/templates/fragments/settings/data.html:263
 msgid "(game platform)"
 msgstr "（游戏平台）"
 
-#: app/templates/fragments/settings/data.html:252
+#: app/templates/fragments/settings/data.html:263
 msgid "(not a number Shelf can read)"
 msgstr "（Shelf 无法识别的数字）"
 
-#: app/templates/fragments/settings/data.html:252
+#: app/templates/fragments/settings/data.html:263
 msgid "(not a disc format Shelf knows)"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:252
+#: app/templates/fragments/settings/data.html:263
 msgid "(not a digitization state Shelf knows)"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:252
+#: app/templates/fragments/settings/data.html:263
 msgid "(longer than 500 characters)"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:268
+#: app/templates/fragments/settings/data.html:279
 msgid "Public read-only links to your wishlist (for gift ideas) or collection. Anyone with the link can view titles, authors, and covers — never locations, loans, or values. Revoke a link at any time."
 msgstr "指向你的心愿单（用于礼物参考）或收藏的公开只读链接。任何拿到链接的人都能查看标题、作者和封面——但绝不会看到位置、借出或估值信息。可随时撤销链接。"
 
-#: app/templates/fragments/settings/data.html:275
+#: app/templates/fragments/settings/data.html:286
 msgid "Untitled link"
 msgstr "未命名链接"
 
-#: app/templates/fragments/settings/data.html:277
+#: app/templates/fragments/settings/data.html:288
 #, python-format
 msgid "by %(name)s"
 msgstr "由 %(name)s 创建"
 
-#: app/templates/fragments/settings/data.html:282
+#: app/templates/fragments/settings/data.html:293
 #, python-format
 msgid "Expires %(date)s"
 msgstr "%(date)s 过期"
 
-#: app/templates/fragments/settings/data.html:291
+#: app/templates/fragments/settings/data.html:302
 msgid "Copied!"
 msgstr "已复制！"
 
-#: app/templates/fragments/settings/data.html:294
+#: app/templates/fragments/settings/data.html:305
 msgid "Open"
 msgstr "打开"
 
-#: app/templates/fragments/settings/data.html:311
+#: app/templates/fragments/settings/data.html:322
 msgid "Expires"
 msgstr "有效期"
 
-#: app/templates/fragments/settings/data.html:312
+#: app/templates/fragments/settings/data.html:323
 msgid "Never"
 msgstr "永不过期"
 
-#: app/templates/fragments/settings/data.html:313
+#: app/templates/fragments/settings/data.html:324
 msgid "7 days"
 msgstr "7 天"
 
-#: app/templates/fragments/settings/data.html:314
+#: app/templates/fragments/settings/data.html:325
 msgid "30 days"
 msgstr "30 天"
 
-#: app/templates/fragments/settings/data.html:315
+#: app/templates/fragments/settings/data.html:326
 msgid "90 days"
 msgstr "90 天"
 
-#: app/templates/fragments/settings/data.html:316
+#: app/templates/fragments/settings/data.html:327
 msgid "1 year"
 msgstr "1 年"
 
-#: app/templates/fragments/settings/data.html:321
+#: app/templates/fragments/settings/data.html:332
 msgid "Create Link"
 msgstr "创建链接"
 
-#: app/templates/fragments/settings/data.html:332
+#: app/templates/fragments/settings/data.html:343
 msgid "Backup &amp; Restore"
 msgstr "备份与恢复"
 
-#: app/templates/fragments/settings/data.html:337
+#: app/templates/fragments/settings/data.html:348
 msgid "Passphrase (optional — encrypts the backup)"
 msgstr "密码短语（可选——用于加密备份）"
 
-#: app/templates/fragments/settings/data.html:340
+#: app/templates/fragments/settings/data.html:351
 msgid "Download Backup"
 msgstr "下载备份"
 
-#: app/templates/fragments/settings/data.html:343
+#: app/templates/fragments/settings/data.html:354
 msgid "Downloads a copy of the SQLite database. With a passphrase, the file is AES-encrypted (.db.enc) — safe to store off-site, but unrecoverable without the passphrase."
 msgstr "下载 SQLite 数据库的副本。设置密码短语后，文件会用 AES 加密（.db.enc）——可以放心存放在异地，但没有密码短语就无法恢复。"
 
-#: app/templates/fragments/settings/data.html:344
+#: app/templates/fragments/settings/data.html:355
 msgid "Without a passphrase the file is your database as-is: items, users’ password hashes, encrypted credentials and the recent application log — but no key material, so stored credentials stay unreadable without <code>encryption.key</code>."
 msgstr "不设密码短语时，文件就是数据库原样：条目、用户的密码哈希、加密后的凭据和最近的应用日志——但不含密钥，因此没有 <code>encryption.key</code> 就无法读取其中存储的凭据。"
 
-#: app/templates/fragments/settings/data.html:351
+#: app/templates/fragments/settings/data.html:362
 msgid "Passphrase (if encrypted)"
 msgstr "密码短语（如已加密）"
 
-#: app/templates/fragments/settings/data.html:356
+#: app/templates/fragments/settings/data.html:367
 msgid "Restoring..."
 msgstr "正在恢复…"
 
-#: app/templates/fragments/settings/data.html:377
+#: app/templates/fragments/settings/data.html:388
 msgid "Portable archive"
 msgstr "便携归档"
 
-#: app/templates/fragments/settings/data.html:378
+#: app/templates/fragments/settings/data.html:389
 msgid "For moving between instances or apps; no credentials included."
 msgstr "用于在实例或应用之间迁移；不包含凭据。"
 
-#: app/templates/fragments/settings/data.html:386
+#: app/templates/fragments/settings/data.html:397
 msgid "Export Archive"
 msgstr "导出归档"
 
-#: app/templates/fragments/settings/data.html:391
+#: app/templates/fragments/settings/data.html:402
 msgid "Import a portable archive (.zip) exported from another Shelf instance, including covers. Nothing is written until you confirm the preview."
 msgstr "导入从另一个 Shelf 实例导出的便携归档（.zip），包括封面。确认预览前不会写入任何内容。"
 
-#: app/templates/fragments/settings/data.html:403
+#: app/templates/fragments/settings/data.html:414
 msgid "Preview import"
 msgstr "预览导入"
 
-#: app/templates/fragments/settings/data.html:404
+#: app/templates/fragments/settings/data.html:415
 msgid "Reading archive..."
 msgstr "正在读取归档…"
 
-#: app/templates/fragments/settings/data.html:417
+#: app/templates/fragments/settings/data.html:428
 msgid "This archive holds"
 msgstr "此归档包含"
 
-#: app/templates/fragments/settings/data.html:417
+#: app/templates/fragments/settings/data.html:428
 msgid "items —"
 msgstr "个条目——"
 
-#: app/templates/fragments/settings/data.html:420
+#: app/templates/fragments/settings/data.html:431
 msgid "Exported from"
 msgstr "导出自"
 
-#: app/templates/fragments/settings/data.html:422
+#: app/templates/fragments/settings/data.html:433
 msgid "You are reading as someone else: the reads in this archive will be added to the reading history of"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:424
+#: app/templates/fragments/settings/data.html:435
 msgid "Duplicate matching:"
 msgstr "重复项匹配："
 
-#: app/templates/fragments/settings/data.html:424
+#: app/templates/fragments/settings/data.html:435
 msgid ". Title/author matches are a heuristic."
 msgstr "。按标题/作者匹配只是推测。"
 
-#: app/templates/fragments/settings/data.html:429
+#: app/templates/fragments/settings/data.html:440
 msgid "item(s) can't be imported and will be skipped."
 msgstr "个条目无法导入，将被跳过。"
 
-#: app/templates/fragments/settings/data.html:434
+#: app/templates/fragments/settings/data.html:445
 msgid "Include"
 msgstr "包含"
 
-#: app/templates/fragments/settings/data.html:441
+#: app/templates/fragments/settings/data.html:452
 msgid "matched items"
 msgstr "个匹配条目"
 
-#: app/templates/fragments/settings/data.html:445
+#: app/templates/fragments/settings/data.html:456
 msgid "covers (only for items without one)"
 msgstr "个封面（仅限没有封面的条目）"
 
-#: app/templates/fragments/settings/data.html:453
+#: app/templates/fragments/settings/data.html:464
 msgid "reads"
 msgstr "条阅读记录"
 
-#: app/templates/fragments/settings/data.html:457
+#: app/templates/fragments/settings/data.html:468
 msgid "loans"
 msgstr "条借出记录"
 
-#: app/templates/fragments/settings/data.html:464
+#: app/templates/fragments/settings/data.html:475
 msgid "items already in your library are skipped either way."
 msgstr "个条目已在书库中，无论哪种方式都会跳过。"
 
-#: app/templates/fragments/settings/data.html:467
+#: app/templates/fragments/settings/data.html:478
 msgid "items in your Trash will be restored — they keep their own details, copies and history."
 msgstr "个条目在回收站中，将被恢复——它们会保留各自的详情、实体册和历史记录。"
 
-#: app/templates/fragments/settings/data.html:479
-#: app/templates/fragments/settings/data.html:525
+#: app/templates/fragments/settings/data.html:490
+#: app/templates/fragments/settings/data.html:536
 msgid "Start over"
 msgstr "重新开始"
 
-#: app/templates/fragments/settings/data.html:494
+#: app/templates/fragments/settings/data.html:505
 msgid "· Restored:"
 msgstr "· 已恢复："
 
-#: app/templates/fragments/settings/data.html:497
+#: app/templates/fragments/settings/data.html:508
 msgid "· To Trash:"
 msgstr "· 移入回收站："
 
-#: app/templates/fragments/settings/data.html:500
+#: app/templates/fragments/settings/data.html:511
 msgid "· Covers installed:"
 msgstr "· 已添加封面："
 
-#: app/templates/fragments/settings/data.html:503
+#: app/templates/fragments/settings/data.html:514
 msgid "· Covers replaced:"
 msgstr "· 已替换封面："
 

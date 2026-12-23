@@ -199,7 +199,7 @@ eBook whose ISBN you had already catalogued by hand in the same format is
 adopted and linked rather than added a second time; a duplicate of the same
 ISBN inside ABS is skipped with a reason. So is an item that changed format in
 ABS, from audiobook to eBook for example, when another item already has its
-ISBN in the new format.
+ISBN or its barcode in the new format.
 
 **A sync keeps the details ABS does not have.** A value ABS sends always wins:
 correct a title or a narrator in ABS and the next sync brings it to Shelf, over

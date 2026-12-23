@@ -7,7 +7,9 @@ a media type is physical or digital.
 
 During the transition, ``items.location_id`` remains the compatibility field
 used by the existing UI. The primary copy mirrors that value when one exists;
-secondary copies are never moved by legacy item writes.
+secondary copies are never moved by legacy item writes. A location creates the
+first copy of an **owned** item only: on an unowned one it is a note about a
+wished-for item, not evidence of an object.
 
 **The write funnel.** ``insert_copy`` and ``update_copy`` are the only way a
 row reaches or changes in this table, and ``purge_copy`` (Trash's Delete
@@ -308,8 +310,10 @@ def backfill_legacy_locations(db) -> int:
 def sync_primary_location(db, item_id: int, location_id: int | None) -> int | None:
     """Mirror the legacy item location into the primary physical copy.
 
-    A non-null location creates the first primary copy if none exists. Clearing
-    a location never invents a copy merely to store ``NULL``. Existing
+    An existing primary copy follows the location, whoever owns the item. With
+    none, a non-null location creates the first primary copy of an owned item;
+    an unowned item gets no copy, and its shelf stays in ``items.location_id``.
+    Clearing a location never invents a copy merely to store ``NULL``. Existing
     secondary copies are untouched. When physical shelf ordering is present,
     moving the copy to a different location clears its old location-scoped
     ``position_order`` rather than carrying a stale shelf position with it.
@@ -332,9 +336,11 @@ def sync_primary_location(db, item_id: int, location_id: int | None) -> int | No
     if location_id is None:
         return None
 
-    item = db.execute("SELECT 1 FROM items_live WHERE id = ?", (item_id,)).fetchone()
+    item = db.execute("SELECT owned FROM items_live WHERE id = ?", (item_id,)).fetchone()
     if not item:
         raise ValueError(i18n.gettext("Item not found"))
+    if not item["owned"]:
+        return None
 
     next_number = db.execute(
         "SELECT COALESCE(MAX(copy_number), 0) + 1 AS n FROM item_copies WHERE item_id = ?",
@@ -397,8 +403,8 @@ def add_copy(db, item_id: int, fields: Mapping[str, Any] | None = None) -> int:
     the numbers the user already knows are stable.
 
     **Primary is decided by what is already there, never by the caller.** An
-    item with no copies at all gets its first copy as the primary, which is
-    what `sync_primary_location` would have produced for the same input, and
+    item with no copies at all gets its first copy as the primary, whether or
+    not the item is owned (a person said there is an object), and
     the legacy `items.location_id` seam is set to that copy's location — a
     copy with none clears it — so the primary and the seam still mirror each
     other (the invariant in this module's docstring, and what `trash_copy`'s
@@ -454,8 +460,9 @@ def add_copy(db, item_id: int, fields: Mapping[str, Any] | None = None) -> int:
         # the item takes the copy's location — a copy with none clears it,
         # otherwise Browse keeps listing the item at a shelf its only copy is
         # not on. The copy goes in first: the funnel re-enters
-        # `sync_primary_location`, which must find it and not invent one
-        # (G96). Equal locations write nothing, so `updated_at` stays put.
+        # `sync_primary_location`, which must find it and, for an owned item,
+        # not invent one (G96). Equal locations write nothing, so
+        # `updated_at` stays put.
         item_loc = db.execute(
             "SELECT location_id FROM items_live WHERE id = ?", (item_id,)
         ).fetchone()["location_id"]
@@ -486,8 +493,8 @@ def _settle_after_removal(db, item_id: int, was_primary: bool) -> dict[str, Any]
     if survivor is not None and was_primary:
         # Promote *before* touching the seam. `update_item_fields` re-enters
         # `sync_primary_location`, which looks for a primary and inserts a
-        # fresh copy when it finds none — so a seam write made while the item
-        # has no primary would invent a row rather than move one.
+        # fresh copy of an owned item when it finds none — so a seam write
+        # made while the item has no primary would invent a row, not move one.
         # No `location_id` in these fields, so the funnel's position-clearing
         # rule does not fire and the survivor keeps its shelf position.
         update_copy(db, survivor["id"], {"is_primary": 1})
@@ -592,7 +599,7 @@ def _settle_after_return(db, copy: Mapping[str, Any]) -> dict[str, Any]:
 
     Order matters, as it does in `_settle_after_removal` (G96): promote first,
     write the seam second. The seam write re-enters `sync_primary_location`,
-    which mints a fresh primary when it finds none.
+    which mints a fresh primary for an owned item when it finds none.
     """
     item_id = copy["item_id"]
     has_primary = db.execute(

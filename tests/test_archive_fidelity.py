@@ -1448,6 +1448,8 @@ def test_a_record_whose_ref_disagrees_with_its_position_is_drift(db, tmp_path):
 
 
 UPC_A, UPC_B = "0012345678905", "0036000291452"
+# Text an item can hold though the validator refuses it.
+BAD_ISBN = "9780441013590"
 
 
 class TestDiscFormat:
@@ -1481,11 +1483,11 @@ class TestDiscFormat:
 
     @pytest.mark.parametrize("formats", [
         ["dvd", "bluray"], ["bluray", "dvd"], [None, "bluray"], ["bluray", None]])
-    # Not a trashed film with a barcode: its own record is refused.
     @pytest.mark.parametrize("upcs,trash_second", [
         ((None, None), False), ((None, None), True), ((UPC_A, None), False),
-        ((UPC_A, None), True), ((None, UPC_B), False)],
-        ids=["no-upc", "no-upc-trash", "first-upc", "first-upc-trash", "second-upc"])
+        ((UPC_A, None), True), ((None, UPC_B), False), ((None, UPC_B), True)],
+        ids=["no-upc", "no-upc-trash", "first-upc", "first-upc-trash", "second-upc",
+             "second-upc-trash"])
     def test_two_editions_matched_by_title_keep_their_own(
             self, db, tmp_path, upcs, formats, trash_second):
         ids = [self._film(db, upc=u, disc_format=f) for u, f in zip(upcs, formats)]
@@ -1495,7 +1497,9 @@ class TestDiscFormat:
         db.execute("BEGIN")
         with read_archive(_export(db, tmp_path)) as reader:
             report = merge_archive(db, reader, mode="update")
-        assert report["errors"] == [] and report["updated"] == 2, report
+        # The item in Trash is its own record's twin, and is left as it is.
+        assert (report["errors"], report["updated"], report["skipped"]) == (
+            [], 2 - trash_second, int(trash_second)), report
         assert self._formats(db, *ids) == formats
 
     @pytest.mark.parametrize("stored,record,after", [
@@ -1555,6 +1559,24 @@ class TestDiscFormat:
         self._film(db, authors="Someone Else")
         self._update(db, tmp_path, {"title": "FILM", "disc_format": "bluray"})
         assert self._formats(db, item) == ["bluray"]
+
+    @pytest.mark.parametrize("twin,after", [
+        (None, "bluray"), ({"isbn": None}, None), ({"isbn": BAD_ISBN + "X"}, "bluray")],
+        ids=["alone", "twin", "other-text"])
+    def test_a_refused_isbn_counts_the_items_its_record_can_match(
+            self, db, tmp_path, twin, after):
+        """The film the record matched is one of the count, though it holds
+        ISBN text; an item the record cannot match is not."""
+        film = {"title": "Film", "authors": "Dir", "media_type": "dvd"}
+        item = _insert_item(db, **film, isbn=BAD_ISBN)
+        if twin is not None:
+            _insert_item(db, **film, **twin)
+        db.execute("COMMIT")
+        for _ in range(2):
+            report = self._update(db, tmp_path, {"isbn": BAD_ISBN, "disc_format": "bluray"})
+            assert report["updated"] == 1 and report["errors"] == [], report
+            assert self._formats(db, item) == [after]
+            db.execute("COMMIT")
 
     def test_an_archive_without_the_key_sets_and_clears_nothing(self, db, tmp_path):
         item = self._film(db, upc=UPC_A, disc_format="dvd")
@@ -1676,6 +1698,18 @@ class TestDigitization:
             assert db.execute("SELECT publisher FROM items WHERE id = ?", (item_id,)
                               ).fetchone()[0] == f"Label {run}"
 
+    @pytest.mark.parametrize("twin,after", [(False, DONE), (True, (None, None))],
+                             ids=["alone", "twin"])
+    def test_a_refused_isbn_counts_the_items_its_record_can_match(
+            self, db, tmp_path, monkeypatch, twin, after):
+        disc = {"title": "Album", "authors": "Band", "media_type": "cd"}
+        item = _insert_item(db, **disc, isbn=BAD_ISBN)
+        if twin:
+            _insert_item(db, **disc, isbn=None)
+        db.execute("COMMIT")
+        self._twice(db, tmp_path, monkeypatch, item,
+                    {"isbn": BAD_ISBN, **_pair(*DONE)}, (None, after))
+
     def test_it_round_trips_into_an_empty_library(self, db, tmp_path, monkeypatch):
         self._disc(db, **_pair("verified", "two discs,\n=both checked"))
         db.execute("BEGIN")
@@ -1777,7 +1811,8 @@ class TestDigitization:
         for _ in range(2):
             with read_archive(source) as reader:
                 report = merge_archive(db, reader, mode="update")
-            assert report["errors"] == [] and report["updated"] == 2, report
+            assert (report["errors"], report["updated"], report["skipped"]) == (
+                [], 2 - trash_second, int(trash_second)), report
             assert [self._row(db, i) for i in ids] == [(None, p) for p in pairs]
 
     @pytest.mark.parametrize("keys", [{}, {"digitization": None, "digitization_note": None},

@@ -730,7 +730,12 @@ you can record the departure, and the loan does not change.
 
 ### An item with no copy recorded
 
-You can own an item that has no copy recorded, often because it never had a
+An item you do not own can have a location, such as the shelf you plan to put it
+on. Shelf saves the location but records no copy, because there is no object
+yet. When you mark the item as owned, Shelf adds one copy at that location. You
+can also record a copy yourself with **+ Add copy**.
+
+You can also own an item that has no copy recorded, often because it never had a
 location. **This item has left…** under **+ Add copy** opens the same form and
 asks whether you still own it. The button is not shown for an ebook, for an
 item linked to Audiobookshelf, or once a copy of the item has left.

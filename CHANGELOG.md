@@ -6,6 +6,46 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.149.2] - 2026-12-23
+
+A book on your wishlist can have a location, such as the shelf you plan to put
+it on. Shelf treated that as proof that you had the book, and recorded a copy of
+it when you saved the item or imported it from a CSV. Importing Shelf's own
+exports also went wrong for items saved long ago with an invalid ISBN: the CSV
+import refused them, and the archive import added them a second time.
+
+### Changed
+
+- **A location on an item you do not own no longer creates a copy.** Shelf keeps
+  the location, and adds the copy there when you mark the item as owned. This
+  applies to saving, scanning, bulk changes and imports. Copies that an earlier
+  version added are not removed, because Shelf cannot tell them from the ones
+  you recorded. You can remove them on the item's page. See
+  [Items](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/items.md#an-item-with-no-copy-recorded).
+- **A CSV row with an invalid ISBN is now imported without it**, not refused. The
+  summary lists the row, the title and the ISBN from the file, so you can add the
+  right one. See
+  [Import and export](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/import-and-export.md#an-isbn-that-is-not-valid).
+
+### Fixed
+
+- **Importing your own archive no longer adds a second copy of an item whose
+  ISBN is invalid.** Shelf now recognises the item by its title, author and type.
+- **Two different books with the same title and author stay two items** in a CSV
+  import when their invalid ISBNs differ, or when only one of them has one.
+- **An item in Trash no longer overwrites the one you kept** when you update from
+  an archive and the two match by title, author and type.
+- **A deleted CSV row that names a location you no longer have is skipped** when
+  it matches an item, not reported as an error.
+- **One barcode conflict no longer stops a whole Audiobookshelf sync.** If a
+  book changes format there and another item already holds its barcode in that
+  format, the sync skips that book, says which item is in the way, and carries
+  on.
+
+There is nothing to do when you upgrade. If you correct an invalid ISBN by hand,
+take a new export afterwards: an older one no longer matches that item and
+would add it again.
+
 ## [0.149.1] - 2026-12-23
 
 Restoring a backup used to replace your library first and find the problems
@@ -9746,6 +9786,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.149.2]: https://github.com/dgahagan/shelf/releases/tag/v0.149.2
 [0.149.1]: https://github.com/dgahagan/shelf/releases/tag/v0.149.1
 [0.149.0]: https://github.com/dgahagan/shelf/releases/tag/v0.149.0
 [0.148.2]: https://github.com/dgahagan/shelf/releases/tag/v0.148.2

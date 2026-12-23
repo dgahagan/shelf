@@ -222,8 +222,9 @@
                             {# The route already sends up to 20 "Row N: <reason>" strings.
                                Showing only the count leaves the user nothing to act on —
                                and the value funnel (#54) refuses rows that used to import
-                               silently, so this list is the only place a bad ISBN or media
-                               type in a long export names itself. Nested inside the
+                               silently, so this list is the only place a bad media type in
+                               a long export names itself. A bad ISBN does not refuse its
+                               row; the list after this one names it. Nested inside the
                                success guard rather than repeating it: a second top-level
                                x-if would have to chain importResult two levels, which the
                                CSP build evaluates eagerly (G5). #}
@@ -243,6 +244,16 @@
                                         <li x-text="err"></li>
                                     </template>
                                 </ul>
+                            </template>
+                            <template x-if="importResult.isbn_dropped && importResult.isbn_dropped.length">
+                                <div class="mt-1 text-xs text-shelf-muted" data-testid="csv-import-isbn-dropped">
+                                    <p>{{ _('Imported without an ISBN, because the one in the file is not valid:') }} <span x-text="importResult.isbn_dropped_count"></span></p>
+                                    <ul class="mt-0.5 space-y-0.5 wrap-anywhere">
+                                        <template x-for="(d, i) in importResult.isbn_dropped" :key="i">
+                                            <li>{{ _('Row') }} <span x-text="d.row"></span>: <span x-text="d.title"></span> (<span x-text="d.isbn"></span>)</li>
+                                        </template>
+                                    </ul>
+                                </div>
                             </template>
                             <template x-if="importResult.dropped && importResult.dropped.length">
                                 <p class="mt-1 text-xs text-shelf-muted" data-testid="csv-import-dropped">

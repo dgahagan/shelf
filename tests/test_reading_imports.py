@@ -385,6 +385,20 @@ class TestGoodreadsImport:
         assert data["skipped"] == 1
         assert data["errors"] == []
 
+    @pytest.mark.parametrize("mode", ["skip", "update"])
+    @pytest.mark.parametrize("content", [
+        "Title,Author,Bookshelves,Exclusive Shelf,Publisher\n"
+        "Emma,Jane Austen,,read,First\nEmma,Jane Austen,,read,Second\n",
+        "Title,Authors,ISBN/UID,Read Status,Star Rating\n"
+        "Emma,Jane Austen,a1b2c3,read,4\nEmma,Jane Austen,d4e5f6,read,2\n",
+    ], ids=["goodreads", "storygraph"])
+    def test_a_repeated_title_with_no_isbn_is_one_item(self, admin_client, db, content, mode):
+        for expected in ((1, 1), (0, 2) if mode == "skip" else (1, 1)):
+            data = _post_csv(admin_client, content, mode=mode).json()
+            assert data["format"] in ("goodreads", "storygraph")
+            assert (data["imported"], data["skipped"], data["errors"]) == (*expected, [])
+            assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
+
     def test_update_mode_refreshes_status(self, admin_client, db):
         first = GOODREADS_HEADER + "\n" + _gr_row(shelf="currently-reading", date_read="")
         assert _post_csv(admin_client, first).json()["imported"] == 1
@@ -583,18 +597,19 @@ class TestCsvValueFunnel:
     a bad value reports on the row it came from and the next row still
     imports, rather than 500ing the whole upload."""
 
-    def test_invalid_isbn_row_reports_and_next_row_still_imports(self, admin_client, db):
+    def test_invalid_isbn_row_imports_without_it_and_is_listed(self, admin_client, db):
         csv_content = (
             "title,authors,isbn,media_type\n"
             "Bad ISBN Book,Author One,9780441172710,book\n"
             "Good Book,Author Two,9780441013593,book\n"
         )
         data = _post_csv(admin_client, csv_content).json()
-        assert data["imported"] == 1
-        assert data["errors"] == ["Row 2: Invalid ISBN: 9780441172710"]
-        assert db.execute(
-            "SELECT COUNT(*) c FROM items WHERE title = 'Bad ISBN Book'"
-        ).fetchone()["c"] == 0
+        assert (data["imported"], data["errors"]) == (2, [])
+        assert data["isbn_dropped"] == [
+            {"row": 2, "title": "Bad ISBN Book", "isbn": "9780441172710"}]
+        assert data["isbn_dropped_count"] == 1
+        assert [r["isbn"] for r in db.execute(
+            "SELECT isbn FROM items WHERE title = 'Bad ISBN Book'")] == [None]
         assert db.execute(
             "SELECT COUNT(*) c FROM items WHERE title = 'Good Book'"
         ).fetchone()["c"] == 1
@@ -603,18 +618,7 @@ class TestCsvValueFunnel:
         """`errors` is capped at 20 for the wire; the UI lists those but shows
         `error_count`, so a 30-bad-row import cannot report "20"
         (test-drive Observation 2)."""
-        # Distinct codes: rows sharing an ISBN are deduped within the file, so
-        # thirty copies of one bad ISBN would report a single error. Filtered
-        # through the validator rather than hand-picked — a candidate that
-        # happens to carry a good check digit would import and skew the count.
-        from app.services.isbn import canonical_isbn_pair
-        bad, n = [], 0
-        while len(bad) < 30:
-            cand = f"978144017{n:04d}"
-            if canonical_isbn_pair(cand) is None:
-                bad.append(cand)
-            n += 1
-        rows = "".join(f"Bad Row {i},Author,{isbn},book\n" for i, isbn in enumerate(bad))
+        rows = "".join(f"Bad Row {i},{'A' * 1001},,book\n" for i in range(30))
         data = _post_csv(admin_client, "title,authors,isbn,media_type\n" + rows).json()
         assert data["imported"] == 0
         assert len(data["errors"]) == 20

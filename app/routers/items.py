@@ -1029,6 +1029,10 @@ async def bulk_update(request: Request, _=Depends(require_role("admin"))):
     placeholders = ",".join("?" for _ in item_ids)
 
     with get_db() as db:
+        if "owned" in filtered:
+            # The funnel reads which items are unowned before it writes, and
+            # the two must see one state (G18).
+            db.execute("BEGIN IMMEDIATE")
         old_series_names = []
         if "series_name" in filtered:
             old_series_names = [
@@ -1289,7 +1293,11 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
         # A blank location over a blank one is no change. Writing it would clear
         # the primary copy's shelf, which can be set while the item's is not.
         # An absent key never reaches `fields`, so it stays a different answer.
-        if "location_id" in fields and fields["location_id"] is None and row["location_id"] is None:
+        # The same shelf again is no change either on an item with no live copy:
+        # writing it would create one. With a copy it repairs one that disagrees.
+        if "location_id" in fields and fields["location_id"] == row["location_id"] and (
+                row["location_id"] is None or not db.execute(
+                    "SELECT 1 FROM copies_live WHERE item_id = ?", (item_id,)).fetchone()):
             del fields["location_id"]
 
         if not fields:
