@@ -3412,3 +3412,160 @@ def test_an_older_copy_from_pick_does_not_replace_a_newer_one(copy_from_page):
     _answer(pg, held["1"], {"publisher": "First Press"})
     expect(panel.locator("input[name=publisher]")).to_have_value("Second Press")
     expect(panel.get_by_text("Copied fields from")).to_contain_text("Result two")
+
+
+def _pick_held(pg, panel, held, query, source_id):
+    """Pick a suggestion, so its template request is out and held."""
+    _type_copy_from(pg, panel, held, query, query)
+    _answer(pg, held[query], [{"id": source_id, "title": f"Result {source_id}", "authors": ""}])
+    _suggestions(panel).click()
+    _wait_until_held(pg, held, str(source_id))
+
+
+def _template(**fields):
+    """What the route answers: every copyable field, empty ones as null."""
+    return {**dict.fromkeys(("authors", "publisher", "publish_year", "media_type",
+                             "platform", "series_name", "location_id")), **fields}
+
+
+KEPT_NOTE = "Fields you changed while it loaded were kept."
+
+
+def _add_and_read_back(pg, panel, data_dir, title):
+    panel.locator("input[name=title]").fill(title)
+    with pg.expect_response(lambda r: "/api/items/manual" in r.url and r.ok):
+        panel.get_by_role("button", name="Add to Collection").click()
+    conn = sqlite3.connect(str(data_dir / "shelf.db"))
+    conn.row_factory = sqlite3.Row
+    try:
+        return dict(conn.execute("SELECT * FROM items WHERE title = ?", (title,)).fetchone())
+    finally:
+        conn.close()
+
+
+def test_copy_from_keeps_what_was_typed_or_emptied_after_the_pick(copy_from_page, live_server):
+    pg, panel, held = copy_from_page
+    panel.locator("input[name=series_name]").fill("Old Saga")
+    _pick_held(pg, panel, held, "typed", 11)
+    panel.locator("input[name=publisher]").fill("My Press")
+    panel.locator("input[name=series_name]").fill("")
+
+    _answer(pg, held["11"], _template(authors="Copied Author", publisher="Copied Press",
+                                      publish_year=1999, series_name="Copied Saga", media_type="book"))
+    expect(panel.locator("input[name=authors]")).to_have_value("Copied Author")
+    expect(panel.locator("input[name=publish_year]")).to_have_value("1999")
+    expect(panel.locator("input[name=publisher]")).to_have_value("My Press")
+    expect(panel.locator("input[name=series_name]")).to_have_value("")
+    expect(panel.get_by_text("Copied fields from")).to_contain_text("Result 11")
+    expect(panel.get_by_text(KEPT_NOTE)).to_be_visible()
+
+    row = _add_and_read_back(pg, panel, live_server["data_dir"], "Copy From Typed After The Pick")
+    assert (row["publisher"], row["authors"], row["publish_year"]) == ("My Press", "Copied Author", 1999)
+    assert not row["series_name"]
+
+
+@pytest.mark.parametrize("change", ["type", "platform", "add-by-hand"])
+def test_copy_from_keeps_type_and_platform_together(copy_from_page, change):
+    """One changed after the pick holds back both: a copied platform on a type
+    the person chose would be a pair nobody asked for."""
+    pg, panel, held = copy_from_page
+    kind = panel.locator("select[name=media_type]")
+    platform = panel.locator("select[name=platform]")
+    kind.select_option("video_game")
+    platform.select_option("ps5")
+    _pick_held(pg, panel, held, "pair", 12)
+    if change == "type":
+        kind.select_option("dvd")
+    elif change == "platform":
+        platform.select_option("nes")
+    else:
+        pg.evaluate("""() => {
+            const b = document.createElement('button');
+            b.setAttribute('data-manual-add', '');
+            b.dataset.manualAddType = 'dvd';
+            b.dataset.manualAddTitle = 'By hand';
+            document.body.appendChild(b);
+            b.click();
+        }""")
+    want = ("video_game", "nes") if change == "platform" else ("dvd", "ps5")
+    expect(kind).to_have_value(want[0])
+
+    _answer(pg, held["12"], _template(authors="Copied Author", media_type="video_game", platform="snes"))
+    expect(panel.locator("input[name=authors]")).to_have_value("Copied Author")
+    expect(kind).to_have_value(want[0])
+    expect(platform).to_have_value(want[1])
+    expect(panel.get_by_text(KEPT_NOTE)).to_be_visible()
+
+
+def test_a_second_copy_from_pick_starts_again(copy_from_page):
+    pg, panel, held = copy_from_page
+    publisher = panel.locator("input[name=publisher]")
+    note = panel.get_by_text(KEPT_NOTE)
+    _pick_held(pg, panel, held, "first", 13)
+    publisher.fill("Typed In Between")
+    _answer(pg, held["13"], _template(publisher="First Press", media_type="book"))
+    expect(note).to_be_visible()
+
+    _pick_held(pg, panel, held, "second", 14)
+    expect(note).to_be_hidden()
+    _pick_held(pg, panel, held, "third", 15)
+    _answer(pg, held["15"], _template(publisher="Third Press", media_type="book"))
+    _answer(pg, held["14"], _template(publisher="Second Press", authors="Late", media_type="book"))
+    expect(publisher).to_have_value("Third Press")
+    expect(panel.locator("input[name=authors]")).to_have_value("")
+    expect(panel.get_by_text("Copied fields from")).to_contain_text("Result 15")
+    expect(note).to_be_hidden()
+
+
+def test_copy_from_a_game_without_a_platform_empties_the_platform(copy_from_page, live_server):
+    pg, panel, held = copy_from_page
+    platform = panel.locator("select[name=platform]")
+    _pick_held(pg, panel, held, "with", 16)
+    _answer(pg, held["16"], _template(media_type="video_game", platform="snes"))
+    expect(platform).to_have_value("snes")
+    _pick_held(pg, panel, held, "without", 17)
+    _answer(pg, held["17"], _template(media_type="video_game"))
+    expect(platform).to_have_value("")
+    expect(panel.get_by_text(KEPT_NOTE)).to_be_hidden()
+    row = _add_and_read_back(pg, panel, live_server["data_dir"], "Copy From No Platform")
+    assert row["media_type"] == "video_game" and not row["platform"]
+
+
+def test_copy_from_fills_an_untouched_form(copy_from_page):
+    pg, panel, held = copy_from_page
+    panel.locator("input[name=authors]").fill("Typed before the pick")
+    panel.locator("input[name=publisher]").fill("Kept: the source has none")
+    _pick_held(pg, panel, held, "plain", 18)
+    _answer(pg, held["18"], _template(authors="Copied Author", publish_year=2001,
+                                      media_type="video_game", platform="nes"))
+    expect(panel.locator("input[name=authors]")).to_have_value("Copied Author")
+    expect(panel.locator("input[name=publish_year]")).to_have_value("2001")
+    expect(panel.locator("input[name=publisher]")).to_have_value("Kept: the source has none")
+    expect(panel.locator("select[name=media_type]")).to_have_value("video_game")
+    expect(panel.locator("select[name=platform]")).to_have_value("nes")
+    expect(panel.locator("select[name=platform]")).to_be_visible()
+    expect(panel.get_by_text("Copied fields from")).to_be_visible()
+    expect(panel.get_by_text(KEPT_NOTE)).to_be_hidden()
+
+
+def test_copy_from_on_a_scan_card_keeps_a_platform_chosen_after_the_pick(copy_from_page):
+    pg, _, held = copy_from_page
+    pg.select_option("#media-type", "video_game")
+    # A `upc_stub` key with the recorded 400. Nothing files it, so it stays unknown.
+    pg.fill("#isbn-input", "999999999120")
+    pg.press("#isbn-input", "Enter")
+    card = pg.locator('.scan-result[data-scan-status="not_found"]').first
+    expect(card).to_be_visible(timeout=20_000)
+    _pick_held(pg, card, held, "card", 19)
+    card.locator("select[name=platform]").select_option("nes")
+    _answer(pg, held["19"], _template(authors="Copied Author", media_type="book", platform="snes"))
+    expect(card.locator("input[name=authors]")).to_have_value("Copied Author")
+    expect(card.locator("select[name=platform]")).to_have_value("nes")
+    expect(card.locator("input[name=media_type]")).to_have_value("video_game")
+    expect(card.get_by_text(KEPT_NOTE)).to_be_visible()
+
+    _pick_held(pg, card, held, "again", 20)
+    _answer(pg, held["20"], _template(media_type="book", platform="snes"))
+    expect(card.locator("select[name=platform]")).to_have_value("snes")
+    expect(card.locator("input[name=media_type]")).to_have_value("video_game")
+    expect(card.get_by_text(KEPT_NOTE)).to_be_hidden()

@@ -27,7 +27,7 @@ from app.auth import require_role
 from app.database import get_db
 from app.routers import items_common
 from app.row_ids import RowId
-from app.services import finish_together, guardians, journal, reading
+from app.services import finish_together, guardians, journal, membership, reading
 from app.services.item_write import update_item_fields
 
 router = APIRouter(prefix="/api")
@@ -132,9 +132,10 @@ async def add_read(request: Request, item_id: RowId, started: str = Form(""),
                    ended: str = Form(""), _=Depends(require_role("viewer"))):
     """Add a past read: a closed `finished` read with the given dates."""
     with get_db() as db:
-        # The write lock first (G18), then the visibility gate.
+        # The write lock first (G18), then the membership, then the visibility gate.
         db.execute("BEGIN IMMEDIATE")
-        if not db.execute("SELECT id FROM items_live WHERE id = ?", (item_id,)).fetchone():
+        if not membership.actor_is_member(db) or not db.execute(
+                "SELECT id FROM items_live WHERE id = ?", (item_id,)).fetchone():
             db.rollback()
             return _refusal(i18n.gettext("Not found"), 404)
         start, end, error = _dates(started, ended)
@@ -160,7 +161,8 @@ async def edit_read(request: Request, item_id: RowId, read_id: RowId,
     """Edit one read's dates. An open read takes no end date."""
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
-        if not db.execute("SELECT id FROM items_live WHERE id = ?", (item_id,)).fetchone():
+        if not membership.actor_is_member(db) or not db.execute(
+                "SELECT id FROM items_live WHERE id = ?", (item_id,)).fetchone():
             db.rollback()
             return _refusal(i18n.gettext("Not found"), 404)
         user_id = household.scope_user(db)
@@ -202,7 +204,8 @@ async def delete_read(request: Request, item_id: RowId, read_id: RowId,
     at 200, with the fresh count and a sentence saying why."""
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
-        if not db.execute("SELECT id FROM items_live WHERE id = ?", (item_id,)).fetchone():
+        if not membership.actor_is_member(db) or not db.execute(
+                "SELECT id FROM items_live WHERE id = ?", (item_id,)).fetchone():
             db.rollback()
             return _refusal(i18n.gettext("Not found"), 404)
         user_id = household.scope_user(db)

@@ -20,7 +20,12 @@ from app import household
 from app.database import get_db
 from app.routers import copy_departures as departure_routes
 from app.services import item_copies
-from tests.conftest import _insert_borrower, _insert_item, _insert_location
+from tests.conftest import (
+    _insert_borrower,
+    _insert_foreign_location,
+    _insert_item,
+    _insert_location,
+)
 
 NOTE = "To the school fair"
 GIVEN = {"left_on": "2026-12-20", "reason": "donated", "note": NOTE}
@@ -57,8 +62,10 @@ def _toast(message, kind="success"):
     return {"showToast": {"message": message, "type": kind}}
 
 
-def _reload(message):
-    return {"shelfReloadWithToast": {"target": "body", "message": message, "type": "success"}}
+def _reload(message, copy_id):
+    """The toast travels with the reload, and the focus goes to the copy's Edit."""
+    return {"shelfReloadWithToast": {"target": "body", "message": message, "type": "success",
+                                     "focus": f"copy-edit-{copy_id}"}}
 
 
 def _tag(html, testid):
@@ -156,7 +163,8 @@ class TestRecord:
 
         assert resp.status_code == 200
         assert _trigger(resp) == _reload(
-            "Copy #1 recorded as gone. The item is no longer marked as owned.")
+            "Copy #1 recorded as gone. The item is no longer marked as owned.", only["copy"])
+        assert f'id="copy-edit-{only["copy"]}"' in resp.text
         assert _item(db, only["item"])["owned"] == 0
         assert _row(db, only["copy"])["left_on"] == "2026-12-20"
 
@@ -278,10 +286,10 @@ class TestWithoutACopy:
 
         resp = editor_client.post(_url(bare["item"]), data={**GIVEN, "ownership": "gone"})
 
-        assert _trigger(resp) == _reload(
-            "Copy #1 recorded as gone. The item is no longer marked as owned.")
         rows = db.execute("SELECT * FROM item_copies WHERE item_id = ?",
                           (bare["item"],)).fetchall()
+        assert _trigger(resp) == _reload(
+            "Copy #1 recorded as gone. The item is no longer marked as owned.", rows[0]["id"])
         assert [(r["left_on"], r["location_id"]) for r in rows] == [("2026-12-20", bare["den"])]
         assert _item(db, bare["item"])["owned"] == 0
 
@@ -370,13 +378,76 @@ class TestPutBack:
 
         resp = editor_client.post(_url(only["item"], only["copy"], "/return"))
 
-        assert _trigger(resp) == _reload("Copy #1 is back, and the item is marked as owned again.")
+        assert _trigger(resp) == _reload(
+            "Copy #1 is back, and the item is marked as owned again.", only["copy"])
         assert _item(db, only["item"])["owned"] == 1
         # Neither a location nor a detail, and still editable.
         assert f'data-testid="edit-copy-{only["copy"]}"' in resp.text
 
 
+class TestAnotherLibrarysLocation:
+    """A row saved before 0.154.1 can name a location of another library. It
+    counts as no location, and no route answers it with a 500."""
+
+    def _file_at_theirs(self, db, copy_id):
+        db.execute("UPDATE item_copies SET location_id = ?, position_order = 5 WHERE id = ?",
+                   (_insert_foreign_location(db), copy_id))
+        db.commit()
+
+    def _placed(self, db, copy_id):
+        row = _row(db, copy_id)
+        return row["is_primary"], row["location_id"], row["position_order"]
+
+    def test_the_survivor_ends_up_with_no_location(self, editor_client, db, pair):
+        self._file_at_theirs(db, pair["second"])
+
+        resp = editor_client.post(_url(pair["item"], pair["first"]), data=GIVEN)
+
+        assert resp.status_code == 200
+        assert self._placed(db, pair["second"]) == (1, None, None)
+        assert _item(db, pair["item"])["location_id"] is None
+
+    def test_the_only_copy_is_put_back_with_no_location(self, editor_client, db, only):
+        _depart(db, only["copy"])
+        self._file_at_theirs(db, only["copy"])
+
+        resp = editor_client.post(_url(only["item"], only["copy"], "/return"))
+
+        assert resp.status_code == 200
+        assert self._placed(db, only["copy"]) == (1, None, None)
+        assert _item(db, only["item"])["location_id"] is None
+
+    def test_a_secondary_is_put_back_as_it_was(self, editor_client, db, pair):
+        _depart(db, pair["second"])
+        self._file_at_theirs(db, pair["second"])
+        stored = _row(db, pair["second"])["location_id"]
+
+        resp = editor_client.post(_url(pair["item"], pair["second"], "/return"))
+
+        assert resp.status_code == 200
+        assert "No location</span>" in resp.text and "Theirs" not in resp.text
+        assert f"location_filter={stored}" not in resp.text
+        assert self._placed(db, pair["second"]) == (0, stored, 5)
+        assert _item(db, pair["item"])["location_id"] == pair["study"]
+
+
 class TestTheBlock:
+    def test_every_edit_button_has_the_one_id_of_its_copy(self, editor_client, db, pair, only):
+        """A reload sends the focus to this id, so live or gone it is the same
+        name, and it is on the page once."""
+        def ids(item_id):
+            html = editor_client.get(f"/item/{item_id}").text
+            return re.findall(r'id="copy-edit-(\d+)"', html), html
+
+        both = [str(pair["first"]), str(pair["second"])]
+        assert sorted(ids(pair["item"])[0]) == sorted(both)  # a list
+        _depart(db, pair["first"])
+        found, html = ids(pair["item"])  # one gone, one placed
+        assert sorted(found) == sorted(both)
+        assert f'id="copy-edit-{pair["first"]}"' in _tag(html, f"edit-departure-{pair['first']}")
+        assert f'id="copy-edit-{pair["second"]}"' in _tag(html, f"edit-copy-{pair['second']}")
+        assert ids(only["item"])[0] == [str(only["copy"])]  # no location
+
     def test_a_lone_copy_with_nothing_recorded_offers_an_editor_edit(self, editor_client, only):
         html = editor_client.get(f"/item/{only['item']}").text
         assert f'data-testid="edit-copy-{only["copy"]}"' in html

@@ -889,12 +889,16 @@ document.addEventListener('alpine:init', function () {
     // settings.html — Backup & Restore card
     Alpine.data('backupRestore', function () {
         return {
-            restoreResult: false, restoring: false,
+            // `restored` stays true until the page is loaded again: the session
+            // ended with the restore, and a second try would only replace the
+            // name of the saved copy with "Restore failed".
+            restoreResult: false, restoring: false, restored: false,
             doRestore(e) {
+                if (this.restoring || this.restored) return;
                 this.restoring = true; this.restoreResult = false;
                 fetch(shelfUrl('/api/settings/restore'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: new FormData(e.target) })
                     .then(r => r.json())
-                    .then(d => { this.restoreResult = d; this.restoring = false; })
+                    .then(d => { this.restoreResult = d; this.restored = d.ok === true; this.restoring = false; })
                     .catch(() => { this.restoreResult = { error: t('Restore failed') }; this.restoring = false; });
             }
         };
@@ -1174,6 +1178,25 @@ document.addEventListener('submit', function (e) {
     if (!form || !form.getAttribute) return;
     const msg = form.getAttribute('data-confirm');
     if (msg && !confirm(msg)) e.preventDefault();
+});
+
+// Each save of the vision card starts with no message. An old one would stand
+// beside the new one, or go on saying "Nothing was saved" after a save that
+// worked: htmx follows HX-Redirect without a swap.
+document.addEventListener('htmx:beforeRequest', function (e) {
+    if (e.defaultPrevented || !e.detail.elt.matches('[data-vision-form]')) return;
+    ['vision-plain-message', 'vision-message'].forEach(function (id) {
+        const box = document.getElementById(id);
+        if (box) box.textContent = '';
+    });
+});
+
+// The message pushes Save down, out of a window it stood at the bottom edge of.
+// It is directly above Save, so bringing Save back shows both.
+document.addEventListener('htmx:afterSettle', function (e) {
+    if (!e.target.closest || !e.target.closest('#vision-message')) return;
+    const save = document.getElementById('vision-save');
+    if (save && document.activeElement === save) save.scrollIntoView({ block: 'nearest' });
 });
 
 // An empty Public address field offers the address this browser is using. Only a

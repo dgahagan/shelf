@@ -38,7 +38,10 @@ NOT_STORED = (
     "Shelf could not store the uploaded backup, so nothing was restored. "
     "Your library is unchanged. Check that the disk has free space."
 )
-NOT_FINISHED = "The restore did not finish. Your library is unchanged. The log has the details."
+NOT_FINISHED = (
+    "The restore did not finish. Your library is unchanged. The details are in the container's log "
+    "(docker logs). The Logs page may not have them."
+)
 
 
 def _query(sql, path=None):

@@ -118,6 +118,11 @@ and fails its check digit is dropped rather than stored, with a line in the
 server log naming it. The item is still added; it just arrives without an
 ISBN, and you can type the right one into **Edit**.
 
+If you chose no edition of a book on Hardcover, **Import library** takes the
+first edition with an ISBN-13. If there is none, it takes the first one with a
+valid ISBN-10 and stores the ISBN-13 for it. An ISBN-10 that fails its check
+digit is passed over there, without a line in the log.
+
 ## Audiobookshelf
 
 [audiobookshelf.org](https://www.audiobookshelf.org) — self-hosted

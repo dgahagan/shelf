@@ -519,11 +519,13 @@ def test_both_sizes_refused_names_ollama(admin_client, db):
     assert _vision_rows(db) == {}
 
 
-@pytest.mark.parametrize("query", ["", "?vision_size_error=", "?vision_size_error=nope-xyz"])
+@pytest.mark.parametrize("query", [
+    "", "?vision_size_error=", "?vision_size_error=nope-xyz", "?vision_size_error=key_needed"])
 def test_no_size_message_without_a_known_provider(admin_client, query):
     html = admin_client.get(f"/settings{query}").text
     assert 'id="vision_provider"' in html
     assert "vision-size-error" not in html
+    assert "openai-url-error" not in html
     assert "nope-xyz" not in html
 
 
@@ -539,3 +541,43 @@ def test_an_odd_stored_size_does_not_block_the_provider_switch(admin_client, db,
     assert resp.headers["location"] == "/settings"
     assert get_setting(db, "vision_provider") == "openai"
     assert get_setting(db, "ollama_ingest_long_edge") == saved
+
+
+@pytest.mark.parametrize("provider,name", [("openai", "OpenAI"), ("ollama", "Ollama")])
+def test_an_htmx_save_gets_the_size_refusal_alone(admin_client, db, provider, name):
+    """The card stays on screen, so the answer is the message and nothing else:
+    no value of the form comes back, and above all no key."""
+    admin_client.post("/api/settings/vision",
+                      data={"anthropic_api_key": "sk-ant-stored", "openai_api_key": "sk-oai-stored"})
+    before = _vision_rows(db)
+    typed = {
+        "vision_provider": "anthropic", "anthropic_api_key": "sk-ant-typed",
+        "anthropic_vision_model": "model-typed", "openai_base_url": "https://typed.example/v1",
+        "openai_api_key": "sk-oai-typed", "ollama_url": "http://typed.example:11434",
+        f"{provider}_ingest_long_edge": "7",
+    }
+    resp = admin_client.post("/api/settings/vision", data=typed,
+                             headers={"HX-Request": "true"}, follow_redirects=False)
+    assert resp.status_code == 200
+    assert "location" not in resp.headers and "hx-redirect" not in resp.headers
+    assert (f"The {name} image size must be a whole number from {MIN_INGEST_LONG_EDGE} to "
+            f"{MAX_INGEST_LONG_EDGE}, or blank for the default. Nothing was saved.") in resp.text
+    assert resp.text.count('role="alert"') == 1
+    assert 'data-testid="vision-size-error"' in resp.text
+    for word in ("sk-ant", "sk-oai", "typed", "stored", "<form", "<input"):
+        assert word not in resp.text, word
+    for row in filter(None, before.values()):
+        assert row not in resp.text
+    assert _vision_rows(db) == before
+
+
+def test_an_htmx_save_loads_settings_again(admin_client, db):
+    resp = admin_client.post(
+        "/api/settings/vision",
+        data={"vision_provider": "openai", "openai_api_key": "sk-oai-typed"},
+        headers={"HX-Request": "true"}, follow_redirects=False)
+    assert resp.status_code == 200
+    assert resp.headers["hx-redirect"] == "/settings"
+    assert resp.text == ""
+    assert get_setting(db, "vision_provider") == "openai"
+    assert get_setting(db, "openai_api_key") == "sk-oai-typed"

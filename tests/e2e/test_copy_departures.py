@@ -351,6 +351,129 @@ def test_the_keyboard_alone_opens_fills_and_submits_the_form(live_server, authed
     assert_page_quiet(page)
 
 
+def _focus_is_on_the_page(page):
+    """No control has it, once the page has painted (G286)."""
+    page.wait_for_load_state("networkidle")
+    page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+    assert page.evaluate("document.activeElement.tagName") == "BODY"
+
+
+def _focused_and_in_view(page, control):
+    """It has the focus and stands between the sticky bar and the window's end.
+    The browser puts the old scroll position back late, so wait for the load."""
+    expect(control).to_be_focused()
+    page.wait_for_load_state("networkidle")
+    page.wait_for_timeout(300)
+    expect(control).to_be_focused()
+    edges = control.evaluate("""el => {
+        const r = el.getBoundingClientRect();
+        const bar = document.querySelector('nav.sticky').getBoundingClientRect();
+        return {bar: bar.bottom, top: r.top, bottom: r.bottom, height: innerHeight};
+    }""")
+    assert edges["bar"] <= edges["top"] < edges["bottom"] <= edges["height"], edges
+
+
+@pytest.mark.parametrize("viewport", [
+    pytest.param(DESKTOP, id="desktop"), pytest.param({"width": 640, "height": 480}, id="short")])
+@pytest.mark.parametrize("copies", [1, 0], ids=["last-copy", "no-copy-row"])
+def test_the_focus_follows_the_copy_through_both_reloads(live_server, authed_page, own_rows, copies, viewport):
+    """Each change of ownership reloads the page, and the control that was
+    pressed is gone after it. The copy's own Edit takes the focus. A short
+    window is also what a zoomed desktop gives."""
+    page, data = authed_page, live_server["data_dir"]
+    item, ids, _ = _seed(data, f"Focus {copies}", copies=copies)
+    _open(page, live_server, item, viewport)
+    if copies:
+        _open_form(page, ids[0])
+    else:
+        page.get_by_test_id("item-left").click()
+        expect(page.get_by_test_id("departure-form")).to_be_visible()
+        _settled(page)
+    page.get_by_test_id("departure-reason-lost").check()
+    page.get_by_test_id("departure-gone").check()
+    page.keyboard.press("Tab")
+    expect(page.get_by_test_id("departure-save")).to_be_focused()
+    with page.expect_navigation(url=ITEM_URL):
+        page.keyboard.press("Enter")
+    _toast(page, "Copy #1 recorded as gone. The item is no longer marked as owned.")
+    departed = page.locator("[data-testid^=edit-departure-]")
+    _focused_and_in_view(page, departed)
+    page.reload()
+    _focus_is_on_the_page(page)
+
+    departed.focus()
+    page.keyboard.press("Tab")
+    expect(page.locator("[data-testid^=put-back-copy-]")).to_be_focused()
+    with page.expect_navigation(url=ITEM_URL):
+        page.keyboard.press("Enter")
+    _toast(page, "Copy #1 is back, and the item is marked as owned again.")
+    _focused_and_in_view(page, page.locator("[data-testid^=edit-copy-]"))
+    page.reload()
+    _focus_is_on_the_page(page)
+    assert_page_quiet(page)
+
+
+def _plant(page, **entry):
+    """Leave a message for the next page, as shelfReloadWithToast does."""
+    page.evaluate("e => sessionStorage.setItem('shelf-page-flash', JSON.stringify(e))",
+                  {"message": "Planted", "type": "success", **entry})
+
+
+def test_a_saved_focus_is_used_only_when_it_can_be(live_server, authed_page, own_rows):
+    page, data = authed_page, live_server["data_dir"]
+    item, (copy,), _ = _seed(data, "Planted", copies=1)
+    _open(page, live_server, item, DESKTOP)
+    for entry in ({"focus": "no-such-element"}, {"focus": 7}, {"focus": ""}, {}):
+        _plant(page, **entry)
+        page.reload()
+        _toast(page, "Planted")
+        _focus_is_on_the_page(page)
+    # The same way with a real id, so the four above were read at all.
+    _plant(page, focus=f"copy-edit-{copy}")
+    page.reload()
+    edit = page.get_by_test_id(f"edit-copy-{copy}")
+    expect(edit).to_be_focused()
+
+    # A control that has the focus first keeps it.
+    page.add_init_script("""document.addEventListener('DOMContentLoaded', () => {
+        const b = document.querySelector('[data-testid="add-copy"]');
+        if (b) b.focus();
+    })""")
+    _plant(page, focus=f"copy-edit-{copy}")
+    page.reload()
+    _toast(page, "Planted")
+    expect(page.get_by_test_id("add-copy")).to_be_focused()
+    assert_page_quiet(page)
+
+
+def test_a_stopped_reload_leaves_no_focus_for_a_later_visit(live_server, authed_page, own_rows):
+    """The reload can fail or be stopped. Its focus belongs to it alone: opening
+    the page later shows the message and moves nothing."""
+    page, data = authed_page, live_server["data_dir"]
+    item, (copy,), _ = _seed(data, "Stopped", copies=1)
+    _open(page, live_server, item, DESKTOP)
+    stopped = []
+
+    def stop(route):
+        stopped.append(route.request.url)
+        route.fulfill(status=204)
+
+    page.route(f"**/item/{item}", stop, times=1)
+    page.evaluate("""id => setTimeout(() => document.body.dispatchEvent(new CustomEvent(
+        'shelfReloadWithToast', {detail: {message: 'Planted', type: 'success', focus: id}})), 0)""",
+                  f"copy-edit-{copy}")
+    for _ in range(100):
+        if stopped:
+            break
+        page.wait_for_timeout(50)
+    assert stopped
+    page.wait_for_timeout(300)
+
+    page.goto(f"{live_server['url']}/item/{item}")
+    _toast(page, "Planted")
+    _focus_is_on_the_page(page)
+
+
 def test_a_viewer_sees_the_row_but_not_the_note_or_a_control(live_server, browser, authed_page, own_rows):
     data = live_server["data_dir"]
     item, (copy, _live), _ = _seed(data, "Viewer", departed=(1,), note="Private words for editors")

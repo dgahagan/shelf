@@ -4,6 +4,7 @@ import pytest
 
 from app.services import item_copies
 from app.services.item_write import insert_item, update_item_fields, update_items_fields
+from tests.conftest import _insert_foreign_location
 
 
 def _location(db, name="Living Room"):
@@ -655,6 +656,84 @@ class TestRemoveCopy:
 
         assert len(item_copies.copies_for_item(db, mine)) == 1
         assert _item_row(db, mine)["location_id"] == living
+
+
+class TestACopyAtAnotherLibrarysLocation:
+    """A location this library does not have counts as no location. Before
+    0.154.1 a secondary copy could be saved with one, and such rows remain."""
+
+    LEFT = {"on": "2026-12-20", "reason": "donated", "note": None}
+
+    def _file_at(self, db, copy_id, location_id):
+        db.execute("UPDATE item_copies SET location_id = ?, position_order = 5 WHERE id = ?",
+                   (location_id, copy_id))
+
+    def _pair(self, db, survivor_at):
+        living = _location(db)
+        item_id = _item(db, location_id=living)
+        first = item_copies.add_copy(db, item_id, {"location_id": living})
+        second = item_copies.add_copy(db, item_id)
+        self._file_at(db, second, survivor_at)
+        return item_id, first, second
+
+    def _remove(self, db, how, copy_id):
+        if how == "trash":
+            return item_copies.trash_copy(db, copy_id)
+        return item_copies.depart_copy(db, copy_id, **self.LEFT)
+
+    def _bring_back(self, db, how, copy_id):
+        return (item_copies.restore_copy if how == "trash" else item_copies.return_copy)(db, copy_id)
+
+    @pytest.mark.parametrize("how", ["trash", "depart"])
+    def test_the_survivor_is_promoted_with_no_location(self, db, how):
+        item_id, first, second = self._pair(db, _insert_foreign_location(db))
+
+        result = self._remove(db, how, first)
+
+        assert result["promoted_copy_id"] == second and result["remaining"] == 1
+        copy = _copy(db, second)
+        assert (copy["is_primary"], copy["location_id"], copy["position_order"]) == (1, None, None)
+        assert _item_row(db, item_id)["location_id"] is None
+
+    @pytest.mark.parametrize("how", ["trash", "depart"])
+    def test_a_survivor_at_our_own_location_still_passes_it_on(self, db, how):
+        loft = _location(db, "Loft")
+        item_id, first, second = self._pair(db, loft)
+
+        self._remove(db, how, first)
+
+        copy = _copy(db, second)
+        assert (copy["is_primary"], copy["location_id"], copy["position_order"]) == (1, loft, 5)
+        assert _item_row(db, item_id)["location_id"] == loft
+
+    @pytest.mark.parametrize("how", ["trash", "depart"])
+    def test_the_only_copy_comes_back_with_no_location(self, db, how):
+        item_id = _item(db)
+        only = item_copies.add_copy(db, item_id)
+        self._remove(db, how, only)
+        self._file_at(db, only, _insert_foreign_location(db))
+
+        result = self._bring_back(db, how, only)
+
+        assert result["is_primary"] is True and result["remaining"] == 1
+        copy = _copy(db, only)
+        assert (copy["is_primary"], copy["location_id"], copy["position_order"]) == (1, None, None)
+        assert _item_row(db, item_id)["location_id"] is None
+
+    @pytest.mark.parametrize("how", ["trash", "depart"])
+    def test_a_secondary_comes_back_as_it_was(self, db, how):
+        theirs = _insert_foreign_location(db)
+        item_id, first, second = self._pair(db, None)
+        self._remove(db, how, second)
+        self._file_at(db, second, theirs)
+        living = _item_row(db, item_id)["location_id"]
+
+        result = self._bring_back(db, how, second)
+
+        assert result["is_primary"] is False
+        copy = _copy(db, second)
+        assert (copy["is_primary"], copy["location_id"], copy["position_order"]) == (0, theirs, 5)
+        assert _item_row(db, item_id)["location_id"] == living
 
 
 def _all_copies(db, item_id):

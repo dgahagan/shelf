@@ -440,11 +440,23 @@ def test_the_switch_moves_the_goal_and_the_bar_together(server_factory, browser,
         _expect_counted(page, 1)
 
         # Ticking reloads the page: goal and bar both rise by one.
+        # By keyboard, so the box must have the focus again after it.
+        page.locator("#reading-goal-save").focus()
+        for _ in range(4):
+            page.keyboard.press("Tab")
+            if page.evaluate("document.activeElement.id") == "reading-goal-shared":
+                break
+        expect(box).to_be_focused()
         with page.expect_navigation():
-            box.click()
+            page.keyboard.press("Space")
         expect(_toast(page)).to_contain_text("Setting saved")
         expect(box).to_be_checked()
+        expect(box).to_be_focused()
         _expect_counted(page, 2)
+        # Once only: the next reload moves no focus.
+        page.reload()
+        page.wait_for_load_state("networkidle")
+        assert page.evaluate("document.activeElement.tagName") == "BODY"
         assert _fits(page)
 
         with page.expect_navigation():

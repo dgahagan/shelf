@@ -10,7 +10,12 @@ from app.features import set_feature_enabled
 from app.services.item_copies import insert_copy
 from app.services import user_settings
 from app.services.item_write import insert_item, update_item_fields
-from tests.conftest import _insert_borrower, _insert_item, _insert_location
+from tests.conftest import (
+    _insert_borrower,
+    _insert_foreign_location,
+    _insert_item,
+    _insert_location,
+)
 
 
 class TestRecordFooter:
@@ -758,6 +763,46 @@ class TestCopiesBlock:
 
         assert "No location" in html
         assert "None" not in html
+
+    @pytest.mark.parametrize("n", [1, 2])
+    def test_another_librarys_location_reads_as_no_location(self, editor_client, db, n):
+        """A copy saved before 0.154.1 can name one. No link, no shelf
+        position, and never "None" or the other library's name."""
+        office = _insert_location(db, "Office")
+        theirs = _insert_foreign_location(db)
+        item_id = _insert_item(db, title="Old Row", isbn="9789000020072")
+        if n == 2:
+            insert_copy(db, {"item_id": item_id, "copy_number": 1, "location_id": office,
+                             "is_primary": 1, "position_order": 3})
+        old = insert_copy(db, {"item_id": item_id, "copy_number": n, "is_primary": n == 1})
+        db.execute("UPDATE item_copies SET location_id = ?, position_order = 5 WHERE id = ?",
+                   (theirs, old))
+        db.commit()
+
+        html = editor_client.get(f"/item/{item_id}").text
+        block = html.split('id="item-copies"')[1].split("<form")[0]
+
+        assert "No location" in block
+        assert f"location_filter={theirs}" not in block
+        assert "position 5" not in block
+        assert "None" not in block and "Theirs" not in html
+        assert f'data-testid="edit-copy-{old}"' in block
+        assert ("position 3" in block) == (n == 2)
+
+    @pytest.mark.parametrize("condition", [None, "Good"])
+    def test_a_viewer_sees_that_lone_copy_only_with_a_detail(self, viewer_client, db, condition):
+        item_id = _insert_item(db, title="Old Row", isbn="9789000020072")
+        old = insert_copy(db, {"item_id": item_id, "copy_number": 1, "is_primary": 1,
+                               "condition": condition})
+        db.execute("UPDATE item_copies SET location_id = ? WHERE id = ?",
+                   (_insert_foreign_location(db), old))
+        db.commit()
+
+        html = viewer_client.get(f"/item/{item_id}").text
+
+        assert "Location:" not in html and "Theirs" not in html
+        assert ("No location</span> · Good" in html) == bool(condition)
+        assert ("No location" in html) == bool(condition)
 
     def test_an_item_with_no_copies_renders_neither_line_nor_heading(
         self, viewer_client, db

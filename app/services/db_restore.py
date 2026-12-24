@@ -291,7 +291,7 @@ def _replace_library(path: Path, saved: Path) -> None:
             saved.name,
         )
         raise RestoreRefused(
-            i18n.gettext("The restore did not finish. Your library is unchanged. The log has the details.")
+            i18n.gettext("The restore did not finish. Your library is unchanged. The details are in the container's log (docker logs). The Logs page may not have them.")
         ) from e
 
 

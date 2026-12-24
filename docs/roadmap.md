@@ -106,11 +106,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.155.0](https://github.com/dgahagan/shelf/releases/tag/v0.155.0) | **Shelf can tell you when a newer version exists.** Off until a server admin turns it on. Once a day it asks GitHub for the newest version, and shows a card on Home when there is one. |
 | [0.154.2](https://github.com/dgahagan/shelf/releases/tag/v0.154.2) | **Every Copy button works over plain HTTP, and more of Shelf follows your language.** Searches no longer show late results, and the log refreshes without losing your place. |
 | [0.154.0](https://github.com/dgahagan/shelf/releases/tag/v0.154.0) | **Shelf shows its version, and what changed in it.** Settings names the version, and one page lists the release notes, with everything since your last update marked New. |
 | [0.153.0](https://github.com/dgahagan/shelf/releases/tag/v0.153.0) | **An import keeps items with the same title apart.** Two editions, or a DVD and a Blu-ray, no longer overwrite each other when you import a backup or a CSV. Each row left out is listed with the reason. |
 | [0.152.2](https://github.com/dgahagan/shelf/releases/tag/v0.152.2) | **Titles in every script are compared properly.** Books with Russian, Greek, Chinese or other non-Latin titles are no longer lost from a shelf photo split into tiles, and **Duplicates** finds them. Volumes with different numbers stay separate. |
-| [0.152.1](https://github.com/dgahagan/shelf/releases/tag/v0.152.1) | **The camera goes off when you close it.** Closing it while it was still starting left it on, with no picture and no way to stop it. On Android, the edit page's scanner now shows its picture. |
 ---
 
 ## Suggesting something

@@ -15,7 +15,7 @@ from app import config
 from app.config import BOOK_MEDIA_TYPES
 from app.services import authors as authors_svc
 from app.services import item_write, outbound, provider_result, reading, user_settings
-from app.services.isbn import isbn13_to_isbn10
+from app.services.isbn import canonical_isbn_pair, isbn13_to_isbn10, validate_isbn10
 from app.services import rating as rating_svc
 from app.services.item_write import fill_personal_if_unset, update_item_fields
 
@@ -398,7 +398,9 @@ async def get_user_books(
             series_name = s.get("series", {}).get("name")
             series_position = s.get("position")
 
-        # Find best edition — prefer the one matching user's edition_id, else first with ISBN
+        # Find best edition: the one matching the user's edition_id, else the
+        # first with an ISBN-13, else the first with a valid ISBN-10. `isbn` is
+        # always the ISBN-13, so an ISBN-10 alone is converted.
         isbn13 = None
         isbn10 = None
         page_count = None
@@ -408,6 +410,7 @@ async def get_user_books(
         ci = book.get("cached_image")
         cover_url = ci.get("url") if isinstance(ci, dict) else ci
         best_edition_id = None
+        isbn10_edition = None  # (edition, its ISBN pair), used after the loop
 
         for ed in book.get("editions", []):
             ed_image_url = (ed.get("image") or {}).get("url")
@@ -415,6 +418,9 @@ async def get_user_books(
             if edition_id and ed["id"] == edition_id:
                 isbn13 = ed.get("isbn_13")
                 isbn10 = ed.get("isbn_10")
+                if not isbn13:
+                    # A bad number stays raw in `isbn10`, for the import to log.
+                    isbn13, isbn10 = canonical_isbn_pair(isbn10) or (None, isbn10)
                 page_count = ed.get("pages")
                 publisher = ed_publisher
                 best_edition_id = ed["id"]
@@ -429,6 +435,17 @@ async def get_user_books(
                 best_edition_id = ed["id"]
                 if ed_image_url:
                     cover_url = ed_image_url
+            elif not isbn13 and isbn10_edition is None:
+                # Ten digits only: a 13-digit number here may be another book's.
+                if validate_isbn10(ed.get("isbn_10")):
+                    isbn10_edition = (ed, canonical_isbn_pair(ed["isbn_10"]))
+
+        if best_edition_id is None and isbn10_edition:
+            ed, (isbn13, isbn10) = isbn10_edition
+            page_count = ed.get("pages")
+            publisher = (ed.get("publisher") or {}).get("name")
+            best_edition_id = ed["id"]
+            cover_url = (ed.get("image") or {}).get("url") or cover_url
 
         # Map status_id to Shelf reading_status
         reading_status = HC_TO_STATUS.get(ub.get("status_id"))

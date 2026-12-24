@@ -39,7 +39,7 @@ child does not fail the statement.
 
 from __future__ import annotations
 
-from app import household
+from app import household, live_user
 from app.database import _ident
 from app.household import MEMBER_TO_GATE
 
@@ -141,6 +141,27 @@ def is_current_member_library(db, posted: str) -> bool:
         posted == str(household_id)
         and role_of(db, household_id, household.actor(db)) is not None
     )
+
+
+def actor_is_member(db) -> bool:
+    """Is the signed-in person still a member of this connection's library?
+
+    For a write that belongs to a person in a library, such as a read, a
+    rating or a journal entry. The request resolved the membership before it
+    waited for the write lock, so it is read again here, inside the caller's
+    transaction (G18). The person is the actor: the guardian while they read
+    as a managed reader (G274). With nobody signed in the answer is False.
+
+    Raises `UserGone` for a deleted account, whose membership went with it, so
+    it answers as an expired session (G210). Call it before the item is read:
+    a lost membership can also hide the item.
+    """
+    _need_transaction(db)
+    actor_id = household.actor(db)
+    if actor_id is None:
+        return False
+    live_user.require_live_user(db, actor_id)
+    return role_of(db, household.scope_id(db), actor_id) is not None
 
 
 def _is_managed(db, user_id: int) -> bool:

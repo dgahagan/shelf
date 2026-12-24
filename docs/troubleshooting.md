@@ -466,9 +466,12 @@ Your library is unchanged after every message here.
   library before it replaces it. Free some space where the data folder is, at
   least three times the size of `shelf.db`, and try again. If there is enough
   space, **Logs** has the cause.
-- **"The restore did not finish. Your library is unchanged. The log has the
-  details."** — something else was using the database, or the disk filled up.
-  Wait for any import or sync to end, then try again.
+- **"The restore did not finish. Your library is unchanged. The details are in
+  the container's log (docker logs). The Logs page may not have them."** —
+  something else was using the database, or the disk filled up. Wait for any
+  import or sync to end, then try again. `docker logs` for the Shelf container
+  has the cause: the **Logs** page is kept in the same database, so it cannot
+  record anything while that is busy.
 - **"This backup was made by a newer version of Shelf …"** — update Shelf,
   then restore it. See
   [Database backup from Settings](upgrading-and-backups.md#2-database-backup-from-settings).

@@ -33,6 +33,10 @@ If you change the OpenAI-compatible base URL after saving a key, enter the key
 again or tick **Remove saved key**. Without one Shelf saves nothing and says so.
 A blank base URL means OpenAI's own address.
 
+When Shelf refuses the card, the message is directly above **Save**, and
+everything you typed stays in the card. Correct the value and press **Save**
+again.
+
 **Photo Intake** appears in the nav, under **Tools**, once a provider is saved.
 
 ## Using it

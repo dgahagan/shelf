@@ -387,6 +387,25 @@ def test_a_deleted_account_is_signed_out(client, world, ghost_user):
 # --- where the panel is -----------------------------------------------------------
 
 
+@pytest.mark.parametrize("nth", [1, 2, 3])
+def test_an_account_deleted_between_two_reads_is_signed_out(client, world, monkeypatch, nth):
+    """Its membership goes with it, which must not read as a missing book."""
+    real, calls = finish_together._actor_name, []
+
+    def name(db, user):
+        found = real(db, user)
+        calls.append(user)
+        if len(calls) == nth:
+            _run("DELETE FROM users WHERE id = ?", (user,))
+        return found
+
+    monkeypatch.setattr(finish_together, "_actor_name", name)
+    resp = _send(client, world["book"], [world["me"]])
+    assert resp.status_code == 401
+    assert _trigger(resp) is None
+    assert _written() == []
+
+
 def test_all_three_renderers_draw_the_panel(client, world):
     item = world["book"]
     page = client.get(f"/item/{item}").text

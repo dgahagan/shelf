@@ -507,6 +507,13 @@ document.addEventListener('alpine:init', function () {
         var rootEl = null;
         var isPanel = false;
         var creatorLabels = {};
+        // What "Copy from" may fill besides the type, which has its own rules.
+        var COPY_FIELDS = ['authors', 'publisher', 'publish_year', 'platform',
+                           'series_name', 'location_id'];
+
+        function hasOption(sel, value) {
+            return Array.prototype.some.call(sel.options, function (o) { return o.value === value; });
+        }
 
         // The panel's opening media type. A nested Alpine component shadows
         // the parent's state name and inherits nothing from it, so reading
@@ -534,14 +541,12 @@ document.addEventListener('alpine:init', function () {
             // `auto` means "detect it from the barcode" and there is no
             // barcode here; a value that is not one of the options is
             // equally no answer. Both fall through to the first option.
-            if (stored && stored !== 'auto' && Array.prototype.some.call(
-                sel.options, function (o) { return o.value === stored; }
-            )) return stored;
+            if (stored && stored !== 'auto' && hasOption(sel, stored)) return stored;
             return sel.value || 'book';
         }
         return {
             showForm: true,
-            copyQuery: '', suggestions: [], copiedFrom: '', copyError: '',
+            copyQuery: '', suggestions: [], copiedFrom: '', copyError: '', copyKept: false,
             searchTimer: 0,
             // The newest search and the newest pick. An older answer writes nothing.
             searchRun: 0, pickRun: 0,
@@ -598,9 +603,7 @@ document.addEventListener('alpine:init', function () {
             setMediaType(value) {
                 if (!value) return;
                 var sel = rootEl ? rootEl.querySelector('[name="media_type"]') : null;
-                if (sel && !Array.prototype.some.call(sel.options, function (o) {
-                    return o.value === value;
-                })) return;
+                if (sel && !hasOption(sel, value)) return;
                 this.mediaType = value;
             },
             onCopyInput() {
@@ -630,6 +633,8 @@ document.addEventListener('alpine:init', function () {
                 this.suggestions = [];
                 this.copyQuery = '';
                 this.copyError = '';
+                this.copyKept = false;
+                var before = this.currentFields();
                 fetch(shelfUrl('/api/items/' + s.id + '/copy-template'), {
                     headers: { 'X-CSRF-Token': window.csrfToken() }
                 })
@@ -637,21 +642,19 @@ document.addEventListener('alpine:init', function () {
                     .then(d => {
                         if (run !== self.pickRun) return;
                         if (!d || d.error) { self.copyError = t('Could not copy from that item.'); return; }
-                        self.applyTemplate(d);
+                        self.applyTemplate(d, before);
                         self.copiedFrom = s.title;
                     })
                     .catch(() => { if (run === self.pickRun) self.copyError = t('Could not copy from that item.'); });
             },
-            applyTemplate(d) {
+            // `before` is what currentFields() read at the pick. A field that no
+            // longer holds that value was changed while the answer was out, so
+            // it is left alone and `copyKept` says so.
+            applyTemplate(d, before) {
                 var root = rootEl;
                 if (!root) return;
-                var names = ['authors', 'publisher', 'publish_year', 'platform',
-                             'series_name', 'location_id'];
-                names.forEach(function (name) {
-                    if (d[name] === null || d[name] === undefined) return;
-                    var el = root.querySelector('[name="' + name + '"]');
-                    if (el) el.value = d[name];
-                });
+                var now = this.currentFields();
+                var mt = root.querySelector('[name="media_type"]');
                 // media_type applies only where the field is a <select> — a
                 // feature test on the element, not a host flag.
                 //
@@ -659,17 +662,44 @@ document.addEventListener('alpine:init', function () {
                 // scanner for this scan, and the platform select is rendered
                 // from it server-side, so writing it here would silently
                 // change the saved type with nothing on screen to show it.
-                //
-                // On the PANEL it is a select the user can see change, so
-                // applying it is the point. It goes through setMediaType
-                // rather than el.value: the select carries x-model, and a
-                // direct assignment would leave this.mediaType stale, so the
-                // creator label and the platform x-show/:disabled would
-                // disagree with what gets submitted.
-                var mt = root.querySelector('[name="media_type"]');
-                if (mt && mt.tagName === 'SELECT' && d.media_type) {
-                    this.setMediaType(d.media_type);
+                // The platform is then a field like the others.
+                var choosesType = !!mt && mt.tagName === 'SELECT';
+                var kept = false;
+                COPY_FIELDS.forEach(function (name) {
+                    if (name === 'platform' && choosesType) return;
+                    if (d[name] === null || d[name] === undefined) return;
+                    var el = root.querySelector('[name="' + name + '"]');
+                    if (!el) return;
+                    if (now[name] !== before[name]) { kept = true; return; }
+                    el.value = d[name];
+                });
+                // On the PANEL the type is a select the user can see change, so
+                // applying it is the point. Type and platform are one pair:
+                // both are copied, an empty platform included, or neither. The
+                // type goes through setMediaType rather than el.value: the
+                // select carries x-model, and a direct assignment would leave
+                // this.mediaType stale, so the creator label and the platform
+                // x-show/:disabled would disagree with what gets submitted.
+                if (choosesType && hasOption(mt, d.media_type)) {
+                    if (now.media_type !== before.media_type || now.platform !== before.platform) {
+                        kept = true;
+                    } else {
+                        this.setMediaType(d.media_type);
+                        var platform = root.querySelector('[name="platform"]');
+                        if (platform) platform.value = d.platform || '';
+                    }
                 }
+                this.copyKept = kept;
+            },
+            // The value of every field a copy may fill, by name. The type is
+            // the component's: the select follows it a moment later.
+            currentFields() {
+                var values = { media_type: this.mediaType };
+                COPY_FIELDS.forEach(function (name) {
+                    var el = rootEl ? rootEl.querySelector('[name="' + name + '"]') : null;
+                    values[name] = el ? el.value : null;
+                });
+                return values;
             }
         };
     });

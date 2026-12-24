@@ -825,6 +825,18 @@ def _insert_location(db, name="Test Location"):
     return cursor.lastrowid
 
 
+def _insert_foreign_location(db, name="Theirs"):
+    """A location of library 2, which library 1 does not have. Returns its ID.
+
+    The copy funnels refuse it, so a test files it on a copy with a plain
+    UPDATE, as a row saved before 0.154.1 holds it.
+    """
+    db.execute("INSERT OR IGNORE INTO households (id, name) VALUES (2, 'Second')")
+    return db.execute(
+        "INSERT INTO locations (name, label, household_id) VALUES (?, ?, 2)", (name, name)
+    ).lastrowid
+
+
 #: Matches the ALTER statements in MIGRATIONS, so `bootstrap_sql_before` can
 #: work out which columns a given cutoff has not reached yet.
 _ALTER_COLUMN = re.compile(r"ALTER TABLE (\w+) ADD COLUMN (\w+)", re.I)

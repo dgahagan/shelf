@@ -28,7 +28,7 @@ from datetime import date
 from app import household, live_user
 from app.config import BOOK_MEDIA_TYPES
 from app.database import get_db
-from app.services import guardians, reading
+from app.services import guardians, membership, reading
 from app.services.item_write import update_item_fields
 
 _KEY = re.compile(r"[A-Za-z0-9_-]{22}")
@@ -44,7 +44,8 @@ class FinishError(Exception):
 
 
 class NoSuchBook(FinishError):
-    """The item is missing, trashed, hidden from the person, or not a book."""
+    """The item is missing, trashed, hidden from the person, or not a book, or
+    the person is no longer a member of the library."""
 
 
 class NotYours(FinishError):
@@ -122,12 +123,19 @@ def check_item(db, item_id: int) -> int:
 
     Raises `UserGone` before it looks at the item: deleting a user also takes
     their membership, and a private item would then read as missing (G210).
+    It asks again before it answers "missing": the account can go in between.
+    The membership is a plain read, for the reason `_actor_name` gives, and
+    `_record_one` reads it again under the lock.
     """
     actor_id = household.actor(db)
     if actor_id is None:
         raise NotYours("nobody is signed in")
     _actor_name(db, actor_id)
+    if membership.role_of(db, household.scope_id(db), actor_id) is None:
+        _actor_name(db, actor_id)
+        raise NoSuchBook("the person is not in this library")
     if not _is_book(db, item_id):
+        _actor_name(db, actor_id)
         raise NoSuchBook(f"item {item_id} is not a book here")
     return actor_id
 
@@ -140,7 +148,10 @@ def _record_one(item_id: int, person_id: int, actor_id: int, day: str, key: str,
              else household.acting_scope(person_id, actor_id))
     with scope, get_db() as db:
         db.execute("BEGIN IMMEDIATE")
-        live_user.require_live_user(db, actor_id)
+        # Also answers a deleted account (`UserGone`). Before the guardian
+        # check: a removal takes the guardian rows too.
+        if not membership.actor_is_member(db):
+            raise NoSuchBook("the person is not in this library")
         if person_id != actor_id:
             # Before the reader's own row is asked for: a reader deleted
             # meanwhile is "not yours", not `UserGone`, which would sign the
@@ -186,6 +197,9 @@ def record(item_id: int, people: Iterable[int], day: str, *, together: bool, key
         actor_id = check_item(db, item_id)
         known = {person["id"]: person for person in _people(db, actor_id)}
         if not wanted <= known.keys():
+            # A removal since the first check takes the guardian rows too, and
+            # is answered as itself.
+            check_item(db, item_id)
             raise NotYours("somebody named is not theirs")
         shared = together and len(wanted) > 1
         # `db` stays open round the loop, with no transaction and so no lock:

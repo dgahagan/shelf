@@ -72,7 +72,7 @@ from typing import Any
 
 from app import i18n
 from app.services import local_day, trash
-from app.services.write_targets import validated_location_id
+from app.services.write_targets import UnknownLocationError, validated_location_id
 
 #: Columns a caller may never set on insert — the database owns them.
 #: `deleted_at` is owned by `trash_copy` / `restore_copy` below and by nothing
@@ -481,6 +481,19 @@ def add_copy(db, item_id: int, fields: Mapping[str, Any] | None = None) -> int:
     return copy_id
 
 
+def _our_location(db, location_id: int | None) -> int | None:
+    """A copy's stored location, or `None` when this library does not have it.
+
+    Before 0.154.1 a secondary copy could be saved with another library's
+    location, and such rows remain. A stored location this library does not
+    have counts as no location. Never logs (G3).
+    """
+    try:
+        return validated_location_id(db, location_id)
+    except UnknownLocationError:
+        return None
+
+
 def _settle_after_removal(db, item_id: int, was_primary: bool) -> dict[str, Any]:
     """Promote a survivor and re-point the seam, after a copy has gone.
 
@@ -505,7 +518,9 @@ def _settle_after_removal(db, item_id: int, was_primary: bool) -> dict[str, Any]
         # rule does not fire and the survivor keeps its shelf position.
         update_copy(db, survivor["id"], {"is_primary": 1})
         promoted_copy_id = survivor["id"]
-        seam = survivor["location_id"]
+        # None for another library's location: the write below then clears it
+        # from the promoted copy too, since the seam mirrors its primary.
+        seam = _our_location(db, survivor["location_id"])
 
     if survivor is None or promoted_copy_id is not None:
         from app.services import item_write
@@ -601,7 +616,9 @@ def _settle_after_return(db, copy: Mapping[str, Any]) -> dict[str, Any]:
     primary is decided by what the item already has. When the item has no live
     primary the returning copy becomes one, and the `items.location_id` seam
     follows it — but only when its location is non-null, since clearing a
-    location never invents a seam write (`sync_primary_location`).
+    location never invents a seam write (`sync_primary_location`). A location
+    this library does not have is cleared on that copy and counts as none. A
+    copy that returns as a secondary keeps what is stored.
 
     Order matters, as it does in `_settle_after_removal` (G96): promote first,
     write the seam second. The seam write re-enters `sync_primary_location`,
@@ -614,14 +631,16 @@ def _settle_after_return(db, copy: Mapping[str, Any]) -> dict[str, Any]:
     ).fetchone()
     is_primary = False
     if not has_primary:
-        update_copy(db, copy["id"], {"is_primary": 1})
+        location_id = _our_location(db, copy["location_id"])
+        fields: dict[str, Any] = {"is_primary": 1}
+        if location_id is None and copy["location_id"] is not None:
+            fields["location_id"] = None
+        update_copy(db, copy["id"], fields)
         is_primary = True
-        if copy["location_id"] is not None:
+        if location_id is not None:
             from app.services import item_write
 
-            item_write.update_item_fields(
-                db, item_id, {"location_id": copy["location_id"]}
-            )
+            item_write.update_item_fields(db, item_id, {"location_id": location_id})
 
     remaining = db.execute(
         "SELECT COUNT(*) AS n FROM copies_live WHERE item_id = ?", (item_id,)

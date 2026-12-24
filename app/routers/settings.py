@@ -3,7 +3,7 @@ from datetime import datetime
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 
 from app import config, i18n, numbers
 from app.auth import require_server_admin
@@ -168,8 +168,22 @@ async def test_google_books(request: Request):
     return await googlebooks.test_connection(api_key)
 
 
+def _vision_refused(request: Request, refusal: str, plain_url: str):
+    """The answer to a refused vision save. htmx gets the message alone, with a
+    200 because it swaps no 4xx, and the card on screen keeps its edits. No form
+    value goes in: one may be a key. The plain form gets its redirect."""
+    if request.headers.get("HX-Request") != "true":
+        return RedirectResponse(url=plain_url, status_code=303)
+    return request.app.state.templates.TemplateResponse(
+        request, "fragments/settings/vision_refusal.html",
+        {"vision_refusal": refusal, "min_image_size": config.MIN_INGEST_LONG_EDGE,
+         "max_image_size": config.MAX_INGEST_LONG_EDGE},
+    )
+
+
 @router.post("/vision")
 async def update_vision_settings(
+    request: Request,
     vision_provider: str = Form(""),
     anthropic_api_key: str = Form(""),
     anthropic_vision_model: str = Form(""),
@@ -194,15 +208,13 @@ async def update_vision_settings(
     # tab and the provider field, so the page opens at the message above it.
     ollama_long_edge = tiling.submitted_long_edge(ollama_ingest_long_edge)
     if ollama_long_edge is None:
-        return RedirectResponse(
-            url="/settings?tab=integrations&vision_size_error=ollama#vision_provider",
-            status_code=303,
+        return _vision_refused(
+            request, "ollama", "/settings?tab=integrations&vision_size_error=ollama#vision_provider"
         )
     openai_long_edge = tiling.submitted_long_edge(openai_ingest_long_edge)
     if openai_long_edge is None:
-        return RedirectResponse(
-            url="/settings?tab=integrations&vision_size_error=openai#vision_provider",
-            status_code=303,
+        return _vision_refused(
+            request, "openai", "/settings?tab=integrations&vision_size_error=openai#vision_provider"
         )
     # Each API key clears independently via its own checkbox.
     clears = {"anthropic_api_key": clear_anthropic_api_key == "on",
@@ -216,9 +228,9 @@ async def update_vision_settings(
         if _openai_save_would_move(
             db, openai_url, typed=bool(openai_key), cleared=clears["openai_api_key"]
         ):
-            return RedirectResponse(
-                url="/settings?openai_url_error=key_needed", status_code=303
-            )
+            # The answer reads the database, so the lock goes first.
+            db.rollback()
+            return _vision_refused(request, "key_needed", "/settings?openai_url_error=key_needed")
         for key, value in [
             ("vision_provider", vision_provider),
             ("anthropic_api_key", anthropic_api_key.strip()),
@@ -233,6 +245,9 @@ async def update_vision_settings(
         ]:
             _upsert_setting(db, key, value, cleared=clears.get(key, False))
     invalidate_nav_cache()  # the vision provider and its key gate the Intake tab
+    if request.headers.get("HX-Request") == "true":
+        # A new page, so the key boxes are empty again.
+        return Response(headers={"HX-Redirect": "/settings"})
     return RedirectResponse(url="/settings", status_code=303)
 
 

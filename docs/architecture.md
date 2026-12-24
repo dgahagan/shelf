@@ -460,7 +460,9 @@ and a library switch clear the cookie too.
   `scanned_by`), saved searches (`saved_searches_live`), gift claims
   (`wishlist_claims_live`), the role that decides `sees_private` (so an owner
   reading as a child keeps every private item; see *Item visibility*), and
-  `membership.is_current_member_library`'s re-check of a library-keyed form.
+  `membership.is_current_member_library`'s re-check of a library-keyed form,
+  and `membership.actor_is_member`, the same check under the write lock for
+  reads, reading status, finishes, ratings and journal entries.
   Reading state stays on the scope user: the personal columns of
   `items_live`, `user_reads_live`, `reading_entries_live`,
   `user_up_next_live`, the reading goal and every reading write. Account-level

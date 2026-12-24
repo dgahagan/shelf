@@ -512,3 +512,21 @@ def test_the_update_check_stays_under_the_prefix(server, browser):
     assert_page_quiet(pg)
     assert_page_clean(pg)
     ctx.close()
+
+
+def test_a_vision_save_loads_settings_under_the_prefix(server, browser):
+    """The save answers htmx with a redirect header, which carries the prefix."""
+    ctx = browser.new_context()
+    pg = _login(ctx, server)
+    pg.goto(f"{server['url']}/settings")
+    pg.get_by_test_id("tab-integrations").click()
+    form = pg.locator('form[action$="/api/settings/vision"]')
+    form.locator("#ollama_ingest_long_edge").evaluate("el => { el.value = '7'; }")
+    form.get_by_role("button", name="Save").click()
+    expect(form.get_by_test_id("vision-size-error")).to_be_visible()
+    form.locator("#ollama_ingest_long_edge").evaluate("el => { el.value = '896'; }")
+    with pg.expect_navigation(url=f"{server['url']}/settings"):
+        form.get_by_role("button", name="Save").click()
+    expect(form.locator("#ollama_ingest_long_edge")).to_have_value("896")
+    assert_page_clean(pg)
+    ctx.close()

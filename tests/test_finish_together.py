@@ -12,7 +12,7 @@ import pytest
 from app import household
 from app.database import get_db
 from app.live_user import UserGone
-from app.services import finish_together, item_write, reading
+from app.services import finish_together, item_write, membership, reading
 from app.services.finish_together import NoSuchBook, NotYours
 from tests.conftest import _add_member, _create_reader, _create_user, _insert_item
 
@@ -246,6 +246,50 @@ def test_a_book_trashed_after_the_first_check_is_refused_under_the_lock(
         _record(parent, book, [parent, mia])
     assert _ids(caught.value.recorded) == [mia]
     assert _raw("SELECT user_id FROM user_reads") == [(mia,)]
+
+
+@pytest.fixture
+def owner():
+    """Another owner, so that `parent` can leave the library."""
+    return _create_user("ann", "password123", "Ann", "admin")["id"]
+
+
+def _leave(user):
+    """The real removal, which takes the person's guardian rows too."""
+    with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        membership.remove_member(db, 1, user)
+
+
+def test_a_person_removed_between_two_people_keeps_the_first(
+        owner, parent, mia, theo, book, monkeypatch):
+    """The membership row alone goes, so only the check of it can refuse."""
+    _between(monkeypatch, theo, lambda: _run(
+        "DELETE FROM household_members WHERE user_id = ?", (parent,)))
+    with pytest.raises(NoSuchBook) as caught:
+        _record(parent, book, [parent, mia, theo])
+    assert _ids(caught.value.recorded) == [mia]
+    assert _raw("SELECT user_id FROM user_reads") == [(mia,)]
+
+
+def test_a_person_removed_before_the_first_check_is_not_told_about_readers(
+        owner, parent, mia, book):
+    """Their readers went with the membership, so without a check of it this
+    would say that the people they can record for have changed."""
+    _leave(parent)
+    _refused(NoSuchBook, parent, book, [parent, mia])
+
+
+def test_a_person_removed_between_the_two_first_reads_gets_the_same_answer(
+        owner, parent, mia, book, monkeypatch):
+    real = finish_together._people
+
+    def then(db, actor_id):
+        _leave(parent)
+        return real(db, actor_id)
+
+    monkeypatch.setattr(finish_together, "_people", then)
+    _refused(NoSuchBook, parent, book, [parent, mia])
 
 
 def test_a_key_saved_after_the_first_check_is_seen_under_the_lock(parent, mia, book, monkeypatch):

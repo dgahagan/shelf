@@ -647,22 +647,19 @@
         <h2 class="text-lg font-semibold mb-1">{{ _('Photo Intake (Vision)') }}</h2>
         {{ feature_notes.feature_off_note('intake') }}
         <p class="text-sm text-shelf-muted mb-4">{{ _('Bulk-add books by photographing a shelf, a stack, or covers face-up &mdash; a vision model reads spines and recognizes covers. Use the Anthropic API (best accuracy, pay per photo), any OpenAI-compatible endpoint (OpenAI, OpenRouter, or a local server like vLLM / LM Studio), or a local Ollama model (free and private, needs a vision-capable model like gemma3).') }}</p>
-        <form action="{{ base_path }}/api/settings/vision" method="post" class="space-y-3">
-            {# Outside the provider blocks: the refused address may belong to a
-               provider that is not the selected one. #}
-            {% if request.query_params.get('openai_url_error') == 'key_needed' %}
-            <p class="mb-1.5 text-xs text-shelf-error" role="alert" data-testid="openai-url-error">
-                {{ _('Changing the OpenAI base URL needs the API key again. Enter it, or tick "Remove saved key". Nothing was saved.') }}
-            </p>
-            {% endif %}
-            {% if request.query_params.get('vision_size_error') == 'ollama' %}
-            <p class="mb-1.5 text-xs text-shelf-error" role="alert" data-testid="vision-size-error">
-                {{ _('The Ollama image size must be a whole number from %(min)s to %(max)s, or blank for the default. Nothing was saved.', min=min_image_size, max=max_image_size) }}
-            </p>
-            {% elif request.query_params.get('vision_size_error') == 'openai' %}
-            <p class="mb-1.5 text-xs text-shelf-error" role="alert" data-testid="vision-size-error">
-                {{ _('The OpenAI image size must be a whole number from %(min)s to %(max)s, or blank for the default. Nothing was saved.', min=min_image_size, max=max_image_size) }}
-            </p>
+        {# htmx swaps only the message above Save, so a refused save leaves every
+           edit on the card. A new press replaces a save still out: queued, it would
+           read the card later than the press. `action` and `method` stay for a page
+           without htmx. #}
+        <form action="{{ base_path }}/api/settings/vision" method="post" class="space-y-3" data-vision-form
+              hx-post="{{ base_path }}/api/settings/vision" hx-target="#vision-message" hx-swap="innerHTML" hx-sync="this:replace">
+            {# The plain form's refusal. Outside the provider blocks: the refused
+               address may belong to a provider that is not the selected one. #}
+            {% set size_error = request.query_params.get('vision_size_error') %}
+            {% set vision_refusal = 'key_needed' if request.query_params.get('openai_url_error') == 'key_needed'
+                else size_error if size_error in ('ollama', 'openai') else '' %}
+            {% if vision_refusal %}
+            <div id="vision-plain-message" class="empty:hidden">{% include "fragments/settings/vision_refusal.html" %}</div>
             {% endif %}
             <div>
                 <label for="vision_provider" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Provider') }}</label>
@@ -751,7 +748,8 @@
                     <p class="text-xs text-shelf-muted mt-1">{{ _('Resolution the model effectively sees &mdash; sets the size Photo Intake uploads when you send a photo as-is, and when it offers high-res tiling.') }}</p>
                 </div>
             </div>
-            <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
+            <div id="vision-message" class="empty:hidden"></div>
+            <button type="submit" id="vision-save" data-busy-keep-enabled class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
                 {{ _('Save') }}
             </button>
         </form>

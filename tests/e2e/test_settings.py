@@ -1,5 +1,7 @@
 """E2E tests: settings and stats pages."""
+import json
 import sqlite3
+from urllib.parse import parse_qs
 
 import pytest
 from playwright.sync_api import expect
@@ -342,8 +344,7 @@ def test_openai_address_refusal_shows_while_another_provider_is_chosen(server_fa
     address.fill("https://other.example/v1")
     provider.select_option("anthropic")
     expect(address).to_be_hidden()
-    with page.expect_navigation():
-        form.get_by_role("button", name="Save").click()
+    form.get_by_role("button", name="Save").click()
 
     expect(refusal).to_be_visible()
     expect(refusal).to_contain_text("Changing the OpenAI base URL needs the API key again.")
@@ -396,8 +397,10 @@ def test_image_size_refusal_comes_into_view_while_its_provider_is_hidden(server_
     expect(refusal).to_have_count(0)
     # Another window can leave a different tab remembered.
     page.evaluate("localStorage.setItem('shelf_settings_tab', 'library')")
+    # A page left open over an upgrade still sends the plain form: `submit()`
+    # skips htmx, so this keeps the redirect and its landing place covered.
     with page.expect_navigation():
-        form.get_by_role("button", name="Save").click()
+        form.evaluate("f => f.submit()")
 
     expect(provider).to_be_focused()
     expect(refusal).to_be_visible()
@@ -420,5 +423,393 @@ def test_image_size_refusal_comes_into_view_while_its_provider_is_hidden(server_
     else:
         raise AssertionError(f"the message is covered or off screen: {edges}")
     assert stored() == before
+
+    # The next save goes through htmx. Its refusal is the only message left.
+    other = {"ollama": "openai", "openai": "ollama"}[faulty]
+    provider.select_option(other)
+    form.locator(f"#{other}_ingest_long_edge").fill("2")
+    form.get_by_role("button", name="Save").click()
+    expect(form.locator("#vision-message").get_by_role("alert")).to_contain_text(
+        f"The {'Ollama' if other == 'ollama' else 'OpenAI'} image size")
+    expect(form.get_by_role("alert")).to_have_count(1)
+    assert stored() == before
     assert_page_clean(page)
     ctx.close()
+
+
+TWO_FRAMES = "() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))"
+
+
+def _sign_in(browser, base_url, credentials):
+    """A guarded page signed in to a server of the test's own."""
+    page = attach_page_guard(browser.new_context().new_page())
+    page.goto(f"{base_url}/login")
+    page.fill("input[name=username]", credentials["username"])
+    page.fill("input[name=password]", credentials["password"])
+    page.click("button[type=submit]")
+    page.wait_for_url(f"{base_url}/", timeout=10_000)
+    return page
+
+
+# --- The vision card after a refusal ----------------------------------------
+
+VISION_TEXT_FIELDS = (
+    "anthropic_vision_model", "openai_base_url", "openai_vision_model",
+    "openai_ingest_long_edge", "ollama_url", "ollama_model", "ollama_ingest_long_edge",
+)
+
+
+def _vision_rows(server):
+    conn = sqlite3.connect(str(server["data_dir"] / "shelf.db"))
+    try:
+        return dict(conn.execute(
+            "SELECT key, value FROM settings WHERE key LIKE 'vision_%' OR key LIKE 'anthropic_%' "
+            "OR key LIKE 'openai_%' OR key LIKE 'ollama_%'"
+        ).fetchall())
+    finally:
+        conn.close()
+
+
+def _vision_form(page, base_url):
+    page.goto(f"{base_url}/settings")
+    page.get_by_role("button", name="Integrations").click()
+    return page.locator('form[action$="/api/settings/vision"]')
+
+
+def _edit_vision(form, values):
+    """Fill the card as a person does: each provider's fields show only while it
+    is chosen. Ends on the provider the values name."""
+    for provider in ("anthropic", "openai", "ollama"):
+        form.locator("#vision_provider").select_option(provider)
+        for name, value in values.items():
+            if not name.startswith(provider + "_"):
+                continue
+            form.locator(f"#{name}").fill(value)
+    form.locator("#vision_provider").select_option(values["vision_provider"])
+
+
+def _press_save_by_keyboard(page, form):
+    """Tab from the last Ollama field, the control before Save."""
+    last = form.locator("#ollama_ingest_long_edge")
+    # Its fields show a moment after the provider is chosen, and `focus` on a
+    # hidden field does nothing.
+    expect(last).to_be_visible()
+    last.focus()
+    expect(last).to_be_focused()
+    page.keyboard.press("Tab")
+    save = form.get_by_role("button", name="Save")
+    expect(save).to_be_focused()
+    page.keyboard.press("Enter")
+    return save
+
+
+@pytest.fixture
+def vision_card(server_factory, browser):
+    """A server of the test's own whose vision card has both keys stored."""
+    server = server_factory()
+    base_url = server["url"]
+    page = _sign_in(browser, base_url, _run_setup_wizard(browser, base_url))
+    form = _vision_form(page, base_url)
+    _edit_vision(form, {
+        "vision_provider": "openai", "anthropic_api_key": "sk-ant-stored",
+        "openai_base_url": "https://llm.example/v1", "openai_api_key": "sk-oai-stored",
+    })
+    with page.expect_navigation():
+        form.get_by_role("button", name="Save").click()
+    expect(form).to_be_visible()
+    yield server, page, form
+    assert_page_clean(page)
+    page.context.close()
+
+
+@pytest.mark.parametrize("case", ["address", "ollama", "openai"])
+def test_a_refused_vision_save_keeps_every_edit(vision_card, case):
+    server, page, form = vision_card
+    before = _vision_rows(server)
+    values = {
+        "vision_provider": "ollama", "anthropic_vision_model": "claude-new",
+        "openai_base_url": "https://other.example/v1", "openai_vision_model": "gpt-new",
+        "openai_ingest_long_edge": "1536", "ollama_url": "http://new.example:11434",
+        "ollama_model": "gemma-new", "ollama_ingest_long_edge": "896",
+    }
+    if case == "address":
+        values["anthropic_api_key"] = typed = "sk-ant-typed"
+        typed_in, box = "#anthropic_api_key", None
+        says = "Changing the OpenAI base URL needs the API key again."
+    else:
+        values["openai_api_key"] = typed = "sk-oai-typed"
+        typed_in, box = "#openai_api_key", form.locator("[name=clear_anthropic_api_key]")
+        good, values[f"{case}_ingest_long_edge"] = values[f"{case}_ingest_long_edge"], "7"
+        says = f"The {'Ollama' if case == 'ollama' else 'OpenAI'} image size must be a whole number"
+    if box:
+        form.locator("#vision_provider").select_option("anthropic")
+        box.check()
+    _edit_vision(form, values)
+
+    with page.expect_response("**/api/settings/vision") as answer:
+        save = _press_save_by_keyboard(page, form)
+    body = answer.value.text()
+    for key in ("sk-ant", "sk-oai"):
+        assert key not in body
+
+    message = form.get_by_role("alert")
+    expect(message).to_have_count(1)
+    expect(message).to_contain_text(says)
+    expect(save).to_be_focused()
+    page.evaluate(TWO_FRAMES)
+    expect(save).to_be_focused()
+    edges = page.evaluate(
+        """() => {
+            const m = document.querySelector('#vision-message [role="alert"]').getBoundingClientRect();
+            const s = document.getElementById('vision-save').getBoundingClientRect();
+            const bar = document.querySelector('nav.sticky').getBoundingClientRect();
+            return {top: m.top, bottom: m.bottom, save: s.top, bar: bar.bottom, height: innerHeight};
+        }""")
+    assert edges["bar"] <= edges["top"] < edges["bottom"] <= edges["height"], edges
+    assert 0 <= edges["save"] - edges["bottom"] < 30, edges
+
+    expect(form.locator("#vision_provider")).to_have_value("ollama")
+    for name in VISION_TEXT_FIELDS:
+        expect(form.locator(f"#{name}")).to_have_value(values[name])
+    expect(form.locator(typed_in)).to_have_value(typed)
+    if box:
+        expect(box).to_be_checked()
+    assert _vision_rows(server) == before
+
+    # Correct the one value; everything else is stored as it was left.
+    if case == "address":
+        form.locator("#vision_provider").select_option("openai")
+        form.locator("[name=clear_openai_api_key]").check()
+        form.locator("#vision_provider").select_option("ollama")
+    else:
+        form.locator("#vision_provider").select_option(case)
+        form.locator(f"#{case}_ingest_long_edge").fill(good)
+        form.locator("#vision_provider").select_option("ollama")
+        values[f"{case}_ingest_long_edge"] = good
+    with page.expect_navigation():
+        _press_save_by_keyboard(page, form)
+    expect(form.locator("#ollama_model")).to_have_value("gemma-new")
+    after = _vision_rows(server)
+    for name in ("vision_provider", *VISION_TEXT_FIELDS):
+        assert after[name] == values[name], name
+    kept, removed = (("anthropic_api_key", "openai_api_key") if case == "address"
+                     else ("openai_api_key", "anthropic_api_key"))
+    assert after[removed] == ""
+    assert after[kept] and after[kept] != before[kept]
+    expect(form.get_by_role("alert")).to_have_count(0)
+    for name in ("anthropic_api_key", "openai_api_key"):
+        expect(form.locator(f"#{name}")).to_have_value("")
+
+
+@pytest.mark.parametrize("edge", ["bottom", "top"])
+@pytest.mark.parametrize("width,height", [(390, 844), (1280, 800)], ids=["phone", "desktop"])
+def test_a_vision_refusal_at_the_window_edge_shows_whole_with_save(vision_card, width, height, edge):
+    """The message pushes Save down, so at the edge one of the two would go out
+    of view, with the keyboard focus on it."""
+    _, page, form = vision_card
+    page.set_viewport_size({"width": width, "height": height})
+    form.locator("#vision_provider").select_option("ollama")
+    form.locator("#ollama_ingest_long_edge").fill("7")
+    save = form.locator("#vision-save")
+    save.focus()
+    place = page.evaluate(
+        """edge => {
+            const s = document.getElementById('vision-save');
+            const bar = document.querySelector('nav.sticky').getBoundingClientRect().bottom;
+            const r = s.getBoundingClientRect();
+            window.scrollBy(0, edge === 'bottom' ? r.bottom - innerHeight : r.top - bar);
+            const now = s.getBoundingClientRect();
+            return edge === 'bottom' ? innerHeight - now.bottom : now.top - bar;
+        }""", edge)
+    assert abs(place) < 2, place
+    page.keyboard.press("Enter")
+    expect(form.locator("#vision-message").get_by_role("alert")).to_be_visible()
+    page.wait_for_timeout(300)
+    page.evaluate(TWO_FRAMES)
+    expect(save).to_be_focused()
+    edges = page.evaluate(
+        """() => {
+            const m = document.querySelector('#vision-message [role="alert"]').getBoundingClientRect();
+            const s = document.getElementById('vision-save').getBoundingClientRect();
+            const bar = document.querySelector('nav.sticky').getBoundingClientRect();
+            return {bar: bar.bottom, top: m.top, save: s.bottom, height: innerHeight};
+        }""")
+    assert edges["bar"] <= edges["top"] < edges["save"] <= edges["height"], edges
+
+
+@pytest.mark.parametrize("arrived", [False, True], ids=["on-the-way", "stored-already"])
+def test_a_second_vision_save_replaces_the_one_in_flight(vision_card, arrived):
+    """Each press sends the card as it is at that press. A queued save would
+    read the card when its turn came, and store what was typed after it."""
+    server, page, form = vision_card
+    form.locator("#vision_provider").select_option("ollama")
+    size = form.locator("#ollama_ingest_long_edge")
+    first = "1536" if arrived else "7"
+    held = []
+
+    def hold(route):
+        # `arrived`: the server has handled the first save, only its answer is out.
+        if arrived and not held:
+            route.fetch()
+        held.append(route)
+
+    page.route("**/api/settings/vision", hold)
+    for value in (first, "896"):
+        size.fill(value)
+        form.locator("#vision-save").focus()
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(500)
+    if arrived:
+        assert _vision_rows(server)["ollama_ingest_long_edge"] == first
+    size.fill("1024")  # typed, not saved
+
+    posted = [parse_qs(r.request.post_data)["ollama_ingest_long_edge"] for r in held]
+    assert posted == [[first], ["896"]]
+    # A replaced save is no lost reply, and it leaves the busy mark to the new one.
+    expect(page.locator("#toast-container > *")).to_have_count(0)
+    expect(form.locator("#vision-save")).to_have_attribute("aria-busy", "true")
+    assert_page_clean(page)
+    with page.expect_navigation():
+        held[1].continue_()
+    expect(size).to_have_value("896")
+    assert _vision_rows(server)["ollama_ingest_long_edge"] == "896"
+
+
+def test_a_vision_refusal_is_replaced_and_gone_after_a_save(vision_card):
+    """The same refusal twice is one message. After a corrected save none is
+    left, even while Settings loads slowly or if that load stops."""
+    server, page, form = vision_card
+    _edit_vision(form, {"vision_provider": "ollama", "ollama_ingest_long_edge": "7"})
+    save = form.get_by_role("button", name="Save")
+    for _ in range(2):
+        with page.expect_response("**/api/settings/vision"):
+            save.click()
+        expect(form.get_by_role("alert")).to_have_count(1)
+        page.evaluate(TWO_FRAMES)
+        expect(form.get_by_role("alert")).to_have_count(1)
+
+    held = []
+    # Playwright cannot read a page while its next load is held, so the page
+    # counts its own messages then.
+    page.evaluate("""() => document.addEventListener('htmx:afterRequest', () => setTimeout(() => {
+        window.__alertsWhileLoading = document.querySelectorAll('[data-vision-form] [role="alert"]').length;
+    }, 200), {once: true})""")
+    page.route("**/settings", lambda route: held.append(route))
+    form.locator("#ollama_ingest_long_edge").fill("896")
+    save.click()
+    for _ in range(100):
+        if held:
+            break
+        page.wait_for_timeout(50)
+    assert held, "the save did not load Settings again"
+    assert _vision_rows(server)["ollama_ingest_long_edge"] == "896"
+    page.wait_for_timeout(500)
+    # A 204 stops the load and leaves the old page in place.
+    held[0].fulfill(status=204)
+    page.wait_for_timeout(300)
+    page.unroute("**/settings")
+    assert page.evaluate("window.__alertsWhileLoading") == 0
+    expect(form.get_by_role("alert")).to_have_count(0)
+    form.locator("#ollama_ingest_long_edge").fill("1024")
+    with page.expect_navigation():
+        save.click()
+    expect(form.locator("#ollama_ingest_long_edge")).to_have_value("1024")
+    assert _vision_rows(server)["ollama_ingest_long_edge"] == "1024"
+
+
+# --- Backup & Restore -------------------------------------------------------
+
+def _restore_form(page, base_url):
+    """The Restore form, with a file chosen. The card shows after its tab."""
+    page.goto(f"{base_url}/settings?tab=data")
+    form = page.locator('[x-data="backupRestore"] form').nth(1)
+    form.locator("input[name=file]").set_input_files(
+        {"name": "backup.db", "mimeType": "application/octet-stream", "buffer": b"not a database"})
+    return form
+
+
+def _answer_restore(page, answers):
+    """Answer each restore from `answers`, so none runs on the shared server.
+    None drops the connection. Returns the list of requests seen."""
+    seen = []
+
+    def handle(route):
+        seen.append(route.request.url)
+        answer = answers[len(seen) - 1]
+        if answer is None:
+            route.abort()
+        else:
+            route.fulfill(status=200, content_type="application/json", body=json.dumps(answer))
+
+    page.route("**/api/settings/restore", handle)
+    return seen
+
+
+def test_restore_stays_disabled_after_a_success(live_server, authed_page):
+    """A second restore would only answer that the session has ended, and the
+    name of the saved copy would be gone from the screen."""
+    page = authed_page
+    message = "Database restored. Your previous library was saved as shelf_before_restore_1.db."
+    seen = _answer_restore(page, [{"ok": True, "message": message}] * 4)
+    form = _restore_form(page, live_server["url"])
+    button = form.locator("button[type=submit]")
+    button.focus()
+    page.keyboard.press("Enter")
+
+    result = page.get_by_text(message)
+    expect(result).to_be_visible()
+    expect(button).to_be_disabled()
+    form.locator("input[name=passphrase]").focus()
+    page.keyboard.press("Enter")
+    page.evaluate(TWO_FRAMES)
+    # Past the button: a submit event must not reach the server either.
+    form.dispatch_event("submit")
+    page.wait_for_timeout(300)
+    assert len(seen) == 1
+    expect(result).to_be_visible()
+    expect(button).to_be_disabled()
+
+
+@pytest.mark.parametrize("answer,message", [
+    ({"ok": False, "message": "This backup is damaged."}, "This backup is damaged."),
+    (None, "Restore failed"),
+], ids=["refused", "connection-lost"])
+def test_restore_can_be_tried_again_after_a_failure(live_server, authed_page, answer, message):
+    page = authed_page
+    seen = _answer_restore(page, [answer, answer])
+    form = _restore_form(page, live_server["url"])
+    button = form.locator("button[type=submit]")
+    for count in (1, 2):
+        button.focus()
+        with page.expect_request("**/api/settings/restore"):
+            page.keyboard.press("Enter")
+        expect(page.get_by_text(message)).to_be_visible()
+        expect(button).to_be_enabled()
+        assert len(seen) == count
+
+
+def test_a_real_restore_leaves_the_saved_copys_name_on_screen(server_factory, browser):
+    """The restore ends the session. Nothing on the page may react to that and
+    take away the one place that names the saved copy."""
+    server = server_factory()
+    base_url = server["url"]
+    page = _sign_in(browser, base_url, _run_setup_wizard(browser, base_url))
+    page.goto(f"{base_url}/settings?tab=data")
+    card = page.locator('[x-data="backupRestore"]')
+    with page.expect_download() as download:
+        card.get_by_role("button", name="Download Backup").click()
+    form = _restore_form(page, base_url)
+    form.locator("input[name=file]").set_input_files(download.value.path())
+    button = form.locator("button[type=submit]")
+    with page.expect_response("**/api/settings/restore"):
+        button.click()
+
+    done = card.get_by_text("Your previous library was saved as")
+    expect(done).to_be_visible()
+    saved = [p.name for p in server["data_dir"].glob("shelf_before_restore_*.db")]
+    assert len(saved) == 1
+    page.wait_for_timeout(2000)
+    expect(done).to_contain_text(saved[0])
+    expect(button).to_be_disabled()
+    assert_page_clean(page)
+    page.context.close()

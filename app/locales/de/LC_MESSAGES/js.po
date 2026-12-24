@@ -32,30 +32,30 @@ msgstr "Zahlenblock"
 msgid "Full keyboard"
 msgstr "Vollständige Tastatur"
 
-#: static/js/app.js:363 static/js/browse.js:814
+#: static/js/app.js:396 static/js/browse.js:814
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr "Zu viele Anfragen – in {n} s erneut versuchen"
 
-#: static/js/app.js:366
+#: static/js/app.js:399
 #, python-brace-format
 msgid "That is larger than the {size} MB limit"
 msgstr "Das überschreitet das Limit von {size} MB"
 
-#: static/js/app.js:404
+#: static/js/app.js:437
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr "Keine Antwort von Shelf. Falls du etwas geändert hast, lade die Seite neu, um zu prüfen, ob es gespeichert wurde."
 
-#: static/js/app.js:446 static/js/scan-queue.js:279 static/js/scan.js:511
+#: static/js/app.js:479 static/js/scan-queue.js:279 static/js/scan.js:511
 msgid "Sign in as the same person, in the same library, to send these scans."
 msgstr ""
 
-#: static/js/app.js:452 static/js/browse.js:808 static/js/scan-queue.js:280
+#: static/js/app.js:485 static/js/browse.js:808 static/js/scan-queue.js:280
 #: static/js/scan.js:519 static/js/shelf-fill.js:366
 msgid "You are signed out. Sign in and try again."
 msgstr ""
 
-#: static/js/app.js:460 static/js/app.js:805 static/js/scan-queue.js:130
+#: static/js/app.js:493 static/js/app.js:838 static/js/scan-queue.js:130
 #: static/js/scan-queue.js:281 static/js/scan.js:583
 #: static/js/shelf-fill.js:431
 msgid "Scan failed"
@@ -135,7 +135,7 @@ msgid "checked {date}"
 msgstr "geprüft am {date}"
 
 #: static/js/components-item.js:96 static/js/components-item.js:100
-#: static/js/components-item.js:172 static/js/components-settings.js:1208
+#: static/js/components-item.js:172 static/js/components-settings.js:1231
 #: static/js/komga-settings.js:44 static/js/location-order.js:170
 #: static/js/romm-settings.js:40
 msgid "Saving…"
@@ -273,11 +273,11 @@ msgstr "Mit Hardcover abgeglichen"
 msgid "Connection failed"
 msgstr "Verbindung fehlgeschlagen"
 
-#: static/js/components-item.js:592 static/js/intake.js:400
+#: static/js/components-item.js:597 static/js/intake.js:400
 msgid "Author(s)"
 msgstr "Autor(en)"
 
-#: static/js/components-item.js:639 static/js/components-item.js:643
+#: static/js/components-item.js:644 static/js/components-item.js:648
 msgid "Could not copy from that item."
 msgstr "Von diesem Eintrag konnte nichts übernommen werden."
 
@@ -632,55 +632,55 @@ msgstr ""
 msgid "{count} items changed between the preview and the import, and were left alone."
 msgstr ""
 
-#: static/js/components-settings.js:898
+#: static/js/components-settings.js:902
 msgid "Restore failed"
 msgstr ""
 
-#: static/js/components-settings.js:965
+#: static/js/components-settings.js:969
 msgid "Enter new password (min 8 characters):"
 msgstr ""
 
-#: static/js/components-settings.js:973
+#: static/js/components-settings.js:977
 #, python-brace-format
 msgid "Delete user {name}?"
 msgstr "Nutzer {name} löschen?"
 
-#: static/js/components-settings.js:998
+#: static/js/components-settings.js:1002
 #, python-brace-format
 msgid "Owner invite link for {name}. Copy it now: it is not shown again."
 msgstr ""
 
-#: static/js/components-settings.js:1034 static/js/components-settings.js:1050
+#: static/js/components-settings.js:1038 static/js/components-settings.js:1054
 msgid "Library not found"
 msgstr ""
 
-#: static/js/components-settings.js:1045
+#: static/js/components-settings.js:1049
 #, python-brace-format
 msgid "Delete the library {name}? This cannot be undone."
 msgstr ""
 
-#: static/js/components-settings.js:1078
+#: static/js/components-settings.js:1082
 msgid "Never"
 msgstr "Nie"
 
-#: static/js/components-settings.js:1090
+#: static/js/components-settings.js:1094
 msgid "Copied"
 msgstr "Kopiert"
 
-#: static/js/components-settings.js:1090
+#: static/js/components-settings.js:1094
 msgid "Copy"
 msgstr "Kopieren"
 
-#: static/js/components-settings.js:1113 static/js/components-settings.js:1152
+#: static/js/components-settings.js:1117 static/js/components-settings.js:1156
 #, python-brace-format
 msgid "Revoke token {name}?"
 msgstr "Token {name} widerrufen?"
 
-#: static/js/components-settings.js:1229
+#: static/js/components-settings.js:1252
 msgid "Could not refresh feature settings"
 msgstr "Die Funktionseinstellungen konnten nicht neu geladen werden"
 
-#: static/js/components-settings.js:1245
+#: static/js/components-settings.js:1268
 msgid "Could not save feature settings"
 msgstr "Die Funktionseinstellungen konnten nicht gespeichert werden"
 

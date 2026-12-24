@@ -493,7 +493,9 @@ def test_saving_the_choice_reloads_the_page(admin_client, admin_user, db):
     _read(db, admin_user["id"], shared=1)
     resp = _post_shared(admin_client, count="1")
     assert json.loads(resp.headers["HX-Trigger"]) == {"shelfReloadWithToast": {
-        "target": "body", "message": "Setting saved", "type": "success"}}
+        "target": "body", "message": "Setting saved", "type": "success",
+        "focus": "reading-goal-shared"}}
+    assert 'id="reading-goal-shared"' in resp.text
 
 
 @pytest.mark.parametrize("fields", [{"household_id": "2"}, {"household_id": ""}],

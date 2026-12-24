@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 from app.config import MEDIA_TYPES, BOOK_MEDIA_TYPES, HTTP_TIMEOUT, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, MAX_PAGE, BULK_VISIBILITY_MAX, canonical_media_type, status_labels
 from app.database import get_db, get_setting, gc_orphaned_series_meta
 from app.json_body import json_object
-from app.services import finish_together, reading
+from app.services import finish_together, membership, reading
 from app.routers.series import MAX_SERIES_NAME
 from app.routers import items_browse, items_common
 from app.routers import items_scan_modes, scan_copy_left, scan_inventory
@@ -1395,9 +1395,12 @@ async def set_reading_status(request: Request, item_id: row_ids.RowId, status: s
     with get_db() as db:
         # The write lock first (G18): the dates rest on `old` and the open read.
         db.execute("BEGIN IMMEDIATE")
-        old = db.execute("SELECT reading_status, date_started FROM items_live WHERE id = ?", (item_id,)).fetchone()
+        old = membership.actor_is_member(db) and db.execute(
+            "SELECT reading_status, date_started FROM items_live WHERE id = ?", (item_id,)).fetchone()
         if not old:
-            return HTMLResponse(i18n.gettext("Not found"), status_code=404)
+            db.rollback()
+            message = i18n.gettext("Not found")
+            return HTMLResponse(message, 404, {"HX-Trigger": items_common._toast_header(message, "error")})
         reader = household.scope_user(db)
         updates = {"reading_status": reading_status, **reading.stamped_dates(
             old["reading_status"], reading.has_open_read(db, reader, item_id), status, today,

@@ -319,21 +319,54 @@ document.body.addEventListener('showToast', function(e) {
 // place of showToast. A toast shown now would die with the reload, so it is
 // saved and shown by the next load (G267). Blocked storage costs only the
 // toast. Browse keeps its own key, whose value also carries a selection.
+// `focus` may name one element by its id: the reload drops the keyboard focus,
+// and the control that had it is often gone. It belongs to the reload alone. If
+// that was stopped, the next visit to a page shows the toast and moves nothing.
+// A control that has the focus by then keeps it.
 (function() {
     var KEY = 'shelf-page-flash';
     document.body.addEventListener('shelfReloadWithToast', function(e) {
         var d = e.detail || {};
         try {
-            sessionStorage.setItem(KEY, JSON.stringify({message: d.message, type: d.type}));
+            sessionStorage.setItem(KEY, JSON.stringify({message: d.message, type: d.type, focus: d.focus}));
         } catch (err) {}
         location.reload();
     });
+    function giveFocus(id) {
+        if (typeof id !== 'string' || !id) return;
+        var nav = performance.getEntriesByType('navigation')[0];
+        if (!nav || nav.type !== 'reload') return;
+        function give() {
+            var active = document.activeElement;
+            if (active && active !== document.body) return;
+            var el = document.getElementById(id);
+            if (!el) return;
+            el.focus();
+            // A reload puts the old scroll position back after this, which can
+            // leave the element outside the window or under the sticky bar.
+            window.addEventListener('pageshow', function() {
+                requestAnimationFrame(function() {
+                    requestAnimationFrame(function() { bringIntoView(el); });
+                });
+            }, {once: true});
+        }
+        function bringIntoView(el) {
+            if (document.activeElement !== el) return;
+            var bar = document.querySelector('[data-top-bar]');
+            var top = bar ? bar.getBoundingClientRect().bottom : 0;
+            var box = el.getBoundingClientRect();
+            if (box.top < top || box.bottom > window.innerHeight) el.scrollIntoView({block: 'center'});
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', give);
+        else give();
+    }
     try {
         var flash = sessionStorage.getItem(KEY);
         if (flash) {
             sessionStorage.removeItem(KEY);
             flash = JSON.parse(flash);
             showToast(flash.message, flash.type);
+            giveFocus(flash.focus);
         }
     } catch (err) {}
 })();

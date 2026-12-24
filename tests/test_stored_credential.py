@@ -628,6 +628,45 @@ class TestVisionSave:
         assert OPENAI_REFUSAL not in plain
 
 
+    def test_an_htmx_save_gets_the_refusal_alone(self, admin_client, monkeypatch):
+        """No key comes back, and the answer is drawn after the write lock is
+        gone: the page's own reads must not run inside it."""
+        self._store(OPENAI_OTHER)
+        before = self._rows()
+        templates = admin_client.app.state.templates
+        real, seen = templates.TemplateResponse, []
+
+        def probe(*args, **kwargs):
+            rival = sqlite3.connect(app.config.DATABASE_PATH, timeout=0)
+            try:
+                rival.execute("BEGIN IMMEDIATE")
+                rival.rollback()
+                seen.append(True)
+            finally:
+                rival.close()
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(templates, "TemplateResponse", probe)
+        resp = admin_client.post(
+            "/api/settings/vision",
+            data={"vision_provider": "openai", "anthropic_api_key": TYPED,
+                  "openai_base_url": "https://third.example/v1"},
+            headers={"HX-Request": "true"}, follow_redirects=False,
+        )
+
+        assert resp.status_code == 200
+        assert seen == [True]
+        assert "location" not in resp.headers and "hx-redirect" not in resp.headers
+        text = unescape(resp.text)
+        assert OPENAI_REFUSAL in text
+        assert text.count('role="alert"') == 1
+        assert 'data-testid="openai-url-error"' in text
+        for word in (STORED, TYPED, "anthropic-old", "third.example", "llm.example",
+                     before["openai_api_key"], before["anthropic_api_key"]):
+            assert word not in text
+        assert self._rows() == before
+
+
 class TestPredicates:
     def test_an_address_without_an_origin_is_still_itself(self):
         """Audiobookshelf saves the address unchecked, so a row may lack a

@@ -107,14 +107,17 @@ def _refused(request: Request, db, item_id: int, copy_id: int | None,
 
 
 def _saved(request: Request, db, item_id: int, message: str, *,
-           places_changed: bool = True, owned_changed: bool = False):
-    """The block again, with the toast; or the toast and a reload."""
+           places_changed: bool = True, reload_to: int | None = None):
+    """The block again, with the toast. When the item's ownership changed, the
+    toast and a reload, after which the Edit of copy `reload_to` has the focus:
+    the control that was pressed is gone by then."""
     resp = copies_router._render_block(request, db, item_id, places_changed=places_changed)
-    if owned_changed:
+    if reload_to is not None:
         # On `body`: a swap that removed the control would swallow the event,
         # and the page would keep saying what the item was before.
         resp.headers["HX-Trigger"] = json.dumps({"shelfReloadWithToast": {
-            "target": "body", "message": message, "type": "success"}})
+            "target": "body", "message": message, "type": "success",
+            "focus": f"copy-edit-{reload_to}"}})
     else:
         resp.headers["HX-Trigger"] = items_common._toast_header(message)
     return resp
@@ -125,7 +128,8 @@ def _recorded(request: Request, db, item_id: int, result: dict):
         i18n.gettext("Copy #%(n)s recorded as gone. The item is no longer marked as owned.")
         if result["became_unowned"] else i18n.gettext("Copy #%(n)s recorded as gone")
     ) % {"n": result["copy_number"]}
-    return _saved(request, db, item_id, message, owned_changed=result["became_unowned"])
+    return _saved(request, db, item_id, message,
+                  reload_to=result["copy_id"] if result["became_unowned"] else None)
 
 
 @router.get("/items/{item_id}/departure")
@@ -218,4 +222,5 @@ async def return_copy(request: Request, item_id: row_ids.RowId, copy_id: row_ids
             i18n.gettext("Copy #%(n)s is back, and the item is marked as owned again.")
             if result["became_owned"] else i18n.gettext("Copy #%(n)s is back")
         ) % {"n": result["copy_number"]}
-        return _saved(request, db, item_id, message, owned_changed=result["became_owned"])
+        return _saved(request, db, item_id, message,
+                      reload_to=copy_id if result["became_owned"] else None)

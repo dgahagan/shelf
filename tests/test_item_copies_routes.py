@@ -18,7 +18,7 @@ import time
 import pytest
 
 from app.services import item_copies, media_groups
-from tests.conftest import _insert_item, _insert_location
+from tests.conftest import _insert_foreign_location, _insert_item, _insert_location
 
 
 def _copy(db, copy_id):
@@ -283,6 +283,21 @@ class TestRemoveRoute:
         assert _copy(db, seed["primary"]) is None
         assert _copy(db, seed["secondary"])["is_primary"] == 1
         assert _seam(db, seed["item"]) == seed["loft"]
+
+    def test_a_survivor_at_another_librarys_location_ends_up_with_none(self, admin_client, db):
+        seed = _seed_two_copies(db)
+        db.execute("UPDATE item_copies SET location_id = ?, position_order = 5 WHERE id = ?",
+                   (_insert_foreign_location(db), seed["secondary"]))
+        db.commit()
+
+        resp = admin_client.delete(f"/api/items/{seed['item']}/copies/{seed['primary']}")
+
+        assert resp.status_code == 200
+        assert "No location</span>" in resp.text and "Theirs" not in resp.text
+        survivor = _copy(db, seed["secondary"])
+        assert (survivor["is_primary"], survivor["location_id"], survivor["position_order"]) == (
+            1, None, None)
+        assert _seam(db, seed["item"]) is None
 
     def test_removing_a_secondary_leaves_the_primary_alone(self, admin_client, db):
         seed = _seed_two_copies(db)

@@ -102,5 +102,6 @@ async def save_count_shared_reads(request: Request,
         # A reload: the year's bar and the "Finished in" tile change with the
         # goal (G228). On `body`, so the card's swap cannot swallow the event.
         resp.headers["HX-Trigger"] = json.dumps({"shelfReloadWithToast": {
-            "target": "body", "message": i18n.gettext("Setting saved"), "type": "success"}})
+            "target": "body", "message": i18n.gettext("Setting saved"), "type": "success",
+            "focus": "reading-goal-shared"}})
     return resp

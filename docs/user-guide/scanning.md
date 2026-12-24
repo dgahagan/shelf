@@ -383,6 +383,11 @@ series and location already filled — handy for a second edition or the next
 book in a series. It creates a **separate record**; it does not register
 another physical copy of the same item.
 
+**Copy from an existing item**, at the top of the Add by hand panel, fills the
+same fields from any item you pick. A field you change while it loads keeps
+what you put there, and the form says so. Type and platform go together: if you
+changed either, neither is copied.
+
 The Scan tab is not the only place a camera scan happens. An item's **edit**
 form has a **Scan ISBN** button in its Identifiers section, for fixing one
 wrong ISBN without starting a scan session — see

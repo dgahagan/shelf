@@ -376,7 +376,7 @@
                         <input type="password" name="passphrase" autocomplete="off"
                                placeholder="{{ _('Passphrase (if encrypted)') }}"
                                class="basis-full sm:basis-auto bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
-                        <button type="submit" :disabled="restoring"
+                        <button type="submit" :disabled="restoring || restored"
                                 class="px-4 py-2 bg-shelf-warning/20 text-shelf-warning rounded-lg text-sm hover:bg-shelf-warning/30 transition-colors disabled:opacity-50 whitespace-nowrap">
                             <span x-show="!restoring">{{ _('Restore') }}</span>
                             <span x-show="restoring">{{ _('Restoring...') }}</span>

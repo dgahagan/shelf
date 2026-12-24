@@ -4,6 +4,38 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.155.1] - 2026-12-24
+
+### Fixed
+
+- **A copy whose location belongs to another library no longer causes an error.**
+  Older versions could save such a copy. Removing a copy, recording it as gone,
+  putting it back, restoring it from Trash or looking the item up in Scan could then
+  fail. Shelf now treats that location as **No location**.
+- **A person removed from a library can no longer change their reading there.** A
+  status, read, finish, rating or journal entry sent at the moment they were removed
+  could still be saved. It is now refused with "Not found".
+- **A Hardcover edition with only an ISBN-10 keeps its number.** **Import library**
+  now stores such a book with its ISBN-13, and matches it to an item that already has
+  that ISBN. Before, unless you had chosen that edition on Hardcover, the book arrived
+  without an ISBN.
+- **After a restore, the Restore button stays off until you load the page again.** A
+  second press answered "Restore failed" and took away the name of the copy Shelf had
+  saved of your library. The message for a restore that did not finish now says where
+  the details are: in the container's log.
+- **A refused save of the Photo Intake (Vision) card keeps what you typed.** An image
+  size out of range, or a new address without its key, loaded Settings again and
+  dropped every other edit, a typed key included. Now the message shows above
+  **Save** and the card stays as it is.
+- **"Copy from an existing item" keeps what you change while it loads.** A slow answer
+  overwrote a field you had typed in or emptied since you picked the item. Now such a
+  field stays, and a line says so. Type and platform are copied together or not at
+  all, so a game with no platform no longer keeps the platform of the pick before it.
+- **The keyboard focus is where you left it after the page reloads.** Ticking **Count
+  books read together** on Stats, or a copy leaving or coming back that changes
+  whether you own the item, put the focus back at the top of the page. Now it is on
+  the box, or on that copy's **Edit**.
+
 ## [0.155.0] - 2026-12-24
 
 ### Added
@@ -10065,6 +10097,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.155.1]: https://github.com/dgahagan/shelf/releases/tag/v0.155.1
 [0.155.0]: https://github.com/dgahagan/shelf/releases/tag/v0.155.0
 [0.154.2]: https://github.com/dgahagan/shelf/releases/tag/v0.154.2
 [0.154.1]: https://github.com/dgahagan/shelf/releases/tag/v0.154.1

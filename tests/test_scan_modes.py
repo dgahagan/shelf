@@ -13,6 +13,7 @@ from app.services import upc as upc_svc
 from app.services.item_copies import insert_copy
 from app.services.item_write import insert_item
 from tests.conftest import (
+    _insert_foreign_location,
     _assert_ownership_partition, _insert_item, _insert_borrower, _insert_location,
     personal_state,
 )
@@ -600,6 +601,25 @@ class TestLookupMode:
         }).text
 
         assert "Location: Office and Loft" in html
+
+    @pytest.mark.parametrize("n,says", [(1, "Location: no location"),
+                                        (2, "Location: Office and no location")])
+    def test_lookup_says_no_location_for_another_librarys(self, admin_client, db, n, says):
+        """A copy saved before 0.154.1 can name another library's location."""
+        office = _insert_location(db, "Office")
+        item_id = _insert_item(db, title="Old Row", isbn="9780000000620")
+        if n == 2:
+            insert_copy(db, {"item_id": item_id, "copy_number": 1,
+                             "location_id": office, "is_primary": 1})
+        old = insert_copy(db, {"item_id": item_id, "copy_number": n, "is_primary": n == 1})
+        db.execute("UPDATE item_copies SET location_id = ? WHERE id = ?",
+                   (_insert_foreign_location(db), old))
+        db.commit()
+
+        resp = admin_client.post("/api/scan", data={"isbn": "9780000000620", "mode": "lookup"})
+
+        assert resp.status_code == 200
+        assert says in resp.text and "Theirs" not in resp.text
 
     def test_lookup_on_an_item_with_no_copies_says_no_location_set(
         self, admin_client, db
