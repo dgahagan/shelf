@@ -389,7 +389,7 @@ reach — and nothing is dropped on save either way. Changing the ISBN does *not
 automatically — use **Retry cover** / **Fetch synopsis** afterwards. If the
 record was wrong from the start, delete it, have an owner **Delete
 permanently** from Trash, and rescan: rescanning an item that is still in
-Trash restores it as it was rather than adding a fresh record.
+Trash restores it with its old details rather than adding a fresh record.
 
 **Your rating** has a field beside the status: *Not rated*, or ½ to 5 in
 half-stars. Choosing *Not rated* clears it. The form saves the rating only if
@@ -793,9 +793,13 @@ Nothing is deleted on a timer. Once rows pass the window, the library's owners s
 across the top of every page saying how many; **Dismiss** hides it until more
 rows expire. See [Settings](settings.md).
 
-Scanning or adding something that is in Trash restores it rather than making a
-duplicate. The existing-item scan modes do not: they report it as *In Trash*
-and offer **Restore** — see [Scanning](scanning.md).
+Scanning something that is in Trash, or adding it again by its ISBN or barcode,
+restores it rather than making a duplicate. An item you owned comes back as it
+was. One you did not own, such as a wishlist item, becomes owned and goes on the
+location you chose, unless you scan it in **Wishlist** mode. A film,
+video game or board game added by title alone is not looked for in Trash, so it
+becomes a new item. The existing-item scan modes do not restore: they report the
+item as *In Trash* and offer **Restore** — see [Scanning](scanning.md).
 
 Trash is carried by every export. The database backup (Settings → Data)
 carries everything; the CSV export marks items in Trash with its `deleted`

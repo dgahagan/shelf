@@ -2299,7 +2299,7 @@ class TestAllThreeLookupStatesAreDistinguishable:
 
 class TestTheResolvedTitleIsReChecked:
     """1h: the step-1 dupe check ran on the *read* title, so a lookup that
-    rewrites it has moved the target. Mirrors `_isbn_taken`, which the
+    rewrites it has moved the target. Mirrors the ISBN check, which the
     printed-ISBN path already calls twice for the same reason."""
 
     @respx.mock
@@ -2403,8 +2403,8 @@ class TestConfirmGuardsReadUnderTheWriteLock:
         probe_results = []
 
         if case == "unchanged_title":
-            # The step-1 query, which runs twice: once as the unlocked
-            # pre-check and once as the locked re-check.
+            # The step-1 query, which runs twice: before the lookups, and
+            # again in the insert block.
             def predicate(sql):
                 return "IFNULL(authors" in sql
 
@@ -2440,24 +2440,84 @@ class TestConfirmGuardsReadUnderTheWriteLock:
 
         assert probe_results, f"[{case}] the guard query never ran — the probe did not fire"
         if case == "unchanged_title":
-            # Step 1 is *deliberately* outside the lock: it is a pre-check that
-            # saves two paced outbound calls and decides nothing. Pin that too,
-            # or a probe that only ever fired on the locked connection could be
-            # "fixed" by making it pass on the pre-check instead (G31).
-            assert probe_results[0] == "acquired", (
-                "step 1's pre-check took the write lock — it must not; holding "
-                "it across the outbound lookups stalls every other writer "
-                f"(got {probe_results[0]!r})"
-            )
+            # Step 1 can mark a wished item owned, so it reads under the lock
+            # too. That it lets go before the lookups is the next test's pin.
             assert len(probe_results) == 2, (
-                "the step-1 query must run exactly twice — once unlocked as the "
-                f"pre-check, once under the lock as the re-check (got {probe_results!r})"
+                "the step-1 query must run exactly twice — before the lookups "
+                f"and in the insert block (got {probe_results!r})"
+            )
+            assert probe_results[0].startswith("locked"), (
+                "step 1 read outside the write lock, and it may buy what it "
+                f"finds (got {probe_results[0]!r})"
             )
         assert probe_results[-1].startswith("locked"), (
             f"[{case}] a rival writer could take the write lock while a deciding "
             f"guard was being read (got {probe_results[-1]!r}) — the route is "
             "missing its BEGIN IMMEDIATE, or takes it after the guard SELECT (G18)"
         )
+
+
+    def test_the_printed_isbn_reads_are_locked(self, admin_client, monkeypatch):
+        """Before the cascade, and again after a rival wins the insert: either may buy."""
+        import app.routers.intake as intake_mod
+        from app.database import get_db
+        from app.routers import items_common
+
+        async def cascade(isbn13, hc_token, client, *, google_api_key=None):
+            with get_db() as rival:
+                _insert_item(rival, title="Dune (rival)", isbn=ISBN13, media_type="book")
+            return FULL_META, "openlibrary", {}, False
+
+        monkeypatch.setattr(items_common, "_lookup_metadata", cascade)
+        probes = []
+        _install_lock_probe(monkeypatch, intake_mod, lambda sql: "isbn = ?" in sql, probes)
+
+        resp = admin_client.post("/api/intake/confirm", json={
+            "books": [{"title": "Dune", "isbn": ISBN13}]})
+
+        assert resp.json()["skipped"][0]["reason"] == "ISBN already in library"
+        assert [p.split(":")[0] for p in probes] == ["locked", "locked"]
+
+    @pytest.mark.parametrize("path", ["printed_isbn", "title_search"])
+    @respx.mock
+    def test_a_rival_can_write_while_the_lookup_runs(self, path, admin_client, monkeypatch):
+        """No lock is held across a provider call: it would stall every writer."""
+        import sqlite3
+
+        import app.config
+        from app.routers import items_common
+        from app.services import openlibrary
+
+        probes = []
+
+        def probe():
+            rival = sqlite3.connect(str(app.config.DATABASE_PATH), timeout=0)
+            try:
+                rival.execute("BEGIN IMMEDIATE")
+                probes.append("acquired")
+                rival.rollback()
+            except sqlite3.OperationalError as exc:
+                probes.append(f"locked: {exc}")
+            finally:
+                rival.close()
+
+        async def cascade(isbn13, hc_token, client, *, google_api_key=None):
+            probe()
+            return FULL_META, "openlibrary", {}, False
+
+        async def search(title, author, client, *, lang="en"):
+            probe()
+            return []
+
+        monkeypatch.setattr(items_common, "_lookup_metadata", cascade)
+        monkeypatch.setattr(openlibrary, "search_by_title_author", search)
+        printed = {"isbn": ISBN13} if path == "printed_isbn" else {}
+
+        resp = admin_client.post("/api/intake/confirm", json={
+            "books": [{"title": "Dune", "authors": "Frank Herbert", **printed}]})
+
+        assert len(resp.json()["added"]) == 1
+        assert probes == ["acquired"]
 
 
 def _install_blind_once(monkeypatch, module, predicate):

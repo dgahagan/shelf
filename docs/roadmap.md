@@ -106,11 +106,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.150.1](https://github.com/dgahagan/shelf/releases/tag/v0.150.1) | **Photo Intake keeps your rows.** A second photo is no longer lost when the first one's books are added. An odd answer from a vision model gives you the books it could read, or a message, instead of an error. |
 | [0.150.0](https://github.com/dgahagan/shelf/releases/tag/v0.150.0) | **Arrange a shelf without dragging.** Each copy on the **Arrange** page has **Move up** and **Move down**, by keyboard or touch. The page says an order is saved only when it is the one you see. |
 | [0.149.3](https://github.com/dgahagan/shelf/releases/tag/v0.149.3) | **A publication date is stored as its year.** An item synced from Audiobookshelf with a full date shows its year in Edit, keeps it when you save, and sorts in the right place. The month and day are dropped for good. |
 | [0.149.2](https://github.com/dgahagan/shelf/releases/tag/v0.149.2) | **A wishlist item keeps its shelf without a copy.** Giving a location to something you do not own no longer records a copy of it. Importing Shelf's own CSV or archive no longer refuses, or adds twice, an item whose ISBN is not valid. |
 | [0.149.1](https://github.com/dgahagan/shelf/releases/tag/v0.149.1) | **Restoring a backup is safe to try.** Shelf checks a backup for damage and updates it before it replaces your library, and refuses it if either fails. It keeps the last three libraries that a restore replaced, so you can go back. |
-| [0.149.0](https://github.com/dgahagan/shelf/releases/tag/v0.149.0) | **Record a bedtime story once.** On a book's page, **Record a finish** adds the read for you and the readers you look after together. Books read together are marked, count for the reader, and stay out of your own goal unless you want them in it. |
 ---
 
 ## Suggesting something

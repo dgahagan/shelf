@@ -509,7 +509,7 @@ async def _scan_upc(request: Request, templates, upc_code: str, media_type: str,
             "SELECT id, title, media_type FROM items_live WHERE upc = ?", (upc_key,)
         ).fetchone()
         if existing and mode != "wishlist":
-            promoted = item_write.promote_wishlisted(db, existing["id"])
+            promoted = item_write.promote_wishlisted(db, existing["id"], location_id=location_id)
     if existing:
         return _duplicate_card(request, templates, upc_norm, existing["media_type"], existing, promoted, mode, upc=upc_key)
 
@@ -725,7 +725,7 @@ async def _scan_upc_game(request: Request, templates, upc_norm: str, product: di
                 existing = _find_upc_row(db, upc_key, "video_game")
                 if existing is None:
                     raise
-        promoted = bool(existing) and mode != "wishlist" and item_write.promote_wishlisted(db, existing["id"])
+        promoted = bool(existing) and mode != "wishlist" and item_write.promote_wishlisted(db, existing["id"], location_id=location_id)
 
     # Outside the write transaction — _log_scan opens its own connection.
     if value_error:

@@ -9,6 +9,7 @@ from app.config import READING_STATUSES
 from playwright.sync_api import expect
 
 from tests.e2e.conftest import (
+    _boot_server,
     _run_setup_wizard,
     assert_page_clean,
     attach_page_guard,
@@ -3025,3 +3026,66 @@ def test_the_scan_submit_button_fits_its_card_on_a_phone(
         assert_page_clean(pg)
     finally:
         ctx.close()
+
+
+def test_a_title_result_is_added_with_the_pickers_as_they_are_now(browser, upc_stub):
+    """The shelf and platform can change after the results are on screen.
+
+    Each result form holds its own copy of both. Copied only when the results
+    arrived, the add bought the wish on the platform picked before, on the
+    shelf picked before. IGDB is answered by `igdb_app`; the rest is real.
+    """
+    with _boot_server(
+        {"IGDB_CLIENT_ID": "id", "IGDB_CLIENT_SECRET": "secret"},
+        clear_env=("SHELF_I18N",), upc_stub_url=upc_stub["url"],
+        target="tests.e2e.igdb_app:app",
+    ) as server:
+        data_dir = server["data_dir"]
+        credentials = _run_setup_wizard(browser, server["url"])
+        old_shelf = _insert_location(data_dir, "Old Shelf")
+        new_shelf = _insert_location(data_dir, "New Shelf")
+        wishes = {
+            platform: insert_item(data_dir, title="Picker Quest", media_type="video_game",
+                                  platform=platform, owned=0, wishlisted=True)
+            for platform in ("switch", "ps5", None)
+        }
+
+        def owned_and_shelf():
+            conn = sqlite3.connect(str(data_dir / "shelf.db"))
+            try:
+                return {p: conn.execute("SELECT owned, location_id FROM items WHERE id = ?",
+                                        (item_id,)).fetchone() for p, item_id in wishes.items()}
+            finally:
+                conn.close()
+
+        ctx = browser.new_context()
+        try:
+            pg = _login_page(server, ctx, credentials)
+            pg.goto(f"{server['url']}/scan")
+            pg.wait_for_load_state("networkidle")
+            pg.select_option("#media-type", "video_game")
+            add = pg.locator("#title-search-results").get_by_role("button", name="Add", exact=True)
+
+            def add_after_changing_to(platform, shelf):
+                pg.select_option("#platform", "switch")
+                pg.select_option("#location", str(old_shelf))
+                pg.locator("#title-search-input").press_sequentially("picker")  # keyup (G216)
+                expect(add).to_be_visible()
+                expect(pg.locator(".htmx-added")).to_have_count(0)  # htmx has bound the form (G189)
+                pg.select_option("#platform", platform)
+                pg.select_option("#location", shelf)
+                with pg.expect_response(lambda r: "/api/games/add" in r.url and r.ok):
+                    add.click()
+                expect(pg.locator("#scan-results .scan-result").first).to_have_attribute(
+                    "data-scan-status", "promoted")
+                expect(add).to_have_count(0)  # the results are cleared after an add
+
+            add_after_changing_to("ps5", str(new_shelf))
+            assert owned_and_shelf() == {"switch": (0, None), "ps5": (1, new_shelf), None: (0, None)}
+
+            # None is a choice too: no platform, and no shelf.
+            add_after_changing_to("", "")
+            assert owned_and_shelf() == {"switch": (0, None), "ps5": (1, new_shelf), None: (1, None)}
+            assert_page_clean(pg)
+        finally:
+            ctx.close()

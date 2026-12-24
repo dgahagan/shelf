@@ -6,6 +6,48 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.151.0] - 2026-12-24
+
+Every way of adding an item now checks what you already hold: your library,
+your wishlist and your Trash.
+
+### Changed
+
+- **More ways of adding an item now count as buying it.** Scanning something on
+  your wishlist already marked it owned. Adding it from a title search, on the
+  Music page, as a magazine issue or from a shelf photo now does the same,
+  instead of leaving it on the wishlist. A film or game with a different year is
+  left alone. So is a photo match on the title only, or on a book whose printed
+  ISBN is that of another edition. See
+  [Wishlist](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/wishlist-and-store-mode.md#wishlist).
+- **Photo Intake no longer brings a book back from Trash on its title alone.**
+  It needs a printed ISBN, or an author and a lookup that finds the same title.
+  Otherwise the row is skipped, and the reason says the book is in Trash. See
+  [Photo Intake](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/photo-intake.md#using-it).
+- **The Music item page shows whether you own the item.**
+
+### Fixed
+
+- **The location you choose is used when a wishlist item becomes owned.** Shelf
+  ignored it and kept the one saved with the wish, or none. This also applies
+  to an item you did not own that an add brings back from Trash. See
+  [Scan modes](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/scanning.md#scan-modes).
+- **Changing the location or platform after a title search now works.** The
+  results kept the choice from when they appeared. They now use the one chosen
+  when you press **Add**. See
+  [Title search](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/scanning.md#title-search-no-barcode).
+- **A release that MusicBrainz has merged no longer causes a server error.** If
+  you already have the release that replaced it, adding the old one opens your
+  item. Refreshing an item onto a release that another item holds is refused,
+  and nothing changes. See
+  [Music](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/music.md#refresh-metadata).
+- **Confirming a magazine issue no longer opens a different one** that has the
+  same number or date but another barcode. The new issue is now added. See
+  [Barcode identity](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/periodicals.md#barcode-identity).
+- **Adding a book from Hardcover finds the one you have when the ISBN is written
+  another way**, as an ISBN-10 or with hyphens. Before, that could cause a
+  server error. The Hardcover import compares ISBNs the same way.
+
 ## [0.150.1] - 2026-12-23
 
 Fixes for [Photo Intake](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/photo-intake.md),
@@ -9866,6 +9908,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.151.0]: https://github.com/dgahagan/shelf/releases/tag/v0.151.0
 [0.150.1]: https://github.com/dgahagan/shelf/releases/tag/v0.150.1
 [0.150.0]: https://github.com/dgahagan/shelf/releases/tag/v0.150.0
 [0.149.3]: https://github.com/dgahagan/shelf/releases/tag/v0.149.3

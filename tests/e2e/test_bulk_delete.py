@@ -77,9 +77,16 @@ class _Browse:
         page.wait_for_load_state("networkidle")
         expect(page.locator("a[data-item-id]")).to_have_count(3)
         self.press(page.get_by_role("button", name="Select", exact=True))
-        for item_id in self.ids:
+        expect(page.get_by_role("button", name="Select All", exact=True)).to_be_visible()
+        for count, item_id in enumerate(self.ids, start=1):
             self.press(page.locator(f"a[data-item-id='{item_id}']"))
-        self.expect_selected(self.ids)
+            self.expect_selected(self.ids[:count])
+            # The first card opens the bar, on a phone over half the screen. A tap
+            # aimed while it still grows is checked against the card, and its
+            # click then lands on the bar. Alpine clears both styles at the end.
+            bar = page.get_by_test_id("bulk-bar")
+            expect(bar).to_have_css("opacity", "1")
+            expect(bar).to_have_css("transform", "none")
         self.document = self._document()
 
     def _accept(self, dialog):

@@ -78,7 +78,8 @@ A blank base URL means OpenAI's own address.
    and says so — nothing is half-imported. **Default tags**, beside it, tags
    every row the confirm adds — including one brought back from Trash — with
    the same tags (`;` between several; new names are created). Rows skipped as
-   already in your library are not tagged. The field remembers its value on
+   already in your library are not tagged, and neither is a wishlist item the
+   photo marks as owned. The field remembers its value on
    the device, like the location, and suggests every tag you have, since each
    row carries its own media type.
 
@@ -86,6 +87,29 @@ A blank base URL means OpenAI's own address.
    photo. **Cancel** still closes the camera. If a file picker that was
    already open hands over a new photo, that photo keeps its own preview and
    rows, and the result of the first add appears as a short notice.
+
+   **A book on your wishlist becomes owned** when the photo shows it and
+   **Owned** is ticked. It comes off the wishlist and goes on the location in
+   **Add books to**; with none chosen, it keeps the one saved with the wish.
+   The Done panel lists it as skipped, with the reason *was on your wishlist,
+   now marked owned*, because no new item was added. Shelf does this only when
+   it is sure of the book: the printed ISBN matches, or both the title and the
+   author do. The author must match in full: if the item names two authors, so
+   must the row. A row that matches the title only can be added as a second,
+   owned book while the wishlist item stays, so check the author before you
+   confirm.
+
+   **Another edition does not count.** If the photo gives a printed ISBN and
+   the wishlist item has a different one, the row is skipped as *already in
+   library* and the item stays on the wishlist. To count the book you have as
+   that wish, open the item, tick **I own this item** and correct its ISBN. A
+   wishlist item also stays when the printed ISBN belongs to an item you
+   already own.
+
+   The same care applies to Trash. A row with neither a printed ISBN nor an
+   author never brings an item back from Trash, and neither does a lookup that
+   finds a book with another title. If the ISBN it finds belongs to a book in
+   Trash, the row is skipped and the reason says so.
 
 Nothing is imported until you confirm, and the photo itself is never stored.
 

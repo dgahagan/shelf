@@ -507,7 +507,7 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
             (isbn13, media_type),
         ).fetchone()
         if existing and mode != "wishlist":
-            promoted = item_write.promote_wishlisted(db, existing["id"])
+            promoted = item_write.promote_wishlisted(db, existing["id"], location_id=location_id)
     if existing:
         return items_common._duplicate_card(request, templates, isbn13, media_type, existing, promoted, mode, isbn=isbn13, media_type=media_type)
 
@@ -609,7 +609,7 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
                     "SELECT id, title FROM items_live WHERE isbn = ? AND media_type = ?",
                     (isbn13, media_type),
                 ).fetchone()
-                promoted = bool(existing) and mode != "wishlist" and item_write.promote_wishlisted(db, existing["id"])
+                promoted = bool(existing) and mode != "wishlist" and item_write.promote_wishlisted(db, existing["id"], location_id=location_id)
             if existing is None:
                 raise
             return items_common._duplicate_card(request, templates, isbn13, media_type, existing, promoted, mode, isbn=isbn13, media_type=media_type)
@@ -786,7 +786,7 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
                         raise
             # Adding a wishlisted item in Add mode is buying it (#125).
             if existing and mode != "wishlist":
-                promoted = item_write.promote_wishlisted(db, existing["id"])
+                promoted = item_write.promote_wishlisted(db, existing["id"], location_id=location_id)
             if mode != "wishlist" and not value_error and (existing is None or promoted):
                 fill_sessions.record_for_request(
                     db, request, barcode=isbn, item_id=existing["id"] if existing else item_id,

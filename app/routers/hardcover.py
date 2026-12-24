@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import re
+import sqlite3
 
 import httpx
 from fastapi import APIRouter, Depends, Form, Request
@@ -157,10 +158,8 @@ async def add_hardcover_to_shelf(request: Request, _=Depends(require_role("edito
                 "WHERE hardcover_book_id = ?", (hc_book_id,)
             ).fetchone()
         if not existing and isbn:
-            existing = db.execute(
-                f"SELECT id, owned, {lists.WISHLISTED_SQL} AS wishlisted FROM items_live i "
-                "WHERE isbn = ?", (isbn,)
-            ).fetchone()
+            existing = _find_by_isbn(
+                db, isbn, f"id, owned, {lists.WISHLISTED_SQL} AS wishlisted")
         # Both live guards missed. The funnel keys on isbn/upc only, and the
         # series "missing books" button sends a hardcover_book_id and no
         # isbn — so a trashed book is found by its Hardcover id here, or it
@@ -198,6 +197,14 @@ async def add_hardcover_to_shelf(request: Request, _=Depends(require_role("edito
                 )
             except ItemValueError as e:
                 value_error = str(e)
+            except sqlite3.IntegrityError:
+                # A lost race for the ISBN slot: answer with the holder. With
+                # none, the error is about something else.
+                existing = db.execute(
+                    "SELECT id FROM items_live WHERE isbn = ?", (isbn_clean,)
+                ).fetchone() if isbn_clean else None
+                if existing is None:
+                    raise
         elif not existing["owned"] and not existing["wishlisted"]:
             # A neither row: this book is already tracked (by hardcover_book_id
             # or isbn) but is on no list and not owned. Adding it from
@@ -218,7 +225,7 @@ async def add_hardcover_to_shelf(request: Request, _=Depends(require_role("edito
     # is made for a cover we would then discard, claude-R8).
     if cover_url and not restore_report.keeps_stored_cover(item_id):
         async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
-            cover_path = await covers.download_cover(item_id, isbn, None, None, client, hardcover_cover_url=cover_url)
+            cover_path = await covers.download_cover(item_id, isbn_clean or isbn, None, None, client, hardcover_cover_url=cover_url)
         if cover_path:
             with get_db() as db:
                 covers.set_item_cover(db, item_id, cover_path, touch=False)
@@ -653,10 +660,30 @@ def _trashed_by_hardcover_id(db, hc_book_id) -> int | None:
     return row["id"] if row else None
 
 
+def _find_by_isbn(db, raw, columns: str):
+    """The live item holding this ISBN in any of its forms, or None.
+
+    Older rows can hold an ISBN-10 or unclean text, so compare the ISBN-13,
+    the ISBN-10 and the text as sent; the ISBN-13 holder wins, then the
+    lowest id. A value that is no valid ISBN is compared only as sent.
+    """
+    isbn13, isbn10 = isbn_svc.canonical_isbn_pair(raw) or (None, None)
+    return db.execute(
+        f"SELECT {columns} FROM items_live i WHERE isbn IN (?, ?, ?) "
+        "ORDER BY isbn IS NOT ?, id LIMIT 1",
+        (isbn13, isbn10, raw, isbn13),
+    ).fetchone()
+
+
+def _book_isbn(book: dict):
+    """A Hardcover edition may carry only an ISBN-10."""
+    return book.get("isbn") or book.get("isbn10")
+
+
 def _find_existing_item(db, book: dict, title_index: dict):
     """Find an existing item matching a Hardcover book. Returns sqlite3.Row or None."""
     hc_book_id = book.get("hardcover_book_id")
-    isbn = book.get("isbn")
+    isbn = _book_isbn(book)
 
     if hc_book_id:
         existing = db.execute(
@@ -666,9 +693,7 @@ def _find_existing_item(db, book: dict, title_index: dict):
             return existing
 
     if isbn:
-        existing = db.execute(
-            "SELECT id, title, cover_path, authors FROM items_live WHERE isbn = ?", (isbn,)
-        ).fetchone()
+        existing = _find_by_isbn(db, isbn, "id, title, cover_path, authors")
         if existing:
             return existing
 
@@ -743,7 +768,10 @@ def _fill_rating(db, item_id: int, book: dict) -> bool:
 
 
 def _cover_job(item_id: int, book: dict) -> dict:
-    return {"item_id": item_id, "isbn": book.get("isbn"), "cover_url": book.get("cover_url")}
+    raw = _book_isbn(book)
+    pair = isbn_svc.canonical_isbn_pair(raw) if raw else None
+    return {"item_id": item_id, "isbn": pair[0] if pair else raw,
+            "cover_url": book.get("cover_url")}
 
 
 def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict, *,
@@ -822,7 +850,7 @@ def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict,
         # New item — insert. A Hardcover ISBN is a provider value: pre-clean
         # it per #54 rather than passing it to the funnel raw, which would
         # refuse to insert the whole book over a bad check digit.
-        raw_isbn = book.get("isbn")
+        raw_isbn = _book_isbn(book)
         isbn_pair = isbn_svc.canonical_isbn_pair(raw_isbn) if raw_isbn else None
         if raw_isbn and isbn_pair is None:
             bad_isbn = raw_isbn  # logged once the write lock is released (G3)

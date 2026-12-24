@@ -17,6 +17,16 @@ Shelf searches MusicBrainz **releases**, not only release groups, so different p
 
 Choose the matching result, confirm the Shelf format and optional physical location, then add it.
 
+If you already have the release, Shelf opens that item instead of adding a second one:
+
+- **On your wishlist:** it becomes owned, comes off the wishlist and goes on the location you chose. With no location chosen, it keeps the one saved with the wish.
+- **In Trash:** it is restored. If you did not own it, it also becomes owned, on the location you chose.
+- **Already owned:** nothing changes.
+
+The item's page shows **Owned** beside the format when you own it.
+
+MusicBrainz sometimes merges two entries for the same release into one. If you add the old entry and already have the one that replaced it, Shelf opens the item you have.
+
 You can also scan the barcode on the **Scan** tab. Shelf looks the barcode up on MusicBrainz and files the exact release. When several pressings share the barcode, the scan card asks you to choose one. Scanning works with the Music feature turned off. See [Scanning → Media types](scanning.md#media-types).
 
 ## Track lists and multi-disc releases
@@ -50,6 +60,8 @@ A release can be matched only when MusicBrainz has its complete track list. If a
 ## Refresh metadata
 
 Members and owners can refresh an exact release from its Music page. Provider-owned release and track metadata is replaced from MusicBrainz while Shelf's catalogue identity remains the same. Refresh never changes the item's own title, artist, label or year, so a field you kept when you matched the item stays as you left it.
+
+If MusicBrainz has merged the release into another one, the item takes the release that replaced it. When another item already holds that release, the refresh is refused with *This release is already in a library or in Trash*, and nothing changes.
 
 ## Physical copies
 

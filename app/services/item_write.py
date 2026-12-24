@@ -785,8 +785,23 @@ def restore_intent(values: Mapping[str, Any]) -> tuple[dict[str, Any], bool | No
     return out, wishlisted
 
 
+def _bought(db, location_id: int | None) -> dict[str, Any]:
+    """The fields that make an unowned item owned, on the shelf chosen with the add.
+
+    One write for both, so the first copy is made once and in the right place
+    (G96). No shelf, or one deleted in another tab, leaves the noted shelf
+    standing: the purchase is true either way.
+    """
+    try:
+        shelf = validated_location_id(db, location_id)
+    except UnknownLocationError:
+        shelf = None
+    return {"owned": 1} if shelf is None else {"owned": 1, "location_id": shelf}
+
+
 def apply_restored_ownership(db, item_id: int, values: Mapping[str, Any],
-                              wishlisted: bool | None) -> None:
+                              wishlisted: bool | None, *,
+                              location_id: int | None = None) -> None:
     """Carry the caller's ownership intent onto a row just restored.
 
     **Ownership only ever moves toward owned**, which is the rule the existing
@@ -802,6 +817,11 @@ def apply_restored_ownership(db, item_id: int, values: Mapping[str, Any],
     A `wishlisted=True` intent is **skipped, not refused**, when the stored row
     is owned — refusing would turn an ordinary wishlist-mode scan into an
     error about a row the user cannot see.
+
+    `location_id` is the shelf a person chose with the add. It is used only
+    when the row turns from unowned to owned; an item that was already owned
+    keeps its shelf and its copies. An import passes none: a file's location
+    is not a shelf someone just chose.
     """
     incoming_owned = _coerce_owned(values["owned"]) if "owned" in values else 1
     stored = db.execute(
@@ -812,7 +832,7 @@ def apply_restored_ownership(db, item_id: int, values: Mapping[str, Any],
 
     if incoming_owned == 1:
         if not stored["owned"]:
-            update_item_fields(db, item_id, {"owned": 1})
+            update_item_fields(db, item_id, _bought(db, location_id))
         return
 
     if wishlisted and not stored["owned"]:
@@ -820,7 +840,8 @@ def apply_restored_ownership(db, item_id: int, values: Mapping[str, Any],
 
 
 def insert_item(db, fields: Mapping[str, Any] | None = None, *,
-                restore_trashed: bool = True, **kwargs) -> int:
+                restore_trashed: bool = True, shelf_is_chosen: bool = True,
+                **kwargs) -> int:
     """Insert one row into `items` and return its id.
 
     Accepts a dict, keyword arguments, or both. Fields whose value is not
@@ -849,13 +870,14 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
 
     - **restores it** (the default), returning that row's id with
       `was_restored` true and **no other stored field changed** — not the
-      title, not `location_id`, not `source`. A person re-adding something
-      they deleted gets it back as they left it, not overwritten by whatever
+      title, not `source`. A person re-adding something they deleted gets it back as they left it, not overwritten by whatever
       the provider says today. The caller's ownership intent is applied, and
       only ever toward owned (see `apply_restored_ownership`).
-      One exception: inside a `default_reading_status` block, a restored
-      row whose status is NULL takes the default. A status the row already
-      has is never overwritten.
+      Two exceptions. When that turns an unowned row owned, the row goes on
+      this write's `location_id`, the shelf just chosen; an importer passes
+      `shelf_is_chosen=False`, and the stored shelf stands. And inside a
+      `default_reading_status` block, a restored row whose status is NULL
+      takes the default. A status the row already has is never overwritten.
     - **refuses**, with `restore_trashed=False`, raising `IdentifierInTrash`
       and writing nothing. That is the machine path: a background sync must
       not resurrect what a person deleted.
@@ -917,9 +939,11 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
                 title=row["title"],
             )
         if restore_item(db, row["id"]):
-            # No caller value is applied to a restored row, personal state
-            # included: each user's row in user_item_state survived the Trash.
-            apply_restored_ownership(db, row["id"], values, wishlisted)
+            # Apart from the purchase and its shelf, no caller value is applied
+            # to a restored row, personal state included: each user's row in user_item_state survived the Trash.
+            apply_restored_ownership(
+                db, row["id"], values, wishlisted,
+                location_id=values.get("location_id") if shelf_is_chosen else None)
             if pending_status is not None:
                 _restore_default_status(db, row["id"], pending_status)
             tags.attach_pending(db, row["id"])
@@ -1319,12 +1343,16 @@ def update_items_fields(db, item_ids: Iterable[int],
     return affected
 
 
-def promote_wishlisted(db, item_id: int) -> bool:
+def promote_wishlisted(db, item_id: int, *, location_id: int | None) -> bool:
     """Mark a wishlisted item owned — Add mode scanning a book you bought.
 
     Returns True when the item was on the wishlist and is now owned (the
     `owned = 1` write removes the membership, see `_apply_membership`), and
     False, writing nothing, for an owned or a neither item (#125).
+
+    `location_id` is the shelf chosen with the add, and beats the one noted on
+    the wish. It has no default, so a new caller cannot forget it. None, or a
+    shelf that no longer exists, leaves the noted shelf standing.
 
     Runs on the caller's connection and transaction, and callers hold
     `BEGIN IMMEDIATE` across the duplicate read that found `item_id` (G18).
@@ -1332,11 +1360,12 @@ def promote_wishlisted(db, item_id: int) -> bool:
     that same lock (G3).
 
     Buying a wishlisted item answers a Shelf Fill decision as an insert does,
-    so it consumes the same claim and may raise as `insert_item` does.
+    so it consumes the same claim and may raise as `insert_item` does. The claim
+    runs last, so an open session's own shelf wins.
     """
     if not lists.is_member(db, lists.WISHLIST, item_id):
         return False
-    update_item_fields(db, item_id, {"owned": 1})
+    update_item_fields(db, item_id, _bought(db, location_id))
     fill_sessions.claim_pending(db, item_id)
     return True
 

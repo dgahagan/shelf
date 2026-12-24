@@ -1114,7 +1114,7 @@ def _apply_create(run: ImportRun, item: dict, archive_id, title: str,
     # `archive_match._classify` has already found no trashed twin, so a refusal
     # here is a race, and it lands in `errors` like any other.
     real_id = insert_item(db, fields,
-                          restore_trashed=trash_stamp is None)
+                          restore_trashed=trash_stamp is None, shelf_is_chosen=False)
     # Read the restore flag BEFORE real_id goes anywhere that
     # could normalise it — `ItemId` loses the flag through int().
     restored = was_restored(real_id)

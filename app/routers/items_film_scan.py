@@ -284,7 +284,7 @@ async def file_film(request: Request, templates, *, metadata: dict, source: str,
                 existing = items_common._find_upc_row(db, upc_key, media_type)
                 if existing is None:
                     raise
-        promoted = bool(existing) and mode != "wishlist" and item_write.promote_wishlisted(db, existing["id"])
+        promoted = bool(existing) and mode != "wishlist" and item_write.promote_wishlisted(db, existing["id"], location_id=location_id)
 
     # _log_scan opens its own connection, so it must run outside the write
     # transaction above or it blocks on the lock that block still holds.

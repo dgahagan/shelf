@@ -622,6 +622,16 @@ window.shelfTrapTab = function(container, event) {
 // Replaces the inline scripts formerly embedded in the book/dvd/game
 // search-result fragments (inline scripts cannot execute under the CSP).
 document.body.addEventListener('htmx:afterSwap', function() {
+    syncResultPickers();
+    syncDefaultTags();
+    syncDefaultReadingStatus();
+});
+
+// Each title-search result carries its own copy of the shelf and platform
+// pickers. They can change after the results are on screen, so they are
+// mirrored on change too, None included. A scan card's choice has none of
+// these classes: it keeps the shelf it was scanned with.
+function syncResultPickers() {
     var loc = document.getElementById('location');
     var plat = document.getElementById('platform');
     if (loc) {
@@ -634,10 +644,7 @@ document.body.addEventListener('htmx:afterSwap', function() {
             el.value = plat.value;
         });
     }
-    syncDefaultTags();
-    syncDefaultReadingStatus();
-});
-
+}
 // The default-tags field can change after the results are on screen, so it is
 // mirrored on its own input/change too, not only on swap. A disabled field
 // (a mode that takes no tags) mirrors as empty.
@@ -662,6 +669,7 @@ function syncDefaultReadingStatus() {
     document.body.addEventListener(type, function(e) {
         if (e.target && e.target.id === 'default-tags') syncDefaultTags();
         if (e.target && e.target.id === 'default-reading-status') syncDefaultReadingStatus();
+        if (e.target && (e.target.id === 'location' || e.target.id === 'platform')) syncResultPickers();
     });
 });
 

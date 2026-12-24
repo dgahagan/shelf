@@ -3,7 +3,7 @@
 import pytest
 
 from tests.conftest import _insert_item
-from tests.test_duplicate_card import FAMILIES, _drive
+from tests.test_duplicate_card import FAMILIES, WITH_MODES, _drive
 
 ADD_COPY = 'data-testid="scan-add-copy"'
 # The three duplicate-card labels are exclusive: the state picks exactly one.
@@ -30,7 +30,7 @@ def test_an_owned_duplicate_offers_another_copy(family, editor_client, db, monke
     assert _labels(resp.text) == [OWNED_LABEL]
 
 
-@pytest.mark.parametrize("family", FAMILIES)
+@pytest.mark.parametrize("family", WITH_MODES)
 def test_a_wishlisted_duplicate_offers_no_copy(family, editor_client, db, monkeypatch):
     seed, post, _log, uses_mp = FAMILIES[family]
     seed(db, owned=0, wishlisted=True)

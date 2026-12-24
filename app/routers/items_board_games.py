@@ -147,7 +147,7 @@ async def _file_game(
                 existing = _find_duplicate(db, upc_key, meta.get("bgg_id"))
                 if existing is None:
                     raise
-        promoted = bool(existing) and mode != "wishlist" and item_write.promote_wishlisted(db, existing["id"])
+        promoted = bool(existing) and mode != "wishlist" and item_write.promote_wishlisted(db, existing["id"], location_id=location_id)
         if fill_entry is not None and mode != "wishlist" and not value_error and (not existing or promoted):
             fill_sessions.record_for_request(
                 db, request, barcode=log_key, item_id=existing["id"] if existing else item_id,

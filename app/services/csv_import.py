@@ -671,8 +671,8 @@ def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
                                   "estimated_value", *FILL_EMPTY)
              if norm.get(k) is not None}
     if norm.get("location"):
-        # Created only now, after every pre-check passed (G85). A
-        # trashed twin insert_item restores ignores location_id;
+        # Created only now, after every pre-check passed (G85). A trashed
+        # twin insert_item restores keeps its own shelf (shelf_is_chosen);
         # the location is still created and reported.
         extra["location_id"] = locs.ensure(norm["location"])
     new_id = item_write.insert_item(
@@ -697,7 +697,7 @@ def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
         # is created directly rather than resurrected, so a
         # trashed twin that this row's own dedup keys somehow
         # missed is refused, not restored, on this path.
-        restore_trashed=not incoming_deleted,
+        restore_trashed=not incoming_deleted, shelf_is_chosen=False,
         **extra,
     )
     out.taken_id = new_id if takes else None

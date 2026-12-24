@@ -180,7 +180,7 @@ msgstr "Livre numérique"
 msgid "Magazine"
 msgstr "Magazine"
 
-#: app/config.py:20 app/routers/items_catalog.py:613
+#: app/config.py:20 app/routers/items_catalog.py:655
 msgid "DVD / Blu-ray"
 msgstr "DVD / Blu-ray"
 
@@ -208,7 +208,7 @@ msgstr "BD / Roman graphique"
 msgid "Manga"
 msgstr "Manga"
 
-#: app/config.py:27 app/routers/items_catalog.py:184
+#: app/config.py:27 app/routers/items_catalog.py:213
 #: app/routers/items_common.py:763
 msgid "Video Game"
 msgstr "Jeu vidéo"
@@ -1017,7 +1017,7 @@ msgstr ""
 msgid "Start page saved"
 msgstr ""
 
-#: app/routers/account.py:214 app/routers/hardcover.py:55
+#: app/routers/account.py:214 app/routers/hardcover.py:56
 msgid "No token provided"
 msgstr "Aucun jeton fourni"
 
@@ -1259,9 +1259,9 @@ msgstr ""
 
 #: app/routers/borrow_requests.py:83 app/routers/checkouts.py:202
 #: app/routers/copy_departures.py:42 app/routers/cover_review_actions.py:54
-#: app/routers/hardcover.py:276 app/routers/item_copies.py:181
+#: app/routers/hardcover.py:283 app/routers/item_copies.py:181
 #: app/routers/item_copies.py:238 app/routers/items.py:1457
-#: app/routers/items_catalog.py:634 app/routers/items_scan_modes.py:105
+#: app/routers/items_catalog.py:676 app/routers/items_scan_modes.py:105
 #: app/routers/related_media.py:43 app/routers/related_media.py:79
 #: app/routers/related_media.py:102 app/routers/related_media.py:119
 #: app/routers/scan_copy.py:57 app/routers/tags.py:121 app/routers/tags.py:137
@@ -1425,59 +1425,59 @@ msgstr ""
 msgid "You can only release your own claim."
 msgstr ""
 
-#: app/routers/hardcover.py:101
+#: app/routers/hardcover.py:102
 msgid "Title required"
 msgstr "Titre requis"
 
-#: app/routers/hardcover.py:210 app/templates/fragments/scan_result.html:284
+#: app/routers/hardcover.py:217 app/templates/fragments/scan_result.html:284
 msgid "Added to wishlist"
 msgstr "Ajouté à la liste de souhaits"
 
-#: app/routers/hardcover.py:212
+#: app/routers/hardcover.py:219
 msgid "Already in your library"
 msgstr "Déjà dans votre bibliothèque"
 
-#: app/routers/hardcover.py:237 app/routers/sync.py:350
+#: app/routers/hardcover.py:244 app/routers/sync.py:350
 msgid "Invalid sync interval"
 msgstr "Intervalle de synchronisation invalide"
 
-#: app/routers/hardcover.py:257 app/routers/hardcover.py:331
-#: app/routers/hardcover.py:462
+#: app/routers/hardcover.py:264 app/routers/hardcover.py:338
+#: app/routers/hardcover.py:469
 #: app/templates/fragments/settings/hardcover_connect.html:10
 msgid "Connect your Hardcover account"
 msgstr ""
 
-#: app/routers/hardcover.py:264 app/routers/hardcover.py:356
-#: app/routers/hardcover.py:498
+#: app/routers/hardcover.py:271 app/routers/hardcover.py:363
+#: app/routers/hardcover.py:505
 msgid "Could not get Hardcover user ID"
 msgstr "Impossible d’obtenir l’identifiant utilisateur Hardcover"
 
-#: app/routers/hardcover.py:299
+#: app/routers/hardcover.py:306
 msgid "Status and rating synced, but Hardcover did not take the finish date. Push again to retry."
 msgstr ""
 
-#: app/routers/hardcover.py:363 app/routers/hardcover.py:513
+#: app/routers/hardcover.py:370 app/routers/hardcover.py:520
 msgid "Could not read your Hardcover library"
 msgstr ""
 
-#: app/routers/hardcover.py:381
+#: app/routers/hardcover.py:388
 msgid "Your Hardcover account changed during the export — start it again"
 msgstr ""
 
-#: app/routers/hardcover.py:436
+#: app/routers/hardcover.py:443
 msgid "Export failed — check server logs"
 msgstr "Échec de l’export — consultez les journaux du serveur"
 
-#: app/routers/hardcover.py:479
+#: app/routers/hardcover.py:486
 #: app/templates/fragments/hardcover_import.html:33
 msgid "Choose at least one status to import."
 msgstr ""
 
-#: app/routers/hardcover.py:547
+#: app/routers/hardcover.py:554
 msgid "Your Hardcover account changed during the import. The books already imported are kept. Start the import again."
 msgstr ""
 
-#: app/routers/hardcover.py:586
+#: app/routers/hardcover.py:593
 msgid "Import failed — check server logs"
 msgstr "Échec de l’import — consultez les journaux du serveur"
 
@@ -1509,13 +1509,16 @@ msgstr "Ce téléversement est trop volumineux pour être analysé (plus de 300�
 msgid "No books were recognized in this photo"
 msgstr "Aucun livre n’a été reconnu sur cette photo"
 
-#: app/routers/intake.py:222 app/routers/intake.py:393
-#: app/routers/intake.py:408
+#: app/routers/intake.py:196
+msgid "was on your wishlist, now marked owned"
+msgstr ""
+
+#: app/routers/intake.py:215 app/routers/intake.py:444
 msgid "already in library"
 msgstr "déjà dans la bibliothèque"
 
-#: app/routers/intake.py:230 app/routers/intake.py:259
-#: app/routers/intake.py:417 app/routers/intake.py:453
+#: app/routers/intake.py:216 app/routers/intake.py:295
+#: app/routers/intake.py:457 app/routers/intake.py:495
 msgid "ISBN already in library"
 msgstr "ISBN déjà dans la bibliothèque"
 
@@ -1557,7 +1560,7 @@ msgid "Not in your collection"
 msgstr "Absent de votre collection"
 
 #: app/routers/items.py:477 app/routers/items.py:708
-#: app/routers/items_catalog.py:278
+#: app/routers/items_catalog.py:307
 msgid "Invalid ISBN"
 msgstr "ISBN non valide"
 
@@ -1577,12 +1580,12 @@ msgctxt "tag"
 msgid "Unresolved"
 msgstr "Non résolu"
 
-#: app/routers/items.py:679 app/routers/items_catalog.py:532
+#: app/routers/items.py:679 app/routers/items_catalog.py:570
 #: app/routers/items_film_scan.py:397
 msgid "Title is required"
 msgstr "Le titre est obligatoire"
 
-#: app/routers/items.py:719 app/routers/items_catalog.py:540
+#: app/routers/items.py:719 app/routers/items_catalog.py:578
 msgid "Invalid publish year"
 msgstr "Année de publication non valide"
 
@@ -1661,53 +1664,53 @@ msgstr ""
 msgid "No item matches these filters."
 msgstr ""
 
-#: app/routers/items_catalog.py:95
+#: app/routers/items_catalog.py:120
 msgid "Unrecognised game platform — pick one and try again"
 msgstr "Plateforme de jeu non reconnue : choisissez-en une et réessayez"
 
-#: app/routers/items_catalog.py:112
+#: app/routers/items_catalog.py:137
 msgid "Failed to fetch game details from IGDB"
 msgstr "Impossible de récupérer les détails du jeu depuis IGDB"
 
-#: app/routers/items_catalog.py:269
+#: app/routers/items_catalog.py:298
 msgid "Unrecognised media type — pick one and try again"
 msgstr "Type de média non reconnu : choisissez-en un et réessayez"
 
-#: app/routers/items_catalog.py:318
+#: app/routers/items_catalog.py:352
 msgid "Could not fetch metadata for this ISBN"
 msgstr "Impossible de récupérer les métadonnées de cet ISBN"
 
-#: app/routers/items_catalog.py:493 app/routers/items_film_scan.py:385
+#: app/routers/items_catalog.py:531 app/routers/items_film_scan.py:385
 msgid "Choose the season again"
 msgstr ""
 
-#: app/routers/items_catalog.py:643
+#: app/routers/items_catalog.py:685
 msgid "This item has no ASIN to look up."
 msgstr "Cet élément n’a pas d’ASIN à rechercher."
 
-#: app/routers/items_catalog.py:651
+#: app/routers/items_catalog.py:693
 #, python-format
 msgid "Not in the Audible catalogue for the %(region)s marketplace. Check Settings → Library → Audible marketplace."
 msgstr "Absent du catalogue Audible pour la boutique %(region)s. Vérifiez Paramètres → Bibliothèque → Boutique Audible."
 
-#: app/routers/items_catalog.py:656
+#: app/routers/items_catalog.py:698
 msgid "The Audible catalogue is rate-limiting requests. Try again in a minute."
 msgstr "Le catalogue Audible limite le nombre de requêtes. Réessayez dans une minute."
 
-#: app/routers/items_catalog.py:659
+#: app/routers/items_catalog.py:701
 msgid "Could not reach the Audible catalogue (Audnexus)."
 msgstr "Impossible de joindre le catalogue Audible (Audnexus)."
 
-#: app/routers/items_catalog.py:664
+#: app/routers/items_catalog.py:706
 msgid "Nothing to fill — every detail Audible has is already set."
 msgstr "Rien à compléter : tous les détails connus d’Audible sont déjà renseignés."
 
-#: app/routers/items_catalog.py:670
+#: app/routers/items_catalog.py:712
 #, python-format
 msgid "Audible's details could not be saved: %(error)s"
 msgstr "Les détails Audible n’ont pas pu être enregistrés : %(error)s"
 
-#: app/routers/items_catalog.py:672
+#: app/routers/items_catalog.py:714
 #, python-format
 msgid "Filled %(count)s field from Audible: %(fields)s."
 msgid_plural "Filled %(count)s fields from Audible: %(fields)s."
@@ -1780,8 +1783,8 @@ msgstr ""
 msgid "The file is not UTF-8 text. Re-export it as UTF-8 (in a spreadsheet app: Save As → CSV UTF-8) and upload it again."
 msgstr ""
 
-#: app/routers/items_music_scan.py:389 app/routers/items_music_scan.py:393
-#: app/routers/music.py:464
+#: app/routers/items_music_scan.py:394 app/routers/items_music_scan.py:398
+#: app/routers/music.py:478
 msgid "Could not fetch this release from MusicBrainz"
 msgstr ""
 
@@ -2083,80 +2086,80 @@ msgstr ""
 msgid "This release is already in another library on this server."
 msgstr ""
 
-#: app/routers/music.py:312
-msgid "Choose a music format before adding this release"
-msgstr ""
-
-#: app/routers/music.py:324
-msgid "Selected location no longer exists"
-msgstr ""
-
-#: app/routers/music.py:392 app/routers/music.py:595
-msgid "Editor role required"
-msgstr ""
-
-#: app/routers/music.py:395 app/routers/music.py:542 app/routers/music.py:587
-#: app/routers/music.py:666 app/routers/music.py:703
-msgid "Music release not found"
-msgstr ""
-
-#: app/routers/music.py:398
-msgid "This item already has a MusicBrainz release."
-msgstr ""
-
-#: app/routers/music.py:409
+#: app/routers/music.py:278
 msgid "This release is already in a library or in Trash."
 msgstr ""
 
-#: app/routers/music.py:413
+#: app/routers/music.py:323
+msgid "Choose a music format before adding this release"
+msgstr ""
+
+#: app/routers/music.py:354
+msgid "Selected location no longer exists"
+msgstr ""
+
+#: app/routers/music.py:406 app/routers/music.py:625
+msgid "Editor role required"
+msgstr ""
+
+#: app/routers/music.py:409 app/routers/music.py:556 app/routers/music.py:581
+#: app/routers/music.py:617 app/routers/music.py:696 app/routers/music.py:733
+msgid "Music release not found"
+msgstr ""
+
+#: app/routers/music.py:412
+msgid "This item already has a MusicBrainz release."
+msgstr ""
+
+#: app/routers/music.py:427
 msgid "The release format does not match this item."
 msgstr ""
 
-#: app/routers/music.py:444
+#: app/routers/music.py:458
 msgid "Choose a release or enter a search term."
 msgstr ""
 
-#: app/routers/music.py:460
+#: app/routers/music.py:474
 msgid "MusicBrainz is rate-limiting requests. Try again shortly."
 msgstr ""
 
-#: app/routers/music.py:462
+#: app/routers/music.py:476
 msgid "No matching releases were found."
 msgstr ""
 
-#: app/routers/music.py:470
+#: app/routers/music.py:484
 msgid "MusicBrainz could not be reached."
 msgstr ""
 
-#: app/routers/music.py:473
+#: app/routers/music.py:487
 msgid "This release has no complete track listing on MusicBrainz, so it cannot be matched."
 msgstr ""
 
-#: app/routers/music.py:476 app/routers/music.py:492
+#: app/routers/music.py:490 app/routers/music.py:506
 msgid "MusicBrainz returned invalid release details."
 msgstr ""
 
-#: app/routers/music.py:497
+#: app/routers/music.py:511
 msgid "This review is no longer valid. Review the release again."
 msgstr ""
 
-#: app/routers/music.py:526
+#: app/routers/music.py:540 app/routers/music.py:584
 msgid "The release could not be saved. No changes were made."
 msgstr ""
 
-#: app/routers/music.py:546
+#: app/routers/music.py:560
 msgid "MusicBrainz release ID is missing"
 msgstr ""
 
-#: app/routers/music.py:668
+#: app/routers/music.py:698
 msgid "Discogs is not configured"
 msgstr ""
 
-#: app/routers/music.py:673 app/routers/music.py:675
+#: app/routers/music.py:703 app/routers/music.py:705
 msgid "Invalid Discogs release id"
 msgstr ""
 
-#: app/routers/music.py:684
+#: app/routers/music.py:714
 msgid "Discogs did not return a concrete release"
 msgstr ""
 
@@ -2228,15 +2231,15 @@ msgstr ""
 msgid "No books finished in the last 12 months"
 msgstr ""
 
-#: app/routers/periodicals.py:108
+#: app/routers/periodicals.py:114
 msgid "Not a valid periodical barcode"
 msgstr ""
 
-#: app/routers/periodicals.py:114
+#: app/routers/periodicals.py:127
 msgid "This periodical issue is already in the collection"
 msgstr ""
 
-#: app/routers/periodicals.py:254
+#: app/routers/periodicals.py:267
 msgid "A valid periodical barcode and publication title are required"
 msgstr ""
 
@@ -3785,17 +3788,17 @@ msgstr ""
 msgid "An owned item cannot be on the wishlist"
 msgstr ""
 
-#: app/services/item_write.py:911
+#: app/services/item_write.py:933
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this %(field)s. Restore it from Trash, or delete it permanently, before adding this item."
 msgstr ""
 
-#: app/services/item_write.py:1085
+#: app/services/item_write.py:1109
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this ISBN. Restore it from Trash, or delete it permanently, before using this ISBN here."
 msgstr ""
 
-#: app/services/item_write.py:1102
+#: app/services/item_write.py:1126
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this UPC. Restore it from Trash, or delete it permanently, before using this UPC here."
 msgstr ""
@@ -5404,7 +5407,7 @@ msgstr "Inclure les sous-emplacements"
 #: app/templates/browse.html:351
 #: app/templates/fragments/filter_counts_oob.html:35
 #: app/templates/fragments/series_card.html:239 app/templates/home.html:61
-#: app/templates/stats.html:16
+#: app/templates/music_item.html:27 app/templates/stats.html:16
 msgid "Owned"
 msgstr "Possédés"
 

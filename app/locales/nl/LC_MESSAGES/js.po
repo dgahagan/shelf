@@ -43,7 +43,7 @@ msgstr "Dat is groter dan de {size} MB limiet"
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr "Geen antwoord van Shelf. Als je een aanpassing hebt gemaakt, ververs dan om te controleren of het opgeslagen is."
 
-#: static/js/app.js:389 static/js/app.js:397 static/js/app.js:709
+#: static/js/app.js:389 static/js/app.js:397 static/js/app.js:717
 #: static/js/scan-queue.js:124 static/js/scan.js:555
 #: static/js/shelf-fill.js:402
 msgid "Scan failed"

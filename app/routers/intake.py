@@ -25,7 +25,7 @@ from app.services import cover_queue, covers, openlibrary, restore_report, tilin
 from app.services import isbn as isbn_svc
 from app.services import authors as authors_svc
 from app.services import national
-from app.services import item_write
+from app.services import item_add, item_write
 from app.services import tags as tags_svc
 from app.services.title_match import titles_agree, titles_match_exactly
 from app.services.item_write import ItemValueError, insert_item
@@ -160,35 +160,68 @@ class IntakeConfirm(BaseModel):
     tags: list[str] = []
 
 
-def _isbn_taken(isbn13: str, media_type: str) -> bool:
-    """True when (isbn13, media_type) is already in the library.
-
-    Its own connection — used to classify an IntegrityError raised by
-    `_save_item`, which manages a connection of its own.
-    """
-    with get_db() as db:
-        return db.execute(
-            "SELECT id FROM items_live WHERE isbn = ? AND media_type = ?",
-            (isbn13, media_type),
-        ).fetchone() is not None
+def _isbn_holder(db, isbn13: str, media_type: str) -> int | None:
+    """The live item stored under (isbn13, media_type), if any."""
+    row = db.execute(
+        "SELECT id FROM items_live WHERE isbn = ? AND media_type = ?",
+        (isbn13, media_type),
+    ).fetchone()
+    return row["id"] if row else None
 
 
-def _title_taken(db, title: str, authors: str, media_type: str) -> bool:
-    """True when (title, authors, media_type) is already in the library.
+def _title_holder(db, title: str, authors: str, media_type: str) -> sqlite3.Row | None:
+    """The live item (id, isbn) with this title, authors and media type, if any.
 
-    Takes the caller's connection, unlike `_isbn_taken`, and the difference is
-    deliberate. `_isbn_taken` exists to classify an IntegrityError raised by
-    `_save_item`, which manages a connection of its own, so it opens one too.
-    This one is called twice on two different terms: once by the unlocked
-    pre-check at step 1, and once by the re-check inside the insert block,
-    which *must* run on that block's connection or the write lock buys nothing
-    (G18). Declared once so the two cannot drift.
+    An owned one first, so a second, wished edition is not bought while one is
+    already owned.
     """
     return db.execute(
-        "SELECT id FROM items_live WHERE title = ? COLLATE NOCASE "
-        "AND IFNULL(authors, '') = ? COLLATE NOCASE AND media_type = ?",
+        "SELECT id, isbn FROM items_live WHERE title = ? COLLATE NOCASE "
+        "AND IFNULL(authors, '') = ? COLLATE NOCASE AND media_type = ? "
+        "ORDER BY owned DESC, id",
         (title, authors, media_type),
-    ).fetchone() is not None
+    ).fetchone()
+
+
+def _skip_reason(db, item_id: int, reason: str, *, firm: bool, owned: bool,
+                 location_id: int | None) -> str:
+    """Answer a row that `item_id` already holds, and say why it is skipped.
+
+    `firm` is whether the match may buy a wished item: an ISBN printed on the
+    book, or a match on both title and authors. A title alone could be
+    another book's, and marking the wrong one owned is worse than a skip. The
+    caller holds the write lock, taken before the read that found the item.
+    """
+    if firm and item_add.answer_holder(db, item_id, owned=owned, location_id=location_id).bought:
+        return i18n.gettext("was on your wishlist, now marked owned")
+    return reason
+
+
+def _answer_held(db, title: str, authors: str, media_type: str, printed_isbn13: str | None,
+                 *, owned: bool, location_id: int | None) -> str | None:
+    """Answer a row the library already holds, by printed ISBN or by title and
+    authors, and return why it is skipped; None when neither finds an item.
+
+    Asked twice, before the lookups and again before the insert, and declared
+    once so the two cannot drift. The title's reason comes first, but the ISBN
+    names the copy in the photo, so it says which item to answer. For the same
+    reason a title match is not firm when that item is stored under another
+    ISBN: it is another edition than the one in the photo.
+    """
+    by_isbn = _isbn_holder(db, printed_isbn13, media_type) if printed_isbn13 else None
+    by_title = _title_holder(db, title, authors, media_type)
+    if by_isbn is None and by_title is None:
+        return None
+    reason = (i18n.gettext("already in library") if by_title is not None
+              else i18n.gettext("ISBN already in library"))
+    if by_isbn is not None:
+        holder, firm = by_isbn, True
+    else:
+        # A stored ISBN-10 is the same edition, and one that is not valid says nothing.
+        stored = isbn_svc.canonical_isbn_pair(by_title["isbn"])
+        another_edition = bool(printed_isbn13 and stored and stored[0] != printed_isbn13)
+        holder, firm = by_title["id"], bool(authors.strip()) and not another_edition
+    return _skip_reason(db, holder, reason, firm=firm, owned=owned, location_id=location_id)
 
 
 async def _confirm_one(
@@ -205,30 +238,30 @@ async def _confirm_one(
     """
     title = book.title.strip()
     media_type = book.media_type
-
-    # 1. Title+authors pre-check, scoped to media type — and *only* a
-    # pre-check. It exists to spare a plainly-owned row the two paced outbound
-    # lookups below (steps 2 and 3); a photo of thirty owned books would
-    # otherwise spend thirty provider calls to learn nothing. It runs on its
-    # own connection, outside the write lock, deliberately: taking the lock
-    # here would hold SQLite's single writer across up to HTTP_TIMEOUT of
-    # network I/O, and the logger.warning calls in that window are the G3 trap.
-    # **It decides nothing.** The re-check inside the insert block below runs
-    # the same query under BEGIN IMMEDIATE and is the guard that decides
-    # (G18). Do not collapse this into that one as a duplicate, and do not
-    # promote it back into the decision.
-    with get_db() as db:
-        if _title_taken(db, title, book.authors or "", media_type):
-            return "skipped", {"title": title, "reason": i18n.gettext("already in library")}, None
-
-    # 2. A printed ISBN, if one survives re-validation, buys the full scan
-    # cascade. The client value is re-cleaned server-side — the review field
-    # is editable and nothing about it is trusted.
+    has_authors = bool((book.authors or "").strip())
+    # The client value is re-cleaned server-side — the review field is
+    # editable and nothing about it is trusted.
     printed_isbn13 = vision.clean_isbn(book.isbn)
-    if printed_isbn13:
-        if _isbn_taken(printed_isbn13, media_type):
-            return "skipped", {"title": title, "reason": i18n.gettext("ISBN already in library")}, None
 
+    # 1. What the library already holds, by printed ISBN and by title+authors.
+    # It spares a held row the two paced outbound lookups below (steps 2 and
+    # 3); a photo of thirty owned books would otherwise spend thirty provider
+    # calls to learn nothing. It also decides a purchase: a firm match on a
+    # wished item marks it owned here, so it reads under the write lock (G18).
+    # **It decides nothing about inserting.** The lock is released before the
+    # first lookup, since holding it across up to HTTP_TIMEOUT of network I/O
+    # would stall every other writer, so the re-check inside the insert block
+    # below is the guard that decides that. Do not collapse the two.
+    with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        reason = _answer_held(db, title, book.authors or "", media_type, printed_isbn13,
+                              owned=owned, location_id=location_id)
+        if reason is not None:
+            return "skipped", {"title": title, "reason": reason}, None
+
+    # 2. A printed ISBN, if one survived re-validation, buys the full scan
+    # cascade.
+    if printed_isbn13:
         # Deferred import, the store.py precedent — the item routers never
         # import intake. Call through the module so tests can patch it.
         from app.routers import items_common
@@ -254,9 +287,13 @@ async def _confirm_one(
                     # A location deleted after the boundary check can still
                     # raise the same FK exception; classify ISBN races before
                     # allowing the invariant failure to propagate.
-                    if _isbn_taken(printed_isbn13, media_type):
-                        return "skipped", {
-                            "title": title, "reason": i18n.gettext("ISBN already in library")}, None
+                    with get_db() as db:
+                        db.execute("BEGIN IMMEDIATE")
+                        holder = _isbn_holder(db, printed_isbn13, media_type)
+                        if holder is not None:
+                            return "skipped", {"title": title, "reason": _skip_reason(
+                                db, holder, i18n.gettext("ISBN already in library"),
+                                firm=True, owned=owned, location_id=location_id)}, None
                     raise
                 # Read the restore flag before item_id is used for anything
                 # else. No cover guard needed here: this row's cover, if any,
@@ -383,22 +420,21 @@ async def _confirm_one(
         # download at 5b stays below the block.
         db.execute("BEGIN IMMEDIATE")
 
-        # 4-pre. Step 1's pre-check decided nothing, and it read before the
-        # lock existed. Re-run it here, unconditionally, on the row's own
-        # *read* title — a rival that committed during the lookup window is
-        # visible to this query and was not visible to that one. This is the
-        # guard that decides.
-        if _title_taken(db, book.title.strip(), book.authors or "", media_type):
-            return "skipped", {
-                "title": book.title.strip(), "reason": i18n.gettext("already in library")}, None
+        # 4-pre. Step 1 released its lock before the lookups. Re-run its reads
+        # here, unconditionally, on the row's own *read* title — a rival that
+        # committed during the lookup window is visible to these queries and
+        # was not visible to those. This is the guard that decides.
+        reason = _answer_held(db, book.title.strip(), book.authors or "", media_type,
+                              printed_isbn13, owned=owned, location_id=location_id)
+        if reason is not None:
+            return "skipped", {"title": book.title.strip(), "reason": reason}, None
 
         # 4a. The dupe check at step 1 ran on the row's *read* title. A lookup
         # that resolved 'SPIDER-MAN 2' to *Marvel's Spider-Man 2* has moved the
         # target, so re-run it on the resolved title before inserting. Scoped
         # to title + media_type, not authors: the provider does not supply the
-        # row's authors. Mirrors `_isbn_taken`, which the printed-ISBN path
-        # already calls twice for this reason. Skipped when nothing moved,
-        # where it would repeat step 1 verbatim.
+        # row's authors, which is also why this match never buys a wished item.
+        # Skipped when nothing moved, where it would repeat 4-pre.
         if title != book.title.strip():
             resolved_dupe = db.execute(
                 "SELECT id FROM items_live WHERE title = ? COLLATE NOCASE AND media_type = ?",
@@ -407,20 +443,28 @@ async def _confirm_one(
             if resolved_dupe:
                 return "skipped", {"title": title, "reason": i18n.gettext("already in library")}, None
 
-        # 4. ISBN dupe check, scoped to media type.
+        # 4. ISBN dupe check, scoped to media type. An ISBN the lookup supplied
+        # is firm only when it found this very book. With no authors read it
+        # accepts any book of this title, and with authors it can answer
+        # another book of theirs, which is often the sequel on the wishlist.
+        # Strict on purpose: `titles_agree` accepts *Dune: Part Two* for 'Dune'.
+        isbn_is_firm = bool(printed_isbn13) or (
+            has_authors and titles_match_exactly(book.title, meta.get("title")))
         if isbn13:
-            taken = db.execute(
-                "SELECT id FROM items_live WHERE isbn = ? AND media_type = ?",
-                (isbn13, media_type),
-            ).fetchone()
-            if taken:
-                return "skipped", {"title": title, "reason": i18n.gettext("ISBN already in library")}, None
+            holder = _isbn_holder(db, isbn13, media_type)
+            if holder is not None:
+                return "skipped", {"title": title, "reason": _skip_reason(
+                    db, holder, i18n.gettext("ISBN already in library"),
+                    firm=isbn_is_firm, owned=owned, location_id=location_id)}, None
 
         # 5. Insert. A location deleted after the boundary check can still
         # fail the FK invariant here; an ISBN race is classified separately.
         try:
             item_id = insert_item(
                 db,
+                # The same rule for an item in Trash: a doubtful match does not
+                # restore one. The refusal says the item is in Trash.
+                restore_trashed=isbn_is_firm,
                 title=title,
                 authors=book.authors or meta.get("authors"),
                 isbn=isbn13,
@@ -445,12 +489,11 @@ async def _confirm_one(
             )
         except sqlite3.IntegrityError:
             if isbn13:
-                hit = db.execute(
-                    "SELECT id FROM items_live WHERE isbn = ? AND media_type = ?",
-                    (isbn13, media_type),
-                ).fetchone()
-                if hit:
-                    return "skipped", {"title": title, "reason": i18n.gettext("ISBN already in library")}, None
+                holder = _isbn_holder(db, isbn13, media_type)
+                if holder is not None:
+                    return "skipped", {"title": title, "reason": _skip_reason(
+                        db, holder, i18n.gettext("ISBN already in library"),
+                        firm=isbn_is_firm, owned=owned, location_id=location_id)}, None
             raise
         # insert_item() reads lastrowid inside the connection's scope (G16).
 

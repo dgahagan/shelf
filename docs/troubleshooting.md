@@ -173,7 +173,8 @@ were a bug, not a missing key.** TMDb rejected the credential type the setup
 docs told you to paste, and retail barcode titles were sent to the provider
 verbatim. Both are fixed; the affected items are not rewritten in place, so
 delete them, have an owner **Delete permanently** from Trash, and re-scan. A
-re-scan of an item still in Trash restores it as it was. Check Settings → Integrations → TMDb → **Test key**
+re-scan of an item still in Trash restores its old details. Check Settings →
+Integrations → TMDb → **Test key**
 first: it now fails for a key that cannot work, where it used to pass.
 
 Setting a preferred language

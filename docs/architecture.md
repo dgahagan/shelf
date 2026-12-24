@@ -2016,8 +2016,9 @@ module that names either table.
 - **A filing and its decision commit together.** The scan, the pressing pick
   and the film pick run their filing inside `fill_sessions.claiming`, a
   `ContextVar` block that holds the session, the key, the shelf and the
-  put-aside entry, if any. `insert_item` (a new or a restored row) and
-  `promote_wishlisted` consume it through `claim_pending`, on their own
+  put-aside entry, if any. `insert_item` (a new or a restored row),
+  `promote_wishlisted` and `item_add.answer_holder` (a restored row that
+  becomes owned) consume it through `claim_pending`, on their caller's
   connection: it records the entry as `added`, or resolves the put-aside one,
   in the transaction that files the item. If another request has used the key
   or decided the entry meanwhile, it raises and the filing rolls back, so two
@@ -2586,6 +2587,10 @@ not grow a column per family:
   by a different one, and a title match only lets an ISSN-less publication
   adopt its first ISSN. So same-titled editions — the US and UK *Wired* —
   stay separate publications.
+  An issue is recognised by its full barcode (EAN and add-on), else by volume
+  and number, else by date. When the scan and a stored issue both have a full
+  barcode and the two differ, number and date cannot match them: numbers restart
+  every year, and the match may mark a wish as owned.
   The family is named rather than hardcoded to `magazine` so journals and
   newspapers can join it without every consumer being rewritten.
 
@@ -4559,6 +4564,10 @@ step without any of them knowing copies exist. That call creates a first copy
 only for an owned item, and an update that turns a located item owned creates it
 then (see *`items.location_id` is the compatibility seam* above).
 
+When the library already holds the item, there is nothing to insert. What
+happens to the holder is one rule, `answer_holder()` in
+`app/services/item_add.py` (see **What an add does to a holder** below).
+
 Field names were the first invariant; **values are the second.** The same
 module holds the one value stage, `validate_item_fields()`, and every write
 runs it: `insert_item()`, and the two update funnels that carry every
@@ -4627,7 +4636,8 @@ since the same router carries the editor routes.
 add route wraps its insert in them, and `insert_item` applies them to the row
 it inserts or restores, on the same connection, so the item and its defaults
 commit together or not at all (G118). Only a row the funnel files takes them —
-a `duplicate`, `promoted` or `in_trash` result never reaches the funnel. Each
+a `duplicate`, `promoted` or `in_trash` result never reaches the funnel, and
+neither does a holder that `answer_holder` restores. Each
 block empties itself on exit, so a background task spawned inside it does not
 inherit it.
 
@@ -4678,16 +4688,63 @@ default of 1, and a partial update means the row's current value.
 > coupling. Readers follow from the states: the valuation (total, report,
 > snapshot, sweeps, the Stats tile) counts `owned = 1` only; the Store Mode
 > manifest carries owned and wishlisted rows only, so a neither row reads
-> *Not in library* offline and a flush adds it to the wishlist; Add mode's
-> duplicate guards promote a wishlisted row to owned (`item_write.
-> promote_wishlisted`, status `promoted`) under the same `BEGIN IMMEDIATE`
-> as the guard read.
+> *Not in library* offline and a flush adds it to the wishlist; an owned
+> add promotes a wishlisted row to owned under the same `BEGIN IMMEDIATE`
+> as the guard read, as described next.
+
+**What an add does to a holder.** Finding the item that already holds the
+place stays with each route, because the keys differ: ISBN, barcode, title and
+platform, release id, issue number. What happens to it is one rule.
+`item_add.answer_holder(db, item_id, owned=…, location_id=…)` applies it and
+returns an `Answer`: `outcome` is `restored`, `promoted` or `duplicate`, and
+`bought` says that a wished-for item became owned. The book, game and DVD
+title adds, the music release add, the music scan, both magazine guards and
+photo intake call it. The other scan guards, Add by hand and the board game add
+look only at live rows and call `item_write.promote_wishlisted` directly, which
+is the same rule for a live holder; a trashed one reaches `insert_item`.
+
+- **In Trash:** restored. An owned add also makes an unowned row owned.
+- **Live and wishlisted, on an owned add:** promoted (card status `promoted`).
+- **Anything else is left alone**, a *neither* row included. An owned item
+  never moves.
+- **The chosen shelf goes with the purchase**, in one write with `owned`, so
+  the first copy is made once and in the right place. It beats the shelf noted
+  on the wish. With no shelf chosen, or one deleted meanwhile, the noted shelf
+  stands. `location_id` has no default, so a new caller cannot forget it. An
+  import passes `insert_item(shelf_is_chosen=False)`: a file's location is not
+  a shelf someone just chose. An open Shelf Fill claim runs last, so the
+  session's shelf wins.
+
+The caller holds `BEGIN IMMEDIATE`, taken before the read that found the
+holder, and logs, renders and calls providers after its block has closed.
+
+**A doubtful match writes nothing**, because marking the wrong item owned is
+worse than a duplicate card. A game or DVD matched by title is answered only
+when `item_add.years_agree` accepts the two years; a missing year contradicts
+nothing. Photo intake answers a match on a printed ISBN, or on title and
+authors. An ISBN from its title search counts only when the row's authors were
+read and `titles_match_exactly` accepts the title found, because the search can
+return another book by the same author. Otherwise it neither buys a wish nor,
+through `restore_trashed=False`, restores an item from Trash. A printed ISBN's holder is
+answered before a title's, at both checks, and a title's holder stored under
+another valid ISBN is another edition, so the row is skipped and the wish stays.
+
+**A merged MusicBrainz release is looked up by the id that came back.**
+MusicBrainz can answer a merged release with the one that replaced it. The
+music add therefore looks for the holder of the returned id, after the lookup
+and under the lock, and the artwork is fetched by that id. A refresh re-reads
+its item and release under the lock and answers 409, changing nothing, when
+another item holds the returned id. That holder may be in another household or
+in Trash, so the sentence names nobody.
 
 **When a route decides on a `SELECT`, the transaction is the third.** Every
 add path that reads a duplicate guard and then inserts on the answer runs both
 inside one `BEGIN IMMEDIATE` transaction, taken as the first statement of the
-block — photo intake's confirm, the UPC scan flow, the game, DVD and Hardcover
-adds, the borrower delete. `get_db()` hands back sqlite3's deferred isolation,
+block — photo intake's confirm, the UPC scan flow, the game, DVD, music release
+and Hardcover adds, the magazine confirm, the borrower delete. A guard that may
+promote its holder takes the lock too, even where the insert is in a later
+block, as in the book title add and the magazine scan. `get_db()` hands back
+sqlite3's deferred isolation,
 which opens no transaction for a bare `SELECT`, so a route that guards in one
 block and inserts in another takes its write lock only at the INSERT, and
 anything a rival committed in the window is acted on blind: two overlapping
@@ -4699,9 +4756,11 @@ constraint behind them, so the transaction is the whole of their defence
 (`GOTCHAS.md` G18).
 
 Two rules follow from it. **A pre-check that runs before an outbound lookup
-decides nothing** — photo intake and the UPC scan both query before their
-provider calls, purely to skip a paced request on a plainly-owned row, and the
-locked re-check below is what decides; holding the write lock across that
+decides nothing about the insert** — photo intake and the UPC scan both query
+before their provider calls, to skip a paced request on a row already held, and
+the locked re-check below is what decides. Each pre-check runs in its own short
+lock, because it may promote the holder it finds, and closes it before the first
+request; holding the write lock across that
 network I/O would stall every other writer for up to `HTTP_TIMEOUT`. And
 **nothing that opens a second connection runs inside the block**: the scan-log
 write and the template render happen after it closes, because a second
@@ -4754,8 +4813,9 @@ a trashed row:
 - **`insert_item` restores or refuses.** Before its `INSERT`, a write carrying
   an `isbn` or a `upc` looks for a trashed row holding the slot it is about to
   claim. By default — a **person** re-adding something — it restores that row
-  and returns its id, leaving every stored field alone and applying the
-  caller's ownership intent only toward owned. With `restore_trashed=False` —
+  and returns its id, applying the caller's ownership intent only toward owned
+  and leaving every other stored field alone. The one addition is the chosen
+  shelf, which a row takes when it turns from unowned to owned. With `restore_trashed=False` —
   a **machine** re-syncing — it raises `IdentifierInTrash` and writes nothing,
   so a background sync never resurrects what a person deleted. The return is
   an `ItemId`, an `int` subclass carrying `.restored`, read through
@@ -4774,8 +4834,8 @@ their comments say again — a lost race, not a trashed twin.
 
 Four places cannot reach the funnel's rule and carry it themselves. Music's
 and periodicals' earliest duplicate guards read a child table with no items
-join, so they restore at that guard, before a redirect to a page that would
-bounce to Browse. CSV import's dedup reads find an existing row directly — no
+join, so they restore at that guard, through `answer_holder`, before a redirect
+to a page that would bounce to Browse. CSV import's dedup reads find an existing row directly — no
 `INSERT` to fold into — and restore it there. The portable archive import
 classifies every record before it writes anything (`_classify` in
 `services/archive_match.py`, shared by the plan and apply stages): a live record

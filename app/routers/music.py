@@ -17,7 +17,7 @@ from app.config import HTTP_TIMEOUT, MEDIA_TYPES, MUSIC_MEDIA_TYPES
 from app.database import get_db, get_setting
 from app.services import covers, discogs, discogs_selection, music_catalog, music_match, musicbrainz
 from app.services import upc as upc_svc
-from app.services import item_write
+from app.services import item_add, item_write
 from app.services.item_write import insert_item, update_item_fields
 from app.services.write_targets import ItemValueError, UnknownLocationError, validated_location_id
 
@@ -271,6 +271,18 @@ def _held_elsewhere() -> HTMLResponse:
         status_code=400,
     )
 
+
+def _release_taken() -> str:
+    """The refusal for a release another item holds. The holder may be in Trash
+    or in another household, so it says no more than that (G176)."""
+    return i18n.gettext("This release is already in a library or in Trash.")
+
+
+def _held_item_page(item_id: int, answer: item_add.Answer) -> RedirectResponse:
+    flag = "?restored=1" if answer.outcome == "restored" else ""
+    return RedirectResponse(f"/music/item/{item_id}{flag}", status_code=303)
+
+
 @router.post("/api/music/add")
 async def add_music_release(
     release_id: str = Form(...),
@@ -285,20 +297,19 @@ async def add_music_release(
     if not release_id:
         return RedirectResponse("/music", status_code=303)
 
-    # The earliest guard that can return the row, and it reads
-    # `music_releases` with no items join — so with a trashed item this used
-    # to redirect to a page that bounces to Browse, before the funnel was
-    # ever reached. The restore goes here, at the earliest guard (G100), and
-    # again in the IntegrityError catch below.
+    # The earliest guard that can return the row, and the usual one: a held
+    # release is answered here, without a lookup (G100). `_release_holder`
+    # sees Trash and every household, so check `ours` before touching the item.
     with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")  # G18: the read and the purchase see one state
         existing = _release_holder(db, release_id)
-        if existing is not None and not existing["ours"]:
-            return _held_elsewhere()
-        restored = bool(existing) and item_write.restore_item(db, existing["item_id"])
-    if existing:
-        flag = "?restored=1" if restored else ""
-        return RedirectResponse(
-            f"/music/item/{existing['item_id']}{flag}", status_code=303)
+        if existing is not None:
+            if not existing["ours"]:
+                return _held_elsewhere()
+            answer = item_add.answer_holder(
+                db, existing["item_id"], owned=bool(owned), location_id=location_id)
+    if existing is not None:
+        return _held_item_page(existing["item_id"], answer)
 
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         result = await musicbrainz.lookup_release(release_id, client)
@@ -312,42 +323,45 @@ async def add_music_release(
         return HTMLResponse(i18n.gettext("Choose a music format before adding this release"), status_code=400)
 
     provider_barcode = upc_svc.normalize_upc(release.get("barcode") or "") or None
+    # MusicBrainz answers a merged release with the one that replaced it.
+    found_id = release.get("musicbrainz_release_id") or release_id
 
+    answer = None
     try:
         with get_db() as db:
+            # G18: no rival can file the release between these reads and the insert.
+            db.execute("BEGIN IMMEDIATE")
             loc_id = validated_location_id(db, location_id)
-            item_id = insert_release_item(
-                db, release, media_type=media_type, upc=provider_barcode,
-                location_id=loc_id, owned=bool(owned),
-            )
+            holder = _release_holder(db, found_id)
+            if holder is not None and not holder["ours"]:
+                return HTMLResponse(_release_taken(), status_code=400)
+            if holder is None and provider_barcode:
+                # A trashed one is left to the insert, which restores it.
+                holder = db.execute(
+                    "SELECT id AS item_id FROM items_live WHERE upc = ? AND media_type = ?",
+                    (provider_barcode, media_type),
+                ).fetchone()
+            if holder is not None:
+                item_id = holder["item_id"]
+                answer = item_add.answer_holder(
+                    db, item_id, owned=bool(owned), location_id=loc_id)
+            else:
+                item_id = insert_release_item(
+                    db, release, media_type=media_type, upc=provider_barcode,
+                    location_id=loc_id, owned=bool(owned),
+                )
     except UnknownLocationError:
         return HTMLResponse(i18n.gettext("Selected location no longer exists"), status_code=400)
     except ItemValueError as e:  # e.g. a barcode held by this household's Trash
         return HTMLResponse(str(e), status_code=400)
-    except sqlite3.IntegrityError:
-        with get_db() as db:
-            existing = _release_holder(db, release_id)
-            if existing is not None and not existing["ours"]:
-                return _held_elsewhere()
-            if not existing and provider_barcode:
-                existing = db.execute(
-                    "SELECT id AS item_id FROM items_live WHERE upc = ? AND media_type = ?",
-                    (provider_barcode, media_type),
-                ).fetchone()
-        if existing:
-            with get_db() as db:
-                restored = item_write.restore_item(db, existing["item_id"])
-            flag = "?restored=1" if restored else ""
-            return RedirectResponse(
-                f"/music/item/{existing['item_id']}{flag}", status_code=303
-            )
-        raise
+    if answer is not None:
+        return _held_item_page(item_id, answer)
 
     restored = item_write.was_restored(item_id)
     # Artwork runs either way: `_apply_release_artwork` already refuses to
     # overwrite an existing cover, so a restored row keeps the user's and a
     # restored row that never had one still gets artwork.
-    await _apply_bound_release_artwork(item_id, release_id)
+    await _apply_bound_release_artwork(item_id, found_id)
     flag = "?restored=1" if restored else ""
     return RedirectResponse(f"/music/item/{item_id}{flag}", status_code=303)
 
@@ -406,7 +420,7 @@ def _match_item(db, request, item_id):
 def _match_conflict(db, item, candidate):
     # The global unique slot includes Trash. Never restore or name its holder.
     if _release_holder(db, candidate["musicbrainz_release_id"]):
-        return i18n.gettext("This release is already in a library or in Trash.")
+        return _release_taken()
     formats = {_infer_media_type({"media": [medium]}) for medium in candidate["media"]}
     formats.discard(None)
     if formats and item["media_type"] not in formats:
@@ -551,13 +565,29 @@ async def refresh_music_release(
         return HTMLResponse(_provider_error(result) or "Release lookup failed", status_code=502)
 
     refreshed = result.payload
+    # MusicBrainz answers a merged release with the one that replaced it.
+    found_id = refreshed.get("musicbrainz_release_id") or release_id
     # Refresh replaces only the provider-owned release and track list. The
     # item's own title, artist, label and year stay as the editor left them:
     # a match lets the editor keep each one, and a refresh must not undo that.
     with get_db() as db:
+        # G18: the item and its release may have changed during the lookup.
+        db.execute("BEGIN IMMEDIATE")
+        item = db.execute(
+            "SELECT * FROM items_live WHERE id = ?", (item_id,)
+        ).fetchone()
+        release = music_catalog.get_release(db, item_id) if item else None
+        if not item or item["media_type"] not in MUSIC_MEDIA_TYPES or not release:
+            return HTMLResponse(i18n.gettext("Music release not found"), status_code=404)
+        if release["musicbrainz_release_id"] != release_id:
+            return HTMLResponse(
+                i18n.gettext("The release could not be saved. No changes were made."), status_code=409)
+        holder = _release_holder(db, found_id)
+        if holder is not None and holder["item_id"] != item_id:
+            return HTMLResponse(_release_taken(), status_code=409)
         music_catalog.save_release(db, item_id, refreshed)
 
-    await _apply_release_artwork(item_id, release_id)
+    await _apply_release_artwork(item_id, found_id)
     return RedirectResponse(f"/music/item/{item_id}", status_code=303)
 
 

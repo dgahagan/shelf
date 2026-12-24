@@ -4,7 +4,7 @@ One request per family that renders the card, against an owned item and against
 a wishlisted one. Where a route has modes the wishlisted case scans with
 `mode="wishlist"`, because Add mode promotes a wishlisted item before the card
 is built (the card then reads `promoted` and the row is owned). The catalogue
-adds have no modes, so a wishlisted seed reaches them unpromoted.
+adds have no modes, so they always promote a wishlisted item.
 """
 
 from unittest.mock import AsyncMock
@@ -109,6 +109,9 @@ FAMILIES = {
     "books-add": (_seed_isbn, _post_book, (ISBN, "book", "duplicate", "add"), True),
     "dvds-add": (_seed_dvd, _post_dvd, ("", "dvd", "duplicate", "add"), True),
 }
+# The families that can meet a wishlisted item without buying it, and those that cannot.
+WITH_MODES = [name for name, family in FAMILIES.items() if not family[3]]
+CATALOGUE = [name for name, family in FAMILIES.items() if family[3]]
 
 
 def _drive(client, post, mode, uses_mp, monkeypatch):
@@ -129,7 +132,7 @@ def test_an_owned_duplicate_is_owned(family, editor_client, db, monkeypatch):
     assert _last_log(db) == expected_log
 
 
-@pytest.mark.parametrize("family", FAMILIES)
+@pytest.mark.parametrize("family", WITH_MODES)
 def test_a_wishlisted_duplicate_is_not_owned(family, editor_client, db, monkeypatch):
     seed, post, expected_log, uses_mp = FAMILIES[family]
     seed(db, owned=0, wishlisted=True)
@@ -140,8 +143,21 @@ def test_a_wishlisted_duplicate_is_not_owned(family, editor_client, db, monkeypa
     assert resp.context["status"] == "duplicate"
     assert resp.context["owned"] is False
     assert resp.context["on_wishlist"] is True
-    # The catalogue adds log the default "add" whatever the card says (G77).
-    assert _last_log(db) == (*expected_log[:3], "add" if uses_mp else "wishlist")
+    assert _last_log(db) == (*expected_log[:3], "wishlist")
+
+
+@pytest.mark.parametrize("family", CATALOGUE)
+def test_a_catalogue_add_over_a_wish_reads_as_promoted(family, editor_client, db, monkeypatch):
+    seed, post, expected_log, uses_mp = FAMILIES[family]
+    seed(db, owned=0, wishlisted=True)
+    db.commit()
+
+    resp = _drive(editor_client, post, "add", uses_mp, monkeypatch)
+
+    assert resp.context["status"] == "promoted"
+    assert resp.context["owned"] is True
+    assert resp.context["on_wishlist"] is False
+    assert _last_log(db) == (*expected_log[:2], "promoted", "add")
 
 
 def test_a_promoted_duplicate_reads_as_owned(editor_client, db):

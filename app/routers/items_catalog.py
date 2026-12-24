@@ -21,7 +21,7 @@ from app.auth import require_role
 from app.config import HTTP_TIMEOUT, MEDIA_TYPES, canonical_media_type
 from app.database import get_db, get_game_platforms, get_setting
 from app.routers import items_board_games, items_common, items_film_scan
-from app.services import audnexus, covers, igdb, item_write, openlibrary, restore_report, scan_outcome, title_lookup, tmdb
+from app.services import audnexus, covers, igdb, item_add, item_write, openlibrary, restore_report, scan_outcome, title_lookup, tmdb
 from app.services import tags as tags_svc
 from app.services import isbn as isbn_svc
 from app.services import upc as upc_svc
@@ -31,6 +31,31 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api")
 
+
+def _closest_by_year(rows, year):
+    """The held row a title-only add most likely means, or None when there is none.
+
+    The same year first, then a row with no year, then any other. Among equals
+    an owned one, so a second wish is not bought while one is already owned.
+    """
+    def rank(row):
+        if not row["publish_year"]:
+            fit = 1
+        else:
+            fit = 0 if year and item_add.years_agree(row["publish_year"], year) else 2
+        return fit, not row["owned"], row["id"]
+
+    return min(rows, key=rank, default=None)
+
+
+def _answer_title_match(db, existing, year, location_id) -> bool:
+    """Apply an owned add to a game or DVD matched by title; True when it bought a wish.
+
+    A year that contradicts means it may be another title, so nothing is written.
+    """
+    if not item_add.years_agree(existing["publish_year"], year):
+        return False
+    return item_add.answer_holder(db, existing["id"], owned=True, location_id=location_id).bought
 
 
 @router.get("/games/search")
@@ -124,15 +149,19 @@ async def add_game_from_search(
     # BEGIN IMMEDIATE must be this block's first statement, above the guard
     # query, so the check and the insert see one consistent state.
     existing = None
+    bought = False
     item_id = None
     value_error = None
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
-        existing = db.execute(
-            "SELECT id, title FROM items_live WHERE title = ? AND media_type = 'video_game' AND platform IS ?",
+        existing = _closest_by_year(db.execute(
+            "SELECT id, title, publish_year, owned FROM items_live "
+            "WHERE title = ? AND media_type = 'video_game' AND platform IS ?",
             (metadata["title"], platform_val),
-        ).fetchone()
-        if existing is None:
+        ).fetchall(), metadata.get("publish_year"))
+        if existing is not None:
+            bought = _answer_title_match(db, existing, metadata.get("publish_year"), loc_id)
+        else:
             # location_id is the funnel's to check (#54): insert_item raises
             # ItemValueError and the card carries its message. Rendered after
             # the block so nothing runs under the write.
@@ -162,7 +191,7 @@ async def add_game_from_search(
             {"status": "error", "isbn": "", "message": value_error},
         )
     if existing:
-        return items_common._duplicate_card(request, templates, "", "video_game", existing, False, "add")
+        return items_common._duplicate_card(request, templates, "", "video_game", existing, bought, "add")
 
     # Download cover
     cover_path = None
@@ -281,7 +310,9 @@ async def add_book_from_search(
 
     # Check duplicate, and refuse a stale location before the lookup too.
     location_error = None
+    bought = False
     with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")  # G18: a held wish is bought below
         try:
             location_id = validated_location_id(db, location_id)
         except ItemValueError as e:
@@ -290,13 +321,16 @@ async def add_book_from_search(
             "SELECT id, title FROM items_live WHERE isbn = ? AND media_type = ?",
             (isbn13, media_type),
         ).fetchone()
+        if existing and not location_error:
+            bought = item_add.answer_holder(
+                db, existing["id"], owned=True, location_id=location_id).bought
     if location_error:
         return templates.TemplateResponse(
             request, "fragments/scan_result.html",
             {"status": "error", "isbn": isbn13, "message": location_error},
         )
     if existing:
-        return items_common._duplicate_card(request, templates, isbn13, media_type, existing, False, "add")
+        return items_common._duplicate_card(request, templates, isbn13, media_type, existing, bought, "add")
 
     with get_db() as db:
         hc_token = get_setting(db, "hardcover_token") or None
@@ -329,13 +363,17 @@ async def add_book_from_search(
             # lookup starts. Re-run it rather than let the UNIQUE violation
             # reach the caller as a 500 (F-BUG-1).
             with get_db() as db:
+                db.execute("BEGIN IMMEDIATE")
                 existing = db.execute(
                     "SELECT id, title FROM items_live WHERE isbn = ? AND media_type = ?",
                     (isbn13, media_type),
                 ).fetchone()
+                if existing:
+                    bought = item_add.answer_holder(
+                        db, existing["id"], owned=True, location_id=location_id).bought
             if existing is None:
                 raise
-            return items_common._duplicate_card(request, templates, isbn13, media_type, existing, False, "add")
+            return items_common._duplicate_card(request, templates, isbn13, media_type, existing, bought, "add")
         except ItemValueError as e:
             # A reading_status outside READING_STATUSES raises on block entry,
             # before any insert, so nothing was filed.
@@ -555,15 +593,19 @@ async def add_dvd_from_search(
     # this block's first statement, above the guard query, so the check and
     # the insert see one consistent state.
     existing = None
+    bought = False
     item_id = None
     value_error = None
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
-        existing = db.execute(
-            "SELECT id, title FROM items_live WHERE title = ? AND media_type = 'dvd'",
+        existing = _closest_by_year(db.execute(
+            "SELECT id, title, publish_year, owned FROM items_live "
+            "WHERE title = ? AND media_type = 'dvd'",
             (title,),
-        ).fetchone()
-        if existing is None:
+        ).fetchall(), year)
+        if existing is not None:
+            bought = _answer_title_match(db, existing, year, loc_id)
+        else:
             # location_id is the funnel's to check (#54): insert_item raises
             # ItemValueError and the card carries its message. Rendered after
             # the block so nothing runs under the write.
@@ -592,7 +634,7 @@ async def add_dvd_from_search(
             {"status": "error", "isbn": "", "message": value_error},
         )
     if existing:
-        return items_common._duplicate_card(request, templates, "", "dvd", existing, False, "add")
+        return items_common._duplicate_card(request, templates, "", "dvd", existing, bought, "add")
 
     # Download cover
     cover_path = None

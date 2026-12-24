@@ -1227,18 +1227,36 @@ class TestPromoteWishlisted:
 
     def test_a_member_becomes_owned_and_leaves_the_wishlist(self, db):
         item_id = _insert_item(db, title="Bought It", owned=0, wishlisted=True)
-        assert promote_wishlisted(db, item_id) is True
+        assert promote_wishlisted(db, item_id, location_id=None) is True
         assert self._state(db, item_id) == (1, False)
+
+    @pytest.mark.parametrize("chosen", [None, 0, -1, "gone", "another library's"])
+    def test_an_unusable_shelf_leaves_the_noted_one_standing(self, db, chosen):
+        noted = db.execute("INSERT INTO locations (name) VALUES ('Noted')").lastrowid
+        if chosen == "gone":
+            chosen = noted + 100
+        elif chosen == "another library's":
+            db.execute("INSERT INTO households (id, name) VALUES (2, 'Second')")
+            chosen = db.execute(
+                "INSERT INTO locations (name, household_id) VALUES ('Theirs', 2)").lastrowid
+        item_id = _insert_item(db, title="Bought It", owned=0, wishlisted=True, location_id=noted)
+
+        assert promote_wishlisted(db, item_id, location_id=chosen) is True
+
+        assert self._state(db, item_id) == (1, False)
+        assert db.execute("SELECT location_id FROM items WHERE id = ?", (item_id,)).fetchone()[0] == noted
+        assert [r[0] for r in db.execute(
+            "SELECT location_id FROM item_copies WHERE item_id = ?", (item_id,))] == [noted]
 
     def test_a_neither_row_is_left_alone(self, db):
         item_id = _insert_item(db, title="Read Elsewhere", owned=0)
-        assert promote_wishlisted(db, item_id) is False
+        assert promote_wishlisted(db, item_id, location_id=None) is False
         assert self._state(db, item_id) == (0, False)
 
     def test_an_owned_row_is_left_alone(self, db):
         item_id = _insert_item(db, title="Already Mine", owned=1)
         before = db.execute("SELECT updated_at FROM items WHERE id = ?", (item_id,)).fetchone()[0]
-        assert promote_wishlisted(db, item_id) is False
+        assert promote_wishlisted(db, item_id, location_id=None) is False
         assert self._state(db, item_id) == (1, False)
         after = db.execute("SELECT updated_at FROM items WHERE id = ?", (item_id,)).fetchone()[0]
         assert after == before

@@ -13,7 +13,7 @@ from app.features import require_feature
 from app.config import HTTP_TIMEOUT
 from app.database import get_db, get_setting
 from app.routers import items_common
-from app.services import cover_queue, item_write, periodical_google, periodical_records, periodical_scan, periodicals
+from app.services import cover_queue, item_add, periodical_google, periodical_records, periodical_scan, periodicals
 from app.services.item_write import ItemValueError, insert_item
 
 router = APIRouter()
@@ -78,20 +78,26 @@ def find_periodical_item(raw: str) -> dict | None:
     next issue a false duplicate. The add-on is required at this identity
     boundary.
     """
+    with get_db() as db:
+        return _find_periodical_item(db, raw)
+
+
+def _find_periodical_item(db, raw: str) -> dict | None:
+    """`find_periodical_item` on the caller's connection, so a scan can answer
+    the issue under the lock it was found with (G18)."""
     serial = periodicals.parse_barcode(raw)
     if serial is None or not serial.supplement:
         return None
 
-    with get_db() as db:
-        rows = db.execute(
-            """SELECT i.*, l.name AS location_name
-               FROM periodical_issues pi
-               JOIN items_live i ON i.id = pi.item_id
-               LEFT JOIN locations_live l ON l.id = i.location_id
-               WHERE pi.barcode_ean = ? AND pi.barcode_supplement = ?
-               ORDER BY i.id LIMIT 2""",
-            (serial.ean13, serial.supplement),
-        ).fetchall()
+    rows = db.execute(
+        """SELECT i.*, l.name AS location_name
+           FROM periodical_issues pi
+           JOIN items_live i ON i.id = pi.item_id
+           LEFT JOIN locations_live l ON l.id = i.location_id
+           WHERE pi.barcode_ean = ? AND pi.barcode_supplement = ?
+           ORDER BY i.id LIMIT 2""",
+        (serial.ean13, serial.supplement),
+    ).fetchall()
     return dict(rows[0]) if len(rows) == 1 else None
 
 
@@ -107,11 +113,18 @@ async def render_scan_candidate(
     if serial is None:
         return HTMLResponse(i18n.gettext("Not a valid periodical barcode"), status_code=400)
 
-    existing = find_periodical_item(raw)
+    bought = False
+    with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")  # G18: a held wish is bought below
+        existing = _find_periodical_item(db, raw)
+        if existing:
+            bought = item_add.answer_holder(
+                db, existing["id"], owned=mode != "wishlist", location_id=location_id).bought
     if existing:
         return items_common._duplicate_card(
-            request, templates, serial.full_code, "magazine", existing, False, mode,
-            extra={"message": i18n.gettext("This periodical issue is already in the collection")},
+            request, templates, serial.full_code, "magazine", existing, bought, mode,
+            extra=None if bought else {
+                "message": i18n.gettext("This periodical issue is already in the collection")},
         )
 
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
@@ -262,6 +275,7 @@ async def confirm_periodical_issue(
         # 977-derived hint is misleading.
         confirmed_issn = periodicals.normalise_issn(publication_issn) or serial.issn
         with get_db() as db:
+            db.execute("BEGIN IMMEDIATE")  # G18: the lookup and the write see one state
             # Look up before writing: a re-confirmed issue redirects without
             # touching any publication, so an overridden ISSN cannot leave an
             # empty publication behind.
@@ -278,10 +292,10 @@ async def confirm_periodical_issue(
                 barcode_supplement=serial.supplement,
             )
             if existing_id:
-                # 0.45.1 makes this earliest guard the periodical restore path:
-                # `find_duplicate_issue` can see the trashed issue while normal
-                # Browse cannot, so restore it before redirecting to its item page.
-                item_write.restore_item(db, existing_id)
+                # The only periodical restore path: `find_duplicate_issue` sees a
+                # trashed issue, whose item page would not open until it is restored.
+                item_add.answer_holder(
+                    db, existing_id, owned=mode != "wishlist", location_id=location_id)
                 return RedirectResponse(f"/item/{existing_id}", status_code=303)
 
             publication_id = periodical_records.upsert_publication(

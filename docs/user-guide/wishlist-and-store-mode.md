@@ -26,10 +26,24 @@ select → Wishlist: Remove from wishlist**. Removing an item from the wishlist
 does not delete it or its reading history.
 
 Browse → **Owned: Wishlist** shows the list, and **Owned: Not owned or
-wishlisted** shows the neither items. Buying one later? Scan it in **Add**
-mode: Shelf marks the existing record owned and takes it off the wishlist
-(the scan card says *Now owned — was on your wishlist*) instead of
-duplicating it. Scanning it in **Wishlist** mode changes nothing.
+wishlisted** shows the neither items.
+
+**Buying one later?** Add it as you would add anything else, and Shelf marks
+the existing record owned and takes it off the wishlist instead of
+duplicating it. Any of these will do:
+
+- scan it in **Add** mode, or type it in with **Add by hand** and its ISBN or
+  barcode;
+- add it from a [title search](scanning.md#title-search-no-barcode);
+- add the release on the [Music](music.md#add-a-release) page;
+- scan or confirm the [magazine issue](periodicals.md#scan-a-magazine);
+- photograph the shelf it is on with [Photo Intake](photo-intake.md#using-it).
+  If the photo gives a printed ISBN, it must not be that of another edition.
+
+A result card says *Now owned — was on your wishlist*. The item goes on the
+location you chose for the add. If you chose none, it goes on the location
+saved with the wish, if there is one. Scanning it in **Wishlist** mode changes
+nothing.
 
 Share it as a gift list with a public link — see [Sharing](sharing.md). Or
 let chosen viewers of your library see it as [gift ideas](#gift-ideas) and

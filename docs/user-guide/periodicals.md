@@ -40,9 +40,15 @@ Instead, each periodical issue keeps its own:
 - optional 2/5-digit supplement;
 - confirmed issue metadata.
 
-A full carrier+supplement is the strongest duplicate identity. Without that, Shelf can fall back to publication + volume + issue number or publication + issue date during confirmation.
+A full carrier+supplement is the strongest duplicate identity. Without that, Shelf can fall back to publication + volume + issue number or publication + issue date during confirmation. Two issues that both have a full carrier+supplement, and differ in it, are always separate, even with the same number or date.
 
 When scanning an issue already in Shelf, a full carrier+supplement resolves directly. A carrier-only scan identifies the publication but **never claims to identify one concrete stored issue**, even if there happens to be only one today. That keeps a camera scan which omitted the add-on from turning the next issue into a false duplicate.
+
+## An issue you already have
+
+In **Add** mode, an issue on your wishlist becomes owned and comes off the wishlist. It goes on the location you chose; with none chosen, it keeps the one saved with the wish. This happens as soon as you scan a barcode with its add-on, and the card says *Now owned — was on your wishlist*. If the scan could not tell which issue it is, it happens when you press **Add confirmed issue**, which opens the issue you have.
+
+An issue you already own is left as it is. An issue in Trash is restored when you press **Add confirmed issue**. In **Add** mode, one you did not own also becomes owned, on the location you chose.
 
 ## Browse a publication
 

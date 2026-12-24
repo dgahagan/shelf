@@ -2,9 +2,11 @@
 
 from unittest.mock import AsyncMock
 
+import pytest
+
 from app.routers import items_catalog
 from tests.conftest import _insert_item, _insert_location
-from tests.test_intake import _install_lock_probe
+from tests.test_intake import _install_blind_once, _install_lock_probe
 
 
 def _item_count(db, *, title=None, media_type=None):
@@ -288,3 +290,27 @@ def test_dvd_add_guard_reads_under_the_write_lock(editor_client, db, monkeypatch
         f"duplicate guard was being read (got {probe_results[-1]!r}) — the route "
         "is missing its BEGIN IMMEDIATE, or takes it after the guard SELECT (G18)"
     )
+
+
+_BOOK_GUARD = "FROM items_live WHERE isbn = ? AND media_type = ?"
+
+
+@pytest.mark.parametrize("lost_race", [False, True], ids=["first-guard", "after-the-lookup"])
+def test_book_add_guards_read_under_the_write_lock(lost_race, editor_client, db, monkeypatch):
+    """G18: both reads that can find a held wish are followed by the write that buys it."""
+    _insert_item(db, title="Lockable Book", isbn="9780441013593", owned=0, wishlisted=True)
+    db.commit()
+    probe_results = []
+    # The probe goes on first: the blinding wrapper then hides the first guard
+    # from it, so what it records is the read after the failed insert.
+    _install_lock_probe(monkeypatch, items_catalog, lambda sql: _BOOK_GUARD in sql, probe_results)
+    if lost_race:
+        monkeypatch.setattr(items_catalog.items_common, "_lookup_metadata", AsyncMock(return_value=(
+            {"title": "Lockable Book"}, "openlibrary", {}, None)))
+        _install_blind_once(monkeypatch, items_catalog, lambda sql: _BOOK_GUARD in sql)
+
+    response = editor_client.post(
+        "/api/books/add", data={"isbn": "9780441013593", "media_type": "book"})
+
+    assert 'data-scan-status="promoted"' in response.text
+    assert len(probe_results) == 1 and probe_results[0].startswith("locked"), probe_results
