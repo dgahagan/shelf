@@ -398,7 +398,13 @@ function scanPage() {
             }
         },
 
+        // After a wait: is this still the page's camera, and still open?
+        ownsCamera(scanner) {
+            return this.scanner === scanner && this.cameraActive;
+        },
+
         async startCamera() {
+            var scanner = this.scanner;
             try {
                 this.cameraActive = true;
                 this.scanPaused = false;
@@ -410,45 +416,62 @@ function scanPage() {
                     html5Config: { fps: 10, qrbox: { width: 280, height: 100 }, aspectRatio: 1.5 },
                     onDecode: (decodedText) => this.onScan(decodedText)
                 });
-                this.isZxingFallback = this.scanner.engine === 'zxing';
+                // Read back, because Alpine hands out a proxy that never equals the
+                // object it wraps.
+                scanner = this.scanner;
+                this.isZxingFallback = scanner.engine === 'zxing';
                 this.scanLoading = this.isZxingFallback;
 
                 // Let the paired x-show containers settle before the engine
                 // grabs its target element.
                 await this.$nextTick();
+                if (!this.ownsCamera(scanner)) return;
 
-                await this.scanner.start();
+                var live = await scanner.start();
+                if (!live || !this.ownsCamera(scanner)) return;
                 this.scanLoading = false;
             } catch (err) {
-                this.scanner = false;
-                this.cameraActive = false;
-                this.scanLoading = false;
-                if (!window.isSecureContext) {
-                    showToast(t('Camera requires HTTPS. Open Shelf through an HTTPS reverse proxy, or leave SHELF_TLS on.'), 'error');
-                } else {
-                    showToast(t('Camera access denied. Check browser permissions for this site.'), 'error');
-                }
+                this.cameraFailed(scanner);
+            }
+        },
+
+        // The camera did not open, or did not open again after a scan.
+        cameraFailed(scanner) {
+            if (!this.ownsCamera(scanner)) return;
+            this.scanner = false;
+            this.cameraActive = false;
+            this.scanPaused = false;
+            this.scanLoading = false;
+            if (!window.isSecureContext) {
+                showToast(t('Camera requires HTTPS. Open Shelf through an HTTPS reverse proxy, or leave SHELF_TLS on.'), 'error');
+            } else {
+                showToast(t('Camera access denied. Check browser permissions for this site.'), 'error');
             }
         },
 
         async stopCamera() {
-            if (this.scanner) {
-                await this.scanner.stop();
-                this.scanner = false;
-            }
+            // The page's own state first, so nothing after the wait can undo a
+            // camera opened meanwhile.
+            var scanner = this.scanner;
+            this.scanner = false;
             this.cameraActive = false;
             this.scanPaused = false;
+            this.scanLoading = false;
             this.scanResult = false;
+            if (scanner) await scanner.stop();
         },
 
         async resumeScanning() {
             this.scanResult = false;
             this.scanLoading = false;
             this.lastScanned = '';
+            var scanner = this.scanner;
             try {
-                if (this.scanner) await this.scanner.resume();
-            } catch (err) {}
-            this.scanPaused = false;
+                if (scanner) await scanner.resume();
+            } catch (err) {
+                this.cameraFailed(scanner);
+            }
+            if (this.scanner === scanner) this.scanPaused = false;
         },
 
         async onScan(code) {

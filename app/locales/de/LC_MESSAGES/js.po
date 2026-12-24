@@ -42,18 +42,18 @@ msgstr "Das überschreitet das Limit von {size} MB"
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr "Keine Antwort von Shelf. Falls du etwas geändert hast, lade die Seite neu, um zu prüfen, ob es gespeichert wurde."
 
-#: static/js/app.js:404 static/js/scan-queue.js:279 static/js/scan.js:494
+#: static/js/app.js:404 static/js/scan-queue.js:279 static/js/scan.js:517
 msgid "Sign in as the same person, in the same library, to send these scans."
 msgstr ""
 
 #: static/js/app.js:410 static/js/browse.js:808 static/js/scan-queue.js:280
-#: static/js/scan.js:502 static/js/shelf-fill.js:343
+#: static/js/scan.js:525 static/js/shelf-fill.js:366
 msgid "You are signed out. Sign in and try again."
 msgstr ""
 
 #: static/js/app.js:418 static/js/app.js:739 static/js/scan-queue.js:130
-#: static/js/scan-queue.js:281 static/js/scan.js:566
-#: static/js/shelf-fill.js:408
+#: static/js/scan-queue.js:281 static/js/scan.js:589
+#: static/js/shelf-fill.js:431
 msgid "Scan failed"
 msgstr "Scannen fehlgeschlagen"
 
@@ -675,11 +675,11 @@ msgstr "Das hat nicht geklappt ({why}) – lade die Seite neu und versuche es no
 msgid "Merge {count} records into \"{title}\"? The merged-away records cannot be restored."
 msgstr "{count} Datensätze in „{title}“ zusammenführen? Die zusammengeführten Datensätze lassen sich nicht wiederherstellen."
 
-#: static/js/intake-capture.js:78
+#: static/js/intake-capture.js:102
 msgid "No live camera stream to grab a frame from."
 msgstr ""
 
-#: static/js/intake-capture.js:88
+#: static/js/intake-capture.js:112
 msgid "Failed to encode captured frame as JPEG."
 msgstr ""
 
@@ -687,8 +687,8 @@ msgstr ""
 msgid "No camera found. Use Choose photo instead."
 msgstr "Keine Kamera gefunden. Nutze stattdessen Foto auswählen."
 
-#: static/js/intake.js:187 static/js/item_edit.js:68 static/js/item_edit.js:155
-#: static/js/scan.js:429
+#: static/js/intake.js:187 static/js/item_edit.js:78 static/js/item_edit.js:178
+#: static/js/scan.js:448
 msgid "Camera access denied. Check browser permissions for this site."
 msgstr "Kein Zugriff auf die Kamera. Prüfe die Browser-Berechtigungen für diese Seite."
 
@@ -709,27 +709,27 @@ msgstr "{count} Einträge hinzugefügt"
 msgid "Add failed"
 msgstr "Hinzufügen fehlgeschlagen"
 
-#: static/js/item_edit.js:41 static/js/item_edit.js:59
+#: static/js/item_edit.js:41 static/js/item_edit.js:69
 msgid "Point the camera at a 978 or 979 ISBN barcode."
 msgstr "Halte die Kamera auf einen ISBN-Barcode, der mit 978 oder 979 beginnt."
 
-#: static/js/item_edit.js:47 static/js/item_edit.js:134
+#: static/js/item_edit.js:52 static/js/item_edit.js:152
 msgid "Starting camera…"
 msgstr "Kamera startet …"
 
-#: static/js/item_edit.js:66 static/js/item_edit.js:153 static/js/scan.js:427
+#: static/js/item_edit.js:76 static/js/item_edit.js:176 static/js/scan.js:446
 msgid "Camera requires HTTPS. Open Shelf through an HTTPS reverse proxy, or leave SHELF_TLS on."
 msgstr "Die Kamera braucht HTTPS. Öffne Shelf über einen HTTPS-Reverse-Proxy oder lass SHELF_TLS an."
 
-#: static/js/item_edit.js:84
+#: static/js/item_edit.js:97
 msgid "That barcode is not a 978/979 ISBN. Try again."
 msgstr "Dieser Barcode ist keine ISBN mit 978/979. Versuch es noch einmal."
 
-#: static/js/item_edit.js:128 static/js/item_edit.js:146
+#: static/js/item_edit.js:141 static/js/item_edit.js:169
 msgid "Point the camera at a UPC-A or EAN-13 retail barcode."
 msgstr "Halte die Kamera auf einen EAN-13- oder UPC-A-Barcode."
 
-#: static/js/item_edit.js:171
+#: static/js/item_edit.js:197
 msgid "That is not a valid UPC-A / EAN-13 retail barcode. Try again."
 msgstr "Das ist kein gültiger EAN-13- / UPC-A-Barcode. Versuch es noch einmal."
 
@@ -1086,40 +1086,40 @@ msgstr "Scanne, um Einträge als gelesen oder gespielt zu markieren."
 msgid "Could not load recent scans"
 msgstr "Die letzten Scans konnten nicht geladen werden"
 
-#: static/js/scan.js:316 static/js/scan.js:459
+#: static/js/scan.js:316 static/js/scan.js:482
 msgid "Select a borrower first"
 msgstr "Wähle zuerst eine Person aus"
 
-#: static/js/scan.js:319 static/js/scan.js:463
+#: static/js/scan.js:319 static/js/scan.js:486
 msgid "Select a location first"
 msgstr "Wähle zuerst einen Ort aus"
 
-#: static/js/scan.js:494 static/js/scan.js:502 static/js/scan.js:566
-#: static/js/shelf-fill.js:343 static/js/shelf-fill.js:408
+#: static/js/scan.js:517 static/js/scan.js:525 static/js/scan.js:589
+#: static/js/shelf-fill.js:366 static/js/shelf-fill.js:431
 msgid "error"
 msgstr "Fehler"
 
-#: static/js/scan.js:542
+#: static/js/scan.js:565
 msgid "Choose the matching game below"
 msgstr "Wähle unten das passende Spiel"
 
-#: static/js/scan.js:543
+#: static/js/scan.js:566
 msgid "Choose the matching release below"
 msgstr ""
 
-#: static/js/scan.js:544
+#: static/js/scan.js:567
 msgid "Choose the matching title below"
 msgstr ""
 
-#: static/js/scan.js:545
+#: static/js/scan.js:568
 msgid "Choose the matching book below"
 msgstr "Wähle unten das passende Buch"
 
-#: static/js/scan.js:545
+#: static/js/scan.js:568
 msgid "Type the five digits below"
 msgstr "Gib unten die fünf Ziffern ein"
 
-#: static/js/scan.js:554
+#: static/js/scan.js:577
 msgid "done"
 msgstr "erledigt"
 
@@ -1127,11 +1127,11 @@ msgstr "erledigt"
 msgid "shelved"
 msgstr "einsortiert"
 
-#: static/js/shelf-fill.js:238 static/js/shelf-fill.js:263
+#: static/js/shelf-fill.js:238 static/js/shelf-fill.js:268
 msgid "Choose a shelf location first"
 msgstr "Wähle zuerst einen Regal-Ort"
 
-#: static/js/shelf-fill.js:282
+#: static/js/shelf-fill.js:300
 msgid "Camera access failed. Check browser permissions and HTTPS."
 msgstr "Kamerazugriff fehlgeschlagen. Prüfe die Browser-Berechtigungen und HTTPS."
 

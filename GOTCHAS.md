@@ -1789,12 +1789,23 @@ grep -rn "setattr(.*_enrich_import_covers\|setattr(.*_lookup_metadata\|setattr(.
   down: a `start()` that swallows a post-`getUserMedia` failure (`await
   video.play().catch(() => {})`) reports success and leaves the acquired
   tracks running behind a viewfinder the page then closes.
-- **Verify:** the three lifecycle pins must be green — and see G31 on
-  mutating **both** re-entry guards, not one:
+- **The exit that comes before the stream.** Cancel can be pressed while the
+  browser is still asking for permission. Then there is no stream to stop yet,
+  and a teardown that only ends the current stream does nothing: the late stream
+  is attached behind a closed viewfinder. So `stop()` must cancel the start in
+  flight, each start must own its own stream, and a cancelled start must resolve
+  `false` instead of rejecting, or its page's `catch` closes the newer camera.
+  Reproduced on 2026-12-24 for every camera in Shelf, on both decoders: the
+  track stayed live after Cancel, and on Scan with ZXing the hidden camera
+  posted a barcode to `/api/scan`. Fixed in `a2ceccd5` (Photo Intake), `9db2f3f2`
+  (`scanner-engine.js`) and `938ab21e` (the pages).
+- **Verify:** the three lifecycle pins and the cancel tests must be green — and
+  see G31 on mutating **both** re-entry guards, not one:
 
 ```bash
 python -m pytest tests/e2e/test_intake.py -m e2e -q \
   -k 'read_photo_unavailable or repeated_take_photo or play_failure'
+python -m pytest tests/e2e/test_camera_cancel.py -m e2e -q
 ```
 
 - **Status:** documented. Not a lint candidate — it is a state-machine rule,
@@ -9599,3 +9610,33 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   A new scan typed on that page is still filed for whoever is signed in.
 - **Verify:** `grep -c "askWho" static/js/scan-queue.js` prints more than 0.
 - **Status:** documented.
+
+## G294 — When you call a camera barcode library, or change `scanner-engine.js`
+
+- **Rule:** let `scanner-engine.js` own the libraries, and know these seven facts.
+  1. html5-qrcode's `start()` resolves before its picture plays, and its
+     `stop()` fails until then. Removing the video while `play()` is pending
+     raises an uncaught error. End the tracks at once, hide the box, and stop the
+     library on `playing`.
+  2. html5-qrcode writes the usable width back into the caller's `qrbox`. That is
+     0 for a box that is not shown, and the next start with that object throws.
+     Pass a copy.
+  3. ZXing clears the video element whatever it shows, in `controls.stop()` and
+     also before it hands the controls over. So a late end of an old run blanks a
+     newer one's picture. Put back the newer run's own stream, not what the element
+     showed a moment before.
+  4. In an Alpine component, `this.scanner` is a proxy and never equals the object
+     you assigned. Read it back before you keep it for a comparison.
+  5. html5-qrcode applies `aspectRatio` to a stream it has not handed over. If that
+     fails, nothing can end the stream. Put the ratio in `videoConstraints`.
+  6. If html5-qrcode's `play()` is refused, it raises an uncaught error and the
+     preview stays dead until Stop. `scanner-engine.js` does not detect this.
+  7. html5-qrcode measures its box when it starts. `$nextTick` is too early:
+     `x-show` shows the element later, and the video is laid out 0 px wide. The
+     engine waits until the box has a width.
+- **Why:** each broke a cancelled or restarted camera in a way that no error named.
+- **Evidence:** `camera-off-after-cancel`, 2026-12-24 (`9db2f3f2`, `938ab21e`).
+- **Verify:** `python -m pytest tests/e2e/test_camera_cancel.py -m e2e -q`. A test
+  that awaits a held promise inside `page.evaluate` hangs on broken code instead
+  of failing, so start the camera without awaiting it there.
+- **Status:** enforced by those tests.

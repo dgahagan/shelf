@@ -6,6 +6,22 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.152.1] - 2026-12-24
+
+### Fixed
+
+- **The camera now goes off when you close it before it is ready.** If you
+  pressed **Cancel** or **Stop** while the browser was still asking for
+  permission or starting the camera, the camera came on afterwards with no
+  picture and no way to turn it off. This affected Photo Intake, Scan, Shelf
+  Fill, the edit page and Store Mode.
+- **A camera you have closed no longer scans.** On the Scan page, a camera
+  closed before it was ready could still read a barcode and add the item.
+- **The edit page's camera shows its picture on Android.** **Scan ISBN** and
+  **Scan UPC / EAN** often opened with an empty viewfinder that read nothing.
+- **Scan Next says so when the camera cannot open again.** On iPhones and on
+  desktops, Scan and Shelf Fill showed an empty viewfinder instead.
+
 ## [0.152.0] - 2026-12-24
 
 ### Changed
@@ -9929,6 +9945,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.152.1]: https://github.com/dgahagan/shelf/releases/tag/v0.152.1
 [0.152.0]: https://github.com/dgahagan/shelf/releases/tag/v0.152.0
 [0.151.1]: https://github.com/dgahagan/shelf/releases/tag/v0.151.1
 [0.151.0]: https://github.com/dgahagan/shelf/releases/tag/v0.151.0

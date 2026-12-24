@@ -8,11 +8,17 @@
 //   window.createPhotoCapture({ videoEl })
 //     -> { start(), stop(), grab(), active() }
 //
-//   start() returns a Promise that rejects on acquisition failure (the
-//   caller handles the error UX); a start() re-entered while one is already
-//   in flight returns the SAME promise rather than acquiring a second
-//   stream. stop() never rejects and is a safe no-op when idle. grab()
-//   rejects if there is no live stream. Never touches page state, never
+//   start() returns a Promise. It resolves true when the picture is live and
+//   false when stop() cancelled it first. It rejects only when a start that is
+//   still wanted fails, after ending any track it got; the caller handles the
+//   error UX. A start() while one is in flight returns the SAME promise.
+//   stop() covers a start in flight: a stream that arrives later is ended and
+//   never shown. It never rejects, does not wait for the browser, and is a safe
+//   no-op when idle.
+//   Each start owns only its own stream. A cancelled one never touches the
+//   stream or the picture of a newer one.
+//   Leaving the page (pagehide) is a stop.
+//   grab() rejects if there is no live stream. Never touches page state, never
 //   raises toasts.
 (function () {
     'use strict';
@@ -21,30 +27,48 @@
         return typeof ref === 'string' ? document.getElementById(ref) : ref;
     }
 
+    function stopStream(s) {
+        if (!s) return;
+        s.getTracks().forEach(function (track) {
+            try { track.stop(); } catch (e) {}
+        });
+    }
+
+    // Every run that is starting or live, for the one pagehide listener.
+    var runs = new Set();
+    window.addEventListener('pagehide', function () {
+        runs.forEach(function (run) { run.stop(); });
+    });
+
     window.createPhotoCapture = function (opts) {
         var video = resolveEl(opts.videoEl);
-        var stream = false;
-        var starting = false;
+        // The run that is starting or live: { cancelled, live, stream, promise, stop }.
+        var current = false;
 
-        function stopStream(s) {
-            if (!s) return;
-            var tracks = s.getTracks();
-            for (var i = 0; i < tracks.length; i++) {
-                try { tracks[i].stop(); } catch (e) {}
-            }
+        function release(run) {
+            runs.delete(run);
+            if (current === run) current = false;
+            stopStream(run.stream);
+            if (run.stream && video.srcObject === run.stream) video.srcObject = null;
         }
 
         function stop() {
-            stopStream(stream);
-            stream = false;
-            video.srcObject = null;
+            if (current) {
+                current.cancelled = true;
+                release(current);
+            }
             return Promise.resolve();
         }
 
         function start() {
-            if (starting) return starting;
+            if (current && !current.live) return current.promise;
+            stop();
 
-            starting = stop().then(function () {
+            var run = { cancelled: false, live: false, stream: false, stop: stop };
+            current = run;
+            runs.add(run);
+            run.promise = Promise.resolve().then(function () {
+                if (run.cancelled) return false;
                 return navigator.mediaDevices.getUserMedia({
                     audio: false,
                     video: {
@@ -52,29 +76,29 @@
                         width: { ideal: 4096 },
                         height: { ideal: 2160 }
                     }
+                }).then(function (stream) {
+                    if (run.cancelled) {
+                        stopStream(stream);
+                        return false;
+                    }
+                    run.stream = stream;
+                    video.srcObject = stream;
+                    return video.play();
+                }).then(function () {
+                    run.live = !run.cancelled;
+                    return run.live;
                 });
-            }).then(function (newStream) {
-                stream = newStream;
-                video.srcObject = newStream;
-                return video.play();
             }).catch(function (err) {
-                var failed = stream;
-                stream = false;
-                video.srcObject = null;
-                stopStream(failed);
-                throw err;
-            }).then(function () {
-                starting = false;
-            }, function (err) {
-                starting = false;
+                // stop() clears the video, which makes a pending play() fail.
+                if (run.cancelled) return false;
+                release(run);
                 throw err;
             });
-
-            return starting;
+            return run.promise;
         }
 
         function grab() {
-            if (!stream || video.videoWidth === 0) {
+            if (!current || !current.stream || video.videoWidth === 0) {
                 return Promise.reject(new Error(t('No live camera stream to grab a frame from.')));
             }
             var canvas = document.createElement('canvas');
@@ -91,7 +115,7 @@
         }
 
         function active() {
-            return !!stream;
+            return !!(current && current.stream);
         }
 
         return {

@@ -258,11 +258,17 @@ function shelfFillPage() {
             else await this.startCamera();
         },
 
+        // After a wait: is this still the page's camera, and still open?
+        ownsCamera(scanner) {
+            return this.scanner === scanner && this.cameraActive;
+        },
+
         async startCamera() {
             if (!this.location) {
                 showToast(t('Choose a shelf location first'), 'error');
                 return;
             }
+            var scanner = this.scanner;
             try {
                 this.cameraActive = true;
                 this.scanPaused = false;
@@ -273,33 +279,50 @@ function shelfFillPage() {
                     html5Config: {fps: 10, qrbox: {width: 280, height: 100}, aspectRatio: 1.5},
                     onDecode: (decodedText) => this.onScan(decodedText)
                 });
-                this.isZxingFallback = this.scanner.engine === 'zxing';
+                // Read back, because Alpine hands out a proxy that never equals the
+                // object it wraps.
+                scanner = this.scanner;
+                this.isZxingFallback = scanner.engine === 'zxing';
                 await this.$nextTick();
-                await this.scanner.start();
+                if (!this.ownsCamera(scanner)) return;
+                await scanner.start();
             } catch (err) {
-                this.scanner = false;
-                this.cameraActive = false;
-                showToast(t('Camera access failed. Check browser permissions and HTTPS.'), 'error');
+                this.cameraFailed(scanner);
             }
         },
 
+        // The camera did not open, or did not open again after a scan.
+        cameraFailed(scanner) {
+            if (!this.ownsCamera(scanner)) return;
+            this.scanner = false;
+            this.cameraActive = false;
+            this.scanPaused = false;
+            showToast(t('Camera access failed. Check browser permissions and HTTPS.'), 'error');
+        },
+
         async stopCamera() {
-            if (this.scanner) {
-                await this.scanner.stop();
-                this.scanner = false;
-            }
+            // The page's own state first, so nothing after the wait can undo a
+            // camera opened meanwhile.
+            var scanner = this.scanner;
+            this.scanner = false;
             this.cameraActive = false;
             this.scanPaused = false;
             this.scanLoading = false;
             this.scanResult = false;
+            if (scanner) await scanner.stop();
         },
 
         async resumeScanning() {
             this.scanResult = false;
             this.scanLoading = false;
             this.lastScanned = '';
-            try { if (this.scanner) await this.scanner.resume(); } catch (err) {}
-            this.scanPaused = false;
+            var scanner = this.scanner;
+            try {
+                if (scanner) await scanner.resume();
+            } catch (err) {
+                this.cameraFailed(scanner);
+            }
+            if (this.scanner === scanner) this.scanPaused = false;
         },
 
         async onScan(code) {

@@ -3949,6 +3949,30 @@ desktops (a fine, hovering primary pointer: a webcam, which html5-qrcode's
 default resolution and small qrbox read poorly) and html5-qrcode on other
 touch devices.
 
+**Closing a camera covers one that is still starting.** The browser may answer
+long after the reader pressed Cancel, so the scanner engine and Photo Intake's
+`static/js/intake-capture.js` keep the same contract:
+
+- `stop()` cancels a start in flight. A stream that arrives for it is ended and
+  never shown.
+- Each start owns only its own stream. A cancelled one never touches the stream,
+  the picture or the result of a newer one. Two starts with no stop between them
+  share one request.
+- A cancelled start is not a failure: its promise resolves `false`, a live one
+  resolves `true`, and only a start that is still wanted rejects. So a page's
+  `catch` is always about the camera it is showing.
+- No barcode is reported after a stop. ZXing's `resume()` opens the camera again,
+  so it is a start and follows the same rules. If the browser refuses it, Scan and
+  Shelf Fill close the viewfinder and say so.
+- Leaving the page (`pagehide`) is a stop.
+
+A page that waits before it starts the scanner (Scan, Shelf Fill and the edit
+page) checks after each wait that the camera is still the one it opened.
+html5-qrcode opens the camera itself and offers no way in, so there a cancelled
+start may light the camera for a moment before it is ended. The wanted aspect
+ratio goes into the camera request, because the library would otherwise apply it to
+a stream it has not handed over, and leave the camera on if that failed.
+
 **A click- or submit-triggered htmx control is guarded by default.** A
 delegated listener in `static/js/app.js` marks the control that issued a
 request `aria-busy` (a spinner in CSS) and disables it — a form's submitter,
