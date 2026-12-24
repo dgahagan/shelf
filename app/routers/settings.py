@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from app import i18n
+from app import config, i18n, numbers
 from app.auth import require_server_admin
 from app.crypto import SENSITIVE_KEYS, encrypt_value, get_encryption_key
 from app.currency import CURRENCIES, invalidate_cache as invalidate_currency_cache
@@ -13,6 +13,7 @@ from app import features
 from app.database import get_db, get_setting, set_setting
 from app.file_response import SelfRemovingFileResponse
 from app.nav import HIDEABLE_KEYS, invalidate_cache as invalidate_nav_cache
+from app.routers import checkouts
 from app.services import audiobookshelf, audnexus, backup_tmp, db_restore, stored_credential, tiling, vision
 from app.services.national import SEARCH_LANGS
 
@@ -97,10 +98,21 @@ async def update_settings(request: Request):
     # Validated before the transaction opens: a bad browser URL must leave the
     # whole submission untouched, not write the other fields and reject one.
     if "abs_public_url" in form:
-        public_url = (form.get("abs_public_url") or "").strip().rstrip("/")
-        if public_url and audiobookshelf.validate_url(public_url):
+        # Blank is decided before the slashes go: "///" is a bad address.
+        public_url = (form.get("abs_public_url") or "").strip()
+        if public_url and audiobookshelf.validate_url(public_url.rstrip("/")):
             return RedirectResponse(
                 url="/settings?abs_public_url_error=invalid", status_code=303
+            )
+    if "abs_url" in form:
+        abs_url = (form.get("abs_url") or "").strip()
+        # The card shows `ABS_URL` when it is set and posts it back: that
+        # address is the server owner's, so it is not judged here.
+        from_env = config.is_env_override("abs_url") and abs_url.rstrip("/") == (
+            config.get_setting_value("abs_url").strip().rstrip("/"))
+        if abs_url and not from_env and audiobookshelf.validate_url(abs_url.rstrip("/")):
+            return RedirectResponse(
+                url="/settings?tab=integrations&abs_url_error=invalid#abs_url", status_code=303
             )
     keep_abs_url = False
     with get_db() as db:
@@ -239,9 +251,9 @@ async def update_lending_settings(
     """
     from app.services.notify import FORMATS, validate_url
 
-    days = lending_overdue_days.strip() or "28"
-    if not days.isdigit():
-        return {"ok": False, "message": i18n.gettext("Overdue days must be a whole number")}
+    days = numbers.whole(lending_overdue_days.strip() or "28", 0, checkouts.MAX_OVERDUE_DAYS)
+    if days is None:
+        return {"ok": False, "message": i18n.gettext("Overdue days must be a whole number from 0 to 36,500")}
     fmt = (notify_format or "").strip()
     if fmt not in FORMATS:
         return {"ok": False, "message": i18n.gettext("Unknown notification format")}
@@ -253,7 +265,7 @@ async def update_lending_settings(
 
     with get_db() as db:
         for key, value in [
-            ("lending_overdue_days", days),
+            ("lending_overdue_days", str(days)),
             ("notify_url", url),
             ("notify_format", fmt),
         ]:

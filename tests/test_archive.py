@@ -2353,6 +2353,54 @@ class TestPlanEndpoint:
         assert apply_resp.json()["error"] == "Preview expired — upload the archive again."
 
 
+class TestUnreadableJsonInAnArchive:
+    """Python's parser raises RecursionError for deep nesting and a plain
+    ValueError for a number of more than 4,300 digits."""
+
+    @pytest.fixture(params=["nested", "long-number"])
+    def unreadable(self, request):
+        return {"nested": "[" * 100_000, "long-number": '{"n": ' + "9" * 5000 + "}"}[request.param]
+
+    @pytest.fixture(params=["manifest.json", "library.json"])
+    def member(self, request):
+        return request.param
+
+    @staticmethod
+    def _with(zip_bytes, member, text):
+        out = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(zip_bytes)) as src, zipfile.ZipFile(out, "w") as dst:
+            for name in src.namelist():
+                dst.writestr(name, text if name == member else src.read(name))
+        return out.getvalue()
+
+    @pytest.mark.parametrize("path", ["/api/import/archive", "/api/import/archive/plan"])
+    def test_an_upload_is_refused(self, admin_client, db, path, member, unreadable):
+        _seed_full_library(db)
+        good = admin_client.get("/api/export/archive").content
+        before = _library_snapshot(db)
+
+        resp = admin_client.post(
+            path, files={"file": ("a.zip", io.BytesIO(self._with(good, member, unreadable)),
+                                  "application/zip")}, data={"mode": "update"})
+
+        assert resp.json()["error"] == f"{member} inside the archive is not valid JSON."
+        assert _library_snapshot(db) == before
+        assert _staged_files() == []
+
+    def test_apply_refuses_it_too(self, admin_client, db, member, unreadable):
+        _seed_full_library(db)
+        good = admin_client.get("/api/export/archive").content
+        before = _library_snapshot(db)
+        upload_id = TestApplyEndpoint()._plan_via_endpoint(admin_client, good, mode="update")
+        (_staging_dir() / f"{upload_id}.zip").write_bytes(self._with(good, member, unreadable))
+
+        resp = admin_client.post("/api/import/archive/apply",
+                                 data={"upload_id": upload_id, "mode": "update"})
+
+        assert resp.json()["error"] == f"{member} inside the archive is not valid JSON."
+        assert _library_snapshot(db) == before
+
+
 class TestApplyEndpoint:
     def _plan_via_endpoint(self, admin_client, zip_bytes, mode="skip"):
         resp = admin_client.post(

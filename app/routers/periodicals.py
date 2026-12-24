@@ -6,7 +6,7 @@ import httpx
 from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from app.row_ids import RowId
+from app.row_ids import RowId, StoredInt
 from app import i18n
 from app.auth import read_cookie, require_role
 from app.features import require_feature
@@ -159,7 +159,7 @@ async def assisted_periodical_search(
     request: Request,
     q: str = Query("", max_length=120),
     raw_barcode: str = Query(..., max_length=32),
-    location_id: int | None = Query(None),
+    location_id: StoredInt | None = Query(None),
     mode: str = Query("add"),
     _=Depends(require_role("editor")),
 ):
@@ -192,7 +192,7 @@ async def assisted_periodical_select(
     request: Request,
     volume_id: str = Query(..., max_length=80),
     raw_barcode: str = Query(..., max_length=32),
-    location_id: int | None = Query(None),
+    location_id: StoredInt | None = Query(None),
     mode: str = Query("add"),
     _=Depends(require_role("editor")),
 ):
@@ -256,7 +256,7 @@ async def confirm_periodical_issue(
     issue_date: str = Form(""),
     cover_date_label: str = Form(""),
     cover_url: str = Form(""),
-    location_id: int | None = Form(None),
+    location_id: StoredInt | None = Form(None),
     mode: str = Form("add"),
     _=Depends(require_role("editor")),
 ):

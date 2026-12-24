@@ -4,6 +4,8 @@ import sqlite3
 import pytest
 from playwright.sync_api import expect
 
+from app import household
+from app.database import get_db
 from tests.e2e.conftest import insert_item, insert_read
 
 pytestmark = pytest.mark.e2e
@@ -148,15 +150,11 @@ def test_two_copies_in_two_locations_show_both_in_the_copies_block(
         isbn="9780000116000", location_id=office,
     )
 
-    conn = sqlite3.connect(str(data_dir / "shelf.db"))
-    try:
+    with household.household_scope(1), get_db(data_dir / "shelf.db") as conn:
         insert_copy(conn, {"item_id": item_id, "copy_number": 1,
                             "location_id": office, "is_primary": 1})
         insert_copy(conn, {"item_id": item_id, "copy_number": 2,
                             "location_id": loft, "is_primary": 0})
-        conn.commit()
-    finally:
-        conn.close()
 
     authed_page.goto(f"{live_server['url']}/item/{item_id}")
     authed_page.wait_for_load_state("networkidle")

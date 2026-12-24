@@ -419,18 +419,23 @@ container log. Successful checks leave no line.
 
 ## Locked out
 
-Another server admin: Settings → Users → reset password. The only server
-admin? Stop the container and run, from the host:
+Another server admin can set a new password for you: Settings → Users → reset
+password. If you are the only server admin, leave Shelf **running** and run, from
+the host:
 
 ```bash
-sqlite3 data/shelf.db ".schema users"
-sqlite3 data/shelf.db "SELECT id, username, is_server_admin FROM users;"
+docker exec -it shelf python -m app.cli reset-password <username>
 ```
 
-Passwords are bcrypt hashes. Generate one —
-`python3 -c "import bcrypt; print(bcrypt.hashpw(b'newpass', bcrypt.gensalt()).decode())"`
-— and `UPDATE` your user's hash column with it. Restart. (Take a copy of
-`shelf.db` first.)
+It asks for the new password twice. The password needs at least 8 characters.
+Every session that user had is ended, so sign in again on each device. If your
+container is not named `shelf`, use its own name.
+
+If you forgot the username, list them:
+
+```bash
+sqlite3 data/shelf.db "SELECT username, is_server_admin FROM users WHERE managed = 0;"
+```
 
 If you were locked out by restoring a backup, put the previous library back
 instead: see

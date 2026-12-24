@@ -56,7 +56,7 @@ from app.auth import require_role
 from app.database import get_db
 from app.features import require_feature
 from app.routers import items_common
-from app.row_ids import RowId, fits_sqlite_int
+from app.row_ids import FormInt, RowId
 from app.services import journal, reading
 
 router = APIRouter()
@@ -148,7 +148,7 @@ async def timeline(request: Request, item_id: RowId, part: str = "list",
 
 
 @router.post("/api/journal/entries")
-async def create_entry(request: Request, item_id: int = Form(...), entered_on: str = Form(""),
+async def create_entry(request: Request, item_id: FormInt, entered_on: str = Form(""),
                        progress: str = Form(""), progress_unit: str = Form(""),
                        kind: str = Form(""), body: str = Form(""), quote_ref: str = Form(""),
                        view: str = Form("item"),
@@ -162,10 +162,7 @@ async def create_entry(request: Request, item_id: int = Form(...), entered_on: s
              "kind": kind, "body": body, "quote_ref": quote_ref}
     with get_db() as db:
         user_id = _live_user(db)
-        # A form field is not bounded like a path id (codex-R12): an id
-        # SQLite cannot hold names no row.
-        item = (db.execute(_ITEM_SQL, (item_id,)).fetchone()
-                if fits_sqlite_int(item_id) else None)
+        item = db.execute(_ITEM_SQL, (item_id,)).fetchone()
         if item is None:
             db.rollback()
             return _refusal(i18n.gettext("Not found"), 404)

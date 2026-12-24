@@ -37,7 +37,7 @@ import httpx
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
 
-from app.row_ids import RowId
+from app.row_ids import QueryInt, RowId, StoredInt
 from app import i18n
 from app.auth import require_role
 from app.config import HTTP_TIMEOUT
@@ -239,9 +239,9 @@ async def cover_review_page(request: Request, _=Depends(require_role("editor")))
 @router.get("/api/covers/review/next")
 async def cover_review_next(
     request: Request,
-    after: int | None = None,
-    pos: int = 1,
-    total: int = 0,
+    after: StoredInt | None = None,
+    pos: QueryInt = 1,
+    total: QueryInt = 0,
     _=Depends(require_role("editor")),
 ):
     """Skip. Writes nothing — the item stays in the queue for a later pass."""
@@ -255,8 +255,8 @@ async def cover_review_search(
     request: Request,
     item_id: RowId,
     query: str | None = None,
-    pos: int = 1,
-    total: int = 0,
+    pos: QueryInt = 1,
+    total: QueryInt = 0,
     _=Depends(require_role("editor")),
 ):
     """The queue's own cover search. Mirrors `items_covers.cover_search`, and

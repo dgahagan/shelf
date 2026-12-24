@@ -27,7 +27,7 @@ import httpx
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse
 
-from app.row_ids import RowId
+from app.row_ids import FormInt, RowId, StoredInt
 from app import i18n
 from app.auth import require_role
 from app import config as app_config
@@ -337,9 +337,9 @@ async def search_board_games(
 @router.post("/board-games/add")
 async def add_board_game(
     request: Request,
-    bgg_id: int = Form(...),
+    bgg_id: FormInt,
     upc: str = Form(""),
-    location_id: int | None = Form(None),
+    location_id: StoredInt | None = Form(None),
     mode: str = Form("add"),
     tags: str = Form(""),
     reading_status: str = Form(""),

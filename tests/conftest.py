@@ -1,6 +1,15 @@
+import os
 import re
 import sys
+import time
 from pathlib import Path
+
+# The suite runs in UTC whatever the machine's zone, so a stamp seeded at
+# midnight on the 1st is in that month. A test about zones sets its own
+# (`set_zone`). At import, so module constants, xdist workers and the browser
+# suite's server see it too.
+os.environ["TZ"] = "UTC"
+time.tzset()
 
 import pytest
 from fastapi.testclient import TestClient
@@ -280,6 +289,24 @@ def with_base_path(monkeypatch):
     monkeypatch.setattr("app.config.BASE_PATH", "/ingress/test")
     monkeypatch.setitem(main_mod.templates.env.globals, "base_path", "/ingress/test")
     return "/ingress/test"
+
+
+@pytest.fixture
+def set_zone():
+    """`set_zone("Etc/GMT+12")` moves the process clock to a zone; the old one
+    is restored after. Call it before opening a connection."""
+    old = os.environ.get("TZ")
+
+    def move(name):
+        os.environ["TZ"] = name
+        time.tzset()
+
+    yield move
+    if old is None:
+        os.environ.pop("TZ", None)
+    else:
+        os.environ["TZ"] = old
+    time.tzset()
 
 
 @pytest.fixture

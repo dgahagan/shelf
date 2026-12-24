@@ -457,9 +457,9 @@ scripts/check_image.sh IMAGE vX.Y.Z           # expects that release
 
 A tag must be exactly `vX.Y.Z` and match the changelog's first release heading.
 Any other tag publishes nothing, and that includes a pre-release tag such as
-`vX.Y.Z-beta.1`. A release tag also moves `latest`. A manual run of the workflow
-from a branch makes a source build, and publishes it only under the tag typed
-into `tag_override`.
+`vX.Y.Z-beta.1`. A release tag also moves `latest`. The workflow can be started by
+hand too, to publish a source build for a test. It then asks for an image tag, and
+leaves `latest` alone unless you type `latest` as that tag.
 
 ## Weblate (maintainers)
 

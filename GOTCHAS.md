@@ -3284,17 +3284,15 @@ grep -rn "netloc" app/services/*.py app/routers/*.py
 
 ## G67 — When your change adds lines to a module at its size cap
 
-- **Rule:** `tests/test_module_sizes.py` caps ten files, and
-  `app/routers/items_common.py` sits nine lines under its cap of 900 (**891 as
-  of `7a1b5ec`, 2026-09-03**, when plan `intake-media-lookup`'s T2 moved
-  `UPC_METADATA_PROVIDERS` and `search_one_game` out to
-  `app/services/title_lookup.py` under a hard net-negative budget; it was 899
-  as of `a8e97a5`, 2026-09-02, and 900 before that). **Do not read that
-  headroom as comfort** — it was bought once, by a task scoped to buy it, and
-  the file has been at or within one line of the cap twice. Before scoping work
-  that touches it, read `LIMITS` in that test and check the headroom you
-  actually have —
-  and when there is none, plan the extraction as part of the task rather than
+- **Rule:** `tests/test_module_sizes.py` caps 25 files. The ones with the
+  least room on 2026-12-24 are `app/services/archive_apply.py` (**1250 of
+  1250**), `app/services/archive_reader.py` (698/700),
+  `app/services/csv_import.py` (748/750), `app/routers/item_copies.py`
+  (397/400) and `app/routers/items.py` (1593/1600).
+  `app/routers/items_common.py`, which this entry was written about, has room
+  again (820/900). Before scoping work that touches a capped file, read
+  `LIMITS` in that test and check the headroom you actually have — and when
+  there is none, plan the extraction as part of the task rather than
   discovering it when the suite goes red. The cap's own instruction says where
   the lines should go: *"move domain logic to `app/services/`"*.
 - **Why:** it is a tripwire that fires on the change *after* the one that
@@ -3323,13 +3321,6 @@ for path, cap in re.findall(r'\"([^\"]+\.(?:py|html))\": \((\d+),', src):
 "
 ```
 
-- **Also `app/routers/items.py`:** 1571/1600 as of plan
-  `scan-977-periodicals` (2026-10-15). It reached 1596, then
-  `_find_item_by_barcode` was extracted (−30), and the 977 dispatch added +5.
-  29 lines are left. `items_scan_modes.py` now holds `_find_item_by_barcode`.
-  Plan `audit-sessions` (2026-10-21, `a60780e`) deleted `/api/inventory/missing`
-  from `items.py`: **1527/1600**. `items_scan_modes.py` 317/400,
-  `scan_inventory.py` 212/300, `routers/item_copies.py` 375/400 at that point.
 - **Status:** documented. The cap is already mechanically enforced — what is
   missing is the *warning* before the budget is spent, not the failure after.
   A lint that fails at 95% of a cap would move the signal to the change that
@@ -7304,8 +7295,16 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   8 failures in `test_author_filter`, `test_card_creator_links` and
   `test_creator_caption_prefix`, all seeding through
   `author_index.reindex_item` on `sqlite3.connect`. Fixed in `be7e82a7`.
+- **`scoped_connect` gives the scope table and no views.** `get_db()` creates
+  the `*_live` views, so a seed calling a service that reads one uses
+  `with household.household_scope(1), get_db(data_dir / "shelf.db") as conn:`.
+  A service can start reading a view several calls down: when the copy funnel
+  began to check locations, seven E2E files had to change (`4326655b`,
+  2026-12-24).
 - **Verify:** `grep -rn "sqlite3.connect" tests/e2e/*.py | grep -v conftest` —
   read each hit that is followed by an `app.services` call.
+  `python -c 'from tests.e2e.conftest import scoped_connect; print([r[0] for r in scoped_connect(":memory:").execute("SELECT name FROM sqlite_temp_master")])'`
+  lists `_scope` alone.
 - **Status:** active.
 
 ## G176 — When a lost-race handler re-reads the winner of a key that is still global
@@ -8797,6 +8796,113 @@ python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_
 - **Verify:** `python -m pytest tests/test_title_search_wishlist.py -k trash -q`
 - **Status:** documented.
 
+## G292 — When a browser test ends in a teardown error that names outside hosts
+
+- **Rule:** a server in that test, or in the test before it on the same worker,
+  asked a real site. The call was refused. Run the file alone to find the test.
+  Then route the answer in the browser, use a stub, or mark the test
+  `@pytest.mark.refuses("host", ...)` when asking is what it checks.
+- **Why:** `_boot_server` points the standard proxy variables at the local stub,
+  which refuses every other host, and an autouse fixture compares the hosts seen
+  with the ones declared. A late call is charged to the next test. Two calls go
+  round the proxy: a cover from a typed address (`manual_cover.py`, its own
+  transport) and the Hungarian library (`oszk.py`, a subprocess).
+- **Evidence:** two Store tests asked three live libraries until 2026-12-24, and
+  one timed out in CI. The first full run under the guard named no other test.
+- **Verify:** `python -m pytest tests/test_outbound_blind_spots.py -q`
+- **Status:** enforced by the fixture; the two blind spots are pinned by that test.
+
+## G293 — When a page can repeat a write it holds in memory after somebody signs in
+
+- **Rule:** before the repeat, ask the server who the page would now write for,
+  and keep the unsent work when the answer is somebody else. Do not reload the
+  page while the work exists only in its memory.
+- **Why:** tabs share the sign-in cookie. An open page then sends its old fields
+  under the new person's session, and two people who act for themselves both
+  send `self`, so the reading-as check passes. A key in `sessionStorage` helps
+  only when the page is loaded again.
+- **Evidence:** plan review of `unsent-scans-say-why`, codex-R1, 2026-12-24:
+  Send again on Scan and Shelf Fill (`static/js/scan-queue.js`, `askWho`). The
+  first version asked only after a queued scan had said "signed out", so a camera
+  scan or a pick left it unasked: arm it from every path that gets that answer.
+  A new scan typed on that page is still filed for whoever is signed in.
+- **Verify:** `grep -c "askWho" static/js/scan-queue.js` prints more than 0.
+- **Status:** documented.
+
+## G294 — When you call a camera barcode library, or change `scanner-engine.js`
+
+- **Rule:** let `scanner-engine.js` own the libraries, and know these seven facts.
+  1. html5-qrcode's `start()` resolves before its picture plays, and its
+     `stop()` fails until then. Removing the video while `play()` is pending
+     raises an uncaught error. End the tracks at once, hide the box, and stop the
+     library on `playing`.
+  2. html5-qrcode writes the usable width back into the caller's `qrbox`. That is
+     0 for a box that is not shown, and the next start with that object throws.
+     Pass a copy.
+  3. ZXing clears the video element whatever it shows, in `controls.stop()` and
+     also before it hands the controls over. So a late end of an old run blanks a
+     newer one's picture. Put back the newer run's own stream, not what the element
+     showed a moment before.
+  4. In an Alpine component, `this.scanner` is a proxy and never equals the object
+     you assigned. Read it back before you keep it for a comparison.
+  5. html5-qrcode applies `aspectRatio` to a stream it has not handed over. If that
+     fails, nothing can end the stream. Put the ratio in `videoConstraints`.
+  6. If html5-qrcode's `play()` is refused, it raises an uncaught error and the
+     preview stays dead until Stop. `scanner-engine.js` does not detect this.
+  7. html5-qrcode measures its box when it starts. `$nextTick` is too early:
+     `x-show` shows the element later, and the video is laid out 0 px wide. The
+     engine waits until the box has a width.
+- **Why:** each broke a cancelled or restarted camera in a way that no error named.
+- **Evidence:** `camera-off-after-cancel`, 2026-12-24 (`9db2f3f2`, `938ab21e`).
+- **Verify:** `python -m pytest tests/e2e/test_camera_cancel.py -m e2e -q`. A test
+  that awaits a held promise inside `page.evaluate` hangs on broken code instead
+  of failing, so start the camera without awaiting it there.
+- **Status:** enforced by those tests.
+
+## G295 — When you add a `##` heading or a link definition to `CHANGELOG.md`
+
+- **Rule:** a release heading is exactly `## [X.Y.Z] - YYYY-MM-DD`. Any other
+  `## ` line, or a line that starts `[words]: `, ends that version's notes.
+- **Why:** `app/version.py` reads Shelf's version and the notes in Settings from
+  this file. With a misspelt top heading Shelf shows the version before it, and
+  the publish workflow refuses the tag after the GitHub release already exists.
+- **Evidence:** `version-page`, 2026-12-24 (`ad32c411`).
+- **Verify:** `python3 -m app.version` prints the top heading with `+source`.
+- **Status:** enforced for the image by `scripts/check_image.sh`.
+
+## G296 — When code parses JSON it did not write
+
+- **Rule:** catch `(ValueError, RecursionError)`, never
+  `json.JSONDecodeError` alone, and then check the type: `null`, a list or a
+  number parses too. A route reading its body uses `app/json_body.py`'s
+  `json_object`, which does both.
+- **Why:** two kinds of bad text raise something else. Thousands of nested
+  brackets raise `RecursionError`, which is no `ValueError`. A number of more
+  than 4,300 digits raises a plain `ValueError`, which is no
+  `JSONDecodeError`. Either is a 500 from a request, or a failed restore with
+  no message from a backup.
+- **Evidence:** the defect sweep of 2026-12-24 (`0f37ed92`, `3d98de83`): the
+  routes that read a body by hand, and `archive_reader.py`.
+- **Verify:** `python -m pytest tests/test_json_bodies.py -q`, and
+  `python -m pytest tests/test_archive.py -q -k Unreadable`
+- **Status:** pinned for the routes and the archive reader. A new parse site
+  needs its own case.
+
+## G297 — When a form or query number needs a bound
+
+- **Rule:** put the bound inside the `Form` or `Query`, and the default after
+  `=`: `x: FormInt = 14`. `StoredInt` and `FiniteFloat` are for a union or a
+  list only: `x: StoredInt | None = Form(None)`. Never
+  `x: Annotated[int, Ge(1)] = Form(1)`.
+- **Why:** in that last form FastAPI drops the bound and says nothing. The
+  route still works for every ordinary number, so only an out-of-range one
+  shows it, as a 500 when SQLite binds it.
+- **Evidence:** `4fe8e333`, 2026-12-24. The number types and how to write them
+  are in the docstring of `app/row_ids.py`.
+- **Verify:** `python -m pytest tests/test_row_ids.py -q`
+- **Status:** pinned. The census reads the limits FastAPI kept, not the
+  annotation, and fails for a parameter without them.
+
 ## Graveyard
 
 Retired entries land here with a one-line reason (refactored away, lint
@@ -9583,77 +9689,3 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   (`e6cee986`), 2026-12-22.
 - **Verify:** `make check-deleted`
 - **Status:** documented; the lint itself reports the mismatch.
-
-## G292 — When a browser test ends in a teardown error that names outside hosts
-
-- **Rule:** a server in that test, or in the test before it on the same worker,
-  asked a real site. The call was refused. Run the file alone to find the test.
-  Then route the answer in the browser, use a stub, or mark the test
-  `@pytest.mark.refuses("host", ...)` when asking is what it checks.
-- **Why:** `_boot_server` points the standard proxy variables at the local stub,
-  which refuses every other host, and an autouse fixture compares the hosts seen
-  with the ones declared. A late call is charged to the next test. Two calls go
-  round the proxy: a cover from a typed address (`manual_cover.py`, its own
-  transport) and the Hungarian library (`oszk.py`, a subprocess).
-- **Evidence:** two Store tests asked three live libraries until 2026-12-24, and
-  one timed out in CI. The first full run under the guard named no other test.
-- **Verify:** `python -m pytest tests/test_outbound_blind_spots.py -q`
-- **Status:** enforced by the fixture; the two blind spots are pinned by that test.
-
-## G293 — When a page can repeat a write it holds in memory after somebody signs in
-
-- **Rule:** before the repeat, ask the server who the page would now write for,
-  and keep the unsent work when the answer is somebody else. Do not reload the
-  page while the work exists only in its memory.
-- **Why:** tabs share the sign-in cookie. An open page then sends its old fields
-  under the new person's session, and two people who act for themselves both
-  send `self`, so the reading-as check passes. A key in `sessionStorage` helps
-  only when the page is loaded again.
-- **Evidence:** plan review of `unsent-scans-say-why`, codex-R1, 2026-12-24:
-  Send again on Scan and Shelf Fill (`static/js/scan-queue.js`, `askWho`). The
-  first version asked only after a queued scan had said "signed out", so a camera
-  scan or a pick left it unasked: arm it from every path that gets that answer.
-  A new scan typed on that page is still filed for whoever is signed in.
-- **Verify:** `grep -c "askWho" static/js/scan-queue.js` prints more than 0.
-- **Status:** documented.
-
-## G294 — When you call a camera barcode library, or change `scanner-engine.js`
-
-- **Rule:** let `scanner-engine.js` own the libraries, and know these seven facts.
-  1. html5-qrcode's `start()` resolves before its picture plays, and its
-     `stop()` fails until then. Removing the video while `play()` is pending
-     raises an uncaught error. End the tracks at once, hide the box, and stop the
-     library on `playing`.
-  2. html5-qrcode writes the usable width back into the caller's `qrbox`. That is
-     0 for a box that is not shown, and the next start with that object throws.
-     Pass a copy.
-  3. ZXing clears the video element whatever it shows, in `controls.stop()` and
-     also before it hands the controls over. So a late end of an old run blanks a
-     newer one's picture. Put back the newer run's own stream, not what the element
-     showed a moment before.
-  4. In an Alpine component, `this.scanner` is a proxy and never equals the object
-     you assigned. Read it back before you keep it for a comparison.
-  5. html5-qrcode applies `aspectRatio` to a stream it has not handed over. If that
-     fails, nothing can end the stream. Put the ratio in `videoConstraints`.
-  6. If html5-qrcode's `play()` is refused, it raises an uncaught error and the
-     preview stays dead until Stop. `scanner-engine.js` does not detect this.
-  7. html5-qrcode measures its box when it starts. `$nextTick` is too early:
-     `x-show` shows the element later, and the video is laid out 0 px wide. The
-     engine waits until the box has a width.
-- **Why:** each broke a cancelled or restarted camera in a way that no error named.
-- **Evidence:** `camera-off-after-cancel`, 2026-12-24 (`9db2f3f2`, `938ab21e`).
-- **Verify:** `python -m pytest tests/e2e/test_camera_cancel.py -m e2e -q`. A test
-  that awaits a held promise inside `page.evaluate` hangs on broken code instead
-  of failing, so start the camera without awaiting it there.
-- **Status:** enforced by those tests.
-
-## G295 — When you add a `##` heading or a link definition to `CHANGELOG.md`
-
-- **Rule:** a release heading is exactly `## [X.Y.Z] - YYYY-MM-DD`. Any other
-  `## ` line, or a line that starts `[words]: `, ends that version's notes.
-- **Why:** `app/version.py` reads Shelf's version and the notes in Settings from
-  this file. With a misspelt top heading Shelf shows the version before it, and
-  the publish workflow refuses the tag after the GitHub release already exists.
-- **Evidence:** `version-page`, 2026-12-24 (`ad32c411`).
-- **Verify:** `python3 -m app.version` prints the top heading with `+source`.
-- **Status:** enforced for the image by `scripts/check_image.sh`.

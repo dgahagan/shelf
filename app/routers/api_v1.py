@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
 from app.row_ids import RowId
-from app import browse_filters
+from app import browse_filters, numbers
 from app import config as app_config
 from app.auth import require_role
 from app.config import DEFAULT_PAGE_SIZE, MAX_PAGE, MAX_PAGE_SIZE
@@ -314,13 +314,6 @@ def _invalid(name: str, message: str) -> JSONResponse:
     )
 
 
-def _bounded_int(raw: str, low: int, high: int) -> int | None:
-    if not raw.isdigit():
-        return None
-    value = int(raw)
-    return value if low <= value <= high else None
-
-
 def _validate(query_params) -> JSONResponse | tuple[int, int]:
     """Refuse what this server cannot honour; return (page, per_page).
 
@@ -341,12 +334,12 @@ def _validate(query_params) -> JSONResponse | tuple[int, int]:
         return _invalid("sort", "sort must be one of: " + ", ".join(browse_query.SORT_OPTIONS))
     page = 1
     if "page" in query_params:
-        page = _bounded_int(query_params["page"], 1, MAX_PAGE)
+        page = numbers.whole(query_params["page"], 1, MAX_PAGE)
         if page is None:
             return _invalid("page", f"page must be an integer from 1 to {MAX_PAGE}")
     per_page = DEFAULT_PAGE_SIZE
     if "per_page" in query_params:
-        per_page = _bounded_int(query_params["per_page"], 1, MAX_PAGE_SIZE)
+        per_page = numbers.whole(query_params["per_page"], 1, MAX_PAGE_SIZE)
         if per_page is None:
             return _invalid("per_page", f"per_page must be an integer from 1 to {MAX_PAGE_SIZE}")
     type_error = browse_filters.type_selection_error(browse_filters.values_from(query_params))

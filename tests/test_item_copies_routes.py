@@ -12,6 +12,7 @@ vacuously against an empty library (G48).
 
 import json
 import re
+import sqlite3
 import time
 
 import pytest
@@ -530,14 +531,24 @@ class TestRefusalsDoNotLogUnderTheWriteLock:
     to the next reader.
     """
 
+    @pytest.fixture(autouse=True)
+    def _database_refuses_the_add(self, monkeypatch):
+        """No field of the add form reaches a database constraint, so the
+        insert is made and then refused the way SQLite would."""
+        real = item_copies.add_copy
+
+        def add_then_refuse(db, item_id, fields=None):
+            real(db, item_id, fields)
+            raise sqlite3.IntegrityError("planted")
+
+        monkeypatch.setattr(item_copies, "add_copy", add_then_refuse)
+
     def _refused_add(self, admin_client, db):
-        """An unknown `location_id` trips the foreign key inside the funnel —
-        the reachable route to the IntegrityError arm."""
         item_id = _insert_item(db)
         db.execute("COMMIT")
         start = time.monotonic()
         resp = admin_client.post(f"/api/items/{item_id}/copies",
-                                 data={"location_id": "99999"})
+                                 data={"condition": "Good"})
         return resp, time.monotonic() - start, item_id
 
     def test_a_refused_add_still_writes_its_log_line(self, admin_client, db):
@@ -563,18 +574,8 @@ class TestRefusalsDoNotLogUnderTheWriteLock:
 
     def test_a_refused_add_leaves_no_partial_row(self, admin_client, db):
         """`get_db()` commits on clean exit, so a caught exception that returns
-        normally commits whatever landed before it. The catch rolls back first.
-
-        **This assertion cannot currently fail, and that is recorded rather
-        than hidden.** On this path the statement that raises is the only write
-        the request makes, so there is nothing partial to commit either way —
-        removing the `db.rollback()` leaves it green, verified by mutation. It
-        is kept as a regression tripwire for the day the funnel writes
-        something before the statement that fails, which is exactly the shape
-        diff review flagged as unreachable-for-now. Read it as documentation of
-        the hazard, not as proof the rollback works; what proves the rollback
-        works is the stopwatch above, because the rollback is what releases the
-        write lock before the log line is emitted."""
+        normally commits whatever landed before it. The planted refusal comes
+        after the insert, so without the route's `db.rollback()` the row stays."""
         resp, _, item_id = self._refused_add(admin_client, db)
 
         assert resp.status_code == 400
@@ -588,15 +589,16 @@ class TestRefusalsDoNotLogUnderTheWriteLock:
         start = time.monotonic()
         resp = admin_client.post(
             f"/api/items/{seed['item']}/copies/{seed['secondary']}",
-            data={"location_id": "99999", "condition": "Ruined"},
+            # The table's CHECK refuses a negative price.
+            data={"location_id": str(seed["loft"]), "condition": "Ruined",
+                  "acquisition_price": "-1"},
         )
         elapsed = time.monotonic() - start
 
         assert resp.status_code == 400
         assert elapsed < 2.0, f"took {elapsed:.2f}s — the logger is under the lock (G3)"
-        # Same caveat as the add-side row assertion above: the failing
-        # statement is the only write, so this is a tripwire for a future
-        # partial write rather than a pin the current rollback can break.
+        # The failing statement is the only write here, so the two rows below
+        # are a tripwire for a future partial write, not a pin on the rollback.
         row = _copy(db, seed["secondary"])
         assert row["condition"] == "Good", "a refused update must not half-apply"
         assert row["location_id"] == seed["loft"]

@@ -9,7 +9,7 @@ import httpx
 from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from app.row_ids import RowId
+from app.row_ids import FormInt, QueryInt, RowId, StoredInt
 from app import auth, features, i18n
 from app.auth import require_role
 from app.features import require_feature
@@ -287,8 +287,8 @@ def _held_item_page(item_id: int, answer: item_add.Answer) -> RedirectResponse:
 async def add_music_release(
     release_id: str = Form(...),
     media_type: str = Form(""),
-    location_id: int | None = Form(None),
-    owned: int = Form(1),
+    location_id: StoredInt | None = Form(None),
+    owned: FormInt = 1,
     _=Depends(require_role("editor")),
     __=Depends(require_feature("music")),
 ):
@@ -370,7 +370,7 @@ async def add_music_release(
 async def music_item_page(
     request: Request,
     item_id: RowId,
-    restored: int = 0,
+    restored: QueryInt = 0,
     _=Depends(require_role("viewer")),
     __=Depends(require_feature("music")),
 ):
@@ -595,8 +595,8 @@ async def refresh_music_release(
 async def discogs_panel(
     request: Request,
     item_id: RowId,
-    search: int = Query(0),
-    details: int = Query(0),
+    search: QueryInt = 0,
+    details: QueryInt = 0,
     q: str = Query(""),
     artist: str = Query(""),
     barcode: str = Query(""),

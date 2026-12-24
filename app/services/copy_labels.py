@@ -34,6 +34,13 @@ PREFIX_RE = re.compile(r"^[A-Z0-9]{1,8}$")
 SCOPES = ("all", "no_identifier", "location")
 #: One sheet render holds at most this many labels — ten US Letter sheets.
 SHEET_CAP = 300
+#: The highest number Shelf gives out. A typed code above it is ignored, so one
+#: very long barcode cannot use up a prefix.
+MAX_NUMBER = 999_999_999_999
+
+
+class NoCodeLeft(Exception):
+    """The next number, or the last of a batch, would pass `MAX_NUMBER`."""
 
 
 def prefix(db) -> str:
@@ -71,11 +78,17 @@ def parse_code(code_prefix: str, code: str | None) -> int | None:
     parses.
     """
     m = re.fullmatch(rf"{re.escape(code_prefix)}-(\d+)", code or "")
-    return int(m.group(1)) if m else None
+    try:
+        return int(m.group(1)) if m else None
+    except ValueError:  # more digits than Python converts
+        return None
 
 
-def next_number(db, code_prefix: str) -> int:
+def next_number(db, code_prefix: str, count: int = 1) -> int:
     """One past the highest number any copy holds under `code_prefix`.
+
+    Numbers above `MAX_NUMBER` do not count. Raises `NoCodeLeft` when `count`
+    codes from here would pass it.
 
     Called only inside the caller's `BEGIN IMMEDIATE`, so two assigners cannot
     both read the same maximum.
@@ -87,7 +100,10 @@ def next_number(db, code_prefix: str) -> int:
         (f"{code_prefix}-%",),
     ).fetchall()
     numbers = [parse_code(code_prefix, r["copy_barcode"]) for r in rows]
-    return max((n for n in numbers if n is not None), default=0) + 1
+    n = max((n for n in numbers if n is not None and n <= MAX_NUMBER), default=0) + 1
+    if n + count - 1 > MAX_NUMBER:
+        raise NoCodeLeft(code_prefix)
+    return n
 
 
 def _scope_clause(scope: str, location_id: int | None) -> tuple[str, list]:
@@ -131,7 +147,7 @@ def assign_codes(db, code_prefix: str, scope: str,
     rows = scope_copies(db, scope, location_id)
     if not rows:
         return 0, None, None
-    n = next_number(db, code_prefix)
+    n = next_number(db, code_prefix, len(rows))
     first = format_code(code_prefix, n)
     for row in rows:
         update_copy(db, row["id"], {"copy_barcode": format_code(code_prefix, n)})

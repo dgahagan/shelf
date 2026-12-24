@@ -21,6 +21,7 @@ from app.i18n import NC_
 from app.features import require_feature
 from app.config import HTTP_TIMEOUT
 from app.database import get_db, get_setting
+from app.json_body import json_object
 from app.services import covers
 from app.services import cross_library
 from app.services import isbn as isbn_svc
@@ -161,9 +162,8 @@ async def store_queue(request: Request, _=Depends(require_role("editor")),
     """
     from app.routers import items_common
 
-    try:
-        body = await request.json()
-    except Exception:
+    body = await json_object(request)
+    if body is None:
         return JSONResponse({"error": i18n.gettext("Invalid JSON body")}, status_code=400)
     # A queued scan belongs to the library it was made in (D16). The check
     # comes before the settings read and every provider call, so a refused
@@ -172,7 +172,7 @@ async def store_queue(request: Request, _=Depends(require_role("editor")),
     # keeps its queue on a 409 (G73) and the status set is pinned. Only a
     # JSON integer names a library: `true == 1` and `1.0 == 1` in Python, so
     # an exact type check keeps a boolean or float from passing as library 1.
-    if isinstance(body, dict) and "household_id" in body \
+    if "household_id" in body \
             and (type(body["household_id"]) is not int
                  or body["household_id"] != request.state.user["household_id"]):
         return JSONResponse({"error": "library_mismatch"}, status_code=409)

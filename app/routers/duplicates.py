@@ -26,6 +26,7 @@ from app.auth import require_role
 from app.config import MEDIA_TYPES
 from app.database import get_db
 from app.features import require_feature
+from app.json_body import json_object
 from app.services import duplicates
 
 page_router = APIRouter()
@@ -57,11 +58,8 @@ async def duplicates_page(
 
 
 async def _ids(request: Request, *, exact: int | None = None) -> list[int] | str:
-    try:
-        body = await request.json()
-    except ValueError:
-        return "Invalid request"
-    if not isinstance(body, dict):
+    body = await json_object(request)
+    if body is None:
         return "Invalid request"
     return duplicates.parse_ids(body.get("item_ids"), exact=exact)
 

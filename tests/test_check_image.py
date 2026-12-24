@@ -168,10 +168,3 @@ def test_the_image_is_checked_after_the_scan_and_before_the_token_and_the_push()
     pushes = [i for i, s in enumerate(steps) if any(_key(line) == "push" for line in s)]
     assert len(logins) == 2 and len(pushes) == 1
     assert scan < check < logins[1] < pushes[0]
-
-
-def test_latest_needs_a_release_tag():
-    rules = [line.strip() for line in _lines(WORKFLOW) if "value=latest" in line]
-    assert rules == [
-        "type=raw,value=latest,enable=${{ github.ref_type == 'tag' && !contains(github.ref, '-') }}"
-    ]

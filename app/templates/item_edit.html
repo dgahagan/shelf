@@ -85,7 +85,7 @@
     </div>
     {% elif error == "invalid_number" %}
     <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
-        {{ _("A number field (year, pages, minutes, series #, value) had something that isn't a number. Nothing was saved.") }}
+        {{ _("A number field (year, pages, minutes, series #, value) had something Shelf can't use. Values can't be negative. Nothing was saved.") }}
     </div>
     {% endif %}
 

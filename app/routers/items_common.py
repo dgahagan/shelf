@@ -16,7 +16,6 @@ rather than `from ... import resolve_missing_cover`. Tests patch these by
 attribute, and a from-import binds a copy that patching cannot reach.
 """
 
-import asyncio
 import json
 import logging
 import sqlite3
@@ -25,7 +24,7 @@ import httpx
 
 from fastapi import Request
 
-from app import household, i18n
+from app import background, household, i18n
 from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT, MEDIA_TYPES
 from app.database import get_db, get_setting
 from app.services import audnexus, covers, detect, googlebooks, hardcover, national, openlibrary, provider_result
@@ -314,18 +313,18 @@ def schedule_hardcover_push(item, *, rating_changed: bool = False) -> None:
     Only a linked book-family item is pushed; a retyped disc or game keeps its
     IDs and stays in Shelf. Call it after the caller's `with get_db()` block
     has closed, from a running event loop. The task inherits the request's
-    household and user scope (`asyncio.create_task` copies context).
+    household and user scope (`background.spawn` copies context).
     """
     if item is None or not item["hardcover_user_book_id"] or item["media_type"] not in BOOK_MEDIA_TYPES:
         return
-    asyncio.create_task(hardcover.push_reading_state(item["id"], rating_changed=rating_changed))
+    background.spawn(hardcover.push_reading_state(item["id"], rating_changed=rating_changed))
 
 
 async def _enrich_import_covers(item_ids: list[int]) -> None:
     """Background task: hand off freshly imported items to the cover queue.
     Started by a request, so it inherits that request's household scope.
 
-    Kept as an async function behind `asyncio.create_task` at both call
+    Kept as an async function behind `background.spawn` at both call
     sites even though it no longer awaits any network I/O itself — the
     queue's own worker does the downloading. That preserves the
     fire-and-forget shape both call sites already rely on.

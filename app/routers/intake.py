@@ -1,6 +1,5 @@
 """Shelf-photo bulk intake: analyze a photo of spines, confirm rows into items."""
 
-import asyncio
 import logging
 import os
 import sqlite3
@@ -9,7 +8,7 @@ import httpx
 from fastapi import APIRouter, Depends, UploadFile, File
 from pydantic import BaseModel, field_validator
 
-from app import i18n
+from app import background, i18n
 from app.auth import require_role
 from app.features import require_feature
 from app.config import (
@@ -574,6 +573,6 @@ async def confirm_books(payload: IntakeConfirm):
 
     if new_item_ids and not os.environ.get("SHELF_DISABLE_COVER_ENRICH"):
         from app.routers import items_common
-        asyncio.create_task(items_common._enrich_import_covers(new_item_ids))
+        background.spawn(items_common._enrich_import_covers(new_item_ids))
 
     return {"ok": True, "added": added, "skipped": skipped}

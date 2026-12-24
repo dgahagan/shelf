@@ -121,6 +121,11 @@ Open it from the **Wrap-up** link at the top of the Stats page. It starts on
 the most recent month in which you finished something or something was added.
 The **Period** menu picks another month, or a whole year.
 
+An item counts in the month it was added, by the clock of the server's time
+zone. That is UTC unless you set
+[`TZ`](../configuration.md#environment-variables). **Collection growth** on
+Stats uses the same clock.
+
 The menu lists only the months and years that hold something: an item added,
 or a read you finished or stopped. With the [Reading journal](journal.md)
 feature on, a journal entry counts too. The menu also always lists the current

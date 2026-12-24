@@ -414,25 +414,13 @@ class TestTheSummarysRead:
 
 
 @pytest.fixture
-def far_from_utc():
+def far_from_utc(set_zone):
     """The process clock moved to a zone whose day is not UTC's right now:
     +14 when UTC is past noon, -12 before it. Restored after."""
     import datetime as dt
-    import os
-    import time
-    old = os.environ.get("TZ")
     utc_hour = dt.datetime.now(dt.timezone.utc).hour
-    os.environ["TZ"] = "Pacific/Kiritimati" if utc_hour >= 12 else "Etc/GMT+12"
-    time.tzset()
-    try:
-        assert dt.date.today() != dt.datetime.now(dt.timezone.utc).date()
-        yield
-    finally:
-        if old is None:
-            os.environ.pop("TZ", None)
-        else:
-            os.environ["TZ"] = old
-        time.tzset()
+    set_zone("Pacific/Kiritimati" if utc_hour >= 12 else "Etc/GMT+12")
+    assert dt.date.today() != dt.datetime.now(dt.timezone.utc).date()
 
 
 def test_a_new_reads_created_at_is_the_local_day(users, far_from_utc):

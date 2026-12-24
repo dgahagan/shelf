@@ -4,7 +4,6 @@ Split out of `app/routers/items.py` (Lever 5). Shared helpers live in
 `items_common`; import the module and call through it so tests can patch.
 """
 
-import asyncio
 import csv
 import io
 import logging
@@ -12,7 +11,7 @@ import os
 
 from fastapi import APIRouter, Depends, Request
 
-from app import household, i18n, live_user
+from app import background, household, i18n, live_user
 from app.auth import require_role
 from app.database import get_db
 from app.routers import items_common
@@ -264,7 +263,7 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
         covers_queued = len(eligible)
         # The hand-off filters again — deliberate, keeps it idempotent and
         # safe for any future producer (G29).
-        asyncio.create_task(items_common._enrich_import_covers(eligible))
+        background.spawn(items_common._enrich_import_covers(eligible))
     if enrich_covers and cover_hints and not os.environ.get("SHELF_DISABLE_COVER_ENRICH"):
         for hid, url in cover_hints:  # paced by outbound's per-host interval
             cover_queue.enqueue(hid, {"cover_url": url, "skip_title_search": True})

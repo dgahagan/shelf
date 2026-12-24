@@ -18,7 +18,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 
 from app.row_ids import RowId
-from app import i18n
+from app import i18n, numbers
 from app.auth import require_role
 from app.database import get_db
 from app.features import require_feature
@@ -37,6 +37,13 @@ def _scope_args(scope: str, location_id: str) -> tuple[str, int | None]:
         raise HTTPException(status_code=400, detail=i18n.gettext("Unknown scope"))
     loc = labels_common.optional_int(location_id, "location_id", minimum=1)
     return scope, loc
+
+
+def _no_code_left(code_prefix: str) -> tuple[str, int]:
+    return i18n.gettext(
+        "There are no codes left after the highest %(prefix)s code. "
+        "Change that barcode, or choose another prefix in Settings."
+    ) % {"prefix": code_prefix}, 409
 
 
 @page_router.get("/labels")
@@ -87,11 +94,14 @@ async def labels_assign(
     scope, loc = _scope_args(scope, location_id)
     if scope == "location" and loc is None:
         raise HTTPException(status_code=400, detail=i18n.gettext("Choose a location"))
-    with get_db() as db:
-        # Before assign_codes' BEGIN IMMEDIATE: an invalid stored prefix logs,
-        # and a log line under the write lock is five seconds and dropped (G3).
-        code_prefix = copy_labels.prefix(db)
-        count, first, last = copy_labels.assign_codes(db, code_prefix, scope, loc)
+    try:
+        with get_db() as db:
+            # Before assign_codes' BEGIN IMMEDIATE: an invalid stored prefix logs,
+            # and a log line under the write lock is five seconds and dropped (G3).
+            code_prefix = copy_labels.prefix(db)
+            count, first, last = copy_labels.assign_codes(db, code_prefix, scope, loc)
+    except copy_labels.NoCodeLeft:
+        return copies_router._refusal(*_no_code_left(code_prefix))
     # The count line above the button re-reads on this event; without it the
     # page says "N copies would get a code" beside "N codes assigned".
     return request.app.state.templates.TemplateResponse(
@@ -197,8 +207,7 @@ async def assign_copy_code(
     form = await request.form()
     unsaved: dict = {k: form[k] for k in copies_router._EDITABLE if k in form and k != "copy_barcode"}
     if "location_id" in form:
-        raw_loc = form["location_id"]
-        unsaved["location_id"] = int(raw_loc) if raw_loc.isdigit() else None
+        unsaved["location_id"] = numbers.whole(form["location_id"], 0)
     failure: tuple[str, int] | None = None
     with get_db() as db:
         p = copy_labels.prefix(db)  # may log, so before the lock (G3)
@@ -212,8 +221,12 @@ async def assign_copy_code(
         elif row["copy_barcode"]:
             failure = ("This copy already has a code", 409)
         else:
-            n = copy_labels.next_number(db, p)
-            item_copies.update_copy(db, copy_id, {"copy_barcode": copy_labels.format_code(p, n)})
+            try:
+                n = copy_labels.next_number(db, p)
+            except copy_labels.NoCodeLeft:
+                failure = _no_code_left(p)
+            else:
+                item_copies.update_copy(db, copy_id, {"copy_barcode": copy_labels.format_code(p, n)})
         if failure:
             db.rollback()
         else:

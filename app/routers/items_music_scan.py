@@ -37,6 +37,7 @@ import sqlite3
 import httpx
 from fastapi import APIRouter, Depends, Form, Request
 
+from app.row_ids import StoredInt
 from app import i18n
 from app.auth import require_role
 from app.config import HTTP_TIMEOUT, MEDIA_TYPES, MUSIC_MEDIA_TYPES
@@ -415,7 +416,7 @@ async def add_scanned_release(
     release_id: str = Form(...),
     upc: str = Form(""),
     media_type: str = Form(""),
-    location_id: int | None = Form(None),
+    location_id: StoredInt | None = Form(None),
     mode: str = Form("add"),
     tags: str = Form(""),
     reading_status: str = Form(""),

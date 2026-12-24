@@ -10,6 +10,8 @@ import uuid
 import pytest
 from playwright.sync_api import expect
 
+from app import household
+from app.database import get_db
 from tests.e2e.conftest import assert_page_clean, insert_item
 
 pytestmark = pytest.mark.e2e
@@ -34,13 +36,9 @@ def _insert_location(data_dir, name):
 def _add_copy(data_dir, item_id, location_id):
     from app.services.item_copies import insert_copy
 
-    conn = _db(data_dir)
-    try:
+    with household.household_scope(1), get_db(data_dir / "shelf.db") as conn:
         insert_copy(conn, {"item_id": item_id, "copy_number": 1,
                            "location_id": location_id, "is_primary": 1})
-        conn.commit()
-    finally:
-        conn.close()
 
 
 def _open_checkout(data_dir, item_id, borrower):

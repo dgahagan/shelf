@@ -163,7 +163,10 @@ undoes the request or the approval.
 - The item page shows borrower and date.
 - Overdue items carry a red badge. "Overdue" means past the due date, or —
   for loans with no due date — older than the **Overdue after** threshold
-  in Settings → Library → Lending (default 28 days; 0 disables).
+  in Settings → Library → Lending (default 28 days; 0 disables; at most
+  36,500). A loan due today is not overdue yet. "Today" is the day in the
+  server's time zone, which is UTC unless you set
+  [`TZ`](../configuration.md#environment-variables).
 - **Borrow requests** shows what people have asked for, and **Borrowing**
   shows each person what is on loan to them.
 

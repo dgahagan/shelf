@@ -5,7 +5,9 @@ import time
 from pathlib import Path
 
 import pytest
+from app import household
 from app.config import READING_STATUSES
+from app.database import get_db
 from app.services.lists import WISHLISTED_SQL
 from playwright.sync_api import expect
 
@@ -1825,15 +1827,11 @@ def test_inventory_on_a_multi_copy_item_at_a_shelf_holding_none_reports_and_writ
     )
 
     from app.services.item_copies import insert_copy
-    conn = sqlite3.connect(str(data_dir / "shelf.db"))
-    try:
+    with household.household_scope(1), get_db(data_dir / "shelf.db") as conn:
         insert_copy(conn, {"item_id": item_id, "copy_number": 1,
                             "location_id": office, "is_primary": 1})
         insert_copy(conn, {"item_id": item_id, "copy_number": 2,
                             "location_id": loft, "is_primary": 0})
-        conn.commit()
-    finally:
-        conn.close()
 
     _open_scan_in_mode(authed_page, live_server, "Inventory")
     authed_page.select_option("#location", str(hall))

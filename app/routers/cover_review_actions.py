@@ -25,8 +25,8 @@ import httpx
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse
 
-from app.row_ids import RowId
-from app import i18n
+from app.row_ids import FormInt, RowId
+from app import i18n, numbers
 from app.auth import require_role
 from app.config import HTTP_TIMEOUT
 from app.database import get_db
@@ -63,8 +63,8 @@ async def cover_review_select(
     edition_isbn: str | None = Form(None),
     edition_language: str | None = Form(None),
     query: str | None = Form(None),
-    pos: int = Form(1),
-    total: int = Form(0),
+    pos: FormInt = 1,
+    total: FormInt = 0,
     _=Depends(require_role("editor")),
 ):
     """Download a chosen cover, then advance to the next item.
@@ -139,8 +139,8 @@ async def cover_review_upload(
 
     form = await request.form()
     cover_file = form.get("cover")
-    pos = int(form.get("pos") or 1)
-    total = int(form.get("total") or 0)
+    pos = numbers.whole(form.get("pos") or "", 1) or 1
+    total = numbers.whole(form.get("total") or "", 0) or 0
 
     cover_path = None
     if cover_file and hasattr(cover_file, "read"):
@@ -172,8 +172,8 @@ async def cover_review_url(
     request: Request,
     item_id: RowId,
     url: str = Form(...),
-    pos: int = Form(1),
-    total: int = Form(0),
+    pos: FormInt = 1,
+    total: FormInt = 0,
     _=Depends(require_role("editor")),
 ):
     """Use a pasted public HTTPS image as the cover, then advance (#210).
@@ -214,8 +214,8 @@ async def cover_review_url(
 async def cover_review_dismiss(
     request: Request,
     item_id: RowId,
-    pos: int = Form(1),
-    total: int = Form(0),
+    pos: FormInt = 1,
+    total: FormInt = 0,
     _=Depends(require_role("editor")),
 ):
     """"There is no cover for this" — durably, then advance.

@@ -14,6 +14,7 @@ from app.auth import require_role
 from app.config import BULK_VISIBILITY_MAX
 from app.database import get_db
 from app.features import require_feature
+from app.json_body import json_object
 from app.routers import items_common
 from app.row_ids import RowId
 from app.services import digitization
@@ -108,12 +109,7 @@ async def set_bulk_digitization(request: Request,
     and not touched; trashed items and other libraries' ids are in neither
     number.
     """
-    try:
-        data = await request.json()
-    except ValueError:
-        data = None
-    if not isinstance(data, dict):
-        return _bulk_refusal(i18n.gettext("Invalid item IDs"))
+    data = await json_object(request) or {}
     ids = row_ids.id_list(data.get("item_ids"), BULK_VISIBILITY_MAX)
     if ids is None:
         return _bulk_refusal(i18n.gettext("Invalid item IDs"))

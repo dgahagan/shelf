@@ -71,7 +71,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from app import i18n
-from app.services import trash
+from app.services import local_day, trash
 from app.services.write_targets import validated_location_id
 
 #: Columns a caller may never set on insert — the database owns them.
@@ -154,9 +154,11 @@ def insert_copy(db, fields: Mapping[str, Any]) -> int:
 
     Raises `ValueError` on an unknown or database-managed field name, and on a
     missing `item_id` or `copy_number` (both are NOT NULL and neither has a
-    default that could stand in). `sqlite3.IntegrityError` still reaches the
-    caller — a `UNIQUE(item_id, copy_number)` or `copy_barcode` collision is
-    the caller's to handle.
+    default that could stand in), and `UnknownLocationError` (also a
+    `ValueError`) on a location this library does not have.
+    `sqlite3.IntegrityError` still reaches the caller — a
+    `UNIQUE(item_id, copy_number)` or `copy_barcode` collision is the
+    caller's to handle.
     """
     values: dict[str, Any] = dict(fields)
 
@@ -167,6 +169,8 @@ def insert_copy(db, fields: Mapping[str, Any]) -> int:
                 f"insert_copy() requires a non-null {required!r} — "
                 f"item_copies.{required} is NOT NULL."
             )
+    if "location_id" in values:
+        values["location_id"] = validated_location_id(db, values["location_id"])
 
     names = list(values)
     placeholders = ", ".join("?" for _ in names)
@@ -183,8 +187,8 @@ def update_copy(
 ) -> bool:
     """Update one copy through the funnel; always stamps `updated_at`.
 
-    Same name contract as `insert_copy` (managed on update: `id`,
-    `created_at`). An empty `fields` is a bare touch.
+    Same name and location contract as `insert_copy` (managed on update:
+    `id`, `created_at`). An empty `fields` is a bare touch.
 
     When `fields` carries `location_id` and the caller has not also passed
     `position_order`, the copy's location-scoped shelf position is cleared as
@@ -203,6 +207,8 @@ def update_copy(
     values: dict[str, Any] = dict(fields)
     values.pop("updated_at", None)
     _validated_names(db, values, _MANAGED_ON_UPDATE, "update_copy")
+    if "location_id" in values:
+        values["location_id"] = validated_location_id(db, values["location_id"])
 
     assignments = [f"{n} = ?" for n in values]
     params: list[Any] = [values[n] for n in values]
@@ -267,7 +273,7 @@ def mark_missing(db, copy_id: int) -> bool:
     ).fetchone()
     if row is None or row["missing_since"] is not None:
         return False
-    today = db.execute("SELECT date('now')").fetchone()[0]
+    today = db.execute(f"SELECT {local_day.TODAY}").fetchone()[0]
     update_copy(db, copy_id, {"missing_since": today})
     return True
 

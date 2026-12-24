@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import math
 import re
 import sqlite3
 
@@ -9,13 +10,14 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.responses import StreamingResponse
 
-from app.row_ids import RowId
-from app import i18n
+from app.row_ids import RowId, fits_sqlite_int
+from app import i18n, numbers
 from app.auth import require_role, require_self, require_server_admin
 from app.features import require_feature
 from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT
 from app.database import get_db, get_setting
-from app.services import hardcover, covers, lists, restore_report, user_settings
+from app.json_body import json_object
+from app.services import hardcover, covers, lists, publish_year, restore_report, user_settings
 from app.services import isbn as isbn_svc
 from app.services import rating as rating_svc
 from app.services import item_write
@@ -46,8 +48,11 @@ def _require_reader_live(user_id: int) -> None:
 @router.post("/test")
 async def test_hardcover(request: Request, _=Depends(require_server_admin())):
     """Test a Hardcover API token."""
-    data = await request.json()
-    token = data.get("token", "").strip()
+    data = await json_object(request)
+    token = (data or {}).get("token") or ""
+    if data is None or not isinstance(token, str):
+        return JSONResponse({"ok": False, "message": i18n.gettext("Invalid request")}, status_code=400)
+    token = token.strip()
     if not token:
         # Masked field posts empty — test the stored token instead
         with get_db() as db:
@@ -92,12 +97,54 @@ async def search_hardcover(request: Request, q: str = "", _=Depends(require_role
     )
 
 
+_BOOK_TEXT = ("title", "authors", "isbn", "cover_url", "publisher", "description", "series_name")
+
+
+def _series_position(raw) -> int | float | None:
+    """A posted series position as a number, or None for no position.
+
+    Raises ValueError for anything else. The column takes text without an
+    error, and the item page of every book in the series then fails on it.
+    """
+    if isinstance(raw, str):
+        raw = float(raw) if raw.strip() else None
+    if raw is None:
+        return None
+    if type(raw) not in (int, float) or not math.isfinite(raw) or not fits_sqlite_int(int(raw)):
+        raise ValueError("not a series position")
+    return raw
+
+
+def _posted_book(data: dict | None) -> dict | None:
+    """The posted book with its position and year as numbers, or None when a
+    field has the wrong type or a number is one SQLite cannot store."""
+    if data is None:
+        return None
+    if any(not isinstance(data.get(k), str | None) for k in _BOOK_TEXT):
+        return None
+    year = data.get("year")
+    if isinstance(year, str):
+        text, year = year.strip(), publish_year.parse(year)
+        if text and year is None:
+            return None
+    # `type`, not isinstance: `true` is no book id (G182).
+    if any(v is not None and not (type(v) is int and fits_sqlite_int(v))
+           for v in (data.get("hardcover_book_id"), data.get("pages"), year)):
+        return None
+    try:
+        return {**data, "year": year, "series_position": _series_position(data.get("series_position"))}
+    except (ValueError, OverflowError):
+        return None
+
+
 @router.post("/add-to-shelf")
 async def add_hardcover_to_shelf(request: Request, _=Depends(require_role("editor")),
                                  __=Depends(require_feature("hardcover"))):
     """Add a book from Hardcover search to Shelf as a wishlist item."""
-    data = await request.json()
-    title = data.get("title", "").strip()
+    data = _posted_book(await json_object(request))
+    if data is None:
+        return JSONResponse({"ok": False, "message": i18n.gettext("Invalid request")}, status_code=400)
+    title = (data.get("title") or "").strip()
     if not title:
         return {"ok": False, "message": i18n.gettext("Title required")}
 
@@ -480,8 +527,9 @@ async def import_hardcover_stream(request: Request, user=Depends(require_role("e
     if status_ids is not None:
         # Present but naming no real status (empty, junk): never the whole
         # library. Omitted entirely keeps the whole-library contract.
-        selected_statuses = [int(s) for s in status_ids.split(",")
-                             if s.isascii() and s.isdigit() and 1 <= int(s) <= 5]
+        selected_statuses = [n for s in status_ids.split(",")
+                             if s.isascii() and s.isdigit()
+                             and (n := numbers.whole(s, 1, 5)) is not None]
         if not selected_statuses:
             message = i18n.gettext("Choose at least one status to import.")
 

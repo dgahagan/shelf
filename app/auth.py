@@ -26,6 +26,10 @@ logger = logging.getLogger(__name__)
 # integrations, backups, logs) are `require_server_admin()`, not "admin".
 ROLE_LEVELS = {"viewer": 1, "editor": 2, "admin": 3}
 
+#: The shortest password accepted: by every form that sets one and by the
+#: reset command (`app/cli.py`).
+PASSWORD_MIN = 8
+
 _cached_secret_key: str | None = None
 
 

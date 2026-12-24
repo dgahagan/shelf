@@ -47,6 +47,7 @@ from app import i18n, live_user, start_page
 from app.auth import may_set_notify_url, require_role
 from app.database import get_db, get_setting
 from app.features import require_feature
+from app.json_body import json_object
 from app.services import audiobookshelf
 from app.services import hardcover as hc_svc
 from app.services import notify
@@ -202,11 +203,8 @@ async def save_start_page(start_page_name: str = Form("", alias="start_page"),
 async def test_hardcover_token(request: Request, user=Depends(require_role("viewer")),
                                _=Depends(require_feature("hardcover"))):
     """Test a typed token, or the caller's effective one when the field is blank."""
-    try:
-        data = await request.json()
-    except ValueError:
-        data = {}
-    token = str((data if isinstance(data, dict) else {}).get("token") or "").strip()
+    data = await json_object(request) or {}
+    token = str(data.get("token") or "").strip()
     if not token:
         with get_db() as db:
             token = user_settings.effective_hardcover_token(db, user["id"])
@@ -257,12 +255,9 @@ async def test_abs_key(request: Request, user=Depends(require_role("viewer")),
     Answers only `{ok, username}` or `{ok, message}`: the reply also carries
     the account's own token, which must not reach the page.
     """
-    try:
-        data = await request.json()
-    except ValueError:
-        data = None
-    typed = data.get("token") if isinstance(data, dict) else None
-    if not isinstance(data, dict) or not (typed is None or isinstance(typed, str)):
+    data = await json_object(request)
+    typed = (data or {}).get("token")
+    if data is None or not (typed is None or isinstance(typed, str)):
         return {"ok": False, "message": i18n.gettext("Invalid request")}
     key = (typed or "").strip()
     state, url, saved_key = abs_key(user["id"])
@@ -326,11 +321,8 @@ async def test_notify_url(request: Request, user=Depends(require_role("viewer"))
     """
     if not may_set_notify_url(user):
         return _notify_forbidden()
-    try:
-        data = await request.json()
-    except ValueError:
-        data = None
-    if not isinstance(data, dict):
+    data = await json_object(request)
+    if data is None:
         return {"ok": False, "message": i18n.gettext("Invalid request")}
     raw_url, raw_fmt = data.get("url"), data.get("format")
     if (raw_url is not None and not isinstance(raw_url, str)) or (

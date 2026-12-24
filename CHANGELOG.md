@@ -6,6 +6,31 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.154.1] - 2026-12-24
+
+### Fixed
+
+- **A copy can no longer be filed at another library's location.** Adding or
+  editing a copy with such a location was accepted, and the copy then showed no
+  location. It is now refused, with the same message as for a location that does
+  not exist.
+- **A number that is far too long is now refused instead of causing a server
+  error.** One of them could be saved: a very long **Overdue after** number in
+  Settings broke Browse for everybody until it was changed. The highest value is
+  now 36,500 days. An item's value must be a number, zero or more; before, a
+  negative or infinite value was saved and counted in the insurance report.
+  Requests and backups that hold broken data are refused with a message too. See
+  [Seeing what's out](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/lending.md#seeing-whats-out).
+- **"Today" is now the day in your server's time zone everywhere.** If you set
+  `TZ`, a loan could turn overdue some hours early or late, and an item added
+  near the end of a month could count in the wrong month on Stats and in a
+  wrap-up. See
+  [Environment variables](https://github.com/dgahagan/shelf/blob/main/docs/configuration.md#environment-variables).
+- **The only server admin can get back in with one command.** The guide told you
+  to stop Shelf and edit the database by hand. It now gives the reset command,
+  which also asks for at least 8 characters, as every form does. See
+  [Locked out](https://github.com/dgahagan/shelf/blob/main/docs/troubleshooting.md#locked-out).
+
 ## [0.154.0] - 2026-12-24
 
 ### Added
@@ -10002,6 +10027,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.154.1]: https://github.com/dgahagan/shelf/releases/tag/v0.154.1
 [0.154.0]: https://github.com/dgahagan/shelf/releases/tag/v0.154.0
 [0.153.0]: https://github.com/dgahagan/shelf/releases/tag/v0.153.0
 [0.152.2]: https://github.com/dgahagan/shelf/releases/tag/v0.152.2

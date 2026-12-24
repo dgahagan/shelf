@@ -11,6 +11,8 @@ import uuid
 import pytest
 from playwright.sync_api import expect
 
+from app import household
+from app.database import get_db
 from tests.e2e.conftest import assert_page_clean, attach_page_guard, insert_item
 
 pytestmark = pytest.mark.e2e
@@ -34,17 +36,13 @@ def _seed_item_with_copy(data_dir, title, isbn, location_id, barcode):
 
     item_id = insert_item(data_dir, title=title, media_type="book", isbn=isbn,
                           location_id=location_id)
-    conn = sqlite3.connect(str(data_dir / "shelf.db"))
-    try:
+    with household.household_scope(1), get_db(data_dir / "shelf.db") as conn:
         insert_copy(conn, {"item_id": item_id, "copy_number": 1,
                            "location_id": location_id, "is_primary": 1,
                            "copy_barcode": barcode})
-        conn.commit()
         row = conn.execute(
             "SELECT id FROM item_copies WHERE item_id = ?", (item_id,)).fetchone()
         return item_id, row[0]
-    finally:
-        conn.close()
 
 
 def _seed(data_dir, tag):

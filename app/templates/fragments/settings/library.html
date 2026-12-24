@@ -266,7 +266,7 @@
         <form method="POST" action="{{ base_path }}/api/settings/lending" class="space-y-4">
             <div>
                 <label for="lending_overdue_days" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Overdue after (days, for loans without a due date — 0 disables)') }}</label>
-                <input type="number" id="lending_overdue_days" name="lending_overdue_days" min="0" step="1"
+                <input type="number" id="lending_overdue_days" name="lending_overdue_days" min="0" max="36500" step="1"
                        value="{{ settings.get('lending_overdue_days', '28') }}"
                        class="w-32 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
             </div>

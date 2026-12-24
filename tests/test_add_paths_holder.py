@@ -654,7 +654,7 @@ def photo_covers(monkeypatch):
 
     monkeypatch.delenv("SHELF_DISABLE_COVER_ENRICH", raising=False)
     monkeypatch.setattr(items_common, "_enrich_import_covers", _enrich)
-    monkeypatch.setattr(intake.asyncio, "create_task", lambda coro: coro.close())
+    monkeypatch.setattr(intake.background, "spawn", lambda coro: coro.close())
     return handed
 
 

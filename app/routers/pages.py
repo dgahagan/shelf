@@ -1,11 +1,12 @@
 from datetime import date, datetime, timedelta
 import json
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from app.row_ids import RowId
-from app import browse_filters, features, i18n, nav, start_page, version
+from app.row_ids import RowId, SQLITE_INT_MIN, StoredInt
+from app import browse_filters, features, i18n, nav, numbers, start_page, version
 from app.auth import require_role, require_server_admin, require_settings_access
 from app.features import require_feature
 from app.config import (
@@ -39,7 +40,7 @@ from app.services import tiling
 from app.services import buy_links as buy_links_svc
 from app.services import release_radar
 from app.services import series_completeness
-from app.services import wrapups
+from app.services import local_day, wrapups
 from app.services.rating import stars_text as rating_stars_text
 from app.database import get_db, get_setting, get_game_platforms
 from app.routers.series import find_gaps
@@ -256,10 +257,7 @@ async def scan(
     malformed, zero, negative and nonexistent ids all mean the same thing: no
     prefill, a normal 200 page. Never a 404.
     """
-    try:
-        candidate = int(from_)
-    except (TypeError, ValueError):
-        candidate = 0
+    candidate = numbers.whole(from_, 1) or 0
 
     # An audit report's Add link seeds Add mode and the code. Honoured only
     # as a pair: mode exactly "add" and a code of at most 64 characters.
@@ -519,7 +517,7 @@ async def item_edit(
     item_id: RowId,
     from_: str = Query("", alias="from"),
     error: str | None = Query(None),
-    trashed: int | None = Query(None),
+    trashed: StoredInt | None = Query(None),
     _=Depends(require_role("editor")),
 ):
     back = nav.back_target(from_)
@@ -638,7 +636,7 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
             "SELECT rating, COUNT(*) AS c FROM items_live WHERE rating IS NOT NULL GROUP BY rating"
         ).fetchall()
         growth_rows = db.execute(
-            "SELECT substr(created_at, 1, 7) as m, COUNT(*) as c FROM items_live "
+            f"SELECT substr({local_day.local_stamp('created_at')}, 1, 7) as m, COUNT(*) as c FROM items_live "
             "GROUP BY m ORDER BY m"
         ).fetchall()
         author_rows = db.execute(
@@ -791,7 +789,7 @@ async def logs(
     level: str = "",
     module: str = "",
     q: str = "",
-    page: int = Query(1, le=MAX_PAGE),
+    page: Annotated[int, Query(ge=SQLITE_INT_MIN, le=MAX_PAGE)] = 1,
     _=Depends(require_server_admin()),
 ):
     per_page = 100

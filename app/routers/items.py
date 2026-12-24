@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import sqlite3
+from typing import Annotated
 
 import httpx
 from fastapi import APIRouter, Depends, Request, Form, Query
@@ -10,7 +11,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.responses import StreamingResponse
 
 from app import browse_filters
-from app import household, i18n, row_ids
+from app import background, household, i18n, numbers, row_ids
 from app.i18n import NC_
 from app import nav
 from app.auth import require_role, require_server_admin
@@ -18,6 +19,7 @@ from app.auth import require_role, require_server_admin
 logger = logging.getLogger(__name__)
 from app.config import MEDIA_TYPES, BOOK_MEDIA_TYPES, HTTP_TIMEOUT, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, MAX_PAGE, BULK_VISIBILITY_MAX, canonical_media_type, status_labels
 from app.database import get_db, get_setting, gc_orphaned_series_meta
+from app.json_body import json_object
 from app.services import finish_together, reading
 from app.routers.series import MAX_SERIES_NAME
 from app.routers import items_browse, items_common
@@ -211,8 +213,8 @@ _EXISTING_ITEM_MODES = {"lend", "return", "move", "inventory", "lookup", "quick_
 @router.post("/scan")
 async def scan_isbn(
     request: Request, isbn: str = Form(...), media_type: str = Form("book"),
-    location_id: int | None = Form(None), platform: str = Form(""),
-    mode: str = Form("add"), borrower_id: int | None = Form(None),
+    location_id: row_ids.StoredInt | None = Form(None), platform: str = Form(""),
+    mode: str = Form("add"), borrower_id: row_ids.StoredInt | None = Form(None),
     legacy_confirm_isbn13: str = Form(""),
     legacy_supplement: str = Form(""),
     tags: str = Form(""), reading_status: str = Form(""),
@@ -223,8 +225,7 @@ async def scan_isbn(
     # Raw text, parsed only in Inventory mode: every mode submits the Scan
     # page's persisted value, and an int field would 422 on a corrupt one
     # before the handler could ignore it.
-    raw_audit = audit_id.strip() if mode == "inventory" else ""
-    audit_id = int(raw_audit) if raw_audit.isascii() and raw_audit.isdigit() and int(raw_audit) > 0 else None
+    audit_id = numbers.whole(audit_id, 1) if mode == "inventory" else None
     try:
         with tags_svc.default_tags(tags), item_write.default_reading_status(reading_status):
             return await _scan_isbn_inner(request, isbn, media_type, location_id, platform, mode,
@@ -711,9 +712,8 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
 
     pub_year_raw = (form.get("publish_year") or "").strip()
     if pub_year_raw:
-        try:
-            pub_year = int(pub_year_raw)
-        except (TypeError, ValueError):
+        pub_year = numbers.whole(pub_year_raw)
+        if pub_year is None:
             return templates.TemplateResponse(
                 request, "fragments/scan_result.html",
                 {"status": "error", "isbn": isbn, "message": i18n.gettext("Invalid publish year")},
@@ -729,13 +729,13 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
     series_name = form.get("series_name", "").strip() or None
     if series_name and len(series_name) > MAX_SERIES_NAME:
         series_name = series_name[:MAX_SERIES_NAME]
-    location_id_raw = form.get("location_id")
-    location_id = None
-    if location_id_raw:
-        try:
-            location_id = int(location_id_raw)
-        except (TypeError, ValueError):
-            location_id = None
+    location_id_raw = (form.get("location_id") or "").strip()
+    location_id = numbers.whole(location_id_raw) if location_id_raw else None
+    if location_id_raw and location_id is None:
+        return templates.TemplateResponse(
+            request, "fragments/scan_result.html",
+            {"status": "error", "isbn": isbn, "message": i18n.gettext("Location not found")},
+        )
 
     # Media type, platform and location are the funnel's to check (#54):
     # `insert_item` raises `ItemValueError` and the card carries its message.
@@ -919,8 +919,8 @@ async def copy_template(item_id: row_ids.RowId, _=Depends(require_role("editor")
 @router.get("/search")
 async def search_items(
     request: Request,
-    page: int = Query(1, le=MAX_PAGE),
-    per_page: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
+    page: Annotated[int, Query(ge=row_ids.SQLITE_INT_MIN, le=MAX_PAGE)] = 1,
+    per_page: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
     _=Depends(require_role("viewer")),
 ):
     """Search/filter items. Returns HTMX fragment of item cards.
@@ -992,16 +992,17 @@ async def search_items(
 @router.post("/items/bulk-update")
 async def bulk_update(request: Request, _=Depends(require_role("admin"))):
     """Bulk update multiple items with the same field values."""
-    data = await request.json()
-    raw_ids = data.get("item_ids", [])
-    updates = data.get("updates", {})
-
+    data = await json_object(request)
+    raw_ids, updates = (data or {}).get("item_ids"), (data or {}).get("updates")
+    # A boolean is a flag, never a shelf: `true` would be location 1 (G182).
+    if data is None or (updates and not (
+            isinstance(updates, dict) and not isinstance(updates.get("location_id"), bool)
+            and all(v is None or isinstance(v, (str, int)) for v in updates.values()))):
+        return JSONResponse({"ok": False, "message": i18n.gettext("Invalid request")}, status_code=400)
     if not raw_ids or not updates:
         return {"ok": False, "message": i18n.gettext("No items or updates specified")}
-
-    try:
-        item_ids = [int(i) for i in raw_ids]
-    except (ValueError, TypeError):
+    item_ids = row_ids.id_list(raw_ids, BULK_VISIBILITY_MAX)
+    if item_ids is None:
         return {"ok": False, "message": i18n.gettext("Invalid item IDs")}
 
     allowed = {"media_type", "location_id", "reading_status", "owned", "wishlisted", "series_name", "language", "disc_format"}
@@ -1069,13 +1070,9 @@ async def bulk_update(request: Request, _=Depends(require_role("admin"))):
 @router.post("/items/bulk-visibility")
 async def bulk_visibility(request: Request, _=Depends(require_role("editor"))):
     """Mark a Browse selection private or visible again (row 14d). Members too."""
-    try:
-        data = await request.json()
-    except ValueError:
-        data = None
-    raw_ids = data.get("item_ids") if isinstance(data, dict) else None
+    data = await json_object(request) or {}
     # Strict ids, as bulk-tags (G182, DR1).
-    raw_ids = row_ids.id_list(raw_ids, BULK_VISIBILITY_MAX)
+    raw_ids = row_ids.id_list(data.get("item_ids"), BULK_VISIBILITY_MAX)
     if raw_ids is None:
         return JSONResponse({"ok": False, "message": i18n.gettext("Invalid item IDs")}, status_code=400)
     if not raw_ids:
@@ -1100,15 +1097,14 @@ async def bulk_visibility(request: Request, _=Depends(require_role("editor"))):
 @router.post("/items/merge")
 async def merge_items(request: Request, _=Depends(require_role("admin"))):
     """Merge multiple items into one, keeping the first as primary."""
-    data = await request.json()
-    try:
-        keep_id = int(data.get("keep_id", 0))
-        merge_ids = [int(i) for i in data.get("merge_ids", [])]
-    except (ValueError, TypeError):
-        return {"ok": False, "message": i18n.gettext("Invalid item IDs")}
-
+    data = await json_object(request)
+    if data is None:
+        return JSONResponse({"ok": False, "message": i18n.gettext("Invalid request")}, status_code=400)
+    keep_id, merge_ids = data.get("keep_id"), data.get("merge_ids")
     if not keep_id or not merge_ids:
         return {"ok": False, "message": i18n.gettext("Specify keep_id and merge_ids")}
+    if row_ids.id_list([keep_id], 1) is None or row_ids.id_list(merge_ids, BULK_VISIBILITY_MAX) is None:
+        return {"ok": False, "message": i18n.gettext("Invalid item IDs")}
 
     # Drop the kept row and repeats before anything is written. Both end in
     # `DELETE FROM items WHERE id = keep_id` in `merge_into`, destroying the
@@ -1215,9 +1211,13 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
                     fields[key] = None
                 elif key in ("publish_year", "page_count", "duration_mins", "location_id",
                              "min_players", "max_players", "min_age"):
-                    fields[key] = int(val) if val else None
+                    fields[key] = numbers.whole(val)
+                    if fields[key] is None:
+                        return _refused("invalid_number")
                 elif key == "manual_value":
-                    fields[key] = float(val) if val else None
+                    fields[key] = numbers.amount(val)
+                    if fields[key] is None:
+                        return _refused("invalid_number")
                 elif key == "owned":
                     fields[key] = int(val) if val else 0
                 else:
@@ -1425,7 +1425,7 @@ async def set_reading_status(request: Request, item_id: row_ids.RowId, status: s
 
     # Fire-and-forget: push to Hardcover if linked; a retyped disc or game keeps its IDs
     if item["hardcover_user_book_id"] and item["media_type"] in BOOK_MEDIA_TYPES:
-        asyncio.create_task(_push_status_to_hardcover(item_id, status))
+        background.spawn(_push_status_to_hardcover(item_id, status))
 
     label = status_labels(item["media_type"]).label(status) or "Cleared"
     resp = templates.TemplateResponse(
@@ -1440,7 +1440,7 @@ async def _push_status_to_hardcover(item_id: int, status: str):
     """Background task: push the item's current reading state to the toggling
     user's Hardcover account. `status` is unused — the push sends the state it
     reads under its lock — and stays for the callers that pass it.
-    Inherits the request's household and user scope (asyncio.create_task copies context)."""
+    Inherits the request's household and user scope (background.spawn copies context)."""
     await hardcover.push_reading_state(item_id)
 
 
@@ -1578,9 +1578,10 @@ async def recent_scans(
 @router.post("/igdb/test-key")
 async def test_igdb_key(request: Request, _=Depends(require_server_admin())):
     """Test IGDB (Twitch) credentials."""
-    data = await request.json()
-    client_id = data.get("client_id", "")
-    client_secret = data.get("client_secret", "")
+    data = await json_object(request)
+    client_id, client_secret = ((data or {}).get(k) or "" for k in ("client_id", "client_secret"))
+    if data is None or not (isinstance(client_id, str) and isinstance(client_secret, str)):
+        return JSONResponse({"ok": False, "message": i18n.gettext("Invalid request")}, status_code=400)
     if not client_id or not client_secret:
         # Masked fields post empty — fall back to the stored credentials
         with get_db() as db:

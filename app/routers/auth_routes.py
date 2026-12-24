@@ -5,9 +5,9 @@ from fastapi import APIRouter, Form, Request, Depends
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from app.row_ids import RowId
+from app.row_ids import RowId, StoredInt
 from app.auth import (
-    TOKEN_VERSION_HIGH_WATER,
+    PASSWORD_MIN, TOKEN_VERSION_HIGH_WATER,
     hash_password, verify_password, create_token,
     set_auth_cookie, clear_auth_cookie, clear_reading_as_cookie, get_user_count, from_proxy_peer,
     require_role, require_server_admin)
@@ -224,7 +224,7 @@ async def setup(
     display_name = display_name.strip() or username
     library_name = library_name.strip()
 
-    if len(password) < 8:
+    if len(password) < PASSWORD_MIN:
         return _setup_page(request, i18n.gettext("Password must be at least 8 characters"), profile, library_name,
                            username=username, display_name=display_name)
     if password != password_confirm:
@@ -304,14 +304,14 @@ async def create_user(
     display_name: str = Form(""),
     password: str = Form(...),
     role: str = Form("viewer"),
-    household_id: int | None = Form(None),
+    household_id: StoredInt | None = Form(None),
     _=Depends(require_server_admin()),
 ):
     username = username.strip()
     display_name = display_name.strip() or username
     if role not in membership.ROLES:
         return {"ok": False, "message": i18n.gettext("Invalid role")}
-    if len(password) < 8:
+    if len(password) < PASSWORD_MIN:
         return {"ok": False, "message": i18n.gettext("Password must be at least 8 characters")}
     if not username or len(username) < 2:
         return {"ok": False, "message": i18n.gettext("Username must be at least 2 characters")}
@@ -401,7 +401,7 @@ async def reset_user_password(
     password: str = Form(...),
     _=Depends(require_server_admin()),
 ):
-    if len(password) < 8:
+    if len(password) < PASSWORD_MIN:
         return {"ok": False, "message": i18n.gettext("Password must be at least 8 characters")}
 
     hashed = await run_in_threadpool(hash_password, password)
@@ -432,7 +432,7 @@ async def change_own_password(
 ):
     """Any authenticated user can change their own password."""
     user = request.state.user
-    if len(new_password) < 8:
+    if len(new_password) < PASSWORD_MIN:
         return {"ok": False, "message": i18n.gettext("New password must be at least 8 characters")}
 
     with get_db() as db:

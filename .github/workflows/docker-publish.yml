@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
     inputs:
       tag_override:
-        description: 'Optional image tag override (e.g. "beta", "test")'
-        required: false
+        description: 'Image tag for this manual build (e.g. "beta", "test")'
+        required: true
 
 jobs:
   build-and-push:
@@ -42,13 +42,15 @@ jobs:
         id: meta
         with:
           images: dangahagan/shelf
+          # A release tag push also gets "latest": "auto" adds it for a stable
+          # version and not for a prerelease. A manual run does not add it.
+          flavor: |
+            latest=${{ github.event_name == 'push' && 'auto' || 'false' }}
           tags: |
             # For "v1.2.3" → "1.2.3"
             type=semver,pattern={{version}}
             # For "v1.2.3" → "1.2"
             type=semver,pattern={{major}}.{{minor}}
-            # Tag "latest" only for a stable release tag, never from a branch
-            type=raw,value=latest,enable=${{ github.ref_type == 'tag' && !contains(github.ref, '-') }}
             # Manual dispatch override
             type=raw,value=${{ inputs.tag_override }},enable=${{ inputs.tag_override != '' }}
 

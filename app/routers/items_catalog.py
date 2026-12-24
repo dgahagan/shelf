@@ -14,9 +14,9 @@ import httpx
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse
 
-from app.row_ids import RowId
+from app.row_ids import FormInt, RowId, StoredInt
 from app import config as app_config
-from app import i18n
+from app import i18n, numbers
 from app.auth import require_role
 from app.config import HTTP_TIMEOUT, MEDIA_TYPES, canonical_media_type
 from app.database import get_db, get_game_platforms, get_setting
@@ -102,9 +102,9 @@ async def search_games(
 @router.post("/games/add")
 async def add_game_from_search(
     request: Request,
-    igdb_id: int = Form(...),
+    igdb_id: FormInt,
     platform: str = Form(""),
-    location_id: int | None = Form(None),
+    location_id: StoredInt | None = Form(None),
     mode: str = Form("add"),
     tags: str = Form(""),
     reading_status: str = Form(""),
@@ -293,7 +293,7 @@ async def add_book_from_search(
     request: Request,
     isbn: str = Form(...),
     media_type: str = Form("book"),
-    location_id: int | None = Form(None),
+    location_id: StoredInt | None = Form(None),
     mode: str = Form("add"),
     tags: str = Form(""),
     reading_status: str = Form(""),
@@ -515,11 +515,11 @@ async def tv_seasons(
 async def add_dvd_from_search(
     request: Request,
     title: str = Form(...),
-    tmdb_id: int = Form(0),
+    tmdb_id: FormInt = 0,
     description: str = Form(""),
     publish_year: str = Form(""),
     cover_url: str = Form(""),
-    location_id: int | None = Form(None),
+    location_id: StoredInt | None = Form(None),
     upc: str = Form(""),
     mode: str = Form("add"),
     tags: str = Form(""),
@@ -578,7 +578,7 @@ async def add_dvd_from_search(
             year_raw = (publish_year or "").strip()
             base = {
                 "title": (title or "").strip(), "description": description or None,
-                "publish_year": int(year_raw) if year_raw.isdigit() else None,
+                "publish_year": numbers.whole(year_raw, 0),
                 "cover_url": cover_url or None, "authors": None, "duration_mins": None,
             }
             async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
@@ -600,12 +600,12 @@ async def add_dvd_from_search(
 
     publish_year = (publish_year or "").strip()
     if publish_year:
-        if not publish_year.isdigit():
+        year = numbers.whole(publish_year, 0)
+        if year is None:
             return templates.TemplateResponse(
                 request, "fragments/scan_result.html",
                 {"status": "error", "isbn": "", "message": i18n.gettext("Invalid publish year")},
             )
-        year = int(publish_year)
     else:
         year = None
 

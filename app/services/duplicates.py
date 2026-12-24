@@ -39,6 +39,7 @@ from itertools import combinations
 
 from app import i18n
 from app.config import MUSIC_MEDIA_TYPES, PERIODICAL_MEDIA_TYPES
+from app.row_ids import fits_sqlite_int
 from app.services import (authors, covers, digitization, disc_format, item_merge, national,
                           series_number)
 from app.services.isbn import to_isbn13
@@ -350,12 +351,14 @@ def dismissed_pairs(db, limit: int = 200) -> list[dict]:
 
 
 def parse_ids(raw, *, exact: int | None = None) -> list[int] | str:
-    """Validate a request's ``item_ids``: a list of distinct positive ints.
+    """Validate a request's ``item_ids``: a list of distinct positive ints that
+    SQLite can store.
 
     Returns the ids ascending, or the refusal message the route shows.
     """
     if not isinstance(raw, list) or not all(
-        isinstance(v, int) and not isinstance(v, bool) and v > 0 for v in raw
+        isinstance(v, int) and not isinstance(v, bool) and v > 0 and fits_sqlite_int(v)
+        for v in raw
     ):
         return "Invalid request"
     ids = sorted(set(raw))

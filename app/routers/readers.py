@@ -42,7 +42,8 @@ from fastapi.responses import RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 
 from app import household, i18n, live_user
-from app.auth import clear_reading_as_cookie, hash_password, require_role, set_reading_as_cookie
+from app.auth import (
+    PASSWORD_MIN, clear_reading_as_cookie, hash_password, require_role, set_reading_as_cookie)
 from app.database import get_db
 from app.routers.auth_routes import _log_name
 from app.routers.items_common import _toast_header
@@ -55,9 +56,6 @@ router = APIRouter()
 
 #: The management gate, one object so a test can override it (G210).
 EDITOR = require_role("editor")
-
-#: A promoted reader's password, as `POST /api/users` and the Account page ask.
-PASSWORD_MIN = 8
 
 #: The event a Members change sends; the Readers section re-fetches on it.
 READERS_CHANGED = "readers-changed"

@@ -248,7 +248,7 @@ class TestMissingMark:
 
         db.execute("UPDATE item_copies SET missing_since = NULL WHERE id = ?", (c1,))
         assert item_copies.mark_missing(db, c1) is True
-        today = db.execute("SELECT date('now')").fetchone()[0]
+        today = db.execute("SELECT date('now', 'localtime')").fetchone()[0]
         assert db.execute("SELECT missing_since FROM item_copies WHERE id = ?",
                           (c1,)).fetchone()[0] == today
 

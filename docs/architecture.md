@@ -565,6 +565,15 @@ menus, where the route reads them in the same block) describe one moment.
 `/api/v1/series`; `checkouts.get_open_loans` shares `OVERDUE_CONDITION`
 with the overdue list and the stats count.
 
+**One "today".** `app/services/local_day.py` is the one home for a day decided
+in SQL. A stored moment is UTC, while a due date is a day in the server's own
+time zone, so `TODAY` is `date('now', 'localtime')`, the same day as Python's
+`date.today()`. `OVERDUE_CONDITION` compares a due date with it, and a copy
+marked missing is stamped with it. `local_stamp(column)` moves a full stored
+moment to local time, and leaves a date alone or plain text, which an imported
+archive can hold, as it is. The wrap-ups and Stats' growth chart count an added
+item in its month through it.
+
 **The schema.** FastAPI's own `/docs`, `/redoc` and `/openapi.json` are off
 (`docs_url=None`, `redoc_url=None`, `openapi_url=None`): the default schema
 listed every internal route, and both UIs load CDN scripts the CSP refuses.
@@ -2574,7 +2583,10 @@ table, and `purge_copy` (Trash's Delete permanently, trashed copies only) /
 ways one leaves it, exactly as `item_write.py` is for `items`: column names are validated against
 `PRAGMA table_info`, so an unknown column raises instead of being dropped, and
 a location change clears the copy's location-scoped `position_order` unless the
-caller sets one explicitly. `tests/test_item_write.py` enforces the funnel by
+caller sets one explicitly. Both check a `location_id` they are given
+(`write_targets.validated_location_id`): one that is not in this library raises
+`UnknownLocationError`, a `ValueError`, and the reply is the same whether
+another library has it or nobody does. `tests/test_item_write.py` enforces the funnel by
 scanning `app/` for raw statements. Two set-based `INSERT ... SELECT` backfills
 stay raw and are allowlisted by path — migration 26's, which runs before any
 application code is importable, and `backfill_legacy_locations`. `add_copy`
@@ -3680,24 +3692,34 @@ the queue and walk the reviewer backwards.
 
 ## Background tasks
 
-Started in the app lifespan, each polling every 5 minutes and reading its
-schedule from `settings`: Audiobookshelf sync, Hardcover reading-status
-sync, overdue-loan reminder digest (ntfy / webhook via `services/notify.py`),
-the wishlist price-alert pass (`services/price_alerts.py`), the release-radar
-pass (`services/release_radar.py`), plus the cover queue worker. All are plain `asyncio` tasks in the one
-process. Each scheduled pass runs its body once per household (see
-*Households*) — the Hardcover pass once per user, then per household — except
-the Audiobookshelf sync, which runs once per pass. Its source is one instance-wide ABS server, and each
-ABS library belongs in exactly one household, so a loop would copy every
-library into every household. `sync()` instead groups the included
-libraries by target household (`library_targets`; a library mapped to a
-household that no longer exists is skipped and counted as an error) and
-writes each group inside `household_scope(hid)`. The sync is idempotent per item — an unchanged item
-is neither rewritten nor re-covered, and a same-format ISBN already present
-is adopted rather than inserted — and isolated per library: a library whose
-item listing fails (a transport error, a non-200, or a body of the wrong
-shape) is counted as an error, and the rest still run. One warning per run
-names every library that failed this way, with its reason.
+**Work a request starts and does not wait for** goes through
+`background.spawn()` (`app/background.py`): the cover hand-off after a CSV
+import or a photo confirm, and the push of a reading state to Hardcover. It
+holds a reference until the task ends and logs a failure at ERROR with its
+traceback, so it shows in Settings → Logs. The task copies the caller's context,
+and with it the household and user scope. `tests/test_background_spawn.py`
+refuses a bare `create_task` or `ensure_future` whose result is dropped.
+
+The scheduled passes and the cover worker are different. They are started in the
+app lifespan, and each scheduled pass polls every 5 minutes and reads its
+schedule from `settings`: Audiobookshelf sync, Hardcover reading-status sync,
+overdue-loan reminder digest (ntfy / webhook via `services/notify.py`), the
+wishlist price-alert pass (`services/price_alerts.py`), the release-radar pass
+(`services/release_radar.py`), plus the cover queue worker. All are plain
+`asyncio` tasks in the one process. Each scheduled pass runs its body once per
+household (see *Households*) — the Hardcover pass once per user, then per
+household — except the Audiobookshelf sync, which runs once per pass. Its source
+is one instance-wide ABS server, and each ABS library belongs in exactly one
+household, so a loop would copy every library into every household. `sync()`
+instead groups the included libraries by target household (`library_targets`; a
+library mapped to a household that no longer exists is skipped and counted as an
+error) and writes each group inside `household_scope(hid)`. The sync is
+idempotent per item — an unchanged item is neither rewritten nor re-covered, and
+a same-format ISBN already present is adopted rather than inserted — and
+isolated per library: a library whose item listing fails (a transport error, a
+non-200, or a body of the wrong shape) is counted as an error, and the rest
+still run. One warning per run names every library that failed this way, with
+its reason.
 
 **An Audiobookshelf pass that calls `sync()` has three outcomes**, and
 `abs_last_sync` records which of them count as a run:
@@ -4462,6 +4484,24 @@ page loads the stylesheet and scripts it shares with Store from
 matches. One case remains: Store's own first load after an upgrade can still
 pair the new page with the old files, because its offline copy has to stay on
 the cached addresses.
+
+### Numbers and JSON a request sends
+
+SQLite holds a signed 64-bit integer, and binding a wider one raises. So a
+number is checked before the handler uses it:
+
+- **A path, form or query parameter** takes a type from `app/row_ids.py`:
+  `RowId`, `FormInt`, `QueryInt`, `StoredInt` (inside a union or a list) or
+  `FiniteFloat`. Out of range is a `404` for a path id and a `422` for the
+  others. A census in `tests/test_row_ids.py` fails for a parameter with no
+  limits.
+- **Text that a route turns into a number itself** goes through
+  `app/numbers.py`: `whole` for a whole number between two limits, `amount` for
+  a finite number, zero or more. Both answer `None` and never raise, and the
+  caller keeps its own message.
+- **A JSON body read by hand** goes through `json_object` in
+  `app/json_body.py`. It answers `None` for anything that is not an object,
+  a body nested too deep to parse included, and the route refuses with a `400`.
 
 ### Item routers
 

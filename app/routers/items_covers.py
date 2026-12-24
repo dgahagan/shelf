@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from starlette.responses import StreamingResponse
 
-from app.row_ids import RowId
+from app.row_ids import QueryInt, RowId
 from app import auth, features, i18n
 from app.i18n import N_
 from app.auth import require_role
@@ -31,7 +31,7 @@ router = APIRouter(prefix="/api")
 MAX_COVER_POLLS = 2
 
 @router.get("/items/{item_id}/cover-status")
-async def cover_status(request: Request, item_id: RowId, attempt: int = 0, _=Depends(require_role("viewer"))):
+async def cover_status(request: Request, item_id: RowId, attempt: QueryInt = 0, _=Depends(require_role("viewer"))):
     """Fragment: the scan card's cover thumbnail, or the next poller.
 
     Scan queues its cover download, so the result card renders before the

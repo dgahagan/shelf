@@ -338,3 +338,14 @@ def test_route_order_reaches_each_duplicates_handler(client):
     assert _first_endpoint("GET", "/duplicates") == "app.routers.duplicates.duplicates_page"
     assert _first_endpoint("POST", "/api/duplicates/dismiss") == "app.routers.duplicates.dismiss"
     assert _first_endpoint("DELETE", "/api/duplicates/dismiss") == "app.routers.duplicates.restore"
+
+
+@pytest.mark.parametrize("method", ["POST", "DELETE"])
+@pytest.mark.parametrize("long", [2 ** 63, 10 ** 30], ids=["2**63", "10**30"])
+def test_an_id_too_long_for_sqlite_is_refused(admin_client, db, method, long):
+    a, b = _book(db, "Twin"), _book(db, "Twin")
+    db.commit()
+    assert _dismiss(admin_client, [a, b]).json()["ok"]
+    r = _dismiss(admin_client, [a, long], method)
+    assert (r.status_code, r.json()) == (200, {"ok": False, "message": "Invalid request"})
+    assert [tuple(x) for x in _dismissals(db)] == [(a, b)]

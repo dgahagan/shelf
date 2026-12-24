@@ -1649,7 +1649,7 @@ class TestConfirmWithIsbn:
         })
         strong = db.execute("SELECT id FROM items WHERE title = 'Dune'").fetchone()["id"]
         weak = db.execute("SELECT id FROM items WHERE title = 'Solaris'").fetchone()["id"]
-        # Called, not awaited: create_task schedules on the TestClient portal loop.
+        # Called, not awaited: spawn schedules on the TestClient portal loop.
         enrich.assert_called_once_with([strong, weak])
 
     @respx.mock
@@ -2742,7 +2742,7 @@ def _stub_download_to_item(monkeypatch, result):
 
 
 def _run_background_tasks_inline(monkeypatch):
-    """Make `intake`'s `asyncio.create_task` run its coroutine to completion
+    """Make `intake`'s `background.spawn` run its coroutine to completion
     immediately instead of merely scheduling it on the TestClient portal's
     loop. `_enrich_import_covers` has no internal `await` -- `filter_cover_
     eligible` and `enqueue_many` are both sync -- so one `send(None)` runs it
@@ -2758,7 +2758,7 @@ def _run_background_tasks_inline(monkeypatch):
             pass
         return None
 
-    monkeypatch.setattr(intake.asyncio, "create_task", _immediate)
+    monkeypatch.setattr(intake.background, "spawn", _immediate)
 
 
 class TestCoverDownloadOnAcceptedHit:

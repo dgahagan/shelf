@@ -23,8 +23,8 @@ with the fragment carrying an inline error, and a not-found answers 404 with an
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import Response
 
-from app.row_ids import RowId
-from app import i18n
+from app.row_ids import RowId, StoredInt
+from app import i18n, numbers
 from app.auth import require_role
 from app.database import get_db
 from app.features import feature_enabled, require_feature
@@ -38,10 +38,7 @@ router = APIRouter(prefix="/api/audits")
 
 def _parse_id(raw: str) -> int | None:
     """A positive integer form/query value, or None for anything else."""
-    raw = (raw or "").strip()
-    if raw.isascii() and raw.isdigit() and int(raw) > 0:
-        return int(raw)
-    return None
+    return numbers.whole(raw or "", 1)
 
 
 def _not_found(message: str) -> Response:
@@ -196,7 +193,7 @@ async def resolve_elsewhere(
 async def mark_missing(
     request: Request,
     audit_id: RowId,
-    copy_id: list[int] = Form(...),
+    copy_id: list[StoredInt] = Form(...),
     _=Depends(require_role("editor")),
     __=Depends(require_feature("collector")),
 ):

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Form
 from fastapi.responses import RedirectResponse
 
-from app.row_ids import RowId
+from app.row_ids import FormInt, RowId, StoredInt
 from app.auth import require_role
 from app.database import get_db
 from app.services import item_copies
@@ -22,8 +22,8 @@ def _parent_id(value: int | None) -> int | None:
 @router.post("")
 async def create_location(
     name: str = Form(...),
-    sort_order: int = Form(0),
-    parent_id: int | None = Form(None),
+    sort_order: FormInt = 0,
+    parent_id: StoredInt | None = Form(None),
 ):
     try:
         with get_db() as db:
@@ -47,8 +47,8 @@ async def create_location(
 async def update_location(
     location_id: RowId,
     name: str = Form(...),
-    sort_order: int = Form(0),
-    parent_id: int | None = Form(None),
+    sort_order: FormInt = 0,
+    parent_id: StoredInt | None = Form(None),
 ):
     try:
         with get_db() as db:

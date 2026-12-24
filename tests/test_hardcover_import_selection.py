@@ -30,7 +30,9 @@ async def _stream(db, admin_user, monkeypatch, query):
 
 
 @pytest.mark.parametrize("query", ["statuses=&overwrite=false", "statuses=abc,,x&overwrite=false",
-                                   "statuses=0,9"])
+                                   "statuses=0,9",
+                                   pytest.param("statuses=" + "9" * 30, id="30-digits"),
+                                   pytest.param("statuses=" + "9" * 5000, id="5000-digits")])
 async def test_no_recognised_status_fetches_nothing(db, admin_user, monkeypatch, query):
     get_books, events = await _stream(db, admin_user, monkeypatch, query)
     assert get_books.await_count == 0
@@ -39,7 +41,8 @@ async def test_no_recognised_status_fetches_nothing(db, admin_user, monkeypatch,
     assert events[-1]["message"]
 
 
-@pytest.mark.parametrize("sent,expected", [("3", [3]), ("1,2,3,4,5", [1, 2, 3, 4, 5])])
+@pytest.mark.parametrize("sent,expected", [("3", [3]), ("1,2,3,4,5", [1, 2, 3, 4, 5]),
+                                           pytest.param("3," + "9" * 5000, [3], id="5000-digits")])
 async def test_chosen_statuses_reach_the_provider(db, admin_user, monkeypatch, sent, expected):
     get_books, events = await _stream(db, admin_user, monkeypatch, f"statuses={sent}")
     assert get_books.await_count == 1
