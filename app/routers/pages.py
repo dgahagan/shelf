@@ -11,6 +11,7 @@ from app.features import require_feature
 from app.config import (
     MEDIA_TYPES, DEFAULT_PAGE_SIZE, MAX_PAGE, BOOK_MEDIA_TYPES, MUSIC_MEDIA_TYPES, STATUS_MEDIA_TYPES,
     status_labels, READ_LABELS, WATCH_LABELS, PLAY_LABELS,
+    MAX_INGEST_LONG_EDGE, MIN_INGEST_LONG_EDGE,
 )
 from app.services.synopsis import SYNOPSIS_MEDIA_TYPES
 from app.currency import get_currency
@@ -34,6 +35,7 @@ from app.services import up_next
 from app.services import user_settings
 from app.services import tags as tags_svc
 from app.services import price_alerts
+from app.services import tiling
 from app.services import buy_links as buy_links_svc
 from app.services import release_radar
 from app.services import series_completeness
@@ -962,11 +964,19 @@ async def settings(request: Request, user=Depends(require_settings_access())):
         for k in SENSITIVE_KEYS:
             if k in settings:
                 settings[k] = ""
+        # Show the image size Shelf really uses. The card posts both sizes, so
+        # an unusable one kept in the hidden provider's field would come back
+        # with every save.
+        for k in ("openai_ingest_long_edge", "ollama_ingest_long_edge"):
+            if k in settings:
+                settings[k] = str(tiling.stored_long_edge(settings[k]) or "")
         ctx.update({
             "settings": settings, "item_count": item_count, "secrets_saved": secrets_saved,
             "secrets_present": secrets_present, "abs_url_present": abs_url_present,
             "abs_token_stored": abs_token_stored,
             "openai_key_stored": openai_key_stored,
+            "min_image_size": MIN_INGEST_LONG_EDGE,
+            "max_image_size": MAX_INGEST_LONG_EDGE,
             "game_platforms_list": game_platforms_list,
             "hideable_nav_tab_states": hideable_nav_tab_states,
             "feature_rows": features_rows,

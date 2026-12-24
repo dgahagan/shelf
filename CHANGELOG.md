@@ -6,6 +6,30 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.150.1] - 2026-12-23
+
+Fixes for [Photo Intake](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/photo-intake.md),
+which reads the books on a shelf from a photo.
+
+### Fixed
+
+- **Photo Intake keeps the second photo when the first one's books are added.**
+  Choosing or reading another photo while an add was still running could lose
+  the new photo's rows when the add finished. Those buttons are now disabled
+  until it ends, and a photo that arrives anyway keeps its own rows. See
+  [Photo Intake](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/photo-intake.md#using-it).
+- **An odd answer from a vision model no longer causes a server error.** Photo
+  Intake now shows the books it can use, or a message that says what was wrong.
+  One bad entry no longer costs you the others, and a title that is a number,
+  such as *1984*, is kept. See
+  [Troubleshooting](https://github.com/dgahagan/shelf/blob/main/docs/troubleshooting.md#photo-intake-finds-nothing--garbage).
+- **An image size that cannot work is refused.** Settings saved sizes such as
+  0 or 2. With 0, Photo Intake could not size a photo or offer high-res tiling,
+  and with 2 it planned millions of tiles. The size must now be from 256 to
+  100000, or blank for the default. A size already stored below that range is
+  read as the default, and one above it as 100000. See
+  [Photo Intake](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/photo-intake.md#setup).
+
 ## [0.150.0] - 2026-12-23
 
 You can now put a shelf in order without dragging. The **Arrange** page also no
@@ -9842,6 +9866,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.150.1]: https://github.com/dgahagan/shelf/releases/tag/v0.150.1
 [0.150.0]: https://github.com/dgahagan/shelf/releases/tag/v0.150.0
 [0.149.3]: https://github.com/dgahagan/shelf/releases/tag/v0.149.3
 [0.149.2]: https://github.com/dgahagan/shelf/releases/tag/v0.149.2

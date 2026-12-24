@@ -263,6 +263,12 @@ OLLAMA_DEFAULT_INGEST_LONG_EDGE = 1024  # gemma3 crops at 896px; qwen2.5vl is dy
 # OpenAI-compatible endpoints downscale to ~2048px on the long edge for
 # high-detail vision. Operator-tunable since compatible servers vary.
 OPENAI_DEFAULT_INGEST_LONG_EDGE = 2048
+# Limits for both stored image sizes. The floor is below what local vision
+# models take in (336px and up), and the lowest round size at which a 50 MP
+# photo stays under the form parser's 1,000 files. The ceiling is the largest
+# photo side /plan accepts; a size above the photo's own means "never resize".
+MIN_INGEST_LONG_EDGE = 256
+MAX_INGEST_LONG_EDGE = 100_000
 
 # Downscale factor at or above which the "what the model sees" preview and
 # the tiling offer appear. Below it the single-image path runs unchanged.

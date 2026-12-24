@@ -15,6 +15,7 @@ from app.features import require_feature
 from app.config import (
     HTTP_TIMEOUT,
     LOW_RES_LONG_EDGE,
+    MAX_INGEST_LONG_EDGE,
     MEDIA_TYPES,
     TILING_THRESHOLD,
     canonical_media_type,
@@ -37,7 +38,7 @@ router = APIRouter(
     dependencies=[Depends(require_role("editor")), Depends(require_feature("intake"))],
 )
 
-MAX_PHOTO_DIMENSION = 100_000  # sanity bound on client-reported pixels
+MAX_PHOTO_DIMENSION = MAX_INGEST_LONG_EDGE  # sanity bound on client-reported pixels
 _LOCATION_ERROR = "Selected location no longer exists — choose another location"
 
 # Same five types cover enrichment treats as the book catalogue.

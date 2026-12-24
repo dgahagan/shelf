@@ -698,12 +698,12 @@ msgstr "无法截取画面 — 请重试。"
 msgid "Analysis failed"
 msgstr "分析失败"
 
-#: static/js/intake.js:440
+#: static/js/intake.js:450
 #, python-brace-format
 msgid "Added {count} items"
 msgstr "已添加 {count} 个条目"
 
-#: static/js/intake.js:442 static/js/intake.js:445
+#: static/js/intake.js:452 static/js/intake.js:454 static/js/intake.js:457
 msgid "Add failed"
 msgstr "添加失败"
 

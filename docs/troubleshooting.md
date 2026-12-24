@@ -340,13 +340,22 @@ up. It also lets you mark one **Not available** so it stops coming back.
 
 ## Photo Intake finds nothing / garbage
 
-- Is a provider configured and does its **Test** pass?
+- Is a provider selected and saved under Settings → Integrations → **Photo
+  Intake (Vision)**?
 - Local model too small for the job: try a cloud model once to compare.
 - Accept the **tiling** offer for high-resolution photos.
 - An error starting "Anthropic rejected the request" or "OpenAI API
   rejected the request" quotes the provider's own reason (trimmed to a
   sentence or so) — the usual fixes are the high-res offer or a smaller
-  photo; an error ending in "try again" is a transient one worth retrying.
+  photo. Most other errors ending in "try again" are transient and worth
+  retrying; the two below are the ones to watch if they come back.
+- **"The model returned an unreadable response"** means the model did not
+  answer with a list of books. Try again once, then try another model (with
+  Ollama the message says "try a different model").
+- **"… returned an unexpected response"** means that what answered may not be
+  the service you meant. For OpenAI-compatible and Ollama, check the address
+  on the Photo Intake card. Anthropic has no address setting there, so try
+  again, and check for a proxy between Shelf and the API if it continues.
 - **Logs** shows an `Intake analyze:` line for every send, naming each
   uploaded part's filename, type and size — a quick way to confirm a photo
   really was resized before it went out (a resized as-is send appears as

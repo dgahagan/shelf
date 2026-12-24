@@ -57,6 +57,29 @@ class TestIngestCap:
         cap = tiling.ingest_cap({"vision_provider": "openai", "openai_ingest_long_edge": "1536"})
         assert cap == {"long_edge": 1536, "max_pixels": 1536 * 1536}
 
+    @pytest.mark.parametrize("provider,default", [("openai", 2048), ("ollama", 1024)])
+    @pytest.mark.parametrize("stored,expected", [
+        ("0", None), ("2", None), ("-5", None), ("²", None), ("9" * 5000, None),
+        ("256", 256), ("1536", 1536), ("200000", 100_000),
+    ], ids=["zero", "two", "negative", "superscript", "5000-digits", "floor", "good", "over"])
+    def test_stored_size_is_read_as_a_usable_one(self, provider, default, stored, expected):
+        cap = tiling.ingest_cap({"vision_provider": provider, f"{provider}_ingest_long_edge": stored})
+        edge = expected or default
+        assert cap == {"long_edge": edge, "max_pixels": edge * edge}
+
+
+class TestStoredLongEdge:
+    @pytest.mark.parametrize("raw,expected", [
+        (None, None), ("", None), ("   ", None),
+        ("0", None), ("2", None), ("255", None),
+        ("256", 256), ("1024", 1024), (" 1024 ", 1024), ("01024", 1024),
+        ("100000", 100_000), ("100001", 100_000),
+        ("-5", None), ("²", None), ("١٠٢٤", None), ("12.5", None), ("abc", None),
+        ("9" * 5000, None),
+    ], ids=lambda v: "5000-digits" if isinstance(v, str) and len(v) > 100 else None)
+    def test_table(self, raw, expected):
+        assert tiling.stored_long_edge(raw) == expected
+
 
 class TestDownscaleFactor:
     def test_small_image_untouched(self):

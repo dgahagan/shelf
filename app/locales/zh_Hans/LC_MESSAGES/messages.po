@@ -1044,8 +1044,8 @@ msgstr ""
 #: app/routers/romm.py:53 app/routers/romm.py:72 app/routers/romm.py:74
 #: app/routers/romm.py:98 app/routers/settings.py:143
 #: app/routers/settings.py:145 app/routers/settings.py:149
-#: app/routers/settings.py:517 app/routers/settings.py:519
-#: app/routers/settings.py:527
+#: app/routers/settings.py:525 app/routers/settings.py:527
+#: app/routers/settings.py:535
 msgid "Invalid request"
 msgstr "无效的请求"
 
@@ -1054,7 +1054,7 @@ msgid "No key provided"
 msgstr ""
 
 #: app/routers/account.py:301 app/routers/account.py:349
-#: app/routers/settings.py:239
+#: app/routers/settings.py:247
 msgid "Unknown notification format"
 msgstr "未知的通知格式"
 
@@ -1066,15 +1066,15 @@ msgstr "已移除通知 URL"
 msgid "Notification settings saved"
 msgstr "通知设置已保存"
 
-#: app/routers/account.py:347 app/routers/settings.py:536
+#: app/routers/account.py:347 app/routers/settings.py:544
 msgid "No URL provided"
 msgstr "未提供 URL"
 
-#: app/routers/account.py:355 app/routers/settings.py:541
+#: app/routers/account.py:355 app/routers/settings.py:549
 msgid "Test notification sent"
 msgstr "测试通知已发送"
 
-#: app/routers/account.py:356 app/routers/settings.py:541
+#: app/routers/account.py:356 app/routers/settings.py:549
 msgid "Send failed — check the URL and server logs"
 msgstr "发送失败——请检查 URL 和服务器日志"
 
@@ -1123,7 +1123,7 @@ msgid "Invalid import mode"
 msgstr "无效的导入模式"
 
 #: app/routers/archive.py:124 app/routers/archive.py:164
-#: app/routers/items_csv.py:123 app/routers/settings.py:606
+#: app/routers/items_csv.py:123 app/routers/settings.py:614
 msgid "No file uploaded"
 msgstr "未上传文件"
 
@@ -1477,41 +1477,41 @@ msgstr ""
 msgid "Import failed — check server logs"
 msgstr "导入失败——请查看服务器日志"
 
-#: app/routers/intake.py:64
+#: app/routers/intake.py:65
 msgid "Invalid photo dimensions"
 msgstr "照片尺寸无效"
 
-#: app/routers/intake.py:69 app/templates/intake.html:10
+#: app/routers/intake.py:70 app/templates/intake.html:10
 msgid "No vision provider configured"
 msgstr "未配置视觉识别服务"
 
-#: app/routers/intake.py:106
+#: app/routers/intake.py:107
 msgid "Please upload a JPEG, PNG, or WebP photo"
 msgstr "请上传 JPEG、PNG 或 WebP 格式的照片"
 
-#: app/routers/intake.py:109
+#: app/routers/intake.py:110
 msgid "Photo is too large (max 10 MB)"
 msgstr "照片过大（最大 10 MB）"
 
-#: app/routers/intake.py:111 app/routers/intake.py:120
+#: app/routers/intake.py:112 app/routers/intake.py:121
 msgid "Empty upload"
 msgstr "上传内容为空"
 
-#: app/routers/intake.py:116
+#: app/routers/intake.py:117
 msgid "This upload is too large to analyze (over 300 MB in total)"
 msgstr "上传内容过大，无法分析（总计超过 300 MB）"
 
-#: app/routers/intake.py:133
+#: app/routers/intake.py:134
 msgid "No books were recognized in this photo"
 msgstr "未能从这张照片中识别出任何图书"
 
-#: app/routers/intake.py:221 app/routers/intake.py:392
-#: app/routers/intake.py:407
+#: app/routers/intake.py:222 app/routers/intake.py:393
+#: app/routers/intake.py:408
 msgid "already in library"
 msgstr "已在书库中"
 
-#: app/routers/intake.py:229 app/routers/intake.py:258
-#: app/routers/intake.py:416 app/routers/intake.py:452
+#: app/routers/intake.py:230 app/routers/intake.py:259
+#: app/routers/intake.py:417 app/routers/intake.py:453
 msgid "ISBN already in library"
 msgstr "该 ISBN 已在书库中"
 
@@ -2153,71 +2153,71 @@ msgstr "无效的 Discogs 发行版 ID"
 msgid "Discogs did not return a concrete release"
 msgstr "Discogs 未返回具体的发行版"
 
-#: app/routers/pages.py:171
+#: app/routers/pages.py:173
 msgid "Author no longer exists"
 msgstr ""
 
-#: app/routers/pages.py:568
+#: app/routers/pages.py:570
 msgctxt "month abbreviation"
 msgid "Jan"
 msgstr "1月"
 
-#: app/routers/pages.py:569
+#: app/routers/pages.py:571
 msgctxt "month abbreviation"
 msgid "Feb"
 msgstr "2月"
 
-#: app/routers/pages.py:570
+#: app/routers/pages.py:572
 msgctxt "month abbreviation"
 msgid "Mar"
 msgstr "3月"
 
-#: app/routers/pages.py:571
+#: app/routers/pages.py:573
 msgctxt "month abbreviation"
 msgid "Apr"
 msgstr "4月"
 
-#: app/routers/pages.py:572
+#: app/routers/pages.py:574
 msgctxt "month abbreviation"
 msgid "May"
 msgstr "5月"
 
-#: app/routers/pages.py:573
+#: app/routers/pages.py:575
 msgctxt "month abbreviation"
 msgid "Jun"
 msgstr "6月"
 
-#: app/routers/pages.py:574
+#: app/routers/pages.py:576
 msgctxt "month abbreviation"
 msgid "Jul"
 msgstr "7月"
 
-#: app/routers/pages.py:575
+#: app/routers/pages.py:577
 msgctxt "month abbreviation"
 msgid "Aug"
 msgstr "8月"
 
-#: app/routers/pages.py:576
+#: app/routers/pages.py:578
 msgctxt "month abbreviation"
 msgid "Sep"
 msgstr "9月"
 
-#: app/routers/pages.py:577
+#: app/routers/pages.py:579
 msgctxt "month abbreviation"
 msgid "Oct"
 msgstr "10月"
 
-#: app/routers/pages.py:578
+#: app/routers/pages.py:580
 msgctxt "month abbreviation"
 msgid "Nov"
 msgstr "11月"
 
-#: app/routers/pages.py:579
+#: app/routers/pages.py:581
 msgctxt "month abbreviation"
 msgid "Dec"
 msgstr "12月"
 
-#: app/routers/pages.py:714
+#: app/routers/pages.py:716
 msgid "No books finished in the last 12 months"
 msgstr "近 12 个月没有读完的书"
 
@@ -2428,66 +2428,58 @@ msgstr "未配置 API 密钥"
 msgid "Unknown vision provider"
 msgstr "未知的视觉识别服务"
 
-#: app/routers/settings.py:183
-msgid "Ollama image size must be a whole number of pixels"
-msgstr "Ollama 图片尺寸必须为整数像素"
-
-#: app/routers/settings.py:186
-msgid "OpenAI image size must be a whole number of pixels"
-msgstr "OpenAI 图片尺寸必须为整数像素"
-
-#: app/routers/settings.py:236
+#: app/routers/settings.py:244
 msgid "Overdue days must be a whole number"
 msgstr "逾期天数必须为整数"
 
-#: app/routers/settings.py:273
+#: app/routers/settings.py:281
 msgid "Retention days must be a whole number"
 msgstr "保留天数必须为整数"
 
-#: app/routers/settings.py:305
+#: app/routers/settings.py:313
 #, python-format
 msgid "Drop threshold must be a whole number from 1 to %(max)s"
 msgstr "降价阈值必须是 1 到 %(max)s 之间的整数"
 
-#: app/routers/settings.py:307
+#: app/routers/settings.py:315
 #, python-format
 msgid "Books per night must be a whole number from 1 to %(max)s"
 msgstr "每晚检查的图书数必须是 1 到 %(max)s 之间的整数"
 
-#: app/routers/settings.py:338
+#: app/routers/settings.py:346
 msgid "Bookshop.org affiliate id is digits only, up to 12"
 msgstr "Bookshop.org 联盟 ID 只能是数字，最多 12 位"
 
-#: app/routers/settings.py:340
+#: app/routers/settings.py:348
 msgid "Amazon tag may use letters, digits and hyphens, up to 40 characters"
 msgstr "Amazon 联盟标签只能包含字母、数字和连字符，最多 40 个字符"
 
-#: app/routers/settings.py:342
+#: app/routers/settings.py:350
 msgid "Unknown Bookshop.org site"
 msgstr "未知的 Bookshop.org 站点"
 
-#: app/routers/settings.py:344
+#: app/routers/settings.py:352
 msgid "Unknown Amazon marketplace"
 msgstr "未知的 Amazon 站点"
 
-#: app/routers/settings.py:372
+#: app/routers/settings.py:380
 #, python-format
 msgid "Series per day must be a whole number from 1 to %(max)s"
 msgstr "每天检查的系列数必须是 1 到 %(max)s 之间的整数"
 
-#: app/routers/settings.py:610
+#: app/routers/settings.py:618
 msgid "File too large (max 500 MB)"
 msgstr "文件过大（最大 500 MB）"
 
-#: app/routers/settings.py:616
+#: app/routers/settings.py:624
 msgid "This backup is encrypted — enter its passphrase"
 msgstr "此备份已加密——请输入密码"
 
-#: app/routers/settings.py:627
+#: app/routers/settings.py:635
 msgid "Database restored. All sessions invalidated. Restart the container to apply."
 msgstr "数据库已恢复。所有会话均已失效。请重启容器以生效。"
 
-#: app/routers/settings.py:628
+#: app/routers/settings.py:636
 #, python-format
 msgid "Your previous library was saved as %(name)s in the data folder."
 msgstr "你之前的书库已保存为数据文件夹中的 %(name)s。"
@@ -4433,73 +4425,81 @@ msgstr ""
 msgid "%(n)s selected item(s) no longer exist"
 msgstr "有 %(n)s 个所选条目已不存在"
 
-#: app/services/vision.py:299
+#: app/services/vision.py:382
 msgid "No vision provider configured — set one up in Settings → Integrations"
 msgstr "未配置视觉识别服务——请在「设置 → 集成」中设置"
 
-#: app/services/vision.py:311
+#: app/services/vision.py:408
 msgid "Anthropic API key is not configured"
 msgstr "未配置 Anthropic API 密钥"
 
-#: app/services/vision.py:338
+#: app/services/vision.py:440
 msgid "Anthropic API key was rejected — check it in Settings"
 msgstr "Anthropic API 密钥被拒绝——请在设置中检查"
 
-#: app/services/vision.py:344
+#: app/services/vision.py:446
 #, python-format
 msgid "Anthropic rejected the request (HTTP %(code)s): %(detail)s"
 msgstr "Anthropic 拒绝了请求（HTTP %(code)s）：%(detail)s"
 
-#: app/services/vision.py:345
+#: app/services/vision.py:447
 #, python-format
 msgid "Anthropic API error (HTTP %(code)s) — try again"
 msgstr "Anthropic API 出错（HTTP %(code)s）——请重试"
 
-#: app/services/vision.py:347
+#: app/services/vision.py:449
 msgid "Could not reach the Anthropic API — check your connection"
 msgstr "无法连接 Anthropic API——请检查网络连接"
 
-#: app/services/vision.py:352
+#: app/services/vision.py:453 app/services/vision.py:468
+msgid "The Anthropic API returned an unexpected response — try again"
+msgstr ""
+
+#: app/services/vision.py:460
 msgid "The model declined to process this image"
 msgstr "模型拒绝处理这张图片"
 
-#: app/services/vision.py:358 app/services/vision.py:422
+#: app/services/vision.py:470 app/services/vision.py:533
 msgid "The model returned an unreadable response — try again"
 msgstr "模型返回了无法解析的响应——请重试"
 
-#: app/services/vision.py:372
+#: app/services/vision.py:484
 msgid "OpenAI API key is not configured"
 msgstr "未配置 OpenAI API 密钥"
 
-#: app/services/vision.py:398
+#: app/services/vision.py:510
 #, python-format
 msgid "Could not reach the OpenAI API at %(url)s"
 msgstr "无法连接位于 %(url)s 的 OpenAI API"
 
-#: app/services/vision.py:400
+#: app/services/vision.py:512
 msgid "OpenAI API key was rejected — check it in Settings"
 msgstr "OpenAI API 密钥被拒绝——请在设置中检查"
 
-#: app/services/vision.py:417
+#: app/services/vision.py:531
 msgid "The OpenAI API returned an unexpected response — try again"
 msgstr "OpenAI API 返回了意外的响应——请重试"
 
-#: app/services/vision.py:443
+#: app/services/vision.py:554
 #, python-format
 msgid "Could not reach Ollama at %(url)s"
 msgstr "无法连接位于 %(url)s 的 Ollama"
 
-#: app/services/vision.py:445
+#: app/services/vision.py:556
 #, python-format
 msgid "Ollama model %(quoted)s not found — pull it with: ollama pull %(model)s"
 msgstr "未找到 Ollama 模型 %(quoted)s——请用以下命令拉取：ollama pull %(model)s"
 
-#: app/services/vision.py:448
+#: app/services/vision.py:559
 #, python-format
 msgid "Ollama error (HTTP %(code)s)"
 msgstr "Ollama 出错（HTTP %(code)s）"
 
-#: app/services/vision.py:455
+#: app/services/vision.py:567
+msgid "Ollama returned an unexpected response — try again"
+msgstr ""
+
+#: app/services/vision.py:569
 msgid "The model returned an unreadable response — try a different model"
 msgstr "模型返回了无法解析的响应——请换一个模型"
 
@@ -4615,9 +4615,9 @@ msgstr ""
 #: app/templates/fragments/settings/integrations.html:420
 #: app/templates/fragments/settings/integrations.html:566
 #: app/templates/fragments/settings/integrations.html:635
-#: app/templates/fragments/settings/integrations.html:742
-#: app/templates/fragments/settings/integrations.html:818
-#: app/templates/fragments/settings/integrations.html:853
+#: app/templates/fragments/settings/integrations.html:751
+#: app/templates/fragments/settings/integrations.html:827
+#: app/templates/fragments/settings/integrations.html:862
 #: app/templates/fragments/settings/komga.html:33
 #: app/templates/fragments/settings/library.html:55
 #: app/templates/fragments/settings/library.html:327
@@ -4710,10 +4710,10 @@ msgstr "撤销"
 #: app/templates/fragments/settings/integrations.html:388
 #: app/templates/fragments/settings/integrations.html:532
 #: app/templates/fragments/settings/integrations.html:604
-#: app/templates/fragments/settings/integrations.html:668
-#: app/templates/fragments/settings/integrations.html:695
-#: app/templates/fragments/settings/integrations.html:779
-#: app/templates/fragments/settings/integrations.html:786
+#: app/templates/fragments/settings/integrations.html:677
+#: app/templates/fragments/settings/integrations.html:704
+#: app/templates/fragments/settings/integrations.html:788
+#: app/templates/fragments/settings/integrations.html:795
 msgid "Saved — leave blank to keep"
 msgstr "已保存——留空则保持不变"
 
@@ -4750,7 +4750,7 @@ msgstr "API 令牌"
 #: app/templates/fragments/settings/integrations.html:85
 #: app/templates/fragments/settings/integrations.html:267
 #: app/templates/fragments/settings/integrations.html:290
-#: app/templates/fragments/settings/integrations.html:792
+#: app/templates/fragments/settings/integrations.html:801
 #: app/templates/fragments/settings/library.html:288
 msgid "Test"
 msgstr "测试"
@@ -4761,7 +4761,7 @@ msgstr "测试"
 #: app/templates/fragments/settings/integrations.html:395
 #: app/templates/fragments/settings/integrations.html:539
 #: app/templates/fragments/settings/integrations.html:611
-#: app/templates/fragments/settings/integrations.html:793
+#: app/templates/fragments/settings/integrations.html:802
 msgid "Testing..."
 msgstr "正在测试…"
 
@@ -5917,12 +5917,12 @@ msgstr "拍摄"
 msgid "Provider:"
 msgstr "数据源："
 
-#: app/templates/fragments/settings/integrations.html:660
+#: app/templates/fragments/settings/integrations.html:669
 #: app/templates/intake.html:52
 msgid "OpenAI-compatible"
 msgstr "OpenAI 兼容接口"
 
-#: app/templates/fragments/settings/integrations.html:661
+#: app/templates/fragments/settings/integrations.html:670
 #: app/templates/intake.html:52
 msgid "Ollama (local)"
 msgstr "Ollama（本地）"
@@ -11143,7 +11143,7 @@ msgstr "令牌使用 Shelf 现有的敏感设置机制加密存储，且绝不�
 #: app/templates/fragments/settings/discogs.html:19
 #: app/templates/fragments/settings/integrations.html:106
 #: app/templates/fragments/settings/integrations.html:311
-#: app/templates/fragments/settings/integrations.html:852
+#: app/templates/fragments/settings/integrations.html:861
 #: app/templates/fragments/settings/romm.html:29
 msgid "Remove saved token"
 msgstr "移除已保存的令牌"
@@ -11230,7 +11230,7 @@ msgstr "在浏览器中打开你的 Audiobookshelf"
 #: app/templates/fragments/settings/integrations.html:509
 #: app/templates/fragments/settings/integrations.html:585
 #: app/templates/fragments/settings/integrations.html:586
-#: app/templates/fragments/settings/integrations.html:761
+#: app/templates/fragments/settings/integrations.html:770
 msgid "Go to"
 msgstr "前往"
 
@@ -11267,7 +11267,7 @@ msgstr "同步会将 Audiobookshelf 中的有声书和电子书导入 Shelf，�
 #: app/templates/fragments/settings/integrations.html:378
 #: app/templates/fragments/settings/integrations.html:519
 #: app/templates/fragments/settings/integrations.html:595
-#: app/templates/fragments/settings/integrations.html:771
+#: app/templates/fragments/settings/integrations.html:780
 msgid "Got it"
 msgstr "知道了"
 
@@ -11481,8 +11481,8 @@ msgstr "测试密钥"
 #: app/templates/fragments/settings/integrations.html:416
 #: app/templates/fragments/settings/integrations.html:562
 #: app/templates/fragments/settings/integrations.html:631
-#: app/templates/fragments/settings/integrations.html:673
-#: app/templates/fragments/settings/integrations.html:700
+#: app/templates/fragments/settings/integrations.html:682
+#: app/templates/fragments/settings/integrations.html:709
 msgid "Remove saved key"
 msgstr "移除已保存的密钥"
 
@@ -11579,7 +11579,7 @@ msgid "Optional. Google Books continues to work anonymously without a key. When 
 msgstr "可选。没有密钥时 Google Books 仍可匿名使用；配置后，密钥仅用于 Google Books API 请求。"
 
 #: app/templates/fragments/settings/integrations.html:528
-#: app/templates/fragments/settings/integrations.html:693
+#: app/templates/fragments/settings/integrations.html:702
 msgid "API Key"
 msgstr "API 密钥"
 
@@ -11679,188 +11679,198 @@ msgstr "拍下书架上的书、一摞书或平放的封面即可批量添加图
 msgid "Changing the OpenAI base URL needs the API key again. Enter it, or tick \"Remove saved key\". Nothing was saved."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:655
+#: app/templates/fragments/settings/integrations.html:656
+#, python-format
+msgid "The Ollama image size must be a whole number from %(min)s to %(max)s, or blank for the default. Nothing was saved."
+msgstr ""
+
+#: app/templates/fragments/settings/integrations.html:660
+#, python-format
+msgid "The OpenAI image size must be a whole number from %(min)s to %(max)s, or blank for the default. Nothing was saved."
+msgstr ""
+
+#: app/templates/fragments/settings/integrations.html:664
 msgid "Provider"
 msgstr "服务商"
 
-#: app/templates/fragments/settings/integrations.html:658
+#: app/templates/fragments/settings/integrations.html:667
 msgid "Disabled"
 msgstr "已停用"
 
-#: app/templates/fragments/settings/integrations.html:659
+#: app/templates/fragments/settings/integrations.html:668
 msgid "Anthropic API"
 msgstr "Anthropic API"
 
-#: app/templates/fragments/settings/integrations.html:666
+#: app/templates/fragments/settings/integrations.html:675
 msgid "Anthropic API Key"
 msgstr "Anthropic API 密钥"
 
-#: app/templates/fragments/settings/integrations.html:670
+#: app/templates/fragments/settings/integrations.html:679
 msgid "Get one at console.anthropic.com. Stored encrypted; only used server-side."
 msgstr "可在 console.anthropic.com 获取。加密存储，仅在服务器端使用。"
 
-#: app/templates/fragments/settings/integrations.html:678
-#: app/templates/fragments/settings/integrations.html:705
-#: app/templates/fragments/settings/integrations.html:727
+#: app/templates/fragments/settings/integrations.html:687
+#: app/templates/fragments/settings/integrations.html:714
+#: app/templates/fragments/settings/integrations.html:736
 msgid "Model"
 msgstr "模型"
 
-#: app/templates/fragments/settings/integrations.html:680
+#: app/templates/fragments/settings/integrations.html:689
 msgid "claude-opus-4-8 (default)"
 msgstr "claude-opus-4-8（默认）"
 
-#: app/templates/fragments/settings/integrations.html:686
+#: app/templates/fragments/settings/integrations.html:695
 msgid "Base URL"
 msgstr "基础 URL"
 
-#: app/templates/fragments/settings/integrations.html:690
+#: app/templates/fragments/settings/integrations.html:699
 msgid "Any OpenAI-compatible"
 msgstr "任意 OpenAI 兼容"
 
-#: app/templates/fragments/settings/integrations.html:690
+#: app/templates/fragments/settings/integrations.html:699
 msgid "endpoint &mdash; OpenAI, OpenRouter, or a local server (vLLM, LM Studio, LocalAI&hellip;)."
 msgstr "端点 &mdash; OpenAI、OpenRouter 或本地服务器（vLLM、LM Studio、LocalAI&hellip;）。"
 
-#: app/templates/fragments/settings/integrations.html:697
+#: app/templates/fragments/settings/integrations.html:706
 msgid "Stored encrypted; only used server-side. Local servers that need no key can leave this blank."
 msgstr "加密存储，仅在服务器端使用。无需密钥的本地服务器可留空。"
 
-#: app/templates/fragments/settings/integrations.html:707
+#: app/templates/fragments/settings/integrations.html:716
 msgid "gpt-4o-mini (default)"
 msgstr "gpt-4o-mini（默认）"
 
-#: app/templates/fragments/settings/integrations.html:709
+#: app/templates/fragments/settings/integrations.html:718
 msgid "Must be a vision-capable model. Match this to whatever your endpoint serves."
 msgstr "必须是支持视觉的模型，与你的端点实际提供的模型保持一致。"
 
-#: app/templates/fragments/settings/integrations.html:712
-#: app/templates/fragments/settings/integrations.html:734
+#: app/templates/fragments/settings/integrations.html:721
+#: app/templates/fragments/settings/integrations.html:743
 msgid "Image size (long edge, px)"
 msgstr "图片尺寸（长边，px）"
 
-#: app/templates/fragments/settings/integrations.html:714
+#: app/templates/fragments/settings/integrations.html:723
 msgid "2048 (default)"
 msgstr "2048（默认）"
 
-#: app/templates/fragments/settings/integrations.html:716
-#: app/templates/fragments/settings/integrations.html:738
+#: app/templates/fragments/settings/integrations.html:725
+#: app/templates/fragments/settings/integrations.html:747
 msgid "Resolution the model effectively sees &mdash; sets the size Photo Intake uploads when you send a photo as-is, and when it offers high-res tiling."
 msgstr "模型实际看到的分辨率 &mdash; 决定拍照入库原样上传照片时的尺寸，以及提供高分辨率分块时的尺寸。"
 
-#: app/templates/fragments/settings/integrations.html:721
+#: app/templates/fragments/settings/integrations.html:730
 msgid "Ollama URL"
 msgstr "Ollama URL"
 
-#: app/templates/fragments/settings/integrations.html:729
+#: app/templates/fragments/settings/integrations.html:738
 msgid "gemma3:12b (default)"
 msgstr "gemma3:12b（默认）"
 
-#: app/templates/fragments/settings/integrations.html:731
+#: app/templates/fragments/settings/integrations.html:740
 msgid "Must be a vision-capable model (gemma3, qwen2.5vl, llama3.2-vision&hellip;)."
 msgstr "必须是支持视觉的模型（gemma3、qwen2.5vl、llama3.2-vision&hellip;）。"
 
-#: app/templates/fragments/settings/integrations.html:736
+#: app/templates/fragments/settings/integrations.html:745
 msgid "1024 (default)"
 msgstr "1024（默认）"
 
-#: app/templates/fragments/settings/integrations.html:752
+#: app/templates/fragments/settings/integrations.html:761
 msgid "IGDB (Video Games)"
 msgstr "IGDB（电子游戏）"
 
-#: app/templates/fragments/settings/integrations.html:753
+#: app/templates/fragments/settings/integrations.html:762
 msgid "How to get credentials?"
 msgstr "如何获取凭据？"
 
-#: app/templates/fragments/settings/integrations.html:759
+#: app/templates/fragments/settings/integrations.html:768
 msgid "Getting IGDB Credentials"
 msgstr "获取 IGDB 凭据"
 
-#: app/templates/fragments/settings/integrations.html:761
+#: app/templates/fragments/settings/integrations.html:770
 msgid "dev.twitch.tv/console"
 msgstr "dev.twitch.tv/console"
 
-#: app/templates/fragments/settings/integrations.html:761
+#: app/templates/fragments/settings/integrations.html:770
 msgid "and log in with a Twitch account"
 msgstr "并用 Twitch 账号登录"
 
-#: app/templates/fragments/settings/integrations.html:762
-#: app/templates/fragments/settings/integrations.html:765
+#: app/templates/fragments/settings/integrations.html:771
+#: app/templates/fragments/settings/integrations.html:774
 msgid "Click"
 msgstr "点击"
 
-#: app/templates/fragments/settings/integrations.html:762
+#: app/templates/fragments/settings/integrations.html:771
 msgid "Register Your Application"
 msgstr "注册应用（Register Your Application）"
 
-#: app/templates/fragments/settings/integrations.html:763
+#: app/templates/fragments/settings/integrations.html:772
 msgid "Set any name, use"
 msgstr "名称随意，使用"
 
-#: app/templates/fragments/settings/integrations.html:763
+#: app/templates/fragments/settings/integrations.html:772
 msgid "as the OAuth redirect, and category"
 msgstr "作为 OAuth 重定向地址，类别选"
 
-#: app/templates/fragments/settings/integrations.html:764
+#: app/templates/fragments/settings/integrations.html:773
 msgid "Copy the"
 msgstr "复制"
 
-#: app/templates/fragments/settings/integrations.html:764
+#: app/templates/fragments/settings/integrations.html:773
 msgid "Client ID"
 msgstr "客户端 ID"
 
-#: app/templates/fragments/settings/integrations.html:764
+#: app/templates/fragments/settings/integrations.html:773
 msgid "from the app listing"
 msgstr "（在应用列表中）"
 
-#: app/templates/fragments/settings/integrations.html:765
+#: app/templates/fragments/settings/integrations.html:774
 msgid "New Secret"
 msgstr "新密钥（New Secret）"
 
-#: app/templates/fragments/settings/integrations.html:765
+#: app/templates/fragments/settings/integrations.html:774
 msgid "to generate a Client Secret"
 msgstr "以生成客户端密钥"
 
-#: app/templates/fragments/settings/integrations.html:768
+#: app/templates/fragments/settings/integrations.html:777
 msgid "About IGDB"
 msgstr "关于 IGDB"
 
-#: app/templates/fragments/settings/integrations.html:769
+#: app/templates/fragments/settings/integrations.html:778
 msgid "IGDB (Internet Game Database) is the community standard game database, owned by Twitch. It provides game metadata, cover art, platform info, and more. Authentication is via Twitch developer credentials (free)."
 msgstr "IGDB（Internet Game Database）是社区通用的游戏数据库，归 Twitch 所有，提供游戏元数据、封面、平台信息等。通过 Twitch 开发者凭据认证（免费）。"
 
-#: app/templates/fragments/settings/integrations.html:777
+#: app/templates/fragments/settings/integrations.html:786
 msgid "Twitch Client ID"
 msgstr "Twitch 客户端 ID"
 
-#: app/templates/fragments/settings/integrations.html:779
+#: app/templates/fragments/settings/integrations.html:788
 msgid "Your Twitch Client ID"
 msgstr "你的 Twitch 客户端 ID"
 
-#: app/templates/fragments/settings/integrations.html:783
+#: app/templates/fragments/settings/integrations.html:792
 msgid "Twitch Client Secret"
 msgstr "Twitch 客户端密钥"
 
-#: app/templates/fragments/settings/integrations.html:786
+#: app/templates/fragments/settings/integrations.html:795
 msgid "Your Twitch Client Secret"
 msgstr "你的 Twitch 客户端密钥"
 
-#: app/templates/fragments/settings/integrations.html:814
+#: app/templates/fragments/settings/integrations.html:823
 msgid "Remove saved credentials"
 msgstr "移除已保存的凭据"
 
-#: app/templates/fragments/settings/integrations.html:845
+#: app/templates/fragments/settings/integrations.html:854
 msgid "Find English covers from related editions when existing cover sources fail. Your book's ISBN and metadata stay unchanged."
 msgstr "现有封面来源都找不到时，从相关版本中查找英文封面。图书的 ISBN 和元数据保持不变。"
 
-#: app/templates/fragments/settings/integrations.html:846
+#: app/templates/fragments/settings/integrations.html:855
 msgid "Non-commercial use only unless LibraryThing grants permission. Get a token from"
 msgstr "除非 LibraryThing 另行授权，否则仅限非商业用途。获取令牌："
 
-#: app/templates/fragments/settings/integrations.html:846
+#: app/templates/fragments/settings/integrations.html:855
 msgid "LibraryThing Developer Hub"
 msgstr "LibraryThing 开发者中心"
 
-#: app/templates/fragments/settings/integrations.html:848
+#: app/templates/fragments/settings/integrations.html:857
 msgid "API token"
 msgstr "API 令牌"
 

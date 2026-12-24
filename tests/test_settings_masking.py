@@ -6,10 +6,12 @@ value; explicit clear checkboxes remove it; test buttons fall back to the
 stored credential server-side.
 """
 
+import re
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from app.config import MAX_INGEST_LONG_EDGE, MIN_INGEST_LONG_EDGE
 from app.database import get_db, get_setting
 
 
@@ -405,3 +407,135 @@ class TestStoredCredentialFallback:
             "/api/settings/google-books/test", json={"api_key": "fake"}
         )
         assert resp.status_code == 403
+
+
+def _input_value(html, name):
+    """The value the rendered page puts in one text input."""
+    tag = re.search(rf'<input[^>]*\bname="{name}"[^>]*>', html).group(0)
+    return re.search(r'\bvalue="([^"]*)"', tag).group(1)
+
+
+def _store_size(db, provider, value):
+    db.execute("INSERT INTO settings (key, value) VALUES (?, ?)",
+               (f"{provider}_ingest_long_edge", value))
+    db.commit()
+
+
+@pytest.mark.parametrize("provider", ["openai", "ollama"])
+class TestVisionImageSizeShown:
+    @pytest.mark.parametrize("stored,shown", [("0", ""), ("200000", "100000"), ("1536", "1536")])
+    def test_page_shows_the_size_in_use_and_keeps_the_row(self, admin_client, db, provider, stored, shown):
+        _store_size(db, provider, stored)
+        html = admin_client.get("/settings").text
+        assert _input_value(html, f"{provider}_ingest_long_edge") == shown
+        assert get_setting(db, f"{provider}_ingest_long_edge") == stored
+
+
+def _vision_rows(db):
+    """Every vision setting as stored, secrets still encrypted."""
+    return dict(db.execute(
+        "SELECT key, value FROM settings WHERE key LIKE 'vision_%' OR key LIKE 'anthropic_%' "
+        "OR key LIKE 'openai_%' OR key LIKE 'ollama_%'"
+    ).fetchall())
+
+
+def _refused_at(provider):
+    return f"/settings?tab=integrations&vision_size_error={provider}#vision_provider"
+
+
+@pytest.mark.parametrize("provider", ["openai", "ollama"])
+class TestVisionImageSizeSaved:
+    @pytest.mark.parametrize(
+        "size", ["0", "2", "255", "100001", "-5", "²", "١٠٢٤", "12.5", "abc", "9" * 5000],
+        ids=lambda v: "5000-digits" if len(v) > 100 else None)
+    def test_a_useless_image_size_is_refused(self, admin_client, db, provider, size):
+        resp = admin_client.post(
+            "/api/settings/vision",
+            data={"vision_provider": provider, f"{provider}_ingest_long_edge": size},
+            follow_redirects=False,
+        )
+        assert resp.status_code == 303
+        assert resp.headers["location"] == _refused_at(provider)
+        assert _vision_rows(db) == {}
+
+    @pytest.mark.parametrize("size,stored", [
+        ("", ""), ("  ", ""), ("256", "256"), ("1024", "1024"), ("01024", "1024"),
+        (" 1024 ", "1024"), ("100000", "100000"), ("0" * 5000 + "1024", "1024"),
+    ], ids=["blank", "spaces", "floor", "plain", "leading-zero", "padded", "ceiling", "5000-zeros"])
+    def test_a_usable_image_size_is_saved(self, admin_client, db, provider, size, stored):
+        resp = admin_client.post(
+            "/api/settings/vision",
+            data={"vision_provider": provider, f"{provider}_ingest_long_edge": size},
+            follow_redirects=False,
+        )
+        assert resp.status_code == 303
+        assert resp.headers["location"] == "/settings"
+        assert get_setting(db, f"{provider}_ingest_long_edge") == stored
+        assert get_setting(db, "vision_provider") == provider
+
+    def test_a_refused_save_changes_nothing(self, admin_client, db, provider):
+        card = {
+            "vision_provider": "anthropic",
+            "anthropic_api_key": "sk-ant-old", "anthropic_vision_model": "claude-old",
+            "openai_base_url": "https://old.example/v1", "openai_api_key": "sk-old",
+            "openai_vision_model": "gpt-old", "openai_ingest_long_edge": "1536",
+            "ollama_url": "http://old.example:11434", "ollama_model": "gemma-old",
+            "ollama_ingest_long_edge": "896",
+        }
+        resp = admin_client.post("/api/settings/vision", data=card, follow_redirects=False)
+        assert resp.headers["location"] == "/settings"
+        before = _vision_rows(db)
+        assert set(before) == set(card)
+
+        changed = {
+            "vision_provider": "ollama",
+            "anthropic_api_key": "sk-ant-new", "anthropic_vision_model": "claude-new",
+            "openai_base_url": "https://new.example/v1", "openai_api_key": "sk-new",
+            "openai_vision_model": "gpt-new", "openai_ingest_long_edge": "2048",
+            "ollama_url": "http://new.example:11434", "ollama_model": "gemma-new",
+            "ollama_ingest_long_edge": "1024",
+            f"{provider}_ingest_long_edge": "0",
+        }
+        resp = admin_client.post("/api/settings/vision", data=changed, follow_redirects=False)
+        assert resp.headers["location"] == _refused_at(provider)
+        assert _vision_rows(db) == before
+
+    def test_the_message_stands_above_the_provider_choice(self, admin_client, provider):
+        html = admin_client.get(f"/settings?vision_size_error={provider}").text
+        name = {"openai": "OpenAI", "ollama": "Ollama"}[provider]
+        assert html.count('data-testid="vision-size-error"') == 1
+        message = (f"The {name} image size must be a whole number from {MIN_INGEST_LONG_EDGE} to "
+                   f"{MAX_INGEST_LONG_EDGE}, or blank for the default. Nothing was saved.")
+        assert html.index(message) < html.index('id="vision_provider"')
+
+
+def test_both_sizes_refused_names_ollama(admin_client, db):
+    resp = admin_client.post(
+        "/api/settings/vision",
+        data={"openai_ingest_long_edge": "0", "ollama_ingest_long_edge": "0"},
+        follow_redirects=False,
+    )
+    assert resp.headers["location"] == _refused_at("ollama")
+    assert _vision_rows(db) == {}
+
+
+@pytest.mark.parametrize("query", ["", "?vision_size_error=", "?vision_size_error=nope-xyz"])
+def test_no_size_message_without_a_known_provider(admin_client, query):
+    html = admin_client.get(f"/settings{query}").text
+    assert 'id="vision_provider"' in html
+    assert "vision-size-error" not in html
+    assert "nope-xyz" not in html
+
+
+@pytest.mark.parametrize("stored,saved", [("0", ""), ("200000", "100000")])
+def test_an_odd_stored_size_does_not_block_the_provider_switch(admin_client, db, stored, saved):
+    """The card posts the hidden provider's size too, so post what it renders."""
+    _store_size(db, "ollama", stored)
+    html = admin_client.get("/settings").text
+    data = {"vision_provider": "openai"}
+    for key in ("openai_ingest_long_edge", "ollama_ingest_long_edge"):
+        data[key] = _input_value(html, key)
+    resp = admin_client.post("/api/settings/vision", data=data, follow_redirects=False)
+    assert resp.headers["location"] == "/settings"
+    assert get_setting(db, "vision_provider") == "openai"
+    assert get_setting(db, "ollama_ingest_long_edge") == saved

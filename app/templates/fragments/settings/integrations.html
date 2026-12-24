@@ -651,6 +651,15 @@
                 {{ _('Changing the OpenAI base URL needs the API key again. Enter it, or tick "Remove saved key". Nothing was saved.') }}
             </p>
             {% endif %}
+            {% if request.query_params.get('vision_size_error') == 'ollama' %}
+            <p class="mb-1.5 text-xs text-shelf-error" role="alert" data-testid="vision-size-error">
+                {{ _('The Ollama image size must be a whole number from %(min)s to %(max)s, or blank for the default. Nothing was saved.', min=min_image_size, max=max_image_size) }}
+            </p>
+            {% elif request.query_params.get('vision_size_error') == 'openai' %}
+            <p class="mb-1.5 text-xs text-shelf-error" role="alert" data-testid="vision-size-error">
+                {{ _('The OpenAI image size must be a whole number from %(min)s to %(max)s, or blank for the default. Nothing was saved.', min=min_image_size, max=max_image_size) }}
+            </p>
+            {% endif %}
             <div>
                 <label for="vision_provider" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Provider') }}</label>
                 <select id="vision_provider" name="vision_provider" x-model="visionProvider"

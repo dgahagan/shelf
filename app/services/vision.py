@@ -14,6 +14,9 @@ All return the same shape: a list of
 recalled from the model's knowledge); `source` says whether the row was
 read off the item or recognized from its cover art.
 
+Whatever a provider answers becomes rows, an empty list (the model found
+nothing), or a VisionError that says what was wrong with the answer.
+
 Input is a list of (bytes, mime) images. A single image is the normal path;
 multiple images are overlapping tiles of one photo (see services/tiling.py).
 For Anthropic and OpenAI up to MAX_TILES_PER_REQUEST tiles go in one request as
@@ -124,22 +127,37 @@ class VisionError(Exception):
     """User-presentable vision failure (config or upstream error)."""
 
 
+class _UnreadableAnswer(Exception):
+    """The model's JSON parsed, but it is not a list of books in any known form.
+
+    Deliberately not a ValueError: a guard broad enough to catch that around
+    _clean would also hide real bugs in it.
+    """
+
+
+def _drop_surrogates(text: str) -> str:
+    """Remove lone surrogates: legal in JSON, but neither a browser reply nor
+    SQLite (the log viewer's table) can hold one."""
+    return text.encode("utf-8", "ignore").decode("utf-8")
+
+
 def _error_detail(body: object) -> str | None:
     """Pull a human-readable message out of a provider's parsed error body.
 
     Covers the Anthropic/OpenAI shape ({"error": {"message": ...}}), the
     string-error shape some OpenAI-compatible servers use ({"error": "..."}),
-    and a bare {"message": ...}. Never raises, whatever `body` is.
+    and a bare {"message": ...}. Lone surrogates are removed. Never raises,
+    whatever parsed JSON `body` is.
     """
     if isinstance(body, dict):
         error = body.get("error")
         if isinstance(error, dict) and isinstance(error.get("message"), str):
-            return " ".join(error["message"].split())
+            return _drop_surrogates(" ".join(error["message"].split()))
         if isinstance(error, str) and error:
-            return " ".join(error.split())
+            return _drop_surrogates(" ".join(error.split()))
         message = body.get("message")
         if isinstance(message, str):
-            return " ".join(message.split())
+            return _drop_surrogates(" ".join(message.split()))
     return None
 
 
@@ -165,33 +183,98 @@ def clean_isbn(raw: object) -> str | None:
     return None
 
 
+def _is_whole_number(value: object) -> bool:
+    # bool is an int subclass, and `true` is not a number here.
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _clean_title(raw: object) -> str:
+    """The title as text, or "" when there is none. 1984 is a book."""
+    if _is_whole_number(raw):
+        return str(raw)
+    return _drop_surrogates(raw).strip() if isinstance(raw, str) else ""
+
+
+def _clean_authors(raw: object) -> str | None:
+    """One comma-separated string; a list keeps only its non-blank text entries."""
+    parts = raw if isinstance(raw, list) else [raw]
+    names = [_drop_surrogates(p).strip() for p in parts if isinstance(p, str)]
+    authors = ", ".join(n for n in names if n)
+    if authors.lower() in ("null", "none", "n/a", "unknown"):
+        return None
+    return authors or None
+
+
 def _clean(raw: object) -> list[dict]:
     """Validate/normalize a provider response into [{title, authors, isbn, source}].
 
-    All four keys are always present: JSON-object-mode providers omit keys
-    freely, so absent/unrecognized values are filled in rather than skipped.
-    `source` is "read" unless the model explicitly said "recognized".
+    Accepts {"books": [...]} or the bare list. None, {} and a null "books" mean
+    the model found nothing and give []. Any other shape raises
+    _UnreadableAnswer, because "no books" would blame the photo for it.
+
+    One bad entry never costs its neighbours: an entry that is not an object or
+    has no usable title is skipped, and any other unusable field is filled in.
+    All four keys are always present. `source` is "read" unless the model
+    explicitly said "recognized".
     """
+    if raw is None or raw == {}:
+        return []
+    if isinstance(raw, dict) and "books" in raw:
+        entries = raw["books"]
+        if entries is None:
+            return []
+    else:
+        entries = raw
+    if not isinstance(entries, list):
+        raise _UnreadableAnswer
+
     books = []
-    if isinstance(raw, dict):
-        for entry in raw.get("books") or []:
-            if not isinstance(entry, dict):
-                continue
-            title = (entry.get("title") or "").strip()
-            if not title:
-                continue
-            authors = entry.get("authors")
-            authors = authors.strip() if isinstance(authors, str) else None
-            if authors and authors.lower() in ("null", "none", "n/a", "unknown"):
-                authors = None
-            source = entry.get("source")
-            books.append({
-                "title": title,
-                "authors": authors or None,
-                "isbn": clean_isbn(entry.get("isbn")),
-                "source": source if source in ("read", "recognized") else "read",
-            })
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        title = _clean_title(entry.get("title"))
+        if not title:
+            continue
+        isbn = entry.get("isbn")
+        source = entry.get("source")
+        books.append({
+            "title": title,
+            "authors": _clean_authors(entry.get("authors")),
+            "isbn": clean_isbn(str(isbn) if _is_whole_number(isbn) else isbn),
+            "source": source if source in ("read", "recognized") else "read",
+        })
     return books
+
+
+def _parse_int(digits: str) -> int | float:
+    """json.loads' integer reader. Python refuses to convert more than 4,300
+    digits, which would lose the whole list; as a float such a number is
+    infinite, so _clean drops only the field that holds it."""
+    try:
+        return int(digits)
+    except ValueError:
+        return float(digits)
+
+
+def _decode_books(text: str, service: str, unreadable: str) -> list[dict]:
+    """Turn the model's text into rows, or raise VisionError(unreadable).
+
+    `service` names the backend in the log; `unreadable` is the caller's
+    already translated message. _clean runs outside the parse guard so that a
+    bug in it surfaces instead of reading as a bad answer.
+    """
+    try:
+        raw = json.loads(text, parse_int=_parse_int)
+    except (ValueError, RecursionError):
+        logger.warning("%s vision returned non-JSON output: %s",
+                       service, _drop_surrogates(_clip(text, 200)))
+        raise VisionError(unreadable)
+    try:
+        return _clean(raw)
+    except _UnreadableAnswer:
+        logger.warning("%s vision returned JSON that is not a list of books: %s",
+                       service, _drop_surrogates(_clip(text, 200)))
+        raise VisionError(unreadable)
 
 
 def _normalize_title(title: str) -> str:
@@ -305,6 +388,20 @@ def _prompt_for(count: int) -> str:
     return PROMPT + TILED_PROMPT_SUFFIX.format(n=count)
 
 
+async def _read_as_utf8(response: httpx.Response) -> None:
+    """HTTPX response hook: read the body as UTF-8, whatever charset it declares.
+
+    A declared charset that cannot decode the body makes `response.text` raise,
+    in our log lines and inside the Anthropic SDK. As UTF-8, HTTPX replaces the
+    bad bytes instead (G290).
+    """
+    response.encoding = "utf-8"
+
+
+# For every HTTP client that talks to a provider.
+_EVENT_HOOKS = {"response": [_read_as_utf8]}
+
+
 async def _detect_anthropic(images: list[tuple[bytes, str]], settings: dict) -> list[dict]:
     api_key = settings.get("anthropic_api_key")
     if not api_key:
@@ -326,7 +423,12 @@ async def _detect_anthropic(images: list[tuple[bytes, str]], settings: dict) -> 
     ]
     content.append({"type": "text", "text": _prompt_for(len(images))})
 
-    client = anthropic.AsyncAnthropic(api_key=api_key)
+    # The SDK's own client class, so its timeout and connection defaults stay.
+    # client.close() closes it too.
+    client = anthropic.AsyncAnthropic(
+        api_key=api_key,
+        http_client=anthropic.DefaultAsyncHttpxClient(event_hooks=_EVENT_HOOKS),
+    )
     try:
         response = await client.messages.create(
             model=model,
@@ -345,17 +447,27 @@ async def _detect_anthropic(images: list[tuple[bytes, str]], settings: dict) -> 
         raise VisionError(i18n.gettext("Anthropic API error (HTTP %(code)s) — try again") % {"code": e.status_code})
     except anthropic.APIConnectionError:
         raise VisionError(i18n.gettext("Could not reach the Anthropic API — check your connection"))
+    except (anthropic.APIResponseValidationError, ValueError, RecursionError):
+        # HTTP 200 with a body the SDK could not decode.
+        logger.warning("Anthropic vision returned a response that could not be decoded")
+        raise VisionError(i18n.gettext("The Anthropic API returned an unexpected response — try again"))
     finally:
         await client.close()
 
-    if response.stop_reason == "refusal":
+    # The SDK does not validate a 200: `response` can be a str, a list or None,
+    # and any field can be missing or of another type.
+    if getattr(response, "stop_reason", None) == "refusal":
         raise VisionError(i18n.gettext("The model declined to process this image"))
-    text = next((b.text for b in response.content if b.type == "text"), "")
-    try:
-        return _clean(json.loads(text))
-    except json.JSONDecodeError:
-        logger.warning("Anthropic vision returned non-JSON output")
-        raise VisionError(i18n.gettext("The model returned an unreadable response — try again"))
+    blocks = getattr(response, "content", None)
+    text = None
+    if isinstance(blocks, list):
+        text = next((getattr(b, "text", None) for b in blocks
+                     if getattr(b, "type", None) == "text"), "")
+    if not isinstance(text, str):
+        logger.warning("Anthropic vision returned an unexpected response shape")
+        raise VisionError(i18n.gettext("The Anthropic API returned an unexpected response — try again"))
+    return _decode_books(text, "Anthropic",
+                         i18n.gettext("The model returned an unreadable response — try again"))
 
 
 async def _detect_openai(images: list[tuple[bytes, str]], settings: dict) -> list[dict]:
@@ -392,7 +504,7 @@ async def _detect_openai(images: list[tuple[bytes, str]], settings: dict) -> lis
     }
     headers = {"Authorization": f"Bearer {api_key}"}
     try:
-        async with httpx.AsyncClient(timeout=300.0) as client:
+        async with httpx.AsyncClient(timeout=300.0, event_hooks=_EVENT_HOOKS) as client:
             resp = await client.post(f"{base_url}/chat/completions", json=payload, headers=headers)
     except httpx.HTTPError:
         raise VisionError(i18n.gettext("Could not reach the OpenAI API at %(url)s") % {"url": display(base_url)})
@@ -401,7 +513,7 @@ async def _detect_openai(images: list[tuple[bytes, str]], settings: dict) -> lis
     if resp.status_code != 200:
         try:
             body = resp.json()
-        except ValueError:
+        except (ValueError, RecursionError):
             body = None
         detail = _error_detail(body)
         logger.warning("OpenAI vision call failed: HTTP %d %s",
@@ -411,15 +523,14 @@ async def _detect_openai(images: list[tuple[bytes, str]], settings: dict) -> lis
         raise VisionError(f"OpenAI API error (HTTP {resp.status_code}) — try again")
 
     try:
-        text = resp.json()["choices"][0]["message"]["content"] or ""
-    except (KeyError, IndexError, TypeError):
+        text = resp.json()["choices"][0]["message"]["content"]
+    except (ValueError, RecursionError, KeyError, IndexError, TypeError):
+        text = None
+    if not isinstance(text, str):
         logger.warning("OpenAI vision returned an unexpected response shape")
         raise VisionError(i18n.gettext("The OpenAI API returned an unexpected response — try again"))
-    try:
-        return _clean(json.loads(text))
-    except json.JSONDecodeError:
-        logger.warning("OpenAI vision returned non-JSON output: %s", text[:200])
-        raise VisionError(i18n.gettext("The model returned an unreadable response — try again"))
+    return _decode_books(text, "OpenAI",
+                         i18n.gettext("The model returned an unreadable response — try again"))
 
 
 async def _detect_ollama(image_bytes: bytes, settings: dict) -> list[dict]:
@@ -437,7 +548,7 @@ async def _detect_ollama(image_bytes: bytes, settings: dict) -> list[dict]:
         }],
     }
     try:
-        async with httpx.AsyncClient(timeout=300.0) as client:
+        async with httpx.AsyncClient(timeout=300.0, event_hooks=_EVENT_HOOKS) as client:
             resp = await client.post(f"{url}/api/chat", json=payload)
     except httpx.HTTPError:
         raise VisionError(i18n.gettext("Could not reach Ollama at %(url)s") % {"url": display(url)})
@@ -447,9 +558,12 @@ async def _detect_ollama(image_bytes: bytes, settings: dict) -> list[dict]:
         logger.warning("Ollama vision call failed: HTTP %d %s", resp.status_code, resp.text[:200])
         raise VisionError(i18n.gettext("Ollama error (HTTP %(code)s)") % {"code": resp.status_code})
 
-    content = (resp.json().get("message") or {}).get("content") or ""
     try:
-        return _clean(json.loads(content))
-    except json.JSONDecodeError:
-        logger.warning("Ollama vision returned non-JSON output: %s", content[:200])
-        raise VisionError(i18n.gettext("The model returned an unreadable response — try a different model"))
+        text = resp.json()["message"]["content"]
+    except (ValueError, RecursionError, KeyError, IndexError, TypeError):
+        text = None
+    if not isinstance(text, str):
+        logger.warning("Ollama vision returned an unexpected response shape")
+        raise VisionError(i18n.gettext("Ollama returned an unexpected response — try again"))
+    return _decode_books(text, "Ollama",
+                         i18n.gettext("The model returned an unreadable response — try a different model"))

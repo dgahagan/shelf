@@ -22,9 +22,12 @@ Settings → Integrations → **Photo Intake (Vision)**. Choose a provider:
 For Anthropic enter an API key and pick a model. For OpenAI-compatible enter
 the base URL, an optional key, and a vision-capable model name. For Ollama
 enter the server URL and model. Both OpenAI-compatible and Ollama have an
-"ingest long edge" field — the resolution the model actually sees — which
-sets the size Shelf uploads when you send a photo as-is, and drives the
-tiling decision below; the defaults match common models.
+**Image size** field — the long edge, in pixels, that the model actually
+sees — which sets the size Shelf uploads when you send a photo as-is, and
+drives the tiling decision below. It takes a whole number from 256 to 100000,
+or blank for the default: 2048 for OpenAI-compatible, 1024 for Ollama. The
+defaults match common models. If either provider's size is outside that range,
+Shelf saves nothing on the card and says which one to correct.
 
 If you change the OpenAI-compatible base URL after saving a key, enter the key
 again or tick **Remove saved key**. Without one Shelf saves nothing and says so.
@@ -78,6 +81,11 @@ A blank base URL means OpenAI's own address.
    already in your library are not tagged. The field remembers its value on
    the device, like the location, and suggests every tag you have, since each
    row carries its own media type.
+
+   While the books are being added you cannot choose, take or read another
+   photo. **Cancel** still closes the camera. If a file picker that was
+   already open hands over a new photo, that photo keeps its own preview and
+   rows, and the result of the first add appears as a short notice.
 
 Nothing is imported until you confirm, and the photo itself is never stored.
 

@@ -8688,6 +8688,17 @@ python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_
 - **Verify:** `python -m pytest tests/e2e/test_location_order.py -q -m e2e`
 - **Status:** pinned on the Arrange page. Only Chromium was checked.
 
+## G286 — When a browser test checks that an `x-show` element stayed hidden
+
+- **Rule:** let the page paint before the check: wait two animation frames, or
+  for something the same state change makes visible.
+- **Why:** Alpine shows an `x-show` element a frame after its state changes. A
+  "still hidden" check that runs at once passes on the fault it is there for.
+- **Evidence:** Photo Intake, 2026-12-23: the first version of the late-add
+  test passed on the old code, which did show the wrong panel.
+- **Verify:** `python -m pytest tests/e2e/test_intake.py -q -m e2e`
+- **Status:** pinned there by `_expect_photo_b_untouched`.
+
 ## G287 — When a successful write reloads an editable page
 
 - **Rule:** draw the result on the page when the answer holds enough to do it.
@@ -8721,6 +8732,38 @@ python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_
   `python -m pytest tests/e2e/test_location_order.py -q -m e2e -k keyboard_alone`:
   it fails at the first Tab that should reach a Move button.
 - **Status:** pinned on the Arrange page.
+
+## G289 — When a test sends a JSON null with HTTPX
+
+- **Rule:** write `content=b"null"` with an `application/json` content type.
+  `json=None` sends an empty body. Give the empty body its own case.
+- **Why:** an empty body fails to parse, so the test takes the parse-error
+  branch and never reaches the code that handles a parsed `None`. It passes,
+  and its name claims a case it does not cover.
+- **Evidence:** `a46453f9` (2026-12-23, plan `odd-provider-answers`, diff review
+  codex M2). All 27 envelope cases stayed green while the Ollama reader was
+  changed to answer "no books" for a real `null`.
+- **Verify:** `python -c 'import httpx; assert httpx.Response(200, json=None).content == b""; assert httpx.Response(200, content=b"null").json() is None'`
+- **Status:** documented. Related: G31.
+
+## G290 — When reading a provider's error body
+
+- **Rule:** give the HTTP client a response hook that sets
+  `response.encoding = "utf-8"` before anything reads `response.text`. In
+  `app/services/vision.py` that hook is `_read_as_utf8`: pass
+  `event_hooks=_EVENT_HOOKS` to every client there, and to an SDK through its
+  `http_client`. Do not add exception types to the guards instead.
+- **Why:** HTTPX decodes `.text` with the charset the server declares. When
+  that charset cannot decode the body, reading it raises, even as an argument
+  of a log call inside an error handler, and the person gets a 500. The SDK
+  reads `.text` too. The errors include `AssertionError` and `TypeError`, and
+  a guard that caught those would hide real bugs (G115).
+- **Evidence:** `c395ca0a` (2026-12-23, diff review codex B1). A 400 reply that
+  declared `charset=base64` made Analyze answer 500 on all three backends, and
+  on Anthropic a 200 did too. `utf-16` without a byte order mark did it on
+  OpenAI and Ollama.
+- **Verify:** `python -m pytest tests/test_intake.py -k cannot_decode_the_body -q`
+- **Status:** pinned for Photo Intake; documented for other provider clients.
 
 ## Graveyard
 

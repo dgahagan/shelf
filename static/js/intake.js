@@ -409,6 +409,11 @@ function intakePage() {
         },
 
         async confirm() {
+            if (this.confirming) return;
+            // The photo these rows came from. The page disables every control
+            // that replaces it, but a file picker that was already open can
+            // still deliver another one while the add runs.
+            var gen = this.photoGeneration;
             this.confirming = true;
             this.error = false;
             // Read synchronously, before the await, so a re-render mid-request
@@ -434,16 +439,27 @@ function intakePage() {
                     }),
                 });
                 var data = await resp.json();
+                // A stale add writes nothing to the new photo's page, but its
+                // outcome is still told: silence would invite a second add.
+                var current = gen === this.photoGeneration;
                 if (data.ok) {
-                    this.result = data;
-                    this.books = [];
+                    if (current) {
+                        this.result = data;
+                        this.books = [];
+                    }
                     showToast(t('Added {count} items').replace('{count}', data.added.length));
-                } else {
+                } else if (current) {
                     this.error = data.message || t('Add failed');
+                } else {
+                    showToast(t('Add failed') + (data.message ? ': ' + data.message : ''), 'error');
                 }
             } catch (e) {
-                this.error = t('Add failed') + ': ' + e.message;
+                var failure = t('Add failed') + ': ' + e.message;
+                if (gen === this.photoGeneration) this.error = failure;
+                else showToast(failure, 'error');
             }
+            // Cleared even when stale, unlike `analyzing`: a new photo leaves
+            // this flag alone, so only the add that set it can clear it.
             this.confirming = false;
         },
 

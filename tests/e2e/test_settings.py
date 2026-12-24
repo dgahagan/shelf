@@ -359,3 +359,74 @@ def test_openai_address_refusal_shows_while_another_provider_is_chosen(server_fa
     assert stored() == before
     assert_page_clean(page)
     ctx.close()
+
+
+@pytest.mark.parametrize("faulty", ["ollama", "openai"])
+def test_image_size_refusal_comes_into_view_while_its_provider_is_hidden(server_factory, browser, faulty):
+    """A hidden provider's size still posts (G90), so its refusal must show
+    outside that provider's fields. The card is far down a tab that is not the
+    remembered one, so the page must also open there. Own server: it stores
+    vision settings."""
+    server = server_factory()
+    base_url = server["url"]
+    credentials = _run_setup_wizard(browser, base_url)
+
+    def stored():
+        conn = sqlite3.connect(str(server["data_dir"] / "shelf.db"))
+        try:
+            return dict(conn.execute(
+                "SELECT key, value FROM settings WHERE key = 'vision_provider' "
+                "OR key LIKE '%_ingest_long_edge'"
+            ).fetchall())
+        finally:
+            conn.close()
+
+    ctx = browser.new_context()
+    page = attach_page_guard(ctx.new_page())
+    page.goto(f"{base_url}/login")
+    page.fill("input[name=username]", credentials["username"])
+    page.fill("input[name=password]", credentials["password"])
+    page.click("button[type=submit]")
+    page.wait_for_url(f"{base_url}/", timeout=10_000)
+    page.goto(f"{base_url}/settings")
+    page.get_by_role("button", name="Integrations").click()
+
+    form = page.locator('form[action$="/api/settings/vision"]')
+    provider = form.locator("#vision_provider")
+    size = form.locator(f"#{faulty}_ingest_long_edge")
+    refusal = form.get_by_test_id("vision-size-error")
+
+    before = stored()
+    provider.select_option(faulty)
+    size.fill("2")
+    provider.select_option("anthropic")
+    expect(size).to_be_hidden()
+    expect(refusal).to_have_count(0)
+    # Another window can leave a different tab remembered.
+    page.evaluate("localStorage.setItem('shelf_settings_tab', 'library')")
+    with page.expect_navigation():
+        form.get_by_role("button", name="Save").click()
+
+    expect(provider).to_be_focused()
+    expect(refusal).to_be_visible()
+    expect(refusal).to_contain_text(
+        f"The {'Ollama' if faulty == 'ollama' else 'OpenAI'} image size must be a whole number from 256 to 100000")
+    expect(size).to_be_hidden()
+    # `to_be_in_viewport` accepts a message the sticky bar covers, so compare
+    # the edges. Polled from Python: the CSP refuses wait_for_function (G21).
+    edges = {}
+    for _ in range(40):
+        edges = page.evaluate(
+            """() => {
+                const m = document.querySelector('[data-testid="vision-size-error"]').getBoundingClientRect();
+                const bar = document.querySelector('nav.sticky').getBoundingClientRect();
+                return {top: m.top, bottom: m.bottom, bar: bar.bottom, height: innerHeight};
+            }""")
+        if edges["bar"] <= edges["top"] and edges["bottom"] <= edges["height"]:
+            break
+        page.wait_for_timeout(50)
+    else:
+        raise AssertionError(f"the message is covered or off screen: {edges}")
+    assert stored() == before
+    assert_page_clean(page)
+    ctx.close()

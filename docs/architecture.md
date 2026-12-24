@@ -3525,6 +3525,25 @@ takes a location id — a stale id is refused before settings, providers or
 inserts are touched, never surfaced as a foreign-key failure), then runs each
 row through the metadata pipeline. Photos are never stored.
 
+**Every model answer becomes rows or a `VisionError`.** An empty list is a
+valid result: the model found nothing. Each adapter first checks its own
+provider's reply around the text (an "unexpected response" when that is not as
+expected). The text then goes through one decoder (`_decode_books`) and one
+shape rule (`_clean`): a bare list or a `books` list becomes rows, and any
+other shape is an "unreadable response" instead of "no books". An entry that
+cannot be used is skipped without losing the others.
+
+**A stored image size is not trusted.** `tiling.stored_long_edge` reads one
+that cannot work (not a plain whole number, or under 256) as the default, and
+one over 100000 as 100000. The planner and the Settings form both use it, so
+the form never posts such a value back; the save route
+(`tiling.submitted_long_edge`) refuses anything outside the range.
+
+**The page drops late results by photo generation.** Each new photo bumps a
+counter, and both a read and an add compare it after waiting, so an older
+request writes nothing to a newer photo's page. A late add still reports its
+outcome as a toast.
+
 What that pipeline is depends on the row's media type. The book family goes to
 Open Library on title and author and is handed to the cover queue. A row typed
 DVD or Video Game goes instead through `services/title_lookup.py`, the

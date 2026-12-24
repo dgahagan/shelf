@@ -13,7 +13,7 @@ from app import features
 from app.database import get_db, get_setting, set_setting
 from app.file_response import SelfRemovingFileResponse
 from app.nav import HIDEABLE_KEYS, invalidate_cache as invalidate_nav_cache
-from app.services import audiobookshelf, audnexus, backup_tmp, db_restore, stored_credential, vision
+from app.services import audiobookshelf, audnexus, backup_tmp, db_restore, stored_credential, tiling, vision
 from app.services.national import SEARCH_LANGS
 
 router = APIRouter(prefix="/api/settings", dependencies=[Depends(require_server_admin())])
@@ -178,12 +178,20 @@ async def update_vision_settings(
     """
     if vision_provider not in ("", "anthropic", "openai", "ollama"):
         return {"ok": False, "message": i18n.gettext("Unknown vision provider")}
-    ollama_long_edge = ollama_ingest_long_edge.strip()
-    if ollama_long_edge and not ollama_long_edge.isdigit():
-        return {"ok": False, "message": i18n.gettext("Ollama image size must be a whole number of pixels")}
-    openai_long_edge = openai_ingest_long_edge.strip()
-    if openai_long_edge and not openai_long_edge.isdigit():
-        return {"ok": False, "message": i18n.gettext("OpenAI image size must be a whole number of pixels")}
+    # Both sizes are checked before anything is written. The address names the
+    # tab and the provider field, so the page opens at the message above it.
+    ollama_long_edge = tiling.submitted_long_edge(ollama_ingest_long_edge)
+    if ollama_long_edge is None:
+        return RedirectResponse(
+            url="/settings?tab=integrations&vision_size_error=ollama#vision_provider",
+            status_code=303,
+        )
+    openai_long_edge = tiling.submitted_long_edge(openai_ingest_long_edge)
+    if openai_long_edge is None:
+        return RedirectResponse(
+            url="/settings?tab=integrations&vision_size_error=openai#vision_provider",
+            status_code=303,
+        )
     # Each API key clears independently via its own checkbox.
     clears = {"anthropic_api_key": clear_anthropic_api_key == "on",
               "openai_api_key": clear_openai_api_key == "on"}

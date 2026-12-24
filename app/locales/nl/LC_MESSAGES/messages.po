@@ -1042,8 +1042,8 @@ msgstr ""
 #: app/routers/romm.py:53 app/routers/romm.py:72 app/routers/romm.py:74
 #: app/routers/romm.py:98 app/routers/settings.py:143
 #: app/routers/settings.py:145 app/routers/settings.py:149
-#: app/routers/settings.py:517 app/routers/settings.py:519
-#: app/routers/settings.py:527
+#: app/routers/settings.py:525 app/routers/settings.py:527
+#: app/routers/settings.py:535
 msgid "Invalid request"
 msgstr ""
 
@@ -1052,7 +1052,7 @@ msgid "No key provided"
 msgstr ""
 
 #: app/routers/account.py:301 app/routers/account.py:349
-#: app/routers/settings.py:239
+#: app/routers/settings.py:247
 msgid "Unknown notification format"
 msgstr ""
 
@@ -1064,15 +1064,15 @@ msgstr ""
 msgid "Notification settings saved"
 msgstr ""
 
-#: app/routers/account.py:347 app/routers/settings.py:536
+#: app/routers/account.py:347 app/routers/settings.py:544
 msgid "No URL provided"
 msgstr ""
 
-#: app/routers/account.py:355 app/routers/settings.py:541
+#: app/routers/account.py:355 app/routers/settings.py:549
 msgid "Test notification sent"
 msgstr ""
 
-#: app/routers/account.py:356 app/routers/settings.py:541
+#: app/routers/account.py:356 app/routers/settings.py:549
 msgid "Send failed — check the URL and server logs"
 msgstr ""
 
@@ -1121,7 +1121,7 @@ msgid "Invalid import mode"
 msgstr ""
 
 #: app/routers/archive.py:124 app/routers/archive.py:164
-#: app/routers/items_csv.py:123 app/routers/settings.py:606
+#: app/routers/items_csv.py:123 app/routers/settings.py:614
 msgid "No file uploaded"
 msgstr ""
 
@@ -1479,41 +1479,41 @@ msgstr ""
 msgid "Import failed — check server logs"
 msgstr ""
 
-#: app/routers/intake.py:64
+#: app/routers/intake.py:65
 msgid "Invalid photo dimensions"
 msgstr ""
 
-#: app/routers/intake.py:69 app/templates/intake.html:10
+#: app/routers/intake.py:70 app/templates/intake.html:10
 msgid "No vision provider configured"
 msgstr ""
 
-#: app/routers/intake.py:106
+#: app/routers/intake.py:107
 msgid "Please upload a JPEG, PNG, or WebP photo"
 msgstr ""
 
-#: app/routers/intake.py:109
+#: app/routers/intake.py:110
 msgid "Photo is too large (max 10 MB)"
 msgstr ""
 
-#: app/routers/intake.py:111 app/routers/intake.py:120
+#: app/routers/intake.py:112 app/routers/intake.py:121
 msgid "Empty upload"
 msgstr ""
 
-#: app/routers/intake.py:116
+#: app/routers/intake.py:117
 msgid "This upload is too large to analyze (over 300 MB in total)"
 msgstr ""
 
-#: app/routers/intake.py:133
+#: app/routers/intake.py:134
 msgid "No books were recognized in this photo"
 msgstr ""
 
-#: app/routers/intake.py:221 app/routers/intake.py:392
-#: app/routers/intake.py:407
+#: app/routers/intake.py:222 app/routers/intake.py:393
+#: app/routers/intake.py:408
 msgid "already in library"
 msgstr ""
 
-#: app/routers/intake.py:229 app/routers/intake.py:258
-#: app/routers/intake.py:416 app/routers/intake.py:452
+#: app/routers/intake.py:230 app/routers/intake.py:259
+#: app/routers/intake.py:417 app/routers/intake.py:453
 msgid "ISBN already in library"
 msgstr ""
 
@@ -2157,71 +2157,71 @@ msgstr ""
 msgid "Discogs did not return a concrete release"
 msgstr ""
 
-#: app/routers/pages.py:171
+#: app/routers/pages.py:173
 msgid "Author no longer exists"
-msgstr ""
-
-#: app/routers/pages.py:568
-msgctxt "month abbreviation"
-msgid "Jan"
-msgstr ""
-
-#: app/routers/pages.py:569
-msgctxt "month abbreviation"
-msgid "Feb"
 msgstr ""
 
 #: app/routers/pages.py:570
 msgctxt "month abbreviation"
-msgid "Mar"
+msgid "Jan"
 msgstr ""
 
 #: app/routers/pages.py:571
 msgctxt "month abbreviation"
-msgid "Apr"
+msgid "Feb"
 msgstr ""
 
 #: app/routers/pages.py:572
 msgctxt "month abbreviation"
-msgid "May"
+msgid "Mar"
 msgstr ""
 
 #: app/routers/pages.py:573
 msgctxt "month abbreviation"
-msgid "Jun"
+msgid "Apr"
 msgstr ""
 
 #: app/routers/pages.py:574
 msgctxt "month abbreviation"
-msgid "Jul"
+msgid "May"
 msgstr ""
 
 #: app/routers/pages.py:575
 msgctxt "month abbreviation"
-msgid "Aug"
+msgid "Jun"
 msgstr ""
 
 #: app/routers/pages.py:576
 msgctxt "month abbreviation"
-msgid "Sep"
+msgid "Jul"
 msgstr ""
 
 #: app/routers/pages.py:577
 msgctxt "month abbreviation"
-msgid "Oct"
+msgid "Aug"
 msgstr ""
 
 #: app/routers/pages.py:578
 msgctxt "month abbreviation"
-msgid "Nov"
+msgid "Sep"
 msgstr ""
 
 #: app/routers/pages.py:579
 msgctxt "month abbreviation"
+msgid "Oct"
+msgstr ""
+
+#: app/routers/pages.py:580
+msgctxt "month abbreviation"
+msgid "Nov"
+msgstr ""
+
+#: app/routers/pages.py:581
+msgctxt "month abbreviation"
 msgid "Dec"
 msgstr ""
 
-#: app/routers/pages.py:714
+#: app/routers/pages.py:716
 msgid "No books finished in the last 12 months"
 msgstr ""
 
@@ -2432,66 +2432,58 @@ msgstr ""
 msgid "Unknown vision provider"
 msgstr ""
 
-#: app/routers/settings.py:183
-msgid "Ollama image size must be a whole number of pixels"
-msgstr ""
-
-#: app/routers/settings.py:186
-msgid "OpenAI image size must be a whole number of pixels"
-msgstr ""
-
-#: app/routers/settings.py:236
+#: app/routers/settings.py:244
 msgid "Overdue days must be a whole number"
 msgstr ""
 
-#: app/routers/settings.py:273
+#: app/routers/settings.py:281
 msgid "Retention days must be a whole number"
 msgstr ""
 
-#: app/routers/settings.py:305
+#: app/routers/settings.py:313
 #, python-format
 msgid "Drop threshold must be a whole number from 1 to %(max)s"
 msgstr ""
 
-#: app/routers/settings.py:307
+#: app/routers/settings.py:315
 #, python-format
 msgid "Books per night must be a whole number from 1 to %(max)s"
 msgstr ""
 
-#: app/routers/settings.py:338
+#: app/routers/settings.py:346
 msgid "Bookshop.org affiliate id is digits only, up to 12"
 msgstr ""
 
-#: app/routers/settings.py:340
+#: app/routers/settings.py:348
 msgid "Amazon tag may use letters, digits and hyphens, up to 40 characters"
 msgstr ""
 
-#: app/routers/settings.py:342
+#: app/routers/settings.py:350
 msgid "Unknown Bookshop.org site"
 msgstr ""
 
-#: app/routers/settings.py:344
+#: app/routers/settings.py:352
 msgid "Unknown Amazon marketplace"
 msgstr ""
 
-#: app/routers/settings.py:372
+#: app/routers/settings.py:380
 #, python-format
 msgid "Series per day must be a whole number from 1 to %(max)s"
 msgstr ""
 
-#: app/routers/settings.py:610
+#: app/routers/settings.py:618
 msgid "File too large (max 500 MB)"
 msgstr ""
 
-#: app/routers/settings.py:616
+#: app/routers/settings.py:624
 msgid "This backup is encrypted — enter its passphrase"
 msgstr ""
 
-#: app/routers/settings.py:627
+#: app/routers/settings.py:635
 msgid "Database restored. All sessions invalidated. Restart the container to apply."
 msgstr ""
 
-#: app/routers/settings.py:628
+#: app/routers/settings.py:636
 #, python-format
 msgid "Your previous library was saved as %(name)s in the data folder."
 msgstr ""
@@ -4438,73 +4430,81 @@ msgstr ""
 msgid "%(n)s selected item(s) no longer exist"
 msgstr ""
 
-#: app/services/vision.py:299
+#: app/services/vision.py:382
 msgid "No vision provider configured — set one up in Settings → Integrations"
 msgstr ""
 
-#: app/services/vision.py:311
+#: app/services/vision.py:408
 msgid "Anthropic API key is not configured"
 msgstr ""
 
-#: app/services/vision.py:338
+#: app/services/vision.py:440
 msgid "Anthropic API key was rejected — check it in Settings"
 msgstr ""
 
-#: app/services/vision.py:344
+#: app/services/vision.py:446
 #, python-format
 msgid "Anthropic rejected the request (HTTP %(code)s): %(detail)s"
 msgstr ""
 
-#: app/services/vision.py:345
+#: app/services/vision.py:447
 #, python-format
 msgid "Anthropic API error (HTTP %(code)s) — try again"
 msgstr ""
 
-#: app/services/vision.py:347
+#: app/services/vision.py:449
 msgid "Could not reach the Anthropic API — check your connection"
 msgstr ""
 
-#: app/services/vision.py:352
+#: app/services/vision.py:453 app/services/vision.py:468
+msgid "The Anthropic API returned an unexpected response — try again"
+msgstr ""
+
+#: app/services/vision.py:460
 msgid "The model declined to process this image"
 msgstr ""
 
-#: app/services/vision.py:358 app/services/vision.py:422
+#: app/services/vision.py:470 app/services/vision.py:533
 msgid "The model returned an unreadable response — try again"
 msgstr ""
 
-#: app/services/vision.py:372
+#: app/services/vision.py:484
 msgid "OpenAI API key is not configured"
 msgstr ""
 
-#: app/services/vision.py:398
+#: app/services/vision.py:510
 #, python-format
 msgid "Could not reach the OpenAI API at %(url)s"
 msgstr ""
 
-#: app/services/vision.py:400
+#: app/services/vision.py:512
 msgid "OpenAI API key was rejected — check it in Settings"
 msgstr ""
 
-#: app/services/vision.py:417
+#: app/services/vision.py:531
 msgid "The OpenAI API returned an unexpected response — try again"
 msgstr ""
 
-#: app/services/vision.py:443
+#: app/services/vision.py:554
 #, python-format
 msgid "Could not reach Ollama at %(url)s"
 msgstr ""
 
-#: app/services/vision.py:445
+#: app/services/vision.py:556
 #, python-format
 msgid "Ollama model %(quoted)s not found — pull it with: ollama pull %(model)s"
 msgstr ""
 
-#: app/services/vision.py:448
+#: app/services/vision.py:559
 #, python-format
 msgid "Ollama error (HTTP %(code)s)"
 msgstr ""
 
-#: app/services/vision.py:455
+#: app/services/vision.py:567
+msgid "Ollama returned an unexpected response — try again"
+msgstr ""
+
+#: app/services/vision.py:569
 msgid "The model returned an unreadable response — try a different model"
 msgstr ""
 
@@ -4620,9 +4620,9 @@ msgstr ""
 #: app/templates/fragments/settings/integrations.html:420
 #: app/templates/fragments/settings/integrations.html:566
 #: app/templates/fragments/settings/integrations.html:635
-#: app/templates/fragments/settings/integrations.html:742
-#: app/templates/fragments/settings/integrations.html:818
-#: app/templates/fragments/settings/integrations.html:853
+#: app/templates/fragments/settings/integrations.html:751
+#: app/templates/fragments/settings/integrations.html:827
+#: app/templates/fragments/settings/integrations.html:862
 #: app/templates/fragments/settings/komga.html:33
 #: app/templates/fragments/settings/library.html:55
 #: app/templates/fragments/settings/library.html:327
@@ -4715,10 +4715,10 @@ msgstr ""
 #: app/templates/fragments/settings/integrations.html:388
 #: app/templates/fragments/settings/integrations.html:532
 #: app/templates/fragments/settings/integrations.html:604
-#: app/templates/fragments/settings/integrations.html:668
-#: app/templates/fragments/settings/integrations.html:695
-#: app/templates/fragments/settings/integrations.html:779
-#: app/templates/fragments/settings/integrations.html:786
+#: app/templates/fragments/settings/integrations.html:677
+#: app/templates/fragments/settings/integrations.html:704
+#: app/templates/fragments/settings/integrations.html:788
+#: app/templates/fragments/settings/integrations.html:795
 msgid "Saved — leave blank to keep"
 msgstr ""
 
@@ -4755,7 +4755,7 @@ msgstr ""
 #: app/templates/fragments/settings/integrations.html:85
 #: app/templates/fragments/settings/integrations.html:267
 #: app/templates/fragments/settings/integrations.html:290
-#: app/templates/fragments/settings/integrations.html:792
+#: app/templates/fragments/settings/integrations.html:801
 #: app/templates/fragments/settings/library.html:288
 msgid "Test"
 msgstr ""
@@ -4766,7 +4766,7 @@ msgstr ""
 #: app/templates/fragments/settings/integrations.html:395
 #: app/templates/fragments/settings/integrations.html:539
 #: app/templates/fragments/settings/integrations.html:611
-#: app/templates/fragments/settings/integrations.html:793
+#: app/templates/fragments/settings/integrations.html:802
 msgid "Testing..."
 msgstr ""
 
@@ -5925,12 +5925,12 @@ msgstr ""
 msgid "Provider:"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:660
+#: app/templates/fragments/settings/integrations.html:669
 #: app/templates/intake.html:52
 msgid "OpenAI-compatible"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:661
+#: app/templates/fragments/settings/integrations.html:670
 #: app/templates/intake.html:52
 msgid "Ollama (local)"
 msgstr ""
@@ -11188,7 +11188,7 @@ msgstr ""
 #: app/templates/fragments/settings/discogs.html:19
 #: app/templates/fragments/settings/integrations.html:106
 #: app/templates/fragments/settings/integrations.html:311
-#: app/templates/fragments/settings/integrations.html:852
+#: app/templates/fragments/settings/integrations.html:861
 #: app/templates/fragments/settings/romm.html:29
 msgid "Remove saved token"
 msgstr ""
@@ -11275,7 +11275,7 @@ msgstr ""
 #: app/templates/fragments/settings/integrations.html:509
 #: app/templates/fragments/settings/integrations.html:585
 #: app/templates/fragments/settings/integrations.html:586
-#: app/templates/fragments/settings/integrations.html:761
+#: app/templates/fragments/settings/integrations.html:770
 msgid "Go to"
 msgstr ""
 
@@ -11312,7 +11312,7 @@ msgstr ""
 #: app/templates/fragments/settings/integrations.html:378
 #: app/templates/fragments/settings/integrations.html:519
 #: app/templates/fragments/settings/integrations.html:595
-#: app/templates/fragments/settings/integrations.html:771
+#: app/templates/fragments/settings/integrations.html:780
 msgid "Got it"
 msgstr ""
 
@@ -11526,8 +11526,8 @@ msgstr ""
 #: app/templates/fragments/settings/integrations.html:416
 #: app/templates/fragments/settings/integrations.html:562
 #: app/templates/fragments/settings/integrations.html:631
-#: app/templates/fragments/settings/integrations.html:673
-#: app/templates/fragments/settings/integrations.html:700
+#: app/templates/fragments/settings/integrations.html:682
+#: app/templates/fragments/settings/integrations.html:709
 msgid "Remove saved key"
 msgstr ""
 
@@ -11624,7 +11624,7 @@ msgid "Optional. Google Books continues to work anonymously without a key. When 
 msgstr ""
 
 #: app/templates/fragments/settings/integrations.html:528
-#: app/templates/fragments/settings/integrations.html:693
+#: app/templates/fragments/settings/integrations.html:702
 msgid "API Key"
 msgstr ""
 
@@ -11724,188 +11724,198 @@ msgstr ""
 msgid "Changing the OpenAI base URL needs the API key again. Enter it, or tick \"Remove saved key\". Nothing was saved."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:655
+#: app/templates/fragments/settings/integrations.html:656
+#, python-format
+msgid "The Ollama image size must be a whole number from %(min)s to %(max)s, or blank for the default. Nothing was saved."
+msgstr ""
+
+#: app/templates/fragments/settings/integrations.html:660
+#, python-format
+msgid "The OpenAI image size must be a whole number from %(min)s to %(max)s, or blank for the default. Nothing was saved."
+msgstr ""
+
+#: app/templates/fragments/settings/integrations.html:664
 msgid "Provider"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:658
+#: app/templates/fragments/settings/integrations.html:667
 msgid "Disabled"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:659
+#: app/templates/fragments/settings/integrations.html:668
 msgid "Anthropic API"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:666
+#: app/templates/fragments/settings/integrations.html:675
 msgid "Anthropic API Key"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:670
+#: app/templates/fragments/settings/integrations.html:679
 msgid "Get one at console.anthropic.com. Stored encrypted; only used server-side."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:678
-#: app/templates/fragments/settings/integrations.html:705
-#: app/templates/fragments/settings/integrations.html:727
+#: app/templates/fragments/settings/integrations.html:687
+#: app/templates/fragments/settings/integrations.html:714
+#: app/templates/fragments/settings/integrations.html:736
 msgid "Model"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:680
+#: app/templates/fragments/settings/integrations.html:689
 msgid "claude-opus-4-8 (default)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:686
+#: app/templates/fragments/settings/integrations.html:695
 msgid "Base URL"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:690
+#: app/templates/fragments/settings/integrations.html:699
 msgid "Any OpenAI-compatible"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:690
+#: app/templates/fragments/settings/integrations.html:699
 msgid "endpoint &mdash; OpenAI, OpenRouter, or a local server (vLLM, LM Studio, LocalAI&hellip;)."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:697
+#: app/templates/fragments/settings/integrations.html:706
 msgid "Stored encrypted; only used server-side. Local servers that need no key can leave this blank."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:707
+#: app/templates/fragments/settings/integrations.html:716
 msgid "gpt-4o-mini (default)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:709
+#: app/templates/fragments/settings/integrations.html:718
 msgid "Must be a vision-capable model. Match this to whatever your endpoint serves."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:712
-#: app/templates/fragments/settings/integrations.html:734
+#: app/templates/fragments/settings/integrations.html:721
+#: app/templates/fragments/settings/integrations.html:743
 msgid "Image size (long edge, px)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:714
+#: app/templates/fragments/settings/integrations.html:723
 msgid "2048 (default)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:716
-#: app/templates/fragments/settings/integrations.html:738
+#: app/templates/fragments/settings/integrations.html:725
+#: app/templates/fragments/settings/integrations.html:747
 msgid "Resolution the model effectively sees &mdash; sets the size Photo Intake uploads when you send a photo as-is, and when it offers high-res tiling."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:721
+#: app/templates/fragments/settings/integrations.html:730
 msgid "Ollama URL"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:729
+#: app/templates/fragments/settings/integrations.html:738
 msgid "gemma3:12b (default)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:731
+#: app/templates/fragments/settings/integrations.html:740
 msgid "Must be a vision-capable model (gemma3, qwen2.5vl, llama3.2-vision&hellip;)."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:736
+#: app/templates/fragments/settings/integrations.html:745
 msgid "1024 (default)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:752
+#: app/templates/fragments/settings/integrations.html:761
 msgid "IGDB (Video Games)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:753
+#: app/templates/fragments/settings/integrations.html:762
 msgid "How to get credentials?"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:759
+#: app/templates/fragments/settings/integrations.html:768
 msgid "Getting IGDB Credentials"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:761
+#: app/templates/fragments/settings/integrations.html:770
 msgid "dev.twitch.tv/console"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:761
+#: app/templates/fragments/settings/integrations.html:770
 msgid "and log in with a Twitch account"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:762
-#: app/templates/fragments/settings/integrations.html:765
+#: app/templates/fragments/settings/integrations.html:771
+#: app/templates/fragments/settings/integrations.html:774
 msgid "Click"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:762
+#: app/templates/fragments/settings/integrations.html:771
 msgid "Register Your Application"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:763
+#: app/templates/fragments/settings/integrations.html:772
 msgid "Set any name, use"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:763
+#: app/templates/fragments/settings/integrations.html:772
 msgid "as the OAuth redirect, and category"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:764
+#: app/templates/fragments/settings/integrations.html:773
 msgid "Copy the"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:764
+#: app/templates/fragments/settings/integrations.html:773
 msgid "Client ID"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:764
+#: app/templates/fragments/settings/integrations.html:773
 msgid "from the app listing"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:765
+#: app/templates/fragments/settings/integrations.html:774
 msgid "New Secret"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:765
+#: app/templates/fragments/settings/integrations.html:774
 msgid "to generate a Client Secret"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:768
+#: app/templates/fragments/settings/integrations.html:777
 msgid "About IGDB"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:769
+#: app/templates/fragments/settings/integrations.html:778
 msgid "IGDB (Internet Game Database) is the community standard game database, owned by Twitch. It provides game metadata, cover art, platform info, and more. Authentication is via Twitch developer credentials (free)."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:777
+#: app/templates/fragments/settings/integrations.html:786
 msgid "Twitch Client ID"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:779
+#: app/templates/fragments/settings/integrations.html:788
 msgid "Your Twitch Client ID"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:783
+#: app/templates/fragments/settings/integrations.html:792
 msgid "Twitch Client Secret"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:786
+#: app/templates/fragments/settings/integrations.html:795
 msgid "Your Twitch Client Secret"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:814
+#: app/templates/fragments/settings/integrations.html:823
 msgid "Remove saved credentials"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:845
+#: app/templates/fragments/settings/integrations.html:854
 msgid "Find English covers from related editions when existing cover sources fail. Your book's ISBN and metadata stay unchanged."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:846
+#: app/templates/fragments/settings/integrations.html:855
 msgid "Non-commercial use only unless LibraryThing grants permission. Get a token from"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:846
+#: app/templates/fragments/settings/integrations.html:855
 msgid "LibraryThing Developer Hub"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:848
+#: app/templates/fragments/settings/integrations.html:857
 msgid "API token"
 msgstr ""
 

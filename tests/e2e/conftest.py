@@ -152,12 +152,13 @@ _UPC_STUB_TABLE = {
         200, {},
         (_UPC_FIXTURES / "upcitemdb_lookup_000000000000.json").read_bytes(),
     ),
-    # The three throwaway codes the not-found tests use fail the API's own
+    # The throwaway codes the not-found tests use, one per test, fail the API's own
     # format check — 400, and it still costs a lookup live (#123). Body
     # recorded verbatim: {"code":"INVALID_UPC","message":"Not a valid UPC code."}
     "999999999999": (400, {}, b'{"code":"INVALID_UPC","message":"Not a valid UPC code."}'),
     "888888888888": (400, {}, b'{"code":"INVALID_UPC","message":"Not a valid UPC code."}'),
     "999999999120": (400, {}, b'{"code":"INVALID_UPC","message":"Not a valid UPC code."}'),
+    "999999999137": (400, {}, b'{"code":"INVALID_UPC","message":"Not a valid UPC code."}'),
     # A spent daily quota, exactly as the 0.40.0 release gate saw it (G94).
     # Retry-After is above outbound.RETRY_AFTER_MAX (30s) on purpose, so
     # outbound.fetch returns the 429 at once instead of sleeping through two

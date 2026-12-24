@@ -75,7 +75,7 @@ class TestClean:
             {"title": "Absent"},
         ]}
         assert [b["isbn"] for b in vision._clean(raw)] == [
-            "9780441172719", "9780441172719", None, None, None, None,
+            "9780441172719", "9780441172719", None, None, "9780441172719", None,
         ]
 
     def test_source_defaults_to_read(self):
@@ -89,6 +89,58 @@ class TestClean:
         assert [b["source"] for b in vision._clean(raw)] == [
             "read", "read", "read", "read", "recognized",
         ]
+
+    GOOD = {"title": "Dune", "authors": "Frank Herbert", "isbn": None, "source": "read"}
+
+    @pytest.mark.parametrize("raw", [None, {}, {"books": None}, {"books": []}, []])
+    def test_nothing_found_is_an_empty_list(self, raw):
+        assert vision._clean(raw) == []
+
+    @pytest.mark.parametrize("raw", [
+        5, 1.5, "Dune", "", True, False, 0,
+        {"books": 5}, {"books": 0}, {"books": "Dune"}, {"books": ""}, {"books": {}},
+        {"books": {"title": "Dune"}}, {"books": True}, {"books": False},
+        {"title": "Dune"}, {"results": []},
+    ])
+    def test_any_other_shape_is_unreadable(self, raw):
+        with pytest.raises(vision._UnreadableAnswer):
+            vision._clean(raw)
+
+    def test_a_bare_list_is_read(self):
+        assert vision._clean([None, 5, "x", [self.GOOD], self.GOOD]) == [self.GOOD]
+
+    @pytest.mark.parametrize("title, kept", [
+        (1984, "1984"),
+        ("Du\ud800ne", "Dune"),
+        (" \ud800 Dune", "Dune"),
+        (True, None), (False, None), (19.84, None), (None, None),
+        (["Dune"], None), ({"text": "Dune"}, None),
+        ("  ", None), ("\ud800", None),
+    ])
+    def test_title_rules_and_the_good_row_beside_it(self, title, kept):
+        rows = vision._clean({"books": [{"title": title}, self.GOOD]})
+        assert rows[-1] == self.GOOD
+        assert [r["title"] for r in rows[:-1]] == ([kept] if kept else [])
+
+    @pytest.mark.parametrize("authors, kept", [
+        (["Terry Pratchett", "Neil Gaiman"], "Terry Pratchett, Neil Gaiman"),
+        ([" Terry Pratchett ", None, 7, "", "  ", ["x"], "\ud800"], "Terry Pratchett"),
+        ([], None), ([None], None), (["Unknown"], None),
+        (7, None), (True, None), ({"name": "x"}, None),
+        ("Frank\ud800 Herbert", "Frank Herbert"), ("\ud800", None),
+    ])
+    def test_author_rules(self, authors, kept):
+        rows = vision._clean({"books": [{"title": "X", "authors": authors}, self.GOOD]})
+        assert [r["authors"] for r in rows] == [kept, "Frank Herbert"]
+
+    @pytest.mark.parametrize("isbn, kept", [
+        (9780441172719, "9780441172719"),
+        (9780441172710, None),   # bad checksum
+        (True, None), (9780441172719.0, None), (["9780441172719"], None), ({}, None),
+    ])
+    def test_isbn_rules(self, isbn, kept):
+        rows = vision._clean({"books": [{"title": "X", "isbn": isbn}, self.GOOD]})
+        assert [r["isbn"] for r in rows] == [kept, None]
 
 
 class TestCleanIsbn:
@@ -554,6 +606,253 @@ class TestMergeTileBooks:
         assert len(vision.merge_tile_books([[without[0]], [without[1]]])) == 1
 
 
+UNREADABLE = {
+    "anthropic": "The model returned an unreadable response — try again",
+    "openai": "The model returned an unreadable response — try again",
+    "ollama": "The model returned an unreadable response — try a different model",
+}
+UNEXPECTED = {
+    "anthropic": "The Anthropic API returned an unexpected response — try again",
+    "openai": "The OpenAI API returned an unexpected response — try again",
+    "ollama": "Ollama returned an unexpected response — try again",
+}
+HTTP_400 = {
+    "anthropic": "Anthropic API error (HTTP 400) — try again",
+    "openai": "OpenAI API error (HTTP 400) — try again",
+    "ollama": "Ollama error (HTTP 400)",
+}
+NO_BOOKS = "No books were recognized in this photo"
+PROVIDER_URLS = {"anthropic": ANTHROPIC_URL, "openai": OPENAI_URL, "ollama": OLLAMA_URL}
+DUNE = {"title": "Dune", "authors": None, "isbn": None, "source": "read"}
+NESTED = "[" * 100_000
+
+
+def _envelope(provider, content):
+    """The provider's normal HTTP 200 reply around `content`, whatever its type."""
+    if provider == "anthropic":
+        return {"id": "msg_test", "type": "message", "role": "assistant",
+                "model": "claude-opus-4-8", "stop_reason": "end_turn", "stop_sequence": None,
+                "content": [{"type": "text", "text": content}],
+                "usage": {"input_tokens": 10, "output_tokens": 10}}
+    if provider == "openai":
+        return {"choices": [{"message": {"role": "assistant", "content": content}}]}
+    return {"message": {"role": "assistant", "content": content}}
+
+
+@pytest.mark.parametrize("provider", ["anthropic", "openai", "ollama"])
+class TestPhotoIntakeSurvivesAnOddModelAnswer:
+    """Every answer is rows, "no books", or a message that names the fault.
+
+    Once per backend, through the route, because each one decodes separately.
+    """
+
+    def _analyze(self, client, db, provider, response, photos=1):
+        from app.crypto import encrypt_value, get_encryption_key
+        rows = {"vision_provider": provider}
+        if provider != "ollama":
+            rows[f"{provider}_api_key"] = encrypt_value("sk-test", get_encryption_key())
+        for key, value in rows.items():
+            db.execute("INSERT INTO settings (key, value) VALUES (?, ?)", (key, value))
+        db.commit()
+        with respx.mock:
+            route = respx.post(PROVIDER_URLS[provider]).mock(side_effect=response)
+            resp = client.post("/api/intake/analyze", files=[
+                ("photos", (f"{i}.jpg", FAKE_JPEG, "image/jpeg")) for i in range(photos)])
+            assert route.called
+        assert resp.status_code == 200
+        return resp.json()
+
+    @pytest.mark.parametrize("response", [
+        pytest.param({"text": "<html>Sign in</html>",
+                      "headers": {"content-type": "text/html"}}, id="html"),
+        pytest.param({"text": "<html>Sign in</html>",
+                      "headers": {"content-type": "application/json"}}, id="html-as-json"),
+        pytest.param({"json": []}, id="list"),
+        pytest.param({"json": [1]}, id="list-of-number"),
+        # httpx sends no body at all for json=None (G289).
+        pytest.param({"json": None}, id="empty-body"),
+        pytest.param({"content": b"null",
+                      "headers": {"content-type": "application/json"}}, id="null"),
+        pytest.param({"json": "books"}, id="text"),
+        pytest.param({"json": {}}, id="empty-object"),
+        pytest.param({"text": NESTED, "headers": {"content-type": "application/json"}},
+                     id="nested"),
+        pytest.param({"content": b'{"message": "\xff"}',
+                      "headers": {"content-type": "application/json"}}, id="not-utf8"),
+    ])
+    def test_an_odd_envelope(self, admin_client, db, provider, response):
+        reply = self._analyze(admin_client, db, provider, [httpx.Response(200, **response)])
+        assert reply == {"ok": False, "message": UNEXPECTED[provider]}
+
+    @pytest.mark.parametrize("status, charset", [
+        (200, "base64"), (400, "base64"), (400, "utf-16"),
+    ])
+    def test_a_charset_that_cannot_decode_the_body(
+            self, admin_client, db, provider, status, charset):
+        """G290: reading such a body as text raises unless we name the encoding.
+        base64 is a Python codec but not a text one; this utf-16 has no BOM."""
+        reply = self._analyze(admin_client, db, provider, [httpx.Response(
+            status, content=b"no!", headers={"content-type": f"text/plain; charset={charset}"})])
+        message = UNEXPECTED[provider] if status == 200 else HTTP_400[provider]
+        assert reply == {"ok": False, "message": message}
+
+    @pytest.mark.parametrize("content", [None, 5, True, ["x"], {"books": []}])
+    def test_content_that_is_not_text(self, admin_client, db, provider, content):
+        reply = self._analyze(admin_client, db, provider,
+                              [httpx.Response(200, json=_envelope(provider, content))])
+        assert reply == {"ok": False, "message": UNEXPECTED[provider]}
+
+    @pytest.mark.parametrize("text", [
+        pytest.param("Here are the books: Dune", id="prose"),
+        pytest.param("", id="empty"),
+        pytest.param("5", id="number"),
+        pytest.param('{"books": 5}', id="books-number"),
+        pytest.param('{"title": "Dune"}', id="lone-book"),
+        pytest.param("9" * 5000, id="5000-digits"),
+        pytest.param(NESTED, id="nested"),
+    ])
+    def test_unreadable_content(self, admin_client, db, provider, text):
+        reply = self._analyze(admin_client, db, provider,
+                              [httpx.Response(200, json=_envelope(provider, text))])
+        assert reply == {"ok": False, "message": UNREADABLE[provider]}
+
+    @pytest.mark.parametrize("text", ["null", "{}", '{"books": null}', '{"books": []}', "[]"])
+    def test_nothing_found(self, admin_client, db, provider, text):
+        reply = self._analyze(admin_client, db, provider,
+                              [httpx.Response(200, json=_envelope(provider, text))])
+        assert reply == {"ok": False, "message": NO_BOOKS}
+
+    @pytest.mark.parametrize("text, titles", [
+        pytest.param('[{"title": "Dune"}]', ["Dune"], id="bare-list"),
+        pytest.param('{"books": [{"title": 1984}, {"title": "Dune"}]}', ["1984", "Dune"],
+                     id="numeric-title"),
+        pytest.param('{"books": [{"title": "\\ud800"}, {"title": "Du\\ud800ne"}]}', ["Dune"],
+                     id="lone-surrogate"),
+        # Python refuses to convert an integer of more than 4,300 digits.
+        pytest.param('{"books": [{"title": "Dune"}, {"title": false, "ignored": '
+                     + "9" * 5000 + '}, {"title": 1984}]}', ["Dune", "1984"],
+                     id="5000-digits-in-a-bad-row"),
+        pytest.param('[{"title": "Dune", "isbn": ' + "9" * 5000 + '}, {"title": '
+                     + "9" * 5000 + '}]', ["Dune"], id="5000-digits-in-used-fields"),
+    ])
+    def test_rows(self, admin_client, db, provider, text, titles):
+        reply = self._analyze(admin_client, db, provider,
+                              [httpx.Response(200, json=_envelope(provider, text))])
+        assert reply == {"ok": True, "books": [{**DUNE, "title": t} for t in titles]}
+
+    def test_one_unreadable_tile_fails_the_photo_with_the_message(
+            self, admin_client, db, provider, monkeypatch):
+        monkeypatch.setattr(vision, "MAX_TILES_PER_REQUEST", 1)
+        reply = self._analyze(admin_client, db, provider, [
+            httpx.Response(200, json=_envelope(provider, '{"books": [{"title": "Dune"}]}')),
+            httpx.Response(200, json=_envelope(provider, '{"books": 5}')),
+        ], photos=2)
+        assert reply == {"ok": False, "message": UNREADABLE[provider]}
+
+    def test_the_warning_survives_a_lone_surrogate(self, admin_client, db, provider):
+        """SQLite cannot store one, so an unclean text would lose the log row."""
+        # json.dumps escapes the character; httpx's json= would try to encode it.
+        body = json.dumps(_envelope(provider, "\ud800 oops"))
+        assert "\\ud800" in body
+        reply = self._analyze(admin_client, db, provider, [httpx.Response(
+            200, text=body, headers={"content-type": "application/json"})])
+        assert reply == {"ok": False, "message": UNREADABLE[provider]}
+        logged = [r["message"] for r in db.execute(
+            "SELECT message FROM log_entries WHERE module = 'app.services.vision'")]
+        assert len(logged) == 1
+        assert "vision returned non-JSON output:  oops" in logged[0]
+
+    def test_a_bug_in_clean_is_not_reported_as_a_bad_answer(
+            self, admin_client, db, provider, monkeypatch):
+        def broken(raw):
+            raise ValueError("a bug")
+        monkeypatch.setattr(vision, "_clean", broken)
+        with pytest.raises(ValueError, match="a bug"):
+            self._analyze(admin_client, db, provider,
+                          [httpx.Response(200, json=_envelope(provider, "{}"))])
+
+
+class TestOddProviderReplies:
+    """Shapes only one backend can send."""
+
+    ANTHROPIC = {"vision_provider": "anthropic", "anthropic_api_key": "sk-ant-test"}
+    OPENAI = {"vision_provider": "openai", "openai_api_key": "sk-test"}
+
+    @respx.mock
+    @pytest.mark.parametrize("content, message", [
+        (None, UNEXPECTED["anthropic"]),
+        ("books", UNEXPECTED["anthropic"]),
+        (5, UNEXPECTED["anthropic"]),
+        ([], UNREADABLE["anthropic"]),
+        ([5], UNREADABLE["anthropic"]),
+        ([None], UNREADABLE["anthropic"]),
+    ])
+    async def test_anthropic_content_that_is_not_text_blocks(self, content, message):
+        body = {**_envelope("anthropic", ""), "content": content}
+        respx.post(ANTHROPIC_URL).mock(return_value=httpx.Response(200, json=body))
+        with pytest.raises(vision.VisionError) as ei:
+            await vision.detect_spines(ONE_IMAGE, self.ANTHROPIC)
+        assert str(ei.value) == message
+
+    @respx.mock
+    async def test_anthropic_reply_without_a_stop_reason_is_still_read(self):
+        body = _envelope("anthropic", '{"books": [{"title": "Dune"}]}')
+        del body["stop_reason"]
+        respx.post(ANTHROPIC_URL).mock(return_value=httpx.Response(200, json=body))
+        assert await vision.detect_spines(ONE_IMAGE, self.ANTHROPIC) == [DUNE]
+
+    @respx.mock
+    @pytest.mark.parametrize("body", [
+        {"choices": []}, {"choices": None}, {"choices": "abc"}, {"choices": [None]},
+        {"choices": [{"message": None}]}, {"choices": [{"message": {}}]},
+    ])
+    async def test_openai_broken_choices(self, body):
+        respx.post(OPENAI_URL).mock(return_value=httpx.Response(200, json=body))
+        with pytest.raises(vision.VisionError) as ei:
+            await vision.detect_spines(ONE_IMAGE, self.OPENAI)
+        assert str(ei.value) == UNEXPECTED["openai"]
+
+    @respx.mock
+    @pytest.mark.parametrize("body", [
+        {"message": None}, {"message": "x"}, {"message": ["x"]}, {"message": {}},
+        {"error": "out of memory"},
+    ])
+    async def test_ollama_broken_message(self, body):
+        respx.post(OLLAMA_URL).mock(return_value=httpx.Response(200, json=body))
+        with pytest.raises(vision.VisionError) as ei:
+            await vision.detect_spines(ONE_IMAGE, {"vision_provider": "ollama"})
+        assert str(ei.value) == UNEXPECTED["ollama"]
+
+    @respx.mock
+    @pytest.mark.parametrize("url, settings, message", [
+        (OPENAI_URL, OPENAI, "OpenAI API error (HTTP 400) — try again"),
+        (ANTHROPIC_URL, ANTHROPIC, "Anthropic API error (HTTP 400) — try again"),
+    ], ids=["openai", "anthropic"])
+    async def test_nested_error_body(self, url, settings, message):
+        respx.post(url).mock(return_value=httpx.Response(
+            400, text=NESTED, headers={"content-type": "application/json"}))
+        with pytest.raises(vision.VisionError) as ei:
+            await vision.detect_spines(ONE_IMAGE, settings)
+        assert str(ei.value) == message
+
+    @respx.mock
+    @pytest.mark.parametrize("url, settings, prefix", [
+        (OPENAI_URL, OPENAI, "OpenAI API rejected the request"),
+        (ANTHROPIC_URL, ANTHROPIC, "Anthropic rejected the request"),
+    ], ids=["openai", "anthropic"])
+    @pytest.mark.parametrize("body", [
+        '{"error": {"message": "bad \\ud800image"}}',
+        '{"error": "bad \\ud800image"}',
+        '{"message": "bad \\ud800image"}',
+    ])
+    async def test_lone_surrogate_in_error_text(self, url, settings, prefix, body):
+        respx.post(url).mock(return_value=httpx.Response(
+            400, text=body, headers={"content-type": "application/json"}))
+        with pytest.raises(vision.VisionError) as ei:
+            await vision.detect_spines(ONE_IMAGE, settings)
+        assert str(ei.value) == f"{prefix} (HTTP 400): bad image"
+
+
 class TestAnalyzeEndpoint:
     def _upload(self, client, content=FAKE_JPEG, mime="image/jpeg"):
         return client.post("/api/intake/analyze", files={"photos": ("shelf.jpg", content, mime)})
@@ -793,6 +1092,24 @@ class TestPlanEndpoint:
         assert data["ok"] is True
         assert data["cost_as_is_usd"] is None
         assert data["cost_tiled_usd"] is None
+
+    # "2" gets a small photo: a reader that honoured it would build millions of
+    # tiles for a 12 MP one.
+    @pytest.mark.parametrize("provider", ["openai", "ollama"])
+    @pytest.mark.parametrize("stored,photo", [
+        ("0", (4032, 3024)), ("2", (400, 300)), ("²", (4032, 3024)), ("9" * 5000, (4032, 3024)),
+    ], ids=["zero", "two", "superscript", "5000-digits"])
+    def test_unusable_stored_size_plans_like_the_default(self, admin_client, db, provider, stored, photo):
+        self._configure(db, provider=provider)
+        body = {"width": photo[0], "height": photo[1]}
+        unset = admin_client.post("/api/intake/plan", json=body).json()
+        assert unset["ok"] is True
+        db.execute("INSERT INTO settings (key, value) VALUES (?, ?)",
+                   (f"{provider}_ingest_long_edge", stored))
+        db.commit()
+        data = admin_client.post("/api/intake/plan", json=body).json()
+        assert len(data["tiles"]) == len(unset["tiles"])
+        assert data == unset
 
     def test_rejects_absurd_dimensions(self, admin_client, db):
         self._configure(db)
@@ -1609,16 +1926,71 @@ class TestIntakePage:
 
     def test_intake_page_disables_chooser_while_analyzing(self, admin_client, db):
         """G38: every control that acts on the previous input is disabled for
-        the long async step — the four chooser buttons, not just two."""
+        the long async steps, reading a photo and adding its rows. Cancel is
+        the exception, so a camera can always be closed."""
         import re
         db.execute("INSERT INTO settings (key, value) VALUES ('vision_provider', 'ollama')")
         db.execute("COMMIT")
         html = admin_client.get("/intake").text
+
+        def button(pattern, name):
+            tag = re.search(r"<button[^>]*%s[^>]*>" % pattern, html, re.S)
+            assert tag, f"button {name} not found"
+            return tag.group(0)
+
+        def disabled(tag):
+            found = re.search(r':disabled="([^"]*)"', tag)
+            return found.group(1).split(" || ") if found else []
+
         for tid in ("intake-take-photo", "intake-choose-photo",
-                    "intake-retake", "intake-choose-another"):
-            tag = re.search(r'<button[^>]*data-testid="%s"[^>]*>' % tid, html, re.S)
-            assert tag, f"button {tid} not found"
-            assert re.search(r':disabled="[^"]*analyzing', tag.group(0)), tid
+                    "intake-retake", "intake-choose-another",
+                    "intake-send-as-is", "intake-send-tiled"):
+            flags = disabled(button(f'data-testid="{tid}"', tid))
+            assert "analyzing" in flags and "confirming" in flags, tid
+        # Read Photo has no test id; it is the one analyze(false) button that
+        # also waits for a file.
+        flags = disabled(button(r'analyze\(false\)" :disabled="!file', "Read Photo"))
+        assert "analyzing" in flags and "confirming" in flags, "Read Photo"
+        assert "confirming" in disabled(
+            button('data-testid="intake-capture-btn"', "Capture"))
+        assert ":disabled" not in button(
+            'data-testid="intake-capture-cancel"', "Cancel")
+
+    def test_intake_js_confirm_checks_generation_before_writing(self):
+        """G39 for the add: photo A's reply must not write to photo B's page.
+        Comment lines are stripped first, as in the analyze() pin above."""
+        import re
+        from pathlib import Path
+        js = Path(__file__).resolve().parent.parent.joinpath("static/js/intake.js").read_text()
+        block = re.search(r"\n        async confirm\(\) \{.*?\n        \},", js, re.S)
+        assert block, "confirm() block not found in static/js/intake.js"
+        body = "\n".join(
+            line for line in block.group(0).splitlines()
+            if not line.lstrip().startswith("//")
+        )
+        assert "if (this.confirming) return;" in body
+        assert body.index("if (this.confirming) return;") < body.index("this.confirming = true")
+        assert "var gen = this.photoGeneration" in body
+        assert body.index("var gen = this.photoGeneration") < body.index("await ")
+
+        after = body[body.rindex("await "):]
+        catch_block = re.search(r"\} catch \(e\) \{.*?\n            \}", after, re.S)
+        assert catch_block, "catch block not found in confirm()"
+        check = "gen === this.photoGeneration"
+        write = r"this\.(?:result|books|error) = "
+        for name, part in (("reply", after[:catch_block.start()]),
+                           ("catch", catch_block.group(0))):
+            first_write = re.search(write, part)
+            assert first_write, f"no write found in the {name} path"
+            assert check in part[:first_write.start()], (
+                f"the {name} path writes before checking the generation")
+        # A check before the first write says nothing about the second one.
+        guarded = re.search(r"if \(current\) \{([^{}]*)\}", after)
+        assert guarded, "no `if (current) { ... }` block in the reply path"
+        for line in ("this.result = data;", "this.books = [];"):
+            assert line in guarded.group(1), f"{line} is outside `if (current)`"
+        assert "this.confirming = false" in after[catch_block.end():], (
+            "confirming must be cleared after the catch, on every path")
 
     def test_intake_js_payload_has_no_source(self):
         """Static pin for the "source is client-side only" contract."""
