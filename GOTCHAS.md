@@ -2006,8 +2006,10 @@ python -m pytest tests/e2e/test_responsive.py -m e2e -q
 - **Gap (deferred, codex-M3):** a page the browser opens itself is guarded
   only after it exists. `tests/e2e/test_card_creator_links.py:38-41` attaches
   after the Ctrl-click tab opens, so the tab's first request is missing from
-  its record; the lint checks `new_page()` only. Revisit trigger: a second
-  `expect_page` site, or a red run of that test with an empty popup record.
+  its record; the lint checks `new_page()` only. The second `expect_page` site
+  (`tests/e2e/test_scan_queue.py`) attaches before the click, with
+  `ctx.once("page", attach_page_guard)`; copy that. Revisit trigger: a red run
+  of the first test with an empty popup record.
 - **Status:** linted — `make check-tests`.
 
 ## G45 — When one helper fans out over several metadata providers
@@ -6514,7 +6516,8 @@ python3 -c "from app.config import MEDIA_TYPES, STATUS_MEDIA_TYPES as S; print([
 
 - **Rule:** filter `upc_stub["requests"]` by path (`/lookup` is UPC Item DB),
   and never assert on the total length of the list. To prove a request went to
-  the second provider, assert that its own path is present.
+  the second provider, assert that its own path is present. A call to an outside
+  host is refused and recorded in `upc_stub["refused"]`, never here (G292).
 - **Why:** one stdlib stub fronts more than one provider. `_UpcStubHandler`
   appends **every** GET before it dispatches, and since
   `scan-977-periodicals` every E2E server also points `SHELF_ISSN_PORTAL_URL`
@@ -9563,3 +9566,36 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   (`e6cee986`), 2026-12-22.
 - **Verify:** `make check-deleted`
 - **Status:** documented; the lint itself reports the mismatch.
+
+## G292 — When a browser test ends in a teardown error that names outside hosts
+
+- **Rule:** a server in that test, or in the test before it on the same worker,
+  asked a real site. The call was refused. Run the file alone to find the test.
+  Then route the answer in the browser, use a stub, or mark the test
+  `@pytest.mark.refuses("host", ...)` when asking is what it checks.
+- **Why:** `_boot_server` points the standard proxy variables at the local stub,
+  which refuses every other host, and an autouse fixture compares the hosts seen
+  with the ones declared. A late call is charged to the next test. Two calls go
+  round the proxy: a cover from a typed address (`manual_cover.py`, its own
+  transport) and the Hungarian library (`oszk.py`, a subprocess).
+- **Evidence:** two Store tests asked three live libraries until 2026-12-24, and
+  one timed out in CI. The first full run under the guard named no other test.
+- **Verify:** `python -m pytest tests/test_outbound_blind_spots.py -q`
+- **Status:** enforced by the fixture; the two blind spots are pinned by that test.
+
+## G293 — When a page can repeat a write it holds in memory after somebody signs in
+
+- **Rule:** before the repeat, ask the server who the page would now write for,
+  and keep the unsent work when the answer is somebody else. Do not reload the
+  page while the work exists only in its memory.
+- **Why:** tabs share the sign-in cookie. An open page then sends its old fields
+  under the new person's session, and two people who act for themselves both
+  send `self`, so the reading-as check passes. A key in `sessionStorage` helps
+  only when the page is loaded again.
+- **Evidence:** plan review of `unsent-scans-say-why`, codex-R1, 2026-12-24:
+  Send again on Scan and Shelf Fill (`static/js/scan-queue.js`, `askWho`). The
+  first version asked only after a queued scan had said "signed out", so a camera
+  scan or a pick left it unasked: arm it from every path that gets that answer.
+  A new scan typed on that page is still filed for whoever is signed in.
+- **Verify:** `grep -c "askWho" static/js/scan-queue.js` prints more than 0.
+- **Status:** documented.

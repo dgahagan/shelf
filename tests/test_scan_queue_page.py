@@ -35,6 +35,14 @@ def test_the_scan_form_carries_what_the_queue_needs(admin_client, admin_user, pa
 
 
 @pytest.mark.parametrize("page", PAGES)
+def test_every_sign_in_link_carries_the_base_path(admin_client, with_base_path, page):
+    html = admin_client.get(page).text
+    links = re.findall(r"<a [^>]*data-scan-sign-in[^>]*>", html)
+    assert len(links) == 2, links  # the unsent list's and the camera overlay's
+    assert all(f'href="{with_base_path}/login"' in link for link in links), links
+
+
+@pytest.mark.parametrize("page", PAGES)
 def test_the_owner_names_the_reader_being_read_as(admin_client, admin_user, page):
     with get_db() as db:
         library = household.scope_id(db)

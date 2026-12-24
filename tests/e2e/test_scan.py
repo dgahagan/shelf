@@ -2166,8 +2166,8 @@ def test_the_panel_and_the_cards_do_not_reach_into_each_other(
 
     # Two not_found cards, from the same offline-deterministic non-match —
     # 999999999120 is a `upc_stub` key answering the recorded 400 (#123).
-    # A barcode of this test's own: 999999999999 is *added* as "Goodfellas"
-    # by the camera-overlay test above, so reusing it makes this pass or fail
+    # A barcode of this test's own: 999999999999 is filed as "Copied Movie"
+    # by test_manual_add_copy_from_picker, so reusing it makes this pass or fail
     # on suite order — the second scan would return a duplicate card, which
     # carries no manual form and no copy picker at all.
     barcode = "999999999120"

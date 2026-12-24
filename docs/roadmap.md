@@ -106,11 +106,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.151.1](https://github.com/dgahagan/shelf/releases/tag/v0.151.1) | **A title search in Wishlist mode adds to the wishlist.** Before, it filed the item as owned, and took an item off your wishlist. Something you already have is left as it is. |
 | [0.151.0](https://github.com/dgahagan/shelf/releases/tag/v0.151.0) | **Adding something checks what you already hold.** A title search, the Music page, a magazine issue or a shelf photo now takes an item off your wishlist and marks it owned, as a scan does, and puts it on the location you chose. |
 | [0.150.1](https://github.com/dgahagan/shelf/releases/tag/v0.150.1) | **Photo Intake keeps your rows.** A second photo is no longer lost when the first one's books are added. An odd answer from a vision model gives you the books it could read, or a message, instead of an error. |
 | [0.150.0](https://github.com/dgahagan/shelf/releases/tag/v0.150.0) | **Arrange a shelf without dragging.** Each copy on the **Arrange** page has **Move up** and **Move down**, by keyboard or touch. The page says an order is saved only when it is the one you see. |
 | [0.149.3](https://github.com/dgahagan/shelf/releases/tag/v0.149.3) | **A publication date is stored as its year.** An item synced from Audiobookshelf with a full date shows its year in Edit, keeps it when you save, and sorts in the right place. The month and day are dropped for good. |
-| [0.149.2](https://github.com/dgahagan/shelf/releases/tag/v0.149.2) | **A wishlist item keeps its shelf without a copy.** Giving a location to something you do not own no longer records a copy of it. Importing Shelf's own CSV or archive no longer refuses, or adds twice, an item whose ISBN is not valid. |
 ---
 
 ## Suggesting something

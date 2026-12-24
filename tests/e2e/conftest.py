@@ -316,7 +316,27 @@ _COVER_BACK = b"GIF89a\x01\x00\x01\x00\x80\x00\x00\xff\xff\xff\x00\x00\x00,\x00\
 
 
 class _UpcStubHandler(http.server.BaseHTTPRequestHandler):
-    """Answers the one endpoint `app/services/upcitemdb.py` calls; any other path (e.g. `/issn/...`) is a 404."""
+    """Answers the one endpoint `app/services/upcitemdb.py` calls; any other path (e.g. `/issn/...`) is a 404.
+
+    It is also the HTTP proxy of every E2E server. A request for another host is
+    refused with a 403 and its host logged in `server.refused`, never in
+    `server.requests`.
+    """
+
+    def parse_request(self):
+        """Refuse a proxied request, whatever its method, before any `do_*` runs."""
+        if not super().parse_request():
+            return False
+        if self.command != "CONNECT" and self.path.startswith("/"):
+            return True
+        target = f"//{self.path}" if self.command == "CONNECT" else self.path
+        self.server.refused.append(urlsplit(target).hostname or self.path)
+        # Read the body first: closing on unread data resets the connection.
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        self.send_response(403)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+        return False
 
     def do_GET(self):  # noqa: N802 — BaseHTTPRequestHandler's own spelling
         parts = urlsplit(self.path)
@@ -398,8 +418,8 @@ class _UpcStubHandler(http.server.BaseHTTPRequestHandler):
         """Drop the stdlib's per-request stderr chatter."""
 
 
-@pytest.fixture(scope="session")
-def upc_stub():
+@contextlib.contextmanager
+def run_upc_stub():
     """A local stand-in for api.upcitemdb.com, served to every E2E server.
 
     Answers GET /lookup?upc=... from `_UPC_STUB_TABLE`. The request still
@@ -408,14 +428,17 @@ def upc_stub():
     which is the property the scan tests pin (G31). Anything but /lookup is a
     404, so a wrong URL fails loudly instead of looking like a miss.
 
-    Yields {"url", "requests", "hardcover"}; `hardcover` is the state of the
+    Yields {"url", "requests", "refused", "checked", "hardcover"}; `hardcover` is the state of the
     `/hardcover/graphql` stub (see `_hardcover_answer`; `reset_hardcover` clears it).
     `requests` is a list of (path, upc) a test can
     assert against to prove the lookup actually went out. A MusicBrainz
     request's `upc` is the barcode read out of its `query` parameter.
+    `refused` lists the outside hosts a server asked for, and `checked` counts
+    how many of them `check_outside_calls` has read.
     """
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _UpcStubHandler)
     server.requests = []
+    server.refused = []
     server.hardcover = _hardcover_state()
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -423,12 +446,57 @@ def upc_stub():
         yield {
             "url": f"http://127.0.0.1:{server.server_address[1]}",
             "requests": server.requests,
+            "refused": server.refused,
+            "checked": 0,
             "hardcover": server.hardcover,
         }
     finally:
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)
+
+
+def check_outside_calls(stub, declared=()) -> None:
+    """Fail unless the outside hosts asked since the last check are exactly `declared`.
+
+    Reads on from `stub["checked"]`, so a call made while a session or module
+    server was starting is charged to the first test after it.
+    """
+    end = len(stub["refused"])
+    seen = set(stub["refused"][stub["checked"]:end])
+    stub["checked"] = end
+    declared = set(declared)
+    problems = []
+    if seen - declared:
+        problems.append(f"a test server asked for outside hosts: {', '.join(sorted(seen - declared))}")
+    if declared - seen:
+        problems.append(f"declared with `refuses` but never asked: {', '.join(sorted(declared - seen))}")
+    if problems:
+        raise AssertionError(
+            "; ".join(problems) + ". Every outside call is refused. A call that a server finished "
+            "late can belong to the previous test in this worker. See docs/development.md."
+        )
+
+
+@pytest.fixture(scope="session")
+def upc_stub():
+    """The one stub (`run_upc_stub`) the whole session shares."""
+    with run_upc_stub() as stub:
+        yield stub
+    check_outside_calls(stub)
+
+
+# Depends on `upc_stub` only: autouse sets it up before every other function
+# fixture here, so it checks after their pages and servers have closed.
+@pytest.fixture(autouse=True)
+def _no_outside_calls(request, upc_stub):
+    """Fail the test when a server asked an outside host it did not declare.
+
+    `@pytest.mark.refuses("host", ...)` declares the hosts a test means to ask.
+    """
+    declared = {host for mark in request.node.iter_markers("refuses") for host in mark.args}
+    yield
+    check_outside_calls(upc_stub, declared)
 
 
 # ---------------------------------------------------------------------------
@@ -447,7 +515,8 @@ def _boot_server(
     rather than two. Environment construction order is load-bearing: copy
     `os.environ`, drop every name in `clear_env`, apply the fixed E2E values
     (`DATA_DIR`, `SHELF_DISABLE_RATE_LIMIT`, `SHELF_DISABLE_COVER_ENRICH`,
-    `SHELF_UPC_LOOKUP_URL`), then apply `env_extra` last — so a caller can
+    `SHELF_UPC_LOOKUP_URL` and the other provider addresses, the proxy
+    variables), then apply `env_extra` last — so a caller can
     always opt back in to something `clear_env` removed.
 
     `upc_stub_url` is keyword-only and **required** on purpose. Both callers
@@ -480,6 +549,9 @@ def _boot_server(
         # Likewise the ISBNdb key: it decides whether Price alerts reads as
         # configured.
         "ISBNDB_API_KEY",
+        # And the Hardcover token: a lookup with one would add a Hardcover call
+        # to the stub's log.
+        "HARDCOVER_TOKEN",
         # An inherited uvicorn setting can hide the ready line or put a
         # supervisor in front of the process we poll.
         "UVICORN_LOG_CONFIG",
@@ -521,6 +593,12 @@ def _boot_server(
         "SHELF_AUDNEXUS_URL": f"{upc_stub_url}/audnexus",
         # Hardcover's GraphQL endpoint: a saved token's pushes and syncs land on the stub.
         "SHELF_HARDCOVER_URL": f"{upc_stub_url}/hardcover/graphql",
+        # Every other host goes through the stub as a proxy, which refuses it.
+        # httpx reads both spellings, so both are set over a host's own values.
+        **{name: upc_stub_url for name in (
+            "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy")},
+        "NO_PROXY": "127.0.0.1,localhost",
+        "no_proxy": "127.0.0.1,localhost",
     })
     env.update(env_extra or {})
 

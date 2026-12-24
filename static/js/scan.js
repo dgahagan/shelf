@@ -489,13 +489,24 @@ function scanPage() {
                 // 409: this page was drawn for someone else (managed readers,
                 // diff triage claude-m1). Nothing was written; redraw the page
                 // for the person this browser now reads as.
+                // Not while unsent scans exist only in this page's memory.
+                if (resp.status === 409 && scansOnlyInMemory()) {
+                    this.scanResult = { ok: false, warn: false, info: false, label: t('error'), title: t('Sign in as the same person, in the same library, to send these scans.'), isbn: code };
+                    return;
+                }
                 if (resp.status === 409) { window.location.reload(); return; }
+                // fetch follows an expired session's 303 to the sign-in page's
+                // 200, so `redirected` is tested before `ok`.
+                if (resp.redirected || resp.status === 401) {
+                    announceSignedOut();
+                    this.scanResult = { ok: false, warn: false, info: false, label: t('error'), title: t('You are signed out. Sign in and try again.'), signedOut: true, isbn: code };
+                    return;
+                }
                 if (!resp.ok) throw new Error('HTTP ' + resp.status);
                 var html = await resp.text();
 
                 // Find the card before anything is inserted: a reply without
-                // one is not a scan result (an expired session brings back the
-                // sign-in page), so it goes to the catch below.
+                // one is not a scan result, so it goes to the catch below.
                 var card = scanReplyCard(html);
                 if (!card) throw new Error('no scan card in the reply');
 

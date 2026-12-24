@@ -477,7 +477,9 @@ and a library switch clear the cookie too.
   before. `POST /reading-as` and `/logout` are exempt. `static/js/app.js`
   also compares the meta tag with the cookie on `pageshow` and
   `visibilitychange` and reloads once when they differ, so a tab left open
-  for the other person redraws before it is used.
+  for the other person redraws before it is used. Scan and Shelf Fill do not
+  reload while unsent scans exist only in the page's memory (see the scan queue
+  under Frontend).
 - **The page says who.** The template wrapper adds `reading_as` and a lazy
   `readers_nav` (built like `borrow_nav`: one query, only when a template
   reads it) listing `guardians.guarded_by` for the signed-in person in the
@@ -3361,8 +3363,10 @@ path sees it differently. A typed scan goes through htmx and gets the 401 with
 `HX-Redirect`. `app.js` refuses it at `htmx:beforeOnLoad`, before htmx reads that
 header, so the page, its results and an open choice card stay. A pick on a card
 and Shelf Fill's **Look up again** are treated the same. The camera uses
-`fetch()`, follows the 303 and reads the sign-in page with a 200, which holds no
-card. Both say *Scan failed*.
+`fetch()`, which follows the 303 to the sign-in page's 200, so both `onScan`
+functions test `resp.redirected` (or a 401) before `resp.ok`. Every path says
+*You are signed out. Sign in and try again.*, and the camera overlay adds a link
+to `/login`. Any other reply without a card says *Scan failed*.
 
 That catch-all error arm can also carry a **manual-add offer** — the button
 that opens the Scan page's Add by hand panel with the typed text as the
@@ -3996,6 +4000,26 @@ as not sent until the user sends it again or discards it. Unanswered scans are
 mirrored to `sessionStorage`, keyed by library, user, reader and form URL. After
 a load they are listed and never sent on their own. The camera path does not use
 the queue.
+
+Two flags in the queue follow the session:
+
+- `signedOut` is true while the latest answer to a queued scan was the 401 with
+  `HX-Redirect`. A lost connection does not change it; any other answer clears
+  it, and so does a return from the browser's page cache. It shows the line with
+  the **Sign in** link above the buttons.
+- `askWho` is set by any signed-out answer on the page: a queued scan, a camera
+  scan, a pick or Look up again. Each raises `shelf:signed-out` on `document`.
+  Only a "same person" answer clears it. While it is set, Send again first reads the page again with a plain GET and compares
+  `data-scan-owner` (library, user, reader). A different owner, a sign-in page or
+  no usable answer sends nothing and keeps the list. It outlives `signedOut`
+  because an answered scan does not say who is signed in now.
+
+When the browser refuses `sessionStorage`, the list exists only in the page. The
+queue then marks its form `data-scan-queue-memory-only` while a scan is unsent.
+With the mark, every sign-in link on the page opens a new tab, and three reloads
+for a page drawn for another person do not happen: `checkReadingAs()`, the 409
+with `HX-Refresh` on a scan (which also sets `askWho`), and the camera's 409 on
+Scan. The refused scan writes nothing either way.
 
 **`GET /api/tags` is the one source for every tag datalist** on the add
 surfaces (Scan, Shelf Fill, Photo Intake). `static/js/tag-suggest.js` — a
@@ -5078,8 +5102,21 @@ tests drive a real browser against a uvicorn subprocess that the fixtures boot
 themselves. `make test` runs the first, `make test-e2e` the second.
 
 **The release gate makes no live third-party call.** That is a stated
-invariant, not an accident of which tests happen to be written. For UPC Item DB
-it is enforced structurally: `tests/e2e/conftest.py::upc_stub` is a session-scoped
+invariant, not an accident of which tests happen to be written. The E2E suite
+enforces it for every host: `_boot_server` (`tests/e2e/conftest.py`) sets the
+standard proxy variables to the local stub in its *fixed* environment block, with
+`127.0.0.1` and `localhost` exempt. The stub refuses a request for any other host
+and records the host, and an autouse fixture fails the test that caused it. A
+test that means to ask names the hosts with `@pytest.mark.refuses(...)`; the call
+is still refused, and a named host that was not asked fails too. The proxy
+variables cannot reach two calls: the cover from a typed address
+(`services/manual_cover.py`), which has a transport of its own, and the Hungarian
+library's `yaz-client` process (`services/oszk.py`).
+`tests/test_outbound_blind_spots.py` pins that `app/services` and `app/routers`
+hold no third.
+
+The stub also answers for the providers that tests do use. For UPC Item DB,
+`tests/e2e/conftest.py::upc_stub` is a session-scoped
 stdlib HTTP server that replays responses recorded under `tests/fixtures/`, and
 `_boot_server` injects its URL into the *fixed* environment block every E2E
 server gets — so no test opts in, and an inherited `SHELF_UPC_LOOKUP_URL` from

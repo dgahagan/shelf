@@ -6,12 +6,18 @@
    screen reader often misses a live region that starts hidden. #}
 <p role="status" data-scan-queue-status data-testid="scan-queue-status" class="text-sm text-shelf-text not-empty:mt-4"></p>
 <div data-scan-queue-failed data-testid="scan-queue-failed" hidden class="mt-2 rounded-lg border border-shelf-warning/40 bg-shelf-warning/10 px-4 py-3">
-    <ul data-scan-queue-codes data-testid="scan-queue-codes" class="font-mono text-sm text-shelf-text space-y-1 wrap-anywhere"></ul>
-    <p class="text-xs text-shelf-muted mt-2">{{ _('Send again uses the settings each was scanned with.') }}</p>
-    <div class="flex flex-wrap gap-2 mt-3">
+    <div data-scan-queue-signed-out data-testid="scan-queue-signed-out" hidden class="mb-3 text-sm text-shelf-text">
+        <p data-scan-queue-kept>{{ _('You are signed out. Sign in, then open this page again and choose Send again. Your scans are kept.') }}</p>
+        <p data-scan-queue-not-kept hidden>{{ _('You are signed out. Sign in in the new tab, then come back to this one and choose Send again.') }}</p>
+        <a href="{{ base_path }}/login" data-scan-sign-in data-testid="scan-queue-sign-in" class="inline-flex items-center min-h-11 font-medium underline">{{ _('Sign in') }}</a>
+    </div>
+    <div class="flex flex-wrap gap-2">
         <button type="button" data-scan-queue-resend data-testid="scan-queue-resend"
                 class="px-4 py-2.5 bg-shelf-accent text-white rounded-lg text-sm font-medium hover:bg-shelf-accent2 transition-colors">{{ _('Send again') }}</button>
         <button type="button" data-scan-queue-discard data-testid="scan-queue-discard"
                 class="px-4 py-2.5 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">{{ _('Discard') }}</button>
     </div>
+    <p class="text-xs text-shelf-muted mt-2">{{ _('Send again uses the settings each was scanned with.') }}</p>
+    {# Below the buttons and limited in height, so a long list never moves them. #}
+    <ul data-scan-queue-codes data-testid="scan-queue-codes" class="font-mono text-sm text-shelf-text space-y-1 wrap-anywhere mt-3 max-h-48 overflow-y-auto"></ul>
 </div>

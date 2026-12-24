@@ -147,6 +147,20 @@ failed requests, non-2xx responses, console errors and the writes it sent. A
 record that starts with `ENVIRONMENT FAULT` points at the environment, not at
 the code.
 
+A browser test can pass and still show an **ERROR at teardown** that says
+`a test server asked for outside hosts`. The server that the test used tried to
+reach another site. The call was refused, and the message names the hosts. A call
+that a server finishes late can be charged to the next test in the same worker,
+so run the named file alone first. Then choose one:
+
+- Answer the browser's request with `page.route`, when the test is about the page
+  and not the lookup.
+- Add an answer to the stub (`_UpcStubHandler` in `tests/e2e/conftest.py`), when
+  the server's own handling of the reply matters.
+- Mark the test `@pytest.mark.refuses("host", ...)`, when asking and being refused
+  is the point. The hosts must match exactly: a message that ends in
+  `but never asked` means that a name is out of date.
+
 CI does **not** run `make test-contract`, and neither does any gate target.
 The release gate makes no live third-party call — that is a stated invariant
 (`architecture.md`, Testing), and the contract test is the deliberate exception

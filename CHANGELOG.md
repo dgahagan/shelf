@@ -6,6 +6,18 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.152.0] - 2026-12-24
+
+### Changed
+
+- **A scan made after your sign-in expired now says that you are signed out.** It
+  said only "Scan failed". A **Sign in** link stays beside the unsent scans and on
+  the camera's result. Before Send again sends anything, Shelf checks that the
+  same person is signed in. See
+  [Scans that were not sent](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/scanning.md#scans-that-were-not-sent).
+- **Send again and Discard stay in place above a long list of unsent scans.** The
+  list scrolls instead of pushing them down the page.
+
 ## [0.151.1] - 2026-12-24
 
 ### Fixed
@@ -9917,6 +9929,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.152.0]: https://github.com/dgahagan/shelf/releases/tag/v0.152.0
 [0.151.1]: https://github.com/dgahagan/shelf/releases/tag/v0.151.1
 [0.151.0]: https://github.com/dgahagan/shelf/releases/tag/v0.151.0
 [0.150.1]: https://github.com/dgahagan/shelf/releases/tag/v0.150.1

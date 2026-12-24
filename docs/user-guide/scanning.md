@@ -58,6 +58,23 @@ still go out. A scan that did get a card is never listed, even if the card says
   page now.
 - **Discard** empties the list. Nothing is sent.
 
+If your sign-in has expired, the message is **You are signed out. Sign in and
+try again.** and a **Sign in** link appears above the list. Sign in, open the
+page again and choose **Send again**. If the browser cannot store the list, the
+link opens a new tab instead: sign in there, then come back to the first tab and
+choose **Send again**.
+
+Sign in as the same person, in the same library. If you stay on the page, Shelf
+checks this before Send again sends anything. When someone else is signed in,
+nothing is sent, the codes stay in the list, and Shelf says **Sign in as the same
+person, in the same library, to send these scans.** That person must sign out
+before you can sign in. If you were
+[reading as someone](users-and-roles.md#reading-as), switch to them again too: a new
+sign-in starts as yourself.
+
+A camera scan is not put in the list. When you are signed out, its result says so
+and has the same **Sign in** link. Scan that code again after you sign in.
+
 If the connection dropped, Shelf may have acted on the scan even though you saw
 no answer. Send again is then the same as scanning the item a second time. In
 **Add** mode, for example, an item that was added the first time shows as a

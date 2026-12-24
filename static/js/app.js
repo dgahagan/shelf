@@ -87,6 +87,18 @@ function scanReplyCard(html) {
     return tpl.content.querySelector('.scan-result');
 }
 
+// Are there unsent scans that a reload of this page would lose? scan-queue.js
+// marks its form while the browser refuses to store them.
+function scansOnlyInMemory() {
+    return !!document.querySelector('form[data-scan-queue-memory-only]');
+}
+
+// The server answered a scan, a pick or a camera scan with "signed out".
+// scan-queue.js listens, and asks who is signed in before it sends again.
+function announceSignedOut() {
+    document.dispatchEvent(new CustomEvent('shelf:signed-out'));
+}
+
 // Is this htmx request a scan, or the follow-up of a scan card (a pick, the
 // five digits, Restore)? Ask at htmx:beforeSend only: there detail.elt is the
 // sender, but at htmx:beforeSwap htmx has rewritten it to the swap target.
@@ -365,6 +377,8 @@ document.body.addEventListener('showToast', function(e) {
 // - An expired session answers 401 with HX-Redirect. htmx follows that header
 //   before htmx:beforeSwap, so it is refused at htmx:beforeOnLoad. A 401 without
 //   the header is left to clear-scan-input, which words it: one toast, not two.
+// - A page drawn for another person gets a 409 with HX-Refresh. The reload would
+//   lose unsent scans kept only in memory, so it is refused while there are any.
 // - Any other reply without a card is refused at htmx:beforeSwap.
 //   preventDefault() as well as shouldSwap: with shouldSwap alone htmx still
 //   marks the request successful (G237).
@@ -384,9 +398,16 @@ document.body.addEventListener('showToast', function(e) {
     });
     document.body.addEventListener('htmx:beforeOnLoad', function(evt) {
         var xhr = evt.detail && evt.detail.xhr;
-        if (!xhr || !scans.has(xhr) || xhr.status !== 401 || !xhr.getResponseHeader('HX-Redirect')) return;
+        if (!xhr || !scans.has(xhr)) return;
+        if (xhr.status === 409 && xhr.getResponseHeader('HX-Refresh') && scansOnlyInMemory()) {
+            evt.preventDefault();
+            showToast(t('Sign in as the same person, in the same library, to send these scans.'), 'error');
+            return;
+        }
+        if (xhr.status !== 401 || !xhr.getResponseHeader('HX-Redirect')) return;
         evt.preventDefault();
-        showToast(t('Scan failed'), 'error');
+        announceSignedOut();
+        showToast(t('You are signed out. Sign in and try again.'), 'error');
     });
     document.body.addEventListener('htmx:beforeSwap', function(evt) {
         var d = evt.detail;
@@ -708,12 +729,13 @@ document.body.addEventListener('htmx:afterRequest', function (evt) {
             showToast(toast.text, toast.type);
         }
         // An HTTP error swaps nothing, so say so. Not for a refusal that words
-        // its own toast (429 and 413, shelfRefused above) or a redirect. No
+        // its own toast (429 and 413, shelfRefused above), a redirect or a reload. No
         // reply is lostReply's, and a 200 without a card was toasted at
         // htmx:beforeSwap.
         var xhr = evt.detail.xhr;
         if (!ok && xhr && xhr.status >= 400 &&
-                !xhr.getResponseHeader('HX-Trigger') && !xhr.getResponseHeader('HX-Redirect')) {
+                !xhr.getResponseHeader('HX-Trigger') && !xhr.getResponseHeader('HX-Redirect') &&
+                !xhr.getResponseHeader('HX-Refresh')) {
             showToast(t('Scan failed'), 'error');
         }
     } else if (action === 'clear-title-search' && ok) {
@@ -759,6 +781,8 @@ document.body.addEventListener('htmx:afterRequest', function (evt) {
                 sessionStorage.removeItem(KEY);
                 return;
             }
+            // The server still refuses a wrong write.
+            if (scansOnlyInMemory()) return;
             var pair = tag + '|' + cookie;
             if (sessionStorage.getItem(KEY) === pair) return;
             sessionStorage.setItem(KEY, pair);

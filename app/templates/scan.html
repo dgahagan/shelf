@@ -81,6 +81,7 @@
                                       'bg-shelf-error/30 text-shelf-error'"
                               x-text="scanResult.label">
                         </span>
+                        <div><a href="{{ base_path }}/login" data-scan-sign-in data-testid="overlay-sign-in" x-show="scanResult.signedOut" class="inline-flex items-center min-h-11 px-4 mb-2 text-white text-sm font-medium underline">{{ _('Sign in') }}</a></div>
                     </div>
                 </template>
                 <button @click="resumeScanning()" type="button"

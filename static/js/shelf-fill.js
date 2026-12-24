@@ -336,6 +336,13 @@ function shelfFillPage() {
                     headers: Object.assign({'X-CSRF-Token': window.csrfToken(), 'X-Shelf-Fill-Seq': nextFillSeq()}, scanHeaders),
                     body: formData
                 });
+                // fetch follows an expired session's 303 to the sign-in page's
+                // 200, so `redirected` is tested before `ok`.
+                if (resp.redirected || resp.status === 401) {
+                    announceSignedOut();
+                    this.scanResult = {title: t('You are signed out. Sign in and try again.'), label: t('error'), signedOut: true, code: code};
+                    return;
+                }
                 if (!resp.ok) throw new Error('HTTP ' + resp.status);
                 var html = await resp.text();
                 // Parse once. The reply's out-of-band summary is not a card:
@@ -344,8 +351,7 @@ function shelfFillPage() {
                 var tpl = document.createElement('template');
                 tpl.innerHTML = html;
                 // Checked before the list or the panel is touched: a reply with
-                // no card is not a scan result (an expired session brings back
-                // the sign-in page), so it goes to the catch below.
+                // no card is not a scan result, so it goes to the catch below.
                 var card = tpl.content.querySelector('.scan-result');
                 if (!card) throw new Error('no scan card in the reply');
                 var results = document.getElementById('shelf-fill-results');

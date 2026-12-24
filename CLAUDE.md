@@ -136,9 +136,12 @@ Paths live in `app/config.py` (`DATA_DIR`, `DATABASE_PATH`, `COVERS_DIR`). `from
 - `tests/conftest.py`: an autouse fixture isolates every test into a tmp data dir; use the `client` / `admin_client` / `editor_client` / `viewer_client` fixtures (CSRF pre-seeded, rate limiting off) and `db` for direct queries. Helpers `_insert_item`, `_insert_borrower`, `_insert_location` seed data.
 - E2E tests (`tests/e2e/`, marked `e2e`) use raw Playwright and launch their own uvicorn server per session.
 - `make verify` enforces a minimum unit-test count (`MIN_TESTS` in the Makefile) — deleting tests will fail it.
-- **E2E makes no live third-party calls.** The UPC Item DB stub
-  (`tests/e2e/conftest.py::upc_stub`, served to every E2E server through
-  `_boot_server`'s fixed env block) is the mechanism; `live` is the marker for a
+- **E2E makes no live third-party calls.** `_boot_server`'s fixed env block
+  (`tests/e2e/conftest.py`) makes the `upc_stub` server every E2E server's HTTP
+  proxy, which refuses any outside host; an undeclared one fails its test at
+  teardown. The stub also answers for the known providers.
+  `@pytest.mark.refuses(*hosts)` declares a call a test means to have refused
+  (`docs/development.md` says how to read a failure). `live` is the marker for a
   test that does call out, and such tests live in `tests/contract/`, off every
   gate target and run only by `make test-contract`.
 

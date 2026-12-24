@@ -18,36 +18,45 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: static/js/app.js:118 static/js/app.js:225 static/js/app.js:260
+#: static/js/app.js:130 static/js/app.js:237 static/js/app.js:272
 #: static/js/browse.js:37
 msgid "Done"
 msgstr "完成"
 
-#: static/js/app.js:181
+#: static/js/app.js:193
 msgid "Number pad"
 msgstr "数字键盘"
 
-#: static/js/app.js:181
+#: static/js/app.js:193
 msgid "Full keyboard"
 msgstr "完整键盘"
 
-#: static/js/app.js:309 static/js/browse.js:814
+#: static/js/app.js:321 static/js/browse.js:814
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr ""
 
-#: static/js/app.js:312
+#: static/js/app.js:324
 #, python-brace-format
 msgid "That is larger than the {size} MB limit"
 msgstr ""
 
-#: static/js/app.js:350
+#: static/js/app.js:362
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr ""
 
-#: static/js/app.js:389 static/js/app.js:397 static/js/app.js:717
-#: static/js/scan-queue.js:124 static/js/scan.js:555
-#: static/js/shelf-fill.js:402
+#: static/js/app.js:404 static/js/scan-queue.js:279 static/js/scan.js:494
+msgid "Sign in as the same person, in the same library, to send these scans."
+msgstr ""
+
+#: static/js/app.js:410 static/js/browse.js:808 static/js/scan-queue.js:280
+#: static/js/scan.js:502 static/js/shelf-fill.js:343
+msgid "You are signed out. Sign in and try again."
+msgstr ""
+
+#: static/js/app.js:418 static/js/app.js:739 static/js/scan-queue.js:130
+#: static/js/scan-queue.js:281 static/js/scan.js:566
+#: static/js/shelf-fill.js:408
 msgid "Scan failed"
 msgstr "扫码失败"
 
@@ -85,10 +94,6 @@ msgstr "将 {count} 个条目移到回收站？"
 
 #: static/js/browse.js:805
 msgid "No reply from Shelf. One item may have moved; you can try again."
-msgstr ""
-
-#: static/js/browse.js:808
-msgid "You are signed out. Sign in and try again."
 msgstr ""
 
 #: static/js/browse.js:811
@@ -866,20 +871,20 @@ msgstr "正在开始 RomM 同步…"
 msgid "Created: {created}, updated: {updated}, skipped: {skipped}"
 msgstr "新建：{created}，已更新：{updated}，已跳过：{skipped}"
 
-#: static/js/scan-queue.js:187
+#: static/js/scan-queue.js:205
 msgid "1 scan waiting"
 msgstr ""
 
-#: static/js/scan-queue.js:187
+#: static/js/scan-queue.js:205
 #, python-brace-format
 msgid "{count} scans waiting"
 msgstr ""
 
-#: static/js/scan-queue.js:188
+#: static/js/scan-queue.js:206
 msgid "1 scan not sent"
 msgstr ""
 
-#: static/js/scan-queue.js:188
+#: static/js/scan-queue.js:206
 #, python-brace-format
 msgid "{count} scans not sent"
 msgstr ""
@@ -1092,33 +1097,34 @@ msgstr "请先选择借阅人"
 msgid "Select a location first"
 msgstr "请先选择位置"
 
-#: static/js/scan.js:531
+#: static/js/scan.js:494 static/js/scan.js:502 static/js/scan.js:566
+#: static/js/shelf-fill.js:343 static/js/shelf-fill.js:408
+msgid "error"
+msgstr "错误"
+
+#: static/js/scan.js:542
 msgid "Choose the matching game below"
 msgstr "请在下方选择匹配的游戏"
 
-#: static/js/scan.js:532
+#: static/js/scan.js:543
 msgid "Choose the matching release below"
 msgstr "请在下方选择匹配的发行版"
 
-#: static/js/scan.js:533
+#: static/js/scan.js:544
 msgid "Choose the matching title below"
 msgstr "请在下方选择匹配的作品"
 
-#: static/js/scan.js:534
+#: static/js/scan.js:545
 msgid "Choose the matching book below"
 msgstr "请在下方选择匹配的图书"
 
-#: static/js/scan.js:534
+#: static/js/scan.js:545
 msgid "Type the five digits below"
 msgstr "请在下方输入五位数字"
 
-#: static/js/scan.js:543
+#: static/js/scan.js:554
 msgid "done"
 msgstr "已完成"
-
-#: static/js/scan.js:555 static/js/shelf-fill.js:402
-msgid "error"
-msgstr "错误"
 
 #: static/js/shelf-fill.js:140
 msgid "shelved"

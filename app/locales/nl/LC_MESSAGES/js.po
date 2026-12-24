@@ -16,36 +16,45 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: Weblate 2027.1.0.dev0\n"
 
-#: static/js/app.js:118 static/js/app.js:225 static/js/app.js:260
+#: static/js/app.js:130 static/js/app.js:237 static/js/app.js:272
 #: static/js/browse.js:37
 msgid "Done"
 msgstr "Klaar"
 
-#: static/js/app.js:181
+#: static/js/app.js:193
 msgid "Number pad"
 msgstr "Cijfertoetsen"
 
-#: static/js/app.js:181
+#: static/js/app.js:193
 msgid "Full keyboard"
 msgstr "Volledig toetsenbord"
 
-#: static/js/app.js:309 static/js/browse.js:814
+#: static/js/app.js:321 static/js/browse.js:814
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr "Te veel verzoeken — probeer nogmaals in {n} s"
 
-#: static/js/app.js:312
+#: static/js/app.js:324
 #, python-brace-format
 msgid "That is larger than the {size} MB limit"
 msgstr "Dat is groter dan de {size} MB limiet"
 
-#: static/js/app.js:350
+#: static/js/app.js:362
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr "Geen antwoord van Shelf. Als je een aanpassing hebt gemaakt, ververs dan om te controleren of het opgeslagen is."
 
-#: static/js/app.js:389 static/js/app.js:397 static/js/app.js:717
-#: static/js/scan-queue.js:124 static/js/scan.js:555
-#: static/js/shelf-fill.js:402
+#: static/js/app.js:404 static/js/scan-queue.js:279 static/js/scan.js:494
+msgid "Sign in as the same person, in the same library, to send these scans."
+msgstr ""
+
+#: static/js/app.js:410 static/js/browse.js:808 static/js/scan-queue.js:280
+#: static/js/scan.js:502 static/js/shelf-fill.js:343
+msgid "You are signed out. Sign in and try again."
+msgstr "Je bent afgemeld. Meld je aan en probeer opnieuw."
+
+#: static/js/app.js:418 static/js/app.js:739 static/js/scan-queue.js:130
+#: static/js/scan-queue.js:281 static/js/scan.js:566
+#: static/js/shelf-fill.js:408
 msgid "Scan failed"
 msgstr "Scan gefaald"
 
@@ -84,10 +93,6 @@ msgstr "Verplaats {count} items naar de prullenbak?"
 #: static/js/browse.js:805
 msgid "No reply from Shelf. One item may have moved; you can try again."
 msgstr "Geen antwoord van Shelf. Één item is mogelijk verplaatst; Probeer opnieuw."
-
-#: static/js/browse.js:808
-msgid "You are signed out. Sign in and try again."
-msgstr "Je bent afgemeld. Meld je aan en probeer opnieuw."
 
 #: static/js/browse.js:811
 msgid "Shelf did not allow it."
@@ -864,20 +869,20 @@ msgstr ""
 msgid "Created: {created}, updated: {updated}, skipped: {skipped}"
 msgstr ""
 
-#: static/js/scan-queue.js:187
+#: static/js/scan-queue.js:205
 msgid "1 scan waiting"
 msgstr ""
 
-#: static/js/scan-queue.js:187
+#: static/js/scan-queue.js:205
 #, python-brace-format
 msgid "{count} scans waiting"
 msgstr ""
 
-#: static/js/scan-queue.js:188
+#: static/js/scan-queue.js:206
 msgid "1 scan not sent"
 msgstr ""
 
-#: static/js/scan-queue.js:188
+#: static/js/scan-queue.js:206
 #, python-brace-format
 msgid "{count} scans not sent"
 msgstr ""
@@ -1090,32 +1095,33 @@ msgstr ""
 msgid "Select a location first"
 msgstr ""
 
-#: static/js/scan.js:531
+#: static/js/scan.js:494 static/js/scan.js:502 static/js/scan.js:566
+#: static/js/shelf-fill.js:343 static/js/shelf-fill.js:408
+msgid "error"
+msgstr ""
+
+#: static/js/scan.js:542
 msgid "Choose the matching game below"
 msgstr ""
 
-#: static/js/scan.js:532
+#: static/js/scan.js:543
 msgid "Choose the matching release below"
 msgstr ""
 
-#: static/js/scan.js:533
+#: static/js/scan.js:544
 msgid "Choose the matching title below"
 msgstr ""
 
-#: static/js/scan.js:534
+#: static/js/scan.js:545
 msgid "Choose the matching book below"
 msgstr ""
 
-#: static/js/scan.js:534
+#: static/js/scan.js:545
 msgid "Type the five digits below"
 msgstr ""
 
-#: static/js/scan.js:543
+#: static/js/scan.js:554
 msgid "done"
-msgstr ""
-
-#: static/js/scan.js:555 static/js/shelf-fill.js:402
-msgid "error"
 msgstr ""
 
 #: static/js/shelf-fill.js:140

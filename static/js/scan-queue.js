@@ -57,6 +57,9 @@
         var status = form.querySelector('[data-scan-queue-status]');
         var failedBox = form.querySelector('[data-scan-queue-failed]');
         var codeList = form.querySelector('[data-scan-queue-codes]');
+        var signedOutLine = form.querySelector('[data-scan-queue-signed-out]');
+        var keptText = form.querySelector('[data-scan-queue-kept]');
+        var notKeptText = form.querySelector('[data-scan-queue-not-kept]');
         // One entry for each library, person, reader and page: a scan names a
         // location, which means nothing elsewhere, and someone else on this
         // device must not see it. The form's URL carries the base path.
@@ -67,6 +70,9 @@
         var kept = true;      // false once storage has refused the latest write
         var sending = false;  // true while the queue itself submits the form
         var stopped = false;  // the page is going away: send nothing more into it
+        var signedOut = false; // the latest answer to a scan was the signed-out 401
+        var askWho = false;   // set by any signed-out answer on the page; only "same person" clears it
+        var checking = false; // Send again is asking who is signed in
 
         // Headers the page wants on this scan each time it is sent. Shelf Fill puts
         // its request key here, so Send again repeats the scan's own key. They are
@@ -146,8 +152,15 @@
             var scan = current, xhr = evt.detail.xhr;
             scan.started = true;
             xhr.addEventListener('loadend', function () {
-                // htmx is reloading the page (it was drawn for another person).
-                if (xhr.getResponseHeader('HX-Refresh') === 'true') stopped = true;
+                // The page was drawn for another person. htmx is reloading it,
+                // unless app.js refused that because the list would be lost.
+                if (xhr.getResponseHeader('HX-Refresh') === 'true') {
+                    if (memoryOnly()) askWho = true;
+                    else stopped = true;
+                }
+                // Before settle(), which draws the line. A lost connection says
+                // nothing about the session.
+                if (xhr.status) signedOut = xhr.status === 401 && !!xhr.getResponseHeader('HX-Redirect');
                 settle(scan, xhr.status >= 200 && xhr.status < 300 && !!scanReplyCard(xhr.responseText));
             }, { once: true });
         });
@@ -164,6 +177,11 @@
         // under the barcode field with the settings it was made with. No toast
         // here: a failed one has raised its own already.
         function notSent(scan) { failed.push(scan); }
+
+        // Leaving or reloading the page now would lose a scan.
+        function memoryOnly() {
+            return !kept && !!(failed.length || current || waiting.length);
+        }
 
         // Every scan not answered yet, oldest first. The one that is out counts:
         // its answer may never be seen.
@@ -195,12 +213,50 @@
                 return row;
             }));
             failedBox.hidden = !m;
+            signedOutLine.hidden = !signedOut;
+            keptText.hidden = !kept;
+            notKeptText.hidden = kept;
+            // app.js and scan.js do not reload a page with this mark.
+            form.toggleAttribute('data-scan-queue-memory-only', memoryOnly());
+        }
+
+        // The camera, a pick and Look up again do not go through the queue.
+        document.addEventListener('shelf:signed-out', function () { askWho = true; });
+
+        // Every sign-in link on the page, the camera overlay's too.
+        document.addEventListener('click', function (evt) {
+            var link = evt.target.closest('[data-scan-sign-in]');
+            if (!link) return;
+            if (memoryOnly()) {
+                link.target = '_blank';
+                link.rel = 'noopener';
+            } else {
+                link.removeAttribute('target');
+            }
+        }, true);
+
+        // Who the server would file a scan for now, read from a new copy of this
+        // page: 'same', 'other', 'signed-out', or 'failed' when it does not say.
+        function whoIsSignedIn() {
+            return fetch(window.location.href, { cache: 'no-store' }).then(function (resp) {
+                if (resp.status === 401
+                    || (resp.redirected && new URL(resp.url).pathname === shelfUrl('/login'))) return 'signed-out';
+                if (!resp.ok) return 'failed';
+                return resp.text().then(function (html) {
+                    var page = new DOMParser().parseFromString(html, 'text/html');
+                    var drawn = Array.from(page.querySelectorAll('form[data-scan-queue]')).find(function (other) {
+                        return other.getAttribute('hx-post') === form.getAttribute('hx-post');
+                    });
+                    if (!drawn) return 'failed';
+                    return drawn.getAttribute('data-scan-owner') === form.getAttribute('data-scan-owner') ? 'same' : 'other';
+                });
+            }).catch(function () { return 'failed'; });
         }
 
         // Both buttons disappear with the list, and a scanner types into whatever
         // has the focus, so it goes back to the field.
         // The page's own checks are not repeated: they passed when it was scanned.
-        form.querySelector('[data-scan-queue-resend]').addEventListener('click', function () {
+        function sendAgain() {
             failed.splice(0).forEach(function (scan) {
                 scan.started = false;
                 if (!scan.headers) scan.headers = headersFor(scan.fields);
@@ -208,7 +264,22 @@
             });
             pump();
             draw();
+        }
+        // After a signed-out answer someone else may have signed in in another
+        // tab, and the scans would be filed as theirs. So ask first.
+        form.querySelector('[data-scan-queue-resend]').addEventListener('click', function () {
             field.focus();
+            if (!askWho) { sendAgain(); return; }
+            if (checking) return;
+            checking = true;
+            whoIsSignedIn().then(function (who) {
+                checking = false;
+                if (!failed.length) return; // discarded meanwhile
+                if (who === 'same') { askWho = false; sendAgain(); }
+                else if (who === 'other') showToast(t('Sign in as the same person, in the same library, to send these scans.'), 'error');
+                else if (who === 'signed-out') showToast(t('You are signed out. Sign in and try again.'), 'error');
+                else showToast(t('Scan failed'), 'error');
+            });
         });
         form.querySelector('[data-scan-queue-discard]').addEventListener('click', function () {
             failed = [];
@@ -231,6 +302,8 @@
             // stored list meanwhile. This one's memory must not overwrite it.
             if (kept && !current) failed = load(key);
             stopped = false;
+            // The person may have signed in meanwhile; the next scan will tell.
+            signedOut = false;
             draw();
         });
     }

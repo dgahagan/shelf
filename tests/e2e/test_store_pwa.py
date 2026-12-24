@@ -51,6 +51,7 @@ def _login(live_server, ctx, setup_admin):
     return pg
 
 
+@pytest.mark.refuses("data.bibliotheken.nl", "openlibrary.org", "www.googleapis.com")
 def test_offline_verdicts_and_queue_flush(live_server, browser, setup_admin):
     insert_item(live_server["data_dir"], title="Store Owned Book", isbn=OWNED_ISBN)
     insert_item(live_server["data_dir"], title="Store Wishlist Book", isbn=WISHLIST_ISBN, owned=0,
@@ -89,13 +90,13 @@ def test_offline_verdicts_and_queue_flush(live_server, browser, setup_admin):
         expect(pg.get_by_test_id("verdict")).to_contain_text("NOT IN LIBRARY")
         expect(pg.get_by_test_id("queue-count")).to_have_text("1")
 
-        # Back online: flush the queue (fake ISBN -> lookup fails -> bare
-        # wishlist add; the scan must never be lost)
+        # Back online: flush the queue (every provider refused -> lookup fails
+        # -> bare wishlist add; the scan must never be lost)
         ctx.set_offline(False)
         with pg.expect_response("**/api/store/queue") as resp_info:
             pg.get_by_test_id("sync-now").click()
         result = resp_info.value.json()["results"][0]
-        assert result["status"] in ("wishlisted", "added_bare"), result
+        assert result["status"] == "added_bare", result
 
         conn = sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
         try:
@@ -497,6 +498,7 @@ def test_mixed_queue_files_each_library_under_its_own_id(live_server, browser, s
         ctx.close()
 
 
+@pytest.mark.refuses("data.bibliotheken.nl", "openlibrary.org", "www.googleapis.com")
 def test_switching_library_keeps_the_scan_and_the_dataset_per_library(live_server, browser, setup_admin):
     db_path = str(live_server["data_dir"] / "shelf.db")
     conn = sqlite3.connect(db_path)

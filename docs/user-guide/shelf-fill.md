@@ -59,7 +59,7 @@ While no session is open on the page, the **Sessions** list under the start form
 
 Every scan that files an item while the session is open is recorded, together with the shelf it went to and who scanned it. That includes an item picked from a film, music or board-game list, one filed through **Save anyway**, and one filed without its position. A barcode new to your catalogue, or a wishlisted item that becomes owned, counts as **added**; an item already in your library counts as **moved**.
 
-If a scan gets no answer (the connection drops, or the card says **Scan failed**) and you choose **Send again**, or scan the same code again for the same shelf, Shelf recognises it and does not file it twice. After you reload the page, Shelf no longer recognises it: sending it again counts as a new scan, and is recorded in the session that is open then, if there is one.
+If a scan gets no answer (the connection drops, or Shelf says **Scan failed** or that you are signed out) and you choose **Send again**, or scan the same code again for the same shelf, Shelf recognises it and does not file it twice. After you reload the page, Shelf no longer recognises it: sending it again counts as a new scan, and is recorded in the session that is open then, if there is one.
 
 With a session open, **Filed this session** comes from the server, so everyone in the session sees the same thing:
 

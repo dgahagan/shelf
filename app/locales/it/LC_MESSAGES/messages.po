@@ -96,7 +96,7 @@ msgid "Added"
 msgstr "Aggiunto il"
 
 #: app/browse_columns.py:75 app/templates/item_edit.html:403
-#: app/templates/scan.html:154
+#: app/templates/scan.html:155
 msgid "Platform"
 msgstr "Piattaforma"
 
@@ -869,8 +869,8 @@ msgstr "Strumenti"
 msgid "Browse"
 msgstr "Sfoglia"
 
-#: app/nav.py:50 app/templates/scan.html:2 app/templates/scan.html:113
-#: app/templates/scan.html:190 app/templates/shelf_fill.html:102
+#: app/nav.py:50 app/templates/scan.html:2 app/templates/scan.html:114
+#: app/templates/scan.html:191 app/templates/shelf_fill.html:102
 #: app/templates/shelf_fill.html:110
 msgid "Scan"
 msgstr "Scansiona"
@@ -5726,7 +5726,7 @@ msgstr "Sfoglia la collezione"
 msgid "Scan item"
 msgstr "Scansiona un elemento"
 
-#: app/templates/home.html:35 app/templates/scan.html:279
+#: app/templates/home.html:35 app/templates/scan.html:280
 msgid "Add by hand"
 msgstr "Aggiungi a mano"
 
@@ -6046,7 +6046,7 @@ msgstr "riconosciuto"
 msgid "Media type"
 msgstr "Tipo di media"
 
-#: app/templates/intake.html:212 app/templates/scan.html:208
+#: app/templates/intake.html:212 app/templates/scan.html:209
 #: app/templates/shelf_fill.html:59
 msgid "Default tags"
 msgstr "Tag predefiniti"
@@ -6326,7 +6326,7 @@ msgid "Lend this item"
 msgstr "Presta questo elemento"
 
 #: app/templates/fragments/settings/library.html:202
-#: app/templates/item_detail.html:304 app/templates/scan.html:172
+#: app/templates/item_detail.html:304 app/templates/scan.html:173
 msgid "Shelf account"
 msgstr ""
 
@@ -6526,13 +6526,13 @@ msgid "Original title"
 msgstr "Titolo originale"
 
 #: app/templates/fragments/manual_add_form.html:41
-#: app/templates/item_edit.html:129 app/templates/scan.html:119
+#: app/templates/item_edit.html:129 app/templates/scan.html:120
 msgid "Media Type"
 msgstr "Tipo di media"
 
 #: app/templates/item_edit.html:163 app/templates/item_edit.html:213
 #: app/templates/item_edit.html:344 app/templates/item_edit.html:406
-#: app/templates/scan.html:140 app/templates/scan.html:229
+#: app/templates/scan.html:141 app/templates/scan.html:230
 msgid "None"
 msgstr "Nessuno"
 
@@ -7425,100 +7425,105 @@ msgstr "Ferma la fotocamera"
 msgid "Looking up barcode..."
 msgstr "Ricerca del codice a barre..."
 
-#: app/templates/scan.html:88 app/templates/shelf_fill.html:88
+#: app/templates/fragments/scan_queue.html:12 app/templates/scan.html:84
+#: app/templates/shelf_fill.html:87
+msgid "Sign in"
+msgstr ""
+
+#: app/templates/scan.html:89 app/templates/shelf_fill.html:88
 msgid "Scan Next"
 msgstr "Scansiona il prossimo"
 
-#: app/templates/scan.html:92
+#: app/templates/scan.html:93
 msgid "Point your camera at a barcode"
 msgstr "Inquadra un codice a barre"
 
-#: app/templates/scan.html:126
+#: app/templates/scan.html:127
 msgid "Auto &mdash; detect from the barcode"
 msgstr "Automatico (dal codice a barre)"
 
-#: app/templates/scan.html:158
+#: app/templates/scan.html:159
 msgid "Any / Unknown"
 msgstr "Qualsiasi / Sconosciuta"
 
-#: app/templates/scan.html:167
+#: app/templates/scan.html:168
 msgid "Borrower"
 msgstr "Chi prende in prestito"
 
-#: app/templates/scan.html:170
+#: app/templates/scan.html:171
 msgid "Select borrower..."
 msgstr "Scegli chi prende in prestito..."
 
-#: app/templates/scan.html:176
+#: app/templates/scan.html:177
 #, python-format
 msgid "No borrowers yet. Add them in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 underline\">Settings</a>."
 msgstr "Ancora nessuno a cui prestare. Aggiungilo in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 underline\">Impostazioni</a>."
 
-#: app/templates/scan.html:193 app/templates/shelf_fill.html:113
+#: app/templates/scan.html:194 app/templates/shelf_fill.html:113
 msgid "Full keyboard"
 msgstr "Tastiera completa"
 
-#: app/templates/scan.html:212 app/templates/shelf_fill.html:62
+#: app/templates/scan.html:213 app/templates/shelf_fill.html:62
 msgid "e.g. Cookbook; Signed"
 msgstr "es. Ricettario; Autografato"
 
-#: app/templates/scan.html:215
+#: app/templates/scan.html:216
 msgid "Added to every new item. Separate several with <code>;</code>."
 msgstr "Aggiunti a ogni nuovo elemento. Separali con <code>;</code>."
 
-#: app/templates/scan.html:224
+#: app/templates/scan.html:225
 msgid "Default status"
 msgstr "Stato predefinito"
 
-#: app/templates/scan.html:234
+#: app/templates/scan.html:235
 msgid "Set on every new item. No dates are recorded."
 msgstr "Impostato su ogni nuovo elemento. Non viene registrata nessuna data."
 
-#: app/templates/scan.html:238
+#: app/templates/scan.html:239
 msgid "Select a borrower before scanning."
 msgstr "Scegli chi prende in prestito prima di scansionare."
 
-#: app/templates/scan.html:239
+#: app/templates/scan.html:240
 msgid "Select a target location before scanning."
 msgstr "Scegli la posizione di destinazione prima di scansionare."
 
-#: app/templates/scan.html:240
+#: app/templates/scan.html:241
 msgid "Select the location you are auditing before scanning."
 msgstr "Scegli la posizione da inventariare prima di scansionare."
 
-#: app/templates/scan.html:247
+#: app/templates/scan.html:248
 msgid "Search by Title"
 msgstr "Cerca per titolo"
 
-#: app/templates/scan.html:248
+#: app/templates/scan.html:249
 msgid "For cartridges or games without a barcode — search IGDB by name and platform."
 msgstr "Per cartucce o giochi senza codice a barre: cerca su IGDB per nome e piattaforma."
 
-#: app/templates/scan.html:249
+#: app/templates/scan.html:250
 msgid "Search TMDb for movies and TV series by title."
 msgstr ""
 
-#: app/templates/scan.html:250
+#: app/templates/scan.html:251
 msgid "Search BoardGameGeek for board games by title."
 msgstr "Cerca giochi da tavolo su BoardGameGeek per titolo."
 
-#: app/templates/scan.html:253
+#: app/templates/scan.html:254
 msgid "Search Open Library for books by title, author, or keyword."
 msgstr "Cerca libri su Open Library per titolo, autore o parola chiave."
 
-#: app/templates/scan.html:254
+#: app/templates/scan.html:255
 msgid "Title search has no barcode to detect from, so it searches books. Pick a media type above to search TMDb or IGDB instead."
 msgstr "La ricerca per titolo non ha un codice a barre da cui riconoscere il tipo, quindi cerca libri. Scegli un tipo di media qui sopra per cercare su TMDb o IGDB."
 
-#: app/templates/scan.html:279
+#: app/templates/scan.html:280
 msgid "Hide manual entry"
 msgstr "Nascondi inserimento manuale"
 
-#: app/templates/scan.html:286
+#: app/templates/scan.html:287
 msgid "Add by Hand"
 msgstr "Aggiungi a mano"
 
-#: app/templates/scan.html:287
+#: app/templates/scan.html:288
 msgid "No lookup involved — a title is all you need. Everything else is optional and editable afterwards."
 msgstr "Nessuna ricerca: basta un titolo. Tutto il resto è facoltativo e modificabile dopo."
 
@@ -9836,15 +9841,23 @@ msgid "Save the current filters as"
 msgstr ""
 
 #: app/templates/fragments/scan_queue.html:10
-msgid "Send again uses the settings each was scanned with."
+msgid "You are signed out. Sign in, then open this page again and choose Send again. Your scans are kept."
 msgstr ""
 
-#: app/templates/fragments/scan_queue.html:13
+#: app/templates/fragments/scan_queue.html:11
+msgid "You are signed out. Sign in in the new tab, then come back to this one and choose Send again."
+msgstr ""
+
+#: app/templates/fragments/scan_queue.html:16
 msgid "Send again"
 msgstr ""
 
-#: app/templates/fragments/scan_queue.html:15
+#: app/templates/fragments/scan_queue.html:18
 msgid "Discard"
+msgstr ""
+
+#: app/templates/fragments/scan_queue.html:20
+msgid "Send again uses the settings each was scanned with."
 msgstr ""
 
 #: app/templates/fragments/scan_result.html:6
