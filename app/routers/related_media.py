@@ -82,6 +82,7 @@ async def related_media_search(
         request,
         "fragments/related_media_search.html",
         {"item_id": item_id, "candidates": candidates, "query": q.strip(),
+         "media_types": MEDIA_TYPES,
          "back": nav.back_target(request.query_params.get("from"))},
     )
 

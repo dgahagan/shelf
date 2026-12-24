@@ -347,8 +347,8 @@ class TestComparing:
 
     @pytest.mark.parametrize("name", [*title_pairs.HARD, *title_pairs.DETAIL, *title_pairs.STATE])
     @pytest.mark.parametrize("value", [
-        None, "", " \u00a0", [], ["x"], {}, 5, 5.5, True, 10 ** 400, float("nan"),
-        float("inf"), "x", "9" * 5000])
+        None, "", " \u00a0", [], ["x"], {}, 5, 5.5, True, pytest.param(10 ** 400, id="huge"),
+        float("nan"), float("inf"), "x", pytest.param("9" * 5000, id="long")])
     def test_no_value_raises_and_each_agrees_with_itself(self, name, value):
         both = says({name: value})
         s = title_pairs.score(both, both)

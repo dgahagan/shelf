@@ -6,6 +6,31 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.154.2] - 2026-12-24
+
+### Fixed
+
+- **Auto-refresh on the Logs page keeps going.** It reloaded the page once and
+  then switched itself off, and a half-typed search became the filter. Now the list
+  updates every 10 seconds, and your place on the page and your typing stay. See
+  [The log viewer](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/users-and-roles.md#the-log-viewer).
+- **A slow title search no longer shows its results after you move on.** Books could
+  appear under "Video Game" when you changed the media type or the mode, or added an
+  earlier result, before the search had answered. The same title entered again after
+  such a change is now searched.
+- **"Copy from an existing item" shows the results for what you typed last.** An older
+  answer could replace a newer one, or open the list again after you had picked an
+  item.
+- **Every Copy button now works over plain HTTP.** The buttons for invite links and
+  share links did nothing there, or when the browser refused the clipboard. If the
+  browser allows no copy at all, the link is shown for you to copy.
+- **More of Shelf follows your language.** Media types, the questions before a
+  delete, the BoardGameGeek settings, chart messages, the wrap-up and several
+  messages were always in English. New texts stay in English until someone translates
+  them on [Weblate](https://hosted.weblate.org/engage/shelf-library/).
+- **The valuation report no longer adds items with no location to a location that
+  you named "No location".**
+
 ## [0.154.1] - 2026-12-24
 
 ### Fixed
@@ -10027,6 +10052,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.154.2]: https://github.com/dgahagan/shelf/releases/tag/v0.154.2
 [0.154.1]: https://github.com/dgahagan/shelf/releases/tag/v0.154.1
 [0.154.0]: https://github.com/dgahagan/shelf/releases/tag/v0.154.0
 [0.153.0]: https://github.com/dgahagan/shelf/releases/tag/v0.153.0

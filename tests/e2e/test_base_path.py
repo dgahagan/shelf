@@ -284,7 +284,7 @@ def test_share_link_copy_and_open(server, browser):
     anon = browser.new_context()
     sp = attach_page_guard(anon.new_page())
     sp.goto(copied)
-    expect(sp.locator("body")).to_be_visible()
+    expect(sp.locator("h1")).to_have_text("Wishlist")
     css = sp.evaluate("() => [...document.styleSheets].map(s => s.href)")
     assert f"{server['url']}/static/live/css/app.css" in css[0]
     assert_page_clean(sp)

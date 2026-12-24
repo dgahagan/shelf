@@ -20,7 +20,7 @@
         {% if user and user.role == 'admin' %}
         <button type="button" data-testid="audit-delete"
                 hx-delete="{{ base_path }}/api/audits/{{ session.id }}" hx-swap="none"
-                hx-confirm="Delete this audit? Its scans are removed; the copies it marked missing stay marked."
+                hx-confirm="{{ _('Delete this audit? Its scans are removed; the copies it marked missing stay marked.') }}"
                 class="mt-3 ml-2 px-3 py-1.5 border border-shelf-error text-shelf-error rounded-lg text-sm hover:bg-shelf-hover transition-colors">
             {{ _('Delete audit') }}
         </button>

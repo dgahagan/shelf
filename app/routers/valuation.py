@@ -297,7 +297,7 @@ async def valuation_report(request: Request, _=Depends(require_role("viewer")),
     # Group by location (query is already ordered by location)
     location_groups = []
     for item in items:
-        name = item["location_name"] or "No location"
+        name = item["location_name"]  # None: no location, which the page words
         if not location_groups or location_groups[-1]["name"] != name:
             location_groups.append({"name": name, "items": [], "subtotal": 0.0, "priced_count": 0})
         group = location_groups[-1]

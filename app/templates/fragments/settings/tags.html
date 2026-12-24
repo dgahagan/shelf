@@ -19,7 +19,7 @@
                         {% endif %}
                     </span>
                     <form action="{{ base_path }}/api/tags/{{ tag.id }}/delete" method="post" class="inline"
-                          data-confirm="Delete tag '{{ tag.name }}' from every item, including items in Trash?">
+                          data-confirm="{{ _("Delete tag '%(name)s' from every item, including items in Trash?", name=tag.name) }}">
                         <button type="submit" class="text-shelf-muted hover:text-shelf-error text-sm transition-colors">
                             {{ _('Delete') }}
                         </button>
@@ -39,7 +39,7 @@
                                     class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
                                 <option value="" {% if not tag.media_type %}selected{% endif %}>{{ _('All types') }}</option>
                                 {% for code, label in media_types.items() %}
-                                <option value="{{ code }}" {% if tag.media_type == code %}selected{% endif %}>{{ label }}</option>
+                                <option value="{{ code }}" {% if tag.media_type == code %}selected{% endif %}>{{ _(label) }}</option>
                                 {% endfor %}
                             </select>
                         </div>

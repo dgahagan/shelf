@@ -163,6 +163,48 @@ function t(message) {
     return _i18nCatalog[message] || message;
 }
 
+// --- Copy buttons ---
+
+// Copy a text; the promise says whether it worked. Over plain HTTP a browser has
+// no navigator.clipboard, and elsewhere it can refuse, so the older command is
+// the second way. Some browsers allow that one only in the same step as the
+// click, so nothing is awaited before it when there is no clipboard.
+function copyText(text) {
+    if (!navigator.clipboard) return Promise.resolve(copyBySelection(text));
+    return navigator.clipboard.writeText(text).then(
+        function () { return true; },
+        function () { return copyBySelection(text); });
+}
+
+function copyBySelection(text) {
+    var focused = document.activeElement;
+    var box = document.createElement('textarea');
+    box.value = text;
+    box.readOnly = true;
+    box.style.position = 'fixed';
+    box.style.top = '0';
+    box.style.opacity = '0';
+    document.body.appendChild(box);
+    try {
+        box.focus({preventScroll: true});
+        box.setSelectionRange(0, text.length);
+        return document.execCommand('copy');
+    } catch (e) {
+        return false;
+    } finally {
+        box.remove();
+        if (focused && focused.focus) focused.focus({preventScroll: true});
+    }
+}
+
+// Copy a link, or show it in the browser's own prompt, ready to copy by hand.
+function copyLink(link) {
+    return copyText(link).then(function (copied) {
+        if (!copied) window.prompt(t('Copy this link:'), link);
+        return copied;
+    });
+}
+
 // --- Number pad on the barcode fields ---
 // A typed ISBN or copy barcode is digits (plus an ISBN-10's X, which a number
 // pad lacks, and a SHF- copy code), so the fields open the number pad and a
@@ -468,7 +510,7 @@ document.body.addEventListener('showToast', function(e) {
             return Array.prototype.filter.call(elt.elements, function(c) { return c.type === 'submit'; });
         }
         if (tag === 'BUTTON') return [elt];
-        if (tag === 'INPUT' && trig && trig.type === 'keyup') return [elt];
+        if (tag === 'INPUT' && trig && (trig.type === 'keyup' || trig.type === 'input')) return [elt];
         return [];
     }
 
@@ -706,6 +748,30 @@ htmx.logger = function(elt, name, detail) {
     if (name === 'htmx:sendAbort' || name === 'htmx:afterRequest') delete detail.error;
 };
 
+// Empty the title search on the Scan page and cancel the search in flight, so
+// that its answer never lands. The box comes first: htmx sends a search it holds
+// in its queue from inside the abort, and reads the box at that moment.
+function clearTitleSearch() {
+    var box = document.getElementById('title-search-input');
+    if (!box) return;
+    box.value = '';
+    htmx.trigger(box, 'htmx:abort');
+    document.getElementById('title-search-results').innerHTML = '';
+}
+
+// Add on a title result clears the search. A newer search can replace that
+// result while its Add is out, and the events of a form that has left the page
+// reach nobody, so this waits on the request itself. htmx sets `successful` on
+// this same detail object while it handles the answer.
+document.body.addEventListener('htmx:beforeSend', function (evt) {
+    var detail = evt.detail;
+    var el = detail && detail.elt;
+    if (!el || !el.getAttribute || el.getAttribute('data-after-request') !== 'clear-title-search') return;
+    detail.xhr.addEventListener('loadend', function () {
+        if (detail.successful) clearTitleSearch();
+    }, {once: true});
+});
+
 document.body.addEventListener('htmx:afterRequest', function (evt) {
     var el = evt.detail.elt;
     if (!el || !el.getAttribute) return;
@@ -738,11 +804,6 @@ document.body.addEventListener('htmx:afterRequest', function (evt) {
                 !xhr.getResponseHeader('HX-Refresh')) {
             showToast(t('Scan failed'), 'error');
         }
-    } else if (action === 'clear-title-search' && ok) {
-        var si = document.getElementById('title-search-input') || document.getElementById('game-search-input');
-        if (si) si.value = '';
-        var sr = document.getElementById('title-search-results') || document.getElementById('game-search-results');
-        if (sr) sr.innerHTML = '';
     } else if (action === 'reload' && ok) {
         location.reload();
     } else if (action === 'goto-browse' && ok) {

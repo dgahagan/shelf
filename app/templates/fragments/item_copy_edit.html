@@ -123,7 +123,7 @@
             <button type="button" data-testid="remove-copy"
                     hx-delete="{{ base_path }}/api/items/{{ item_id }}/copies/{{ copy.id }}"
                     hx-sync="#related-media-actions:queue all" hx-target="#item-copies" hx-swap="outerHTML"
-                    hx-confirm="Move copy #{{ copy.copy_number }} to Trash? Restore it from Trash to get it back."
+                    hx-confirm="{{ _('Move copy #%(number)s to Trash? Restore it from Trash to get it back.', number=copy.copy_number) }}"
                     class="px-3 py-1 bg-shelf-error/20 text-shelf-error rounded-lg text-xs hover:bg-shelf-error/30 transition-colors">{{ _('Remove copy') }}</button>
         </div>
     </form>

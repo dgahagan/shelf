@@ -18,8 +18,8 @@ import time
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import APP_DIR, insert_item, wait_for_video_ready
-from tests.e2e.test_busy_controls import _hold, _wait_held
+from tests.e2e.conftest import APP_DIR, _wait_held, insert_item, wait_for_video_ready
+from tests.e2e.test_busy_controls import _hold
 
 pytestmark = pytest.mark.e2e
 

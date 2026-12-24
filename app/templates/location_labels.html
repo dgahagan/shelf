@@ -1,16 +1,16 @@
 {% extends "label_sheet_base.html" %}
 {% block title %}{{ _('Location labels') }} — Shelf{% endblock %}
 {% block extra_style %}
-    /* The code on the left, the text on the right. Text is cut to fit the stock. */
+    /* The code on the left, the text on the right. Text is cut to fit the stock. */ {# i18n: ok — CSS, never shown #}
     .label-cell { flex-direction: row; justify-content: flex-start; gap: 1.5mm; text-align: left; }
     .label-qr { flex: none; width: {{ qr_mm }}mm; height: {{ qr_mm }}mm; background: #fff; }
-    .label-qr svg { width: 100%; height: 100%; }
+    .label-qr svg { width: 100%; height: 100%; } {# i18n: ok — CSS, never shown #}
     .label-text { min-width: 0; flex: 1; }
     .label-name, .label-path { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden;
                                overflow-wrap: anywhere; line-height: 1.15; }
     .label-name { font-size: 11pt; font-weight: bold; -webkit-line-clamp: 2; }
     .label-path { font-size: 7pt; margin-top: 0.5mm; -webkit-line-clamp: 3; }
-    /* With no code, the whole address has to fit in its place. */
+    /* With no code, the whole address has to fit in its place. */ {# i18n: ok — CSS, never shown #}
     .label-no-code .label-name, .label-no-code .label-path { -webkit-line-clamp: 1; }
     .label-no-code .label-title { display: block; white-space: normal; }
     .label-no-code .label-code { display: block; font-size: 6.5pt; }

@@ -155,7 +155,6 @@ def _open_form(page, copy_id):
 
 
 def _no_overflow(page):
-    expect(page.locator("body")).to_be_visible()
     assert page.evaluate(
         "document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0
 
@@ -281,10 +280,12 @@ def test_an_unbroken_500_character_note_never_widens_the_page(live_server, authe
     _open(page, live_server, item, viewport)
     note = page.get_by_test_id(f"departed-note-{copy}")
     expect(note).to_have_text(LONG_NOTE)
+    expect(note).to_be_visible()
     _no_overflow(page)
 
     page.get_by_test_id(f"edit-departure-{copy}").click()
     expect(page.get_by_test_id("departure-note")).to_have_value(LONG_NOTE)
+    expect(page.get_by_test_id("departure-note")).to_be_visible()
     _settled(page)
     _no_overflow(page)
     # The same text, typed into a fresh form, is what the server then keeps whole.

@@ -872,8 +872,9 @@ assert messages == ["Delete location 'Shelf A'?"]
   and restoring the dead inline `onclick` — the exact state shipped in
   v0.10.1 — fails 3 of 4. Two older call sites had the same blind spot;
   `tests/e2e/test_item_crud.py`'s delete test was tightened on 2026-08-22
-  (`fab8e05`, item-detail-hidden-fields T5) and now records the message and
-  asserts `["Delete 'Book To Delete'?"]`. The last bare handler,
+  (`fab8e05`, item-detail-hidden-fields T5) to record the message. It was
+  removed on 2026-12-24: `tests/e2e/test_trash.py`'s delete-and-restore test
+  records the same dialog. The last bare handler,
   `tests/e2e/test_csrf_and_xss_fixes.py`'s bulk-delete test, was tightened in
   the Lever 1 verification-gate branch (2026-08-24): it now records the message
   and pins it to `Delete <n> items?` with `n >= 1` — the shared session DB makes
@@ -1417,9 +1418,10 @@ python -c "from app.services.openlibrary import USER_AGENT as U; assert 'http' i
     (29 ms, wrong result) — same site, same test, opposite verdicts. Ask which
     edge of the race your instrument actually moves.
   - A corollary worth stating once: **an assertion that cannot fail cannot be
-    mutation-checked at all.** `test_item_delete`'s post-delete tail is an
-    `if/else` whose branches are `assert True` and
-    `assert body.inner_text() != ""`. No waiter, however broken, reddens it. If
+    mutation-checked at all.** The post-delete tail of `test_item_delete`
+    (removed 2026-12-24) was an `if/else` whose branches were `assert True` and
+    `assert body.inner_text() != ""`. No waiter, however broken, reddened it.
+    `make check-tests` now refuses both lines in `tests/e2e/`. If
     a mutation check comes back green, read the assertion before you trust the
     code — it may not be asserting anything.
 
@@ -4189,10 +4191,12 @@ grep -n "__guardToastAppends" tests/e2e/test_component_load_guard.py
   - **Mechanism and assertion disagree, at two sites out of twenty-five.**
     `test_bulk_actions.py` fires an Alpine `fetch` *and* a `location.reload()`,
     but its assertion reads the **database**, so the response is the whole
-    contract and the reload is irrelevant. `test_item_crud.py` fires HTMX, but
-    the DELETE answers 200 with a body and the navigation is a *second*,
-    JS-driven step (`static/js/app.js:206`), and its assertion reads
-    `page.url` — so it needs `expect_navigation`, not `expect_response`.
+    contract and the reload is irrelevant. The delete test in
+    `test_item_crud.py` (removed 2026-12-24; `test_trash.py` has the same
+    shape) fired HTMX, but the DELETE answers 200 with a body and the
+    navigation is a *second*, JS-driven step (`goto-browse` in
+    `static/js/app.js`), and its assertion read `page.url` — so it needed
+    `expect_navigation`, not `expect_response`.
     Classifying by mechanism gets both of these wrong.
   - **A wrapper helper would re-introduce the bug.** `click_and_wait(...)`
     reads as "click, then wait", which is exactly the defect written to look
@@ -4741,21 +4745,20 @@ done
   command ignores that directory by path — the marker is a second fence, never
   the only one.
 - **Why:** the two commands report in different formats and only one of them
-  parses. `scripts/stamp_test_badges.py` and `make verify` both read the count
-  out of the collection summary with a regex anchored on
-  `^(\d+) tests? collected`. With nothing deselected pytest prints
+  parses. `scripts/stamp_test_badges.py` reads the count out of the collection
+  summary with a regex anchored on `^(\d+) tests? collected` (`make verify` did
+  too, until its own count was removed on 2026-12-24). With nothing deselected pytest prints
   `239 tests collected`, which matches. Deselect a single test and it prints
-  `238/239 tests collected (1 deselected)` — which matches **neither** regex,
-  so `verify` exits `ERROR: could not determine unit test count` and the badge
-  stamper raises. The failure names the count, not the flag that broke it, so
+  `238/239 tests collected (1 deselected)` — which does **not** match, so the
+  badge stamper raises. The failure names the count, not the flag that broke it, so
   it reads as a collection problem rather than as the `-m` someone just added
   one line away. A *run* is unaffected: `N passed, 1 deselected` is a format
   nothing here parses.
 - **Evidence:** measured on pytest 9.0.3 while planning issue #123
   (2026-09-10), before the code existed — which is why `tests/contract/` is a
   directory rather than a bare `live` marker. `766d57c` added
-  `--ignore=tests/contract` to `test`, `test-verbose`, `test-fast`, `verify`'s
-  count and `stamp_test_badges.py`'s unit suite, and `-m "not live"` only to
+  `--ignore=tests/contract` to `test`, `test-verbose`, `test-fast`, the count
+  `verify` had then and `stamp_test_badges.py`'s unit suite, and `-m "not live"` only to
   `test` and `test-e2e`, the two that run. Both fences are deliberate: the path
   ignore is what keeps the counts parseable, the marker is what catches a
   `live` test landing in the wrong directory later.
@@ -4766,7 +4769,7 @@ done
 python -m pytest tests/ --ignore=tests/e2e --co -q | tail -1
 # -> 3059 tests collected                       <- parses
 python -m pytest tests/ --ignore=tests/e2e -m "not live" --co -q | tail -1
-# -> 3058/3059 tests collected (1 deselected)   <- matches neither regex
+# -> 3058/3059 tests collected (1 deselected)   <- does not match
 grep -n 'tests\? collected' Makefile scripts/stamp_test_badges.py
 ```
 
@@ -6860,8 +6863,9 @@ grep -rnE "^[A-Z_]+ *= *.*\bgettext\(" app/          # module-level translation:
 grep -rn "import gettext as _" app/routers/            # expect no hits
 ```
 
-- **Status:** documented. `make check-i18n` catches unextracted strings but 
-  not import-time translation.
+- **Status:** documented. `make check-i18n` catches unextracted strings, and
+  most unmarked text in templates and script messages, but not import-time
+  translation or unmarked text built in Python.
 - **Also:** `i18n.gettext(message)` and `i18n.ngettext(singular, plural, n)`
   take **no format keywords**. Unlike Jinja's `_('… %(x)s', x=…)`, a router
   interpolates after translating: `i18n.gettext("Filled %(count)s") % {"count": n}`.
@@ -8436,6 +8440,9 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
     them a step apart, so that one step fires one timer.
   - It does not move a CSS transition. Read the end state with a retrying
     matcher such as `to_have_css`.
+  - A page load under a stopped clock hangs the test, with no timeout. If the old
+    code would load a page, abort navigation requests in a route, so that the
+    test fails instead (`_answer` in `tests/e2e/test_logs.py`).
 - **Why:** `install()` alone lets time run on. A test that "holds" a 1.5 s
   timer then passes on a fast machine, and fails or proves nothing on a slow
   one. Milliseconds in `pause_at` jump the page tens of thousands of years
@@ -8706,14 +8713,18 @@ python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_
 - **Verify:** `python -m pytest tests/e2e/test_location_order.py -q -m e2e`
 - **Status:** pinned on the Arrange page. Only Chromium was checked.
 
-## G286 — When a browser test checks that an `x-show` element stayed hidden
+## G286 — When a browser test checks that something is hidden or not there
 
 - **Rule:** let the page paint before the check: wait two animation frames, or
-  for something the same state change makes visible.
-- **Why:** Alpine shows an `x-show` element a frame after its state changes. A
-  "still hidden" check that runs at once passes on the fault it is there for.
+  for something the same state change makes visible. Before "this row is not
+  there", wait for a row that is.
+- **Why:** Alpine shows an `x-show` element a frame after its state changes, and
+  draws the Browse cards after the page has loaded. A "still hidden" or "is
+  missing" check that runs at once passes on the fault it is there for.
 - **Evidence:** Photo Intake, 2026-12-23: the first version of the late-add
-  test passed on the old code, which did show the wrong panel.
+  test passed on the old code, which did show the wrong panel. The delete test,
+  2026-12-24: a rewrite looked for the missing card on Browse before the page
+  had drawn any, and passed while delete did nothing.
 - **Verify:** `python -m pytest tests/e2e/test_intake.py -q -m e2e`
 - **Status:** pinned there by `_expect_photo_b_untouched`.
 
@@ -8902,6 +8913,19 @@ python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_
 - **Verify:** `python -m pytest tests/test_row_ids.py -q`
 - **Status:** pinned. The census reads the limits FastAPI kept, not the
   annotation, and fails for a parameter without them.
+
+## G298 — When a browser test changes Shelf's script translations
+
+- **Rule:** put the changed `#i18n-catalog` in the document response, before any
+  script runs. To compare two languages, load the page twice and collect what each
+  document shows on its own.
+- **Why:** `t()` in `static/js/app.js` reads the catalog once and keeps it, so
+  editing the element later changes nothing. A canvas that is already drawn keeps
+  its old words too.
+- **Evidence:** the plan review of `defect-sweep-2026-12j`, 2026-12-24. Its first
+  test design edited the element on a loaded page.
+- **Verify:** `python -m pytest tests/e2e/test_wrapup.py -m e2e -q -k catalog`
+- **Status:** documented. That test routes the document.
 
 ## Graveyard
 

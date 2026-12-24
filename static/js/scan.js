@@ -144,19 +144,13 @@ function scanPage() {
             setScanPref('shelf_scan_mode', m);
             this.loadRecentScans(m);
             if (m === 'inventory') this.refreshAudit();
-            var si = document.getElementById('title-search-input');
-            if (si) si.value = '';
-            var sr = document.getElementById('title-search-results');
-            if (sr) sr.innerHTML = '';
+            clearTitleSearch();
         },
 
         // @change handlers (CSP build: no localStorage/document in templates)
         persistMediaType() {
             setScanPref('shelf_media_type', this.mediaType);
-            var si = document.getElementById('title-search-input');
-            if (si) si.value = '';
-            var sr = document.getElementById('title-search-results');
-            if (sr) sr.innerHTML = '';
+            clearTitleSearch();
         },
 
         persistLocation() {
@@ -353,11 +347,11 @@ function scanPage() {
         get scanLocationName() {
             var id = this.location;
             var select = document.getElementById('location');
-            if (!id || !select) return 'no location';
+            if (!id || !select) return t('no location');
             for (var i = 0; i < select.options.length; i++) {
                 if (select.options[i].value === id) return select.options[i].textContent.trim();
             }
-            return 'no location';
+            return t('no location');
         },
 
         // Ask the server for the strip: the open session's summary, or the

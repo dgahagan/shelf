@@ -27,7 +27,7 @@
             <p class="text-xs text-shelf-muted truncate">
                 {% if game.publish_year %}{{ game.publish_year }}{% endif %}
                 {% if game.min_players %} &middot; {% if game.max_players and game.max_players != game.min_players %}{{ game.min_players }}&ndash;{{ game.max_players }}{% else %}{{ game.min_players }}{% endif %} {{ _('players') }}{% endif %}
-                {% if game.play_time_mins %} &middot; {{ game.play_time_mins }} min{% endif %}
+                {% if game.play_time_mins %} &middot; {{ _('%(n)s min', n=game.play_time_mins) }}{% endif %}
                 {% if game.kind == 'boardgameexpansion' %} &middot; {{ _('Expansion') }}{% endif %}
             </p>
             {% if game.publisher %}<p class="text-xs text-shelf-muted/70 truncate">{{ game.publisher }}</p>{% endif %}

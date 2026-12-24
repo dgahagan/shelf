@@ -283,8 +283,8 @@ document.addEventListener('alpine:init', function () {
                 this.libsSaving = true;
                 fetch(shelfUrl('/api/sync/audiobookshelf/libraries'), {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken()}, body: this.selectionBody()})
                     .then(r => r.json())
-                    .then(d => { this.libsSaving = false; if (d.ok) showToast('Library selection saved'); else showToast(d.message || 'Save failed', 'error') })
-                    .catch(() => { this.libsSaving = false; showToast('Save failed', 'error') });
+                    .then(d => { this.libsSaving = false; if (d.ok) showToast(t('Library selection saved')); else showToast(d.message || t('Save failed'), 'error') })
+                    .catch(() => { this.libsSaving = false; showToast(t('Save failed'), 'error') });
             },
             cleanup() {
                 if (!confirm(t('Move to Trash the Shelf items from unchecked libraries, and the copies of each library held anywhere other than where it now syncs? Audiobookshelf itself is not touched, and you can restore them from each library\'s Trash. A later sync does not re-import an item that is in Trash: restore it first.'))) return;
@@ -300,10 +300,10 @@ document.addEventListener('alpine:init', function () {
                     .then(d => {
                         if (!d) return;
                         this.cleaning = false; this.cleanResult = d;
-                        if (d.ok) showToast('Moved ' + d.deleted + ' items to Trash');
+                        if (d.ok) showToast(t('Moved {count} items to Trash').replace('{count}', d.deleted));
                         else showToast(d.message || t('Cleanup failed'), 'error');
                     })
-                    .catch(() => { this.cleaning = false; showToast('Cleanup failed', 'error') });
+                    .catch(() => { this.cleaning = false; showToast(t('Cleanup failed'), 'error') });
             }
         };
     });
@@ -875,9 +875,12 @@ document.addEventListener('alpine:init', function () {
             copied: false,
             copyLink(token, id) {
                 var self = this;
-                navigator.clipboard.writeText(location.origin + shelfUrl('/share/' + token)).then(function () {
+                self.copied = false;
+                window.copyLink(location.origin + shelfUrl('/share/' + token)).then(function (copied) {
+                    if (!copied) return;
                     self.copied = id;
-                    setTimeout(function () { self.copied = false; }, 1500);
+                    clearTimeout(self.timer);
+                    self.timer = setTimeout(function () { self.copied = false; }, 1500);
                 });
             }
         };
@@ -959,7 +962,7 @@ document.addEventListener('alpine:init', function () {
                 await this.loadUsers();
             },
             async resetPassword(id) {
-                const pw = prompt('Enter new password (min 8 characters):');
+                const pw = prompt(t('Enter new password (min 8 characters):'));
                 if (!pw) return;
                 const form = new FormData();
                 form.append('password', pw);
@@ -1054,10 +1057,14 @@ document.addEventListener('alpine:init', function () {
             },
             copy() {
                 const self = this;
-                if (!self.link) return;
-                navigator.clipboard.writeText(self.link).then(function () {
+                const link = self.link;
+                if (!link) return;
+                self.copied = false;
+                copyLink(link).then(function (copied) {
+                    if (!copied || self.link !== link) return;  // another link is shown by now
                     self.copied = true;
-                    setTimeout(function () { self.copied = false; }, 1500);
+                    clearTimeout(self.timer);
+                    self.timer = setTimeout(function () { self.copied = false; }, 1500);
                 });
             }
         };
@@ -1115,15 +1122,14 @@ document.addEventListener('alpine:init', function () {
             },
             copy() {
                 const self = this;
+                const token = self.created.token;
                 const input = self.$refs.plaintext;
-                // navigator.clipboard is absent off a secure context, so the
-                // .catch below would never be reached.
-                if (!navigator.clipboard) { if (input) input.select(); return; }
-                navigator.clipboard.writeText(self.created.token).then(function () {
-                    self.copied = true;
-                }).catch(function () {
-                    // No clipboard (plain HTTP, or denied): select it for a hand copy.
-                    if (input) input.select();
+                self.copied = false;
+                copyText(token).then(function (copied) {
+                    if (!self.created || self.created.token !== token) return;  // no longer shown
+                    if (copied) self.copied = true;
+                    // The browser allows no copy at all: select it for a hand copy.
+                    else if (input) input.select();
                 });
             }
         };

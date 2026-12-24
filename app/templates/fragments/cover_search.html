@@ -152,7 +152,7 @@
             </form>
         </div>
         {% if cover_path %}
-        <button hx-post="{{ base_path }}/api/items/{{ item_id }}/cover-remove" hx-swap="none" hx-confirm="Remove this cover?"
+        <button hx-post="{{ base_path }}/api/items/{{ item_id }}/cover-remove" hx-swap="none" hx-confirm="{{ _('Remove this cover?') }}"
                 data-testid="cover-remove"
                 class="px-3 py-1.5 bg-shelf-hover text-shelf-error rounded-lg text-sm hover:bg-shelf-border transition-colors">
             {{ _('Remove cover') }}

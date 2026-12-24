@@ -173,9 +173,11 @@ async def music_page(
             for release in results:
                 media_type = _infer_media_type(release)
                 release["shelf_media_type"] = media_type
-                release["shelf_media_label"] = (
-                    MEDIA_TYPES[media_type] if media_type else "Choose format"
-                )
+                if media_type:
+                    label = MEDIA_TYPES[media_type]
+                    release["shelf_media_label"] = i18n.gettext(label)
+                else:
+                    release["shelf_media_label"] = i18n.gettext("Choose format")
         else:
             error = _provider_error(result)
 

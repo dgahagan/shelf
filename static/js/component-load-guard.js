@@ -161,7 +161,7 @@
         if (typeof showToast !== 'function') return;
         if (!document.getElementById('toast-container')) return;
         toastShown = true;
-        showToast('This page did not load fully — reload it.', 'error');
+        showToast(t('This page did not load fully — reload it.'), 'error');
     }
 
     function reconcile(root) {

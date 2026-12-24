@@ -435,10 +435,9 @@ def test_archive_reimport_restores_trashed_twin(live_server, authed_page):
     delete_btn = authed_page.locator(
         "button:has-text('Delete'), a:has-text('Delete'), [hx-delete], [data-testid='delete-btn']"
     ).first
-    # Same shape as test_item_crud.py::test_item_delete: the DELETE answers
-    # 200 with a body, and app.js drives a *second*, JS-triggered navigation
-    # to /browse (data-after-request="goto-browse") — wait for that, not the
-    # response (G83).
+    # The DELETE answers 200 with a body, and app.js drives a *second*,
+    # JS-triggered navigation to /browse (data-after-request="goto-browse") —
+    # wait for that, not the response (G83).
     with authed_page.expect_navigation():
         delete_btn.click()
     assert messages == ["Move 'Restore From Trash Book' to Trash?"], messages

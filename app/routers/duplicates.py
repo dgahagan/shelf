@@ -22,6 +22,7 @@ logs under it (G3).
 
 from fastapi import APIRouter, Depends, Request
 
+from app import i18n
 from app.auth import require_role
 from app.config import MEDIA_TYPES
 from app.database import get_db
@@ -45,9 +46,9 @@ async def duplicates_page(
     return request.app.state.templates.TemplateResponse(
         request, "duplicates.html", {
             "lists": (
-                ("identifier", "Same ISBN or barcode", None, identifier),
-                ("title_author", "Same title and author",
-                 "Probably duplicates — check before merging.", title_author),
+                ("identifier", i18n.gettext("Same ISBN or barcode"), None, identifier),
+                ("title_author", i18n.gettext("Same title and author"),
+                 i18n.gettext("Probably duplicates — check before merging."), title_author),
             ),
             "hidden": hidden,
             "dismissed": dismissed,

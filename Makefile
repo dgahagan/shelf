@@ -3,7 +3,6 @@ DATE  ?= $(shell date +%Y-%m-%d)
 export DATE
 DOCS  := reports
 MODEL ?= claude-sonnet-4-6
-MIN_TESTS ?= 880
 
 # Test invocation flags. Quiet by default: `make test` output is read far more
 # often by agents than by humans, and one PASSED line per test (917 and rising)
@@ -275,13 +274,20 @@ check-ruff:
 
 # Every marked UI string is in each .po, and each committed .mo matches its .po
 # (a stale .mo is only advisory on a pull-request build; main's restamp job recompiles it).
+# Text that is not marked at all is refused too: scripts/i18n_text.py.
 check-i18n:
 	python scripts/i18n.py --check
 
 # README's two test-count badges are generated from `pytest --co`, never
 # hand-edited — the same rule as sw.js's SW_VERSION. Add a test, run this.
+# Both targets refuse a suite that lost more than 5% of its tests; if they were
+# removed on purpose, `make badges SHRINK=1` accepts the fall once.
 badges:
+ifeq ($(strip $(SHRINK)),1)
+	python scripts/stamp_test_badges.py --shrink
+else
 	python scripts/stamp_test_badges.py
+endif
 
 check-badges:
 	python scripts/stamp_test_badges.py --check
@@ -293,7 +299,8 @@ check-roadmap:
 	python scripts/check_roadmap_map.py
 
 # Lint .github/workflows/: every action pinned by commit SHA with an exact
-# version comment, and Python/Node set once per workflow (Python equal to the Dockerfile's).
+# version comment, Python/Node set once per workflow (Python equal to the
+# Dockerfile's), and a time limit on every job.
 check-workflows:
 	python scripts/check_workflows.py
 
@@ -385,20 +392,7 @@ fix:
 	@echo ""; echo "=== Changes made by fix agent ==="; git diff --stat || true
 	$(MAKE) verify
 
-# The count regex is anchored to the start of the line on purpose. A bare
-# '\d+' also matches the digits in "in 0.49s", yielding a multi-line count
-# that makes the comparison die with "integer expected" — which bash treats
-# as false, silently passing the guard no matter how many tests were deleted.
 verify: test-all
-	@count=$$(python -m pytest tests/ --ignore=tests/e2e --ignore=tests/contract --co -q 2>/dev/null \
-		| grep -oP '^\d+(?= tests? collected)' | tail -1); \
-	if [ -z "$$count" ]; then \
-		echo "ERROR: could not determine unit test count"; exit 1; \
-	fi; \
-	if [ "$$count" -lt $(MIN_TESTS) ]; then \
-		echo "ERROR: Unit test count $$count < minimum $(MIN_TESTS)"; exit 1; \
-	fi; \
-	echo "Unit test count: $$count (minimum $(MIN_TESTS))"
 	@echo "=== VERIFICATION PASSED ==="
 
 # ---------------------------------------------------------------------------

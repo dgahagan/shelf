@@ -12,44 +12,48 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit"
 
-#: static/js/app.js:130 static/js/app.js:237 static/js/app.js:272
+#: static/js/app.js:130 static/js/app.js:279 static/js/app.js:314
 #: static/js/browse.js:37
 msgid "Done"
 msgstr "Fatto"
 
-#: static/js/app.js:193
+#: static/js/app.js:203
+msgid "Copy this link:"
+msgstr ""
+
+#: static/js/app.js:235
 msgid "Number pad"
 msgstr "Tastierino numerico"
 
-#: static/js/app.js:193
+#: static/js/app.js:235
 msgid "Full keyboard"
 msgstr "Tastiera completa"
 
-#: static/js/app.js:321 static/js/browse.js:814
+#: static/js/app.js:363 static/js/browse.js:814
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr "Troppe richieste: riprova tra {n} s"
 
-#: static/js/app.js:324
+#: static/js/app.js:366
 #, python-brace-format
 msgid "That is larger than the {size} MB limit"
 msgstr "Supera il limite di {size} MB"
 
-#: static/js/app.js:362
+#: static/js/app.js:404
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr "Nessuna risposta da Shelf. Se hai fatto modifiche, ricarica la pagina per verificare se sono state salvate."
 
-#: static/js/app.js:404 static/js/scan-queue.js:279 static/js/scan.js:517
+#: static/js/app.js:446 static/js/scan-queue.js:279 static/js/scan.js:511
 msgid "Sign in as the same person, in the same library, to send these scans."
 msgstr ""
 
-#: static/js/app.js:410 static/js/browse.js:808 static/js/scan-queue.js:280
-#: static/js/scan.js:525 static/js/shelf-fill.js:366
+#: static/js/app.js:452 static/js/browse.js:808 static/js/scan-queue.js:280
+#: static/js/scan.js:519 static/js/shelf-fill.js:366
 msgid "You are signed out. Sign in and try again."
 msgstr ""
 
-#: static/js/app.js:418 static/js/app.js:739 static/js/scan-queue.js:130
-#: static/js/scan-queue.js:281 static/js/scan.js:589
+#: static/js/app.js:460 static/js/app.js:805 static/js/scan-queue.js:130
+#: static/js/scan-queue.js:281 static/js/scan.js:583
 #: static/js/shelf-fill.js:431
 msgid "Scan failed"
 msgstr "Scansione non riuscita"
@@ -94,7 +98,7 @@ msgstr ""
 msgid "Shelf did not allow it."
 msgstr ""
 
-#: static/js/browse.js:827
+#: static/js/browse.js:827 static/js/components-settings.js:303
 #, python-brace-format
 msgid "Moved {count} items to Trash"
 msgstr "Elementi spostati nel cestino: {count}"
@@ -113,6 +117,10 @@ msgstr ""
 msgid "No items were moved to Trash."
 msgstr ""
 
+#: static/js/component-load-guard.js:164
+msgid "This page did not load fully — reload it."
+msgstr ""
+
 #: static/js/components-item.js:90
 #, python-brace-format
 msgid "{count} missing"
@@ -124,8 +132,9 @@ msgid "checked {date}"
 msgstr "verificata il {date}"
 
 #: static/js/components-item.js:96 static/js/components-item.js:100
-#: static/js/components-item.js:172 static/js/components-settings.js:1202
-#: static/js/location-order.js:170
+#: static/js/components-item.js:172 static/js/components-settings.js:1208
+#: static/js/komga-settings.js:44 static/js/location-order.js:170
+#: static/js/romm-settings.js:40
 msgid "Saving…"
 msgstr "Salvataggio…"
 
@@ -215,6 +224,7 @@ msgid "Synopsis saved"
 msgstr "Sinossi salvata"
 
 #: static/js/components-item.js:278 static/js/components-item.js:281
+#: static/js/components-settings.js:286 static/js/components-settings.js:287
 #: static/js/components-settings.js:297 static/js/komga-settings.js:55
 #: static/js/komga-settings.js:131 static/js/romm-settings.js:45
 #: static/js/romm-settings.js:93
@@ -260,13 +270,17 @@ msgstr "Sincronizzato con Hardcover"
 msgid "Connection failed"
 msgstr "Connessione non riuscita"
 
-#: static/js/components-item.js:590 static/js/intake.js:400
+#: static/js/components-item.js:592 static/js/intake.js:400
 msgid "Author(s)"
 msgstr "Autore/i"
 
-#: static/js/components-item.js:631 static/js/components-item.js:635
+#: static/js/components-item.js:639 static/js/components-item.js:643
 msgid "Could not copy from that item."
 msgstr "Impossibile copiare da questo elemento."
+
+#: static/js/components-library.js:103
+msgid "Could not refresh the log"
+msgstr ""
 
 #: static/js/components-settings.js:21
 msgid "Network error — check your connection"
@@ -321,11 +335,15 @@ msgstr "Connessione persa"
 msgid "Failed to load libraries"
 msgstr "Impossibile caricare le librerie"
 
+#: static/js/components-settings.js:286 static/js/komga-settings.js:131
+msgid "Library selection saved"
+msgstr "Selezione delle librerie salvata"
+
 #: static/js/components-settings.js:290
 msgid "Move to Trash the Shelf items from unchecked libraries, and the copies of each library held anywhere other than where it now syncs? Audiobookshelf itself is not touched, and you can restore them from each library's Trash. A later sync does not re-import an item that is in Trash: restore it first."
 msgstr ""
 
-#: static/js/components-settings.js:304
+#: static/js/components-settings.js:304 static/js/components-settings.js:306
 msgid "Cleanup failed"
 msgstr ""
 
@@ -611,51 +629,55 @@ msgstr "{count} elemento è cambiato tra l'anteprima e l'importazione ed è stat
 msgid "{count} items changed between the preview and the import, and were left alone."
 msgstr "{count} elementi sono cambiati tra l'anteprima e l'importazione e sono stati lasciati com'erano."
 
-#: static/js/components-settings.js:895
+#: static/js/components-settings.js:898
 msgid "Restore failed"
 msgstr "Ripristino non riuscito"
 
-#: static/js/components-settings.js:970
+#: static/js/components-settings.js:965
+msgid "Enter new password (min 8 characters):"
+msgstr ""
+
+#: static/js/components-settings.js:973
 #, python-brace-format
 msgid "Delete user {name}?"
 msgstr "Eliminare l'utente {name}?"
 
-#: static/js/components-settings.js:995
+#: static/js/components-settings.js:998
 #, python-brace-format
 msgid "Owner invite link for {name}. Copy it now: it is not shown again."
 msgstr ""
 
-#: static/js/components-settings.js:1031 static/js/components-settings.js:1047
+#: static/js/components-settings.js:1034 static/js/components-settings.js:1050
 msgid "Library not found"
 msgstr ""
 
-#: static/js/components-settings.js:1042
+#: static/js/components-settings.js:1045
 #, python-brace-format
 msgid "Delete the library {name}? This cannot be undone."
 msgstr ""
 
-#: static/js/components-settings.js:1071
+#: static/js/components-settings.js:1078
 msgid "Never"
 msgstr "Mai"
 
-#: static/js/components-settings.js:1083
+#: static/js/components-settings.js:1090
 msgid "Copied"
 msgstr "Copiato"
 
-#: static/js/components-settings.js:1083
+#: static/js/components-settings.js:1090
 msgid "Copy"
 msgstr "Copia"
 
-#: static/js/components-settings.js:1106 static/js/components-settings.js:1146
+#: static/js/components-settings.js:1113 static/js/components-settings.js:1152
 #, python-brace-format
 msgid "Revoke token {name}?"
 msgstr "Revocare il token {name}?"
 
-#: static/js/components-settings.js:1223
+#: static/js/components-settings.js:1229
 msgid "Could not refresh feature settings"
 msgstr "Impossibile aggiornare le impostazioni delle funzionalità"
 
-#: static/js/components-settings.js:1239
+#: static/js/components-settings.js:1245
 msgid "Could not save feature settings"
 msgstr "Impossibile salvare le impostazioni delle funzionalità"
 
@@ -690,13 +712,17 @@ msgid "No camera found. Use Choose photo instead."
 msgstr "Nessuna fotocamera trovata. Usa invece Scegli una foto."
 
 #: static/js/intake.js:187 static/js/item_edit.js:78 static/js/item_edit.js:178
-#: static/js/scan.js:448
+#: static/js/scan.js:442
 msgid "Camera access denied. Check browser permissions for this site."
 msgstr "Accesso alla fotocamera negato. Controlla i permessi del browser per questo sito."
 
 #: static/js/intake.js:197
 msgid "Could not capture a frame — try again."
 msgstr "Impossibile catturare l'immagine: riprova."
+
+#: static/js/intake.js:240
+msgid "free · local"
+msgstr ""
 
 #: static/js/intake.js:362 static/js/intake.js:366
 msgid "Analysis failed"
@@ -719,7 +745,7 @@ msgstr "Inquadra un codice a barre ISBN che inizi con 978 o 979."
 msgid "Starting camera…"
 msgstr "Avvio della fotocamera…"
 
-#: static/js/item_edit.js:76 static/js/item_edit.js:176 static/js/scan.js:446
+#: static/js/item_edit.js:76 static/js/item_edit.js:176 static/js/scan.js:440
 msgid "Camera requires HTTPS. Open Shelf through an HTTPS reverse proxy, or leave SHELF_TLS on."
 msgstr "La fotocamera richiede HTTPS. Apri Shelf tramite un reverse proxy HTTPS o lascia attivo SHELF_TLS."
 
@@ -751,6 +777,10 @@ msgstr "Chiave API di Komga"
 msgid "Saved"
 msgstr "Salvato"
 
+#: static/js/komga-settings.js:64 static/js/romm-settings.js:50
+msgid "Testing connection…"
+msgstr ""
+
 #: static/js/komga-settings.js:70 static/js/romm-settings.js:55
 msgid "Connected"
 msgstr "Connesso"
@@ -770,10 +800,6 @@ msgstr "Caricamento delle librerie…"
 #: static/js/komga-settings.js:111
 msgid "Could not load libraries"
 msgstr "Impossibile caricare le librerie"
-
-#: static/js/komga-settings.js:131
-msgid "Library selection saved"
-msgstr "Selezione delle librerie salvata"
 
 #: static/js/komga-settings.js:141
 msgid "Starting Komga sync…"
@@ -849,6 +875,11 @@ msgstr "Apri in RomM"
 msgid "RomM client API token"
 msgstr "Token API del client RomM"
 
+#: static/js/romm-settings.js:71
+#, python-brace-format
+msgid "{count} games"
+msgstr ""
+
 #: static/js/romm-settings.js:79
 msgid "Loading platforms…"
 msgstr "Caricamento delle piattaforme…"
@@ -888,23 +919,23 @@ msgstr ""
 msgid "{count} scans not sent"
 msgstr ""
 
-#: static/js/scan.js:42 static/js/scan.js:177
+#: static/js/scan.js:42 static/js/scan.js:171
 msgid "Want to"
 msgstr "Da iniziare"
 
-#: static/js/scan.js:42 static/js/scan.js:177
+#: static/js/scan.js:42 static/js/scan.js:171
 msgid "In progress"
 msgstr "In corso"
 
-#: static/js/scan.js:43 static/js/scan.js:178
+#: static/js/scan.js:43 static/js/scan.js:172
 msgid "Paused"
 msgstr ""
 
-#: static/js/scan.js:43 static/js/scan.js:178
+#: static/js/scan.js:43 static/js/scan.js:172
 msgid "Did not finish"
 msgstr ""
 
-#: static/js/scan.js:43 static/js/scan.js:179
+#: static/js/scan.js:43 static/js/scan.js:173
 msgid "Finished"
 msgstr "Finito"
 
@@ -1088,40 +1119,44 @@ msgstr "Scansiona per segnare gli elementi come letti o completati."
 msgid "Could not load recent scans"
 msgstr "Impossibile caricare le scansioni recenti"
 
-#: static/js/scan.js:316 static/js/scan.js:482
+#: static/js/scan.js:310 static/js/scan.js:476
 msgid "Select a borrower first"
 msgstr "Prima scegli a chi prestare"
 
-#: static/js/scan.js:319 static/js/scan.js:486
+#: static/js/scan.js:313 static/js/scan.js:480
 msgid "Select a location first"
 msgstr "Prima scegli una posizione"
 
-#: static/js/scan.js:517 static/js/scan.js:525 static/js/scan.js:589
+#: static/js/scan.js:350 static/js/scan.js:354
+msgid "no location"
+msgstr ""
+
+#: static/js/scan.js:511 static/js/scan.js:519 static/js/scan.js:583
 #: static/js/shelf-fill.js:366 static/js/shelf-fill.js:431
 msgid "error"
 msgstr "errore"
 
-#: static/js/scan.js:565
+#: static/js/scan.js:559
 msgid "Choose the matching game below"
 msgstr "Scegli il gioco corrispondente qui sotto"
 
-#: static/js/scan.js:566
+#: static/js/scan.js:560
 msgid "Choose the matching release below"
 msgstr ""
 
-#: static/js/scan.js:567
+#: static/js/scan.js:561
 msgid "Choose the matching title below"
 msgstr ""
 
-#: static/js/scan.js:568
+#: static/js/scan.js:562
 msgid "Choose the matching book below"
 msgstr "Scegli il libro corrispondente qui sotto"
 
-#: static/js/scan.js:568
+#: static/js/scan.js:562
 msgid "Type the five digits below"
 msgstr "Scrivi le cinque cifre qui sotto"
 
-#: static/js/scan.js:577
+#: static/js/scan.js:571
 msgid "done"
 msgstr "fatto"
 
@@ -1239,21 +1274,44 @@ msgstr "offline"
 msgid "Untitled"
 msgstr "Senza titolo"
 
-#: static/js/wrapup.js:205
+#: static/js/wrapup.js:156
+msgid "WRAP-UP"
+msgstr ""
+
+#: static/js/wrapup.js:166
+msgid "Nothing finished"
+msgstr ""
+
+#: static/js/wrapup.js:171
+#, python-brace-format
+msgid "{count} added to the library"
+msgstr ""
+
+#: static/js/wrapup.js:175
+#, python-brace-format
+msgid "Top author: {name} ({count})"
+msgstr ""
+
+#: static/js/wrapup.js:207
 #, python-brace-format
 msgid "Finished in {period}"
 msgstr "Finiti ({period})"
 
-#: static/js/wrapup.js:205
+#: static/js/wrapup.js:207
 #, python-brace-format
 msgid "Added in {period}"
 msgstr "Aggiunti ({period})"
 
-#: static/js/wrapup.js:206
+#: static/js/wrapup.js:208
 #, python-brace-format
 msgid "Latest {shown} of {total}"
 msgstr "Ultimi {shown} di {total}"
 
-#: static/js/wrapup.js:250
+#: static/js/wrapup.js:252
 msgid "This browser could not export the image."
 msgstr "Questo browser non è riuscito a esportare l'immagine."
+
+#: static/js/wrapup.js:276
+#, python-brace-format
+msgid "{period} wrap-up"
+msgstr ""

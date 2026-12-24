@@ -3,12 +3,14 @@ import base64
 import sqlite3
 import time
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from app import household
 from app.config import READING_STATUSES
 from app.database import get_db
 from app.services.lists import WISHLISTED_SQL
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import expect
 
 from tests.e2e.conftest import (
@@ -117,21 +119,16 @@ def test_latest_scan_mode_history_wins(live_server, authed_page):
 
 
 def test_scan_mode_switching(live_server, authed_page):
-    """Clicking a mode button updates the heading text."""
+    """Each mode button changes the heading and the mode a scan is sent with."""
     authed_page.goto(f"{live_server['url']}/scan")
     authed_page.wait_for_load_state("networkidle")
 
-    # Mode buttons are rendered by Alpine.js — wait for at least two to appear
-    mode_buttons = authed_page.locator("button:has-text('Lookup'), button:has-text('Add'), button:has-text('Wishlist')")
-    mode_buttons.first.wait_for(state="visible", timeout=5_000)
-    assert mode_buttons.count() >= 2, f"Expected >=2 mode buttons, got {mode_buttons.count()}"
-
-    # Click the second mode button and verify the page didn't crash
-    with authed_page.expect_response(
-        lambda r: "/api/recent-scans" in r.url and r.ok
-    ):
-        mode_buttons.nth(1).click()
-    assert authed_page.locator("body").is_visible()
+    for label, heading, mode in (("Wishlist", "Add to Wishlist", "wishlist"),
+                                 ("Lookup", "Lookup", "lookup"),
+                                 ("Add", "Add Items", "add")):
+        _choose_mode(authed_page, label)
+        expect(authed_page.locator("h1")).to_have_text(heading)
+        expect(authed_page.locator("#scan-mode")).to_have_value(mode)
 
 
 def test_manual_add_copy_from_picker(live_server, authed_page):
@@ -3068,7 +3065,7 @@ def test_a_title_result_is_added_with_the_pickers_as_they_are_now(browser, upc_s
             def add_after_changing_to(platform, shelf):
                 pg.select_option("#platform", "switch")
                 pg.select_option("#location", str(old_shelf))
-                pg.locator("#title-search-input").press_sequentially("picker")  # keyup (G216)
+                pg.locator("#title-search-input").press_sequentially("picker")
                 expect(add).to_be_visible()
                 expect(pg.locator(".htmx-added")).to_have_count(0)  # htmx has bound the form (G189)
                 pg.select_option("#platform", platform)
@@ -3129,7 +3126,7 @@ def test_a_title_result_added_in_wishlist_mode_is_a_wish(browser, title_search_s
         pg.select_option("#media-type", "video_game")
         pg.select_option("#platform", "switch")
         add = pg.locator("#title-search-results").get_by_role("button", name="Add", exact=True)
-        pg.locator("#title-search-input").press_sequentially("picker")  # keyup (G216)
+        pg.locator("#title-search-input").press_sequentially("picker")
         expect(add).to_be_visible()
         expect(pg.locator(".htmx-added")).to_have_count(0)  # htmx has bound the form (G189)
         with pg.expect_response(lambda r: "/api/games/add" in r.url and r.ok):
@@ -3149,8 +3146,9 @@ def test_a_title_result_added_in_wishlist_mode_is_a_wish(browser, title_search_s
         ctx.close()
 
 
-def test_a_title_result_that_arrives_after_a_mode_change_uses_the_new_mode(
-        browser, title_search_server):
+@pytest.fixture
+def title_search_page(browser, title_search_server):
+    """Scan, in Add mode, set to search for PS4 games."""
     server, credentials = title_search_server
     ctx = browser.new_context()
     try:
@@ -3158,28 +3156,259 @@ def test_a_title_result_that_arrives_after_a_mode_change_uses_the_new_mode(
         pg.goto(f"{server['url']}/scan")
         pg.wait_for_load_state("networkidle")
         pg.select_option("#media-type", "video_game")
-        pg.select_option("#platform", "ps5")
-        held = []
-        pg.route("**/api/title-search*", lambda route: held.append(route))
-        pg.locator("#title-search-input").press_sequentially("picker")
-        for _ in range(100):
-            if held:
-                break
-            pg.wait_for_timeout(50)  # not time.sleep: it would block the route (G246)
-        assert len(held) == 1
-
-        _choose_mode(pg, "Wishlist")
-        held[0].continue_()
-
-        add = pg.locator("#title-search-results").get_by_role("button", name="Add", exact=True)
-        expect(add).to_be_visible()
-        expect(pg.locator(".htmx-added")).to_have_count(0)
-        with pg.expect_response(lambda r: "/api/games/add" in r.url and r.ok):
-            add.click()
-
-        expect(pg.locator("#scan-results .scan-result").first).to_have_attribute(
-            "data-scan-status", "wishlisted")
-        assert _game_and_wish(server, "ps5") == [(0, 1)]
+        pg.select_option("#platform", "ps4")
+        yield pg
         assert_page_clean(pg)
     finally:
         ctx.close()
+
+
+def _title_add(pg):
+    return pg.locator("#title-search-results").get_by_role("button", name="Add", exact=True)
+
+
+def _hold(pg, pattern):
+    """Hold every request to `pattern`; return the list they are added to."""
+    held = []
+    pg.route(pattern, lambda route: held.append(route))  # a bound method is refused
+    return held
+
+
+def _wait_for_requests(pg, held, count=1):
+    for _ in range(100):
+        if len(held) >= count:
+            break
+        pg.wait_for_timeout(50)  # not time.sleep: it would block the route (G246)
+    assert len(held) == count
+
+
+def _release(route):
+    """Let a held request go on, one that the page has cancelled included."""
+    try:
+        route.continue_()
+    except PlaywrightError:
+        pass
+
+
+def _search_title(pg, text="picker"):
+    """Type a title and wait until the Add button of its result works."""
+    pg.locator("#title-search-input").press_sequentially(text)
+    expect(_title_add(pg)).to_be_visible()
+    expect(pg.locator(".htmx-added")).to_have_count(0)  # htmx has bound the form (G189)
+
+
+def _expect_no_title_search(pg):
+    pg.wait_for_timeout(500)  # time for a late answer to land
+    expect(pg.locator("#title-search-results")).to_be_empty()
+    box = pg.locator("#title-search-input")
+    expect(box).to_have_value("")
+    expect(box).not_to_have_attribute("aria-busy", "true")
+
+
+def test_a_late_title_search_does_not_land_after_a_type_change(title_search_page):
+    pg = title_search_page
+    held = _hold(pg, "**/api/title-search*")
+    pg.locator("#title-search-input").press_sequentially("picker")
+    _wait_for_requests(pg, held)
+
+    pg.select_option("#media-type", "book")
+    _release(held[0])
+    _expect_no_title_search(pg)
+
+    pg.unroute("**/api/title-search*")
+    pg.select_option("#media-type", "video_game")
+    _search_title(pg)
+
+
+def test_the_same_title_pasted_after_a_mode_change_is_searched_again(title_search_page):
+    pg = title_search_page
+    _search_title(pg)
+    box = pg.locator("#title-search-input")
+    box.press("Control+a")
+    box.press("Control+c")
+    _choose_mode(pg, "Wishlist")
+    _expect_no_title_search(pg)
+
+    box.press("Control+v")
+    expect(box).to_have_value("picker")
+    expect(_title_add(pg)).to_be_visible()
+
+
+def test_the_same_letter_typed_after_a_type_change_is_searched_again(title_search_page):
+    pg = title_search_page
+    _search_title(pg, "x")
+    pg.select_option("#media-type", "book")
+    _expect_no_title_search(pg)
+    pg.select_option("#media-type", "video_game")
+    _search_title(pg, "x")
+
+
+def test_a_late_title_search_does_not_land_after_an_add(title_search_page):
+    pg = title_search_page
+    _search_title(pg)
+    held = _hold(pg, "**/api/title-search*")
+    pg.locator("#title-search-input").press_sequentially(" two")
+    _wait_for_requests(pg, held)
+
+    with pg.expect_response(lambda r: "/api/games/add" in r.url and r.ok):
+        _title_add(pg).click()
+    expect(pg.locator("#scan-results .scan-result").first).to_contain_text("Picker Quest")
+    _release(held[0])
+    _expect_no_title_search(pg)
+
+    pg.unroute("**/api/title-search*")
+    _search_title(pg)
+
+
+def test_an_add_clears_a_search_that_replaced_its_result(title_search_page):
+    pg = title_search_page
+    pg.select_option("#platform", "pc")
+    _search_title(pg)
+    form = pg.locator("#title-search-results form").element_handle()
+    held = _hold(pg, "**/api/games/add")
+    _title_add(pg).click()
+    _wait_for_requests(pg, held)
+
+    with pg.expect_response(lambda r: "/api/title-search" in r.url and "two" in r.url and r.ok):
+        pg.locator("#title-search-input").press_sequentially(" two")
+    for _ in range(100):
+        if not form.evaluate("el => el.isConnected"):
+            break
+        pg.wait_for_timeout(50)
+    assert not form.evaluate("el => el.isConnected")
+    expect(_title_add(pg)).to_be_visible()
+
+    held[0].continue_()
+    expect(pg.locator("#scan-results .scan-result").first).to_contain_text("Picker Quest")
+    _expect_no_title_search(pg)
+    _search_title(pg)
+
+
+def test_a_title_search_waiting_its_turn_is_sent_empty(title_search_page):
+    """htmx sends the search it queued as soon as the one before it is cancelled."""
+    pg = title_search_page
+    held = _hold(pg, "**/api/title-search*")
+    # Each pause in the typing is one search: the first is sent, the second waits.
+    box = pg.locator("#title-search-input")
+    box.press_sequentially("picker")
+    _wait_for_requests(pg, held)
+    box.press_sequentially(" two")
+    pg.wait_for_timeout(700)
+    assert len(held) == 1
+
+    pg.select_option("#media-type", "book")
+    _wait_for_requests(pg, held, 2)
+    assert parse_qs(urlsplit(held[1].request.url).query, keep_blank_values=True)["q"] == [""]
+    for route in held:
+        _release(route)
+    _expect_no_title_search(pg)
+
+    pg.unroute("**/api/title-search*")
+    pg.select_option("#media-type", "video_game")
+    _search_title(pg)
+
+
+def test_a_late_title_search_does_not_land_after_a_mode_change(title_search_page, title_search_server):
+    pg = title_search_page
+    pg.select_option("#platform", "ps5")
+    held = _hold(pg, "**/api/title-search*")
+    pg.locator("#title-search-input").press_sequentially("picker")
+    _wait_for_requests(pg, held)
+
+    _choose_mode(pg, "Wishlist")
+    _release(held[0])
+    _expect_no_title_search(pg)
+
+    # A search made in the new mode files its result there.
+    pg.unroute("**/api/title-search*")
+    _search_title(pg)
+    with pg.expect_response(lambda r: "/api/games/add" in r.url and r.ok):
+        _title_add(pg).click()
+    expect(pg.locator("#scan-results .scan-result").first).to_have_attribute(
+        "data-scan-status", "wishlisted")
+    assert _game_and_wish(title_search_server[0], "ps5") == [(0, 1)]
+
+
+# --- "Copy from an existing item": an older answer never replaces a newer one ---
+
+
+@pytest.fixture
+def copy_from_page(live_server, authed_page):
+    """The manual panel, with every "Copy from" request held; (page, panel, held)."""
+    authed_page.goto(f"{live_server['url']}/scan?add=manual")
+    authed_page.wait_for_load_state("networkidle")
+    panel = authed_page.locator('[data-manual-host="panel"]')
+    expect(panel).to_be_visible()
+    held = {}
+
+    def hold(route):
+        url = urlsplit(route.request.url)
+        held[parse_qs(url.query)["q"][0] if url.query else url.path.split("/")[-2]] = route
+
+    authed_page.route("**/api/items/suggest*", hold)
+    authed_page.route("**/api/items/*/copy-template", hold)
+    return authed_page, panel, held
+
+
+def _wait_until_held(pg, held, key):
+    for _ in range(100):
+        if key in held:
+            return
+        pg.wait_for_timeout(50)
+    raise AssertionError(f"no request for {key!r}; held {sorted(held)}")
+
+
+def _answer(pg, route, body):
+    """Answer a held request and let the page act on it and paint (G286)."""
+    with pg.expect_response(lambda r: r.request.url == route.request.url):
+        route.fulfill(json=body)
+    pg.wait_for_timeout(200)
+    pg.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+
+
+def _type_copy_from(pg, panel, held, text, query):
+    panel.locator('input[placeholder^="Copy from"]').press_sequentially(text)
+    _wait_until_held(pg, held, query)
+
+
+def _suggestions(panel):
+    return panel.locator("button:visible").filter(has_text="Result")
+
+
+def test_an_older_copy_from_answer_does_not_replace_a_newer_one(copy_from_page):
+    pg, panel, held = copy_from_page
+    _type_copy_from(pg, panel, held, "du", "du")
+    _type_copy_from(pg, panel, held, "nes", "dunes")
+
+    _answer(pg, held["dunes"], [{"id": 2, "title": "Result for dunes", "authors": ""}])
+    _answer(pg, held["du"], [{"id": 1, "title": "Result for du", "authors": ""}])
+    expect(_suggestions(panel)).to_have_text(["Result for dunes"])
+
+
+def test_a_late_copy_from_answer_does_not_reopen_the_list_after_a_pick(copy_from_page):
+    pg, panel, held = copy_from_page
+    _type_copy_from(pg, panel, held, "du", "du")
+    _answer(pg, held["du"], [{"id": 1, "title": "Result for du", "authors": ""}])
+    _type_copy_from(pg, panel, held, "nes", "dunes")
+
+    _suggestions(panel).click()
+    expect(_suggestions(panel)).to_have_count(0)
+    _answer(pg, held["dunes"], [{"id": 2, "title": "Result for dunes", "authors": ""}])
+    expect(_suggestions(panel)).to_have_count(0)
+
+
+def test_an_older_copy_from_pick_does_not_replace_a_newer_one(copy_from_page):
+    pg, panel, held = copy_from_page
+    _type_copy_from(pg, panel, held, "du", "du")
+    _answer(pg, held["du"], [{"id": 1, "title": "Result one", "authors": ""}])
+    _suggestions(panel).click()
+    _wait_until_held(pg, held, "1")
+    _type_copy_from(pg, panel, held, "nes", "nes")
+    _answer(pg, held["nes"], [{"id": 2, "title": "Result two", "authors": ""}])
+    _suggestions(panel).click()
+    _wait_until_held(pg, held, "2")
+
+    _answer(pg, held["2"], {"publisher": "Second Press"})
+    _answer(pg, held["1"], {"publisher": "First Press"})
+    expect(panel.locator("input[name=publisher]")).to_have_value("Second Press")
+    expect(panel.get_by_text("Copied fields from")).to_contain_text("Result two")

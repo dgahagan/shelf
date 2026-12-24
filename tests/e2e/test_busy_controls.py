@@ -9,7 +9,7 @@ import sqlite3
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import assert_page_clean, insert_item
+from tests.e2e.conftest import _wait_held, assert_page_clean, insert_item
 
 pytestmark = pytest.mark.e2e
 
@@ -36,14 +36,6 @@ def _hold(pg, pattern):
 
     pg.route(pattern, handler)
     return held, bodies
-
-
-def _wait_held(pg, held, n=1):
-    for _ in range(100):
-        if len(held) >= n:
-            return
-        pg.wait_for_timeout(50)
-    raise AssertionError(f"expected {n} held request(s), saw {len(held)}")
 
 
 def _open_scan_add(pg, live_server):

@@ -7,6 +7,8 @@ sends no fetch metadata, so every header here is set explicitly.
 
 import pytest
 
+from tests.conftest import _TEST_CSRF_TOKEN as TOKEN
+
 REFUSED = b"Cross-site request refused"
 
 STREAMS = [
@@ -121,3 +123,68 @@ def test_a_post_with_neither_header_keeps_the_token_check(admin_client):
     resp = admin_client.post(BULK, json=BULK_BODY, headers={"X-CSRF-Token": "wrong"})
     assert resp.status_code == 403
     assert resp.content == b"CSRF validation failed"
+
+
+# --- the token must match whole -----------------------------------------------
+#
+# POST /api/locations takes an ordinary and a multipart form. It answers a name
+# it refuses with a redirect too, so each case reads the table. No request here
+# sends fetch metadata: with it, the check above would answer first.
+
+LOCATIONS = "/api/locations"
+NAME = "Token shelf"
+WRONG_TOKENS = [
+    pytest.param(TOKEN[:-1], id="cut_short"),
+    pytest.param(TOKEN + "x", id="one_more_character"),
+    pytest.param(TOKEN.upper(), id="other_case"),
+    pytest.param("wrong", id="wrong"),
+]
+
+
+def _post_form(client, kind, token):
+    """Send the token in the `_csrf` field alone, without the header."""
+    client.headers.pop("X-CSRF-Token")
+    fields = {"name": NAME, "_csrf": token}
+    if kind == "multipart":
+        body = {"files": {key: (None, value) for key, value in fields.items()}}
+    else:
+        body = {"data": fields}
+    resp = client.post(LOCATIONS, follow_redirects=False, **body)
+    sent = resp.request.headers["content-type"]
+    assert sent.startswith("multipart/form-data") == (kind == "multipart"), sent
+    return resp
+
+
+def _created(db):
+    return db.execute("SELECT COUNT(*) FROM locations WHERE name = ?", (NAME,)).fetchone()[0]
+
+
+def _assert_token_refused(resp, db):
+    assert resp.status_code == 403
+    assert resp.content == b"CSRF validation failed"
+    assert _created(db) == 0
+
+
+@pytest.mark.parametrize("token", WRONG_TOKENS)
+def test_a_header_token_that_does_not_match_whole_writes_nothing(admin_client, db, token):
+    resp = admin_client.post(LOCATIONS, data={"name": NAME}, headers={"X-CSRF-Token": token},
+                             follow_redirects=False)
+    _assert_token_refused(resp, db)
+
+
+@pytest.mark.parametrize("kind", ["urlencoded", "multipart"])
+@pytest.mark.parametrize("token", [*WRONG_TOKENS, pytest.param("", id="empty")])
+def test_a_form_token_that_does_not_match_whole_writes_nothing(admin_client, db, kind, token):
+    _assert_token_refused(_post_form(admin_client, kind, token), db)
+
+
+def test_the_right_header_token_writes_the_row(admin_client, db):
+    resp = admin_client.post(LOCATIONS, data={"name": NAME}, follow_redirects=False)
+    assert resp.status_code == 303
+    assert _created(db) == 1
+
+
+@pytest.mark.parametrize("kind", ["urlencoded", "multipart"])
+def test_the_right_form_token_writes_the_row(admin_client, db, kind):
+    assert _post_form(admin_client, kind, TOKEN).status_code == 303
+    assert _created(db) == 1

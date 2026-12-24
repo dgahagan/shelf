@@ -459,7 +459,9 @@ being removed from a library.
 admin) — tails Shelf's application log in the browser:
 auth events (logins, failures, role changes, people joining a library), sync
 runs, metadata and cover lookups, errors. Handy for "why didn't that cover
-load" without touching `docker compose logs`.
+load" without touching `docker compose logs`. Tick **Auto-refresh** to update the
+list every 10 seconds without losing your place or what you are typing; it is off
+again after **Filter** or a page change.
 
 ## What's per-user today
 

@@ -68,9 +68,9 @@ nothing.
    itself (`body_limit.limit_for`). `static/js/app.js` turns it into a toast
    in the page's own catalog language, "That is larger than the N MB limit".
    Any other caller gets the plain-text `Request body too large`.
-2. **SecurityHeaders** — strict CSP (no `unsafe-inline`/`unsafe-eval`, no
-   third-party origins), frame/denial headers, and HSTS only when
-   `request.url.scheme` is `https`.
+2. **SecurityHeaders** — strict CSP (scripts only from Shelf itself: no
+   inline scripts, no `eval`, no CDNs; inline styles are allowed), frame/denial
+   headers, and HSTS only when `request.url.scheme` is `https`.
 3. **RateLimit** — per-IP sliding window on `/api/`, `/share/`, `/join/`,
    `/login`, `/setup`. **A share page's covers are not charged:** `/share/{token}/cover/{id}`
    passes straight through, because one share page lazily loads up to 500
@@ -4023,7 +4023,10 @@ are committed so the image needs no Babel. They are **generated output**: CI's
 `restamp` job recompiles them on `main`, and a pull request that carries one is
 refused, like `app.css`. `make i18n` extracts and compiles. `make check-i18n`
 fails when a marked string is missing from a `.po`, and when a `.mo` is stale,
-except on a pull-request build, where a stale `.mo` is only reported. The `.po`
+except on a pull-request build, where a stale `.mo` is only reported. It also
+refuses, everywhere, text that nothing marks (`scripts/i18n_text.py`): bare
+sentences in templates and in script messages, and media types printed without
+`_()`. The `.po`
 files are also written by Weblate, which proposes community translations as
 pull requests, so the writer keeps a catalog's header as found and never
 rewrites a `.po` on compile. Each user picks a language on the Account page (any role);

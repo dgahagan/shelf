@@ -1543,6 +1543,14 @@ def page(live_server, browser, setup_admin):
     ctx.close()
 
 
+def _wait_held(pg, held, n=1):
+    for _ in range(100):
+        if len(held) >= n:
+            return
+        pg.wait_for_timeout(50)
+    raise AssertionError(f"expected {n} held request(s), saw {len(held)}")
+
+
 # ---------------------------------------------------------------------------
 # DB helper
 # ---------------------------------------------------------------------------

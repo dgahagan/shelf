@@ -38,7 +38,7 @@
                         x-model="mediaType" @change="persistMediaType()"
                         class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2.5 text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden">
                     <option value="auto">{{ _('Auto — detect from barcode') }}</option>
-                    {% for key, label in media_types.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+                    {% for key, label in media_types.items() %}<option value="{{ key }}">{{ _(label) }}</option>{% endfor %}
                 </select>
             </div>
             <div>

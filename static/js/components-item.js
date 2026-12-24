@@ -543,6 +543,8 @@ document.addEventListener('alpine:init', function () {
             showForm: true,
             copyQuery: '', suggestions: [], copiedFrom: '', copyError: '',
             searchTimer: 0,
+            // The newest search and the newest pick. An older answer writes nothing.
+            searchRun: 0, pickRun: 0,
             // Only the panel host binds this; the card's media type is fixed
             // by the scan and rendered server-side.
             mediaType: '',
@@ -604,6 +606,7 @@ document.addEventListener('alpine:init', function () {
             onCopyInput() {
                 var self = this;
                 clearTimeout(this.searchTimer);
+                this.searchRun += 1;
                 this.copyError = '';
                 var q = this.copyQuery.trim();
                 if (q.length < 2) { this.suggestions = []; return; }
@@ -611,15 +614,19 @@ document.addEventListener('alpine:init', function () {
             },
             search(q) {
                 var self = this;
+                var run = this.searchRun;
                 fetch(shelfUrl('/api/items/suggest?q=' + encodeURIComponent(q)), {
                     headers: { 'X-CSRF-Token': window.csrfToken() }
                 })
                     .then(r => r.json())
-                    .then(d => { self.suggestions = Array.isArray(d) ? d : []; })
-                    .catch(() => { self.suggestions = []; });
+                    .then(d => { if (run === self.searchRun) self.suggestions = Array.isArray(d) ? d : []; })
+                    .catch(() => { if (run === self.searchRun) self.suggestions = []; });
             },
             pick(s) {
                 var self = this;
+                clearTimeout(this.searchTimer);
+                this.searchRun += 1;
+                var run = ++this.pickRun;
                 this.suggestions = [];
                 this.copyQuery = '';
                 this.copyError = '';
@@ -628,11 +635,12 @@ document.addEventListener('alpine:init', function () {
                 })
                     .then(r => r.json())
                     .then(d => {
+                        if (run !== self.pickRun) return;
                         if (!d || d.error) { self.copyError = t('Could not copy from that item.'); return; }
                         self.applyTemplate(d);
                         self.copiedFrom = s.title;
                     })
-                    .catch(() => { self.copyError = t('Could not copy from that item.'); });
+                    .catch(() => { if (run === self.pickRun) self.copyError = t('Could not copy from that item.'); });
             },
             applyTemplate(d) {
                 var root = rootEl;

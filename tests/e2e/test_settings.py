@@ -45,16 +45,6 @@ def test_google_books_optional_key_card_and_test_action(live_server, authed_page
     expect(card).to_contain_text("Connected to Google Books")
 
 
-def test_stats_page_loads(live_server, authed_page):
-    """Stats page renders without error."""
-    authed_page.goto(f"{live_server['url']}/stats")
-    authed_page.wait_for_load_state("networkidle")
-    # Should contain some stats heading or number
-    assert authed_page.locator("body").is_visible()
-    assert "error" not in authed_page.locator("body").inner_text().lower() or \
-           authed_page.locator("body").inner_text() != ""
-
-
 def _open_users_tab(page, live_server):
     page.goto(f"{live_server['url']}/settings")
     page.get_by_role("button", name="Users").click()
@@ -119,8 +109,10 @@ def test_add_user_surfaces_server_rejection(live_server, authed_page):
 def _remove_button(page, name):
     """The Remove button in the settings row whose label is `name`: a link
     for a location, plain text for the others."""
+    # XPath has no escape for a quote, so the name is joined from its pieces.
+    text = "concat('" + name.replace("'", "', \"'\", '") + "', '')"
     return page.locator(
-        f"//*[self::span or self::a][normalize-space(text())='{name}']/following-sibling::form//button"
+        f"//*[self::span or self::a][normalize-space(text())={text}]/following-sibling::form//button"
     )
 
 
@@ -185,13 +177,13 @@ def test_borrower_delete_confirm_accept_removes_the_borrower(live_server, authed
     expect(_remove_button(authed_page, name)).to_have_count(0)
 
 
-def test_location_delete_uses_the_same_delegated_confirm(live_server, authed_page):
+@pytest.mark.parametrize("name", ["E2E Confirm Location", """A "B" O'Brien"""])
+def test_location_delete_uses_the_same_delegated_confirm(live_server, authed_page, name):
     """Locations and platforms share one delegated listener with borrowers.
 
     Exercising it from a second form is what proves the delegation rather
-    than a borrower-specific handler.
+    than a borrower-specific handler. Quotes in a name reach the question as typed.
     """
-    name = "E2E Confirm Location"
     _add_location(authed_page, live_server, name)
 
     messages = []

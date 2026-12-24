@@ -19,8 +19,8 @@ Only the latest release (and `main`) receive security fixes.
 Shelf is designed to run on a private home network, but it's hardened as if
 it weren't:
 
-- Strict Content-Security-Policy — no `unsafe-inline`, no `unsafe-eval`, no
-  CDNs (all assets vendored)
+- Strict Content-Security-Policy — scripts only from Shelf itself: no inline
+  scripts, no `eval`, no CDNs (all assets vendored). Inline styles are allowed
 - CSRF protection on all mutating requests
 - bcrypt password hashing; JWT sessions in HTTP-only cookies, marked `Secure`
   whenever the browser reached Shelf over HTTPS (directly, or through a proxy

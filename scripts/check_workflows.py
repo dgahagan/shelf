@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lint for the GitHub workflows: every action pinned by commit SHA, one Python.
+"""Lint for the GitHub workflows: actions pinned by commit SHA, one Python, a time limit.
 
 A tag such as `@v4` is a branch-like pointer the action's owner can move; a
 commit SHA cannot move. The workflows therefore pin every non-local `uses:` as
@@ -17,7 +17,11 @@ Rules, each reported as "path:line: message":
   4. env.PYTHON_VERSION / env.NODE_VERSION used with no top-level definition,
      or either name defined in a job- or step-level env:;
   5. PYTHON_VERSION differing from the Dockerfile's, or a Dockerfile FROM that
-     cannot be read (a parse failure fails; it is never "nothing to compare").
+     cannot be read (a parse failure fails; it is never "nothing to compare");
+  6. a job without its own `timeout-minutes:` of 1 or more, as a plain whole
+     number. GitHub's own limit is six hours, so one hung test would hold a
+     run that long. A limit on a step does not count, and a `jobs:` block that
+     cannot be read fails.
 
 Line-based and stdlib only, in the family of check_csrf_fetch.py. Comment
 lines (first non-space character `#`) are ignored, so a comment may describe
@@ -48,6 +52,9 @@ _TOP_ENV = re.compile(r"^" + _KEY % "env" + r"\s*(?:#.*)?$")
 _ENV_DEF = re.compile(r"^\s+['\"]?([A-Z_][A-Z0-9_]*)['\"]?\s*:\s*['\"]?([^'\"#\s]*)['\"]?\s*(?:#.*)?$")
 _DOCKER_FROM = re.compile(r"^FROM\s+python:(\d+\.\d+)", re.I)
 _NESTED_DEF = re.compile(r"^\s+(?:-\s+)?['\"]?(PYTHON_VERSION|NODE_VERSION)['\"]?\s*:")
+_JOBS = re.compile(r"^" + _KEY % "jobs" + r"\s*(?:#.*)?$")
+_JOB = re.compile(r"^\s+['\"]?([A-Za-z_][\w-]*)['\"]?\s*:\s*(?:#.*)?$")
+_TIMEOUT = re.compile(r"^\s+" + _KEY % "timeout-minutes" + r"\s*(.*?)\s*(?:\s#.*)?$")
 _ENV_NAMES = {"python": "PYTHON_VERSION", "node": "NODE_VERSION"}
 
 
@@ -204,10 +211,61 @@ def _dockerfile_python(root: Path):
     return None
 
 
+def _indent(text: str) -> int:
+    return len(text) - len(text.lstrip())
+
+
+def _time_limits(root: Path) -> list[str]:
+    problems = []
+    for path in _workflow_files(root):
+        rel = str(path.relative_to(root))
+        lines = [(n, text) for n, text in _lines(path) if text.strip()]
+        start = next((i for i, (_, text) in enumerate(lines) if _JOBS.match(text)), None)
+        block = []
+        if start is not None:
+            for n, text in lines[start + 1:]:
+                if not text[0].isspace():
+                    break
+                block.append((n, text))
+        if not block:
+            problems.append(f"{rel}:1: cannot read a `jobs:` block, so no time limit was checked.")
+            continue
+
+        # The first line under a parent sets the indent of all its children.
+        job_indent, key_indent = _indent(block[0][1]), None
+        jobs: list[tuple[int, str]] = []
+        limited: set[int] = set()
+        for n, text in block:
+            if _indent(text) <= job_indent:
+                m = _JOB.match(text)
+                if not m:
+                    problems.append(f"{rel}:{n}: cannot read this line as the start of a job.")
+                jobs.append((n, m.group(1) if m else ""))
+                key_indent = None
+                continue
+            if key_indent is None:
+                key_indent = _indent(text)
+            m = _TIMEOUT.match(text)
+            if m and _indent(text) == key_indent:
+                limited.add(jobs[-1][0])
+                if not re.fullmatch(r"[1-9]\d*", m.group(1)):
+                    problems.append(
+                        f"{rel}:{n}: timeout-minutes must be a whole number of 1 or more, "
+                        f"not `{m.group(1)}`."
+                    )
+        problems += [
+            f"{rel}:{n}: job `{name}` has no `timeout-minutes:` of its own; a hung step "
+            "would hold the run for GitHub's six hours."
+            for n, name in jobs if name and n not in limited
+        ]
+    return problems
+
+
 def find_violations(root: Path = ROOT) -> list[str]:
     pins, problems = _scan_uses(root)
     problems += _consistency(pins)
     problems += _python_rules(root)
+    problems += _time_limits(root)
     return problems
 
 
@@ -305,7 +363,8 @@ def main() -> int:
     violations = find_violations()
     if violations:
         return _report(violations, "Workflow lint")
-    print("Workflow lint: every action is SHA-pinned; Python and Node are set once per workflow.")
+    print("Workflow lint: every action is SHA-pinned; Python and Node are set once per "
+          "workflow; every job has a time limit.")
     return 0
 
 

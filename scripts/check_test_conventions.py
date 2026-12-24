@@ -2,17 +2,19 @@
 """Tripwire lint: test-suite conventions that a green run cannot enforce.
 
 Each check below graduated from a GOTCHAS.md entry whose Verify line was
-already a grep. Four separate traps, one thing in common: **the suite passes
+already a grep. Five separate traps, one thing in common: **the suite passes
 either way**. A test that imports `app.main` at module level poisons other
 tests' isolation; a `wait_for_function` call is refused by the CSP and shows up
 as a timeout somewhere else; an unguarded Playwright page reports nothing at
 all, which is precisely the failure the guard exists to end; a `networkidle`
 wait placed right after a `.click(`/`.press(` races the assertion instead of
-the response it meant to wait for.
+the response it meant to wait for; an assertion that `body` is visible or has
+some text is true on every page, the error page included.
 
 Run directly (exit 1 on violations) or via tests/test_test_conventions.py.
 """
 
+import ast
 import re
 import sys
 from pathlib import Path
@@ -153,11 +155,118 @@ def check_no_wait_after_click():
     ] + [f"  {h}" for h in hits]
 
 
+_FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
+
+
+def _nodes_of(scope):
+    """Every node of a module or function, without the functions inside it."""
+    todo = list(ast.iter_child_nodes(scope))
+    while todo:
+        node = todo.pop()
+        yield node
+        if not isinstance(node, _FUNCTIONS):
+            todo.extend(ast.iter_child_nodes(node))
+
+
+def _is_method(node, *names):
+    return (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+            and node.func.attr in names)
+
+
+def _parameters(function):
+    """Every parameter name of a function; each hides an outer name."""
+    args = function.args
+    named = [*args.posonlyargs, *args.args, *args.kwonlyargs, args.vararg, args.kwarg]
+    return {arg.arg for arg in named if arg}
+
+
+def _names_body(node):
+    """The call's first argument is the selector "body"."""
+    return bool(node.args) and isinstance(node.args[0], ast.Constant) and node.args[0].value == "body"
+
+
+def _is_body(node, body_names):
+    """`x.locator("body")`, or a name that only ever holds that."""
+    if isinstance(node, ast.Name):
+        return node.id in body_names
+    return _is_method(node, "locator") and _names_body(node)
+
+
+def _asks_body(node, body_names, *names):
+    """`<body>.method()` or `page.method("body")`, for any of the methods."""
+    return _is_method(node, *names) and (_is_body(node.func.value, body_names) or _names_body(node))
+
+
+def _clauses(test):
+    """The parts of an asserted expression, with `and` and `or` taken apart."""
+    if isinstance(test, ast.BoolOp):
+        return [clause for value in test.values for clause in _clauses(value)]
+    return [test]
+
+
+def always_true_assertions(source):
+    """`[(line, what), ...]` for each assertion in `source` that cannot fail.
+
+    Read with `ast`, so a statement over two lines and a `body` held in a
+    variable are seen, and a comment or a docstring is not (G53).
+    """
+    hits = []
+
+    def scan(scope, inherited):
+        nodes = list(_nodes_of(scope))
+        body_names, other_names = set(inherited), set()
+        for node in nodes:
+            if isinstance(node, ast.Assign):
+                names = {t.id for t in node.targets if isinstance(t, ast.Name)}
+                (body_names if _is_body(node.value, ()) else other_names).update(names)
+        body_names -= other_names
+
+        for node in nodes:
+            if isinstance(node, _FUNCTIONS):
+                scan(node, body_names - _parameters(node))
+            elif isinstance(node, ast.Assert):
+                for clause in _clauses(node.test):
+                    if isinstance(clause, ast.Constant) and clause.value is True:
+                        hits.append((clause.lineno, "`assert True`"))
+                    elif _asks_body(clause, body_names, "is_visible"):
+                        hits.append((clause.lineno, "`body` is always visible"))
+                    elif _asks_body(clause, body_names, "inner_text", "text_content"):
+                        hits.append((clause.lineno, "the text of `body` is never empty"))
+                    elif isinstance(clause, ast.Compare) and isinstance(clause.ops[0], ast.NotEq):
+                        sides = [clause.left, *clause.comparators]
+                        if any(isinstance(s, ast.Constant) and s.value == "" for s in sides) and any(
+                                _asks_body(s, body_names, "inner_text", "text_content") for s in sides):
+                            hits.append((clause.lineno, "the text of `body` is never empty"))
+            elif (_is_method(node, "to_be_visible") and isinstance(node.func.value, ast.Call)
+                    and isinstance(node.func.value.func, ast.Name)
+                    and node.func.value.func.id == "expect" and node.func.value.args
+                    and _is_body(node.func.value.args[0], body_names)):
+                hits.append((node.lineno, "`body` is always visible"))
+
+    scan(ast.parse(source), ())
+    return sorted(hits)
+
+
+def check_no_empty_assertions():
+    """An assertion about `body` as a whole is true whatever the app does.
+
+    A blank page and an error page both have a visible `body` with some text
+    in it. Assert on what the page is for: a heading, a row, a control.
+    """
+    return [
+        f"{path.relative_to(ROOT)}:{num}: {what}, so this assertion cannot fail "
+        "— assert on the element or text the test is named for"
+        for path in sorted((TESTS / "e2e").rglob("*.py"))
+        for num, what in always_true_assertions(path.read_text())
+    ]
+
+
 CHECKS = (
     ("module-level app.main import (G14)", check_no_module_level_app_import),
     ("wait_for_function under CSP (G21)", check_no_wait_for_function),
     ("unguarded Playwright pages (G44)", check_new_pages_are_guarded),
     ("networkidle wait after a click (G83)", check_no_wait_after_click),
+    ("assertions that are always true", check_no_empty_assertions),
 )
 
 
@@ -180,7 +289,7 @@ def main() -> int:
         return 1
     print(f"Test-convention lint: {len(CHECKS)} checks pass "
           "(G14 app-import isolation, G21 CSP waits, G44 page guards, "
-          "G83 no wait-after-click).")
+          "G83 no wait-after-click, no always-true assertions).")
     return 0
 
 

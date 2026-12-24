@@ -15,10 +15,9 @@
     <div class="flex items-center justify-between">
         <h1 class="text-2xl font-bold">{{ _('Logs') }}</h1>
         <div class="flex items-center gap-3">
-            <span class="text-shelf-muted text-sm">{{ ngettext('%(num)s entry', '%(num)s entries', total) }}</span>
             <div>
                 <label class="flex items-center gap-2 text-sm text-shelf-muted cursor-pointer">
-                    <input type="checkbox" x-model="auto" class="rounded-sm bg-shelf-bg border-shelf-border text-shelf-accent focus:ring-shelf-accent">
+                    <input type="checkbox" x-model="auto" autocomplete="off" class="rounded-sm bg-shelf-bg border-shelf-border text-shelf-accent focus:ring-shelf-accent">
                     {{ _('Auto-refresh') }}
                 </label>
             </div>
@@ -26,7 +25,7 @@
     </div>
 
     <!-- Filters -->
-    <form x-ref="filters" method="GET" action="{{ base_path }}/logs" class="bg-shelf-card rounded-xl border border-shelf-border p-4">
+    <form method="GET" action="{{ base_path }}/logs" class="bg-shelf-card rounded-xl border border-shelf-border p-4">
         <div class="flex flex-wrap items-end gap-3">
             <div class="flex-1 min-w-[180px]">
                 <label class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Search') }}</label>
@@ -67,10 +66,14 @@
         </div>
     </form>
 
+    <!-- Auto-refresh replaces what is inside this panel, and nothing outside it. -->
+    <div id="log-panel" class="space-y-2">
+    <div class="text-shelf-muted text-sm text-right">{{ ngettext('%(num)s entry', '%(num)s entries', total) }}</div>
+
     <!-- Log table -->
     <div class="bg-shelf-card rounded-xl border border-shelf-border overflow-hidden">
         {% if entries %}
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto" data-log-scroll>
             <table class="w-full text-sm">
                 <thead>
                     <tr class="border-b border-shelf-border text-shelf-muted text-xs uppercase tracking-wider">
@@ -103,13 +106,13 @@
             </div>
             <div class="flex gap-2">
                 {% if has_prev %}
-                <a href="{{ base_path }}/logs?page={{ page - 1 }}{% if filter_level %}&level={{ filter_level }}{% endif %}{% if filter_module %}&module={{ filter_module }}{% endif %}{% if filter_q %}&q={{ filter_q }}{% endif %}"
+                <a id="logs-prev" href="{{ base_path }}/logs?page={{ page - 1 }}{% if filter_level %}&level={{ filter_level }}{% endif %}{% if filter_module %}&module={{ filter_module }}{% endif %}{% if filter_q %}&q={{ filter_q }}{% endif %}"
                    class="px-3 py-1 bg-shelf-hover text-shelf-muted rounded-sm text-xs hover:text-white transition-colors">
                     {{ _('Previous') }}
                 </a>
                 {% endif %}
                 {% if has_next %}
-                <a href="{{ base_path }}/logs?page={{ page + 1 }}{% if filter_level %}&level={{ filter_level }}{% endif %}{% if filter_module %}&module={{ filter_module }}{% endif %}{% if filter_q %}&q={{ filter_q }}{% endif %}"
+                <a id="logs-next" href="{{ base_path }}/logs?page={{ page + 1 }}{% if filter_level %}&level={{ filter_level }}{% endif %}{% if filter_module %}&module={{ filter_module }}{% endif %}{% if filter_q %}&q={{ filter_q }}{% endif %}"
                    class="px-3 py-1 bg-shelf-hover text-shelf-muted rounded-sm text-xs hover:text-white transition-colors">
                     {{ _('Next') }}
                 </a>
@@ -127,6 +130,7 @@
             {% endif %}
         </div>
         {% endif %}
+    </div>
     </div>
 </div>
 {% endblock %}

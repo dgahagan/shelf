@@ -297,7 +297,7 @@
         <div class="space-y-2 mb-4">
             {% for sl in share_links %}
             <div class="flex items-center gap-2 bg-shelf-bg rounded-lg px-4 py-2 flex-wrap" data-testid="share-link-row">
-                <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium {% if sl.scope == 'wishlist' %}bg-shelf-warning/90 text-black{% else %}bg-shelf-accent/80 text-white{% endif %} uppercase">{{ sl.scope }}</span>
+                <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium {% if sl.scope == 'wishlist' %}bg-shelf-warning/90 text-black{% else %}bg-shelf-accent/80 text-white{% endif %} uppercase">{{ _('Wishlist') if sl.scope == 'wishlist' else _('Collection') }}</span>
                 <span class="text-sm">{{ sl.label or _('Untitled link') }}</span>
                 {% if sl.creator_name %}
                 <span class="text-xs text-shelf-muted wrap-anywhere" data-testid="share-link-creator">{{ _('by %(name)s', name=sl.creator_name) }}</span>
@@ -341,7 +341,7 @@
                 <option value="90">{{ _('90 days') }}</option>
                 <option value="365">{{ _('1 year') }}</option>
             </select>
-            <input type="text" name="label" placeholder="Label (e.g. Dan's gift ideas)..." maxlength="100"
+            <input type="text" name="label" placeholder="{{ _("Label (e.g. Dan's gift ideas)...") }}" maxlength="100"
                    class="flex-1 min-w-[200px] bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
             <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
                 {{ _('Create Link') }}

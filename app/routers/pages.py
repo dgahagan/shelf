@@ -604,7 +604,7 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
             "SELECT media_type, COUNT(*) as c FROM items_live GROUP BY media_type ORDER BY c DESC"
         ).fetchall()
         by_location = db.execute(
-            "SELECT COALESCE(l.name, 'Unassigned') as name, COUNT(*) as c "
+            "SELECT l.name as name, COUNT(*) as c "
             "FROM items_live i LEFT JOIN locations_live l ON i.location_id = l.id "
             "GROUP BY l.name ORDER BY c DESC"
         ).fetchall()
@@ -691,13 +691,15 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
 
     from app.services import charts
     chart_read = charts.column_chart(
-        read_pairs, empty_message="Mark books as read (with a finish date) to build this chart")
+        read_pairs,
+        empty_message=i18n.gettext("Mark books as read (with a finish date) to build this chart"))
     # Fixed labels from `stars_text` and counts: no user text reaches the SVG (G58).
     rating_counts = {r["rating"]: r["c"] for r in rating_rows}
     rating_pairs = [(rating_stars_text(n), rating_counts.get(n, 0)) for n in range(1, 11)]
-    chart_rating = charts.column_chart(rating_pairs, empty_message="Rate items to build this chart")
-    chart_growth = charts.area_chart(growth_pairs, whole=True, empty_message="No items yet")
-    chart_authors = charts.hbar_chart(top_authors, empty_message="No authors yet")
+    chart_rating = charts.column_chart(
+        rating_pairs, empty_message=i18n.gettext("Rate items to build this chart"))
+    chart_growth = charts.area_chart(growth_pairs, whole=True, empty_message=i18n.gettext("No items yet"))
+    chart_authors = charts.hbar_chart(top_authors, empty_message=i18n.gettext("No authors yet"))
     currency = get_currency()
     if currency.suffix:
         chart_value_prefix, chart_value_suffix = "", " " + currency.symbol
@@ -705,7 +707,7 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
         chart_value_prefix, chart_value_suffix = currency.symbol, ""
     chart_valuation = (
         charts.area_chart(valuation_pairs, value_prefix=chart_value_prefix, value_suffix=chart_value_suffix,
-                          empty_message="Run a batch valuation to start tracking value over time")
+                          empty_message=i18n.gettext("Run a batch valuation to start tracking value over time"))
         if len(valuation_pairs) >= 2 else None
     )
 

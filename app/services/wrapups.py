@@ -295,8 +295,9 @@ def period_options(today: date, filled: set[str], chosen: Period) -> list[tuple[
     years = sorted((k for k in keys if len(k) == 4 and int(k) <= today.year), reverse=True)
     options: list[tuple[str, str]] = []
     for year in years:
-        options.append((year, f"{int(year)} — whole year"))
+        options.append((year, i18n.gettext("%(year)s — whole year") % {"year": int(year)}))
         for month in sorted((k for k in keys if len(k) == 7 and k[:4] == year
                              and k <= this_month), reverse=True):
-            options.append((month, f"{_MONTH_NAMES[int(month[5:]) - 1]} {int(year)}"))
+            month_name = _MONTH_NAMES[int(month[5:]) - 1]
+            options.append((month, f"{i18n.gettext(month_name)} {int(year)}"))
     return options

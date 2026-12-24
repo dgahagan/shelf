@@ -64,8 +64,8 @@ before you go back to `main`.
 | `make test-contract` | Live UPC Item DB contract check — spends one trial lookup; run at release, never on a gate |
 | `python -m pytest tests/test_items.py::test_x -v` | One unit test |
 | `python -m pytest tests/e2e/test_scan.py -v -m e2e` | One E2E file |
-| `make checks-fast` | Offline lints: secrets, CSRF, base-path URLs, the household-scoped `*_live` read and write seams, Alpine CSP, service-worker version, test conventions, Python lint (ruff: unused imports and variables, redefinitions, syntax errors), README test-count badges, workflow action pins |
-| `make badges` | Restamp README's two test-count badges from `pytest --co` — CI runs this on the push to `main` (the `restamp` job below); run it locally to see your work, but **never commit the result in a pull request** |
+| `make checks-fast` | Offline lints: secrets, CSRF, base-path URLs, the household-scoped `*_live` read and write seams, Alpine CSP, service-worker version, test conventions, Python lint (ruff: unused imports and variables, redefinitions, syntax errors), README test-count badges, workflow action pins and time limits |
+| `make badges` | Restamp README's two test-count badges from `pytest --co` — CI runs this on the push to `main` (the `restamp` job below); run it locally to see your work, but **never commit the result in a pull request**. Refuses a suite that lost more than 5% of its tests; `make badges SHRINK=1` accepts such a fall once ([below](#readme-test-count-badges)) |
 | `make checks` | All checks incl. `check-lock`, `check-lock-selftest`, `pip-audit`, licenses, `check-base-image` and `check-actions` (network) |
 | `make lock` | Regenerate the hashed `requirements*.txt` locks from the `.in` files |
 | `make lock-upgrade` | The same, taking new versions of indirect dependencies |
@@ -73,14 +73,17 @@ before you go back to `main`.
 | `make check-lock-selftest` | Prove `check-lock` fails on an invented hash (network) |
 | `make pin-base` | Rewrite the Dockerfile's `python:3.12-slim` digest pin to the tag's current multi-arch digest (needs Docker Hub) |
 | `make check-base-image` | Fail if the Dockerfile's base-image digest is not the tag's current one; fix with `make pin-base` (needs Docker Hub) |
-| `make check-workflows` | Fail if a workflow action is not pinned by commit SHA with its exact version in a comment, or if a job sets its own Python or Node version (offline; part of `checks-fast`) |
+| `make check-workflows` | Fail if a workflow action is not pinned by commit SHA with its exact version in a comment, if a job sets its own Python or Node version, or if a job has no time limit (offline; part of `checks-fast`) |
 | `make check-actions` | Fail unless every pinned action's SHA is the commit its version tag points at; a lookup that fails is a failure, not a pass (needs GitHub) |
 | `make css` | Rebuild `static/css/app.css` and restamp `SW_VERSION` — run it after any template/JS change to see your work, **but leave the output out of a pull request** |
 | `make i18n` | Extract every marked string into each `.po` and compile the `.mo` files. It also fills each empty book-language name from CLDR; a translator's value is never replaced. Commit the `.po`; a pull request leaves the `.mo` out (CI's `restamp` job compiles it on `main`) |
+| `make check-i18n` | Fail if a `.po` misses a marked string, a `.mo` is stale (only reported on a pull request), a template string has a bare `%`, or text a reader sees is not marked for translation (part of `checks-fast`) |
 
 Unit and E2E tests **cannot share one pytest invocation** — always use the
-targets above. `make verify` enforces a minimum test count, so deleting
-tests fails CI.
+targets above. If either suite loses more than 5% of its tests, `make badges`
+and `make check-badges` refuse, also on a pull request
+([README test-count badges](#readme-test-count-badges)). `make verify` runs both
+suites and counts nothing itself.
 
 `make check-ruff` runs ruff with the rule set in `ruff.toml`, and
 `python -m ruff check --fix app tests scripts` repairs most findings.
@@ -95,6 +98,11 @@ the five behave differently on a pull request than on a push to `main`:
 | `e2e` | Three parallel jobs, each `make css`, then one third of the suite: `make test-e2e E2E_SHARD=1/3`, `2/3` and `3/3`. A slice is a run of whole files in order. The suite is always judged against a stylesheet rebuilt from the templates in that checkout |
 | `css` | Rebuilds with `make css`. The **rebuild** runs on every event, so a template or `static/css/input.css` change (it holds the `@theme` colours and the `@source` paths) that breaks compilation still fails cheaply. The **comparison** against the committed output fails on push to `main` and is advisory (a `::notice::`) on a pull request |
 | `generated-output` | Pull requests only. Fails if the merge result changes `static/css/app.css`, `sw.js`'s `SW_VERSION`, either README badge count, or adds, changes or deletes any `app/locales/**/*.mo`, relative to the base branch |
+
+**Every job in every workflow has a time limit**, `timeout-minutes`, so a hung
+test does not hold a run for GitHub's six hours. The two long ones, 75 minutes
+for `test` and 50 for each `e2e` slice, are about 1.8 times the longest run seen
+in December 2026; raise them when the suites grow into them.
 
 **The whole browser suite runs serially once a night**, on `main`, in
 `nightly-e2e.yml`. All its files share one server there, so it is the only run
@@ -112,8 +120,8 @@ different code. The `restamp` and publish jobs hold write tokens, and the nightl
 run's `report` job and the language-request check can write issues. Python and
 Node are set once in each workflow that uses them, `test.yml` and
 `nightly-e2e.yml`, in its top-level `env:`. Python is held equal to the
-Dockerfile's `FROM python:X.Y`. `make check-workflows` enforces the pins and
-those two rules, and `tests/test_nightly_workflow.py` holds the two workflows
+Dockerfile's `FROM python:X.Y`. `make check-workflows` enforces the pins,
+those two rules and the time limits, and `tests/test_nightly_workflow.py` holds the two workflows
 equal. To upgrade an action, change the SHA and the version comment together,
 then run `make check-actions`, which asks GitHub what the tag points at.
 
@@ -206,7 +214,7 @@ Two rules survive automation:
 README's **unit tests** and **e2e tests** badges quote how many tests each
 suite carries. Both are **generated, not written**: `scripts/stamp_test_badges.py`
 takes the numbers from `pytest --co` — collection only, so it is offline and
-runs in under two seconds — and rewrites the shields.io URLs in place.
+takes seconds — and rewrites the shields.io URLs in place.
 `make badges` stamps them, `make check-badges` (inside `make checks-fast`, so
 CI runs it) fails if the committed numbers no longer match what collects —
 except on a **pull-request build**, where it reports the drift and passes.
@@ -215,6 +223,24 @@ that restamps it collides with every other restamping PR on one README line.
 CI's `restamp` job restamps the badge on the push to `main` instead, and the
 `generated-output` job refuses a PR that restamped it anyway — which is what
 the advisory alone did not prevent.
+
+**The badge is also the floor.** When either suite collects more than 5% fewer
+tests than its badge says, `make badges` and `make check-badges` both refuse and
+write nothing. Without that, a lost folder of tests would be restamped into a
+smaller number and nobody would notice. Each restamp moves the floor, so there
+is no second number to keep.
+
+- **It holds on a pull request too.** An old badge is only reported there; a
+  fall of more than 5% fails.
+- **A fall on purpose** is accepted once with `make badges SHRINK=1`, and the
+  smaller badge is the new floor. A pull request cannot carry the badge, so one
+  that removes that many tests stays red until the owner takes it in that way.
+- **On `main`** a refused restamp fails the `restamp` job, and `test`, `css` and
+  `e2e`, which wait for it, do not run.
+- **A smaller loss is not refused.** Losing one test file is usually under 5%
+  and shows only as a lower number.
+- **A collection that fails is refused** in every case, `SHRINK=1` included:
+  pytest prints a count even when it could not read a file.
 
 The counts come from collection rather than from a run on purpose. Collection
 cannot pass or fail, so the badge asserts only *"this suite contains N tests"*,
@@ -231,7 +257,7 @@ run is still going, the first run makes no commit and its `test` job judges the
 un-restamped tree, badge failure and all. That run goes red and the newer one,
 whose tree carries both merges, restamps and goes green. On a pull request it is
 the opposite bargain: restamping is what fails, and the drift is reported
-instead.
+instead, up to the 5% floor.
 
 ### Responsive geometry
 
@@ -294,6 +320,11 @@ click or a press is not. **G83** in `GOTCHAS.md` carries the reasoning, includin
 why `wait_for_url` is not the fix for a handler that redirects back to the URL
 it posted from.
 
+**Never assert something that is true on every page.** `make check-tests` also
+refuses three assertions in `tests/e2e/`, alone or inside an `or`: `assert True`,
+that `body` is visible, and that the text of `body` is not empty. An error page
+passes all three. Assert on the heading, row or control the test is named for.
+
 ## Rules that bite
 
 - **Strict CSP.** No inline `<script>`, no `eval`, no CDNs. All JS/CSS lives
@@ -326,6 +357,20 @@ it posted from.
   prefixes their headers. `make check-base-path` reads templates, scripts
   and `app/**/*.py` and enforces it; a
   deliberate exception carries `base-path: ok — <reason>` on the same line.
+- **Mark every text a reader sees.** `{{ _('...') }}` in templates,
+  `t('...')` in scripts, `i18n.gettext(...)` in Python, with one string for a
+  whole sentence and named places for its values. `make check-i18n` refuses,
+  on a pull request too:
+  - a sentence in the first argument of `showToast`, `setStatus`, `alert`,
+    `confirm` or `prompt`, outside `t()`;
+  - any word in `hx-confirm` or `data-confirm`, and two plain words in a row in
+    page text, `placeholder`, `title`, `aria-label` or `alt`, outside `_()`;
+  - a media type printed as its code or its English name. Write
+    `_(media_types[x]) if x in media_types else x`.
+
+  It misses single words and text built in Python, so check those yourself. A
+  line that is right as it is carries `i18n: ok — <reason>` in a comment on the
+  same line; a marker with no reason is refused.
 - **Raw `fetch()` must send `X-CSRF-Token`.** `make check-csrf` enforces;
   HTMX is configured globally in `base.html`.
 - **`MIGRATIONS` in `app/database.py` is append-only.** Never edit or

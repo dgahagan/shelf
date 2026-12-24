@@ -8,6 +8,8 @@ lint is the memory for G14, G21 and G44, and a lint that only runs in
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 _SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "check_test_conventions.py"
 _spec = importlib.util.spec_from_file_location("check_test_conventions", _SCRIPT)
 check_test_conventions = importlib.util.module_from_spec(_spec)
@@ -29,3 +31,52 @@ def test_every_check_is_wired_into_the_runner():
     assert module_checks == wired, (
         f"defined but not in CHECKS: {sorted(module_checks - wired)}"
     )
+
+
+@pytest.mark.parametrize("source", [
+    pytest.param("assert True", id="assert_true"),
+    pytest.param("assert True, 'reached the end'", id="assert_true_with_a_message"),
+    pytest.param("assert count > 0 or True", id="assert_true_in_an_or"),
+    pytest.param('assert page.locator("body").is_visible()', id="body_visible"),
+    pytest.param('assert page.is_visible("body")', id="body_visible_by_selector"),
+    pytest.param('assert "mt=book" in page.url or page.locator("body").is_visible()',
+                 id="body_visible_in_an_or"),
+    pytest.param('body = page.locator("body")\nassert body.is_visible()', id="body_visible_by_name"),
+    pytest.param('expect(page.locator("body")).to_be_visible()', id="expect_body_visible"),
+    pytest.param('expect(page.locator("body")).to_be_visible(timeout=5_000)',
+                 id="expect_body_visible_with_a_timeout"),
+    pytest.param('body = page.locator("body")\nexpect(body).to_be_visible()',
+                 id="expect_body_visible_by_name"),
+    pytest.param('assert page.locator("body").inner_text() != ""', id="body_text"),
+    pytest.param('assert page.locator("body").text_content() != ""', id="body_text_content"),
+    pytest.param('assert page.inner_text("body") != ""', id="body_text_by_selector"),
+    pytest.param('assert page.locator("body").inner_text()', id="body_text_bare"),
+    pytest.param('body = page.locator("body")\nassert cards.count() > 0 or body.inner_text() != ""',
+                 id="body_text_by_name_in_an_or"),
+    pytest.param('assert "error" not in page.locator("h1").inner_text() or \\\n'
+                 '    page.locator("body").inner_text() != ""', id="body_text_over_two_lines"),
+])
+def test_an_assertion_that_is_always_true_is_refused(source):
+    in_a_test = "def test_x(page):\n" + "".join(f"    {line}\n" for line in source.splitlines())
+    assert len(check_test_conventions.always_true_assertions(source)) == 1
+    assert len(check_test_conventions.always_true_assertions(in_a_test)) == 1
+
+
+@pytest.mark.parametrize("source", [
+    pytest.param('body = page.locator("body")\nassert "Dune" in body.inner_text()', id="text_in_body"),
+    pytest.param('expect(page.locator("body")).to_contain_text("Dune")', id="to_contain_text"),
+    pytest.param('expect(page.locator("body")).to_be_focused()', id="to_be_focused"),
+    pytest.param('assert page.locator("body").inner_text() != before', id="text_changed"),
+    pytest.param('assert page.locator("h1").inner_text() != ""', id="text_of_another_element"),
+    pytest.param('assert page.locator("h1").is_visible()', id="another_element_visible"),
+    pytest.param('expect(page.locator("h1")).to_be_visible()', id="expect_another_element_visible"),
+    pytest.param('body = page.locator("body")\nbody = page.locator("h1")\nassert body.is_visible()',
+                 id="name_reused_for_another_element"),
+    pytest.param('body = page.locator("body")\ndef check(body):\n    assert body.is_visible()\n'
+                 'check(page.locator("h1"))', id="parameter_hides_the_name"),
+    pytest.param('# assert True\n"""expect(page.locator("body")).to_be_visible()"""',
+                 id="comment_and_docstring"),
+    pytest.param("ready = True\nassert ready is True", id="compared_with_true"),
+])
+def test_an_assertion_that_can_fail_is_left_alone(source):
+    assert check_test_conventions.always_true_assertions(source) == []

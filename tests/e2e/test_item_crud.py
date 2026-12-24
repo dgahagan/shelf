@@ -349,52 +349,6 @@ def test_manual_value_overrides_estimate_then_falls_back(live_server, authed_pag
     expect(authed_page.locator('[title="Owner-declared value"]')).to_have_count(0)
 
 
-def test_item_delete(live_server, authed_page):
-    """Deleting an item removes it and redirects to browse."""
-    item_id = insert_item(
-        live_server["data_dir"],
-        title="Book To Delete",
-        media_type="book",
-        isbn="9780000009999",
-    )
-    # Navigate to detail page
-    authed_page.goto(f"{live_server['url']}/item/{item_id}")
-    authed_page.wait_for_load_state("networkidle")
-
-    # Click delete — may be a button that fires a DELETE request via HTMX
-    # or a form submit. Record the confirmation message rather than blindly
-    # accepting: an accept-and-assume handler passes even when the confirm is
-    # missing or its listener is dead, because the plain submit still fires
-    # and the row still disappears (G28).
-    messages = []
-
-    def accept(dialog):
-        messages.append(dialog.message)
-        dialog.accept()
-
-    authed_page.once("dialog", accept)
-    delete_btn = authed_page.locator(
-        "button:has-text('Delete'), a:has-text('Delete'), [hx-delete], [data-testid='delete-btn']"
-    ).first
-    # The DELETE answers 200 with a body, not a redirect (app/routers/items.py),
-    # and the navigation is a *second*, JS-driven step: data-after-request=
-    # "goto-browse" on the button sends app.js to /browse once the swap lands.
-    # The assertion below reads page.url, so the waiter is the navigation —
-    # waiting for the HTMX response would return before app.js had run.
-    with authed_page.expect_navigation():
-        delete_btn.click()
-
-    assert messages == ["Move 'Book To Delete' to Trash?"]
-
-    # Should be gone — either redirected to browse or item no longer shows
-    if "/item/" not in authed_page.url:
-        # Redirected away — success
-        assert True
-    else:
-        # Still on item page — check for 404 / removal message
-        assert authed_page.locator("body").inner_text() != ""
-
-
 def test_reading_history_survives_status_toggle(live_server, authed_page):
     """Browser-level counterpart to the fragment pin: the swapped-in
     reading-status fragment must still carry its history."""

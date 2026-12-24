@@ -143,7 +143,9 @@ Notes:
   new text with `{{ _('...') }}` in templates, `i18n.gettext(...)` in Python and
   `t('...')` in JS, then run `make i18n` and commit the updated **`.po`** files,
   never the `.mo` (`make check-i18n` fails on a `.po` missing a marked string;
-  CI compiles the `.mo` on `main`). Leaving the untranslated `msgstr` empty
+  CI compiles the `.mo` on `main`). It also fails on most text that is not marked
+  at all; a line that is right as it is carries `i18n: ok — <reason>` in a comment
+  ([what it checks](docs/development.md#rules-that-bite)). Leaving the untranslated `msgstr` empty
   is fine; the English shows until someone translates it. The one exception
   is the book-language names: `make i18n` fills an empty one from CLDR, and
   never replaces a translator's value. To translate, use

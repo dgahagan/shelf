@@ -52,7 +52,7 @@
             <div class="min-w-0">
                 <h2 class="text-lg font-semibold truncate" data-testid="cover-review-title">{{ item.title }}</h2>
                 <p class="text-sm text-shelf-muted truncate">
-                    {% if item.authors %}{{ item.authors }} · {% endif %}{{ item.media_type }}
+                    {% if item.authors %}{{ item.authors }} · {% endif %}{{ _(media_types[item.media_type]) if item.media_type in media_types else item.media_type }}
                     {%- if item.location_name %} · {{ item.location_name }}{% endif %}
                 </p>
             </div>

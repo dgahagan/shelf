@@ -153,7 +153,7 @@
 
         ctx.fillStyle = COLOR.accent2;
         ctx.font = font(700, 28);
-        ctx.fillText('WRAP-UP', PAD, PAD + 28);
+        ctx.fillText(t('WRAP-UP'), PAD, PAD + 28);
 
         ctx.fillStyle = COLOR.text;
         ctx.font = font(700, 76);
@@ -163,16 +163,18 @@
         ctx.font = font(700, 44);
         var finished = data.finished.map(function (f) { return f.count + ' ' + f.word; }).join('  ·  ');
         ctx.fillStyle = COLOR.text;
-        ctx.fillText(ellipsize(ctx, finished || 'Nothing finished', inner), PAD, y);
+        ctx.fillText(ellipsize(ctx, finished || t('Nothing finished'), inner), PAD, y);
 
         y += 52;
         ctx.font = font(400, 32);
         ctx.fillStyle = COLOR.muted;
-        var added = data.added + ' added to the library';
+        var added = t('{count} added to the library').replace('{count}', data.added);
         ctx.fillText(ellipsize(ctx, added, inner), PAD, y);
         if (data.topAuthor) {
             y += 44;
-            ctx.fillText(ellipsize(ctx, 'Top author: ' + data.topAuthor + ' (' + data.topAuthorCount + ')', inner), PAD, y);
+            var author = t('Top author: {name} ({count})').replace('{count}', data.topAuthorCount)
+                .replace('{name}', function () { return data.topAuthor; });
+            ctx.fillText(ellipsize(ctx, author, inner), PAD, y);
         }
 
         var gridTop = y + 48;
@@ -271,7 +273,8 @@
         if (share) {
             share.addEventListener('click', function () {
                 if (!file) return;
-                navigator.share({ files: [file], title: data.label + ' wrap-up' }).catch(function () {
+                var title = t('{period} wrap-up').replace('{period}', function () { return data.label; });
+                navigator.share({ files: [file], title: title }).catch(function () {
                     // Cancelled or refused by the device; the download link still works.
                 });
             });

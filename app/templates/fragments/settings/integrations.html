@@ -510,8 +510,8 @@
                 <ol class="space-y-2 text-sm text-shelf-muted list-decimal list-inside">
                     <li>{{ _('Open the') }} <span class="text-shelf-accent2">{{ _('Google Cloud console') }}</span> {{ _('and select a project, or create one — a personal project is fine and the Books API needs no billing') }}</li>
                     <li>{{ _('Enable the') }} <span class="text-shelf-text">{{ _('Books API') }}</span> {{ _('for that project') }}</li>
-                    <li>{{ _('Go to') }} <span class="text-shelf-text">APIs &amp; Services &rarr; Credentials &rarr; Create credentials &rarr; API key</span> {{ _('and copy the key') }}</li>
-                    <li>{{ _('Recommended:') }} <span class="text-shelf-text">Edit API key &rarr; API restrictions &rarr; Restrict key &rarr; Books API</span>{{ _(', so a leaked key can do nothing else') }}</li>
+                    <li>{{ _('Go to') }} <span class="text-shelf-text">APIs &amp; Services &rarr; Credentials &rarr; Create credentials &rarr; API key</span> {{ _('and copy the key') }}</li>{# i18n: ok — the names in Google's own menu #}
+                    <li>{{ _('Recommended:') }} <span class="text-shelf-text">Edit API key &rarr; API restrictions &rarr; Restrict key &rarr; Books API</span>{{ _(', so a leaked key can do nothing else') }}</li>{# i18n: ok — the names in Google's own menu #}
                     <li>{{ _('Paste it below and press') }} <span class="text-shelf-text">{{ _('Test Key') }}</span> {{ _('before saving') }}</li>
                 </ol>
                 <div class="mt-4 p-3 bg-shelf-bg rounded-lg text-xs text-shelf-muted">
@@ -835,21 +835,21 @@
 
 <!-- BoardGameGeek + GameUPC (Board Games) -->
 <div class="bg-shelf-card border border-shelf-border rounded-xl p-5">
-    <h2 class="text-lg font-semibold">BoardGameGeek (Board Games)</h2>
-    <p class="text-sm text-shelf-muted mt-2">Board game details, covers, player counts and play times come from BoardGameGeek. Barcodes are matched to games through GameUPC.</p>
-    <p class="text-xs text-shelf-muted mt-2">Register a free application at <a href="https://boardgamegeek.com/applications" target="_blank" rel="noopener noreferrer" class="text-shelf-accent">boardgamegeek.com/applications</a> and paste its token here. A GameUPC key is optional; without one, Shelf uses GameUPC's public test service.</p>
+    <h2 class="text-lg font-semibold">{{ _('BoardGameGeek (Board Games)') }}</h2>
+    <p class="text-sm text-shelf-muted mt-2">{{ _('Board game details, covers, player counts and play times come from BoardGameGeek. Barcodes are matched to games through GameUPC.') }}</p>
+    <p class="text-xs text-shelf-muted mt-2">{{ _("Register a free application at <a href=\"%(url)s\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-shelf-accent\">boardgamegeek.com/applications</a> and paste its token here. A GameUPC key is optional; without one, Shelf uses GameUPC's public test service.", url='https://boardgamegeek.com/applications') }}</p>
     <form action="{{ base_path }}/api/settings" method="post" class="space-y-3 mt-3">
-        <label for="bgg_api_token" class="block text-sm font-medium">BGG API token</label>
+        <label for="bgg_api_token" class="block text-sm font-medium">{{ _('BGG API token') }}</label>
         <input type="password" id="bgg_api_token" name="bgg_api_token" autocomplete="new-password"
-               placeholder="{% if secrets_saved['bgg_api_token'] %}Saved &ndash; leave blank to keep{% elif secrets_present['bgg_api_token'] %}Set by BGG_API_TOKEN{% else %}Your BGG application token{% endif %}"
+               placeholder="{% if secrets_saved['bgg_api_token'] %}{{ _('Saved – leave blank to keep') }}{% elif secrets_present['bgg_api_token'] %}{{ _('Set by BGG_API_TOKEN') }}{% else %}{{ _('Your BGG application token') }}{% endif %}"
                class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2">
-        {% if secrets_saved['bgg_api_token'] %}<label class="flex items-center gap-2 text-xs"><input type="checkbox" name="clear_bgg_api_token"> Remove saved token</label>{% endif %}
-        <label for="gameupc_api_key" class="block text-sm font-medium">GameUPC API key (optional)</label>
+        {% if secrets_saved['bgg_api_token'] %}<label class="flex items-center gap-2 text-xs"><input type="checkbox" name="clear_bgg_api_token"> {{ _('Remove saved token') }}</label>{% endif %}
+        <label for="gameupc_api_key" class="block text-sm font-medium">{{ _('GameUPC API key (optional)') }}</label>
         <input type="password" id="gameupc_api_key" name="gameupc_api_key" autocomplete="new-password"
-               placeholder="{% if secrets_saved['gameupc_api_key'] %}Saved &ndash; leave blank to keep{% elif secrets_present['gameupc_api_key'] %}Set by GAMEUPC_API_KEY{% else %}Optional GameUPC key{% endif %}"
+               placeholder="{% if secrets_saved['gameupc_api_key'] %}{{ _('Saved – leave blank to keep') }}{% elif secrets_present['gameupc_api_key'] %}{{ _('Set by GAMEUPC_API_KEY') }}{% else %}{{ _('Optional GameUPC key') }}{% endif %}"
                class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2">
-        {% if secrets_saved['gameupc_api_key'] %}<label class="flex items-center gap-2 text-xs"><input type="checkbox" name="clear_gameupc_api_key"> Remove saved key</label>{% endif %}
-        <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm">Save</button>
+        {% if secrets_saved['gameupc_api_key'] %}<label class="flex items-center gap-2 text-xs"><input type="checkbox" name="clear_gameupc_api_key"> {{ _('Remove saved key') }}</label>{% endif %}
+        <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm">{{ _('Save') }}</button>
     </form>
 </div>
 
@@ -860,7 +860,7 @@
     <form action="{{ base_path }}/api/settings" method="post" class="space-y-3 mt-3">
         <label for="librarything_token" class="block text-sm font-medium">{{ _('API token') }}</label>
         <input type="password" id="librarything_token" name="librarything_token" autocomplete="new-password"
-               placeholder="{% if secrets_saved['librarything_token'] %}Saved &ndash; leave blank to keep{% else %}Optional LibraryThing token{% endif %}"
+               placeholder="{% if secrets_saved['librarything_token'] %}{{ _('Saved – leave blank to keep') }}{% else %}{{ _('Optional LibraryThing token') }}{% endif %}"
                class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2">
         {% if secrets_saved['librarything_token'] %}<label class="flex items-center gap-2 text-xs"><input type="checkbox" name="clear_librarything_token"> {{ _('Remove saved token') }}</label>{% endif %}
         <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm">{{ _('Save') }}</button>

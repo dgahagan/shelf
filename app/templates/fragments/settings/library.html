@@ -128,7 +128,7 @@
                     <a href="{{ base_path }}/location/{{ loc.id }}" data-testid="location-link-{{ loc.id }}" class="min-w-0 wrap-anywhere hover:text-shelf-accent2 hover:underline">{{ loc.name }}</a>
                     <a href="{{ base_path }}/locations/{{ loc.id }}/arrange" class="text-shelf-accent2 hover:underline text-sm">{{ _('Arrange') }}</a>
                     <form action="{{ base_path }}/api/locations/{{ loc.id }}/delete" method="post" class="inline"
-                          data-confirm="Delete location '{{ loc.name }}'?">
+                          data-confirm="{{ _("Delete location '%(name)s'?", name=loc.name) }}">
                         <button type="submit" class="text-shelf-muted hover:text-shelf-error text-sm transition-colors">
                             {{ _('Remove') }}
                         </button>
@@ -202,7 +202,7 @@
                     {% if b.user_id %}<span class="text-xs text-shelf-muted ml-2" data-testid="borrower-account">{{ _('Shelf account') }}</span>{% endif %}</span>
                 {% if feature_on('lending') %}
                 <form action="{{ base_path }}/api/borrowers/{{ b.id }}/delete" method="post" class="inline" data-testid="borrower-remove"
-                      {% if b.returned_loan_count %}data-confirm="Remove borrower '{{ b.name }}'? This also permanently deletes their {{ b.returned_loan_count }} past loan record(s)."{% else %}data-confirm="Remove borrower '{{ b.name }}'?"{% endif %}>
+                      {% if b.returned_loan_count %}data-confirm="{{ _("Remove borrower '%(name)s'? This also permanently deletes their %(n)s past loan record(s).", name=b.name, n=b.returned_loan_count) }}"{% else %}data-confirm="{{ _("Remove borrower '%(name)s'?", name=b.name) }}"{% endif %}>
                     <button type="submit" class="text-shelf-muted hover:text-shelf-error text-sm transition-colors">
                         {{ _('Remove') }}
                     </button>
@@ -279,7 +279,7 @@
                         <option value="webhook" {% if settings.get('notify_format') == 'webhook' %}selected{% endif %}>{{ _('Webhook (JSON)') }}</option>
                     </select>
                     <input type="text" id="notify-url-input" name="notify_url" x-ref="notifyUrl" autocomplete="off"
-                           placeholder="{% if secrets_saved['notify_url'] %}Saved — leave blank to keep{% else %}https://ntfy.sh/your-private-topic{% endif %}"
+                           placeholder="{% if secrets_saved['notify_url'] %}{{ _('Saved — leave blank to keep') }}{% else %}https://ntfy.sh/your-private-topic{% endif %}"
                            class="basis-full sm:flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
                     <button type="button"
                             @click="testNotify"

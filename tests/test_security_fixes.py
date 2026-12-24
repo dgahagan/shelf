@@ -27,7 +27,7 @@ from app.database import get_db
 class TestABSURLValidation:
     def test_allows_private_lan_address(self):
         from app.routers.sync import _validate_abs_url
-        assert _validate_abs_url("http://192.168.1.50:13378") is None
+        assert _validate_abs_url("http://192.168.1.20:13378") is None
 
     def test_allows_localhost(self):
         from app.routers.sync import _validate_abs_url

@@ -237,7 +237,7 @@ function intakePage() {
         },
 
         fmtCost(usd) {
-            if (usd === null || usd === undefined) return 'free · local';
+            if (usd === null || usd === undefined) return t('free · local');
             return '~$' + usd.toFixed(2);
         },
 

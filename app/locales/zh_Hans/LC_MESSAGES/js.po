@@ -18,44 +18,48 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: static/js/app.js:130 static/js/app.js:237 static/js/app.js:272
+#: static/js/app.js:130 static/js/app.js:279 static/js/app.js:314
 #: static/js/browse.js:37
 msgid "Done"
 msgstr "完成"
 
-#: static/js/app.js:193
+#: static/js/app.js:203
+msgid "Copy this link:"
+msgstr ""
+
+#: static/js/app.js:235
 msgid "Number pad"
 msgstr "数字键盘"
 
-#: static/js/app.js:193
+#: static/js/app.js:235
 msgid "Full keyboard"
 msgstr "完整键盘"
 
-#: static/js/app.js:321 static/js/browse.js:814
+#: static/js/app.js:363 static/js/browse.js:814
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr ""
 
-#: static/js/app.js:324
+#: static/js/app.js:366
 #, python-brace-format
 msgid "That is larger than the {size} MB limit"
 msgstr ""
 
-#: static/js/app.js:362
+#: static/js/app.js:404
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr ""
 
-#: static/js/app.js:404 static/js/scan-queue.js:279 static/js/scan.js:517
+#: static/js/app.js:446 static/js/scan-queue.js:279 static/js/scan.js:511
 msgid "Sign in as the same person, in the same library, to send these scans."
 msgstr ""
 
-#: static/js/app.js:410 static/js/browse.js:808 static/js/scan-queue.js:280
-#: static/js/scan.js:525 static/js/shelf-fill.js:366
+#: static/js/app.js:452 static/js/browse.js:808 static/js/scan-queue.js:280
+#: static/js/scan.js:519 static/js/shelf-fill.js:366
 msgid "You are signed out. Sign in and try again."
 msgstr ""
 
-#: static/js/app.js:418 static/js/app.js:739 static/js/scan-queue.js:130
-#: static/js/scan-queue.js:281 static/js/scan.js:589
+#: static/js/app.js:460 static/js/app.js:805 static/js/scan-queue.js:130
+#: static/js/scan-queue.js:281 static/js/scan.js:583
 #: static/js/shelf-fill.js:431
 msgid "Scan failed"
 msgstr "扫码失败"
@@ -100,7 +104,7 @@ msgstr ""
 msgid "Shelf did not allow it."
 msgstr ""
 
-#: static/js/browse.js:827
+#: static/js/browse.js:827 static/js/components-settings.js:303
 #, python-brace-format
 msgid "Moved {count} items to Trash"
 msgstr "已将 {count} 个条目移到回收站"
@@ -119,6 +123,10 @@ msgstr ""
 msgid "No items were moved to Trash."
 msgstr ""
 
+#: static/js/component-load-guard.js:164
+msgid "This page did not load fully — reload it."
+msgstr ""
+
 #: static/js/components-item.js:90
 #, python-brace-format
 msgid "{count} missing"
@@ -130,8 +138,9 @@ msgid "checked {date}"
 msgstr "检查于 {date}"
 
 #: static/js/components-item.js:96 static/js/components-item.js:100
-#: static/js/components-item.js:172 static/js/components-settings.js:1202
-#: static/js/location-order.js:170
+#: static/js/components-item.js:172 static/js/components-settings.js:1208
+#: static/js/komga-settings.js:44 static/js/location-order.js:170
+#: static/js/romm-settings.js:40
 msgid "Saving…"
 msgstr "正在保存…"
 
@@ -221,6 +230,7 @@ msgid "Synopsis saved"
 msgstr "简介已保存"
 
 #: static/js/components-item.js:278 static/js/components-item.js:281
+#: static/js/components-settings.js:286 static/js/components-settings.js:287
 #: static/js/components-settings.js:297 static/js/komga-settings.js:55
 #: static/js/komga-settings.js:131 static/js/romm-settings.js:45
 #: static/js/romm-settings.js:93
@@ -266,13 +276,17 @@ msgstr "已同步到 Hardcover"
 msgid "Connection failed"
 msgstr "连接失败"
 
-#: static/js/components-item.js:590 static/js/intake.js:400
+#: static/js/components-item.js:592 static/js/intake.js:400
 msgid "Author(s)"
 msgstr "作者"
 
-#: static/js/components-item.js:631 static/js/components-item.js:635
+#: static/js/components-item.js:639 static/js/components-item.js:643
 msgid "Could not copy from that item."
 msgstr "无法从该条目复制。"
+
+#: static/js/components-library.js:103
+msgid "Could not refresh the log"
+msgstr ""
 
 #: static/js/components-settings.js:21
 msgid "Network error — check your connection"
@@ -327,11 +341,15 @@ msgstr "连接已断开"
 msgid "Failed to load libraries"
 msgstr "加载媒体库列表失败"
 
+#: static/js/components-settings.js:286 static/js/komga-settings.js:131
+msgid "Library selection saved"
+msgstr "媒体库选择已保存"
+
 #: static/js/components-settings.js:290
 msgid "Move to Trash the Shelf items from unchecked libraries, and the copies of each library held anywhere other than where it now syncs? Audiobookshelf itself is not touched, and you can restore them from each library's Trash. A later sync does not re-import an item that is in Trash: restore it first."
 msgstr "要把未勾选媒体库中的 Shelf 条目，以及各媒体库存放在其当前同步目标以外的册，移入回收站吗？Audiobookshelf 本身不受影响，你可以从各书库的回收站恢复它们。之后的同步不会重新导入回收站中的条目：请先恢复。"
 
-#: static/js/components-settings.js:304
+#: static/js/components-settings.js:304 static/js/components-settings.js:306
 msgid "Cleanup failed"
 msgstr "清理失败"
 
@@ -617,51 +635,55 @@ msgstr "{count} 个条目在预览和导入之间发生了变化，已保持原�
 msgid "{count} items changed between the preview and the import, and were left alone."
 msgstr "{count} 个条目在预览和导入之间发生了变化，已保持原样。"
 
-#: static/js/components-settings.js:895
+#: static/js/components-settings.js:898
 msgid "Restore failed"
 msgstr "恢复失败"
 
-#: static/js/components-settings.js:970
+#: static/js/components-settings.js:965
+msgid "Enter new password (min 8 characters):"
+msgstr ""
+
+#: static/js/components-settings.js:973
 #, python-brace-format
 msgid "Delete user {name}?"
 msgstr "要删除用户 {name} 吗？"
 
-#: static/js/components-settings.js:995
+#: static/js/components-settings.js:998
 #, python-brace-format
 msgid "Owner invite link for {name}. Copy it now: it is not shown again."
 msgstr ""
 
-#: static/js/components-settings.js:1031 static/js/components-settings.js:1047
+#: static/js/components-settings.js:1034 static/js/components-settings.js:1050
 msgid "Library not found"
 msgstr ""
 
-#: static/js/components-settings.js:1042
+#: static/js/components-settings.js:1045
 #, python-brace-format
 msgid "Delete the library {name}? This cannot be undone."
 msgstr ""
 
-#: static/js/components-settings.js:1071
+#: static/js/components-settings.js:1078
 msgid "Never"
 msgstr "从未"
 
-#: static/js/components-settings.js:1083
+#: static/js/components-settings.js:1090
 msgid "Copied"
 msgstr "已复制"
 
-#: static/js/components-settings.js:1083
+#: static/js/components-settings.js:1090
 msgid "Copy"
 msgstr "复制"
 
-#: static/js/components-settings.js:1106 static/js/components-settings.js:1146
+#: static/js/components-settings.js:1113 static/js/components-settings.js:1152
 #, python-brace-format
 msgid "Revoke token {name}?"
 msgstr "撤销令牌 {name}？"
 
-#: static/js/components-settings.js:1223
+#: static/js/components-settings.js:1229
 msgid "Could not refresh feature settings"
 msgstr "无法刷新功能设置"
 
-#: static/js/components-settings.js:1239
+#: static/js/components-settings.js:1245
 msgid "Could not save feature settings"
 msgstr "无法保存功能设置"
 
@@ -696,13 +718,17 @@ msgid "No camera found. Use Choose photo instead."
 msgstr "未找到摄像头。请改用“选择照片”。"
 
 #: static/js/intake.js:187 static/js/item_edit.js:78 static/js/item_edit.js:178
-#: static/js/scan.js:448
+#: static/js/scan.js:442
 msgid "Camera access denied. Check browser permissions for this site."
 msgstr "摄像头访问被拒绝。请检查此网站的浏览器权限。"
 
 #: static/js/intake.js:197
 msgid "Could not capture a frame — try again."
 msgstr "无法截取画面 — 请重试。"
+
+#: static/js/intake.js:240
+msgid "free · local"
+msgstr ""
 
 #: static/js/intake.js:362 static/js/intake.js:366
 msgid "Analysis failed"
@@ -725,7 +751,7 @@ msgstr "请将摄像头对准 978 或 979 开头的 ISBN 条码。"
 msgid "Starting camera…"
 msgstr "正在启动摄像头…"
 
-#: static/js/item_edit.js:76 static/js/item_edit.js:176 static/js/scan.js:446
+#: static/js/item_edit.js:76 static/js/item_edit.js:176 static/js/scan.js:440
 msgid "Camera requires HTTPS. Open Shelf through an HTTPS reverse proxy, or leave SHELF_TLS on."
 msgstr "摄像头需要 HTTPS。请通过 HTTPS 反向代理打开 Shelf，或保持 SHELF_TLS 开启。"
 
@@ -757,6 +783,10 @@ msgstr "Komga API 密钥"
 msgid "Saved"
 msgstr "已保存"
 
+#: static/js/komga-settings.js:64 static/js/romm-settings.js:50
+msgid "Testing connection…"
+msgstr ""
+
 #: static/js/komga-settings.js:70 static/js/romm-settings.js:55
 msgid "Connected"
 msgstr "已连接"
@@ -776,10 +806,6 @@ msgstr "正在加载媒体库列表…"
 #: static/js/komga-settings.js:111
 msgid "Could not load libraries"
 msgstr "无法加载媒体库列表"
-
-#: static/js/komga-settings.js:131
-msgid "Library selection saved"
-msgstr "媒体库选择已保存"
 
 #: static/js/komga-settings.js:141
 msgid "Starting Komga sync…"
@@ -855,6 +881,11 @@ msgstr "在 RomM 中打开"
 msgid "RomM client API token"
 msgstr "RomM 客户端 API 令牌"
 
+#: static/js/romm-settings.js:71
+#, python-brace-format
+msgid "{count} games"
+msgstr ""
+
 #: static/js/romm-settings.js:79
 msgid "Loading platforms…"
 msgstr "正在加载平台列表…"
@@ -894,23 +925,23 @@ msgstr ""
 msgid "{count} scans not sent"
 msgstr ""
 
-#: static/js/scan.js:42 static/js/scan.js:177
+#: static/js/scan.js:42 static/js/scan.js:171
 msgid "Want to"
 msgstr "想要"
 
-#: static/js/scan.js:42 static/js/scan.js:177
+#: static/js/scan.js:42 static/js/scan.js:171
 msgid "In progress"
 msgstr "进行中"
 
-#: static/js/scan.js:43 static/js/scan.js:178
+#: static/js/scan.js:43 static/js/scan.js:172
 msgid "Paused"
 msgstr "已暂停"
 
-#: static/js/scan.js:43 static/js/scan.js:178
+#: static/js/scan.js:43 static/js/scan.js:172
 msgid "Did not finish"
 msgstr "弃读"
 
-#: static/js/scan.js:43 static/js/scan.js:179
+#: static/js/scan.js:43 static/js/scan.js:173
 msgid "Finished"
 msgstr "已完成"
 
@@ -1094,40 +1125,44 @@ msgstr "扫码将条目标记为已读或已完成。"
 msgid "Could not load recent scans"
 msgstr "无法加载最近的扫码记录"
 
-#: static/js/scan.js:316 static/js/scan.js:482
+#: static/js/scan.js:310 static/js/scan.js:476
 msgid "Select a borrower first"
 msgstr "请先选择借阅人"
 
-#: static/js/scan.js:319 static/js/scan.js:486
+#: static/js/scan.js:313 static/js/scan.js:480
 msgid "Select a location first"
 msgstr "请先选择位置"
 
-#: static/js/scan.js:517 static/js/scan.js:525 static/js/scan.js:589
+#: static/js/scan.js:350 static/js/scan.js:354
+msgid "no location"
+msgstr ""
+
+#: static/js/scan.js:511 static/js/scan.js:519 static/js/scan.js:583
 #: static/js/shelf-fill.js:366 static/js/shelf-fill.js:431
 msgid "error"
 msgstr "错误"
 
-#: static/js/scan.js:565
+#: static/js/scan.js:559
 msgid "Choose the matching game below"
 msgstr "请在下方选择匹配的游戏"
 
-#: static/js/scan.js:566
+#: static/js/scan.js:560
 msgid "Choose the matching release below"
 msgstr "请在下方选择匹配的发行版"
 
-#: static/js/scan.js:567
+#: static/js/scan.js:561
 msgid "Choose the matching title below"
 msgstr "请在下方选择匹配的作品"
 
-#: static/js/scan.js:568
+#: static/js/scan.js:562
 msgid "Choose the matching book below"
 msgstr "请在下方选择匹配的图书"
 
-#: static/js/scan.js:568
+#: static/js/scan.js:562
 msgid "Type the five digits below"
 msgstr "请在下方输入五位数字"
 
-#: static/js/scan.js:577
+#: static/js/scan.js:571
 msgid "done"
 msgstr "已完成"
 
@@ -1245,21 +1280,44 @@ msgstr "离线"
 msgid "Untitled"
 msgstr "无标题"
 
-#: static/js/wrapup.js:205
+#: static/js/wrapup.js:156
+msgid "WRAP-UP"
+msgstr ""
+
+#: static/js/wrapup.js:166
+msgid "Nothing finished"
+msgstr ""
+
+#: static/js/wrapup.js:171
+#, python-brace-format
+msgid "{count} added to the library"
+msgstr ""
+
+#: static/js/wrapup.js:175
+#, python-brace-format
+msgid "Top author: {name} ({count})"
+msgstr ""
+
+#: static/js/wrapup.js:207
 #, python-brace-format
 msgid "Finished in {period}"
 msgstr "{period} 完成"
 
-#: static/js/wrapup.js:205
+#: static/js/wrapup.js:207
 #, python-brace-format
 msgid "Added in {period}"
 msgstr "{period} 添加"
 
-#: static/js/wrapup.js:206
+#: static/js/wrapup.js:208
 #, python-brace-format
 msgid "Latest {shown} of {total}"
 msgstr "最近 {shown} 个，共 {total} 个"
 
-#: static/js/wrapup.js:250
+#: static/js/wrapup.js:252
 msgid "This browser could not export the image."
 msgstr "此浏览器无法导出图片。"
+
+#: static/js/wrapup.js:276
+#, python-brace-format
+msgid "{period} wrap-up"
+msgstr ""

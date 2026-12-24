@@ -118,7 +118,7 @@
                 <button type="button" data-testid="trash-delete-item-{{ row.id }}"
                         hx-delete="{{ base_path }}/api/trash/items/{{ row.id }}"
                         hx-target="#trash-list" hx-swap="outerHTML"
-                        hx-confirm="Delete '{{ row.title }}' permanently? This cannot be undone."
+                        hx-confirm="{{ _("Delete '%(title)s' permanently? This cannot be undone.", title=row.title) }}"
                         class="px-3 py-1.5 bg-shelf-error/20 text-shelf-error rounded-lg text-xs hover:bg-shelf-error/30 transition-colors">
                     {{ _('Delete permanently') }}
                 </button>
@@ -166,7 +166,7 @@
                         <button type="button" data-testid="trash-delete-copy-{{ copy.id }}"
                                 hx-delete="{{ base_path }}/api/trash/copies/{{ copy.id }}"
                                 hx-target="#trash-list" hx-swap="outerHTML"
-                                hx-confirm="Delete copy #{{ copy.copy_number }} of '{{ group.item_title }}' permanently? This cannot be undone."
+                                hx-confirm="{{ _("Delete copy #%(number)s of '%(title)s' permanently? This cannot be undone.", number=copy.copy_number, title=group.item_title) }}"
                                 class="px-3 py-1.5 bg-shelf-error/20 text-shelf-error rounded-lg text-xs hover:bg-shelf-error/30 transition-colors">
                             {{ _('Delete permanently') }}
                         </button>

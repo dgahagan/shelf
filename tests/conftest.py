@@ -15,6 +15,21 @@ import pytest
 from fastapi.testclient import TestClient
 
 
+_LONGEST_NAMED_VALUE = 200
+
+
+def pytest_make_parametrize_id(config, val, argname):
+    """Name a long text or bytes parameter by its length, e.g. `body-10485763`.
+
+    pytest puts the whole value in the test's name, and prints that name in
+    every listing. `None` keeps pytest's own name; an explicit `id=` never
+    reaches this hook.
+    """
+    if isinstance(val, (str, bytes)) and len(val) > _LONGEST_NAMED_VALUE:
+        return f"{argname}-{len(val)}"
+    return None
+
+
 def _redirect_stale_path_constants(monkeypatch, data_dir, db_path, covers_dir):
     """Point every already-imported app module's copy of a config path at tmp.
 
