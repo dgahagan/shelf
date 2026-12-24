@@ -85,6 +85,8 @@
                 <p class="text-shelf-muted text-xs" data-testid="setup-guide-hint">{{ _('Not sure? Keep Standard. After you sign in, “Help me choose” is on the Home page.') }}</p>
             </fieldset>
 
+            {% include "fragments/update_check_box.html" %}
+
             <button type="submit"
                 :disabled="mismatch || tooShort"
                 class="w-full bg-shelf-accent hover:bg-shelf-accent2 text-white font-medium rounded-lg px-4 py-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">

@@ -31,6 +31,11 @@ form lists what each choice turns on:
 Not sure? Keep **Standard**. This is only a starting point, and Shelf can help
 you choose once you are signed in.
 
+The last box, **Check for a newer Shelf once a day**, is not ticked. Tick it if
+Shelf may ask GitHub once a day whether a newer version exists. GitHub sees this
+server's address and the time, and nothing about your library. You can change it
+later: see [Settings → Updates](settings.md#updates).
+
 ### Help me choose
 
 **Help me choose** asks three questions and suggests which features to turn
@@ -53,6 +58,10 @@ reason for the suggestion is below it. You also see whether the feature works
 now, is free to set up, needs your own server, or may cost money. **Now on**
 and **Now off** mark the boxes that would change something. You can tick or
 clear any box.
+
+Under the features, **Updates** has the box for the
+[update check](settings.md#updates). It shows whether the check is on now. Your
+answers never tick it.
 
 Nothing is saved until you press **Save these features**. Your choice then
 applies to every library on the server. Turning a feature off deletes nothing.

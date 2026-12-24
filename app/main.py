@@ -82,6 +82,7 @@ from app.services import backup_tmp
 from app.services import borrow_notify
 from app.services import rating
 from app.services import release_notes
+from app.services import update_check
 from app.services.browse_counts import source_label
 from app.database import init_db, get_db
 from app.routers import pages, items, items_browse, items_common, item_copies, copy_departures, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_reads, journal, reading_goals, up_next, saved_searches, items_board_games, items_music_scan, scan_copy, locations, location_order, location_page, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, fill_sessions, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing, account, account_abs, gifts, digitization, setup_guide, version_page, readers
@@ -1285,6 +1286,16 @@ async def _periodic_release_radar():
             logger.exception("Release-radar pass failed")
 
 
+async def _periodic_update_check():
+    """Background task: look for a newer Shelf once a day, while the check is on."""
+    while True:
+        await asyncio.sleep(300)  # check every 5 minutes
+        try:
+            await update_check.run_if_due()
+        except Exception:
+            logger.exception("Update check failed")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
@@ -1314,6 +1325,7 @@ async def lifespan(app: FastAPI):
         tasks.append(asyncio.create_task(_periodic_loan_reminders(), name="loan_reminders"))
         tasks.append(asyncio.create_task(_periodic_price_alerts(), name="price_alerts"))
         tasks.append(asyncio.create_task(_periodic_release_radar(), name="release_radar"))
+        tasks.append(asyncio.create_task(_periodic_update_check(), name="update_check"))
         from app.services import cover_queue
         cover_task = cover_queue.start()
         if cover_task is not None:

@@ -4,6 +4,7 @@ Shelf opens on **Home**, a collection overview. It is deliberately separate from
 
 Home shows:
 
+- a card that says **a newer version of Shelf** is available, for a server admin while the optional [update check](settings.md#updates) is on. **What is new** opens its notes, **How to update** the upgrade steps, and **Dismiss** hides the card for you until a still newer version comes out. It is away while you are [reading as](users-and-roles.md#reading-as) someone;
 - a **Help me choose** card, for a server admin while the library is empty, that opens [the feature guide](getting-started.md#help-me-choose);
 - catalogue, owned and wishlist totals;
 - items currently lent out;
@@ -23,7 +24,7 @@ These three strips cover every media type that has a status. Each one appears on
 
 Members and owners also get **Scan item** and **Add by hand** shortcuts. Viewers see the same overview without them. They still have **Update** and **Arrange**: the journal and the Up Next list are personal, so a viewer keeps their own.
 
-Home stores nothing of its own. The page is built from the catalogue, loans, covers, your status, your reading goal, your journal and your Up Next list each time it is opened.
+Home stores nothing of its own. The page is built from the catalogue, loans, covers, your status, your reading goal, your journal and your Up Next list each time it is opened, and for server admins from the newest version the update check found. Opening Home never asks GitHub.
 
 ## Your Up Next list
 

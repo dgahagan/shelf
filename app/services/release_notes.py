@@ -22,8 +22,9 @@ RELEASES_URL = "https://github.com/dgahagan/shelf/releases"
 MIN_SHOWN = 5
 MAX_SHOWN = 50
 
-_NUMBER = re.compile(r"\d{1,9}\.\d{1,9}\.\d{1,9}", re.ASCII)
-_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+NUMBER = re.compile(r"\d{1,9}\.\d{1,9}\.\d{1,9}", re.ASCII)
+# The text can come from outside: the pattern must not search again from every `[`.
+_LINK = re.compile(r"\[([^\[\]]*)\]\((?:[^()]|\([^()]*\))*\)")
 
 
 def _stored(db) -> dict[str, str]:
@@ -34,7 +35,7 @@ def _stored(db) -> dict[str, str]:
     return {row["key"]: row["value"] for row in rows}
 
 
-def _parts(number: str) -> tuple[int, ...]:
+def parts(number: str) -> tuple[int, ...]:
     return tuple(int(part) for part in number.split("."))
 
 
@@ -69,8 +70,8 @@ def updated_from(db, build: Build) -> str | None:
     if build.number is None or stored.get("app_version") != build.number:
         return None
     # A hand-edited row can hold anything, bytes included.
-    if (not isinstance(previous, str) or not _NUMBER.fullmatch(previous)
-            or _parts(previous) >= _parts(build.number)):
+    if (not isinstance(previous, str) or not NUMBER.fullmatch(previous)
+            or parts(previous) >= parts(build.number)):
         return None
     return previous
 
@@ -129,7 +130,7 @@ def releases_to_show(build: Build, previous: str | None) -> list[ShownRelease]:
     """
     new = {
         release.number for release in build.releases
-        if previous is not None and _parts(release.number) > _parts(previous)
+        if previous is not None and parts(release.number) > parts(previous)
     }
     count = min(MAX_SHOWN, max(MIN_SHOWN, len(new)))
     return [

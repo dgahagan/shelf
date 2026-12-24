@@ -530,6 +530,18 @@ def test_the_start_page_is_the_guardians(client, world):
     assert resp.status_code == 303 and resp.headers["location"].endswith("/browse")
 
 
+def test_dismissing_a_newer_shelf_is_the_guardians(client, world):
+    """A tab opened before the switch still holds the card's form."""
+    with get_db() as db:
+        set_setting(db, "update_check", "1")
+        set_setting(db, "update_check_answer", json.dumps({"version": "999.0.0", "notes": ""}))
+    _reading_as(client, world["reader"])
+    resp = client.post("/settings/version/dismiss", data={"version": "999.0.0"}, follow_redirects=False)
+    assert resp.status_code == 303 and resp.headers["location"] == "/"
+    assert _physical("SELECT user_id, value FROM user_settings WHERE key = 'update_check_dismissed'") == [
+        (world["owner"]["id"], "999.0.0")]
+
+
 def test_the_account_page_is_the_guardians(client, world):
     _reading_as(client, world["reader"])
     page = client.get("/account").text

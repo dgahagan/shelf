@@ -3,6 +3,7 @@ notes of the versions since."""
 
 import asyncio
 import logging
+import time
 from contextlib import contextmanager
 
 import pytest
@@ -183,6 +184,17 @@ class TestReduceNotes:
             ("item", "Bold over two lines. See the page and x."),
         ]
 
+    def test_an_address_may_hold_parentheses(self):
+        assert release_notes.reduce_notes("- See [Foo](https://x/Foo_(bar)) (twice).") == [
+            ("item", "See Foo (twice)."),
+        ]
+
+    def test_many_open_brackets_do_not_stall(self):
+        body = "[" * 65_000
+        started = time.monotonic()
+        assert release_notes.reduce_notes(body) == [("text", body)]
+        assert time.monotonic() - started < 2
+
     def test_nested_items(self):
         assert release_notes.reduce_notes("- One\n  - Two\n    more\n- Three") == [
             ("item", "One"), ("subitem", "Two more"), ("item", "Three"),
@@ -240,7 +252,8 @@ def main(monkeypatch):
     from app import main
 
     monkeypatch.setenv("SHELF_DISABLE_COVER_ENRICH", "1")
-    for name in ("abs_sync", "hardcover_sync", "loan_reminders", "price_alerts", "release_radar"):
+    for name in ("abs_sync", "hardcover_sync", "loan_reminders", "price_alerts", "release_radar",
+                 "update_check"):
         monkeypatch.setattr(main, f"_periodic_{name}", _forever)
     return main
 

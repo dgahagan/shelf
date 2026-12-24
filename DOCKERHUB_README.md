@@ -223,6 +223,8 @@ docker run -d --name shelf -p 18888:18888 -v ./shelf-data:/data:z dangahagan/she
 
 Your data in the `/data` volume is preserved across updates.
 
+- **Update check** — optional and off by default: once a day Shelf asks GitHub whether a newer version exists and tells server admins on Home
+
 The image declares a Docker health check against `/health`, so `docker ps` shows the container as `healthy` or `unhealthy`, and Compose `depends_on: condition: service_healthy` can wait for it.
 
 ## Tags

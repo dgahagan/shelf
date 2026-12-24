@@ -315,8 +315,15 @@ _COVER_PATH = f"/release/{_COVER_RELEASE}"
 _COVER_BACK = b"GIF89a\x01\x00\x01\x00\x80\x00\x00\xff\xff\xff\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;" + b"\x00" * 1100
 
 
+#: GitHub's answer to the update check: a version above any real one.
+_SHELF_RELEASE = json.dumps({
+    "tag_name": "v999.0.0", "draft": False, "prerelease": False,
+    "body": "### Added\n\n- A **test** release. See [the notes](https://example.test/a_(b)).\n- A second item.\n",
+}).encode()
+
+
 class _UpcStubHandler(http.server.BaseHTTPRequestHandler):
-    """Answers the one endpoint `app/services/upcitemdb.py` calls; any other path (e.g. `/issn/...`) is a 404.
+    """Answers the known providers and the update check on their own paths; any other path (e.g. `/issn/...`) is a 404.
 
     It is also the HTTP proxy of every E2E server. A request for another host is
     refused with a 403 and its host logged in `server.refused`, never in
@@ -374,6 +381,8 @@ class _UpcStubHandler(http.server.BaseHTTPRequestHandler):
             status, headers, body = 200, {}, _TMDB_TV_SEASON[tv_season.groups()].read_bytes()
         elif re.fullmatch(r"/tmdb/movie/(\d+)", parts.path) and parts.path.rsplit("/", 1)[1] in _TMDB_MOVIE:
             status, headers, body = 200, {}, _TMDB_MOVIE[parts.path.rsplit("/", 1)[1]].read_bytes()
+        elif parts.path == "/shelf-releases/latest":
+            status, headers, body = 200, {}, _SHELF_RELEASE
         elif parts.path != "/lookup":
             status, headers, body = 404, {}, b'{"code":"NOT_FOUND"}'
         else:
@@ -587,6 +596,8 @@ def _boot_server(
         "SHELF_COVERART_URL": f"{upc_stub_url}/coverart",
         # TMDb: the stub answers 404 off its known paths; no E2E server has a key.
         "SHELF_TMDB_URL": f"{upc_stub_url}/tmdb",
+        # The update check, off until a test turns it on.
+        "SHELF_UPDATE_CHECK_URL": f"{upc_stub_url}/shelf-releases/latest",
         # A genuine Portal404 now asks Crossref. Keep that fallback local too;
         # this fixed block applies to every server, including prefix walks.
         "SHELF_CROSSREF_JOURNAL_URL": f"{upc_stub_url}/crossref/{{issn}}",

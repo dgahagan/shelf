@@ -50,6 +50,13 @@ server admin can read what changed since the version before it in Shelf itself:
 **What changed**, at the top of Settings. See
 [Settings → Version](user-guide/settings.md#version).
 
+**To be told about a new version**, a server admin can turn on the optional update
+check on that page. It is off by default. Once a day Shelf then asks GitHub for
+the newest version, and a card on Home says when there is one. See
+[Settings → Updates](user-guide/settings.md#updates). The image can appear some
+minutes after the release. If you pull in that time, you get the old image and
+the card stays: pull again a little later.
+
 ### After upgrading to 0.149.3
 
 **Shelf now stores a publication year, never a full date.** Audiobookshelf can
@@ -1135,7 +1142,8 @@ credentials, but **no covers**. It holds every library's gift claims too,
 which Shelf shows to no owner or member, and every person's journal
 entries, which Shelf shows to no one else; keep the file private. It also carries which features are turned on
 or off in Settings → **Features**, because those switches are settings: a
-restore brings them back as they were when the backup was taken.
+restore brings them back as they were when the backup was taken. The switch of the
+optional [update check](user-guide/settings.md#updates) travels in the same way.
 
 Before it replaces anything, Shelf checks the backup for damage, updates it to
 the version you are running, and saves a copy of your current library. If any

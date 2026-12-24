@@ -4,7 +4,20 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.155.0] - 2026-12-24
+
+### Added
+
+- **Shelf can tell you when a newer version exists.** The check is optional and off
+  until a server admin turns it on: on the version page, in the setup wizard or in
+  **Help me choose**. Once a day Shelf then asks GitHub for the newest version, and
+  **Check now** asks at once. A newer version shows on the version page with its
+  notes, and as a card on Home for server admins, who can dismiss it. GitHub sees
+  this server's address and the time, and nothing about your library or the version
+  you run. While it is off, it sends nothing. See
+  [Updates](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/settings.md#updates).
+  Asked for in [#327](https://github.com/dgahagan/shelf/issues/327), with thanks to
+  [@GpsM2](https://github.com/GpsM2) for the idea.
 
 ## [0.154.2] - 2026-12-24
 
@@ -10052,6 +10065,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.155.0]: https://github.com/dgahagan/shelf/releases/tag/v0.155.0
 [0.154.2]: https://github.com/dgahagan/shelf/releases/tag/v0.154.2
 [0.154.1]: https://github.com/dgahagan/shelf/releases/tag/v0.154.1
 [0.154.0]: https://github.com/dgahagan/shelf/releases/tag/v0.154.0

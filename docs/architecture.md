@@ -530,6 +530,7 @@ with the cookie set.
 | follows the reader | a CSV import's reading fields; a portable-archive export (the reader's reads and journal, none of the guardian's) and a plan/apply import (onto the reader, refused for a different person) | `items_csv`, `archive_export` and `archive_apply` read the scope user (`SCOPE_USER_SQL`, `household.scope_user()`) |
 | stays the guardian's | loans (`checkouts.lent_by`), share links and invites (`created_by`), borrow requests (`requester_id`, `decided_by`), Shelf Fill (`started_by`, `scanned_by`), gift claims, saved searches | `user["id"]` from `request.state.user`, or `ACTOR_SQL` / `household.actor()` |
 | stays the guardian's | who **Record a finish** offers and may record for; the reads go to the people ticked, and the history drawn afterwards is the reader's | `household.actor()` in `finish_together` |
+| stays the guardian's | dismissing the card about a newer Shelf (`POST /settings/version/dismiss`); Home does not show the card while reading as | `request.state.user["id"]` in `version_page` |
 | stays the guardian's | the Account page and every `/api/account/*` write (profile, password, language, tokens, Hardcover token, Audiobookshelf key, notification URL), the app start page | `user["id"]`, never the scope |
 | stays the guardian's | the Audiobookshelf finished-listens import on the Account page, and the cross-library reads (search elsewhere, Store Mode's other-library codes) | they open their own connections under `user_scope(user["id"])`, which clears the actor |
 | stays the guardian's | the role every gate checks, and the role that decides `sees_private` | `request.state.user`; the actor's membership |
@@ -649,8 +650,35 @@ be turned off.
   (`app/routers/version_page.py`, `require_server_admin()`) lists the versions
   since the previous one: at least five, at most 50. `reduce_notes()` turns each
   into (kind, text) pairs without links, bold or code marks, and the template
-  prints them with its normal escaping. Nothing is marked safe, and the page
-  makes no network call.
+  prints them with its normal escaping. Nothing is marked safe, and these notes
+  need no network call. The link pattern must stay linear on hostile text, because
+  the notes of a newer version come from outside.
+- **The update check is off unless a server admin turned it on.**
+  `app/services/update_check.py` holds all of it: the rows, the one request, the
+  validation and what the pages show. Four server-wide `settings` rows:
+  `update_check` (only `1` is on; an absent row is off, so it is not a feature
+  flag), `update_check_tried` (the time of the last attempt),
+  `update_check_result` (`ok`, `unreachable` or `unusable`) and
+  `update_check_answer` (JSON, the version and the notes as GitHub sent them). One
+  `user_settings` row for each server admin, `update_check_dismissed`, holds the
+  version whose Home card they hid. Three forms write the switch: the version page,
+  `/setup` (in the transaction that creates the account) and the feature guide,
+  which writes only when the box differs from what the page was drawn with.
+  - **An attempt is claimed in the database before the request.** `claim()` reads
+    the switch and the time under `BEGIN IMMEDIATE`, and writes the new time. Only
+    the caller that wrote it asks: the daily job after a day, **Check now** after a
+    minute. A crash repeats nothing, and a time in the future counts as due.
+    `_save()` writes only while the switch is on and the stored time is still its
+    own, so an answer that arrives after a switch-off or a restored backup is
+    dropped.
+  - **The request** is one GET to `api.github.com` with a fixed User-Agent: no
+    retry, no redirect, 64 KB, ten seconds in total. It carries no installed
+    version. `config.update_check_url()` names the address. It has no row in
+    `HOST_RATE_LIMITS`, because the claim is the limit.
+  - **Fresh and stored answers pass the same validation** (`_checked()`), so a
+    hand-edited row shows nothing and breaks no page. `newer()` compares with the
+    running version each time it is shown, so an update takes the notice away. The
+    link to the release is built from the checked number, never from the answer.
 - **The gate is a route dependency, not a middleware.**
   `require_feature(key)` runs after the middlewares above and is declared
   **after** the route's `require_role`, so a user without the role gets the
@@ -3705,10 +3733,12 @@ app lifespan, and each scheduled pass polls every 5 minutes and reads its
 schedule from `settings`: Audiobookshelf sync, Hardcover reading-status sync,
 overdue-loan reminder digest (ntfy / webhook via `services/notify.py`), the
 wishlist price-alert pass (`services/price_alerts.py`), the release-radar pass
-(`services/release_radar.py`), plus the cover queue worker. All are plain
+(`services/release_radar.py`), the optional update check
+(`services/update_check.py`), plus the cover queue worker. All are plain
 `asyncio` tasks in the one process. Each scheduled pass runs its body once per
 household (see *Households*) — the Hardcover pass once per user, then per
-household — except the Audiobookshelf sync, which runs once per pass. Its source
+household — except two. The update check runs once for the server and reads no
+household table. The Audiobookshelf sync runs once per pass. Its source
 is one instance-wide ABS server, and each ABS library belongs in exactly one
 household, so a loop would copy every library into every household. `sync()`
 instead groups the included libraries by target household (`library_targets`; a
@@ -3740,7 +3770,7 @@ The count is kept in memory, so a restart clears it, as does a scheduled run
 that stamps. **Sync Now** calls `sync()` directly: it neither waits nor
 changes the count. The other scheduled jobs have no backoff.
 
-**`lifespan` owns the tasks it starts**: the five scheduled jobs and, unless
+**`lifespan` owns the tasks it starts**: the six scheduled jobs and, unless
 `SHELF_DISABLE_COVER_ENRICH` is set, the cover queue worker. Each has a name.
 On a normal exit and on an exception, including one raised while the tasks are
 being started, it cancels every one and waits until all have finished. It then
@@ -3748,7 +3778,7 @@ logs at ERROR, by name, any task that had failed. The wait has no timeout: one
 would return with a task still running. Tasks started by a request, such as a
 **Sync Now** stream, are not in this list.
 
-Each of the five scheduled jobs checks its feature flag (`abs_sync`,
+Five of the six scheduled jobs check a feature flag (`abs_sync`,
 `hardcover`, `lending`, `price_alerts`, `release_radar` — which also needs
 `hardcover`) at the top of every pass. A disabled
 job skips the pass without calling its service and without writing its
@@ -3756,7 +3786,10 @@ job skips the pass without calling its service and without writing its
 `price_alert_last_run` / `release_radar_last_run` stamp, so
 re-enabling does not pretend a sync ran. The loop never exits: turning the
 feature back on resumes it at the next five-minute wake, with no restart. The
-cover queue is core and has no flag.
+update check has a plain switch and no feature flag. While it is off, a wake is
+one small read. While it is on, it stores its time before the call, not after a
+success, so a failed attempt waits a day too. The cover queue is core and has no
+flag.
 
 **Two passes follow people, not libraries** (Households 2b).
 
@@ -5288,6 +5321,9 @@ that block as well: the same stub answers `/hardcover/graphql` from a small
 in-memory library (`_hardcover_answer`) and records each request, so a saved
 token's pushes and syncs in E2E land on the stub, never on Hardcover. Pacing
 is keyed on the URL's host, so the stub is unpaced.
+`SHELF_UPDATE_CHECK_URL` (`config.update_check_url()`) is in that block too. The
+stub answers the update check with version 999.0.0, but no server asks until a
+test turns the check on.
 
 **The `live` marker and `tests/contract/`.** A test that really does call a
 third party is marked `live` and lives in `tests/contract/`, which every

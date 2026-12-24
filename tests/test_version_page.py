@@ -1,13 +1,17 @@
 """`/settings/version`, and the line in the Settings heading that leads to it."""
 
+import json
 import re
+import time
 
 import pytest
+from fastapi.testclient import TestClient
 
 from app import version
 from app.database import get_db, set_setting
 from app.version import Build, Release
 from tests.test_base_path_render import _escapes
+from tests.test_update_check import BROKEN_ANSWERS
 
 PAGE = "/settings/version"
 
@@ -157,3 +161,202 @@ def test_every_address_carries_the_base_path(admin_client, with_base_path):
     assert _escapes(page) == []
     assert f'<a href="{with_base_path}/settings"' in page
     assert f'<a href="{with_base_path}{PAGE}"' in _line(admin_client)
+
+
+# --- The update check ---
+
+TRIED = "Last tried 2023-11-14 22:13 UTC."
+UPDATES, CHECK, DISMISS = (f"{PAGE}/{word}" for word in ("updates", "check", "dismiss"))
+
+
+def _answer(number, notes="- New"):
+    return json.dumps({"version": number, "notes": notes})
+
+
+def _store(**rows):
+    """`tried="5"` stores `update_check_tried`; the switch is on unless `on=False`."""
+    if rows.pop("on", True):
+        rows[""] = "1"
+    with get_db() as db:
+        for key, value in rows.items():
+            set_setting(db, f"update_check_{key}".rstrip("_"), value)
+
+
+def _rows():
+    with get_db() as db:
+        rows = db.execute(
+            "SELECT key, value FROM settings WHERE key LIKE 'update_check%' "
+            "UNION ALL SELECT key, value FROM user_settings"
+        ).fetchall()
+    return {r["key"]: r["value"] for r in rows}
+
+
+def _part(page, testid):
+    """The text of one element of the section, or None when it is not there."""
+    found = re.search(rf'<(\w+) [^>]*data-testid="{testid}"[^>]*>(.*?)</\1>', page, re.S)
+    return found and _text(found[2])
+
+
+def _form(page, action):
+    """What a browser would send for the form with this action."""
+    form = re.search(rf'<form method="post" action="{action}".*?</form>', page, re.S)[0]
+    fields = {}
+    for tag in re.findall(r"<input[^>]*>", form):
+        attrs = dict(re.findall(r'(\w+)="([^"]*)"', tag))
+        if attrs["type"] != "checkbox" or re.search(r"\bchecked\b", tag):
+            fields[attrs["name"]] = attrs["value"]
+    return fields
+
+
+def _sent(client, path, **data):
+    """Posts as a browser does; the address it is sent to."""
+    resp = client.post(path, data=data, follow_redirects=False)
+    assert resp.status_code == 303
+    return resp.headers["location"]
+
+
+def test_the_check_is_off_and_says_what_it_would_send(admin_client, running):
+    running()
+    page = _get(admin_client)
+    assert _form(page, UPDATES) == {}
+    assert ("Once a day Shelf asks GitHub for the newest version. GitHub sees this server's address "
+            "and the time, and nothing about your library.") in page
+    for testid in ("updates-state", "updates-check-now", "updates-wait", "updates-notice"):
+        assert testid not in page
+
+
+def test_check_now_sends_nothing_while_off(admin_client, update_check_calls):
+    _store(on=False, tried="1700000000", answer=_answer("9.0.0"))
+    before = _rows()
+    assert _sent(admin_client, CHECK) == f"{PAGE}#updates"
+    assert update_check_calls == [] and _rows() == before
+    assert "updates-notice" not in _get(admin_client)
+
+
+def test_the_switch_saves_what_the_form_sends(admin_client, running):
+    running()
+    assert _sent(admin_client, UPDATES, updates="1") == f"{PAGE}#updates"
+    page = _get(admin_client)
+    assert _form(page, UPDATES) == {"updates": "1"}
+    assert "updates-check-now" in page
+    _sent(admin_client, UPDATES, **_form(page, UPDATES))
+    assert _rows() == {"update_check": "1"}
+    _sent(admin_client, UPDATES)  # the box unticked: a browser sends nothing for it
+    assert _rows() == {} and _form(_get(admin_client), UPDATES) == {}
+
+
+@pytest.mark.parametrize("value", ["0", "on", "true", "11"])
+def test_only_the_boxs_own_value_turns_it_on(admin_client, value):
+    _sent(admin_client, UPDATES, updates=value)
+    assert _rows() == {}
+
+
+@pytest.mark.parametrize("rows, number, text", [
+    ({}, "1.7.0", "Shelf has not asked yet. The first check runs within a few minutes."),
+    ({"tried": "1700000000"}, "1.7.0", TRIED),
+    ({"tried": "1700000000", "result": "unreachable"}, "1.7.0", f"{TRIED} GitHub could not be reached."),
+    ({"tried": "1700000000", "result": "unusable"}, "1.7.0",
+     f"{TRIED} GitHub gave no answer that Shelf can use."),
+    ({"tried": "1700000000", "result": "ok", "answer": _answer("1.7.0")}, "1.7.0",
+     f"{TRIED} There is no newer version."),
+    ({"tried": "1700000000", "result": "ok", "answer": _answer("1.8.0")}, "1.7.0", TRIED),
+    ({"tried": "1700000000", "result": "ok", "answer": _answer("1.8.0")}, None,
+     f"{TRIED} The newest version is 1.8.0."),
+], ids=["never", "open", "unreachable", "unusable", "nothing newer", "newer", "unknown version"])
+def test_the_state(admin_client, running, rows, number, text):
+    running(number=number)
+    _store(**rows)
+    page = _get(admin_client)
+    assert _part(page, "updates-state") == text
+    assert ("updates-notice" in page) == (number is not None and "1.8.0" in str(rows))
+
+
+def test_pressing_twice_says_to_wait(admin_client, update_check_calls):
+    _store()
+    assert _sent(admin_client, CHECK) == f"{PAGE}#updates"
+    refused = _sent(admin_client, CHECK)
+    assert refused == f"{PAGE}?wait=1#updates"
+    assert len(update_check_calls) == 1
+    assert _part(_get(admin_client, refused), "updates-wait") == (
+        "Shelf asked GitHub less than a minute ago. Wait a minute, then try again.")
+    assert "updates-wait" not in _get(admin_client)
+
+
+@pytest.mark.parametrize("on, wait", [(False, "1"), (True, ""), (True, "2"), (True, "<script>alert(2)</script>")])
+def test_other_words_in_the_address_show_nothing(admin_client, on, wait):
+    _store(on=on)
+    page = _get(admin_client, f"{PAGE}?wait={wait}")
+    assert "updates-wait" not in page and "alert(2)" not in page
+
+
+@pytest.mark.parametrize("result", ["ok", "unreachable", "unusable"])
+def test_a_newer_version(admin_client, running, result):
+    """It stays while a later attempt fails."""
+    running()
+    _store(tried=str(time.time()), result=result, answer=_answer("1.10.0", NOTES))
+    page = _get(admin_client)
+    notice = page.split('data-testid="updates-notice"')[1].split("</section>")[0]
+    assert "Shelf 1.10.0 is available. You run 1.7.0." in notice
+    links = re.findall(r'<a href="([^"]+)" target="_blank" rel="noopener"[^>]*>([^<]+)</a>', notice)
+    assert links == [
+        ("https://github.com/dgahagan/shelf/releases/tag/v1.10.0", "Version 1.10.0 on GitHub"),
+        ("https://github.com/dgahagan/shelf/blob/main/docs/upgrading-and-backups.md", "How to update"),
+    ]
+    assert "<script>alert(1)" not in page
+    notes = notice.split('<div lang="en"')[1]
+    assert "One &lt;script&gt;alert(1)&lt;/script&gt;" in notes
+    assert re.findall(r"<(/?ul|li|p|h2)\b", notes) == [
+        "p", "h2", "ul", "li", "li", "li", "/ul", "p", "ul", "li", "/ul"]
+
+
+@pytest.mark.parametrize("value", BROKEN_ANSWERS)
+def test_a_broken_stored_answer_leaves_the_page_whole(admin_client, value):
+    _store(tried="1700000000", result="ok", answer=value)
+    page = _get(admin_client)
+    assert _part(page, "updates-state") == TRIED
+    assert "updates-notice" not in page
+    assert page.count('data-testid="release-') == 5
+
+
+def test_dismissing_saves_for_the_signed_in_person(admin_client, admin_user, running):
+    running()
+    _store(answer=_answer("1.8.0"))
+    assert _sent(admin_client, DISMISS, version="1.8.0") == "/"
+    assert _rows()["update_check_dismissed"] == "1.8.0"
+    assert "updates-notice" in _get(admin_client)
+
+
+@pytest.mark.parametrize("data", [{}, {"version": ""}, {"version": "1.9.0"}, {"version": "<b>"}])
+def test_dismissing_anything_else_changes_nothing(admin_client, data):
+    _store(answer=_answer("1.8.0"))
+    before = _rows()
+    assert _sent(admin_client, DISMISS, **data) == "/"
+    assert _rows() == before
+
+
+@pytest.mark.parametrize("fixture", ["owner_only_client", "editor_client", "viewer_client"])
+def test_nobody_else_may_use_the_check(request, fixture, update_check_calls):
+    client = request.getfixturevalue(fixture)
+    _store(answer=_answer("999.0.0"))
+    before = _rows()
+    for path, data in ((UPDATES, {}), (CHECK, {}), (DISMISS, {"version": "999.0.0"})):
+        assert _sent(client, path, **data) == "/browse"
+    assert _rows() == before and update_check_calls == []
+
+
+def test_the_check_under_a_base_path(admin_client, with_base_path, running):
+    from app.base_path import BasePathHeadersMiddleware
+
+    running()
+    _store(answer=_answer("1.8.0"))
+    page = _get(admin_client)
+    assert _escapes(page) == []
+    assert _form(page, f"{with_base_path}{UPDATES}") == {"updates": "1"}
+    prefixed = TestClient(
+        BasePathHeadersMiddleware(admin_client.app, base_path=with_base_path),
+        base_url="https://testserver", cookies=admin_client.cookies, headers=admin_client.headers,
+    )
+    assert _sent(prefixed, DISMISS, version="1.8.0") == f"{with_base_path}/"
+    assert _sent(prefixed, CHECK) == f"{with_base_path}{PAGE}#updates"
+    assert _sent(prefixed, CHECK) == f"{with_base_path}{PAGE}?wait=1#updates"
+    assert _sent(prefixed, UPDATES) == f"{with_base_path}{PAGE}#updates"

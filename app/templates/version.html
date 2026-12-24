@@ -3,7 +3,18 @@
 {% block content %}
 {# The notes are plain text pairs from release_notes.reduce_notes, printed with
    the normal escaping. Never mark them safe. #}
+{% macro note_lines(notes) %}
 {% set in_list = ('item', 'subitem') %}
+{% for kind, text in notes %}
+{% if kind in in_list and (loop.first or loop.previtem[0] not in in_list) %}<ul class="list-disc pl-5 space-y-2">{% endif %}
+{% if kind == 'heading' %}<h2 class="font-semibold pt-2">{{ text }}</h2>
+{% elif kind == 'item' %}<li>{{ text }}</li>
+{% elif kind == 'subitem' %}<li class="ml-5">{{ text }}</li>
+{% else %}<p>{{ text }}</p>
+{% endif %}
+{% if kind in in_list and (loop.last or loop.nextitem[0] not in in_list) %}</ul>{% endif %}
+{% endfor %}
+{% endmacro %}
 <div class="max-w-3xl mx-auto space-y-6">
     <div>
         <a href="{{ base_path }}/settings" class="text-sm text-shelf-accent2 hover:underline">&larr; {{ _('Back to Settings') }}</a>
@@ -24,21 +35,58 @@
         {% endif %}
     </div>
 
+    <section id="updates" data-testid="updates" aria-labelledby="updates-heading" class="bg-shelf-card rounded-xl border border-shelf-border p-4 sm:p-6 space-y-4 scroll-mt-20">
+        <h2 id="updates-heading" class="text-lg font-semibold">{{ _('Updates') }}</h2>
+        <form method="post" action="{{ base_path }}/settings/version/updates" autocomplete="off" class="space-y-3">
+            {% set updates_on = updates.is_on %}
+            {% include "fragments/update_check_box.html" %}
+            <button type="submit" data-testid="updates-save" class="px-4 py-2 bg-shelf-accent hover:bg-shelf-accent2 text-white text-sm font-medium rounded-lg transition-colors">{{ _('Save') }}</button>
+        </form>
+
+        {% if updates.is_on %}
+        <div class="pt-4 border-t border-shelf-border space-y-3">
+            <p class="text-sm" data-testid="updates-state">
+                {%- if not updates.tried %}{{ _('Shelf has not asked yet. The first check runs within a few minutes.') }}
+                {%- else %}{{ _('Last tried %(time)s.', time=updates.tried) }}
+                    {%- if updates.result == 'unreachable' %} {{ _('GitHub could not be reached.') }}
+                    {%- elif updates.result == 'unusable' %} {{ _('GitHub gave no answer that Shelf can use.') }}
+                    {%- elif updates.newest %} {{ _('The newest version is %(version)s.', version=updates.newest) }}
+                    {%- elif updates.result == 'ok' and not update_notice %} {{ _('There is no newer version.') }}
+                    {%- endif %}
+                {%- endif -%}
+            </p>
+            {% if pressed_too_early %}
+            <p class="text-sm" data-testid="updates-wait">{{ _('Shelf asked GitHub less than a minute ago. Wait a minute, then try again.') }}</p>
+            {% endif %}
+            <form method="post" action="{{ base_path }}/settings/version/check">
+                <button type="submit" data-testid="updates-check-now" class="px-4 py-2 bg-shelf-card border border-shelf-border text-shelf-text text-sm rounded-lg hover:bg-shelf-hover transition-colors">{{ _('Check now') }}</button>
+            </form>
+        </div>
+        {% endif %}
+
+        {% if update_notice %}
+        <div class="pt-4 border-t border-shelf-border space-y-3" data-testid="updates-notice">
+            <p class="font-semibold">{{ _('Shelf %(version)s is available. You run %(running)s.', version=update_notice.version, running=update_notice.running_version) }}</p>
+            <p class="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+                <a href="{{ update_notice.release_url }}" target="_blank" rel="noopener" class="text-shelf-accent2 hover:underline">{{ _('Version %(version)s on GitHub', version=update_notice.version) }}</a>
+                <a href="{{ update_notice.upgrade_url }}" target="_blank" rel="noopener" class="text-shelf-accent2 hover:underline">{{ _('How to update') }}</a>
+            </p>
+            {% if update_notice.notes %}
+            <div lang="en" class="space-y-2 text-sm wrap-anywhere" data-testid="updates-notes">
+                {{ note_lines(update_notice.notes) }}
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+    </section>
+
     {% if releases %}
     <div class="space-y-3">
         {% for release in releases %}
         <details class="bg-shelf-card border border-shelf-border rounded-xl px-4 text-sm wrap-anywhere" data-testid="release-{{ release.number }}"{% if loop.first %} open{% endif %}>
             <summary class="py-3 text-base font-semibold cursor-pointer">{{ release.number }} <span class="ml-2 text-sm font-normal text-shelf-muted">{{ release.date }}</span>{% if release.is_new %} <span class="ml-2 text-sm text-shelf-accent2">{{ _('New') }}</span>{% endif %}</summary>
             <div lang="en" class="space-y-2">
-                {% for kind, text in release.notes %}
-                {% if kind in in_list and (loop.first or loop.previtem[0] not in in_list) %}<ul class="list-disc pl-5 space-y-2">{% endif %}
-                {% if kind == 'heading' %}<h2 class="font-semibold pt-2">{{ text }}</h2>
-                {% elif kind == 'item' %}<li>{{ text }}</li>
-                {% elif kind == 'subitem' %}<li class="ml-5">{{ text }}</li>
-                {% else %}<p>{{ text }}</p>
-                {% endif %}
-                {% if kind in in_list and (loop.last or loop.nextitem[0] not in in_list) %}</ul>{% endif %}
-                {% endfor %}
+                {{ note_lines(release.notes) }}
             </div>
             <p class="py-3"><a href="{{ release.url }}" target="_blank" rel="noopener" class="text-shelf-accent2 hover:underline">{{ _('Version %(version)s on GitHub', version=release.number) }}</a></p>
         </details>

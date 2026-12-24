@@ -62,7 +62,7 @@ msgstr "价值"
 
 #: app/browse_columns.py:69 app/features.py:186 app/nav.py:51
 #: app/services/audnexus.py:210 app/templates/browse.html:69
-#: app/templates/fragments/manual_add_form.html:156 app/templates/home.html:118
+#: app/templates/fragments/manual_add_form.html:156 app/templates/home.html:132
 #: app/templates/item_edit.html:95 app/templates/item_edit.html:252
 #: app/templates/item_edit.html:256 app/templates/location_order.html:38
 #: app/templates/series.html:2 app/templates/series.html:7
@@ -299,7 +299,7 @@ msgstr "再玩一遍"
 msgid "Want to"
 msgstr "想要"
 
-#: app/config.py:92 app/templates/home.html:154
+#: app/config.py:92 app/templates/home.html:168
 msgid "In progress"
 msgstr "进行中"
 
@@ -602,7 +602,7 @@ msgstr "把条目借给借阅人、跟踪借出情况并发送逾期提醒。"
 msgid "Track series, find gaps and mark series complete."
 msgstr "跟踪系列、找出缺卷并标记系列已集齐。"
 
-#: app/features.py:195 app/templates/home.html:38 app/templates/home.html:124
+#: app/features.py:195 app/templates/home.html:38 app/templates/home.html:138
 msgid "Statistics"
 msgstr "统计"
 
@@ -835,11 +835,11 @@ msgstr "仍要应用 %(profile)s 吗？"
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s 在此 Shelf 上已关闭。"
 
-#: app/main.py:500
+#: app/main.py:501
 msgid "This page was open for someone else. Reload it and try again."
 msgstr ""
 
-#: app/main.py:1404 app/routers/cover_review.py:279
+#: app/main.py:1416 app/routers/cover_review.py:279
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/digitization.py:63
 #: app/routers/items.py:915 app/routers/items.py:1269 app/routers/items.py:1400
@@ -867,7 +867,7 @@ msgid "Tools"
 msgstr "工具"
 
 #: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:524
-#: app/templates/fragments/up_next_list.html:64 app/templates/home.html:113
+#: app/templates/fragments/up_next_list.html:64 app/templates/home.html:127
 #: app/templates/location.html:29
 msgid "Browse"
 msgstr "浏览"
@@ -1151,111 +1151,111 @@ msgstr ""
 msgid "Invalid username or password"
 msgstr "用户名或密码错误"
 
-#: app/routers/auth_routes.py:228 app/routers/auth_routes.py:315
-#: app/routers/auth_routes.py:405 app/templates/join.html:63
+#: app/routers/auth_routes.py:233 app/routers/auth_routes.py:322
+#: app/routers/auth_routes.py:412 app/templates/join.html:63
 msgid "Password must be at least 8 characters"
 msgstr "密码至少需要 8 个字符"
 
-#: app/routers/auth_routes.py:231 app/templates/account.html:89
+#: app/routers/auth_routes.py:236 app/templates/account.html:89
 #: app/templates/join.html:64 app/templates/join.html:101
 #: app/templates/setup.html:55
 msgid "Passwords do not match"
 msgstr "两次输入的密码不一致"
 
-#: app/routers/auth_routes.py:234 app/routers/auth_routes.py:317
+#: app/routers/auth_routes.py:239 app/routers/auth_routes.py:324
 #: app/templates/join.html:62
 msgid "Username must be at least 2 characters"
 msgstr "用户名至少需要 2 个字符"
 
-#: app/routers/auth_routes.py:237
+#: app/routers/auth_routes.py:242
 msgid "Choose how much of Shelf to start with"
 msgstr "请选择 Shelf 的初始功能档位"
 
-#: app/routers/auth_routes.py:240 app/routers/libraries.py:103
+#: app/routers/auth_routes.py:245 app/routers/libraries.py:103
 #, python-format
 msgid "A library name is 1 to %(max)s characters."
 msgstr "书库名称须为 1 到 %(max)s 个字符。"
 
-#: app/routers/auth_routes.py:313
+#: app/routers/auth_routes.py:320
 msgid "Invalid role"
 msgstr "无效的角色"
 
-#: app/routers/auth_routes.py:328
+#: app/routers/auth_routes.py:335
 msgid "Library not found"
 msgstr "未找到书库"
 
-#: app/routers/auth_routes.py:345 app/templates/join.html:65
+#: app/routers/auth_routes.py:352 app/templates/join.html:65
 msgid "Username already exists"
 msgstr "用户名已存在"
 
-#: app/routers/auth_routes.py:348
+#: app/routers/auth_routes.py:355
 #, python-format
 msgid "User '%(name)s' created"
 msgstr "已创建用户“%(name)s”"
 
-#: app/routers/auth_routes.py:367 app/routers/auth_routes.py:412
-#: app/routers/auth_routes.py:526
+#: app/routers/auth_routes.py:374 app/routers/auth_routes.py:419
+#: app/routers/auth_routes.py:533
 msgid "User not found"
 msgstr "未找到用户"
 
-#: app/routers/auth_routes.py:369
+#: app/routers/auth_routes.py:376
 msgid "Cannot demote the last admin"
 msgstr "无法降级最后一位管理员"
 
-#: app/routers/auth_routes.py:380
+#: app/routers/auth_routes.py:387
 msgid "No change"
 msgstr "未更改"
 
-#: app/routers/auth_routes.py:384 app/routers/auth_routes.py:391
+#: app/routers/auth_routes.py:391 app/routers/auth_routes.py:398
 msgid "Updated — user's sessions have been invalidated"
 msgstr "已更新——该用户的所有登录会话已失效"
 
-#: app/routers/auth_routes.py:416
+#: app/routers/auth_routes.py:423
 msgid "A reader has no sign-in. Promote it from the library's Readers list."
 msgstr ""
 
-#: app/routers/auth_routes.py:423
+#: app/routers/auth_routes.py:430
 msgid "Password updated — user's sessions have been invalidated"
 msgstr "密码已更新——该用户的所有会话已失效"
 
-#: app/routers/auth_routes.py:436
+#: app/routers/auth_routes.py:443
 msgid "New password must be at least 8 characters"
 msgstr "新密码至少需要 8 个字符"
 
-#: app/routers/auth_routes.py:442 app/routers/auth_routes.py:457
+#: app/routers/auth_routes.py:449 app/routers/auth_routes.py:464
 msgid "Current password is incorrect"
 msgstr "当前密码不正确"
 
-#: app/routers/auth_routes.py:463
+#: app/routers/auth_routes.py:470
 msgid "Password changed"
 msgstr "密码已修改"
 
-#: app/routers/auth_routes.py:478
+#: app/routers/auth_routes.py:485
 msgid "Display name cannot be empty"
 msgstr "显示名称不能为空"
 
-#: app/routers/auth_routes.py:489
+#: app/routers/auth_routes.py:496
 msgid "Display name updated"
 msgstr "显示名称已更新"
 
-#: app/routers/auth_routes.py:502
+#: app/routers/auth_routes.py:509
 msgid "Unknown language"
 msgstr "未知语言"
 
-#: app/routers/auth_routes.py:515
+#: app/routers/auth_routes.py:522
 msgid "Cannot delete your own account"
 msgstr "无法删除自己的账号"
 
-#: app/routers/auth_routes.py:528
+#: app/routers/auth_routes.py:535
 msgid "Cannot delete the last admin"
 msgstr "无法删除最后一位管理员"
 
-#: app/routers/auth_routes.py:531
+#: app/routers/auth_routes.py:538
 #, python-format
 msgid "Cannot delete the last owner of the library “%(name)s”"
 msgstr "无法删除书库“%(name)s”的最后一位所有者"
 
-#: app/routers/auth_routes.py:535 app/routers/auth_routes.py:538
+#: app/routers/auth_routes.py:542 app/routers/auth_routes.py:545
 msgid "User deleted"
 msgstr "用户已删除"
 
@@ -2180,92 +2180,92 @@ msgstr "无效的 Discogs 发行版 ID"
 msgid "Discogs did not return a concrete release"
 msgstr "Discogs 未返回具体的发行版"
 
-#: app/routers/pages.py:174
+#: app/routers/pages.py:183
 msgid "Author no longer exists"
 msgstr ""
 
-#: app/routers/pages.py:568
+#: app/routers/pages.py:577
 msgctxt "month abbreviation"
 msgid "Jan"
 msgstr "1月"
 
-#: app/routers/pages.py:569
+#: app/routers/pages.py:578
 msgctxt "month abbreviation"
 msgid "Feb"
 msgstr "2月"
 
-#: app/routers/pages.py:570
+#: app/routers/pages.py:579
 msgctxt "month abbreviation"
 msgid "Mar"
 msgstr "3月"
 
-#: app/routers/pages.py:571
+#: app/routers/pages.py:580
 msgctxt "month abbreviation"
 msgid "Apr"
 msgstr "4月"
 
-#: app/routers/pages.py:572
+#: app/routers/pages.py:581
 msgctxt "month abbreviation"
 msgid "May"
 msgstr "5月"
 
-#: app/routers/pages.py:573
+#: app/routers/pages.py:582
 msgctxt "month abbreviation"
 msgid "Jun"
 msgstr "6月"
 
-#: app/routers/pages.py:574
+#: app/routers/pages.py:583
 msgctxt "month abbreviation"
 msgid "Jul"
 msgstr "7月"
 
-#: app/routers/pages.py:575
+#: app/routers/pages.py:584
 msgctxt "month abbreviation"
 msgid "Aug"
 msgstr "8月"
 
-#: app/routers/pages.py:576
+#: app/routers/pages.py:585
 msgctxt "month abbreviation"
 msgid "Sep"
 msgstr "9月"
 
-#: app/routers/pages.py:577
+#: app/routers/pages.py:586
 msgctxt "month abbreviation"
 msgid "Oct"
 msgstr "10月"
 
-#: app/routers/pages.py:578
+#: app/routers/pages.py:587
 msgctxt "month abbreviation"
 msgid "Nov"
 msgstr "11月"
 
-#: app/routers/pages.py:579
+#: app/routers/pages.py:588
 msgctxt "month abbreviation"
 msgid "Dec"
 msgstr "12月"
 
-#: app/routers/pages.py:695
+#: app/routers/pages.py:704
 msgid "Mark books as read (with a finish date) to build this chart"
 msgstr ""
 
-#: app/routers/pages.py:700
+#: app/routers/pages.py:709
 msgid "Rate items to build this chart"
 msgstr ""
 
-#: app/routers/pages.py:701 app/templates/stats.html:104
+#: app/routers/pages.py:710 app/templates/stats.html:104
 #: app/templates/stats.html:126
 msgid "No items yet"
 msgstr "暂无条目"
 
-#: app/routers/pages.py:702
+#: app/routers/pages.py:711
 msgid "No authors yet"
 msgstr ""
 
-#: app/routers/pages.py:710
+#: app/routers/pages.py:719
 msgid "Run a batch valuation to start tracking value over time"
 msgstr ""
 
-#: app/routers/pages.py:716
+#: app/routers/pages.py:725
 msgid "No books finished in the last 12 months"
 msgstr "近 12 个月没有读完的书"
 
@@ -4679,8 +4679,8 @@ msgstr ""
 #: app/templates/fragments/settings/library.html:377
 #: app/templates/fragments/settings/price_alerts.html:36
 #: app/templates/fragments/settings/release_radar.html:28
-#: app/templates/fragments/settings/romm.html:32 app/templates/home.html:214
-#: app/templates/item_edit.html:441
+#: app/templates/fragments/settings/romm.html:32 app/templates/home.html:228
+#: app/templates/item_edit.html:441 app/templates/version.html:43
 msgid "Save"
 msgstr "保存"
 
@@ -5403,7 +5403,7 @@ msgstr ""
 
 #: app/templates/browse.html:351
 #: app/templates/fragments/filter_counts_oob.html:35
-#: app/templates/fragments/series_card.html:239 app/templates/home.html:61
+#: app/templates/fragments/series_card.html:239 app/templates/home.html:75
 #: app/templates/music_item.html:27 app/templates/stats.html:16
 msgid "Owned"
 msgstr "已拥有"
@@ -5416,7 +5416,7 @@ msgstr "已拥有"
 #: app/templates/fragments/series_card.html:205
 #: app/templates/fragments/settings/data.html:300
 #: app/templates/fragments/settings/data.html:334 app/templates/home.html:8
-#: app/templates/home.html:65 app/templates/item_detail.html:66
+#: app/templates/home.html:79 app/templates/item_detail.html:66
 #: app/templates/series.html:83 app/templates/stats.html:20
 msgid "Wishlist"
 msgstr "心愿单"
@@ -5582,7 +5582,7 @@ msgstr "浏览此位置"
 #: app/templates/copy_locator.html:24
 #: app/templates/fragments/settings/library.html:129
 #: app/templates/fragments/shelf_fill_summary.html:20
-#: app/templates/home.html:226 app/templates/location.html:30
+#: app/templates/home.html:240 app/templates/location.html:30
 msgid "Arrange"
 msgstr "排架"
 
@@ -5613,7 +5613,7 @@ msgstr "所有没有封面的条目——包括自动扫描无法处理的光盘
 #: app/templates/cover_review.html:20
 #: app/templates/fragments/cover_review_item.html:31
 #: app/templates/fragments/cover_review_item.html:44
-#: app/templates/setup_guide.html:10 app/templates/version.html:9
+#: app/templates/setup_guide.html:10 app/templates/version.html:20
 msgid "Back to Settings"
 msgstr "返回设置"
 
@@ -5784,67 +5784,85 @@ msgstr "扫码添加"
 msgid "Add by hand"
 msgstr "手动添加"
 
-#: app/templates/home.html:45
+#: app/templates/home.html:45 app/templates/version.html:69
+#, python-format
+msgid "Shelf %(version)s is available. You run %(running)s."
+msgstr ""
+
+#: app/templates/home.html:47
+msgid "What is new"
+msgstr ""
+
+#: app/templates/home.html:48 app/templates/version.html:72
+msgid "How to update"
+msgstr ""
+
+#: app/templates/fragments/trash_nag.html:18 app/templates/home.html:51
+#: app/templates/upcoming.html:46
+msgid "Dismiss"
+msgstr "忽略"
+
+#: app/templates/home.html:59
 msgid "Help me choose what Shelf shows"
 msgstr ""
 
-#: app/templates/home.html:46
+#: app/templates/home.html:60
 msgid "Answer three short questions and see which features suit your collection."
 msgstr ""
 
-#: app/templates/fragments/settings/features.html:21 app/templates/home.html:47
+#: app/templates/fragments/settings/features.html:21 app/templates/home.html:61
 #: app/templates/setup_guide.html:2 app/templates/setup_guide.html:11
 msgid "Help me choose"
 msgstr ""
 
-#: app/templates/home.html:57 app/templates/music.html:7
+#: app/templates/home.html:71 app/templates/music.html:7
 #: app/templates/periodicals.html:7
 msgid "Catalogue"
 msgstr "目录"
 
-#: app/templates/home.html:70
+#: app/templates/home.html:84
 msgid "Lent out"
 msgstr "已借出"
 
-#: app/templates/home.html:75
+#: app/templates/home.html:89
 msgid "Missing covers"
 msgstr "缺少封面"
 
-#: app/templates/home.html:79
+#: app/templates/home.html:93
 msgid "Media types"
 msgstr "媒体类型"
 
-#: app/templates/home.html:87
+#: app/templates/home.html:101
 msgid "Collection mix"
 msgstr "藏品构成"
 
-#: app/templates/home.html:88
+#: app/templates/home.html:102
 msgid "Browse all"
 msgstr "浏览全部"
 
-#: app/templates/home.html:105
+#: app/templates/home.html:119
 msgid "Your collection is empty."
 msgstr "你的藏品还是空的。"
 
-#: app/templates/home.html:110
+#: app/templates/home.html:124
 msgid "Useful places"
 msgstr "常用入口"
 
-#: app/templates/home.html:114
+#: app/templates/home.html:128
 msgid "Search, filter, sort and bulk-edit the full catalogue."
 msgstr "对全部藏品进行搜索、筛选、排序和批量编辑。"
 
-#: app/templates/home.html:119
+#: app/templates/home.html:133
 msgid "See runs, gaps and completeness without crowding Browse."
 msgstr "查看连续卷、缺卷与完整度，不挤占浏览页。"
 
-#: app/templates/home.html:125
+#: app/templates/home.html:139
 msgid "Open the deeper collection dashboard and charts."
 msgstr "打开更详细的藏品仪表盘和图表。"
 
 #: app/templates/fragments/reading_goal.html:34
 #: app/templates/fragments/wrapup_closer_look.html:21
-#: app/templates/home.html:133
+#: app/templates/home.html:147
 #, python-format
 msgid "%(count)s of %(num)s book in %(year)s"
 msgid_plural "%(count)s of %(num)s books in %(year)s"
@@ -5853,48 +5871,48 @@ msgstr[0] ""
 #: app/templates/fragments/reading_goal.html:24
 #: app/templates/fragments/reading_goal.html:39
 #: app/templates/fragments/wrapup_closer_look.html:20
-#: app/templates/home.html:137
+#: app/templates/home.html:151
 msgid "Reading goal"
 msgstr ""
 
 #: app/templates/fragments/reading_goal.html:37
 #: app/templates/fragments/wrapup_closer_look.html:21
-#: app/templates/home.html:139
+#: app/templates/home.html:153
 msgid "Goal reached"
 msgstr ""
 
-#: app/templates/home.html:155 app/templates/home.html:240
+#: app/templates/home.html:169 app/templates/home.html:254
 msgid "See all"
 msgstr "查看全部"
 
-#: app/templates/home.html:166
+#: app/templates/home.html:180
 #, python-format
 msgid "Update progress: %(title)s"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:469 app/templates/home.html:167
+#: app/templates/fragments/settings/data.html:469 app/templates/home.html:181
 msgid "Update"
 msgstr "更新"
 
-#: app/templates/fragments/journal_timeline.html:45 app/templates/home.html:186
+#: app/templates/fragments/journal_timeline.html:45 app/templates/home.html:200
 msgid "Progress"
 msgstr ""
 
-#: app/templates/fragments/journal_timeline.html:49 app/templates/home.html:194
+#: app/templates/fragments/journal_timeline.html:49 app/templates/home.html:208
 msgid "Unit"
 msgstr ""
 
-#: app/templates/fragments/journal_timeline.html:23 app/templates/home.html:197
+#: app/templates/fragments/journal_timeline.html:23 app/templates/home.html:211
 msgid "pages"
 msgstr ""
 
-#: app/templates/fragments/journal_timeline.html:23 app/templates/home.html:198
+#: app/templates/fragments/journal_timeline.html:23 app/templates/home.html:212
 msgid "minutes"
 msgstr ""
 
 #: app/templates/fragments/digitization_control.html:59
 #: app/templates/fragments/item_copy_departure.html:53
-#: app/templates/home.html:204 app/templates/item_detail.html:322
+#: app/templates/home.html:218 app/templates/item_detail.html:322
 #: app/templates/item_detail.html:323
 msgid "Note (optional)"
 msgstr "备注（可选）"
@@ -5904,37 +5922,37 @@ msgstr "备注（可选）"
 #: app/templates/fragments/music_match.html:39
 #: app/templates/fragments/series_card.html:129
 #: app/templates/fragments/series_card.html:143
-#: app/templates/fragments/series_card.html:182 app/templates/home.html:212
+#: app/templates/fragments/series_card.html:182 app/templates/home.html:226
 #: app/templates/intake.html:49 app/templates/item_edit.html:444
 msgid "Cancel"
 msgstr "取消"
 
-#: app/templates/fragments/up_next_list.html:29 app/templates/home.html:225
+#: app/templates/fragments/up_next_list.html:29 app/templates/home.html:239
 #: app/templates/up_next.html:2
 msgid "Up next"
 msgstr "接下来"
 
-#: app/templates/home.html:239
+#: app/templates/home.html:253
 msgid "Want to read, watch or play"
 msgstr ""
 
-#: app/templates/home.html:253
+#: app/templates/home.html:267
 msgid "Recently added"
 msgstr "最近添加"
 
-#: app/templates/home.html:254
+#: app/templates/home.html:268
 msgid "The latest items to enter your catalogue."
 msgstr "最新加入目录的条目。"
 
-#: app/templates/home.html:256
+#: app/templates/home.html:270
 msgid "See more"
 msgstr "查看更多"
 
-#: app/templates/home.html:267
+#: app/templates/home.html:281
 msgid "No items yet."
 msgstr "还没有条目。"
 
-#: app/templates/home.html:267
+#: app/templates/home.html:281
 msgid "Start scanning"
 msgstr "开始扫码"
 
@@ -7691,11 +7709,11 @@ msgstr "之后可随时在 设置 → 功能 中修改。"
 msgid "Not sure? Keep Standard. After you sign in, “Help me choose” is on the Home page."
 msgstr ""
 
-#: app/templates/setup.html:91
+#: app/templates/setup.html:93
 msgid "Create Account"
 msgstr "创建账号"
 
-#: app/templates/setup.html:95
+#: app/templates/setup.html:97
 msgid "This will be the admin account with full access to your library."
 msgstr "这将是管理员账号，拥有书库的全部权限。"
 
@@ -7730,8 +7748,8 @@ msgid "Optional"
 msgstr "可选"
 
 #: app/templates/fragments/settings/features.html:70
-#: app/templates/fragments/setup_guide_preview.html:51
-#: app/templates/fragments/setup_guide_preview.html:78
+#: app/templates/fragments/setup_guide_preview.html:54
+#: app/templates/fragments/setup_guide_preview.html:86
 #: app/templates/setup_guide_done.html:13
 msgid "Set it up"
 msgstr ""
@@ -8103,10 +8121,6 @@ msgstr "已公布——日期待定"
 msgid "+ Wishlist"
 msgstr "+ 心愿单"
 
-#: app/templates/fragments/trash_nag.html:18 app/templates/upcoming.html:46
-msgid "Dismiss"
-msgstr "忽略"
-
 #: app/templates/upcoming.html:50
 #, python-format
 msgid "Stop watching %(name)s"
@@ -8205,48 +8219,87 @@ msgid "No items in the library yet."
 msgstr "书库中还没有条目。"
 
 #: app/templates/fragments/settings/page_header.html:10
-#: app/templates/version.html:2 app/templates/version.html:10
+#: app/templates/version.html:2 app/templates/version.html:21
 msgid "What changed"
 msgstr ""
 
 #: app/templates/fragments/settings/page_header.html:7
-#: app/templates/version.html:15
+#: app/templates/version.html:26
 msgid "Version unknown"
 msgstr ""
 
 #: app/templates/fragments/settings/page_header.html:8
-#: app/templates/version.html:17
+#: app/templates/version.html:28
 #, python-format
 msgid "Shelf %(version)s"
 msgstr ""
 
 #: app/templates/fragments/settings/page_header.html:9
-#: app/templates/version.html:19
+#: app/templates/version.html:30
 #, python-format
 msgid "Shelf %(version)s, built from source"
 msgstr ""
 
-#: app/templates/version.html:20
+#: app/templates/version.html:31
 msgid "This copy may hold changes newer than this version."
 msgstr ""
 
-#: app/templates/version.html:23
+#: app/templates/version.html:34
 #, python-format
 msgid "Updated from %(version)s"
 msgstr ""
 
-#: app/templates/fragments/item_card.html:25
-#: app/templates/fragments/item_copy_edit.html:61
-#: app/templates/fragments/item_row.html:68 app/templates/version.html:31
-msgid "New"
-msgstr "新"
+#: app/templates/fragments/setup_guide_preview.html:67
+#: app/templates/version.html:39
+msgid "Updates"
+msgstr ""
 
-#: app/templates/version.html:43
+#: app/templates/version.html:49
+msgid "Shelf has not asked yet. The first check runs within a few minutes."
+msgstr ""
+
+#: app/templates/version.html:50
+#, python-format
+msgid "Last tried %(time)s."
+msgstr ""
+
+#: app/templates/version.html:51
+msgid "GitHub could not be reached."
+msgstr ""
+
+#: app/templates/version.html:52
+msgid "GitHub gave no answer that Shelf can use."
+msgstr ""
+
+#: app/templates/version.html:53
+#, python-format
+msgid "The newest version is %(version)s."
+msgstr ""
+
+#: app/templates/version.html:54
+msgid "There is no newer version."
+msgstr ""
+
+#: app/templates/version.html:59
+msgid "Shelf asked GitHub less than a minute ago. Wait a minute, then try again."
+msgstr ""
+
+#: app/templates/version.html:62
+msgid "Check now"
+msgstr ""
+
+#: app/templates/version.html:71 app/templates/version.html:91
 #, python-format
 msgid "Version %(version)s on GitHub"
 msgstr ""
 
-#: app/templates/version.html:49
+#: app/templates/fragments/item_card.html:25
+#: app/templates/fragments/item_copy_edit.html:61
+#: app/templates/fragments/item_row.html:68 app/templates/version.html:87
+msgid "New"
+msgstr "新"
+
+#: app/templates/version.html:97
 msgid "All versions on GitHub"
 msgstr ""
 
@@ -10329,61 +10382,61 @@ msgstr "缺少"
 msgid "Wishlisted"
 msgstr "已加入心愿单"
 
-#: app/templates/fragments/setup_guide_preview.html:13
+#: app/templates/fragments/setup_guide_preview.html:16
 msgid "What we suggest"
 msgstr ""
 
-#: app/templates/fragments/setup_guide_preview.html:15
+#: app/templates/fragments/setup_guide_preview.html:18
 #, python-format
 msgid "%(num)s switch would change."
 msgid_plural "%(num)s switches would change."
 msgstr[0] ""
 
-#: app/templates/fragments/setup_guide_preview.html:16
+#: app/templates/fragments/setup_guide_preview.html:19
 msgid "This is what you have now. No switch would change."
 msgstr ""
 
-#: app/templates/fragments/setup_guide_preview.html:19
+#: app/templates/fragments/setup_guide_preview.html:22
 msgid "This applies to every library on this server."
 msgstr ""
 
-#: app/templates/fragments/setup_guide_preview.html:19
+#: app/templates/fragments/setup_guide_preview.html:22
 msgid "Turning a feature off removes no data and no saved key."
 msgstr ""
 
 #: app/templates/fragments/settings/features.html:62
-#: app/templates/fragments/setup_guide_preview.html:24
+#: app/templates/fragments/setup_guide_preview.html:27
 msgid "On"
 msgstr "开"
 
 #: app/templates/fragments/settings/features.html:64
 #: app/templates/fragments/settings/integrations.html:184
 #: app/templates/fragments/settings/integrations.html:336
-#: app/templates/fragments/setup_guide_preview.html:24
+#: app/templates/fragments/setup_guide_preview.html:27
 msgid "Off"
 msgstr "关"
 
-#: app/templates/fragments/setup_guide_preview.html:29
+#: app/templates/fragments/setup_guide_preview.html:32
 msgid "None of the optional features. Scan and Browse are always there."
 msgstr ""
 
-#: app/templates/fragments/setup_guide_preview.html:40
+#: app/templates/fragments/setup_guide_preview.html:43
 msgid "Now on"
 msgstr ""
 
-#: app/templates/fragments/setup_guide_preview.html:40
+#: app/templates/fragments/setup_guide_preview.html:43
 msgid "Now off"
 msgstr ""
 
-#: app/templates/fragments/setup_guide_preview.html:64
+#: app/templates/fragments/setup_guide_preview.html:72
 msgid "You can change any box before you save."
 msgstr ""
 
-#: app/templates/fragments/setup_guide_preview.html:66
+#: app/templates/fragments/setup_guide_preview.html:74
 msgid "Save these features"
 msgstr ""
 
-#: app/templates/fragments/setup_guide_preview.html:72
+#: app/templates/fragments/setup_guide_preview.html:80
 msgid "Optional keys for what you own"
 msgstr ""
 
@@ -10828,6 +10881,14 @@ msgstr ""
 
 #: app/templates/fragments/up_next_list.html:63
 msgid "Nothing is queued. Open a book, film or game and choose Add to Up Next."
+msgstr ""
+
+#: app/templates/fragments/update_check_box.html:9
+msgid "Check for a newer Shelf once a day"
+msgstr ""
+
+#: app/templates/fragments/update_check_box.html:11
+msgid "Once a day Shelf asks GitHub for the newest version. GitHub sees this server's address and the time, and nothing about your library."
 msgstr ""
 
 #: app/templates/fragments/wrapup_closer_look.html:15

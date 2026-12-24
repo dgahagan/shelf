@@ -6,6 +6,7 @@ import re
 import pytest
 
 from app import features
+from app.config import MEDIA_TYPES
 from app.features import FEATURES, feature_enabled
 from app.services.setup_guide import OPTIONAL_KEYS
 from tests.conftest import _insert_borrower, _insert_item
@@ -31,8 +32,8 @@ def _checked(page, prefix):
 
 
 def _row(page, key):
-    """One feature's row in the preview, up to the next row or the form's end."""
-    m = re.search(rf'<div data-testid="guide-row-{key}".*?(?=<div data-testid="guide-row-|</form>)', page, re.S)
+    """One feature's row in the preview, up to the next row, the next group or the form's end."""
+    m = re.search(rf'<div data-testid="guide-row-{key}".*?(?=<div data-testid="guide-row-|<div role="group"|</form>)', page, re.S)
     assert m, f"no row for {key}"
     return m.group(0)
 
@@ -565,3 +566,81 @@ def test_every_address_on_the_last_page_carries_the_base_path(admin_client, with
     for address in ("/scan", "/settings?tab=data#import-export", "/settings/guide", _HARDCOVER,
                     "/settings?tab=integrations#tmdb_api_key"):
         assert f'"{with_base_path}{address}"' in page, address
+
+
+# --- The update check ---
+
+
+def _check_rows():
+    return {k: v for k, v in _settings_rows() if k.startswith("update_check")}
+
+
+@pytest.mark.parametrize("on", [True, False])
+@pytest.mark.parametrize("answers", [
+    {"detail": "simple"},
+    {"own": ["book", "cd"], "want": ["lend", "abs"], "detail": "everyday"},
+    {"own": list(MEDIA_TYPES), "detail": "all"},
+])
+def test_the_update_box_shows_what_is_saved_whatever_the_answers(admin_client, answers, on):
+    if on:
+        _save("update_check", "1")
+    page = _get(admin_client, go="1", **answers)
+    data = _form_data(page)
+    assert data.get("updates") == (["1"] if on else None)
+    assert data["updates_was"] == ["1" if on else "0"]
+    group = page.split('data-testid="guide-updates"')[1].split("</form>")[0]
+    assert ">Updates</h3>" in group and "Once a day Shelf asks GitHub for the newest version." in group
+
+
+def test_the_update_box_is_not_counted(admin_client):
+    page = _get(admin_client, go="1", detail="simple")
+    _save("update_check", "1")
+    assert _count(_get(admin_client, go="1", detail="simple")) == _count(page)
+
+
+@pytest.mark.parametrize("on", [True, False])
+def test_an_untouched_update_box_changes_nothing(admin_client, on):
+    if on:
+        _save("update_check", "1")
+        _save("update_check_result", "ok")
+    before = _check_rows()
+    assert _post(admin_client, **_form_data(_get(admin_client, go="1"))).status_code == 303
+    assert _check_rows() == before
+
+
+def test_the_update_box_turns_the_check_on_and_off(admin_client):
+    data = _form_data(_get(admin_client, go="1"))
+    _post(admin_client, **{**data, "updates": "1"})
+    assert _check_rows() == {"update_check": "1"}
+    data = _form_data(_get(admin_client, go="1"))
+    del data["updates"]
+    _post(admin_client, **data)
+    assert _check_rows() == {}
+
+
+@pytest.mark.parametrize("was", [{}, {"updates_was": ""}, {"updates_was": "2"}, {"updates_was": "on"}])
+@pytest.mark.parametrize("on, box", [(False, {"updates": "1"}), (True, {})])
+def test_a_page_that_never_showed_the_box_changes_nothing(admin_client, was, on, box):
+    if on:
+        _save("update_check", "1")
+    before = _check_rows()
+    assert _post(admin_client, shown="lending", **was, **box).status_code == 303
+    assert _check_rows() == before
+
+
+@pytest.mark.parametrize("drawn_on", [True, False])
+def test_an_old_page_does_not_undo_another_admins_change(admin_client, drawn_on):
+    if drawn_on:
+        _save("update_check", "1")
+    data = _form_data(_get(admin_client, go="1"))
+    admin_client.post("/settings/version/updates", data={} if drawn_on else {"updates": "1"})
+    changed = _check_rows()
+    assert changed == ({} if drawn_on else {"update_check": "1"})
+    _post(admin_client, **data)
+    assert _check_rows() == changed
+
+
+def test_a_refused_save_leaves_the_update_check(admin_client):
+    data = {"shown": "spaceship", "updates": "1", "updates_was": "0"}
+    assert _post(admin_client, **data).status_code == 400
+    assert _check_rows() == {}

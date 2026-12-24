@@ -40,6 +40,20 @@
         </div>
     </div>
 
+    {% if update_notice %}
+    <div class="bg-shelf-card border border-shelf-border rounded-lg p-5 mb-8" data-testid="home-update-card">
+        <h2 class="text-lg font-semibold">{{ _('Shelf %(version)s is available. You run %(running)s.', version=update_notice.version, running=update_notice.running_version) }}</h2>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 mt-3 text-sm">
+            <a href="{{ base_path }}/settings/version#updates" class="text-shelf-accent2 hover:underline">{{ _('What is new') }}</a>
+            <a href="{{ update_notice.upgrade_url }}" target="_blank" rel="noopener" class="text-shelf-accent2 hover:underline">{{ _('How to update') }}</a>
+            <form method="post" action="{{ base_path }}/settings/version/dismiss">
+                <input type="hidden" name="version" value="{{ update_notice.version }}">
+                <button type="submit" data-testid="home-update-dismiss" class="text-shelf-muted hover:text-shelf-text hover:underline">{{ _('Dismiss') }}</button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
     {% if total_count == 0 and user and user.is_server_admin %}
     <div class="bg-shelf-card border border-shelf-border rounded-lg p-5 mb-8" data-testid="home-guide-card">
         <h2 class="text-lg font-semibold">{{ _('Help me choose what Shelf shows') }}</h2>

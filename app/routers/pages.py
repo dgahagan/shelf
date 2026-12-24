@@ -32,6 +32,7 @@ from app.services import saved_searches
 from app.services import isbn as isbn_svc
 from app.services import national
 from app.services import upc as upc_svc
+from app.services import update_check
 from app.services import up_next
 from app.services import user_settings
 from app.services import tags as tags_svc
@@ -70,9 +71,14 @@ async def start(user=Depends(require_role("viewer"))):
 @router.get("/")
 async def index(
     request: Request,
-    _=Depends(require_role("viewer")),
+    user=Depends(require_role("viewer")),
 ):
     """Render a collection overview while leaving Browse for exploration."""
+    # A newer Shelf is news for server admins, and not while they read as someone.
+    build = None
+    if user["is_server_admin"] and request.state.reading_as is None:
+        build = version.current()  # may log, so before the connection opens
+    update_notice = None
     with get_db() as db:
         # One read snapshot (G228): an item started or paused between the reads
         # must not show in both In progress and Up next.
@@ -82,12 +88,15 @@ async def index(
         if features.feature_enabled("stats"):
             card = reading_goals.card(db, _today().year)
             reading_goal = card if card["goal"] else None
+        if build is not None:
+            update_notice = update_check.home_notice(db, user["id"], build)
 
     return request.app.state.templates.TemplateResponse(
         request,
         "home.html",
         {
             **summary,
+            "update_notice": update_notice,
             "reading_goal": reading_goal,
             "media_type_labels": MEDIA_TYPES,
         },

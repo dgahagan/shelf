@@ -283,7 +283,7 @@ class TestSweep:
         monkeypatch.setenv("SHELF_DISABLE_COVER_ENRICH", "1")
         for attr in ("_periodic_abs_sync", "_periodic_hardcover_sync",
                      "_periodic_loan_reminders", "_periodic_price_alerts",
-                     "_periodic_release_radar"):
+                     "_periodic_release_radar", "_periodic_update_check"):
             monkeypatch.setattr(main, attr, _forever)
         _seed_strays()
         async with main.lifespan(main.app):

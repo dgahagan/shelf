@@ -475,3 +475,40 @@ def test_a_location_label_holds_the_prefixed_address_and_it_opens_the_page(serve
             conn.commit()
         finally:
             conn.close()
+
+
+def test_the_update_check_stays_under_the_prefix(server, browser):
+    ctx = browser.new_context(locale="en-US")
+    pg = _login(ctx, server)
+
+    def press(testid):
+        with pg.expect_navigation():
+            pg.get_by_test_id(testid).click()
+
+    page_url = f"{server['url']}/settings/version"
+    pg.goto(page_url)
+    try:
+        pg.get_by_test_id("updates-box").check()
+        press("updates-save")
+        assert pg.url == f"{page_url}#updates"
+        press("updates-check-now")
+        assert pg.url == f"{page_url}#updates"
+        expect(pg.get_by_test_id("updates-notice")).to_contain_text("Shelf 999.0.0 is available.")
+        pg.goto(f"{server['url']}/")
+        with pg.expect_navigation():
+            pg.get_by_test_id("home-update-card").get_by_role("link", name="What is new").click()
+        assert pg.url == f"{page_url}#updates"
+        pg.goto(f"{server['url']}/")
+        press("home-update-dismiss")
+        assert pg.url == f"{server['url']}/"
+        expect(pg.get_by_test_id("home-summary")).to_be_visible()
+        expect(pg.get_by_test_id("home-update-card")).to_have_count(0)
+    finally:
+        # The file shares this server.
+        pg.goto(page_url)
+        pg.get_by_test_id("updates-box").uncheck()
+        press("updates-save")
+        expect(pg.get_by_test_id("updates-check-now")).to_have_count(0)
+    assert_page_quiet(pg)
+    assert_page_clean(pg)
+    ctx.close()

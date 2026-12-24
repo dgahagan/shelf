@@ -9,7 +9,7 @@ Each person sees only the cards they can use (see [Users & roles](users-and-role
 
 Most server admins are also an owner of the library they are looking at, and then they see both sets. A section with no card for you is not shown.
 
-For server admins, the top of the page also names the running version of Shelf, with a link to [what changed](#version).
+For server admins, the top of the page also names the running version of Shelf, with a link to [what changed](#version) and to the optional [check for a newer version](#updates).
 
 The Settings page is organised into five sections, listed in a sidebar on a wide screen and as a row of buttons above the content on a narrow one:
 
@@ -38,8 +38,38 @@ than the five newest, up to 50. Each version links to its page on GitHub, and
 - **Version unknown** — Shelf could not read the changelog that ships with it.
   Everything else works as usual, and a warning is in **Logs**.
 
-The notes come with Shelf, in English. The page makes no network call, and does
-not check whether a newer version exists.
+The notes come with Shelf, in English.
+
+### Updates
+
+Shelf can look for a newer version by itself. The check is **off** until a server
+admin turns it on: tick **Check for a newer Shelf once a day** on this page and
+press **Save**. The [setup wizard](getting-started.md#1-the-setup-wizard) and
+[Help me choose](getting-started.md#help-me-choose) have the same box.
+
+Once a day Shelf asks GitHub for the newest version. GitHub sees this server's
+address and the time, and nothing about your library. The request does not say
+which version you run. While it is off, it sends nothing.
+
+While the check is on, this page also shows:
+
+- **when Shelf last asked**, and how it went. If GitHub could not be reached, or
+  gave no answer that Shelf can use, the line says so. Shelf asks again a day
+  later;
+- **Check now**, which asks at once. It works once a minute;
+- **the newer version**, if there is one, with its notes, a link to it on GitHub
+  and a link to the upgrade steps.
+
+A newer version also puts a card at the top of [Home](home.md), for server admins
+only. **What is new** opens this page. **Dismiss** hides the card for you until a
+still newer version comes out. Other server admins keep theirs, and this page
+goes on showing the version. After you update Shelf, both go away by themselves.
+
+Shelf never updates itself. See
+[Upgrading & backups](../upgrading-and-backups.md).
+
+The switch belongs to the whole server and travels with a database backup. If you
+restore a backup made while the check was on, the check is on again.
 
 ## Trash retention
 

@@ -286,6 +286,8 @@ duties that belong to the whole server:
   theirs, on the
   [Account page](#the-account-page);
 - **Features**, the feature switches;
+- the version page and the optional [update check](settings.md#updates), with its
+  card on Home;
 - **Backup & Restore**;
 - accounts and libraries (Settings → **Users**), and every user's API tokens;
 - **Logs**.

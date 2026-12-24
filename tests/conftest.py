@@ -121,6 +121,26 @@ def tmdb_tv_calls(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def update_check_calls(monkeypatch):
+    """Keep the unit suite offline for the update check.
+
+    Answers 404 and records each request in the returned list. A test wanting
+    an answer patches over it with `monkeypatch.setattr(update_check, "_ask", ...)`;
+    the real function is bound at import in `tests/test_update_check.py`.
+    """
+    from app.services import update_check
+
+    calls: list = []
+
+    async def _stub():
+        calls.append(True)
+        return 404, b""
+
+    monkeypatch.setattr(update_check, "_ask", _stub)
+    return calls
+
+
+@pytest.fixture(autouse=True)
 def _isolated_db(tmp_path, monkeypatch):
     """Redirect all DB and filesystem operations to a temp directory."""
     data_dir = tmp_path / "data"
@@ -170,6 +190,7 @@ def _isolated_db(tmp_path, monkeypatch):
     monkeypatch.delenv("SHELF_MUSICBRAINZ_URL", raising=False)
     monkeypatch.delenv("SHELF_COVERART_URL", raising=False)
     monkeypatch.delenv("SHELF_TMDB_URL", raising=False)
+    monkeypatch.delenv("SHELF_UPDATE_CHECK_URL", raising=False)
     # Nor one that sets the translated UI: a shell exporting `off` would fail
     # tests/test_i18n.py, which proves the default.
     monkeypatch.delenv("SHELF_I18N", raising=False)

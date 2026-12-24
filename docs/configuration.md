@@ -37,9 +37,13 @@ Set these in your `.env` file next to `docker-compose.yml`, or with `-e` on
 | `SHELF_UPC_LOOKUP_URL` | *(unset)* | Overrides the UPC Item DB lookup endpoint. For the test suite only — the E2E gate points it at a local stub. Leave it unset in production; the trial endpoint is used and paced when it is |
 | `SHELF_MUSICBRAINZ_URL` | *(unset)* | Overrides the MusicBrainz API root. For the test suite only — every E2E server points it at a local stub. Leave it unset in production; the public service is used and paced when it is |
 | `SHELF_TMDB_URL` | *(unset)* | Overrides the TMDb API root. For the test suite only — every E2E server points it at a local stub. Leave it unset in production; the public service is used and paced when it is |
+| `SHELF_UPDATE_CHECK_URL` | *(unset)* | Overrides the address the optional update check asks. For the test suite only — every E2E server points it at a local stub. Leave it unset in production; GitHub is asked when it is, and only while the check is on |
 | `SHELF_COVERART_URL` | *(unset)* | Overrides the Cover Art Archive root. For the test suite only — every E2E server points it at a local stub. Leave it unset in production; the public service is used when it is |
 | `SHELF_ISSN_PORTAL_URL` | *(unset)* | Overrides the ISSN Portal resource URL (a template with an `{issn}` placeholder). For the test suite only — the E2E gate points it at a local stub. Leave it unset in production |
 | `SHELF_CROSSREF_JOURNAL_URL` | *(unset)* | Overrides the fixed Crossref journal endpoint (an `{issn}` template) for isolated local tests. Every E2E server points this fallback at a local stub too. Leave it unset in production |
+
+No variable turns the optional update check on or off. A server admin sets it on
+the version page: see [Settings → Updates](user-guide/settings.md#updates).
 
 ### Serving under a sub-path
 
@@ -285,12 +289,18 @@ It asks nothing more first. Instead, when Sharing or Lending would go off, the
 preview says beside the clear box what would stop. To undo a save, apply a
 profile or change the switches.
 
+The preview also has the box for the optional
+[update check](user-guide/settings.md#updates), as it is set now. It is not a
+feature: it belongs to the server, no answer ticks it, and the count of switches
+that would change leaves it out. A profile does not change it either. To turn it
+off again, clear the box here or on the version page.
+
 The guide opens with the boxes that match the switches in use, as closely as
 its questions allow. Some answers cover more than one feature. If only some of
 those are on, such as Price alerts without Buy links, the preview can suggest
 turning them off, so look for **Now on** beside a clear box before you save.
 
-Shelf saves only the switches. Your answers are in the page address, so your
+Shelf saves only the switches and that box. Your answers are in the page address, so your
 browser history and the server's logs can keep them.
 
 A feature that is off:
