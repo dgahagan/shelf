@@ -96,6 +96,7 @@ RAW_UPDATE_ALLOWLIST: dict[str, set[str]] = {
         "upc = '0' || upc",
         "upc = isbn, isbn = NULL, isbn10 = NULL",
         "language = CASE",
+        "publish_year = CAST(",
         # _retire_kids_book's row rewrite: a one-time vocabulary repair at
         # boot, not a request-path write of a user-supplied value. The
         # NULLIFs collapse a blank identifier so the row stops occupying
@@ -1279,6 +1280,41 @@ class TestBlankCoverPathIsNoCover:
         assert self._cover(db, item_id) == "covers/real.jpg"
         update_item_fields(db, item_id, {"cover_path": "covers/other.jpg"})
         assert self._cover(db, item_id) == "covers/other.jpg"
+
+
+class TestAPublicationDateIsStoredAsItsYear:
+    DATES = ["2016-12-13", "2016-12", "2016-12-13T00:00:00.000Z"]
+    NO_YEAR = ["c. 2023", "0000-01-01"]
+
+    def _year(self, db, item_id):
+        return tuple(db.execute(
+            "SELECT publish_year, typeof(publish_year) FROM items WHERE id = ?", (item_id,)
+        ).fetchone())
+
+    @pytest.mark.parametrize("date", DATES)
+    def test_insert(self, db, date):
+        item_id = insert_item(db, title="Dated", publish_year=date)
+        assert self._year(db, item_id) == (2016, "integer")
+
+    @pytest.mark.parametrize("date", DATES)
+    def test_update(self, db, date):
+        item_id = insert_item(db, title="Dated", publish_year=1984)
+        update_item_fields(db, item_id, {"publish_year": date})
+        assert self._year(db, item_id) == (2016, "integer")
+
+    @pytest.mark.parametrize("text", NO_YEAR)
+    def test_text_that_names_no_year_passes_unchanged(self, db, text):
+        inserted = insert_item(db, title="Inserted", publish_year=text)
+        updated = insert_item(db, title="Updated", publish_year=1984)
+        update_item_fields(db, updated, {"publish_year": text})
+        assert self._year(db, inserted) == self._year(db, updated) == (text, "text")
+
+    def test_an_absent_key_keeps_the_year_and_none_clears_it(self, db):
+        item_id = insert_item(db, title="Dated", publish_year=1984)
+        update_item_fields(db, item_id, {"title": "Renamed"})
+        assert self._year(db, item_id) == (1984, "integer")
+        update_item_fields(db, item_id, {"publish_year": None})
+        assert self._year(db, item_id) == (None, "null")
 
 
 class TestTheRetiredMediaTypeAlias:

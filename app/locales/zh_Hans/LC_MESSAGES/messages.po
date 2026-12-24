@@ -2767,7 +2767,7 @@ msgstr "未找到价格"
 msgid "Valuation failed — check server logs"
 msgstr "估值失败——请查看服务器日志"
 
-#: app/services/archive_plan.py:84 app/services/item_write.py:389
+#: app/services/archive_plan.py:84 app/services/item_write.py:398
 #, python-format
 msgid "Invalid visibility: %(value)r"
 msgstr "无效的可见范围：%(value)r"
@@ -2948,7 +2948,7 @@ msgstr "归档中的 library.json 结构不正确（%(key)s 的第 %(n)s 项不�
 msgid "library.json inside the archive has the wrong shape (the name of entry %(n)s of %(key)s is not text)."
 msgstr "归档中的 library.json 结构不正确（%(key)s 的第 %(n)s 项的名称不是文本）。"
 
-#: app/services/audiobookshelf.py:286
+#: app/services/audiobookshelf.py:276
 msgid "Shelf could not read any Audiobookshelf library, so nothing was synced. Try again, or check the Audiobookshelf server."
 msgstr ""
 
@@ -3757,45 +3757,45 @@ msgstr "Discogs 发行版 ID 必须是正整数"
 msgid "Discogs selection requires an existing music release"
 msgstr "选择 Discogs 版本需要一个已存在的音乐发行版"
 
-#: app/services/item_write.py:298
+#: app/services/item_write.py:299
 #, python-format
 msgid "Invalid ISBN: %(value)s"
 msgstr "无效的 ISBN：%(value)s"
 
-#: app/services/item_write.py:315
+#: app/services/item_write.py:316
 #, python-format
 msgid "Unknown media type: %(value)r"
 msgstr "未知的媒体类型：%(value)r"
 
-#: app/services/item_write.py:337
+#: app/services/item_write.py:346
 #, python-format
 msgid "Unknown game platform: %(value)r"
 msgstr "未知的游戏平台：%(value)r"
 
-#: app/services/item_write.py:411
+#: app/services/item_write.py:420
 msgid "Owned must be 0 or 1"
 msgstr "“已拥有”必须为 0 或 1"
 
-#: app/services/item_write.py:429
+#: app/services/item_write.py:438
 msgid "Wishlisted must be true or false"
 msgstr "“心愿单”必须为 true 或 false"
 
-#: app/services/item_write.py:563 app/services/item_write.py:568
-#: app/services/item_write.py:577
+#: app/services/item_write.py:572 app/services/item_write.py:577
+#: app/services/item_write.py:586
 msgid "An owned item cannot be on the wishlist"
 msgstr "已拥有的条目不能在心愿单中"
 
-#: app/services/item_write.py:902
+#: app/services/item_write.py:911
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this %(field)s. Restore it from Trash, or delete it permanently, before adding this item."
 msgstr "“%(title)s”在回收站中，已占用此 %(field)s。请先从回收站恢复它或将其永久删除，再添加此条目。"
 
-#: app/services/item_write.py:1076
+#: app/services/item_write.py:1085
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this ISBN. Restore it from Trash, or delete it permanently, before using this ISBN here."
 msgstr "“%(title)s”在回收站中，已占用此 ISBN。请先从回收站恢复它或将其永久删除，再在此使用该 ISBN。"
 
-#: app/services/item_write.py:1093
+#: app/services/item_write.py:1102
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this UPC. Restore it from Trash, or delete it permanently, before using this UPC here."
 msgstr "“%(title)s”在回收站中，已占用此 UPC。请先从回收站恢复它或将其永久删除，再在此使用该 UPC。"

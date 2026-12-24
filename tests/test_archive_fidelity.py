@@ -1882,3 +1882,22 @@ def test_what_a_record_may_not_write_on_the_disc_it_matched(
 ])
 def test_whether_a_record_and_a_row_are_one_release(stored, record, expected):
     assert disc_format.release_match(dict(zip(("isbn", "upc"), stored)), record) == expected
+
+
+@pytest.mark.parametrize("sent,stored", [
+    ("2016-12-13", (2016, "integer")), ("c. 2023", ("c. 2023", "text"))])
+@pytest.mark.parametrize("existing", [False, True], ids=["create", "update"])
+def test_an_archived_publication_date_becomes_its_year(db, tmp_path, existing, sent, stored):
+    """An archive exported before Shelf stored years holds full dates."""
+    book = {"title": "Dated", "authors": "Writer", "media_type": "book"}
+    if existing:
+        insert_item(db, {**book, "publish_year": 1984, "source": "test"})
+        db.execute("COMMIT")
+    path = _library(tmp_path, items=[{"id": 1, **book, "publish_year": sent}])
+
+    with read_archive(path) as reader:
+        report = merge_archive(db, reader, mode="update")
+
+    assert (report["errors"], report["updated"]) == ([], int(existing)), report
+    rows = db.execute("SELECT publish_year, typeof(publish_year) FROM items").fetchall()
+    assert [tuple(r) for r in rows] == [stored]

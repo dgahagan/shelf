@@ -12,7 +12,6 @@ the model, not a service's dict, is the contract the recipes depend on, and
 the `api` feature — the order the registry lint checks.
 """
 
-import re
 import warnings
 from datetime import date, datetime, timezone
 from typing import Any
@@ -31,7 +30,7 @@ from app.database import get_db
 from app.features import feature_enabled, require_feature
 from app.routers.checkouts import count_overdue, get_open_loans
 from app.services import (browse_query, collection_value, covers, digitization, disc_format, item_copies,
-                          release_radar, series_list)
+                          publish_year, release_radar, series_list)
 from app.services import tags as tags_svc
 from app.services.home_dashboard import dashboard_summary
 
@@ -181,12 +180,11 @@ class ItemPage(BaseModel):
     has_more: bool
 
 
-# Stored values are not always the type the column suggests: a real library
-# holds `publish_year` as a date string ("2025-10-09") for a quarter of its
-# items, written there by imports and providers over the years. A response
-# model refuses such a row, and one row would 500 a whole page, so every
-# numeric field passes through one of these first.
-_YEAR = re.compile(r"\s*(\d{4})(?!\d)")
+# Stored values are not always the type the column suggests: SQLite keeps text
+# it cannot convert in an INTEGER column, so a date string ("2025-10-09") can
+# still reach `publish_year`. A response model refuses such a row, and one row
+# would 500 a whole page, so every numeric field passes through one of these
+# first.
 
 
 def _year(value) -> int | None:
@@ -196,8 +194,7 @@ def _year(value) -> int | None:
         return None
     if isinstance(value, int):
         return value
-    match = _YEAR.match(str(value))
-    return int(match.group(1)) if match else None
+    return publish_year.leading_year(str(value))
 
 
 def _int(value) -> int | None:

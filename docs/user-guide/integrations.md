@@ -207,6 +207,11 @@ whatever Shelf had. A field ABS leaves empty is left as it is in Shelf, so a
 description, publisher, year or ISBN you typed yourself stays. It also means
 that clearing a field in ABS does not clear it in Shelf; clear it in both.
 
+**Shelf keeps only the year of a publication date.** When ABS sends a full date,
+such as `2016-12-13`, Shelf stores 2016. Text with no year Shelf can read, such
+as `c. 2023`, counts as an empty field: the year in Shelf stays, and a new item
+gets none.
+
 **A sync downloads a cover only for an item that has none.** A cover you chose
 is never replaced, and a cover you change in ABS does not arrive on its own. To
 take the one from ABS, open the item in Shelf, press **Find cover** and then

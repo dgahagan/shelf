@@ -10,7 +10,7 @@ import httpx
 
 from app import config, household, i18n
 from app.database import get_db
-from app.services import covers, integration_url, outbound
+from app.services import covers, integration_url, outbound, publish_year
 from app.services.item_write import IdentifierInTrash, insert_item
 from app.services.item_write import ItemValueError, update_item_fields
 from app.services import isbn as isbn_svc
@@ -157,16 +157,6 @@ def _text_or_none(value) -> str | None:
     would report stable rows as updated.
     """
     return value if isinstance(value, str) and value.strip() else None
-
-
-def _normalise_publish_year(value):
-    """Match SQLite's usual INTEGER coercion so an unchanged year stays unchanged."""
-    if value is None or (isinstance(value, str) and not value.strip()):
-        return None
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return value
 
 
 async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
@@ -379,7 +369,9 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
                             )
                         series_name, series_position = _split_series(metadata.get("seriesName"))
                         publisher = _text_or_none(metadata.get("publisher"))
-                        pub_year = _normalise_publish_year(metadata.get("publishedYear"))
+                        # ABS often sends a full date. A value that names no year is
+                        # dropped without a warning, which would repeat at every sync.
+                        pub_year = publish_year.parse(metadata.get("publishedYear"))
                         description = _text_or_none(metadata.get("description"))
 
                         duration_secs = media.get("duration")

@@ -186,9 +186,9 @@ def test_typed_but_unsaved_distinguishes_test_from_sync(browser, server_factory)
     ctx.close()
 
 
-def _answer_stream(page, event):
-    """Answer the sync stream with one SSE event, so no real ABS is called."""
-    body = "data: " + json.dumps(event) + "\n\n"
+def _answer_stream(page, *events):
+    """Answer the sync stream with these SSE events, so no real ABS is called."""
+    body = "".join("data: " + json.dumps(event) + "\n\n" for event in events)
     page.route(
         "**/api/sync/audiobookshelf/stream",
         lambda route: route.fulfill(
@@ -197,7 +197,7 @@ def _answer_stream(page, event):
     )
 
 
-def _sync_result_page(browser, server_factory, event):
+def _sync_result_page(browser, server_factory, *events):
     server = server_factory({
         "ABS_URL": "http://abs-env.invalid:13378",
         "ABS_TOKEN": "env-token",
@@ -205,7 +205,7 @@ def _sync_result_page(browser, server_factory, event):
     creds = _run_setup_wizard(browser, server["url"])
     ctx, page = _login(browser, server["url"], creds)
     _open_integrations(page, server["url"])
-    _answer_stream(page, event)
+    _answer_stream(page, *events)
     _sync_button(page).click()
     return ctx, page
 
@@ -256,5 +256,71 @@ def test_sync_error_event_shows_only_the_message(browser, server_factory):
     expect(card).not_to_contain_text("Errors:")
     expect(card).not_to_contain_text("Added:")
     expect(page.get_by_test_id("abs-sync-errors-hint")).to_have_count(0)
+    assert_page_clean(page)
+    ctx.close()
+
+
+def test_sync_details_wrap_on_a_phone(browser, server_factory):
+    """At phone width every detail line is readable in full: a long skip
+    reason and an unbroken word wrap, and the status word stays in its column."""
+    skip = (
+        "ISBN conflict with Shelf item 12 — The Extraordinarily Long and "
+        "Winding Chronicle of the Lighthouse Keeper's Daughter (9780000009982)"
+    )
+    unbroken = "Donaudampfschiff" * 5  # 80 characters, no break point
+    lines = [("skipped", skip), ("added", unbroken), ("unchanged", "Short")]
+    events = [
+        {"type": "progress", "current": i, "total": len(lines),
+         "title": title, "status": status}
+        for i, (status, title) in enumerate(lines, start=1)
+    ]
+    ctx, page = _sync_result_page(browser, server_factory, *events, _DONE)
+    page.set_viewport_size({"width": 390, "height": 844})
+    card = page.locator('div[x-data="absSync"]')
+    card.get_by_role("button", name="Show details").click()
+    # Visible, not merely attached: the list is measured only once painted.
+    expect(card.locator("div.font-mono").get_by_text("Short")).to_be_visible()
+    # The list scales in from 95 %; rects are short until that ends.
+    # evaluate, not wait_for_function, which the CSP refuses.
+    card.locator("div.font-mono").evaluate(
+        """el => new Promise(done => {
+            const settled = () =>
+                Math.abs(el.getBoundingClientRect().width - el.offsetWidth) < 0.5
+                    ? done() : requestAnimationFrame(settled);
+            settled();
+        })"""
+    )
+
+    rows = card.locator("div.font-mono > div").evaluate_all(
+        """rows => rows.map(row => {
+            const [status, text] = row.querySelectorAll(':scope > span');
+            const word = document.createRange();
+            word.selectNodeContents(status);
+            return {
+                status: status.textContent,
+                text: text.textContent,
+                wordWidth: word.getBoundingClientRect().width,
+                wordRight: word.getBoundingClientRect().right,
+                boxWidth: status.getBoundingClientRect().width,
+                boxRight: status.getBoundingClientRect().right,
+                textLeft: text.getBoundingClientRect().left,
+                textOverflow: text.scrollWidth - text.clientWidth,
+                textHeight: text.getBoundingClientRect().height,
+                lineHeight: parseFloat(getComputedStyle(text).lineHeight),
+            };
+        })"""
+    )
+    print(rows)
+    # The whole text first: a shortened line wraps and fits just as well.
+    assert [(r["status"], r["text"]) for r in rows] == lines
+    for r in rows:
+        assert r["textOverflow"] <= 0, r
+        assert r["wordRight"] <= r["boxRight"] + 0.5, r
+        assert r["wordRight"] <= r["textLeft"], r
+    assert rows[0]["textHeight"] > rows[0]["lineHeight"] * 1.5, rows[0]
+
+    for scroller in (card.locator("div.font-mono"), page.locator("html")):
+        overflow = scroller.evaluate("el => el.scrollWidth - el.clientWidth")
+        assert overflow <= 0, overflow
     assert_page_clean(page)
     ctx.close()

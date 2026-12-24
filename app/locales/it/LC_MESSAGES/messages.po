@@ -2770,7 +2770,7 @@ msgstr "Nessun prezzo trovato"
 msgid "Valuation failed — check server logs"
 msgstr "Valutazione non riuscita: controlla i log del server"
 
-#: app/services/archive_plan.py:84 app/services/item_write.py:389
+#: app/services/archive_plan.py:84 app/services/item_write.py:398
 #, python-format
 msgid "Invalid visibility: %(value)r"
 msgstr ""
@@ -2951,7 +2951,7 @@ msgstr ""
 msgid "library.json inside the archive has the wrong shape (the name of entry %(n)s of %(key)s is not text)."
 msgstr ""
 
-#: app/services/audiobookshelf.py:286
+#: app/services/audiobookshelf.py:276
 msgid "Shelf could not read any Audiobookshelf library, so nothing was synced. Try again, or check the Audiobookshelf server."
 msgstr ""
 
@@ -3761,45 +3761,45 @@ msgstr "L'ID dell'uscita Discogs deve essere un intero positivo"
 msgid "Discogs selection requires an existing music release"
 msgstr "La scelta Discogs richiede un'uscita musicale esistente"
 
-#: app/services/item_write.py:298
+#: app/services/item_write.py:299
 #, python-format
 msgid "Invalid ISBN: %(value)s"
 msgstr "ISBN non valido: %(value)s"
 
-#: app/services/item_write.py:315
+#: app/services/item_write.py:316
 #, python-format
 msgid "Unknown media type: %(value)r"
 msgstr "Tipo di media sconosciuto: %(value)r"
 
-#: app/services/item_write.py:337
+#: app/services/item_write.py:346
 #, python-format
 msgid "Unknown game platform: %(value)r"
 msgstr "Piattaforma di gioco sconosciuta: %(value)r"
 
-#: app/services/item_write.py:411
+#: app/services/item_write.py:420
 msgid "Owned must be 0 or 1"
 msgstr "\"Posseduto\" deve essere 0 o 1"
 
-#: app/services/item_write.py:429
+#: app/services/item_write.py:438
 msgid "Wishlisted must be true or false"
 msgstr "\"In lista desideri\" deve essere vero o falso"
 
-#: app/services/item_write.py:563 app/services/item_write.py:568
-#: app/services/item_write.py:577
+#: app/services/item_write.py:572 app/services/item_write.py:577
+#: app/services/item_write.py:586
 msgid "An owned item cannot be on the wishlist"
 msgstr "Un elemento posseduto non può essere nella lista desideri"
 
-#: app/services/item_write.py:902
+#: app/services/item_write.py:911
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this %(field)s. Restore it from Trash, or delete it permanently, before adding this item."
 msgstr "“%(title)s” è nel cestino e usa già questo %(field)s. Ripristinalo dal cestino o eliminalo definitivamente prima di aggiungere questo elemento."
 
-#: app/services/item_write.py:1076
+#: app/services/item_write.py:1085
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this ISBN. Restore it from Trash, or delete it permanently, before using this ISBN here."
 msgstr "“%(title)s” è nel cestino e usa già questo ISBN. Ripristinalo dal cestino o eliminalo definitivamente prima di usare qui questo ISBN."
 
-#: app/services/item_write.py:1093
+#: app/services/item_write.py:1102
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this UPC. Restore it from Trash, or delete it permanently, before using this UPC here."
 msgstr "“%(title)s” è nel cestino e usa già questo UPC. Ripristinalo dal cestino o eliminalo definitivamente prima di usare qui questo UPC."

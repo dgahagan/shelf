@@ -6,6 +6,37 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.149.3] - 2026-12-23
+
+Audiobookshelf can send a full publication date, such as `2016-12-13`, and Shelf
+stored it whole in a field meant for a year. Those items showed an empty year in
+**Edit**, lost it when you saved the form, and sorted in the wrong place.
+
+### Changed
+
+- **Shelf now keeps only the year of a publication date.** On the first start
+  after the upgrade, every stored date becomes its year, in every library and in
+  Trash, so an item page that showed `2016-12-13` now shows `2016`. **The month
+  and day are dropped for good.** Audiobookshelf still has them for the items
+  that are still there. Restoring an older backup or importing an older archive
+  does the same. See
+  [Upgrading](https://github.com/dgahagan/shelf/blob/main/docs/upgrading-and-backups.md#after-upgrading-to-01493).
+
+### Fixed
+
+- **Editing an item synced from Audiobookshelf no longer clears its year.** The
+  form shows the year, and saving keeps it.
+- **Sorting by year puts those items in the right place**, in Browse and when a
+  shelf is arranged by release.
+- **A CSV update no longer gives one item another item's year** when both have
+  the same title, author and type. An item with no year is still filled in.
+  Importing an Audible file can still mix the two years up.
+- **The details of an Audiobookshelf sync are readable on a phone.** Long lines,
+  such as the reason an item was skipped, now wrap and are no longer cut off.
+
+There is nothing to do when you upgrade. Take a backup first, as always, because
+this conversion cannot be undone.
+
 ## [0.149.2] - 2026-12-23
 
 A book on your wishlist can have a location, such as the shelf you plan to put
@@ -9786,6 +9817,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.149.3]: https://github.com/dgahagan/shelf/releases/tag/v0.149.3
 [0.149.2]: https://github.com/dgahagan/shelf/releases/tag/v0.149.2
 [0.149.1]: https://github.com/dgahagan/shelf/releases/tag/v0.149.1
 [0.149.0]: https://github.com/dgahagan/shelf/releases/tag/v0.149.0

@@ -8355,6 +8355,10 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   (diff-review codex B1, 2026-12-23; `7ef2a36f` closes an item to later rows).
   The archive let a deleted record edit a live twin while its own item was in
   Trash (codex B3; `07da8e8f`).
+  The rule that protects a twin's year first covered full dates only, so
+  converting stored dates to years (migration 145) would have removed it. It now
+  covers any stored year. An empty year is still filled, and an Audible file's
+  title match is not covered (`match_audiobook` reports no twins).
 - **Verify:** `python -m pytest tests/test_csv_roundtrip.py -k 'twins or SameTitle' -q`
 - **Status:** documented.
 
@@ -8644,6 +8648,21 @@ python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_
   and `grep -n '"upc":' app/services/reading_imports.py` shows a real value in
   `normalize_libib` only.
 - **Status:** documented. Related: G31, on a fallback key that hides a new one.
+
+## G283 — When SQL and Python must agree on trimmed text
+
+- **Rule:** pass SQLite's `trim`/`ltrim` the characters to strip. With one
+  argument they strip spaces only, while `str.strip()` and `\s` strip 29
+  characters, tabs, line breaks and the nonbreaking space among them. Run one
+  list of samples through both sides, with a nonbreaking space in it.
+- **Why:** the two sides disagree on exactly the values nobody types on purpose.
+  Nothing errors: a match is missed and an import adds a second item, or a
+  migration leaves a row behind.
+- **Evidence:** plan review codex R2, 2026-12-23: a date after a nonbreaking
+  space would have stayed text although the API reads its year. Migration 145
+  spells the list out. A stored ISBN padded with a tab is a second, open case.
+- **Verify:** `python -m pytest tests/test_publish_year_migration.py -k agree -q`
+- **Status:** documented.
 
 ## Graveyard
 

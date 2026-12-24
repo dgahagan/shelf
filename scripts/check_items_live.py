@@ -1170,6 +1170,10 @@ WRITE_ALLOWLIST: dict[str, dict[str, int]] = {
         "UPDATE items SET upc = '0' || upc WHERE upc IS NOT NULL AND length(upc) = 12": 1,
         "UPDATE items SET upc = isbn, isbn = NULL, isbn10 = NULL WHERE upc IS NULL": 1,
         "UPDATE items SET language = CASE WHEN substr(isbn, 1, 5) = '97910' THEN 'fr'": 1,
+        # Migration 145 — a stored publication date becomes its year, in every
+        # household and in Trash on purpose.
+        # [class 3: seam definition, boot or migration step over every household]
+        "UPDATE items SET publish_year = CAST(substr(": 1,
     },
     "app/routers/platforms.py": {
         # delete_platform — game platforms are instance-wide until 14, so

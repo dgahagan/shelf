@@ -119,6 +119,7 @@ from app.services import fill_sessions
 from app.services import isbn as isbn_svc
 from app.services import item_copies
 from app.services import lists
+from app.services import publish_year
 from app.services import rating as rating_svc
 from app.services import reading
 from app.services import tags
@@ -328,6 +329,14 @@ def validate_item_fields(db, fields: Mapping[str, Any]) -> dict[str, Any]:
                         f"Location {loc!r} not found", value=loc
                     ) from None
         out["location_id"] = validated_location_id(db, loc)
+
+    # A full date is stored as its year: an archive exported before Shelf did so
+    # still holds dates. Other text passes as it is, because refusing it would
+    # fail archive records that import.
+    if isinstance(out.get("publish_year"), str):
+        year = publish_year.leading_year(out["publish_year"])
+        if year is not None:
+            out["publish_year"] = year
 
     if "platform" in out:
         plat = out["platform"]

@@ -257,8 +257,7 @@ a price column Shelf has no place for. A column that was blank in every row
 is not listed. Re-importing Shelf's own export lists only `source`.
 
 In Shelf's own format, a full date in the year column (`2013-07-08`) gives its
-year. In **Update** mode, an item whose stored date is in that same year keeps
-the date.
+year.
 
 A page count or year that Shelf cannot read, such as `unknown` or
 `c. 2023`, is listed here too, marked *not a number Shelf can read*. It is
@@ -276,6 +275,15 @@ So does a `digitization` cell with any other word, listed as *not a
 digitization state Shelf knows*, and a `digitization_note` that is too long,
 listed as *longer than 500 characters*. Shelf does not shorten the note. If only
 one of the two cells is refused, the other still imports.
+
+**Two items with the same title keep their own years.** A row with no valid ISBN
+or barcode is matched by title, author and media type. When another item, in
+your library or in Trash, has the same three and no valid ISBN either, Shelf
+cannot be sure which one the row means. An **Update** then never replaces a year
+the item already has. An item with no year is still given the row's, which can
+be the other item's year. An [Audible](#audible) file is the exception: when one
+of its rows is matched by title and author, an **Update** can still replace the
+year.
 
 ### An ISBN that is not valid
 

@@ -167,8 +167,8 @@
                     <template x-for="entry in syncLog" :key="entry.i">
                         <div class="flex gap-2">
                             <span :class="entry.s === 'added' ? 'text-shelf-success' : entry.s === 'updated' ? 'text-shelf-accent2' : 'text-shelf-muted'"
-                                  x-text="entry.s" class="w-14 shrink-0"></span>
-                            <span class="truncate text-shelf-text" x-text="entry.t"></span>
+                                  x-text="entry.s" class="w-20 shrink-0"></span>
+                            <span class="min-w-0 break-words text-shelf-text" x-text="entry.t"></span>
                         </div>
                     </template>
                 </div>

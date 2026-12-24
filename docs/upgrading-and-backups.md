@@ -47,6 +47,26 @@ Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
 [releases page](https://github.com/dgahagan/shelf/releases).
 
+### After upgrading to 0.149.3
+
+**Shelf now stores a publication year, never a full date.** Audiobookshelf can
+send a full date, such as `2016-12-13`, and Shelf used to store it whole. Those
+items showed an empty year in **Edit**, saving the form cleared the year, and
+sorting by year put them in the wrong place. **Edit** now shows the year, and
+sorting is right.
+
+**One migration runs, and it drops the month and day for good.** Migration 145
+turns every stored publication date into its year, in every library and in
+Trash. Shelf cannot bring the month and day back. Audiobookshelf still has them
+for the items that are still there. No other detail of an item changes, and
+there is nothing to do. The next Audiobookshelf sync does not count these items
+as **Updated** because of it. Take a backup first, as before any upgrade that
+migrates the database.
+
+**An older backup or archive is converted too.** Restore a database backup or
+import a portable archive from before this version, and each full date in it
+becomes its year. See [Integrations → Audiobookshelf](user-guide/integrations.md#audiobookshelf).
+
 ### After upgrading to 0.149.0
 
 **You can record one finish for several people.** If you look after a reader, a

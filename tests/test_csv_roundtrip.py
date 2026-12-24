@@ -1125,8 +1125,9 @@ class TestRoundTripRowErrors:
 
 
 class TestDateValuedYear:
-    """A stored `publish_year` can be a full date; Shelf's own CSV carries it
-    out and must bring it back without losing it (G101, design 5)."""
+    """A stored `publish_year` can still be a full date. Shelf's own CSV carries
+    it out, and an import stores its year (G101). A row that matched by title
+    and has a twin never replaces a stored year (G232)."""
 
     DATE, STAMP = "2013-07-08", "2013-07-08T00:00:00.000Z"
 
@@ -1144,15 +1145,15 @@ class TestDateValuedYear:
         return _import(client, f"title,isbn,{header}\nDated,9780441013593,{cell}\n",
                        mode="update")
 
-    def test_export_reimports_in_update_mode_with_both_dates_unchanged(self, admin_client, db):
+    def test_export_reimports_in_update_mode_and_stores_both_years(self, admin_client, db):
         self._seed(db, self.DATE)
         self._seed(db, self.STAMP, title="Stamped", isbn="9780553283686")
         exported = _export(admin_client)
         result = _import(admin_client, exported, mode="update")
         assert result["errors"] == []
         assert {d["column"] for d in result["dropped"]} == {"source"}
-        assert self._year(db) == self.DATE
-        assert self._year(db, "Stamped") == self.STAMP
+        assert self._year(db) == 2013
+        assert self._year(db, "Stamped") == 2013
 
     def test_export_into_an_empty_library_stores_the_year(self, admin_client, db):
         self._seed(db, self.DATE)
@@ -1166,12 +1167,11 @@ class TestDateValuedYear:
         assert self._year(db, "Stamped") == 2013
 
     @pytest.mark.parametrize("header", ["publish_year", "year"])
-    def test_the_same_year_leaves_the_stored_date(self, admin_client, db, header):
+    @pytest.mark.parametrize("cell", ["2013", STAMP])
+    def test_the_same_year_replaces_the_stored_date(self, admin_client, db, header, cell):
         self._seed(db, self.DATE)
-        assert self._update(admin_client, "2013", header)["errors"] == []
-        assert self._year(db) == self.DATE
-        self._update(admin_client, self.STAMP, header)
-        assert self._year(db) == self.DATE
+        assert self._update(admin_client, cell, header)["errors"] == []
+        assert self._year(db) == 2013
 
     @pytest.mark.parametrize("cell", ["2014", "2014-01-01"])
     def test_another_year_replaces_the_stored_date(self, admin_client, db, cell):
@@ -1188,7 +1188,7 @@ class TestDateValuedYear:
         self._update(admin_client, self.DATE)
         assert self._year(db) == 2013
 
-    def test_a_restored_row_keeps_its_date(self, admin_client, db):
+    def test_a_restored_row_takes_the_year(self, admin_client, db):
         from app.services import item_write
         item_id = _insert_item(db, title="Dated", isbn="9780441013593",
                                media_type="book", publish_year=self.DATE)
@@ -1200,7 +1200,7 @@ class TestDateValuedYear:
             "SELECT publish_year, deleted_at FROM items WHERE id = ?", (item_id,)
         ).fetchone()
         assert row["deleted_at"] is None
-        assert row["publish_year"] == self.DATE
+        assert row["publish_year"] == 2013
 
     @pytest.mark.parametrize("cell", ["2013-02-31", "2013-07", "c. 2023",
                                       "2013-07-08 approx", "0000-01-01"])
@@ -1212,23 +1212,57 @@ class TestDateValuedYear:
         assert result["dropped"] == [{"column": header, "reason": "invalid_number"}]
         assert self._year(db) == self.DATE
 
-    @pytest.mark.parametrize("trash_first", [False, True])
+    @staticmethod
+    def _seed_twins(db, years, titles=("Same", "Same"), media="audiobook"):
+        ids = [_insert_item(db, title=title, isbn=None, authors="A",
+                            media_type=media, publish_year=year)
+               for title, year in zip(titles, years)]
+        db.execute("COMMIT")
+        return ids
+
+    @staticmethod
+    def _years(db, ids):
+        return [db.execute("SELECT publish_year FROM items WHERE id = ?", (i,)
+                           ).fetchone()[0] for i in ids]
+
+    @pytest.mark.parametrize("trashed", [None, 0, 1])
     @pytest.mark.parametrize("titles", [("same", "Same"), ("Same", "Same")])
-    def test_twins_with_no_isbn_keep_their_own_dates(self, admin_client, db, titles, trash_first):
+    @pytest.mark.parametrize("years", [(2001, 2019), (2019, 2001),
+                                       ("2001-03-04", "2019-05-01")])
+    def test_twins_with_no_isbn_keep_their_own_years(
+            self, admin_client, db, years, titles, trashed):
         """Two audiobooks with one title and author share one match, so a row
         of the export can land on the other's item."""
         from app.services import item_write
-        dates = ("2001-03-04", "2019-05-01")
-        ids = [_insert_item(db, title=title, isbn=None, authors="A",
-                            media_type="audiobook", publish_year=date)
-               for title, date in zip(titles, dates)]
-        if trash_first:
-            item_write.trash_item(db, ids[0])
-        db.execute("COMMIT")
+        ids = self._seed_twins(db, years, titles)
+        if trashed is not None:
+            item_write.trash_item(db, ids[trashed])
+            db.execute("COMMIT")
         result = _import(admin_client, _export(admin_client), mode="update")
         assert result["errors"] == []
-        assert [db.execute("SELECT publish_year FROM items WHERE id = ?", (i,)
-                           ).fetchone()[0] for i in ids] == list(dates)
+        assert self._years(db, ids) == list(years)
+
+    @pytest.mark.parametrize("empty", [None, "", "  "], ids=repr)
+    def test_a_twin_with_no_year_is_filled(self, admin_client, db, empty):
+        """An archive can hold a missing year as blank text."""
+        ids = self._seed_twins(db, (empty, 2019))
+        _import(admin_client, "title,authors,media_type,publish_year\nSame,A,audiobook,2014\n",
+                mode="update")
+        assert self._years(db, ids) == [2014, 2019]
+
+    GOODREADS = "Title,Author,Exclusive Shelf,Year Published\nSame,A,read,2019\n"
+
+    def test_a_goodreads_row_leaves_a_twins_stored_year(self, admin_client, db):
+        ids = self._seed_twins(db, (2001, 2005), media="book")
+        result = _import(admin_client, self.GOODREADS, mode="update")
+        assert (result["imported"], result["errors"]) == (1, [])
+        assert self._years(db, ids) == [2001, 2005]
+
+    def test_a_goodreads_row_with_no_twin_replaces_the_stored_year(self, admin_client, db):
+        ids = self._seed_twins(db, (2001,), media="book")
+        result = _import(admin_client, self.GOODREADS, mode="update")
+        assert (result["imported"], result["errors"]) == (1, [])
+        assert self._years(db, ids) == [2019]
 
     def test_a_title_match_with_no_twin_still_takes_another_year(self, admin_client, db):
         _insert_item(db, title="Alone", isbn=None, authors="A",

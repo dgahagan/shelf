@@ -1176,6 +1176,24 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
     (144, "Allow one read per user and session key",
      "CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_session "
      "ON user_reads(user_id, session_key) WHERE session_key IS NOT NULL"),
+    # Audiobookshelf sends a full date, and SQLite kept it as text in this
+    # INTEGER column. The month and day are dropped on purpose (2026-12-23);
+    # nothing in Shelf reads them. Every household and Trash included, and
+    # updated_at is left alone. Text that names no year stays as it is.
+    # `blanks` is every character Python counts as whitespace: SQLite's own
+    # trim strips spaces only. The rule is publish_year.leading_year's, spelled
+    # out here because an entry must not change when that function does.
+    (145, "Store a publication date as its year",
+     """WITH blanks(chars) AS (SELECT char(
+            9, 10, 11, 12, 13, 28, 29, 30, 31, 32, 133, 160, 5760,
+            8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202,
+            8232, 8233, 8239, 8287, 12288))
+        UPDATE items SET publish_year =
+            CAST(substr(ltrim(publish_year, (SELECT chars FROM blanks)), 1, 4) AS INTEGER)
+        WHERE typeof(publish_year) = 'text'
+          AND ltrim(publish_year, (SELECT chars FROM blanks)) GLOB '[0-9][0-9][0-9][0-9]*'
+          AND ltrim(publish_year, (SELECT chars FROM blanks)) NOT GLOB '[0-9][0-9][0-9][0-9][0-9]*'
+          AND ltrim(publish_year, (SELECT chars FROM blanks)) NOT GLOB '0000*'"""),
 )
 
 MIGRATION_TABLES = """

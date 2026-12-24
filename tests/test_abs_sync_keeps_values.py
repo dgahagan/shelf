@@ -1,5 +1,6 @@
 """An Audiobookshelf sync writes only the values Audiobookshelf sent."""
 import asyncio
+import re
 
 import httpx
 import pytest
@@ -365,3 +366,62 @@ def test_abs_sync_keeps_values_abs_does_not_have(admin_client):
         row = tuple(db.execute("SELECT description, narrator, publish_year FROM items").fetchone())
     assert row == ("my words", "Me", 1999)
     assert _cover_file(item_id).read_bytes() == MY_COVER
+
+
+def _stored_year(db):
+    return tuple(db.execute("SELECT publish_year, typeof(publish_year) FROM items").fetchone())
+
+
+@pytest.mark.parametrize("sent,stored", [
+    ("2016-12-13", 2016), ("2016-12", 2016), ("2016-12-13T00:00:00.000Z", 2016),
+    ("2016", 2016), (2016, 2016), ("800", 800), (800, 800)])
+def test_a_publication_date_is_stored_as_its_year(db, sent, stored):
+    record = _record(publishedYear=sent)
+
+    assert _run(record) == _stats(added=1)
+    assert _stored_year(db) == (stored, "integer")
+    assert _run(record) == _stats(unchanged=1)
+
+
+NO_YEAR = [False, [], {}, 0, -5, 20161213, "20161213", "c. 2023"]
+
+
+@pytest.mark.parametrize("sent", NO_YEAR, ids=repr)
+def test_a_value_that_names_no_year_keeps_the_stored_one(db, sent):
+    item_id = _seed(db, publish_year=1984)
+
+    stats = _run(_record(publishedYear=sent), _record("li_2", "Next"))
+
+    assert stats == _stats(unchanged=1, added=1)
+    assert _row(db, item_id)["publish_year"] == 1984
+
+
+@pytest.mark.parametrize("sent", NO_YEAR, ids=repr)
+def test_a_value_that_names_no_year_adds_an_item_with_none(db, sent):
+    stats = _run(_record(publishedYear=sent), _record("li_2", "Next"))
+
+    assert stats == _stats(added=2)
+    rows = db.execute("SELECT title, publish_year FROM items ORDER BY id").fetchall()
+    assert [tuple(r) for r in rows] == [("Book", None), ("Next", None)]
+
+
+def test_a_synced_year_survives_the_edit_form(admin_client):
+    """The number input showed a stored date blank, so saving cleared the year."""
+    record = _record(publishedYear="2016-12-13")
+    _run(record)
+    with get_db() as db:
+        item_id = db.execute("SELECT id FROM items").fetchone()[0]
+
+    page = admin_client.get(f"/item/{item_id}/edit").text
+    tag = re.search(r'<input[^>]*name="publish_year"[^>]*>', page).group(0)
+    assert 'type="number"' in tag
+    year = re.search(r'value="([^"]*)"', tag).group(1)
+    assert year == "2016"
+    saved = admin_client.post(f"/api/items/{item_id}", data={"title": "Book", "publish_year": year},
+                              follow_redirects=False)
+    # A refused save is a 303 too, back to the edit form.
+    assert saved.headers["location"] == f"/item/{item_id}", saved.text
+
+    with get_db() as db:
+        assert _stored_year(db) == (2016, "integer")
+    assert _run(record) == _stats(unchanged=1)
