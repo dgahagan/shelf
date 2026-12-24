@@ -1231,8 +1231,8 @@ class TestDateValuedYear:
                                        ("2001-03-04", "2019-05-01")])
     def test_twins_with_no_isbn_keep_their_own_years(
             self, admin_client, db, years, titles, trashed):
-        """Two audiobooks with one title and author share one match, so a row
-        of the export can land on the other's item."""
+        """Two audiobooks with one title and author: each row of the export
+        lands on its own item, and a full date it agrees with becomes a year."""
         from app.services import item_write
         ids = self._seed_twins(db, years, titles)
         if trashed is not None:
@@ -1240,7 +1240,8 @@ class TestDateValuedYear:
             db.execute("COMMIT")
         result = _import(admin_client, _export(admin_client), mode="update")
         assert result["errors"] == []
-        assert self._years(db, ids) == list(years)
+        expected = [2001, 2019] if trashed is None and years[0] == "2001-03-04" else list(years)
+        assert self._years(db, ids) == expected
 
     @pytest.mark.parametrize("empty", [None, "", "  "], ids=repr)
     def test_a_twin_with_no_year_is_filled(self, admin_client, db, empty):
@@ -1255,7 +1256,8 @@ class TestDateValuedYear:
     def test_a_goodreads_row_leaves_a_twins_stored_year(self, admin_client, db):
         ids = self._seed_twins(db, (2001, 2005), media="book")
         result = _import(admin_client, self.GOODREADS, mode="update")
-        assert (result["imported"], result["errors"]) == (1, [])
+        assert (result["imported"], result["errors"]) == (0, [])
+        assert result["set_aside"] == [{"row": 2, "title": "Same", "reason": "unsure"}]
         assert self._years(db, ids) == [2001, 2005]
 
     def test_a_goodreads_row_with_no_twin_replaces_the_stored_year(self, admin_client, db):
@@ -1708,7 +1710,9 @@ class TestSameTitleRowsInOneFile:
         (BAD, ""), ("", BAD), (BAD, OTHER_BAD), (OTHER_BAD, BAD), (BAD, "", OTHER_BAD)])
     def test_each_row_keeps_its_own_item(self, admin_client, db, isbns, mode):
         names = [f"Pub {i}" for i in range(len(isbns))]
-        content = _csv(*(_dune(i, n) for i, n in zip(isbns, names)))
+        # The page count stays, so an edited row still agrees with its own item.
+        content = _csv(*(_dune(i, n, page_count=100 + k)
+                         for k, (i, n) in enumerate(zip(isbns, names))))
         expected = [("Dune", n, False) for n in names]
 
         first = _import(admin_client, content, mode=mode)
@@ -1717,7 +1721,8 @@ class TestSameTitleRowsInOneFile:
         assert self._rows(db) == expected
 
         # Edited, so an Update that lands on the other item is seen.
-        edited = _csv(*(_dune(i, n + " Press") for i, n in zip(isbns, names)))
+        edited = _csv(*(_dune(i, n + " Press", page_count=100 + k)
+                        for k, (i, n) in enumerate(zip(isbns, names))))
         again = _import(admin_client, edited, mode=mode)
         assert again["imported" if mode == "update" else "skipped"] == len(isbns)
         if mode == "update":
@@ -1738,7 +1743,11 @@ class TestSameTitleRowsInOneFile:
     @pytest.mark.parametrize("live_isbn, deleted_isbn", [("", ""), (BAD, ""), ("", BAD)])
     def test_a_deleted_row_is_skipped_on_the_item_its_twin_took(
             self, admin_client, db, live_isbn, deleted_isbn, mode):
+        # With no `source` column the file is not Shelf's own, where the twin
+        # would go to Trash.
         content = _csv(_dune(deleted_isbn, "Old", deleted="1"), _dune(live_isbn, "Live"))
+        header, rows = content.split("\n", 1)
+        content = header.replace("source", "notes") + "\n" + rows
         for _ in range(2):
             result = _import(admin_client, content, mode=mode)
             assert (result["trashed"], result["errors"]) == (0, [])
@@ -1757,7 +1766,7 @@ class TestSameTitleRowsInOneFile:
 
         monkeypatch.setattr(tags, "attach_tags", failing)
         _insert_item(db, title="Dune", authors="F. Herbert", isbn=None,
-                     media_type="book", publisher="Held")
+                     media_type="book")
         db.commit()
         result = _import(admin_client, _csv(
             _dune(self.BAD, "First", tags="boom"), _dune("", "Second")), mode="update")

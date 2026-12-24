@@ -18,9 +18,10 @@ from dataclasses import dataclass, field
 
 from app.services import csv_cells, digitization
 from app.services import isbn as isbn_svc
-from app.services import item_copies, item_write, locations, reading_imports, series_names
+from app.services import item_copies, item_write, locations, reading_imports
 from app.services import tags as tags_svc
 from app.services.item_write import update_item_fields, validate_item_fields
+from app.services.title_pairs import REPEAT, Answer
 
 # The longest title, authors, publisher, series name or tags cell a row may
 # carry; a longer one is that row's error.
@@ -38,8 +39,8 @@ def rows_deleted_last(rows: Iterable[dict], *,
     """Yield `(row_number, row)`, the rows marked deleted after all the others.
 
     A deleted row is an item as it was when it was thrown away. Read first, it
-    could claim the title or the in-file key its live twin needs. Numbers stay
-    the file's own, from 2. Only the generic format has a `deleted` column;
+    could claim the in-file key its live twin needs. Numbers stay the file's
+    own, from 2. Only the generic format has a `deleted` column;
     every other format keeps its order. Deleted rows are the only ones held in
     memory, and a `csv.Error` from `rows` passes through to the caller.
     """
@@ -95,53 +96,49 @@ def resolve_state(norm: dict, to_read_wishlist: bool,
 FILL_EMPTY = ("subtitle", "narrator", "duration_mins", "description", "asin")
 
 
-def match_audiobook(db, asin: str, title: str, authors: str | None):
-    """Find the audiobook an Audible export row describes: `(hit, rung)`.
+def match_audiobook(db, asin: str):
+    """The audiobook that holds an Audible export row's ASIN, or None. With
+    none, the row's title may still place it, on an audiobook with no ASIN
+    (`csv_pairs`).
 
-    The ASIN rung first, then title and authors against audiobooks that hold
-    no ASIN yet (an Audiobookshelf row often has an ISBN and, until its next
-    sync, no ASIN). `rung` is "asin" or "title"; `(None, None)` on a miss.
-
-    Both reads use the physical table and order a live row first: the ASIN
-    rung must find a trashed twin so the route restores it (G107, "find the
-    row the view hides"), and the title rung follows the existing title
-    rung's "live wins" rule. Neither has a UNIQUE constraint behind it.
+    The physical table, a live row first: a trashed twin has to be found so the
+    route restores it (G107, "find the row the view hides"). There is no UNIQUE
+    constraint behind it.
     """
-    hit = db.execute(
+    return db.execute(
         "SELECT id, deleted_at FROM items WHERE asin = ? AND media_type = 'audiobook' "
         "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1",
         (asin,),
     ).fetchone()
-    if hit:
-        return hit, "asin"
-    hit = db.execute(
-        "SELECT id, deleted_at FROM items WHERE "
-        "TRIM(title) = TRIM(?) COLLATE NOCASE AND "
-        "TRIM(COALESCE(authors, '')) = TRIM(?) COLLATE NOCASE AND "
-        "media_type = 'audiobook' AND asin IS NULL "
-        "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1",
-        (title, authors or ""),
+
+
+def _paired_item(db, answer: Answer):
+    """The item the pairing gave a row, as it is now, live or in Trash."""
+    return db.execute(
+        "SELECT id, deleted_at FROM items WHERE id = ? "
+        "AND household_id = (SELECT household_id FROM temp._scope)",
+        (answer.item.id,),
     ).fetchone()
-    return (hit, "title") if hit else (None, None)
 
 
 def update_from_row(db, item_id: int, row: dict, *, generic: bool = False,
-                    location_id: int | None = None, twins: bool = False):
+                    location_id: int | None = None, twins: bool = False,
+                    keep_year: bool = False):
     """Update an existing item from CSV row data (non-empty fields only).
 
     Generic rows also carry the parsed round-trip fields (#145): each applies
     only when the normalizer produced a value, so an empty cell is no opinion.
     `estimated_value` is never applied here — the valuation route owns it.
-    With `twins` (`match_title` matched the row, and another item has the same
-    title and author) no year replaces a stored one, in any format: the row may
-    be the other item's. An empty year is still filled. A title match from an
-    Audible file is outside this rule: `match_audiobook` does not report twins.
-    For the same reason a row with `twins` writes no disc format, not even into
-    an empty one: a DVD and a Blu-ray of one film are exactly such a pair, and
-    the file has no barcode to tell them apart. Nor does it write a
-    digitization state or note: they say what was done with one of the two
-    items, and the file cannot say which. Otherwise each of those two applies
-    on its own, so a state with a blank note keeps the stored note.
+    `keep_year` and `twins` are the pairing's answer (`title_pairs.Answer`).
+    With `keep_year` no year replaces a stored one, for the row matched the one
+    live item whatever it said, and another with the title is in Trash. An
+    empty year is still filled. With `twins`, another item has the same title
+    and author, and the row writes no disc format, not even into an empty one:
+    a DVD and a Blu-ray of one film are exactly such a pair, and the file has
+    no barcode to tell them apart. Nor does it write a digitization state or
+    note: they say what was done with one of the two items. Otherwise each of
+    those two applies on its own, so a state with a blank note keeps the stored
+    note.
     The `FILL_EMPTY` audiobook fields apply to every format, and only into a
     column the existing row leaves empty.
     `location_id` reaches `sync_primary_location` through the seam, which
@@ -165,9 +162,9 @@ def update_from_row(db, item_id: int, row: dict, *, generic: bool = False,
     for key in ("publish_year", "page_count"):
         if row.get(key) is not None:
             updates[key] = row[key]
-    if twins and "publish_year" in updates:
-        # The row may be the twin's, so its year may be too. The caller's
-        # connection, so a row restored in this transaction is live (G112).
+    if keep_year and "publish_year" in updates:
+        # The caller's connection, so a row restored in this transaction is
+        # live (G112).
         stored = db.execute(
             "SELECT publish_year FROM items_live WHERE id = ?", (item_id,)
         ).fetchone()
@@ -221,6 +218,63 @@ def precheck_row(db, norm: dict, isbn_val: str | None, media: str) -> None:
         fields["media_type"] = media
     if fields:
         validate_item_fields(db, fields)
+
+
+def check_row(db, row: dict, *, normalize: Callable[[dict], dict], generic: bool,
+              ) -> tuple[dict, dict, tuple[str, str | None] | None, str | None]:
+    """Read one CSV row and refuse what cannot be imported, writing nothing:
+    `(row, norm, isbn_pair, refused)`.
+
+    `row` is the raw row with Shelf's own escapes undone, and `norm` what the
+    format's normalizer made of it. `isbn_pair` is its canonical ISBN, and
+    `refused` the text of one that is not valid: from here on that row is one
+    with no ISBN. `import_row` and the pairing before it both call this, so
+    they judge the same values and leave out the same rows.
+    """
+    if generic:
+        # Shelf's own export escapes formula-looking cells; undo it first,
+        # since normalize and update_from_row both read the raw row.
+        row = csv_cells.unescape_row(row)
+    norm = normalize(row)
+    title = norm["title"]
+    if not title:
+        raise ValueError("missing title")
+    if len(title) > _CSV_MAX_TEXT:
+        raise ValueError(f"title too long (max {_CSV_MAX_TEXT} chars)")
+    if norm["authors"] and len(norm["authors"]) > _CSV_MAX_TEXT:
+        raise ValueError(f"authors too long (max {_CSV_MAX_TEXT} chars)")
+    if norm["publisher"] and len(norm["publisher"]) > _CSV_MAX_TEXT:
+        raise ValueError(f"publisher too long (max {_CSV_MAX_TEXT} chars)")
+    if norm["series_name"] and len(norm["series_name"]) > _CSV_MAX_TEXT:
+        raise ValueError(f"series_name too long (max {_CSV_MAX_TEXT} chars)")
+    # Gate on the normalizer *emitting* a `tags` key, not on the
+    # format. StoryGraph's export has its own `Tags` column that
+    # normalize_storygraph never reads and never emits, and the
+    # header lowercasing above means row["tags"] exists for a
+    # StoryGraph row too — length-checking it unconditionally
+    # would start failing rows a StoryGraph file used to import
+    # fine, for a cell its normalizer never reads. Checking the
+    # emitted key instead of the format also covers LibraryThing
+    # and Libib, whose normalizers do read and emit tags.
+    if "tags" in norm:
+        # Check the raw cell the normalizer actually read: the
+        # generic and Libib formats read `tags`, LibraryThing
+        # reads `tags` or `your_tags` — check whichever is
+        # present rather than tracking which alias each format
+        # used.
+        raw_tags = row.get("tags") or row.get("your_tags")
+        if raw_tags and len(raw_tags) > _CSV_MAX_TEXT:
+            raise ValueError(f"tags too long (max {_CSV_MAX_TEXT} chars)")
+
+    isbn_val = norm["isbn"]
+    isbn_pair = isbn_svc.canonical_isbn_pair(isbn_val) if isbn_val else None
+    refused = isbn_val if isbn_val and isbn_pair is None else None
+    # Refuse now, with the row's own message, whatever a later write would
+    # (G85): the location is created before the insert, and update mode
+    # applies the platform after restore_item. The row's savepoint is the
+    # guarantee behind this; the check is what names the reason.
+    precheck_row(db, norm, None if refused else isbn_val, norm["media_type"])
+    return row, norm, isbn_pair, refused
 
 
 class RowLocations:
@@ -356,12 +410,10 @@ class RowOutcome:
     """
 
     result: str = ""  # one of RESULTS
-    # The key a repeat of this row later in the file is skipped on. The title
-    # key carries a refused ISBN's text, so such a row does not shadow a
-    # same-title row that has none.
+    # The identifier a repeat of this row later in the file is skipped on.
     file_key: tuple | None = None
-    # The item a title-matched row took: no later live row may match it.
-    taken_id: int | None = None
+    # (title, reason) of a row left out because of another item or row.
+    aside: tuple[str, str] | None = None
     # (title, text) of a refused ISBN the row's item does not hold.
     refused_isbn: tuple[str, str] | None = None
     # (column, reason) pairs for the `dropped` report.
@@ -375,37 +427,6 @@ class RowOutcome:
     asin_row: int | None = None
     # An item an Audible-format row created, for auto_link.
     audible_created: int | None = None
-
-
-def match_title(db, title: str, authors: str, media: str, refused: str | None,
-                taken: AbstractSet[int]):
-    """`(hit, twins, takes)` for an ISBN-less row: the item its title and author
-    name, or None; whether another item answers to them; and whether the row
-    takes the item it gets, so that no later live row of the file matches it.
-
-    An item in `taken` is never the hit, but still counts as a twin.
-
-    Only rows that *also* lack an ISBN match: a row with none should not
-    collapse onto a different edition of the same title that does have one.
-    `refused` is the text of an ISBN the validator refused, or None. An item
-    saved before the validator can hold that same text, so such an item
-    matches too, ahead of one with no ISBN. A live row wins over both; but if
-    the item with the text is in Trash, the row does not take the live one,
-    which is another book's and may have its own row in the file.
-    Comparison is done in SQL so both sides go through the same collation.
-    """
-    rows = db.execute(
-        "SELECT id, deleted_at, COALESCE(TRIM(isbn) = ?, 0) AS exact FROM items WHERE "
-        "TRIM(title) = TRIM(?) COLLATE NOCASE AND "
-        "TRIM(COALESCE(authors, '')) = TRIM(?) COLLATE NOCASE AND "
-        "media_type = ? AND (isbn IS NULL OR isbn = '' OR TRIM(isbn) = ?) "
-        "AND household_id = (SELECT household_id FROM temp._scope) "
-        "ORDER BY deleted_at IS NOT NULL, exact DESC, id",
-        (refused, title, authors, media, refused),
-    ).fetchall()
-    hit = next((r for r in rows if r["id"] not in taken), None)
-    takes = hit is None or bool(hit["exact"]) or not any(r["exact"] for r in rows)
-    return hit, len(rows) > 1, takes
 
 
 def lost_isbn(db, item_id: int, title: str,
@@ -422,75 +443,30 @@ def lost_isbn(db, item_id: int, title: str,
 
 def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
                to_read_wishlist: bool, source: str, locs: RowLocations,
-               seen_in_file: AbstractSet[tuple], taken: AbstractSet[int],
+               seen_in_file: AbstractSet[tuple], answer: Answer | None,
                generic: bool, librarything: bool, audible: bool) -> RowOutcome:
     """Import one CSV row and return what it did, for the route to publish.
 
-    Runs inside the route's `row_savepoint`. It reads `seen_in_file` and
-    `taken` and never adds to them: the route adds `file_key` and `taken_id`
-    only once the row's savepoint is released, so a failed row reserves nothing
-    and a corrected duplicate later in the file still imports. A refusal raises
-    `ValueError`, and the route prefixes the row number.
+    Runs inside the route's `row_savepoint`. It reads `seen_in_file` and never
+    adds to it: the route adds `file_key` only once the row's savepoint is
+    released, so a failed row reserves nothing and a corrected duplicate later
+    in the file still imports. `answer` is the pairing's answer for a row that
+    no identifier places, or the item a row's ISBN names (`csv_pairs`). A refusal raises `ValueError`, and the
+    route prefixes the row number.
 
     `normalize` is the format's normalizer, looked up by the route at
     request time. `generic`, `librarything` and `audible` say which format
     the file is in, where the row's handling depends on it.
     """
-    if generic:
-        # Shelf's own export escapes formula-looking cells; undo it first,
-        # since normalize and update_from_row both read the raw row.
-        row = csv_cells.unescape_row(row)
-    norm = normalize(row)
+    row, norm, isbn_pair, refused = check_row(db, row, normalize=normalize, generic=generic)
+    title, media = norm["title"], norm["media_type"]
+    isbn_val = None if refused else norm["isbn"]
     out = RowOutcome(drops=set(norm.get("dropped") or []))
     # LibraryThing acquisition columns that held data on this row
     # — they land only on a newly created item's copy.
     acq_given = [
         c for c in LT_ACQUISITION_COLUMNS if (row.get(c) or "").strip()
     ] if librarything else []
-
-    title = norm["title"]
-    if not title:
-        raise ValueError("missing title")
-    if len(title) > _CSV_MAX_TEXT:
-        raise ValueError(f"title too long (max {_CSV_MAX_TEXT} chars)")
-    if norm["authors"] and len(norm["authors"]) > _CSV_MAX_TEXT:
-        raise ValueError(f"authors too long (max {_CSV_MAX_TEXT} chars)")
-    if norm["publisher"] and len(norm["publisher"]) > _CSV_MAX_TEXT:
-        raise ValueError(f"publisher too long (max {_CSV_MAX_TEXT} chars)")
-    if norm["series_name"] and len(norm["series_name"]) > _CSV_MAX_TEXT:
-        raise ValueError(f"series_name too long (max {_CSV_MAX_TEXT} chars)")
-    # Gate on the normalizer *emitting* a `tags` key, not on the
-    # format. StoryGraph's export has its own `Tags` column that
-    # normalize_storygraph never reads and never emits, and the
-    # header lowercasing above means row["tags"] exists for a
-    # StoryGraph row too — length-checking it unconditionally
-    # would start failing rows a StoryGraph file used to import
-    # fine, for a cell its normalizer never reads. Checking the
-    # emitted key instead of the format also covers LibraryThing
-    # and Libib, whose normalizers do read and emit tags.
-    if "tags" in norm:
-        # Check the raw cell the normalizer actually read: the
-        # generic and Libib formats read `tags`, LibraryThing
-        # reads `tags` or `your_tags` — check whichever is
-        # present rather than tracking which alias each format
-        # used.
-        raw_tags = row.get("tags") or row.get("your_tags")
-        if raw_tags and len(raw_tags) > _CSV_MAX_TEXT:
-            raise ValueError(f"tags too long (max {_CSV_MAX_TEXT} chars)")
-
-    isbn_val = norm["isbn"]
-    isbn_pair = isbn_svc.canonical_isbn_pair(isbn_val) if isbn_val else None
-    # Text that is not a valid ISBN: from here on the row is one with no ISBN.
-    # The text only helps the title match, and is reported if it was lost.
-    refused = None
-    if isbn_val and isbn_pair is None:
-        refused, isbn_val = isbn_val, None
-    media = norm["media_type"]
-    # Refuse now, with the row's own message, whatever a later write would
-    # (G85): the location is created before the insert, and update mode
-    # applies the platform after restore_item. The row's savepoint is the
-    # guarantee behind this; the check is what names the reason.
-    precheck_row(db, norm, isbn_val, media)
 
     owned, wishlisted, owned_given, wishlisted_given = resolve_state(
         norm, to_read_wishlist, tracker=not generic
@@ -502,7 +478,7 @@ def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
     # has none — every video game and DVD, and any book catalogued
     # without one. Those rows used to get no duplicate check at
     # all, so re-importing Shelf's own export silently created a
-    # second copy of each. Fall back to title+authors+media_type.
+    # second copy of each. The pairing answers those by their title.
     #
     # The in-file and DB key is the row's canonical ISBN-13, not
     # the raw CSV value: every row the write funnel has written
@@ -517,24 +493,18 @@ def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
     # matches NULL, so no special case is needed.
     #
     # `isbn IN (?, ?)` can match two different rows (the ISBN-13
-    # and ISBN-10 forms can each be held by a different item), and
-    # the title/author fallback below is covered by no UNIQUE
-    # constraint at all — so neither read may just take whatever
-    # SQLite's unordered LIMIT 1 hands back. ORDER BY puts a live
-    # row first when one exists; a trashed row is only acted on
-    # when no live row matches (claude-R4, "live wins").
-    authors_val = norm["authors"] or ""
+    # and ISBN-10 forms can each be held by a different item), so the
+    # read may not just take whatever SQLite's unordered LIMIT 1 hands
+    # back. ORDER BY puts a live row first when one exists; a trashed
+    # row is only acted on when no live row matches ("live wins").
     asin = norm.get("asin")
     title_hit = False
-    twins = False  # another item, live or trashed, answers to the same title
-    takes = False  # the item this row gets is closed to the file's later rows
+    twins = keep_year = False
+    existing = file_key = None
     incoming_deleted = bool(norm.get("deleted"))  # only the generic format has one
     if asin:
-        # An Audible export row: ASIN, then title against
-        # audiobooks with no ASIN yet (match_audiobook).
         file_key = ("asin", asin, media)
-        existing, rung = match_audiobook(db, asin, title, authors_val)
-        title_hit = rung == "title"
+        existing = match_audiobook(db, asin)
     elif isbn_pair:
         isbn13, isbn10 = isbn_pair
         file_key = ("isbn", isbn13, media)
@@ -544,6 +514,11 @@ def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
             "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1",
             (media, isbn13, isbn10),
         ).fetchone()
+        # An old item can hold the ISBN with white space around it, which only
+        # the pairing's read finds. A live one still goes before Trash.
+        if answer is not None and (existing is None or (
+                existing["deleted_at"] is not None and not answer.item.trashed)):
+            existing = _paired_item(db, answer)
     elif norm.get("upc"):
         # A disc or game with no ISBN (Libib's films, music and
         # games). Keyed on the EAN-13 storage form, which the
@@ -559,18 +534,24 @@ def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
             "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1",
             (upc, media),
         ).fetchone()
-    else:
-        # `key` folds as the SQL does: ASCII letters only.
-        file_key = ("title", series_names.key(title), series_names.key(authors_val), media, refused)
-        # A deleted row ignores `taken`: its live twin took the item, and the
-        # row must be skipped, not added to Trash.
-        existing, twins, takes = match_title(
-            db, title, authors_val, media, refused, frozenset() if incoming_deleted else taken)
 
     out.file_key = file_key
-    if file_key in seen_in_file:
-        out.result = "skipped"
+    if file_key is not None and file_key in seen_in_file:
+        out.result, out.aside = "skipped", (title, REPEAT)
         return out
+
+    if existing is None and (asin or file_key is None):
+        # No identifier places the row, so the title does.
+        if answer is None:
+            raise ValueError("the row could not be compared with the library")
+        if answer.aside:
+            # Before the location check: a row left out creates none.
+            out.result, out.aside = "skipped", (title, answer.aside)
+            return out
+        if answer.item is not None:
+            existing = _paired_item(db, answer)
+            title_hit = bool(asin)
+            twins, keep_year = answer.twins, answer.keep_year and not audible
 
     if existing and incoming_deleted:
         # In either mode, before any write. A live hit's details are newer
@@ -592,7 +573,6 @@ def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
         out.matched_id = existing["id"]
 
     if existing:
-        out.taken_id = existing["id"] if takes else None
         # Update mode never touches copies: an existing item may
         # have several, and a flat row cannot say which one it
         # means. Its acquisition data is reported instead.
@@ -641,7 +621,7 @@ def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
         loc_id = locs.ensure(norm["location"]) if norm.get("location") else None
         update_from_row(
             db, existing["id"], norm,
-            generic=generic, location_id=loc_id, twins=twins,
+            generic=generic, location_id=loc_id, twins=twins, keep_year=keep_year,
         )
         # Additive only — import never removes a tag. An absent
         # `tags` column and an empty `tags` cell are deliberately
@@ -700,7 +680,6 @@ def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
         restore_trashed=not incoming_deleted, shelf_is_chosen=False,
         **extra,
     )
-    out.taken_id = new_id if takes else None
     # New row, or a restored twin that may already be rated: fill-only.
     item_write.fill_personal_if_unset(db, new_id, "rating", norm["rating"])
     if norm.get("tags"):  # additive only — see the update path's comment

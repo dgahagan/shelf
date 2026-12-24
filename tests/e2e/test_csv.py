@@ -422,3 +422,74 @@ def test_import_card_lists_refused_isbns(live_server, authed_page):
             conn.commit()
         finally:
             conn.close()
+
+
+def _import_csv(page, live_server, content) -> dict:
+    page.goto(f"{live_server['url']}/settings")
+    page.wait_for_load_state("networkidle")
+    page.locator("button:has-text('Data')").click()
+    file_input = page.locator("input[type=file][accept*='.csv']")
+    expect(file_input).to_be_visible()
+    file_input.set_input_files({
+        "name": "rows.csv", "mimeType": "text/csv", "buffer": content.encode()})
+    form = file_input.locator("xpath=ancestor::form")
+    with page.expect_response(
+            lambda r: "/api/import/csv" in r.url and r.request.method == "POST") as resp_info:
+        form.locator("button[type=submit]").first.click()
+    return resp_info.value.json()
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_import_card_lists_rows_left_out(live_server, authed_page, width):
+    """Each row that was not imported is named with its row, its title in full
+    and one reason, and a long title does not widen the page."""
+    import uuid
+
+    from tests.e2e.conftest import scoped_connect
+
+    tag = uuid.uuid4().hex[:8]
+    unsure = tag + "W" * 992  # the longest title an import takes (G195)
+    repeat, gone = f"E2E Repeat {tag}", f"E2E Gone {tag}"
+    content = ("title,authors,publish_year,deleted\n"
+               f"{repeat},A,2001,\n{repeat},A,2002,\n"
+               f"{unsure},A,1990,\n"
+               f"{gone},A,1980,\n{gone},A,1981,1\n")
+    conn = scoped_connect(live_server["data_dir"] / "shelf.db", household_id=1)
+    try:
+        for year in (2001, 2019):
+            conn.execute(
+                "INSERT INTO items (household_id, title, authors, media_type, source, publish_year) "
+                "VALUES (1, ?, 'A', 'book', 'manual', ?)", (unsure, year))
+        conn.commit()
+
+        authed_page.set_viewport_size({"width": width, "height": 800})
+        result = _import_csv(authed_page, live_server, content)
+        assert (result["imported"], result["set_aside_count"]) == (2, 3), result
+
+        listed = authed_page.get_by_test_id("csv-import-set-aside")
+        expect(listed.locator("p")).to_have_text("Rows not imported: 3")
+        for n, spans in enumerate([
+                ["3", repeat, "the same item as another row"],
+                ["4", unsure, "it could be one of several items with this title"],
+                ["6", gone, "marked deleted, and you have an item with this title"]]):
+            expect(listed.locator("li").nth(n).locator("span:visible")).to_have_text(spans)
+        widths = authed_page.evaluate(
+            "() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+        assert widths[0] <= widths[1], widths
+        assert_page_quiet(authed_page)
+    finally:
+        # The session server's DB is shared with later tests (G126).
+        conn.execute("DELETE FROM items WHERE title IN (?, ?, ?)", (repeat, unsure, gone))
+        conn.commit()
+        conn.close()
+
+
+def test_import_card_reads_an_answer_without_the_newer_lists(live_server, authed_page):
+    """An older server's answer has none of the optional lists."""
+    def older(route):
+        route.fulfill(json={"format": "generic", "imported": 4, "skipped": 1, "errors": []})
+    authed_page.route("**/api/import/csv", older)
+    _import_csv(authed_page, live_server, "title\nNever Sent\n")
+    expect(authed_page.get_by_test_id("csv-import-result")).to_contain_text("Imported: 4")
+    expect(authed_page.get_by_test_id("csv-import-set-aside")).to_have_count(0)
+    assert_page_quiet(authed_page)

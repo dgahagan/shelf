@@ -218,11 +218,14 @@ class TestARestoredWishTakesTheChosenShelf:
         self, admin_client, db, monkeypatch
     ):
         from app.routers import items_csv
+        from app.services import csv_import
         from tests.test_intake import _install_blind_once
 
         a, _ = self._shelves(db)
         item_id = self._trashed(db, owned=0, wishlisted=True, location_id=a)
         _install_blind_once(monkeypatch, items_csv, lambda sql: "isbn IN (?, ?)" in sql)
+        # The pairing found the item as well, before the row ran.
+        monkeypatch.setattr(csv_import, "_paired_item", lambda db, answer: None)
 
         resp = admin_client.post(
             "/api/import/csv", data={"mode": "skip"},

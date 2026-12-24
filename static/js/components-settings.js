@@ -761,15 +761,24 @@ document.addEventListener('alpine:init', function () {
                 return parts.join(', ');
             },
 
+            // Matches the import leaves as they are. An item it could not pair is
+            // a skip too, and is not one of them.
+            heldCount() {
+                if (!this.plan) { return 0; }
+                var s = this.plan.summary;
+                return s.skip - (s.set_aside_count || 0);
+            },
+
             verdictSentence() {
                 if (!this.plan) { return ''; }
                 var s = this.plan.summary;
                 var newPart = t('{count} new').replace('{count}', s.create);
                 if (s.create_in_trash) { newPart += ' (' + t('{count} into Trash').replace('{count}', s.create_in_trash) + ')'; }
                 var parts = [newPart];
-                if (s.skip) { parts.push(t('{count} already in your library (skipped)').replace('{count}', s.skip)); }
+                if (this.heldCount() > 0) { parts.push(t('{count} already in your library (skipped)').replace('{count}', this.heldCount())); }
                 if (s.update) { parts.push(t('{count} to update').replace('{count}', s.update)); }
                 if (s.restore) { parts.push(t('{count} to restore from Trash').replace('{count}', s.restore)); }
+                if (s.set_aside_count) { parts.push(t('{count} not imported').replace('{count}', s.set_aside_count)); }
                 return parts.join(', ');
             },
 

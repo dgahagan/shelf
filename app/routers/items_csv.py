@@ -16,7 +16,7 @@ from app import household, i18n, live_user
 from app.auth import require_role
 from app.database import get_db
 from app.routers import items_common
-from app.services import audiobookshelf, cover_queue, csv_import
+from app.services import audiobookshelf, cover_queue, csv_import, csv_pairs
 from app.services import csv_cells, lists, series_number
 from app.services import tags as tags_svc
 
@@ -169,18 +169,17 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
     # Rows an Audible-format import created — keyed on the format, not the
     # ASIN, so a row whose ASIN failed validation is still linked.
     audible_created: list[int] = []
-    # Keyed ('asin', asin, media), ('isbn', isbn, media), ('upc', upc, media)
-    # or ('title', title, authors, media, refused ISBN text or None) — the tag
-    # keeps the key spaces from colliding.
+    # Keyed ('asin', asin, media), ('isbn', isbn, media) or ('upc', upc, media).
+    # The pairing below knows which rows without one are the same item.
     seen_in_file: set[tuple] = set()
-    # Items that title-matched rows of this file matched or created.
-    taken: set[int] = set()
     # For the `dropped` report: every column that held data in some row, and
     # the (column, reason) pairs rows reported themselves.
     nonblank: set[str] = set()
     row_drops: set[tuple[str, str]] = set()
     # (row number, title, text) of each refused ISBN that was lost.
     refused_isbns: list[tuple[int, str, str]] = []
+    # (row number, title, reason) of each row left out because of another.
+    set_aside: list[tuple[int, str, str]] = []
 
     # The `except` sits outside the `with` so get_db() rolls back: rows before
     # the unreadable one are not kept.
@@ -200,9 +199,15 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
             if not db.in_transaction:
                 db.execute("BEGIN IMMEDIATE")
             locs = csv_import.RowLocations(db)
-            rows = csv_import.rows_deleted_last(
-                reader, generic=fmt == reading_imports.GENERIC)
-            for i, row in rows:
+            rows = list(csv_import.rows_deleted_last(
+                reader, generic=fmt == reading_imports.GENERIC))
+            # Rows that share a title are paired with the library's items
+            # together, before the first write, so file order decides nothing
+            # that the rows themselves can.
+            pairs = csv_pairs.pair_file(
+                db, rows, fmt=fmt, fieldnames=reader.fieldnames, normalize=normalize,
+                mode=mode, to_read_wishlist=to_read_wishlist, source=source, locs=locs)
+            for place, (i, row) in enumerate(rows):
                 try:
                     # DictReader files overflow fields under the key None.
                     nonblank.update(
@@ -216,7 +221,7 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
                         outcome = csv_import.import_row(
                             db, row, normalize=normalize, mode=mode,
                             to_read_wishlist=to_read_wishlist, source=source,
-                            locs=locs, seen_in_file=seen_in_file, taken=taken,
+                            locs=locs, seen_in_file=seen_in_file, answer=pairs.answers.get(place),
                             generic=fmt == reading_imports.GENERIC,
                             librarything=fmt == reading_imports.LIBRARYTHING,
                             audible=fmt in _FORMAT_SOURCE,
@@ -225,12 +230,13 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
                     raise  # the transaction's state is unknown: abort the import
                 except Exception as e:
                     errors.append(f"Row {i}: {e}")
+                    pairs.failed(place)
                     continue
                 # Released: only now does the row's work reach the run.
                 counts[outcome.result] += 1
                 seen_in_file.add(outcome.file_key)
-                if outcome.taken_id is not None:
-                    taken.add(outcome.taken_id)
+                if outcome.aside is not None:
+                    set_aside.append((i, *outcome.aside))
                 row_drops.update(outcome.drops)
                 if outcome.refused_isbn is not None:
                     refused_isbns.append((i, *outcome.refused_isbn))
@@ -277,9 +283,9 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
         # that reached a decision, or `errors`: each row is in exactly one of
         # the five, and a row in `errors` wrote nothing — its savepoint
         # rolled it back. Imported (created live, or
-        # a live hit updated), skipped (a live hit in skip mode, an in-file
-        # duplicate, or a row the file marks deleted that matches any item,
-        # live or trashed, in either mode), restored (a trashed hit a live row
+        # a live hit updated), skipped (a live hit in skip mode, a row the file
+        # marks deleted that matches any item, live or trashed, in either
+        # mode, or a row in `set_aside`), restored (a trashed hit a live row
         # brought back), and trashed (no hit, and the file's own row says it
         # is deleted — see `incoming_deleted` in csv_import.import_row).
         # Rows marked deleted are processed after all the others.
@@ -319,6 +325,15 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
             {"row": n, "title": title, "isbn": text[:100]}
             for n, title, text in sorted(refused_isbns)[:20]],
         "isbn_dropped_count": len(refused_isbns),
+        # Rows that wrote nothing because of another row or item, each also
+        # counted in `skipped`. The reason is a code: `repeat` (another row of
+        # the file is the same item), `unsure` (it could be one of several
+        # items with its title) or `deleted` (marked deleted, and an item with
+        # its title is live). In row order and capped like `errors`.
+        "set_aside": [
+            {"row": n, "title": title, "reason": reason}
+            for n, title, reason in sorted(set_aside)[:20]],
+        "set_aside_count": len(set_aside),
         # Locations a `location` cell named that did not exist, each once.
         "locations_created": locs.created,
     }

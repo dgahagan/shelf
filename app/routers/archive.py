@@ -182,6 +182,9 @@ async def plan_archive_import(request: Request, user=Depends(require_role("admin
         with read_archive(tmp_path) as reader:
             source_library = library_label(reader.manifest)
             with get_db() as db:
+                # One snapshot for every read, or an edit between two of them
+                # could give a preview that no library ever matched.
+                db.execute("BEGIN")
                 plan = plan_archive(
                     db, reader, mode=mode,
                     may_create_platforms=bool(user.get("is_server_admin")),

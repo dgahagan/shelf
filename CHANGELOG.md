@@ -6,6 +6,27 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.153.0] - 2026-12-24
+
+### Fixed
+
+- **An import no longer writes one item over another with the same title.** Two
+  items can share a title, author and type, such as two editions of an audiobook
+  or a DVD and a Blu-ray. An Update from Shelf's own archive or CSV, or from an
+  Audible file, could give one of them the other's year, publisher, ASIN or
+  ownership. Each row now goes to the item whose details agree with it.
+- **Shelf's own CSV brings back every item.** Before, a second item with the same
+  title was dropped without a word when you imported into an empty library.
+- **An import names every row it leaves out, and says why.** A row can repeat
+  another one, or could be one of several items with its title. The archive
+  preview lists them before anything is written. See
+  [Rows not imported](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/import-and-export.md#rows-not-imported).
+- **A title or ISBN stored with a tab or another odd space at its end is
+  recognised**, so an import no longer adds that item a second time.
+
+One thing to know: if you merged two items with the same title, or deleted one
+for good, importing a file made before that now adds the missing one back.
+
 ## [0.152.2] - 2026-12-24
 
 ### Changed
@@ -9968,6 +9989,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.153.0]: https://github.com/dgahagan/shelf/releases/tag/v0.153.0
 [0.152.2]: https://github.com/dgahagan/shelf/releases/tag/v0.152.2
 [0.152.1]: https://github.com/dgahagan/shelf/releases/tag/v0.152.1
 [0.152.0]: https://github.com/dgahagan/shelf/releases/tag/v0.152.0

@@ -501,49 +501,47 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         "FROM items i LEFT JOIN locations_live l ON i.location_id = l.id "
         "WHERE i.household_id = (SELECT household_id FROM temp._scope) ORDER BY i.title": 1,
     },
+    "app/services/import_pairs.py": {
+        # read_library — the items a row of an import can be, by title. Trash
+        # too: an item there can be the one a row means, and it counts as
+        # another item of the title. NOT a UNIQUE-prediction read.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
+        "SELECT i.*, l.name AS location, {lists.WISHLISTED_SQL} AS wishlisted "
+        "FROM items i LEFT JOIN locations_live l ON l.id = i.location_id "
+        "WHERE i.household_id = (SELECT household_id FROM temp._scope) "
+        "AND i.id <= COALESCE(?, i.id) ORDER BY i.id": 1,
+    },
     "app/services/csv_import.py": {
         # CSV dedup — same reason as _find_item_by_barcode above. `isbn IN
         # (?, ?)` can match two different rows (the ISBN-13 and ISBN-10 forms
-        # can each be held by a different item), and the title/author
-        # fallback below is covered by no UNIQUE constraint at all, so both
-        # reads order a live row first and only act on a trashed hit when no
-        # live row matches (claude-R4, "live wins").
+        # can each be held by a different item), so the read orders a live row
+        # first and only acts on a trashed hit when no live row matches
+        # (claude-R4, "live wins").
         # [class 2: predicts this household's UNIQUE; names no other household's row]
         # [visibility: sees-all, gated]
         "SELECT id, deleted_at FROM items WHERE media_type = ? AND isbn IN (?, ?) "
         "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1": 1,
+        # _paired_item — the item the pairing gave the row (`csv_pairs`), read
+        # again by id for its `deleted_at`. It can be in Trash, and is then
+        # restored. NOT a UNIQUE-prediction read.
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, gated]
-        # match_title. It counts the title's twins, the trashed ones too: an
-        # export carries both, so either row can land on the other's item. An
-        # item holding the row's refused ISBN text (`exact`) counts as well.
-        "SELECT id, deleted_at, COALESCE(TRIM(isbn) = ?, 0) AS exact FROM items WHERE TRIM(title) = TRIM(?) COLLATE NOCASE AND "
-        "TRIM(COALESCE(authors, '')) = TRIM(?) COLLATE NOCASE AND media_type = ? AND "
-        "(isbn IS NULL OR isbn = '' OR TRIM(isbn) = ?) AND household_id = (SELECT household_id FROM temp._scope) "
-        "ORDER BY deleted_at IS NOT NULL, exact DESC, id": 1,
+        "SELECT id, deleted_at FROM items WHERE id = ? "
+        "AND household_id = (SELECT household_id FROM temp._scope)": 1,
         # CSV dedup on UPC — predicts this household's
         # UNIQUE(household_id, upc, media_type) (idx_items_upc_type), which a trashed row still holds (G107).
         # [class 2: predicts this household's UNIQUE; names no other household's row]
         # [visibility: sees-all, gated]
         "SELECT id, deleted_at FROM items WHERE upc = ? AND media_type = ? "
         "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1": 1,
-        # match_audiobook's ASIN rung — finds the row the view hides, not a
+        # match_audiobook — finds the row the view hides, not a
         # UNIQUE prediction (items.asin is deliberately not unique): a
         # trashed audiobook holding the ASIN must be found so the route
         # restores it rather than creating a twin (G107).
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, gated]
         "SELECT id, deleted_at FROM items WHERE asin = ? AND media_type = 'audiobook' "
-        "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1": 1,
-        # match_audiobook's title rung — same reason as the CSV title
-        # fallback in import_row above: no UNIQUE constraint behind it, so it
-        # orders a live row first ("live wins") and acts on a trashed hit
-        # only when no live row matches.
-        # [class 1: this household's row the view hides]
-        # [visibility: sees-all, gated]
-        "SELECT id, deleted_at FROM items WHERE TRIM(title) = TRIM(?) COLLATE NOCASE AND "
-        "TRIM(COALESCE(authors, '')) = TRIM(?) COLLATE NOCASE AND "
-        "media_type = 'audiobook' AND asin IS NULL "
         "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1": 1,
     },
     "app/routers/item_copies.py": {
@@ -615,9 +613,8 @@ ALLOWLIST: dict[str, dict[str, int]] = {
     "app/services/archive_match.py": {
         # _trashed_twin_lookup — finds the row the view hides, so an archive
         # record can be classified `restore` (or left alone in Trash) before
-        # anything is written (G85). NOT a UNIQUE-prediction read: the
-        # title/author base is covered by no constraint at all, and all three
-        # exist to find a trashed row, not to foresee a collision (G107).
+        # anything is written (G85). NOT a UNIQUE-prediction read: both exist to
+        # find a trashed row, not to foresee a collision (G107).
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, gated]
         "SELECT id, cover_path FROM items WHERE isbn = ? AND media_type = ? "
@@ -628,25 +625,12 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         "SELECT id, cover_path FROM items WHERE upc = ? AND media_type = ? "
         "AND deleted_at IS NOT NULL AND id <= ? AND household_id = (SELECT household_id FROM temp._scope) "
         "ORDER BY id LIMIT 1": 1,
+        # _paired_row — the item the pairing gave a record (`archive_pairs`),
+        # read by id. It can be in Trash, and is then restored.
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, gated]
-        "SELECT id, cover_path FROM items "
-        "WHERE (isbn IS NULL OR isbn = '' OR TRIM(isbn) = ?) "
-        "AND media_type = ? AND title = ? COLLATE NOCASE "
-        "AND COALESCE(authors, '') = ? COLLATE NOCASE "
-        "AND deleted_at IS NOT NULL AND id <= ? AND household_id = (SELECT household_id FROM temp._scope) "
-        "ORDER BY COALESCE(TRIM(isbn) = ?, 0) DESC, id LIMIT 1": 1,
-        # withhold_doubtful — how many items a record's title and authors
-        # match. Physical so another release counts from Trash too: with one
-        # there, a title match does not say which release the record is, and
-        # its disc format and digitization state are not written. NOT a
-        # UNIQUE-prediction read.
-        # [class 1: this household's row the view hides]
-        # [visibility: sees-all, gated]
-        "SELECT COUNT(*) FROM items "
-        "WHERE (isbn IS NULL OR isbn = '' OR TRIM(isbn) = ?) AND media_type = ? "
-        "AND title = ? COLLATE NOCASE AND COALESCE(authors, '') = ? COLLATE NOCASE "
-        "AND id <= ? AND household_id = (SELECT household_id FROM temp._scope)": 1,
+        "SELECT id, isbn, cover_path FROM items WHERE id = ? "
+        "AND household_id = (SELECT household_id FROM temp._scope)": 1,
     },
     "app/services/membership.py": {
         # delete_household's HasItems probe (issue #292). Physical so a

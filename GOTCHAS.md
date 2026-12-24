@@ -5415,8 +5415,8 @@ EOF
   (`feat/soft-delete-collisions`, 2026-09-21.) The class grew with
   `feat/soft-delete-export` (2026-09-23): the two portable exports that carry
   Trash (the archive's item and copy reads, the CSV export's editor/admin
-  branch) and the archive import's trashed-twin lookup, whose title/author
-  base is covered by no constraint at all. Take the current count from
+  branch) and the archive import's trashed-twin lookup. The title pairing
+  (`import_pairs.read_library`) is one too. Take the current count from
   `scripts/check_items_live.py`, never from prose (G105).
 - **Why:** the failure is a 500 on a path that has a designed, friendly refusal
   a few lines away, and it cannot happen until something starts writing
@@ -8354,8 +8354,10 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   **Then import the same file into an empty library, twice.** Each row must get
   its own item, and the second import must add none. Do both for the archive as
   well as the CSV.
-- **Why:** the export sorts by title, the match takes the lowest live id, and
-  the second row is skipped as a repeat. So a row can land on its twin, and a
+  **Then make the same change in the projection** (`csv_pairs._written` or
+  `archive_pairs._written`), or the second-run check compares the wrong thing.
+- **Why:** two items can share all that a row without an ISBN is matched on. A
+  match that takes the lowest id lets a row land on its twin, and a
   field that was ignored before now overwrites the twin's value in a file
   nobody edited. A single-item round trip cannot show it.
 - **Evidence:** `d9196fc4` read the year from a full date, and an unedited
@@ -8363,7 +8365,8 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   codex B1, 2026-12-13; fixed in `a70c1a31`).
   A trashed twin did the same to a live one until rows marked deleted were made
   to run last and never edit a match (`csv_import.rows_deleted_last`,
-  `e3e1007f`, 2026-12-22). Two live twins can still land on each other.
+  `e3e1007f`, 2026-12-22). Two live twins landed on each other until
+  `title_pairs` compared their details (2026-12-24).
   When a row with a refused ISBN began to match by title, an empty library
   merged it with its twin: the first row's new item answered to the second
   (diff-review codex B1, 2026-12-23; `7ef2a36f` closes an item to later rows).
@@ -8371,10 +8374,11 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   Trash (codex B3; `07da8e8f`).
   The rule that protects a twin's year first covered full dates only, so
   converting stored dates to years (migration 145) would have removed it. It now
-  covers any stored year. An empty year is still filled, and an Audible file's
-  title match is not covered (`match_audiobook` reports no twins).
-- **Verify:** `python -m pytest tests/test_csv_roundtrip.py -k 'twins or SameTitle' -q`
-- **Status:** documented.
+  covers any stored year, and only where the match is a guess
+  (`Answer.keep_year`): one live item, and another with the title in Trash.
+- **Verify:** `python -m pytest tests/test_same_title_random.py tests/test_same_title_csv.py tests/test_same_title_archive.py -q`
+- **Status:** pinned by the random test, which compares what the pairing expected
+  with what was stored.
 
 ## G233 — When you boot a copy of real data
 
@@ -8674,7 +8678,8 @@ python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_
   migration leaves a row behind.
 - **Evidence:** plan review codex R2, 2026-12-23: a date after a nonbreaking
   space would have stayed text although the API reads its year. Migration 145
-  spells the list out. A stored ISBN padded with a tab is a second, open case.
+  spells the list out. A stored title or ISBN padded with a tab was a second
+  case: the imports now strip both sides in Python (`title_pairs.title_key`).
 - **Verify:** `python -m pytest tests/test_publish_year_migration.py -k agree -q`
 - **Status:** documented.
 
@@ -9471,8 +9476,9 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
 - **Verify:** `python -m pytest tests/test_archive_fidelity.py -q -k repeated_update`
 - **Status:** pinned for the disc format (`disc_format.withheld`) and for the
   digitization state and note, which are refused together
-  (`digitization.withheld`). Other fields of a title match still follow the older
-  rule and are written.
+  (`digitization.withheld`). For every other field, `import_pairs` pairs each title
+  again in memory with the values the rows would write, and sets the title aside
+  if the next import would differ (the second-run check).
 
 ## G270 — When an htmx form field has a limit the server also checks
 

@@ -1111,6 +1111,7 @@ class TestMergeSkipModeNonEmptyLibrary:
 
         assert report == {
             "imported": 0, "restored": 0, "trashed": 0, "updated": 0, "skipped": 1, "errors": [],
+            "set_aside": [], "set_aside_count": 0,
             "covers_installed": 0, "format": "shelf-archive",
         }
         row = db.execute("SELECT title, notes, cover_path FROM items WHERE id = ?", (existing_id,)).fetchone()
@@ -1307,6 +1308,7 @@ class TestMergeReportCounts:
         assert report == {
             "imported": 1, "restored": 0, "trashed": 0, "updated": 0, "skipped": 1,
             "errors": ["Archive item 3: missing title"],
+            "set_aside": [], "set_aside_count": 0,
             "covers_installed": 0, "format": "shelf-archive",
         }
 
@@ -1485,7 +1487,7 @@ class TestPlanPurity:
 
 class TestPlanVerdicts:
     def test_isbn_match_skip_mode(self, db, tmp_path):
-        _insert_item(db, title="Dune", isbn="9780441013593")
+        item_id = _insert_item(db, title="Dune", isbn="9780441013593")
         db.execute("COMMIT")
         library = {"items": [{"id": 1, "title": "Dune", "isbn": "9780441013593",
                               "media_type": "book"}]}
@@ -1493,7 +1495,7 @@ class TestPlanVerdicts:
         assert plan["mode"] == "skip"
         assert plan["items"] == [{"ref": 1, "title": "Dune", "verdict": "skip",
                                   "basis": "isbn", "cover": "none", "deleted": False,
-                                  "pos": 0}]
+                                  "pos": 0, "twin": item_id, "aside": None}]
         assert plan["summary"]["by_basis"] == {"isbn": 1, "upc": 0, "title_authors": 0}
 
     def test_isbn_match_update_mode(self, db, tmp_path):
@@ -1679,8 +1681,8 @@ class TestPlanDuplicateDedupeKeys:
         assert plan["summary"]["create"] == 2
         assert plan["summary"]["skip"] == 0
 
-    def test_duplicate_key_items_both_match_a_pre_existing_row(self, db, tmp_path):
-        """The bound is 'created by this import', not 'dedupe is off'."""
+    def test_one_pre_existing_row_is_one_of_the_two(self, db, tmp_path):
+        """Two records and one item: the second item is missing here."""
         _insert_item(db, title="Automate the Boring Stuff", authors="Al Sweigart",
                      isbn=None, media_type="ebook")
         db.execute("COMMIT")
@@ -1691,7 +1693,7 @@ class TestPlanDuplicateDedupeKeys:
              "media_type": "ebook"},
         ]}
         plan = _plan(db, tmp_path, library)
-        assert [r["verdict"] for r in plan["items"]] == ["skip", "skip"]
+        assert [r["verdict"] for r in plan["items"]] == ["skip", "create"]
 
 
 class TestPlanSummary:
@@ -1817,7 +1819,7 @@ class TestApplyPlanReportShape:
         _plan, report = _plan_and_apply(db, _zip_for(tmp_path, library))
         assert report == {
             "imported": 1, "restored": 0, "trashed": 0, "updated": 0, "skipped": 0, "errors": [],
-            "error_count": 0,
+            "error_count": 0, "set_aside": [], "set_aside_count": 0,
             "covers_installed": 0, "format": "shelf-archive",
             "covers_replaced": 0, "drifted": 0,
             "deselected": {"creates": 0, "updates": 0, "covers": 0,

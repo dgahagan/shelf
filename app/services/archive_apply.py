@@ -326,7 +326,7 @@ def _merge_series(db, series_list: list[dict]) -> None:
 
 
 def _apply_item_update(db, item_id: int, item: dict, loc_name: str | None,
-                       get_location_id, provision_platform=None, *, max_id: int) -> None:
+                       get_location_id, provision_platform=None, *, same_title: int) -> None:
     """Refresh an existing item's metadata columns from an archive item —
     `_update_fields` says which.
 
@@ -351,7 +351,7 @@ def _apply_item_update(db, item_id: int, item: dict, loc_name: str | None,
     # the update would land after them, committed beside a report that says
     # this record failed (G85).
     updates = archive_plan._record_preflight(
-        db, "update", item, item_id, max_id=max_id)["updates"]
+        db, "update", item, item_id, same_title=same_title)["updates"]
     # The record's platform decision was made by the caller before this
     # function ran (an unknown slug never gets here). A slug the importer may
     # register is registered now — after every refusal and before the
@@ -523,8 +523,11 @@ class ImportRun:
     refused_refs: dict = field(default_factory=dict)
     known_platforms: set[str] = field(default_factory=set)
     archived_platforms: dict = field(default_factory=dict)
+    platform: partial | None = None  # `_platform_decision` for this run
     id_map: dict[object, int] = field(default_factory=dict)  # archive ref key (archive_plan._ref_key) -> new real id (created items only)
     pre_import_max_id: int = 0
+    paired: object = None  # archive_pairs.Paired
+    set_aside: list[tuple[str, str]] = field(default_factory=list)
 
     def get_tag_id(self, name):
         key = (name or "").strip().casefold()
@@ -632,7 +635,7 @@ def apply_plan(db, reader: archive_reader.ArchiveReader, plan: dict, selection: 
     "deselected", since it is opt-in rather than opted-out.
 
     Returns the v1 report keys plus `restored`, `trashed`, `covers_replaced`,
-    `drifted`, and `deselected`. The item counts are disjoint: a row brought
+    `drifted`, `deselected`, `set_aside` and `set_aside_count`. The item counts are disjoint: a row brought
     back from Trash is `restored`, and a row created straight into Trash is
     `trashed` — neither is also `imported`. Never opens an HTTP client — covers come from the zip via
     reader.read_cover only. `errors` is a sample of at most 20; `error_count`
@@ -742,6 +745,8 @@ def apply_plan(db, reader: archive_reader.ArchiveReader, plan: dict, selection: 
             live_user.require_live_user(db, scope_person)
     run.known_platforms = set(get_game_platforms(db))
     run.archived_platforms = {p["slug"]: p for p in library.get("game_platforms") or []}
+    run.platform = partial(archive_plan._platform_decision, known=run.known_platforms,
+                           archived=run.archived_platforms, may_create=may_create_platforms)
 
     if item_work:
         referenced = archive_plan._referenced_locations(
@@ -763,6 +768,8 @@ def apply_plan(db, reader: archive_reader.ArchiveReader, plan: dict, selection: 
     run.pre_import_max_id = db.execute(
         "SELECT COALESCE(MAX(id), 0) AS m FROM items"
     ).fetchone()["m"]
+    run.paired = archive_plan._paired(db, library, run.refused_refs, run.platform, mode=mode,
+                                      max_id=run.pre_import_max_id)
 
     # Each record runs in its own savepoint, so one that raises after its
     # first write leaves nothing — no row, no cache entry, no counter, no
@@ -803,6 +810,7 @@ def apply_plan(db, reader: archive_reader.ArchiveReader, plan: dict, selection: 
         "skipped": run.skipped,
         "errors": run.errors[:20],
         "error_count": len(run.errors),
+        **archive_plan._set_aside_report(run.set_aside),
         "covers_installed": run.covers_installed,
         "format": archive_format.FORMAT_NAME,
         "covers_replaced": run.covers_replaced,
@@ -867,23 +875,12 @@ def _apply_record(run: ImportRun, pos: int, item: dict) -> _Landed | None:
     raw_asin, asin_val = archive_plan._archive_asin(item)
     media, item_tag_names = archive_plan._item_media_and_tags(item)
 
-    # Both lookups are confined to rows that existed *before* this
-    # import (id <= pre_import_max_id). Without that bound, a library
-    # holding two genuinely distinct items under the same dedupe key
-    # loses one on a fresh-instance restore: the first is created,
-    # and the second then matches the row the importer itself just
-    # inserted and is skipped. Real libraries hit this — an ISBN-less
-    # collection dedupes almost entirely on (title, authors), where
-    # repeats are common. An archive is a faithful copy, not a
-    # de-duplicator: duplicates in the source stay duplicates here.
-    #
     # Re-classify now and compare against what the user reviewed. The
     # DB can change between plan and apply; anything that moved is
     # left alone rather than acted on under a stale verdict.
-    verdict, _basis, twin, _deleted, _in_trash = archive_match._classify(
-        db, item, title=title, isbn_val=isbn_val, media=media,
-        mode=run.mode, max_id=run.pre_import_max_id,
-    )
+    verdict, _basis, twin, _deleted, _in_trash, aside = archive_match._classify(
+        db, item, isbn_val=isbn_val, media=media, mode=run.mode,
+        max_id=run.pre_import_max_id, paired=run.paired, pos=pos)
     existing = twin if verdict in ("skip", "update") else None
     if record is None:
         # No plan record for this item. If its platform refuses it,
@@ -893,15 +890,15 @@ def _apply_record(run: ImportRun, pos: int, item: dict) -> _Landed | None:
         # apart — drift, rather than acting on something the user
         # never saw.
         if verdict in ("create", "update"):
-            action, _slug, reason = archive_plan._platform_decision(
-                item, run.known_platforms, run.archived_platforms,
-                run.may_create_platforms)
+            action, _slug, reason = run.platform(item)
             if action == "refused":
                 run.errors.append(f"Archive item {archive_id} ({title!r}): {reason}")
                 return
         run.drifted += 1
         return
-    if verdict != record.get("verdict"):
+    # A plan staged before records carried `twin` is compared by verdict only.
+    twin_id = twin["id"] if twin is not None else None
+    if verdict != record.get("verdict") or record.get("twin", twin_id) != twin_id:
         run.drifted += 1
         return
 
@@ -923,8 +920,7 @@ def _apply_record(run: ImportRun, pos: int, item: dict) -> _Landed | None:
     # a record refused for another reason registers nothing either.
     provision_platform = None
     if verdict in ("create", "update"):
-        action, slug, reason = archive_plan._platform_decision(
-            item, run.known_platforms, run.archived_platforms, run.may_create_platforms)
+        action, slug, reason = run.platform(item)
         if action == "refused":
             run.errors.append(f"Archive item {archive_id} ({title!r}): {reason}")
             return
@@ -941,6 +937,8 @@ def _apply_record(run: ImportRun, pos: int, item: dict) -> _Landed | None:
 
     if verdict == "skip":
         run.skipped += 1
+        if aside:
+            run.set_aside.append((title, aside))
         return
 
     if verdict == "restore":
@@ -1024,7 +1022,7 @@ def _apply_update(run: ImportRun, existing, item_norm: dict, item_tag_names,
     # created as a side effect of ignoring it. B1.
     _apply_item_update(db, real_id, item_norm, loc_name,
                        run.get_location_id, provision_platform,
-                       max_id=run.pre_import_max_id)
+                       same_title=run.paired.same_title(item_norm))
     for tag_name in item_tag_names:
         tag_id = run.get_tag_id(tag_name)
         if tag_id:
@@ -1078,8 +1076,7 @@ def _apply_create(run: ImportRun, item: dict, archive_id, title: str,
     # insert funnel makes, in one place archive_plan.plan_archive shares — so a
     # record the funnel would refuse registers no platform and
     # writes no location (G85).
-    pre = archive_plan._record_preflight(
-        db, "create", item_norm, max_id=run.pre_import_max_id)
+    pre = archive_plan._record_preflight(db, "create", item_norm)
     planned_copies = pre["copies"]
     visibility = pre["visibility"]
     fields = pre["fields"]
@@ -1219,7 +1216,7 @@ def merge_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip",
     for scriptability.
 
     Dedupe key is (isbn, media_type), then (upc, media_type) against a live
-    item; ISBN-less items fall back to casefolded (title, authors, media_type). `mode="skip"` (default) skips
+    item; ISBN-less items are paired by title (`archive_pairs`). `mode="skip"` (default) skips
     matches; `mode="update"` refreshes metadata on the matched item.
     locations/tags/borrowers/series are get-or-create by NOCASE name and
     never overwritten; a borrower name matches only a row linked to no
@@ -1245,6 +1242,8 @@ def merge_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip",
         "updated": report["updated"],
         "skipped": report["skipped"],
         "errors": report["errors"],
+        "set_aside": report["set_aside"],
+        "set_aside_count": report["set_aside_count"],
         "covers_installed": report["covers_installed"] + report["covers_replaced"],
         "format": report["format"],
     }

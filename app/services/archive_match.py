@@ -13,33 +13,32 @@ def refused_isbn(item: dict, isbn_val: str | None) -> str | None:
     return None if isbn_val else (item.get("isbn") or "").strip() or None
 
 
-def _dedupe_lookup(db, *, title: str, isbn_val: str | None, refused: str | None,
-                   upc: str | None = None, media: str, authors, max_id: int):
-    """The merge's dedupe lookup, plus the path that found it.
+def _dedupe_lookup(db, *, isbn_val: str | None, upc: str | None, media: str, max_id: int,
+                   library):
+    """The live item an archive record's ISBN or barcode names, plus the path
+    that found it: `(row_or_None, basis)`, basis "isbn" or "upc".
 
-    Returns (row_or_None, basis) where basis is "isbn" for the exact path,
-    "upc" for the barcode path and "title_authors" for the casefolded
-    fallback. Every branch is bounded to rows that predate the import
-    (id <= max_id) for the reason merge_archive documents — at plan time
-    nothing has been inserted, so the bound covers every row and archive
-    duplicates classify independently.
+    Both are bounded to rows that predate the import (id <= max_id), for the
+    reason `archive_pairs.pair_records` gives. A record these do not place, and
+    that carries no valid ISBN, is placed by its title there: a valid unseen
+    ISBN is a create even when an ISBN-less row shares its title (G81).
 
-    The arms run in `_trashed_twin_lookup`'s order, with its guard: a record
-    that carries an ISBN never reaches the title/author heuristic, so a valid
-    unseen ISBN is a create even when an ISBN-less row shares its title (G81).
     `upc` is the archive's raw value, tested `is not None` as the funnel
     tests it. A live row holding it is a match: the insert funnel's UNIQUE
     key on (household, upc, media_type) would otherwise fail the record.
+    Each row carries its `isbn`, so the caller can tell whether the match
+    already holds a refused text.
 
-    `refused` is `refused_isbn`'s text. The title arm takes a row that holds
-    no ISBN or that same text, and the row with the text first. With no such
-    text it takes only a row with no ISBN. Each arm returns the row's `isbn`,
-    so the caller can tell whether the match already holds the text."""
+    `library` (`import_pairs.Library`, under the same bound) finds an old row
+    whose valid ISBN is stored with white space around it."""
     if isbn_val:
         row = db.execute(
             "SELECT id, isbn FROM items_live WHERE isbn = ? AND media_type = ? AND id <= ?",
             (isbn_val, media, max_id),
         ).fetchone()
+        if row is None:
+            held = library.holding("isbn", isbn_val, media)
+            row = _paired_row(db, held.id) if held is not None and not held.trashed else None
         if row is not None:
             return row, "isbn"
     if upc is not None:
@@ -49,39 +48,24 @@ def _dedupe_lookup(db, *, title: str, isbn_val: str | None, refused: str | None,
         ).fetchone()
         if row is not None:
             return row, "upc"
-    if not isbn_val:
-        row = db.execute(
-            "SELECT id, isbn FROM items_live "
-            "WHERE (isbn IS NULL OR isbn = '' OR TRIM(isbn) = ?) "
-            "AND media_type = ? AND title = ? COLLATE NOCASE "
-            "AND COALESCE(authors, '') = ? COLLATE NOCASE AND id <= ? "
-            "ORDER BY COALESCE(TRIM(isbn) = ?, 0) DESC, id LIMIT 1",
-            (refused, media, title, authors or "", max_id, refused),
-        ).fetchone()
-        if row is not None:
-            return row, "title_authors"
     return None, None
 
 
-def _trashed_twin_lookup(db, *, title: str, isbn_val: str | None,
-                         refused: str | None, upc: str | None, media: str, authors, max_id: int):
-    """The trashed row an archive record would bring back, plus the path that
-    found it — `(row_or_None, basis)`, `row` carrying `id` and `cover_path`.
+def _trashed_twin_lookup(db, *, isbn_val: str | None, upc: str | None, media: str, max_id: int,
+                         library):
+    """The trashed row an archive record's ISBN or barcode names, plus the path
+    that found it — `(row_or_None, basis)`, `row` carrying `id` and `cover_path`.
 
-    Physical on purpose: it exists to find the row items_live hides. It runs
-    only after `_dedupe_lookup` has found no live twin, or only a title match
-    for a deleted record, so a live row always wins a live record.
+    Physical on purpose: it exists to find the row items_live hides. It counts
+    only when no live row matches, so a live row always wins a live record.
 
-    `_dedupe_lookup`'s three bases, the same `id <= max_id` bound, over the
+    `_dedupe_lookup`'s bases, the same `id <= max_id` bound, over the
     trashed rows. UPC is in both because the insert funnel's own collision rule
     keys on it: a live archive row whose UPC a trashed row holds is restored
     by `insert_item` whatever this says, so the plan must say `restore` for
     it or plan and apply disagree (G85). `upc` is the archive's raw value and
     is tested `is not None`, exactly as `item_write._trashed_twin` sees and
-    tests it, for the same reason. The title/author base is the one the
-    funnel cannot see at all — without it an ISBN-less row with a trashed
-    twin was created as a second live row. It takes `refused` as the live
-    title arm does.
+    tests it, for the same reason.
     """
     if isbn_val:
         row = db.execute(
@@ -90,6 +74,9 @@ def _trashed_twin_lookup(db, *, title: str, isbn_val: str | None,
             "ORDER BY id LIMIT 1",
             (isbn_val, media, max_id),
         ).fetchone()
+        if row is None:
+            held = library.holding("isbn", isbn_val, media)
+            row = _paired_row(db, held.id) if held is not None and held.trashed else None
         if row is not None:
             return row, "isbn"
     if upc is not None:
@@ -101,19 +88,17 @@ def _trashed_twin_lookup(db, *, title: str, isbn_val: str | None,
         ).fetchone()
         if row is not None:
             return row, "upc"
-    if not isbn_val:
-        row = db.execute(
-            "SELECT id, cover_path FROM items "
-            "WHERE (isbn IS NULL OR isbn = '' OR TRIM(isbn) = ?) "
-            "AND media_type = ? AND title = ? COLLATE NOCASE "
-            "AND COALESCE(authors, '') = ? COLLATE NOCASE "
-            "AND deleted_at IS NOT NULL AND id <= ? AND household_id = (SELECT household_id FROM temp._scope) "
-            "ORDER BY COALESCE(TRIM(isbn) = ?, 0) DESC, id LIMIT 1",
-            (refused, media, title, authors or "", max_id, refused),
-        ).fetchone()
-        if row is not None:
-            return row, "title_authors"
     return None, None
+
+
+def _paired_row(db, item_id: int):
+    """The item the pairing gave a record, live or in Trash: the columns both
+    lookups above return."""
+    return db.execute(
+        "SELECT id, isbn, cover_path FROM items WHERE id = ? "
+        "AND household_id = (SELECT household_id FROM temp._scope)",
+        (item_id,),
+    ).fetchone()
 
 
 class _Verdict(NamedTuple):
@@ -123,10 +108,11 @@ class _Verdict(NamedTuple):
     twin: object            # the matched row (live or trashed), or None
     deleted: bool           # the incoming record is in its source's Trash
     twin_in_trash: bool     # the matched row is in local Trash
+    aside: str | None = None  # why the record was set aside (`title_pairs`)
 
 
-def _classify(db, item: dict, *, title: str, isbn_val: str | None,
-              media: str, mode: str, max_id: int) -> _Verdict:
+def _classify(db, item: dict, *, isbn_val: str | None, media: str, mode: str,
+              max_id: int, paired, pos: int) -> _Verdict:
     """The import rule table, in one place. `plan_archive` and `apply_plan`
     both call it, so the drift check compares two answers the same code gave.
 
@@ -137,28 +123,38 @@ def _classify(db, item: dict, *, title: str, isbn_val: str | None,
     | deleted | trashed | `skip` — left in Trash, its own deletion date kept |
     | deleted | live by title, and trashed | `skip` — the trashed row is the twin |
     | either  | none    | `create` (a deleted one is created into Trash) |
+    | either  | unclear | `skip`, with `aside` saying why |
 
     `deleted` is whether the record carries a non-null `deleted_at`. Read
     with `.get` on purpose (G87): an absent key is a v1 archive, and every
     one of its rows is live.
 
-    A title match is a guess, so a deleted record takes a trashed twin before
-    it. Otherwise an archive of this library would write the item in Trash over
-    the live one that shares its title. A live match on the ISBN or the barcode
-    stands.
+    `paired` holds the answers by title (`archive_pairs.Paired`), and `pos` is
+    the record's position in the archive. The order is a live ISBN or barcode,
+    a live title, then Trash the same way. A title match is a guess, so a
+    deleted record takes a trashed twin's identifier before it.
+
+    Raises what kept a malformed record out of the pairing.
     """
+    if pos in paired.malformed:
+        raise paired.malformed[pos]
     deleted = item.get("deleted_at") is not None
-    authors = item.get("authors")
-    refused = refused_isbn(item, isbn_val)
-    row, basis = _dedupe_lookup(
-        db, title=title, isbn_val=isbn_val, refused=refused,
-        upc=item.get("upc"), media=media, authors=authors, max_id=max_id,
-    )
-    if row is None or (deleted and basis == "title_authors"):
+    upc = item.get("upc")
+    answer = paired.answers.get(pos)
+    if answer is not None and answer.aside:
+        return _Verdict("skip", None, None, deleted, False, answer.aside)
+    row, basis = _dedupe_lookup(db, isbn_val=isbn_val, upc=upc, media=media, max_id=max_id,
+                                library=paired.library)
+    by_title = answer.item if answer is not None else None
+    if row is None and by_title is not None and not by_title.trashed and not deleted:
+        row, basis = _paired_row(db, by_title.id), "title_authors"
+    if row is None:
         twin, twin_basis = _trashed_twin_lookup(
-            db, title=title, isbn_val=isbn_val, refused=refused,
-            upc=item.get("upc"), media=media, authors=authors, max_id=max_id,
-        )
+            db, isbn_val=isbn_val, upc=upc, media=media, max_id=max_id, library=paired.library)
+        if twin is None and by_title is not None:
+            twin, twin_basis = _paired_row(db, by_title.id), "title_authors"
+            if not by_title.trashed:
+                row, basis, twin = twin, twin_basis, None
         if twin is not None:
             return _Verdict("skip" if deleted else "restore", twin_basis, twin,
                             deleted, True)
@@ -168,35 +164,33 @@ def _classify(db, item: dict, *, title: str, isbn_val: str | None,
     return _Verdict("create", None, None, deleted, False)
 
 
-def withhold_doubtful(db, item_id, item_norm: dict, updates: dict, max_id: int) -> None:
-    """Drop from `updates` what a matched row must not be given: a film's disc
-    format, or a digitization state and note, when the record cannot be told
-    from another release of the same title.
+def withheld_columns(row, item_norm: dict, updates: dict, same_title: int) -> set[str]:
+    """What a matched row must not be given: a film's disc format, or a
+    digitization state and note, when the record cannot be told from another
+    release of the same title. `row` is the stored row, and `same_title` how
+    many items, Trash included, the record's title and authors match."""
+    offers = any(c in updates for c in digitization.COLUMNS)
+    if not (item_norm["media_type"] == "dvd" or "disc_format" in updates
+            or offers or any(row[c] for c in digitization.COLUMNS)):
+        return set()
+    # One comparison for both rules, so they cannot disagree on the release.
+    match = disc_format.release_match(row, item_norm)
+    refused = disc_format.withheld(row, item_norm, same_title, match=match)
+    return refused | digitization.withheld(
+        row, item_norm, same_title, same_release=match[0],
+        different_release=match[1], format_refused="upc" in refused)
+
+
+def withhold_doubtful(db, item_id, item_norm: dict, updates: dict, same_title: int) -> None:
+    """Drop `withheld_columns` from `updates`.
     Called last by `_record_preflight`, so a bad value is always refused first.
 
     A state and note that may be written are written whole, a missing half as
     NULL: the record's state beside the row's old note would describe neither."""
     row = db.execute("SELECT isbn, upc, disc_format, digitization, digitization_note "
                      "FROM items_live WHERE id = ?", (item_id,)).fetchone()
-    offers = any(c in updates for c in digitization.COLUMNS)
-    if not (item_norm["media_type"] == "dvd" or "disc_format" in updates
-            or offers or any(row[c] for c in digitization.COLUMNS)):
-        return
-    same_title = db.execute(  # `_dedupe_lookup`'s title arm, Trash included
-        "SELECT COUNT(*) FROM items "
-        "WHERE (isbn IS NULL OR isbn = '' OR TRIM(isbn) = ?) AND media_type = ? "
-        "AND title = ? COLLATE NOCASE AND COALESCE(authors, '') = ? COLLATE NOCASE "
-        "AND id <= ? AND household_id = (SELECT household_id FROM temp._scope)",
-        (item_norm["refused_isbn"], item_norm["media_type"], item_norm["title"],
-         item_norm.get("authors") or "", max_id),
-    ).fetchone()[0]
-    # One comparison for both rules, so they cannot disagree on the release.
-    match = disc_format.release_match(row, item_norm)
-    refused = disc_format.withheld(row, item_norm, same_title, match=match)
-    refused |= digitization.withheld(
-        row, item_norm, same_title, same_release=match[0],
-        different_release=match[1], format_refused="upc" in refused)
-    if offers:
+    refused = withheld_columns(row, item_norm, updates, same_title)
+    if any(c in updates for c in digitization.COLUMNS):
         for column in digitization.COLUMNS:
             updates.setdefault(column, None)
     for column in refused:

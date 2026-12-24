@@ -2095,10 +2095,11 @@ other child tables, so an audit report keeps the merged-away record's rows;
 are not in the portable archive.
 
 **The portable archive is versioned, and an older reader refuses a newer
-archive.** The code is split seven ways behind the `services/archive.py`
+archive.** The code is split eight ways behind the `services/archive.py`
 facade: `archive_format` (the format contract), `archive_reader`,
 `archive_export`, `archive_match` (which local row a record is, and what an
-update must not write onto it), `archive_plan` (reads only), `archive_apply` (the item
+update must not write onto it), `archive_pairs` (the records that only a title
+can place), `archive_plan` (reads only), `archive_apply` (the item
 writes) and `archive_history` (the reads, checkout and valuation-history
 merges `apply_plan` runs after its item loop; it never imports
 `archive_apply`, and reaches the run's savepoint through the run it is passed).
@@ -2195,18 +2196,19 @@ holds data. It also takes the three fixed names older releases left,
 on it would delete a real backup someone copied into the data directory.
 
 **Each archive record imports whole or not at all.** The plan matches a record
-to a live item exactly on ISBN, then on UPC (the key the insert funnel's
+to a live item on ISBN (exactly, then, for an old item, without the white space
+stored around it: `Library.holding`, which the CSV import uses too), then on UPC (the key the insert funnel's
 collision rule uses, so a UPC twin is a `skip` or `update`, not a failed
-insert), then — only for a record with no valid ISBN (G81) — on title + authors
-(`archive_match._dedupe_lookup`). That last arm takes an item with no ISBN. For
-a record whose ISBN text the validator refused (`archive_match.refused_isbn`) it
-also takes an item that still holds the same text, and takes that one first. The
-lookup for a trashed twin does the same, and `withhold_doubtful` counts
-same-title items with the same condition. A live match wins over a trashed one,
-with one exception: a record its source had in Trash that matches a live item by
-title only is a `skip` when a trashed twin exists too (`archive_match._classify`).
-Without it, updating from the library's own archive would write the item in Trash
-over the live item with the same title. A record is
+insert; both in `archive_match._dedupe_lookup`), then — only for a record with no
+valid ISBN (G81) — by title, together with every other record of that title
+(`archive_pairs`; see *Same-title items in an import* below). Both stages build
+that pairing with one function, `archive_plan._paired`, over the items that were
+there before the import. `_classify` puts the parts in order: a live ISBN or
+barcode, a live title match, then Trash the same way. A record set aside is a
+`skip` with no `basis` and its reason in `aside`. Each plan record carries `twin`,
+the id of its partner, and apply treats another partner as drift. A record that
+fails its write does not give its item to another record: the others keep the
+partners the preview showed. A record is
 preflighted first (`archive_plan._record_preflight`, and the platform decision in
 `archive_apply._apply_record`), so the preview names every refusal it can
 predict before anything is written (`GOTCHAS.md` G190). It is then written
@@ -2261,18 +2263,47 @@ purpose: that one rewinds the archive's run state and raises the archive's
 error type, and sharing it would put the archive import at risk for no
 change in behaviour.
 
+**Same-title items in an import are paired together, before the first write.**
+A row with no ISBN, barcode or ASIN to go by can only be placed by its title, and
+two items can share title, author and type. Four modules, each with one job:
+
+- `services/title_pairs.py` is the rule for one title: its rows and its items,
+  Trash included, in, and one answer per row out: an item, a new item, or a reason
+  to set it aside (`repeat`, `unsure`, `deleted`). Pure. Best agreement goes first,
+  so neither file order nor id order decides anything the rows can.
+- `services/import_pairs.py` reads the household's items once and runs the rule for
+  each title of the file. It then pairs the title **again, in memory, against what
+  the rows would leave** (the second-run check). If the next import of the same file
+  would answer differently, the whole title is set aside as `unsure`.
+- `csv_pairs.py` and `archive_pairs.py` prepare each side's rows, let an identifier
+  decide first, and project what the writer would leave. **A change to
+  `update_from_row`, `_update_fields` or a restore must be made in the projection
+  too**; `tests/test_same_title_random.py` compares the two.
+
+A CSV row that fails gives its item back, one found by its barcode included, and
+the title's rows that have not run are paired again (`FilePairs.failed`), so a
+corrected repeat still lands. An archive record that renames the item its barcode
+found counts for the new title only when its update would pass every check the
+preview knows; otherwise the item stays under its old title. A second record
+that an ISBN or a barcode leads to the same item is a `repeat`. Rows are
+an item each in an archive, an Audible file and Shelf's own CSV, which is known by
+its `source` column; in any other CSV a repeated title is one book
+(`csv_pairs.rows_are_items`), and its second row takes an item of its own only when
+it agrees with that one better than with the first row's. Both answers carry `set_aside` and `set_aside_count`,
+and those rows are counted as skipped.
+
 **CSV rows marked `deleted` run last, and never edit an item.**
 `csv_import.rows_deleted_last` holds them back until every other row has run,
-because a deleted row read first could claim the title or in-file key its live
+because a deleted row read first could claim the in-file key its live
 twin needs. Row numbers stay the file's own. Only the generic format has the
 column. `import_row` skips a deleted row that matches any item, live or
 trashed, in both modes and before any write. The skip also comes before the
 row's location is checked, so a match is skipped even when its `Room / Shelf`
 does not exist. A deleted row that matches nothing is created, so its location
-is still checked. The title match reads items this
-run created, so a trashed twin with no valid ISBN is skipped once its live twin has
-been imported. The archive does not reorder and matches only against items
-that were there before the import.
+is still checked. By title it takes only an item in Trash, unless it is the
+title's only row and there is only one item. Beside a live twin it is a second
+item in Shelf's own CSV, and set aside as `deleted` in any other. The archive does
+not reorder, and matches only against items that were there before the import.
 
 **The archive carries `reads`**, the exporting user's reads of every exported
 item, Trash included, as `{item_id, started_at, ended_at, outcome,
@@ -4555,14 +4586,14 @@ nothing needs a value per disc, and a combo pack stays one row in every count.
 - **A file writes it only where the edition is clear.** A DVD and a Blu-ray of
   one film share title and director, and the CSV has no barcode. So a CSV row
   that matched by title while another item has the same title and author
-  (`twins` in `csv_import.update_from_row`) writes no format, not even into an
+  (`twins` in `csv_import.update_from_row`, from the pairing) writes no format, not even into an
   empty one. The archive does carry the barcode, and `disc_format.withheld`
   names the columns a record must not write on the row it matched. A record
   replaces a stored format only on a shared ISBN or UPC. A title match may only
   fill an empty one, and only when no other item of the household, live or
-  trashed, has the same title and authors with no ISBN;
-  `archive_match.withhold_doubtful`, the last step of `_record_preflight`,
-  counts them as the title lookup matches them. When the two UPCs differ (in
+  trashed, has the same title and authors with no ISBN (`Library.same_title`).
+  `archive_match.withhold_doubtful`, the last step of `_record_preflight`, drops
+  the columns. When the two UPCs differ (in
   their 13-digit form), or a title match refuses a format that differs from the
   film's, the film takes neither the format nor the UPC. Writing
   the UPC would make the next run of the same archive match on it and replace
@@ -4852,7 +4883,7 @@ refused with its message. The one exception is a CSV row's ISBN: `import_row`
 checks it with `canonical_isbn_pair()` first, and a refused one is dropped while
 the row imports. The row then matches by barcode if its normalizer gave one, and
 otherwise by title and author, against items with no ISBN or with the same text
-(`csv_import.match_title`). The response lists each row that lost its ISBN in
+(`csv_pairs`). The response lists each row that lost its ISBN in
 `isbn_dropped` (the first 20, with the true count in `isbn_dropped_count`). A
 skipped row, or one whose item already holds the text, is not listed. An ISBN
 that arrives from a provider — an Audiobookshelf record, a Hardcover edition,
@@ -4899,11 +4930,12 @@ Four places cannot reach the funnel's rule and carry it themselves. Music's
 and periodicals' earliest duplicate guards read a child table with no items
 join, so they restore at that guard, through `answer_holder`, before a redirect
 to a page that would bounce to Browse. CSV import's dedup reads find an existing row directly — no
-`INSERT` to fold into — and restore it there. The portable archive import
+`INSERT` to fold into — and restore it there, as they do the item the title
+pairing gave a row. The portable archive import
 classifies every record before it writes anything (`_classify` in
 `services/archive_match.py`, shared by the plan and apply stages): a live record
 whose twin is in Trash gets a **`restore`** verdict, found by its own physical
-lookup over ISBN, UPC *and* title/author — the funnel keys on ISBN and UPC
+lookup over ISBN and UPC, and by the title pairing — the funnel keys on ISBN and UPC
 only, so an ISBN-less record would otherwise land as a second live row beside
 its trashed twin. And the external-id matchers of
 the four syncs (Audiobookshelf's `abs_id`, Komga's and RomM's record tables,
@@ -4915,11 +4947,13 @@ block back.
 
 **Live wins wherever the key is not unique.** The funnel's own lookups need no
 ordering — a trashed row holding a unique slot means there is no live holder.
-But CSV's title/author fallback, the Audible import's ASIN and widened
-title rungs (`csv_import.match_audiobook`), `find_duplicate_issue`, `abs_id`
+But the Audible import's ASIN (`csv_import.match_audiobook`),
+`find_duplicate_issue`, `abs_id`
 and `hardcover_book_id` are covered by no unique index, so each lets a live row win
 and acts on a trashed hit only when no live row matches. Without that, deleting
-one of two equal matches and re-importing resurrects the deleted one.
+one of two equal matches and re-importing resurrects the deleted one. A title
+match is the exception: with several items of one title, the details decide, and a
+live item wins a tie (`title_pairs`).
 
 **`deleted_at` is written by exactly four functions** — `item_write.trash_item`
 / `restore_item` and `item_copies.trash_copy` / `restore_copy` — and both
@@ -5036,8 +5070,8 @@ path — never by basename — with its reason at the entry. On the **items** si
 - the four historical backfills inside the append-only `MIGRATIONS` tuple, which
   ran against the table at a past schema version;
 - `_find_item_by_barcode`'s two lookups (`routers/items_scan_modes.py`) and the CSV dedup
-  reads (`services/csv_import.py` — ISBN, UPC for a row with no valid ISBN, then
-  title/author, which also takes an item holding the row's refused ISBN text) —
+  reads (`services/csv_import.py` — ISBN, UPC for a row with no valid ISBN, ASIN,
+  and the item the title pairing gave the row, by id) —
   the existing-item scan and import paths must still *see* a soft-deleted row,
   so that a restore can match on it rather
   than creating a duplicate. CSV import now restores through it, ordering live
@@ -5066,8 +5100,11 @@ path — never by basename — with its reason at the entry. On the **items** si
   (`services/archive_export.py`) and the CSV export's editor/admin branch
   (`routers/items_csv.py` — a viewer's export stays on `items_live`, because
   the Trash page is editor-only);
-- the archive import's trashed-twin lookup (`services/archive_match.py`, three
-  statements: ISBN, UPC, title/author) and its pre-import `MAX(id)` bound, one
+- the import pairing's one read of the household's items
+  (`services/import_pairs.read_library`), because an item in Trash can be the one a
+  row means, and counts as another item of its title;
+- the archive import's trashed-twin lookup (`services/archive_match.py`, ISBN and
+  UPC, and the paired item by id) and its pre-import `MAX(id)` bound, one
   statement text read by both the plan and apply stages
   (`services/archive_plan.py`, `services/archive_apply.py`). The bound is physical
   so a trashed row numbered above the live maximum is still inside it.

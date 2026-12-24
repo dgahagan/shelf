@@ -3,6 +3,20 @@
    coverage. Included by settings.html inside its `settingsTabs` x-data,
    so `tab` and `setTab()` resolve from the parent scope. #}
 {% import "fragments/settings/feature_off_note.html" as feature_notes %}
+{# The rows or items an import left out, each with its title and the reason.
+   `source` holds the answer; one from an older server has no such list. #}
+{% macro set_aside_list(source, heading, testid, rows=false) %}
+<template x-if="{{ source }}.set_aside ? {{ source }}.set_aside.length > 0 : false">
+    <div class="mt-1 text-xs text-shelf-muted" data-testid="{{ testid }}">
+        <p>{{ heading }} <span x-text="{{ source }}.set_aside_count"></span></p>
+        <ul class="mt-0.5 space-y-0.5 wrap-anywhere">
+            <template x-for="(d, i) in {{ source }}.set_aside" :key="i">
+                <li>{% if rows %}{{ _('Row') }} <span x-text="d.row"></span>: {% endif %}<span x-text="d.title"></span> — <span x-show="d.reason === 'repeat'">{{ _('the same item as another row') }}</span><span x-show="d.reason === 'unsure'">{{ _('it could be one of several items with this title') }}</span><span x-show="d.reason === 'deleted'">{{ _('marked deleted, and you have an item with this title') }}</span></li>
+            </template>
+        </ul>
+    </div>
+</template>
+{% endmacro %}
     <!-- Data Tab -->
     <div x-show="tab === 'data'" class="space-y-8">
 
@@ -215,7 +229,7 @@
                                 <template x-if="importResult.covers_queued > 0">
                                     <span> {{ _('· Fetching') }} <span x-text="importResult.covers_queued"></span> {{ _('covers in background') }}</span>
                                 </template>
-                                <template x-if="importResult.errors && importResult.errors.length > 0">
+                                <template x-if="importResult.errors ? importResult.errors.length > 0 : false">
                                     <span class="text-shelf-error"> {{ _('· Errors:') }} <span x-text="importResult.error_count || importResult.errors.length"></span></span>
                                 </template>
                             </p>
@@ -228,7 +242,7 @@
                                success guard rather than repeating it: a second top-level
                                x-if would have to chain importResult two levels, which the
                                CSP build evaluates eagerly (G5). #}
-                            <template x-if="importResult.locations_created && importResult.locations_created.length">
+                            <template x-if="importResult.locations_created ? importResult.locations_created.length > 0 : false">
                                 <p class="mt-1 text-xs text-shelf-muted" data-testid="csv-import-locations-created">
                                     {{ _('Created locations:') }}
                                     <template x-for="(name, i) in importResult.locations_created" :key="i">
@@ -238,14 +252,14 @@
                                     </template>
                                 </p>
                             </template>
-                            <template x-if="importResult.errors && importResult.errors.length > 0">
+                            <template x-if="importResult.errors ? importResult.errors.length > 0 : false">
                                 <ul class="mt-1 space-y-0.5 text-xs text-shelf-error">
                                     <template x-for="(err, i) in importResult.errors" :key="i">
                                         <li x-text="err"></li>
                                     </template>
                                 </ul>
                             </template>
-                            <template x-if="importResult.isbn_dropped && importResult.isbn_dropped.length">
+                            <template x-if="importResult.isbn_dropped ? importResult.isbn_dropped.length > 0 : false">
                                 <div class="mt-1 text-xs text-shelf-muted" data-testid="csv-import-isbn-dropped">
                                     <p>{{ _('Imported without an ISBN, because the one in the file is not valid:') }} <span x-text="importResult.isbn_dropped_count"></span></p>
                                     <ul class="mt-0.5 space-y-0.5 wrap-anywhere">
@@ -255,7 +269,8 @@
                                     </ul>
                                 </div>
                             </template>
-                            <template x-if="importResult.dropped && importResult.dropped.length">
+                            {{ set_aside_list("importResult", _("Rows not imported:"), "csv-import-set-aside", rows=true) }}
+                            <template x-if="importResult.dropped ? importResult.dropped.length > 0 : false">
                                 <p class="mt-1 text-xs text-shelf-muted" data-testid="csv-import-dropped">
                                     {{ _('Not imported:') }}
                                     <template x-for="(d, i) in importResult.dropped" :key="i">
@@ -441,6 +456,8 @@
                         </p>
                     </div>
 
+                    {{ set_aside_list("plan.summary", _("Items not imported:"), "archive-plan-set-aside") }}
+
                     <div class="space-y-2 border-t border-shelf-border pt-3">
                         <p class="text-xs uppercase tracking-wide text-shelf-muted">{{ _('Include') }}</p>
                         <label class="flex items-center gap-2 text-shelf-text" x-show="showCreatesCheckbox()">
@@ -471,8 +488,8 @@
                             <input type="checkbox" x-model="selValuation" class="rounded-sm border-shelf-border bg-shelf-bg">
                             <span x-text="valuationNote()"></span>
                         </label>
-                        <p class="text-xs text-shelf-muted" x-show="plan.summary.skip > 0">
-                            <span x-text="plan.summary.skip"></span> {{ _('items already in your library are skipped either way.') }}
+                        <p class="text-xs text-shelf-muted" x-show="heldCount() > 0">
+                            <span x-text="heldCount()"></span> {{ _('items already in your library are skipped either way.') }}
                         </p>
                         <p class="text-xs text-shelf-muted" x-show="plan.summary.restore > 0">
                             <span x-text="plan.summary.restore"></span> {{ _('items in your Trash will be restored — they keep their own details, copies and history.') }}
@@ -513,11 +530,12 @@
                             <template x-if="importResult.covers_replaced > 0">
                                 <span> {{ _('· Covers replaced:') }} <span x-text="importResult.covers_replaced"></span></span>
                             </template>
-                            <template x-if="importResult.errors && importResult.errors.length > 0">
+                            <template x-if="importResult.errors ? importResult.errors.length > 0 : false">
                                 <span class="text-shelf-error"> {{ _('· Errors:') }} <span x-text="importResult.error_count || importResult.errors.length"></span></span>
                             </template>
                         </p>
                     </template>
+                    {{ set_aside_list("importResult", _("Items not imported:"), "archive-import-set-aside") }}
                     <p class="text-xs text-shelf-muted" x-show="driftedNote()" x-text="driftedNote()"></p>
                     <ul class="text-xs text-shelf-muted space-y-0.5" x-show="deselectedLines.length > 0">
                         <template x-for="(line, i) in deselectedLines" :key="i">
