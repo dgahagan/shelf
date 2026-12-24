@@ -25,16 +25,15 @@ always for Ollama, tiles are analyzed one call at a time and merged in code.
 """
 
 import base64
-import difflib
 import json
 import logging
-import re
 
 import httpx
 
 from app import i18n
 from app.config import MAX_TILES_PER_REQUEST
 from app.services import isbn as isbn_svc
+from app.services.title_match import key_numbers, keys_match, title_key
 from app.services.url_origin import display
 
 logger = logging.getLogger(__name__)
@@ -277,10 +276,6 @@ def _decode_books(text: str, service: str, unreadable: str) -> list[dict]:
         raise VisionError(unreadable)
 
 
-def _normalize_title(title: str) -> str:
-    return re.sub(r"[^a-z0-9 ]", "", title.casefold()).strip()
-
-
 def _authors_compatible(a: str | None, b: str | None) -> bool:
     """True unless both entries name authors that clearly differ."""
     if not a or not b:
@@ -298,14 +293,23 @@ def merge_tile_books(book_lists: list[list[dict]]) -> list[dict]:
     over recognized, then longer title) and letting it inherit authors the
     loser carried. Two non-null, unequal ISBNs are never the same book, so
     they never merge whatever the titles score.
+
+    Titles are compared by `title_match.title_key`, in every script. Their
+    numbers must be the same, in the same order, and a number on one side only
+    is a difference: a volume listed twice is a row to delete, a volume merged
+    into another is lost. An empty key never merges, and in Chinese, Japanese
+    and Korean only equal keys do.
+
     This is separate from — and upstream of — the already-in-inventory
     check performed at confirm time.
     """
     merged: list[dict] = []
     keys: list[str] = []
+    numbers: list[list[str]] = []  # beside `keys`; equal for every copy of a row
     for books in book_lists:
         for book in books:
-            key = _normalize_title(book["title"])
+            key = title_key(book["title"])
+            key_nums = key_numbers(key)
             dupe_at = None
             for i, existing_key in enumerate(keys):
                 if not _authors_compatible(book.get("authors"), merged[i].get("authors")):
@@ -316,13 +320,13 @@ def merge_tile_books(book_lists: list[list[dict]]) -> list[dict]:
                 new_isbn, seen_isbn = book.get("isbn"), merged[i].get("isbn")
                 if new_isbn and seen_isbn and new_isbn != seen_isbn:
                     continue
-                if key == existing_key or difflib.SequenceMatcher(
-                        None, key, existing_key).ratio() >= MERGE_SIMILARITY:
+                if key_nums == numbers[i] and keys_match(key, existing_key, MERGE_SIMILARITY):
                     dupe_at = i
                     break
             if dupe_at is None:
                 merged.append(dict(book))
                 keys.append(key)
+                numbers.append(key_nums)
             elif _more_complete(book, merged[dupe_at]):
                 winner = dict(book)
                 if not winner.get("authors"):

@@ -844,26 +844,29 @@ def test_a_photo_title_alone_leaves_a_wish_in_trash(
 
 
 @pytest.mark.parametrize("trashed", [False, True], ids=["live", "trashed"])
+@pytest.mark.parametrize("printed,found", [
+    ("Held", "Held: Part Two"), ("Идиот 1", "Война 1"),
+    ("三体 \u0661\u2013\u0662", "三体 12")], ids=["sequel", "same-number", "joined-number"])
 def test_a_lookup_that_finds_another_book_by_the_author_buys_nothing(
-        trashed, editor_client, db, monkeypatch, shelves):
-    """The search asks for a title and author, and can rank the wished sequel first."""
+        printed, found, trashed, editor_client, db, monkeypatch, shelves):
+    """The search asks for a title and author, and can rank the wished book first."""
     async def _search(title, author, client, *, lang="en"):
-        return [{"title": "Held: Part Two", "authors": "A. Author", "isbn": ISBN}]
+        return [{"title": found, "authors": "A. Author", "isbn": ISBN}]
 
     monkeypatch.setattr(openlibrary, "search_by_title_author", _search)
-    sequel = _insert_item(db, title="Held: Part Two", authors="A. Author", isbn=ISBN, owned=0,
+    wished = _insert_item(db, title=found, authors="A. Author", isbn=ISBN, owned=0,
                           wishlisted=True, location_id=shelves.a)
     if trashed:
-        item_write.trash_item(db, sequel)
+        item_write.trash_item(db, wished)
     db.commit()
-    before = _everything(db, sequel)
+    before = _everything(db, wished)
 
-    data = _photo(authors="A. Author")(editor_client, shelves.b, "add").json()
+    data = _photo(title=printed, authors="A. Author")(editor_client, shelves.b, "add").json()
 
     assert data["added"] == []
-    assert [s["title"] for s in data["skipped"]] == ["Held"]
+    assert [s["title"] for s in data["skipped"]] == [printed]
     assert ("Trash" if trashed else "ISBN already in library") in data["skipped"][0]["reason"]
-    assert _everything(db, sequel) == before
+    assert _everything(db, wished) == before
 
 
 # ════════════════════════════════════════════════════════════════════════════

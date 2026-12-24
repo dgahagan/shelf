@@ -18,8 +18,8 @@ Invariants the page and its tests rest on:
 - A title group never holds a row that has an identifier: two rows with
   different ISBNs and one title are two editions, the case a
   ``(title, media_type)`` unique index was rejected over.
-- An empty fold never groups. ``fold_title`` maps every CJK title to ``""``;
-  grouping on it would make one "duplicate" of every such title.
+- An empty fold never groups. ``fold_title`` maps every title with no letter or
+  digit ("???") to ``""``; grouping on it would make one "duplicate" of them all.
 - Nothing is cached and no key is stored (G13, G57). The page is opened
   rarely, and a stored key is a second answer that drifts from the title.
 

@@ -237,3 +237,9 @@ class TestEvalScorer:
         assert len(result["correct"]) == 3
         assert result["hallucinated"] == ["The Great Gatsby"]
         assert len(result["missed"]) == len(truth) - 3
+
+    def test_another_volume_is_not_a_correct_answer(self, eval_mod):
+        result = eval_mod.score([{"title": "The Walking Dead Volume 2"}],
+                                [{"title": "The Walking Dead Volume 1"}])
+        assert result == {"correct": [], "missed": ["The Walking Dead Volume 1"],
+                          "hallucinated": ["The Walking Dead Volume 2"]}

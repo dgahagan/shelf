@@ -14,8 +14,8 @@ Usage:
     # Call the provider configured in the app database on the fixture photo
     python scripts/eval_intake.py --live
 
-Output: titles correct / missed / hallucinated, using the same fuzzy title
-normalizer the tile-merge dedup uses (services/vision.py).
+Output: titles correct / missed / hallucinated, using the title key, number
+rule and similarity the tile merge uses (services/title_match.py, vision.py).
 """
 
 import argparse
@@ -27,7 +27,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from app.services.vision import MERGE_SIMILARITY, _normalize_title  # noqa: E402
+from app.services.title_match import key_numbers, keys_match, title_key  # noqa: E402
+from app.services.vision import MERGE_SIMILARITY  # noqa: E402
 
 FIXTURE_DIR = ROOT / "tests" / "fixtures" / "intake"
 PHOTO = FIXTURE_DIR / "eleven_books.jpg"
@@ -36,16 +37,14 @@ GROUND_TRUTH = FIXTURE_DIR / "eleven_books.groundtruth.json"
 
 def score(detected: list[dict], truth: list[dict]) -> dict:
     """Match detected books to ground-truth titles (fuzzy, greedy)."""
-    import difflib
-
-    remaining = {i: _normalize_title(b["title"]) for i, b in enumerate(truth)}
+    remaining = {i: title_key(b["title"]) for i, b in enumerate(truth)}
     correct, hallucinated = [], []
     for book in detected:
-        key = _normalize_title(book.get("title") or "")
+        key = title_key(book.get("title") or "")
         match = None
         for i, truth_key in remaining.items():
-            if key == truth_key or difflib.SequenceMatcher(
-                    None, key, truth_key).ratio() >= MERGE_SIMILARITY:
+            if key_numbers(key) == key_numbers(truth_key) and keys_match(
+                    key, truth_key, MERGE_SIMILARITY):
                 match = i
                 break
         if match is not None:

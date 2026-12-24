@@ -106,11 +106,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.152.1](https://github.com/dgahagan/shelf/releases/tag/v0.152.1) | **The camera goes off when you close it.** Closing it while it was still starting left it on, with no picture and no way to stop it. On Android, the edit page's scanner now shows its picture. |
 | [0.152.0](https://github.com/dgahagan/shelf/releases/tag/v0.152.0) | **A scan made after your sign-in expired says so.** A **Sign in** link stays beside the unsent scans, and **Send again** first checks that the same person is signed in. |
 | [0.151.1](https://github.com/dgahagan/shelf/releases/tag/v0.151.1) | **A title search in Wishlist mode adds to the wishlist.** Before, it filed the item as owned, and took an item off your wishlist. Something you already have is left as it is. |
 | [0.151.0](https://github.com/dgahagan/shelf/releases/tag/v0.151.0) | **Adding something checks what you already hold.** A title search, the Music page, a magazine issue or a shelf photo now takes an item off your wishlist and marks it owned, as a scan does, and puts it on the location you chose. |
 | [0.150.1](https://github.com/dgahagan/shelf/releases/tag/v0.150.1) | **Photo Intake keeps your rows.** A second photo is no longer lost when the first one's books are added. An odd answer from a vision model gives you the books it could read, or a message, instead of an error. |
-| [0.150.0](https://github.com/dgahagan/shelf/releases/tag/v0.150.0) | **Arrange a shelf without dragging.** Each copy on the **Arrange** page has **Move up** and **Move down**, by keyboard or touch. The page says an order is saved only when it is the one you see. |
 ---
 
 ## Suggesting something

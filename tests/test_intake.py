@@ -483,6 +483,22 @@ class TestDetectSpinesTiled:
 
     @respx.mock
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("per_request", [2, 1])
+    async def test_two_russian_titles_from_two_tiles_stay_two_rows(self, monkeypatch, per_request):
+        """In one request for both tiles, and in one request for each."""
+        monkeypatch.setattr(vision, "MAX_TILES_PER_REQUEST", per_request)
+        rows = [{"title": "Война и мир", "authors": None}, {"title": "Идиот", "authors": None}]
+        answers = [rows] if per_request == 2 else [[row] for row in rows]
+        route = respx.post(ANTHROPIC_URL).mock(
+            side_effect=[_anthropic_response({"books": books}) for books in answers])
+        books = await vision.detect_spines(ONE_IMAGE * 2, {
+            "vision_provider": "anthropic", "anthropic_api_key": "sk-ant-test",
+        })
+        assert route.call_count == len(answers)
+        assert [b["title"] for b in books] == ["Война и мир", "Идиот"]
+
+    @respx.mock
+    @pytest.mark.asyncio
     async def test_openai_tiles_go_in_one_request(self):
         route = respx.post(OPENAI_URL).mock(return_value=_openai_response(
             {"books": [{"title": "Dune", "authors": None}]}))
@@ -592,8 +608,6 @@ class TestMergeTileBooks:
         assert merged[0]["source"] == "read"
 
     def test_distinct_isbns_never_merge(self):
-        # Same author, 0.958 title similarity — collapsed today, and must not
-        # be once each copy carries its own identifier.
         volumes = [
             {"title": "The Walking Dead Volume 1", "authors": "Robert Kirkman",
              "isbn": "9781582406725", "source": "read"},
@@ -601,8 +615,14 @@ class TestMergeTileBooks:
              "isbn": "9781582406756", "source": "read"},
         ]
         assert len(vision.merge_tile_books([[volumes[0]], [volumes[1]]])) == 2
-        # The deferred no-ISBN half of the guard: still collapses.
+        # Their numbers differ, so they stay apart without identifiers too.
         without = [{**v, "isbn": None} for v in volumes]
+        assert len(vision.merge_tile_books([[without[0]], [without[1]]])) == 2
+
+        # One title and one number: only the identifiers tell these two apart.
+        same_title = [{**v, "title": volumes[0]["title"]} for v in volumes]
+        assert len(vision.merge_tile_books([[same_title[0]], [same_title[1]]])) == 2
+        without = [{**v, "isbn": None} for v in same_title]
         assert len(vision.merge_tile_books([[without[0]], [without[1]]])) == 1
 
 
@@ -1502,6 +1522,40 @@ class TestConfirmWithIsbn:
         assert row["isbn"] is None and row["isbn10"] is None
         assert route.called is True                   # book row still gets the weak path
         assert "discarding" in caplog.text
+
+    @respx.mock
+    def test_a_russian_book_keeps_its_printed_isbn_and_the_full_lookup(
+            self, admin_client, db, monkeypatch):
+        found = {**FULL_META, "title": "Война и мир", "authors": "Лев Толстой"}
+        _patch_lookup(monkeypatch, result=(found, "openlibrary", {}, False))
+        respx.get(OL_SEARCH_URL).mock(return_value=httpx.Response(200, json={"docs": []}))
+        resp = admin_client.post("/api/intake/confirm", json={
+            "books": [{"title": "ВОЙНА И МИР", "isbn": ISBN13}],
+        })
+        assert [a["lookup"] for a in resp.json()["added"]] == ["matched"]
+        row = db.execute("SELECT * FROM items").fetchone()
+        assert (row["title"], row["isbn"], row["publisher"], row["description"]) == (
+            "Война и мир", ISBN13, "Ace", "Spice.")
+
+    @respx.mock
+    def test_another_russian_title_with_the_same_number_is_refused(
+            self, admin_client, db, monkeypatch):
+        """Only the ISBN lookup's answer is refused here: the title search finds nothing.
+
+        A title search that answers the refused book can still put its ISBN
+        back. That is the open backlog brief `photo-intake-title-search-check`.
+        """
+        found = {**FULL_META, "title": "Война 1", "authors": "Лев Толстой"}
+        _patch_lookup(monkeypatch, result=(found, "openlibrary", HC_IDS, False))
+        respx.get(OL_SEARCH_URL).mock(return_value=httpx.Response(200, json={"docs": []}))
+        resp = admin_client.post("/api/intake/confirm", json={
+            "books": [{"title": "Идиот 1", "isbn": ISBN13}],
+        })
+        assert [a["matched"] for a in resp.json()["added"]] == [False]
+        row = db.execute("SELECT * FROM items").fetchone()
+        assert row["title"] == "Идиот 1"
+        for field in ("isbn", "isbn10", "hardcover_book_id", *(set(FULL_META) - {"title"})):
+            assert row[field] is None, field
 
     @respx.mock
     def test_guard_rejected_non_book_row_makes_no_ol_call(self, admin_client, db, monkeypatch):

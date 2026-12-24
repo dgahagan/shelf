@@ -593,9 +593,9 @@ The page has two lists:
   is the same number once both are written as 13 digits. These are certain.
 - **Same title and author** — records with **no** ISBN or barcode at all whose
   titles match once case, punctuation, accents and a leading *The*, *A* or *An*
-  are ignored, and whose first author is the same. These are only probable, so
-  check before merging. Two editions with different ISBNs are never offered:
-  owning both is not a duplicate.
+  are ignored, and whose first author is the same. This works for titles in
+  every script. These are only probable, so check before merging. Two editions
+  with different ISBNs are never offered: owning both is not a duplicate.
 
 A group never mixes media types — a paperback and its ebook are formats of one
 work, which [Related Media](../related-media.md) links. Magazines and music are

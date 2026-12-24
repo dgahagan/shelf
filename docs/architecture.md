@@ -2085,7 +2085,8 @@ else `upc` — the permissive helper, so a pre-#20 UPC filed in `isbn` meets its
 correctly filed twin) or, only for rows with no identifier, a title + author
 key (`title_match.fold_title` plus the first author's `name_key`). **A group
 never crosses `media_type`; the periodical and music families are excluded;
-an empty title fold never groups** (every CJK title folds to `""`). A group is
+an empty title fold never groups** (a title with no letter or digit, such as
+"???", folds to `""`; titles in every script have a key). A group is
 hidden while every pair in it is in `duplicate_dismissals`, read joined through
 `items_live` on both sides. **A merge moves audit entries onto the kept
 record**: `item_merge.reparent_children` re-points `audit_entries` with the
@@ -3541,6 +3542,20 @@ expected). The text then goes through one decoder (`_decode_books`) and one
 shape rule (`_clean`): a bare list or a `books` list becomes rows, and any
 other shape is an "unreadable response" instead of "no books". An entry that
 cannot be used is skipped without losing the others.
+
+**Tile results are merged on the shared title key.** `vision.merge_tile_books`
+compares titles by `title_match.title_key`, the key behind every check in that
+module: it keeps the letters and digits of every script, and drops an accent
+only where a title may be written without it. A mark between two digits separates
+two numbers, so volume 1.5 is not volume 15. Two rows are one book when their
+authors and ISBNs do not conflict, their numbers are the same in the same order
+(`key_numbers`; a number on one side only is a difference), and `keys_match`
+accepts the keys. That is a near match in an alphabet, to absorb a misread
+letter, and only equality in Chinese, Japanese and Korean, where one character
+can be the whole difference between two volumes. An empty key never matches. The
+rule prefers an extra row to a lost one: the user can delete a row, but never
+sees a book that was merged away. When several tiles go in one request, the
+model is also asked to merge duplicates, before this rule runs.
 
 **A stored image size is not trusted.** `tiling.stored_long_edge` reads one
 that cannot work (not a plain whole number, or under 256) as the default, and

@@ -64,6 +64,11 @@ A blank base URL means OpenAI's own address.
    confirm. A **recognized** badge marks rows the model identified from the
    cover art rather than read; check those. Fix typos, delete false
    positives, add anything the model missed.
+
+   When the photo was split into tiles, a book seen in two of them is listed
+   once, whatever script its title is in. Volumes with different numbers are
+   listed separately. If one tile hides the number of a volume, that volume
+   can be listed twice, so delete the extra row.
 4. **Confirm.** A row with a valid ISBN goes through the full ISBN lookup —
    the same cascade as scanning a barcode, so publisher, language, series
    and description come with it. A row without one falls back to the title +

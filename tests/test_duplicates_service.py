@@ -31,7 +31,8 @@ class TestFoldTitle:
         ("The", "the"),
         ("Café", "cafe"),
         ("Philosopher's Stone", "philosophers stone"),
-        ("三体", ""),
+        ("三体", "三体"),
+        ("???", ""),
     ])
     def test_fold(self, raw, folded):
         assert fold_title(raw) == folded
@@ -106,10 +107,14 @@ class TestTitleGroups:
         _book(db, "Emma")
         assert duplicates.groups(db) == ([], [], {"identifier": 0, "title_author": 0})
 
-    def test_cjk_titles_do_not_group(self, db):
-        _book(db, "三体")
-        _book(db, "三体")
+    def test_equal_chinese_titles_group_and_another_stays_out(self, db):
+        a, b = _book(db, "三体"), _book(db, "三体")
         _book(db, "流浪地球")
+        assert _ids(duplicates.groups(db)[1]) == [(a, b)]
+
+    def test_titles_without_a_letter_or_digit_never_group(self, db):
+        _book(db, "???")
+        _book(db, "???")
         assert duplicates.groups(db)[1] == []
 
     def test_single_article_token_and_diacritics(self, db):

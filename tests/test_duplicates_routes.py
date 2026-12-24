@@ -4,6 +4,8 @@ Admin only, Collector tools. The client is `fetch`, so refusals answer 200
 with `{"ok": false, "message": …}` and nothing is written.
 """
 
+import re
+
 import pytest
 
 from app.services import duplicates, item_copies, item_write
@@ -29,8 +31,6 @@ def _dismiss(client, ids, method="POST"):
 
 class TestPage:
     def test_page_loads_its_script_and_has_no_inline_script(self, admin_client):
-        import re
-
         html = admin_client.get("/duplicates").text
         assert html.count('<script src="/static/js/duplicates.js" defer></script>') == 1
         # A JSON data block (the i18n catalog) is not executable, so CSP allows it.
@@ -81,6 +81,14 @@ class TestPage:
         assert f'value="{b}" data-dup-keep checked' not in ident
         assert 'data-dup-empty class="text-sm text-shelf-muted hidden"' in ident
         assert "more groups not shown" not in html
+
+    def test_equal_chinese_titles_are_offered_and_another_is_not(self, admin_client, db):
+        a, b = _book(db, "三体"), _book(db, "三体")
+        _book(db, "流浪地球")
+        db.commit()
+        html = admin_client.get("/duplicates").text
+        offered = html[html.index('data-dup-list="title_author"'):]
+        assert re.findall(r'data-member-ids="([^"]*)"', offered) == [f"{a},{b}"]
 
     def test_empty_lists_show_nothing_here(self, admin_client):
         html = admin_client.get("/duplicates").text

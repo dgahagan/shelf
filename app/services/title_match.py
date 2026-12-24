@@ -38,6 +38,7 @@ import re
 import unicodedata
 
 from app.services import upcitemdb
+from app.services.authors import STROKED
 
 # A trailing "(...)" or a ": subtitle" tail — series/edition decoration that
 # one side may carry and the other may not.
@@ -66,19 +67,156 @@ def _strip_decoration(title: str) -> str:
     return match.group(1) if match else title
 
 
-def _normalize(title: str) -> str:
-    """Casefold, drop everything outside [a-z0-9 ], collapse whitespace.
+def _chars(*ranges: tuple[int, int]) -> frozenset[str]:
+    return frozenset(chr(code) for first, last in ranges for code in range(first, last + 1))
 
-    Punctuation vanishes, so "Philosophers" == "Philosopher's" and curly
-    quotes are equivalent to straight ones; double and trailing spaces
-    collapse. CJK titles normalize to the empty string, which the caller
-    treats as "cannot tell" and rejects.
+
+# Applied before decomposing. A free-standing Japanese voicing mark becomes the
+# combining one, because on its own it decomposes to a space plus a mark. The
+# trademark signs go, because they decompose to the letters "TM" and "SM".
+_BEFORE_DECOMPOSING = str.maketrans({
+    "\u309b": "\u3099", "\u309c": "\u309a", "\u2122": None, "\u2120": None,
+})
+
+# Characters Unicode calls letters that a title uses as an apostrophe or a
+# stress sign, and the stroke that stretches an Arabic word.
+_NOT_LETTERS = _chars(
+    (0x02B9, 0x02BF), (0x02C8, 0x02C8), (0x02CA, 0x02CB), (0x02EE, 0x02EE),
+    (0x0640, 0x0640), (0x07F4, 0x07F5), (0xA78B, 0xA78C),
+)
+
+# Marks a title may carry or leave out, whatever letter they follow. The Arabic
+# ranges leave out U+0653 to U+0655 (madda and hamza), which make another letter.
+_OPTIONAL_MARKS = _chars(
+    # Hebrew points and accents
+    (0x0591, 0x05BD), (0x05BF, 0x05BF), (0x05C1, 0x05C2), (0x05C4, 0x05C5), (0x05C7, 0x05C7),
+    # Arabic vowel and reading marks
+    (0x0610, 0x061A), (0x064B, 0x0652), (0x0656, 0x065F), (0x0670, 0x0670),
+    (0x06D6, 0x06DC), (0x06DF, 0x06E4), (0x06E7, 0x06E8), (0x06EA, 0x06ED),
+    # Keycaps, and the selectors that pick an emoji or character variant
+    (0x180B, 0x180D), (0x20D0, 0x20FF), (0xFE00, 0xFE0F), (0xE0100, 0xE01EF),
+)
+
+# Han with its extensions and compatibility block, the iteration mark and zero,
+# kana, Bopomofo and Hangul.
+_CJK = re.compile(
+    "[\u1100-\u11ff\u3005-\u3007\u3021-\u3029\u3031-\u3035\u3038-\u303c"
+    "\u3041-\u30ff\u3100-\u318f\u31a0-\u31bf\u31f0-\u31ff\u3400-\u4dbf"
+    "\u4e00-\u9fff\ua960-\ua97f\uac00-\ud7ff\uf900-\ufaff"
+    "\U0001aff0-\U0001b16f\U00020000-\U0003ffff]"
+)
+
+
+def _mark_is_optional(mark: str, base: str) -> bool:
+    """True when a title may be written with or without `mark` on `base`."""
+    if mark in _OPTIONAL_MARKS:
+        return True
+    script = unicodedata.name(base, "")
+    if script.startswith(("LATIN ", "GREEK ")):
+        return True
+    if mark == "\u0301":
+        # The stress mark, except in the Macedonian letters built on these two.
+        return script.startswith("CYRILLIC ") and base not in "\u0433\u0413\u043a\u041a"
+    # The dots of the Russian yo, not those of the Ukrainian yi.
+    return mark == "\u0308" and base in "\u0435\u0415"
+
+
+# A thousands separator joins its digits ("20,000" is "20000"); any other mark
+# between two digits separates two numbers ("1.5", "1-2").
+_GROUPED = re.compile(r"(?<=\d)[.,'\u2019\u066c\uff0c\uff0e](?=\d{3}(?!\d))")
+_BETWEEN_DIGITS = re.compile(r"(?<=\d)(?:[^\w\s]|_)+(?=\d)")
+
+
+def _split_numbers(title: str) -> str:
+    title = _GROUPED.sub("", title)
+    return _BETWEEN_DIGITS.sub(
+        lambda m: m[0] if any(unicodedata.category(c)[0] == "M" for c in m[0]) else " ",
+        title)
+
+
+def title_key(title: str) -> str:
+    """The key titles are compared by, in every script. Never stored.
+
+    Letters and digits stay, casefolded, with full-width and other
+    compatibility forms unified and every digit written as 0-9. Punctuation
+    and symbols vanish rather than split a word, so "Philosophers" ==
+    "Philosopher's", and any run of whitespace is one space. Between two digits
+    a mark is a space, so volume 1.5 is not volume 15. A thousands separator
+    still vanishes.
+
+    An accent goes only where a title may be written without it: on Latin and
+    Greek letters, Hebrew points, Arabic vowel marks, and in Cyrillic the
+    stress mark and the dots of yo. Other marks make a different letter
+    (Japanese voicing, Hindi vowel signs) and stay.
+
+    A title with no letter or digit ("???", or only a sign such as the numero
+    sign) has an empty key, which means "cannot tell": it must never match
+    anything, another empty key included.
     """
-    return " ".join(re.sub(r"[^a-z0-9 ]", "", title.casefold()).split())
+    if not any(unicodedata.category(c)[0] in "LN" for c in title):
+        return ""
+    title = _split_numbers(title)
+    if title.isascii():
+        return " ".join(re.sub(r"[^a-z0-9\s]", "", title.casefold()).split())
+
+    # A spacing accent typed as an apostrophe decomposes to a space plus a mark.
+    text = "".join(
+        c for c in title.translate(_BEFORE_DECOMPOSING) if unicodedata.category(c) != "Sk"
+    )
+    out: list[str] = []
+    base = ""
+    for c in unicodedata.normalize("NFKD", text):
+        kind = unicodedata.category(c)[0]
+        if c.isspace():
+            out.append(" ")
+            base = ""
+        elif kind == "M":
+            if base and not _mark_is_optional(c, base):
+                out.append(c)
+        elif kind in "LN" and c not in _NOT_LETTERS:
+            digit = unicodedata.digit(c, None)
+            if digit is None and unicodedata.category(c) == "No":
+                # A circled 11 has a value but is no single digit. Only for "No":
+                # the Chinese letter for three has a value too.
+                value = unicodedata.numeric(c, None)
+                digit = int(value) if value is not None and value == int(value) else None
+            out.append(c if digit is None else str(digit))
+            base = c
+    folded = "".join(out).casefold().translate(STROKED)
+    return " ".join(unicodedata.normalize("NFC", folded).split())
 
 
-def _numeric_tokens(normalized: str) -> set[str]:
-    return {tok for tok in normalized.split() if tok.isdigit()}
+def key_numbers(key: str) -> list[str]:
+    """The numbers in a `title_key`, in order, without leading zeros.
+
+    A whole word that is a roman numeral counts, and so do digits inside a
+    word, because a script without spaces has no separate word for them. The
+    order matters: "Volume 1 Part 2" is not "Volume 2 Part 1".
+    """
+    numbers: list[str] = []
+    for word in key.split():
+        if word in _ROMAN:
+            numbers.append(_ROMAN[word])
+        else:
+            numbers.extend(run.lstrip("0") or "0" for run in re.findall("[0-9]+", word))
+    return numbers
+
+
+def keys_match(a: str, b: str, threshold: float) -> bool:
+    """True when two `title_key`s are equal, or nearly equal in an alphabet.
+
+    A near match absorbs a misread letter. In Chinese, Japanese and Korean one
+    character can be the whole difference between two volumes, so there only
+    equal keys match. An empty key matches nothing. Numbers are not looked at:
+    each caller has its own rule for them (`key_numbers`).
+    """
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    if _CJK.search(a) or _CJK.search(b):
+        return False
+    return difflib.SequenceMatcher(None, a, b).ratio() >= threshold
 
 
 def titles_agree(row_title: str, catalog_title: str | None) -> bool:
@@ -99,17 +237,11 @@ def titles_agree(row_title: str, catalog_title: str | None) -> bool:
         if row_decorated != catalog_decorated:
             row, catalog = row_bare, catalog_bare
 
-        a, b = _normalize(row), _normalize(catalog)
-        if not a or not b:
+        a, b = title_key(row), title_key(catalog)
+        a_nums, b_nums = key_numbers(a), key_numbers(b)
+        if a != b and a_nums and b_nums and a_nums != b_nums:
             return False
-        if a == b:
-            return True
-
-        a_nums, b_nums = _numeric_tokens(a), _numeric_tokens(b)
-        if a_nums and b_nums and a_nums != b_nums:
-            return False
-
-        return difflib.SequenceMatcher(None, a, b).ratio() >= SIMILARITY
+        return keys_match(a, b, SIMILARITY)
     except Exception:  # pragma: no cover - fail closed on anything unexpected
         return False
 
@@ -122,28 +254,20 @@ _ROMAN = {
 }
 
 
-def _fold(s: str) -> str:
-    """Drop combining diacritics (NFKD decompose, then strip combiners)."""
-    return "".join(
-        c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c)
-    )
-
-
 _LEADING_ARTICLES = frozenset({"the", "a", "an"})
 
 
 def fold_title(title: str) -> str:
     """The duplicate finder's title key: folded, with one leading article dropped.
 
-    The composition `titles_match_exactly` uses — diacritics stripped, then
-    casefolded with punctuation gone — so "Café" and "Cafe" fold alike. One
+    The key every check here uses, so "Café" and "Cafe" fold alike. One
     leading "the"/"a"/"an" is dropped only when another token follows, the
     shape imports produce ("The Hobbit" vs "Hobbit"); "The" alone stays.
 
-    An empty result means "cannot tell" and must never group: every CJK title
-    folds to "", so grouping on it would make one duplicate of them all.
+    An empty result means "cannot tell" and must never group: every title with
+    no letter or digit ("???") folds to "", and those are not one title.
     """
-    tokens = _normalize(_fold(title)).split()
+    tokens = title_key(title).split()
     if len(tokens) > 1 and tokens[0] in _LEADING_ARTICLES:
         tokens = tokens[1:]
     return " ".join(tokens)
@@ -173,7 +297,7 @@ def titles_match_exactly(row_title: str, catalog_title: str | None) -> bool:
             return False
 
         def norm(title: str) -> str:
-            normalized = _normalize(_fold(title))
+            normalized = title_key(title)
             return " ".join(_ROMAN.get(tok, tok) for tok in normalized.split())
 
         a, b = norm(row_title), norm(catalog_title)
@@ -184,7 +308,7 @@ def titles_match_exactly(row_title: str, catalog_title: str | None) -> bool:
 
 def _game_key(title: str) -> str:
     """`titles_match_exactly`'s key with `&` read as " and " first."""
-    normalized = _normalize(_fold(title.replace("&", " and ")))
+    normalized = title_key(title.replace("&", " and "))
     return " ".join(_ROMAN.get(tok, tok) for tok in normalized.split())
 
 

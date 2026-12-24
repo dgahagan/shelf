@@ -4433,81 +4433,81 @@ msgstr ""
 msgid "%(n)s selected item(s) no longer exist"
 msgstr ""
 
-#: app/services/vision.py:382
+#: app/services/vision.py:386
 msgid "No vision provider configured — set one up in Settings → Integrations"
 msgstr ""
 
-#: app/services/vision.py:408
+#: app/services/vision.py:412
 msgid "Anthropic API key is not configured"
 msgstr ""
 
-#: app/services/vision.py:440
+#: app/services/vision.py:444
 msgid "Anthropic API key was rejected — check it in Settings"
 msgstr ""
 
-#: app/services/vision.py:446
+#: app/services/vision.py:450
 #, python-format
 msgid "Anthropic rejected the request (HTTP %(code)s): %(detail)s"
 msgstr ""
 
-#: app/services/vision.py:447
+#: app/services/vision.py:451
 #, python-format
 msgid "Anthropic API error (HTTP %(code)s) — try again"
 msgstr ""
 
-#: app/services/vision.py:449
+#: app/services/vision.py:453
 msgid "Could not reach the Anthropic API — check your connection"
 msgstr ""
 
-#: app/services/vision.py:453 app/services/vision.py:468
+#: app/services/vision.py:457 app/services/vision.py:472
 msgid "The Anthropic API returned an unexpected response — try again"
 msgstr ""
 
-#: app/services/vision.py:460
+#: app/services/vision.py:464
 msgid "The model declined to process this image"
 msgstr ""
 
-#: app/services/vision.py:470 app/services/vision.py:533
+#: app/services/vision.py:474 app/services/vision.py:537
 msgid "The model returned an unreadable response — try again"
 msgstr ""
 
-#: app/services/vision.py:484
+#: app/services/vision.py:488
 msgid "OpenAI API key is not configured"
 msgstr ""
 
-#: app/services/vision.py:510
+#: app/services/vision.py:514
 #, python-format
 msgid "Could not reach the OpenAI API at %(url)s"
 msgstr ""
 
-#: app/services/vision.py:512
+#: app/services/vision.py:516
 msgid "OpenAI API key was rejected — check it in Settings"
 msgstr ""
 
-#: app/services/vision.py:531
+#: app/services/vision.py:535
 msgid "The OpenAI API returned an unexpected response — try again"
 msgstr ""
 
-#: app/services/vision.py:554
+#: app/services/vision.py:558
 #, python-format
 msgid "Could not reach Ollama at %(url)s"
 msgstr ""
 
-#: app/services/vision.py:556
+#: app/services/vision.py:560
 #, python-format
 msgid "Ollama model %(quoted)s not found — pull it with: ollama pull %(model)s"
 msgstr ""
 
-#: app/services/vision.py:559
+#: app/services/vision.py:563
 #, python-format
 msgid "Ollama error (HTTP %(code)s)"
 msgstr ""
 
-#: app/services/vision.py:567
+#: app/services/vision.py:571
 msgid "Ollama returned an unexpected response — try again"
 msgstr ""
 
-#: app/services/vision.py:569
+#: app/services/vision.py:573
 msgid "The model returned an unreadable response — try a different model"
 msgstr ""
 

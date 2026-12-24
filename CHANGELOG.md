@@ -6,6 +6,29 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.152.2] - 2026-12-24
+
+### Changed
+
+- **Volumes with different numbers stay separate rows in Photo Intake.** When a
+  photo was split into tiles, *Volume 1* and *Volume 2* of a series could become
+  one row. A volume can now be listed twice when one tile hides its number, so
+  delete the extra row. See
+  [Photo Intake](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/photo-intake.md#using-it).
+
+### Fixed
+
+- **Books with titles in Russian, Greek, Chinese and other non-Latin scripts are
+  no longer lost from a photo split into tiles.** Different books without an
+  author could become one row.
+- **Photo Intake keeps the printed ISBN of a book with a non-Latin title** when
+  the catalogue has the title in the same script. A correct ISBN was thrown away,
+  and the full lookup with it. A different book whose title has the same number is
+  no longer taken for yours.
+- **The Duplicates page finds books with non-Latin titles** under **Same title
+  and author**. See
+  [Duplicates and merging](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/items.md#duplicates-and-merging).
+
 ## [0.152.1] - 2026-12-24
 
 ### Fixed
@@ -9945,6 +9968,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.152.2]: https://github.com/dgahagan/shelf/releases/tag/v0.152.2
 [0.152.1]: https://github.com/dgahagan/shelf/releases/tag/v0.152.1
 [0.152.0]: https://github.com/dgahagan/shelf/releases/tag/v0.152.0
 [0.151.1]: https://github.com/dgahagan/shelf/releases/tag/v0.151.1

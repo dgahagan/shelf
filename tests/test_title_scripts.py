@@ -1,0 +1,259 @@
+"""Titles compared in every script, through each public check that compares them.
+
+`DIFFERENT` and `SAME` hold for every check, both ways round. Decomposed text
+and characters that look like another one are written as escapes, so an editor
+cannot normalize them away.
+"""
+
+import pytest
+
+from app.services import title_match, vision
+from app.services.title_match import key_numbers, keys_match, title_key
+
+
+def _fold_equal(a, b):
+    key = title_match.fold_title(a)
+    return bool(key) and key == title_match.fold_title(b)
+
+
+def _merge(a, b):
+    tiles = [[{"title": a, "authors": None}], [{"title": b, "authors": None}]]
+    return len(vision.merge_tile_books(tiles)) == 1
+
+
+CHECKS = {
+    "titles_agree": title_match.titles_agree,
+    "titles_match_exactly": title_match.titles_match_exactly,
+    "fold_title": _fold_equal,
+    "film_title_agrees": title_match.film_title_agrees,
+    "film_title_equal": title_match.film_title_equal,
+    "game_title_agrees": lambda a, b: title_match.game_title_agrees(a, b, None),
+    "merge_tile_books": _merge,
+}
+
+DIFFERENT = [
+    # Another title
+    ("Война и мир", "Идиот"),
+    ("Οδύσσεια", "Ιλιάδα"),
+    ("三体", "流浪地球"),
+    ("ノルウェイの森", "雪国"),
+    ("토지", "태백산맥"),
+    ("गोदान", "गबन"),
+    ("الأيام", "كتاب"),
+    ("Die Tür", "Der Turm"),
+    ("Été", "Hiver"),
+    ("Łódź", "Kraków"),
+    # Another title with the same number
+    ("Война 1", "Идиот 1"),
+    ("Οδύσσεια 1", "Ιλιάδα 1"),
+    ("三体 1", "流浪地球 1"),
+    ("토지 1", "태백산맥 1"),
+    ("गोदान 1", "गबन 1"),
+    ("الأيام 1", "كتاب 1"),
+    ("三体\uff12", "流浪地球\uff12"),
+    # One mark or character apart
+    ("ハハ", "パパ"),
+    ("\uff8a\uff8a", "\uff8a\uff9f\uff8a\uff9f"),
+    ("ハ\u309cハ\u309c", "ハハ"),
+    ("राम", "रोम"),
+    ("カラマーゾフの兄弟 上", "カラマーゾフの兄弟 下"),
+    ("罪と罰\u32a4", "罪と罰\u32a6"),
+    ("Ѓорѓи", "Горги"),
+    ("Їжак", "Іжак"),
+    ("Мой", "Мои"),
+    ("سأل", "سال"),
+    ("آن", "ان"),
+    # Another volume
+    ("ワンピース 1", "ワンピース 2"),
+    ("三体 1", "三体 2"),
+    ("進撃の巨人第12巻", "進撃の巨人第13巻"),
+    ("Манга том \u0661", "Манга том \u0662"),
+    ("The Walking Dead Volume 1", "The Walking Dead Volume 2"),
+    ("The Walking Dead Volume 1 Part 2", "The Walking Dead Volume 2 Part 1"),
+    ("Rocky II", "Rocky III"),
+    # A mark between two digits separates two numbers
+    ("三体 1.5", "三体 15"),
+    ("三体 \uff11\uff0e\uff15", "三体 15"),
+    ("三体 \u0661\u2013\u0662", "三体 12"),
+    ("Naruto 1-2", "Naruto 12"),
+    # Circled numbers above ten
+    ("Коллекция том \u24eb", "Коллекция том \u24ec"),
+    ("Том \u277e", "Том \u277f"),
+    # A sign that would decompose to letters is no title
+    ("\u2116", "No"),
+    ("\u2116", "\u2116"),
+    ("\u2121", "TEL"),
+    # No letter or digit: nothing to compare, not even with itself
+    ("???", "???"),
+    ("★", "★"),
+    ("???", "!!!"),
+]
+
+SAME = [
+    ("Война и мир", "ВОЙНА И МИР"),
+    ("Чёрный обелиск", "Черный обелиск"),
+    ("Мастер и Маргари\u0301та", "Мастер и Маргарита"),
+    ("Йод", "И\u0306од"),
+    ("Οδύσσεια", "ΟΔΥΣΣΕΙΑ"),
+    ("三体", "三体"),
+    ("三体 \uff12", "三体 2"),
+    ("\uf9dc", "\u9686"),
+    ("葛\U000e0100城", "葛城"),
+    ("ガガ", "カ\u3099カ\u3099"),
+    ("パパ", "ハ\u309cハ\u309c"),
+    ("パパ", "\uff8a\uff9f\uff8a\uff9f"),
+    ("토지", "\u1110\u1169\u110c\u1175"),
+    ("गोदान", "गोदान!"),
+    ("كِتَاب", "كتاب"),
+    ("كتـاب", "كتاب"),
+    ("الأيام \u0662", "الأيام 2"),
+    ("עִבְרִית", "עברית"),
+    ("Die Tür", "Die Tu\u0308r"),
+    ("Die Tür", "Die Tur"),
+    ("Straße", "STRASSE"),
+    ("Straße", "STRA\u1e9eE"),
+    ("Été", "E\u0301te\u0301"),
+    ("Été", "Ete"),
+    ("Cœur", "Coeur"),
+    ("Łódź", "Lodz"),
+    ("\uff24\uff35\uff2e\uff25", "Dune"),
+    ("Philosopher\u00b4s Stone", "Philosophers Stone"),
+    ("Hawai\u02bbi", "Hawaii"),
+    ("Lego\u2122 City", "Lego City"),
+    ("Dune \u2776", "Dune 1"),
+    ("Dune 1\ufe0f\u20e3", "Dune 1"),
+    ("Naruto 1-2", "Naruto 1\u20132"),
+    ("Naruto 1-2", "Naruto 1 - 2"),
+    ("20,000 Leagues Under the Sea", "20000 Leagues Under the Sea"),
+    ("Том \u24eb", "Том 11"),
+    ("\u2116 44, The Mysterious Stranger", "No. 44, The Mysterious Stranger"),
+]
+
+
+@pytest.mark.parametrize("check", CHECKS)
+class TestEveryCheck:
+    @pytest.mark.parametrize("a, b", DIFFERENT)
+    def test_different_titles_do_not_match(self, check, a, b):
+        assert not CHECKS[check](a, b)
+        assert not CHECKS[check](b, a)
+
+    @pytest.mark.parametrize("a, b", SAME)
+    def test_one_title_written_two_ways_matches(self, check, a, b):
+        assert CHECKS[check](a, b)
+        assert CHECKS[check](b, a)
+
+
+class TestTitleKey:
+    @pytest.mark.parametrize("title, key", [
+        ("The Hobbit", "the hobbit"),
+        ("  Philosopher's   Stone! ", "philosophers stone"),
+        ("Catch-22", "catch22"),
+        ("snake_case ^ `tick`", "snakecase tick"),
+        ("Tab\tand\nline", "tab and line"),
+        ("???", ""),
+        ("", ""),
+        # Recomposed, so one letter is one character to the near match
+        ("ガガ", "ガガ"),
+        ("토지", "토지"),
+        ("Йод", "йод"),
+        ("गोदान", "गोदान"),
+        # Marks that make a letter of their own, and the grave, stay
+        ("Ќ Ѓ Ї Ѝ", "ќ ѓ ї ѝ"),
+        ("สี่แผ่นดิน", "สี่แผ่นดิน"),
+        ("Tab\u00a0é\u3000三体", "tab e 三体"),
+        ("\u01fe", "o"),
+    ])
+    def test_key(self, title, key):
+        assert title_key(title) == key
+
+
+class TestKeyNumbers:
+    @pytest.mark.parametrize("key, numbers", [
+        ("dune", []),
+        ("volume 1 part 2", ["1", "2"]),
+        ("volume 2 part 1", ["2", "1"]),
+        ("進撃の巨人第012巻", ["12"]),
+        ("volume 0", ["0"]),
+        ("volume 000", ["0"]),
+        ("rocky iii", ["3"]),
+        ("civic", []),
+        ("7 of 9 ix", ["7", "9", "9"]),
+    ])
+    def test_numbers(self, key, numbers):
+        assert key_numbers(key) == numbers
+
+
+class TestKeysMatch:
+    @pytest.mark.parametrize("a, b", [
+        ("surely youre joking", "surely youre jokinq"),
+        ("мастер и маргарита", "мастер и маргорита"),
+    ])
+    def test_a_misread_letter_is_absorbed_in_an_alphabet(self, a, b):
+        assert keys_match(a, b, 0.9) and keys_match(b, a, 0.9)
+
+    @pytest.mark.parametrize("a, b", [
+        ("銀河鉄道の夜と風の又三郎", "銀河鉄道の夜と風の叉三郎"),
+        ("中国古代文学作品选读上", "中国古代文学作品选读下"),
+        ("우리들의 일그러진 영웅", "우리들의 일그러진 영옹"),
+    ])
+    def test_only_equal_keys_match_in_chinese_japanese_and_korean(self, a, b):
+        assert not keys_match(a, b, 0.85) and not keys_match(b, a, 0.85)
+        assert keys_match(a, a, 0.85)
+
+    def test_an_empty_key_matches_nothing(self):
+        assert not keys_match("", "", 0.0)
+        assert not keys_match("", "dune", 0.0)
+        assert not keys_match("dune", "", 0.0)
+
+    def test_the_threshold_is_the_callers(self):
+        assert keys_match("abcd", "abce", 0.75)
+        assert not keys_match("abcd", "abce", 0.76)
+
+
+class TestTileMerge:
+    @pytest.mark.parametrize("a, b", [
+        # A number on one side only
+        ("The Walking Dead Volume 1", "The Walking Dead Volume"),
+        ("進撃の巨人第12巻", "進撃の巨人"),
+        ("Rocky Balboa II", "Rocky Balboa"),
+        # The digits of other scripts, with and without a space
+        ("Собрание сочинений том\u0661", "Собрание сочинений том\u0662"),
+        ("Collected Stories \uff11", "Collected Stories \uff12"),
+        ("進撃の巨人\uff11\uff12", "進撃の巨人\uff11\uff13"),
+    ])
+    def test_volumes_stay_apart(self, a, b):
+        assert not _merge(a, b)
+        assert not _merge(b, a)
+
+    @pytest.mark.parametrize("a, b", [
+        ("Surely You're Joking", "Surely You're Jokinq"),
+        ("Мастер и Маргарита", "Мастер и Маргорита"),
+        ("Collected Stories 2", "Colected Stories 02"),
+    ])
+    def test_a_misread_letter_still_merges(self, a, b):
+        assert _merge(a, b)
+        assert _merge(b, a)
+
+    def test_a_third_copy_is_compared_with_the_copy_that_was_kept(self):
+        merged = vision.merge_tile_books([
+            [{"title": "Volume 2 of Colected Stories", "authors": None}],
+            [{"title": "Volume 2 of Collected Stories", "authors": "A. Author"}],
+            [{"title": "Volume 2 of Collected Stories", "authors": None},
+             {"title": "Volume 3 of Collected Stories", "authors": None}],
+        ])
+        assert [b["title"] for b in merged] == [
+            "Volume 2 of Collected Stories", "Volume 3 of Collected Stories"]
+
+    def test_the_kept_copy_brings_its_own_key(self):
+        """The third is near enough to the second, and not to the first."""
+        merged = vision.merge_tile_books([
+            [{"title": "abcdefg", "authors": None}],
+            [{"title": "abcdefh", "authors": "A. Author"}],
+            [{"title": "abcdeih", "authors": None}],
+        ])
+        assert [b["title"] for b in merged] == ["abcdefh"]
+
+    def test_the_merge_accepts_more_than_the_isbn_check(self):
+        assert _merge("Солярис", "Соларис")
+        assert not title_match.titles_agree("Солярис", "Соларис")
+        assert not _merge("abcdef", "abcdeg")
