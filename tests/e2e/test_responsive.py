@@ -78,6 +78,7 @@ PAGES = (
     ("settings:features", "/settings", "tab-features"),
     ("shelf fill", "/shelf-fill", None),
     ("up next", "/up-next", None),
+    ("version", "/settings/version", None),
     # Last: /store registers a service worker, and nothing should navigate
     # through this context after that.
     ("store", "/store", None),

@@ -39,6 +39,7 @@ INSTANCE = {
     ("GET", "/logs"),
     ("GET", "/settings/guide"),
     ("GET", "/settings/guide/done"),
+    ("GET", "/settings/version"),
     ("POST", "/api/hardcover/schedule"),
     ("POST", "/api/hardcover/test"),
     ("POST", "/api/igdb/test-key"),

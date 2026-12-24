@@ -58,6 +58,8 @@ ALLOWLIST: set[tuple[str, str]] = {
     ("app/templates/item_detail.html", "abs_url"),
     ("app/templates/fragments/also_available_as.html", "link.url"),
     ("app/templates/upcoming.html", "r.cover_url"),
+    ("app/templates/version.html", "release.url"),
+    ("app/templates/version.html", "releases_url"),
 }
 
 

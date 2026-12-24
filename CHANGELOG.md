@@ -6,6 +6,19 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.154.0] - 2026-12-24
+
+### Added
+
+- **Shelf shows its version, and what changed in it.** A server admin sees the
+  version at the top of Settings. **What changed** beside it opens the release
+  notes, and after an update every version since the last one is marked **New**.
+  The notes come with Shelf, so the page makes no network call. See
+  [Version](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/settings.md#version).
+  Asked for in [#327](https://github.com/dgahagan/shelf/issues/327).
+- **A portable archive names the version of Shelf that wrote it.** Older versions
+  of Shelf still import it.
+
 ## [0.153.0] - 2026-12-24
 
 ### Fixed
@@ -9989,6 +10002,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.154.0]: https://github.com/dgahagan/shelf/releases/tag/v0.154.0
 [0.153.0]: https://github.com/dgahagan/shelf/releases/tag/v0.153.0
 [0.152.2]: https://github.com/dgahagan/shelf/releases/tag/v0.152.2
 [0.152.1]: https://github.com/dgahagan/shelf/releases/tag/v0.152.1

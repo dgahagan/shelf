@@ -8,6 +8,7 @@ from pathlib import Path
 
 from app import config
 from app import household
+from app import version
 from app.services import archive_format
 from app.services import archive_tmp
 from app.services import journal
@@ -335,7 +336,9 @@ def build_archive(db) -> Path:
         "format": archive_format.FORMAT_NAME,
         "version": archive_format.FORMAT_VERSION,
         "exported_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "app_version": None,
+        # Already loaded at start-up, so nothing is read or logged while this
+        # connection is open.
+        "app_version": version.current().label,
         **({"library": lib_row["name"]} if lib_row else {}),  # additive, no version bump
         "counts": {
             "items": len(library["items"]),

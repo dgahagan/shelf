@@ -54,7 +54,7 @@ from app import browse_columns, browse_filters, household, i18n
 from app import config as app_config
 from app.base_path import BasePathHeadersMiddleware
 from app.body_limit import BodyLimitMiddleware
-from app import proxy_trust, sign_in_return
+from app import proxy_trust, sign_in_return, version
 from app.proxy_trust import PeerCapture
 from app.routers.auth_routes import _log_name
 from app.config import (
@@ -81,9 +81,10 @@ from app.services import audnexus
 from app.services import backup_tmp
 from app.services import borrow_notify
 from app.services import rating
+from app.services import release_notes
 from app.services.browse_counts import source_label
 from app.database import init_db, get_db
-from app.routers import pages, items, items_browse, items_common, item_copies, copy_departures, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_reads, journal, reading_goals, up_next, saved_searches, items_board_games, items_music_scan, scan_copy, locations, location_order, location_page, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, fill_sessions, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing, account, account_abs, gifts, digitization, setup_guide, readers
+from app.routers import pages, items, items_browse, items_common, item_copies, copy_departures, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_reads, journal, reading_goals, up_next, saved_searches, items_board_games, items_music_scan, scan_copy, locations, location_order, location_page, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, fill_sessions, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing, account, account_abs, gifts, digitization, setup_guide, version_page, readers
 from app.routers import auth_routes
 # Aliased: `api_tokens` inside the middlewares is the service module.
 from app.routers import api_tokens as api_token_routes
@@ -1295,6 +1296,9 @@ async def lifespan(app: FastAPI):
     # Runs every startup (idempotent), which also covers restored backups.
     from app.crypto import migrate_sensitive_settings
     migrate_sensitive_settings()
+    # After init_db(): an unreadable changelog logs a warning, and that goes to
+    # the database.
+    release_notes.record_start(version.current())
     # Proxy sign-in verdict, logged once, outside any DB block (G3).
     proxy_trust.startup_report()
     # A backup copy left by a process that was killed. Never raises.
@@ -1764,6 +1768,7 @@ async def health():
 app.include_router(auth_routes.router)
 app.include_router(pages.router)
 app.include_router(setup_guide.router)
+app.include_router(version_page.router)
 app.include_router(libraries.router)
 app.include_router(libraries.page_router)
 app.include_router(account.page_router)

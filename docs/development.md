@@ -434,6 +434,33 @@ Releases are tagged `vX.Y.Z`; pushing the tag triggers the Docker Hub publish
 workflow (`.github/workflows/docker-publish.yml`). `CHANGELOG.md` is the
 release artifact — there is no version string in code.
 
+**How a copy knows its version.** The image carries `CHANGELOG.md`, and
+`app/version.py` takes the version from its first `## [X.Y.Z] - date` heading.
+That heading is the same in an image built from `main` after the release, so the
+version alone does not make a build a release. The publish workflow passes the
+tag as the build argument `SHELF_RELEASE`, and the Dockerfile writes it to
+`/app/RELEASE`. Only when that file holds `v` and the changelog's version is the
+build a release. Every other build is "built from source". `python -m app.version`
+prints the answer: `X.Y.Z`, or `X.Y.Z+source`.
+
+**What the workflow checks before it pushes.** `scripts/check_image.sh` runs on
+the image built for the secret scan. The image must name the version of the tag,
+and, started with its normal command and an empty data volume, turn healthy
+within two minutes. If not, nothing is published. It checks the AMD64 image only;
+the ARM64 image is built and pushed without being started. By hand:
+
+```bash
+docker build -t shelf:check .
+scripts/check_image.sh shelf:check            # expects a source build
+scripts/check_image.sh IMAGE vX.Y.Z           # expects that release
+```
+
+A tag must be exactly `vX.Y.Z` and match the changelog's first release heading.
+Any other tag publishes nothing, and that includes a pre-release tag such as
+`vX.Y.Z-beta.1`. A release tag also moves `latest`. A manual run of the workflow
+from a branch makes a source build, and publishes it only under the tag typed
+into `tag_override`.
+
 ## Weblate (maintainers)
 
 Community translations come in through Hosted Weblate (libre plan) as pull

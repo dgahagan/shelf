@@ -739,4 +739,5 @@ for how to find it.
 ## Still stuck
 
 [Open an issue](https://github.com/dgahagan/shelf/issues/new/choose) with
-your version, browser/device, and the relevant log lines.
+your version, browser/device, and the relevant log lines. A server admin finds
+the version at the top of Settings.

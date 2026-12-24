@@ -14,7 +14,7 @@ body:
     id: version
     attributes:
       label: Shelf version
-      description: Release tag or image tag (e.g. v0.1.0, latest), or commit hash if running from source
+      description: A server admin finds it at the top of Settings. If it is not there, give the image tag (e.g. v0.1.0, latest), or the commit hash if running from source
       placeholder: v0.1.0
     validations:
       required: true

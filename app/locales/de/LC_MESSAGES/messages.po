@@ -835,11 +835,11 @@ msgstr "%(profile)s trotzdem anwenden?"
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s ist in diesem Shelf ausgeschaltet."
 
-#: app/main.py:498
+#: app/main.py:499
 msgid "This page was open for someone else. Reload it and try again."
 msgstr ""
 
-#: app/main.py:1399 app/routers/cover_review.py:277
+#: app/main.py:1403 app/routers/cover_review.py:277
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/digitization.py:62
 #: app/routers/items.py:915 app/routers/items.py:1269 app/routers/items.py:1400
@@ -5562,7 +5562,7 @@ msgstr "Jeder Eintrag ohne Cover – auch Discs, Spiele und Musik, die die autom
 #: app/templates/cover_review.html:20
 #: app/templates/fragments/cover_review_item.html:31
 #: app/templates/fragments/cover_review_item.html:44
-#: app/templates/setup_guide.html:10
+#: app/templates/setup_guide.html:10 app/templates/version.html:9
 msgid "Back to Settings"
 msgstr "Zurück zu den Einstellungen"
 
@@ -8152,6 +8152,52 @@ msgstr "ISBNdb-Preise sind Listenpreise in US-Dollar. Shelf rechnet nicht um –
 msgid "No items in the library yet."
 msgstr "Noch keine Einträge in der Bibliothek."
 
+#: app/templates/fragments/settings/page_header.html:10
+#: app/templates/version.html:2 app/templates/version.html:10
+msgid "What changed"
+msgstr ""
+
+#: app/templates/fragments/settings/page_header.html:7
+#: app/templates/version.html:15
+msgid "Version unknown"
+msgstr ""
+
+#: app/templates/fragments/settings/page_header.html:8
+#: app/templates/version.html:17
+#, python-format
+msgid "Shelf %(version)s"
+msgstr ""
+
+#: app/templates/fragments/settings/page_header.html:9
+#: app/templates/version.html:19
+#, python-format
+msgid "Shelf %(version)s, built from source"
+msgstr ""
+
+#: app/templates/version.html:20
+msgid "This copy may hold changes newer than this version."
+msgstr ""
+
+#: app/templates/version.html:23
+#, python-format
+msgid "Updated from %(version)s"
+msgstr ""
+
+#: app/templates/fragments/item_card.html:25
+#: app/templates/fragments/item_copy_edit.html:61
+#: app/templates/fragments/item_row.html:68 app/templates/version.html:31
+msgid "New"
+msgstr "Neu"
+
+#: app/templates/version.html:43
+#, python-format
+msgid "Version %(version)s on GitHub"
+msgstr ""
+
+#: app/templates/version.html:49
+msgid "All versions on GitHub"
+msgstr ""
+
 #: app/templates/fragments/abs_finished_preview.html:23
 #, python-format
 msgid "Finished books in %(username)s's Audiobookshelf account"
@@ -9039,12 +9085,6 @@ msgstr "Verliehen"
 #, python-format
 msgid "To: %(name)s"
 msgstr "An: %(name)s"
-
-#: app/templates/fragments/item_card.html:25
-#: app/templates/fragments/item_copy_edit.html:61
-#: app/templates/fragments/item_row.html:68
-msgid "New"
-msgstr "Neu"
 
 #: app/templates/fragments/item_copies.html:100
 #: app/templates/fragments/item_copies.html:108
@@ -12242,31 +12282,31 @@ msgstr "Die gelöschten Einträge und Exemplare selbst findest du im Kontomenü 
 msgid "Manage your library, connected services, data and user access."
 msgstr "Verwalte deine Bibliothek, verbundene Dienste, Daten und den Zugriff der Nutzer."
 
-#: app/templates/fragments/settings/page_header.html:13
+#: app/templates/fragments/settings/page_header.html:20
 msgid "Location name is required."
 msgstr "Ein Name für den Ort ist erforderlich."
 
-#: app/templates/fragments/settings/page_header.html:15
+#: app/templates/fragments/settings/page_header.html:22
 msgid "A location with that name already exists."
 msgstr "Ein Ort mit diesem Namen existiert schon."
 
-#: app/templates/fragments/settings/page_header.html:17
+#: app/templates/fragments/settings/page_header.html:24
 msgid "That location no longer exists."
 msgstr "Dieser Ort existiert nicht mehr."
 
-#: app/templates/fragments/settings/page_header.html:27
+#: app/templates/fragments/settings/page_header.html:34
 msgid "Tag name is required."
 msgstr "Ein Name für das Schlagwort ist erforderlich."
 
-#: app/templates/fragments/settings/page_header.html:29
+#: app/templates/fragments/settings/page_header.html:36
 msgid "A tag with that name already exists — merging tags is not supported yet."
 msgstr "Ein Schlagwort mit diesem Namen existiert schon – Schlagwörter zusammenführen geht noch nicht."
 
-#: app/templates/fragments/settings/page_header.html:31
+#: app/templates/fragments/settings/page_header.html:38
 msgid "That tag no longer exists."
 msgstr "Dieses Schlagwort existiert nicht mehr."
 
-#: app/templates/fragments/settings/page_header.html:33
+#: app/templates/fragments/settings/page_header.html:40
 msgid "Choose a media type from the list."
 msgstr "Wähle einen Medientyp aus der Liste."
 

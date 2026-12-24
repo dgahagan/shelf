@@ -167,6 +167,10 @@ def _isolated_db(tmp_path, monkeypatch):
     # the first test to see an undecryptable value silences every later one.
     monkeypatch.setattr(crypto_mod, "_warned_undecryptable", set())
 
+    # Reset the version read from the changelog (G13).
+    import app.version as version_mod
+    monkeypatch.setattr(version_mod, "_build", None)
+
     # Reset the nav settings cache — it would otherwise carry one test's
     # integration config (and hidden-tab set) into the next test's nav.
     import app.nav as nav_mod

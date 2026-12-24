@@ -849,6 +849,12 @@ def test_every_top_level_page_is_reachable_from_the_nav():
             "where saving the guide lands, not the nav. The redirect is pinned by "
             "test_setup_guide_page.py::test_saving_writes_the_boxes_as_sent"
         ),
+        "/settings/version": (
+            "reached from the version line in the Settings heading "
+            "(fragments/settings/page_header.html, data-testid settings-version), "
+            "not the nav: only a server admin sees it, now and then. The link is "
+            "pinned by test_version_page.py::test_the_settings_heading_links_the_page"
+        ),
         "/cover-review": (
             "reached from Settings -> Data -> Maintenance, not the nav: a "
             "maintenance chore does not earn permanent nav real estate "

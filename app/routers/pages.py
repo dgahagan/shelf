@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.row_ids import RowId
-from app import browse_filters, features, i18n, nav, start_page
+from app import browse_filters, features, i18n, nav, start_page, version
 from app.auth import require_role, require_server_admin, require_settings_access
 from app.features import require_feature
 from app.config import (
@@ -971,6 +971,7 @@ async def settings(request: Request, user=Depends(require_settings_access())):
             if k in settings:
                 settings[k] = str(tiling.stored_long_edge(settings[k]) or "")
         ctx.update({
+            "shelf_build": version.current(),
             "settings": settings, "item_count": item_count, "secrets_saved": secrets_saved,
             "secrets_present": secrets_present, "abs_url_present": abs_url_present,
             "abs_token_stored": abs_token_stored,

@@ -619,6 +619,29 @@ be turned off.
   `OPTIONAL_KEYS` lists the keys that improve a media type and have no switch.
   `tests/test_setup_guide.py` fails when a registered feature is in neither
   `TASKS` nor `MEDIA_FEATURES`, so a new feature must be placed in one of them.
+- **The version comes from the changelog that ships with the code.**
+  `app/version.py` (standard library only) takes it from the first release
+  heading in `CHANGELOG.md`, and calls the build a release only when the
+  `RELEASE` file beside `app/` holds the matching tag. The publish workflow is
+  the only thing that writes a tag there. Both files are read once and kept: the
+  running code dates from the start, so a checkout pulled under a running server
+  goes on showing what is running. A changelog that cannot be read means an
+  unknown version and one warning, never a failed start.
+- **The start-up step remembers which version ran before.** `lifespan` calls
+  `release_notes.record_start()` after `init_db()`, because a warning is written
+  to the database, and before the background tasks. Two server-wide `settings`
+  rows hold the answer: `app_version` and `app_version_previous`. A different
+  version moves the old one across and stores the new one in one transaction; the
+  same version, or an unknown one, writes nothing. `updated_from()` claims an
+  update only when `app_version` is the running version and the previous one is
+  older. So a downgrade claims nothing, and neither does a restored backup until
+  the next start.
+- **The release notes are plain text, never HTML.** `GET /settings/version`
+  (`app/routers/version_page.py`, `require_server_admin()`) lists the versions
+  since the previous one: at least five, at most 50. `reduce_notes()` turns each
+  into (kind, text) pairs without links, bold or code marks, and the template
+  prints them with its normal escaping. Nothing is marked safe, and the page
+  makes no network call.
 - **The gate is a route dependency, not a middleware.**
   `require_feature(key)` runs after the middlewares above and is declared
   **after** the route's `require_role`, so a user without the role gets the

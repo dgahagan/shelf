@@ -22,6 +22,14 @@ COPY static/ ./static/
 COPY entrypoint.sh .
 RUN chmod +x entrypoint.sh
 
+# Shelf reads its version from the changelog (app/version.py). RELEASE holds the
+# tag this image was built for, and is empty in every other build. It is a file
+# and not an ENV because some container tools copy an image's variables into the
+# container's own settings, where the old value would outlive an update.
+COPY CHANGELOG.md .
+ARG SHELF_RELEASE=""
+RUN printf '%s' "$SHELF_RELEASE" > /app/RELEASE
+
 EXPOSE 18888
 
 # GET /health on loopback (app/healthcheck.py, stdlib only). The probe reads

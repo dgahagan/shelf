@@ -82,7 +82,6 @@ docker run -d \
 | `latest` | Latest stable release |
 | `x.y.z` | A specific release, e.g. `0.13.0` |
 | `x.y` | Latest patch of a minor line, e.g. `0.13` |
-| `beta` | Pre-release, may have rough edges |
 
 Pin to `x.y.z` if you want upgrades to be deliberate; see
 [Upgrading & backups](upgrading-and-backups.md).

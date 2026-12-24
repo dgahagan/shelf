@@ -230,7 +230,6 @@ The image declares a Docker health check against `/health`, so `docker ps` shows
 | Tag | Description |
 |-----|-------------|
 | `latest` | Latest stable release |
-| `beta` | Latest beta — may have rough edges |
 | `x.y` | Latest patch of a minor line (e.g., `0.10`) |
 | `x.y.z` | Specific version (e.g., `0.10.1`) |
 

@@ -9646,3 +9646,14 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   that awaits a held promise inside `page.evaluate` hangs on broken code instead
   of failing, so start the camera without awaiting it there.
 - **Status:** enforced by those tests.
+
+## G295 — When you add a `##` heading or a link definition to `CHANGELOG.md`
+
+- **Rule:** a release heading is exactly `## [X.Y.Z] - YYYY-MM-DD`. Any other
+  `## ` line, or a line that starts `[words]: `, ends that version's notes.
+- **Why:** `app/version.py` reads Shelf's version and the notes in Settings from
+  this file. With a misspelt top heading Shelf shows the version before it, and
+  the publish workflow refuses the tag after the GitHub release already exists.
+- **Evidence:** `version-page`, 2026-12-24 (`ad32c411`).
+- **Verify:** `python3 -m app.version` prints the top heading with `+source`.
+- **Status:** enforced for the image by `scripts/check_image.sh`.

@@ -45,7 +45,10 @@ docker compose logs -f shelf
 
 Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
-[releases page](https://github.com/dgahagan/shelf/releases).
+[releases page](https://github.com/dgahagan/shelf/releases). After an upgrade, a
+server admin can read what changed since the version before it in Shelf itself:
+**What changed**, at the top of Settings. See
+[Settings → Version](user-guide/settings.md#version).
 
 ### After upgrading to 0.149.3
 

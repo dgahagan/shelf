@@ -13,6 +13,7 @@ import pytest
 
 #: Context keys that exist only for the instance half of the page.
 INSTANCE_KEYS = {
+    "shelf_build",
     "settings", "secrets_saved", "secrets_present", "abs_url_present", "item_count",
     "game_platforms_list", "hideable_nav_tab_states", "feature_rows", "profile_rows",
     "current_profile", "price_alert_last_run_display", "price_alert_default_threshold",

@@ -9,6 +9,8 @@ Each person sees only the cards they can use (see [Users & roles](users-and-role
 
 Most server admins are also an owner of the library they are looking at, and then they see both sets. A section with no card for you is not shown.
 
+For server admins, the top of the page also names the running version of Shelf, with a link to [what changed](#version).
+
 The Settings page is organised into five sections, listed in a sidebar on a wide screen and as a row of buttons above the content on a narrow one:
 
 - **Library** — collection display, lending, locations, **tags**, game platforms, navigation preferences, **buy links**, **Trash** retention, the **copy label** prefix and the **public address**.
@@ -18,6 +20,26 @@ The Settings page is organised into five sections, listed in a sidebar on a wide
 - **Features** — turn optional parts of Shelf, such as Lending, Sharing, Hardcover, Digitization or Collector tools, on or off, one at a time or all at once with a Minimal, Standard or Everything profile (server admins only). **Help me choose** asks three questions and suggests which ones to turn on; nothing changes until you save. Collector tools gates the copy-label, **Audits** and **Duplicates** pages (Duplicates is for owners); the Scan page's audit strip works without it. See [Configuration → Features](../configuration.md#features).
 
 The selected section is remembered in the browser, so returning to Settings opens the area you were working in. A link that names a section, such as **Set it up** in the feature guide, opens that section instead. The redesign changes navigation and presentation only: existing settings forms, endpoints and stored values keep their current behaviour.
+
+## Version
+
+The line under the Settings heading names the version of Shelf you are running.
+Only server admins see it. **What changed** beside it opens the release notes,
+newest first. The newest version is open; select an older one to open it.
+
+After an update, the page also says which version you updated from, and every
+version since then is marked **New**. It lists all of those, and never fewer
+than the five newest, up to 50. Each version links to its page on GitHub, and
+**All versions on GitHub** leads to the rest.
+
+- **Built from source** — this copy is not a published release image. You built
+  the image yourself, or you run Shelf from a checkout. It may hold changes newer
+  than the version it names.
+- **Version unknown** — Shelf could not read the changelog that ships with it.
+  Everything else works as usual, and a warning is in **Logs**.
+
+The notes come with Shelf, in English. The page makes no network call, and does
+not check whether a newer version exists.
 
 ## Trash retention
 

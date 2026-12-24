@@ -14,6 +14,7 @@ from datetime import date, timedelta
 import pytest
 
 from app import config
+from app import version
 from app.database import get_db
 from app.services import archive_export
 from app.services import archive_format
@@ -161,7 +162,8 @@ class TestBuildArchive:
         # Manifest shape
         assert manifest["format"] == "shelf-archive"
         assert manifest["version"] == archive_svc.FORMAT_VERSION
-        assert manifest["app_version"] is None
+        assert manifest["app_version"] == version.current().label
+        assert re.fullmatch(r"\d+\.\d+\.\d+\+source", manifest["app_version"])
         assert re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$", manifest["exported_at"])
         assert manifest["counts"]["items"] == 1
         assert manifest["counts"]["covers"] == 1
@@ -366,6 +368,23 @@ class TestBuildArchive:
         monkeypatch.setattr(archive_export, "_copies_by_item", spy)
         build_archive(db)
         assert len(calls) == 1
+
+
+class TestTheVersionThatWroteIt:
+    @pytest.mark.parametrize("build, expected", [
+        (version.Build("9.8.7", True, ()), "9.8.7"),
+        (version.Build("9.8.7", False, ()), "9.8.7+source"),
+        (version.Build(None, False, ()), None),
+    ])
+    def test_the_manifest_names_it_and_the_archive_still_imports(
+        self, db, monkeypatch, build, expected
+    ):
+        monkeypatch.setattr(version, "_build", build)
+        path = build_archive(db)
+        manifest = json.loads(zipfile.ZipFile(path).read("manifest.json"))
+        assert manifest["app_version"] == expected
+        with read_archive(path) as archive:
+            assert archive.manifest["app_version"] == expected
 
 
 class TestBuildArchiveCarriesTrash:

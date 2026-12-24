@@ -39,6 +39,7 @@ def _wait_for_sw_control(pg, timeout_ms: int = 10_000) -> None:
 OWNED_ISBN = "9789010000187"
 WISHLIST_ISBN = "9789010000255"
 UNKNOWN_ISBN = "9789010000323"
+SYNC_NOW_ISBN = "9789010000460"
 
 
 def _login(live_server, ctx, setup_admin):
@@ -90,11 +91,11 @@ def test_offline_verdicts_and_queue_flush(live_server, browser, setup_admin):
         expect(pg.get_by_test_id("verdict")).to_contain_text("NOT IN LIBRARY")
         expect(pg.get_by_test_id("queue-count")).to_have_text("1")
 
-        # Back online: flush the queue (every provider refused -> lookup fails
-        # -> bare wishlist add; the scan must never be lost)
-        ctx.set_offline(False)
+        # Back online, the page flushes the queue by itself, so a click on Sync
+        # now would race it (every provider refused -> lookup fails -> bare
+        # wishlist add; the scan must never be lost)
         with pg.expect_response("**/api/store/queue") as resp_info:
-            pg.get_by_test_id("sync-now").click()
+            ctx.set_offline(False)
         result = resp_info.value.json()["results"][0]
         assert result["status"] == "added_bare", result
 
@@ -110,6 +111,33 @@ def test_offline_verdicts_and_queue_flush(live_server, browser, setup_admin):
 
         # Queue drained in the UI
         expect(pg.get_by_test_id("queue-count")).to_have_text("0", timeout=10_000)
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+
+
+def test_sync_now_sends_a_scan_whose_own_sync_failed(live_server, browser, setup_admin):
+    """The button is for this case: online, but the automatic sync did not work."""
+    ctx = browser.new_context()
+    try:
+        pg = _login(live_server, ctx, setup_admin)
+        pg.goto(f"{live_server['url']}/store")
+        expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+
+        answers = [
+            {"status": 500, "body": ""},
+            {"json": {"results": [{"code": SYNC_NOW_ISBN, "isbn": SYNC_NOW_ISBN, "owned": False,
+                                   "status": "added_bare", "title": "Sync Now Book"}]}},
+        ]
+        pg.route("**/api/store/queue", lambda route: route.fulfill(**answers.pop(0)))
+        with pg.expect_response("**/api/store/queue"):
+            pg.get_by_test_id("isbn-input").fill(SYNC_NOW_ISBN)
+            pg.get_by_test_id("check-button").click()
+        expect(pg.get_by_test_id("queue-count")).to_have_text("1")
+
+        pg.get_by_test_id("sync-now").click()
+        expect(pg.get_by_test_id("queue-count")).to_have_text("0")
+        assert answers == []
         assert_page_clean(pg)
     finally:
         ctx.close()
