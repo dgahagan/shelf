@@ -23,7 +23,7 @@ class AddPath(NamedTuple):
 
     `fields`  the held item's columns: whatever this path matches on.
     `post`    `(client, shelf_id or None, mode) -> response`. `mode` is "add" or
-              "wishlist"; a path with no modes ignores it and sets `modes=False`.
+              "wishlist".
     `prepare` stubs providers, or blinds an earlier guard: `(monkeypatch) -> None`.
     `attach`  adds the path's own record beside the item: `(db, item_id) -> None`.
     """
@@ -32,7 +32,6 @@ class AddPath(NamedTuple):
     post: Callable
     prepare: Callable = lambda monkeypatch: None
     attach: Callable = lambda db, item_id: None
-    modes: bool = True
 
 
 def _on_shelf(data: dict, shelf) -> dict:
@@ -180,15 +179,20 @@ from app.services import igdb  # noqa: E402
 
 
 def _post_book_result(client, shelf, mode):
-    return client.post("/api/books/add", data=_on_shelf({"isbn": ISBN, "media_type": "book"}, shelf))
+    return client.post("/api/books/add", data=_on_shelf({"isbn": ISBN, "media_type": "book", "mode": mode}, shelf))
 
 
 def _post_game_result(client, shelf, mode):
-    return client.post("/api/games/add", data=_on_shelf({"igdb_id": 5, "platform": "switch"}, shelf))
+    return client.post("/api/games/add", data=_on_shelf({"igdb_id": 5, "platform": "switch", "mode": mode}, shelf))
 
 
 def _post_dvd_result(client, shelf, mode, year="2021"):
-    return client.post("/api/dvds/add", data=_on_shelf({"title": "Held", "publish_year": year}, shelf))
+    return client.post("/api/dvds/add", data=_on_shelf(
+        {"title": "Held", "publish_year": year, "mode": mode}, shelf))
+
+
+def _post_board_game_result(client, shelf, mode):
+    return client.post("/api/board-games/add", data=_on_shelf({"bgg_id": 13, "mode": mode}, shelf))
 
 
 def _igdb_knows_the_game(monkeypatch, year=2021):
@@ -212,38 +216,59 @@ def _lost_book_race(monkeypatch):
 
 GAME = {"isbn": None, "media_type": "video_game", "platform": "switch"}
 DVD = {"isbn": None, "media_type": "dvd"}
+BOARD_GAME = {"isbn": None, "media_type": "board_game", "bgg_id": 13, "upc": None}
 
-# The title-search forms send no mode, so these have no Wishlist mode to test.
 T2_PATHS: dict[str, AddPath] = {
-    "book-title-search": AddPath({"isbn": ISBN}, _post_book_result, modes=False),
-    "book-title-search-lost-race": AddPath({"isbn": ISBN}, _post_book_result, _lost_book_race,
-                                           modes=False),
-    "game-title-search": AddPath(GAME, _post_game_result, _igdb_knows_the_game, modes=False),
-    "dvd-title-search": AddPath(DVD, _post_dvd_result, modes=False),
+    "book-title-search": AddPath({"isbn": ISBN}, _post_book_result),
+    "book-title-search-lost-race": AddPath({"isbn": ISBN}, _post_book_result, _lost_book_race),
+    "game-title-search": AddPath(GAME, _post_game_result, _igdb_knows_the_game),
+    "dvd-title-search": AddPath(DVD, _post_dvd_result),
+    "board-game-title-search": AddPath(BOARD_GAME, _post_board_game_result, _bgg_knows_the_game),
 }
 
-# route -> (the held item's columns, post(client, monkeypatch, year, shelf))
+# route -> (the held item's columns, post(client, monkeypatch, year, shelf, mode))
 BY_TITLE = {
-    "game": (GAME, lambda client, monkeypatch, year, shelf: (
-        _igdb_knows_the_game(monkeypatch, year), _post_game_result(client, shelf, "add"))[1]),
-    "dvd": (DVD, lambda client, monkeypatch, year, shelf: _post_dvd_result(
-        client, shelf, "add", year=str(year or ""))),
+    "game": (GAME, lambda client, monkeypatch, year, shelf, mode="add": (
+        _igdb_knows_the_game(monkeypatch, year), _post_game_result(client, shelf, mode))[1]),
+    "dvd": (DVD, lambda client, monkeypatch, year, shelf, mode="add": _post_dvd_result(
+        client, shelf, mode, year=str(year or ""))),
 }
 by_title = pytest.mark.parametrize("fields,post", BY_TITLE.values(), ids=BY_TITLE.keys())
 
 
+def _last_log(db):
+    return tuple(db.execute("SELECT result, mode FROM scan_log ORDER BY id DESC LIMIT 1").fetchone())
+
+
+@pytest.mark.parametrize("path", T2_PATHS.values(), ids=T2_PATHS.keys())
+@pytest.mark.parametrize("held", [
+    {"owned": 0, "wishlisted": True}, {"owned": 1}, {"owned": 0}], ids=["wished", "owned", "neither"])
+def test_a_title_result_picked_in_wishlist_mode_leaves_what_is_held(
+        path, held, editor_client, db, monkeypatch, shelves):
+    item_id = _seed(db, path, location_id=shelves.a, **held)
+    before = _everything(db, item_id)
+
+    resp = _add(editor_client, db, monkeypatch, path, shelves.b, mode="wishlist")
+
+    assert 'data-scan-status="duplicate"' in resp.text
+    assert _everything(db, item_id) == before
+    assert _last_log(db) == ("duplicate", "wishlist")
+
+
 @by_title
+@pytest.mark.parametrize("mode", ["add", "wishlist"])
 def test_a_title_match_from_another_year_writes_nothing(
-        fields, post, editor_client, db, monkeypatch, shelves):
+        fields, post, mode, editor_client, db, monkeypatch, shelves):
     """Marking the wrong film owned is worse than a duplicate card."""
     item_id = _insert_item(db, title="Held", publish_year=2021, owned=0, wishlisted=True,
                            location_id=shelves.a, **fields)
     db.commit()
     before = _everything(db, item_id)
 
-    resp = post(editor_client, monkeypatch, 1984, shelves.b)
+    resp = post(editor_client, monkeypatch, 1984, shelves.b, mode)
 
     assert 'data-scan-status="duplicate"' in resp.text
+    assert _last_log(db) == ("duplicate", mode)
     assert _everything(db, item_id) == before
     assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
 
@@ -1012,8 +1037,7 @@ def test_an_item_neither_owned_nor_wished_is_left_alone(
     assert _everything(db, item_id) == before
 
 
-@pytest.mark.parametrize(
-    "path", [p for p in PATHS.values() if p.modes], ids=[k for k, p in PATHS.items() if p.modes])
+@every_path
 def test_a_wishlist_mode_add_buys_nothing(path, editor_client, db, monkeypatch, shelves):
     item_id = _seed(db, path, owned=0, wishlisted=True, location_id=shelves.a)
     before = _everything(db, item_id)

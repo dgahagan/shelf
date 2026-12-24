@@ -796,7 +796,7 @@ rows expire. See [Settings](settings.md).
 Scanning something that is in Trash, or adding it again by its ISBN or barcode,
 restores it rather than making a duplicate. An item you owned comes back as it
 was. One you did not own, such as a wishlist item, becomes owned and goes on the
-location you chose, unless you scan it in **Wishlist** mode. A film,
+location you chose, unless you add it in **Wishlist** mode. A film,
 video game or board game added by title alone is not looked for in Trash, so it
 becomes a new item. The existing-item scan modes do not restore: they report the
 item as *In Trash* and offer **Restore** — see [Scanning](scanning.md).

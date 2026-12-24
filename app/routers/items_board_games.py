@@ -192,7 +192,7 @@ async def _file_game(
         },
     )
     if toast:  # G62: a /api/scan response never sets HX-Trigger; the card is the toast's input
-        resp.headers["HX-Trigger"] = items_common._toast_header(f"Added: {title[:50]}")
+        resp.headers["HX-Trigger"] = items_common._added_toast(title, status, mode)
     return reply(resp)
 
 
@@ -328,7 +328,7 @@ async def search_board_games(
     return templates.TemplateResponse(
         request, "fragments/board_game_search_results.html",
         {"results": result.payload if result.found else [], "upc": "", "query": query,
-         "location_id": "", "mode": "add", "from_scan": False,
+         "location_id": "", "from_scan": False,
          "search_status": None if result.found else scan_outcome.not_found_status(result),
          "search_provider": "BGG"},
     )

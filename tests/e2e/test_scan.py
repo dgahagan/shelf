@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from app.config import READING_STATUSES
+from app.services.lists import WISHLISTED_SQL
 from playwright.sync_api import expect
 
 from tests.e2e.conftest import (
@@ -3089,3 +3090,98 @@ def test_a_title_result_is_added_with_the_pickers_as_they_are_now(browser, upc_s
             assert_page_clean(pg)
         finally:
             ctx.close()
+
+
+@pytest.fixture(scope="module")
+def title_search_server(browser, upc_stub):
+    """A server whose IGDB title search always finds "Picker Quest"; (server, credentials)."""
+    with _boot_server(
+        {"IGDB_CLIENT_ID": "id", "IGDB_CLIENT_SECRET": "secret"},
+        clear_env=("SHELF_I18N",), upc_stub_url=upc_stub["url"],
+        target="tests.e2e.igdb_app:app",
+    ) as server:
+        yield server, _run_setup_wizard(browser, server["url"])
+
+
+def _choose_mode(pg, label):
+    """Press a scan mode's button and wait for that mode's recent scans."""
+    with pg.expect_response(lambda r: "/api/recent-scans" in r.url and r.ok):
+        pg.get_by_role("button", name=label, exact=True).click()
+
+
+def _game_and_wish(server, platform):
+    """(owned, on the wishlist) of each game on `platform`."""
+    conn = sqlite3.connect(str(server["data_dir"] / "shelf.db"))
+    try:
+        return conn.execute(
+            f"SELECT i.owned, {WISHLISTED_SQL} FROM items i WHERE i.platform = ?",
+            (platform,)).fetchall()
+    finally:
+        conn.close()
+
+
+def test_a_title_result_added_in_wishlist_mode_is_a_wish(browser, title_search_server):
+    server, credentials = title_search_server
+    ctx = browser.new_context()
+    try:
+        pg = _login_page(server, ctx, credentials)
+        pg.goto(f"{server['url']}/scan")
+        pg.wait_for_load_state("networkidle")
+        _choose_mode(pg, "Wishlist")
+        pg.select_option("#media-type", "video_game")
+        pg.select_option("#platform", "switch")
+        add = pg.locator("#title-search-results").get_by_role("button", name="Add", exact=True)
+        pg.locator("#title-search-input").press_sequentially("picker")  # keyup (G216)
+        expect(add).to_be_visible()
+        expect(pg.locator(".htmx-added")).to_have_count(0)  # htmx has bound the form (G189)
+        with pg.expect_response(lambda r: "/api/games/add" in r.url and r.ok):
+            add.click()
+
+        expect(pg.locator("#scan-results .scan-result").first).to_have_attribute(
+            "data-scan-status", "wishlisted")
+        expect(pg.locator("#toast-container")).to_contain_text("Added to wishlist: Picker Quest")
+        assert _game_and_wish(server, "switch") == [(0, 1)]
+
+        # The recent list shows one mode's scans, and the page reopens in this one.
+        with pg.expect_response(lambda r: "/api/recent-scans?mode=wishlist" in r.url and r.ok):
+            pg.reload()
+        expect(pg.locator("#scan-results")).to_contain_text("Picker Quest")
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+
+
+def test_a_title_result_that_arrives_after_a_mode_change_uses_the_new_mode(
+        browser, title_search_server):
+    server, credentials = title_search_server
+    ctx = browser.new_context()
+    try:
+        pg = _login_page(server, ctx, credentials)
+        pg.goto(f"{server['url']}/scan")
+        pg.wait_for_load_state("networkidle")
+        pg.select_option("#media-type", "video_game")
+        pg.select_option("#platform", "ps5")
+        held = []
+        pg.route("**/api/title-search*", lambda route: held.append(route))
+        pg.locator("#title-search-input").press_sequentially("picker")
+        for _ in range(100):
+            if held:
+                break
+            pg.wait_for_timeout(50)  # not time.sleep: it would block the route (G246)
+        assert len(held) == 1
+
+        _choose_mode(pg, "Wishlist")
+        held[0].continue_()
+
+        add = pg.locator("#title-search-results").get_by_role("button", name="Add", exact=True)
+        expect(add).to_be_visible()
+        expect(pg.locator(".htmx-added")).to_have_count(0)
+        with pg.expect_response(lambda r: "/api/games/add" in r.url and r.ok):
+            add.click()
+
+        expect(pg.locator("#scan-results .scan-result").first).to_have_attribute(
+            "data-scan-status", "wishlisted")
+        assert _game_and_wish(server, "ps5") == [(0, 1)]
+        assert_page_clean(pg)
+    finally:
+        ctx.close()

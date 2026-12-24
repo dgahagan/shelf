@@ -46,6 +46,14 @@ def _toast_header(message: str, toast_type: str = "success", *, events=()) -> st
                        **{e: True for e in events}})
 
 
+def _added_toast(title: str, status: str, mode: str) -> str:
+    """The toast header for an add from a title search; `status` is its card's."""
+    text = "Added"
+    if mode == "wishlist":
+        text = "Restored from Trash" if status == "restored" else "Added to wishlist"
+    return _toast_header(f"{text}: {title[:50]}")
+
+
 async def _lookup_metadata(isbn13: str, hc_token: str | None, client: httpx.AsyncClient,
                            *, google_api_key: str | None = None
                            ) -> tuple[dict | None, str, dict, provider_result.ProviderResult]:

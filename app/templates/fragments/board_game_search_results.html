@@ -2,7 +2,9 @@
    scan asks for when GameUPC is not sure which game a barcode names. A scan's
    choice carries the barcode, location and mode in hidden fields so the add
    still stores them; a title-search result syncs location, tags and status
-   from the Scan page like the other search fragments. #}
+   from the Scan page like the other search fragments, and sends the mode the
+   page is in when Add is pressed. It has the hx-include and no `mode` field, a
+   scan's choice the reverse. #}
 {% if results %}
 <div class="space-y-2{{ ' scan-result' if from_scan }}" data-board-game-results
      {% if from_scan %}data-scan-status="board_game_choice"{% endif %}>
@@ -32,11 +34,11 @@
         </div>
         <form hx-post="{{ base_path }}/api/board-games/add" hx-target="{{ 'closest [data-board-game-results]' if from_scan else '#scan-results' }}"
               hx-swap="{{ 'outerHTML' if from_scan else 'afterbegin' }}"
-              {% if not from_scan %}data-after-request="clear-title-search"{% endif %}>
+              {% if not from_scan %}hx-include="#scan-mode" data-after-request="clear-title-search"{% endif %}>
             <input type="hidden" name="bgg_id" value="{{ game.bgg_id }}">
             <input type="hidden" name="upc" value="{{ upc }}">
-            <input type="hidden" name="mode" value="{{ mode }}">
             {% if from_scan %}
+            <input type="hidden" name="mode" value="{{ mode }}">
             <input type="hidden" name="location_id" value="{{ location_id }}">
             {% else %}
             <input type="hidden" name="location_id" class="game-loc-sync" value="">

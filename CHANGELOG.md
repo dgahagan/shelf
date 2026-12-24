@@ -6,6 +6,15 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.151.1] - 2026-12-24
+
+### Fixed
+
+- **A title search in Wishlist mode now adds to the wishlist.** Before, it filed
+  the item as owned, and took an item already on your wishlist off it. An item
+  you already have is now left as it is. See
+  [Title search](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/scanning.md#title-search-no-barcode).
+
 ## [0.151.0] - 2026-12-24
 
 Every way of adding an item now checks what you already hold: your library,
@@ -9908,6 +9917,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.151.1]: https://github.com/dgahagan/shelf/releases/tag/v0.151.1
 [0.151.0]: https://github.com/dgahagan/shelf/releases/tag/v0.151.0
 [0.150.1]: https://github.com/dgahagan/shelf/releases/tag/v0.150.1
 [0.150.0]: https://github.com/dgahagan/shelf/releases/tag/v0.150.0

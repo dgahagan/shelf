@@ -316,8 +316,8 @@ def test_a_shelf_fill_scan_that_asks_files_nothing(
 
 
 # 9
-# `main`'s rendering of one title-search result (before #252), as a literal:
-# the from_scan additions must not move a byte of it.
+# One title-search result as a literal: the from_scan additions must not move
+# a byte of it. Its hx-include sends the Scan page's mode; it has no mode field.
 _MAIN_ONE_RESULT = (
     '\n'
     '<div class="space-y-2">\n'
@@ -335,7 +335,7 @@ _MAIN_ONE_RESULT = (
     '            </p>\n'
     '        </div>\n'
     '        <form hx-post="/api/dvds/add" hx-target="#scan-results" hx-swap="afterbegin"\n'
-    '              data-after-request="clear-title-search">\n'
+    '              hx-include="#scan-mode" data-after-request="clear-title-search">\n'
     '            <input type="hidden" name="tmdb_id" value="348">\n'
     '            <input type="hidden" name="title" value="Alien &amp; Co">\n'
     '            <input type="hidden" name="description" value="In space.">\n'

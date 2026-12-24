@@ -48,14 +48,16 @@ def _closest_by_year(rows, year):
     return min(rows, key=rank, default=None)
 
 
-def _answer_title_match(db, existing, year, location_id) -> bool:
-    """Apply an owned add to a game or DVD matched by title; True when it bought a wish.
+def _answer_title_match(db, existing, year, location_id, *, owned: bool) -> bool:
+    """Apply an add to a game or DVD matched by title; True when it bought a wish.
+
+    `owned` is False in Wishlist mode, which changes nothing.
 
     A year that contradicts means it may be another title, so nothing is written.
     """
     if not item_add.years_agree(existing["publish_year"], year):
         return False
-    return item_add.answer_holder(db, existing["id"], owned=True, location_id=location_id).bought
+    return item_add.answer_holder(db, existing["id"], owned=owned, location_id=location_id).bought
 
 
 @router.get("/games/search")
@@ -103,12 +105,18 @@ async def add_game_from_search(
     igdb_id: int = Form(...),
     platform: str = Form(""),
     location_id: int | None = Form(None),
+    mode: str = Form("add"),
     tags: str = Form(""),
     reading_status: str = Form(""),
     _=Depends(require_role("editor")),
 ):
-    """Add a video game to the collection from an IGDB search result."""
+    """Add a video game to the collection from an IGDB search result.
+
+    In Wishlist mode a new game goes on the wishlist, and one already held is
+    left as it is.
+    """
     templates = request.app.state.templates
+    mode = "wishlist" if mode == "wishlist" else "add"
 
     platform = (platform or "").strip()
     with get_db() as db:
@@ -160,7 +168,8 @@ async def add_game_from_search(
             (metadata["title"], platform_val),
         ).fetchall(), metadata.get("publish_year"))
         if existing is not None:
-            bought = _answer_title_match(db, existing, metadata.get("publish_year"), loc_id)
+            bought = _answer_title_match(db, existing, metadata.get("publish_year"), loc_id,
+                                         owned=mode != "wishlist")
         else:
             # location_id is the funnel's to check (#54): insert_item raises
             # ItemValueError and the card carries its message. Rendered after
@@ -179,6 +188,8 @@ async def add_game_from_search(
                         platform=platform_val,
                         location_id=loc_id,
                         source="igdb",
+                        owned=0 if mode == "wishlist" else 1,
+                        wishlisted=(mode == "wishlist"),
                     )
             except ItemValueError as e:
                 value_error = str(e)
@@ -191,7 +202,7 @@ async def add_game_from_search(
             {"status": "error", "isbn": "", "message": value_error},
         )
     if existing:
-        return items_common._duplicate_card(request, templates, "", "video_game", existing, bought, "add")
+        return items_common._duplicate_card(request, templates, "", "video_game", existing, bought, mode)
 
     # Download cover
     cover_path = None
@@ -202,18 +213,19 @@ async def add_game_from_search(
             with get_db() as db:
                 covers.set_item_cover(db, item_id, cover_path, touch=False)
 
-    items_common._log_scan("", "video_game", "added", item_id)
+    status = "wishlisted" if mode == "wishlist" else "added"
+    items_common._log_scan("", "video_game", status, item_id, mode)
 
     resp = templates.TemplateResponse(
         request, "fragments/scan_result.html",
         {
-            "status": "added", "isbn": "", "title": metadata["title"],
+            "status": status, "isbn": "", "title": metadata["title"],
             "authors": metadata.get("developer"),
             "cover_path": cover_path, "item_id": item_id,
             "source": "igdb", "media_type_label": i18n.gettext("Video Game"), "media_type": "video_game",
         },
     )
-    resp.headers["HX-Trigger"] = items_common._toast_header(f"Added: {metadata['title'][:50]}")
+    resp.headers["HX-Trigger"] = items_common._added_toast(metadata["title"], status, mode)
     return resp
 
 @router.get("/title-search")
@@ -282,12 +294,18 @@ async def add_book_from_search(
     isbn: str = Form(...),
     media_type: str = Form("book"),
     location_id: int | None = Form(None),
+    mode: str = Form("add"),
     tags: str = Form(""),
     reading_status: str = Form(""),
     _=Depends(require_role("editor")),
 ):
-    """Add a book to the collection from a title search result (by ISBN)."""
+    """Add a book to the collection from a title search result (by ISBN).
+
+    In Wishlist mode a new book goes on the wishlist, and one already held is
+    left as it is. One in Trash comes back on the wishlist unless it was owned.
+    """
     templates = request.app.state.templates
+    mode = "wishlist" if mode == "wishlist" else "add"
     media_type = canonical_media_type(media_type)
     # The `auto` guard, kept in front of the lookup below so a bad value never
     # costs a provider call; the funnel checks the value again on the save.
@@ -323,14 +341,14 @@ async def add_book_from_search(
         ).fetchone()
         if existing and not location_error:
             bought = item_add.answer_holder(
-                db, existing["id"], owned=True, location_id=location_id).bought
+                db, existing["id"], owned=mode != "wishlist", location_id=location_id).bought
     if location_error:
         return templates.TemplateResponse(
             request, "fragments/scan_result.html",
             {"status": "error", "isbn": isbn13, "message": location_error},
         )
     if existing:
-        return items_common._duplicate_card(request, templates, isbn13, media_type, existing, bought, "add")
+        return items_common._duplicate_card(request, templates, isbn13, media_type, existing, bought, mode)
 
     with get_db() as db:
         hc_token = get_setting(db, "hardcover_token") or None
@@ -346,7 +364,7 @@ async def add_book_from_search(
 
         if not metadata:
             state = scan_outcome.not_found_status(cascade)
-            items_common._log_scan(isbn13, media_type, "error" if state == "unavailable" else "not_found")
+            items_common._log_scan(isbn13, media_type, "error" if state == "unavailable" else "not_found", mode=mode)
             return templates.TemplateResponse(
                 request, "fragments/scan_result.html",
                 {"status": "error", "isbn": isbn13, "message": i18n.gettext("Could not fetch metadata for this ISBN")},
@@ -355,7 +373,8 @@ async def add_book_from_search(
         try:
             with tags_svc.default_tags(tags), \
                  item_write.default_reading_status(reading_status):
-                item_id = items_common._save_item(metadata, isbn13, media_type, location_id, source, hc_ids)
+                item_id = items_common._save_item(metadata, isbn13, media_type, location_id, source, hc_ids,
+                                                  owned=mode != "wishlist")
         except sqlite3.IntegrityError:
             # A rival add (this same route, or a scan of the same ISBN) can
             # win the insert during this request's own metadata lookup — the
@@ -370,10 +389,10 @@ async def add_book_from_search(
                 ).fetchone()
                 if existing:
                     bought = item_add.answer_holder(
-                        db, existing["id"], owned=True, location_id=location_id).bought
+                        db, existing["id"], owned=mode != "wishlist", location_id=location_id).bought
             if existing is None:
                 raise
-            return items_common._duplicate_card(request, templates, isbn13, media_type, existing, bought, "add")
+            return items_common._duplicate_card(request, templates, isbn13, media_type, existing, bought, mode)
         except ItemValueError as e:
             # A reading_status outside READING_STATUSES raises on block entry,
             # before any insert, so nothing was filed.
@@ -398,21 +417,26 @@ async def add_book_from_search(
                 with get_db() as db:
                     covers.set_item_cover(db, item_id, cover_path, touch=False)
 
-    status = restore_report.restored_status(item_id, "added")
-    items_common._log_scan(isbn13, media_type, status, item_id)
+    status = restore_report.restored_status(item_id, "wishlisted" if mode == "wishlist" else "added")
+    items_common._log_scan(isbn13, media_type, status, item_id, mode)
+    if status == "restored":
+        card = restore_report.restored_card(item_id)
+    else:
+        card = {"title": metadata["title"], "authors": metadata.get("authors"),
+                "cover_path": cover_path}
 
     resp = templates.TemplateResponse(
         request, "fragments/scan_result.html",
         {
             "status": status, "isbn": isbn13,
-            **({"title": metadata["title"], "authors": metadata.get("authors"),
-                "cover_path": cover_path}
-               if status != "restored" else restore_report.restored_card(item_id)),
+            **card,
             "item_id": item_id, "source": source,
             "media_type_label": i18n.gettext(MEDIA_TYPES.get(media_type, media_type)), "media_type": media_type,
         },
     )
-    resp.headers["HX-Trigger"] = items_common._toast_header(f"Added: {metadata['title'][:50]}")
+    # A restored book keeps its stored title, so the wishlist toast names that one.
+    title = card.get("title", metadata["title"]) if mode == "wishlist" else metadata["title"]
+    resp.headers["HX-Trigger"] = items_common._added_toast(title, status, mode)
     return resp
 
 @router.get("/dvds/search")
@@ -510,6 +534,9 @@ async def add_dvd_from_search(
     With a barcode (a scan's choice card) the pick files through
     `items_film_scan.pick_film`: deduped on the barcode, no toast (G62).
     `disc_format` comes from the barcode's title, so a title search ignores it.
+
+    In Wishlist mode a new title goes on the wishlist, and one already held is
+    left as it is.
     """
     templates = request.app.state.templates
 
@@ -520,6 +547,7 @@ async def add_dvd_from_search(
             mode=mode, tags=tags, reading_status=reading_status,
             kind=kind, season_number=season_number, disc_format=disc_format)
 
+    mode = "wishlist" if mode == "wishlist" else "add"
     kind = items_film_scan.normalise_kind(kind)
     season = None
     if kind == "season":
@@ -604,7 +632,7 @@ async def add_dvd_from_search(
             (title,),
         ).fetchall(), year)
         if existing is not None:
-            bought = _answer_title_match(db, existing, year, loc_id)
+            bought = _answer_title_match(db, existing, year, loc_id, owned=mode != "wishlist")
         else:
             # location_id is the funnel's to check (#54): insert_item raises
             # ItemValueError and the card carries its message. Rendered after
@@ -622,6 +650,8 @@ async def add_dvd_from_search(
                         duration_mins=duration_mins,
                         location_id=loc_id,
                         source="tmdb",
+                        owned=0 if mode == "wishlist" else 1,
+                        wishlisted=(mode == "wishlist"),
                     )
             except ItemValueError as e:
                 value_error = str(e)
@@ -634,7 +664,7 @@ async def add_dvd_from_search(
             {"status": "error", "isbn": "", "message": value_error},
         )
     if existing:
-        return items_common._duplicate_card(request, templates, "", "dvd", existing, bought, "add")
+        return items_common._duplicate_card(request, templates, "", "dvd", existing, bought, mode)
 
     # Download cover
     cover_path = None
@@ -645,17 +675,18 @@ async def add_dvd_from_search(
             with get_db() as db:
                 covers.set_item_cover(db, item_id, cover_path, touch=False)
 
-    items_common._log_scan("", "dvd", "added", item_id)
+    status = "wishlisted" if mode == "wishlist" else "added"
+    items_common._log_scan("", "dvd", status, item_id, mode)
 
     resp = templates.TemplateResponse(
         request, "fragments/scan_result.html",
         {
-            "status": "added", "isbn": "", "title": title,
+            "status": status, "isbn": "", "title": title,
             "cover_path": cover_path, "item_id": item_id,
             "source": "tmdb", "media_type_label": i18n.gettext("DVD / Blu-ray"), "media_type": "dvd",
         },
     )
-    resp.headers["HX-Trigger"] = items_common._toast_header(f"Added: {title[:50]}")
+    resp.headers["HX-Trigger"] = items_common._added_toast(title, status, mode)
     return resp
 
 

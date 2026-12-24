@@ -180,7 +180,7 @@ msgstr "E-Book"
 msgid "Magazine"
 msgstr "Zeitschrift"
 
-#: app/config.py:20 app/routers/items_catalog.py:655
+#: app/config.py:20 app/routers/items_catalog.py:686
 msgid "DVD / Blu-ray"
 msgstr "DVD / Blu-ray"
 
@@ -208,8 +208,8 @@ msgstr "Comic / Graphic Novel"
 msgid "Manga"
 msgstr "Manga"
 
-#: app/config.py:27 app/routers/items_catalog.py:213
-#: app/routers/items_common.py:763
+#: app/config.py:27 app/routers/items_catalog.py:225
+#: app/routers/items_common.py:771
 msgid "Video Game"
 msgstr "Videospiel"
 
@@ -1261,7 +1261,7 @@ msgstr ""
 #: app/routers/copy_departures.py:42 app/routers/cover_review_actions.py:54
 #: app/routers/hardcover.py:283 app/routers/item_copies.py:181
 #: app/routers/item_copies.py:238 app/routers/items.py:1457
-#: app/routers/items_catalog.py:676 app/routers/items_scan_modes.py:105
+#: app/routers/items_catalog.py:707 app/routers/items_scan_modes.py:105
 #: app/routers/related_media.py:43 app/routers/related_media.py:79
 #: app/routers/related_media.py:102 app/routers/related_media.py:119
 #: app/routers/scan_copy.py:57 app/routers/tags.py:121 app/routers/tags.py:137
@@ -1560,7 +1560,7 @@ msgid "Not in your collection"
 msgstr "Nicht in deiner Sammlung"
 
 #: app/routers/items.py:477 app/routers/items.py:708
-#: app/routers/items_catalog.py:307
+#: app/routers/items_catalog.py:325
 msgid "Invalid ISBN"
 msgstr "Ungültige ISBN"
 
@@ -1569,7 +1569,7 @@ msgid "Network error during lookup — check connectivity"
 msgstr "Netzwerkfehler bei der Suche – prüfe die Verbindung"
 
 #: app/routers/items.py:586 app/routers/items_board_games.py:302
-#: app/routers/items_common.py:645 app/routers/items_film_scan.py:181
+#: app/routers/items_common.py:653 app/routers/items_film_scan.py:181
 #: app/routers/items_music_scan.py:194
 msgid "Not found — add manually below"
 msgstr "Nicht gefunden – unten von Hand eintragen"
@@ -1579,12 +1579,12 @@ msgctxt "tag"
 msgid "Unresolved"
 msgstr "Ungeklärt"
 
-#: app/routers/items.py:679 app/routers/items_catalog.py:570
+#: app/routers/items.py:679 app/routers/items_catalog.py:598
 #: app/routers/items_film_scan.py:397
 msgid "Title is required"
 msgstr "Ein Titel ist nötig"
 
-#: app/routers/items.py:719 app/routers/items_catalog.py:578
+#: app/routers/items.py:719 app/routers/items_catalog.py:606
 msgid "Invalid publish year"
 msgstr "Ungültiges Erscheinungsjahr"
 
@@ -1663,68 +1663,68 @@ msgstr "Von BoardGameGeek aktualisiert"
 msgid "No item matches these filters."
 msgstr ""
 
-#: app/routers/items_catalog.py:120
+#: app/routers/items_catalog.py:128
 msgid "Unrecognised game platform — pick one and try again"
 msgstr "Unbekannte Plattform – wähle eine aus und versuch es noch einmal"
 
-#: app/routers/items_catalog.py:137
+#: app/routers/items_catalog.py:145
 msgid "Failed to fetch game details from IGDB"
 msgstr "Spieldaten konnten nicht von IGDB geladen werden"
 
-#: app/routers/items_catalog.py:298
+#: app/routers/items_catalog.py:316
 msgid "Unrecognised media type — pick one and try again"
 msgstr "Unbekannter Medientyp – wähle einen aus und versuch es noch einmal"
 
-#: app/routers/items_catalog.py:352
+#: app/routers/items_catalog.py:370
 msgid "Could not fetch metadata for this ISBN"
 msgstr "Zu dieser ISBN konnten keine Daten geladen werden"
 
-#: app/routers/items_catalog.py:531 app/routers/items_film_scan.py:385
+#: app/routers/items_catalog.py:559 app/routers/items_film_scan.py:385
 msgid "Choose the season again"
 msgstr ""
 
-#: app/routers/items_catalog.py:685
+#: app/routers/items_catalog.py:716
 msgid "This item has no ASIN to look up."
 msgstr "Dieser Eintrag hat keine ASIN zum Nachschlagen."
 
-#: app/routers/items_catalog.py:693
+#: app/routers/items_catalog.py:724
 #, python-format
 msgid "Not in the Audible catalogue for the %(region)s marketplace. Check Settings → Library → Audible marketplace."
 msgstr "Nicht im Audible-Katalog für den Marktplatz %(region)s. Prüfe Einstellungen → Bibliothek → Audible-Marktplatz."
 
-#: app/routers/items_catalog.py:698
+#: app/routers/items_catalog.py:729
 msgid "The Audible catalogue is rate-limiting requests. Try again in a minute."
 msgstr "Der Audible-Katalog begrenzt gerade die Anfragen. Versuche es in einer Minute noch einmal."
 
-#: app/routers/items_catalog.py:701
+#: app/routers/items_catalog.py:732
 msgid "Could not reach the Audible catalogue (Audnexus)."
 msgstr "Der Audible-Katalog (Audnexus) ist nicht erreichbar."
 
-#: app/routers/items_catalog.py:706
+#: app/routers/items_catalog.py:737
 msgid "Nothing to fill — every detail Audible has is already set."
 msgstr "Nichts zu ergänzen – alle Angaben, die Audible hat, sind schon gesetzt."
 
-#: app/routers/items_catalog.py:712
+#: app/routers/items_catalog.py:743
 #, python-format
 msgid "Audible's details could not be saved: %(error)s"
 msgstr "Die Angaben von Audible konnten nicht gespeichert werden: %(error)s"
 
-#: app/routers/items_catalog.py:714
+#: app/routers/items_catalog.py:745
 #, python-format
 msgid "Filled %(count)s field from Audible: %(fields)s."
 msgid_plural "Filled %(count)s fields from Audible: %(fields)s."
 msgstr[0] "%(count)s Feld von Audible ergänzt: %(fields)s."
 msgstr[1] "%(count)s Felder von Audible ergänzt: %(fields)s."
 
-#: app/routers/items_common.py:480
+#: app/routers/items_common.py:488
 msgid "Metadata lookup failed — check connectivity"
 msgstr "Datensuche fehlgeschlagen – prüfe die Verbindung"
 
-#: app/routers/items_common.py:792
+#: app/routers/items_common.py:800
 msgid "Set the disc format on its own, not with another field."
 msgstr ""
 
-#: app/routers/items_common.py:808
+#: app/routers/items_common.py:816
 msgid "None of the selected items is a DVD or Blu-ray, so no disc format was set."
 msgstr ""
 
@@ -5164,9 +5164,9 @@ msgid "Nothing here yet. To ask to borrow an item, open it in a library you can 
 msgstr ""
 
 #: app/templates/browse.html:18 app/templates/fragments/audit_report.html:118
-#: app/templates/fragments/board_game_search_results.html:59
+#: app/templates/fragments/board_game_search_results.html:61
 #: app/templates/fragments/book_search_results.html:31
-#: app/templates/fragments/dvd_search_results.html:70
+#: app/templates/fragments/dvd_search_results.html:72
 #: app/templates/fragments/game_search_results.html:31
 #: app/templates/fragments/music_scan_choices.html:41
 #: app/templates/fragments/reading_status.html:88
@@ -8450,35 +8450,35 @@ msgstr "Beliebig viele Spieler"
 msgid "Any play time"
 msgstr "Beliebige Spieldauer"
 
-#: app/templates/fragments/board_game_search_results.html:12
+#: app/templates/fragments/board_game_search_results.html:14
 msgid "Choose the matching game below"
 msgstr "Wähle unten das passende Spiel"
 
-#: app/templates/fragments/board_game_search_results.html:13
+#: app/templates/fragments/board_game_search_results.html:15
 #, python-format
 msgid "Which game is barcode %(upc)s?"
 msgstr "Welches Spiel hat den Barcode %(upc)s?"
 
-#: app/templates/fragments/board_game_search_results.html:27
+#: app/templates/fragments/board_game_search_results.html:29
 msgid "players"
 msgstr "Spieler"
 
-#: app/templates/fragments/board_game_search_results.html:29
+#: app/templates/fragments/board_game_search_results.html:31
 msgid "Expansion"
 msgstr "Erweiterung"
 
-#: app/templates/fragments/board_game_search_results.html:67
+#: app/templates/fragments/board_game_search_results.html:69
 #: app/templates/fragments/music_scan_choices.html:49
 msgid "Powered by"
 msgstr "Daten von"
 
-#: app/templates/fragments/board_game_search_results.html:72
+#: app/templates/fragments/board_game_search_results.html:74
 msgid "No board games found. Try a different title."
 msgstr "Keine Brettspiele gefunden. Versuch einen anderen Titel."
 
-#: app/templates/fragments/board_game_search_results.html:77
+#: app/templates/fragments/board_game_search_results.html:79
 #: app/templates/fragments/book_search_results.html:48
-#: app/templates/fragments/dvd_search_results.html:133
+#: app/templates/fragments/dvd_search_results.html:135
 #: app/templates/fragments/game_search_results.html:45
 #: app/templates/fragments/scan_result.html:114
 #: app/templates/fragments/scan_result.html:341
@@ -8645,55 +8645,55 @@ msgstr ""
 msgid "Any disc format"
 msgstr ""
 
-#: app/templates/fragments/dvd_search_results.html:22
-#: app/templates/fragments/dvd_search_results.html:139
+#: app/templates/fragments/dvd_search_results.html:24
+#: app/templates/fragments/dvd_search_results.html:141
 msgid "TV series"
 msgstr ""
 
-#: app/templates/fragments/dvd_search_results.html:22
+#: app/templates/fragments/dvd_search_results.html:24
 msgid "Season"
 msgstr ""
 
-#: app/templates/fragments/dvd_search_results.html:22
+#: app/templates/fragments/dvd_search_results.html:24
 msgid "Film"
 msgstr ""
 
-#: app/templates/fragments/dvd_search_results.html:32
+#: app/templates/fragments/dvd_search_results.html:34
 msgid "Seasons"
 msgstr ""
 
-#: app/templates/fragments/dvd_search_results.html:78
+#: app/templates/fragments/dvd_search_results.html:80
 msgid "Films"
 msgstr ""
 
-#: app/templates/fragments/dvd_search_results.html:86
+#: app/templates/fragments/dvd_search_results.html:88
 msgid "Choose the matching title below"
 msgstr ""
 
-#: app/templates/fragments/dvd_search_results.html:87
+#: app/templates/fragments/dvd_search_results.html:89
 msgid "choose title"
 msgstr ""
 
-#: app/templates/fragments/dvd_search_results.html:88
+#: app/templates/fragments/dvd_search_results.html:90
 #, python-format
 msgid "Which title is barcode %(upc)s?"
 msgstr ""
 
-#: app/templates/fragments/dvd_search_results.html:115
+#: app/templates/fragments/dvd_search_results.html:117
 #, python-format
 msgid "File as \"%(title)s\" without details"
 msgstr ""
 
-#: app/templates/fragments/dvd_search_results.html:126
+#: app/templates/fragments/dvd_search_results.html:128
 msgid "TMDb has no seasons for this series."
 msgstr ""
 
-#: app/templates/fragments/dvd_search_results.html:128
+#: app/templates/fragments/dvd_search_results.html:130
 #, python-format
 msgid "No movies found for \"%(query)s\". Try a different search."
 msgstr "Keine Filme für „%(query)s“ gefunden. Versuch eine andere Suche."
 
-#: app/templates/fragments/dvd_search_results.html:153
+#: app/templates/fragments/dvd_search_results.html:155
 #, python-format
 msgid "No TV series found for \"%(query)s\"."
 msgstr ""

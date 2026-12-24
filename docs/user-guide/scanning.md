@@ -100,7 +100,7 @@ device last left in one of them opens in **Add**.
 | Mode | What happens on each scan |
 |---|---|
 | **Add** | Look up metadata, download the cover, add the item as owned. Scanning a barcode you already own shows the existing item instead of duplicating it — whatever the media-type dropdown says. Scanning something on your wishlist marks it owned, takes it off the wishlist (*Now owned*) and puts it on the location you chose; with none chosen, it keeps the location saved with the wish. Adding it from a [title search](#title-search-no-barcode) does the same. Scanning something you deleted brings it back from Trash (*Restored from Trash*) rather than adding a second record. It comes back as it was, except that an item you did not own becomes owned and goes on the location you chose. A dropdown pick the barcode contradicts is corrected rather than obeyed (see [Media types](#media-types)) |
-| **Wishlist** | Same lookup, but the item is added to your wishlist, not as owned. A barcode already in your library is left as it is |
+| **Wishlist** | Same lookup, but the item is added to your wishlist, not as owned. A [title search](#title-search-no-barcode) result you add goes on the wishlist too. An item already in your library is left as it is |
 | **Lend** | Pick a borrower first; each scan checks that item out to them. Optional due date |
 | **Return** | Each scan checks the item back in, whoever had it |
 | **Move** | Pick a location first; each scan relocates the item there. A copy's own label moves that exact copy. An item's ISBN or UPC moves only its primary copy, and the card says when other copies stayed where they are. A wishlisted item is moved but stays on the wishlist. To work along a shelf putting things away in order, use [Shelf Fill](shelf-fill.md) instead — it keeps the shelf selected and numbers each scan's position |
@@ -287,9 +287,14 @@ the [default reading status](#default-reading-status) set on the card. It goes
 on the location, and a video game gets the platform, that is chosen when you
 press **Add**. You can change them after the results appear.
 
-**If the item is on your wishlist, adding it marks it owned** and puts it on
-the chosen location, as a scan does. How Shelf recognises it depends on the
-type:
+**In Wishlist mode, a result you add goes on your wishlist**, not in as owned.
+An item you already have is left as it is. What counts is the mode the page is
+in when you press **Add**.
+
+**If the item is on your wishlist, adding it in Add mode marks it owned** and
+puts it on the chosen location, as a scan does.
+
+How Shelf recognises an item you already have depends on the type:
 
 - **A book** by its ISBN, so another edition is a separate item.
 - **A film, a series or a video game** by its title, and a game by its platform
@@ -301,9 +306,9 @@ type:
   has no barcode saved.
 
 Adding a book that is in [Trash](items.md#trash) from the results brings it
-back. A film, series, video game or board game in Trash is not brought back:
-adding it by title makes a new item. Restore it from Trash instead, if you want
-the old one.
+back. In Wishlist mode it returns to the wishlist, unless you owned it. A film,
+series, video game or board game in Trash is not brought back: adding it by
+title makes a new item. Restore it from Trash instead, if you want the old one.
 
 ## Add by hand
 

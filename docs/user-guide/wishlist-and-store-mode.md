@@ -10,7 +10,8 @@ the wishlist.
 
 Put an item on the wishlist by:
 
-- **Wishlist** scan mode — in a bookstore, scan what you want.
+- **Wishlist** scan mode — in a bookstore, scan what you want, or add it from a
+  [title search](scanning.md#title-search-no-barcode).
 - **Series → Check completeness → + Wishlist** for missing volumes, on the
   Series page or on a series' own page. A volume you already track but
   neither own nor want counts as missing here, and the button adds that item
@@ -34,7 +35,8 @@ duplicating it. Any of these will do:
 
 - scan it in **Add** mode, or type it in with **Add by hand** and its ISBN or
   barcode;
-- add it from a [title search](scanning.md#title-search-no-barcode);
+- add it from a [title search](scanning.md#title-search-no-barcode) in **Add**
+  mode;
 - add the release on the [Music](music.md#add-a-release) page;
 - scan or confirm the [magazine issue](periodicals.md#scan-a-magazine);
 - photograph the shelf it is on with [Photo Intake](photo-intake.md#using-it).
@@ -42,8 +44,8 @@ duplicating it. Any of these will do:
 
 A result card says *Now owned — was on your wishlist*. The item goes on the
 location you chose for the add. If you chose none, it goes on the location
-saved with the wish, if there is one. Scanning it in **Wishlist** mode changes
-nothing.
+saved with the wish, if there is one. Scanning it in **Wishlist** mode, or
+adding it from a title search in that mode, changes nothing.
 
 Share it as a gift list with a public link — see [Sharing](sharing.md). Or
 let chosen viewers of your library see it as [gift ideas](#gift-ideas) and

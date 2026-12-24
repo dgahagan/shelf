@@ -8765,6 +8765,19 @@ python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_
 - **Verify:** `python -m pytest tests/test_intake.py -k cannot_decode_the_body -q`
 - **Status:** pinned for Photo Intake; documented for other provider clients.
 
+## G291 — When an add can bring an item back from Trash
+
+- **Rule:** take the title for the toast from the same place as the card's.
+  A restored row keeps its stored title and authors
+  (`restore_report.restored_card`), not the ones a provider or a form sent.
+- **Why:** `insert_item` restores a trashed row that holds the same ISBN or
+  barcode. The card then names the stored title, while a toast built from the
+  request names the other one.
+- **Evidence:** the title search's Wishlist toast, 2026-12-24. Still open: the
+  title search in Add mode and the manual add (`items.py`, `toast_message`).
+- **Verify:** `python -m pytest tests/test_title_search_wishlist.py -k trash -q`
+- **Status:** documented.
+
 ## Graveyard
 
 Retired entries land here with a one-line reason (refactored away, lint

@@ -1,10 +1,10 @@
 """Every duplicate scan card carries `owned` and `on_wishlist`, and logs as it always did.
 
 One request per family that renders the card, against an owned item and against
-a wishlisted one. Where a route has modes the wishlisted case scans with
-`mode="wishlist"`, because Add mode promotes a wishlisted item before the card
-is built (the card then reads `promoted` and the row is owned). The catalogue
-adds have no modes, so they always promote a wishlisted item.
+a wishlisted one. The wishlisted case sends `mode="wishlist"`, because Add mode
+promotes a wishlisted item before the card is built (the card then reads
+`promoted` and the row is owned). The catalogue adds send a mode only in
+Wishlist mode, so their Add cases also cover a request with none.
 """
 
 from unittest.mock import AsyncMock
@@ -81,24 +81,28 @@ def _post_periodical(client, mode):
     return client.post("/api/scan", data={"isbn": PERIODICAL_RAW, "media_type": "magazine", "mode": mode})
 
 
+def _with_mode(data, mode):
+    return {**data, "mode": mode} if mode == "wishlist" else data
+
+
 def _post_game(client, mode, monkeypatch):
     monkeypatch.setattr(items_catalog, "get_setting", lambda db, key: "configured")
     monkeypatch.setattr(items_catalog.igdb, "lookup_game", AsyncMock(return_value={
         "title": "Test Game", "description": None, "publisher": None,
         "publish_year": None, "series_name": None, "cover_url": None}))
-    return client.post("/api/games/add", data={"igdb_id": "123", "platform": ""})
+    return client.post("/api/games/add", data=_with_mode({"igdb_id": "123", "platform": ""}, mode))
 
 
 def _post_book(client, mode, monkeypatch):
-    return client.post("/api/books/add", data={"isbn": ISBN, "media_type": "book"})
+    return client.post("/api/books/add", data=_with_mode({"isbn": ISBN, "media_type": "book"}, mode))
 
 
 def _post_dvd(client, mode, monkeypatch):
-    return client.post("/api/dvds/add", data={"title": "Test Film", "publish_year": "2024"})
+    return client.post("/api/dvds/add", data=_with_mode({"title": "Test Film", "publish_year": "2024"}, mode))
 
 
 # family -> (seed, poster, expected scan_log row for an owned item, poster takes monkeypatch
-# - true for the catalogue adds, which have no modes)
+# - true for the catalogue adds)
 FAMILIES = {
     "isbn-scan": (_seed_isbn, _post_isbn, (ISBN, "book", "duplicate", "add"), False),
     "upc-scan": (_seed_upc, _post_upc, (upc_svc.normalize_upc(UPC_RAW), "dvd", "duplicate", "add"), False),
@@ -109,8 +113,8 @@ FAMILIES = {
     "books-add": (_seed_isbn, _post_book, (ISBN, "book", "duplicate", "add"), True),
     "dvds-add": (_seed_dvd, _post_dvd, ("", "dvd", "duplicate", "add"), True),
 }
-# The families that can meet a wishlisted item without buying it, and those that cannot.
-WITH_MODES = [name for name, family in FAMILIES.items() if not family[3]]
+# The families that can meet a wishlisted item without buying it, and the catalogue adds.
+WITH_MODES = list(FAMILIES)
 CATALOGUE = [name for name, family in FAMILIES.items() if family[3]]
 
 

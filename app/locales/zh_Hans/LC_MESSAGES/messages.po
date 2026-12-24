@@ -180,7 +180,7 @@ msgstr "电子书"
 msgid "Magazine"
 msgstr "杂志"
 
-#: app/config.py:20 app/routers/items_catalog.py:655
+#: app/config.py:20 app/routers/items_catalog.py:686
 msgid "DVD / Blu-ray"
 msgstr "DVD / 蓝光"
 
@@ -208,8 +208,8 @@ msgstr "漫画 / 图像小说"
 msgid "Manga"
 msgstr "日漫"
 
-#: app/config.py:27 app/routers/items_catalog.py:213
-#: app/routers/items_common.py:763
+#: app/config.py:27 app/routers/items_catalog.py:225
+#: app/routers/items_common.py:771
 msgid "Video Game"
 msgstr "电子游戏"
 
@@ -1261,7 +1261,7 @@ msgstr "用户已删除"
 #: app/routers/copy_departures.py:42 app/routers/cover_review_actions.py:54
 #: app/routers/hardcover.py:283 app/routers/item_copies.py:181
 #: app/routers/item_copies.py:238 app/routers/items.py:1457
-#: app/routers/items_catalog.py:676 app/routers/items_scan_modes.py:105
+#: app/routers/items_catalog.py:707 app/routers/items_scan_modes.py:105
 #: app/routers/related_media.py:43 app/routers/related_media.py:79
 #: app/routers/related_media.py:102 app/routers/related_media.py:119
 #: app/routers/scan_copy.py:57 app/routers/tags.py:121 app/routers/tags.py:137
@@ -1556,7 +1556,7 @@ msgid "Not in your collection"
 msgstr "不在你的藏品中"
 
 #: app/routers/items.py:477 app/routers/items.py:708
-#: app/routers/items_catalog.py:307
+#: app/routers/items_catalog.py:325
 msgid "Invalid ISBN"
 msgstr "无效的 ISBN"
 
@@ -1565,7 +1565,7 @@ msgid "Network error during lookup — check connectivity"
 msgstr "查询时网络出错 — 请检查网络连接"
 
 #: app/routers/items.py:586 app/routers/items_board_games.py:302
-#: app/routers/items_common.py:645 app/routers/items_film_scan.py:181
+#: app/routers/items_common.py:653 app/routers/items_film_scan.py:181
 #: app/routers/items_music_scan.py:194
 msgid "Not found — add manually below"
 msgstr "未找到 — 请在下方手动添加"
@@ -1575,12 +1575,12 @@ msgctxt "tag"
 msgid "Unresolved"
 msgstr "待处理"
 
-#: app/routers/items.py:679 app/routers/items_catalog.py:570
+#: app/routers/items.py:679 app/routers/items_catalog.py:598
 #: app/routers/items_film_scan.py:397
 msgid "Title is required"
 msgstr "标题为必填项"
 
-#: app/routers/items.py:719 app/routers/items_catalog.py:578
+#: app/routers/items.py:719 app/routers/items_catalog.py:606
 msgid "Invalid publish year"
 msgstr "无效的出版年份"
 
@@ -1659,67 +1659,67 @@ msgstr "已从 BoardGameGeek 更新"
 msgid "No item matches these filters."
 msgstr ""
 
-#: app/routers/items_catalog.py:120
+#: app/routers/items_catalog.py:128
 msgid "Unrecognised game platform — pick one and try again"
 msgstr "无法识别的游戏平台 — 请选择后重试"
 
-#: app/routers/items_catalog.py:137
+#: app/routers/items_catalog.py:145
 msgid "Failed to fetch game details from IGDB"
 msgstr "从 IGDB 获取游戏详情失败"
 
-#: app/routers/items_catalog.py:298
+#: app/routers/items_catalog.py:316
 msgid "Unrecognised media type — pick one and try again"
 msgstr "无法识别的媒体类型 — 请选择后重试"
 
-#: app/routers/items_catalog.py:352
+#: app/routers/items_catalog.py:370
 msgid "Could not fetch metadata for this ISBN"
 msgstr "无法获取该 ISBN 的元数据"
 
-#: app/routers/items_catalog.py:531 app/routers/items_film_scan.py:385
+#: app/routers/items_catalog.py:559 app/routers/items_film_scan.py:385
 msgid "Choose the season again"
 msgstr "请重新选择季"
 
-#: app/routers/items_catalog.py:685
+#: app/routers/items_catalog.py:716
 msgid "This item has no ASIN to look up."
 msgstr "此条目没有可查询的 ASIN。"
 
-#: app/routers/items_catalog.py:693
+#: app/routers/items_catalog.py:724
 #, python-format
 msgid "Not in the Audible catalogue for the %(region)s marketplace. Check Settings → Library → Audible marketplace."
 msgstr "%(region)s 商城的 Audible 目录中没有此书。请检查 设置 → 书库 → Audible 商城。"
 
-#: app/routers/items_catalog.py:698
+#: app/routers/items_catalog.py:729
 msgid "The Audible catalogue is rate-limiting requests. Try again in a minute."
 msgstr "Audible 目录正在限制请求频率，请一分钟后重试。"
 
-#: app/routers/items_catalog.py:701
+#: app/routers/items_catalog.py:732
 msgid "Could not reach the Audible catalogue (Audnexus)."
 msgstr "无法连接 Audible 目录（Audnexus）。"
 
-#: app/routers/items_catalog.py:706
+#: app/routers/items_catalog.py:737
 msgid "Nothing to fill — every detail Audible has is already set."
 msgstr "没有可补全的内容——Audible 提供的信息都已填写。"
 
-#: app/routers/items_catalog.py:712
+#: app/routers/items_catalog.py:743
 #, python-format
 msgid "Audible's details could not be saved: %(error)s"
 msgstr "无法保存来自 Audible 的信息：%(error)s"
 
-#: app/routers/items_catalog.py:714
+#: app/routers/items_catalog.py:745
 #, python-format
 msgid "Filled %(count)s field from Audible: %(fields)s."
 msgid_plural "Filled %(count)s fields from Audible: %(fields)s."
 msgstr[0] "已从 Audible 补全 %(count)s 个字段：%(fields)s。"
 
-#: app/routers/items_common.py:480
+#: app/routers/items_common.py:488
 msgid "Metadata lookup failed — check connectivity"
 msgstr "元数据查询失败 — 请检查网络连接"
 
-#: app/routers/items_common.py:792
+#: app/routers/items_common.py:800
 msgid "Set the disc format on its own, not with another field."
 msgstr ""
 
-#: app/routers/items_common.py:808
+#: app/routers/items_common.py:816
 msgid "None of the selected items is a DVD or Blu-ray, so no disc format was set."
 msgstr ""
 
@@ -5155,9 +5155,9 @@ msgid "Nothing here yet. To ask to borrow an item, open it in a library you can 
 msgstr "这里还没有内容。要申请借阅，请在你能查看的书库中打开条目，然后选择「申请借阅」。"
 
 #: app/templates/browse.html:18 app/templates/fragments/audit_report.html:118
-#: app/templates/fragments/board_game_search_results.html:59
+#: app/templates/fragments/board_game_search_results.html:61
 #: app/templates/fragments/book_search_results.html:31
-#: app/templates/fragments/dvd_search_results.html:70
+#: app/templates/fragments/dvd_search_results.html:72
 #: app/templates/fragments/game_search_results.html:31
 #: app/templates/fragments/music_scan_choices.html:41
 #: app/templates/fragments/reading_status.html:88
@@ -8425,35 +8425,35 @@ msgstr "不限人数"
 msgid "Any play time"
 msgstr "不限时长"
 
-#: app/templates/fragments/board_game_search_results.html:12
+#: app/templates/fragments/board_game_search_results.html:14
 msgid "Choose the matching game below"
 msgstr "请在下方选择匹配的游戏"
 
-#: app/templates/fragments/board_game_search_results.html:13
+#: app/templates/fragments/board_game_search_results.html:15
 #, python-format
 msgid "Which game is barcode %(upc)s?"
 msgstr "条码 %(upc)s 是哪款游戏？"
 
-#: app/templates/fragments/board_game_search_results.html:27
+#: app/templates/fragments/board_game_search_results.html:29
 msgid "players"
 msgstr "人"
 
-#: app/templates/fragments/board_game_search_results.html:29
+#: app/templates/fragments/board_game_search_results.html:31
 msgid "Expansion"
 msgstr "扩展"
 
-#: app/templates/fragments/board_game_search_results.html:67
+#: app/templates/fragments/board_game_search_results.html:69
 #: app/templates/fragments/music_scan_choices.html:49
 msgid "Powered by"
 msgstr "数据来自"
 
-#: app/templates/fragments/board_game_search_results.html:72
+#: app/templates/fragments/board_game_search_results.html:74
 msgid "No board games found. Try a different title."
 msgstr "没有找到桌游，请换个标题试试。"
 
-#: app/templates/fragments/board_game_search_results.html:77
+#: app/templates/fragments/board_game_search_results.html:79
 #: app/templates/fragments/book_search_results.html:48
-#: app/templates/fragments/dvd_search_results.html:133
+#: app/templates/fragments/dvd_search_results.html:135
 #: app/templates/fragments/game_search_results.html:45
 #: app/templates/fragments/scan_result.html:114
 #: app/templates/fragments/scan_result.html:341
@@ -8619,55 +8619,55 @@ msgstr ""
 msgid "Any disc format"
 msgstr ""
 
-#: app/templates/fragments/dvd_search_results.html:22
-#: app/templates/fragments/dvd_search_results.html:139
+#: app/templates/fragments/dvd_search_results.html:24
+#: app/templates/fragments/dvd_search_results.html:141
 msgid "TV series"
 msgstr "电视剧"
 
-#: app/templates/fragments/dvd_search_results.html:22
+#: app/templates/fragments/dvd_search_results.html:24
 msgid "Season"
 msgstr "季"
 
-#: app/templates/fragments/dvd_search_results.html:22
+#: app/templates/fragments/dvd_search_results.html:24
 msgid "Film"
 msgstr "电影"
 
-#: app/templates/fragments/dvd_search_results.html:32
+#: app/templates/fragments/dvd_search_results.html:34
 msgid "Seasons"
 msgstr "分季"
 
-#: app/templates/fragments/dvd_search_results.html:78
+#: app/templates/fragments/dvd_search_results.html:80
 msgid "Films"
 msgstr "电影"
 
-#: app/templates/fragments/dvd_search_results.html:86
+#: app/templates/fragments/dvd_search_results.html:88
 msgid "Choose the matching title below"
 msgstr "请在下方选择匹配的作品"
 
-#: app/templates/fragments/dvd_search_results.html:87
+#: app/templates/fragments/dvd_search_results.html:89
 msgid "choose title"
 msgstr "选择作品"
 
-#: app/templates/fragments/dvd_search_results.html:88
+#: app/templates/fragments/dvd_search_results.html:90
 #, python-format
 msgid "Which title is barcode %(upc)s?"
 msgstr "条码 %(upc)s 对应哪部作品？"
 
-#: app/templates/fragments/dvd_search_results.html:115
+#: app/templates/fragments/dvd_search_results.html:117
 #, python-format
 msgid "File as \"%(title)s\" without details"
 msgstr "以「%(title)s」入库，不填详细信息"
 
-#: app/templates/fragments/dvd_search_results.html:126
+#: app/templates/fragments/dvd_search_results.html:128
 msgid "TMDb has no seasons for this series."
 msgstr "TMDb 上没有这部剧的分季信息。"
 
-#: app/templates/fragments/dvd_search_results.html:128
+#: app/templates/fragments/dvd_search_results.html:130
 #, python-format
 msgid "No movies found for \"%(query)s\". Try a different search."
 msgstr "没有找到“%(query)s”相关的电影，请换个关键词。"
 
-#: app/templates/fragments/dvd_search_results.html:153
+#: app/templates/fragments/dvd_search_results.html:155
 #, python-format
 msgid "No TV series found for \"%(query)s\"."
 msgstr "未找到与「%(query)s」匹配的电视剧。"
