@@ -6998,7 +6998,7 @@ msgstr ""
 msgid "Edit in Settings"
 msgstr ""
 
-#: app/templates/location.html:44 app/templates/location_order.html:15
+#: app/templates/location.html:44 app/templates/location_order.html:25
 msgid "Inside this location"
 msgstr ""
 
@@ -7052,16 +7052,23 @@ msgstr ""
 msgid "QR code for %(name)s"
 msgstr ""
 
-#: app/templates/location_order.html:2
+#: app/templates/fragments/audit_report.html:31
+#: app/templates/fragments/audit_report.html:33
+#: app/templates/location_order.html:6 app/templates/location_order.html:66
+#, python-format
+msgid "Copy %(n)s"
+msgstr ""
+
+#: app/templates/location_order.html:9
 #, python-format
 msgid "Arrange %(place)s"
 msgstr ""
 
-#: app/templates/location_order.html:7
+#: app/templates/location_order.html:17
 msgid "← Settings"
 msgstr ""
 
-#: app/templates/location_order.html:9
+#: app/templates/location_order.html:19
 #, python-format
 msgid "%(num)s physical copy stored directly here."
 msgid_plural "%(num)s physical copies stored directly here."
@@ -7069,26 +7076,33 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
-#: app/templates/location_order.html:27
+#: app/templates/location_order.html:37
 msgid "Auto order:"
 msgstr ""
 
-#: app/templates/location_order.html:31
+#: app/templates/location_order.html:41
 msgid "Save order"
 msgstr ""
 
-#: app/templates/location_order.html:33
+#: app/templates/location_order.html:43
 msgid "Drag copies into their physical left-to-right/top-to-bottom order, then save. Optional Periodicals and Music metadata is used automatically when available."
 msgstr ""
 
-#: app/templates/fragments/audit_report.html:31
-#: app/templates/fragments/audit_report.html:33
-#: app/templates/location_order.html:55
-#, python-format
-msgid "Copy %(n)s"
+#: app/templates/location_order.html:43
+msgid "Move up and Move down on each copy do the same without dragging."
 msgstr ""
 
-#: app/templates/location_order.html:62
+#: app/templates/fragments/up_next_list.html:53
+#: app/templates/location_order.html:72
+msgid "Move up"
+msgstr ""
+
+#: app/templates/fragments/up_next_list.html:54
+#: app/templates/location_order.html:73
+msgid "Move down"
+msgstr ""
+
+#: app/templates/location_order.html:80
 msgid "No physical copies are stored directly at this location yet."
 msgstr ""
 
@@ -10739,14 +10753,6 @@ msgstr ""
 
 #: app/templates/fragments/up_next_list.html:33
 msgid "That item is no longer in your Up Next list."
-msgstr ""
-
-#: app/templates/fragments/up_next_list.html:53
-msgid "Move up"
-msgstr ""
-
-#: app/templates/fragments/up_next_list.html:54
-msgid "Move down"
 msgstr ""
 
 #: app/templates/fragments/up_next_list.html:55

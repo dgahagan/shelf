@@ -8664,6 +8664,64 @@ python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_
 - **Verify:** `python -m pytest tests/test_publish_year_migration.py -k agree -q`
 - **Status:** documented.
 
+## G284 — When a browser test promises that a long message is shown in full
+
+- **Rule:** compare the rendered text with the input before you measure
+  overflow and height.
+- **Why:** a shortened message still wraps and fits every box, so the geometry
+  checks pass on it.
+- **Evidence:** the Audiobookshelf sync details, 2026-12-23. With the line cut
+  to 60 characters the ISBN was gone and the phone test stayed green.
+- **Verify:** in `static/js/components-settings.js`, shorten `d.title` to 60
+  characters in the ABS log push, then run
+  `python -m pytest tests/e2e/test_settings_abs_sync_guard.py -q -m e2e -k sync_details_wrap`.
+- **Status:** pinned for the sync details.
+
+## G285 — When you keep a scrolled row clear of a fixed bar
+
+- **Rule:** put `scroll-padding` on the scroller, not `scroll-margin` on the
+  row, when the scroll is `scrollIntoView({block: 'nearest'})`.
+- **Why:** Chromium does not scroll at all while the row's own box is inside
+  the window, whatever its margin says. The row stays under the bar.
+- **Evidence:** the Arrange page, 2026-12-23: at 1280x800 the focused
+  **Move up** button sat at 51 px under a bar that ends at 57 px.
+- **Verify:** `python -m pytest tests/e2e/test_location_order.py -q -m e2e`
+- **Status:** pinned on the Arrange page. Only Chromium was checked.
+
+## G287 — When a successful write reloads an editable page
+
+- **Rule:** draw the result on the page when the answer holds enough to do it.
+  Where a reload must stay, clear the busy state before calling it. Test the
+  time between the answer and the new page: hold the next page load, use the
+  old page, and let the load both finish and be stopped.
+- **Why:** the old page stays usable until the new one arrives. An edit made
+  then is lost, and a busy flag that was meant to go with the page stays set
+  when the load is stopped, so its buttons do nothing.
+- **Evidence:** the Arrange page's automatic sort, 2026-12-23 (diff review
+  codex-B1). A move made during the reload was announced and then lost, and
+  with the reload stopped **Save order** stayed dead.
+- **Verify:** the sort now reloads only when a copy came or went elsewhere. In
+  `static/js/location-order.js`, delete the `setBusy(false);` just above
+  `window.location.reload();`, then run
+  `python -m pytest tests/e2e/test_location_order.py -q -m e2e -k reloads_when_a_copy_has_gone`:
+  it fails, because the test stops the reload and finds the buttons still
+  disabled. `-k without_a_page_load` pins the ordinary sort.
+- **Status:** pinned on the Arrange page. Other pages were not checked.
+
+## G288 — When a browser test promises keyboard access
+
+- **Rule:** start outside the new controls and reach them with Tab before you
+  press them. Check which element has the focus after each key.
+- **Why:** a button with `tabindex="-1"` accepts `.focus()` and Enter from a
+  test, while Tab skips it for a person.
+- **Evidence:** the Arrange page, 2026-12-23 (diff review codex-M1). Both
+  keyboard tests passed with every Move button out of the Tab order.
+- **Verify:** add `tabindex="-1"` to the button in the `move_button` macro in
+  `app/templates/location_order.html`, then run
+  `python -m pytest tests/e2e/test_location_order.py -q -m e2e -k keyboard_alone`:
+  it fails at the first Tab that should reach a Move button.
+- **Status:** pinned on the Arrange page.
+
 ## Graveyard
 
 Retired entries land here with a one-line reason (refactored away, lint

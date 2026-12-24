@@ -126,7 +126,7 @@ msgstr "检查于 {date}"
 
 #: static/js/components-item.js:96 static/js/components-item.js:100
 #: static/js/components-item.js:172 static/js/components-settings.js:1193
-#: static/js/location-order.js:67
+#: static/js/location-order.js:170
 msgid "Saving…"
 msgstr "正在保存…"
 
@@ -802,19 +802,38 @@ msgstr "同步失败"
 msgid "Connection to sync stream was lost"
 msgstr "与同步流的连接已断开"
 
-#: static/js/location-order.js:32
-msgid "Order changed — save when ready."
-msgstr "顺序已更改——准备好后请保存。"
+#: static/js/location-order.js:52
+msgid "An earlier order was saved. The order has changed since then, so save again."
+msgstr ""
 
-#: static/js/location-order.js:60
-msgid "Could not save shelf order"
-msgstr "无法保存书架层顺序"
-
-#: static/js/location-order.js:70
+#: static/js/location-order.js:83 static/js/location-order.js:174
 msgid "Shelf order saved."
 msgstr "书架层顺序已保存。"
 
-#: static/js/location-order.js:81
+#: static/js/location-order.js:105
+#, python-brace-format
+msgid "{title} is already first."
+msgstr ""
+
+#: static/js/location-order.js:105
+#, python-brace-format
+msgid "{title} is already last."
+msgstr ""
+
+#: static/js/location-order.js:116
+#, python-brace-format
+msgid "{title}: place {place} of {total}."
+msgstr ""
+
+#: static/js/location-order.js:118 static/js/location-order.js:134
+msgid "Order changed — save when ready."
+msgstr "顺序已更改——准备好后请保存。"
+
+#: static/js/location-order.js:162
+msgid "Could not save shelf order"
+msgstr "无法保存书架层顺序"
+
+#: static/js/location-order.js:187
 msgid "Ordering…"
 msgstr "正在排序…"
 

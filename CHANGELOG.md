@@ -6,6 +6,31 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.150.0] - 2026-12-23
+
+You can now put a shelf in order without dragging. The **Arrange** page also no
+longer says an order is saved when it is not the one you see.
+
+### Added
+
+- **Move up and Move down on the Arrange page.** Every copy has both buttons.
+  They work by keyboard and by touch, and each press moves the copy one place.
+  The page says the new place, so a screen reader can read it out. As with
+  dragging, nothing is kept until you press **Save order**. See
+  [Arrange a physical shelf](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/locations.md#arrange-a-physical-shelf).
+
+### Fixed
+
+- **"Saved" now means the order you see.** If you moved a copy while a save was
+  running, Shelf said the order was saved, although your last move was not. It
+  now says that an earlier order was saved and asks you to save again.
+- **An automatic sort no longer discards a copy you move while it runs.** The
+  sorted list appears without reloading the page.
+- **The # number beside each copy is right as soon as the order is saved.**
+  Before, it kept the old number until you reloaded the page.
+- **A long title or barcode no longer makes the Arrange page wider than the
+  screen.** It wraps onto the next line.
+
 ## [0.149.3] - 2026-12-23
 
 Audiobookshelf can send a full publication date, such as `2016-12-13`, and Shelf
@@ -9817,6 +9842,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.150.0]: https://github.com/dgahagan/shelf/releases/tag/v0.150.0
 [0.149.3]: https://github.com/dgahagan/shelf/releases/tag/v0.149.3
 [0.149.2]: https://github.com/dgahagan/shelf/releases/tag/v0.149.2
 [0.149.1]: https://github.com/dgahagan/shelf/releases/tag/v0.149.1

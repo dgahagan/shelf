@@ -25,7 +25,7 @@ A scan plays a [sound](scanning.md#sounds) for its result. An item filed without
 
 The card for each scanned item shows its position, and the panel under the location picker says how many items are already on the shelf and which position the next scan will take. Both update as you go.
 
-Nothing is locked in: any shelf can be reordered later on its **Arrange** page, by dragging or by sorting on title, creator, series, release or issue. There is a link to it beside the shelf summary.
+Nothing is locked in: any shelf can be reordered later on its **Arrange** page, by dragging, with the **Move up** and **Move down** buttons, or by sorting on title, creator, series, release or issue. There is a link to it beside the shelf summary.
 
 ## What each scan does
 
@@ -116,4 +116,4 @@ If you are standing at a bookcase putting books away, Shelf Fill is the one. If 
 
 ## Items that arrive without a position
 
-An item put on a shelf before ordering existed, moved there from the Scan tab, filed through **Save anyway** or a board-game pick, or left behind by a **placement incomplete** card has no position. In a session, **Filed this session** warns how many of its items have none. Those sort after the ordered ones on the Arrange page, and the shelf summary counts them separately so a partly-ordered shelf is not described as fully ordered. Give them positions by dragging them on Arrange, or by using one of its automatic sorts.
+An item put on a shelf before ordering existed, moved there from the Scan tab, filed through **Save anyway** or a board-game pick, or left behind by a **placement incomplete** card has no position. In a session, **Filed this session** warns how many of its items have none. Those sort after the ordered ones on the Arrange page, and the shelf summary counts them separately so a partly-ordered shelf is not described as fully ordered. Give them positions on the Arrange page: move them by dragging or with the **Move up** and **Move down** buttons and then save, or use one of its automatic sorts.

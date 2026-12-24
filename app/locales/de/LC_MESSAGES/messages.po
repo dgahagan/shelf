@@ -6988,7 +6988,7 @@ msgstr ""
 msgid "Edit in Settings"
 msgstr ""
 
-#: app/templates/location.html:44 app/templates/location_order.html:15
+#: app/templates/location.html:44 app/templates/location_order.html:25
 msgid "Inside this location"
 msgstr "In diesem Ort"
 
@@ -7041,42 +7041,56 @@ msgstr ""
 msgid "QR code for %(name)s"
 msgstr ""
 
-#: app/templates/location_order.html:2
+#: app/templates/fragments/audit_report.html:31
+#: app/templates/fragments/audit_report.html:33
+#: app/templates/location_order.html:6 app/templates/location_order.html:66
+#, python-format
+msgid "Copy %(n)s"
+msgstr "Exemplar %(n)s"
+
+#: app/templates/location_order.html:9
 #, python-format
 msgid "Arrange %(place)s"
 msgstr "%(place)s ordnen"
 
-#: app/templates/location_order.html:7
+#: app/templates/location_order.html:17
 msgid "← Settings"
 msgstr "← Einstellungen"
 
-#: app/templates/location_order.html:9
+#: app/templates/location_order.html:19
 #, python-format
 msgid "%(num)s physical copy stored directly here."
 msgid_plural "%(num)s physical copies stored directly here."
 msgstr[0] "%(num)s physisches Exemplar steht direkt hier."
 msgstr[1] "%(num)s physische Exemplare stehen direkt hier."
 
-#: app/templates/location_order.html:27
+#: app/templates/location_order.html:37
 msgid "Auto order:"
 msgstr "Automatisch sortieren:"
 
-#: app/templates/location_order.html:31
+#: app/templates/location_order.html:41
 msgid "Save order"
 msgstr "Reihenfolge speichern"
 
-#: app/templates/location_order.html:33
+#: app/templates/location_order.html:43
 msgid "Drag copies into their physical left-to-right/top-to-bottom order, then save. Optional Periodicals and Music metadata is used automatically when available."
 msgstr "Ziehe die Exemplare in ihre tatsächliche Reihenfolge von links nach rechts bzw. oben nach unten und speichere dann. Vorhandene Angaben zu Zeitschriften und Musik werden automatisch genutzt."
 
-#: app/templates/fragments/audit_report.html:31
-#: app/templates/fragments/audit_report.html:33
-#: app/templates/location_order.html:55
-#, python-format
-msgid "Copy %(n)s"
-msgstr "Exemplar %(n)s"
+#: app/templates/location_order.html:43
+msgid "Move up and Move down on each copy do the same without dragging."
+msgstr ""
 
-#: app/templates/location_order.html:62
+#: app/templates/fragments/up_next_list.html:53
+#: app/templates/location_order.html:72
+msgid "Move up"
+msgstr ""
+
+#: app/templates/fragments/up_next_list.html:54
+#: app/templates/location_order.html:73
+msgid "Move down"
+msgstr ""
+
+#: app/templates/location_order.html:80
 msgid "No physical copies are stored directly at this location yet."
 msgstr "Hier stehen noch keine physischen Exemplare direkt."
 
@@ -10699,14 +10713,6 @@ msgstr ""
 
 #: app/templates/fragments/up_next_list.html:33
 msgid "That item is no longer in your Up Next list."
-msgstr ""
-
-#: app/templates/fragments/up_next_list.html:53
-msgid "Move up"
-msgstr ""
-
-#: app/templates/fragments/up_next_list.html:54
-msgid "Move down"
 msgstr ""
 
 #: app/templates/fragments/up_next_list.html:55
