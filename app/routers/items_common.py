@@ -31,7 +31,7 @@ from app import background, household, i18n
 from app import config as app_config
 from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT, MEDIA_TYPES, MUSIC_MEDIA_TYPES
 from app.database import get_db, get_setting
-from app.services import audnexus, covers, detect, googlebooks, hardcover, national, openlibrary, provider_result
+from app.services import audnexus, covers, detect, dnb, googlebooks, hardcover, national, openlibrary, provider_result
 from app.services import cover_fill, cover_queue
 from app.services import authors as authors_svc
 from app.services import cross_library, scan_outcome, title_lookup, title_match, upcitemdb
@@ -135,7 +135,8 @@ async def _lookup_metadata(isbn13: str, hc_token: str | None, client: httpx.Asyn
             legs.append(hc_enrich_result)
             if hc_enrich_result.found:
                 hc_data = hc_enrich_result.payload
-                if hc_data.get("series_name") and not metadata.get("series_name"):
+                # Hardcover's name wins: its completeness check looks a series up by it
+                if hc_data.get("series_name"):
                     metadata["series_name"] = hc_data["series_name"]
                     metadata["series_position"] = hc_data.get("series_position")
                 if hc_data.get("description") and not metadata.get("description"):
@@ -148,6 +149,10 @@ async def _lookup_metadata(isbn13: str, hc_token: str | None, client: httpx.Asyn
                     "title": hc_data.get("title"),
                     "subtitle": hc_data.get("subtitle"),
                 }
+
+    # Last, so the DNB gets a second request only when nobody else named a series
+    if metadata and source == "dnb" and not metadata.get("series_name"):
+        metadata.update(await dnb.ebook_series(metadata, client))
 
     if not metadata:  # one line naming every leg; WARNING only if one failed (#190)
         level, summary = scan_outcome.cascade_log(legs)

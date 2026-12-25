@@ -3030,6 +3030,20 @@ published BNE limit. **Hardcover enrichment and the existing cover cascade are
 unchanged**; Hardcover matching remains ISBN-based. These registration groups
 are Spain-issued ISBNs, not a promise of coverage for every Spanish-language
 book worldwide.
+**A DNB series never comes from a paperback line.** `_parse_record` reads MARC 800,
+the series entry under an author's name, and 245 $n, a volume number in the title
+itself ("Black butler", "26"). It does not read 490 and 830 of a printed book,
+which mostly say "rororo 24305". The e-book of the same book has no such line, so its
+490 names the story's series. When neither the record nor Hardcover names a series,
+`_lookup_metadata` therefore calls `dnb.ebook_series`: one more paced request, by
+title and author, for online editions only. An edition counts when title, author and
+publishing house agree, and editions that name different volumes give no series. A
+number of four or more digits is no volume, and a name that fits any author
+("Ausgewählte Werke") is no series. A failure costs the series only. Hardcover's
+name wins over the DNB's, because the completeness check looks a series up by it.
+For the same reason `_bare_name` drops the words German publishers put around a name
+("Ein Fall für Tommy Bergmann", "Die Marshall-Grade-Reihe"): Hardcover files most
+series without them.
 All providers build stored bibliographic strings through
 `services/bib_normalize.py`, so text is NFC and comparable.
 An ISBN in no registered group skips the leg entirely and costs no request.

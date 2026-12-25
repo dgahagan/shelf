@@ -1296,6 +1296,35 @@ class TestDnbRoutingAndLanguageCapture:
         assert metadata["description"] == "Klappentext"
         assert hc_ids["hardcover_book_id"] == 5
 
+    @pytest.mark.parametrize("own, hardcover, ebook, expected, asked", [
+        (None, "Hardcover", "E-book", "Hardcover", False),
+        ("DNB", "Hardcover", "E-book", "Hardcover", False),
+        ("DNB", None, "E-book", "DNB", False),
+        (None, None, "E-book", "E-book", True),
+        (None, None, None, None, True),
+    ])
+    async def test_series_from_hardcover_then_dnb_then_its_ebook(
+        self, own, hardcover, ebook, expected, asked
+    ):
+        """Hardcover keeps the last word: the completeness check looks a series
+        up by Hardcover's name. The DNB is asked again only for a book that
+        would otherwise have no series."""
+        from app.routers.items_common import _lookup_metadata
+
+        def series(name):
+            return {"series_name": name, "series_position": 2} if name else {}
+
+        ebook_mock = AsyncMock(return_value=series(ebook))
+        with patch("app.services.dnb.lookup", new=AsyncMock(
+                 return_value=provider_result.found("dnb", {**self.DNB_META, **series(own)}))), \
+             patch("app.services.dnb.ebook_series", new=ebook_mock), \
+             patch("app.services.hardcover.lookup_by_isbn", new=AsyncMock(
+                 return_value=provider_result.found("hardcover", series(hardcover)))):
+            metadata, _, _, _ = await _lookup_metadata("9783608963762", "tok", None)
+
+        assert metadata.get("series_name") == expected
+        assert ebook_mock.await_count == asked
+
     async def test_google_fallback_receives_optional_api_key(self):
         from app.routers.items_common import _lookup_metadata
 
